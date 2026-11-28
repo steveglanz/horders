@@ -11217,11 +11217,19 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 1.7, 2: 1.6, 3: 1.3 };
  * named budgets for the Emberwright and the Lumen, and the Glass Heir over 90 s for the Lumen and both melee classes.
  * The Coldmarrow (unlock 10) and the Wrackline (unlock 13) had the same gap for the same two classes, trash and named
  * only (their bosses were already inside 90 s), so they get a foes share and keep the boss at 1.
+ * CP4 raid pacing (28 Nov 2026): the four raid bosses ran 230-400 s at average skill (4 heroes, unlock tier) and most
+ * losses were the hard enrage at 420 s, so each raid boss gets the share that brings the fight to 60-90 s (the boss
+ * budget, docs/design/fight-budgets.md). Their phases go by health share, so every phase still comes.
+ * Raid trash keeps 1.
  */
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
   glarewell: { foes: 0.6, boss: 0.85 },
   coldmarrow: { foes: 0.75, boss: 1 },
   wrackline: { foes: 0.65, boss: 1 },
+  crucible: { foes: 1, boss: 0.2 },
+  hoard: { foes: 1, boss: 0.2 },
+  smeltery: { foes: 1, boss: 0.3 },
+  flue: { foes: 1, boss: 0.3 },
 };
 
 export const KILN_V2 = {
