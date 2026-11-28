@@ -429,6 +429,9 @@ export interface Enemy {
   lungeW: number;
   lungeD: number;
   lungeA: number;
+  /** FOE_SWING: wind-up left on its swing (0 = not swinging), and the way the swing points. */
+  swingT: number;
+  swingA: number;
 }
 
 export interface Orb {
@@ -1624,7 +1627,7 @@ export class World {
       alive: false, kind: 'ashling' as EnemyKind, def: ENEMIES.ashling,
       x: 0, y: 0, px: 0, py: 0, hp: 0, maxHp: 0, touchCd: 0, orbitCd: 0,
       burnDps: 0, burnT: 0, woundT: 0, flash: 0, abilityT: 0, spawnedAt: 0,
-      castId: '', castName: '', castT: 0, castDur: 0, interruptible: false, stunT: 0, aux: 0, aux2: 0, ward: 0, warded: false, named: -1, affix: 0, lungeT: 0, lungeW: 0, lungeD: 0, lungeA: 0,
+      castId: '', castName: '', castT: 0, castDur: 0, interruptible: false, stunT: 0, aux: 0, aux2: 0, ward: 0, warded: false, named: -1, affix: 0, lungeT: 0, lungeW: 0, lungeD: 0, lungeA: 0, swingT: 0, swingA: 0,
     }));
     this.orbs = pool(CAP.orbs, () => ({ alive: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, life: 0, target: -1, dmg: 0, owner: 0, pierce: 0, lastHit: -1 }));
     this.gems = pool(CAP.gems, () => ({ alive: false, x: 0, y: 0, px: 0, py: 0, value: 0, pulled: false }));
@@ -4067,6 +4070,7 @@ export class World {
     e.y = e.py = y;
     e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
+    e.swingT = 0;
     e.orbitCd = 0;
     e.brittleUntil = 0;
     e.slowUntil = 0;
@@ -6550,6 +6554,7 @@ export class World {
       if (e.stunT > 0) {
         e.stunT -= dt;
         if (e.lungeW > 0 || e.lungeD > 0) this.stopLunge(i); // a stun breaks a lunge: the lane goes with it
+        e.swingT = 0; // and a swing
         continue;
       }
 
@@ -6698,6 +6703,7 @@ export class World {
       // Design, 25 Nov (H3a): on a Halls map a Sluice Crawler keeps the arena's speed. At 1.25x it walked its friends into
       // its own Bloom before the burst (inside a Bloom 52% of the time vs 34% in the arena).
       const ms = e.kind === 'sluiceCrawler' ? 1 : this.moveScale;
+      if (e.swingT > 0) { mx *= FOE_SWING.windMove; my *= FOE_SWING.windMove; } // it plants its feet to swing
       e.x += mx * dt * ms;
       e.y += my * dt * ms;
       this.clampArena(e, e.def.radius);
@@ -6708,17 +6714,10 @@ export class World {
 
       if (e.def.rank !== 'normal' && e.lungeW <= 0 && e.lungeD <= 0) this.runAbilities(i, dt); // no Snap mid-lunge
 
-      // CP3 remake: the remade Kiln Mother (kmStage > 0) never hurts by touch; every blow of hers is a red mark first.
-      // CP4 (melee answers): nor do Maelra, the Glass Heir, the Banked Queen, Aunt Ebb, the Iron Uncle, Cousin Fork (both her flames), Cousin Stamp, Grandmother Slag and Uncle Glut. Their
-      // touch only ever landed on whoever stood in reach, whose job is to stand there. The Iron Uncle's Slag Grip on his target stays: the tank's
-      // blow, the healer's to clear; so does Cousin Fork's Bellow Slam. Uncle Glut's touch became Chomp, a warned blow on his target.
-      if (d < e.def.radius + PLAYER_RADIUS && e.touchCd <= 0 && !((this.kmStage > 0 || this.kmOpen > 0) && e.kind === 'kilnMother') && !NO_TOUCH.has(e.kind)) {
-        e.touchCd = 0.6;
-        const mult = (e.def.rank === 'boss' && this.bossEnraged ? 2.5 : 1);
-        this.hurtPlayer(e.def.damage * mult * this.tierDamage, i);
-        // A Snuffer's touch drinks the hero's light.
-        if (e.kind === 'snuffer' && this.player.coal !== undefined) this.player.coal = Math.max(0, this.player.coal - COLD.snufferDim);
-      }
+      // Steve, 28 Nov: "Something needs to cast or attack you to hurt you." No foe hurts by touch. Bosses in NO_TOUCH
+      // only hurt with their own warned moves (CP4 melee answers; Uncle Glut's blow on his tank is his Chomp); every
+      // other foe, the Colossus and the Furnace Regent included, swings (runSwing).
+      if (!NO_TOUCH.has(e.kind)) this.runSwing(i, p, dt);
     }
     this.use(0);
   }
@@ -6771,10 +6770,37 @@ export class World {
         b.hp = Math.min(b.maxHp, b.hp + b.maxHp * ACOLYTE.heal * dt * this.healTakenMult(b));
       }
     }
-    const p = this.player;
-    if (dist2(p.x, p.y, e.x, e.y) < (e.def.radius + PLAYER_RADIUS) ** 2 && e.touchCd <= 0) {
-      e.touchCd = 0.6;
-      this.hurtPlayer(e.def.damage * this.tierDamage, i);
+    // Steve, 28 Nov: no touch damage. A Wall Crack, a Censer, a Craw and the Kiln Bellows only stand there.
+  }
+
+  /**
+   * FOE_SWING (Steve, 28 Nov: no touch damage; "something needs to cast or attack you to hurt you"). A foe with its hero
+   * in reach plants its feet and winds up for `wind` s (drawn: it rears back and a small red arc shows in front of it),
+   * then swings: the hero still in the arc and in reach takes `hit` times the foe's damage. It swings again `every` s
+   * after that. Step back or roll out of the arc and it misses. A Snuffer's swing also drinks the hero's light.
+   */
+  private runSwing(i: number, p: Player, dt: number): void {
+    const e = this.enemies[i];
+    const reach = e.def.radius + PLAYER_RADIUS + FOE_SWING.reach;
+    const dx = p.x - e.x, dy = p.y - e.y;
+    if (e.swingT > 0) {
+      e.swingT -= dt;
+      if (e.swingT > 0) return;
+      e.swingT = 0;
+      e.touchCd = FOE_SWING.every; // the client's attack pose starts on this
+      if (p.hp <= 0 || dx * dx + dy * dy > reach * reach || Math.abs(angleDiff(Math.atan2(dy, dx), e.swingA)) > FOE_SWING.arc / 2) return;
+      const boss = e.def.rank === 'boss';
+      const mult = boss && this.bossEnraged ? 2.5 : 1;
+      this.hurtPlayer(e.def.damage * (boss ? FOE_SWING.bossHit : FOE_SWING.hit) * mult * this.tierDamage, i);
+      if (e.kind === 'snuffer' && p.coal !== undefined) p.coal = Math.max(0, p.coal - COLD.snufferDim);
+      return;
+    }
+    if (e.touchCd > 0 || e.castId || e.lungeW > 0 || e.lungeD > 0 || e.def.damage <= 0) return;
+    if (e.kind === 'ashbuck' && e.aux2 > 0) return; // mid-charge it runs its lane
+    const start = reach + FOE_SWING.start;
+    if (p.hp > 0 && dx * dx + dy * dy < start * start) {
+      e.swingT = e.def.rank === 'boss' ? FOE_SWING.bossWind : FOE_SWING.wind;
+      e.swingA = Math.atan2(dy, dx);
     }
   }
 
@@ -10991,7 +11017,24 @@ export function firstClearRarity(tier: number): Rarity {
 export const RAID_LOOT = { epic: 1, extra: 1 };
 
 /** CP4 (melee answers, docs/design/melee-answers.md): bosses that never hurt by touch; every blow of theirs is warned first. */
-export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'grandmotherSlag', 'vorhulm']);
+export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'grandmotherSlag', 'vorhulm',
+  // Steve, 28 Nov (no touch damage anywhere): the Kiln Mother in every stage and the world boss's shadow. Each already
+  // hurts with warned moves of its own. (The Colossus and the Furnace Regent swing at their tank instead: FOE_SWING.)
+  'kilnMother', 'worldShadow']);
+/**
+ * Steve, 28 Nov ("Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt
+ * you"): every foe outside NO_TOUCH swings instead (World.runSwing). It starts a swing with its hero within
+ * `start` px past reach (its radius + the hero's + `reach`), winds up `wind` s moving at `windMove` speed, and the swing
+ * hits an `arc` rad wedge for `hit` x its damage; the next swing waits `every` s. A swing cycle is wind + every = 0.6 s
+ * and `hit` = 1, so a hero who stands and takes it loses what the old 0.6 s touch took; one who steps out does not.
+ * (First tried 0.4 + 0.5 s at 1.5x: fewer, bigger hits filled the Bulwark's Resolve less often and its Wrackline 13
+ * boss fight ran 74 -> 93 s, over the 90 s budget; at 0.6 s it is 83 s.)
+ * A raid boss that swings (the Colossus, the Furnace Regent) winds up `bossWind` s, the 0.8 s every boss cone shows
+ * (melee-answers.md), and hits for `bossHit` (cycle 1.3 s). Its swing is the tank's blow: it feeds the Bulwark's
+ * Resolve as their touch did (without it a Regent fight ran 294 -> 428 s and wiped, seed 6). Melee behind or beside
+ * it is out of the wedge.
+ */
+export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
 
 /** The Glarewell's tuning, kept together so balance changes are data changes. */
 export const GLARE = {
@@ -11225,7 +11268,9 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 1.7, 2: 1.6, 3: 1.3 };
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
   glarewell: { foes: 0.6, boss: 0.85 },
   coldmarrow: { foes: 0.75, boss: 1 },
-  wrackline: { foes: 0.65, boss: 1 },
+  // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
+  // to 46-49 s with the swing; at 0.55 the median is 41 s.
+  wrackline: { foes: 0.55, boss: 1 },
   crucible: { foes: 1, boss: 0.2 },
   hoard: { foes: 1, boss: 0.2 },
   smeltery: { foes: 1, boss: 0.3 },

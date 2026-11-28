@@ -277,7 +277,7 @@ most losses are Last Ember at 420 s (a pacing item, not a melee answer); (2) in 
 burns 6% every 3 s unless it steps onto the near island; whether the near island is inside every melee kit's reach was
 not checked.
 
-## Uncle Glut (the Strongroom, raid 2): this PR
+## Uncle Glut (the Strongroom, raid 2): done (PR #924)
 
 A four-hero raid. The tank holds him; from 60% health he swallows the non-tank who has hurt him most and the party
 breaks the Craw at his side; from 25% he spills embers (or, by version, Inhales or banks coals) and eats what is left.
@@ -318,6 +318,31 @@ Open, not done here: (1) as at the Crucible, most losses are Last Meal at 420 s 
 unlock tier (a pacing item); (2) Chomp has only the generic cast bar and a `slam` ring on landing: a jaw or bite mark over
 the tank (2D and 3D) and its own sound are for visuals and sound (sound reuses Cousin Stamp's `stamp` for now).
 
+## No touch damage anywhere (Steve, 28 Nov 2026): this PR
+
+Steve: "Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt you." So
+no foe hurts by touch any more. Uncle Glut's touch became his Chomp (#924, above).
+
+| Who | Before | Now |
+|---|---|---|
+| Every trash, elite and rare foe that walks (Sherds, Hounds, Urn Wardens, Crocks, Shades, Rimehounds, Snuffers, Barge Haulers, Slaglings...) | touch, damage every 0.6 s while touching | **a swing** (FOE_SWING, sim/world.ts): with its hero in reach it plants its feet and winds up 0.3 s (it rears back and a small red wedge shows in front of it, 110 deg, reach = its radius + the hero's + 14 px), then swings for its damage; next swing 0.3 s later. Step back or roll out of the wedge and it misses. Same damage a second as the touch for a hero who stands and takes it. A Snuffer's swing drinks light as its touch did. A stun cancels a wind-up. |
+| Wall Crack, Censer, Craw, Kiln Bellows (they don't move) | touch (only the Censer had damage, 8) | nothing: they only stand there (the Censer heals its boss, that is its job) |
+| The Kiln Mother (any stage), the Shadow of the World Boss | touch outside the remade stages / touch | **NO_TOUCH**: only their warned moves |
+| The Colossus, the Furnace Regent | touch on whoever stood in reach | **a boss swing at their target** (the tank): 0.8 s wind-up (the boss cone minimum), 2.2x damage, 1.3 s cycle; melee beside or behind is out of the wedge. NO_TOUCH alone cost the Bulwark tank its Resolve (it fills from hits taken) and slowed the fight: Flue 8 seed 6 boss fight 294 -> 428 s and a wipe. |
+
+Measured: tools/matrix.ts fast (5 classes x 6 launch places, seeds 1-6, average skill), main vs this PR: every cell's
+wins the same within one seed (Glarewell Emberwright 4 -> 5, Coldmarrow Slagbinder 6 -> 5), medians within a few
+seconds, CHECK=1 gate run. Raids (scratch party run: Bulwark + Lumen + Emberwright + Cutwick, hero-t6, tier 8,
+average skill): Smeltery 6/6 -> 6/6 (seeds 1-6), Flue 12/12 -> 11/12 (seeds 1-12; seed 6 lost, the rest won with boss
+fights within -22 to +42 s, mean 210 vs 211 s). Tests 1173/1173.
+
+Retune (fight-budget gate): the first swing (0.4 s wind-up, 0.5 s rest, 1.5x) made the Bulwark's Wrackline 13 boss fight 74 -> 93 s (its Resolve fills from hits, and fewer bigger hits filled it less often) and Lumen's Wrackline named fights 45 -> 48 s. Now the swing is 0.3 + 0.3 s at 1x (the touch's own rhythm) and Wrackline foes have 0.55 of their health (PLACE_HP, was 0.65). Fast matrix CHECK=1: pass; Wrackline 13 Bulwark boss 83 s, Lumen named 41 s; every cell 5/6 or 6/6.
+
+Open: (1) on a phone the trash wedge is small and partly under the hero's figure (screenshot in
+classes/no-touch/swing-phone-zoom.png); the foe's rear-back and lunge carry most of the read. A visuals pass could add
+a weapon swipe. (2) Grandmother Slag (raid 1, #922) has no blow on her tank at all now; the same tank swing as the
+Colossus would give the Bulwark its Resolve back there.
+
 ## Still to audit (one PR each)
 
-- The other two raid bosses (the Colossus, the Furnace Regent)
+- The Colossus and the Furnace Regent: their other moves (owned telegraphs under finishCast, the same bug class)

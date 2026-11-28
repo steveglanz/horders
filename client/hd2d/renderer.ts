@@ -207,6 +207,14 @@ function coneTel(kind: TelKind, half: number) {
   k.strokeStyle = T.line; k.lineWidth = 9; k.lineJoin = 'round'; wedge(248); k.stroke();
   return c;
 }
+/** A foe's swing (FOE_SWING): a small wedge with a thick bright edge, so it reads at trash size (the telegraph cone's thin edge vanished there). */
+function swingCone(half: number) {
+  const c = mk(256, 256), k = c.getContext('2d')!;
+  const wedge = (r: number) => { k.beginPath(); k.moveTo(128, 128); k.arc(128, 128, r, -half, half); k.closePath(); };
+  wedge(124); k.fillStyle = 'rgba(255,59,107,.38)'; k.fill();
+  k.beginPath(); k.arc(128, 128, 112, -half, half); k.strokeStyle = 'rgba(255,90,120,1)'; k.lineWidth = 22; k.lineCap = 'round'; k.stroke();
+  return c;
+}
 /** The fill that grows inside a telegraph as it nears landing. */
 function fillDisc(kind: TelKind) {
   const c = mk(128, 128), k = c.getContext('2d')!;
@@ -1441,6 +1449,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const telTex = { hit: canvasTex(circleTel('hit')), soak: canvasTex(circleTel('soak')) };
   const fillTex = { hit: canvasTex(fillDisc('hit')), soak: canvasTex(fillDisc('soak')) };
   const coneTex = new Map<string, THREE.CanvasTexture>();
+  let swingTex: THREE.Texture | undefined;
   const coneOf = (kind: TelKind, half: number) => { const id = `${kind}${half.toFixed(2)}`; let t = coneTex.get(id); if (!t) { t = canvasTex(coneTel(kind, half)); coneTex.set(id, t); } return t; };
   const telMat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: new THREE.Color(1.25, 1.25, 1.25), polygonOffset: true, polygonOffsetFactor: -2 });
   const plane = new THREE.PlaneGeometry(1, 1);
@@ -1766,6 +1775,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       fa.touch = e.touchCd; fa.abil = e.abilityT;
       const sinceAtk = w.time - fa.at;
       const ak = sinceAtk >= 0 && sinceAtk < FOE_ATK ? Math.sin((sinceAtk / FOE_ATK) * Math.PI) : 0;
+      // Steve, 28 Nov (no touch damage): a foe winding up a swing (FOE_SWING) rears back away from its hero, then lunges.
+      const wu = e.swingT > 0 ? Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind)) : 0;
+      if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
       const rear = e.castId ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
       if (e.kind === 'regent') {
@@ -1789,8 +1801,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         if (hfx && hfx.flash > 0) { const fm = foeFlashMat(key, fr, hfx.flash); if (fm) f.mesh.material = fm; }
       }
       const flip = !e.def.stationary && x > cx ? -1 : 1;
-      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak), ht * rise * (1 - hit - 0.05 * ak + rear), 1);
-      const reach = Math.min(0.35, (e.def.radius * S) * 0.6) * ak;
+      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu), 1);
+      const reach = Math.min(0.35, (e.def.radius * S) * 0.6) * (ak - 0.5 * wu);
       f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
       // Where this foe's head is drawn, for its health and cast bar on the overlay (view.foeHead).
       (foeHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
@@ -2023,6 +2035,24 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         s.fill.visible = true; s.fill.position.set(g.x * S, FLOOR + 0.024 + ti * 0.0004, g.y * S); s.fill.scale.setScalar(Math.max(0.001, r * prog));
       }
       mat.opacity = 0.82 + 0.18 * Math.sin(t * 6 + ti);
+    }
+    // Foe swings (FOE_SWING): a small red arc in front of a foe winding up, brightening until it lands.
+    let swings = 0;
+    for (const e of w.enemies) {
+      if (!e.alive || e.swingT <= 0 || swings >= 24) continue;
+      const x = L(e.px, e.x) * S, z = L(e.py, e.y) * S;
+      if (Math.abs(x - cx) > 9 || z - cz > 6 || cz - z > 12) continue;
+      swings++;
+      const s = tel(ti++);
+      const mat = s.m.material as THREE.MeshBasicMaterial;
+      const map = (swingTex ??= canvasTex(swingCone(SIM.swingArc / 2)));
+      if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
+      const r = (e.def.radius + 12 + SIM.swingReach) * S;
+      s.m.visible = true; s.m.position.set(x, FLOOR + 0.02 + ti * 0.0004, z);
+      s.m.scale.set(r * 2 * (128 / 124), r * 2 * (128 / 124), 1);
+      s.m.rotation.z = -e.swingA;
+      s.fill.visible = false;
+      mat.opacity = 0.6 + 0.4 * Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind));
     }
     for (let i = ti; i < tels.length; i++) { tels[i].m.visible = false; tels[i].fill.visible = false; }
 
