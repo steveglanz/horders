@@ -278,3 +278,45 @@ describe('melee answers: Cousin Stamp (the Pressworks)', () => {
     }
   });
 });
+
+describe('melee answers: Grandmother Slag (the Crucible)', () => {
+  type G = Q & { ladleT: number; pourT: number; addsT: number; heatT: number; bossPhase: number; bossVariant: string; slagClock(dt: number): void; finishCast(i: number): void };
+  const party = [{ cls: 'duskblade' as const, name: 'a' }, { cls: 'lumen' as const, name: 'b' }, { cls: 'emberwright' as const, name: 'c' }];
+  function slag(): { w: World; q: G; b: number } {
+    const w = new World({ seed: 3, dungeon: 'crucible', tier: 8, omens: [], cls: 'duskblade', party });
+    const q = w as unknown as G;
+    for (const e of w.enemies) e.alive = false;
+    const b = q.spawn('grandmotherSlag', 0, 0);
+    q.bossIndex = b; q.bossSpawned = true; q.bossVariant = 'pour';
+    for (let k = 0; k < w.heroes.length; k++) { const p = w.heroData(k).player; p.x = k === 0 ? 60 : 0; p.y = k === 0 ? 0 : 300 + k * 60; }
+    return { w, q, b };
+  }
+
+  it('never hurts by touch: a melee hero standing against her takes nothing between her casts', () => {
+    const { w, q, b } = slag();
+    const e = w.enemies[b];
+    const p = w.heroData(0).player;
+    const hp = p.hp;
+    for (let n = 0; n < 30 * 3; n++) {
+      e.touchCd = 0; e.x = 0; e.y = 0; e.castId = ''; q.ladleT = 99; q.pourT = 99; q.addsT = 99; q.heatT = 99;
+      p.x = 60; p.y = 0;
+      for (const t of w.telegraphs) t.alive = false;
+      for (const o of w.enemies) if (o.alive && o.kind !== 'grandmotherSlag') o.alive = false;
+      w.step([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
+    }
+    expect(p.hp).toBeGreaterThanOrEqual(hp);
+  });
+
+  it("the Pour's lanes are hers when they land, as its cast ends (parryable, named on a loss)", () => {
+    const { w, q, b } = slag();
+    const e = w.enemies[b];
+    e.hp = e.maxHp * 0.5; q.bossPhase = 2; q.ladleT = 99; q.pourT = 0;
+    q.slagClock(0.01);
+    expect(e.castId).toBe('pour');
+    const lanes = w.telegraphs.filter((t) => t.alive && t.shape === 'cone');
+    expect(lanes.length).toBeGreaterThan(0);
+    for (const t of lanes) expect(t.owner).toBe(b);
+    q.finishCast(b);
+    for (const t of lanes) expect(t.alive && t.owner).toBe(b);
+  });
+});
