@@ -357,7 +357,9 @@ export class Hub {
           return `<div class="stance" role="group" aria-label="${own.key} ability">${[false, true].map((alt) => {
             const d = alt ? opt.def : own;
             const sel = on === alt;
-            return `<button data-alt="${opt.id}" data-on="${alt ? 1 : 0}" class="${sel ? 'on' : ''}" aria-pressed="${sel}" title="${d.name}: ${d.text}">${d.name}</button>`;
+            // Recommended: the option beat its default in the bot measure (AltOption.recommended).
+            const rec = alt && opt.recommended;
+            return `<button data-alt="${opt.id}" data-on="${alt ? 1 : 0}" class="${sel ? 'on' : ''}${rec ? ' rec' : ''}" aria-pressed="${sel}" title="${d.name}${rec ? ' (recommended)' : ''}: ${d.text}">${d.name}${rec ? '<span class="rectag">Recommended</span>' : ''}</button>`;
           }).join('')}</div>`;
         }).join('');
         // Before its level a plain note, not a button: "Muster · Lv 8" on a disabled button read as a mystery label (Steve, 25 Nov).
