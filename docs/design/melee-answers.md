@@ -243,6 +243,7 @@ round her. Phases at 66% and 33% health; her version this run (the Pour, the Bri
 | Attack | Warning | Melee answer | Status |
 |---|---|---|---|
 | Touch (18 x tier, every 0.6 s, whoever is in reach) | none | none | **removed** (it landed on the tank, 28-40% max hp a run, and on melee at her edge, up to 16%) |
+| Swing at her target (the tank), 18 x 2.2 x tier, 1.3 s cycle (28 Nov, FOE_SWING) | 0.8 s wind-up: she rears back and a red wedge shows in front of her | melee beside or behind her is out of the wedge; the tank takes it on purpose | **added** (the Ladle Pour alone left the Bulwark too few hits for Resolve) |
 | Ladle Pour (every 9 s, 13 s from phase 2), on the hero picked at wind-up, through dodges and shields, with Ladle Burn stacks | 2 s cast | the tank's blow by design (the healer clears the burn; two tanks can trade after each pour) | unchanged |
 | Slaglings (phase 1, 5 every 18 s, 260 px out) | they walk in | adds: melee kills them | unchanged |
 | The Pour (phase 2): 3 narrow lanes (18 deg) from her feet, one at the tank | 1.6 s cast, the lanes land as it ends | step sideways out of a lane: at her edge a lane is under 20 px wide | the lanes **now stay hers** when the cast ends (they went unowned as it ended: no parry, "red marks on the floor" on a loss) |
@@ -340,8 +341,20 @@ Retune (fight-budget gate): the first swing (0.4 s wind-up, 0.5 s rest, 1.5x) ma
 
 Open: (1) on a phone the trash wedge is small and partly under the hero's figure (screenshot in
 classes/no-touch/swing-phone-zoom.png); the foe's rear-back and lunge carry most of the read. A visuals pass could add
-a weapon swipe. (2) Grandmother Slag (raid 1, #922) has no blow on her tank at all now; the same tank swing as the
-Colossus would give the Bulwark its Resolve back there.
+a weapon swipe. (2) Grandmother Slag (raid 1, #922) had no steady blow on her tank (only the Ladle Pour every 9-13 s):
+done in the next section.
+
+## Grandmother Slag's tank swing (28 Nov 2026): this PR
+
+She leaves NO_TOUCH and swings at her target like the Colossus and the Furnace Regent (FOE_SWING boss swing: 0.8 s
+wind-up with the red wedge, 2.2x her damage, 1.3 s cycle). Per second that is what her old touch did to a tank who stood
+and took it, but it lands only on her target and only in the wedge, so melee beside or behind her takes nothing.
+
+Measured (scratch tools/pt/raidcheck.ts: Bulwark + Lumen + Emberwright + Cutwick, hero-t6, the Crucible 8, average skill,
+seeds 1-12, #925 vs this PR): wins 11/12 -> 10/12. The one flip is seed 5, whose boss fight ran into Last Ember (the
+420 s hard enrage) both times: it won at 422 s before and lost at 425 s now. Seeds 7-12 all won both ways and the run
+was 2-9 s shorter in 5 of 6. The tank takes about 200-400 more from her a run (1150-1550 -> 1350-1850) and nobody else
+changes. Tests 1176/1176. Her fight is still long (~310-425 s against the 60-90 s budget): a pacing item, not this one.
 
 ## Still to audit (one PR each)
 
