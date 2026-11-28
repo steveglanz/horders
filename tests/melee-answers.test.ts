@@ -320,3 +320,61 @@ describe('melee answers: Grandmother Slag (the Crucible)', () => {
     for (const t of lanes) expect(t.alive && t.owner).toBe(b);
   });
 });
+
+describe('melee answers: Uncle Glut (the Strongroom)', () => {
+  type G = Q & { gorgeT: number; swallowT: number; spillT: number; chompT: number; coalFed: number; bossPhase: number; coalClock(dt: number): void; finishCast(i: number): void };
+  const party = [{ cls: 'duskblade' as const, name: 'a' }, { cls: 'lumen' as const, name: 'b' }, { cls: 'emberwright' as const, name: 'c' }];
+  function glut(): { w: World; q: G; b: number } {
+    const w = new World({ seed: 3, dungeon: 'hoard', tier: 9, omens: [], cls: 'bulwark', party });
+    const q = w as unknown as G;
+    for (const e of w.enemies) e.alive = false;
+    const b = q.spawn('vorhulm', 0, 0);
+    q.bossIndex = b; q.bossSpawned = true;
+    for (let k = 0; k < w.heroes.length; k++) { const p = w.heroData(k).player; p.x = k === 0 ? 70 : 0; p.y = k === 0 ? 0 : 300 + k * 60; }
+    return { w, q, b };
+  }
+
+  it('never hurts by touch: the tank standing against him takes nothing between his casts', () => {
+    const { w, q, b } = glut();
+    const e = w.enemies[b];
+    const p = w.heroData(0).player;
+    const hp = p.hp;
+    for (let n = 0; n < 30 * 3; n++) {
+      e.touchCd = 0; e.x = 0; e.y = 0; e.castId = ''; q.gorgeT = 99; q.swallowT = 99; q.spillT = 99; q.chompT = 99;
+      p.x = 70; p.y = 0;
+      for (const t of w.telegraphs) t.alive = false;
+      for (const o of w.enemies) if (o.alive && o.kind !== 'vorhulm') o.alive = false;
+      w.step([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
+    }
+    expect(p.hp).toBeGreaterThanOrEqual(hp);
+  });
+
+  it('Chomp is his warned blow on his target, harder for every ember he has eaten', () => {
+    const hit = (fed: number): number => {
+      const { w, q, b } = glut();
+      const e = w.enemies[b];
+      q.gorgeT = 99; q.swallowT = 99; q.chompT = 0; q.coalFed = fed;
+      q.coalClock(0.01);
+      expect(e.castId).toBe('coalChomp');
+      expect(e.castDur).toBeGreaterThanOrEqual(0.8);
+      const p = w.heroData(w.chompTargetHero).player;
+      const hp = p.hp;
+      q.finishCast(b);
+      return hp - p.hp;
+    };
+    const plain = hit(0);
+    expect(plain).toBeGreaterThan(0);
+    expect(hit(4)).toBeGreaterThan(plain);
+  });
+
+  it('his Gorge clock keeps running through a Chomp', () => {
+    const { w, q, b } = glut();
+    const e = w.enemies[b];
+    q.gorgeT = 5; q.swallowT = 99; q.chompT = 0;
+    q.coalClock(0.01);
+    expect(e.castId).toBe('coalChomp');
+    const g = q.gorgeT;
+    q.coalClock(0.5);
+    expect(q.gorgeT).toBeCloseTo(g - 0.5, 5);
+  });
+});
