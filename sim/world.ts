@@ -217,8 +217,8 @@ export const CAPSTONES_2 = {
   grudgeEvery: 4, grudgeRadius: 150, grudgeDamage: 30, grudgeShare: 2, grudgeStun: 0.5,
   /** Shield Wake: the shockwave where Charge lands (radius, damage, stun seconds). */
   wakeRadius: 120, wakeDamage: 80, wakeStun: 1,
-  /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard. */
-  wakeBig: 2,
+  /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard (3 since CP4: at 2 its Wrackline 13 boss fights ran 99 s against Warpath 72). */
+  wakeBig: 3,
   /** Thornwall: the share of each hit always turned back, and Shield Sweep's damage multiplier while Anvil Skin is up. */
   thornReflect: 0.15, thornSkin: 3,
   /** Noonfire: Sunmote damage multiplier against elites, rares and bosses. */
@@ -1318,6 +1318,11 @@ export class World {
   get ladlePourTarget(): number {
     return this.ladleTarget;
   }
+
+  /** Uncle Glut's Chomp: the hero it lands on (picked at its wind-up). */
+  get chompTargetHero(): number {
+    return this.chompTarget;
+  }
   private choirT = 0;
   private choirN = 0;
   /** Phase 12 W2: Ondrel's Ironload. The marked hero (-1: none), and how long until it lands. */
@@ -1340,6 +1345,9 @@ export class World {
   private downT = 0;
   /** Raid 2 (the Hoard): Old Vorhulm's clocks, the swallowed hero, the Craw and the spilled embers. */
   private gorgeT = 0;
+  /** CP4: Uncle Glut's Chomp (COAL.chomp): seconds to the next, and the hero picked at its wind-up. */
+  private chompT = 0;
+  private chompTarget = 0;
   private sweepT = 0;
   private wheelT = 0;
   private meltT = 0;
@@ -2769,6 +2777,7 @@ export class World {
           this.bossPhase = 1;
           this.raidStart = this.time;
           this.gorgeT = COAL.firstGorge;
+          this.chompT = COAL.firstChomp;
           this.swallowT = COAL.firstSwallow;
           this.spillT = COAL.firstSpill;
           this.swallowed = -1;
@@ -6706,15 +6715,9 @@ export class World {
       if (e.def.rank !== 'normal' && e.lungeW <= 0 && e.lungeD <= 0) this.runAbilities(i, dt); // no Snap mid-lunge
 
       // Steve, 28 Nov: "Something needs to cast or attack you to hurt you." No foe hurts by touch. Bosses in NO_TOUCH
-      // only hurt with their own warned moves (CP4 melee answers); every other foe, the Colossus and the Furnace Regent
-      // included, swings (runSwing). Uncle Glut keeps his touch until his own melee-answers pass.
-      if (e.kind === 'vorhulm') {
-        if (d < e.def.radius + PLAYER_RADIUS && e.touchCd <= 0) {
-          e.touchCd = 0.6;
-          const mult = (this.bossEnraged ? 2.5 : 1) * (1 + COAL.emberDamage * this.coalFed);
-          this.hurtPlayer(e.def.damage * mult * this.tierDamage, i);
-        }
-      } else if (!NO_TOUCH.has(e.kind)) this.runSwing(i, p, dt);
+      // only hurt with their own warned moves (CP4 melee answers; Uncle Glut's blow on his tank is his Chomp); every
+      // other foe, the Colossus and the Furnace Regent included, swings (runSwing).
+      if (!NO_TOUCH.has(e.kind)) this.runSwing(i, p, dt);
     }
     this.use(0);
   }
@@ -7063,6 +7066,17 @@ export class World {
         p.sunderT = SLAG.searTime;
         this.events.push({ type: 'slagGrip', x: p.x, y: p.y, stacks: p.slag });
         this.events.push({ type: 'slam', x: p.x, y: p.y, r: 70 });
+      }
+      this.use(at);
+    } else if (id === 'coalChomp') {
+      // Uncle Glut's Chomp: lands on the hero picked at wind-up, wherever they are (a shield blocks it as it blocked
+      // his touch). Every ember he has eaten makes it harder, as it made his touch.
+      const at = this.acting;
+      this.use(this.chompTarget);
+      const p = this.player;
+      if (p.hp > 0 && !((p.swallowT ?? 0) > 0)) {
+        this.hurtPlayer(COAL.chomp * (1 + COAL.emberDamage * this.coalFed) * this.tierDamage, i);
+        this.events.push({ type: 'slam', x: p.x, y: p.y, r: 50 });
       }
       this.use(at);
     } else if (id === 'coalGorge') {
@@ -9946,6 +9960,8 @@ export class World {
     }
     if (phase >= 2 && this.swallowed < 0) this.swallowT -= dt;
     this.use(at);
+    // His Gorge clock keeps running through a Chomp, so the Chomps don't push his Gorges back.
+    if (e.castId === 'coalChomp') this.gorgeT -= dt;
     if (e.castId || e.stunT > 0) return;
     if (!this.lastEmberCast && this.time - e.spawnedAt >= COAL.hardEnrage) {
       this.lastEmberCast = true;
@@ -9963,6 +9979,11 @@ export class World {
     } else if (this.gorgeT <= 0) {
       this.gorgeT = COAL.gorgeEvery;
       this.startCast(i, 'coalGorge', 'Gorge', COAL.gorgeCast, true);
+    } else if ((this.chompT -= dt) <= 0 && this.inhaleStage === 0) {
+      // CP4 (melee answers): his blow on the tank, warned by a cast, in place of his touch.
+      this.chompT = COAL.chompEvery;
+      this.chompTarget = this.targetOf(i, 0);
+      this.startCast(i, 'coalChomp', 'Chomp', COAL.chompCast, false);
     }
   }
 
@@ -10996,7 +11017,7 @@ export function firstClearRarity(tier: number): Rarity {
 export const RAID_LOOT = { epic: 1, extra: 1 };
 
 /** CP4 (melee answers, docs/design/melee-answers.md): bosses that never hurt by touch; every blow of theirs is warned first. */
-export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'grandmotherSlag',
+export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'grandmotherSlag', 'vorhulm',
   // Steve, 28 Nov (no touch damage anywhere): the Kiln Mother in every stage and the world boss's shadow. Each already
   // hurts with warned moves of its own. (The Colossus and the Furnace Regent swing at their tank instead: FOE_SWING.)
   'kilnMother', 'worldShadow']);
@@ -11799,6 +11820,11 @@ export const COAL = {
   spillEvery: 10, firstSpill: 3, spillN: 6, spillMin: 140, spillMax: 320, emberLife: 7, emberPick: 34,
   /** Each ember he eats heals him this share and makes his blows this much harder for the rest of the fight. */
   emberHeal: 0.02, emberDamage: 0.05,
+  /**
+   * CP4 (melee answers): Chomp, his blow on the tank in place of his touch (18 every 0.6 s whoever stood in reach).
+   * A `chompCast` s cast, then `chompEvery` s before the next; it lands on the hero picked at wind-up.
+   */
+  chomp: 12, chompCast: 1, chompEvery: 2, firstChomp: 3,
   /** The hard enrage, the same as the Crucible's (Burnout reads SLAG's numbers for any raid). */
   hardEnrage: 420, lastMealCast: 5,
 };

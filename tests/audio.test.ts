@@ -1197,7 +1197,7 @@ describe('audio', () => {
 
   it('warns of Old Vorhulm\'s Inhale once, roars in the in-breath, and sighs the all-clear (Phase 15 Y3)', () => {
     type G = { coalClock(dt: number): void; spawn(kind: string, x: number, y: number): number; bossIndex: number;
-      gorgeT: number; swallowT: number; spillT: number };
+      gorgeT: number; swallowT: number; spillT: number; chompT: number };
     const w = new World({ seed: 5, dungeon: 'hoard', omens: [], cls: 'bulwark', worldBoss: 'Old Vorhulm',
       party: [{ cls: 'emberwright' }, { cls: 'emberwright' }, { cls: 'emberwright' }] });
     const q = w as unknown as G;
@@ -1210,7 +1210,7 @@ describe('audio', () => {
     const c = { cls: 'bulwark' as const, acting: 0, dungeon: 'hoard' };
     const heard: string[] = [];
     const tick = (dt: number) => {
-      w.events.length = 0; q.gorgeT = 999; q.swallowT = 999; q.coalClock(dt);
+      w.events.length = 0; q.gorgeT = 999; q.swallowT = 999; q.chompT = 999; q.coalClock(dt);
       for (const ev of w.events) if (ev.type === 'castStart' || ev.type === 'inhale') heard.push(`${ev.type === 'inhale' ? ev.stage : ev.type}:${cueFor(ev, c)?.id ?? '-'}`);
     };
     q.spillT = 0;

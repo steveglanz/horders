@@ -235,7 +235,7 @@ His Rivets, Die Cut and Punch Line damage is the same before and after (4-26% ma
 to Cousin Stamp instead of "red marks on the floor". Both tiers are saturated, so this PR changes readability and what
 the tank takes, not wins. The Pressworks are not in the bot matrix, so the merge gate does not cover this place.
 
-## Grandmother Slag (the Crucible, raid 1): this PR
+## Grandmother Slag (the Crucible, raid 1): done (PR #922)
 
 A four-hero raid. The tank holds her and takes the Ladle Pour, the healer clears its Ladle Burn, and the rest stand
 round her. Phases at 66% and 33% health; her version this run (the Pour, the Brimming or the Overflow) sets phase 2.
@@ -277,10 +277,51 @@ most losses are Last Ember at 420 s (a pacing item, not a melee answer); (2) in 
 burns 6% every 3 s unless it steps onto the near island; whether the near island is inside every melee kit's reach was
 not checked.
 
+## Uncle Glut (the Strongroom, raid 2): done (PR #924)
+
+A four-hero raid. The tank holds him; from 60% health he swallows the non-tank who has hurt him most and the party
+breaks the Craw at his side; from 25% he spills embers (or, by version, Inhales or banks coals) and eats what is left.
+
+| Attack | Warning | Melee answer | Status |
+|---|---|---|---|
+| Touch (18 x tier, every 0.6 s, whoever is in reach, harder for every ember he has eaten) | none | none | **removed** (it was his only blow on the tank: Bulwark 340-431% max hp a run; melee and others at his edge 3-19%) |
+| **Chomp** (new, in place of the touch): 12 x tier on the hero picked at wind-up (his target, the tank), every 3 s, blockable as the touch was, +5% for every ember he has eaten | 1 s cast, not stoppable, its castStart silent (it comes every 3 s; only its landing sounds, `stamp`) | the tank's blow by design (shield, the healer heals it); nobody else is ever its target while the tank stands | **new** |
+| Gorge (every 12 s): a 3 s heal of 8% | 3 s cast, interruptible | Kick (Bulwark, Cutwick, Emberwright) from his edge | unchanged; its clock keeps running through a Chomp so Chomps don't push Gorges back |
+| Swallow (phase 2 on): the top non-tank damage dealer goes inside for 8 s; the Craw appears 90 px from his middle | the Craw appears | melee is already beside it: break it | unchanged |
+| Ember Spill (phase 3): 6 embers 140-320 px out, he eats any left after 7 s | the embers show | ranged grab them, or a melee hero leaves him for a few seconds | unchanged |
+| Inhale (phase 3 version): pulls everyone at 30% of their speed for 3 s; anyone in his mouth (his edge + 40 px) is bitten for 8% every 0.5 s | 1.5 s (castStart sound) | step 40 px back during the warning and walk against the pull (it is weaker than walking), then come back; 0-4% a run on the probe | unchanged |
+| Banked Coals (phase 3 version): two gold soak circles 120 and 170 px out | 4 s fuse | anyone soaks; owner -4 on purpose (no blast, he eats a missed one) | unchanged |
+| Last Meal (hard enrage at 420 s) | 5 s cast | none: it is the timer | unchanged |
+
+He owns no telegraphs (the Banked Coals are -4), so finishCast has nothing of his to disown. Why a Chomp and not just
+no touch: the touch was the only thing he did to the tank, so taking it away would leave the raid's tank and healer with
+nothing to do in phase 1. Chomp keeps that job, warned, and only on his target: melee standing at his edge no longer pays
+for it. Its damage was tuned on 8 seeds (15 gave the tank 494% a run, 25 gave 707%, both against about 400% from the
+touch), then 12 was measured on 20.
+
+Measured (scratch copy of tools/matrix.ts's party run with boss damage by cause and hero, the Strongroom 9 (its unlock
+tier), tools/heroes/matrix hero-t6, average skill, Halls, client Omens, party = the class plus the standard fill (four
+heroes), seeds 1-20, main + #922 vs this PR):
+
+| Class (with fill) | Wins main / PR | Boss median s, main / PR | Tank's touch on main / Chomp in PR, % max hp a run | Others' touch on main (now 0) |
+|---|---|---|---|---|
+| Cutwick | 10 / 10 | 378 / 375 | 411 / 449 | Cutwick 19, Lumen 15, Emberwright 9 |
+| Bulwark | 9 / 11 | 340 / 328 | 411 / 441 | Cutwick 5, Lumen 3, Emberwright 1 |
+| Emberwright | 10 / 12 | 335 / 340 | 431 / 376 | Lumen 6, Cutwick 5, Emberwright 4 |
+| Lumen | 8 / 12 | 325 / 338 | 399 / 429 | Lumen 17, Cutwick 17, Emberwright 11 |
+| Slagbinder | 12 / 10 | 278 / 287 | 340 / 289 | Slagbinder 15, Emberwright 6, Lumen 4 |
+
+Wins move by two seeds or fewer either way (noise at 20 seeds; 49 -> 55 of all 100 runs). The Strongroom is not in
+the bot matrix, so the merge gate does not cover it.
+
+Open, not done here: (1) as at the Crucible, most losses are Last Meal at 420 s and his fight runs 280-380 s at his
+unlock tier (a pacing item); (2) Chomp has only the generic cast bar and a `slam` ring on landing: a jaw or bite mark over
+the tank (2D and 3D) and its own sound are for visuals and sound (sound reuses Cousin Stamp's `stamp` for now).
+
 ## No touch damage anywhere (Steve, 28 Nov 2026): this PR
 
 Steve: "Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt you." So
-no foe hurts by touch any more. Uncle Glut is left to his own melee-answers PR (his touch stays until then).
+no foe hurts by touch any more. Uncle Glut's touch became his Chomp (#924, above).
 
 | Who | Before | Now |
 |---|---|---|
@@ -302,5 +343,4 @@ Colossus would give the Bulwark its Resolve back there.
 
 ## Still to audit (one PR each)
 
-- Uncle Glut (touch still on, his own thread)
 - The Colossus and the Furnace Regent: their other moves (owned telegraphs under finishCast, the same bug class)

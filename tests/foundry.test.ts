@@ -53,7 +53,9 @@ describe('the Drowned Foundry', () => {
   });
 
   it('Maelra builds Temper, the bot boils it off at vents, and the water rises', () => {
-    const w = new World({ seed: 4, route: ['twins', 'glass', 'crawlers', 'tidepair', 'maelra'], omens: [], invulnerable: true });
+    // Seed 5 (was 4): with foes swinging instead of touching (28 Nov) seed 4's Maelra fell in 15 s, before her Temper
+    // reached the 2 the bot boils at. Seed 5 boils on main and with the swing.
+    const w = new World({ seed: 5, route: ['twins', 'glass', 'crawlers', 'tidepair', 'maelra'], omens: [], invulnerable: true });
     let maxTemper = 0;
     let boiled = false;
     play(w, (x) => {
