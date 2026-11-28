@@ -6870,7 +6870,8 @@ export class World {
     // The Iron Uncle keeps every mark of his (Hammer Sweep ends with its cone, and any cast ending used to disown the
     // stage-3 slag bursts and the Homeward Hammer's way back): none of his casts can be stopped, so only his death clears them.
     // Cousin Stamp too: his Stamp can't be stopped, and his Rivets, Die Cut and Punch Line land while it winds up.
-    if (id !== 'lensSweep' && e.kind !== 'ondrel' && e.kind !== 'oskel') for (const t of this.telegraphs) if (t.alive && t.owner === i) t.owner = -1;
+    // And Grandmother Slag: none of her casts can be stopped, and the Pour's lanes land as its cast ends.
+    if (id !== 'lensSweep' && e.kind !== 'ondrel' && e.kind !== 'oskel' && e.kind !== 'grandmotherSlag') for (const t of this.telegraphs) if (t.alive && t.owner === i) t.owner = -1;
     if (id === 'cataclysm') {
       const p = this.player;
       // The opening: un-Quenched, it lands as one light ring (FIRST_DELVE.boss.rippleDamage).
@@ -10963,7 +10964,7 @@ export function firstClearRarity(tier: number): Rarity {
 export const RAID_LOOT = { epic: 1, extra: 1 };
 
 /** CP4 (melee answers, docs/design/melee-answers.md): bosses that never hurt by touch; every blow of theirs is warned first. */
-export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel']);
+export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'grandmotherSlag']);
 
 /** The Glarewell's tuning, kept together so balance changes are data changes. */
 export const GLARE = {

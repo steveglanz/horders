@@ -199,7 +199,7 @@ Both tiers are saturated, so this PR changes what melee and the tank take (no un
 wins. The Ashvents are not in the bot matrix, so the merge gate does not cover this place. YSMERETV2.melee (the flames'
 touch multiplier) is gone with the touch.
 
-## Cousin Stamp (Oskel, the Pressworks, group): this PR
+## Cousin Stamp (Oskel, the Pressworks, group): done (PR #921)
 
 A party fight: the tank holds him and takes the Stamp, the party takes turns under the Downstroke, and from 55% health
 the press bed carries everyone toward the crush line on the rim.
@@ -235,6 +235,48 @@ His Rivets, Die Cut and Punch Line damage is the same before and after (4-26% ma
 to Cousin Stamp instead of "red marks on the floor". Both tiers are saturated, so this PR changes readability and what
 the tank takes, not wins. The Pressworks are not in the bot matrix, so the merge gate does not cover this place.
 
+## Grandmother Slag (the Crucible, raid 1): this PR
+
+A four-hero raid. The tank holds her and takes the Ladle Pour, the healer clears its Ladle Burn, and the rest stand
+round her. Phases at 66% and 33% health; her version this run (the Pour, the Brimming or the Overflow) sets phase 2.
+
+| Attack | Warning | Melee answer | Status |
+|---|---|---|---|
+| Touch (18 x tier, every 0.6 s, whoever is in reach) | none | none | **removed** (it landed on the tank, 28-40% max hp a run, and on melee at her edge, up to 16%) |
+| Ladle Pour (every 9 s, 13 s from phase 2), on the hero picked at wind-up, through dodges and shields, with Ladle Burn stacks | 2 s cast | the tank's blow by design (the healer clears the burn; two tanks can trade after each pour) | unchanged |
+| Slaglings (phase 1, 5 every 18 s, 260 px out) | they walk in | adds: melee kills them | unchanged |
+| The Pour (phase 2): 3 narrow lanes (18 deg) from her feet, one at the tank | 1.6 s cast, the lanes land as it ends | step sideways out of a lane: at her edge a lane is under 20 px wide | the lanes **now stay hers** when the cast ends (they went unowned as it ended: no parry, "red marks on the floor" on a loss) |
+| Rising slag (phase 2, every 3 s, 3% max hp to everyone) | none, steady | the healer's job, where you stand doesn't matter | unchanged |
+| The Overflow (phase 2 version): burns anyone more than 190 px from her | 2.5 s warning | stand close to her: melee's natural spot | unchanged |
+| The Brimming (phase 2 version): off a cooling island the slag burns 6% every 3 s; islands sit 170 and 260 px out | islands always shown | step onto the near island's inner edge (90 px from her centre) | unchanged; open question below |
+| Crucible Vents (phase 3): two gold soak circles 220 px out | 4 s fuse | anyone soaks; a melee hero leaves her for 4 s or the ranged soak | unchanged (owner -2 on purpose) |
+| Cinder Marks (phase 3): Scatter Embers with a 10% self-burn | 2.5 s cast | spread, as at Cousin Fork | unchanged (owned by her, named on a loss) |
+| Last Ember (hard enrage at 420 s) | 5 s cast | none: it is the timer | unchanged |
+
+Why every mark stays hers: none of her casts can be stopped (all are started not interruptible), as with the Iron Uncle
+and Cousin Stamp, so finishCast never disowns her marks. Only her death clears them. The remaining "red marks on the
+floor" in her fight are Omens (traced to runOmens), not hers.
+
+Measured (scratch copy of tools/matrix.ts's party run with boss damage by cause and hero, the Crucible 8,
+tools/heroes/matrix hero-t6 (there is no hero-t8), average skill, Halls, client Omens, party = the class plus the
+standard fill (four heroes), seeds 1-20, main + #921 vs this PR):
+
+| Class (with fill) | Wins main / PR | Boss median s, main / PR | Touch, % max hp a run on main (now 0) |
+|---|---|---|---|
+| Cutwick | 13 / 13 | 329 / 334 | Bulwark 38, Lumen 16, Emberwright 15, Cutwick 7 |
+| Bulwark | 13 / 14 | 320 / 321 | Bulwark 40, Cutwick 6, Lumen 5 |
+| Emberwright | 12 / 12 | 336 / 336 | Bulwark 35, Cutwick 5, Lumen 4 |
+| Lumen | 14 / 15 | 322 / 323 | Bulwark 38, Cutwick 5 |
+| Slagbinder | 18 / 17 | 288 / 277 | Bulwark 28, Lumen 10, Slagbinder 3 |
+
+Wins move by one seed either way (noise at 20 seeds). The unowned Pour lanes were 1-7% max hp a run per hero and are
+now put down to her. The Crucible is not in the bot matrix, so the merge gate does not cover it.
+
+Open, not done here: (1) her fight runs 280-340 s at tier 8 with this setup (the RAID_LOOT note in sim/world.ts gives raid boss fights as 140-340 s), and
+most losses are Last Ember at 420 s (a pacing item, not a melee answer); (2) in the Brimming a melee hero at her edge
+burns 6% every 3 s unless it steps onto the near island; whether the near island is inside every melee kit's reach was
+not checked.
+
 ## Still to audit (one PR each)
 
-- The four raid bosses (Grandmother Slag, Uncle Glut, the Colossus, the Furnace Regent)
+- The other three raid bosses (Uncle Glut, the Colossus, the Furnace Regent)
