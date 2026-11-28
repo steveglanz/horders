@@ -28,6 +28,7 @@ import { frames as artFrames, HERO, BOSS } from './art';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
+import { dangerAt } from './danger';
 import { SIM } from './simconsts';
 import { buildHalls3d, type HallsView } from './halls3d';
 import { buildKm3d, makeKmBellows } from './kilnmother3d';
@@ -1012,6 +1013,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroRings = heroFlat(new THREE.RingGeometry(0.4, 0.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dff8a').multiplyScalar(1.3), transparent: true, depthWrite: false }));
   const heroDiscs = heroFlat(new THREE.CircleGeometry(0.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dff8a'), transparent: true, opacity: 0.18, depthWrite: false }));
   const heroBlobs = heroFlat(circle.clone().rotateX(-Math.PI / 2), blobMat);
+  // Your hero's danger ring (dangerAt): red, closing in on the green ring as a hit that will land on you nears. One mesh,
+  // drawn only while you are in harm's way. It draws over the heroes (no depth test): in a raid's crowd of four the
+  // allies stood on it and hid it.
+  const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
+  const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
+  dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
@@ -2055,6 +2062,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       mat.opacity = 0.6 + 0.4 * Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind));
     }
     for (let i = ti; i < tels.length; i++) { tels[i].m.visible = false; tels[i].fill.visible = false; }
+    // Your hero's danger ring: on a phone your own hero is drawn over foes, so it hides a small foe's swing wedge beside
+    // it, and a raid boss's hits (RAID_BOSS) can take most of your health. The ring says "this lands on you" either way.
+    {
+      const me = w.heroData(0)?.player;
+      const d = me && me.hp > 0 && (me.swallowT ?? 0) <= 0 ? dangerAt(me, w.enemies, w.telegraphs) : 0;
+      dangerRing.visible = d > 0;
+      if (d > 0) {
+        dangerRing.position.set(cx, FLOOR + 0.034, cz);
+        dangerRing.scale.setScalar(1 + 0.45 * (1 - d));
+        dangerMat.opacity = 0.55 + 0.45 * d;
+      }
+    }
 
     // Tithe dishes (the Regent's gold soak circle, owner -5).
     let tdi = 0;
