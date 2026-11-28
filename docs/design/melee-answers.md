@@ -235,7 +235,7 @@ His Rivets, Die Cut and Punch Line damage is the same before and after (4-26% ma
 to Cousin Stamp instead of "red marks on the floor". Both tiers are saturated, so this PR changes readability and what
 the tank takes, not wins. The Pressworks are not in the bot matrix, so the merge gate does not cover this place.
 
-## Grandmother Slag (the Crucible, raid 1): PR #922
+## Grandmother Slag (the Crucible, raid 1): done (PR #922)
 
 A four-hero raid. The tank holds her and takes the Ladle Pour, the healer clears its Ladle Burn, and the rest stand
 round her. Phases at 66% and 33% health; her version this run (the Pour, the Brimming or the Overflow) sets phase 2.

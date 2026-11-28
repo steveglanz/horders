@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
-import { BOT_CHANGE, BOT_PRIORITY, botChoose } from '../sim/bot';
+import { BOT_CHANGE, BOT_CHANGE_WAIT, BOT_PRIORITY, botChoose } from '../sim/bot';
 import { SPARKS, TALENTS, TalentId, isChangeSpark } from '../sim/content/emberwright';
 import type { ClassId } from '../sim/content/emberwright';
 import { CLASSES } from '../sim/content/classes';
@@ -49,18 +49,23 @@ describe('1.0 CP2 Sparks (8 per class, 3 that change how you play)', () => {
     expect(w.rollDraft().map((o) => o.id).sort()).toEqual(['smallHeal', 'stoke']);
   });
 
-  it('the bot passes on a play-changer that is not its best for up to BOT_CHANGE_WAIT picks, then takes it', () => {
-    // Find a seed whose first draft shows the Bulwark a changer other than Warpath.
+  it('the bot takes the first play-changer it is shown (BOT_CHANGE_WAIT 0), so the seed spreads bot builds over all three', () => {
+    expect(BOT_CHANGE_WAIT).toBe(0);
+    // A seed whose first draft shows the Bulwark a changer other than Warpath: the bot takes it anyway.
     let seed = 1;
     while (new World({ seed, cls: 'bulwark', tier: 4, omens: [] }).rollDraft().some((o) => o.id === 'warpath')) seed++;
     const w = new World({ seed, cls: 'bulwark', tier: 4, omens: [] });
     w.choices = w.rollDraft();
-    const pick = w.choices[botChoose(w)].id;
-    expect(isChangeSpark(pick)).toBe(false);
-    // Two picks in, it takes whatever changer is shown.
-    (w as unknown as Inner).talents = { holdTheLine: 1, ward: 1 };
-    w.choices = w.rollDraft();
     expect(isChangeSpark(w.choices[botChoose(w)].id)).toBe(true);
+    // Over seeds, the first changer shown (and so the bot's) is each of the three about a third of the time.
+    const got: Record<string, number> = {};
+    for (let s = 1; s <= 30; s++) {
+      const x = new World({ seed: s, cls: 'bulwark', tier: 4, omens: [] });
+      x.choices = x.rollDraft();
+      const id = x.choices[botChoose(x)].id;
+      if (isChangeSpark(id)) got[id] = (got[id] ?? 0) + 1;
+    }
+    for (const id of SPARKS.bulwark.change) expect(got[id] ?? 0).toBeGreaterThanOrEqual(6);
   });
 
   it('F says what it is: interrupt classes kick, the Lumen and Slagbinder stun', () => {

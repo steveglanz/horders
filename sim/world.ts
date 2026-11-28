@@ -217,8 +217,8 @@ export const CAPSTONES_2 = {
   grudgeEvery: 4, grudgeRadius: 150, grudgeDamage: 30, grudgeShare: 2, grudgeStun: 0.5,
   /** Shield Wake: the shockwave where Charge lands (radius, damage, stun seconds). */
   wakeRadius: 120, wakeDamage: 80, wakeStun: 1,
-  /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard. */
-  wakeBig: 2,
+  /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard (3 since CP4: at 2 its Wrackline 13 boss fights ran 99 s against Warpath 72). */
+  wakeBig: 3,
   /** Thornwall: the share of each hit always turned back, and Shield Sweep's damage multiplier while Anvil Skin is up. */
   thornReflect: 0.15, thornSkin: 3,
   /** Noonfire: Sunmote damage multiplier against elites, rares and bosses. */
