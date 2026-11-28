@@ -203,6 +203,7 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   // The Hoard (raid 2): Old Vorhulm. Gorge can be interrupted (the interrupt cue plays then); Last Meal is the enrage.
   coalGorge: { start: 'gorgeWarn', done: 'gorge' }, // Gorge
   lastMeal: { start: 'lastMealWarn', done: 'lastMeal' }, // Last Meal
+  coalChomp: { done: 'stamp' }, // Chomp (CP4): lands on the tank every 3 s; its castStart is silent (cueFor)
   // The Hammerdeep: Ondrel of the Hammerdeep (docs/design/group-dungeons.md).
   anvilfall: { start: 'anvilWarn', done: 'anvilfall' }, // Anvilfall
   choir: { done: 'choir' }, // Choir of Iron
@@ -520,6 +521,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
       if (ev.id === 'twinVents' && ev.name === ROLLING_VENTS) return { id: 'rollVentWarn' };
       // The Brimming's Churn hurts no one: a quiet stir of the pit, not a warning (so not in CAST_SOUNDS, which are all priority).
       if (ev.id === 'churn') return { id: 'churn', jitter: 0.06 };
+      // Uncle Glut's Chomp (CP4) comes every 3 s on the tank: its cast bar is the warning, and only its landing sounds.
+      if (ev.id === 'coalChomp') return null;
       return { id: ev.id === 'ebb' && c.outsurge ? 'outsurgeWarn' : ev.id === 'ebb' && c.whirl ? 'whirlWarn' : CAST_SOUNDS[ev.id]?.start ?? 'castWarn' };
     case 'interrupt': return { id: 'interrupt' };
     // The opening's stagger rides on the interrupt's own sound.
