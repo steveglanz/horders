@@ -22,7 +22,7 @@ Burnout backs her up at 455 s (her hard enrage, plus the cast, plus Burnout's 30
 **The sinking cooling islands** from the brief are now her second version, the Brimming (Phase 12 W3, variety.md). In it she Churns on the Pour's timer, a cast with no lanes, so the tank keeps the Pour's breather (part 4). The tank swap is built (below).
 
 ## The tank swap: Seared (21 Nov 2026)
-**The rule.** Ladle Pour leaves **Seared** on its target for 15 s (`SLAG.searTime`). A pour that lands on a hero who is still Seared hits 40% harder (`SLAG.searMult`). This is on top of the Ladle Burn stacks. No heal and no Purify clears Seared.
+**The rule.** Ladle Pour leaves **Seared** on its target for 10 s (`SLAG.searTime`; 15 s before CP4 raid danger, when pours came every 9 s, then 13 s; now 6 s, then 9 s, see `RAID_BOSS` in fight-budgets.md). A pour that lands on a hero who is still Seared hits 40% harder (`SLAG.searMult`). This is on top of the Ladle Burn stacks. No heal and no Purify clears Seared.
 - The sear outlasts one gap between pours (9 s, then 13 s from phase 2), but not two (18 s).
 - So two tanks who trade the boss after each pour never take a Seared pour. A lone tank takes every pour after the first Seared.
 - It reuses `Player.sunderT`, the field behind Hammerdeep's Sundered. The client already draws that crack beside a hero, and netsync already carries it.
