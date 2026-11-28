@@ -310,6 +310,12 @@ describe('ability options', () => {
     expect(w.enemies[e].slowMult).toBeCloseTo(ALT_KIT.pitSlowNormal);
   });
 
+  it('recommended tags: measured picks only, at most one per class (teams/classes.md 4h)', () => {
+    const rec = CLASS_IDS.flatMap((c) => ALT_OPTIONS[c].filter((o) => o.recommended).map((o) => o.id));
+    expect(rec).toEqual(['emberDart', 'clout', 'sunlance']);
+    for (const c of CLASS_IDS) expect(ALT_OPTIONS[c].filter((o) => o.recommended).length).toBeLessThanOrEqual(1);
+  });
+
   it('the bot presses the option in a real run', () => {
     for (const cls of CLASS_IDS) {
     for (const o of ALT_OPTIONS[cls]) {

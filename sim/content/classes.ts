@@ -114,12 +114,17 @@ export function slotOpen(slot: number, level: number | undefined): boolean {
  * so by level 16 Q, E and R each have two abilities to choose from. See docs/skills.md, "Ability options".
  */
 export type AltId = 'emberWard' | 'hamstring' | 'muster' | 'glowPool' | 'cinderSump' | 'wideCut' | 'quicken' | 'clout' | 'gather' | 'sunlance' | 'canopy' | 'emberDart' | 'whiteHeat' | 'slagSpray' | 'slagMortar';
-export interface AltOption { id: AltId; slot: number; level: number; replaces: string; def: AbilityDef }
+/**
+ * `recommended`: the hub tags this option "Recommended" over the ability it replaces. Set only where the option beat
+ * the default in the bot measure (solo, average and novice skill, Coldmarrow 11/13 and Wrackline 14/15, 20-40 seeds):
+ * more or equal wins in every cell and faster delves. Re-measure before tagging or untagging (teams/classes.md, 4h).
+ */
+export interface AltOption { id: AltId; slot: number; level: number; replaces: string; def: AbilityDef; recommended?: boolean }
 export const ALT_UNLOCK_LEVEL = 8;
 export const ALT_OPTIONS: Record<ClassId, AltOption[]> = {
   emberwright: [
     { id: 'emberWard', slot: 1, level: 8, replaces: 'Blink', def: { name: 'Ember Mantle', key: 'E', cost: 0, cooldown: 10, text: 'Wrap yourself in fire for 3s: a ward that stops blows (not Glare or ticks), and foes that strike you burn.' } },
-    { id: 'emberDart', slot: 0, level: 12, replaces: 'Flame Wave', def: { name: 'Ember Dart', key: 'Q', cost: 25, cooldown: 4, text: 'Throw a dart of fire at your target for 110, and it burns for 4s. Better on one big foe; Flame Wave is better on packs and knocks them back.' } },
+    { id: 'emberDart', slot: 0, level: 12, recommended: true, replaces: 'Flame Wave', def: { name: 'Ember Dart', key: 'Q', cost: 25, cooldown: 4, text: 'Throw a dart of fire at your target for 110, and it burns for 4s. Better on one big foe; Flame Wave is better on packs and knocks them back.' } },
     { id: 'whiteHeat', slot: 2, level: 16, replaces: 'Combustion', def: { name: 'White Heat', key: 'R', cost: 60, cooldown: 20, text: 'Burst into white heat: 200 to every foe within 200 of you and to the nearest big foe in reach, and they burn for 4s; normal foes are thrown back. Better when the press is on you; Combustion blasts a crowd far off and boosts your party.' } },
   ],
   duskblade: [
@@ -129,12 +134,12 @@ export const ALT_OPTIONS: Record<ClassId, AltOption[]> = {
   ],
   bulwark: [
     { id: 'muster', slot: 2, level: 8, replaces: 'Anvil Skin', def: { name: 'Muster', key: 'R', cost: 50, cooldown: 20, text: 'For 5s, heroes near you take 25% less damage. Alone, you mend 15% of your health instead.' } },
-    { id: 'clout', slot: 0, level: 12, replaces: 'Rim Smash', def: { name: 'Clout', key: 'Q', cost: 25, cooldown: 5, text: 'Club the foe in front for 120 (50 to foes pressed against it), stun and shove it back, and mend half the damage dealt. Better on one big foe; Rim Smash is better on packs.' } },
+    { id: 'clout', slot: 0, level: 12, recommended: true, replaces: 'Rim Smash', def: { name: 'Clout', key: 'Q', cost: 25, cooldown: 5, text: 'Club the foe in front for 120 (50 to foes pressed against it), stun and shove it back, and mend half the damage dealt. Better on one big foe; Rim Smash is better on packs.' } },
     { id: 'gather', slot: 1, level: 16, replaces: 'Charge', def: { name: 'Gather', key: 'E', cost: 0, cooldown: 12, text: 'Drag every foe within 260 to your shield and hold their eyes on you; for 4s you take 20% less damage, and you gain 10 Resolve. Big foes are not moved but are stunned briefly. You give up Charge\'s rush and stun.' } },
   ],
   lumen: [
     { id: 'glowPool', slot: 1, level: 8, replaces: 'Glimmer Step', def: { name: 'Glow Pool', key: 'E', cost: 0, cooldown: 12, text: 'Set down a well of light for 6s that heals anyone in it 3 a second. It never clears Slag Grip.' } },
-    { id: 'sunlance', slot: 0, level: 12, replaces: 'Radiant Burst', def: { name: 'Sunlance', key: 'Q', cost: 25, cooldown: 4, text: 'A lance of light at your target for 95, and the most hurt hero near you (you too) heals 15. Better on one big foe; Radiant Burst is better on packs and shoves them back.' } },
+    { id: 'sunlance', slot: 0, level: 12, recommended: true, replaces: 'Radiant Burst', def: { name: 'Sunlance', key: 'Q', cost: 25, cooldown: 4, text: 'A lance of light at your target for 95, and the most hurt hero near you (you too) heals 15. Better on one big foe; Radiant Burst is better on packs and shoves them back.' } },
     { id: 'canopy', slot: 2, level: 16, replaces: 'Sanctuary', def: { name: 'Canopy', key: 'R', cost: 60, cooldown: 22, text: 'Raise a dome of light for 6s: heroes under it take 25% less damage and foes in it burn at half Sanctuary\'s rate. It does not heal. Chime, Verse and Refrain work on it as on Sanctuary.' } },
   ],
   slagbinder: [
