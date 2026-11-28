@@ -2407,6 +2407,12 @@ export class World {
     return n > 1 ? 1 + BOIL.step * (n - 1) : 1;
   }
 
+  /** Every hit a hero takes now is multiplied by this: Boil-over, times the raid's own share in its boss fight (RAID_BOSS.hit). */
+  get bossFightMult(): number {
+    const hit = RAID_BOSS.hit[this.dungeonId];
+    return this.boilMult * (hit !== undefined && this.encounterDef.id === this.dungeonDef.boss ? hit : 1);
+  }
+
   /**
    * When this boss boils over, in seconds after it spawned (its enrage), or undefined for a boss that has none of its
    * own (a raid boss ends on its hard enrage instead). The boss plate counts down to it.
@@ -2415,6 +2421,7 @@ export class World {
     const at: Partial<Record<EnemyKind, number>> = {
       kilnMother: BOIL.kilnMother, maelra: FOUNDRY.enrageAfter, lensmother: GLARE.enrageAfter, nhevra: COLD.enrageAfter,
       hessa: WRACK.enrageAfter, ysmeret: YSMERET.enrageAfter, oskel: OSKEL.enrageAfter, ondrel: ONDREL.enrageAfter,
+      grandmotherSlag: RAID_BOSS.boilAfter, vorhulm: RAID_BOSS.boilAfter, colossus: RAID_BOSS.boilAfter, regent: RAID_BOSS.boilAfter,
     };
     // The opening (opening.md): no Boil-over countdown in the short Kiln Mother.
     if (this.firstDelve) return undefined;
@@ -4302,8 +4309,8 @@ export class World {
       }
       amount *= 1 - PARRY.block;
     }
-    // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL).
-    amount *= this.boilMult;
+    // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL); a raid boss's fight hits harder from the start (RAID_BOSS).
+    amount *= this.bossFightMult;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
     if (p.relic === 'fireBrick') amount *= p.moving ? RELIC.brickMoving : RELIC.brickStill;
     // Interpose: a Slagbinder beside this hero takes most of each direct hit, at less damage.
@@ -4315,8 +4322,8 @@ export class World {
         amount -= moved;
         const back = this.acting;
         this.use(k);
-        // (Boil-over is already in `moved`: the inner call would add it again.)
-        this.hurtPlayer((moved * (1 - SLAG_KIT.interposeCut)) / this.boilMult, src);
+        // (Boil-over and the raid share are already in `moved`: the inner call would add them again.)
+        this.hurtPlayer((moved * (1 - SLAG_KIT.interposeCut)) / this.bossFightMult, src);
         this.use(back);
       }
     }
@@ -7910,7 +7917,9 @@ export class World {
     this.damageDealt += dmg;
     if (this.threat.length) damageThreat(this.threat[i], this.heroes[this.acting].id, dmg, this.threatMult);
     // The shadow fight and the raid bosses all count triple toward the world boss (a raid only while its boss is the live one: raidCountsTriple).
-    if (e.kind === 'worldShadow' || e.kind === 'grandmotherSlag' || e.kind === 'vorhulm' || e.kind === 'colossus' || e.kind === 'regent') this.shadowDamage += dmg;
+    // A raid boss counts its PLACE_HP share back in, so a raid kill still credits the world boss what a full-health boss did (CP4, RAID_BOSS).
+    if (e.kind === 'worldShadow') this.shadowDamage += dmg;
+    else if (e.kind === 'grandmotherSlag' || e.kind === 'vorhulm' || e.kind === 'colossus' || e.kind === 'regent') this.shadowDamage += dmg / this.placeHp(true);
     // Wheel turns on whoever hurt him most lately.
     if (e.kind === 'colossus') this.colDmg[this.acting] = (this.colDmg[this.acting] ?? 0) + dmg;
     const thirst = this.rank('thirst');
@@ -11265,6 +11274,22 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 1.7, 2: 1.6, 3: 1.3 };
  * budget, docs/design/fight-budgets.md). Their phases go by health share, so every phase still comes.
  * Raid trash keeps 1.
  */
+/**
+ * CP4 raid danger (28 Nov 2026). PLACE_HP took the raid bosses to 60-90 s (PR #928), and a four-hero average-skill
+ * party then won about every run: the old losses were the 420-480 s hard enrage, not the bosses' attacks. The danger
+ * comes back through the attacks, not health: every hit a hero takes in a raid's boss fight lands `hit` times as hard
+ * (warned blows, lanes, adds and party burns alike; Boil-over stacks on top), and the raid bosses boil over at
+ * `boilAfter` s like every other boss (fight-budgets.md, "The clock"). Their signature attacks also come about twice
+ * as often (SLAG, COAL, COLO, REGENT `*Every`), since each phase is now 3-5x shorter. Target: 55-70% wins at the raid's
+ * unlock tier (raid2.md, raid3.md, raid4.md). Party Bulwark + Lumen + Emberwright + Cutwick, average skill, 24 seeds:
+ * about 14/24 Crucible 8, 17/24 Strongroom 9, 14/24 Smeltery 10, 17/24 Flue 11 (was 24/24 each), boss fights 45-75 s.
+ * World boss credit: a raid boss's damage counts back its PLACE_HP share (see shadowDamage).
+ */
+export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, number>> } = {
+  boilAfter: 90,
+  hit: { crucible: 1.7, hoard: 4.5, smeltery: 5.5, flue: 3.5 },
+};
+
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
   glarewell: { foes: 0.6, boss: 0.85 },
   coldmarrow: { foes: 0.75, boss: 1 },
@@ -11759,24 +11784,24 @@ export const SLAG = {
    * It leaves `ladleStacks` of Ladle Burn (Slag Grip stacks: any ally's heal clears them),
    * and each stack still on the target makes the next pour hit `ladleStackMult` harder.
    */
-  ladle: 60, ladleStacks: 2, ladleStackMult: 0.3, ladleEvery: 9, ladleLate: 13, ladleCast: 2, firstLadle: 6,
+  ladle: 60, ladleStacks: 2, ladleStackMult: 0.3, ladleEvery: 6, ladleLate: 9, ladleCast: 2, firstLadle: 6,
   /**
    * Seared (on `Player.sunderT`, like Hammerdeep's Sundered): a pour on a hero still Seared
-   * hits `searMult` harder. It outlasts the gap between pours (9 s, then 13 s) but not two
+   * hits `searMult` harder. It outlasts the gap between pours (6 s, then 9 s) but not two
    * gaps, so two tanks trading the boss after each pour never take a Seared pour.
    */
-  searTime: 15, searMult: 0.4,
+  searTime: 10, searMult: 0.4,
   /** Ladle Burn: share of max health per second per stack, up to `slagMax` stacks. */
   burnTick: 0.01, slagMax: 6,
   /** Phase 1: Slaglings pour out of the channels. */
-  addsEvery: 18, adds: 5, firstAdds: 10,
+  addsEvery: 10, adds: 5, firstAdds: 6,
   /** Phase 2, The Pour: molten lanes from her feet (narrow cones), one aimed at a hero. */
-  pourEvery: 6, pourCast: 1.6, pourLanes: 3, pourRange: 620, pourArc: 18, pourDamage: 45,
+  pourEvery: 4, pourCast: 1.6, pourLanes: 3, pourRange: 620, pourArc: 18, pourDamage: 45,
   /** Phase 2: the rising slag burns every hero this share of max health every `heatEvery` s. */
   heat: 0.03, heatEvery: 3,
   /** Phase 3, Last Ember: Ysmeret's two checks together (soak vents, then Cinder Marks). */
-  ventEvery: 16, ventFuse: 4, ventDist: 220, ventRadius: 55, ventBlast: 70,
-  marksEvery: 14,
+  ventEvery: 9, ventFuse: 4, ventDist: 220, ventRadius: 55, ventBlast: 70,
+  marksEvery: 8,
   /** Cinder Marks' burst on its own hero (Scatter Embers' 10% from before #424 raised Ysmeret's). */
   marksSelf: 0.1,
   /** Hard enrage: this long after she appears, she casts Last Ember, which wipes the party. */
@@ -11788,7 +11813,7 @@ export const SLAG = {
 export const REGENT = {
   phase2: 0.6, phase3: 0.25,
   /** Decree: every `decreeEvery` s (two at once in phase 2), on a non-tank. It burns its holder `decreeTick` of max health a second and anyone within `scorchRadius` `scorchTick`; after `decreeTime` s it bursts for `decreeBurst` of every hero's max health. */
-  decreeEvery: 20, firstDecree: 6, decreeTime: 8, decreeTick: 0.01, scorchRadius: 70, scorchTick: 0.02, decreeBurst: 0.5,
+  decreeEvery: 10, firstDecree: 6, decreeTime: 8, decreeTick: 0.01, scorchRadius: 70, scorchTick: 0.02, decreeBurst: 0.5,
   /** Passing: touch (within `passRange`) a hero who can hold it, after it has `settle` s on you. The passer is Spent for `spentTime` s; after `decreePasses` passes it fades (`edictPasses` in phase 2). A tank can take one by hand. */
   passRange: 50, settle: 1, spentTime: 6, decreePasses: 2, edictPasses: 1,
   /**
@@ -11799,9 +11824,9 @@ export const REGENT = {
    * single forgotten circle killed any hero, tank included; with average mistakes Ash Fall and Summons won 31 and 17
    * of 80 against Tithe's 80. At 109 a hit is 73-90% of max health and they win 58 and 48 (skills; docs/design/variety.md).
    */
-  ashEvery: 12, ashCast: 1.5, ashRadius: 70, ashDamage: 35 * Math.pow(1.12, 10),
+  ashEvery: 6, ashCast: 1.5, ashRadius: 70, ashDamage: 35 * Math.pow(1.12, 10),
   /** Abdication (phase 3): a party-wide burn every `officeEvery` s, growing `officeGrow` a pulse. */
-  officeEvery: 3, officeDamage: 0.025, officeGrow: 0.04,
+  officeEvery: 3, officeDamage: 0.025, officeGrow: 0.12,
   hardEnrage: 480, lastWordCast: 5,
 };
 
@@ -11811,9 +11836,9 @@ export const COLO = {
   frontMult: 0.5, backMult: 1.5, frontArc: Math.PI / 2, backArc: (2 * Math.PI) / 3,
   /** How fast he turns toward his target, radians a second. */
   turnRate: 1.6,
-  sweepEvery: 10, firstSweep: 5, sweepCast: 1.5, sweepRange: 200, sweepArc: 90, sweepDamage: 40,
-  wheelEvery: 16, firstWheel: 3, wheelCast: 2, wheelWindow: 8,
-  meltEvery: 3, meltDamage: 0.03, meltGrow: 0.05,
+  sweepEvery: 6, firstSweep: 5, sweepCast: 1.5, sweepRange: 200, sweepArc: 90, sweepDamage: 40,
+  wheelEvery: 9, firstWheel: 3, wheelCast: 2, wheelWindow: 8,
+  meltEvery: 3, meltDamage: 0.03, meltGrow: 0.3,
   hardEnrage: 480, pourOutCast: 5,
 };
 
@@ -11821,15 +11846,15 @@ export const COAL = {
   /** Phases start at these shares of his health: 2 Swallow, 3 Ember Feast. */
   phase2: 0.6, phase3: 0.25,
   /** Gorge: an interruptible channel; if it finishes he heals `gorgeHeal` of max health. */
-  gorgeEvery: 12, gorgeCast: 3, gorgeHeal: 0.08, firstGorge: 6,
+  gorgeEvery: 8, gorgeCast: 3, gorgeHeal: 0.08, firstGorge: 6,
   /**
    * Swallow (phase 2 on): the non-tank hero who has dealt the most damage goes inside for `swallowTime` s,
    * losing `swallowTick` of max health a second (never below 1). Break the Craw at his side to get them out;
    * otherwise they are Digested (downed) when the time runs out. `crawDist` is how far from his middle the Craw sits.
    */
-  swallowEvery: 18, firstSwallow: 4, swallowTime: 8, swallowTick: 0.06, crawDist: 90, spitShield: 1.5,
+  swallowEvery: 10, firstSwallow: 4, swallowTime: 8, swallowTick: 0.06, crawDist: 90, spitShield: 1.5,
   /** Ember Feast (phase 3): `spillN` embers scatter `spillMin`..`spillMax` from him; he inhales any left after `emberLife` s. */
-  spillEvery: 10, firstSpill: 3, spillN: 6, spillMin: 140, spillMax: 320, emberLife: 7, emberPick: 34,
+  spillEvery: 7.5, firstSpill: 3, spillN: 6, spillMin: 140, spillMax: 320, emberLife: 7, emberPick: 34,
   /** Each ember he eats heals him this share and makes his blows this much harder for the rest of the fight. */
   emberHeal: 0.02, emberDamage: 0.05,
   /**
