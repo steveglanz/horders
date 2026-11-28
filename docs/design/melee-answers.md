@@ -277,6 +277,30 @@ most losses are Last Ember at 420 s (a pacing item, not a melee answer); (2) in 
 burns 6% every 3 s unless it steps onto the near island; whether the near island is inside every melee kit's reach was
 not checked.
 
+## No touch damage anywhere (Steve, 28 Nov 2026): this PR
+
+Steve: "Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt you." So
+no foe hurts by touch any more. Uncle Glut is left to his own melee-answers PR (his touch stays until then).
+
+| Who | Before | Now |
+|---|---|---|
+| Every trash, elite and rare foe that walks (Sherds, Hounds, Urn Wardens, Crocks, Shades, Rimehounds, Snuffers, Barge Haulers, Slaglings...) | touch, damage every 0.6 s while touching | **a swing** (FOE_SWING, sim/world.ts): with its hero in reach it plants its feet and winds up 0.4 s (it rears back and a small red wedge shows in front of it, 110 deg, reach = its radius + the hero's + 14 px), then swings for 1.5x its damage; next swing 0.5 s later. Step back or roll out of the wedge and it misses. Same damage a second as the touch for a hero who stands and takes it. A Snuffer's swing drinks light as its touch did. A stun cancels a wind-up. |
+| Wall Crack, Censer, Craw, Kiln Bellows (they don't move) | touch (only the Censer had damage, 8) | nothing: they only stand there (the Censer heals its boss, that is its job) |
+| The Kiln Mother (any stage), the Shadow of the World Boss | touch outside the remade stages / touch | **NO_TOUCH**: only their warned moves |
+| The Colossus, the Furnace Regent | touch on whoever stood in reach | **a boss swing at their target** (the tank): 0.8 s wind-up (the boss cone minimum), 2.2x damage, 1.3 s cycle; melee beside or behind is out of the wedge. NO_TOUCH alone cost the Bulwark tank its Resolve (it fills from hits taken) and slowed the fight: Flue 8 seed 6 boss fight 294 -> 428 s and a wipe. |
+
+Measured: tools/matrix.ts fast (5 classes x 6 launch places, seeds 1-6, average skill), main vs this PR: every cell's
+wins the same within one seed (Glarewell Emberwright 4 -> 5, Coldmarrow Slagbinder 6 -> 5), medians within a few
+seconds, CHECK=1 gate run. Raids (scratch party run: Bulwark + Lumen + Emberwright + Cutwick, hero-t6, tier 8,
+average skill): Smeltery 6/6 -> 6/6 (seeds 1-6), Flue 12/12 -> 11/12 (seeds 1-12; seed 6 lost, the rest won with boss
+fights within -22 to +42 s, mean 210 vs 211 s). Tests 1173/1173.
+
+Open: (1) on a phone the trash wedge is small and partly under the hero's figure (screenshot in
+classes/no-touch/swing-phone-zoom.png); the foe's rear-back and lunge carry most of the read. A visuals pass could add
+a weapon swipe. (2) Grandmother Slag (raid 1, #922) has no blow on her tank at all now; the same tank swing as the
+Colossus would give the Bulwark its Resolve back there.
+
 ## Still to audit (one PR each)
 
-- The other three raid bosses (Uncle Glut, the Colossus, the Furnace Regent)
+- Uncle Glut (touch still on, his own thread)
+- The Colossus and the Furnace Regent: their other moves (owned telegraphs under finishCast, the same bug class)
