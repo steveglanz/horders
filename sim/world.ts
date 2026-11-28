@@ -6716,7 +6716,7 @@ export class World {
 
       // Steve, 28 Nov: "Something needs to cast or attack you to hurt you." No foe hurts by touch. Bosses in NO_TOUCH
       // only hurt with their own warned moves (CP4 melee answers; Uncle Glut's blow on his tank is his Chomp); every
-      // other foe, the Colossus and the Furnace Regent included, swings (runSwing).
+      // other foe, the Colossus, the Furnace Regent and Grandmother Slag included, swings (runSwing).
       if (!NO_TOUCH.has(e.kind)) this.runSwing(i, p, dt);
     }
     this.use(0);
@@ -11017,9 +11017,11 @@ export function firstClearRarity(tier: number): Rarity {
 export const RAID_LOOT = { epic: 1, extra: 1 };
 
 /** CP4 (melee answers, docs/design/melee-answers.md): bosses that never hurt by touch; every blow of theirs is warned first. */
-export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'grandmotherSlag', 'vorhulm',
+export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'nhevra', 'hessa', 'ondrel', 'ysmeret', 'oskel', 'vorhulm',
   // Steve, 28 Nov (no touch damage anywhere): the Kiln Mother in every stage and the world boss's shadow. Each already
-  // hurts with warned moves of its own. (The Colossus and the Furnace Regent swing at their tank instead: FOE_SWING.)
+  // hurts with warned moves of its own. (The Colossus, the Furnace Regent and Grandmother Slag swing at their tank
+  // instead: FOE_SWING. Slag left this set again: her Ladle Pour every 9-13 s was her only tank blow, too few hits for
+  // the Bulwark's Resolve.)
   'kilnMother', 'worldShadow']);
 /**
  * Steve, 28 Nov ("Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt
@@ -11027,7 +11029,7 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * `start` px past reach (its radius + the hero's + `reach`), winds up `wind` s moving at `windMove` speed, and the swing
  * hits an `arc` rad wedge for `hit` x its damage; the next swing waits `every` s. A swing cycle is wind + every = 0.9 s
  * and `hit` = 1.5, so a hero who stands and takes it loses what the old 0.6 s touch took; one who steps out does not.
- * A raid boss that swings (the Colossus, the Furnace Regent) winds up `bossWind` s, the 0.8 s every boss cone shows
+ * A raid boss that swings (the Colossus, the Furnace Regent, Grandmother Slag) winds up `bossWind` s, the 0.8 s every boss cone shows
  * (melee-answers.md), and hits for `bossHit` (cycle 1.3 s). Its swing is the tank's blow: it feeds the Bulwark's
  * Resolve as their touch did (without it a Regent fight ran 294 -> 428 s and wiped, seed 6). Melee behind or beside
  * it is out of the wedge.

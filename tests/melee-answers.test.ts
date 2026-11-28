@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, MAELRA_HITS } from '../sim/world';
+import { World, MAELRA_HITS, FOE_SWING } from '../sim/world';
 import { ENEMIES } from '../sim/content/enemies';
 
 const GLASS_HEIR = ENEMIES.lensmother.name;
@@ -292,19 +292,32 @@ describe('melee answers: Grandmother Slag (the Crucible)', () => {
     return { w, q, b };
   }
 
-  it('never hurts by touch: a melee hero standing against her takes nothing between her casts', () => {
+  it('never hurts by touch: she swings at her target with a 0.8 s warning, and only the hero in the wedge is hit', () => {
+    // Steve, 28 Nov: no touch damage. Her Ladle Pour (every 9-13 s) was her only blow on the tank, too few hits for the
+    // Bulwark's Resolve, so she swings at her target (FOE_SWING, as the Colossus does). Two melee heroes stand on either
+    // side of her: each hit lands on the hero the wind-up pointed at, never on the one behind her, and only after the
+    // full wind-up.
     const { w, q, b } = slag();
     const e = w.enemies[b];
-    const p = w.heroData(0).player;
-    const hp = p.hp;
-    for (let n = 0; n < 30 * 3; n++) {
-      e.touchCd = 0; e.x = 0; e.y = 0; e.castId = ''; q.ladleT = 99; q.pourT = 99; q.addsT = 99; q.heatT = 99;
-      p.x = 60; p.y = 0;
+    const hs = [w.heroData(0).player, w.heroData(1).player];
+    let hits = 0, windStart = -1, aimed = -1;
+    for (let n = 0; n < 30 * 6; n++) {
+      e.x = 0; e.y = 0; e.castId = ''; q.ladleT = 99; q.pourT = 99; q.addsT = 99; q.heatT = 99;
+      hs[0].x = 60; hs[0].y = 0; hs[1].x = -66; hs[1].y = 0;
+      for (const h of hs) h.hp = h.maxHp;
       for (const t of w.telegraphs) t.alive = false;
       for (const o of w.enemies) if (o.alive && o.kind !== 'grandmotherSlag') o.alive = false;
+      const wasWinding = e.swingT > 0;
       w.step([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
+      if (!wasWinding && e.swingT > 0) { windStart = w.time; aimed = Math.cos(e.swingA) > 0 ? 0 : 1; }
+      for (let k = 0; k < 2; k++) {
+        if (hs[k].hp >= hs[k].maxHp) continue;
+        hits++;
+        expect(k).toBe(aimed);
+        expect(w.time - windStart).toBeGreaterThanOrEqual(FOE_SWING.bossWind - 0.05);
+      }
     }
-    expect(p.hp).toBeGreaterThanOrEqual(hp);
+    expect(hits).toBeGreaterThan(0);
   });
 
   it("the Pour's lanes are hers when they land, as its cast ends (parryable, named on a loss)", () => {
