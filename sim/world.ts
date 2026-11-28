@@ -493,6 +493,11 @@ export interface Telegraph {
   kind: 'hit' | 'soak' | 'bloom';
   /** Enemy whose cast created it; interrupting that enemy removes it. */
   owner: number;
+  /**
+   * What the loss screen names its hit by when it has no owner (telegraphCause): the foe whose finished cast let go of
+   * it, or the hazard or Omen that drew it. Left out, the hit reads "red marks on the floor".
+   */
+  cause?: string;
   /** The hero was inside when it appeared (so leaving it before it lands is a dodge). */
   wasIn?: boolean;
   /** Co-op: bit i set if hero i was inside when it appeared. */
@@ -3855,10 +3860,10 @@ export class World {
       this.arenaEventsMet |= 1 << ARENA_EVENT_ORDER.indexOf(ev);
       this.events.push({ type: 'arenaEvent', id: ev, stage: 'warn' });
       if (ev === 'caveIn') {
-        for (const c of this.caveInSpots()) this.addTelegraph('circle', c.x, c.y, A.caveRadius + PLAYER_RADIUS, 0, 0, A.caveWarn, A.caveDamage); // scaled by tier as it lands
+        for (const c of this.caveInSpots()) this.addTelegraph('circle', c.x, c.y, A.caveRadius + PLAYER_RADIUS, 0, 0, A.caveWarn, A.caveDamage, 'hit', -1, 'a cave-in'); // scaled by tier as it lands
         this.arenaEventT = A.caveWarn;
       } else if (ev === 'ventSurge') {
-        for (const v of this.surgeSpots()) this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, A.surgeWarn, A.surgeDamage);
+        for (const v of this.surgeSpots()) this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, A.surgeWarn, A.surgeDamage, 'hit', -1, 'a vent surge');
         this.arenaEventT = A.surgeWarn;
       } else if (ev === 'coldSnap') {
         this.arenaEventT = A.snapWarn;
@@ -3900,7 +3905,7 @@ export class World {
         this.flareT = LAYOUT.ventEvery;
         const v = this.flareVents[this.flareK % this.flareVents.length];
         this.flareK++;
-        this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1); // scaled by tier as it lands
+        this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1, 'a flaring vent'); // scaled by tier as it lands
         this.events.push({ type: 'ventFlare', x: v.x, y: v.y });
         // Vent-Fed: an Emberwright close to the flare, but outside its circle, feeds on it.
         for (let k = 0; k < this.heroes.length; k++) {
@@ -4279,7 +4284,7 @@ export class World {
   private telegraphCause(t: Telegraph): string {
     if (t.kind === 'soak') return 'an empty gold circle';
     if (t.owner >= 0 && this.enemies[t.owner]) return this.enemies[t.owner].def.name;
-    return 'red marks on the floor';
+    return t.cause || 'red marks on the floor';
   }
 
   /**
@@ -6906,7 +6911,11 @@ export class World {
     // stage-3 slag bursts and the Homeward Hammer's way back): none of his casts can be stopped, so only his death clears them.
     // Cousin Stamp too: his Stamp can't be stopped, and his Rivets, Die Cut and Punch Line land while it winds up.
     // And Grandmother Slag: none of her casts can be stopped, and the Pour's lanes land as its cast ends.
-    if (id !== 'lensSweep' && e.kind !== 'ondrel' && e.kind !== 'oskel' && e.kind !== 'grandmotherSlag') for (const t of this.telegraphs) if (t.alive && t.owner === i) t.owner = -1;
+    // And the Colossus: none of his casts can be stopped, and his Slag Sweep cone lands as its cast ends.
+    if (id !== 'lensSweep' && e.kind !== 'ondrel' && e.kind !== 'oskel' && e.kind !== 'grandmotherSlag' && e.kind !== 'colossus') {
+      // The rest let go of their marks (so the caster's death no longer clears them), but the loss screen still names the caster.
+      for (const t of this.telegraphs) if (t.alive && t.owner === i) { t.owner = -1; t.cause = e.def.name; }
+    }
     if (id === 'cataclysm') {
       const p = this.player;
       // The opening: un-Quenched, it lands as one light ring (FIRST_DELVE.boss.rippleDamage).
@@ -8241,11 +8250,11 @@ export class World {
 
   private addTelegraph(
     shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number, dur: number, dmg: number,
-    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1,
+    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string,
   ): void {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -10240,7 +10249,7 @@ export class World {
       } else e.abilityT = 0.5;
     } else if (e.kind === 'sluiceCrawler') {
       e.abilityT = FOUNDRY.bloomEvery;
-      this.addTelegraph('circle', p.x, p.y, FOUNDRY.bloomRadius, 0, 0, FOUNDRY.bloomDelay, FOUNDRY.bloomDamage, 'bloom', -1);
+      this.addTelegraph('circle', p.x, p.y, FOUNDRY.bloomRadius, 0, 0, FOUNDRY.bloomDelay, FOUNDRY.bloomDamage, 'bloom', -1, e.def.name);
     }
   }
 
@@ -10372,7 +10381,7 @@ export class World {
       this.ventT -= dt;
       if (this.ventT <= 0) {
         this.ventT = FOUNDRY.ventEvery;
-        for (const v of this.vents) this.addTelegraph('circle', v.x, v.y, v.r + 10, 0, 0, FOUNDRY.ventDelay, FOUNDRY.ventDamage);
+        for (const v of this.vents) this.addTelegraph('circle', v.x, v.y, v.r + 10, 0, 0, FOUNDRY.ventDelay, FOUNDRY.ventDamage, 'hit', -1, 'an erupting vent');
       }
     }
     if (e.castId) {
@@ -10393,7 +10402,7 @@ export class World {
     const mult = this.bossEnraged ? 2 : 1;
     e.abilityT = this.bossEnraged ? 1.6 : phase === 3 ? 2.6 : 3.2;
     if (this.rng.int(2) === 0) {
-      this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult);
+      this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult, 'hit', -1, e.def.name);
     } else {
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       // CP4: the cone is hers (owner i), as the Kiln Mother's Swipe is: a Bulwark can parry it, and a loss names her.
@@ -10415,14 +10424,14 @@ export class World {
     if (this.volatileT >= OMEN_TUNING.volatileEvery && !this.telegraphs.some((t) => t.alive && t.kind === 'soak')) {
       this.volatileT = 0;
       const p = this.player;
-      this.addTelegraph('circle', p.x, p.y, OMEN_TUNING.volatileRadius, 0, 0, OMEN_TUNING.volatileDelay, OMEN_TUNING.volatileDamage);
+      this.addTelegraph('circle', p.x, p.y, OMEN_TUNING.volatileRadius, 0, 0, OMEN_TUNING.volatileDelay, OMEN_TUNING.volatileDamage, 'hit', -1, OMENS.volatileGround.name);
     }
   }
 
   private omensOnKill(e: Enemy): void {
     if (e.def.rank === 'boss' || this.stress) return;
     if (this.hasOmen('kindledDead') && e.def.rank !== 'normal') {
-      this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage);
+      this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage, 'hit', -1, OMENS.kindledDead.name);
     }
     if (this.hasOmen('sharedPain') && e.def.rank !== 'normal') {
       for (const o of this.enemies) {
