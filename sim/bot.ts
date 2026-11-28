@@ -1720,9 +1720,11 @@ const FORCE_RELIC = (typeof process !== 'undefined' ? process.env.BOT_RELIC : un
 const BOT_RELICS: RelicId[] = ['spareWick', 'looseLid', 'slipGlaze', 'fireBrick'];
 
 /**
- * 1.0 CP2: the play-changing Spark each bot class plays best, best first (CP1 cell setup, Foundry 7, average skill,
- * 20 seeds, only that Spark offered: Bulwark Warpath 16, Grudge 3, Shield Wake 4, Thornwall 1; Cutwick Killing Rhythm 18,
- * Whirling Dusk 14, Crimson Tide 9; Lumen 17 for all three; Slagbinder 20 for all three; Emberwright 0-1 for all three).
+ * 1.0 CP2: the play-changing Sparks per class, in the order the bot would wait for them (only used while
+ * BOT_CHANGE_WAIT > 0). CP4 (27 Nov, "no Spark in more than 40% of winning builds"): with each changer the only one
+ * offered, they win alike at average skill (40 seeds, Kiln 1/4, Foundry 4/7, Glarewell 7/10, no changer more than 4
+ * wins behind another), so the bot no longer waits for one: with a wait of 2 every winning bot build held this list's
+ * first changer (100%), which also gave fill bots one play style per class.
  */
 export const BOT_CHANGE: Record<ClassId, TalentId[]> = {
   emberwright: ['conflagration', 'phoenixLance', 'ringOfAsh'],
@@ -1731,8 +1733,9 @@ export const BOT_CHANGE: Record<ClassId, TalentId[]> = {
   lumen: ['noon', 'choirOfDawn', 'haven'],
   slagbinder: ['twinPour', 'shatterpoint', 'slagTide'],
 };
-/** Picks a bot passes on a play-changing Spark that isn't its best (the draft shows the next one each time). */
-export const BOT_CHANGE_WAIT = 2;
+/** Picks a bot passes on a play-changing Spark that isn't its best (the draft shows the next one each time). 0: the bot
+ * takes the first changer it is shown, and the draft's seed-set wheel spreads the three about evenly over runs. */
+export const BOT_CHANGE_WAIT = 0;
 
 /** Whether the bot passes on this play-changing Spark for now: a better one is still to come and it can wait. */
 function waitForChange(w: World, id: TalentId): boolean {
