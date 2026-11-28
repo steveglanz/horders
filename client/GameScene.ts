@@ -30,6 +30,7 @@ import { roleOf } from './net/lobby';
 import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
 import { FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
 import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
+import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { BRANCH_COLOR, Hud } from './ui';
 import { BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
@@ -2833,6 +2834,10 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(DANGER, 0.1 + 0.2 * f).slice(e.x, e.y, r, a0, a1, false).fillPath();
         g.lineStyle(2 * lk, DANGER, 0.5 + 0.4 * f).slice(e.x, e.y, r, a0, a1, false).strokePath();
       }
+      // Your hero's danger ring (dangerAt, as the 3D view draws it): red, closing in as a hit that lands on you nears.
+      const me = w.player;
+      const d = me.hp > 0 ? dangerAt(me, w.enemies, w.telegraphs) : 0;
+      if (d > 0) g.lineStyle(4 * lk, DANGER, 0.55 + 0.45 * d).strokeCircle(lerp(me.px, me.x), lerp(me.py, me.y), 22 + 14 * (1 - d));
     }
     if (!soakShown && this.soakText.visible) this.soakText.setVisible(false);
     // Under the top panels the countdown only shows through the panel as a smear: the edge arrow points there instead.
