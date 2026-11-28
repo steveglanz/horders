@@ -493,6 +493,11 @@ export interface Telegraph {
   kind: 'hit' | 'soak' | 'bloom';
   /** Enemy whose cast created it; interrupting that enemy removes it. */
   owner: number;
+  /**
+   * What the loss screen names its hit by when it has no owner (telegraphCause): the foe whose finished cast let go of
+   * it, or the hazard or Omen that drew it. Left out, the hit reads "red marks on the floor".
+   */
+  cause?: string;
   /** The hero was inside when it appeared (so leaving it before it lands is a dodge). */
   wasIn?: boolean;
   /** Co-op: bit i set if hero i was inside when it appeared. */
@@ -2407,6 +2412,12 @@ export class World {
     return n > 1 ? 1 + BOIL.step * (n - 1) : 1;
   }
 
+  /** Every hit a hero takes now is multiplied by this: Boil-over, times the raid's own share in its boss fight (RAID_BOSS.hit). */
+  get bossFightMult(): number {
+    const hit = RAID_BOSS.hit[this.dungeonId];
+    return this.boilMult * (hit !== undefined && this.encounterDef.id === this.dungeonDef.boss ? hit : 1);
+  }
+
   /**
    * When this boss boils over, in seconds after it spawned (its enrage), or undefined for a boss that has none of its
    * own (a raid boss ends on its hard enrage instead). The boss plate counts down to it.
@@ -2415,6 +2426,7 @@ export class World {
     const at: Partial<Record<EnemyKind, number>> = {
       kilnMother: BOIL.kilnMother, maelra: FOUNDRY.enrageAfter, lensmother: GLARE.enrageAfter, nhevra: COLD.enrageAfter,
       hessa: WRACK.enrageAfter, ysmeret: YSMERET.enrageAfter, oskel: OSKEL.enrageAfter, ondrel: ONDREL.enrageAfter,
+      grandmotherSlag: RAID_BOSS.boilAfter, vorhulm: RAID_BOSS.boilAfter, colossus: RAID_BOSS.boilAfter, regent: RAID_BOSS.boilAfter,
     };
     // The opening (opening.md): no Boil-over countdown in the short Kiln Mother.
     if (this.firstDelve) return undefined;
@@ -3855,10 +3867,10 @@ export class World {
       this.arenaEventsMet |= 1 << ARENA_EVENT_ORDER.indexOf(ev);
       this.events.push({ type: 'arenaEvent', id: ev, stage: 'warn' });
       if (ev === 'caveIn') {
-        for (const c of this.caveInSpots()) this.addTelegraph('circle', c.x, c.y, A.caveRadius + PLAYER_RADIUS, 0, 0, A.caveWarn, A.caveDamage); // scaled by tier as it lands
+        for (const c of this.caveInSpots()) this.addTelegraph('circle', c.x, c.y, A.caveRadius + PLAYER_RADIUS, 0, 0, A.caveWarn, A.caveDamage, 'hit', -1, 'a cave-in'); // scaled by tier as it lands
         this.arenaEventT = A.caveWarn;
       } else if (ev === 'ventSurge') {
-        for (const v of this.surgeSpots()) this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, A.surgeWarn, A.surgeDamage);
+        for (const v of this.surgeSpots()) this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, A.surgeWarn, A.surgeDamage, 'hit', -1, 'a vent surge');
         this.arenaEventT = A.surgeWarn;
       } else if (ev === 'coldSnap') {
         this.arenaEventT = A.snapWarn;
@@ -3900,7 +3912,7 @@ export class World {
         this.flareT = LAYOUT.ventEvery;
         const v = this.flareVents[this.flareK % this.flareVents.length];
         this.flareK++;
-        this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1); // scaled by tier as it lands
+        this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1, 'a flaring vent'); // scaled by tier as it lands
         this.events.push({ type: 'ventFlare', x: v.x, y: v.y });
         // Vent-Fed: an Emberwright close to the flare, but outside its circle, feeds on it.
         for (let k = 0; k < this.heroes.length; k++) {
@@ -4279,7 +4291,7 @@ export class World {
   private telegraphCause(t: Telegraph): string {
     if (t.kind === 'soak') return 'an empty gold circle';
     if (t.owner >= 0 && this.enemies[t.owner]) return this.enemies[t.owner].def.name;
-    return 'red marks on the floor';
+    return t.cause || 'red marks on the floor';
   }
 
   /**
@@ -4302,8 +4314,8 @@ export class World {
       }
       amount *= 1 - PARRY.block;
     }
-    // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL).
-    amount *= this.boilMult;
+    // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL); a raid boss's fight hits harder from the start (RAID_BOSS).
+    amount *= this.bossFightMult;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
     if (p.relic === 'fireBrick') amount *= p.moving ? RELIC.brickMoving : RELIC.brickStill;
     // Interpose: a Slagbinder beside this hero takes most of each direct hit, at less damage.
@@ -4315,8 +4327,8 @@ export class World {
         amount -= moved;
         const back = this.acting;
         this.use(k);
-        // (Boil-over is already in `moved`: the inner call would add it again.)
-        this.hurtPlayer((moved * (1 - SLAG_KIT.interposeCut)) / this.boilMult, src);
+        // (Boil-over and the raid share are already in `moved`: the inner call would add them again.)
+        this.hurtPlayer((moved * (1 - SLAG_KIT.interposeCut)) / this.bossFightMult, src);
         this.use(back);
       }
     }
@@ -6906,7 +6918,11 @@ export class World {
     // stage-3 slag bursts and the Homeward Hammer's way back): none of his casts can be stopped, so only his death clears them.
     // Cousin Stamp too: his Stamp can't be stopped, and his Rivets, Die Cut and Punch Line land while it winds up.
     // And Grandmother Slag: none of her casts can be stopped, and the Pour's lanes land as its cast ends.
-    if (id !== 'lensSweep' && e.kind !== 'ondrel' && e.kind !== 'oskel' && e.kind !== 'grandmotherSlag') for (const t of this.telegraphs) if (t.alive && t.owner === i) t.owner = -1;
+    // And the Colossus: none of his casts can be stopped, and his Slag Sweep cone lands as its cast ends.
+    if (id !== 'lensSweep' && e.kind !== 'ondrel' && e.kind !== 'oskel' && e.kind !== 'grandmotherSlag' && e.kind !== 'colossus') {
+      // The rest let go of their marks (so the caster's death no longer clears them), but the loss screen still names the caster.
+      for (const t of this.telegraphs) if (t.alive && t.owner === i) { t.owner = -1; t.cause = e.def.name; }
+    }
     if (id === 'cataclysm') {
       const p = this.player;
       // The opening: un-Quenched, it lands as one light ring (FIRST_DELVE.boss.rippleDamage).
@@ -7910,7 +7926,9 @@ export class World {
     this.damageDealt += dmg;
     if (this.threat.length) damageThreat(this.threat[i], this.heroes[this.acting].id, dmg, this.threatMult);
     // The shadow fight and the raid bosses all count triple toward the world boss (a raid only while its boss is the live one: raidCountsTriple).
-    if (e.kind === 'worldShadow' || e.kind === 'grandmotherSlag' || e.kind === 'vorhulm' || e.kind === 'colossus' || e.kind === 'regent') this.shadowDamage += dmg;
+    // A raid boss counts its PLACE_HP share back in, so a raid kill still credits the world boss what a full-health boss did (CP4, RAID_BOSS).
+    if (e.kind === 'worldShadow') this.shadowDamage += dmg;
+    else if (e.kind === 'grandmotherSlag' || e.kind === 'vorhulm' || e.kind === 'colossus' || e.kind === 'regent') this.shadowDamage += dmg / this.placeHp(true);
     // Wheel turns on whoever hurt him most lately.
     if (e.kind === 'colossus') this.colDmg[this.acting] = (this.colDmg[this.acting] ?? 0) + dmg;
     const thirst = this.rank('thirst');
@@ -8241,11 +8259,11 @@ export class World {
 
   private addTelegraph(
     shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number, dur: number, dmg: number,
-    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1,
+    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string,
   ): void {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -10240,7 +10258,7 @@ export class World {
       } else e.abilityT = 0.5;
     } else if (e.kind === 'sluiceCrawler') {
       e.abilityT = FOUNDRY.bloomEvery;
-      this.addTelegraph('circle', p.x, p.y, FOUNDRY.bloomRadius, 0, 0, FOUNDRY.bloomDelay, FOUNDRY.bloomDamage, 'bloom', -1);
+      this.addTelegraph('circle', p.x, p.y, FOUNDRY.bloomRadius, 0, 0, FOUNDRY.bloomDelay, FOUNDRY.bloomDamage, 'bloom', -1, e.def.name);
     }
   }
 
@@ -10372,7 +10390,7 @@ export class World {
       this.ventT -= dt;
       if (this.ventT <= 0) {
         this.ventT = FOUNDRY.ventEvery;
-        for (const v of this.vents) this.addTelegraph('circle', v.x, v.y, v.r + 10, 0, 0, FOUNDRY.ventDelay, FOUNDRY.ventDamage);
+        for (const v of this.vents) this.addTelegraph('circle', v.x, v.y, v.r + 10, 0, 0, FOUNDRY.ventDelay, FOUNDRY.ventDamage, 'hit', -1, 'an erupting vent');
       }
     }
     if (e.castId) {
@@ -10393,7 +10411,7 @@ export class World {
     const mult = this.bossEnraged ? 2 : 1;
     e.abilityT = this.bossEnraged ? 1.6 : phase === 3 ? 2.6 : 3.2;
     if (this.rng.int(2) === 0) {
-      this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult);
+      this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult, 'hit', -1, e.def.name);
     } else {
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       // CP4: the cone is hers (owner i), as the Kiln Mother's Swipe is: a Bulwark can parry it, and a loss names her.
@@ -10415,14 +10433,14 @@ export class World {
     if (this.volatileT >= OMEN_TUNING.volatileEvery && !this.telegraphs.some((t) => t.alive && t.kind === 'soak')) {
       this.volatileT = 0;
       const p = this.player;
-      this.addTelegraph('circle', p.x, p.y, OMEN_TUNING.volatileRadius, 0, 0, OMEN_TUNING.volatileDelay, OMEN_TUNING.volatileDamage);
+      this.addTelegraph('circle', p.x, p.y, OMEN_TUNING.volatileRadius, 0, 0, OMEN_TUNING.volatileDelay, OMEN_TUNING.volatileDamage, 'hit', -1, OMENS.volatileGround.name);
     }
   }
 
   private omensOnKill(e: Enemy): void {
     if (e.def.rank === 'boss' || this.stress) return;
     if (this.hasOmen('kindledDead') && e.def.rank !== 'normal') {
-      this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage);
+      this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage, 'hit', -1, OMENS.kindledDead.name);
     }
     if (this.hasOmen('sharedPain') && e.def.rank !== 'normal') {
       for (const o of this.enemies) {
@@ -11027,14 +11045,16 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * Steve, 28 Nov ("Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt
  * you"): every foe outside NO_TOUCH swings instead (World.runSwing). It starts a swing with its hero within
  * `start` px past reach (its radius + the hero's + `reach`), winds up `wind` s moving at `windMove` speed, and the swing
- * hits an `arc` rad wedge for `hit` x its damage; the next swing waits `every` s. A swing cycle is wind + every = 0.9 s
- * and `hit` = 1.5, so a hero who stands and takes it loses what the old 0.6 s touch took; one who steps out does not.
+ * hits an `arc` rad wedge for `hit` x its damage; the next swing waits `every` s. A swing cycle is wind + every = 0.6 s
+ * and `hit` = 1, so a hero who stands and takes it loses what the old 0.6 s touch took; one who steps out does not.
+ * (First tried 0.4 + 0.5 s at 1.5x: fewer, bigger hits filled the Bulwark's Resolve less often and its Wrackline 13
+ * boss fight ran 74 -> 93 s, over the 90 s budget; at 0.6 s it is 83 s.)
  * A raid boss that swings (the Colossus, the Furnace Regent, Grandmother Slag) winds up `bossWind` s, the 0.8 s every boss cone shows
  * (melee-answers.md), and hits for `bossHit` (cycle 1.3 s). Its swing is the tank's blow: it feeds the Bulwark's
  * Resolve as their touch did (without it a Regent fight ran 294 -> 428 s and wiped, seed 6). Melee behind or beside
  * it is out of the wedge.
  */
-export const FOE_SWING = { wind: 0.4, every: 0.5, reach: 14, start: 4, arc: 1.9, hit: 1.5, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
+export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
 
 /** The Glarewell's tuning, kept together so balance changes are data changes. */
 export const GLARE = {
@@ -11260,11 +11280,37 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 1.7, 2: 1.6, 3: 1.3 };
  * named budgets for the Emberwright and the Lumen, and the Glass Heir over 90 s for the Lumen and both melee classes.
  * The Coldmarrow (unlock 10) and the Wrackline (unlock 13) had the same gap for the same two classes, trash and named
  * only (their bosses were already inside 90 s), so they get a foes share and keep the boss at 1.
+ * CP4 raid pacing (28 Nov 2026): the four raid bosses ran 230-400 s at average skill (4 heroes, unlock tier) and most
+ * losses were the hard enrage at 420 s, so each raid boss gets the share that brings the fight to 60-90 s (the boss
+ * budget, docs/design/fight-budgets.md). Their phases go by health share, so every phase still comes.
+ * Raid trash keeps 1.
  */
+/**
+ * CP4 raid danger (28 Nov 2026). PLACE_HP took the raid bosses to 60-90 s (PR #928), and a four-hero average-skill
+ * party then won about every run: the old losses were the 420-480 s hard enrage, not the bosses' attacks. The danger
+ * comes back through the attacks, not health: every hit a hero takes in a raid's boss fight lands `hit` times as hard
+ * (warned blows, lanes, adds and party burns alike; Boil-over stacks on top), and the raid bosses boil over at
+ * `boilAfter` s like every other boss (fight-budgets.md, "The clock"). Their signature attacks also come about twice
+ * as often (SLAG, COAL, COLO, REGENT `*Every`), since each phase is now 3-5x shorter. Target: 55-70% wins at the raid's
+ * unlock tier (raid2.md, raid3.md, raid4.md). Party Bulwark + Lumen + Emberwright + Cutwick, average skill, 24 seeds:
+ * about 14/24 Crucible 8, 17/24 Strongroom 9, 14/24 Smeltery 10, 17/24 Flue 11 (was 24/24 each), boss fights 45-75 s.
+ * World boss credit: a raid boss's damage counts back its PLACE_HP share (see shadowDamage).
+ */
+export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, number>> } = {
+  boilAfter: 90,
+  hit: { crucible: 1.7, hoard: 4.5, smeltery: 5.5, flue: 3.5 },
+};
+
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
   glarewell: { foes: 0.6, boss: 0.85 },
   coldmarrow: { foes: 0.75, boss: 1 },
-  wrackline: { foes: 0.65, boss: 1 },
+  // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
+  // to 46-49 s with the swing; at 0.55 the median is 41 s.
+  wrackline: { foes: 0.55, boss: 1 },
+  crucible: { foes: 1, boss: 0.2 },
+  hoard: { foes: 1, boss: 0.2 },
+  smeltery: { foes: 1, boss: 0.3 },
+  flue: { foes: 1, boss: 0.3 },
 };
 
 export const KILN_V2 = {
@@ -11749,24 +11795,24 @@ export const SLAG = {
    * It leaves `ladleStacks` of Ladle Burn (Slag Grip stacks: any ally's heal clears them),
    * and each stack still on the target makes the next pour hit `ladleStackMult` harder.
    */
-  ladle: 60, ladleStacks: 2, ladleStackMult: 0.3, ladleEvery: 9, ladleLate: 13, ladleCast: 2, firstLadle: 6,
+  ladle: 60, ladleStacks: 2, ladleStackMult: 0.3, ladleEvery: 6, ladleLate: 9, ladleCast: 2, firstLadle: 6,
   /**
    * Seared (on `Player.sunderT`, like Hammerdeep's Sundered): a pour on a hero still Seared
-   * hits `searMult` harder. It outlasts the gap between pours (9 s, then 13 s) but not two
+   * hits `searMult` harder. It outlasts the gap between pours (6 s, then 9 s) but not two
    * gaps, so two tanks trading the boss after each pour never take a Seared pour.
    */
-  searTime: 15, searMult: 0.4,
+  searTime: 10, searMult: 0.4,
   /** Ladle Burn: share of max health per second per stack, up to `slagMax` stacks. */
   burnTick: 0.01, slagMax: 6,
   /** Phase 1: Slaglings pour out of the channels. */
-  addsEvery: 18, adds: 5, firstAdds: 10,
+  addsEvery: 10, adds: 5, firstAdds: 6,
   /** Phase 2, The Pour: molten lanes from her feet (narrow cones), one aimed at a hero. */
-  pourEvery: 6, pourCast: 1.6, pourLanes: 3, pourRange: 620, pourArc: 18, pourDamage: 45,
+  pourEvery: 4, pourCast: 1.6, pourLanes: 3, pourRange: 620, pourArc: 18, pourDamage: 45,
   /** Phase 2: the rising slag burns every hero this share of max health every `heatEvery` s. */
   heat: 0.03, heatEvery: 3,
   /** Phase 3, Last Ember: Ysmeret's two checks together (soak vents, then Cinder Marks). */
-  ventEvery: 16, ventFuse: 4, ventDist: 220, ventRadius: 55, ventBlast: 70,
-  marksEvery: 14,
+  ventEvery: 9, ventFuse: 4, ventDist: 220, ventRadius: 55, ventBlast: 70,
+  marksEvery: 8,
   /** Cinder Marks' burst on its own hero (Scatter Embers' 10% from before #424 raised Ysmeret's). */
   marksSelf: 0.1,
   /** Hard enrage: this long after she appears, she casts Last Ember, which wipes the party. */
@@ -11778,7 +11824,7 @@ export const SLAG = {
 export const REGENT = {
   phase2: 0.6, phase3: 0.25,
   /** Decree: every `decreeEvery` s (two at once in phase 2), on a non-tank. It burns its holder `decreeTick` of max health a second and anyone within `scorchRadius` `scorchTick`; after `decreeTime` s it bursts for `decreeBurst` of every hero's max health. */
-  decreeEvery: 20, firstDecree: 6, decreeTime: 8, decreeTick: 0.01, scorchRadius: 70, scorchTick: 0.02, decreeBurst: 0.5,
+  decreeEvery: 10, firstDecree: 6, decreeTime: 8, decreeTick: 0.01, scorchRadius: 70, scorchTick: 0.02, decreeBurst: 0.5,
   /** Passing: touch (within `passRange`) a hero who can hold it, after it has `settle` s on you. The passer is Spent for `spentTime` s; after `decreePasses` passes it fades (`edictPasses` in phase 2). A tank can take one by hand. */
   passRange: 50, settle: 1, spentTime: 6, decreePasses: 2, edictPasses: 1,
   /**
@@ -11789,9 +11835,9 @@ export const REGENT = {
    * single forgotten circle killed any hero, tank included; with average mistakes Ash Fall and Summons won 31 and 17
    * of 80 against Tithe's 80. At 109 a hit is 73-90% of max health and they win 58 and 48 (skills; docs/design/variety.md).
    */
-  ashEvery: 12, ashCast: 1.5, ashRadius: 70, ashDamage: 35 * Math.pow(1.12, 10),
+  ashEvery: 6, ashCast: 1.5, ashRadius: 70, ashDamage: 35 * Math.pow(1.12, 10),
   /** Abdication (phase 3): a party-wide burn every `officeEvery` s, growing `officeGrow` a pulse. */
-  officeEvery: 3, officeDamage: 0.025, officeGrow: 0.04,
+  officeEvery: 3, officeDamage: 0.025, officeGrow: 0.12,
   hardEnrage: 480, lastWordCast: 5,
 };
 
@@ -11801,9 +11847,9 @@ export const COLO = {
   frontMult: 0.5, backMult: 1.5, frontArc: Math.PI / 2, backArc: (2 * Math.PI) / 3,
   /** How fast he turns toward his target, radians a second. */
   turnRate: 1.6,
-  sweepEvery: 10, firstSweep: 5, sweepCast: 1.5, sweepRange: 200, sweepArc: 90, sweepDamage: 40,
-  wheelEvery: 16, firstWheel: 3, wheelCast: 2, wheelWindow: 8,
-  meltEvery: 3, meltDamage: 0.03, meltGrow: 0.05,
+  sweepEvery: 6, firstSweep: 5, sweepCast: 1.5, sweepRange: 200, sweepArc: 90, sweepDamage: 40,
+  wheelEvery: 9, firstWheel: 3, wheelCast: 2, wheelWindow: 8,
+  meltEvery: 3, meltDamage: 0.03, meltGrow: 0.3,
   hardEnrage: 480, pourOutCast: 5,
 };
 
@@ -11811,15 +11857,15 @@ export const COAL = {
   /** Phases start at these shares of his health: 2 Swallow, 3 Ember Feast. */
   phase2: 0.6, phase3: 0.25,
   /** Gorge: an interruptible channel; if it finishes he heals `gorgeHeal` of max health. */
-  gorgeEvery: 12, gorgeCast: 3, gorgeHeal: 0.08, firstGorge: 6,
+  gorgeEvery: 8, gorgeCast: 3, gorgeHeal: 0.08, firstGorge: 6,
   /**
    * Swallow (phase 2 on): the non-tank hero who has dealt the most damage goes inside for `swallowTime` s,
    * losing `swallowTick` of max health a second (never below 1). Break the Craw at his side to get them out;
    * otherwise they are Digested (downed) when the time runs out. `crawDist` is how far from his middle the Craw sits.
    */
-  swallowEvery: 18, firstSwallow: 4, swallowTime: 8, swallowTick: 0.06, crawDist: 90, spitShield: 1.5,
+  swallowEvery: 10, firstSwallow: 4, swallowTime: 8, swallowTick: 0.06, crawDist: 90, spitShield: 1.5,
   /** Ember Feast (phase 3): `spillN` embers scatter `spillMin`..`spillMax` from him; he inhales any left after `emberLife` s. */
-  spillEvery: 10, firstSpill: 3, spillN: 6, spillMin: 140, spillMax: 320, emberLife: 7, emberPick: 34,
+  spillEvery: 7.5, firstSpill: 3, spillN: 6, spillMin: 140, spillMax: 320, emberLife: 7, emberPick: 34,
   /** Each ember he eats heals him this share and makes his blows this much harder for the rest of the fight. */
   emberHeal: 0.02, emberDamage: 0.05,
   /**

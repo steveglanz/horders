@@ -391,3 +391,48 @@ describe('melee answers: Uncle Glut (the Strongroom)', () => {
     expect(q.gorgeT).toBeCloseTo(g - 0.5, 5);
   });
 });
+
+describe('loss screen names every mark (no more "red marks on the floor")', () => {
+  type C = Q & { slagSweep(i: number): void; finishCast(i: number): void; telegraphCause(t: unknown): string; runOmens(dt: number): void; volatileT: number };
+  const party = [{ cls: 'duskblade' as const, name: 'a' }, { cls: 'lumen' as const, name: 'b' }, { cls: 'emberwright' as const, name: 'c' }];
+
+  it("the Colossus's Slag Sweep cone is his when it lands, as its cast ends (parryable, named on a loss)", () => {
+    const w = new World({ seed: 3, dungeon: 'smeltery', tier: 10, omens: [], cls: 'bulwark', party });
+    const q = w as unknown as C;
+    for (const e of w.enemies) e.alive = false;
+    for (const t of w.telegraphs) t.alive = false;
+    const b = q.spawn('colossus', 0, 0);
+    q.bossIndex = b; q.bossSpawned = true;
+    q.slagSweep(b);
+    const cone = w.telegraphs.find((t) => t.alive && t.shape === 'cone')!;
+    expect(cone.owner).toBe(b);
+    q.finishCast(b);
+    expect(cone.alive && cone.owner).toBe(b);
+    expect(q.telegraphCause(cone)).toBe(ENEMIES.colossus.name);
+  });
+
+  it("a trash foe's mark it lets go of at cast end still names it", () => {
+    const w = new World({ seed: 3, dungeon: 'kiln', tier: 3, omens: [], cls: 'bulwark' });
+    const q = w as unknown as C;
+    for (const e of w.enemies) e.alive = false;
+    for (const t of w.telegraphs) t.alive = false;
+    const i = q.spawn('emberSpitter', 0, 0);
+    const e = w.enemies[i];
+    e.castId = 'test'; e.castName = 'Test'; e.castT = 0; e.castDur = 1;
+    (w as unknown as { addTelegraph(...a: unknown[]): void }).addTelegraph('circle', 100, 0, 70, 0, 0, 1, 10, 'hit', i);
+    const t = w.telegraphs.find((x) => x.alive)!;
+    q.finishCast(i);
+    expect(t.owner).toBe(-1);
+    expect(q.telegraphCause(t)).toBe(ENEMIES.emberSpitter.name);
+  });
+
+  it('an Omen mark names the Omen', () => {
+    const w = new World({ seed: 3, dungeon: 'kiln', tier: 3, omens: ['volatileGround'], cls: 'bulwark' });
+    const q = w as unknown as C;
+    for (const t of w.telegraphs) t.alive = false;
+    q.volatileT = 999;
+    q.runOmens(0.01);
+    const t = w.telegraphs.find((x) => x.alive)!;
+    expect(q.telegraphCause(t)).toBe('Volatile Ground');
+  });
+});
