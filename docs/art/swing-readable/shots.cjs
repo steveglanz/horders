@@ -57,7 +57,7 @@ const RAIDS = [['crucible', 'grandmotherSlag'], ['smeltery', 'colossus'], ['flue
     }
   }
   if (which !== 'trash') {
-    for (const [dungeon, boss] of RAIDS) {
+    for (const [dungeon, boss] of RAIDS.filter(([d]) => !process.env.RAIDS || process.env.RAIDS.split(',').includes(d))) {
       await restart({ seed: 4, cls: 'bulwark', dungeon, route: [boss], tier: 10, invulnerable: true, party: [{ cls: 'lumen' }, { cls: 'emberwright' }, { cls: 'duskblade' }], partySize: 4, fillBots: 3 });
       // Step the fight (heroes standing round the boss) until a hit mark or a boss swing is half wound up near the hero.
       await page.evaluate(() => { const w = window.__ember.scene().world;

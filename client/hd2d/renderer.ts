@@ -1014,10 +1014,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroDiscs = heroFlat(new THREE.CircleGeometry(0.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dff8a'), transparent: true, opacity: 0.18, depthWrite: false }));
   const heroBlobs = heroFlat(circle.clone().rotateX(-Math.PI / 2), blobMat);
   // Your hero's danger ring (dangerAt): red, closing in on the green ring as a hit that will land on you nears. One mesh,
-  // drawn only while you are in harm's way.
-  const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false });
+  // drawn only while you are in harm's way. It draws over the heroes (no depth test): in a raid's crowd of four the
+  // allies stood on it and hid it.
+  const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
   const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
-  dangerRing.renderOrder = 3; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
+  dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
