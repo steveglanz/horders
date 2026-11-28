@@ -11025,14 +11025,16 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * Steve, 28 Nov ("Touch damage probably shouldn't be a thing anywhere... Something needs to cast or attack you to hurt
  * you"): every foe outside NO_TOUCH swings instead (World.runSwing). It starts a swing with its hero within
  * `start` px past reach (its radius + the hero's + `reach`), winds up `wind` s moving at `windMove` speed, and the swing
- * hits an `arc` rad wedge for `hit` x its damage; the next swing waits `every` s. A swing cycle is wind + every = 0.9 s
- * and `hit` = 1.5, so a hero who stands and takes it loses what the old 0.6 s touch took; one who steps out does not.
+ * hits an `arc` rad wedge for `hit` x its damage; the next swing waits `every` s. A swing cycle is wind + every = 0.6 s
+ * and `hit` = 1, so a hero who stands and takes it loses what the old 0.6 s touch took; one who steps out does not.
+ * (First tried 0.4 + 0.5 s at 1.5x: fewer, bigger hits filled the Bulwark's Resolve less often and its Wrackline 13
+ * boss fight ran 74 -> 93 s, over the 90 s budget; at 0.6 s it is 83 s.)
  * A raid boss that swings (the Colossus, the Furnace Regent) winds up `bossWind` s, the 0.8 s every boss cone shows
  * (melee-answers.md), and hits for `bossHit` (cycle 1.3 s). Its swing is the tank's blow: it feeds the Bulwark's
  * Resolve as their touch did (without it a Regent fight ran 294 -> 428 s and wiped, seed 6). Melee behind or beside
  * it is out of the wedge.
  */
-export const FOE_SWING = { wind: 0.4, every: 0.5, reach: 14, start: 4, arc: 1.9, hit: 1.5, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
+export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
 
 /** The Glarewell's tuning, kept together so balance changes are data changes. */
 export const GLARE = {
@@ -11262,7 +11264,9 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 1.7, 2: 1.6, 3: 1.3 };
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
   glarewell: { foes: 0.6, boss: 0.85 },
   coldmarrow: { foes: 0.75, boss: 1 },
-  wrackline: { foes: 0.65, boss: 1 },
+  // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
+  // to 46-49 s with the swing; at 0.55 the median is 41 s.
+  wrackline: { foes: 0.55, boss: 1 },
 };
 
 export const KILN_V2 = {

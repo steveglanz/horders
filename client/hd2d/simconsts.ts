@@ -33,7 +33,7 @@ export const SIM = {
   /** OSKEL.rivetRadius: a Rivets ring's radius (how the 3D view knows a Rivets ring from other red circles). */
   oskelRivetR: 60,
   /** FOE_SWING.wind: seconds a foe winds up before its swing lands (the rear-back pose and the red arc). */
-  swingWind: 0.4,
+  swingWind: 0.3,
   /** FOE_SWING.reach: how far past its own radius and the hero's (12) a foe's swing reaches. */
   swingReach: 14,
   /** FOE_SWING.arc: the swing's wedge, in radians. */

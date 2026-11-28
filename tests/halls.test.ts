@@ -1340,14 +1340,16 @@ describe('Halls: grates let heroes in, never out (design, 25 Nov)', () => {
     // Now nobody inside (hero 0 set outside by hand): the room's foes hold still and cast nothing.
     h0.x = h0.px = px + ux * (t + 300); h0.y = h0.py = py + uy * (t + 300);
     w.step(hold);
-    const at = mine().map(({ e }) => [e.x, e.y]);
+    // Keyed by enemy slot: a foe can still die here (thorns from a swing that landed before the hero left), which would
+    // shift a position-keyed list.
+    const at = new Map(mine().map(({ e, i }) => [i, [e.x, e.y]]));
     let casts = 0;
     for (let k = 0; k < 60; k++) {
       w.step(hold);
       const ids = new Set(mine().map(({ i }) => i));
       casts += w.events.filter((ev) => ev.type === 'castStart' && ids.has((ev as { index: number }).index)).length;
     }
-    mine().forEach(({ e }, k) => { if (at[k]) { expect(e.x).toBeCloseTo(at[k][0], 3); expect(e.y).toBeCloseTo(at[k][1], 3); } });
+    mine().forEach(({ e, i }) => { const p0 = at.get(i); if (p0) { expect(e.x).toBeCloseTo(p0[0], 3); expect(e.y).toBeCloseTo(p0[1], 3); } });
     expect(casts).toBe(0);
   });
 
