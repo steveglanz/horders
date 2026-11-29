@@ -1,3 +1,5 @@
+> **Replaced 29 Nov 2026 by the [Weekly Cache](weekly-cache.md) (1.0 CP6).** The quests, party quest and weekly title below are gone from the code; this page is kept as history.
+
 # Weekly quests (P1, 21 Nov 2026)
 
 **What it is.** Every week brings three quests, the same three for every player. Each one pays embers when it's done, and finishing all three gives the week's title. It gives players a reason to come back across the week, next to the daily bounty.

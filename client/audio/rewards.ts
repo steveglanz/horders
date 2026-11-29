@@ -42,10 +42,10 @@ export function rewardCues(r: RunRewards | undefined): TimedCue[] {
     ...(r.seasonFeatured ? ['inSeason' as const] : []),
     // The daily bounty's embers.
     ...(r.bountyEmbers ? ['bountyPaid' as const] : []),
-    ...(r.title ? ['unlock' as const] : []),
     ...(r.seasonRewards ?? []).map(() => 'unlock' as const),
     ...(r.collectionRewards ?? []).map(() => 'unlock' as const),
-    ...(r.weeklyDone ?? []).map(() => 'unlock' as const),
+    // 1.0 CP6: a Weekly Cache pick opened.
+    ...(r.cacheOpened ? ['unlock' as const] : []),
     // Phase 15 Y4: one chime however much is new in the Seen log (the end screen stars each chip).
     ...(r.seenNew?.length ? ['seenNew' as const] : []),
   ];

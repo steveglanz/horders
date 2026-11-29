@@ -43,7 +43,7 @@ export const SEASON = {
   lossPerFight: 10,
   /** The first win of each day. */
   firstWin: 200,
-  /** Each weekly quest finished. */
+  /** Each Weekly Cache pick a win opens (was: each weekly quest finished). */
   weekly: 150,
   /** Extra marks for a win in the season's own dungeon (SeasonDef.dungeon). */
   featured: 60,

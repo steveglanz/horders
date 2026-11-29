@@ -1,5 +1,4 @@
 /** HTML overlay: HUD, talent drafts, banners, menus and the touch joystick. */
-import { WEEKLY_QUESTS } from '../sim/content/weekly';
 import { coachLine, OPENING_LINES } from '../sim/content/firstdelve';
 import type { EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
@@ -24,6 +23,7 @@ import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, 
 import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
 import { journalOpen } from '../sim/journal';
+import { cacheLine } from '../sim/content/cache';
 import { HOME_LINES, isHome } from './opening';
 
 /** X6: the run-shape chips' accents: the stone of the floors, the named Rare blue, the ember of an event, the boss's gold. */
@@ -1091,8 +1091,8 @@ export class Hud {
       for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       if (rewards.bountyEmbers) notes.push(`<b>Daily bounty paid: +${rewards.bountyEmbers} embers</b>`);
-      for (const q of rewards.weeklyDone ?? []) notes.push(`<b>Weekly quest done: ${WEEKLY_QUESTS[q.id].name} +${q.embers} embers</b>`);
-      if (rewards.title) notes.push(`<b>Title earned: ${rewards.title}</b>`);
+      // 1.0 CP6 (docs/design/weekly-cache.md): a win that opened a Cache pick says so; the pick waits in Wick.
+      if (rewards.cacheOpened) notes.push(`<b>${cacheLine(rewards.cacheWins ?? 0)}</b>`);
       if (rewards.seasonMarks) notes.push(`<span class="booknote"><span aria-hidden="true">✦</span> Season +${rewards.seasonMarks} marks${rewards.seasonFirstWin ? ' (first win today)' : ''}${rewards.seasonFeatured ? ' (in season)' : ''}${(rewards.seasonTo ?? 0) > (rewards.seasonFrom ?? 0) ? ` · <b>Season level ${rewards.seasonTo}</b>` : ''}</span>`);
       for (const r of rewards.seasonRewards ?? []) notes.push(`<b>Season reward: ${r.kind === 'glow' ? `${r.glow.name}${/glow$/i.test(r.glow.name) ? '' : ' glow'}` : r.kind === 'trail' ? `${trailLabel(r.trail, r.stage)} trail` : `title ${r.title}`}</b>`);
       // CP6 (docs/design/journal.md): the Collection and Achievements live in the Journal now; the word shows once it is lit.
