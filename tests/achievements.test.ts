@@ -59,3 +59,18 @@ describe('P6 achievements', () => {
     expect(ACHIEVEMENTS.find((a) => a.id === 'keys:1')!.have(achievementView(h))).toBe(ACHIEVEMENT_TUNING.keys[0]);
   });
 });
+
+describe('CP6 title rename', () => {
+  it('Bountysworn is now Board Regular, and a save holding the old title is renamed on load', async () => {
+    const { newHero, toTree } = await import('../sim/hero');
+    const { ACHIEVEMENTS } = await import('../sim/content/achievements');
+    const a = ACHIEVEMENTS.find((x) => x.id === 'bounties')!;
+    expect([a.name, a.title]).toEqual(['Board Regular', 'Board Regular']);
+    const h = newHero();
+    h.titles = ['Bountysworn', 'Namebreaker'];
+    h.wear = { title: 'Bountysworn' };
+    toTree(h);
+    expect(h.titles).toEqual(['Board Regular', 'Namebreaker']);
+    expect(h.wear.title).toBe('Board Regular');
+  });
+});
