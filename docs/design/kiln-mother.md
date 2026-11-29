@@ -62,7 +62,7 @@ The hero-falls line is sent as a `bossSay` event as the run ends; the end screen
 
 | What | Was | Now |
 |---|---|---|
-| Health share at tiers 1/2/3 (`KILN_BOSS_HP`, on top of tier scaling) | 0.65 / 1 / 1 | 1.7 / 1.6 / 1.3 |
+| Health share at tiers 1/2/3 (`KILN_BOSS_HP`, on top of tier scaling) | 0.65 / 1 / 1 | 1.7 / 1.6 / 1.3 (CP4: 2.3 / 2.0 / 1.5, see below) |
 | Stage 2 at (`stage2At`) | 65% | 60% |
 | Heat step (`heatEvery`) | 6 s | 9 s |
 | Bellows | 3 at once | `bellowsN` 3, one per heat step |
@@ -87,6 +87,8 @@ Tool: `HALLS=1 TIER=t CLS=c SEEDS=1..20 REACT=0.3 FORGET=0.2 STEPERR=0.5 npx tsx
 | Cutwick | 3 | 20/20, 61 s (38-77) | 20/20, 81 s (56-95) | 26/25/28 | 4 |
 
 Tier 1 is 1.7, not 2.0, because of the fight-budget gate (tools/matrix.ts, Kiln t1, seeds 1-6). At 2.0 the Lumen took 98 s, over the 90 s ceiling. At 1.7 the gate reads Emberwright 51, Cutwick 79, Bulwark 78, Lumen 86 and Slagbinder 39 s. The cost is the Emberwright at tier 1, which sits at a 57 s median, just under 60 (floors aren't gated). Cutwick is inside 60-90 s at every tier. The Emberwright is inside at tiers 2-3 and 3 s short at tier 1. Wins are the same or better. Closing the class gap (Emberwright and Slagbinder fast, Lumen and Bulwark slow) is the classes team's Checkpoint 4 work. The other three classes (10 seeds, tiers 1 and 3, a flag only): Bulwark 10/10 and 9/10 at 92-95 s, Lumen 10/10 at 93-102 s, Slagbinder 10/10 at 40-42 s. Those are Checkpoint 4 work (classes: every class kills her in 60-90 s), and the Slagbinder's 7-8 s third stage says its burst in the stun window is the outlier.
+
+**CP4 class balance (29 Nov 2026).** By CP4 the solo boss scales (`SOLO_BOSS`, PRs #913 and #916) had moved every class, and the old flags above (Bulwark and Lumen 92-102 s, Slagbinder 40-42 s) no longer held. On main, average skill, tools/matrix.ts setup, seeds 1-20, the median kill at tiers 1/2/3 was Emberwright 39/42/44, Cutwick 50/58/61, Bulwark 50/54/71, Lumen 62/64/68 and Slagbinder 52/55/66 s, all 20/20 wins. `KILN_BOSS_HP` is now 2.3 / 2.0 / 1.5 and `KILN_SOLO` cuts a solo Emberwright's hits on her to 0.6 (tiers 1-3 only). The same grid now reads Emberwright 66/68/66, Cutwick 63/66/70, Bulwark 67/66/74, Lumen 79/77/75 and Slagbinder 64/64/70 s, still 20/20 everywhere. A class-wide Emberwright cut (`SOLO_BOSS` 0.6) was tried first and pushed the Glass Heir to 107 s (Glarewell 7, 17/20), so the cut is hers alone.
 
 ## Not done here
 
