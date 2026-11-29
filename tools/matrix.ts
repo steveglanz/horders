@@ -8,6 +8,7 @@
  *   UPDATE=1 npx tsx tools/matrix.ts             rewrites the baseline (commit it, and say why in the PR)
  *   PLACES=kiln,foundry CLASSES=lumen SEEDS=1-4  any slice; OUT=report.json writes the cell results as JSON
  *   BLUEPRINTS=all (or a,b ids)                  the main hero holds every Blueprint of its class (a full CP4 pool)
+ *   OMENS=a,b (or none, rotate)                  force Omens instead of the client's rotation (CP5 Omen grids)
  *   SLOW=1.5                                     test only: every foe has 1.5x health, to prove the gate fails a slow PR
  *
  * Average skill is reactBot(0.3 s, skill 1, forget 0.2, stepErr 0.5) for every hero (design.md), Halls maps (what
@@ -88,7 +89,7 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   const group = DUNGEONS[place].style === 'group';
   const rest = group ? GROUP_FILL.filter((c) => c !== cls).slice(0, 3) : [];
   const opts: WorldOptions = {
-    seed, dungeon: place, tier, cls, halls: true, omens: toolOmens(tier, seed, { OMENS: 'rotate' }),
+    seed, dungeon: place, tier, cls, halls: true, omens: toolOmens(tier, seed, { OMENS: process.env.OMENS ?? 'rotate' }),
     ...(main ? { gear: equippedItems(main), passives: main.passives, heroLevel: main.level, nextItemId: main.nextItemId } : {}),
     ...(group ? { party: rest.map((c, k) => ({ cls: c, name: `${c}${k + 1}`, ...gearOf(c) })) } : {}),
     // BLUEPRINTS=all: the main hero holds every Blueprint of its class (1.0 CP4, a full pool), for a one-off check.

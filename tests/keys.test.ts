@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KEYS, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
-import { omensFor } from '../sim/content/omens';
+import { OMEN_IDS, omensFor } from '../sim/content/omens';
 import { applyRun, keyLevelOf, keysOpen, newHero } from '../sim/hero';
 import { World, RunSummary } from '../sim/world';
 
@@ -9,13 +9,13 @@ const run = (over: Partial<RunSummary>): RunSummary => ({
 });
 
 describe("Delver's Keys (P3)", () => {
-  it('a key adds the week\'s next Omens on top of the tier\'s, one every two levels, up to all five', () => {
+  it('a key adds the week\'s next Omens on top of the tier\'s, one every two levels, up to all of them', () => {
     const week = 2900;
     expect(keyOmens(7, week, 1)).toEqual(omensFor(7, week));
     expect(keyOmens(7, week, 2).slice(0, 2)).toEqual(omensFor(7, week));
     expect(keyOmens(7, week, 2)).toHaveLength(3);
-    expect(keyOmens(7, week, 20)).toHaveLength(5);
-    expect(new Set(keyOmens(7, week, 20)).size).toBe(5);
+    expect(keyOmens(7, week, 20)).toHaveLength(OMEN_IDS.length);
+    expect(new Set(keyOmens(7, week, 20)).size).toBe(OMEN_IDS.length);
   });
 
   it('foes get tougher per level, and a key run plays tougher than the same delve without it', () => {
