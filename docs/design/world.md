@@ -134,7 +134,7 @@ One word, one meaning (vision rule 5). Each system has a reason to exist in the 
 | **Talents** | Your trade's permanent tree. Nothing else is called a talent. |
 | **Relics** | One thing of the Court's you pick up after the door guard (1 of 2). Lasts the delve. |
 | **Blueprints** | Plans you steal from bosses and named foes. Each adds a Spark, Relic or Fusion to your pool for good. |
-| **Treasures** *(new; was Heirlooms)* | About 40 named things of the Court's, each tied to a place, each one changes a rule. A second copy tempers it. |
+| **Treasures** *(new; was Heirlooms)* | About 40 named things of the Court's, each tied to a place, each one changes a rule. A second copy raises its rank, up to 3 ([treasures.md](treasures.md)). |
 | **The Forge** | Where Wick's smith uses your embers to improve gear. |
 | **Grit** | Help that builds after losses in a row: Wick's stubbornness. |
 | **Omens** | Rules the Court sets for a tier or a week ("foes cast faster"). |
