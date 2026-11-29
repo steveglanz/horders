@@ -2,10 +2,10 @@
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
-  grantBossReward, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked,
+  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
-import { BRANCH_NAMES } from '../sim/content/emberwright';
+import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { Item, MYTHICS, RARITY, SLOTS, Slot, WEAPON_FX } from '../sim/content/items';
@@ -1137,6 +1137,15 @@ export class Hub {
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
       this.bindActs($('bagList'), () => this.openBag());
     }
+    // 1.0 CP4 step 2: the Blueprints list sits under the bags on the Forge once the account holds two.
+    const book = this.blueprintsHtml(h);
+    if (book) {
+      $('bagList').insertAdjacentHTML('beforeend', book);
+      $('bagList').querySelectorAll<HTMLElement>('[data-bp]').forEach((el) => {
+        const def = TALENTS[el.dataset.bp as keyof typeof TALENTS];
+        setTip(el, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">A Blueprint: this Spark can turn up in ${CLASSES[def.cls ?? h.cls ?? 'emberwright'].name} drafts.</span>`);
+      });
+    }
     $('bagList').querySelector<HTMLButtonElement>('[data-sall]')?.addEventListener('click', () => this.openSalvageAll());
     $('bagList').querySelector<HTMLButtonElement>('[data-ebest]')?.addEventListener('click', () => {
       const before = gearScore(h);
@@ -1148,6 +1157,29 @@ export class Hub {
       for (const it of items.slice(0, -1)) this.equipFlourish(it.id, 0);
     });
     $('bag').hidden = false;
+  }
+
+  /**
+   * 1.0 CP4 step 2 (docs/design/blueprints.md): the pool view. Per class, its six Blueprints in order: found ones by
+   * name (hold or hover for the card), the rest as "?". The played class comes first; a class with none found is one line.
+   */
+  private blueprintsHtml(h: HeroProfile): string {
+    const held = h.blueprints?.length ?? 0;
+    if (held < BLUEPRINT_VIEW_AT) return '';
+    const mine = h.cls ?? 'emberwright';
+    const book = blueprintBook(h).sort((a, b) => (b.cls === mine ? 1 : 0) - (a.cls === mine ? 1 : 0));
+    const total = book.reduce((n, c) => n + c.cards.length, 0);
+    const rows = book.map(({ cls, cards }) => {
+      const found = cards.filter((c) => c.held).length;
+      const head = `<div class="bp-k"><span>${CLASSES[cls].name}</span><span>${found} of ${cards.length}</span></div>`;
+      if (!found) return `<div class="bp-c none">${head}</div>`;
+      return `<div class="bp-c">${head}<div class="bp-row">${cards.map((c) => c.held
+        ? `<span class="bp-e held${c.change ? ' change' : ''}" data-bp="${c.id}" tabindex="0">${TALENTS[c.id].name}</span>`
+        : '<span class="bp-e" aria-label="Not found yet"><i aria-hidden="true">?</i></span>').join('')}</div></div>`;
+    }).join('');
+    return `<div class="sec-h"><span>Blueprints</span><span class="muted">${held} of ${total} found</span></div>`
+      + `<div class="bp">${rows}</div>`
+      + '<div class="hint">Plans stolen from bosses and named foes. Each adds a Spark to that class\'s drafts for good. The first kill of every boss pays one.</div>';
   }
 
   /** One bag icon tile (phones). Without a tap target it is a look-only tile, for the Salvage all list. */
