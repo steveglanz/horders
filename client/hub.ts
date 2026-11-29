@@ -9,9 +9,9 @@ import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode
 import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { Item, MYTHICS, RARITY, SLOTS, Slot, WEAPON_FX } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX } from '../sim/content/items';
 import { ACHIEVEMENTS } from '../sim/content/achievements';
-import { BOOK, COLLECTION_REWARDS, MYTHIC_IDS, WEAPON_FX_IDS, rewardProgress } from '../sim/content/collections';
+import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
 import { GLOWS, SEASON, SEASONS, TRAILS, trailLabel, seasonDef, seasonLevel, seasonNumber, seasonRewards, seasonState, seasonWeeks } from '../sim/content/season';
 import { SEASON_ART } from './seasonArt';
@@ -25,7 +25,7 @@ import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
-import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, type JournalPage } from '../sim/journal';
+import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
@@ -746,7 +746,7 @@ export class Hub {
       + `${fresh ? '<b class="jr-new">New</b>' : ''}<i class="chev" aria-hidden="true"></i></button>`;
   }
 
-  /** CP6: the Journal sheet: Places (the old Seen log), Finds (the old Collection) and Deeds (the old Achievements). */
+  /** CP6: the Journal sheet: Places (the old Seen log), Treasures (the old Collection) and Deeds (the old Achievements). */
   openJournal(page: JournalPage = this.journalPage, place?: DungeonId): void {
     const h = this.hero();
     this.journalPage = page;
@@ -760,32 +760,52 @@ export class Hub {
     if (page === 'places') {
       const pick = places.length > 1 ? `<div class="jr-places">${places.map((d) =>
         `<button type="button" data-jplace="${d}" class="${d === this.journalPlace ? 'on' : ''}" aria-pressed="${d === this.journalPlace}">${DUNGEONS[d].name}</button>`).join('')}</div>` : '';
-      body = pick + `<div class="sec-h"><span>${DUNGEONS[this.journalPlace].name}</span></div>` + this.seenLine(this.journalPlace);
-    } else body = page === 'finds' ? this.collectionLine() : this.deedsLine();
+      const here = journalTreasures(h, collectionOf(h)).places.find((p) => p.place === this.journalPlace);
+      const link = here ? `<button type="button" class="jr-link" data-jto="${here.place}">Treasures here<b>${here.treasures.filter((r) => r.found).length}/${here.treasures.length}</b><i class="chev" aria-hidden="true"></i></button>` : '';
+      body = pick + `<div class="sec-h"><span>${DUNGEONS[this.journalPlace].name}</span></div>` + link + this.seenLine(this.journalPlace);
+    } else body = page === 'treasures' ? this.treasuresLine() : this.deedsLine();
     openSheet('Journal', (first ? `<p class="jr-keeper">${JOURNAL_FIRST_LINE}</p>` : '') + tabs + body);
     if (first) { writeFlag(JOURNAL_READ_KEY); this.render(); }
     const root = $('sheetBody');
     root.querySelectorAll<HTMLButtonElement>('[data-jpage]').forEach((b) => b.addEventListener('click', () => this.openJournal(b.dataset.jpage as JournalPage)));
     root.querySelectorAll<HTMLButtonElement>('[data-jplace]').forEach((b) => b.addEventListener('click', () => this.openJournal('places', b.dataset.jplace as DungeonId)));
+    root.querySelectorAll<HTMLButtonElement>('[data-jto]').forEach((b) => b.addEventListener('click', () => {
+      this.openJournal('treasures');
+      $('sheetBody').querySelector(`[data-tplace="${b.dataset.jto}"]`)?.scrollIntoView({ block: 'start' });
+    }));
   }
 
-  /** P4: the collection book, shared by every class: sets, Mythics, weapon effects, and the rewards for finishing them. */
-  private collectionLine(): string {
-    const have = collectionOf(this.hero());
-    const pip = (on: boolean, slot: Slot): string => `<span class="bk-pip${on ? ' on' : ''}" title="${SLOT_LABEL[slot]}${on ? '' : ' (not found yet)'}">${glyph(SLOT_ICON[slot as keyof typeof SLOT_ICON], 12)}${SLOT_LABEL[slot]}</span>`;
-    const sets = BOOK.sets.map((st) => {
-      const def = SETS[st.id];
-      const n = st.entries.filter((e) => have.has(e)).length;
-      return `<div class="bk-row${n === st.entries.length ? ' full' : ''}" style="--gc:${SET_COLOR}"><span class="bk-name"><span class="gtile${n ? '' : ' dim'}">${glyph(SET_ICON[st.id], 16)}</span><span><b>${def.name}</b> <span class="muted">${DUNGEONS[def.dungeon].name}</span></span></span>`
-        + `<span class="bk-pips">${st.entries.map((e) => pip(have.has(e), e.split(':')[2] as Slot)).join('')}</span></div>`;
+  /**
+   * CP6: the Journal's Treasures page (treasures.md step 4, journal.md step 1): each reached place's Treasures, with
+   * where it drops, who can find it and its rank; tap a found one for its line and rank ladder. The Collection rewards
+   * below it pay as before (their data is unchanged; the old Sets, Mythics and weapon-effect pages are gone).
+   */
+  private treasuresLine(): string {
+    const h = this.hero();
+    const have = collectionOf(h);
+    const book = journalTreasures(h, have);
+    const icon = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
+    const ruleText = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHICS[t.rule.mythic].text : 'weaponFx' in t.rule ? WEAPON_FX[t.rule.weaponFx].text
+      : `2 pieces: ${SETS[t.rule.set].bonus[0]} 3 pieces: ${SETS[t.rule.set].bonus[1]}`;
+    const row = ({ def: t, found, rank }: JournalTreasure): string => {
+      const who = `${SLOT_LABEL[t.slot]} · ${t.cls ? CLASSES[t.cls].name : 'Any class'}`;
+      const color = t.cls ? CLASS_ICON[t.cls].color : 'var(--gold)';
+      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${glyph(icon(t), 17)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
+      const pips = rank ? `<span class="tr-rank" role="img" aria-label="Rank ${rank} of ${TREASURE_MAX_RANK}">${[1, 2, 3].map((n) => `<i class="${n <= rank ? 'on' : ''}"></i>`).join('')}</span>` : '';
+      const now = rank ? t.rankText[rank - 1] : 'Not in your bags';
+      const line = ITEM_LINES[t.name];
+      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${glyph(icon(t), 17)}</span>`
+        + `<span class="tr-txt"><b>${t.name}</b><span class="muted">${who} · ${now}</span></span>${pips}<i class="chev" aria-hidden="true"></i></summary>`
+        + `<div class="tr-more">${line ? `<p class="tr-line">${line}</p>` : ''}<p>${ruleText(t)}</p>`
+        + `<ol class="tr-ladder">${t.rankText.map((x, i) => `<li class="${i + 1 === rank ? 'on' : ''}"><b>Rank ${i + 1}</b> ${x}</li>`).join('')}</ol></div></details>`;
+    };
+    const places = book.places.map((p) => {
+      const n = p.treasures.filter((r) => r.found).length;
+      return `<div class="tr-place" data-tplace="${p.place}"><div class="lbl">${DUNGEONS[p.place].name} <span class="wq-count">${n}/${p.treasures.length}</span></div>`
+        + (p.hoard ? '<div class="hint">Its foes also carry Treasures from every solo place.</div>' : '')
+        + p.treasures.map(row).join('') + '</div>';
     }).join('');
-    // Tiles: the glyph in its colour once found; a dim outline (the shape, not the name) until then.
-    const tile = (on: boolean, color: string, d: string, name: string, cls?: string): string =>
-      `<div class="bk-item${on ? ' on' : ''}" style="--gc:${color}"><span class="gtile">${glyph(d, 17)}</span><span class="bk-txt">${on ? name : '???'}`
-      + `<span class="muted">${cls ? CLASSES[cls as keyof typeof CLASSES].name : 'Any class'}</span></span></div>`;
-    const mythics = MYTHIC_IDS.map((m) => tile(have.has(`mythic:${m}`), RARITY.mythic.color, MYTHIC_ICON[m], MYTHICS[m].name, MYTHICS[m].cls)).join('');
-    const fx = WEAPON_FX_IDS.map((f) => tile(have.has(`fx:${f}`), CLASS_ICON[WEAPON_FX[f].cls].color, WEAPON_FX_ICON[f], WEAPON_FX[f].name, WEAPON_FX[f].cls)).join('');
-    const paid = new Set(this.hero().collectionPaid ?? []);
+    const paid = new Set(h.collectionPaid ?? []);
     const rewards = COLLECTION_REWARDS.map((r) => {
       const n = rewardProgress(r, have);
       const done = paid.has(r.id);
@@ -794,11 +814,12 @@ export class Hub {
         + (r.title ? `<div class="wq-txt">Title: ${r.title}</div>` : '')
         + `<div class="wq-bar"><i style="width:${((100 * n) / r.need).toFixed(1)}%"></i></div><div class="wq-n">${n} / ${r.need}</div></div></div>`;
     }).join('');
-    return `<div class="box book"><div class="lbl">Sets</div>${sets}`
-      + `<div class="lbl">Mythics</div><div class="bk-grid">${mythics}</div>`
-      + `<div class="lbl">Weapon effects</div><div class="bk-grid">${fx}</div>`
+    return `<div class="box book treasures"><div class="tr-head"><b>${book.found}</b> of ${book.total} Treasures found</div>`
+      + `<div class="hint">Epic and better drops are Treasures. Find another copy to raise its rank, up to 3.</div>`
+      + places
+      + (book.unseen ? `<div class="hint">${book.unseen} more wait in places you haven't reached.</div>` : '')
       + `<div class="lbl">Rewards</div>${rewards}`
-      + `<div class="hint">Shared by every class. A find counts once it reaches your bags, even if you salvage it later. Rewards pay embers to your shared purse, which every class spends from.</div></div>`;
+      + `<div class="hint">Shared by every class. A Treasure counts once it reaches your bags. Rewards pay embers to your shared purse, which every class spends from.</div></div>`;
   }
 
   /**

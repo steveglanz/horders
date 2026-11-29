@@ -1311,6 +1311,37 @@
   .jr-places { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .jr-places button { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,0.3); color: var(--muted); font: 600 13px var(--sans); }
   .jr-places button.on { border-color: var(--gold); color: var(--ink); background: rgba(255,200,97,0.12); }
+  /* CP6 Journal Treasures page (treasures.md step 4): one full-width row per Treasure (44px+ tap), tap a found one for its line and ranks. */
+  .tr-head { font-size: 14px; color: var(--muted); }
+  .tr-head b { color: var(--gold); font: 600 20px var(--serif); margin-right: 2px; }
+  .box.book .tr-place .lbl { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .tr-place .hint { margin: 4px 0 0; }
+  .tr-row { display: block; margin-top: 6px; border-radius: 10px; background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.12); color: var(--muted); font-size: 13px; }
+  div.tr-row, .tr-row > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; }
+  .tr-row > summary { list-style: none; cursor: pointer; }
+  .tr-row > summary::-webkit-details-marker { display: none; }
+  .tr-row .gtile { width: 32px; height: 32px; border-radius: 9px; }
+  div.tr-row .gtile { color: var(--muted); background: rgba(255,255,255,0.04); opacity: 0.55; }
+  .tr-row.on { color: var(--ink); border: 1px solid color-mix(in srgb, var(--gc) 45%, transparent); background: color-mix(in srgb, var(--gc) 7%, rgba(0,0,0,0.3)); }
+  .tr-txt { flex: 1; min-width: 0; line-height: 1.3; }
+  .tr-txt b { display: block; font-weight: 600; }
+  div.tr-row .tr-txt b { font-weight: 500; }
+  .tr-txt .muted { display: block; font-size: 11px; }
+  .tr-rank { display: flex; gap: 3px; flex: none; }
+  .tr-rank i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--gc) 60%, transparent); }
+  .tr-rank i.on { background: var(--gc); border-color: var(--gc); }
+  .tr-row > summary .chev, .jr-link .chev { flex: none; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); margin-right: 2px; transition: transform 0.15s; }
+  .tr-row[open] > summary .chev { transform: rotate(135deg); }
+  .tr-more { padding: 0 10px 10px 52px; font-size: 12px; color: var(--muted); }
+  .tr-more p { margin: 0 0 6px; }
+  .tr-more .tr-line { font-style: italic; color: var(--ink); }
+  .tr-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .tr-ladder li b { color: var(--muted); font-weight: 600; margin-right: 6px; }
+  .tr-ladder li.on { color: var(--ink); }
+  .tr-ladder li.on b { color: var(--gc); }
+  .jr-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,200,97,0.35); background: rgba(255,200,97,0.08); color: var(--ink); font: 600 13px var(--sans); text-align: left; }
+  .jr-link b { margin-left: auto; color: var(--gold); font-variant-numeric: tabular-nums; }
+  @media (max-width: 360px) { .tr-more { padding-left: 10px; } div.tr-row, .tr-row > summary { gap: 8px; padding: 6px 8px; } }
   .box.book .lbl { margin-top: 12px; color: var(--gold); }
   .box.book .lbl:first-child { margin-top: 0; }
   .bookbtn .crest { display: inline-grid; place-items: center; }
