@@ -141,8 +141,12 @@ export const RARITY_PREFIX: Record<Rarity, string[]> = {
 export interface PlaceNames {
   plain: Record<Exclude<Slot, 'weapon'>, string[]>;
   weapon: Record<ClassId, string[]>;
-  court: Record<Exclude<Slot, 'weapon'>, string>;
-  courtWeapon: Record<ClassId, string>;
+  /**
+   * Epic-and-up stand-ins (the Kiln's, from before CP6). A place written after Treasures has none: every Epic-or-better
+   * drop there is one of its Treasures (TREASURES), which carries its own name.
+   */
+  court?: Record<Exclude<Slot, 'weapon'>, string>;
+  courtWeapon?: Record<ClassId, string>;
 }
 
 export const PLACE_ITEMS: Partial<Record<DungeonId, PlaceNames>> = {
@@ -176,6 +180,41 @@ export const PLACE_ITEMS: Partial<Record<DungeonId, PlaceNames>> = {
       slagbinder: 'The Bellows Nozzle',
     },
   },
+  // The Drowned Foundry (CP6 item-name pass, docs/design/foundry-glarewell-items.md): the Dowager's flooded
+  // bellows-works. Wick things a delver left behind (iron, brass, oilskin) and the works' own pipes and valves.
+  foundry: {
+    plain: {
+      head: ["Sou'wester", 'Brass-Rimmed Cap', 'Steam Goggles', 'Dented Tin Helm'],
+      chest: ['Oilskin Coat', 'Riveted Vest', 'Sodden Jerkin', 'Waxed Canvas Tunic'],
+      hands: ['Wet Leather Gloves', "Pipe-Fitter's Gloves", 'Gasket Wraps', 'Pump-Hand Gauntlets'],
+      ring: ['Brass Washer', 'Iron Nut', 'Hose Clamp', 'Valve Ring'],
+      trinket: ['Pressure Gauge', 'Brass Float', 'Drowned Cog', 'Grease Tin'],
+    },
+    weapon: {
+      emberwright: ['Stoking Iron', 'Firebox Shovel', 'Coal Scuttle', 'Grate Hook'],
+      duskblade: ['Rope Knife', 'Pipe Cutter', 'Rust Shears', 'Gutting Hook'],
+      bulwark: ['Hatch Cover', 'Valve Wheel', 'Rivet Hammer', 'Brass Spanner'],
+      lumen: ['Storm Lantern', "Miner's Lamp", 'Signal Lamp', 'Tin Lantern'],
+      slagbinder: ['Boiler-Pipe Cannon', 'Steam Gun', 'Flanged Bore', 'Drainpipe Gun'],
+    },
+  },
+  // The Glarewell (same pass): the Glass Heir's lens-tower. Glass, lenses, lamps and black cloth against the Glare.
+  glarewell: {
+    plain: {
+      head: ['Dark Spectacles', 'Wide-Brim Hat', 'Peaked Hood', 'Black Felt Cap'],
+      chest: ['Black Wool Cloak', 'Grey Linen Robe', 'Glass-Scale Vest', "Lamplighter's Tunic"],
+      hands: ['Soot-Black Gloves', "Glazier's Gloves", 'Polishing Wraps', 'Ink-Stained Mitts'],
+      ring: ['Lens Ring', 'Mirror-Chip Ring', 'Jet Signet', 'Pewter Band'],
+      trinket: ['Shaving Mirror', 'Reading Glass', 'Spent Taper', 'Lens Cap'],
+    },
+    weapon: {
+      emberwright: ['Hand Brazier', 'Charcoal Tongs', 'Coal Bucket', 'Footwarmer'],
+      duskblade: ['Wick Trimmer', 'Glass Cutter', 'Penknife', 'Bevel Knife'],
+      bulwark: ['Lens Shield', 'Pillar Slab', 'Bell Hammer', 'Lamppost Maul'],
+      lumen: ['Bullseye Lantern', 'Hooded Lamp', 'Chimney Lamp', 'Beacon Glass'],
+      slagbinder: ['Lens-Sight Cannon', 'Long Brass Bore', 'Tripod Gun', 'Lookout Gun'],
+    },
+  },
 };
 
 /** One line under a named piece's name in its tooltip (world.md: a maker and one line). Keyed by item name. */
@@ -190,6 +229,20 @@ export const ITEM_LINES: Record<string, string> = {
   "The Kiln's Spare Door": "She had a spare made, so she won't miss this one.",
   'The Peephole Lamp': 'She hung it by the spyhole to watch her pots fire.',
   'The Bellows Nozzle': 'Made to blow air into her kiln, not slag at her pots.',
+  // The Drowned Foundry's Treasures (CP6).
+  'The Cork Ring': 'Push it under as often as you like; it comes back up.',
+  'The Floodgate Key': 'It opened the sluice the night the river came in.',
+  "The Dowager's Shawl": 'She wore it into the flood, and it has steamed ever since.',
+  "The Diver's Helm": 'Built for one diver, and shared by two on the way up.',
+  'The Drain Hook': 'It worries at a blockage until something gives.',
+  'The Boiler Door': 'It held the steam in; now it holds the crowd off.',
+  // The Glarewell's Treasures (CP6).
+  "The Heir's Prism": 'It splits every beam in two and keeps both halves.',
+  "The Lens-Grinder's Coat": 'Its maker knew where every beam would land.',
+  'The Mirror Gloves': 'Whatever they do, a second pair does a moment later.',
+  'The Smoked-Glass Visor': 'The Heir watched the cold sun through it and grew colder.',
+  'The Burning Glass': 'It gathers light to a point that goes straight through.',
+  'The Spyglass Gun': 'A spyglass bored out to fire, and it still finds the cracks.',
 };
 
 /**
@@ -200,7 +253,8 @@ export function itemName(slot: Slot, rarity: Rarity, a: number, b: number, cls?:
   const p = place ? PLACE_ITEMS[place] : undefined;
   if (p) {
     const c = cls ?? 'emberwright';
-    if (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic')) return slot === 'weapon' ? p.courtWeapon[c] : p.court[slot];
+    // Epic and up: the Kiln's stand-in. A place without stand-ins makes every such drop a Treasure, so this is a fallback.
+    if (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && p.court && p.courtWeapon) return slot === 'weapon' ? p.courtWeapon[c] : p.court[slot];
     return slot === 'weapon' ? p.weapon[c][b] : p.plain[slot][b];
   }
   const nouns = slot === 'weapon' && cls ? WEAPON_NAMES[cls] : SLOT_NAMES[slot];
@@ -242,7 +296,10 @@ export function mythicPool(cls?: ClassId): MythicId[] {
 
 // ------------------------------------------------------------------ Treasures (CP6, docs/design/treasures.md)
 
-export type TreasureId = 'tastersRing' | 'kilnMothersMitts' | 'urnWardensLid' | 'stokersLastTongs' | 'wheelKnife' | 'peepholeLamp';
+export type TreasureId =
+  | 'tastersRing' | 'kilnMothersMitts' | 'urnWardensLid' | 'stokersLastTongs' | 'wheelKnife' | 'peepholeLamp'
+  | 'corkRing' | 'floodgateKey' | 'dowagersShawl' | 'diversHelm' | 'drainHook' | 'boilerDoor'
+  | 'heirsPrism' | 'lensGrindersCoat' | 'mirrorGloves' | 'smokedGlassVisor' | 'burningGlass' | 'spyglassGun';
 
 /** The one rule a Treasure carries: one of today's Mythic effects, class weapon effects or verb sets. */
 export type TreasureRule = { mythic: MythicId } | { weaponFx: WeaponFxId } | { set: SetId };
@@ -268,8 +325,9 @@ export interface TreasureDef {
 export const TREASURE_MAX_RANK = 3;
 
 /**
- * The launch Treasures built so far: the Kiln's 6 (treasures.md table). Every other place keeps today's drops until its
- * item-name pass adds its own. Names and lines reuse the Kiln stand-ins (kiln-items.md, searched 27 and 29 Nov).
+ * The launch Treasures built so far: the Kiln's, the Foundry's and the Glarewell's 6 each (treasures.md table). Every
+ * other place keeps today's drops until its item-name pass adds its own. The Kiln's reuse its stand-ins (kiln-items.md);
+ * the Foundry's and Glarewell's were written and searched in their pass (foundry-glarewell-items.md, 29 Nov).
  */
 export const TREASURES: Record<TreasureId, TreasureDef> = {
   tastersRing: {
@@ -295,6 +353,56 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   peepholeLamp: {
     id: 'peepholeLamp', place: 'kiln', slot: 'weapon', cls: 'lumen', rule: { weaponFx: 'rebukingLight' }, name: 'The Peephole Lamp',
     ranks: [1.25, 1.31, 1.38], rankText: ['+25% to a casting foe', '+31% to a casting foe', '+38% to a casting foe'],
+  },
+  // The Drowned Foundry.
+  corkRing: {
+    id: 'corkRing', place: 'foundry', slot: 'ring', rule: { mythic: 'phoenixFeather' }, name: 'The Cork Ring',
+    ranks: [0.5, 0.62, 0.75], rankText: ['Rise with 50% health', 'Rise with 62% health', 'Rise with 75% health'],
+  },
+  floodgateKey: {
+    id: 'floodgateKey', place: 'foundry', slot: 'trinket', rule: { set: 'tidewalker' }, name: 'The Floodgate Key',
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  dowagersShawl: {
+    id: 'dowagersShawl', place: 'foundry', slot: 'chest', cls: 'emberwright', rule: { mythic: 'wanderersWake' }, name: "The Dowager's Shawl",
+    ranks: [0.5, 0.45, 0.4], rankText: ['Blink recovery x0.5', 'Blink recovery x0.45', 'Blink recovery x0.4'],
+  },
+  diversHelm: {
+    id: 'diversHelm', place: 'foundry', slot: 'head', cls: 'slagbinder', rule: { mythic: 'moltenCore' }, name: "The Diver's Helm",
+    ranks: [0.5, 0.62, 0.75], rankText: ['You get 50% of the plating', 'You get 62% of the plating', 'You get 75% of the plating'],
+  },
+  drainHook: {
+    id: 'drainHook', place: 'foundry', slot: 'weapon', cls: 'duskblade', rule: { weaponFx: 'worryingEdge' }, name: 'The Drain Hook',
+    ranks: [0.025, 0.031, 0.0375], rankText: ['+2.5% a stack', '+3.1% a stack', '+3.75% a stack'],
+  },
+  boilerDoor: {
+    id: 'boilerDoor', place: 'foundry', slot: 'weapon', cls: 'bulwark', rule: { weaponFx: 'rallyingSweep' }, name: 'The Boiler Door',
+    ranks: [2, 2.5, 3], rankText: ['+2 Resolve a foe', '+2.5 Resolve a foe', '+3 Resolve a foe'],
+  },
+  // The Glarewell.
+  heirsPrism: {
+    id: 'heirsPrism', place: 'glarewell', slot: 'trinket', rule: { mythic: 'splittingCinders' }, name: "The Heir's Prism",
+    ranks: [0.15, 0.19, 0.22], rankText: ['15% to a nearby foe', '19% to a nearby foe', '22% to a nearby foe'],
+  },
+  lensGrindersCoat: {
+    id: 'lensGrindersCoat', place: 'glarewell', slot: 'chest', rule: { set: 'glarewarden' }, name: "The Lens-Grinder's Coat",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  mirrorGloves: {
+    id: 'mirrorGloves', place: 'glarewell', slot: 'hands', cls: 'duskblade', rule: { mythic: 'mirrorstep' }, name: 'The Mirror Gloves',
+    ranks: [0.5, 0.62, 0.75], rankText: ['Afterimage hits for 50%', 'Afterimage hits for 62%', 'Afterimage hits for 75%'],
+  },
+  smokedGlassVisor: {
+    id: 'smokedGlassVisor', place: 'glarewell', slot: 'head', cls: 'lumen', rule: { mythic: 'eclipseGlass' }, name: 'The Smoked-Glass Visor',
+    ranks: [1.4, 1.5, 1.6], rankText: ['+40% Radiant Burst damage', '+50% Radiant Burst damage', '+60% Radiant Burst damage'],
+  },
+  burningGlass: {
+    id: 'burningGlass', place: 'glarewell', slot: 'weapon', cls: 'emberwright', rule: { weaponFx: 'piercingCinders' }, name: 'The Burning Glass',
+    ranks: [1, 2, 3], rankText: ['Passes 1 small foe', 'Passes 2 small foes', 'Passes 3 small foes'],
+  },
+  spyglassGun: {
+    id: 'spyglassGun', place: 'glarewell', slot: 'weapon', cls: 'slagbinder', rule: { weaponFx: 'temperedLob' }, name: 'The Spyglass Gun',
+    ranks: [3, 4, 5], rankText: ['+3 Slag on a Brittle foe', '+4 Slag on a Brittle foe', '+5 Slag on a Brittle foe'],
   },
 };
 
