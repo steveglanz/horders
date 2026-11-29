@@ -21,20 +21,20 @@ describe('collections (P4)', () => {
   });
 
   it('a run records new finds, and a finished set pays its embers and title once', () => {
-    // The Tidewalker: a place without Treasures yet still drops pieces (the Kiln's set is one Treasure, CP6).
+    // The Hearthkeeper: a place without Treasures yet still drops pieces (the Kiln's set is one Treasure, CP6).
     const h = newHero();
-    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'tidewalker' }), item('s2', { slot: 'hands', set: 'tidewalker' })]);
-    expect(r1.collectionNew).toEqual(['set:tidewalker:hands', 'set:tidewalker:head']);
+    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'hearthkeeper' }), item('s2', { slot: 'hands', set: 'hearthkeeper' })]);
+    expect(r1.collectionNew).toEqual(['set:hearthkeeper:hands', 'set:hearthkeeper:head']);
     expect(r1.collectionRewards).toBeUndefined();
     const embers = h.embers;
-    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'tidewalker' })]);
-    expect(r2.collectionNew).toEqual(['set:tidewalker:trinket']);
-    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:tidewalker']);
+    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'hearthkeeper' })]);
+    expect(r2.collectionNew).toEqual(['set:hearthkeeper:trinket']);
+    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:hearthkeeper']);
     expect(h.embers - embers).toBe(COLLECTION_TUNING.setEmbers);
-    expect(h.titles).toContain('the Tidewalker');
+    expect(h.titles).toContain('the Hearthkeeper');
     // A second copy is not new, and the reward never pays twice.
     const e2 = h.embers;
-    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'tidewalker' })]);
+    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'hearthkeeper' })]);
     expect(r3.collectionNew).toBeUndefined();
     expect(r3.collectionRewards).toBeUndefined();
     expect(h.embers).toBe(e2);
