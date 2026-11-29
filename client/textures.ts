@@ -20,7 +20,13 @@ type FrameDraw = (ctx: Ctx, s: number, f: number) => void;
  * Draws `draw`, then re-glazes it in the Wrackline's sea teal: the colour (hue and saturation) changes and each
  * pixel keeps its brightness and alpha, so outlines, glow marks and the foe contrast rule survive.
  */
-function wrackGlaze(draw: FrameDraw): FrameDraw {
+function wrackGlaze(draw: FrameDraw): FrameDraw { return glaze(draw, '#3f8fa3'); }
+
+/**
+ * Draws `draw` and re-glazes it in `colour` (hue and saturation only; brightness and alpha kept). The Wrackline's sea
+ * teal above; the Hammerdeep's iron grey (CP5, docs/design/hammerdeep-foes.md) until visuals gives its foes own bodies.
+ */
+function glaze(draw: FrameDraw, colour: string): FrameDraw {
   return (ctx, s, f) => {
     ctx.save();
     draw(ctx, s, f);
@@ -34,7 +40,7 @@ function wrackGlaze(draw: FrameDraw): FrameDraw {
     if (!o) return;
     o.drawImage(src, x0, y0, w, h, 0, 0, w, h);
     o.globalCompositeOperation = 'color';
-    o.fillStyle = '#3f8fa3';
+    o.fillStyle = colour;
     o.fillRect(0, 0, w, h);
     o.globalCompositeOperation = 'destination-in';
     o.drawImage(src, x0, y0, w, h, 0, 0, w, h);
@@ -3644,7 +3650,7 @@ export function buildTextures(scene: Phaser.Scene): void {
   });
 
   // Hollow Rift: a violet tear with a swirling eye.
-  sheet(scene, 'rift', 56, 1, (ctx, s) => {
+  const drawRift: FrameDraw = (ctx, s) => {
     const c = s / 2;
     const g = ctx.createRadialGradient(c, c, 0, c, c, c);
     g.addColorStop(0, '#f6e6ff');
@@ -3670,7 +3676,17 @@ export function buildTextures(scene: Phaser.Scene): void {
       ctx.stroke();
     }
     ctx.restore();
-  });
+  };
+  sheet(scene, 'rift', 56, 1, drawRift);
+  // CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep's foes wear the Kiln's bodies (the Foundry has none of these
+  // jobs) re-glazed iron grey, the stolen Wick iron, until visuals gives them their own.
+  const iron = '#7d8a99';
+  sheet(scene, 'andiron', 36, 4, glaze(drawHound, iron));
+  sheet(scene, 'anvilGuard', 64, 4, glaze(drawBrute, iron));
+  sheet(scene, 'solderPot', 34, 4, glaze(drawAcolyte, iron));
+  sheet(scene, 'bandedJar', 56, 4, glaze(drawWarden, iron));
+  sheet(scene, 'scrapBin', 56, 1, glaze(drawRift, iron));
+  sheet(scene, 'filings', 24, 4, glaze(drawAshling, iron));
 
   // Soft contact shadow under every unit.
   make(scene, 'shadow', 32, (ctx, s) => {

@@ -12,7 +12,7 @@ import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyScale } from './content/keys';
-import { ENEMIES, EnemyDef, EnemyKind } from './content/enemies';
+import { ENEMIES, EnemyDef, EnemyKind, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, GCD, MAX_HEAT, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
@@ -2687,11 +2687,11 @@ export class World {
         if (i < 0) continue;
         const e = this.enemies[i];
         if (firstElite < 0 && e.def.rank === 'elite') firstElite = i;
-        if (sp.kind === 'acolyte') {
+        if (like(sp.kind) === 'acolyte') {
           e.aux = a;
           e.aux2 = lead;
         } else if (lead < 0) lead = i;
-        if (sp.kind === 'rift') this.events.push({ type: 'riftOpen', x: e.x, y: e.y }); // V1: the Kiln's Hollow Rift fight
+        if (like(sp.kind) === 'rift') this.events.push({ type: 'riftOpen', x: e.x, y: e.y }); // V1: the Kiln's Hollow Rift fight
         if (sp.kind === 'worldShadow') {
           this.bossIndex = i;
           this.shadowStart = this.time;
@@ -2899,7 +2899,7 @@ export class World {
         }
         if (sp.kind === 'lensbearer') e.abilityT = 4 + j * 3;
         if (sp.kind === 'brandkeeper') e.abilityT = 3;
-        if (sp.kind === 'cinderBrute') this.eliteSpawned = true;
+        if (like(sp.kind) === 'cinderBrute') this.eliteSpawned = true;
         if (sp.kind === 'ashmaw') { this.rareSpawned = true; this.rareIndex = i; }
       }
     }
@@ -3307,17 +3307,17 @@ export class World {
       else if (KILNTRASH.named !== 1 && this.halls!.packs.some((q) => q.trash)) e.maxHp = e.hp = e.maxHp * KILNTRASH.named;
       if (firstElite < 0 && e.def.rank === 'elite') firstElite = i;
       // As startEncounter: acolytes circle the pack's first foe, and some foes start their ability clocks offset.
-      if (f.kind === 'acolyte') {
+      if (like(f.kind) === 'acolyte') {
         e.aux = Math.atan2(f.y - pk.y, f.x - pk.x);
         e.aux2 = lead;
       } else if (lead < 0) lead = i;
-      if (f.kind === 'rift') this.events.push({ type: 'riftOpen', x: e.x, y: e.y });
+      if (like(f.kind) === 'rift') this.events.push({ type: 'riftOpen', x: e.x, y: e.y });
       if (f.kind === 'glassWarden') e.abilityT = 3 + j * 2.5;
       if (f.kind === 'hoarfrostWeaver') e.abilityT = 3;
       if (f.kind === 'conchblower') e.abilityT = CONCH.first;
       if (f.kind === 'lensbearer') e.abilityT = 4 + j * 3;
       if (f.kind === 'brandkeeper') e.abilityT = 3;
-      if (f.kind === 'cinderBrute') this.eliteSpawned = true;
+      if (like(f.kind) === 'cinderBrute') this.eliteSpawned = true;
       if (f.kind === 'ashmaw') { this.rareSpawned = true; this.rareIndex = i; }
     });
     this.hallsWaking = -1;
@@ -4705,7 +4705,7 @@ export class World {
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive || dist2(p.x, p.y, e.x, e.y) > 450 * 450) continue;
-      const r = order.indexOf(e.kind);
+      const r = order.indexOf(like(e.kind));
       if (r >= 0 && r < bestRank) { bestRank = r; best = i; }
     }
     return best >= 0 ? best : (this.nearestEnemies(p.x, p.y, 1, 450)[0] ?? -1);
@@ -4717,7 +4717,7 @@ export class World {
     // going for a healer (the Kiln's acolytes still have to die).
     let t = this.combustionTarget();
     const banked = this.hasMythic('bankedHeart');
-    if (banked && t >= 0 && this.enemies[t].kind !== 'acolyte') t = -1;
+    if (banked && t >= 0 && like(this.enemies[t].kind) !== 'acolyte') t = -1;
     const x = t >= 0 ? this.enemies[t].x : p.x;
     const y = t >= 0 ? this.enemies[t].y : p.y;
     const r = banked ? 190 : 150;
@@ -6834,23 +6834,24 @@ export class World {
   private runStationary(i: number, dt: number): void {
     const e = this.enemies[i];
     if (e.kind === 'kilnBellows') return; // BOSSV2: they only stand and wait to be broken
-    if (e.kind === 'rift') {
+    if (like(e.kind) === 'rift') {
       e.abilityT -= dt;
+      const swarm: EnemyKind = e.kind === 'scrapBin' ? 'filings' : 'ashling';
       if (e.abilityT <= 0) {
         e.abilityT = 3;
         // V1: in a dungeon fight a Rift keeps at most `riftCap` Ashlings out, so the swarm stays readable.
         let out = 0;
-        if (!this.stress) for (const o of this.enemies) if (o.alive && o.kind === 'ashling') out++;
+        if (!this.stress) for (const o of this.enemies) if (o.alive && o.kind === swarm) out++;
         const n = Math.min(3, this.stress ? 3 : VARIETY.riftCap - out);
         for (let k = 0; k < n; k++) {
           const a = this.rng.next() * Math.PI * 2;
-          this.spawn('ashling', e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 40);
+          this.spawn(swarm, e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 40);
         }
         if (n > 0 && !this.stress) this.events.push({ type: 'riftSpawn', index: i, n });
       }
       return;
     }
-    const ward = e.kind === 'acolyte' ? e.aux2 : -1;
+    const ward = like(e.kind) === 'acolyte' ? e.aux2 : -1;
     if (ward >= 0) {
       const b = this.enemies[ward];
       if (b.alive && b.def.rank !== 'normal') {
@@ -7382,7 +7383,7 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'cinderBrute') {
+    if (like(e.kind) === 'cinderBrute') {
       if (e.abilityT <= 0) {
         e.abilityT = 5;
         this.startCast(i, 'groundPound', 'Ground Pound', 1.4, true);
@@ -7390,7 +7391,7 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'cinderhound') {
+    if (like(e.kind) === 'cinderhound') {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 160 * 160) {
         e.abilityT = 3.5 + this.rng.next();
         const ang = Math.atan2(p.y - e.y, p.x - e.x);
@@ -7399,10 +7400,10 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'husk' || e.kind === 'bollard') {
+    if (e.kind === 'husk' || e.kind === 'bollard' || e.kind === 'bandedJar') {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 220 * 220) {
         e.abilityT = this.firstDelve ? FIRST_DELVE.slamEvery : 4.5;
-        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : 'Warden Slam', 1.2, false);
+        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : e.kind === 'bandedJar' ? 'Jar Slam' : 'Warden Slam', 1.2, false);
         this.addTelegraph('circle', e.x, e.y, 115, 0, 0, 1.2, 24, 'hit', i);
       }
       return;
@@ -8274,7 +8275,7 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'rift') {
+    if (like(e.kind) === 'rift') {
       this.addHeat(20);
       this.events.push({ type: 'riftClosed', x: e.x, y: e.y });
     }
@@ -8296,9 +8297,9 @@ export class World {
     if (e.kind === 'ashmaw') {
       this.dropLoot(e.x, e.y, 'elite');
     }
-    if (e.kind === 'cinderBrute') this.dropLoot(e.x, e.y, 'elite');
+    if (like(e.kind) === 'cinderBrute') this.dropLoot(e.x, e.y, 'elite');
     if (this.stress && e.def.rank === 'normal' && this.rng.chance(TRASH_DROP)) this.dropLoot(e.x, e.y, 'trash');
-    if (e.kind === 'cinderBrute' && !this.firstDelve) {
+    if (like(e.kind) === 'cinderBrute' && !this.firstDelve) {
       this.eliteKilled = true;
       // Elite chest: a free bonus draft (not in the opening: one draft per room clear is enough to read).
       this.events.push({ type: 'chest', x: e.x, y: e.y });
@@ -11274,7 +11275,7 @@ export const WAVES = {
   off: false,
 };
 /** Phase 15 Y1: the pack foes a `reinforce` wave can hold back. */
-export const REINFORCE_KINDS: readonly EnemyKind[] = ['cinderhound', 'shade', 'rimehound', 'shoalLurker'];
+export const REINFORCE_KINDS: readonly EnemyKind[] = ['cinderhound', 'shade', 'rimehound', 'shoalLurker', 'andiron'];
 /** Phase 15 Y1: how many of a fight's foes a `reinforce` wave holds back: the pack foes, at most half the fight, at least one left in. */
 export function reinforceCount(spawns: readonly { kind: EnemyKind; n: number }[]): number {
   const all = spawns.reduce((a, s) => a + s.n, 0);
@@ -11633,7 +11634,7 @@ const OPENING_HOUND: EnemyDef = {
   radius: Math.round(ENEMIES.cinderhound.radius * FIRST_DELVE.hound.size),
   size: FIRST_DELVE.hound.size,
 };
-export const FOE_AI_LUNGERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['cinderhound', 'ashling', 'slagling', 'shade', 'rimehound', 'snuffer', 'shoalLurker']);
+export const FOE_AI_LUNGERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['cinderhound', 'ashling', 'slagling', 'shade', 'rimehound', 'snuffer', 'shoalLurker', 'andiron', 'filings']);
 /** A steady 0..1 number per foe slot and salt (no draw from the run's Rng, so nothing else shifts). */
 function foeHash(i: number, salt: number): number {
   let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);

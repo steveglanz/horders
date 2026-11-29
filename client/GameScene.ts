@@ -20,7 +20,7 @@ import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TI
 import { BOSS_VERSION_NAME } from '../sim/runshape';
 import { HEATS } from '../sim/content/heat';
 import { RARITY } from '../sim/content/items';
-import { ENEMIES } from '../sim/content/enemies';
+import { ENEMIES, like } from '../sim/content/enemies';
 import { AFFIXES, AFFIX_TIP, NAMED as NAMED_TUNE } from '../sim/content/named';
 import { SET_TUNING } from '../sim/content/sets';
 import { GLOWS, TRAILS } from '../sim/content/season';
@@ -2312,7 +2312,7 @@ export class GameScene extends Phaser.Scene {
       s.setVisible(true).setPosition(x, y).setFlipX(e.kind === 'colossus' ? Math.cos(w.colFacing) < 0 : !e.def.stationary && x > px).setScale(BASE * k * (1 + hit) * (e.kind === 'worldShadow' ? shadowScale : 1), BASE * k * (1 - hit) * (e.kind === 'worldShadow' ? shadowScale : 1));
       const r = e.def.radius;
       if (cheap && e.def.rank === 'normal') { if (sh.visible) sh.setVisible(false); } else sh.setVisible(true).setPosition(x, y + r * 0.85).setScale((r * 2.5 * k) / 32, (r * 0.9 * k) / 32);
-      if (e.kind === 'rift') s.setRotation(now / 900);
+      if (like(e.kind) === 'rift') s.setRotation(now / 900);
       else s.setRotation(e.stunT > 0 ? Math.sin(now / 60) * 0.15 : 0);
       if (!cheap && e.burnT > 0 && Math.random() < 0.03) this.spark(x + (Math.random() - 0.5) * r, y - r * 0.5, 0, -50, 0.5, 1.4);
       // Hit flash: small foes blink solid white; bosses and rares brighten instead, so a
@@ -2887,7 +2887,7 @@ export class GameScene extends Phaser.Scene {
     for (let ei = 0; ei < eEnd; ei++) {
       const e = w.enemies[ei];
       if (!e.alive) continue;
-      if (e.kind === 'acolyte') {
+      if (like(e.kind) === 'acolyte') {
         // The Kindle beam to the ward pulses while it heals: kill the acolyte to stop it.
         const ward = e.aux2 >= 0 ? w.enemies[e.aux2] : boss;
         if (ward?.alive) {
@@ -5346,7 +5346,7 @@ export class GameScene extends Phaser.Scene {
    * embers spray out the far side, so a kill lands with some weight instead of just vanishing.
    */
   private death(kind: string, x: number, y: number): void {
-    const big = kind === 'kilnMother' || kind === 'cinderBrute' || kind === 'ashmaw' || kind === 'husk' || kind === 'bollard';
+    const big = kind === 'kilnMother' || kind === 'cinderBrute' || kind === 'ashmaw' || kind === 'husk' || kind === 'bollard' || kind === 'anvilGuard' || kind === 'bandedJar';
     const p = this.world.player;
     const d = Math.hypot(x - p.x, y - p.y) || 1;
     const ux = (x - p.x) / d, uy = (y - p.y) / d;

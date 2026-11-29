@@ -32,7 +32,8 @@ export type EnemyKind =
   | 'shoalLurker' | 'bargeHauler' | 'hessa'
   | 'emberSpitter' | 'ashbuck'
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conchblower'
-  | 'bilgePot' | 'bollard';
+  | 'bilgePot' | 'bollard'
+  | 'andiron' | 'anvilGuard' | 'solderPot' | 'bandedJar' | 'scrapBin' | 'filings';
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   ashling: { id: 'ashling', name: 'Sherd', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
@@ -94,8 +95,26 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // CP5: the Wrackline's own spitter and brute, in place of the Kiln's Spout and Urn Warden (same stats and moves).
   bilgePot: { id: 'bilgePot', name: 'Bilge Pot', hp: 420, speed: 48, damage: 8, radius: 14, xp: 4, rank: 'elite', title: 'Spitter' },
   bollard: { id: 'bollard', name: 'Bollard', hp: 700, speed: 40, damage: 14, radius: 20, xp: 4, rank: 'elite', title: 'Brute' },
+  // CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep's own foes, Court clay fitted with Wick's stolen iron. Each
+  // moves and fights as the Kiln or Foundry foe it replaces (LIKE below), with the same stats, so the fights measure the same.
+  andiron: { id: 'andiron', name: 'Andiron', hp: 150, speed: 100, damage: 7, radius: 11, xp: 1, rank: 'elite', title: 'Charger' },
+  anvilGuard: { id: 'anvilGuard', name: 'Anvil Guard', hp: 1500, speed: 46, damage: 18, radius: 26, xp: 40, rank: 'elite', title: 'Caster' },
+  solderPot: { id: 'solderPot', name: 'Solder Pot', hp: 380, speed: 0, damage: 8, radius: 14, xp: 8, rank: 'elite', stationary: true, title: 'Mender' },
+  bandedJar: { id: 'bandedJar', name: 'Banded Jar', hp: 700, speed: 40, damage: 14, radius: 20, xp: 4, rank: 'elite', title: 'Brute' },
+  scrapBin: { id: 'scrapBin', name: 'Scrap Bin', hp: 420, speed: 0, damage: 0, radius: 22, xp: 12, rank: 'normal', stationary: true, title: 'Break it first' },
+  filings: { id: 'filings', name: 'Filings', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
   hessa: { id: 'hessa', name: 'Aunt Ebb', hp: 3400, speed: 0, damage: 9, radius: 44, xp: 0, rank: 'boss', title: 'Boss' },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', hp: 3800, speed: 30, damage: 25, radius: 42, xp: 0, rank: 'boss', title: 'Boss' },
   /** BOSSV2 (design, 25 Nov): the Kiln Mother's stage 2 bellows. They don't attack; break all 3 and she falls out stunned. */
   kilnBellows: { id: 'kilnBellows', name: 'Kiln Bellows', hp: 200, speed: 0, damage: 0, radius: 24, xp: 0, rank: 'normal', stationary: true },
 };
+
+/**
+ * CP5 (docs/design/hammerdeep-foes.md): foes that move and fight as another kind. The Hammerdeep's own foes keep their
+ * own ids, names and art, and the sim runs them as the Kiln or Foundry foe whose place they took.
+ */
+export const LIKE: Partial<Record<EnemyKind, EnemyKind>> = {
+  andiron: 'cinderhound', anvilGuard: 'cinderBrute', solderPot: 'acolyte', bandedJar: 'husk', scrapBin: 'rift', filings: 'ashling',
+};
+/** The kind a foe fights as: itself, or the kind it is LIKE. */
+export function like(k: EnemyKind): EnemyKind { return LIKE[k] ?? k; }
