@@ -7,7 +7,7 @@
  *   CHECK=1 npx tsx tools/matrix.ts              the merge gate: compares with tools/matrix-baseline.json, exit 1 on a fail
  *   UPDATE=1 npx tsx tools/matrix.ts             rewrites the baseline (commit it, and say why in the PR)
  *   PLACES=kiln,foundry CLASSES=lumen SEEDS=1-4  any slice; OUT=report.json writes the cell results as JSON
- *   BLUEPRINTS=all (or a,b ids)                  the main hero holds every Blueprint of its class (a full CP4 pool)
+ *   BLUEPRINTS=all (or a,b ids)                  the main hero holds every Blueprint of its class and all 8 Relic Blueprints (a full CP4 pool)
  *   SLOW=1.5                                     test only: every foe has 1.5x health, to prove the gate fails a slow PR
  *
  * Average skill is reactBot(0.3 s, skill 1, forget 0.2, stepErr 0.5) for every hero (design.md), Halls maps (what
@@ -29,7 +29,8 @@ import { equippedItems, HeroProfile } from '../sim/hero';
 import { DUNGEONS, DungeonId } from '../sim/content/dungeon';
 import { ENEMIES } from '../sim/content/enemies';
 import { BLUEPRINTS } from '../sim/content/emberwright';
-import type { ClassId, TalentId } from '../sim/content/emberwright';
+import { BlueprintId, RELIC_BLUEPRINTS } from '../sim/content/relics';
+import type { ClassId } from '../sim/content/emberwright';
 import { toolOmens } from './omenopt';
 
 export const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
@@ -92,7 +93,7 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
     ...(main ? { gear: equippedItems(main), passives: main.passives, heroLevel: main.level, nextItemId: main.nextItemId } : {}),
     ...(group ? { party: rest.map((c, k) => ({ cls: c, name: `${c}${k + 1}`, ...gearOf(c) })) } : {}),
     // BLUEPRINTS=all: the main hero holds every Blueprint of its class (1.0 CP4, a full pool), for a one-off check.
-    ...(process.env.BLUEPRINTS ? { blueprints: process.env.BLUEPRINTS === 'all' ? BLUEPRINTS[cls].map((b) => b.id) : process.env.BLUEPRINTS.split(',') as TalentId[] } : {}),
+    ...(process.env.BLUEPRINTS ? { blueprints: process.env.BLUEPRINTS === 'all' ? [...BLUEPRINTS[cls].map((b) => b.id), ...RELIC_BLUEPRINTS] : process.env.BLUEPRINTS.split(',') as BlueprintId[] } : {}),
   };
   const w = new World(opts);
   const drive = w.heroes.map((_, i) => reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed * 16 + i }));

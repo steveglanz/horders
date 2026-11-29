@@ -159,6 +159,17 @@ describe('Telemetry', () => {
     tel.startRun(run);
     tel.endRun(world(80), { won: true, fights: 5, level: 6, cause: 'Ashbuck', embers: 9, opening: false });
     expect('cause' in tel.queue.items.at(-1)!.data).toBe(false);
+    expect('blueprint' in tel.queue.items.at(-1)!.data).toBe(false);
+  });
+
+  it('run_end names the Blueprint the run found (1.0 CP4 step 5), and the privacy page says so', () => {
+    const { tel } = setup();
+    tel.startRun(run);
+    tel.endRun(world(70), { won: true, fights: 5, level: 3, embers: 8, opening: false, blueprint: 'kilnWash' });
+    expect(tel.queue.items.at(-1)!.data).toMatchObject({ won: true, blueprint: 'kilnWash' });
+    expect(readFileSync('client/public/privacy.html', 'utf8')).toMatch(/any Blueprint found/);
+    // main.ts passes the rewards' Blueprint into run_end.
+    expect(readFileSync('client/main.ts', 'utf8')).toMatch(/blueprint: rewards\.blueprint/);
   });
 
   it('hidden a minute mid-delve counts as a quit; a short look away does not', () => {

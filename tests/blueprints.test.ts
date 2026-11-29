@@ -4,6 +4,7 @@ import { BLUEPRINTS, SPARKS, TALENTS, isChangeSpark, sparkPool } from '../sim/co
 import type { ClassId, TalentId } from '../sim/content/emberwright';
 import { BLUEPRINT_DROP, HeroProfile, applyRun, blueprintLine, newHero, rollBlueprint } from '../sim/hero';
 import type { RunSummary } from '../sim/world';
+import { RELIC_BLUEPRINTS } from '../sim/content/relics';
 
 const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
 
@@ -69,7 +70,8 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
     expect(rollBlueprint(1, { victory: false, dungeon: 'kiln' }, h, false)).toBeUndefined();
     expect(rollBlueprint(1, { victory: true, dungeon: 'kiln', bounty: 9 }, h, false)).toBeUndefined();
     const after = { cls: 'bulwark' as const, blueprints: ['grudge' as TalentId], bpBosses: ['kiln'] };
-    expect(rollBlueprint(1, { victory: true, dungeon: 'foundry' }, after, false)).toEqual({ id: 'shieldEcho', first: true });
+    // Step 4: Sparks and Relics take turns, so the second is the first Relic Blueprint.
+    expect(rollBlueprint(1, { victory: true, dungeon: 'foundry' }, after, false)).toEqual({ id: RELIC_BLUEPRINTS[0], first: true });
     let wins = 0;
     let elites = 0;
     for (let seed = 0; seed < 2000; seed++) {
@@ -90,7 +92,7 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
     expect(hardLosses / 2000).toBeCloseTo(BLUEPRINT_DROP.hardDoor, 1);
     expect(rollBlueprint(1, { victory: true, dungeon: 'kiln', forkHard: true }, h, true)).toEqual({ id: 'grudge', first: true });
     expect(rollBlueprint(1, { victory: true, dungeon: 'kiln', forkHard: true, bounty: 9 }, after, true)).toBeUndefined();
-    const full = { cls: 'bulwark' as const, blueprints: BLUEPRINTS.bulwark.map((b) => b.id), bpBosses: [] };
+    const full = { cls: 'bulwark' as const, blueprints: [...BLUEPRINTS.bulwark.map((b) => b.id), ...RELIC_BLUEPRINTS], bpBosses: [] };
     expect(rollBlueprint(1, { victory: true, dungeon: 'glarewell' }, full, true)).toBeUndefined();
   });
 
@@ -103,8 +105,11 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
     expect(hero.bpBosses).toEqual(['kiln']);
     expect(blueprintLine(r1, hero)).toBe('A new Spark for your pool: Cinder Tide');
     const r2 = applyRun(hero, 8, win('foundry'), false);
-    expect(r2.blueprint).toBe('emberRain');
-    expect(blueprintLine(r2, hero)).toBe('Blueprint found: Ember Rain, a new Spark for your pool');
+    expect(r2.blueprint).toBe('kilnWash');
+    expect(blueprintLine(r2, hero)).toBe('Blueprint found: Kiln Wash, a new Relic for your pool');
+    const r3 = applyRun(hero, 9, win('glarewell'), false);
+    expect(r3.blueprint).toBe('emberRain');
+    expect(blueprintLine(r3, hero)).toBe('Blueprint found: Ember Rain, a new Spark for your pool');
     expect(blueprintLine({}, hero)).toBe('');
   });
 });

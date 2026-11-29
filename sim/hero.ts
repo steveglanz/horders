@@ -18,7 +18,7 @@ import { ALT_OPTIONS, AltId, cleanAlts } from './content/classes';
 import { TREE, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
 import type { SetId } from './content/sets';
 import { RunSummary } from './world';
-import { RELIC } from './content/relics';
+import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -113,10 +113,10 @@ export interface HeroProfile {
   tipsSeen?: string[];
   /** 1.0 CP4 Blueprints (docs/design/blueprints.md), shared by every class: the ones held (BLUEPRINTS ids, each a Spark
    * added to its class's draft pool), and the bosses (by dungeon) whose first-kill Blueprint has been paid. */
-  blueprints?: TalentId[];
+  blueprints?: BlueprintId[];
   bpBosses?: string[];
-  /** 1.0 CP4 step 2: held Blueprints already picked in a draft at least once (the draft marks the rest "Blueprint"). */
-  bpPicked?: TalentId[];
+  /** 1.0 CP4 step 2: held Blueprints already picked in a draft (or, for a Relic, the Relic pick) at least once (the draft marks the rest "Blueprint"). */
+  bpPicked?: BlueprintId[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
 }
@@ -353,8 +353,8 @@ export interface RunRewards {
   /** 1.0 CP2 mastery card: this win set a new best time (bestClear); `bestBefore` is the old one, if any. */
   newBest?: boolean;
   bestBefore?: number;
-  /** 1.0 CP4: the Blueprint this run found (a Spark now in the pool), and whether it was the boss's first-kill one. */
-  blueprint?: TalentId;
+  /** 1.0 CP4: the Blueprint this run found (a Spark or, from step 4, a Relic now in the pool), and whether it was the boss's first-kill one. */
+  blueprint?: BlueprintId;
   blueprintFirst?: boolean;
 }
 
@@ -362,8 +362,9 @@ export interface RunRewards {
  * 1.0 CP4 Blueprints (docs/design/blueprints.md). The first kill of each boss (one per dungeon, account-wide) always
  * pays one; after that a run that cleared the fork's hard door pays one at `hardDoor` (win or loss), a won run at `boss`,
  * and a run that felled a named elite at `elite`. At most one a run.
- * It is the next one in the played class's BLUEPRINTS order; a class that holds all of its own gets none (and the
- * boss's first-kill one stays unpaid for another class). The daily bounty pays none. Seeded, like rollLoot.
+ * It is the next one in the played class's BLUEPRINTS order, or (step 4) the account's next RELIC_BLUEPRINTS Relic:
+ * they take turns, a Spark first. An account that holds all of this class's Sparks and all eight Relics gets none (and
+ * the boss's first-kill one stays unpaid for another class). The daily bounty pays none. Seeded, like rollLoot.
  */
 /**
  * 1.0 CP4: the end-screen line for a Blueprint this run found, or ''. Until the account holds two, it reads as a new
@@ -371,9 +372,11 @@ export interface RunRewards {
  */
 export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pick<HeroProfile, 'blueprints'>): string {
   const id = rewards.blueprint;
-  if (!id || !TALENTS[id]) return '';
-  const name = TALENTS[id].name;
-  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new Spark for your pool` : `A new Spark for your pool: ${name}`;
+  const relic = !!id && isRelicBlueprint(id);
+  const name = !id ? undefined : relic ? RELICS[id as keyof typeof RELICS].name : TALENTS[id as TalentId]?.name;
+  if (!name) return '';
+  const kind = relic ? 'Relic' : 'Spark';
+  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${kind} for your pool` : `A new ${kind} for your pool: ${name}`;
 }
 
 /** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */
@@ -387,12 +390,18 @@ export function blueprintBook(hero: Pick<HeroProfile, 'blueprints'>): { cls: Cla
   }));
 }
 
+/** Step 4: the Forge's Relic row, RELIC_BLUEPRINTS in order, each with whether this account holds it. */
+export function relicBook(hero: Pick<HeroProfile, 'blueprints'>): { id: (typeof RELIC_BLUEPRINTS)[number]; held: boolean }[] {
+  const held = new Set<string>(hero.blueprints ?? []);
+  return RELIC_BLUEPRINTS.map((id) => ({ id, held: held.has(id) }));
+}
+
 /**
  * The draft's mark on a held Blueprint's card until it has been picked once: "Blueprint", or "New" while the account
  * holds just one (the word arrives with the second, unlock-curve.md). '' for any other card.
  */
 export function blueprintMark(hero: Pick<HeroProfile, 'blueprints' | 'bpPicked'>, id: string): string {
-  if (!hero.blueprints?.includes(id as TalentId) || hero.bpPicked?.includes(id as TalentId)) return '';
+  if (!hero.blueprints?.includes(id as BlueprintId) || hero.bpPicked?.includes(id as BlueprintId)) return '';
   return hero.blueprints.length >= BLUEPRINT_VIEW_AT ? 'Blueprint' : 'New';
 }
 
@@ -401,16 +410,23 @@ export const BLUEPRINT_DROP = { boss: 0.2, elite: 0.1, hardDoor: 0.5 };
 
 export function rollBlueprint(
   seed: number, s: Pick<RunSummary, 'victory' | 'dungeon' | 'bounty' | 'forkHard'>, hero: Pick<HeroProfile, 'cls' | 'blueprints' | 'bpBosses'>, eliteKilled: boolean,
-): { id: TalentId; first: boolean } | undefined {
+): { id: BlueprintId; first: boolean } | undefined {
   if (s.bounty !== undefined) return undefined;
   const held = hero.blueprints ?? [];
-  const next = BLUEPRINTS[hero.cls ?? 'emberwright'].find((b) => !held.includes(b.id));
+  const own = BLUEPRINTS[hero.cls ?? 'emberwright'];
+  const spark = own.find((b) => !held.includes(b.id))?.id;
+  const relic = RELIC_BLUEPRINTS.find((id) => !held.includes(id));
+  // Step 4: Sparks and Relics take turns, a Spark first: the next is a Relic while the account holds fewer Relic
+  // Blueprints than this class holds Sparks (or this class has all six).
+  const sparks = own.filter((b) => held.includes(b.id)).length;
+  const relics = held.filter(isRelicBlueprint).length;
+  const next = relic && (!spark || relics < sparks) ? relic : spark;
   if (!next) return undefined;
   const boss = s.dungeon ?? 'kiln';
-  if (s.victory && !(hero.bpBosses ?? []).includes(boss)) return { id: next.id, first: true };
+  if (s.victory && !(hero.bpBosses ?? []).includes(boss)) return { id: next, first: true };
   const rng = new Rng(seed ^ 0x5bd1e995);
   const p = s.forkHard ? BLUEPRINT_DROP.hardDoor : s.victory ? BLUEPRINT_DROP.boss : eliteKilled ? BLUEPRINT_DROP.elite : 0;
-  return p > 0 && rng.chance(p) ? { id: next.id, first: false } : undefined;
+  return p > 0 && rng.chance(p) ? { id: next, first: false } : undefined;
 }
 
 /**
@@ -616,7 +632,7 @@ export function applyRun(
   const season = s.week !== undefined ? applySeason(hero, s, weekly?.weeklyDone?.length ?? 0) : undefined;
   const achievements = applyAchievements(hero, s, deedsBefore);
   // 1.0 CP4 step 2: a held Blueprint picked in this run's draft loses its "Blueprint" mark (before this run's find).
-  const picked = (hero.blueprints ?? []).filter((id) => (s.talents?.[id] ?? 0) > 0 && !hero.bpPicked?.includes(id));
+  const picked = (hero.blueprints ?? []).filter((id) => ((s.talents?.[id as TalentId] ?? 0) > 0 || s.relic === id) && !hero.bpPicked?.includes(id));
   if (picked.length) hero.bpPicked = [...(hero.bpPicked ?? []), ...picked];
   const bp = rollBlueprint(seed, s, hero, eliteKilled);
   if (bp) {

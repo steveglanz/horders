@@ -746,9 +746,11 @@ export class Hud {
         const def = RELICS[c.relic!];
         const btn = document.createElement('button');
         btn.className = 'card relic';
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">Relic</span></div><div class="name">${def.name}</div><div class="text">${def.text}</div>`;
+        // CP4 step 4: a Relic Blueprint carries the same mark as a Blueprint Spark until it has been picked once.
+        const mark = this.bpMark(c.relic!);
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">Relic</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
-        setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.</span>`);
+        setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' A Blueprint you found: new to your pool.' : ''}</span>`);
         cards.appendChild(btn);
       });
       $('draftLevel').textContent = 'The door guard falls';
