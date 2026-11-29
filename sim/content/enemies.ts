@@ -46,7 +46,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // Phase 16 U2 (the Glarewell): a lamp with an eye in it. While it can see you its gaze builds, and when it is full it sears you. Look away behind a pillar.
   lampeye: { id: 'lampeye', name: 'Lampeye', hp: 800, speed: 28, damage: 10, radius: 18, xp: 6, rank: 'elite', title: 'Spitter' },
   conchblower: { id: 'conchblower', name: 'Conchblower', hp: 560, speed: 50, damage: 9, radius: 17, xp: 6, rank: 'elite', title: 'Calls the Ebb' },
-  dimhorn: { id: 'dimhorn', name: 'Dimhorn', hp: 750, speed: 70, damage: 9, radius: 17, xp: 6, rank: 'elite', title: 'Calls from the dark' },
+  dimhorn: { id: 'dimhorn', name: 'Dimhorn', hp: 750, speed: 70, damage: 9, radius: 17, xp: 6, rank: 'elite', title: 'Keep it in your light' },
   cinderhound: { id: 'cinderhound', name: 'Hound', hp: 150, speed: 100, damage: 7, radius: 11, xp: 1, rank: 'elite', title: 'Charger' },
   husk: { id: 'husk', name: 'Urn Warden', hp: 700, speed: 40, damage: 14, radius: 20, xp: 4, rank: 'elite', title: 'Brute' },
   rift: { id: 'rift', name: 'Wall Crack', hp: 420, speed: 0, damage: 0, radius: 22, xp: 12, rank: 'normal', stationary: true, title: 'Break it first' },
@@ -70,10 +70,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   oskel: { id: 'oskel', name: 'Cousin Stamp', hp: 6400, speed: 32, damage: 16, radius: 44, xp: 0, rank: 'boss', title: 'Group boss' },
   ysmeret: { id: 'ysmeret', name: 'Cousin Fork', hp: 5800, speed: 36, damage: 15, radius: 42, xp: 0, rank: 'boss', title: 'Group boss' },
   // The Coldmarrow (C1): frost-touched foes. Killing one feeds your Hearthcoal.
-  rimehound: { id: 'rimehound', name: 'Rimehound', hp: 260, speed: 92, damage: 9, radius: 14, xp: 2, rank: 'elite', title: 'Frost-touched' },
-  snuffer: { id: 'snuffer', name: 'Snuffer', hp: 200, speed: 40, damage: 4, radius: 15, xp: 3, rank: 'elite', title: 'Dims your coal' },
-  frostWarden: { id: 'frostWarden', name: 'Frost Warden', hp: 700, speed: 30, damage: 16, radius: 24, xp: 8, rank: 'elite', title: 'Warm it to crack it' },
-  hoarfrostWeaver: { id: 'hoarfrostWeaver', name: 'Hoarfrost Weaver', hp: 700, speed: 36, damage: 8, radius: 18, xp: 6, rank: 'elite', title: 'Frost Lace' },
+  // CP5 (docs/design/coldmarrow-foes.md): nameplates show the job; the Dimhorn is the twist.
+  rimehound: { id: 'rimehound', name: 'Rimehound', hp: 260, speed: 92, damage: 9, radius: 14, xp: 2, rank: 'elite', title: 'Charger' },
+  snuffer: { id: 'snuffer', name: 'Snuffer', hp: 200, speed: 40, damage: 4, radius: 15, xp: 3, rank: 'elite', title: 'Swarm' },
+  // A cold-fired jar that cracks in your coal's light (was the Frost Warden: "Drakkari Frost Warden" is a WoW foe).
+  frostWarden: { id: 'frostWarden', name: 'Frost Jar', hp: 700, speed: 30, damage: 16, radius: 24, xp: 8, rank: 'elite', title: 'Brute' },
+  hoarfrostWeaver: { id: 'hoarfrostWeaver', name: 'Hoarfrost Weaver', hp: 700, speed: 36, damage: 8, radius: 18, xp: 6, rank: 'elite', title: 'Caster' },
   nhevra: { id: 'nhevra', name: 'The Banked Queen', hp: 3400, speed: 30, damage: 20, radius: 42, xp: 0, rank: 'boss', title: 'Boss' },
   ondrel: { id: 'ondrel', name: 'The Iron Uncle', hp: 4800, speed: 34, damage: 16, radius: 44, xp: 0, rank: 'boss', title: 'Group boss' },
   // The raid (C3): the world boss in person, and her adds.
