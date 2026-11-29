@@ -127,6 +127,12 @@ Based on Apple's [App privacy details](https://developer.apple.com/app-store/app
 Everything else: **not collected** (no contact info, location, contacts, photos, purchases,
 browsing or search history, diagnostics, device ID, usage analytics).
 
+**To recheck before submitting (29 Nov 2026):** the play event log (supabase/migrations/0010, client/telemetry.ts,
+docs/design/event-log.md) adds anonymous gameplay events tied to the same random account id. That is likely
+Usage Data > Product Interaction (purpose Analytics, not used for tracking) on Apple's label and App activity >
+App interactions (Analytics) on Google's form. Whether it counts as "linked to the user" has to be read against
+both stores' current definitions at Checkpoint 7; the answers above predate it.
+
 Notes behind the answers:
 - Apple: "Your app includes game saves, multiplayer matching, or gameplay logic, Declare Gameplay
   Content on your label." That covers the cloud save and leaderboards.

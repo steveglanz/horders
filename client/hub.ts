@@ -27,6 +27,7 @@ import { weekState, weeklyText, weeklyTitle, WEEKLY_QUESTS, type WeeklyQuest } f
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { homeHub } from './opening';
+import { telemetry } from './telemetry';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
@@ -372,6 +373,8 @@ export class Hub {
         const rest = altsPicked(cls, h).filter((x) => x !== id);
         h.alts = b.dataset.on === '1' ? [...rest, id] : rest;
         delete h.alt;
+        // Play event log: which ability options people use ('base' is the class's own ability).
+        telemetry.track('ability_option', { cls, slot: ALT_OPTIONS[cls].find((o) => o.id === id)?.slot ?? -1, option: b.dataset.on === '1' ? id : 'base' });
         this.save();
         this.render();
       }));

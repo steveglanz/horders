@@ -1,0 +1,218 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { BATCH, EVENT_NAMES, EventQueue, MAX_QUEUE, NEW_SESSION_MS, QUIT_AFTER_MS, QueuedEvent, RunWatch, Sender, Telemetry, WatchedWorld, platformOf } from '../client/telemetry';
+
+function memStore() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
+}
+function sender(result: { ok: boolean; offline: boolean }) {
+  const sent: QueuedEvent[][] = [];
+  const send: Sender = async (b) => { sent.push(b); return result; };
+  return { sent, send };
+}
+
+describe('play event queue', () => {
+  it('keeps at most 200 events, oldest dropped, and survives a reload', () => {
+    const store = memStore();
+    const q = new EventQueue(sender({ ok: true, offline: false }).send, store, 'b1');
+    for (let i = 0; i < MAX_QUEUE + 25; i++) q.push('fight_end', { i });
+    expect(q.items).toHaveLength(MAX_QUEUE);
+    expect(q.items[0].data.i).toBe(25);
+    const again = new EventQueue(sender({ ok: true, offline: false }).send, store, 'b1');
+    expect(again.items).toHaveLength(MAX_QUEUE);
+  });
+
+  it('sends in batches of 50 and empties on success', async () => {
+    const s = sender({ ok: true, offline: false });
+    const q = new EventQueue(s.send, memStore(), 'b1', 'web');
+    for (let i = 0; i < 120; i++) q.push('run_start');
+    await q.flush();
+    expect(s.sent.map((b) => b.length)).toEqual([BATCH, BATCH, 20]);
+    expect(q.items).toHaveLength(0);
+    const e = s.sent[0][0];
+    expect(e.session).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(e).toMatchObject({ event: 'run_start', build: 'b1', platform: 'web' });
+    expect('tries' in e).toBe(false);
+  });
+
+  it('keeps events offline and drops a refused batch after 3 tries', async () => {
+    const off = sender({ ok: false, offline: true });
+    const q = new EventQueue(off.send, memStore());
+    q.push('app_open');
+    for (let i = 0; i < 5; i++) await q.flush();
+    expect(q.items).toHaveLength(1);
+    const no = sender({ ok: false, offline: false });
+    const r = new EventQueue(no.send, memStore());
+    r.push('app_open');
+    await r.flush();
+    await r.flush();
+    expect(r.items).toHaveLength(1);
+    await r.flush();
+    expect(r.items).toHaveLength(0);
+  });
+
+  it('Off clears what is waiting and sends nothing', async () => {
+    const store = memStore();
+    const s = sender({ ok: true, offline: false });
+    const q = new EventQueue(s.send, store);
+    q.push('app_open');
+    q.enabled = false;
+    expect(q.items).toHaveLength(0);
+    q.push('run_start');
+    await q.flush();
+    expect(s.sent).toHaveLength(0);
+    expect(new EventQueue(s.send, store).enabled).toBe(false);
+    q.enabled = true;
+    q.push('run_start');
+    expect(q.items).toHaveLength(1);
+  });
+
+  it('platform is web unless the store app says ios or android', () => {
+    expect(platformOf({})).toBe('web');
+    expect(platformOf({ Capacitor: { getPlatform: () => 'ios' } })).toBe('ios');
+    expect(platformOf({ Capacitor: { getPlatform: () => 'electron' } })).toBe('web');
+  });
+});
+
+type Pack = NonNullable<WatchedWorld['halls']>['packs'][number];
+function hallsWorld(packs: Pack[]): WatchedWorld & { halls: { packs: Pack[] } } {
+  return { time: 0, hallsOn: true, halls: { packs }, events: [] };
+}
+
+describe('RunWatch', () => {
+  it('times each Halls pack from awake to cleared, as tools/matrix.ts', () => {
+    const out: Record<string, unknown>[] = [];
+    const r = new RunWatch('r1', (_e, d) => out.push(d));
+    const w = hallsWorld([
+      { enc: 'a', role: 'A', state: 'asleep' },
+      { enc: 'c', role: 'C', state: 'asleep' },
+      { enc: 'x', role: 'B', state: 'asleep' }, // a fork door that left without a fight
+      { enc: 'shrine', role: 'B', state: 'asleep' },
+    ]);
+    w.time = 5; w.halls.packs[0].state = 'awake'; r.watch(w);
+    w.time = 12.34; w.halls.packs[0].state = 'cleared'; r.watch(w);
+    w.time = 20; w.halls.packs[1].state = 'awake'; w.halls.packs[2].state = 'cleared'; w.halls.packs[3].state = 'awake'; r.watch(w);
+    w.time = 50; w.halls.packs[1].state = 'cleared'; w.halls.packs[3].state = 'cleared'; r.watch(w);
+    expect(out).toEqual([
+      { run: 'r1', kind: 'trash', enc: 'a', secs: 7.3, won: true },
+      { run: 'r1', kind: 'named', enc: 'c', secs: 30, won: true },
+    ]);
+    w.time = 60; w.events = [{ type: 'bossSpawn' }]; r.watch(w);
+    w.time = 140; w.events = []; r.end(w, true);
+    expect(out[2]).toEqual({ run: 'r1', kind: 'boss', enc: 'boss', secs: 80, won: true });
+    expect(r.fights).toBe(3);
+  });
+
+  it('a loss logs the fight it was lost in', () => {
+    const out: Record<string, unknown>[] = [];
+    const r = new RunWatch('r2', (_e, d) => out.push(d));
+    const w = hallsWorld([{ enc: 'a', role: 'A', gate: 'named', state: 'asleep' }]);
+    w.time = 3; w.halls.packs[0].state = 'awake'; r.watch(w);
+    w.time = 9; r.end(w, false);
+    expect(out).toEqual([{ run: 'r2', kind: 'named', enc: 'a', secs: 6, won: false }]);
+  });
+
+  it('arena fights (the daily bounty) come from encounter events', () => {
+    const out: Record<string, unknown>[] = [];
+    const r = new RunWatch('r3', (_e, d) => out.push(d));
+    const w: WatchedWorld = { time: 1, hallsOn: false, events: [{ type: 'encounterStart', index: 0, id: 'e1' }] };
+    r.watch(w);
+    w.time = 4; w.events = [{ type: 'namedSpawn', index: 0 }]; r.watch(w);
+    w.time = 21; w.events = [{ type: 'encounterClear', index: 0, id: 'e1' }]; r.watch(w);
+    expect(out).toEqual([{ run: 'r3', kind: 'named', enc: 'e1', secs: 20, won: true }]);
+  });
+});
+
+describe('Telemetry', () => {
+  function setup() {
+    let t = 1_000_000;
+    const store = memStore();
+    const s = sender({ ok: true, offline: false });
+    const tel = new Telemetry(s.send, store, 'b1', 'web', () => t);
+    const names = () => tel.queue.items.map((e) => e.event);
+    return { tel, store, names, advance: (ms: number) => { t += ms; }, s };
+  }
+  const run = { dungeon: 'kiln', tier: 1, cls: 'emberwright', heroes: 1, bots: 0, mode: 'delve' as const, omens: [], opening: false };
+  const world = (time: number): WatchedWorld => ({ time, hallsOn: true, halls: { packs: [] }, events: [] });
+
+  it('marks only the first open on a device as first', () => {
+    const { tel, store } = setup();
+    tel.appOpen('portrait', '3d');
+    const again = new Telemetry(async () => ({ ok: true, offline: false }), store, 'b1');
+    again.appOpen('landscape', '2d');
+    expect(tel.queue.items[0].data).toEqual({ first: true, view: 'portrait', renderer: '3d' });
+    expect(again.queue.items.at(-1)!.data.first).toBe(false);
+  });
+
+  it('a delve: run_start, picks, run_end with the cause only on a loss', () => {
+    const { tel, names } = setup();
+    tel.pick(['a'], 'a'); // no run yet: not logged
+    tel.startRun(run);
+    tel.pick(['a', 'b', 'c'], 'b');
+    tel.endRun(world(95.4), { won: false, fights: 2, level: 4, cause: 'Ashbuck', embers: 6, opening: false });
+    expect(names()).toEqual(['run_start', 'draft_pick', 'run_end']);
+    const end = tel.queue.items[2].data;
+    expect(end).toMatchObject({ won: false, secs: 95, fights: 2, level: 4, cause: 'Ashbuck', embers: 6 });
+    expect(end.run).toBe(tel.queue.items[0].data.run);
+    expect(tel.runId).toBeNull();
+    tel.startRun(run);
+    tel.endRun(world(80), { won: true, fights: 5, level: 6, cause: 'Ashbuck', embers: 9, opening: false });
+    expect('cause' in tel.queue.items.at(-1)!.data).toBe(false);
+  });
+
+  it('hidden a minute mid-delve counts as a quit; a short look away does not', () => {
+    const { tel, names, advance } = setup();
+    tel.startRun(run);
+    tel.hidden(30);
+    advance(QUIT_AFTER_MS - 1000);
+    tel.shown('portrait', '3d');
+    expect(names()).toEqual(['run_start', 'session_end']);
+    tel.hidden(40);
+    advance(QUIT_AFTER_MS);
+    tel.shown('portrait', '3d');
+    expect(names().at(-1)).toBe('quit_mid_run');
+    expect(tel.queue.items.at(-1)!.data).toMatchObject({ secs: 40, fight: 0 });
+  });
+
+  it('away half an hour starts a new session with its own id', () => {
+    const { tel, advance } = setup();
+    tel.appOpen('portrait', '3d');
+    const first = tel.queue.session;
+    tel.hidden();
+    advance(NEW_SESSION_MS);
+    tel.shown('portrait', '3d');
+    expect(tel.queue.session).not.toBe(first);
+    expect(tel.queue.items.at(-1)).toMatchObject({ event: 'app_open', data: { first: false } });
+  });
+
+  it('closing the page mid-delve is a quit', () => {
+    const { tel, names } = setup();
+    tel.startRun(run);
+    tel.closing(12);
+    expect(names()).toEqual(['run_start', 'quit_mid_run']);
+  });
+});
+
+describe('server and privacy page match the client', () => {
+  const sql = readFileSync('supabase/migrations/0010_play_events.sql', 'utf8');
+  it('the table and log_events take the same event names', () => {
+    const lists = [...sql.matchAll(/event[^\n]* in \(([^)]+)\)/g)].map((m) => [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]));
+    expect(lists.length).toBe(2);
+    for (const l of lists) expect(l).toEqual([...EVENT_NAMES]);
+  });
+  it('Delete my account clears play events, and the table has no ip column', () => {
+    expect(sql).toMatch(/delete from public\.play_events\s+where user_id = uid;/);
+    const table = sql.slice(sql.indexOf('create table public.play_events'), sql.indexOf(');', sql.indexOf('create table public.play_events')));
+    const cols = [...table.matchAll(/^\s+([a-z_]+)\s+[a-z]/gm)].map((m) => m[1]);
+    expect(cols).toEqual(['id', 'user_id', 'session', 'event', 'build', 'platform', 'data', 'at']);
+    expect(sql).toMatch(/interval '13 months'/);
+  });
+  it('the privacy page names play statistics, the off switch and 13 months', () => {
+    const page = readFileSync('client/public/privacy.html', 'utf8');
+    expect(page).not.toMatch(/no analytics/);
+    expect(page).toMatch(/<h2>Play statistics<\/h2>/);
+    expect(page).toMatch(/<b>Play stats<\/b> to <b>Off<\/b>/);
+    expect(page).toMatch(/kept for 13 months/);
+  });
+});

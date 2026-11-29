@@ -5,6 +5,7 @@
  */
 
 import { webglAvailable } from './hd2d/api';
+import { telemetry } from './telemetry';
 
 export type ShakeSetting = 'full' | 'reduced' | 'off';
 export type PaletteSetting = 'standard' | 'colorblind';
@@ -137,7 +138,10 @@ export function mountDisplayOptions(box: HTMLElement): void {
     const b3 = look.el.querySelector<HTMLButtonElement>('button[data-v="3d"]');
     if (b3) { b3.disabled = true; b3.setAttribute('aria-disabled', 'true'); }
   }
-  const rows = [shake, pal, text, gfx, look];
+  // The play event log (client/telemetry.ts): Off clears what is waiting and sends nothing more.
+  const stats = segmented<'on' | 'off'>('Play stats', () => (telemetry.enabled ? 'on' : 'off'), [['on', 'On'], ['off', 'Off']], (v) => { telemetry.enabled = v === 'on'; });
+  stats.el.setAttribute('data-tip', 'Sends anonymous play stats (which place you delved, how long fights took, how runs ended) so we can see what is too hard or too long. Never your name or location, never sold. See the privacy policy.');
+  const rows = [shake, pal, text, gfx, look, stats];
   // Only touch screens have on-screen ability buttons to move.
   if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
     const hand = segmented<HandSetting>('Ability buttons', () => display.hand, [['right', 'Right'], ['left', 'Left']], (v) => { display.hand = v; });
