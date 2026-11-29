@@ -23,7 +23,9 @@ export type EncounterId =
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conch'
   | 'houndSpout' | 'urnHounds' | 'urnSpouts' | 'crackHounds' | 'crackUrn' | 'crockHounds'
   | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass'
-  | 'lampsInk' | 'lampeyeBrand' | 'jarSnuffers' | 'bollardPots';
+  | 'lampsInk' | 'lampeyeBrand' | 'jarSnuffers' | 'bollardPots'
+  | 'jarAndirons' | 'jarsAndiron' | 'solderJars' | 'scrapBin' | 'binJar' | 'solderAndirons'
+  | 'anvilGuards' | 'guardJar' | 'guardAndirons' | 'guardSolder';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -109,6 +111,19 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   lampeyeBrand: { id: 'lampeyeBrand', name: 'The Lampeye and the Brand', tip: 'Put a pillar between you and the Lampeye, but burst a Brand out in the open, away from your cover.', spawns: [{ kind: 'lampeye', n: 1 }, { kind: 'brandkeeper', n: 1 }] },
   lensmother: { id: 'lensmother', name: 'The Glass Heir', tip: 'Hide from her Glare, burst Brands in the open, and save your pillars.', spawns: [{ kind: 'lensmother', n: 1 }] },
   worldShadow: { id: 'worldShadow', name: 'Shadow of the World Boss', tip: 'Bonus fight: 60 seconds to hurt it. Every hit counts triple toward the world boss.', spawns: [{ kind: 'worldShadow', n: 1 }] },
+  // CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep's own packs, two jobs each, only its own foes. They take the
+  // places of warpack, wardens, glass, riftfall and glassSpitters/spitters (openers), anvilguard, bellwarden and
+  // spitterBrute (named) and acolytes (hard), which the Ashvents and the Pressworks keep until their own passes.
+  jarAndirons: { id: 'jarAndirons', name: 'The Banded Jar', tip: 'A Banded Jar and its Andirons. The tank takes the Jar; thin the Andirons first.', spawns: [{ kind: 'bandedJar', n: 1 }, { kind: 'andiron', n: 2 }] },
+  jarsAndiron: { id: 'jarsAndiron', name: 'Two Banded Jars', tip: 'Two Jars that slam the floor. The tank holds them; everyone else stays out of the rings.', spawns: [{ kind: 'bandedJar', n: 2 }, { kind: 'andiron', n: 1 }] },
+  solderJars: { id: 'solderJars', name: 'The Solder Pot', tip: 'A Solder Pot mends the Banded Jar. Break the Pot first.', spawns: [{ kind: 'bandedJar', n: 1 }, { kind: 'solderPot', n: 1 }] },
+  scrapBin: { id: 'scrapBin', name: 'The Scrap Bin', tip: 'The Bin spills Filings until it breaks. Break the Bin first.', spawns: [{ kind: 'scrapBin', n: 1 }, { kind: 'andiron', n: 2 }] },
+  binJar: { id: 'binJar', name: 'The Bin and the Jar', tip: 'The tank holds the Jar while the rest break the Scrap Bin.', spawns: [{ kind: 'scrapBin', n: 1 }, { kind: 'bandedJar', n: 1 }] },
+  solderAndirons: { id: 'solderAndirons', name: 'Andirons and a Solder Pot', tip: 'The Solder Pot mends the Andirons\' leader. Break the Pot, then the pack.', spawns: [{ kind: 'andiron', n: 3 }, { kind: 'solderPot', n: 1 }] },
+  anvilGuards: { id: 'anvilGuards', name: 'The Anvil Guard', tip: 'Two Anvil Guards at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'anvilGuard', n: 2 }] },
+  guardJar: { id: 'guardJar', name: 'Anvil Guard and Banded Jar', tip: 'Quench the Anvil Guard\'s Ground Pound, and stay out of the Jar\'s slam.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'bandedJar', n: 1 }] },
+  guardAndirons: { id: 'guardAndirons', name: 'Anvil Guard and Andirons', tip: 'Quench the Ground Pound, and step aside when the Andirons run at you.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'andiron', n: 3 }] },
+  guardSolder: { id: 'guardSolder', name: 'The Anvil Guard and its Solder Pots', tip: 'Two Solder Pots mend the Anvil Guard. Break the Pots first.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'solderPot', n: 2 }] },
   anvilguard: { id: 'anvilguard', name: 'The Anvil Guard', tip: 'Two Crocks at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'cinderBrute', n: 2 }] },
   ondrel: { id: 'ondrel', name: 'The Iron Uncle', tip: 'Tank holds Anvilfall, everyone else stays behind it, healer clears Slag Grip.', spawns: [{ kind: 'ondrel', n: 1 }] },
   ysmeret: { id: 'ysmeret', name: 'Cousin Fork', tip: 'Someone in each gold vent, spread out when Embers mark you, tank takes Bellow Slam.', spawns: [{ kind: 'ysmeret', n: 1 }] },
@@ -244,7 +259,7 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
   },
   hammerdeep: {
     id: 'hammerdeep', name: 'The Hammerdeep', boss: 'ondrel', unlockTier: 4,
-    openers: ['warpack', 'wardens', 'glass', 'glassSpitters', 'riftfall', 'spitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: ['acolytes', 'anvilguard'],
+    openers: ['jarAndirons', 'jarsAndiron', 'solderJars', 'scrapBin', 'binJar', 'solderAndirons'], named: ['anvilGuards', 'guardJar', 'guardAndirons'], hard: ['guardSolder', 'anvilGuards'],
     blurb: 'A group dungeon. A tank holds the Iron Uncle\'s Anvilfall, a healer keeps the party standing.', style: 'group', minParty: 2,
   },
   ashvents: {

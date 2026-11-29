@@ -8,6 +8,7 @@ import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
 import type { RelicId } from './content/relics';
 import { BOT_WALK_STEP, HALLS, HallsPack, PackRole, clearWalk, hallsWay, inside, roomGap, roomInward, wallPush } from './halls';
+import { like } from './content/enemies';
 
 export const BOT_PRIORITY: TalentId[] = [
   'conflagration', 'phoenixLance', 'ringOfAsh', 'cinderTide', 'searingBloom', 'ashenMantle', 'extraOrb', 'quickcast', 'ignition', 'searingBurn', 'heatSink',
@@ -1179,7 +1180,7 @@ function botMove(w: World, skill = 1): Input {
   // Melee heroes already reach it through bladeTarget; a ranged hero closes to orb range of it.
   if (!melee) {
     for (const e of w.enemies) {
-      if (!e.alive || e.kind !== 'rift' || w.stress) continue;
+      if (!e.alive || like(e.kind) !== 'rift' || w.stress) continue;
       const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
       if (d > 170) { fx += ((e.x - p.x) / d) * 0.12 * skill; fy += ((e.y - p.y) / d) * 0.12 * skill; }
       break;
@@ -1630,7 +1631,7 @@ function botMove(w: World, skill = 1): Input {
     if (Math.hypot(v.x - p.x, v.y - p.y) < 30) onVein = true;
     consider(v.x, v.y, 480);
   }
-  for (const e of w.enemies) if (e.alive && e.kind === 'rift') consider(e.x, e.y, 520);
+  for (const e of w.enemies) if (e.alive && like(e.kind) === 'rift') consider(e.x, e.y, 520);
   if (od < Infinity && !onVein) {
     const k = threat < 0.01 ? 0.03 : 0.015;
     fx += (ox / (od || 1)) * k;

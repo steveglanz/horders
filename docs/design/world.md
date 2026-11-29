@@ -90,7 +90,7 @@ The Hoard goes down in layers. Each place is one layer, has one Court member, on
 
 ### Foes: what the Court sends
 
-Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from one of 8 jobs (charger, spitter, shielder, caster, mender, bomber, swarmling, brute; roadmap). Each place re-glazes 4 or 5 jobs and adds one twist foe. **Naming rule for foes:** name it for the pot or clay thing it is, or for its job in plain words (an Urn Warden, a Spout, a Sherd swarm), never with an Ember-, Cinder- or Ash- prefix. Today's foes get their final names in the job pass: the Kiln's are done (Checkpoint 3, [kiln-foes.md](kiln-foes.md)), the Foundry's too (Checkpoint 5, [foundry-foes.md](foundry-foes.md)), the Glarewell's too ([glarewell-foes.md](glarewell-foes.md)), the Coldmarrow's too ([coldmarrow-foes.md](coldmarrow-foes.md)), the Wrackline's too ([wrackline-foes.md](wrackline-foes.md)), the rest come later in Checkpoint 5. Each one's place in the world:
+Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from one of 8 jobs (charger, spitter, shielder, caster, mender, bomber, swarmling, brute; roadmap). Each place re-glazes 4 or 5 jobs and adds one twist foe. **Naming rule for foes:** name it for the pot or clay thing it is, or for its job in plain words (an Urn Warden, a Spout, a Sherd swarm), never with an Ember-, Cinder- or Ash- prefix. Today's foes get their final names in the job pass: the Kiln's are done (Checkpoint 3, [kiln-foes.md](kiln-foes.md)), the Foundry's too (Checkpoint 5, [foundry-foes.md](foundry-foes.md)), the Glarewell's too ([glarewell-foes.md](glarewell-foes.md)), the Coldmarrow's too ([coldmarrow-foes.md](coldmarrow-foes.md)), the Wrackline's too ([wrackline-foes.md](wrackline-foes.md)), and the Hammerdeep's ([hammerdeep-foes.md](hammerdeep-foes.md)); the held places and raids come back to theirs later. Each one's place in the world:
 
 | Place | Foe (today's name) | Its place in the world |
 |---|---|---|
@@ -118,7 +118,9 @@ Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from
 | Wrackline | **Shoal Lurker** (charger), **Barge Hauler** (caster) | Aunt Ebb's dock crew: swimmers that can't climb a raft, and a hauler who yanks you off yours. |
 | Wrackline | **Bilge Pot** (spitter), **Bollard** (brute) | The quay's own clay: a bailing pot that lobs bilge, and a mooring post that walks; the Ebb drags them to the drain. |
 | Wrackline | **Conchblower** (the Wrackline's twist) | A horn that brings the Ebb sooner; Quench its call. |
-| Hammerdeep | Anvil Guard (two Brutes) | Brutes fitted with stolen iron, the Iron Uncle's pride. |
+| Hammerdeep | **Anvil Guard** (caster), **Banded Jar** (brute) | Court clay fitted with stolen Wick iron, the Iron Uncle's pride: a guard with an anvil for a fist whose Ground Pound you Quench, and a jar bound in iron hoops that slams the floor. |
+| Hammerdeep | **Andiron** (charger), **Solder Pot** (mender) | Stolen hearth iron: andirons that run in pairs like the dogs they are, and a pot of hot solder that mends whatever leads its pack. |
+| Hammerdeep | **Scrap Bin**, **Filings** (the Hammerdeep's twist) | A bin of stolen scrap that spills iron filings until it breaks. |
 | Raids | Craw, Slagling | Parts of Uncle Glut and Grandmother Slag's fights. |
 
 Today 7 of 12 places share the Kiln and Foundry packs (sim/content/dungeon.ts:211-249). The lines above are for the place each foe belongs to; the job pass gives every place its own list.

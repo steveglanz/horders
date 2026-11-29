@@ -4,6 +4,7 @@ import { applySnapshot, snapshot } from '../sim/netsync';
 import { botInput } from '../sim/bot';
 import { DUNGEONS, ENCOUNTERS, rollRoute } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
+import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
 import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor } from '../sim/content/heat';
 
 type Inner = {
@@ -652,6 +653,36 @@ describe('CP5 (docs/design/wrackline-foes.md): the Wrackline\'s own foes', () =>
       if (o.id === 'wrackline') continue;
       for (const id of [...o.openers, ...o.named, ...o.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${o.id} ${id}`).toBe(false);
     }
+  });
+});
+
+describe('CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep\'s own foes', () => {
+  const own = new Set(['andiron', 'anvilGuard', 'solderPot', 'bandedJar', 'scrapBin', 'filings']);
+  it('every Hammerdeep pack is its own foes, every opener two jobs, and no other place uses its foes', () => {
+    const d = DUNGEONS.hammerdeep;
+    for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true);
+    for (const id of d.openers) expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+    for (const o of Object.values(DUNGEONS)) {
+      if (o.id === 'hammerdeep') continue;
+      for (const id of [...o.openers, ...o.named, ...o.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${o.id} ${id}`).toBe(false);
+    }
+  });
+  it('each one has the stats of the foe it fights as, and its own name', () => {
+    for (const k of own) {
+      const base = ENEMIES[LIKE[k as EnemyKind]!];
+      const e = ENEMIES[k as EnemyKind];
+      expect([e.hp, e.speed, e.damage, e.radius, e.xp, e.rank, !!e.stationary], k).toEqual([base.hp, base.speed, base.damage, base.radius, base.xp, base.rank, !!base.stationary]);
+      expect(e.name).not.toBe(base.name);
+    }
+  });
+  it('a Scrap Bin spills Filings, never Sherds', () => {
+    const w = new World({ seed: 3, dungeon: 'hammerdeep', tier: 4, omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }] });
+    const inner = w as unknown as Inner;
+    const bin = inner.spawn('scrapBin', w.player.x + 200, w.player.y);
+    inner.runStationary(bin, 3.1);
+    const kinds = w.enemies.filter((e) => e.alive).map((e) => e.kind);
+    expect(kinds).toContain('filings');
+    expect(kinds).not.toContain('ashling');
   });
 });
 

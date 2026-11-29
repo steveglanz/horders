@@ -88,7 +88,7 @@ export class HitScale {
 /** Which size a kill is, from the foe's rank (the Cinder Brute is a rare in all but name). */
 export function killSize(rank: string, kind: string): KillSize {
   if (rank === 'boss') return 'bossKill';
-  return rank === 'rare' || kind === 'cinderBrute' ? 'bigKill' : 'kill';
+  return rank === 'rare' || (kind === 'cinderBrute' || kind === 'anvilGuard') ? 'bigKill' : 'kill';
 }
 
 /** The knockback curve: out fast (the first quarter), then eased back to where the foe stands. 0 to 1. */
