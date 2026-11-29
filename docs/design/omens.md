@@ -65,14 +65,6 @@ Wins of 6 per class (Emberwright, Cutwick, Bulwark, Lumen, Slagbinder); boss med
 
 **Gate (`CHECK=1 npx tsx tools/matrix.ts`, all six places, rotating Omens):** pass. The 8-Omen shuffle moves which Omens each seed gets, and no cell broke a rule (output in /mnt/project-files/horders/design/omens/gate-29nov.txt). Scripts and raw output: /mnt/project-files/horders/design/omens/.
 
-## Tiers: a rule from tier 3 (the plan, not built yet)
+## Tiers: a rule from tier 3
 
-The plan of record keeps 15 tiers and says that from tier 3 each tier adds a rule, "an Omen or a new behaviour", and number growth per tier is halved (roadmap, "What changes"). Today a tier adds foe health x1.22 and damage x1.12 (sim/world.ts `tierHp`, `tierDamage`) and an Omen at tiers 3, 6 and 10 (`omenCount`). So 10 of the 13 steps from tier 3 add only numbers.
-
-Proposal for the next step, to be measured before it is built:
-
-- **Omens take the steps at tiers 3, 6, 9 and 12** (1, 2, 3, 4 Omens). With 8 Omens, a tier 12 week still leaves 4 unseen, so the ladder keeps changing week to week.
-- **The tiers in between add one fixed behaviour each**, the same every week, named on the tier row so the player knows what the next tier asks. Candidates, each from systems that exist today: elites in every pack (t4), the boss uses its second stage's attack in stage one (t5), named foes bring a plain pack (t7), packs come one foe denser (t8), casts can't be Quenched in the first half second (t10), the fork's easy room is gone (t11), and so on up to 15.
-- **Number growth halved:** about x1.10 health and x1.06 damage per tier. This moves every gear file (tools/heroes, heroes-r2) and the loot curve, so it goes with the tier pass and a full matrix, not with Omens.
-
-That pass is its own thread: a spec of the in-between rules with one grid per rule, then the build.
+Built 29 Nov 2026: see [tier-rules.md](tier-rules.md). Omens now take tiers 3, 6, 9, 12 and 15 (1 to 5), and each tier in between adds one fixed rule. Halving per-tier number growth is still to come (its own thread, with the full matrix and gear files).
