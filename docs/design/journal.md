@@ -23,18 +23,18 @@ It opens the shared bottom sheet with three page tabs (44 px taps, full width at
 | Page | Holds | From |
 |---|---|---|
 | **Places** | What you have met in each place: boss versions, Old Tricks, new foes, wave shapes, named-foe traits, events, the Court's Moods. A row of place buttons picks the place; only places where you have met something are listed. It opens on the place picked for the next delve. | The Seen log |
-| **Finds** | Sets, Mythics, weapon effects and their rewards. | The Collection |
+| **Treasures** | Each Treasure by place: where it drops, who can find it, its rank; then the Collection rewards. | The Collection (called Finds until 29 Nov) |
 | **Deeds** | Each deed with its progress, title and embers. | The Achievements |
 
 The first time it opens, the Hearthkeeper's line sits above the tabs: *"I wrote down what you brought back. Read it when you like."* (12 words, no exclamation mark, world.md voice). It shows once per device (localStorage `horders.ui.journal`, the same as other one-time UI marks).
 
-The unlock-curve check asks for "one line from the Hearthkeeper and one reward". The line is above. The reward: the Journal opens already full of the run history behind it, and its Finds and Deeds keep paying embers and titles as before. It adds no new payout of its own (the economy stays as tuned).
+The unlock-curve check asks for "one line from the Hearthkeeper and one reward". The line is above. The reward: the Journal opens already full of the run history behind it, and its Treasures and Deeds keep paying embers and titles as before. It adds no new payout of its own (the economy stays as tuned).
 
 End-screen words follow it: "N new in your Journal" (only once lit), "Deed done: X" (was "Achievement: X"), "X found +N embers" (was "Collection: X"), and a starred run-shape chip's tip reads "(new in your Journal)" once lit, "(new)" before.
 
 ## Next steps (in order)
 
-1. **Treasures hand-off** (treasures.md build step 4): Finds becomes **Treasures**, listed by place with where each one drops and its rank; the Mythic, weapon-effect and set pages go. Places can then show each place's Treasures under what was met there. Owned by the Treasures thread; the Journal side is the page swap in `Hub.openJournal` (client/hub.ts).
+1. **Treasures hand-off** (treasures.md build step 4). *Built 29 Nov 2026.* Finds became **Treasures**: `journalTreasures(hero, collection)` in sim/journal.ts, drawn by `Hub.treasuresLine` (client/hub.ts). The page opens with "N of 31 Treasures found", then one block per place the account has reached (met something in, beaten, or found a Treasure from; place order), each with a found count. One full-width row per Treasure (48 px tall): a found one shows its name, slot, class (or Any class), its current rank's number and three rank pips; tapping it opens its line, its rule text and the rank 1-3 ladder with the held rank lit. An unfound one shows "Not found yet" with its slot and class, so players know what to hunt and which class to bring. Found = held in any class's bags, or its rule's Collection entry (a set Treasure: the whole set page); rank = the best rank any class holds ("Not in your bags" when found but none held). The two group places carry a line: "Its foes also carry Treasures from every solo place." Places not reached are not drawn; one line counts the Treasures they hold. The Sets, Mythics and weapon-effect pages are gone; the Collection rewards stay under the list and pay exactly as before. The Places page gets a "Treasures here n/m" button that jumps to that place's block.
 2. **Titles on Deeds**: wearing a title moves from the Season sheet to the Deeds page (seasons are off at launch, roadmap), so titles stay wearable.
 3. **The Journal building** in Wick, lit and cold states (visuals), when the hub becomes the town. The button moves there; the sheet stays.
 4. **Event log**: once Checkpoint 6 data exists, check time-to-Journal against the hour-2 target and move `JOURNAL_BOSSES` only if it is far off.
@@ -43,4 +43,5 @@ End-screen words follow it: "N new in your Journal" (only once lit), "Deed done:
 
 - `tests/journal.test.ts`: the trigger (one boss: dark; two: lit; first kills and deeds counted once per place), the place list, page names, the line's length.
 - `node tools/journalshots.cjs <outDir>` after a build: on 320 x 568, iPhone 15 Pro Max and desktop, one boss down shows no Journal, Seen chip or book buttons; two down shows the button with New; all three pages open with no sideways scroll and no page errors; New and the first line are gone after opening. 29 Nov: PASS on all three. Shots in docs/design/shots/journal-*.png. It replaces tools/bookshots.cjs and tools/deedshots.cjs.
-- No new names beyond "Journal" (settled in world.md and rename-map.md), "Places", "Finds" and "Deeds" (plain words).
+- `journalshots.cjs` also checks the Treasures page (step 1 above): 18 rows for a save that reached 3 places, every row at least 44 px, rank pips, an opened row's ladder, and the Places page's "Treasures here" button. Shots docs/design/shots/journal-treasures-*.png.
+- No new names beyond "Journal" (settled in world.md and rename-map.md), "Places", "Treasures" and "Deeds" (plain words; "Finds" retired 29 Nov).

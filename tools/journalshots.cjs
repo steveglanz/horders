@@ -30,7 +30,11 @@ let bad = 0;
       const h = window.__ember.hero();
       h.runs = Math.max(h.runs, 12); h.maxTier = Math.max(h.maxTier, 5); h.seen = seen;
       h.deeds = { ...(h.deeds ?? {}), bosses }; h.bpBosses = Object.keys(bosses);
-      h.collection = ['set:kilnbreaker:head', 'set:kilnbreaker:hands', 'mythic:giantsBane', 'fx:bankedFlame'];
+      h.collection = ['set:kilnbreaker:head', 'set:kilnbreaker:hands', 'mythic:giantsBane', 'fx:bankedFlame', 'fx:castCutter'];
+      // Two held Treasures (one ranked up) so the Treasures page shows names, rank pips and a ladder.
+      const t = (id, slot, name, rule, rank) => ({ id: `jt-${id}`, slot, rarity: 'epic', ilvl: 6, name, stats: [{ stat: 'power', value: 4 }], ...rule, treasure: id, rank });
+      h.inventory = [...(h.inventory ?? []).filter((i) => !String(i.id).startsWith('jt-')),
+        t('tastersRing', 'ring', "The Taster's Ring", { mythic: 'gluttonsGem' }, 2), t('corkRing', 'ring', 'The Cork Ring', { mythic: 'phoenixFeather' }, 1)];
       localStorage.setItem('horders.hero.v1', JSON.stringify(h));
       localStorage.removeItem('horders.ui.journal');
     }, [SEEN, bosses]);
@@ -52,9 +56,30 @@ let bad = 0;
     await page.screenshot({ path: path.join(out, `${tag}-journal-places.png`) });
     await page.evaluate(() => document.querySelector('[data-jplace="foundry"]')?.click()); await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(out, `${tag}-journal-places-foundry.png`) });
-    for (const p of ['finds', 'deeds']) {
+    // The Places page links to that place's Treasures.
+    const link = await page.evaluate(() => document.querySelector('[data-jto]')?.textContent ?? null);
+    console.log(tag, 'places link', link); if (!link || !/Treasures here/.test(link)) bad++;
+    for (const p of ['treasures', 'deeds']) {
       await page.evaluate((p) => document.querySelector(`[data-jpage="${p}"]`).click(), p); await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(out, `${tag}-journal-${p}.png`) });
+      if (p !== 'treasures') continue;
+      const tr = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('#sheetBody .tr-row')];
+        const short = rows.filter((r) => (r.querySelector('summary') ?? r).getBoundingClientRect().height < 44).length;
+        const places = [...document.querySelectorAll('#sheetBody [data-tplace]')].map((e) => e.dataset.tplace);
+        const pips = document.querySelectorAll('#sheetBody .tr-rank i.on').length;
+        return { rows: rows.length, short, places, pips, head: document.querySelector('#sheetBody .tr-head')?.textContent };
+      });
+      console.log(tag, 'treasures', JSON.stringify(tr));
+      // Kiln + Foundry met, and the Coldmarrow too since Giant's Bane (its Ice-Saw Mitts) is in the Collection: 18 rows.
+      // 5 found (Taster's Ring, Cork Ring, Ice-Saw Mitts, Stoker's Last Tongs, Wheel Knife), 2 held (rank 2 + rank 1 = 3 lit
+      // pips); every row a 44px tap.
+      if (tr.rows !== 18 || tr.short || tr.pips !== 3 || tr.places.join() !== 'kiln,foundry,coldmarrow' || !/^5 of 31/.test(tr.head ?? '')) bad++;
+      await page.evaluate(() => document.querySelector('#sheetBody details.tr-row summary')?.click()); await page.waitForTimeout(250);
+      await page.evaluate(() => document.querySelector('#sheetBody details.tr-row[open]')?.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: path.join(out, `${tag}-journal-treasures-open.png`) });
+      const open = await page.evaluate(() => document.querySelector('#sheetBody details.tr-row[open] .tr-ladder li.on')?.textContent ?? null);
+      console.log(tag, 'open treasure ladder', open); if (!open) bad++;
     }
     const after = await page.evaluate(() => ({ newMark: !!document.querySelector('[data-journal] .jr-new'), keeper: !!document.querySelector('.jr-keeper') }));
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
