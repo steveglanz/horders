@@ -44,7 +44,7 @@ These come from Steve's feedback during the alpha. Every feature should serve at
 ### Dungeon and encounters (game design owns)
 - Content is data in `sim/content/dungeon.ts` and `sim/content/enemies.ts`.
 - A route is rolled from the seed: two openers, a named foe, a hard fight, then the boss.
-- Fights scale with depth (+12% enemy health per fight cleared) and tier (+22% health and +12% damage per tier).
+- Fights scale with depth (+12% enemy health per fight cleared) and tier (+22% health and +12% damage per tier up to a place's entry tier, half that above it; tier-rules.md).
 - **Forks (R1):** after fights 1 to 3 you choose your next fight by walking into a gate: steady, named (harder, better loot) or a shrine (full heal and a level, no loot).
 - **Two dungeons (R6):** the Kiln Depths (dodge, interrupt, soak) and, from tier 4, the Drowned Foundry (stop-or-interrupt mirrors, twins you must kill together, rings you drag away from enemies, and Maelra, a boss you kite through steam vents while the water rises).
 

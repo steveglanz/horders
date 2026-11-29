@@ -6,6 +6,7 @@
  * Determinism rules: fixed time step, every random number comes from `rng`,
  * no Date/Math.random/performance calls in here.
  */
+import { tierGrowth } from './content/tiergrowth';
 import { kilnTaunt, type KilnSay } from './content/kilnmother';
 import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
@@ -4127,7 +4128,7 @@ export class World {
     const idx = this.enemies.findIndex((e) => !e.alive);
     if (idx < 0) return -1;
     const e = this.enemies[idx];
-    const tierHp = Math.pow(1.22, this.tier - 1) * (this.stress ? 1 : partyHealth(this.partySize) * this.keyHp);
+    const tierHp = this.tierGrowth.hp * (this.stress ? 1 : partyHealth(this.partySize) * this.keyHp);
     const depth = this.stress ? 1 : def.rank === 'boss' ? 1 : 1 + 0.12 * this.encounter;
     const scale = (this.stress && def.rank === 'normal' ? 1 + this.time / 220 : depth) * tierHp;
     e.alive = true;
@@ -4328,7 +4329,12 @@ export class World {
   }
 
   get tierDamage(): number {
-    return Math.pow(1.12, this.tier - 1) * this.keyDmg;
+    return this.tierGrowth.dmg * this.keyDmg;
+  }
+
+  /** Foe health and damage growth for this tier and place: full up to the place's entry tier, halved above (sim/content/tiergrowth.ts). */
+  get tierGrowth(): { hp: number; dmg: number } {
+    return tierGrowth(this.tier, this.dungeonDef.unlockTier);
   }
 
   /**

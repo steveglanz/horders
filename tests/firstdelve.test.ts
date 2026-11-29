@@ -99,7 +99,8 @@ describe('L1: the first delve', () => {
     const t1 = boss({ tier: 1 }), t2 = boss({ tier: 2 });
     expect(t1).toBeCloseTo(3800 * KILN_BOSS_HP[1]);
     expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2]);
-    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 3);
+    // Kiln: full growth to tier 3 (the first rule tier), halved above (tiergrowth.ts).
+    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11);
     expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp);
   });
 });

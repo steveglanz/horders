@@ -1,6 +1,6 @@
 # Tier rules from tier 3 (Checkpoint 5)
 
-Design, 29 Nov 2026. The plan of record keeps 15 tiers, and from tier 3 "each tier adds a rule (an Omen or a new behaviour)" ([roadmap.md](roadmap.md), "What changes"; [vision/vision.md](vision/vision.md) section 9, "Tiers 1 to 10 with a rule from tier 3"). Before this pass a tier added foe health x1.22 and damage x1.12, and an Omen at tiers 3, 6 and 10 only, so 10 of the 13 steps from tier 3 added only numbers ([omens.md](omens.md), last section).
+Design, 29 Nov 2026. The plan of record keeps 15 tiers, and from tier 3 "each tier adds a rule (an Omen or a new behaviour)" ([roadmap.md](roadmap.md), "What changes"; [vision/vision.md](vision/vision.md) section 9, "Tiers 1 to 10 with a rule from tier 3"). Before this pass a tier added foe health x1.22 and damage x1.12 (now halved above a place's entry tier, see below), and an Omen at tiers 3, 6 and 10 only, so 10 of the 13 steps from tier 3 added only numbers ([omens.md](omens.md), last section).
 
 Pillar 2 (read it, answer it) and the vision's "ladder of rules": each step asks for a new habit, not just more health.
 
@@ -43,9 +43,37 @@ Rules apply where Omens do: every delve at that tier, solo, group and raid, but 
 
 Under the tier row in the hub, one line: "Tier N adds *Rule*: what it does. Tip." and "Also: the earlier rules" by name (an Omen tier says "one more Omen"). Nothing below tier 3.
 
-## Not in this pass: halving number growth
+## Number growth halved (29 Nov 2026)
 
-The roadmap also halves per-tier growth (about x1.10 health and x1.06 damage). That moves every place's unlock-tier tuning (`PLACE_HP`, the boss tables), the gear files the matrix plays (tools/heroes, heroes-r2) and the loot curve, so it needs the full matrix and its own thread. The rules here are measured on today's growth; when growth is halved, the rules are what keeps the top tiers hard.
+A tier step used to add foe health x1.22 and damage x1.12 everywhere. Now (sim/content/tiergrowth.ts, `tierGrowth`) a step adds the full amount only up to a place's **entry tier**, the later of its unlock tier and tier 3, and **half a step** on every tier above it: x1.11 health and x1.06 damage. The rules carry the rest.
+
+So every place plays exactly as before at the tier it opens on, where it was tuned (`PLACE_HP`, the boss tables, `KILN_BOSS_HP` for Kiln tiers 1-3, and the matrix gear files). That is the same as halving growth everywhere and folding the difference into each place's own scale, written once instead of in every place's table. The gear files and the loot curve don't change (why is below).
+
+| Place (unlocks) | Entry tier | Foe health at tier 15, before -> now | Foe damage at tier 15, before -> now |
+|---|---|---|---|
+| Kiln (1) | 3 | x16.2 -> x5.2 | x4.9 -> x2.5 |
+| Foundry, Hammerdeep (4) | 4 | x16.2 -> x5.7 | x4.9 -> x2.7 |
+| Glarewell, Ashvents (7) | 7 | x16.2 -> x7.6 | x4.9 -> x3.1 |
+| Coldmarrow, Pressworks (10) | 10 | x16.2 -> x10.1 | x4.9 -> x3.7 |
+| Wrackline (13) | 13 | x16.2 -> x13.4 | x4.9 -> x4.4 |
+
+The raids follow the same rule from their own unlock tiers (Crucible 8, Strongroom 9, Smeltery 10, Flue 11).
+
+### Measured (29 Nov 2026)
+
+- **At each place's unlock tier nothing moves.** `CHECK=1 npx tsx tools/matrix.ts` (fast subset, seeds 1-6): gate **pass**, every cell as in the baseline (the sim is deterministic per seed). Full test suite: 1,250 of 1,250 pass.
+- **Above it, older places no longer outgrow their budgets.** Older places played above their entry tier with a climber's gear file, average skill, seeds 1-4, the tier's Omens and rules, five classes each (script and raw output in the project files, design/tier-growth/). Old growth -> halved:
+
+| Cell | Wins | Boss s (range of class medians) |
+|---|---|---|
+| Kiln t6, hero-t6 | 20/20 -> 20/20 | 36-64 -> 32-47 |
+| Foundry t10, hero-t10 | 16/20 -> 20/20 | 73-122 -> 39-70 |
+| Glarewell t13, hero-t13 | 20/20 -> 20/20 | 64-94 -> 33-57 |
+| Wrackline t15, hero-t13 | 17/20 -> 18/20 | 63-93 -> 53-80 |
+
+Before, a climber going back to an older place met bosses up to 122 s (Foundry t10, Slagbinder), and the Duskblade won 1 of 4 there. Now Foundry t10 and Wrackline t15 sit mostly inside the 60-90 s boss budget. Glarewell at tier 13 and the Kiln at tier 6 come in under the 60 s floor, because the hero there carries gear from tiers above the place. These cells are not gated (the gate plays each place at its unlock tier).
+
+**Why the gear files and the loot curve stay.** Gear gains one item level a tier (`rollLoot`, `maxForgeLevel`), a few percent of each stat, so foes still grow faster than gear on every tier. Slowing the gear curve too would weaken every climber, in the newest place at its unlock tier as well, and would need new hero files from a career run and a full PLACE_HP retune. Open: if the playtest panel finds older places at high tiers too quick, the next lever is a loot-curve pass with regenerated hero files (its own thread).
 
 ## Grid (29 Nov 2026)
 
