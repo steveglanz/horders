@@ -392,7 +392,7 @@ export const ACHIEVEMENT_ICON: Record<string, { color: string; d: string }> = {
   'interrupts:2': { color: '#8fd8ff', d: 'M17.7 5.8A8 8 0 1 0 19.8 14.5 M14 2.5 10.5 11h4l-3.5 9' },
   // Namebreaker: a named foe's crown, cracked.
   named: { color: '#d8a8ff', d: 'M4.5 17 3.5 7.5l5 3.8L12 5l3.5 6.3 5-3.8-1 9.5Z M4.5 20.5h15 M12 9.5v2.5l-1.4 1.6 1 1.6' },
-  // Bountysworn: a sealed bounty scroll.
+  // Board Regular (was Bountysworn): a sealed scroll off the Notice Board.
   bounties: { color: '#ffc861', d: 'M6 4h11a2 2 0 0 1 2 2v12a2.5 2.5 0 0 1-2.5 2.5H7.5A2.5 2.5 0 0 1 5 18V5a1 1 0 0 1 1-1Z M8.5 8.5h7 M8.5 12h5 M15.5 15.5a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6Z' },
   // Keybearer: a Delver's Key.
   'keys:1': { color: '#b48cff', d: 'M7.5 6.5a4 4 0 1 1 0 8a4 4 0 1 1 0-8Z M11.5 10.5H21 M18 10.5V14 M21 10.5v2.5' },

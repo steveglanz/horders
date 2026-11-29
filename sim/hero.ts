@@ -995,7 +995,21 @@ export function toTree(h: HeroProfile): HeroProfile {
   for (const c of Object.values(h.roster ?? {})) if (c?.passives) refundStatPoints(c);
   renameRarities(h);
   toTreasures(h);
+  renameTitles(h);
   return h;
+}
+
+/** Earned titles that were renamed (old -> new), so a save that holds the old one shows the new. */
+export const TITLE_RENAMES: Record<string, string> = {
+  // CP6 (docs/design/quick-delve.md): "-sworn" is banned (world.md), and the bounty is now Quick Delve on the Notice Board.
+  Bountysworn: 'Board Regular',
+};
+
+/** Renames old titles in the earned list and the worn one. Safe to run on every load. */
+function renameTitles(h: HeroProfile): void {
+  if (h.titles?.some((t) => t in TITLE_RENAMES)) h.titles = [...new Set(h.titles.map((t) => TITLE_RENAMES[t] ?? t))];
+  const worn = h.wear?.title;
+  if (worn && worn in TITLE_RENAMES) h.wear!.title = TITLE_RENAMES[worn];
 }
 
 // ------------------------------------------------------------------ Treasures (CP6, docs/design/treasures.md)
