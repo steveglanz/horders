@@ -43,7 +43,7 @@ Hunicke and Chapman's Hamlet system ([AI for Dynamic Difficulty Adjustment in Ga
 1. **Scale health with heroes, not damage per hit.** A hit should hurt the same whoever takes it. More heroes means more health to chew through and more mechanics to handle, not one-shots.
 2. **Give every hero something to do.** Groups get one copy of each targeted mechanic per hero (rings, soak circles), so nobody idles. That's the real lesson from big raids.
 3. **Visible, small, temporary help after failure beats hidden adjustment.** Determination is shown on screen, capped, and cleared on a kill. Hamlet's own authors doubt hidden adjustment. So our help is a buff you can see, not secret enemy nerfs.
-4. **Climb by rules, not only by numbers.** Ladders add rule changes as you climb (our Omens), with modest stat growth per step. Ours is +22% health and +12% damage per tier, plus Omens from tier 3.
+4. **Climb by rules, not only by numbers.** Ladders add rule changes as you climb (our Omens), with modest stat growth per step. Ours is +22% health and +12% damage per tier up to a place's entry tier and half that above it, plus a rule on every tier from tier 3.
 5. **Make holding threat easy and the fight hard.** The trend in big games is toward a tank who can hold threat reliably. Our threat rules should be simple, so the challenge stays in the boss.
 6. **Tune for who's playing now.** Watch where players die (wipe rates per fight) and adjust over time. We do this with the autopilot now, and with analytics events once real players arrive.
 

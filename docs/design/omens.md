@@ -67,4 +67,4 @@ Wins of 6 per class (Emberwright, Cutwick, Bulwark, Lumen, Slagbinder); boss med
 
 ## Tiers: a rule from tier 3
 
-Built 29 Nov 2026: see [tier-rules.md](tier-rules.md). Omens now take tiers 3, 6, 9, 12 and 15 (1 to 5), and each tier in between adds one fixed rule. Halving per-tier number growth is still to come (its own thread, with the full matrix and gear files).
+Built 29 Nov 2026: see [tier-rules.md](tier-rules.md). Omens now take tiers 3, 6, 9, 12 and 15 (1 to 5), and each tier in between adds one fixed rule. Per-tier number growth is now halved above each place's entry tier (x1.11 health, x1.06 damage; tier-rules.md, "Number growth halved").
