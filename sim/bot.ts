@@ -1717,11 +1717,13 @@ const FORCE_SITE = typeof process !== 'undefined' && process.env.BOT_SITE === '1
 /** BOT_RELIC=fireBrick (balance tools only): the bot takes this Relic whenever it's offered. */
 const FORCE_RELIC = (typeof process !== 'undefined' ? process.env.BOT_RELIC : undefined) as RelicId | undefined;
 /**
- * The bot's Relic order (design, 27 Nov: the plainest first; Fire Brick last, as a bot that kites seldom stands still).
- * CP4 (29 Nov): the eight new ones slot in by how plainly a bot plays them. Deep Pocket never changes a fight, so it
- * goes last (a bot can't weigh embers against a loss); Thin Wall and Wet Rag ask for play a bot doesn't plan for.
+ * The bot's Relic order (design, 27 Nov: the plainest first; Fire Brick late, as a bot that kites seldom stands still).
+ * CP4 (29 Nov, 12 Relics): ranked by how much each shortens a bot's boss fight, the longest fight it has. Measured on
+ * Wrackline t13 Bulwark, seeds 1-20, each Relic forced (boss median): Loose Lid 63 s, Wet Clay 73, Spare Wick / Kiln
+ * Wash / Wet Rag 78, Warming Pan / Sand Glass / Slip Glaze / Fire Brick / Deep Pocket 79, Crackle Jar 82, Thin Wall 88
+ * (a bot doesn't plan to stay under half health). Deep Pocket leaves the fight alone, so it sits with the neutral ones.
  */
-const BOT_RELICS: RelicId[] = ['spareWick', 'looseLid', 'kilnWash', 'warmingPan', 'sandGlass', 'crackleJar', 'wetClay', 'slipGlaze', 'wetRag', 'thinWall', 'fireBrick', 'deepPocket'];
+const BOT_RELICS: RelicId[] = ['looseLid', 'wetClay', 'spareWick', 'kilnWash', 'wetRag', 'warmingPan', 'sandGlass', 'slipGlaze', 'fireBrick', 'deepPocket', 'crackleJar', 'thinWall'];
 
 /**
  * 1.0 CP2: the play-changing Sparks per class, in the order the bot would wait for them (only used while

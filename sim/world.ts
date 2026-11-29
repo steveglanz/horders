@@ -11339,7 +11339,9 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   coldmarrow: { foes: 0.75, boss: 1 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
-  wrackline: { foes: 0.55, boss: 1 },
+  // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
+  // seldom does, and Aunt Ebb's Bulwark fight, 88 s with no Relic on the gate seeds 1-6, read 93 s.
+  wrackline: { foes: 0.55, boss: 0.92 },
   crucible: { foes: 1, boss: 0.2 },
   hoard: { foes: 1, boss: 0.2 },
   smeltery: { foes: 1, boss: 0.3 },
