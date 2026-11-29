@@ -384,6 +384,17 @@ describe('V8 variety: the Drowned Foundry', () => {
     }
   });
 
+  it('CP5 (docs/design/glarewell-foes.md): the Glarewell\'s packs are its own foes, two jobs each, and no other place opens with them', () => {
+    const d = DUNGEONS.glarewell;
+    const own = new Set(['shade', 'lensbearer', 'brandkeeper', 'lampeye', 'twinLamp']);
+    for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true);
+    expect(d.openers).toHaveLength(5);
+    for (const id of d.openers) {
+      expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+      for (const o of Object.values(DUNGEONS)) if (o.id !== 'glarewell') expect(o.openers, `${o.id} ${id}`).not.toContain(id);
+    }
+  });
+
   it('rolls stones or steam vents but never lava, and Maelra\'s fight stays open', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
@@ -502,9 +513,9 @@ describe('V8 variety: Maelra\'s Sluicetide', () => {
 
 describe('V8 variety: the Glarewell', () => {
   type L = { rollLayout(id: string): void; encounter: number };
-  it('draws from 7 openers and 3 named fights, and rolls only vents (it has its own pillars); the Lensmother stays open', () => {
+  it('draws from 5 openers and 3 named fights, and rolls only vents (it has its own pillars); the Lensmother stays open', () => {
     const d = DUNGEONS.glarewell;
-    expect(d.openers).toHaveLength(7);
+    expect(d.openers).toHaveLength(5);
     expect(d.named).toHaveLength(3);
     for (const id of [...d.openers, ...d.named, ...d.hard]) expect(ENCOUNTERS[id]).toBeDefined();
     const seen = new Set<string>();

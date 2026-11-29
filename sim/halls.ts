@@ -292,12 +292,12 @@ export const EASE_IN_FOES = [1, 1.5];
  * A pack's special foes, which keep their count in a trash pack: the Kiln's Rift and Ashwall, and (trash rollout,
  * design 25 Nov, trash-rollout-plan.md) the Foundry's Glass Warden (Mirror Ward), Sluice Crawler (its blue ring), the
  * Ballast, and the Ember Twins (the pair is the mechanic: with four, each death starts another Rekindle); the Glarewell's
- * Lensbearer (Glare), Brandkeeper (Brand) and Lampeye (gaze), each its pack's one mechanic; the Coldmarrow's Hoarfrost Weaver
+ * Lensbearer (Glare), Brandkeeper (Brand) and Lampeye (gaze), each its pack's one mechanic, and the Twin Lamps (CP5: the pair is the beam); the Coldmarrow's Hoarfrost Weaver
  * (Frost Lace), Dimhorn (Dark Call) and Frost Warden (cracks in the light; the Frost Wardens pair stays a pair); the
- * Wrackline's Barge Hauler (Haul) and Conchblower (calls the Ebb). Hounds, spitters, Shades, Snuffers, Lurkers, Hollow
+ * Wrackline's Barge Hauler (Haul) and Conchblower (calls the Ebb). Hounds, spitters, Inkpots, Snuffers, Lurkers, Hollow
  * Wardens and the Ashbuck double as the Kiln's do.
  */
-export const KILNTRASH_ONE: EnemyKind[] = ['rift', 'ashwall', 'glassWarden', 'sluiceCrawler', 'ballast', 'emberTwin', 'lensbearer', 'brandkeeper', 'lampeye', 'hoarfrostWeaver', 'dimhorn', 'frostWarden', 'bargeHauler', 'conchblower'];
+export const KILNTRASH_ONE: EnemyKind[] = ['rift', 'ashwall', 'glassWarden', 'sluiceCrawler', 'ballast', 'emberTwin', 'lensbearer', 'brandkeeper', 'lampeye', 'twinLamp', 'hoarfrostWeaver', 'dimhorn', 'frostWarden', 'bargeHauler', 'conchblower'];
 /**
  * The dungeons whose map's openers are trash, for every run on the map: the Kiln (design, 25 Nov, kiln-trash-plan.md)
  * and the Foundry (grid passed, engineering/foundry-trash-grid.md; on since Steve's "nothing should be a switch",

@@ -90,7 +90,7 @@ The Hoard goes down in layers. Each place is one layer, has one Court member, on
 
 ### Foes: what the Court sends
 
-Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from one of 8 jobs (charger, spitter, shielder, caster, mender, bomber, swarmling, brute; roadmap). Each place re-glazes 4 or 5 jobs and adds one twist foe. **Naming rule for foes:** name it for the pot or clay thing it is, or for its job in plain words (an Urn Warden, a Spout, a Sherd swarm), never with an Ember-, Cinder- or Ash- prefix. Today's foes get their final names in the job pass: the Kiln's are done (Checkpoint 3, [kiln-foes.md](kiln-foes.md)), the Foundry's too (Checkpoint 5, [foundry-foes.md](foundry-foes.md)), the rest come later in Checkpoint 5. Each one's place in the world:
+Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from one of 8 jobs (charger, spitter, shielder, caster, mender, bomber, swarmling, brute; roadmap). Each place re-glazes 4 or 5 jobs and adds one twist foe. **Naming rule for foes:** name it for the pot or clay thing it is, or for its job in plain words (an Urn Warden, a Spout, a Sherd swarm), never with an Ember-, Cinder- or Ash- prefix. Today's foes get their final names in the job pass: the Kiln's are done (Checkpoint 3, [kiln-foes.md](kiln-foes.md)), the Foundry's too (Checkpoint 5, [foundry-foes.md](foundry-foes.md)), the Glarewell's too ([glarewell-foes.md](glarewell-foes.md)), the rest come later in Checkpoint 5. Each one's place in the world:
 
 | Place | Foe (today's name) | Its place in the world |
 |---|---|---|
@@ -108,9 +108,10 @@ Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from
 | Foundry | **Kettle** (charger; was Ashbuck) | A waterlogged kettle that builds a head of steam, shows its lane and runs it. |
 | Foundry | **Platter** (shielder; was Ashwall) | A great clay platter carried as a shield; it shelters whatever stands behind it. |
 | Foundry | **Twin Jug** (the Foundry's twist; was Ember Twin) | Two jugs fired together; break them together or one relights the other. |
-| Glarewell | Shade | A dark-glazed thing that is hard to hit in shadow; pull it into the light. |
-| Glarewell | Lensbearer, Lampeye, Twin Lamp | The Glass Heir's lenses and lamps: they look, and what they see burns. |
-| Glarewell | Brandkeeper | Marks you with a Brand that bursts. |
+| Glarewell | **Inkpot** (swarm; was Shade) | A black-glazed pot that is hard to hit in shadow; pull it into the light. |
+| Glarewell | **Lensbearer** (caster), **Lampeye** (spitter) | The Glass Heir's lens and lamp: they look, and what they see burns. |
+| Glarewell | **Brandkeeper** (bomber) | Marks you with a Brand that bursts. |
+| Glarewell | **Twin Lamp** (the Glarewell's twist) | Two lamps with a beam of light between them; break one to end it. |
 | Coldmarrow | Rimehound, Frost Warden | Clay gone cold: brittle, slow to crack unless warmed by your coal. |
 | Coldmarrow | Snuffer, Hoarfrost Weaver, Dimhorn | The Banked Queen's servants: they drink light, weave frost and call the pack. |
 | Wrackline | Shoal Lurker, Barge Hauler, Conchblower | Aunt Ebb's dock crew: swimmers, a hauler who yanks you off your raft, and a horn that brings the Ebb sooner. |
