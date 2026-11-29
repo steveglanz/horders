@@ -1,6 +1,6 @@
 // Plays bot runs and reports outcomes plus how often the MMO mechanics fire.
 import { readFileSync } from 'fs';
-import { equippedItems, HeroProfile } from '../sim/hero';
+import { equippedItems, HeroProfile, toTreasures } from '../sim/hero';
 import * as WORLD from '../sim/world';
 import { World } from '../sim/world';
 import { OmenId } from '../sim/content/omens';
@@ -27,7 +27,7 @@ if (process.env.FD_DMG) FIRST_DELVE.dmg = Number(process.env.FD_DMG);
 const lagTicks = Math.round(Number(process.env.LAG ?? 0) * 30);
 const react = Number(process.env.REACT ?? 0);
 // HERO=tools/heroes/hero-t6.json plays with that hero's gear, passives and level (as in tools/foundry.ts), for the higher tiers.
-const hero: HeroProfile | null = process.env.HERO ? JSON.parse(readFileSync(process.env.HERO, 'utf8')) : null;
+const hero: HeroProfile | null = process.env.HERO ? toTreasures(JSON.parse(readFileSync(process.env.HERO, 'utf8'))) : null;
 // TREE=bastion|retribution|vanguard (character trees, content/trees.ts): the hero's stat points become that branch's fixed
 // build (TREE_BUILDS) with the same number of points (level - 1), for the class given by CLS.
 const treePoints = (h: { level: number; passives: Record<string, number | undefined> }) => (process.env.TREE ? buildPoints((process.env.CLS ?? 'emberwright') as ClassId, process.env.TREE, h.level - 1) : h.passives);

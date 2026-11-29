@@ -11,7 +11,7 @@ import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpa
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
 import { trailLabel } from '../sim/content/season';
-import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
@@ -20,7 +20,7 @@ import { display } from './settings';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
-import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades } from '../sim/hero';
+import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
 import { HOME_LINES, isHome } from './opening';
@@ -69,7 +69,7 @@ export interface RunHandlers {
 /** How many pieces of each verb set a hero wears. */
 export function setsWorn(h: HeroProfile): Partial<Record<string, number>> {
   const n: Partial<Record<string, number>> = {};
-  for (const it of equippedItems(h)) if (it.set) n[it.set] = (n[it.set] ?? 0) + 1;
+  for (const it of equippedItems(h)) if (it.set) n[it.set] = (n[it.set] ?? 0) + setPieces(it);
   return n;
 }
 
@@ -81,15 +81,20 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].name}: ${MYTHICS[it.mythic].text}</div>` : '';
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
   const set = it.set ? SETS[it.set] : undefined;
-  const have = set && worn ? worn[set.id] ?? 0 : 0;
+  // A set Treasure (CP6) lights its bonuses by rank, worn or not: rank 1 the 2-piece, rank 2 and up both.
+  const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
   const setHtml = set
-    ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${glyph(SET_ICON[set.id], 14)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
-      + set.bonus.map((b, k) => `<div class="sb${worn && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${b}</div>`).join('')
+    ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${glyph(SET_ICON[set.id], 14)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn && !it.treasure ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
+      + set.bonus.map((b, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${b}</div>`).join('')
       + '</div>'
     : '';
   const slot = it.slot[0].toUpperCase() + it.slot.slice(1);
   const line = ITEM_LINES[it.name] ? `<div class="st"><i>${ITEM_LINES[it.name]}</i></div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${myth}${setHtml}</div>`;
+  // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
+  const t = it.treasure ? TREASURES[it.treasure] : undefined;
+  const rank = Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1));
+  const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>` : '';
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -1081,7 +1086,9 @@ export class Hud {
       // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
       const bp = blueprintLine(rewards, hero);
       if (bp) notes.push(`<b>${bp}</b>`);
-      if (!rewards.items.length && !bp) notes.push('No loot this time');
+      // CP6 Treasures (treasures.md rule 3): one line per copy found.
+      for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
+      if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       if (rewards.bountyEmbers) notes.push(`<b>Daily bounty paid: +${rewards.bountyEmbers} embers</b>`);
       for (const q of rewards.weeklyDone ?? []) notes.push(`<b>Weekly quest done: ${WEEKLY_QUESTS[q.id].name} +${q.embers} embers</b>`);
       if (rewards.title) notes.push(`<b>Title earned: ${rewards.title}</b>`);

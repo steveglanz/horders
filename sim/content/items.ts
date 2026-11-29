@@ -240,6 +240,93 @@ export function mythicPool(cls?: ClassId): MythicId[] {
   return (Object.keys(MYTHICS) as MythicId[]).filter((m) => !MYTHICS[m].cls || MYTHICS[m].cls === cls);
 }
 
+// ------------------------------------------------------------------ Treasures (CP6, docs/design/treasures.md)
+
+export type TreasureId = 'tastersRing' | 'kilnMothersMitts' | 'urnWardensLid' | 'stokersLastTongs' | 'wheelKnife' | 'peepholeLamp';
+
+/** The one rule a Treasure carries: one of today's Mythic effects, class weapon effects or verb sets. */
+export type TreasureRule = { mythic: MythicId } | { weaponFx: WeaponFxId } | { set: SetId };
+
+export interface TreasureDef {
+  id: TreasureId;
+  place: DungeonId;
+  slot: Slot;
+  /** Drops only for this class (like a class Mythic); none means every class. */
+  cls?: ClassId;
+  rule: TreasureRule;
+  name: string;
+  /**
+   * The rule's main number at rank 1, 2 and 3 (treasures.md rule 4). Rank 1 is today's literal exactly. A set's
+   * number is a multiplier on both bonuses (1, 1, 1.25); its rank picks which bonuses are on (1: 2-piece, 2+: both).
+   */
+  ranks: [number, number, number];
+  /** The main number in words, per rank, for the tooltip. */
+  rankText: [string, string, string];
+}
+
+/** The highest rank; a copy of a rank-3 Treasure breaks down for its rarity's salvage embers. */
+export const TREASURE_MAX_RANK = 3;
+
+/**
+ * The launch Treasures built so far: the Kiln's 6 (treasures.md table). Every other place keeps today's drops until its
+ * item-name pass adds its own. Names and lines reuse the Kiln stand-ins (kiln-items.md, searched 27 and 29 Nov).
+ */
+export const TREASURES: Record<TreasureId, TreasureDef> = {
+  tastersRing: {
+    id: 'tastersRing', place: 'kiln', slot: 'ring', rule: { mythic: 'gluttonsGem' }, name: "The Taster's Ring",
+    ranks: [0.25, 0.31, 0.38], rankText: ['+25% experience', '+31% experience', '+38% experience'],
+  },
+  kilnMothersMitts: {
+    id: 'kilnMothersMitts', place: 'kiln', slot: 'hands', rule: { set: 'kilnbreaker' }, name: "The Kiln Mother's Mitts",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  urnWardensLid: {
+    id: 'urnWardensLid', place: 'kiln', slot: 'head', cls: 'bulwark', rule: { mythic: 'tetheredShield' }, name: "The Urn Warden's Lid",
+    ranks: [4, 5, 6], rankText: ['Charge window 4s', 'Charge window 5s', 'Charge window 6s'],
+  },
+  stokersLastTongs: {
+    id: 'stokersLastTongs', place: 'kiln', slot: 'weapon', cls: 'emberwright', rule: { weaponFx: 'bankedFlame' }, name: "The Stoker's Last Tongs",
+    ranks: [2.5, 3.1, 3.75], rankText: ['5th orb x2.5', '5th orb x3.1', '5th orb x3.75'],
+  },
+  wheelKnife: {
+    id: 'wheelKnife', place: 'kiln', slot: 'weapon', cls: 'duskblade', rule: { weaponFx: 'castCutter' }, name: 'The Wheel Knife',
+    ranks: [1.35, 1.44, 1.53], rankText: ['+35% to a casting foe', '+44% to a casting foe', '+53% to a casting foe'],
+  },
+  peepholeLamp: {
+    id: 'peepholeLamp', place: 'kiln', slot: 'weapon', cls: 'lumen', rule: { weaponFx: 'rebukingLight' }, name: 'The Peephole Lamp',
+    ranks: [1.25, 1.31, 1.38], rankText: ['+25% to a casting foe', '+31% to a casting foe', '+38% to a casting foe'],
+  },
+};
+
+export const TREASURE_IDS = Object.keys(TREASURES) as TreasureId[];
+
+/** A rule's id (a Mythic, weapon effect or set id; the three id sets never share a name). */
+export function ruleId(rule: TreasureRule): string {
+  return 'mythic' in rule ? rule.mythic : 'weaponFx' in rule ? rule.weaponFx : rule.set;
+}
+
+/** The Treasure that carries a rule, if that rule's place has Treasures yet. */
+export function treasureOfRule(id: string): TreasureDef | undefined {
+  return TREASURE_IDS.map((t) => TREASURES[t]).find((t) => ruleId(t.rule) === id);
+}
+
+/** Whether drops from `place` are Treasures at Epic and up (rule 1). */
+export function hasTreasures(place?: DungeonId): boolean {
+  return !!place && TREASURE_IDS.some((t) => TREASURES[t].place === place);
+}
+
+/** The Treasures a `cls` hero can find in `place`, in table order (with no class, only the shared ones). */
+export function treasurePool(place: DungeonId, cls?: ClassId): TreasureDef[] {
+  return TREASURE_IDS.map((t) => TREASURES[t]).filter((t) => t.place === place && (!t.cls || t.cls === cls));
+}
+
+/** A rule's main number at `rank` (clamped to 1-3). Rank 1 is today's literal. */
+export function treasureValue(id: string, rank = 1): number {
+  const t = treasureOfRule(id);
+  if (!t) throw new Error(`no Treasure carries ${id}`);
+  return t.ranks[Math.max(1, Math.min(TREASURE_MAX_RANK, Math.floor(rank))) - 1];
+}
+
 export interface Item {
   id: string;
   slot: Slot;
@@ -252,6 +339,10 @@ export interface Item {
   set?: SetId;
   /** Class weapon effect: Epic and Mythic weapons of a class change its basic attack. */
   weaponFx?: WeaponFxId;
+  /** CP6: a named Treasure (treasures.md). It also carries its rule in `mythic`, `weaponFx` or `set`. */
+  treasure?: TreasureId;
+  /** A Treasure's rank, 1 to 3 (missing means 1). A second copy raises it at the end of the run. */
+  rank?: number;
 }
 
 export type WeaponFxId =

@@ -21,19 +21,20 @@ describe('collections (P4)', () => {
   });
 
   it('a run records new finds, and a finished set pays its embers and title once', () => {
+    // The Tidewalker: a place without Treasures yet still drops pieces (the Kiln's set is one Treasure, CP6).
     const h = newHero();
-    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'kilnbreaker' }), item('s2', { slot: 'hands', set: 'kilnbreaker' })]);
-    expect(r1.collectionNew).toEqual(['set:kilnbreaker:hands', 'set:kilnbreaker:head']);
+    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'tidewalker' }), item('s2', { slot: 'hands', set: 'tidewalker' })]);
+    expect(r1.collectionNew).toEqual(['set:tidewalker:hands', 'set:tidewalker:head']);
     expect(r1.collectionRewards).toBeUndefined();
     const embers = h.embers;
-    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'kilnbreaker' })]);
-    expect(r2.collectionNew).toEqual(['set:kilnbreaker:trinket']);
-    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:kilnbreaker']);
+    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'tidewalker' })]);
+    expect(r2.collectionNew).toEqual(['set:tidewalker:trinket']);
+    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:tidewalker']);
     expect(h.embers - embers).toBe(COLLECTION_TUNING.setEmbers);
-    expect(h.titles).toContain('the Kilnbreaker');
+    expect(h.titles).toContain('the Tidewalker');
     // A second copy is not new, and the reward never pays twice.
     const e2 = h.embers;
-    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'kilnbreaker' })]);
+    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'tidewalker' })]);
     expect(r3.collectionNew).toBeUndefined();
     expect(r3.collectionRewards).toBeUndefined();
     expect(h.embers).toBe(e2);

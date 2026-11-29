@@ -19,7 +19,7 @@ import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
 /** Character tree numbers, re-exported so the tools' TUNE=TREE.bulkHp=8 reaches them. */
 export { TREE };
-import { Item, LootSource, RARITIES, Rarity } from './content/items';
+import { Item, LootSource, RARITIES, Rarity, hasTreasures, treasureValue } from './content/items';
 import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
@@ -4813,7 +4813,7 @@ export class World {
       if (this.cls === 'bulwark' && this.hasMythic('tetheredShield')) {
         // Tethered Shield: the shield bounces on to two more casters, and Charge can follow it.
         p.tossId = t;
-        p.tossT = 4;
+        p.tossT = this.treasureNum('tetheredShield');
         for (let k = 0; k < 2; k++) {
           const n = this.interruptTarget();
           if (n < 0) break;
@@ -5817,7 +5817,7 @@ export class World {
       const e = this.enemies[i];
       this.events.push({ type: 'mote', x1: p.x, y1: p.y, x2: e.x, y2: e.y });
       const noonfire = e.def.rank !== 'normal' && this.rank('noonfire') > 0 ? CAPSTONES_2.noonfireMult : 1;
-      this.damageEnemy(i, dmg * k * noonfire * (e.castId && this.hasWeaponFx('rebukingLight') ? 1.25 : 1), true);
+      this.damageEnemy(i, dmg * k * noonfire * (e.castId && this.hasWeaponFx('rebukingLight') ? this.treasureNum('rebukingLight') : 1), true);
       this.addHeat(3);
       // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included.
       const ally = this.woundedAlly(this.lumenRange);
@@ -6318,7 +6318,7 @@ export class World {
       hits++;
       e.woundT = OPEN_WOUNDS_TIME;
       // Cast-Cutter: casting foes take more. Worrying Edge: the target takes more each swing in a row.
-      const k = (e.castId && this.hasWeaponFx('castCutter') ? 1.35 : 1) * (i === t ? 1 + 0.025 * worry : 1);
+      const k = (e.castId && this.hasWeaponFx('castCutter') ? this.treasureNum('castCutter') : 1) * (i === t ? 1 + 0.025 * worry : 1);
       this.damageEnemy(i, (forceCrit ? dmg * 2 : dmg) * k, !forceCrit);
       if (bleed > 0 && e.alive) {
         e.burnDps = Math.max(e.burnDps, 5 * bleed * this.dmgMult * this.bleedMult);
@@ -6508,7 +6508,7 @@ export class World {
       orb.pierce = this.hasWeaponFx('piercingCinders') ? 1 : 0;
       orb.lastHit = -1;
       // Banked Flame: every 5th orb is a big one.
-      if (this.hasWeaponFx('bankedFlame') && ++p.orbsFired % 5 === 0) orb.dmg *= 2.5;
+      if (this.hasWeaponFx('bankedFlame') && ++p.orbsFired % 5 === 0) orb.dmg *= this.treasureNum('bankedFlame');
       if (p.ventVolley) orb.dmg *= 2;
     }
     p.ventVolley = false;
@@ -8053,8 +8053,9 @@ export class World {
   private setDamageMult(e: Enemy, silent: boolean): number {
     const p = this.player;
     let m = 1;
-    if ((p.kbT ?? 0) > 0) m *= 1 + SET_TUNING.kbDamage;
-    if ((e.exposedT ?? 0) > 0) m *= 1 + SET_TUNING.kbExposed;
+    // A rank-3 Kiln Mother's Mitts raises both Kilnbreaker numbers by x1.25 (the hitter's rank, for exposure too).
+    if ((p.kbT ?? 0) > 0) m *= 1 + SET_TUNING.kbDamage * this.treasureNum('kilnbreaker');
+    if ((e.exposedT ?? 0) > 0) m *= 1 + SET_TUNING.kbExposed * this.treasureNum('kilnbreaker');
     if ((e.staggerT ?? 0) > 0) m *= FIRST_DELVE.stagger.taken;
     if ((p.gwT ?? 0) > 0) m *= 1 + SET_TUNING.gwDamage;
     if ((p.warmth ?? 0) > 0) m *= 1 + SET_TUNING.hkDamage * (p.warmth ?? 0);
@@ -8181,6 +8182,11 @@ export class World {
 
   hasWeaponFx(id: Loadout['weaponFx'][number]): boolean {
     return this.loadout.weaponFx.includes(id);
+  }
+
+  /** CP6: a Treasure rule's main number at the acting hero's rank (rank 1, today's number, when worn without a Treasure). */
+  treasureNum(rule: string): number {
+    return treasureValue(rule, this.loadout.ranks?.[rule] ?? 1);
   }
 
   private killEnemy(i: number): void {
@@ -10733,7 +10739,8 @@ export class World {
    */
   private withSet(item: Item): Item {
     const set = setForDungeon(this.dungeonId);
-    if (!set || this.bounty !== undefined || this.stress || !SET_SLOTS.includes(item.slot) || item.rarity === 'mythic') return item;
+    // A place with Treasures (CP6) gives its set only as its set Treasure (treasures.md, build step 1).
+    if (!set || hasTreasures(this.dungeonId) || this.bounty !== undefined || this.stress || !SET_SLOTS.includes(item.slot) || item.rarity === 'mythic') return item;
     const r = new Rng((this.seed ^ 0x5e75) + this.nextItemId);
     if (!r.chance(SET_TUNING.dropChance)) return item;
     // The last word is the thing itself ("Pot Helm" -> "Kilnbreaker Helm"), for prefix names and written ones.
@@ -10773,6 +10780,9 @@ export class World {
    * unless that would take off a piece of a set whose 2- or 3-piece bonus is active.
    */
   private pickUp(item: Item): void {
+    // A copy of a Treasure this hero wears plays at the worn one's rank for the rest of the run (applyRun merges them).
+    const same = item.treasure && this.gear.find((g) => g.treasure === item.treasure);
+    if (same && (same.rank ?? 1) > 1) item = { ...item, rank: same.rank };
     this.runDrops.push(item);
     const cur = this.gear.find((g) => g.slot === item.slot);
     const delta = Math.round(itemScore(item) - (cur ? itemScore(cur) : 0));
