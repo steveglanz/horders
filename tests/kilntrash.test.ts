@@ -128,13 +128,15 @@ describe('Trash rollout: the Drowned Foundry', () => {
     expect(seen.size).toBeGreaterThanOrEqual(5);
     // The list design checks: per opener, what a trash pack holds.
     const held = (enc: Parameters<typeof packFoes>[2]) => packFoes(1, 0, enc, 0, 0, true).map((f) => f.kind).sort();
-    expect(held('twins')).toEqual(['emberTwin', 'emberTwin']);
+    // 1.0 CP5 (docs/design/foundry-foes.md): the Foundry's own packs.
+    expect(held('twinsKettle')).toEqual(['ashbuck', 'ashbuck', 'emberTwin', 'emberTwin']);
+    expect(held('glassKettle')).toEqual(['ashbuck', 'ashbuck', 'glassWarden']);
+    expect(held('crawlerCharge')).toEqual(['ashbuck', 'ashbuck', 'sluiceCrawler']);
+    expect(held('ashwall')).toEqual(['ashwall', 'sluiceCrawler']);
+    expect(held('ballast')).toEqual(['ashbuck', 'ashbuck', 'ballast']);
+    // Shared fights other places still use.
     expect(held('glass')).toEqual(['cinderhound', 'cinderhound', 'cinderhound', 'cinderhound', 'glassWarden']);
-    expect(held('crawlers')).toEqual(['cinderhound', 'cinderhound', 'cinderhound', 'cinderhound', 'sluiceCrawler']);
     expect(held('riftfall')).toEqual(['cinderhound', 'cinderhound', 'cinderhound', 'cinderhound', 'rift']);
-    expect(held('glassSpitters')).toEqual(['emberSpitter', 'emberSpitter', 'emberSpitter', 'emberSpitter', 'glassWarden']);
-    expect(held('crawlerCharge')).toEqual(['ashbuck', 'ashbuck', 'cinderhound', 'cinderhound', 'sluiceCrawler']);
-    expect(held('ballast')).toEqual(['ballast', 'cinderhound', 'cinderhound', 'cinderhound', 'cinderhound']);
   });
 
   it('a trash pack wakes at 30% health per foe and drops no bag; the other packs get 80%', () => {
@@ -232,7 +234,7 @@ describe('Trash rollout: the Ember Twins keep their pair, and Rekindle keeps the
     let checked = 0;
     for (let seed = 1; seed <= 40 && !checked; seed++) {
       const w = new World({ seed, dungeon: 'foundry', tier: 4, halls: true, cls: 'duskblade' });
-      const k = w.halls!.packs.findIndex((p) => p.trash && p.enc === 'twins');
+      const k = w.halls!.packs.findIndex((p) => p.trash && p.enc === 'twinsKettle');
       if (k < 0) continue;
       (w as unknown as Q).hallsWake(k);
       const twins = w.enemies.map((e, i) => [e, i] as const).filter(([e]) => e.alive && e.kind === 'emberTwin');

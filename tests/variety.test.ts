@@ -367,11 +367,21 @@ describe('V4 variety: the Day\'s Heat', () => {
 
 describe('V8 variety: the Drowned Foundry', () => {
   type L = { rollLayout(id: string): void; encounter: number };
-  it('draws from 7 openers and 3 named fights, all defined', () => {
+  it('draws from 5 openers and 3 named fights, all defined', () => {
     const d = DUNGEONS.foundry;
-    expect(d.openers).toHaveLength(7);
+    expect(d.openers).toHaveLength(5);
     expect(d.named).toHaveLength(3);
     for (const id of [...d.openers, ...d.named, ...d.hard]) expect(ENCOUNTERS[id]).toBeDefined();
+  });
+
+  it('CP5 (docs/design/foundry-foes.md): its packs are its own foes, two jobs each, and no other place opens with them', () => {
+    const d = DUNGEONS.foundry;
+    const own = new Set(['ashbuck', 'ashwall', 'glassWarden', 'sluiceCrawler', 'ballast', 'emberTwin']);
+    for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true);
+    for (const id of d.openers) {
+      expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+      for (const o of Object.values(DUNGEONS)) if (o.id !== 'foundry') expect(o.openers, `${o.id} ${id}`).not.toContain(id);
+    }
   });
 
   it('rolls stones or steam vents but never lava, and Maelra\'s fight stays open', () => {

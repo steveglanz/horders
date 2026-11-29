@@ -49,7 +49,9 @@ describe('Phase 15 Y1: wave shapes', () => {
       expect(rings / nr, dg).toBeGreaterThan(WAVES.ring - 0.07);
       expect(rings / nr, dg).toBeLessThan(WAVES.ring + 0.07);
       expect(c.ring, dg).toBe(rings);
-      expect(c.reinforce, dg).toBeGreaterThan(0);
+      // CP5: the Foundry's own foes hold no pack foe back (REINFORCE_KINDS), so it rolls pincers and rings only.
+      if (dg === 'foundry') expect(c.reinforce, dg).toBe(0);
+      else expect(c.reinforce, dg).toBeGreaterThan(0);
     }
     const raid = make('crucible');
     for (let k = 0; k < raid.route.length; k++) expect(raid.waveShapeAt(k, raid.route[k])).toBe('arc');
