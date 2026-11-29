@@ -162,7 +162,7 @@ describe('Phase 15 Y4: the Seen log', () => {
         let hit = false;
         try {
           for (let seed = 1; seed <= 20 && !hit; seed++) {
-            const w = new World({ seed, dungeon: d, tier: 6, omens: [], cls: 'emberwright' });
+            const w = new World({ seed, dungeon: d, tier: 6, omens: [], rules: [], cls: 'emberwright' });
             const q = w as unknown as { encounter: number; rollStir(id: string): void };
             for (let k = 1; k < w.route.length - 1 && !hit; k++) {
               q.encounter = k;

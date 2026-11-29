@@ -574,7 +574,7 @@ The idea: a second mode next to delving. Two heroes fight each other 1v1 in a sm
 - **Warded:** the first time each enemy drops under half health, it gains a shield worth 20% of its health. (Save a cooldown for it.)
 - **Volatile Ground:** a slow red circle appears under you every 12 seconds. (Keep moving.)
 
-Higher tiers stack more Omens (tier 3 to 5: one, 6 to 9: two, 10 and up: three). Each Omen also adds +8% loot luck, so the hard ladder pays.
+Higher tiers stack more Omens (tier 3 to 5: one, 6 to 9: two, 10 and up: three; since CP5, 29 Nov 2026, one more at tiers 3, 6, 9, 12 and 15, with a fixed rule on the tiers between, see [tier-rules.md](tier-rules.md)). Each Omen also adds +8% loot luck, so the hard ladder pays.
 
 **As built.** `sim/content/omens.ts` holds the definitions and every tuning number. `omensFor(tier, week)` is a fixed shuffle per week; a tier takes the first N, so tier 7 has tier 3's Omen plus one more. The client passes the week number, so the sim stays clock-free and deterministic. Fairness rules: Volatile Ground never erupts while a soak circle is up, Kindled Dead and Shared Pain only trigger on elites and named foes, and none of them touch the boss's own death. Shared Pain never heals a boss either (21 Nov 2026): Hessa's Call the Shoal brings elite Lurkers, and QA measured her regaining 30 to 38% of her health from them in one fight. The hub shows this week's Omens under the tier picker, and the first fight's banner names them with their tips. Tuning results are in balance.md.
 

@@ -1152,7 +1152,8 @@ describe('H3c: the Coldmarrow on the Halls map', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       // Yield between seeds: one long synchronous test starves vitest's worker RPC on CI ("Timeout calling onTaskUpdate").
       await new Promise((r) => setTimeout(r, 0));
-      const w = cold(seed, { cls: 'slagbinder' });
+      // No tier rules: this checks the walk, and Named Hunt's extra named foe pushed a gearless seed past the limit.
+      const w = cold(seed, { cls: 'slagbinder', rules: [] });
       run(w, () => !w.hallsOn || w.state === 'ended', 900);
       if (!w.hallsOn && w.route[w.encounter] === 'nhevra') reached++;
       else if (w.state !== 'ended') stuck.push(seed);
