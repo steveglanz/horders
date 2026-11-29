@@ -13,6 +13,7 @@ Companion files:
 - [checkpoint-2-grey-box.md](checkpoint-2-grey-box.md): the one definition of the Checkpoint 2 grey-box fun test.
 - [cold-testers.md](cold-testers.md): the two messages Steve sends cold testers (how to play and record, then the questions) and the scoring sheet (1.0, Checkpoint 2 on).
 - [pitch-clips.md](pitch-clips.md): the plan for three 15-second clips that test three pitch lines before the name is decided (1.0, Checkpoint 2).
+- [treasures.md](treasures.md): Treasures, the named Epic-and-up chase: rules, ranks, the 31 launch Treasures by place, old saves and build steps (1.0, Checkpoint 6).
 - [made-with-ai.md](made-with-ai.md): our honest answer to "was this made with AI?", and store disclosures.
 
 ## The game in one paragraph
