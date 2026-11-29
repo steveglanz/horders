@@ -21,9 +21,9 @@ import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
 import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades } from '../sim/hero';
-import { journalOpen } from '../sim/journal';
 import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
+import { journalOpen } from '../sim/journal';
 import { HOME_LINES, isHome } from './opening';
 
 /** X6: the run-shape chips' accents: the stone of the floors, the named Rare blue, the ember of an event, the boss's gold. */
