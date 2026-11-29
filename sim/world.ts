@@ -512,6 +512,8 @@ export interface Telegraph {
    * it, or the hazard or Omen that drew it. Left out, the hit reads "red marks on the floor".
    */
   cause?: string;
+  /** Twice Fired (an Omen): this is the second burst, so it doesn't fire again. */
+  echo?: boolean;
   /** The hero was inside when it appeared (so leaving it before it lands is a dodge). */
   wasIn?: boolean;
   /** Co-op: bit i set if hero i was inside when it appeared. */
@@ -1492,6 +1494,8 @@ export class World {
   private nightT = 0;
   private waterT = 0;
   private volatileT = 0;
+  /** Close Ranks: an elite or named foe (not a boss) lives in the fight, so plain foes take OMEN_TUNING.closeRanksTaken. Set each tick by runOmens. */
+  private ranksClosed = false;
   rareSpawned = false;
   rareIndex = -1;
   riftsOpened = 0;
@@ -6665,7 +6669,9 @@ export class World {
         my = v.y * speed;
       }
       // The opening's hounds don't lunge: red on the floor is R3's lesson (FIRST_DELVE.hound).
-      if (FOE_AI_LUNGERS.has(e.kind) && e.def.rank !== 'boss' && !this.firstDelve) {
+      // Off the Leash (an Omen, CP5): every chaser lunges, not only the pack hunters.
+      const lunger = FOE_AI_LUNGERS.has(e.kind) || (this.hasOmen('offTheLeash') && !FOE_AI_OWN_MOVE.has(e.kind));
+      if (lunger && e.def.rank !== 'boss' && !this.firstDelve) {
         const l = this.runLunge(i, p, d, dt, speed);
         if (l) { mx = l.x; my = l.y; }
       }
@@ -7959,6 +7965,8 @@ export class World {
       }
     }
     if (e.kind === 'maelra') dmg *= 1 - FOUNDRY.temperCut * this.temper;
+    // Close Ranks (an Omen, CP5): plain foes shelter behind a living elite.
+    if (this.ranksClosed && e.def.rank === 'normal') { dmg *= OMEN_TUNING.closeRanksTaken; glance = true; }
     if (e.kind === 'shade' && this.shadowed(e.x, e.y)) dmg *= GLARE.shadeShadowTaken;
     if (e.kind === 'frostWarden') dmg *= this.warmthAt(e.x, e.y, e.def.radius) > 0 ? COLD.wardenWarm : COLD.wardenCold;
     if (e.kind === 'glassWarden' && e.aux2 > 0 && !this.invulnerable) {
@@ -8327,7 +8335,7 @@ export class World {
   ): void {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -10491,6 +10499,7 @@ export class World {
 
   /** Per-tick Omens during a fight. */
   private runOmens(dt: number): void {
+    this.ranksClosed = this.hasOmen('closeRanks') && !this.stress && this.enemies.some((e) => e.alive && e.def.rank !== 'normal' && e.def.rank !== 'boss');
     if (!this.hasOmen('volatileGround') || this.victory) return;
     this.volatileT += dt;
     // Never erupt while a soak circle is up: standing still in gold must stay safe.
@@ -10499,6 +10508,20 @@ export class World {
       const p = this.player;
       this.addTelegraph('circle', p.x, p.y, OMEN_TUNING.volatileRadius, 0, 0, OMEN_TUNING.volatileDelay, OMEN_TUNING.volatileDamage, 'hit', -1, OMENS.volatileGround.name);
     }
+  }
+
+  /**
+   * Twice Fired (an Omen, CP5): a red circle a foe cast (not a soak, a bloom, an Omen's own ring or a hazard) bursts
+   * again at the same spot `twiceDelay` s after it lands, at `twiceDamage` of its damage. The second one is drawn like
+   * any circle, so the warning rule holds, and it never fires a third time.
+   */
+  private twiceFired(t: Telegraph): void {
+    if (!this.hasOmen('twiceFired') || this.stress || t.echo || t.kind !== 'hit' || t.shape !== 'circle' || t.owner < 0) return;
+    const owner = this.enemies[t.owner];
+    if (!owner?.alive) return;
+    const before = this.telegraphs.find((q) => !q.alive);
+    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name);
+    if (before?.alive) before.echo = true;
   }
 
   private omensOnKill(e: Enemy): void {
@@ -10544,6 +10567,7 @@ export class World {
         continue;
       }
       this.events.push({ type: 'slam', x: t.x, y: t.y, r: t.r });
+      this.twiceFired(t);
       // Smother: a Bulwark standing in a bloom catches the burst on its shield for 25 Resolve, so it feeds no one.
       const smother = t.kind === 'bloom' && this.cls === 'bulwark' && p.heat >= this.smotherCost(this.acting)
         && dist2(p.x, p.y, t.x, t.y) <= (t.r + PLAYER_RADIUS) ** 2;
@@ -10628,6 +10652,7 @@ export class World {
         continue;
       }
       this.events.push({ type: 'slam', x: t.x, y: t.y, r: t.r });
+      this.twiceFired(t);
       let smother = -1;
       if (t.kind === 'bloom') {
         for (let i = 0; i < n && smother < 0; i++) {

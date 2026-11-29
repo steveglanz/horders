@@ -76,6 +76,52 @@ describe('omens', () => {
     expect(elite!.hp).toBeGreaterThan(elite!.maxHp * 0.5);
   });
 
+  it('twice fired bursts a foe circle again at the same spot, once', () => {
+    const echoes = (omens: ('twiceFired')[]) => {
+      const w = new World({ seed: 5, route: ['brute', 'brute', 'brute', 'brute', 'kilnMother'], omens });
+      let seen = 0;
+      play(w, (x) => {
+        for (const t of x.telegraphs) if (t.alive && t.echo && t.t === 0) seen++;
+        return seen >= 2;
+      }, 240);
+      // An echo never makes its own echo: every live echo sits on a circle that was a foe's.
+      for (const t of w.telegraphs) if (t.alive && t.echo) { expect(t.shape).toBe('circle'); expect(t.dur).toBe(OMEN_TUNING.twiceDelay); }
+      return seen;
+    };
+    expect(echoes(['twiceFired'])).toBeGreaterThan(0);
+    expect(echoes([])).toBe(0);
+  });
+
+  it('close ranks halves damage to plain foes while an elite lives', () => {
+    const hit = (omens: ('closeRanks')[]) => {
+      const w = new World({ seed: 5, route: ['brute', 'brute', 'brute', 'brute', 'kilnMother'], omens });
+      play(w, (x) => x.phase === 'fight' && x.enemies.filter((e) => e.alive).length >= 2);
+      const live = w.enemies.map((e, i) => [e, i] as const).filter(([e]) => e.alive);
+      const [[el], [plain, pi]] = live;
+      el.def = { ...el.def, rank: 'elite' as const };
+      plain.def = { ...plain.def, rank: 'normal' as const };
+      plain.ward = 0;
+      w.step(botInput(w));
+      const before = plain.hp;
+      (w as unknown as { damageEnemy(i: number, a: number, c: boolean): void }).damageEnemy(pi, 1, false);
+      return before - plain.hp;
+    };
+    const plainHit = hit([]);
+    expect(plainHit).toBeGreaterThan(0);
+    expect(hit(['closeRanks']) / plainHit).toBeCloseTo(OMEN_TUNING.closeRanksTaken, 5);
+  });
+
+  it('off the leash lets a foe that is not a pack hunter lunge', () => {
+    const lunges = (omens: ('offTheLeash')[]) => {
+      const w = new World({ seed: 4, dungeon: 'foundry', tier: 4, omens });
+      let n = 0;
+      play(w, (x) => { for (const e of x.enemies) if (e.alive && e.lungeW > 0 && e.kind !== 'cinderhound' && e.kind !== 'ashling') n++; return n > 0; }, 200);
+      return n;
+    };
+    expect(lunges(['offTheLeash'])).toBeGreaterThan(0);
+    expect(lunges([])).toBe(0);
+  });
+
   it('runs stay deterministic with omens', () => {
     const run = () => { const w = new World({ seed: 21, tier: 10, week: 3 }); play(w, () => false, 120); return [w.time, w.kills, Math.round(w.player.hp)]; };
     expect(run()).toEqual(run());

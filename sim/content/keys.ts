@@ -29,7 +29,7 @@ export function keyTier(maxTier: number): number {
   return Math.max(1, Math.min(MAX_TIER, maxTier - 1));
 }
 
-/** The key run's Omens: the week's tier Omens plus one more every `levelsPerOmen` key levels, up to all five. */
+/** The key run's Omens: the week's tier Omens plus one more every `levelsPerOmen` key levels, up to all of them (8 from CP5). */
 export function keyOmens(tier: number, week: number, level: number): OmenId[] {
   const extra = Math.floor(Math.max(0, level) / KEYS.levelsPerOmen);
   return omenOrder(week).slice(0, Math.min(OMEN_IDS.length, omenCount(tier) + extra));

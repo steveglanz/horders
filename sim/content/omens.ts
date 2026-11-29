@@ -5,7 +5,7 @@
  */
 import { Rng } from '../rng';
 
-export type OmenId = 'kindledDead' | 'sharedPain' | 'quickened' | 'warded' | 'volatileGround';
+export type OmenId = 'kindledDead' | 'sharedPain' | 'quickened' | 'warded' | 'volatileGround' | 'twiceFired' | 'closeRanks' | 'offTheLeash';
 
 export interface OmenDef {
   id: OmenId;
@@ -22,6 +22,10 @@ export const OMENS: Record<OmenId, OmenDef> = {
   quickened: { id: 'quickened', name: 'Quickened', text: 'Enemy casts are 30% faster.', tip: 'Quench sooner.' },
   warded: { id: 'warded', name: 'Warded', text: 'Enemies gain a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
   volatileGround: { id: 'volatileGround', name: 'Volatile Ground', text: 'Every 15 seconds the ground erupts under you.', tip: 'Keep moving.' },
+  // CP5 (29 Nov 2026, docs/design/omens.md): three more, each asking for a reaction the first five don't.
+  twiceFired: { id: 'twiceFired', name: 'Twice Fired', text: 'Every red circle a foe casts bursts again a second later.', tip: "Don't step back in." },
+  closeRanks: { id: 'closeRanks', name: 'Close Ranks', text: 'While an elite lives, the plain foes with it take half damage. Bosses are not shielded.', tip: 'Break the elite first.' },
+  offTheLeash: { id: 'offTheLeash', name: 'Off the Leash', text: 'Every foe that chases you can lunge down a red lane.', tip: 'Roll off the red lane.' },
 };
 
 export const OMEN_IDS = Object.keys(OMENS) as OmenId[];
@@ -38,6 +42,11 @@ export const OMEN_TUNING = {
   volatileRadius: 70,
   volatileDelay: 1.8,
   volatileDamage: 16,
+  /** Twice Fired: the second burst comes this long after the first lands (at least the 0.8 s warning rule), at this share of its damage. */
+  twiceDelay: 1,
+  twiceDamage: 0.6,
+  /** Close Ranks: damage a plain foe takes while an elite or named foe in the fight lives. */
+  closeRanksTaken: 0.5,
   /** Extra loot luck per active Omen. */
   luckPerOmen: 0.08,
   /** Extra loot luck while a world boss lives and adds its Omen. */
