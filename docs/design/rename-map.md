@@ -125,7 +125,7 @@ Rule (world.md): a Court foe is named for the pot or clay thing it is, or for it
 | Hollow Rift | Wall Crack | the Kiln's twist | no game foe found |
 | Ashling | Sherd | swarmling | no game foe found |
 
-Foundry pass done 29 Nov 2026 ([foundry-foes.md](foundry-foes.md)): Ashbuck → **Kettle**, Ashwall → **Platter**, Ember Twin → **Twin Jug**; Glass Warden, Sluice Crawler and Ballast keep their names. Searched as in the Kiln pass; Steve can veto. Snuffer, Barge Hauler, Conchblower and the rest wait for their places' passes.
+Foundry pass done 29 Nov 2026 ([foundry-foes.md](foundry-foes.md)): Ashbuck → **Kettle**, Ashwall → **Platter**, Ember Twin → **Twin Jug**; Glass Warden, Sluice Crawler and Ballast keep their names. Searched as in the Kiln pass; Steve can veto. Glarewell pass done 29 Nov 2026 ([glarewell-foes.md](glarewell-foes.md)): Shade → **Inkpot** (Shade is a WoW creature type with its own [warcraft.wiki.gg page](https://warcraft.wiki.gg/wiki/Shade)); Lensbearer, Lampeye, Brandkeeper and Twin Lamp keep their names (no page on either wiki). Snuffer, Barge Hauler, Conchblower and the rest wait for their places' passes.
 
 ---
 

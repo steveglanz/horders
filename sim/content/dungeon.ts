@@ -22,7 +22,8 @@ export type EncounterId =
   | 'quaySpitters' | 'quayCharge' | 'shoalRift' | 'haulerSpitters'
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conch'
   | 'houndSpout' | 'urnHounds' | 'urnSpouts' | 'crackHounds' | 'crackUrn' | 'crockHounds'
-  | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass';
+  | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass'
+  | 'lampsInk' | 'lampeyeBrand' | 'lampsBrand';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -50,8 +51,8 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   glassSpitters: { id: 'glassSpitters', name: 'Warden and Spouts', tip: 'Quench Mirror Ward, then run the Spouts down through their lobs.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'emberSpitter', n: 2 }] },
   crawlerCharge: { id: 'crawlerCharge', name: 'Crawler and Kettle', tip: 'Drag the blue ring away from the Kettle, and step aside from its lane.', spawns: [{ kind: 'sluiceCrawler', n: 1 }, { kind: 'ashbuck', n: 1 }] }, // CP5: its Hound left (a Kiln foe)
   // V8: the Glarewell's new fights.
-  shadeSpitters: { id: 'shadeSpitters', name: 'Shades and Spouts', tip: 'Pull the Shades into the light, and keep moving through the lobs.', spawns: [{ kind: 'shade', n: 2 }, { kind: 'emberSpitter', n: 2 }] },
-  shadeCharge: { id: 'shadeCharge', name: 'The Kettle in the Dark', tip: 'The Kettle charges out of the shadows. Step aside from its lane, then pull the Shades into the light.', spawns: [{ kind: 'ashbuck', n: 1 }, { kind: 'shade', n: 3 }] },
+  shadeSpitters: { id: 'shadeSpitters', name: 'Inkpots and Spouts', tip: 'Pull the Inkpots into the light, and keep moving through the lobs.', spawns: [{ kind: 'shade', n: 2 }, { kind: 'emberSpitter', n: 2 }] },
+  shadeCharge: { id: 'shadeCharge', name: 'The Kettle in the Dark', tip: 'The Kettle charges out of the shadows. Step aside from its lane, then pull the Inkpots into the light.', spawns: [{ kind: 'ashbuck', n: 1 }, { kind: 'shade', n: 3 }] },
   lensCharge: { id: 'lensCharge', name: 'Lens and Kettles', tip: 'Hide from the Glare without stepping into a Kettle\'s lane.', spawns: [{ kind: 'lensbearer', n: 1 }, { kind: 'ashbuck', n: 2 }] },
   // V8: the Coldmarrow's new fights, from its own cold foes (the fire foes don't live down here).
   snufferPack: { id: 'snufferPack', name: 'The Snuffer and the Pack', tip: 'Kill the Snuffer before it reaches you, while the hounds feed your coal.', spawns: [{ kind: 'snuffer', n: 1 }, { kind: 'rimehound', n: 3 }] },
@@ -88,16 +89,21 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   platterKettles: { id: 'platterKettles', name: 'The Platter and its Kettles', tip: 'The Platter shields the Kettles behind it. Walk round it, and step aside when a Kettle shows its lane.', spawns: [{ kind: 'ashwall', n: 1 }, { kind: 'ashbuck', n: 2 }] },
   twinsGlass: { id: 'twinsGlass', name: 'The Twin Jugs and the Warden', tip: 'Two casts to Quench: Mirror Ward and the Rekindle. Break the Twin Jugs close together so there is only one.', spawns: [{ kind: 'emberTwin', n: 2 }, { kind: 'glassWarden', n: 1 }] },
   maelra: { id: 'maelra', name: 'Dowager Bellows', tip: 'Kite her over the steam vents to boil off her Temper.', spawns: [{ kind: 'maelra', n: 1 }] },
-  // Phase 16 U2: the Glarewell's new elite. Its answer is to put a pillar between you and it, while its Shades want you in the light.
+  // Phase 16 U2: the Glarewell's new elite. Its answer is to put a pillar between you and it, while its Inkpots want you in the light.
   conch: { id: 'conch', name: 'The Conchblower', tip: 'Each blast of its conch brings the next Ebb sooner. Quench the blast, and be near a raft when the water turns.', spawns: [{ kind: 'conchblower', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
   dimhorn: { id: 'dimhorn', name: 'The Dimhorn', tip: 'Out in the dark it winds its horn and calls the pack. Keep it inside your coal\'s light, where it can\'t sound it.', spawns: [{ kind: 'dimhorn', n: 1 }, { kind: 'snuffer', n: 2 }] },
-  lampeye: { id: 'lampeye', name: 'The Lampeye', tip: 'While it can see you its gaze builds, and when it is full it sears you. Put a pillar between you and it to let the gaze fade, but pull the Shades into the light.', spawns: [{ kind: 'lampeye', n: 1 }, { kind: 'shade', n: 3 }] },
-  shades: { id: 'shades', name: 'Shades in the Dark', tip: 'Shades barely feel hits in shadow. Pull them into the light.', spawns: [{ kind: 'shade', n: 4 }] },
+  lampeye: { id: 'lampeye', name: 'The Lampeye', tip: 'While it can see you its gaze builds, and when it is full it sears you. Put a pillar between you and it to let the gaze fade, but pull the Inkpots into the light.', spawns: [{ kind: 'lampeye', n: 1 }, { kind: 'shade', n: 3 }] },
+  shades: { id: 'shades', name: 'Inkpots in the Dark', tip: 'Inkpots barely feel hits in shadow. Pull them into the light.', spawns: [{ kind: 'shade', n: 4 }] },
   lensbearer: { id: 'lensbearer', name: 'The Lensbearer', tip: 'When it raises the lens, hide behind a pillar, or Quench the Glare.', spawns: [{ kind: 'lensbearer', n: 1 }, { kind: 'shade', n: 2 }] },
   brandkeeper: { id: 'brandkeeper', name: 'The Brandkeeper', tip: 'A Brand on you bursts: get clear of pillars and enemies first.', spawns: [{ kind: 'brandkeeper', n: 1 }, { kind: 'shade', n: 2 }] },
   lamps: { id: 'lamps', name: 'The Twin Lamps', tip: 'Never stand in the light between the lamps. Kill one to break it.', spawns: [{ kind: 'twinLamp', n: 2 }] },
-  lensShades: { id: 'lensShades', name: 'Lensbearer and the Dark', tip: 'Hide from the Glare, but the shadows are full of Shades.', spawns: [{ kind: 'lensbearer', n: 1 }, { kind: 'shade', n: 4 }] },
+  lensShades: { id: 'lensShades', name: 'Lensbearer and the Dark', tip: 'Hide from the Glare, but the shadows are full of Inkpots.', spawns: [{ kind: 'lensbearer', n: 1 }, { kind: 'shade', n: 4 }] },
   brandShades: { id: 'brandShades', name: 'Brand and Lens', tip: 'Brands crack pillars. Burst them in the open so you keep your cover.', spawns: [{ kind: 'brandkeeper', n: 1 }, { kind: 'lensbearer', n: 1 }] },
+  // 1.0 CP5 (design, docs/design/glarewell-foes.md): the Glarewell's own packs, from its four jobs (Inkpot swarm,
+  // Lensbearer caster, Brandkeeper bomber, Lampeye spitter) and its twist, the Twin Lamps. No other place's foe in them.
+  lampsInk: { id: 'lampsInk', name: 'Lamps and Inkpots', tip: 'Never stand in the beam between the lamps: break one to end it. Pull the Inkpots into the light.', spawns: [{ kind: 'twinLamp', n: 2 }, { kind: 'shade', n: 2 }] },
+  lampeyeBrand: { id: 'lampeyeBrand', name: 'The Lampeye and the Brand', tip: 'Put a pillar between you and the Lampeye, but burst a Brand out in the open, away from your cover.', spawns: [{ kind: 'lampeye', n: 1 }, { kind: 'brandkeeper', n: 1 }] },
+  lampsBrand: { id: 'lampsBrand', name: 'Brand between the Lamps', tip: 'Burst a Brand in the open, but never in the beam between the lamps. Break one lamp to end the beam.', spawns: [{ kind: 'twinLamp', n: 2 }, { kind: 'brandkeeper', n: 1 }] },
   lensmother: { id: 'lensmother', name: 'The Glass Heir', tip: 'Hide from her Glare, burst Brands in the open, and save your pillars.', spawns: [{ kind: 'lensmother', n: 1 }] },
   worldShadow: { id: 'worldShadow', name: 'Shadow of the World Boss', tip: 'Bonus fight: 60 seconds to hurt it. Every hit counts triple toward the world boss.', spawns: [{ kind: 'worldShadow', n: 1 }] },
   anvilguard: { id: 'anvilguard', name: 'The Anvil Guard', tip: 'Two Crocks at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'cinderBrute', n: 2 }] },
@@ -214,7 +220,9 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
   },
   glarewell: {
     id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 7,
-    openers: ['shades', 'lensbearer', 'brandkeeper', 'shadeSpitters', 'shadeCharge', 'riftfall', 'lampeye'], named: ['lamps', 'brandShades', 'lensCharge'], hard: ['lensShades', 'lamps'],
+    // 1.0 CP5 (docs/design/glarewell-foes.md): four jobs and one twist, in packs of two jobs no other place uses. The
+    // Kiln's Spouts and Wall Crack and the Foundry's Kettle left the Glarewell; it keeps no charger (its Inkpots lunge).
+    openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lamps', 'brandShades', 'lampsBrand'], hard: ['lensShades', 'lamps'],
     blurb: 'A sunken observatory. Hide behind pillars from the Glare; burst Brands in the open.', style: 'solo', minParty: 1,
   },
   coldmarrow: {

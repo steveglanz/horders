@@ -99,7 +99,7 @@ const PHONE_TIP: Record<string, string> = {
   // fight for 5 s, right as their first tell lands (the Ballast's slam, the Ashwall's bash). Same answer, about half the words.
   [ENCOUNTERS.ashwall.tip]: 'Its shield guards its front and the foes behind it. Walk round it.',
   [ENCOUNTERS.ballast.tip]: 'In its reach it drops anchor and shrugs off hits. Step back, hit it as it walks.',
-  [ENCOUNTERS.lampeye.tip]: 'Hide behind a pillar to break its gaze. Fight the Shades in the light.',
+  [ENCOUNTERS.lampeye.tip]: 'Hide behind a pillar to break its gaze. Fight the Inkpots in the light.',
   [ENCOUNTERS.dimhorn.tip]: 'Out in the dark it calls the pack. Keep it in your coal\'s light.',
   [ENCOUNTERS.conch.tip]: 'Its conch brings the next Ebb sooner. Quench it, and stay near a raft.',
 };
