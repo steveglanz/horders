@@ -16,17 +16,32 @@ type Ctx = CanvasRenderingContext2D;
 type Draw = (ctx: Ctx, s: number) => void;
 type FrameDraw = (ctx: Ctx, s: number, f: number) => void;
 
-/** Draws `draw`, then washes what it drew in the Wrackline's sea slate (#2F4A55), keeping its shading. */
+/**
+ * Draws `draw`, then re-glazes it in the Wrackline's sea teal: the colour (hue and saturation) changes and each
+ * pixel keeps its brightness and alpha, so outlines, glow marks and the foe contrast rule survive.
+ */
 function wrackGlaze(draw: FrameDraw): FrameDraw {
   return (ctx, s, f) => {
     ctx.save();
     draw(ctx, s, f);
     ctx.restore();
+    const src = ctx.canvas;
+    const m = ctx.getTransform();
+    const x0 = Math.round(m.e), y0 = Math.round(m.f), w = Math.round(s * m.a), h = Math.round(s * m.d);
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    const o = off.getContext('2d');
+    if (!o) return;
+    o.drawImage(src, x0, y0, w, h, 0, 0, w, h);
+    o.globalCompositeOperation = 'color';
+    o.fillStyle = '#3f8fa3';
+    o.fillRect(0, 0, w, h);
+    o.globalCompositeOperation = 'destination-in';
+    o.drawImage(src, x0, y0, w, h, 0, 0, w, h);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = 'rgba(47,74,85,0.55)';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.clearRect(x0, y0, w, h);
+    ctx.drawImage(off, x0, y0);
     ctx.restore();
   };
 }
@@ -3545,7 +3560,7 @@ export function buildTextures(scene: Phaser.Scene): void {
   sheet(scene, 'bargeHauler', 56, 4, drawBargeHauler);
   sheet(scene, 'conchblower', 48, 4, drawConchblower);
   // CP5 (docs/design/wrackline-foes.md): the Wrackline's spitter and brute wear the Spout's and the Urn Warden's
-  // bodies glazed sea slate (proposal-art.md's Wrackline colour) until visuals re-glazes them.
+  // bodies re-glazed sea teal (near proposal-art.md's Wrackline slate) until visuals gives them their own.
   sheet(scene, 'bilgePot', 50, 4, wrackGlaze((ctx, sz, f) => { ctx.scale(1.25, 1.25); drawSpitter(ctx, sz, f); }));
   sheet(scene, 'bollard', 56, 4, wrackGlaze(drawWarden));
   sheet(scene, 'hessa', 120, 4, drawHessa);
