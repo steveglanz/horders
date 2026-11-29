@@ -37,11 +37,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   ashling: { id: 'ashling', name: 'Sherd', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
   // V1 (variety): a ranged foe that keeps its distance, and a charger that dashes down a lane.
   emberSpitter: { id: 'emberSpitter', name: 'Spout', hp: 420, speed: 48, damage: 8, radius: 14, xp: 4, rank: 'elite', title: 'Spitter' },
-  ashbuck: { id: 'ashbuck', name: 'Ashbuck', hp: 520, speed: 52, damage: 12, radius: 18, xp: 5, rank: 'elite', title: 'Charger' },
-  // Phase 16 U2: a slab of cooled slag carried as a shield. It turns to face you and shelters the foes behind it.
-  ashwall: { id: 'ashwall', name: 'Ashwall', hp: 900, speed: 40, damage: 12, radius: 22, xp: 6, rank: 'elite', title: 'Shields those behind it' },
+  ashbuck: { id: 'ashbuck', name: 'Kettle', hp: 520, speed: 52, damage: 12, radius: 18, xp: 5, rank: 'elite', title: 'Charger' },
+  // Phase 16 U2: a great clay platter carried as a shield (was the Ashwall; the Foundry's shielder since CP5,
+  // docs/design/foundry-foes.md). It turns to face you and shelters the foes behind it.
+  ashwall: { id: 'ashwall', name: 'Platter', hp: 900, speed: 40, damage: 12, radius: 22, xp: 6, rank: 'elite', title: 'Shielder' },
   // Phase 16 U2 (the Foundry): it drops anchor when you stand in its reach, and planted it shrugs off hits. Keep it walking.
-  ballast: { id: 'ballast', name: 'Ballast', hp: 950, speed: 46, damage: 14, radius: 21, xp: 6, rank: 'elite', title: 'Keep it moving' },
+  ballast: { id: 'ballast', name: 'Ballast', hp: 950, speed: 46, damage: 14, radius: 21, xp: 6, rank: 'elite', title: 'Brute' },
   // Phase 16 U2 (the Glarewell): a lamp with an eye in it. While it can see you its gaze builds, and when it is full it sears you. Look away behind a pillar.
   lampeye: { id: 'lampeye', name: 'Lampeye', hp: 800, speed: 28, damage: 10, radius: 18, xp: 6, rank: 'elite', title: 'Break its gaze' },
   conchblower: { id: 'conchblower', name: 'Conchblower', hp: 560, speed: 50, damage: 9, radius: 17, xp: 6, rank: 'elite', title: 'Calls the Ebb' },
@@ -52,9 +53,9 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   acolyte: { id: 'acolyte', name: 'Censer', hp: 380, speed: 0, damage: 8, radius: 14, xp: 8, rank: 'elite', stationary: true, title: 'Mender' },
   cinderBrute: { id: 'cinderBrute', name: 'Crock', hp: 1500, speed: 46, damage: 18, radius: 26, xp: 40, rank: 'elite', title: 'Caster' },
   ashmaw: { id: 'ashmaw', name: 'The Taster', hp: 1700, speed: 58, damage: 14, radius: 24, xp: 50, rank: 'rare', title: 'Rare' },
-  glassWarden: { id: 'glassWarden', name: 'Glass Warden', hp: 950, speed: 42, damage: 14, radius: 20, xp: 6, rank: 'elite', title: 'Mirror' },
-  emberTwin: { id: 'emberTwin', name: 'Ember Twin', hp: 620, speed: 62, damage: 10, radius: 16, xp: 5, rank: 'elite', title: 'Twin' },
-  sluiceCrawler: { id: 'sluiceCrawler', name: 'Sluice Crawler', hp: 820, speed: 50, damage: 12, radius: 18, xp: 6, rank: 'elite', title: 'Tidecaller' },
+  glassWarden: { id: 'glassWarden', name: 'Glass Warden', hp: 950, speed: 42, damage: 14, radius: 20, xp: 6, rank: 'elite', title: 'Caster' },
+  emberTwin: { id: 'emberTwin', name: 'Twin Jug', hp: 620, speed: 62, damage: 10, radius: 16, xp: 5, rank: 'elite', title: 'Break both together' },
+  sluiceCrawler: { id: 'sluiceCrawler', name: 'Sluice Crawler', hp: 820, speed: 50, damage: 12, radius: 18, xp: 6, rank: 'elite', title: 'Bomber' },
   maelra: { id: 'maelra', name: 'Dowager Bellows', hp: 6000, speed: 36, damage: 24, radius: 40, xp: 0, rank: 'boss', title: 'Boss' },
   // The Glarewell: light hurts, shadow hides you, and shadow has things in it.
   lensbearer: { id: 'lensbearer', name: 'Lensbearer', hp: 1000, speed: 34, damage: 12, radius: 20, xp: 6, rank: 'elite', title: 'Glare' },

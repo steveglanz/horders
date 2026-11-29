@@ -31,10 +31,10 @@ function hit(w: World, inner: Inner, i: number): number {
 }
 
 describe('Phase 16 U2: the Ashwall (the Foundry since CP3)', () => {
-  it('is a Foundry opener, not a Kiln one: one Ashwall and two Spouts', () => {
+  it('is a Foundry opener, not a Kiln one: one Platter and a Sluice Crawler (CP5)', () => {
     expect(DUNGEONS.foundry.openers).toContain('ashwall');
     expect(DUNGEONS.kiln.openers).not.toContain('ashwall');
-    expect(ENCOUNTERS.ashwall.spawns).toEqual([{ kind: 'ashwall', n: 1 }, { kind: 'emberSpitter', n: 2 }]);
+    expect(ENCOUNTERS.ashwall.spawns).toEqual([{ kind: 'ashwall', n: 1 }, { kind: 'sluiceCrawler', n: 1 }]);
   });
 
   it('comes in facing the hero, and its front takes less than its side', () => {

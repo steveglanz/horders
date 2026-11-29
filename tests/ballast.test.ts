@@ -29,9 +29,9 @@ function hit(w: World, inner: Inner, i: number): number {
 }
 
 describe('Phase 16 U2: the Ballast (the Drowned Foundry)', () => {
-  it('is a Foundry opener: one Ballast and two hounds', () => {
+  it('is a Foundry opener: one Ballast and a Kettle (CP5)', () => {
     expect(DUNGEONS.foundry.openers).toContain('ballast');
-    expect(ENCOUNTERS.ballast.spawns).toEqual([{ kind: 'ballast', n: 1 }, { kind: 'cinderhound', n: 2 }]);
+    expect(ENCOUNTERS.ballast.spawns).toEqual([{ kind: 'ballast', n: 1 }, { kind: 'ashbuck', n: 1 }]);
   });
 
   it('walks while you are out of its reach and takes full damage', () => {

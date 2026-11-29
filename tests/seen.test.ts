@@ -208,7 +208,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     play(w, () => w.foesMet !== 0, 60);
     expect(w.enemies.some((e) => e.alive && e.kind === 'ashwall')).toBe(true);
     expect(metIn(w)).toContain('kiln:foe:ashwall');
-    expect(runShape(w).find((c) => c.kind === 'foe')?.label).toBe('New foe: Ashwall');
+    expect(runShape(w).find((c) => c.kind === 'foe')?.label).toBe('New foe: Platter');
     const g = new World({ seed: 99, dungeon: 'kiln', tier: 3, omens: [], cls: 'lumen', party: [{ cls: 'emberwright', name: 'Emberwright' }] });
     applySnapshot(g, JSON.parse(JSON.stringify(snapshot(w))), 1);
     expect(metIn(g)).toContain('kiln:foe:ashwall');

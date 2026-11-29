@@ -125,7 +125,7 @@ Rule (world.md): a Court foe is named for the pot or clay thing it is, or for it
 | Hollow Rift | Wall Crack | the Kiln's twist | no game foe found |
 | Ashling | Sherd | swarmling | no game foe found |
 
-Glass Warden, Snuffer, Barge Hauler, Conchblower and the rest wait for Checkpoint 5. The Ashbuck and Ashwall still break the prefix rule; they are the Foundry's now and get renamed with its pass.
+Foundry pass done 29 Nov 2026 ([foundry-foes.md](foundry-foes.md)): Ashbuck → **Kettle**, Ashwall → **Platter**, Ember Twin → **Twin Jug**; Glass Warden, Sluice Crawler and Ballast keep their names. Searched as in the Kiln pass; Steve can veto. Snuffer, Barge Hauler, Conchblower and the rest wait for their places' passes.
 
 ---
 

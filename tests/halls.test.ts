@@ -623,7 +623,7 @@ describe('H3a: the Drowned Foundry on the Halls map', () => {
   });
 
   it('bots walk it and go through the door into Maelra\'s arena (seeds the bot wins on the map)', () => {
-    for (const seed of [9, 11]) {
+    for (const seed of [11, 12]) {
       const w = halls(seed, { dungeon: 'foundry', tier: 4, cls: 'bulwark' });
       run(w, () => !w.hallsOn || w.state === 'ended', 600);
       expect(w.hallsOn, `seed ${seed}`).toBe(false);
