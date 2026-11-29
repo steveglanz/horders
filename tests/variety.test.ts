@@ -642,6 +642,19 @@ describe('CP5 (docs/design/coldmarrow-foes.md): the Coldmarrow\'s own foes', () 
   });
 });
 
+describe('CP5 (docs/design/wrackline-foes.md): the Wrackline\'s own foes', () => {
+  it('every Wrackline pack is its own foes, every opener two jobs, and no other place opens with them or uses its foes', () => {
+    const d = DUNGEONS.wrackline;
+    const own = new Set(['shoalLurker', 'bargeHauler', 'bilgePot', 'bollard', 'conchblower']);
+    for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true);
+    for (const id of d.openers) expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+    for (const o of Object.values(DUNGEONS)) {
+      if (o.id === 'wrackline') continue;
+      for (const id of [...o.openers, ...o.named, ...o.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${o.id} ${id}`).toBe(false);
+    }
+  });
+});
+
 describe('V8 variety: Nhevra\'s Emberdrift', () => {
   type N = { spawn(kind: string, x: number, y: number): number; coldClock(dt: number): void; rollNhevraVariant(): string;
     bossIndex: number; bossSpawned: boolean; coldPhase: number; driftT: number; iceT: number; snuffT: number; tideT: number; nightT: number };

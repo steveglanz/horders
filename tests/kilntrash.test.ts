@@ -226,7 +226,8 @@ describe('Trash rollout: the Wrackline', () => {
     expect(held('conch')).toEqual(['conchblower', 'shoalLurker', 'shoalLurker', 'shoalLurker', 'shoalLurker']);
     expect(held('shoalRift')).toEqual(['rift', 'shoalLurker', 'shoalLurker', 'shoalLurker', 'shoalLurker']);
     expect(held('lurkers')).toHaveLength(10);
-    expect(held('wardenShoal')).toEqual(['husk', 'husk', 'husk', 'husk', ...Array(6).fill('shoalLurker')]);
+    expect(held('wardenShoal')).toEqual(['bollard', 'bollard', 'bollard', 'bollard', ...Array(6).fill('shoalLurker')]);
+    expect(held('bollardPots')).toEqual(['bilgePot', 'bilgePot', 'bilgePot', 'bilgePot', 'bollard', 'bollard']);
   });
 });
 

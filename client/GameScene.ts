@@ -5346,7 +5346,7 @@ export class GameScene extends Phaser.Scene {
    * embers spray out the far side, so a kill lands with some weight instead of just vanishing.
    */
   private death(kind: string, x: number, y: number): void {
-    const big = kind === 'kilnMother' || kind === 'cinderBrute' || kind === 'ashmaw' || kind === 'husk';
+    const big = kind === 'kilnMother' || kind === 'cinderBrute' || kind === 'ashmaw' || kind === 'husk' || kind === 'bollard';
     const p = this.world.player;
     const d = Math.hypot(x - p.x, y - p.y) || 1;
     const ux = (x - p.x) / d, uy = (y - p.y) / d;
