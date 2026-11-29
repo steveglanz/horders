@@ -121,8 +121,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
 });
 
 describe('1.0 CP2: Relics replace potions and in-run quests', () => {
-  it('there are 4, each with one line', () => {
-    expect(RELIC_IDS).toHaveLength(4);
+  it('there are 12 (4 at CP2, 8 more at CP4), each with one line', () => {
+    expect(RELIC_IDS).toHaveLength(12);
     for (const id of RELIC_IDS) expect(RELICS[id].text.length).toBeGreaterThan(20);
   });
 
