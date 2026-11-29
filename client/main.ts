@@ -238,7 +238,7 @@ function finishRun(w: World, quit = false) {
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
   telemetry.endRun(w, {
     won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
-    embers: rewards.embersGained ?? 0, opening: !!summary.firstDelve, quit: quit && !summary.victory,
+    embers: rewards.embersGained ?? 0, opening: !!summary.firstDelve, quit: quit && !summary.victory, blueprint: rewards.blueprint,
   });
   // A win that opens the next tier moves the delve up to it, when you were on your top tier (a playtester's new player
   // replayed tier 1 five times: the tier was only picked at page load). A lower tier you chose to replay stays picked.

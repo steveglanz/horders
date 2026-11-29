@@ -307,14 +307,14 @@ export class Telemetry {
     this.track('draft_pick', { run: this.run.run, picked, offered });
   }
 
-  /** The delve ended (won, lost, or left with Leave delve). */
-  endRun(w: WatchedWorld, r: { won: boolean; fights: number; level: number; cause?: string; embers: number; opening: boolean; quit?: boolean }): void {
+  /** The delve ended (won, lost, or left with Leave delve). `blueprint`: the Blueprint it found (1.0 CP4), only when one was. */
+  endRun(w: WatchedWorld, r: { won: boolean; fights: number; level: number; cause?: string; embers: number; opening: boolean; quit?: boolean; blueprint?: string }): void {
     const run = this.run;
     if (!run) return;
     this.run = null;
     if (r.quit) this.track('quit_mid_run', { run: run.run, secs: Math.round(w.time), fight: run.fights });
     else run.end(w, r.won);
-    this.track('run_end', { run: run.run, won: r.won, secs: Math.round(w.time), fights: r.fights, level: r.level, ...(r.won || !r.cause ? {} : { cause: r.cause }), embers: r.embers });
+    this.track('run_end', { run: run.run, won: r.won, secs: Math.round(w.time), fights: r.fights, level: r.level, ...(r.won || !r.cause ? {} : { cause: r.cause }), embers: r.embers, ...(r.blueprint ? { blueprint: r.blueprint } : {}) });
     if (r.opening && r.won) this.tutorial('opening_home');
     void this.queue.flush();
   }

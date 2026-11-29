@@ -1,7 +1,7 @@
 /**
  * End-of-run unlock sounds. The run's victory or defeat sting plays first, then a
  * chime for each thing the run unlocked, in the order the end screen lists them:
- * an achievement gets the big one, a new season-track level its own sting, a
+ * an achievement gets the big one, a Blueprint (1.0 CP4) its own sting, a new season-track level its own sting, a
  * Delver's Key move a key turning (up, fast or down), an in-season win (the season's own dungeon) a spark chime, and a
  * title or a season, collection or weekly reward a smaller one, and anything new in the Seen log a page turning. Achievements come
  * first, so a cap of three never drops one. Pure, so it can be tested.
@@ -32,6 +32,8 @@ export function rewardCues(r: RunRewards | undefined): TimedCue[] {
   if (!r) return [];
   const ids: SoundId[] = [
     ...(r.achievements ?? []).map(() => 'achievement' as const),
+    // 1.0 CP4: a Blueprint found (a new Spark or Relic for the pool): its own sting, never dropped for smaller unlocks.
+    ...(r.blueprint ? ['blueprint' as const] : []),
     // A season-track level: its own rising sting.
     ...((r.seasonTo ?? 0) > (r.seasonFrom ?? 0) ? ['seasonUp' as const] : []),
     // P3: the Delver's Key moved (a fast clear moves it two or more).

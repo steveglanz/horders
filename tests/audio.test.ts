@@ -11,6 +11,7 @@ import { ENEMIES } from '../sim/content/enemies';
 import { buzzFor, BUZZ, Haptics } from '../client/audio/haptics';
 import { uiSoundFor, Tappable } from '../client/audio/ui';
 import { phoneDb, phoneShare } from '../tools/mixcheck';
+import { soundDistance } from '../tools/sfxdistance';
 import { LOOT_DEAL, lootCues, rewardCues } from '../client/audio/rewards';
 import { nextTake, VARIANTS, variantOf } from '../client/audio/variants';
 import { ASHWALL, CREEPING_RIME, GLARE, HOMEWARD, INHALE, REGENT, TITHE, OSKEL, OVERFLOW, PUNCH, isPunchR, ROLLING, KILN_DRAW, KILN_TURN, MAELRA_SEAL, STIR, STIR_IDS, WAVES, ARENA_EVENTS, ARENA_EVENT_POOLS, BRIM, COLO, IRONLOAD, LAYOUT, LAYOUTS, VARIETY, World, type SimEvent } from '../sim/world';
@@ -1479,6 +1480,23 @@ describe('audio', () => {
     const main = readFileSync(new URL('../client/main.ts', import.meta.url), 'utf8');
     expect(main.indexOf('rewards.seenNew = recordSeen(')).toBeGreaterThan(-1);
     expect(main.indexOf('rewards.seenNew = recordSeen(')).toBeLessThan(main.indexOf('audio.rewards(rewards)'));
+  });
+
+  it('plays the Blueprint sting once when the run found one, right after achievements, level with unlock (1.0 CP4 step 5)', () => {
+    const base = { heroXp: 0, items: [], levelsGained: 0 } as never;
+    expect(rewardCues({ ...(base as object), blueprint: 'kilnWash' } as never).map((c) => c.id)).toEqual(['blueprint']);
+    const ach = { id: 'x', name: 'A', title: 'T', embers: 10 };
+    // Never dropped for the smaller chimes: only achievements go before it.
+    expect(rewardCues({ ...(base as object), blueprint: 'kilnWash', title: 'The Bold', seasonFrom: 1, seasonTo: 2, seenNew: ['a'] } as never).map((c) => c.id)).toEqual(['blueprint', 'seasonUp', 'unlock']);
+    expect(rewardCues({ ...(base as object), achievements: [ach], blueprint: 'kilnWash', title: 'The Bold' } as never).map((c) => c.id)).toEqual(['achievement', 'blueprint', 'unlock']);
+    const x = render(SOUNDS.blueprint, 22050);
+    expect(recipeLength(SOUNDS.blueprint)).toBeLessThan(1.6);
+    expect(phoneShare(x, 22050)).toBeGreaterThan(0.25);
+    expect(Math.abs(phoneDb(x, 22050) - phoneDb(render(SOUNDS.unlock, 22050), 22050))).toBeLessThan(1);
+    // Its own sound: clearly unlike every other end-screen chime on a phone (tools/sfxdistance.ts, the ability bar 0.22).
+    for (const id of ['unlock', 'seenNew', 'achievement', 'seasonUp', 'inSeason', 'keyUp', 'keyFast', 'keyDown', 'bountyPaid', 'victory', 'defeat'] as const) {
+      expect(soundDistance(x, render(SOUNDS[id], 22050), 22050), id).toBeGreaterThan(0.22);
+    }
   });
 
   it('chimes for what a run unlocked, after the end sting, at most three times', () => {
