@@ -77,7 +77,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     need: T.named, have: (v) => Math.min(T.named, v.deeds.named ?? 0),
   },
   {
-    id: 'bounties', name: 'Bountysworn', text: `Win ${T.bounties} Quick Delves.`, title: 'Bountysworn', embers: T.small,
+    id: 'bounties', name: 'Board Regular', text: `Win ${T.bounties} Quick Delves.`, title: 'Board Regular', embers: T.small,
     need: T.bounties, have: (v) => Math.min(T.bounties, v.deeds.bounties ?? 0),
   },
   {

@@ -35,6 +35,6 @@ So 2-4.5 min for bots; people are slower than bots, so about 3-5 min, inside fig
 
 ## Open
 
-- Server replay check (above). The deed title "Bountysworn" breaks world.md's banned "-sworn"; its text now says Quick Delves, the title needs a new name (Steve's call; "Board Regular" searched clean on warcraft.wiki.gg + wowpedia).
+- Server replay check (above). The deed and title "Bountysworn" (banned "-sworn") is renamed **Board Regular** (searched clean on warcraft.wiki.gg + wowpedia; Steve may veto). Saves that earned or wear it are renamed on load (TITLE_RENAMES in sim/hero.ts toTree).
 - The Notice Board as a lit building when the hub becomes the town (visuals: lit and cold states).
 - Event log `cache_pick` field (Weekly Cache follow-up) still open.

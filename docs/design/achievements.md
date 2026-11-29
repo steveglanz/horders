@@ -19,7 +19,7 @@
 | Quencher | Interrupt 100 casts | the Quencher | 40 |
 | Spellsnuffer | Interrupt 1,000 casts | Spellsnuffer | 100 |
 | Namebreaker | Fell 25 named foes | Namebreaker | 40 |
-| Bountysworn | Win 10 daily bounties | Bountysworn | 40 |
+| Board Regular (was Bountysworn, renamed CP6: "-sworn" banned) | Win 10 Quick Delves | Board Regular | 40 |
 | Keybearer | Beat a level 5 Delver's Key | the Keybearer | 40 |
 | Lockbreaker | Beat a level 10 Delver's Key | Lockbreaker | 100 |
 
