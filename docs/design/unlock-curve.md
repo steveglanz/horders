@@ -30,7 +30,7 @@
 | | Blueprints (the word and the pool view) | Second Blueprint found | Blueprints | None | CP4 |
 | | The Glarewell | Tier 7 | - | Tier 7 | Keep |
 | | The Weekly Cache (on the Notice Board) | First win after the Notice Board lit | the Weekly Cache | Weekly quests, first-win bonus, season marks as separate chips | CP6 |
-| | **The Journal** (kept by the Hearthkeeper) | First kill of a second boss (the Foundry's) | the Journal | Collection, Achievements, Seen | CP6 |
+| | **The Journal** (kept by the Hearthkeeper) | First kill of a second boss (the Foundry's) | the Journal | **Built 29 Nov** ([journal.md](journal.md)): `journalOpen` in sim/journal.ts; Collection, Achievements and Seen merged into its pages | CP6 (Hearthkeeper building waits for the Wick hub) |
 | **Hours 5-20** | The Coldmarrow, the Wrackline | Tier 10, tier 13 | - | Same (dungeon.ts:201, 206) | Keep |
 | | The Hammerdeep (bots or friends) | Shown from tier 7 | - | Opens at tier 4 (dungeon.ts:211) | Move the reveal to tier 7, CP6 |
 | | Treasures (the named Epic-and-up chase) | The first Treasure drops | Treasures | Mythics, weapon effects, verb sets | CP6 |
