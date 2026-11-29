@@ -43,7 +43,7 @@ describe('Kiln item names (CP3, docs/design/kiln-items.md)', () => {
   });
 
   it('other places keep prefix + slot until their own pass', () => {
-    const it = makeItem(new Rng(4), 'f', 'head', 'common', 5, 'bulwark', 'coldmarrow');
+    const it = makeItem(new Rng(4), 'f', 'head', 'common', 5, 'bulwark', 'ashvents');
     expect(RARITY_PREFIX.common).toContain(it.name.split(' ')[0]);
   });
 

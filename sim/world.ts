@@ -86,7 +86,6 @@ export const REVIVE_RULES = { seconds: 3, bossSeconds: 9, bossCap: 1 };
 const BULWARK_ARMOR = 0.2;
 /** Shield Block: share of each hit stopped from the foe the Bulwark is sweeping. */
 const BULWARK_BLOCK = 0.35;
-const RINGWALL_BLOCK = 0.2;
 /**
  * Blade Guard (novice aid): share of each hit the Duskblade stops from the foe it is swinging at, fading with the
  * rest of the aid (full at tier 1, none from tier 4; Grit Guard takes over from there). #618 had kept it at 0.7
@@ -4480,9 +4479,9 @@ export class World {
     // Tidewalker: harder to pin down while moving.
     if (p.moving && this.setCount('tidewalker') >= 2) amount *= 1 - SET_TUNING.twCut * this.treasureNum('tidewalker');
     // Hearthkeeper: a hero kept warm by a chain of kills shrugs off part of each hit.
-    if ((p.warmth ?? 0) >= SET_TUNING.hkMax && this.setCount('hearthkeeper') >= 3) amount *= 1 - SET_TUNING.hkCut;
+    if ((p.warmth ?? 0) >= SET_TUNING.hkMax && this.setCount('hearthkeeper') >= 3) amount *= 1 - SET_TUNING.hkCut * this.treasureNum('hearthkeeper');
     // Wrackrider: a Planted hero is hard to knock about.
-    if (p.planted && this.setCount('wrackrider') >= 2) amount *= 1 - SET_TUNING.wrCut;
+    if (p.planted && this.setCount('wrackrider') >= 2) amount *= 1 - SET_TUNING.wrCut * this.treasureNum('wrackrider');
     // Platewalker: behind the Cinder Colossus, his blows land glancing.
     if (this.setCount('platewalker') >= 2 && this.bossIndex >= 0) {
       const b = this.enemies[this.bossIndex];
@@ -4744,7 +4743,7 @@ export class World {
         e.burnBy = this.acting;
       } else kills++;
     });
-    if (banked) this.addHeat(15 * kills);
+    if (banked) this.addHeat(this.treasureNum('bankedHeart') * kills);
     const pyro = this.rank('pyroclasm');
     if (pyro > 0) this.addZone(x, y, 90, 14 * pyro * this.dmgMult, 4);
     this.events.push({ type: 'ability', slot: 2, x, y, angle: 0, r });
@@ -5296,7 +5295,7 @@ export class World {
 
   /** How long Brittle lasts from this hero. */
   private get brittleTime(): number {
-    return (SLAG_KIT.brittleTime + 2 * this.rank('brittleMind') + TREE.flawTime * this.tree('flaw')) * (this.hasMythic('clinkerCrown') ? 2 : 1);
+    return (SLAG_KIT.brittleTime + 2 * this.rank('brittleMind') + TREE.flawTime * this.tree('flaw')) * (this.hasMythic('clinkerCrown') ? this.treasureNum('clinkerCrown') : 1);
   }
 
   private makeBrittle(i: number): void {
@@ -5557,7 +5556,7 @@ export class World {
     this.damageEnemy(t, dmg, true);
     this.addHeat(SLAG_KIT.cannonSlag + 3 * this.rank('denseGlob') + (brittle && this.hasWeaponFx('temperedLob') ? this.treasureNum('temperedLob') : 0));
     if (e.alive && this.hasWeaponFx('clingingSlag')) {
-      e.burnDps = Math.max(e.burnDps, 6 * this.dmgMult);
+      e.burnDps = Math.max(e.burnDps, this.treasureNum('clingingSlag') * this.dmgMult);
       e.burnT = Math.max(e.burnT, 2);
       e.burnBy = this.acting;
     }
@@ -5619,7 +5618,7 @@ export class World {
     this.damageEnemy(t, SLAG_KIT.lobDamage * mult * this.dmgMult, true);
     this.addHeat(SLAG_KIT.lobSlag + 3 * this.rank('denseGlob') + (brittle && this.hasWeaponFx('temperedLob') ? this.treasureNum('temperedLob') : 0));
     if (e.alive && this.hasWeaponFx('clingingSlag')) {
-      e.burnDps = Math.max(e.burnDps, 6 * this.dmgMult);
+      e.burnDps = Math.max(e.burnDps, this.treasureNum('clingingSlag') * this.dmgMult);
       e.burnT = Math.max(e.burnT, 2);
       e.burnBy = this.acting;
     }
@@ -5823,7 +5822,7 @@ export class World {
       const ally = this.woundedAlly(this.lumenRange);
       const who = ally >= 0 ? this.heroes[ally].player : p;
       // Tender Light: double on a hero below half health.
-      const heal = SUNMOTE_HEAL * (who.hp < who.maxHp * 0.5 && this.hasWeaponFx('tenderLight') ? 2 : 1);
+      const heal = SUNMOTE_HEAL * (who.hp < who.maxHp * 0.5 && this.hasWeaponFx('tenderLight') ? this.treasureNum('tenderLight') : 1);
       if (ally >= 0) this.healAllies(who.x, who.y, 1, heal, ally);
       else this.healPlayer(heal);
     };
@@ -5927,7 +5926,7 @@ export class World {
   private sanctuary(canopy = false): void {
     const p = this.player;
     p.canopy = canopy;
-    p.sanctT = (6 + 2 * this.rank('lingeringSanctuary')) * (this.hasMythic('anchoredDawn') ? 1.5 : 1);
+    p.sanctT = (6 + 2 * this.rank('lingeringSanctuary')) * (this.hasMythic('anchoredDawn') ? this.treasureNum('anchoredDawn') : 1);
     p.sanctX = p.x;
     p.sanctY = p.y;
     p.sanctTick = 0;
@@ -5987,7 +5986,7 @@ export class World {
     // Shield Block: the foe the shield faces lands only part of its hits.
     if (this.hasMythic('ringwallVow')) {
       // Ringwall Vow: a lighter block, on every side.
-      if (src >= 0) amount *= 1 - RINGWALL_BLOCK;
+      if (src >= 0) amount *= 1 - this.treasureNum('ringwallVow');
     } else if (src >= 0 && src === p.guardId) amount *= 1 - BULWARK_BLOCK;
     if (p.bastionT > 0) p.prevented += raw - amount;
     if (p.ward > 0) {
@@ -6100,7 +6099,7 @@ export class World {
     });
     this.addHeat(Math.min(12, 3 * hits));
     if (hits > 1 && this.hasWeaponFx('rallyingSweep')) this.addHeat(this.treasureNum('rallyingSweep') * (hits - 1));
-    if (big && this.hasWeaponFx('wardingSweep')) p.ward = Math.min(p.maxHp * 0.2, p.ward + p.maxHp * 0.015);
+    if (big && this.hasWeaponFx('wardingSweep')) p.ward = Math.min(p.maxHp * 0.2, p.ward + p.maxHp * this.treasureNum('wardingSweep'));
     this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin: half >= Math.PI });
     if (this.rank('warpath') > 0 && p.swings % 4 === 0) {
       // Warpath: a shockwave ring.
@@ -6442,7 +6441,7 @@ export class World {
     }
     const e = this.enemies[t];
     const ledger = this.hasMythic('redLedger');
-    const low = e.hp < e.maxHp * (ledger ? 0.5 : 0.35);
+    const low = e.hp < e.maxHp * (ledger ? this.treasureNum('redLedger') : 0.35);
     // Wring Out: the bleed's next 3s (6s at rank 2) land at once.
     const tear = e.burnT > 0 ? e.burnDps * 3 * this.rank('exsanguinate') : 0;
     this.damageEnemy(t, 230 * (1 + 0.2 * this.rank('hungrySteel')) * this.dmgMult * (low ? 2 : 1) + tear, true);
@@ -7914,7 +7913,7 @@ export class World {
     let dmg = amount;
     if (e.kind === 'kilnMother' && this.time < this.kmClock.vuln) dmg *= KILN_V2.stunTaken;
     let crit = false;
-    if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= 1.3;
+    if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
     if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
     if (e.burnT > 0) dmg *= 1 + 0.1 * this.rank('hemorrhage') + TREE.torrentDmg * this.tree('torrent') + TREE.ablazeDmg * this.tree('ablaze');
@@ -8059,8 +8058,8 @@ export class World {
     if ((e.exposedT ?? 0) > 0) m *= 1 + SET_TUNING.kbExposed * this.treasureNum('kilnbreaker');
     if ((e.staggerT ?? 0) > 0) m *= FIRST_DELVE.stagger.taken;
     if ((p.gwT ?? 0) > 0) m *= 1 + SET_TUNING.gwDamage * this.treasureNum('glarewarden');
-    if ((p.warmth ?? 0) > 0) m *= 1 + SET_TUNING.hkDamage * (p.warmth ?? 0);
-    if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage;
+    if ((p.warmth ?? 0) > 0) m *= 1 + SET_TUNING.hkDamage * this.treasureNum('hearthkeeper') * (p.warmth ?? 0);
+    if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage * this.treasureNum('wrackrider');
     if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond;
     if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage;
     if ((p.freedT ?? 0) > 0) m *= 1 + SET_TUNING.csFreed;
@@ -8200,7 +8199,7 @@ export class World {
     this.events.push({ type: 'kill', x: e.x, y: e.y, kind: e.kind });
     if (this.dungeonId === 'coldmarrow' && COLD_FED_BY.includes(e.kind) && this.player.coal !== undefined) {
       // A frost-touched kill feeds the killer's Hearthcoal.
-      const feed = (e.kind === 'snuffer' ? COLD.snufferFeed : COLD.feed) * (this.setCount('hearthkeeper') >= 2 ? 1 + SET_TUNING.hkFeed : 1);
+      const feed = (e.kind === 'snuffer' ? COLD.snufferFeed : COLD.feed) * (this.setCount('hearthkeeper') >= 2 ? 1 + SET_TUNING.hkFeed * this.treasureNum('hearthkeeper') : 1);
       this.player.coal = Math.min(1, this.player.coal + feed);
     }
     if (this.setCount('hearthkeeper') >= 2) {
