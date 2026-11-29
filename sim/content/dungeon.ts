@@ -23,7 +23,7 @@ export type EncounterId =
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conch'
   | 'houndSpout' | 'urnHounds' | 'urnSpouts' | 'crackHounds' | 'crackUrn' | 'crockHounds'
   | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass'
-  | 'lampsInk' | 'lampeyeBrand';
+  | 'lampsInk' | 'lampeyeBrand' | 'jarSnuffers';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -56,8 +56,10 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   lensCharge: { id: 'lensCharge', name: 'Lens and Kettles', tip: 'Hide from the Glare without stepping into a Kettle\'s lane.', spawns: [{ kind: 'lensbearer', n: 1 }, { kind: 'ashbuck', n: 2 }] },
   // V8: the Coldmarrow's new fights, from its own cold foes (the fire foes don't live down here).
   snufferPack: { id: 'snufferPack', name: 'The Snuffer and the Pack', tip: 'Kill the Snuffer before it reaches you, while the hounds feed your coal.', spawns: [{ kind: 'snuffer', n: 1 }, { kind: 'rimehound', n: 3 }] },
-  wardenPack: { id: 'wardenPack', name: 'Warden and Rime Pack', tip: 'Kill the hounds to feed your coal, then crack the Warden inside its light.', spawns: [{ kind: 'frostWarden', n: 1 }, { kind: 'rimehound', n: 3 }] },
+  wardenPack: { id: 'wardenPack', name: 'Jar and Rime Pack', tip: 'Kill the hounds to feed your coal, then crack the Jar inside its light.', spawns: [{ kind: 'frostWarden', n: 1 }, { kind: 'rimehound', n: 3 }] },
   weaverSnuffers: { id: 'weaverSnuffers', name: 'Weaver and Snuffers', tip: 'Step out of the Lace, but don\'t let the Snuffers touch you while you do.', spawns: [{ kind: 'hoarfrostWeaver', n: 1 }, { kind: 'snuffer', n: 2 }] },
+  // CP5 (docs/design/coldmarrow-foes.md): brute + swarm.
+  jarSnuffers: { id: 'jarSnuffers', name: 'The Jar and the Snuffers', tip: 'Bring the Frost Jar into your coal\'s light to crack it, and kill the Snuffers before they touch you.', spawns: [{ kind: 'frostWarden', n: 1 }, { kind: 'snuffer', n: 2 }] },
   twoWeavers: { id: 'twoWeavers', name: 'The Two Weavers', tip: 'Two Weavers take turns with Frost Lace. Save a Quench for each.', spawns: [{ kind: 'hoarfrostWeaver', n: 2 }, { kind: 'rimehound', n: 2 }] },
   // Phase 12 W1: the Wrackline's new fights mix the Kiln's new foes into the water.
   quaySpitters: { id: 'quaySpitters', name: 'Spouts on the Quay', tip: 'They lob fire onto the rafts. Run them down between pulls, and keep moving.', spawns: [{ kind: 'emberSpitter', n: 2 }, { kind: 'shoalLurker', n: 2 }] },
@@ -110,9 +112,9 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   ysmeret: { id: 'ysmeret', name: 'Cousin Fork', tip: 'Someone in each gold vent, spread out when Embers mark you, tank takes Bellow Slam.', spawns: [{ kind: 'ysmeret', n: 1 }] },
   rimepack: { id: 'rimepack', name: 'The Rime Pack', tip: 'Five hounds out of the dark. Every kill feeds your coal.', spawns: [{ kind: 'rimehound', n: 5 }] },
   snuffers: { id: 'snuffers', name: 'Snuffers in the Dark', tip: 'Snuffers drink your light. Kill them before they touch you.', spawns: [{ kind: 'snuffer', n: 2 }, { kind: 'rimehound', n: 2 }] },
-  frostwardens: { id: 'frostwardens', name: 'The Frost Wardens', tip: 'Ice shrugs off hits. Fight them inside your coal\'s light to crack them.', spawns: [{ kind: 'frostWarden', n: 2 }] },
+  frostwardens: { id: 'frostwardens', name: 'The Frost Jars', tip: 'Cold clay shrugs off hits. Fight them inside your coal\'s light to crack them.', spawns: [{ kind: 'frostWarden', n: 2 }] },
   weaver: { id: 'weaver', name: 'The Hoarfrost Weaver', tip: 'Step out of Frost Lace, or Quench it, or the cold gets in.', spawns: [{ kind: 'hoarfrostWeaver', n: 1 }, { kind: 'rimehound', n: 3 }] },
-  weaverWardens: { id: 'weaverWardens', name: 'Weaver and Warden', tip: 'Quench the Lace while you warm the Warden.', spawns: [{ kind: 'hoarfrostWeaver', n: 1 }, { kind: 'frostWarden', n: 1 }, { kind: 'snuffer', n: 1 }] },
+  weaverWardens: { id: 'weaverWardens', name: 'Weaver and Jar', tip: 'Quench the Lace while you warm the Jar.', spawns: [{ kind: 'hoarfrostWeaver', n: 1 }, { kind: 'frostWarden', n: 1 }, { kind: 'snuffer', n: 1 }] },
   // The Wrackline: get on a raft before the Ebb, or it drags you to the drain.
   lurkers: { id: 'lurkers', name: 'Shoal Lurkers', tip: "They swim, so they can't climb onto a raft. Stand in its middle.", spawns: [{ kind: 'shoalLurker', n: 3 }, { kind: 'cinderhound', n: 2 }] },
   haulers: { id: 'haulers', name: 'The Barge Hauler', tip: 'Quench its Haul, or it yanks you off your raft.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
@@ -226,7 +228,9 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
   },
   coldmarrow: {
     id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 10,
-    openers: ['rimepack', 'snuffers', 'frostwardens', 'snufferPack', 'wardenPack', 'weaverSnuffers', 'dimhorn'], named: ['weaver', 'frostwardens', 'twoWeavers'], hard: ['weaverWardens', 'snuffers'],
+    // 1.0 CP5 (docs/design/coldmarrow-foes.md): four jobs and one twist (the Dimhorn), in packs of two jobs no other place
+    // uses. The one-job packs (rimepack, frostwardens) left its lists; snuffers is a hard fight only.
+    openers: ['snufferPack', 'wardenPack', 'weaverSnuffers', 'dimhorn', 'jarSnuffers'], named: ['weaver', 'wardenPack', 'twoWeavers'], hard: ['weaverWardens', 'snuffers'],
     blurb: 'The deep under the Kiln, where the fires went out. Keep your Hearthcoal alive: it is the only warmth down here.', style: 'solo', minParty: 1,
   },
   wrackline: {
@@ -341,7 +345,7 @@ export function rollFork(
 
 /**
  * Rolls a 5-fight route: two openers, a named foe, a hard fight, the boss. No fight comes twice: some fights are in
- * more than one list (the Coldmarrow's Frost Wardens are an opener and a named fight), so each pick leaves out the
+ * more than one list (the Coldmarrow's Jar and Rime Pack is an opener and a named fight), so each pick leaves out the
  * fights already rolled. It still takes one pick per slot, so a route that had no repeat rolls the same as before.
  */
 export function rollRoute(pick: (n: number) => number, dungeon: DungeonId = 'kiln'): EncounterId[] {

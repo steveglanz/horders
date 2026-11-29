@@ -330,10 +330,10 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     // Since the named gate went on the main path (25 Nov) this seed's Dimhorn is in the side room, so put it back as B
     // (the map it was found on; the rolls and rooms are the same).
     const m = w.halls!;
-    const b = m.packs.findIndex((q) => q.role === 'B'), s = m.packs.findIndex((q) => q.role === 'S');
-    for (const [k, enc, gate] of [[b, m.packs[s].enc, undefined], [s, m.packs[b].enc, 'named']] as const) {
-      m.packs[k].enc = enc; m.packs[k].gate = gate; m.packs[k].foes = packFoes(38, k, enc, m.packs[k].x, m.packs[k].y);
-    }
+    // CP5 (coldmarrow-foes.md) changed the Coldmarrow's lists, so the side room no longer rolls it: B gets the Dimhorn
+    // pack straight (packFoes keys on the seed, the pack and the fight, so it lands where it was found).
+    const b = m.packs.findIndex((q) => q.role === 'B');
+    m.packs[b].enc = 'dimhorn'; m.packs[b].gate = undefined; m.packs[b].foes = packFoes(38, b, 'dimhorn', m.packs[b].x, m.packs[b].y);
     expect(m.packs[b].enc).toBe('dimhorn');
     let dimhorn: (typeof w.enemies)[number] | undefined;
     const end = w.time + 400;

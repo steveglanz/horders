@@ -136,8 +136,10 @@ describe('verb sets (R4)', () => {
   });
 
   it('Hearthkeeper (2) feeds the Hearthcoal 50% more in the Coldmarrow', () => {
+    // Seed 8: its first fight has a hound or a Jar in it (CP5 took the all-hound pack out of the Coldmarrow's openers,
+    // and seed 3's first fight is now the Dimhorn and its Snuffers).
     const fed = (n: number): number => {
-      const w = new World({ seed: 3, dungeon: 'coldmarrow', omens: [], gear: gear('hearthkeeper', n), invulnerable: true });
+      const w = new World({ seed: 8, dungeon: 'coldmarrow', omens: [], gear: gear('hearthkeeper', n), invulnerable: true });
       while (w.time < 30 && w.phase !== 'fight') {
         if (w.state === 'draft') w.choose(0);
         else w.step({ x: 0, y: 0 });

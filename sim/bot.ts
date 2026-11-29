@@ -1949,6 +1949,8 @@ function hallsWalk(w: World): Input {
   let fx = wp.x - p.x, fy = wp.y - p.y;
   const fl = Math.hypot(fx, fy) || 1;
   fx /= fl; fy /= fl;
+  const gl = Math.hypot(goal.x - p.x, goal.y - p.y) || 1;
+  const gx = (goal.x - p.x) / gl, gy = (goal.y - p.y) / gl;
   // Give other sleeping packs' rings a wide berth (the push grows inside the last 80 units outside the ring).
   for (const pk of m.packs) {
     if (pk.state !== 'asleep' || pk === target) continue;
@@ -1966,9 +1968,12 @@ function hallsWalk(w: World): Input {
     const across = fx * dy - fy * dx;
     const clear = c.r + 30;
     if (Math.abs(across) >= clear) continue;
-    // The pillar is on the left of the walk (across > 0): step right, and the other way round.
+    // The pillar is on the left of the walk (across > 0): step right, and the other way round. The side is picked
+    // against the line to the goal, not to the waypoint: next to a stone the waypoint can flip between two nav points
+    // each step, and picking against it flipped the side too, so the hero shook on the spot (CP5 Coldmarrow, t10 seed 1).
     const k = 1.2 * (1 - Math.abs(across) / clear) + 0.4;
-    let sx = across > 0 ? fy : -fy, sy = across > 0 ? -fx : fx;
+    const side = gx * dy - gy * dx;
+    let sx = side > 0 ? fy : -fy, sy = side > 0 ? -fx : fx;
     // Step to the side that has floor past the obstacle: a stone near a wall or an inner corner leaves one side shut,
     // and stepping that way pinned the hero in the corner.
     const past = c.r + 40;

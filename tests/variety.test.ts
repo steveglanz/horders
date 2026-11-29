@@ -610,9 +610,9 @@ describe('V8 variety: the Lensmother\'s Glintfall', () => {
 
 describe('V8 variety: the Coldmarrow', () => {
   type L = { rollLayout(id: string): void; encounter: number };
-  it('draws from 7 openers and 3 named fights, and rolls only pillars; Nhevra stays open', () => {
+  it('draws from 5 openers and 3 named fights, and rolls only pillars; Nhevra stays open', () => {
     const d = DUNGEONS.coldmarrow;
-    expect(d.openers).toHaveLength(7);
+    expect(d.openers).toHaveLength(5);
     expect(d.named).toHaveLength(3);
     for (const id of [...d.openers, ...d.named, ...d.hard]) expect(ENCOUNTERS[id]).toBeDefined();
     const seen = new Set<string>();
@@ -626,6 +626,19 @@ describe('V8 variety: the Coldmarrow', () => {
       expect(w.layout).toBe('open');
     }
     expect([...seen].sort()).toEqual(['open', 'pillars']);
+  });
+});
+
+describe('CP5 (docs/design/coldmarrow-foes.md): the Coldmarrow\'s own foes', () => {
+  it('every Coldmarrow pack is its own foes, every opener two jobs, and no other place opens with them or uses its foes', () => {
+    const d = DUNGEONS.coldmarrow;
+    const own = new Set(['rimehound', 'snuffer', 'frostWarden', 'hoarfrostWeaver', 'dimhorn']);
+    for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true);
+    for (const id of d.openers) expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+    for (const o of Object.values(DUNGEONS)) {
+      if (o.id === 'coldmarrow') continue;
+      for (const id of [...o.openers, ...o.named, ...o.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${o.id} ${id}`).toBe(false);
+    }
   });
 });
 
