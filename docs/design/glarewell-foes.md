@@ -49,7 +49,7 @@ Hard (door guard): `lensShades` the Lensbearer and the dark (kept) or `lamps` (k
 - Putting `lensShades` in its place: 31/40, and 29/40 with the PLACE_HP change below. The second room mostly drew `brandShades` and `lamps`, which kill the Emberwright in a quarter to a third of the runs they come up; main's `lensCharge` (1 death in 26) had been the easy one.
 - Swapping the fifth opener for Lamps and a Lampeye, or for the old all-Inkpot pack, or dropping `lampsInk`: 30-32/40.
 - Kept: `lampeyeBrand` as a named fight (0 deaths in 8 runs as the second room in the runs above): 34/40, with the PLACE_HP change below already in.
-- The CI gate (seeds 1-6) then read Emberwright trash 33 s (budget 30, main 23: the borrowed Wall Crack pack took 10-20 s) and Lumen's Glass Heir 97 s (budget 90). PLACE_HP glarewell went foes 0.6 -> 0.55 and boss 0.85 -> 0.8: 29 s and 74 s, gate passes.
+- The CI gate (seeds 1-6) then read Emberwright trash 33 s (budget 30, main 23: the borrowed Wall Crack pack took 10-20 s) and Lumen's Glass Heir 97 s (budget 90). PLACE_HP glarewell went foes 0.6 -> 0.55 and boss 0.85 -> 0.8: 29 s and 78 s on the final roster, gate passes.
 
 Left the Glarewell's lists: `shades` (one job), `shadeSpitters`, `shadeCharge`, `riftfall`, `lensCharge`. Their definitions stay (`riftfall` is a group-dungeon and raid opener; `shades` is a test route); their text uses the new name.
 
