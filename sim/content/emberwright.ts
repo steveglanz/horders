@@ -151,10 +151,34 @@ export const SPARKS: Record<ClassId, { plain: TalentId[]; change: TalentId[] }> 
   slagbinder: { plain: ['thickPour', 'quickset', 'heavyLob', 'crustedHide', 'hotBlood'], change: ['twinPour', 'shatterpoint', 'slagTide'] },
 };
 
-/** Whether a card is one of its class's three play-changing Sparks. */
+/**
+ * 1.0 CP4 Blueprints (docs/design/blueprints.md): plans stolen from bosses and named elites. Each one adds a Spark
+ * to its class's draft pool for good, in this order (the first is a play-changer, so the first Blueprint feels big).
+ * Cards marked here as `change` join the class's play-changing Sparks (one per delve); the rest join the plain ones.
+ * They are cards the CP2 cut kept in code; no new card, name or number. Each one changes a bot run when held
+ * (tools/bpdead.ts); cards that did nothing for today's kits (Slag Lob cards on the cannon gunner) were left out.
+ */
+export const BLUEPRINTS: Record<ClassId, { id: TalentId; change?: true }[]> = {
+  emberwright: [{ id: 'cinderTide', change: true }, { id: 'emberRain' }, { id: 'searingFocus' }, { id: 'searingBloom', change: true }, { id: 'heatSink' }, { id: 'cinderSkin' }],
+  duskblade: [{ id: 'riposte', change: true }, { id: 'hemorrhage' }, { id: 'precision' }, { id: 'openVeins', change: true }, { id: 'momentumFlow' }, { id: 'counterstep' }],
+  bulwark: [{ id: 'grudge', change: true }, { id: 'shieldEcho' }, { id: 'rivetedPlates' }, { id: 'unbreakable', change: true }, { id: 'vengeance' }, { id: 'broadShoulders' }],
+  lumen: [{ id: 'chorus', change: true }, { id: 'lampglowCare' }, { id: 'sunflare' }, { id: 'martyrsHalo', change: true }, { id: 'longNote' }, { id: 'steadyHalo' }],
+  slagbinder: [{ id: 'cinderHail', change: true }, { id: 'searingShell' }, { id: 'slagScales' }, { id: 'clinkerHeart', change: true }, { id: 'deepCoat' }, { id: 'wideSpatter' }],
+};
+
+/** A class's draft pool: its 8 Sparks plus the Blueprints given (others' and unknown ids are dropped). */
+export function sparkPool(cls: ClassId, blueprints: readonly string[] = []): { plain: TalentId[]; change: TalentId[] } {
+  const own = BLUEPRINTS[cls].filter((b) => blueprints.includes(b.id));
+  return {
+    plain: [...SPARKS[cls].plain, ...own.filter((b) => !b.change).map((b) => b.id)],
+    change: [...SPARKS[cls].change, ...own.filter((b) => b.change).map((b) => b.id)],
+  };
+}
+
+/** Whether a card is a play-changing Spark: one of its class's three, or a play-changing Blueprint. */
 export function isChangeSpark(id: TalentId): boolean {
   const c = TALENTS[id]?.cls;
-  return !!c && SPARKS[c].change.includes(id);
+  return !!c && (SPARKS[c].change.includes(id) || BLUEPRINTS[c].some((b) => b.id === id && b.change));
 }
 
 export const TALENTS: Record<TalentId, TalentDef> = {

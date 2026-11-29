@@ -12,7 +12,7 @@ import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind } from './content/enemies';
-import { ABILITIES, AbilityDef, Branch, GCD, MAX_HEAT, SPARKS, TALENTS, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { ABILITIES, AbilityDef, Branch, GCD, MAX_HEAT, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -337,6 +337,14 @@ export const ALT_KIT = {
   mortarDamage: 110, mortarRadius: 110, mortarRange: 500, mortarStun: 1,
 };
 
+/** 1.0 CP4: the Blueprints a hero brings, kept to its own class's BLUEPRINTS ids (undefined when none). */
+function blueprintsFor(cls: ClassId, ids: readonly string[] | undefined): TalentId[] | undefined {
+  if (!ids?.length) return undefined;
+  const own = sparkPool(cls, ids);
+  const out = [...own.plain, ...own.change].filter((id) => ids.includes(id));
+  return out.length ? out : undefined;
+}
+
 /** A hero's ability options for a run: `alts` by id (cleaned), else `alt` as the class's level-8 option. */
 function altsFor(cls: ClassId, o: { alt?: boolean; alts?: AltId[] }): AltId[] | undefined {
   const ids = o.alts ? cleanAlts(cls, o.alts) : o.alt ? [ALT_OPTIONS[cls][0].id] : [];
@@ -616,6 +624,8 @@ export interface Player {
   stance?: Stance;
   /** Ability options (ALT_OPTIONS) this hero swapped in, at most one per slot. */
   alts?: AltId[];
+  /** 1.0 CP4: the Blueprints this hero's account holds (BLUEPRINTS ids); each adds a Spark to the draft pool. */
+  blueprints?: TalentId[];
   /** Character level that sets which action-bar slots this hero has unlocked (SLOT_UNLOCK in content/classes.ts). Unset means all 4. */
   unlockLevel?: number;
   /** Muster, Glow Pool, Cinder Sump and Quicken timers and positions. */
@@ -915,6 +925,8 @@ export interface HeroOptions {
   alt?: boolean;
   /** Ability options for this run (ALT_OPTIONS ids, one per slot). */
   alts?: AltId[];
+  /** 1.0 CP4: Blueprints held (BLUEPRINTS ids), which add Sparks to this hero's draft pool. */
+  blueprints?: TalentId[];
   /** This hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots. */
   unlockLevel?: number;
   gear?: Item[];
@@ -985,6 +997,8 @@ export interface WorldOptions {
   alt?: boolean;
   /** Ability options for this run (ALT_OPTIONS ids, one per slot). */
   alts?: AltId[];
+  /** 1.0 CP4: Blueprints held (BLUEPRINTS ids), which add Sparks to this hero's draft pool. */
+  blueprints?: TalentId[];
   /** The main hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots (tools and tests). */
   unlockLevel?: number;
   /** Week number for the Omen rotation (the client passes it; the sim never reads the clock). */
@@ -1622,6 +1636,7 @@ export class World {
       brilliance: 0, sanctT: 0, sanctX: 0, sanctY: 0, sanctTick: 0, poolT: 0, poolX: 0, poolY: 0, noonT: 4, haloUsed: false, windUsed: false, imageT: 0, imageX: 0, imageY: 0, tossId: -1, tossT: 0, orbsFired: 0, worryId: -1, worryN: 0,
     };
     this.player.alts = altsFor(this.cls, opts);
+    this.player.blueprints = blueprintsFor(this.cls, opts.blueprints);
     if (opts.unlockLevel !== undefined && opts.unlockLevel < UNLOCK_LEVEL_KEPT) this.player.unlockLevel = opts.unlockLevel;
     if (this.cls === 'slagbinder') {
       this.player.stance = this.gunner ? 'bellows' : opts.stance ?? 'bellows';
@@ -1717,6 +1732,7 @@ export class World {
     const player: Player = { ...this.heroes[0].player, cds: [0, 0, 0, 0], hp, maxHp: hp, x: Math.cos(a) * 40, y: Math.sin(a) * 40 };
     player.stance = cls === 'slagbinder' ? (this.gunner ? 'bellows' : h.stance ?? 'bellows') : undefined;
     player.alts = altsFor(cls, h);
+    player.blueprints = blueprintsFor(cls, h.blueprints);
     player.unlockLevel = h.unlockLevel !== undefined && h.unlockLevel < UNLOCK_LEVEL_KEPT ? h.unlockLevel : undefined;
     if (player.stance === 'anvil') { player.maxHp += SLAG_KIT.anvilHp; player.hp = player.maxHp; }
     if (cls === 'slagbinder' && this.gunner) { player.maxHp -= SLAG_KIT.gunnerHp; player.hp = player.maxHp; }
@@ -10829,7 +10845,7 @@ export class World {
   }
 
   /**
-   * 1.0 CP2 Sparks (SPARKS in sim/content/emberwright.ts): offer 3 of the class's 8 Sparks, one from each branch where it
+   * 1.0 CP2 Sparks (SPARKS in sim/content/emberwright.ts): offer 3 of the class's 8 Sparks (plus any Blueprints the hero holds, CP4 sparkPool), one from each branch where it
    * can. Until the hero catches a play-changing Spark, one card is always one of the three, taking turns draft by draft
    * (from a start set by the seed), so passing on one shows you the next; catching one closes the other two. A branch with nothing left gives its card to another branch, then to the
    * general fallbacks. Sparks for a slot that is locked or swapped for an ability option are never offered.
@@ -10842,7 +10858,7 @@ export class World {
 
   rollDraft(): DraftOption[] {
     const out: DraftOption[] = [];
-    const sp = SPARKS[this.cls];
+    const sp = sparkPool(this.cls, this.player.blueprints);
     const ok = (id: TalentId) => this.canDraft(id);
     const changed = sp.change.some((id) => this.rank(id) > 0);
     const change = changed ? [] : sp.change.filter(ok);

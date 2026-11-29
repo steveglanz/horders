@@ -326,6 +326,8 @@ function startRun(bounty = false, key = false): void {
     cls: hero.cls ?? 'emberwright',
     stance: hero.stance,
     alts: altsOn(hero.cls ?? 'emberwright', hero),
+    // 1.0 CP4: Blueprints add Sparks to the draft pool (the sim keeps this class's own).
+    blueprints: hero.blueprints,
     // Abilities unlock over the first character levels (SLOT_UNLOCK, class progression 25 Nov).
     unlockLevel: hero.level,
     // Only offer the shadow fight when the world boss is actually reachable.
@@ -707,7 +709,7 @@ function wornTrail(h: HeroProfile): HeroCard['trail'] {
 
 function myCard(): HeroCard {
   const cls = hero.cls ?? 'emberwright';
-  return { name: `${CLASSES[cls].name} ${hero.level}`, cls, stance: cls === 'slagbinder' ? hero.stance : undefined, alt: altsOn(cls, hero).includes(ALT_OPTIONS[cls][0].id), alts: altsOn(cls, hero), level: hero.level, gear: equippedItems(hero), passives: { ...hero.passives }, title: hero.wear?.title, glow: hero.wear?.glow, trail: wornTrail(hero), pid: playerId() };
+  return { name: `${CLASSES[cls].name} ${hero.level}`, cls, stance: cls === 'slagbinder' ? hero.stance : undefined, alt: altsOn(cls, hero).includes(ALT_OPTIONS[cls][0].id), alts: altsOn(cls, hero), blueprints: hero.blueprints, level: hero.level, gear: equippedItems(hero), passives: { ...hero.passives }, title: hero.wear?.title, glow: hero.wear?.glow, trail: wornTrail(hero), pid: playerId() };
 }
 
 /** This device's player id, kept in storage so a dropped guest can rejoin their delve (CoopSession.resume). */
