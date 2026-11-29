@@ -1,12 +1,12 @@
 // P7 economy pass: where embers come from and where they go over a run of days.
 // Each day: RUNS_PER_DAY delves (bot, Kiln, climbing tiers like progression.ts) and one daily bounty.
-// Weekly quests run on the real week clock (a new week every 7 days).
+// The Weekly Cache runs on the real week clock (a new week every 7 days); every pick here takes the embers.
 // POLICY=forge (salvage everything spare, Forge the lowest worn item) | hoard (salvage, spend nothing).
 // DAYS=10 RUNS_PER_DAY=3 CLS=emberwright SEED_OFFSET=0
 import { botTree } from '../sim/content/trees';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { applyRun, equip, equippedItems, gritFor, itemScore, newHero, salvage } from '../sim/hero';
+import { applyRun, pickCache, equip, equippedItems, gritFor, itemScore, newHero, salvage } from '../sim/hero';
 import { SLOTS } from '../sim/content/items';
 import { canUpgrade, maxForgeLevel, upgradeItem, upgradeCost } from '../sim/forge';
 import { bountyFor } from '../sim/content/bounty';
@@ -39,7 +39,11 @@ function play(seed: number, bounty: ReturnType<typeof bountyFor> | null, day: nu
   const before = h.embers;
   const r = applyRun(h, seed, s, w.eliteKilled, w.runDrops, w.runEquipped);
   src.bounty += r.bountyEmbers ?? 0;
-  src.weekly += r.weeklyEmbers ?? 0;
+  while (h.cache?.pending) {
+    const got = pickCache(h, 'embers');
+    if (got?.kind === 'embers') src.weekly += got.embers;
+    else break;
+  }
   void before;
   if (!bounty) {
     delves++;

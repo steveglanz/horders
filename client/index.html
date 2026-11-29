@@ -1193,6 +1193,15 @@
   .box.weekly { margin-top: 12px; border-color: rgba(79,227,193,0.3); background: linear-gradient(160deg, rgba(79,227,193,0.07), transparent 55%), var(--card); }
   .weekly .lbl { color: var(--xp); display: flex; justify-content: space-between; align-items: center; }
   .weekly .wq-count { font: 700 12px var(--sans); color: var(--ink); background: rgba(79,227,193,0.14); border: 1px solid rgba(79,227,193,0.35); border-radius: 999px; padding: 1px 9px; }
+  /* 1.0 CP6 the Weekly Cache (weekly-cache.md): three opening marks and up to three reward buttons. */
+  .cache-marks { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .cache-mark { font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+  .cache-mark.on { color: var(--ink); border-color: rgba(79,227,193,0.5); background: rgba(79,227,193,0.12); }
+  .cache-picks { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 8px; }
+  .sbtn.cache-pick { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-height: 52px; padding: 6px 14px; border-radius: 12px; text-align: left; border-color: var(--rc, rgba(79,227,193,0.4)); }
+  .cache-pick b { font-size: 14px; }
+  .cache-pick span { font: 500 12px var(--sans); color: var(--muted); }
+  .cache .keeper { font-style: italic; color: var(--ink); margin: 0 0 8px; }
   .wq { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; }
   .wq .pip { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; transform: rotate(0deg); background: rgba(0,0,0,0.35); border: 1px solid rgba(79,227,193,0.35); color: rgba(79,227,193,0.6); font-size: 12px; }
   .wq.done .pip { background: var(--xp); border-color: var(--xp); color: #0b1a16; font-weight: 800; }

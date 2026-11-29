@@ -1473,7 +1473,7 @@ describe('audio', () => {
     const base = { heroXp: 0, items: [], levelsGained: 0 } as never;
     expect(rewardCues({ ...(base as object), seenNew: [] } as never)).toEqual([]);
     expect(rewardCues({ ...(base as object), seenNew: ['kiln:arena:caveIn', 'kiln:affix:Brood', 'kiln:heat:richHaul'] } as never).map((c) => c.id)).toEqual(['seenNew']);
-    expect(rewardCues({ ...(base as object), title: 'The Bold', seenNew: ['kiln:affix:Brood'] } as never).map((c) => c.id)).toEqual(['unlock', 'seenNew']);
+    expect(rewardCues({ ...(base as object), cacheOpened: 1, seenNew: ['kiln:affix:Brood'] } as never).map((c) => c.id)).toEqual(['unlock', 'seenNew']);
     expect(recipeLength(SOUNDS.seenNew)).toBeLessThan(1.5);
     expect(Math.abs(phoneDb(render(SOUNDS.seenNew, 22050), 22050) - phoneDb(render(SOUNDS.unlock, 22050), 22050))).toBeLessThan(1);
     // main.ts fills seenNew before the end screen plays the chimes.
@@ -1487,8 +1487,8 @@ describe('audio', () => {
     expect(rewardCues({ ...(base as object), blueprint: 'kilnWash' } as never).map((c) => c.id)).toEqual(['blueprint']);
     const ach = { id: 'x', name: 'A', title: 'T', embers: 10 };
     // Never dropped for the smaller chimes: only achievements go before it.
-    expect(rewardCues({ ...(base as object), blueprint: 'kilnWash', title: 'The Bold', seasonFrom: 1, seasonTo: 2, seenNew: ['a'] } as never).map((c) => c.id)).toEqual(['blueprint', 'seasonUp', 'unlock']);
-    expect(rewardCues({ ...(base as object), achievements: [ach], blueprint: 'kilnWash', title: 'The Bold' } as never).map((c) => c.id)).toEqual(['achievement', 'blueprint', 'unlock']);
+    expect(rewardCues({ ...(base as object), blueprint: 'kilnWash', cacheOpened: 1, seasonFrom: 1, seasonTo: 2, seenNew: ['a'] } as never).map((c) => c.id)).toEqual(['blueprint', 'seasonUp', 'unlock']);
+    expect(rewardCues({ ...(base as object), achievements: [ach], blueprint: 'kilnWash', cacheOpened: 1 } as never).map((c) => c.id)).toEqual(['achievement', 'blueprint', 'unlock']);
     const x = render(SOUNDS.blueprint, 22050);
     expect(recipeLength(SOUNDS.blueprint)).toBeLessThan(1.6);
     expect(phoneShare(x, 22050)).toBeGreaterThan(0.25);
@@ -1504,12 +1504,12 @@ describe('audio', () => {
     const base = { heroXp: 0, items: [], levelsGained: 0 } as never;
     expect(rewardCues(base)).toEqual([]);
     const ach = { id: 'x', name: 'A', title: 'T', embers: 10 };
-    const cues = rewardCues({ ...(base as object), achievements: [ach, ach], title: 'The Bold', weeklyDone: [{}, {}] } as never);
+    const cues = rewardCues({ ...(base as object), achievements: [ach, ach], cacheOpened: 1 } as never);
     expect(cues.map((c) => c.id)).toEqual(['achievement', 'achievement', 'unlock']);
     expect(cues[0].at).toBeGreaterThan(1.5);
     expect(cues[1].at).toBeGreaterThan(cues[0].at);
     // An in-season win chimes after a season level and before smaller unlocks.
-    expect(rewardCues({ ...(base as object), seasonFrom: 3, seasonTo: 4, seasonFeatured: true, title: 'The Bold' } as never).map((c) => c.id)).toEqual(['seasonUp', 'inSeason', 'unlock']);
+    expect(rewardCues({ ...(base as object), seasonFrom: 3, seasonTo: 4, seasonFeatured: true, cacheOpened: 1 } as never).map((c) => c.id)).toEqual(['seasonUp', 'inSeason', 'unlock']);
     expect(rewardCues({ ...(base as object), seasonFeatured: true } as never).map((c) => c.id)).toEqual(['inSeason']);
     // P3 keys and the daily bounty (both listed on the end screen by client/ui.ts).
     expect(rewardCues({ ...(base as object), keyFrom: 4, keyTo: 5 } as never).map((c) => c.id)).toEqual(['keyUp']);
@@ -1517,7 +1517,7 @@ describe('audio', () => {
     expect(rewardCues({ ...(base as object), keyFrom: 4, keyTo: 3 } as never).map((c) => c.id)).toEqual(['keyDown']);
     expect(rewardCues({ ...(base as object), keyFrom: 4, keyTo: 4 } as never).map((c) => c.id)).toEqual([]);
     expect(rewardCues({ ...(base as object), bountyEmbers: 0 } as never).map((c) => c.id)).toEqual([]);
-    expect(rewardCues({ ...(base as object), bountyEmbers: 40, title: 'The Bold' } as never).map((c) => c.id)).toEqual(['bountyPaid', 'unlock']);
+    expect(rewardCues({ ...(base as object), bountyEmbers: 40, cacheOpened: 1 } as never).map((c) => c.id)).toEqual(['bountyPaid', 'unlock']);
     expect(rewardCues({ ...(base as object), seasonFrom: 1, seasonTo: 2, keyFrom: 2, keyTo: 3, seasonFeatured: true } as never).map((c) => c.id)).toEqual(['seasonUp', 'keyUp', 'inSeason']);
   });
 

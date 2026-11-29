@@ -21,7 +21,7 @@ describe('season track (P2)', () => {
     expect(seasonState(st, W + SEASON.weeks)).toEqual({ id: 1, marks: 0 });
   });
 
-  it('marks: a win, a loss by fights cleared, the first win of the day, weekly quests', () => {
+  it('marks: a win, a loss by fights cleared, the first win of the day, Weekly Cache picks', () => {
     expect(runMarks(true, 5, 0, false)).toBe(SEASON.win);
     expect(runMarks(false, 2, 0, false)).toBe(SEASON.lossBase + 2 * SEASON.lossPerFight);
     expect(runMarks(false, 9, 0, false)).toBe(SEASON.lossBase + 5 * SEASON.lossPerFight);

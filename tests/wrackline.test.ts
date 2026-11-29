@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World, WRACK } from '../sim/world';
 import { DUNGEONS, BOUNTY_DUNGEON_IDS, SOLO_DUNGEON_IDS, WEEKLY_DUNGEON_IDS } from '../sim/content/dungeon';
-import { weeklyFor } from '../sim/content/weekly';
 import { CLASSES } from '../sim/content/classes';
 
 type Inner = {
@@ -28,14 +27,12 @@ function wrack(): { w: World; inner: Inner } {
 }
 
 describe('the Wrackline (fifth solo dungeon)', () => {
-  it('is a solo dungeon from tier 13, kept out of the bounty and the weekly quests', () => {
+  it('is a solo dungeon from tier 13, kept out of the bounty', () => {
     expect(DUNGEONS.wrackline.style).toBe('solo');
     expect(DUNGEONS.wrackline.unlockTier).toBe(13);
     expect(SOLO_DUNGEON_IDS).toContain('wrackline');
     expect(BOUNTY_DUNGEON_IDS).not.toContain('wrackline');
     expect(WEEKLY_DUNGEON_IDS).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow']);
-    // Adding a dungeon must not reshuffle any week's quests: the draw only sees the pinned list.
-    for (let wk = 2960; wk < 2980; wk++) for (const q of weeklyFor(wk, 20)) if (q.dungeon) expect(WEEKLY_DUNGEON_IDS).toContain(q.dungeon);
   });
 
   it('the Ebb warns, then drags a hero off a raft toward the drain and burns them; a hero on a raft holds', () => {
