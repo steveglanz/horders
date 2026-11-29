@@ -357,7 +357,8 @@ export interface RunRewards {
 
 /**
  * 1.0 CP4 Blueprints (docs/design/blueprints.md). The first kill of each boss (one per dungeon, account-wide) always
- * pays one; after that a won run pays one at `boss`, and a run that felled a named elite at `elite`. At most one a run.
+ * pays one; after that a run that cleared the fork's hard door pays one at `hardDoor` (win or loss), a won run at `boss`,
+ * and a run that felled a named elite at `elite`. At most one a run.
  * It is the next one in the played class's BLUEPRINTS order; a class that holds all of its own gets none (and the
  * boss's first-kill one stays unpaid for another class). The daily bounty pays none. Seeded, like rollLoot.
  */
@@ -372,10 +373,11 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
   return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new Spark for your pool` : `A new Spark for your pool: ${name}`;
 }
 
-export const BLUEPRINT_DROP = { boss: 0.2, elite: 0.1 };
+/** `hardDoor`: a run that cleared the Kiln fork's hard door (RunSummary.forkHard), win or loss (blueprints.md step 3). */
+export const BLUEPRINT_DROP = { boss: 0.2, elite: 0.1, hardDoor: 0.5 };
 
 export function rollBlueprint(
-  seed: number, s: Pick<RunSummary, 'victory' | 'dungeon' | 'bounty'>, hero: Pick<HeroProfile, 'cls' | 'blueprints' | 'bpBosses'>, eliteKilled: boolean,
+  seed: number, s: Pick<RunSummary, 'victory' | 'dungeon' | 'bounty' | 'forkHard'>, hero: Pick<HeroProfile, 'cls' | 'blueprints' | 'bpBosses'>, eliteKilled: boolean,
 ): { id: TalentId; first: boolean } | undefined {
   if (s.bounty !== undefined) return undefined;
   const held = hero.blueprints ?? [];
@@ -384,7 +386,7 @@ export function rollBlueprint(
   const boss = s.dungeon ?? 'kiln';
   if (s.victory && !(hero.bpBosses ?? []).includes(boss)) return { id: next.id, first: true };
   const rng = new Rng(seed ^ 0x5bd1e995);
-  const p = s.victory ? BLUEPRINT_DROP.boss : eliteKilled ? BLUEPRINT_DROP.elite : 0;
+  const p = s.forkHard ? BLUEPRINT_DROP.hardDoor : s.victory ? BLUEPRINT_DROP.boss : eliteKilled ? BLUEPRINT_DROP.elite : 0;
   return p > 0 && rng.chance(p) ? { id: next.id, first: false } : undefined;
 }
 
