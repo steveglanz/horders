@@ -484,7 +484,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'pillarCrack': return { id: 'crack' };
     case 'chest': return { id: 'chest' };
     case 'revive': return mine(ev.hero) ? { id: 'revive' } : { id: 'revive', vol: 0.5 };
-    case 'relic': return ev.picked ? null : { id: 'revive' };
+    case 'relic': return ev.picked ? null : ev.id === 'kilnWash' ? { id: 'parry' } : { id: 'revive' };
     case 'ability': {
       if (ev.alt) {
         const o = ALT_OPTIONS[c.cls].find((x) => x.slot === ev.slot);

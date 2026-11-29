@@ -668,6 +668,8 @@ export interface Player {
   relicPick?: boolean;
   relic?: RelicId;
   relicSpent?: boolean;
+  /** Kiln Wash (a Relic): when it last turned a blow aside. */
+  washAt?: number;
   /** Set timers (R4): Kilnbreaker damage, time on the move and a charged Tidewalker hit, Glarewarden damage. */
   kbT?: number;
   moveT?: number;
@@ -1077,6 +1079,8 @@ export interface RunSummary {
   floorSaves?: number;
   /** Real heroes in the party (bots left out), for a party run only. */
   realHeroes?: number;
+  /** The Relic this hero carried (1.0 CP2; Deep Pocket changes the embers carried home). */
+  relic?: RelicId;
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -1906,7 +1910,8 @@ export class World {
     return 1 + this.rank('extraOrb');
   }
   get critChance(): number {
-    return 0.05 + 0.12 * (this.rank('searingFocus') + this.rank('precision')) + 0.08 * this.rank('brightWick') + TREE.whetCrit * this.tree('whet') + TREE.sparkCrit * this.tree('spark') + TREE.dazzleCrit * this.tree('dazzle') + this.loadout.critBonus;
+    // Crackle Jar (a Relic): crits half as often (and three times as hard, in damageEnemy).
+    return (0.05 + 0.12 * (this.rank('searingFocus') + this.rank('precision')) + 0.08 * this.rank('brightWick') + TREE.whetCrit * this.tree('whet') + TREE.sparkCrit * this.tree('spark') + TREE.dazzleCrit * this.tree('dazzle') + this.loadout.critBonus) * (this.player.relic === 'crackleJar' ? RELIC.jarChance : 1);
   }
   get pickupRadius(): number {
     return 80 * (1 + 0.4 * (this.rank('magnetism') + this.rank('nimble'))) * this.loadout.pickupMult;
@@ -1919,7 +1924,9 @@ export class World {
     const halls = this.moveScale;
     // Hold verbs: the raised shield (Parry) and a charging cannon slow the hero.
     const held = (this.player.holdSlot ?? -1) < 0 ? 1 : this.cls === 'bulwark' ? PARRY.slow : this.cls === 'slagbinder' ? CHARGE.slow : 1;
-    return held * this.classDef.speed * (1 + 0.06 * this.rank('magnetism') + 0.07 * this.rank('nimble')) * this.loadout.speedMult * boost * chill * halls;
+    // Wet Clay (a Relic): its carrier moves slower.
+    const clay = this.player.relic === 'wetClay' ? RELIC.claySpeed : 1;
+    return clay * held * this.classDef.speed * (1 + 0.06 * this.rank('magnetism') + 0.07 * this.rank('nimble')) * this.loadout.speedMult * boost * chill * halls;
   }
   /** Halls H2a (Steve, 25 Nov: "monster and player movements are very slow"): the move speed scale, 1 off a Halls run. */
   /** Share of max health a Sluice Crawler's Bloom heals a foe caught in its burst (less on a Halls run). */
@@ -1968,6 +1975,8 @@ export class World {
   }
 
   abilityCooldown(slot: number): number {
+    // Wet Rag (a Relic): the F slot comes back faster, the rest slower.
+    if (this.player.relic === 'wetRag') return this.baseCooldown(slot) * (slot === 3 ? RELIC.ragF : RELIC.ragOther);
     return this.baseCooldown(slot);
   }
 
@@ -2206,6 +2215,7 @@ export class World {
       p.relicPick = false;
       p.relic = opt.relic;
       if (opt.relic === 'spareWick') { p.maxHp *= RELIC.wickMaxHp; p.hp = Math.min(p.hp, p.maxHp); }
+      if (opt.relic === 'kilnWash') { p.maxHp *= RELIC.washMaxHp; p.hp = Math.min(p.hp, p.maxHp); }
       this.events.push({ type: 'relic', id: opt.relic, hero: this.acting, x: p.x, y: p.y, picked: true });
       return;
     }
@@ -2267,6 +2277,7 @@ export class World {
       ...(this.easeIn ? { easeIn: this.easeIn } : {}),
       ...(this.halls?.packs.some((p) => p.fork === 'hard' && !p.skipped && p.state === 'cleared') ? { forkHard: true } : {}),
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
+      ...(this.player.relic ? { relic: this.player.relic } : {}),
     };
   }
 
@@ -2450,8 +2461,10 @@ export class World {
     // The opening (opening.md): no Boil-over countdown in the short Kiln Mother.
     if (this.firstDelve) return undefined;
     const t = at[kind];
-    // Loose Lid (a Relic): the boss boils over sooner.
-    return t !== undefined && this.heroes.some((_, i) => this.heroPlayer(i).relic === 'looseLid') ? t - RELIC.lidSooner : t;
+    if (t === undefined) return t;
+    // Loose Lid (a Relic): the boss boils over sooner. Sand Glass: later (whoever in the party carries them).
+    const has = (id: RelicId) => this.heroes.some((_, i) => this.heroPlayer(i).relic === id);
+    return t - (has('looseLid') ? RELIC.lidSooner : 0) + (has('sandGlass') ? RELIC.sandLater : 0);
   }
 
   /** Every step of a fight: Boil-over in a boss fight, the stall breaker in any other (see BOIL and STALL). */
@@ -4160,7 +4173,7 @@ export class World {
     }
     this.updateSets(len > 0.01, dt);
     this.clampArena(p, PLAYER_RADIUS);
-    p.hp = Math.min(p.maxHp, p.hp + this.regen * dt);
+    p.hp = Math.min(p.maxHp, p.hp + this.regen * this.panHeal(p) * dt);
     if (p.hurtFlash > 0) p.hurtFlash -= dt;
     if (this.stress) p.hp = p.maxHp;
   }
@@ -4333,8 +4346,16 @@ export class World {
       }
       amount *= 1 - PARRY.block;
     }
+    // Kiln Wash (a Relic): every RELIC.washEvery s one blow is turned aside (never an unblockable tick).
+    if (!unblockable && amount > 0 && p.relic === 'kilnWash' && this.time - (p.washAt ?? -99) >= RELIC.washEvery) {
+      p.washAt = this.time;
+      this.events.push({ type: 'relic', id: 'kilnWash', hero: this.acting, x: p.x, y: p.y });
+      return;
+    }
     // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL); a raid boss's fight hits harder from the start (RAID_BOSS).
     amount *= this.bossFightMult;
+    // Sand Glass (a Relic): until the boss boils over, its fight hits its carrier harder.
+    if (p.relic === 'sandGlass' && this.boilStart < 0 && this.encounterDef.id === this.dungeonDef.boss) amount *= RELIC.sandHit;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
     if (p.relic === 'fireBrick') amount *= p.moving ? RELIC.brickMoving : RELIC.brickStill;
     // Interpose: a Slagbinder beside this hero takes most of each direct hit, at less damage.
@@ -5594,8 +5615,14 @@ export class World {
     return LUMEN_RANGE + 40 * this.rank('longNote');
   }
 
+  /** Warming Pan (a Relic): every heal on its carrier but the pan's own lands at RELIC.panHeal. */
+  private panHeal(p: Player): number {
+    return p.relic === 'warmingPan' ? RELIC.panHeal : 1;
+  }
+
   healPlayer(amount: number): number {
     const p = this.player;
+    amount *= this.panHeal(p);
     if (this.cls === 'lumen') amount *= (1 + 0.1 * this.rank('lampglowCare')) * (1 + TREE.tendHeal * this.tree('tend'));
     const eff = Math.max(0, Math.min(p.maxHp - p.hp, amount));
     p.hp += eff;
@@ -5625,7 +5652,7 @@ export class World {
       const a = this.heroes[k].player;
       if (a.hp <= 0 || dist2(x, y, a.x, a.y) > r * r) continue;
       // Front Mend (party card): heals on the hero the boss is attacking land stronger.
-      const amt = k === tank ? amount * (1 + PARTY_CARDS.frontMend * this.rank('frontMend')) : amount;
+      const amt = (k === tank ? amount * (1 + PARTY_CARDS.frontMend * this.rank('frontMend')) : amount) * this.panHeal(a);
       const eff = Math.max(0, Math.min(a.maxHp - a.hp, amt));
       a.hp += eff;
       total += eff;
@@ -7855,6 +7882,8 @@ export class World {
     if (this.tree('glow') > 0 && this.player.hp >= this.player.maxHp * 0.5) dmg *= 1 + TREE.glowDmg;
     if (this.tree('serene') > 0 && this.player.hp >= this.player.maxHp * 0.5) dmg *= 1 + TREE.sereneDmg;
     if (this.tree('core') > 0 && this.player.hp >= this.player.maxHp * 0.5) dmg *= 1 + TREE.coreDmg;
+    // Thin Wall (a Relic): harder hits below half health, softer ones above.
+    if (this.player.relic === 'thinWall') dmg *= this.player.hp < this.player.maxHp * 0.5 ? RELIC.wallLow : RELIC.wallHigh;
     // Glaze (Slagbinder tree keystone): harder hits while the Slagbinder's own plating holds.
     if (this.tree('glaze') > 0 && (this.player.plate ?? 0) > 0 && (this.player.plateUntil ?? -1) > this.time) dmg *= 1 + TREE.glazeDmg;
     // Breach (Slagbinder tree keystone): harder on a Brittle foe.
@@ -7897,7 +7926,7 @@ export class World {
     // Backstab (Cutwick): a direct hit from behind always crits.
     const backstab = canCrit && !this.burnTick && this.cls === 'duskblade' && this.behindFoe(e);
     if (backstab || forceCrit || (canCrit && this.rng.chance(this.critChance))) {
-      dmg *= 2 + 0.1 * this.rank('brightWick') + TREE.glintCrit * this.tree('glint') + TREE.noondayCrit * this.tree('noonday');
+      dmg *= 2 + 0.1 * this.rank('brightWick') + TREE.glintCrit * this.tree('glint') + TREE.noondayCrit * this.tree('noonday') + (this.player.relic === 'crackleJar' ? RELIC.jarMult : 0);
       crit = true;
       // Ignition rank 2: crits bring Flame Wave back sooner.
       if (this.rank('ignition') >= 2) this.player.cds[0] = Math.max(0, this.player.cds[0] - 0.3);
@@ -7953,7 +7982,11 @@ export class World {
     if (e.kind === 'colossus') this.colDmg[this.acting] = (this.colDmg[this.acting] ?? 0) + dmg;
     const thirst = this.rank('thirst');
     const leech = 0.02 * thirst + TREE.leechHeal * this.tree('leech');
-    if (leech > 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * leech);
+    if (leech > 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * leech * this.panHeal(this.player));
+    // Warming Pan (a Relic): every hit mends its carrier a little.
+    if (this.player.relic === 'warmingPan' && dmg > 0 && this.player.hp > 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * RELIC.panLeech);
+    // Wet Clay (a Relic): a hit (not a burn tick) slows the foe.
+    if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
     if (!silent) {
       e.flash = 0.08;
       this.events.push({ type: 'hit', x: e.x, y: e.y, amount: dmg, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}) });
@@ -11333,7 +11366,9 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   coldmarrow: { foes: 0.75, boss: 1 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
-  wrackline: { foes: 0.55, boss: 1 },
+  // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
+  // seldom does, and Aunt Ebb's Bulwark fight, 88 s with no Relic on the gate seeds 1-6, read 93 s.
+  wrackline: { foes: 0.55, boss: 0.92 },
   crucible: { foes: 1, boss: 0.2 },
   hoard: { foes: 1, boss: 0.2 },
   smeltery: { foes: 1, boss: 0.3 },
