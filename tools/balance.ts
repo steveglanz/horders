@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { equippedItems, HeroProfile } from '../sim/hero';
 import * as WORLD from '../sim/world';
 import { World } from '../sim/world';
-import { OmenId } from '../sim/content/omens';
+import { toolOmens, toolRules } from './omenopt';
 import { botChoose, botInput, laggedBot, reactBot } from '../sim/bot';
 import { buildPoints } from '../sim/content/trees';
 import type { ClassId } from '../sim/content/emberwright';
@@ -26,6 +26,9 @@ if (process.env.FD_DMG) FIRST_DELVE.dmg = Number(process.env.FD_DMG);
 // LAG=seconds is the old delayed-input proxy (laggedBot), which overstates melee and group difficulty; kept to compare.
 const lagTicks = Math.round(Number(process.env.LAG ?? 0) * 30);
 const react = Number(process.env.REACT ?? 0);
+// OMENS unset plays each seed with week `seed`'s Omens (OMENS=rotate, as tools/matrix.ts), so a grid averages the
+// weeks players meet; it used to play week 0's set on every seed, the harshest five at tier 15 (Wrackline t15 13/20).
+// OMENS= (empty) or none plays none, OMENS=client this week's, OMENS=a,b exactly those. RULES=none|tier|ids as in omenopt.
 // HERO=tools/heroes/hero-t6.json plays with that hero's gear, passives and level (as in tools/foundry.ts), for the higher tiers.
 const hero: HeroProfile | null = process.env.HERO ? JSON.parse(readFileSync(process.env.HERO, 'utf8')) : null;
 // TREE=bastion|retribution|vanguard (character trees, content/trees.ts): the hero's stat points become that branch's fixed
@@ -59,7 +62,7 @@ const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8').split(',').map(Number);
 let wins = 0;
 let hpLeft = 0;
 for (const seed of seeds) {
-  const w = new World({ ...heroOpts, heat: (process.env.HEAT || undefined) as never, stance: (process.env.STANCE || undefined) as never, seed, dungeon: (process.env.DUNGEON as 'kiln' | 'foundry') ?? 'kiln', tier: Number(process.env.TIER ?? 1), omens: process.env.OMENS !== undefined ? (process.env.OMENS.split(',').filter(Boolean) as OmenId[]) : undefined, cls: (process.env.CLS as 'emberwright' | 'duskblade') ?? 'emberwright', alt: process.env.ALT === '1', alts: process.env.ALT && process.env.ALT !== '1' ? (process.env.ALT.split(',') as never) : undefined, firstDelve: process.env.FIRST === '1', route: process.env.ROUTE ? (process.env.ROUTE.split(',') as never) : undefined, halls: process.env.HALLS === '1', hallsTemplate: process.env.HALLSMAP === 'a', gunner: process.env.GUNNER === '0' ? false : undefined, unlockLevel: process.env.ULVL ? Number(process.env.ULVL) : undefined });
+  const w = new World({ ...heroOpts, heat: (process.env.HEAT || undefined) as never, stance: (process.env.STANCE || undefined) as never, seed, dungeon: (process.env.DUNGEON as 'kiln' | 'foundry') ?? 'kiln', tier: Number(process.env.TIER ?? 1), omens: toolOmens(Number(process.env.TIER ?? 1), seed, { ...process.env, OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(Number(process.env.TIER ?? 1)), cls: (process.env.CLS as 'emberwright' | 'duskblade') ?? 'emberwright', alt: process.env.ALT === '1', alts: process.env.ALT && process.env.ALT !== '1' ? (process.env.ALT.split(',') as never) : undefined, firstDelve: process.env.FIRST === '1', route: process.env.ROUTE ? (process.env.ROUTE.split(',') as never) : undefined, halls: process.env.HALLS === '1', hallsTemplate: process.env.HALLSMAP === 'a', gunner: process.env.GUNNER === '0' ? false : undefined, unlockLevel: process.env.ULVL ? Number(process.env.ULVL) : undefined });
   const drive = react ? reactBot(react, skill, { forget: Number(process.env.FORGET ?? 0), stepErr: Number(process.env.STEPERR ?? 0), salt: seed }) : lagTicks ? laggedBot(lagTicks, skill) : (x: World) => botInput(x, skill);
   const c: Record<string, number> = {};
   const bump = (k: string) => (c[k] = (c[k] ?? 0) + 1);
