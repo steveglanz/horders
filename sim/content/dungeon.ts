@@ -23,7 +23,7 @@ export type EncounterId =
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conch'
   | 'houndSpout' | 'urnHounds' | 'urnSpouts' | 'crackHounds' | 'crackUrn' | 'crockHounds'
   | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass'
-  | 'lampsInk' | 'lampeyeBrand' | 'jarSnuffers';
+  | 'lampsInk' | 'lampeyeBrand' | 'jarSnuffers' | 'bollardPots';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -62,10 +62,12 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   jarSnuffers: { id: 'jarSnuffers', name: 'The Jar and the Snuffers', tip: 'Bring the Frost Jar into your coal\'s light to crack it, and kill the Snuffers before they touch you.', spawns: [{ kind: 'frostWarden', n: 1 }, { kind: 'snuffer', n: 2 }] },
   twoWeavers: { id: 'twoWeavers', name: 'The Two Weavers', tip: 'Two Weavers take turns with Frost Lace. Save a Quench for each.', spawns: [{ kind: 'hoarfrostWeaver', n: 2 }, { kind: 'rimehound', n: 2 }] },
   // Phase 12 W1: the Wrackline's new fights mix the Kiln's new foes into the water.
-  quaySpitters: { id: 'quaySpitters', name: 'Spouts on the Quay', tip: 'They lob fire onto the rafts. Run them down between pulls, and keep moving.', spawns: [{ kind: 'emberSpitter', n: 2 }, { kind: 'shoalLurker', n: 2 }] },
+  // CP5 (docs/design/wrackline-foes.md): the Bilge Pot (spitter) and the Bollard (brute) took the Kiln's Spout and Urn Warden's places.
+  quaySpitters: { id: 'quaySpitters', name: 'Bilge Pots on the Quay', tip: 'They lob bilge onto the rafts. Run them down between pulls, and keep moving.', spawns: [{ kind: 'bilgePot', n: 2 }, { kind: 'shoalLurker', n: 2 }] },
+  bollardPots: { id: 'bollardPots', name: 'The Bollard and the Bilge Pots', tip: 'Walk out of the Bollard\'s slam, then run the Pots down. When the water pulls, get on a raft and let the Ebb take the Bollard.', spawns: [{ kind: 'bollard', n: 1 }, { kind: 'bilgePot', n: 2 }] },
   quayCharge: { id: 'quayCharge', name: 'Kettles on the Quay', tip: 'A Kettle charges down its lane: step aside, but not off your raft when the water pulls.', spawns: [{ kind: 'ashbuck', n: 2 }, { kind: 'shoalLurker', n: 1 }] },
   shoalRift: { id: 'shoalRift', name: 'The Crack in the Wrack', tip: 'Break the Crack first. The water drags its Sherds to the drain, so let the Ebb help.', spawns: [{ kind: 'rift', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
-  haulerSpitters: { id: 'haulerSpitters', name: 'Hauler and Spouts', tip: 'Quench the Haul, or it yanks you off your raft into the lobs.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'emberSpitter', n: 2 }] },
+  haulerSpitters: { id: 'haulerSpitters', name: 'Hauler and Bilge Pots', tip: 'Quench the Haul, or it yanks you off your raft into the lobs.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'bilgePot', n: 2 }] },
   ashbuckWarden: { id: 'ashbuckWarden', name: 'Warden and Kettles', tip: 'Stay out of the Warden\'s slam without stepping into a lane.', spawns: [{ kind: 'husk', n: 1 }, { kind: 'ashbuck', n: 2 }] },
   // 1.0 CP3 (design, docs/design/kiln-foes.md): the Kiln's own packs, each two jobs (Hound charger, Spout spitter, Urn
   // Warden brute, Crock caster, Censer mender) or a job and the Kiln's twist, the Wall Crack. No other place uses them.
@@ -118,9 +120,9 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   // The Wrackline: get on a raft before the Ebb, or it drags you to the drain.
   lurkers: { id: 'lurkers', name: 'Shoal Lurkers', tip: "They swim, so they can't climb onto a raft. Stand in its middle.", spawns: [{ kind: 'shoalLurker', n: 3 }, { kind: 'cinderhound', n: 2 }] },
   haulers: { id: 'haulers', name: 'The Barge Hauler', tip: 'Quench its Haul, or it yanks you off your raft.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
-  wardenShoal: { id: 'wardenShoal', name: 'Warden in the Shoals', tip: 'Let the water take the Warden: the drain wears it down while you wait on a raft.', spawns: [{ kind: 'husk', n: 2 }, { kind: 'shoalLurker', n: 3 }] },
+  wardenShoal: { id: 'wardenShoal', name: 'Bollards in the Shoals', tip: 'Let the water take the Bollards: the drain wears them down while you wait on a raft.', spawns: [{ kind: 'bollard', n: 2 }, { kind: 'shoalLurker', n: 3 }] },
   twoHaulers: { id: 'twoHaulers', name: 'Two Haulers', tip: 'They take turns to Haul. Save a Quench for each.', spawns: [{ kind: 'bargeHauler', n: 2 }] },
-  haulerWarden: { id: 'haulerWarden', name: 'Hauler and Warden', tip: 'Quench the Haul, or it yanks you off your raft and into the Warden\'s reach.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'husk', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
+  haulerWarden: { id: 'haulerWarden', name: 'Hauler and Bollard', tip: 'Quench the Haul, or it yanks you off your raft and into the Bollard\'s reach.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'bollard', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
   regent: { id: 'regent', name: 'The Furnace Regent', tip: 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. You can\'t take it back for a while. It never lands on the tank, but the tank can take one.', spawns: [{ kind: 'regent', n: 1 }] },
   colossus: { id: 'colossus', name: 'The Colossus', tip: 'His front is plated: the tank holds it, everyone else hits his back. Step out of the Slag Sweep. When he Wheels, he turns on whoever hurt him most.', spawns: [{ kind: 'colossus', n: 1 }] },
   vorhulm: { id: 'vorhulm', name: 'Uncle Glut', tip: 'Interrupt his Gorge. When he swallows an ally, break the Craw at his side. In the end, grab the spilled embers before he does.', spawns: [{ kind: 'vorhulm', n: 1 }] },
@@ -235,7 +237,9 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
   },
   wrackline: {
     id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 13,
-    openers: ['lurkers', 'haulers', 'wardenShoal', 'quaySpitters', 'quayCharge', 'shoalRift', 'conch'], named: ['twoHaulers', 'wardenShoal', 'haulerSpitters'], hard: ['haulerWarden', 'twoHaulers'],
+    // 1.0 CP5 (docs/design/wrackline-foes.md): four jobs and one twist (the Conchblower), in packs of two jobs no other
+    // place uses. lurkers (Hounds), quayCharge (Kettles) and shoalRift (Wall Crack) left its lists.
+    openers: ['haulers', 'wardenShoal', 'quaySpitters', 'conch', 'bollardPots'], named: ['twoHaulers', 'wardenShoal', 'haulerSpitters'], hard: ['haulerWarden', 'twoHaulers'],
     blurb: 'A wrecked quay where the Ebb drags everything to the drain. Ride the rafts when the water pulls.', style: 'solo', minParty: 1,
   },
   hammerdeep: {

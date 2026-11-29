@@ -862,10 +862,16 @@ describe('H3d: the Wrackline on the Halls map', () => {
 
   it('QA, 25 Nov: in bot runs no foe (stunned or not) is ever on an afloat raft in the Ebb, and no raft sits on a rift', async () => {
     let ebbTicks = 0, riftTicks = 0;
-    // Seeds 2, 3 and 5 have the Rift in the Wrack.
+    // Seeds 2, 3 and 5 had the Rift in the Wrack. CP5 (wrackline-foes.md) took the Wall Crack out of the Wrackline's
+    // lists, so those seeds get it put back in their first room (packFoes keys on the seed, the pack and the fight).
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       await new Promise((r) => setTimeout(r, 0));
       const w = wrack(seed, { cls: seed % 2 ? 'bulwark' : 'emberwright', tier: 2 });
+      if (seed === 2 || seed === 3 || seed === 5) {
+        const m = w.halls!;
+        const a = m.packs.findIndex((q) => q.role === 'A');
+        m.packs[a].enc = 'shoalRift'; m.packs[a].foes = packFoes(seed, a, 'shoalRift', m.packs[a].x, m.packs[a].y, !!m.packs[a].trash);
+      }
       const end = w.time + 400;
       while (w.state !== 'ended' && w.time < end && w.hallsOn) {
         if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
