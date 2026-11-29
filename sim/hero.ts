@@ -1,7 +1,6 @@
 import { SEASON, SeasonReward, SeasonState, runMarks, seasonDef, seasonLevel, seasonRewards, seasonState } from './content/season';
 import { ACHIEVEMENTS, Achievement, AchievementView, Deeds, addDeeds } from './content/achievements';
 import { COLLECTION_REWARDS, CollectionReward, EntryKey, entriesOf, rewardProgress } from './content/collections';
-import { DUNGEONS } from './content/dungeon';
 import type { DungeonId } from './content/dungeon';
 /**
  * The persistent hero: levels, permanent talent points, inventory and gear.
@@ -9,7 +8,7 @@ import type { DungeonId } from './content/dungeon';
  * server later (loot must be rolled server-side once cloud saves exist).
  */
 import { KEYS, keyEmbers, keyStep } from './content/keys';
-import { WeeklyQuest, WeeklyRun, WeeklyState, weekState, weeklyStep, weeklyTitle } from './content/weekly';
+import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
@@ -81,8 +80,10 @@ export interface HeroProfile {
    */
   roster?: Partial<Record<ClassId, Character>>;
   /** P1: this week's quests (shared by every class, like the daily bounty). */
-  weekly?: WeeklyState;
-  /** Titles earned (P1 weekly quests give one for finishing all three). */
+  weekly?: unknown;
+  /** 1.0 CP6: the Weekly Cache (shared by every class), filled by wins (docs/design/weekly-cache.md). */
+  cache?: CacheState;
+  /** Titles earned (deeds, collection rewards, seasons; the old weekly quests gave one for all three). */
   titles?: string[];
   /** P3: Delver's Key level per solo dungeon, and the best key level beaten in each (for leaderboards). */
   keys?: Partial<Record<DungeonId, number>>;
@@ -348,10 +349,9 @@ export interface RunRewards {
   carriedEmbers?: number;
   /** Embers paid by the daily bounty (0 if not a bounty, a loss, or already paid today). */
   bountyEmbers?: number;
-  /** P1: weekly quests this run finished, the embers they paid, and the title for finishing the week. */
-  weeklyDone?: WeeklyQuest[];
-  weeklyEmbers?: number;
-  title?: string;
+  /** 1.0 CP6: Weekly Cache picks this run opened, and the week's wins after it (weekly-cache.md). */
+  cacheOpened?: number;
+  cacheWins?: number;
   /** P3: a key run's key level before and after, and the embers it paid. */
   keyFrom?: number;
   keyTo?: number;
@@ -428,6 +428,21 @@ export function blueprintMark(hero: Pick<HeroProfile, 'blueprints' | 'bpPicked'>
   return hero.blueprints.length >= BLUEPRINT_VIEW_AT ? 'Blueprint' : 'New';
 }
 
+/**
+ * The Blueprint this account would find next while playing `hero.cls`, or undefined when none is left: the class's
+ * next BLUEPRINTS Spark or the account's next RELIC_BLUEPRINTS Relic. Step 4: they take turns, a Spark first: the next
+ * is a Relic while the account holds fewer Relic Blueprints than this class holds Sparks (or this class has all six).
+ */
+export function nextBlueprint(hero: Pick<HeroProfile, 'cls' | 'blueprints'>): BlueprintId | undefined {
+  const held = hero.blueprints ?? [];
+  const own = BLUEPRINTS[hero.cls ?? 'emberwright'];
+  const spark = own.find((b) => !held.includes(b.id))?.id;
+  const relic = RELIC_BLUEPRINTS.find((id) => !held.includes(id));
+  const sparks = own.filter((b) => held.includes(b.id)).length;
+  const relics = held.filter(isRelicBlueprint).length;
+  return relic && (!spark || relics < sparks) ? relic : spark;
+}
+
 /** `hardDoor`: a run that cleared the Kiln fork's hard door (RunSummary.forkHard), win or loss (blueprints.md step 3). */
 export const BLUEPRINT_DROP = { boss: 0.2, elite: 0.1, hardDoor: 0.5 };
 
@@ -435,15 +450,7 @@ export function rollBlueprint(
   seed: number, s: Pick<RunSummary, 'victory' | 'dungeon' | 'bounty' | 'forkHard'>, hero: Pick<HeroProfile, 'cls' | 'blueprints' | 'bpBosses'>, eliteKilled: boolean,
 ): { id: BlueprintId; first: boolean } | undefined {
   if (s.bounty !== undefined) return undefined;
-  const held = hero.blueprints ?? [];
-  const own = BLUEPRINTS[hero.cls ?? 'emberwright'];
-  const spark = own.find((b) => !held.includes(b.id))?.id;
-  const relic = RELIC_BLUEPRINTS.find((id) => !held.includes(id));
-  // Step 4: Sparks and Relics take turns, a Spark first: the next is a Relic while the account holds fewer Relic
-  // Blueprints than this class holds Sparks (or this class has all six).
-  const sparks = own.filter((b) => held.includes(b.id)).length;
-  const relics = held.filter(isRelicBlueprint).length;
-  const next = relic && (!spark || relics < sparks) ? relic : spark;
+  const next = nextBlueprint(hero);
   if (!next) return undefined;
   const boss = s.dungeon ?? 'kiln';
   if (s.victory && !(hero.bpBosses ?? []).includes(boss)) return { id: next, first: true };
@@ -616,10 +623,10 @@ export function applyRun(
   hero.inventory.push(...runDrops);
   for (const id of runEquipped) equip(hero, id);
   hero.nextItemId += runDrops.length;
+  const runsBefore = savedRuns(hero);
   hero.runs++;
   const carried = runEmbers(s);
   hero.embers += carried;
-  const maxTierBefore = hero.maxTier;
   let bountyEmbersPaid = 0;
   let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers'> = {};
   if (s.keyLevel) {
@@ -648,7 +655,7 @@ export function applyRun(
       if ((s.tier ?? 1) >= hero.maxTier) hero.maxTier = Math.min(MAX_TIER + 1, (s.tier ?? 1) + 1);
     }
   }
-  const weekly = s.week !== undefined ? applyWeekly(hero, s, maxTierBefore) : undefined;
+  const cache = s.week !== undefined ? applyCache(hero, s, runsBefore) : undefined;
   hero.bestTime = Math.max(hero.bestTime, s.time);
   const bk = bestKey(s);
   const bestBefore = bk ? hero.bestClear?.[bk] : undefined;
@@ -672,7 +679,7 @@ export function applyRun(
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
   const collection = applyCollection(hero, known);
-  const season = s.week !== undefined ? applySeason(hero, s, weekly?.weeklyDone?.length ?? 0) : undefined;
+  const season = s.week !== undefined ? applySeason(hero, s, cache?.cacheOpened ?? 0) : undefined;
   const achievements = applyAchievements(hero, s, deedsBefore);
   // 1.0 CP4 step 2: a held Blueprint picked in this run's draft loses its "Blueprint" mark (before this run's find).
   const picked = (hero.blueprints ?? []).filter((id) => ((s.talents?.[id as TalentId] ?? 0) > 0 || s.relic === id) && !hero.bpPicked?.includes(id));
@@ -682,7 +689,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...weekly, ...key, ...collection, ...season, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...season, ...achievements };
 }
 
 /**
@@ -807,35 +814,64 @@ function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' 
   return { keyFrom: from, keyTo: to, keyEmbers: embers };
 }
 
-/** P1: moves this week's quests, pays the ones that finish, and gives the week's title for all three. */
-function applyWeekly(hero: HeroProfile, s: RunSummary, maxTier: number): Pick<RunRewards, 'weeklyDone' | 'weeklyEmbers' | 'title'> {
-  const week = s.week ?? 0;
-  const st = weekState(hero.weekly, week, maxTier);
-  hero.weekly = st;
-  const run: WeeklyRun = {
-    victory: s.victory, dungeon: s.dungeon ?? 'kiln', tier: s.tier ?? 1, maxTier, kills: s.kills,
-    interrupts: s.interrupts ?? 0, namedKills: s.namedKills ?? 0, bounty: s.bounty !== undefined,
-    group: DUNGEONS[s.dungeon ?? 'kiln'].style !== 'solo', realHeroes: s.realHeroes,
-  };
-  const done: WeeklyQuest[] = [];
-  let embers = 0;
-  for (const q of st.party ? [...st.quests, st.party] : st.quests) {
-    if (q.done) continue;
-    q.progress = Math.min(q.goal, q.progress + weeklyStep(q, run));
-    if (q.progress >= q.goal) {
-      q.done = true;
-      embers += q.embers;
-      done.push({ ...q });
-    }
+/**
+ * 1.0 CP6: a win counts toward the Weekly Cache once the Notice Board is lit (CACHE.boardRuns finished delves before
+ * this one). The 1st, 3rd and 6th win of a week each open one pick (pending until taken in the hub, pickCache).
+ */
+function applyCache(hero: HeroProfile, s: RunSummary, runsBefore: number): Pick<RunRewards, 'cacheOpened' | 'cacheWins'> {
+  if (!s.victory || runsBefore < CACHE.boardRuns) return {};
+  const st = cacheState(hero.cache, s.week ?? 0);
+  const last = CACHE.opens[CACHE.opens.length - 1];
+  if (st.wins >= last) {
+    hero.cache = st;
+    return {};
   }
-  hero.embers += embers;
-  let title: string | undefined;
-  if (!st.titled && st.quests.every((q) => q.done)) {
-    st.titled = true;
-    title = weeklyTitle(week);
-    hero.titles = [...new Set([...(hero.titles ?? []), title])];
+  const before = cacheOpened(st.wins);
+  const wins = st.wins + 1;
+  const opened = cacheOpened(wins) - before;
+  hero.cache = { ...st, wins, pending: Math.min(CACHE.maxPending, st.pending + opened) };
+  return { cacheWins: wins, ...(opened ? { cacheOpened: opened } : {}) };
+}
+
+/** One reward a Cache pick offers. */
+export type CacheReward = { kind: 'embers'; embers: number } | { kind: 'blueprint'; id: BlueprintId } | { kind: 'item'; item: Item };
+
+/**
+ * The rewards the next Cache pick offers this hero (the class being played): embers, the next Blueprint (left out
+ * when none is left), and one Rare-or-better item from the deepest solo place open, rolled on the boss table at the
+ * hero's best tier. Seeded by the picks taken so far, so it shows the same item until it is taken. Mutates nothing.
+ */
+export function cacheChoices(hero: HeroProfile): CacheReward[] {
+  const out: CacheReward[] = [{ kind: 'embers', embers: cacheEmbers(hero.maxTier) }];
+  const bp = nextBlueprint(hero);
+  if (bp) out.push({ kind: 'blueprint', id: bp });
+  const tier = Math.max(1, Math.min(MAX_TIER, hero.maxTier));
+  const ilvl = hero.level + 2 + (tier - 1);
+  const rng = cacheRng(hero.cache?.taken ?? 0);
+  out.push({ kind: 'item', item: rollDrop(rng, `i${hero.nextItemId}`, ilvl, 1, 'rare', hero.cls ?? 'emberwright', tier, 'boss', cachePlace(hero.maxTier)) });
+  return out;
+}
+
+/**
+ * Takes the waiting pick's reward of `kind` (cacheChoices). An item goes to the bags (and into an empty slot), and a
+ * copy of a held Treasure ranks it up like a run's drop. Returns what was given, or undefined with nothing waiting.
+ */
+export function pickCache(hero: HeroProfile, kind: CacheRewardKind): CacheReward | undefined {
+  const st = hero.cache;
+  if (!st || st.pending <= 0) return undefined;
+  const r = cacheChoices(hero).find((c) => c.kind === kind);
+  if (!r) return undefined;
+  if (r.kind === 'embers') hero.embers += r.embers;
+  else if (r.kind === 'blueprint') hero.blueprints = [...(hero.blueprints ?? []), r.id];
+  else {
+    hero.nextItemId++;
+    hero.inventory.push(r.item);
+    if (!hero.equipped[r.item.slot]) hero.equipped[r.item.slot] = r.item.id;
+    rankUpTreasures(hero, [r.item]);
+    convertBag(hero);
   }
-  return done.length || title ? { weeklyDone: done, weeklyEmbers: embers, ...(title ? { title } : {}) } : {};
+  hero.cache = { ...st, pending: st.pending - 1, taken: st.taken + 1 };
+  return r;
 }
 
 function gritKey(dungeon: string, tier: number): string {

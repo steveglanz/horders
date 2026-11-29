@@ -1,9 +1,9 @@
 /** Title-screen hero hub: level, gear, passive points, tier select and bags. */
-import { RELICS, RelicId } from '../sim/content/relics';
+import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
-  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked,
+  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, type CacheReward,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -26,7 +26,7 @@ import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, type JournalPage } from '../sim/journal';
 import { BOUNTY, bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
-import { weekState, weeklyText, weeklyTitle, WEEKLY_QUESTS, type WeeklyQuest } from '../sim/content/weekly';
+import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { homeHub } from './opening';
@@ -39,6 +39,8 @@ import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, glowMarkClass, medalTile, MYTHIC_ICON
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
 const JOURNAL_READ_KEY = 'horders.ui.journal';
+/** CP6: set once the Weekly Cache sheet has been opened (the Hearthkeeper's first line goes away). */
+const CACHE_READ_KEY = 'horders.ui.cache';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -429,7 +431,7 @@ export class Hub {
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.bountyLine()}${this.keyLine()}${this.weeklyLine()}${this.seasonLine()}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.bountyLine()}${this.keyLine()}${this.cacheLine()}${this.seasonLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -442,7 +444,7 @@ export class Hub {
       this.render();
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
-      b.addEventListener('click', () => this.openPrep(b.dataset.prep as 'heat' | 'omens' | 'bounty' | 'weekly' | 'key' | 'season', omens)));
+      b.addEventListener('click', () => this.openPrep(b.dataset.prep as 'heat' | 'omens' | 'bounty' | 'cache' | 'key' | 'season', omens)));
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.t);
@@ -487,6 +489,13 @@ export class Hub {
   /** Bounty, key and cosmetic buttons, wherever they're drawn (the hub or a sheet). */
   private bindPrep(root: HTMLElement): void {
     const h = this.hero();
+    root.querySelectorAll<HTMLButtonElement>('[data-cache]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (!pickCache(h, b.dataset.cache as CacheRewardKind)) return;
+        this.save();
+        this.render();
+        this.openPrep('cache', []);
+      }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
     root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
     root.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) =>
@@ -522,12 +531,12 @@ export class Hub {
       chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">⚿</span>`
         + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
     }
-    // Weekly quests wait until after the first delve.
-    if (h.runs > 0) {
-      const wk = weekState(h.weekly, weekOf(Date.now()), h.maxTier);
-      const n = wk.quests.filter((q) => q.done).length;
-      chips.push(`<button class="prep-chip ${n === wk.quests.length ? 'on' : ''}" data-prep="weekly" data-sfx="open"><span class="star" aria-hidden="true">◆</span>`
-        + `<span>Weekly <b>${n}/${wk.quests.length}</b></span></button>`);
+    // 1.0 CP6: the Weekly Cache, from its first counted win (weekly-cache.md); a waiting pick lights the chip.
+    if (h.cache) {
+      const st = cacheState(h.cache, weekOf(Date.now()));
+      const last = CACHE.opens[CACHE.opens.length - 1];
+      chips.push(`<button class="prep-chip ${st.pending ? 'on' : ''}" data-prep="cache" data-sfx="open" aria-label="Weekly Cache: ${st.wins} of ${last} wins${st.pending ? `, ${st.pending} to pick` : ''}"><span class="star" aria-hidden="true">◆</span>`
+        + `<span>${st.pending ? `Cache <b>pick ${st.pending}</b>` : `Cache <b>${st.wins}/${last}</b>`}</span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
     // P2: the season track, after the first delve like the weekly quests.
@@ -544,13 +553,14 @@ export class Hub {
   }
 
   /** Opens the sheet for one prep chip. */
-  private openPrep(kind: 'heat' | 'omens' | 'bounty' | 'weekly' | 'key' | 'season', omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", bounty: 'Daily bounty', weekly: 'Weekly quests', key: "Delver's Key", season: this.seasonTitle() };
+  private openPrep(kind: 'heat' | 'omens' | 'bounty' | 'cache' | 'key' | 'season', omens: OmenId[]): void {
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", bounty: 'Daily bounty', cache: 'Weekly Cache', key: "Delver's Key", season: this.seasonTitle() };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
       ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
-      : kind === 'weekly' ? this.weeklyLine() : kind === 'season' ? this.seasonLine() : kind === 'key' ? this.keyLine() : this.bountyLine();
+      : kind === 'cache' ? this.cacheLine(true) : kind === 'season' ? this.seasonLine() : kind === 'key' ? this.keyLine() : this.bountyLine();
     openSheet(titles[kind], body);
+    if (kind === 'cache') writeFlag(CACHE_READ_KEY);
     $('sheet').dataset.prep = kind;
     this.bindPrep($('sheetBody'));
   }
@@ -695,7 +705,7 @@ export class Hub {
     return `<div class="box season"${sea?.vars ? ` style="${sea.vars}"` : ''}>${art}<div class="lbl">Season ${seasonNumber(st.id)}: ${def.name}<span class="wq-count">Lv ${lvl}</span></div>`
       + `<div class="wq-bar"><i style="width:${pct.toFixed(1)}%"></i></div>`
       + `<div class="kv"><span><b>Lv ${lvl}</b> · ${maxed ? 'Track complete' : `${into} / ${SEASON.marksPerLevel} marks to Lv ${lvl + 1}`}</span><span class="muted">Ends in ${end} ${end === 1 ? 'day' : 'days'}</span></div>`
-      + `<div class="hint">${today ? 'First win of the day: done. Come back tomorrow for another' : `Your first win today pays <b>+${SEASON.firstWin}</b> marks`}. A win pays ${SEASON.win}, a loss ${SEASON.lossBase} plus ${SEASON.lossPerFight} a fight, each weekly quest ${SEASON.weekly}.</div>`
+      + `<div class="hint">${today ? 'First win of the day: done. Come back tomorrow for another' : `Your first win today pays <b>+${SEASON.firstWin}</b> marks`}. A win pays ${SEASON.win}, a loss ${SEASON.lossBase} plus ${SEASON.lossPerFight} a fight, each Weekly Cache pick opened ${SEASON.weekly}.</div>`
       + `<div class="hint">In season: <b>${DUNGEONS[def.dungeon].name}</b>, <span class="pay">+${SEASON.featured}</span> marks a win.</div>`
       + `<div class="sec-h"><span>Rewards</span><span class="muted">Looks only</span></div>${rewards}`
       + (titles.length || glows.length || trails.length ? `<div class="sec-h"><span>Wear</span><span class="muted">Tap again to take off</span></div>`
@@ -784,29 +794,33 @@ export class Hub {
       + `<div class="hint">Shared by every class. A find counts once it reaches your bags, even if you salvage it later. Rewards pay embers to your shared purse, which every class spends from.</div></div>`;
   }
 
-  /** P1: this week's three quests, the same for everyone, and the title for all three. */
-  private weeklyLine(): string {
+  /**
+   * 1.0 CP6 the Weekly Cache (docs/design/weekly-cache.md): the week's wins toward its 3 openings and, with a pick
+   * waiting, its rewards to choose from. `sheet`: drawn in the sheet, where the Hearthkeeper's first line shows once.
+   */
+  private cacheLine(sheet = false): string {
     const h = this.hero();
-    if (h.runs === 0) return '';
-    const week = weekOf(Date.now());
-    const wk = weekState(h.weekly, week, h.maxTier);
-    // Each quest: a diamond that fills when done, its name and reward, what it asks, and a progress bar.
-    const row = (q: WeeklyQuest) => {
-      const pct = q.done ? 100 : Math.max(0, Math.min(100, (100 * q.progress) / Math.max(1, q.goal)));
-      return `<div class="wq${q.done ? ' done' : ''}"><span class="pip" aria-hidden="true">${q.done ? '✓' : '◆'}</span><div class="wq-main">`
-        + `<div class="wq-top"><b>${WEEKLY_QUESTS[q.id].name}</b><span>${q.done ? 'Done' : `<span class="pay">+${q.embers}</span>`}</span></div>`
-        + `<div class="wq-txt">${weeklyText(q)}</div>`
-        + `<div class="wq-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.goal}" aria-valuenow="${Math.min(q.progress, q.goal)}"><i style="width:${pct.toFixed(1)}%"></i></div>`
-        + `${q.done ? '' : `<div class="wq-n">${q.progress.toLocaleString()} / ${q.goal.toLocaleString()}</div>`}</div></div>`;
-    };
-    const rows = wk.quests.map(row).join('');
-    // The party quest: extra, outside the title. Bots don't count, so it pays for finding real heroes.
-    const party = wk.party ? `<div class="lbl wq-party">Party quest</div>${row(wk.party)}<div class="hint">Bots don't count. It isn't needed for the title.</div>` : '';
-    const title = weeklyTitle(week);
-    const n = wk.quests.filter((q) => q.done).length;
-    return `<div class="box weekly"><div class="lbl">Weekly quests <span class="wq-count">${n}/${wk.quests.length}</span></div>${rows}`
-      + `<div class="wq-title${wk.titled ? ' earned' : ''}"><span class="crest" aria-hidden="true">❖</span><span>${wk.titled ? `Title earned: <b>${title}</b>` : `Finish all three for the title <b>${title}</b>`}</span></div>`
-      + `${party}<div class="hint">New quests every week.</div></div>`;
+    if (!h.cache) return '';
+    const st = cacheState(h.cache, weekOf(Date.now()));
+    const marks = CACHE.opens.map((w) => `<span class="cache-mark${st.wins >= w ? ' on' : ''}">${st.wins >= w ? '✓' : '◆'} ${w} ${w === 1 ? 'win' : 'wins'}</span>`).join('');
+    const next = cacheNextAt(st.wins);
+    const first = sheet && !readFlag(CACHE_READ_KEY) ? `<div class="hint keeper">${CACHE_FIRST_LINE}</div>` : '';
+    const pick = st.pending ? `<div class="lbl">Pick one${st.pending > 1 ? ` (${st.pending} waiting)` : ''}</div><div class="cache-picks">${cacheChoices(h).map((c) => this.cacheChoice(c)).join('')}</div>` : '';
+    return `<div class="box weekly cache">${first}<div class="lbl">Weekly Cache <span class="wq-count">${st.wins}/${CACHE.opens[CACHE.opens.length - 1]} wins</span></div>`
+      + `<div class="cache-marks">${marks}</div>${pick}`
+      + `<div class="hint">Every win fills it, any place, any class. ${next ? `The next pick opens at ${next} wins.` : 'All three picks are open this week.'} It empties each week; a pick you haven't taken waits.</div></div>`;
+  }
+
+  /** One reward button in the Cache. */
+  private cacheChoice(c: CacheReward): string {
+    if (c.kind === 'embers') return `<button class="sbtn cache-pick" data-cache="embers" data-sfx="equip"><b>+${c.embers} embers</b><span>For the Forge</span></button>`;
+    if (c.kind === 'blueprint') {
+      const relic = isRelicBlueprint(c.id);
+      const name = relic ? RELICS[c.id as RelicId].name : TALENTS[c.id as keyof typeof TALENTS].name;
+      return `<button class="sbtn cache-pick" data-cache="blueprint" data-sfx="equip"><b>${name}</b><span>A new ${relic ? 'Relic' : 'Spark'} for your pool</span></button>`;
+    }
+    const it = c.item;
+    return `<button class="sbtn cache-pick" data-cache="item" data-sfx="equip" style="--rc:${RARITY[it.rarity].color}"><b style="color:var(--rc)">${it.name}</b><span>${RARITY[it.rarity].name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}</span></button>`;
   }
 
   /** Today's bounty: the same fights and twist for every player. */

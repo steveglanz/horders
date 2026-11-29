@@ -29,7 +29,7 @@
 | | Omens | Tier 3 and up (1 Omen from t3, 2 from t6, 3 from t10) | Omens | Same (sim/content/omens.ts:51 `omenCount`) | Keep; tiers add rules from t3, CP5 |
 | | Blueprints (the word and the pool view) | Second Blueprint found | Blueprints | None | CP4 |
 | | The Glarewell | Tier 7 | - | Tier 7 | Keep |
-| | The Weekly Cache (on the Notice Board) | First win after the Notice Board lit | the Weekly Cache | Weekly quests, first-win bonus, season marks as separate chips | CP6 |
+| | The Weekly Cache (on the Notice Board) | First win after the Notice Board lit (3 finished delves before it, `CACHE.boardRuns`) | the Weekly Cache | **Built 29 Nov** ([weekly-cache.md](weekly-cache.md)): a hub chip until the Notice Board exists; replaces the weekly quests | CP6 |
 | | **The Journal** (kept by the Hearthkeeper) | First kill of a second boss (the Foundry's) | the Journal | **Built 29 Nov** ([journal.md](journal.md)): `journalOpen` in sim/journal.ts; Collection, Achievements and Seen merged into its pages | CP6 (Hearthkeeper building waits for the Wick hub) |
 | **Hours 5-20** | The Coldmarrow, the Wrackline | Tier 10, tier 13 | - | Same (dungeon.ts:201, 206) | Keep |
 | | The Hammerdeep (bots or friends) | Shown from tier 7 | - | Opens at tier 4 (dungeon.ts:211) | Move the reveal to tier 7, CP6 |
