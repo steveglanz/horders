@@ -59,5 +59,5 @@ End screen: a win that opens a pick adds *"Weekly Cache opened (3 wins this week
 ## Checks
 
 - `tests/cache.test.ts`: openings at 1/3/6 and none after, losses count nothing, dark before the Notice Board, week turn keeps waiting picks, cap 3, the three rewards and their removal when no Blueprint is left, a pick pays once, item ids, season marks, place choice, line length.
-- `node tools/cacheshots.cjs <outDir>` after a build: on 320 x 568, iPhone 15 Pro Max and desktop, no chip before a counted win; "Cache pick 2" with two waiting; three rewards and the Hearthkeeper's line; taking embers pays 88 at tier 6 and leaves 1 waiting; the line is gone after; no sideways scroll, no page errors. 29 Nov: PASS on all three. Shot: docs/design/shots/cache-sheet-320.png.
+- (Replaced by `tools/boardshots.cjs` in the Notice Board PR, docs/design/quick-delve.md: the Cache now sits on the Notice Board.) Was `node tools/cacheshots.cjs <outDir>` after a build: on 320 x 568, iPhone 15 Pro Max and desktop, no chip before a counted win; "Cache pick 2" with two waiting; three rewards and the Hearthkeeper's line; taking embers pays 88 at tier 6 and leaves 1 waiting; the line is gone after; no sideways scroll, no page errors. 29 Nov: PASS on all three. Shot: docs/design/shots/cache-sheet-320.png.
 - No new names: "Weekly Cache" is settled in world.md and rename-map.md.

@@ -23,7 +23,7 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
       await page.evaluate(() => {
         const h = window.__ember.hero(); h.runs = Math.max(h.runs, 5);
         document.querySelector('[data-cls="bulwark"]').click(); document.querySelector('[data-cls="emberwright"]').click();
-        document.querySelector('[data-prep="weekly"]')?.click();
+        document.querySelector('[data-prep="board"]')?.click();
       });
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(out, `${tag}-${text}-hub.png`) });

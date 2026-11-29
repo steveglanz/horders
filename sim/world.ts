@@ -1705,10 +1705,10 @@ export class World {
     if (this.heroes.length > 1) this.threat = this.enemies.map(() => newThreat());
     // Phase 18 Halls H1: the map is rolled after the route (its side room takes a fork roll from the run's rng).
     // Steve, 26 Nov: room to room is the standard game everywhere, the first delve included (on its own small map,
-    // genTutorial). The daily bounty stays in the open arena, the survivors-style run now and then.
-    if (opts.halls && hallsFor(this.dungeonId) && !this.stress && this.bounty === undefined) {
+    // genTutorial). 1.0 CP6: the daily run (Quick Delve, the old open-arena bounty) is a small fixed map too (genQuick).
+    if (opts.halls && hallsFor(this.dungeonId) && !this.stress) {
       this.halls = buildHalls(this.seed, this.route, this.dungeonId, (n) => this.rng.int(n), (q) => this.rng.chance(q), !!opts.hallsTemplate, this.tier, this.firstDelve,
-        this.easeIn ? EASE_IN_FOES[2 - this.easeIn] : KILNTRASH.foes);
+        this.easeIn ? EASE_IN_FOES[2 - this.easeIn] : KILNTRASH.foes, this.bounty !== undefined);
       this.hallsLayouts();
       this.phase = 'cleared';
     }

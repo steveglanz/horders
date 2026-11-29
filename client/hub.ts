@@ -24,8 +24,9 @@ import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omensFor, weekO
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
+import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, type JournalPage } from '../sim/journal';
-import { BOUNTY, bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
+import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
@@ -41,6 +42,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const JOURNAL_READ_KEY = 'horders.ui.journal';
 /** CP6: set once the Weekly Cache sheet has been opened (the Hearthkeeper's first line goes away). */
 const CACHE_READ_KEY = 'horders.ui.cache';
+/** CP6: set once the Notice Board has been opened (its "New" mark and the Hearthkeeper's first line go away). */
+const BOARD_READ_KEY = 'horders.ui.board';
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -89,7 +93,7 @@ export class Hub {
   boss: BossStatus | null = null;
   bossNote = '';
   private claiming = false;
-  /** Set by main: starts today's bounty run. */
+  /** Set by main: starts today's Quick Delve (the daily bounty run in the sim). */
   onBounty: () => void = () => {};
   /** A world boss reward was claimed (an Epic): main.ts plays its chime. */
   onClaimed: () => void = () => {};
@@ -431,7 +435,7 @@ export class Hub {
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.bountyLine()}${this.keyLine()}${this.cacheLine()}${this.seasonLine()}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -444,7 +448,7 @@ export class Hub {
       this.render();
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
-      b.addEventListener('click', () => this.openPrep(b.dataset.prep as 'heat' | 'omens' | 'bounty' | 'cache' | 'key' | 'season', omens)));
+      b.addEventListener('click', () => this.openPrep(b.dataset.prep as PrepKind, omens)));
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.t);
@@ -494,7 +498,7 @@ export class Hub {
         if (!pickCache(h, b.dataset.cache as CacheRewardKind)) return;
         this.save();
         this.render();
-        this.openPrep('cache', []);
+        if (!$('sheet').hidden && $('sheet').dataset.prep === 'board') this.openPrep('board', []);
       }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
     root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
@@ -520,23 +524,19 @@ export class Hub {
     if (omens.length) {
       chips.push(`<button class="prep-chip" data-prep="omens" data-sfx="open">${omenTile(omens[0], 22)}<span>${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}</span></button>`);
     }
-    if (h.maxTier >= BOUNTY.unlockTier) {
+    // 1.0 CP6: the Notice Board (docs/design/quick-delve.md) holds Quick Delve and the Weekly Cache, after 3 delves.
+    if (boardOpen(h)) {
       const day = dayOf(Date.now());
       const paid = h.bountyDay === day;
-      const b = bountyFor(day, h.maxTier);
-      chips.push(`<button class="prep-chip bounty-chip" data-prep="bounty" data-sfx="open"><span class="star" aria-hidden="true">★</span>`
-        + `<span>Bounty${paid ? '' : ` <b>+${bountyEmbers(b.tier)}</b>`}</span></button>`);
+      const st = h.cache ? cacheState(h.cache, weekOf(Date.now())) : undefined;
+      const fresh = !readFlag(BOARD_READ_KEY);
+      const tag = fresh ? '<b>New</b>' : st?.pending ? `<b>pick ${st.pending}</b>` : paid ? '' : `<b>+${bountyEmbers(bountyFor(day, h.maxTier).tier)}</b>`;
+      chips.push(`<button class="prep-chip board-chip ${fresh || st?.pending ? 'on' : ''}" data-prep="board" data-sfx="open" aria-label="Notice Board: Quick Delve${paid ? ', paid today' : ''}${st?.pending ? `, ${st.pending} Weekly Cache ${st.pending === 1 ? 'pick' : 'picks'} waiting` : ''}"><span class="star" aria-hidden="true">★</span>`
+        + `<span>Notice Board${tag ? ` ${tag}` : ''}</span></button>`);
     }
     if (this.keyOpen()) {
       chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">⚿</span>`
         + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
-    }
-    // 1.0 CP6: the Weekly Cache, from its first counted win (weekly-cache.md); a waiting pick lights the chip.
-    if (h.cache) {
-      const st = cacheState(h.cache, weekOf(Date.now()));
-      const last = CACHE.opens[CACHE.opens.length - 1];
-      chips.push(`<button class="prep-chip ${st.pending ? 'on' : ''}" data-prep="cache" data-sfx="open" aria-label="Weekly Cache: ${st.wins} of ${last} wins${st.pending ? `, ${st.pending} to pick` : ''}"><span class="star" aria-hidden="true">◆</span>`
-        + `<span>${st.pending ? `Cache <b>pick ${st.pending}</b>` : `Cache <b>${st.wins}/${last}</b>`}</span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
     // P2: the season track, after the first delve like the weekly quests.
@@ -553,14 +553,20 @@ export class Hub {
   }
 
   /** Opens the sheet for one prep chip. */
-  private openPrep(kind: 'heat' | 'omens' | 'bounty' | 'cache' | 'key' | 'season', omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", bounty: 'Daily bounty', cache: 'Weekly Cache', key: "Delver's Key", season: this.seasonTitle() };
+  private openPrep(kind: PrepKind, omens: OmenId[]): void {
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle() };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
       ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
-      : kind === 'cache' ? this.cacheLine(true) : kind === 'season' ? this.seasonLine() : kind === 'key' ? this.keyLine() : this.bountyLine();
+      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : this.keyLine();
     openSheet(titles[kind], body);
-    if (kind === 'cache') writeFlag(CACHE_READ_KEY);
+    if (kind === 'board') {
+      const fresh = !readFlag(BOARD_READ_KEY);
+      writeFlag(BOARD_READ_KEY);
+      if (this.hero().cache && !fresh) writeFlag(CACHE_READ_KEY);
+      // The chip's "New" mark goes once the board has been read.
+      if (fresh) this.render();
+    }
     $('sheet').dataset.prep = kind;
     this.bindPrep($('sheetBody'));
   }
@@ -582,7 +588,7 @@ export class Hub {
     this.render();
   }
 
-  /** Today's five fastest clears at this hero's bounty tier, and your rank; nothing while loading or offline. */
+  /** Quick Delve: today's five fastest clears at this hero's tier, and your rank; nothing while loading or offline. */
   private bountyBoardHtml(day: number, tier: number): string {
     const k = `${day}:${tier}`;
     const b = this.bountyBoards.get(k);
@@ -594,7 +600,8 @@ export class Hub {
       });
       return '';
     }
-    if (!b || b === 'loading' || !b.top.length) return '';
+    if (!b || b === 'loading') return '';
+    if (!b.top.length) return `<div class="key-board"><div class="lbl">Today's fastest, tier ${tier}</div><div class="hint">No times yet today. Win it to post the first.</div></div>`;
     const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const time = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     const isMe = (r: { rank: number; name: string }) => !!b.me && r.rank === b.me.rank && r.name === b.me.name;
@@ -823,19 +830,32 @@ export class Hub {
     return `<button class="sbtn cache-pick" data-cache="item" data-sfx="equip" style="--rc:${RARITY[it.rarity].color}"><b style="color:var(--rc)">${it.name}</b><span>${RARITY[it.rarity].name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}</span></button>`;
   }
 
-  /** Today's bounty: the same fights and twist for every player. */
-  private bountyLine(): string {
+  /**
+   * 1.0 CP6 the Notice Board (docs/design/quick-delve.md): Quick Delve and the Weekly Cache in one place, after the
+   * third finished delve. `sheet`: drawn in the sheet, where the Hearthkeeper's first lines show once.
+   */
+  private boardLine(sheet = false): string {
     const h = this.hero();
-    if (h.maxTier < BOUNTY.unlockTier) return '';
+    if (!boardOpen(h)) return '';
+    const first = sheet && !readFlag(BOARD_READ_KEY) ? `<div class="hint keeper">${NOTICE_BOARD_FIRST_LINE}</div>` : '';
+    // One Hearthkeeper line at a time: the Cache's waits until the board's own has been read.
+    const cache = h.cache ? this.cacheLine(sheet && !first) : '<div class="box weekly cache"><div class="lbl">Weekly Cache</div><div class="hint">Win a delve to start it. Your 1st, 3rd and 6th win each week open a pick.</div></div>';
+    return `<div class="board">${sheet ? '' : '<div class="sec-h"><span>Notice Board</span></div>'}${first}${this.quickLine()}${cache}</div>`;
+  }
+
+  /** Quick Delve: today's seeded run, the same fights, map and twist for every player (sim/content/bounty.ts). */
+  private quickLine(): string {
+    const h = this.hero();
     const day = dayOf(Date.now());
     const b = bountyFor(day, h.maxTier);
     const paid = h.bountyDay === day;
     const twist = OMENS[b.twist];
-    return `<div class="box bounty"><div class="lbl">Daily bounty</div>`
-      + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 3 fights</div>`
+    return `<div class="box bounty quick"><div class="lbl">Quick Delve</div>`
+      + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 2 fights and the boss</div>`
       + `<div class="tw" title="${twist.tip}">${omenTile(b.twist, 30)}<div>Twist: <b>${twist.name}</b>. ${twist.text}</div></div>`
-      + `<div class="row2">${paid ? '<span class="muted">Paid today. Replay it for practice.</span>' : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
-      + `<button class="sbtn gold" data-bounty>${paid ? 'Replay bounty' : 'Take the bounty'}</button></div>${this.bountyBoardHtml(day, b.tier)}</div>`;
+      + `<div class="row2">${paid ? '<span class="muted">Paid today. Run it again to beat your time.</span>' : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
+      + `<button class="sbtn gold" data-bounty>${paid ? 'Run again' : 'Quick Delve'}</button></div>`
+      + `<div class="hint">Same map and seed for everyone today. A win posts your time.</div>${this.bountyBoardHtml(day, b.tier)}</div>`;
   }
 
   /** Grit after losses in a row on the picked dungeon and tier. */

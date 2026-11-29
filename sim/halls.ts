@@ -322,7 +322,7 @@ export const TRASH_ON: DungeonId[] = ['kiln', 'foundry', 'glarewell', 'coldmarro
 /** Whether `dungeon`'s map has trash packs. */
 export const trashFor = (dungeon: DungeonId): boolean => TRASH_ON.includes(dungeon);
 
-export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonId, pick: (n: number) => number, chance: (p: number) => boolean, template = false, tier = 4, tutorial = false, trashFoes = KILNTRASH.foes): HallsMap {
+export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonId, pick: (n: number) => number, chance: (p: number) => boolean, template = false, tier = 4, tutorial = false, trashFoes = KILNTRASH.foes, quick = false): HallsMap {
   let rooms: HallsRoom[], corridors: HallsCorridor[], spots: Spot[], door: { x: number; y: number }, layoutRooms: { room: number; slot: number }[];
   let mirror = false;
   if (template) {
@@ -342,21 +342,24 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     layoutRooms = T.layoutRooms.map((l) => ({ ...l }));
   } else if (tutorial) {
     ({ rooms, corridors, spots, door, layoutRooms } = genTutorial());
+  } else if (quick) {
+    ({ rooms, corridors, spots, door, layoutRooms } = genQuick());
   } else {
     ({ rooms, corridors, spots, door, layoutRooms } = genHalls(seed, dungeon));
   }
-  const fork = rollFork(route, 1, pick, chance, dungeon);
+  // Quick Delve: two fights and the boss, no side room, so no fork roll (the map takes nothing from the run's rng).
+  const fork = quick ? null : rollFork(route, 1, pick, chance, dungeon);
   const side = fork ? fork[1] : { kind: 'shrine' as GateKind, encounter: 'shrine' as EncounterId };
   const used = new Set<EncounterId>([...route, side.encounter]);
   const { hard, named } = DUNGEONS[dungeon];
   const pool = [...hard, ...named].filter((e, i, a) => !used.has(e) && a.indexOf(e) === i);
-  const dEnc = pool.length ? pool[pick(pool.length)] : route[3];
+  const dEnc = quick ? route[0] : pool.length ? pool[pick(pool.length)] : route[3];
   // H4a (design, 25 Nov): from tier 4, on every map a named gate goes on the main path, as an arena run takes it (its
   // Brutes' elite chests are drafts the party needs for the boss), and the side room keeps the steady fight instead.
   // Tiers 1-3 are the novice tiers (noviceAid) and keep it in the side room (a Kiln t2 Emberwright lost 8 of 80 to it).
   // H5: a raid's map follows the same rule (design, 25 Nov: without it the Crucible's party met Grandmother Slag with
   // 0.8 fewer elite chests than in the arena, engineering/h5a-crucible-grid.md); C, its named fight, guards the door.
-  const onPath = side.kind === 'named' && tier >= 4;
+  const onPath = !quick && side.kind === 'named' && tier >= 4;
   // 1.0 CP2, the Kiln run (KILN_RUN): the fork's easy door is an opener this route doesn't already have. Rolled only on
   // a map with a fork, so every other map takes the run's rng as before.
   const run = spots.some((s) => s.fork);
@@ -1105,6 +1108,42 @@ export function genTutorial(): GenMap {
 }
 
 /**
+ * 1.0 CP6 Quick Delve (docs/design/quick-delve.md): the daily seeded run on the Notice Board, two fights and the boss
+ * (vision.md section 4, "about 4 min, two fights and a boss in a normal Halls map"). Fixed like the opening's map, so
+ * every player gets the same walk: R0 entrance, R1 (A, the day's named fight), R5 (B, the day's hard fight, guarding
+ * the door), then the boss door. Room sizes are the opening's (TUTORIAL_HALLS).
+ */
+/** Quick Delve's walk, entrance to boss door (genQuick measures about 3,040; a full map's is G.walk, 3,600-5,600). */
+export const QUICK_WALK: [number, number] = [2400, 3600];
+export function genQuick(): GenMap {
+  const T = TUTORIAL_HALLS;
+  const mid = () => 0.5;
+  const r0 = genRoom('R0', true, 'round', mid, { r: [T.entrance, T.entrance] });
+  const r1 = genRoom('R1', true, 'round', mid, { r: [T.room, T.room] });
+  const r5 = genRoom('R5', true, 'round', mid, { r: [T.room, T.room] });
+  const chain = [r0, r1, r5];
+  for (let k = 1; k < chain.length; k++) {
+    const a = chain[k - 1], b = chain[k];
+    shiftRoom(b, a.ax, a.ay - a.ext.n - T.corridor - b.ext.s);
+  }
+  const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
+  const alcove: HallsRoom = { id: 'door', main: true, shape: 'round', x: r5.ax, y: doorY, r: G.alcove, edge: [loop(r5.ax, doorY, G.alcove, 24)], nav: [[r5.ax, doorY]] };
+  const rooms = [r0.room, r1.room, r5.room, alcove];
+  const cor = (a: number, b: number, pa: [number, number], pb: [number, number]): HallsCorridor => ({ a, b, ax: pa[0], ay: pa[1], bx: pb[0], by: pb[1] });
+  const corridors = [
+    cor(0, 1, port(r0, 'n'), port(r1, 's')),
+    cor(1, 2, port(r1, 'n'), port(r5, 's')),
+    cor(2, 3, port(r5, 'n'), [r5.ax, doorY]),
+  ];
+  const spots: Spot[] = [
+    { role: 'A', room: 1, x: r1.ax, y: r1.ay },
+    { role: 'B', room: 2, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn, guard: true },
+  ];
+  for (const s of spots) { s.x = Math.round(s.x); s.y = Math.round(s.y); }
+  return { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms: [], tries: 0 };
+}
+
+/**
  * 1.0 CP2, the Kiln run (docs/design/checkpoint-2-grey-box.md, "The run"): 5 rooms with one fork, short corridors, no
  * side rooms and no pull that can be walked round (each pack wakes when a hero steps into its room). South to north:
  * R0 entrance, R1 (A, trash), R3 (B, trash), then two doors out of R3's north wall, both in sight: R6 (C, the hard door: a
@@ -1291,14 +1330,15 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
   const line = hallsWalkLine(m, start.x, start.y, m.door.x, m.door.y);
   let walk = 0;
   for (let k = 1; k < line.length; k++) walk += Math.hypot(line[k].x - line[k - 1].x, line[k].y - line[k - 1].y);
-  if (walk < G.walk[0] || walk > G.walk[1]) out.push(`the walk is ${Math.round(walk)}`);
   const pk = (role: PackRole) => m.packs.find((p) => p.role === role)!;
-  const C = pk('C');
+  // 1.0 CP6: Quick Delve's map (genQuick) has no C; its door guard is B, and its walk is two rooms shorter (QUICK_WALK).
+  const C = m.packs.some((p) => p.role === 'C') ? pk('C') : undefined;
+  if (walk < (C ? G.walk[0] : QUICK_WALK[0]) || walk > (C ? G.walk[1] : QUICK_WALK[1])) out.push(`the walk is ${Math.round(walk)}`);
   let off = Infinity;
-  for (let k = 1; k < line.length; k++) { const q = segClosest(C.x, C.y, line[k - 1].x, line[k - 1].y, line[k].x, line[k].y); off = Math.min(off, Math.hypot(C.x - q.x, C.y - q.y)); }
+  if (C) for (let k = 1; k < line.length; k++) { const q = segClosest(C.x, C.y, line[k - 1].x, line[k - 1].y, line[k].x, line[k].y); off = Math.min(off, Math.hypot(C.x - q.x, C.y - q.y)); }
   // H5: on a raid's map C is the door guard, so it stands on the walk.
   // 1.0 CP2: on the Kiln run's map C is behind one of the fork's doors, and the walk may go through it.
-  if (!C.guard && !m.packs.some((p) => p.fork) && off < G.cOff) out.push(`C stands ${Math.round(off)} off the walk`);
+  if (C && !C.guard && !m.packs.some((p) => p.fork) && off < G.cOff) out.push(`C stands ${Math.round(off)} off the walk`);
   // Design, 25 Nov: one pack per room, so a sealed room only ever holds one fight.
   for (const p of m.packs) {
     const n = m.packs.filter((q) => q.room === p.room).length;
