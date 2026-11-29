@@ -86,7 +86,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
   it('rank 1 is today: a Treasure gives the same loadout as an item with the same rule', () => {
     for (const id of TREASURE_IDS) {
       const t = TREASURES[id];
-      const tre = treasureItem(id, 'i3');
+      const tre = treasureItem(id, 'i6');
       const plain: Item = { ...tre };
       delete plain.treasure;
       delete plain.rank;

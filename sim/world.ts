@@ -8062,8 +8062,9 @@ export class World {
     if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage * this.treasureNum('wrackrider');
     if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond;
     if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage;
-    if ((p.freedT ?? 0) > 0) m *= 1 + SET_TUNING.csFreed;
-    if (e.kind === 'craw' && this.setCount('crawsplitter') >= 2) m *= 1 + SET_TUNING.csCraw;
+    // A rank-3 Uncle Glut's Toothpick raises both Crawsplitter numbers by x1.25 (the hitter's rank, as for Kilnbreaker).
+    if ((p.freedT ?? 0) > 0) m *= 1 + SET_TUNING.csFreed * this.treasureNum('crawsplitter');
+    if (e.kind === 'craw' && this.setCount('crawsplitter') >= 2) m *= 1 + SET_TUNING.csCraw * this.treasureNum('crawsplitter');
     if (e.kind === 'colossus' && this.setCount('platewalker') >= 3 && this.behindColossus(e, p.x, p.y)) m *= 1 + SET_TUNING.pwDamage;
     if ((p.spentT ?? 0) > 0 && this.setCount('handover') >= 3) m *= 1 + SET_TUNING.hoDamage;
     if (this.heroes.length > 1 && this.setCount('ventwalker') >= 2 && this.splitFromAllies()) m *= 1 + SET_TUNING.vwDamage;
@@ -8157,17 +8158,19 @@ export class World {
     const r2 = SET_TUNING.dgRange * SET_TUNING.dgRange;
     const mine = this.setCount('deepguard');
     let near = false;
-    let guarded = false;
+    let guard = 0;
     for (let k = 0; k < this.heroes.length; k++) {
       if (k === this.acting) continue;
       const q = this.heroPlayer(k);
       if (q.hp <= 0 || dist2(p.x, p.y, q.x, q.y) > r2) continue;
       near = true;
-      if ((this.heroes[k].loadout.sets?.deepguard ?? 0) >= 3) guarded = true;
+      // The guard is the ally's: a rank-3 Iron Uncle's Mail on them raises it (treasures.md rule 4).
+      const l = this.heroes[k].loadout;
+      if ((l.sets?.deepguard ?? 0) >= 3) guard = Math.max(guard, treasureValue('deepguard', l.ranks?.deepguard ?? 1));
     }
     let m = 1;
-    if (near && mine >= 2) m *= 1 - SET_TUNING.dgCut;
-    if (guarded) m *= 1 - SET_TUNING.dgAura;
+    if (near && mine >= 2) m *= 1 - SET_TUNING.dgCut * this.treasureNum('deepguard');
+    if (guard > 0) m *= 1 - SET_TUNING.dgAura * guard;
     return m;
   }
 

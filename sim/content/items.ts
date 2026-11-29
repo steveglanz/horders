@@ -250,6 +250,42 @@ export const PLACE_ITEMS: Partial<Record<DungeonId, PlaceNames>> = {
       slagbinder: ['Swivel Gun', 'Quay Cannon', 'Whaling Gun', 'Barge Cannon'],
     },
   },
+  // The Hammerdeep (CP6 item-name pass, docs/design/group-items.md): the Iron Uncle's armoury of stolen Wick iron. Smithy
+  // tools, hoops and rivets, and Wick armour he took and wears a size too big.
+  hammerdeep: {
+    plain: {
+      head: ['Hand-Me-Down Helm', 'Bucket Helm', "Farrier's Cap", 'Spark-Burned Cap'],
+      chest: ['Hoop-Iron Vest', 'Chain-Mended Shirt', 'Too-Big Hauberk', 'Wick Militia Coat'],
+      hands: ['Tong-Scarred Gloves', "Farrier's Gauntlets", 'Anvil-Black Mitts', 'Hammer-Hand Wraps'],
+      ring: ['Chain Link Ring', 'Rivet Ring', 'Hoop-Iron Band', 'Horseshoe-Nail Ring'],
+      trinket: ['Bent Horseshoe', 'Spare Hinge', "Smith's Chalk", 'Iron Door Knob'],
+    },
+    weapon: {
+      emberwright: ['Smithy Tongs', 'Forge Poker', 'Clinker Bar', 'Hearth Shovel'],
+      duskblade: ["Farrier's Knife", 'Hoof Rasp', 'Cold Chisel', 'Bench Knife'],
+      bulwark: ['Anvil Slab', 'Swage Block', 'Cross-Peen Hammer', 'Smithy Shutter'],
+      lumen: ['Forge Lantern', 'Smithy Lamp', "Watchman's Lantern", 'Spark Lamp'],
+      slagbinder: ['Rivet Gun', 'Horseshoe Gun', 'Hoop-Iron Bore', 'Anvil-Bore Cannon'],
+    },
+  },
+  // The Strongroom (the Hoard raid, same pass): Uncle Glut's vault, where he keeps the Court's embers and eats them.
+  // Counting-house things: locks, seals, tallies and strongboxes, most of them bitten.
+  hoard: {
+    plain: {
+      head: ['Counting-House Cap', "Lockkeeper's Hood", 'Crumb-Dusted Cap', 'Strongbox Helm'],
+      chest: ["Bursar's Coat", 'Strongbox Plate', 'Counting-House Waistcoat', 'Gnawed Coat'],
+      hands: ["Teller's Mitts", 'Bitten Gauntlets', 'Vault-Door Gauntlets', 'Counting Gloves'],
+      ring: ['Wax-Seal Ring', 'Keyhole Ring', 'Coin Ring', 'Tally Ring'],
+      trinket: ['Bitten Coin', 'Tally Stick', 'Lead Seal', 'Combination Dial'],
+    },
+    weapon: {
+      emberwright: ['Coin Scoop', 'Vault Brazier', 'Pay-Chest Shovel', 'Counting Rake'],
+      duskblade: ['Quill Knife', 'Seal Knife', 'Keyhole Saw', 'Ledger Knife'],
+      bulwark: ['Bank Shutter', 'Strongbox Lid', 'Cash-Box Lid', 'Safe Door'],
+      lumen: ['Counting-House Lamp', 'Vault Lantern', "Clerk's Lamp", 'Night-Teller Lamp'],
+      slagbinder: ['Coin Cannon', 'Strongbox Gun', 'Coffer Gun', 'Vault Bore'],
+    },
+  },
 };
 
 /** One line under a named piece's name in its tooltip (world.md: a maker and one line). Keyed by item name. */
@@ -291,6 +327,9 @@ export const ITEM_LINES: Record<string, string> = {
   'The Fender Coat': 'Hung with fenders, so nothing ever hits it square.',
   'The Rusted Shackle': 'Salt made it brittle, and it passes that on.',
   'The Ferry Lamp': 'It was lit for the ones who fell in.',
+  // The group places' Treasures (CP6, group-items.md).
+  "The Iron Uncle's Mail": 'He wears it a size too big, so it covers two.',
+  "Uncle Glut's Toothpick": 'He picks his teeth with it. It knows the way out.',
 };
 
 /**
@@ -349,7 +388,8 @@ export type TreasureId =
   | 'corkRing' | 'floodgateKey' | 'dowagersShawl' | 'diversHelm' | 'drainHook' | 'boilerDoor'
   | 'heirsPrism' | 'lensGrindersCoat' | 'mirrorGloves' | 'smokedGlassVisor' | 'burningGlass' | 'spyglassGun'
   | 'iceSawMitts' | 'tinderbox' | 'queensQuilt' | 'lampHookRing' | 'sledBoard' | 'pitchGun'
-  | 'bargeesGloves' | 'tallymansCap' | 'fenderCoat' | 'rustedShackle' | 'ferryLamp';
+  | 'bargeesGloves' | 'tallymansCap' | 'fenderCoat' | 'rustedShackle' | 'ferryLamp'
+  | 'ironUnclesMail' | 'glutsToothpick';
 
 /** The one rule a Treasure carries: one of today's Mythic effects, class weapon effects or verb sets. */
 export type TreasureRule = { mythic: MythicId } | { weaponFx: WeaponFxId } | { set: SetId };
@@ -375,9 +415,9 @@ export interface TreasureDef {
 export const TREASURE_MAX_RANK = 3;
 
 /**
- * The launch Treasures built so far: every launch solo place's (treasures.md table; the Wrackline has 5, the rest 6).
- * The group places keep today's drops until their step. The Kiln's reuse its stand-ins (kiln-items.md); the others were
- * written and searched in their pass (foundry-glarewell-items.md, coldmarrow-wrackline-items.md, 29 Nov).
+ * The 31 launch Treasures (treasures.md table): every launch solo place's (the Wrackline has 5, the rest 6) and the two
+ * group places' set Treasures. The Kiln's reuse its stand-ins (kiln-items.md); the others were written and searched in
+ * their pass (foundry-glarewell-items.md, coldmarrow-wrackline-items.md, group-items.md, 29 Nov).
  */
 export const TREASURES: Record<TreasureId, TreasureDef> = {
   tastersRing: {
@@ -500,7 +540,24 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
     id: 'ferryLamp', place: 'wrackline', slot: 'weapon', cls: 'lumen', rule: { weaponFx: 'tenderLight' }, name: 'The Ferry Lamp',
     ranks: [2, 2.5, 3], rankText: ['Sunmote heal x2 below half', 'Sunmote heal x2.5 below half', 'Sunmote heal x3 below half'],
   },
+  // The group places: each has its set Treasure, and half their Epic-or-better drops come from the whole Hoard
+  // (GROUP_HOARD below, group-items.md).
+  ironUnclesMail: {
+    id: 'ironUnclesMail', place: 'hammerdeep', slot: 'chest', rule: { set: 'deepguard' }, name: "The Iron Uncle's Mail",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  glutsToothpick: {
+    id: 'glutsToothpick', place: 'hoard', slot: 'trinket', rule: { set: 'crawsplitter' }, name: "Uncle Glut's Toothpick",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
 };
+
+/**
+ * The group places (group-items.md, 29 Nov): the Iron Uncle collects and Uncle Glut keeps the Court's things, so half of
+ * an Epic-or-better drop there (by the item's id, no random call) is the place's own Treasure and half is any launch solo
+ * place's Treasure the class can find. One set Treasure alone would reach rank 3 within a few clears (treasures.md).
+ */
+export const GROUP_HOARD: DungeonId[] = ['hammerdeep', 'hoard'];
 
 export const TREASURE_IDS = Object.keys(TREASURES) as TreasureId[];
 
@@ -522,6 +579,11 @@ export function hasTreasures(place?: DungeonId): boolean {
 /** The Treasures a `cls` hero can find in `place`, in table order (with no class, only the shared ones). */
 export function treasurePool(place: DungeonId, cls?: ClassId): TreasureDef[] {
   return TREASURE_IDS.map((t) => TREASURES[t]).filter((t) => t.place === place && (!t.cls || t.cls === cls));
+}
+
+/** The solo places' Treasures a `cls` hero can also find in a group place (GROUP_HOARD), in table order. */
+export function hoardPool(cls?: ClassId): TreasureDef[] {
+  return TREASURE_IDS.map((t) => TREASURES[t]).filter((t) => !GROUP_HOARD.includes(t.place) && (!t.cls || t.cls === cls));
 }
 
 /** A rule's main number at `rank` (clamped to 1-3). Rank 1 is today's literal. */
