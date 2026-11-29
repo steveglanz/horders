@@ -16,6 +16,21 @@ type Ctx = CanvasRenderingContext2D;
 type Draw = (ctx: Ctx, s: number) => void;
 type FrameDraw = (ctx: Ctx, s: number, f: number) => void;
 
+/** Draws `draw`, then washes what it drew in the Wrackline's sea slate (#2F4A55), keeping its shading. */
+function wrackGlaze(draw: FrameDraw): FrameDraw {
+  return (ctx, s, f) => {
+    ctx.save();
+    draw(ctx, s, f);
+    ctx.restore();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(47,74,85,0.55)';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+  };
+}
+
 /** Frame counts for animated sheets, read by the scene. */
 export const FRAMES: Record<string, number> = {};
 
@@ -3529,6 +3544,10 @@ export function buildTextures(scene: Phaser.Scene): void {
   sheet(scene, 'shoalLurker', 36, 4, drawShoalLurker);
   sheet(scene, 'bargeHauler', 56, 4, drawBargeHauler);
   sheet(scene, 'conchblower', 48, 4, drawConchblower);
+  // CP5 (docs/design/wrackline-foes.md): the Wrackline's spitter and brute wear the Spout's and the Urn Warden's
+  // bodies glazed sea slate (proposal-art.md's Wrackline colour) until visuals re-glazes them.
+  sheet(scene, 'bilgePot', 50, 4, wrackGlaze((ctx, sz, f) => { ctx.scale(1.25, 1.25); drawSpitter(ctx, sz, f); }));
+  sheet(scene, 'bollard', 56, 4, wrackGlaze(drawWarden));
   sheet(scene, 'hessa', 120, 4, drawHessa);
   sheet(scene, 'oskel', 120, 4, drawOskel);
   // Raid 2, the Hoard.

@@ -3624,8 +3624,8 @@ export class World {
       if (s === 'vents' && this.layoutAt(k, id) === 'vents') return true;
       if (s === 'lava' && this.layoutAt(k, id) === 'channel') return true;
       if (s === 'pillars' && (this.layoutAt(k, id) === 'pillars' || this.dungeonId === 'glarewell')) return true;
-      if (s === 'spitter' && def.spawns.some((x) => x.kind === 'emberSpitter')) return true;
-      if (s === 'lane' && def.spawns.some((x) => x.kind === 'emberSpitter' || x.kind === 'ashbuck')) return true;
+      if (s === 'spitter' && def.spawns.some((x) => SPITTERS.has(x.kind))) return true;
+      if (s === 'lane' && def.spawns.some((x) => SPITTERS.has(x.kind) || x.kind === 'ashbuck')) return true;
     }
     return false;
   }
@@ -3635,7 +3635,7 @@ export class World {
     for (const t of this.telegraphs) {
       if (!t.alive || t.kind !== 'hit' || t.owner < 0) continue;
       const k = this.enemies[t.owner]?.kind;
-      if ((k === 'emberSpitter' || k === 'ashbuck') && this.insideFor(t, this.player)) return true;
+      if (k && (SPITTERS.has(k) || k === 'ashbuck') && this.insideFor(t, this.player)) return true;
     }
     return false;
   }
@@ -4784,7 +4784,7 @@ export class World {
         this.events.push({ type: 'staggered', x: e.x, y: e.y, time: FIRST_DELVE.stagger.time });
       }
       // Reaching Light: Hushing a Spitter gives some of Hush back.
-      if (e.kind === 'emberSpitter' && this.rank('reachingLight') > 0) p.cds[3] = Math.max(0, p.cds[3] - SITE_CARDS.hushRefund * this.rank('reachingLight'));
+      if (SPITTERS.has(e.kind) && this.rank('reachingLight') > 0) p.cds[3] = Math.max(0, p.cds[3] - SITE_CARDS.hushRefund * this.rank('reachingLight'));
       // Kilnbreaker: an interrupt sharpens you (2 pieces) and exposes the foe (3).
       const kb = this.setCount('kilnbreaker');
       if (kb >= 2) p.kbT = SET_TUNING.kbTime;
@@ -5877,7 +5877,7 @@ export class World {
       const far = SITE_CARDS.reachBase + SITE_CARDS.reachPerRank * reach;
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
-        if (!e.alive || e.kind !== 'emberSpitter') continue;
+        if (!e.alive || !SPITTERS.has(e.kind)) continue;
         const d = Math.hypot(e.x - p.x, e.y - p.y);
         if (d > r + e.def.radius && d <= far + e.def.radius) this.damageEnemy(i, dmg, true);
       }
@@ -6676,7 +6676,7 @@ export class World {
         if (l) { mx = l.x; my = l.y; }
       }
       // V1: an Ember Spitter keeps its distance: it backs off when you close in and circles at range.
-      if (e.kind === 'emberSpitter') {
+      if (SPITTERS.has(e.kind)) {
         if (d < VARIETY.spitterNear) { mx = -mx; my = -my; }
         else if (d < VARIETY.spitterFar) { const s = i % 2 ? 0.5 : -0.5; const tx = -my * s; my = mx * s; mx = tx; }
       }
@@ -7319,8 +7319,8 @@ export class World {
       return;
     }
     e.abilityT -= dt;
-    if (e.kind === 'emberSpitter') {
-      // Ember Lob: a slow fire circle where you stand now. Keep moving, or close in on it.
+    if (SPITTERS.has(e.kind)) {
+      // Ember Lob (the Wrackline's Bilge Pot lobs the same way): a slow fire circle where you stand now. Keep moving, or close in on it.
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < VARIETY.lobRange ** 2) {
         e.abilityT = VARIETY.lobEvery + this.rng.next() * 0.6;
         this.startCast(i, 'emberLob', 'Lob', VARIETY.lobCast, false);
@@ -7375,10 +7375,10 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'husk') {
+    if (e.kind === 'husk' || e.kind === 'bollard') {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 220 * 220) {
         e.abilityT = this.firstDelve ? FIRST_DELVE.slamEvery : 4.5;
-        this.startCast(i, 'slam', 'Warden Slam', 1.2, false);
+        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : 'Warden Slam', 1.2, false);
         this.addTelegraph('circle', e.x, e.y, 115, 0, 0, 1.2, 24, 'hit', i);
       }
       return;
@@ -11581,7 +11581,9 @@ export const FOE_AI = {
   lungeEvery: 7, lungeFirst: 1, lungeSpread: 4, lungeCap: 2,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
-export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler']);
+/** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
+export const SPITTERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot']);
+export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler']);
 /** The fast pack chasers with no charge of their own: these lunge. */
 /** The opening's R1 hound (FIRST_DELVE.hound): a Cinderhound, bigger and slower. */
 const OPENING_HOUND: EnemyDef = {
