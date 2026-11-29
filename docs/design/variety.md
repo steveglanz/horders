@@ -1712,3 +1712,23 @@ Re-measured with this week's Omens (`OMENS=client`) and QA's average mistakes (R
 | **Raids, Epic and 1 extra Rare (shipped)** | **12.1-15.5** | **0.22-0.33** | **6.8-8.5** | **0.12-0.16** | same |
 
 A raid boss fight runs 140-340 s against 40-90 s in a group dungeon, and both paid the same two boss items, so a raid paid about half as much a minute. The raids were never the farm (fill with bots is blocked there, #254). Now `RAID_LOOT = { epic: 1, extra: 1 }` (sim/world.ts): a raid win gives every hero an Epic as their boss item (a set piece where the slot fits, as before) and one more Rare-or-better item. Raids now pay 70-90% of a group dungeon a minute and are where Epics come from (about 2-3 times the Epic rate of any group dungeon). Raids also pay world boss credit and their own sets, so they don't need full parity. Wins don't change: loot comes after the kill. With this week's Omens the Pressworks is no longer ahead of the other group dungeons at t11 (9.7 against 8.8-9.3).
+
+## The Kiln run's maps and packs (design, 29 Nov 2026)
+Steve asked (29 Nov) whether dungeons and packs are randomly generated. Measured on main 2818d9f with `tools/mapvariety.ts` (200 seeds, tier 2, no fighting):
+
+| Place | Room-shape maps | Room shapes | Distinct routes | First pack |
+|---|---|---|---|---|
+| Kiln (before) | **1** (every room Round) | round 100% | 108 | 5 |
+| Foundry | 172 | round 39%, hall 24%, twin 15%, cross 13%, ring 9% | 85 | 5 |
+| Glarewell | 174 | round 34%, cross 22%, hall 19%, twin 14%, ring 11% | 135 | 7 |
+| Coldmarrow | 172 | as the Foundry | 131 | 7 |
+| Wrackline | 4 | round 81%, twin 19% (quays need open water) | 129 | 7 |
+
+The run's rooms are always the same structure per place (sim/halls.ts genOnce; the Kiln's genKilnRun: R0, A, B, the fork, the door guard, the door), sizes, drift and the hard door's side are rolled from the seed. Packs are hand-built encounters (sim/content/dungeon.ts ENCOUNTERS) with fixed foe counts; a route draws 2 openers, a named and a hard fight from short lists (rollRoute). Layouts (open, pillars, lava channel, vents) roll per fight room (sim/world.ts LAYOUTS). So the Kiln, where every new player spends tiers 1-3, was the least varied map in the game.
+
+Built (pillar 3):
+- **Kiln room shapes** (KILN_RUN.entrance, .fork): the entrance and each fork room roll Round or a long Hall. R3 and R5 stay Round (two doorways in one curved wall), and A's room stays Round: a Ring walks round its island and put the walk over the checker's 5,600 on 57 of 60 rolls (the Kiln walk already sits near the ceiling). Result: 8 room-shape maps (x2 for the hard door's side), hall 26% of rooms.
+- **Kiln pack sizes** (KILN_PACK_SIZE, kilnPackSize): on a full-size run A and B are one small (x1.5) and one big (x2.5) pack, either way round, or two usual (x2), so the two trash fights every run takes hold about the same foes; the easy door's pack rolls x1.5, x2 or x2.5. The special foe (the Wall Crack) stays one. The ease-in keeps its own sizes. First pack: 5 -> 14 distinct, pack line-ups 153 -> 185 of 200.
+- Grid main vs new, average skill, Kiln t2/t3, fresh hero, 20 seeds: Bulwark, Duskblade, Lumen and Slagbinder 20/20 at both tiers before and after, Emberwright t2 20 -> 18 (both losses at the Kiln Mother), t3 20 -> 19 (one loss in fight 2, on a seed whose packs are the usual size); recheck seeds 21-60: t2 36 -> 40, t3 39 -> 37 of 40, so 60 seeds in all t2 56 -> 58, t3 59 -> 56, inside the ±5 noise of 40 seeds; trash average 7-22 s -> 7-22 s (max 44 -> 50 s for one Emberwright big pack). CHECK=1 PLACES=kiln gate passes.
+
+Open: the other places' pack sizes (after each CP5 roster pass), Kiln Rings (needs a walk-ceiling call or shorter fork corridors), and more Kiln openers (CP5 Kiln roster is done; new packs need names).

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { DOOR_ROOM, genHalls, genFaults, genRoll, mainRooms, roomAt } from '../sim/halls';
+import { DOOR_ROOM, KILN_PACK_SIZE, KILNTRASH_ONE, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
+import { ENCOUNTERS } from '../sim/content/dungeon';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { RELICS, RELIC, RELIC_IDS } from '../sim/content/relics';
 import { applyRun, heroXpToNext, newHero } from '../sim/hero';
@@ -31,6 +32,37 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
     let ok = 0;
     for (let seed = 1; seed <= 100; seed++) if (!genFaults(genRoll(seed, 0, 'kiln')).length) ok++;
     expect(ok).toBeGreaterThan(10);
+  });
+
+  it('variety (design, 29 Nov 2026): the entrance and each fork room roll Round or Hall, so the Kiln has more than one map', () => {
+    const maps = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = genHalls(seed, 'kiln');
+      expect(g.rooms[1].shape ?? 'round', 'A stays round').toBe('round');
+      expect(g.rooms[2].shape ?? 'round', 'R3 stays round').toBe('round');
+      expect(g.rooms[5].shape ?? 'round', 'R5 stays round').toBe('round');
+      maps.add(g.rooms.map((r) => r.shape ?? 'round').join(','));
+    }
+    expect(maps.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it('variety (design, 29 Nov 2026): A and B are one small and one big pack, or two usual ones; F any size; the special foe stays one', () => {
+    const sizes = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const a = kilnPackSize(seed, 'A'), b = kilnPackSize(seed, 'B');
+      expect(a + b).toBe(4);
+      expect(KILN_PACK_SIZE.sizes).toContain(kilnPackSize(seed, 'F'));
+      sizes.add(`${a}/${b}`);
+      const w = kiln(seed);
+      const A = pack(w, 'A');
+      const want = ENCOUNTERS[A.enc].spawns.reduce((n, sp) => n + (KILNTRASH_ONE.includes(sp.kind) ? sp.n : Math.round(sp.n * a)), 0);
+      expect(A.foes.length, `seed ${seed}`).toBe(want);
+    }
+    expect(sizes.size).toBe(3);
+    // The ease-in (2nd and 3rd delve) keeps its own small packs.
+    const w = kiln(5, { tier: 1, runsDone: 1 });
+    expect(w.easeIn).toBeGreaterThan(0);
+    for (const p of w.halls!.packs.filter((q) => q.trash)) expect(p.foes.length).toBeLessThanOrEqual(ENCOUNTERS[p.enc].spawns.reduce((n, sp) => n + sp.n, 0));
   });
 
   it('the packs: A and B trash from the route, C the named foe, F a trash opener not on the route, E the door guard; no side rooms', () => {
