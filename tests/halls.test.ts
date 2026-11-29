@@ -32,11 +32,11 @@ const run = (w: World, done: () => boolean, max: number, input = () => botInput(
 };
 
 describe('Phase 18 Halls H1: the Kiln map', () => {
-  it('is off unless asked for: an arena run is unchanged, and bounties never get a map', () => {
+  it('is off unless asked for: an arena run is unchanged, and Quick Delve gets its own small map', () => {
     const w = new World({ seed: 2, tier: 2 });
     expect(w.halls).toBeNull();
     expect(w.phase).toBe('intro');
-    expect(new World({ seed: 2, tier: 2, halls: true, bounty: 3 }).halls).toBeNull();
+    expect(new World({ seed: 2, tier: 2, halls: true, bounty: 3 }).halls?.packs).toHaveLength(2);
     // Every dungeon and raid has its map since the Flue went on (25 Nov).
     for (const d of Object.keys(DUNGEONS)) expect(HALLS_ON, d).toContain(d);
     expect(new World({ seed: 2, tier: 11, halls: true, dungeon: 'flue' }).halls).not.toBeNull();

@@ -1,8 +1,10 @@
 /**
- * Daily bounty (R7): a short delve that is the same for every player on a
- * given day: the same dungeon, fights, spawns and one twist (an Omen). Pure:
- * the client passes the day, the sim never reads the clock. Only the tier is
- * the hero's own, so it stays a fair challenge for everyone.
+ * Quick Delve (1.0 CP6, docs/design/quick-delve.md; the daily bounty, R7, until then): a short delve that is the
+ * same for every player on a given day: the same dungeon, map (sim/halls.ts genQuick), fights, spawns and one twist
+ * (an Omen). Pure: the client passes the day, the sim never reads the clock. Only the tier is the hero's own, so it
+ * stays a fair challenge for everyone. Code and save fields keep the old "bounty" name (World.bounty,
+ * HeroProfile.bountyDay, the bounty_bests board in supabase/migrations/0006), so old saves and the live board carry on.
+ * It shows on the Notice Board (sim/noticeboard.ts), which lights after the third finished delve.
  */
 import { Rng } from '../rng';
 import { DUNGEONS, BOUNTY_DUNGEON_IDS, DungeonId, EncounterId } from './dungeon';
@@ -10,12 +12,10 @@ import { OMEN_IDS, OmenId } from './omens';
 import { MAX_TIER } from './scaling';
 
 export const BOUNTY = {
-  /** The hub shows the bounty once the hero has won a delve (tier 2 unlocked). */
-  unlockTier: 2,
-  /** Embers paid for the first bounty win of the day: base plus per tier. */
+  /** Embers paid for the first Quick Delve win of the day: base plus per tier. */
   emberBase: 30,
   emberPerTier: 6,
-  /** Levels (and drafts) the hero starts with, for the two openers a bounty skips. */
+  /** Levels (and drafts) the hero starts with, for the openers a Quick Delve skips. */
   headStart: 2,
 };
 

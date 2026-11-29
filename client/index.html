@@ -1202,6 +1202,13 @@
   .cache-pick b { font-size: 14px; }
   .cache-pick span { font: 500 12px var(--sans); color: var(--muted); }
   .cache .keeper { font-style: italic; color: var(--ink); margin: 0 0 8px; }
+  /* 1.0 CP6 the Notice Board: Quick Delve and the Weekly Cache in one place (docs/design/quick-delve.md). */
+  .board { margin-top: 12px; }
+  .board > .keeper { font-style: italic; color: var(--ink); margin: 0 0 8px; }
+  .board .box + .box { margin-top: 10px; }
+  .sheet .board { margin-top: 0; }
+  .board .quick .hint { margin-top: 8px; }
+  .prep-chip.board-chip .star { color: var(--gold); }
   .wq { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; }
   .wq .pip { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; transform: rotate(0deg); background: rgba(0,0,0,0.35); border: 1px solid rgba(79,227,193,0.35); color: rgba(79,227,193,0.6); font-size: 12px; }
   .wq.done .pip { background: var(--xp); border-color: var(--xp); color: #0b1a16; font-weight: 800; }

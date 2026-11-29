@@ -11,7 +11,7 @@ let wins = 0, time = 0, hpShare = 0;
 const twists: Record<string, [number, number]> = {};
 for (let d = 0; d < days; d++) {
   const b = bountyFor(20400 + d, maxTier);
-  const w = new World({ seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day, cls: (process.env.CLS as 'emberwright') ?? 'emberwright' });
+  const w = new World({ seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day, halls: process.env.ARENA ? undefined : true, cls: (process.env.CLS as 'emberwright') ?? 'emberwright' });
   while (w.state !== 'ended' && w.time < 800) {
     if (w.state === 'draft') w.choose(botChoose(w));
     else w.step(botInput(w, skill));

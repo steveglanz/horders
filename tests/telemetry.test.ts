@@ -113,7 +113,7 @@ describe('RunWatch', () => {
     expect(out).toEqual([{ run: 'r2', kind: 'named', enc: 'a', secs: 6, won: false }]);
   });
 
-  it('arena fights (the daily bounty) come from encounter events', () => {
+  it('arena fights (a run with no map) come from encounter events', () => {
     const out: Record<string, unknown>[] = [];
     const r = new RunWatch('r3', (_e, d) => out.push(d));
     const w: WatchedWorld = { time: 1, hallsOn: false, events: [{ type: 'encounterStart', index: 0, id: 'e1' }] };

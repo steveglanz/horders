@@ -5,6 +5,8 @@ import { botChoose, botInput } from '../sim/bot';
 import { BOUNTY, bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { applyRun, newHero, runEmbers } from '../sim/hero';
 import { DUNGEONS } from '../sim/content/dungeon';
+import { genQuick, hallsCheck } from '../sim/halls';
+import { NOTICE_BOARD_RUNS, boardOpen } from '../sim/noticeboard';
 
 function play(w: World, max = 600) {
   while (w.state !== 'ended' && w.time < max) {
@@ -13,12 +15,12 @@ function play(w: World, max = 600) {
   }
 }
 
-function bountyWorld(day: number, maxTier: number) {
+function bountyWorld(day: number, maxTier: number, halls = true) {
   const b = bountyFor(day, maxTier);
-  return { b, w: new World({ seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day }) };
+  return { b, w: new World({ seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day, halls }) };
 }
 
-describe('daily bounty', () => {
+describe('Quick Delve (the daily bounty)', () => {
   it('is the same for everyone on a day and changes day to day', () => {
     const day = dayOf(Date.UTC(2026, 10, 20));
     const a = bountyFor(day, 9), b = bountyFor(day, 9);
@@ -78,7 +80,34 @@ describe('daily bounty', () => {
     expect(h.grit).toEqual({ key: 'kiln:4', stacks: 2 });
     const r3 = applyRun(h, 4, { ...base, bounty: 20413 }, false);
     expect(r3.bountyEmbers).toBe(bountyEmbers(3));
-    expect(BOUNTY.unlockTier).toBe(2);
+    expect(BOUNTY.emberBase).toBe(30);
+  });
+
+  it('is played on its own small map: the named fight, then the hard fight guarding the boss door', () => {
+    const g = genQuick();
+    expect(hallsCheck({ rooms: g.rooms, corridors: g.corridors, door: g.door, packs: g.spots, layoutRooms: g.layoutRooms })).toEqual([]);
+    for (const d of [20400, 20401, 20402, 20403, 20404, 20405]) {
+      for (const maxTier of [2, 5, 9]) {
+        const { b, w } = bountyWorld(d, maxTier);
+        const m = w.halls!;
+        expect(m, `${d} t${maxTier}`).toBeTruthy();
+        expect(m.packs.map((p) => [p.role, p.enc, !!p.guard])).toEqual([['A', b.route[0], false], ['B', b.route[1], true]]);
+        // The same map and packs for everyone that day, whatever their own run seed would have been.
+        expect(JSON.stringify(bountyWorld(d, maxTier).w.halls)).toBe(JSON.stringify(m));
+      }
+    }
+  });
+
+  it('lights on the Notice Board after the third finished delve, won or lost', () => {
+    const h = newHero();
+    const run = (victory: boolean) => ({ victory, tier: 1, time: 200, kills: 10, level: 2, damageDealt: 5000, talents: {}, dungeon: 'kiln' as const });
+    expect(NOTICE_BOARD_RUNS).toBe(3);
+    expect(boardOpen(h)).toBe(false);
+    applyRun(h, 1, run(true), false);
+    applyRun(h, 2, run(false), false);
+    expect(boardOpen(h)).toBe(false);
+    applyRun(h, 3, run(false), false);
+    expect(boardOpen(h)).toBe(true);
   });
 
   it('the autopilot can win a bounty at a reachable tier', () => {
