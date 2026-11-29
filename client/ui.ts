@@ -20,7 +20,7 @@ import { display } from './settings';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
-import { HeroProfile, RunRewards, bestKey, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades } from '../sim/hero';
+import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
 import { HOME_LINES, isHome } from './opening';
@@ -1071,7 +1071,10 @@ export class Hud {
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
       const carried = rewards.carriedEmbers ?? 0;
       if (carried) notes.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
-      if (!rewards.items.length) notes.push('No loot this time');
+      // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
+      const bp = blueprintLine(rewards, hero);
+      if (bp) notes.push(`<b>${bp}</b>`);
+      if (!rewards.items.length && !bp) notes.push('No loot this time');
       if (rewards.bountyEmbers) notes.push(`<b>Daily bounty paid: +${rewards.bountyEmbers} embers</b>`);
       for (const q of rewards.weeklyDone ?? []) notes.push(`<b>Weekly quest done: ${WEEKLY_QUESTS[q.id].name} +${q.embers} embers</b>`);
       if (rewards.title) notes.push(`<b>Title earned: ${rewards.title}</b>`);
@@ -1180,7 +1183,9 @@ export class Hud {
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
+    const bp = rewards ? blueprintLine(rewards) : '';
     $('endMastery').innerHTML = `<div class="m-home">${HOME_LINES.embers(n)}</div>`
+      + (bp ? `<div class="m-home">${bp}</div>` : '')
       + `<div class="m-tiles">${tiles.join('')}</div>`
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
@@ -1263,3 +1268,4 @@ export class Hud {
     zone.addEventListener('lostpointercapture', end);
   }
 }
+
