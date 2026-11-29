@@ -12,7 +12,7 @@ import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
-import { altsOn, applyRun, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, applyRun, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { DUNGEONS, raidCountsTriple } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { standInGear } from '../sim/content/botfill';
@@ -60,6 +60,8 @@ const save = () => {
 };
 hud.onGearChange = save;
 hud.tipSeen = (id) => !!hero.tipsSeen?.includes(id);
+// 1.0 CP4 step 2: a held Blueprint's draft card is marked until it has been picked once (applyRun records picks).
+hud.bpMark = (id) => blueprintMark(hero, id);
 hud.markTip = (id) => { if (hero.tipsSeen?.includes(id)) return; (hero.tipsSeen ??= []).push(id); save(); };
 const hub = new Hub(() => hero, save);
 hub.tier = startTier(hero);

@@ -716,6 +716,8 @@
   .card { border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--branch) 10%, transparent), rgba(0,0,0,0.3) 60%); border-top-width: 3px; }
   .card .branch { font-weight: 700; letter-spacing: 0.14em; display: flex; justify-content: space-between; gap: 6px; padding-right: 52px; } /* clear of the glyph tile */
   .card .cap { color: var(--gold); }
+  /* 1.0 CP4 step 2: a held Blueprint's card, until it has been picked once. */
+  .card .bpm { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--ember) 60%, transparent); color: var(--ember); font: 700 10px/1.4 var(--sans); letter-spacing: 0.1em; text-transform: uppercase; vertical-align: 3px; }
   .card .name { font-weight: 600; font-size: 20px; }
   .card .text { color: var(--muted); }
   .card .text, .card .rank { line-height: 1.4; }
@@ -1152,6 +1154,15 @@
   .seen-e.met[style] { border-color: color-mix(in srgb, var(--gc) 55%, transparent); }
   .seen-e svg { flex: none; color: var(--gc, var(--gold)); stroke-width: 2.6; }
   .prep-chip .seen-eye { display: inline-flex; }
+  /* 1.0 CP4 step 2: the Forge's Blueprints list. Phone-first: three chips a row, the played class on top, empty classes one line. */
+  .bp { display: flex; flex-direction: column; gap: 8px; }
+  .bp-k { display: flex; justify-content: space-between; font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .bp-c.none .bp-k { margin-bottom: 0; opacity: 0.7; }
+  .bp-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .bp-e { display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 6px; border-radius: 8px; border: 1px dashed var(--card-line); color: var(--muted); font: 500 12px/1.15 var(--sans); text-align: center; overflow-wrap: anywhere; }
+  .bp-e i { font-style: normal; font-weight: 700; }
+  .bp-e.held { border-style: solid; border-color: color-mix(in srgb, var(--ember) 55%, transparent); color: var(--ink); cursor: help; }
+  .bp-e.held.change { border-color: color-mix(in srgb, var(--gold) 70%, transparent); color: var(--gold); }
   .sheet .bounty { margin-top: 10px; }
   /* P1 weekly quests: a teal card (progress over the week), a diamond per quest that fills when done, a bar each, and the title as a crest. */
   .prep-chip[data-prep="weekly"] .star { color: var(--xp); }

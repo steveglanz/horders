@@ -114,6 +114,8 @@ export interface HeroProfile {
    * added to its class's draft pool), and the bosses (by dungeon) whose first-kill Blueprint has been paid. */
   blueprints?: TalentId[];
   bpBosses?: string[];
+  /** 1.0 CP4 step 2: held Blueprints already picked in a draft at least once (the draft marks the rest "Blueprint"). */
+  bpPicked?: TalentId[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
 }
@@ -373,6 +375,26 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
   return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new Spark for your pool` : `A new Spark for your pool: ${name}`;
 }
 
+/** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */
+export const BLUEPRINT_VIEW_AT = 2;
+
+/** The Forge's pool view: per class, its BLUEPRINTS in order, each with whether this account holds it. */
+export function blueprintBook(hero: Pick<HeroProfile, 'blueprints'>): { cls: ClassId; cards: { id: TalentId; held: boolean; change: boolean }[] }[] {
+  const held = new Set(hero.blueprints ?? []);
+  return (Object.keys(BLUEPRINTS) as ClassId[]).map((cls) => ({
+    cls, cards: BLUEPRINTS[cls].map((b) => ({ id: b.id, held: held.has(b.id), change: !!b.change })),
+  }));
+}
+
+/**
+ * The draft's mark on a held Blueprint's card until it has been picked once: "Blueprint", or "New" while the account
+ * holds just one (the word arrives with the second, unlock-curve.md). '' for any other card.
+ */
+export function blueprintMark(hero: Pick<HeroProfile, 'blueprints' | 'bpPicked'>, id: string): string {
+  if (!hero.blueprints?.includes(id as TalentId) || hero.bpPicked?.includes(id as TalentId)) return '';
+  return hero.blueprints.length >= BLUEPRINT_VIEW_AT ? 'Blueprint' : 'New';
+}
+
 /** `hardDoor`: a run that cleared the Kiln fork's hard door (RunSummary.forkHard), win or loss (blueprints.md step 3). */
 export const BLUEPRINT_DROP = { boss: 0.2, elite: 0.1, hardDoor: 0.5 };
 
@@ -589,6 +611,9 @@ export function applyRun(
   const collection = applyCollection(hero, known);
   const season = s.week !== undefined ? applySeason(hero, s, weekly?.weeklyDone?.length ?? 0) : undefined;
   const achievements = applyAchievements(hero, s, deedsBefore);
+  // 1.0 CP4 step 2: a held Blueprint picked in this run's draft loses its "Blueprint" mark (before this run's find).
+  const picked = (hero.blueprints ?? []).filter((id) => (s.talents?.[id] ?? 0) > 0 && !hero.bpPicked?.includes(id));
+  if (picked.length) hero.bpPicked = [...(hero.bpPicked ?? []), ...picked];
   const bp = rollBlueprint(seed, s, hero, eliteKilled);
   if (bp) {
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
