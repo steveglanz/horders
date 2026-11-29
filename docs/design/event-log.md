@@ -86,6 +86,8 @@ and "What is stored, and why" gets a row: "Play stats: the events listed on this
   doors left out), C/D/E and named gates are `named`; an arena fight (daily bounty) is `named` when a named elite spawned
   in it; the boss runs from bossSpawn. A loss adds one `won: false` row for the fight it was lost in.
 - **run_end** `cause` is Player.lastHurtBy (the end card's "Felled by"), only on a loss. `embers` is RunRewards.embersGained.
+  `blueprint` (added 29 Nov, Blueprints step 5) is RunRewards.blueprint, the Spark or Relic Blueprint id the run found, only
+  when it found one (a field in `data`, so no migration). It shows how fast real players get Blueprints against the bots.
 - **quit_mid_run**: Leave delve (with run_end won false), the page closing mid-delve (pagehide), or the page hidden a
   minute or more mid-delve and then shown again. `fight` is the fights finished so far.
 - **session_end** fires each time the page is hidden; `secs` counts from the session's start, so take the last row per

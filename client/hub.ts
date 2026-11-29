@@ -1,8 +1,9 @@
 /** Title-screen hero hub: level, gear, passive points, tier select and bags. */
+import { RELICS, RelicId } from '../sim/content/relics';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
-  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked,
+  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -1141,6 +1142,10 @@ export class Hub {
     const book = this.blueprintsHtml(h);
     if (book) {
       $('bagList').insertAdjacentHTML('beforeend', book);
+      $('bagList').querySelectorAll<HTMLElement>('[data-bpr]').forEach((el) => {
+        const def = RELICS[el.dataset.bpr as RelicId];
+        setTip(el, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">A Blueprint: this Relic can turn up in every class's Relic pick.</span>`);
+      });
       $('bagList').querySelectorAll<HTMLElement>('[data-bp]').forEach((el) => {
         const def = TALENTS[el.dataset.bp as keyof typeof TALENTS];
         setTip(el, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">A Blueprint: this Spark can turn up in ${CLASSES[def.cls ?? h.cls ?? 'emberwright'].name} drafts.</span>`);
@@ -1168,18 +1173,27 @@ export class Hub {
     if (held < BLUEPRINT_VIEW_AT) return '';
     const mine = h.cls ?? 'emberwright';
     const book = blueprintBook(h).sort((a, b) => (b.cls === mine ? 1 : 0) - (a.cls === mine ? 1 : 0));
-    const total = book.reduce((n, c) => n + c.cards.length, 0);
-    const rows = book.map(({ cls, cards }) => {
+    // Step 4: one more row for the Relic Blueprints, which every class shares, after the played class.
+    const relics = relicBook(h);
+    const total = book.reduce((n, c) => n + c.cards.length, 0) + relics.length;
+    const relicFound = relics.filter((r) => r.held).length;
+    const relicHead = `<div class="bp-k"><span>Relics</span><span>${relicFound} of ${relics.length}</span></div>`;
+    const relicRow = !relicFound ? `<div class="bp-c none">${relicHead}</div>`
+      : `<div class="bp-c">${relicHead}<div class="bp-row">${relics.map((r) => r.held
+        ? `<span class="bp-e held" data-bpr="${r.id}" tabindex="0">${RELICS[r.id].name}</span>`
+        : '<span class="bp-e" aria-label="Not found yet"><i aria-hidden="true">?</i></span>').join('')}</div></div>`;
+    const classRows = book.map(({ cls, cards }) => {
       const found = cards.filter((c) => c.held).length;
       const head = `<div class="bp-k"><span>${CLASSES[cls].name}</span><span>${found} of ${cards.length}</span></div>`;
       if (!found) return `<div class="bp-c none">${head}</div>`;
       return `<div class="bp-c">${head}<div class="bp-row">${cards.map((c) => c.held
         ? `<span class="bp-e held${c.change ? ' change' : ''}" data-bp="${c.id}" tabindex="0">${TALENTS[c.id].name}</span>`
         : '<span class="bp-e" aria-label="Not found yet"><i aria-hidden="true">?</i></span>').join('')}</div></div>`;
-    }).join('');
+    });
+    const rows = [classRows[0], relicRow, ...classRows.slice(1)].join('');
     return `<div class="sec-h"><span>Blueprints</span><span class="muted">${held} of ${total} found</span></div>`
       + `<div class="bp">${rows}</div>`
-      + '<div class="hint">Plans stolen from bosses and named foes. Each adds a Spark to that class\'s drafts for good. The first kill of every boss pays one.</div>';
+      + '<div class="hint">Plans stolen from bosses and named foes. Each adds a Spark to that class\'s drafts, or a Relic to every Relic pick, for good. The first kill of every boss pays one.</div>';
   }
 
   /** One bag icon tile (phones). Without a tap target it is a look-only tile, for the Salvage all list. */

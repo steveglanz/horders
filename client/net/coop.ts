@@ -190,7 +190,7 @@ export class CoopSession {
     this.order = this.party.members.map((m) => m.id).filter((id) => this.heroes.has(id));
     const party: HeroOptions[] = this.order.map((id) => {
       const h = this.heroes.get(id)!;
-      return { cls: h.cls, stance: h.stance, alt: h.alt, alts: Array.isArray(h.alts) ? (h.alts.filter((x) => typeof x === 'string').slice(0, 3) as HeroOptions['alts']) : undefined, blueprints: Array.isArray(h.blueprints) ? (h.blueprints.filter((x) => typeof x === 'string').slice(0, 12) as HeroOptions['blueprints']) : undefined, unlockLevel: h.level, gear: h.gear, passives: h.passives, name: h.name };
+      return { cls: h.cls, stance: h.stance, alt: h.alt, alts: Array.isArray(h.alts) ? (h.alts.filter((x) => typeof x === 'string').slice(0, 3) as HeroOptions['alts']) : undefined, blueprints: Array.isArray(h.blueprints) ? (h.blueprints.filter((x) => typeof x === 'string').slice(0, 40) as HeroOptions['blueprints']) : undefined, unlockLevel: h.level, gear: h.gear, passives: h.passives, name: h.name };
     });
     // V7: Fill with bots tops the party up after the real guests; the host runs them (GameScene).
     const bots = opts.fillBots ? (opts.party ?? []).slice(-opts.fillBots) : [];

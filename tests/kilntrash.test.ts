@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
-import { KILNTRASH, KILNTRASH_ONE, TRASH_ON, packFoes } from '../sim/halls';
+import { KILNTRASH, KILNTRASH_ONE, TRASH_ON, kilnPackSize, packFoes } from '../sim/halls';
 import { DUNGEONS, ENCOUNTERS } from '../sim/content/dungeon';
 
 // KILNTRASH (design 25 Nov, /mnt/project-files/horders/design/halls/kiln-trash-plan.md): the Kiln map's opener packs are
@@ -25,7 +25,7 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
     expect(g.halls!.packs.some((p) => p.trash)).toBe(false);
   });
 
-  it('only opener packs off a named gate are trash, with twice the foes except the single special one', () => {
+  it('only opener packs off a named gate are trash, with about twice the foes (the run\'s pack size) except the single special one', () => {
     let trash = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const on = kiln(seed, true), off = kiln(seed, false);
@@ -38,7 +38,8 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
         trash++;
         for (const sp of ENCOUNTERS[p.enc].spawns) {
           const n = p.foes.filter((f) => f.kind === sp.kind).length;
-          expect(n, `${p.enc} ${sp.kind}`).toBe(KILNTRASH_ONE.includes(sp.kind) ? sp.n : sp.n * KILNTRASH.foes);
+          // Design, 29 Nov 2026: on the Kiln run each trash pack has its own size (kilnPackSize), x2 on average.
+          expect(n, `${p.enc} ${sp.kind}`).toBe(KILNTRASH_ONE.includes(sp.kind) ? sp.n : Math.round(sp.n * kilnPackSize(seed, p.role)));
         }
       });
     }

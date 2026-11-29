@@ -21,7 +21,7 @@ export { TREE };
 import { Item, LootSource, RARITIES, Rarity } from './content/items';
 import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
-import { RELIC, RELICS, RELIC_IDS, RELIC_OFFER, RelicId } from './content/relics';
+import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
@@ -345,6 +345,12 @@ function blueprintsFor(cls: ClassId, ids: readonly string[] | undefined): Talent
   return out.length ? out : undefined;
 }
 
+/** 1.0 CP4 step 4: the Relic Blueprints a hero brings (RELIC_BLUEPRINTS ids; every class keeps them). */
+function relicBpsFor(ids: readonly string[] | undefined): RelicId[] | undefined {
+  const out = ids?.filter(isRelicBlueprint);
+  return out?.length ? out : undefined;
+}
+
 /** A hero's ability options for a run: `alts` by id (cleaned), else `alt` as the class's level-8 option. */
 function altsFor(cls: ClassId, o: { alt?: boolean; alts?: AltId[] }): AltId[] | undefined {
   const ids = o.alts ? cleanAlts(cls, o.alts) : o.alt ? [ALT_OPTIONS[cls][0].id] : [];
@@ -628,6 +634,8 @@ export interface Player {
   alts?: AltId[];
   /** 1.0 CP4: the Blueprints this hero's account holds (BLUEPRINTS ids); each adds a Spark to the draft pool. */
   blueprints?: TalentId[];
+  /** 1.0 CP4 step 4: the Relic Blueprints this hero's account holds; each adds a Relic to the Relic pick's pool. */
+  relicBps?: RelicId[];
   /** Character level that sets which action-bar slots this hero has unlocked (SLOT_UNLOCK in content/classes.ts). Unset means all 4. */
   unlockLevel?: number;
   /** Muster, Glow Pool, Cinder Sump and Quicken timers and positions. */
@@ -929,8 +937,8 @@ export interface HeroOptions {
   alt?: boolean;
   /** Ability options for this run (ALT_OPTIONS ids, one per slot). */
   alts?: AltId[];
-  /** 1.0 CP4: Blueprints held (BLUEPRINTS ids), which add Sparks to this hero's draft pool. */
-  blueprints?: TalentId[];
+  /** 1.0 CP4: Blueprints held (BLUEPRINTS and RELIC_BLUEPRINTS ids), which add Sparks to this hero's draft pool and Relics to its Relic pick. */
+  blueprints?: BlueprintId[];
   /** This hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots. */
   unlockLevel?: number;
   gear?: Item[];
@@ -1001,8 +1009,8 @@ export interface WorldOptions {
   alt?: boolean;
   /** Ability options for this run (ALT_OPTIONS ids, one per slot). */
   alts?: AltId[];
-  /** 1.0 CP4: Blueprints held (BLUEPRINTS ids), which add Sparks to this hero's draft pool. */
-  blueprints?: TalentId[];
+  /** 1.0 CP4: Blueprints held (BLUEPRINTS and RELIC_BLUEPRINTS ids), which add Sparks to this hero's draft pool and Relics to its Relic pick. */
+  blueprints?: BlueprintId[];
   /** The main hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots (tools and tests). */
   unlockLevel?: number;
   /** Week number for the Omen rotation (the client passes it; the sim never reads the clock). */
@@ -1647,6 +1655,7 @@ export class World {
     };
     this.player.alts = altsFor(this.cls, opts);
     this.player.blueprints = blueprintsFor(this.cls, opts.blueprints);
+    this.player.relicBps = relicBpsFor(opts.blueprints);
     if (opts.unlockLevel !== undefined && opts.unlockLevel < UNLOCK_LEVEL_KEPT) this.player.unlockLevel = opts.unlockLevel;
     if (this.cls === 'slagbinder') {
       this.player.stance = this.gunner ? 'bellows' : opts.stance ?? 'bellows';
@@ -1743,6 +1752,7 @@ export class World {
     player.stance = cls === 'slagbinder' ? (this.gunner ? 'bellows' : h.stance ?? 'bellows') : undefined;
     player.alts = altsFor(cls, h);
     player.blueprints = blueprintsFor(cls, h.blueprints);
+    player.relicBps = relicBpsFor(h.blueprints);
     player.unlockLevel = h.unlockLevel !== undefined && h.unlockLevel < UNLOCK_LEVEL_KEPT ? h.unlockLevel : undefined;
     if (player.stance === 'anvil') { player.maxHp += SLAG_KIT.anvilHp; player.hp = player.maxHp; }
     if (cls === 'slagbinder' && this.gunner) { player.maxHp -= SLAG_KIT.gunnerHp; player.hp = player.maxHp; }
@@ -2239,11 +2249,12 @@ export class World {
   }
 
   /**
-   * RELIC_OFFER Relics the acting hero hasn't got, from those that fit this dungeon (Spare Wick only in a solo
-   * dungeon; Loose Lid only where the boss has a Boil-over clock), drawn on the run's rng.
+   * RELIC_OFFER Relics from the acting hero's pool (the starting four plus its Relic Blueprints, CP4 step 4), of those
+   * that fit this dungeon (Spare Wick only in a solo dungeon; Loose Lid only where the boss has a Boil-over clock),
+   * drawn on the run's rng.
    */
   relicCards(): DraftOption[] {
-    const pool = RELIC_IDS.filter((id) => (!RELICS[id].soloOnly || this.dungeonDef.style === 'solo') && (!RELICS[id].needsBoil || this.boilAfter(this.dungeonDef.boss as EnemyKind) !== undefined));
+    const pool = relicPool(this.player.relicBps).filter((id) => (!RELICS[id].soloOnly || this.dungeonDef.style === 'solo') && (!RELICS[id].needsBoil || this.boilAfter(this.dungeonDef.boss as EnemyKind) !== undefined));
     const out: DraftOption[] = [];
     while (out.length < RELIC_OFFER && pool.length) out.push({ id: 'relic' as TalentId, nextRank: 1, relic: pool.splice(this.rng.int(pool.length), 1)[0] });
     return out;

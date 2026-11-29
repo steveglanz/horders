@@ -13,6 +13,8 @@
  * that fight is fought, never just a number. Names searched 29 Nov 2026 exact-phrase on warcraft.wiki.gg and wowpedia
  * (no match; "Hot Spot" was dropped: a WoW quest object), against the Slay the Spire relic list and wowsurvivors.com.
  */
+import type { TalentId } from './emberwright';
+
 export type RelicId =
   | 'spareWick' | 'looseLid' | 'fireBrick' | 'slipGlaze'
   | 'warmingPan' | 'deepPocket' | 'wetRag' | 'sandGlass' | 'thinWall' | 'wetClay' | 'kilnWash' | 'crackleJar';
@@ -44,6 +46,27 @@ export const RELICS: Record<RelicId, RelicDef> = {
 };
 
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
+
+/**
+ * CP4 Blueprints step 4 (docs/design/blueprints.md): every hero starts with these four in the pick pool. The other
+ * eight come only from Blueprints, in RELIC_BLUEPRINTS order, held by the account (HeroProfile.blueprints), so every
+ * class offers them once found. The order puts the plainest first: one blow turned aside, then bigger crits, then the
+ * rules that change how you fight, and last the two that only bend a boss clock or the trip home.
+ */
+export const STARTER_RELICS: RelicId[] = ['spareWick', 'looseLid', 'fireBrick', 'slipGlaze'];
+export const RELIC_BLUEPRINTS: RelicId[] = ['kilnWash', 'crackleJar', 'warmingPan', 'wetRag', 'thinWall', 'wetClay', 'deepPocket', 'sandGlass'];
+
+/** A Blueprint held by the account: a Spark (its class's draft) or a Relic (every class's Relic pick). */
+export type BlueprintId = TalentId | RelicId;
+
+export function isRelicBlueprint(id: string): id is RelicId {
+  return (RELIC_BLUEPRINTS as string[]).includes(id);
+}
+
+/** The Relics a hero can be offered: the starting four plus the Relic Blueprints held (RELIC_IDS order). */
+export function relicPool(held: readonly string[] = []): RelicId[] {
+  return RELIC_IDS.filter((id) => STARTER_RELICS.includes(id) || held.includes(id));
+}
 
 /** Tuning (design, 27 Nov; measured in teams/design.md "Relics"). */
 export const RELIC = {
