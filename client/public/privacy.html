@@ -23,10 +23,10 @@
 <body>
 <main>
 <h1>Horders privacy policy</h1>
-<p class="muted">Last updated 27 November 2026. This covers the game Horders on the website (horders.netlify.app) and in the iPhone and Android apps.</p>
+<p class="muted">Last updated 29 November 2026. This covers the game Horders on the website (horders.netlify.app) and in the iPhone and Android apps.</p>
 
 <h2>The short version</h2>
-<p>Horders has no sign-up. It never asks for your name, email address, age, phone number, location, contacts or photos. To keep your hero safe in the cloud, the game makes an anonymous account with a random id. There are no ads, no analytics or tracking, no purchases, and nothing is sold or shared for advertising.</p>
+<p>Horders has no sign-up. It never asks for your name, email address, age, phone number, location, contacts or photos. To keep your hero safe in the cloud, the game makes an anonymous account with a random id. There are no ads and no purchases. The game sends anonymous play statistics to help us improve it, and you can turn them off in Settings. We do not sell your data, share it for advertising, or track you across other apps or websites.</p>
 
 <h2>What is stored, and why</h2>
 <table>
@@ -37,25 +37,37 @@
   <tr><td>Your best times on the Delver's Keys and daily bounty boards, shown with your class and level (for example "Emberwright 12")</td><td>Public leaderboards that other players can see</td><td>Game server</td></tr>
   <tr><td>Damage you dealt to the shared world boss</td><td>The shared world boss and its rewards</td><td>Game server</td></tr>
   <tr><td>Link codes and which places share one hero</td><td>"Play on another device" in Settings. A code stops working after 15 minutes</td><td>Game server</td></tr>
+  <tr><td>Anonymous play statistics (see below)</td><td>To see how the game is played and fix the parts that are too hard, too long or confusing</td><td>On your device until sent, then the game server</td></tr>
 </table>
 <p>The leaderboards show a class and level, never your name. Nothing else you type is stored except a link code you enter.</p>
+
+<h2>Play statistics</h2>
+<p>While you play, the game records short, anonymous events about the game itself and sends them to our game server in small batches. Each event carries your anonymous account's random id, a random id for that play session, the game version, whether you play on the website, iPhone or Android, and the time it arrived. The events are:</p>
+<ul>
+  <li><b>Game opened and closed:</b> whether it was the first time on that device, portrait or landscape, 3D or 2D look, how long the session lasted and how many delves it had.</li>
+  <li><b>First steps:</b> when you pass each step of the opening, and how long after you first opened the game.</li>
+  <li><b>Delves:</b> which place, tier, class, party size and Omens a delve had; for each fight, its kind, how long it took and whether you won; how the delve ended (won or lost, length, fights cleared, level, the foe that dealt the last blow, embers earned); and whether you left a delve early.</li>
+  <li><b>Choices:</b> the in-run picks you were offered and the one you took, and which ability options you chose.</li>
+</ul>
+<p>Play statistics never include your name, email, contacts, location, IP address, an advertising or device id, or anything you type. We use them only to understand and improve the game: they are not used for advertising, not sold, not shared with anyone except the providers that run the game (below), and not combined with data from other sources. Players can't see them. We collect them because we have a legitimate interest in making the game better, and you can object at any time by turning them off.</p>
+<p><b>Turning them off:</b> open <b>Settings</b> and set <b>Play stats</b> to <b>Off</b>. Events still waiting on your device are deleted and nothing more is sent from that place.</p>
 
 <h2>Playing together</h2>
 <p>When you play co-op, the game connects your device straight to the other players' devices (WebRTC). To set that up, a short handshake passes through our game server, and a public Google STUN server (stun.l.google.com) helps the devices find each other. Like any direct connection, this lets the devices in your party, and that STUN server, see each other's IP address. Game moves go device to device and are not stored.</p>
 
 <h2>Who handles the data</h2>
 <ul>
-  <li><b>Supabase</b> runs the game server: the anonymous accounts, cloud saves, leaderboards, world boss and the co-op handshake.</li>
+  <li><b>Supabase</b> runs the game server: the anonymous accounts, cloud saves, leaderboards, world boss, play statistics and the co-op handshake.</li>
   <li><b>Netlify</b> hosts the website.</li>
   <li><b>Google</b> runs the STUN server used only when you start co-op.</li>
 </ul>
 <p>Like any website or online service, these providers may keep technical logs of requests, such as IP addresses and times, to run and protect their services. We don't use them to identify you.</p>
 
 <h2>How long it is kept</h2>
-<p>Your hero and leaderboard times stay until you delete them. Link codes are removed once used or after they expire. Data on your device stays until you delete it in the game, clear the browser's site data, or remove the app.</p>
+<p>Your hero and leaderboard times stay until you delete them. Play statistics are kept for 13 months and then deleted. Link codes are removed once used or after they expire. Data on your device stays until you delete it in the game, clear the browser's site data, or remove the app.</p>
 
 <h2>Deleting your data</h2>
-<p>In the game, open <b>Settings</b> and tap <b>Delete my account</b>, then tap again to confirm. This deletes your anonymous account and everything tied to it on the game server (cloud save, leaderboard times, world boss record and link codes) and the hero on that device. It cannot be undone. More on the <a href="delete-account.html">delete your account</a> page.</p>
+<p>In the game, open <b>Settings</b> and tap <b>Delete my account</b>, then tap again to confirm. This deletes your anonymous account and everything tied to it on the game server (cloud save, leaderboard times, world boss record, link codes and play statistics) and the hero on that device. It cannot be undone. More on the <a href="delete-account.html">delete your account</a> page.</p>
 <p>If you only want a fresh hero, Settings &gt; Start over resets your progress but keeps the account.</p>
 
 <h2>Children</h2>

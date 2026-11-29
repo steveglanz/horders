@@ -1,5 +1,11 @@
 # Event log spec (vision v2, Checkpoint 1)
 
+**Status (29 Nov 2026): built.** Client: client/telemetry.ts (queue, RunWatch, Telemetry), wired in client/main.ts,
+client/GameScene.ts (watch, pick) and client/hub.ts (ability options); Settings row "Play stats" (client/settings.ts).
+Server: supabase/migrations/0010_play_events.sql, applied only after Steve's yes. Privacy page wording approved by
+Steve 29 Nov 07:22Z ("Do whatever a normal or standard privacy wording would be") and is in client/public/privacy.html
+("Play statistics"). See "As built" at the end for where the build differs from this spec.
+
 Pillar 5 (one world, one voice, honestly made) and the "how we know it works" rule: bots measure fairness, humans measure fun. This is the spec only. It goes live on the public web build in Checkpoint 2 (engineering queue item 4), and the privacy page changes in that same PR, never before.
 
 Sources: docs/design/vision/vision.md (Checkpoint 1 engineering row; section "How we know it works"), proposal-product.md ("Event log"), redteam.md (web build retention test: "at least 30% of web players start a second run").
@@ -70,3 +76,24 @@ and "What is stored, and why" gets a row: "Play stats: the events listed on this
 - Checkpoint 2: the grey-box web test counts `run_start` per `user_id` (target: 30% start a second run) and `fight_end` medians against the budgets.
 - Checkpoint 7: a weekly one-page report (top causes of death, dead Sparks, fight medians by class and place, D1 and D7).
 - Bots stay the merge gate (tools/matrix.ts); the event log never blocks a merge.
+
+## As built (29 Nov 2026)
+- **Sent today:** app_open, tutorial_step, run_start, fight_end, run_end, draft_pick, ability_option, quit_mid_run,
+  session_end. The table also accepts system_seen, offer_viewed and purchase, but nothing sends them yet; the privacy
+  page lists only what is sent, so adding a sender means editing that page in the same PR.
+- **tutorial_step** steps: `wake` (the title shows), `opening_start` (the opening delve starts), `opening_home` (it is won).
+- **fight_end** follows tools/matrix.ts: a Halls pack's seconds run from awake to cleared (shrines and skipped fork
+  doors left out), C/D/E and named gates are `named`; an arena fight (daily bounty) is `named` when a named elite spawned
+  in it; the boss runs from bossSpawn. A loss adds one `won: false` row for the fight it was lost in.
+- **run_end** `cause` is Player.lastHurtBy (the end card's "Felled by"), only on a loss. `embers` is RunRewards.embersGained.
+- **quit_mid_run**: Leave delve (with run_end won false), the page closing mid-delve (pagehide), or the page hidden a
+  minute or more mid-delve and then shown again. `fight` is the fights finished so far.
+- **session_end** fires each time the page is hidden; `secs` counts from the session's start, so take the last row per
+  session. Back after 30 minutes or more is a new session (new id and an app_open with `first: false`).
+- **Not logged:** ?stress runs, co-op guests' runs (the host logs the party run), and a delve picked up again after the
+  page closed (pause/resume): its run id was lost with the page, so it ends with no run_end.
+- **Off switch** is "Play stats" On/Off in Settings (the display rows, pause menu and hub). Delete my account also
+  clears the local queue.
+- `build` is BUILD_ID (the per-build id from vite's __HORDERS_BUILD__), not the git sha.
+- Retention: prune_play_events() deletes rows older than 13 months; the migration schedules it daily with pg_cron and
+  says so in a notice if pg_cron can't be turned on (then run it weekly by hand).

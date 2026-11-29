@@ -28,6 +28,7 @@ import { cloud, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
 import { checkOf, replayRun, RunLog, sameCheck } from '../sim/runlog';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, storeRun } from './resume';
+import { telemetry } from './telemetry';
 import { audio } from './audio';
 import { installSoundControls } from './audio/controls';
 import { hubThemeFor } from './audio/music';
@@ -63,6 +64,19 @@ hud.markTip = (id) => { if (hero.tipsSeen?.includes(id)) return; (hero.tipsSeen 
 const hub = new Hub(() => hero, save);
 hub.tier = startTier(hero);
 hub.render();
+
+// The play event log (client/telemetry.ts, docs/design/event-log.md): anonymous play stats, off in Settings.
+const viewNow = (): 'portrait' | 'landscape' => (window.innerWidth > window.innerHeight ? 'landscape' : 'portrait');
+const rendererNow = (): '3d' | '2d' => (hd2dWanted() ? '3d' : '2d');
+if (!stress) {
+  telemetry.appOpen(viewNow(), rendererNow());
+  telemetry.startTimer();
+}
+/** The live delve's sim seconds, while a logged run is going (the quit event's `secs`). */
+function liveRunSecs(): number | undefined {
+  const w = (game.scene.getScene('game') as GameScene | null)?.world;
+  return telemetry.runId && w && w.state !== 'ended' ? w.time : undefined;
+}
 
 // Pull the cloud save (if any) and keep whichever copy has made more progress. It runs at start,
 // whenever the game comes back to the front on the hub (another place may have played since), and
@@ -201,8 +215,8 @@ let runInfo: Omit<SavedRun, 'at' | 'ops' | 'check'> | null = null;
 let runLog: RunLog | null = null;
 const heroSig = () => ({ cls: hero.cls ?? 'emberwright', runs: savedRuns(hero), nextItemId: hero.nextItemId });
 
-/** Banks a finished (or abandoned) run into the saved hero, once. */
-function finishRun(w: World) {
+/** Banks a finished (or abandoned, `quit`) run into the saved hero, once. */
+function finishRun(w: World, quit = false) {
   // An ended or abandoned delve can't be picked up again (pause/resume, client/resume.ts).
   runInfo = null;
   runLog = null;
@@ -220,6 +234,10 @@ function finishRun(w: World) {
   }
   const topBefore = hero.maxTier;
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
+  telemetry.endRun(w, {
+    won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
+    embers: rewards.embersGained ?? 0, opening: !!summary.firstDelve, quit: quit && !summary.victory,
+  });
   // A win that opens the next tier moves the delve up to it, when you were on your top tier (a playtester's new player
   // replayed tier 1 five times: the tier was only picked at page load). A lower tier you chose to replay stays picked.
   // The opening is the exception: the delve after it is delve 2, the normal Kiln tier 1 run (opening.md beat 4:10).
@@ -354,6 +372,14 @@ function startRun(bounty = false, key = false): void {
   clearRun();
   const logged = !hosting && !stress && !opts.firstDelve;
   runLog = logged ? new RunLog() : null;
+  if (!stress) {
+    const bots = runOpts.fillBots ?? 0;
+    telemetry.startRun({
+      dungeon: runOpts.dungeon ?? 'kiln', tier: runOpts.tier ?? 1, cls: runOpts.cls ?? 'emberwright',
+      heroes: Math.max(1, (runOpts.partySize ?? 1) - bots), bots, mode: bounty ? 'daily' : key ? 'keys' : 'delve',
+      omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve,
+    });
+  }
   runInfo = logged ? { build: BUILD_ID, opts: JSON.parse(JSON.stringify(runOpts)) as WorldOptions, runSeed, bounty, key, hero: heroSig() } : null;
   game.scene.start('game', {
     opts: runOpts,
@@ -461,6 +487,7 @@ el('startBtn').addEventListener('click', delve);
 // then two Hearthkeeper lines, then straight into the Kiln. No hub on the way in. ?stress runs skip it.
 let wake: Wake | null = null;
 function openWake(): void {
+  telemetry.tutorial('wake');
   wake = showWake(el('wake'), () => {
     // The opening is the Kiln, tier 1, as the Emberwright (opening.md rule 3; the sim gives a save's first delve the
     // teaching route). A save that has never delved can still have picked another class on the hub: back to the Emberwright.
@@ -572,9 +599,12 @@ el('deleteAcctBtn').addEventListener('click', async () => {
     return;
   }
   hero = resetHero();
+  // Play stats still waiting on this device go too (the server's rows went with the account).
+  telemetry.queue.clear();
   try {
     localStorage.removeItem('horders.coach.v1');
     localStorage.removeItem('horders.tips.v1');
+    localStorage.removeItem('horders.firstOpen.v1');
   } catch {
     // Nothing stored to clear.
   }
@@ -621,7 +651,8 @@ el('quitBtn').addEventListener('click', () => {
   const scene = game.scene.getScene('game') as GameScene | null;
   // The opening (opening.md rule 6): quitting it mid-way doesn't count as a run, so it plays again from the title.
   const opening = !!scene?.world?.firstDelve && scene.world.state !== 'ended';
-  if (scene?.world && !opening) finishRun(scene.world);
+  if (scene?.world && !opening) finishRun(scene.world, true);
+  else if (scene?.world) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
   game.scene.stop('game');
   el('pause').hidden = true;
   hud.hideRun();
@@ -641,7 +672,11 @@ document.addEventListener('visibilitychange', () => {
   const scene = game.scene.getScene('game') as GameScene | null;
   if (document.hidden && scene && game.scene.isActive('game')) scene.togglePause(true);
   if (document.hidden) saveDelve();
+  if (stress) return;
+  if (document.hidden) telemetry.hidden(liveRunSecs());
+  else telemetry.shown(viewNow(), rendererNow());
 });
+window.addEventListener('pagehide', () => { if (!stress) telemetry.closing(liveRunSecs()); });
 
 mountDisplayOptions(el('pauseOpts'));
 mountDisplayOptions(el('hubOpts'));

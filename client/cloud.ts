@@ -260,6 +260,21 @@ export const cloud = {
     return true;
   },
 
+  /**
+   * Play event log (supabase/migrations/0010, client/telemetry.ts): one batch of up to 50 events. `offline` when the
+   * server couldn't be reached (the events wait); a refusal (before 0010, or a bad batch) counts as a try.
+   * `keepalive` lets the send finish while the page closes.
+   */
+  async logEvents(events: object[], keepalive = false): Promise<{ ok: boolean; offline: boolean }> {
+    try {
+      if (!(await ensureSession())) return { ok: false, offline: online === false };
+      const res = await request('/rest/v1/rpc/log_events', { method: 'POST', body: JSON.stringify({ p_events: events }), keepalive });
+      return { ok: res.ok, offline: false };
+    } catch {
+      return { ok: false, offline: true };
+    }
+  },
+
   /** The top keys for a dungeon, and your own row once you have one. */
   topKeys(dungeon: string, limit = 10): Promise<KeyBoard | null> {
     return rpc<KeyBoard>('top_keys', { p_dungeon: dungeon, p_limit: limit }, !!session);

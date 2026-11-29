@@ -40,6 +40,7 @@ import { audio } from './audio';
 import { type CueContext, behindColossusNow, colossusCue, inLavaNow, inRimeNow, myIsland, pickCue, roomBedFor, setFlagsOf } from './audio/cues';
 import { themeFor } from './audio/music';
 import { drawKm2d } from './kilnmother2d';
+import { telemetry } from './telemetry';
 
 // World units visible on the screen's short side: a little closer on phones.
 const viewFor = (shortSide: number) => (shortSide < 500 ? 500 : 640);
@@ -974,6 +975,7 @@ export class GameScene extends Phaser.Scene {
       this.hud.hideDraft();
       return;
     }
+    telemetry.pick(this.world.choices.map((c) => c.id), this.world.choices[i]?.id);
     this.world.choose(i, 0);
     this.log?.pick(i, 0);
     if (this.world.state === 'draft') this.hud.showDraft(this.world);
@@ -1228,6 +1230,8 @@ export class GameScene extends Phaser.Scene {
 
   private handleEvents(events: SimEvent[]): void {
     const w = this.world;
+    // The play event log (client/telemetry.ts) follows the live run's fights; between runs it does nothing.
+    if (this.coop?.role !== 'guest') telemetry.watch(w);
     // The raid: Ladle Pour Seared the other tank, so this tank takes the boss.
     const swap = w.swapCue;
     if (swap && !this.swapShown) this.hud.warn('Swap tanks!', `The other tank is Seared. Take her with ${w.abilities[3].name}`);
