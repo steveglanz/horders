@@ -13,7 +13,7 @@ import { WeeklyQuest, WeeklyRun, WeeklyState, weekState, weeklyStep, weeklyTitle
 import { Rng } from './rng';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
-import { ClassId } from './content/emberwright';
+import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
 import { ALT_OPTIONS, AltId, cleanAlts } from './content/classes';
 import { TREE, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
 import type { SetId } from './content/sets';
@@ -111,6 +111,12 @@ export interface HeroProfile {
   seen?: string[];
   /** Halls (keep it simple, 25 Nov): encounters whose fight tip this account has already been shown on a Halls map. */
   tipsSeen?: string[];
+  /** 1.0 CP4 Blueprints (docs/design/blueprints.md), shared by every class: the ones held (BLUEPRINTS ids, each a Spark
+   * added to its class's draft pool), and the bosses (by dungeon) whose first-kill Blueprint has been paid. */
+  blueprints?: TalentId[];
+  bpBosses?: string[];
+  /** 1.0 CP4 step 2: held Blueprints already picked in a draft at least once (the draft marks the rest "Blueprint"). */
+  bpPicked?: TalentId[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
 }
@@ -347,6 +353,64 @@ export interface RunRewards {
   /** 1.0 CP2 mastery card: this win set a new best time (bestClear); `bestBefore` is the old one, if any. */
   newBest?: boolean;
   bestBefore?: number;
+  /** 1.0 CP4: the Blueprint this run found (a Spark now in the pool), and whether it was the boss's first-kill one. */
+  blueprint?: TalentId;
+  blueprintFirst?: boolean;
+}
+
+/**
+ * 1.0 CP4 Blueprints (docs/design/blueprints.md). The first kill of each boss (one per dungeon, account-wide) always
+ * pays one; after that a run that cleared the fork's hard door pays one at `hardDoor` (win or loss), a won run at `boss`,
+ * and a run that felled a named elite at `elite`. At most one a run.
+ * It is the next one in the played class's BLUEPRINTS order; a class that holds all of its own gets none (and the
+ * boss's first-kill one stays unpaid for another class). The daily bounty pays none. Seeded, like rollLoot.
+ */
+/**
+ * 1.0 CP4: the end-screen line for a Blueprint this run found, or ''. Until the account holds two, it reads as a new
+ * Spark only; from the second on it names the Blueprint (unlock-curve.md, "Blueprints (the word and the pool view)").
+ */
+export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pick<HeroProfile, 'blueprints'>): string {
+  const id = rewards.blueprint;
+  if (!id || !TALENTS[id]) return '';
+  const name = TALENTS[id].name;
+  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new Spark for your pool` : `A new Spark for your pool: ${name}`;
+}
+
+/** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */
+export const BLUEPRINT_VIEW_AT = 2;
+
+/** The Forge's pool view: per class, its BLUEPRINTS in order, each with whether this account holds it. */
+export function blueprintBook(hero: Pick<HeroProfile, 'blueprints'>): { cls: ClassId; cards: { id: TalentId; held: boolean; change: boolean }[] }[] {
+  const held = new Set(hero.blueprints ?? []);
+  return (Object.keys(BLUEPRINTS) as ClassId[]).map((cls) => ({
+    cls, cards: BLUEPRINTS[cls].map((b) => ({ id: b.id, held: held.has(b.id), change: !!b.change })),
+  }));
+}
+
+/**
+ * The draft's mark on a held Blueprint's card until it has been picked once: "Blueprint", or "New" while the account
+ * holds just one (the word arrives with the second, unlock-curve.md). '' for any other card.
+ */
+export function blueprintMark(hero: Pick<HeroProfile, 'blueprints' | 'bpPicked'>, id: string): string {
+  if (!hero.blueprints?.includes(id as TalentId) || hero.bpPicked?.includes(id as TalentId)) return '';
+  return hero.blueprints.length >= BLUEPRINT_VIEW_AT ? 'Blueprint' : 'New';
+}
+
+/** `hardDoor`: a run that cleared the Kiln fork's hard door (RunSummary.forkHard), win or loss (blueprints.md step 3). */
+export const BLUEPRINT_DROP = { boss: 0.2, elite: 0.1, hardDoor: 0.5 };
+
+export function rollBlueprint(
+  seed: number, s: Pick<RunSummary, 'victory' | 'dungeon' | 'bounty' | 'forkHard'>, hero: Pick<HeroProfile, 'cls' | 'blueprints' | 'bpBosses'>, eliteKilled: boolean,
+): { id: TalentId; first: boolean } | undefined {
+  if (s.bounty !== undefined) return undefined;
+  const held = hero.blueprints ?? [];
+  const next = BLUEPRINTS[hero.cls ?? 'emberwright'].find((b) => !held.includes(b.id));
+  if (!next) return undefined;
+  const boss = s.dungeon ?? 'kiln';
+  if (s.victory && !(hero.bpBosses ?? []).includes(boss)) return { id: next.id, first: true };
+  const rng = new Rng(seed ^ 0x5bd1e995);
+  const p = s.forkHard ? BLUEPRINT_DROP.hardDoor : s.victory ? BLUEPRINT_DROP.boss : eliteKilled ? BLUEPRINT_DROP.elite : 0;
+  return p > 0 && rng.chance(p) ? { id: next.id, first: false } : undefined;
 }
 
 /**
@@ -551,7 +615,15 @@ export function applyRun(
   const collection = applyCollection(hero, known);
   const season = s.week !== undefined ? applySeason(hero, s, weekly?.weeklyDone?.length ?? 0) : undefined;
   const achievements = applyAchievements(hero, s, deedsBefore);
-  return { heroXp, items: [...runDrops, ...loot.items], levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...weekly, ...key, ...collection, ...season, ...achievements };
+  // 1.0 CP4 step 2: a held Blueprint picked in this run's draft loses its "Blueprint" mark (before this run's find).
+  const picked = (hero.blueprints ?? []).filter((id) => (s.talents?.[id] ?? 0) > 0 && !hero.bpPicked?.includes(id));
+  if (picked.length) hero.bpPicked = [...(hero.bpPicked ?? []), ...picked];
+  const bp = rollBlueprint(seed, s, hero, eliteKilled);
+  if (bp) {
+    hero.blueprints = [...(hero.blueprints ?? []), bp.id];
+    if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
+  }
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: [...runDrops, ...loot.items], levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...weekly, ...key, ...collection, ...season, ...achievements };
 }
 
 /**

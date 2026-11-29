@@ -20,7 +20,7 @@ import { display } from './settings';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
-import { HeroProfile, RunRewards, bestKey, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades } from '../sim/hero';
+import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
 import { HOME_LINES, isHome } from './opening';
@@ -722,6 +722,9 @@ export class Hud {
     d.style.top = `${Math.round(top)}px`;
   }
 
+  /** 1.0 CP4 step 2: the mark on a draft card that is a held Blueprint not yet picked ('' for none; main.ts sets it). */
+  bpMark: (id: string) => string = () => '';
+
   showDraft(w: World): void {
     // Re-render only when a new set of choices appears.
     const key = w.player.level * 100 + w.player.pendingLevels + (w.choices.length ? 0 : 50) + (w.choices[0]?.relic ? 25 : 0);
@@ -760,13 +763,15 @@ export class Hud {
       // 1.0 CP2: one card in each draft changes how you play (SPARKS change) until you catch one of the three.
       const change = isChangeSpark(c.id as TalentId);
       btn.className = 'card' + (change ? ' capstone' : '');
+      const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
       const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : ''}</div><div class="name">${def.name}</div><div class="text">${def.text}</div><div class="meta"><div class="rank">${rank}</div></div>`;
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div><div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : '';
-      setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
+      const found = mark ? 'A Blueprint you found: new to your pool.' : '';
+      setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
@@ -1071,7 +1076,10 @@ export class Hud {
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
       const carried = rewards.carriedEmbers ?? 0;
       if (carried) notes.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
-      if (!rewards.items.length) notes.push('No loot this time');
+      // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
+      const bp = blueprintLine(rewards, hero);
+      if (bp) notes.push(`<b>${bp}</b>`);
+      if (!rewards.items.length && !bp) notes.push('No loot this time');
       if (rewards.bountyEmbers) notes.push(`<b>Daily bounty paid: +${rewards.bountyEmbers} embers</b>`);
       for (const q of rewards.weeklyDone ?? []) notes.push(`<b>Weekly quest done: ${WEEKLY_QUESTS[q.id].name} +${q.embers} embers</b>`);
       if (rewards.title) notes.push(`<b>Title earned: ${rewards.title}</b>`);
@@ -1180,7 +1188,9 @@ export class Hud {
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
+    const bp = rewards ? blueprintLine(rewards) : '';
     $('endMastery').innerHTML = `<div class="m-home">${HOME_LINES.embers(n)}</div>`
+      + (bp ? `<div class="m-home">${bp}</div>` : '')
       + `<div class="m-tiles">${tiles.join('')}</div>`
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
@@ -1263,3 +1273,4 @@ export class Hud {
     zone.addEventListener('lostpointercapture', end);
   }
 }
+

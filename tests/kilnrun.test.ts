@@ -91,6 +91,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
         pending = w.player.pendingLevels;
       }
       expect(mine.state).toBe('cleared');
+      // 1.0 CP4 (blueprints.md step 3): only a cleared hard door marks the run for its better Blueprint chance.
+      expect(w.summary().forkHard).toBe(fork === 'hard' ? true : undefined);
       expect(w.player.level).toBeGreaterThan(levelBefore);
       // (A Cinder Brute's elite chest is a free pick of its own.)
       picks[fork] = pending - p0 - (w.player.level - levelBefore) - chests;
