@@ -157,12 +157,13 @@ describe('verb sets (R4)', () => {
   it('a boss item in a set slot can become a piece of that dungeon set, but never in a bounty', () => {
     let hits = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const w = new World({ seed, dungeon: 'foundry', omens: [] });
+      // The Coldmarrow has no Treasures yet (the Foundry's set is one Treasure since CP6).
+      const w = new World({ seed, dungeon: 'coldmarrow', omens: [] });
       const out = inner(w).withSet(piece('hands'));
       if (out.set) {
         hits++;
-        expect(out.set).toBe('tidewalker');
-        expect(out.name.startsWith('Tidewalker')).toBe(true);
+        expect(out.set).toBe('hearthkeeper');
+        expect(out.name.startsWith('Hearthkeeper')).toBe(true);
       }
       expect(inner(w).withSet(piece('chest')).set).toBeUndefined();
     }

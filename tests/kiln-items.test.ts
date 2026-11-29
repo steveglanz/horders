@@ -8,7 +8,7 @@ const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'sla
 const kiln = PLACE_ITEMS.kiln!;
 const allKiln = [
   ...Object.values(kiln.plain).flat(), ...Object.values(kiln.weapon).flat(),
-  ...Object.values(kiln.court), ...Object.values(kiln.courtWeapon),
+  ...Object.values(kiln.court!), ...Object.values(kiln.courtWeapon!),
 ];
 
 describe('Kiln item names (CP3, docs/design/kiln-items.md)', () => {
@@ -43,7 +43,7 @@ describe('Kiln item names (CP3, docs/design/kiln-items.md)', () => {
   });
 
   it('other places keep prefix + slot until their own pass', () => {
-    const it = makeItem(new Rng(4), 'f', 'head', 'common', 5, 'bulwark', 'foundry');
+    const it = makeItem(new Rng(4), 'f', 'head', 'common', 5, 'bulwark', 'coldmarrow');
     expect(RARITY_PREFIX.common).toContain(it.name.split(' ')[0]);
   });
 

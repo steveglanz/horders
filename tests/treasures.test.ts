@@ -12,15 +12,15 @@ import type { ClassId } from '../sim/content/emberwright';
 
 const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
 
-/** A Kiln Treasure as makeItem makes it, at `rarity` and item level `ilvl`. */
+/** A Treasure as makeItem makes it, at `rarity` and item level `ilvl`. */
 function treasureItem(id: TreasureId, itemId: string, rarity: Item['rarity'] = 'epic', ilvl = 10): Item {
   const t = TREASURES[id];
   for (let n = 0; n < 50; n++) {
-    const it = makeItem(new Rng(n + 1), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', 'kiln');
+    const it = makeItem(new Rng(n + 1), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', t.place);
     if (it.treasure === id) return it;
     // The pick follows the slot roll and the id; try other slots for the same id.
     for (const slot of ['weapon', 'head', 'chest', 'hands', 'trinket'] as const) {
-      const o = makeItem(new Rng(n + 1), itemId, slot, rarity, ilvl, t.cls ?? 'emberwright', 'kiln');
+      const o = makeItem(new Rng(n + 1), itemId, slot, rarity, ilvl, t.cls ?? 'emberwright', t.place);
       if (o.treasure === id) return o;
     }
   }
@@ -38,8 +38,7 @@ function hero(cls: ClassId = 'emberwright'): HeroProfile {
 
 describe('Treasures (CP6, docs/design/treasures.md)', () => {
   it('the Kiln has its 6, each rule a rank-1 number equal to the old literal', () => {
-    expect(TREASURE_IDS).toHaveLength(6);
-    for (const t of TREASURE_IDS) expect(TREASURES[t].place).toBe('kiln');
+    expect(TREASURE_IDS.filter((t) => TREASURES[t].place === 'kiln')).toHaveLength(6);
     expect(treasureValue('gluttonsGem', 1)).toBe(0.25);
     expect(treasureValue('kilnbreaker', 1)).toBe(1);
     expect(treasureValue('tetheredShield', 1)).toBe(4);
@@ -52,7 +51,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
 
   it('every class can find something in the Kiln; the Slagbinder only the shared two', () => {
     for (const cls of CLASSES) expect(treasurePool('kiln', cls).length).toBe(cls === 'slagbinder' ? 2 : 3);
-    expect(treasurePool('foundry', 'lumen')).toHaveLength(0);
+    expect(treasurePool('coldmarrow', 'lumen')).toHaveLength(0);
   });
 
   it('rule 1: an Epic-or-better Kiln drop is a Treasure for that class, and the random stream is unchanged', () => {
@@ -62,7 +61,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
           const a = new Rng(k + 7);
           const b = new Rng(k + 7);
           const kiln = rollDrop(a, `i${k}`, 12, 1, rarity, cls, 5, 'boss', 'kiln');
-          const elsewhere = rollDrop(b, `i${k}`, 12, 1, rarity, cls, 5, 'boss', 'foundry');
+          const elsewhere = rollDrop(b, `i${k}`, 12, 1, rarity, cls, 5, 'boss', 'coldmarrow');
           // The next roll is the same either way: no new random call.
           expect(a.next()).toBe(b.next());
           expect(kiln.rarity).toBe(elsewhere.rarity);
@@ -95,8 +94,8 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
       const b = loadoutFrom({}, [plain]);
       if ('set' in t.rule) {
         // A set Treasure is the 2-piece at rank 1 (a lone old piece did nothing).
-        expect(a.sets.kilnbreaker).toBe(2);
-        expect(b.sets.kilnbreaker).toBe(1);
+        expect(a.sets[t.rule.set]).toBe(2);
+        expect(b.sets[t.rule.set]).toBe(1);
         continue;
       }
       const { ranks, ...rest } = a;
@@ -199,7 +198,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
       g2.mythic = 'gluttonsGem';
       const s = (['head', 'hands', 'trinket'] as const).map((slot, k) => ({ ...makeItem(new Rng(9 + k), `s${k}`, slot, 'rare', 8), set: 'kilnbreaker' as const }));
       const pf = makeItem(new Rng(3), 'i3', 'trinket', 'mythic', 10);
-      pf.mythic = 'phoenixFeather';
+      pf.mythic = 'giantsBane';
       h.inventory.push(g1, g2, ...s, pf);
       h.equipped.ring = g1.id;
       h.equipped.hands = s[1].id;
@@ -216,7 +215,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
       expect(s.filter((p) => p.set)).toHaveLength(1);
       // A rule whose place has no Treasures yet is left alone.
       expect(pf.treasure).toBeUndefined();
-      expect(pf.mythic).toBe('phoenixFeather');
+      expect(pf.mythic).toBe('giantsBane');
       // Safe on every load.
       const again = JSON.stringify(h.inventory);
       toTreasures(h);

@@ -2045,7 +2045,7 @@ export class World {
     }
     if (this.cls === 'emberwright') {
       if (slot === 0) return base - TREE.fanCd * this.tree('fan');
-      if (slot === 1) return Math.max(1, (base - 1.5 * this.rank('flicker') - TREE.skipCd * this.tree('skip')) * (this.hasMythic('wanderersWake') ? 0.5 : 1));
+      if (slot === 1) return Math.max(1, (base - 1.5 * this.rank('flicker') - TREE.skipCd * this.tree('skip')) * (this.hasMythic('wanderersWake') ? this.treasureNum('wanderersWake') : 1));
       if (slot === 2) return base - 3 * this.rank('heatSink') - 3 * this.rank('fastFuse') - TREE.primerCd * this.tree('primer');
       return base;
     }
@@ -4478,7 +4478,7 @@ export class World {
     // Ashen Mantle: Blink leaves the Emberwright wrapped in ash for a moment.
     if (this.time < (p.mantleUntil ?? -1)) amount *= 1 - CAPSTONES_2.mantleCut;
     // Tidewalker: harder to pin down while moving.
-    if (p.moving && this.setCount('tidewalker') >= 2) amount *= 1 - SET_TUNING.twCut;
+    if (p.moving && this.setCount('tidewalker') >= 2) amount *= 1 - SET_TUNING.twCut * this.treasureNum('tidewalker');
     // Hearthkeeper: a hero kept warm by a chain of kills shrugs off part of each hit.
     if ((p.warmth ?? 0) >= SET_TUNING.hkMax && this.setCount('hearthkeeper') >= 3) amount *= 1 - SET_TUNING.hkCut;
     // Wrackrider: a Planted hero is hard to knock about.
@@ -5387,7 +5387,7 @@ export class World {
     const wounded = this.woundedAlly(SLAG_KIT.plateRange);
     const first = wounded >= 0 ? wounded : this.acting;
     this.plate(first, amt);
-    if (first !== this.acting && this.hasMythic('moltenCore')) this.plate(this.acting, amt * 0.5);
+    if (first !== this.acting && this.hasMythic('moltenCore')) this.plate(this.acting, amt * this.treasureNum('moltenCore'));
     if (twin) {
       // The second coat goes to whoever is next most hurt, you included.
       let second = -1;
@@ -5555,7 +5555,7 @@ export class World {
     const base = SLAG_KIT.cannonDamage * (1 + TREE.boreCannon * this.tree('bore')) * this.dmgMult;
     const dmg = base * mult * k;
     this.damageEnemy(t, dmg, true);
-    this.addHeat(SLAG_KIT.cannonSlag + 3 * this.rank('denseGlob') + (brittle && this.hasWeaponFx('temperedLob') ? 3 : 0));
+    this.addHeat(SLAG_KIT.cannonSlag + 3 * this.rank('denseGlob') + (brittle && this.hasWeaponFx('temperedLob') ? this.treasureNum('temperedLob') : 0));
     if (e.alive && this.hasWeaponFx('clingingSlag')) {
       e.burnDps = Math.max(e.burnDps, 6 * this.dmgMult);
       e.burnT = Math.max(e.burnT, 2);
@@ -5617,7 +5617,7 @@ export class World {
     const brittle = (e.brittleUntil ?? 0) > this.time;
     const mult = (1 + 0.3 * this.rank('heavyLob')) * (brittle && this.rank('shatterpoint') > 0 ? SLAG_KIT.shatterMult : 1);
     this.damageEnemy(t, SLAG_KIT.lobDamage * mult * this.dmgMult, true);
-    this.addHeat(SLAG_KIT.lobSlag + 3 * this.rank('denseGlob') + (brittle && this.hasWeaponFx('temperedLob') ? 3 : 0));
+    this.addHeat(SLAG_KIT.lobSlag + 3 * this.rank('denseGlob') + (brittle && this.hasWeaponFx('temperedLob') ? this.treasureNum('temperedLob') : 0));
     if (e.alive && this.hasWeaponFx('clingingSlag')) {
       e.burnDps = Math.max(e.burnDps, 6 * this.dmgMult);
       e.burnT = Math.max(e.burnT, 2);
@@ -5877,7 +5877,7 @@ export class World {
     const aegis = this.rank('aegisOfLight');
     if (aegis > 0) p.ward = Math.max(p.ward, p.maxHp * 0.08 * aegis);
     const r = this.burstRadius;
-    const dmg = 40 * (1 + 0.5 * this.rank('sunflare')) * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult * (eclipse ? 1.4 : 1);
+    const dmg = 40 * (1 + 0.5 * this.rank('sunflare')) * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult * (eclipse ? this.treasureNum('eclipseGlass') : 1);
     this.forEachNear(p.x, p.y, r + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
@@ -6099,7 +6099,7 @@ export class World {
       this.damageEnemy(i, e.def.rank === 'normal' ? dmg : dmg * SWEEP_BIG_MULT, true);
     });
     this.addHeat(Math.min(12, 3 * hits));
-    if (hits > 1 && this.hasWeaponFx('rallyingSweep')) this.addHeat(2 * (hits - 1));
+    if (hits > 1 && this.hasWeaponFx('rallyingSweep')) this.addHeat(this.treasureNum('rallyingSweep') * (hits - 1));
     if (big && this.hasWeaponFx('wardingSweep')) p.ward = Math.min(p.maxHp * 0.2, p.ward + p.maxHp * 0.015);
     this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin: half >= Math.PI });
     if (this.rank('warpath') > 0 && p.swings % 4 === 0) {
@@ -6318,7 +6318,7 @@ export class World {
       hits++;
       e.woundT = OPEN_WOUNDS_TIME;
       // Cast-Cutter: casting foes take more. Worrying Edge: the target takes more each swing in a row.
-      const k = (e.castId && this.hasWeaponFx('castCutter') ? this.treasureNum('castCutter') : 1) * (i === t ? 1 + 0.025 * worry : 1);
+      const k = (e.castId && this.hasWeaponFx('castCutter') ? this.treasureNum('castCutter') : 1) * (i === t ? 1 + this.treasureNum('worryingEdge') * worry : 1);
       this.damageEnemy(i, (forceCrit ? dmg * 2 : dmg) * k, !forceCrit);
       if (bleed > 0 && e.alive) {
         e.burnDps = Math.max(e.burnDps, 5 * bleed * this.dmgMult * this.bleedMult);
@@ -6330,7 +6330,7 @@ export class World {
     // Mirrorstep: the afterimage strikes the nearest foe in its reach for half.
     if (p.imageT > 0) {
       const n = this.nearestEnemies(p.imageX, p.imageY, 1, r + 40)[0];
-      if (n !== undefined) this.damageEnemy(n, dmg * 0.5, true);
+      if (n !== undefined) this.damageEnemy(n, dmg * this.treasureNum('mirrorstep'), true);
     }
     this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin });
   }
@@ -6505,7 +6505,7 @@ export class World {
       orb.target = t;
       orb.dmg = 12 * this.dmgMult * (k > 0 ? EMBER_SPARKS.extraOrbDmg : 1);
       orb.owner = this.acting;
-      orb.pierce = this.hasWeaponFx('piercingCinders') ? 1 : 0;
+      orb.pierce = this.hasWeaponFx('piercingCinders') ? this.treasureNum('piercingCinders') : 0;
       orb.lastHit = -1;
       // Banked Flame: every 5th orb is a big one.
       if (this.hasWeaponFx('bankedFlame') && ++p.orbsFired % 5 === 0) orb.dmg *= this.treasureNum('bankedFlame');
@@ -8040,7 +8040,7 @@ export class World {
       this.forEachNear(e.x, e.y, 70, (j) => {
         if (other < 0 && j !== i) other = j;
       });
-      if (other >= 0) this.damageEnemy(other, dmg * 0.15, false, true);
+      if (other >= 0) this.damageEnemy(other, dmg * this.treasureNum('splittingCinders'), false, true);
     }
     if (backstab && !silent) this.events.push({ type: 'backstab', x: e.x, y: e.y, hero: this.acting });
     if (e.hp <= 0) {
@@ -8058,7 +8058,7 @@ export class World {
     if ((p.kbT ?? 0) > 0) m *= 1 + SET_TUNING.kbDamage * this.treasureNum('kilnbreaker');
     if ((e.exposedT ?? 0) > 0) m *= 1 + SET_TUNING.kbExposed * this.treasureNum('kilnbreaker');
     if ((e.staggerT ?? 0) > 0) m *= FIRST_DELVE.stagger.taken;
-    if ((p.gwT ?? 0) > 0) m *= 1 + SET_TUNING.gwDamage;
+    if ((p.gwT ?? 0) > 0) m *= 1 + SET_TUNING.gwDamage * this.treasureNum('glarewarden');
     if ((p.warmth ?? 0) > 0) m *= 1 + SET_TUNING.hkDamage * (p.warmth ?? 0);
     if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage;
     if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond;
@@ -8071,7 +8071,7 @@ export class World {
     if (p.surge && !silent) {
       p.surge = false;
       p.moveT = 0;
-      m *= 1 + SET_TUNING.twSurge;
+      m *= 1 + SET_TUNING.twSurge * this.treasureNum('tidewalker');
     }
     return m;
   }
@@ -8119,7 +8119,7 @@ export class World {
     const n = this.setCount('glarewarden');
     if (n < 2 || this.time < (this.player.gwReadyAt ?? 0)) return;
     this.player.gwReadyAt = this.time + SET_TUNING.gwEvery;
-    const healed = this.healPlayer(this.player.maxHp * SET_TUNING.gwHeal);
+    const healed = this.healPlayer(this.player.maxHp * SET_TUNING.gwHeal * this.treasureNum('glarewarden'));
     if (n >= 3) this.player.gwT = SET_TUNING.gwTime;
     this.events.push({ type: 'dodge', x: this.player.x, y: this.player.y, healed });
   }
@@ -11044,7 +11044,7 @@ export class World {
     if (this.heroes.length === 1) {
       if (this.player.hp <= 0 && !this.revived && this.hasMythic('phoenixFeather')) {
         this.revived = true;
-        this.player.hp = this.player.maxHp / 2;
+        this.player.hp = this.player.maxHp * this.treasureNum('phoenixFeather');
         this.events.push({ type: 'revive', hero: this.acting });
         return;
       }
@@ -11058,7 +11058,7 @@ export class World {
     this.eachHero(() => {
       if (this.player.hp <= 0 && !this.revived && this.hasMythic('phoenixFeather')) {
         this.revived = true;
-        this.player.hp = this.player.maxHp / 2;
+        this.player.hp = this.player.maxHp * this.treasureNum('phoenixFeather');
         this.events.push({ type: 'revive', hero: this.acting });
       }
     }, true);
