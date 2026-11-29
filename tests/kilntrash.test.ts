@@ -177,8 +177,9 @@ describe('Trash rollout: the Glarewell', () => {
     expect(held('lensbearer')).toEqual(['lensbearer', 'shade', 'shade', 'shade', 'shade']);
     expect(held('brandkeeper')).toEqual(['brandkeeper', 'shade', 'shade', 'shade', 'shade']);
     expect(held('lampeye')).toEqual(['lampeye', 'shade', 'shade', 'shade', 'shade', 'shade', 'shade']);
-    expect(held('shades')).toHaveLength(8);
-    expect(held('shadeCharge')).toEqual(['ashbuck', 'ashbuck', 'shade', 'shade', 'shade', 'shade', 'shade', 'shade']);
+    // CP5 (glarewell-foes.md): the Twin Lamps stay a pair (the beam runs between the first two), the Inkpots double.
+    expect(held('lampsInk')).toEqual(['shade', 'shade', 'shade', 'shade', 'twinLamp', 'twinLamp']);
+    expect(held('lampeyeBrand')).toEqual(['brandkeeper', 'lampeye']);
   });
 });
 
