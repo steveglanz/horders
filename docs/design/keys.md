@@ -6,7 +6,7 @@ All the numbers are in `KEYS` in `sim/content/keys.ts`. The hero side is `applyK
 
 ## The rules
 - **Tier:** `keyTier(maxTier)` is the hero's best beaten tier (one below their highest unlocked tier).
-- **Omens:** `keyOmens(tier, week, level)` gives the tier's usual weekly Omens, plus one more every 2 key levels, taken in the week's Omen order (`omenOrder`), up to all five.
+- **Omens:** `keyOmens(tier, week, level)` gives the tier's usual weekly Omens, plus one more every 2 key levels, taken in the week's Omen order (`omenOrder`), up to all of them (five until CP5, eight from 29 Nov 2026, [omens.md](omens.md)).
 - **Toughness:** each key level adds 6% to enemy health and 3% to enemy damage, on top of the tier (`keyScale`, applied in `spawn` and `tierDamage`).
 - **Par time:** 480 s for the whole delve.
 

@@ -17,6 +17,12 @@ export const OMEN_ICON: Record<OmenId, { color: string; d: string }> = {
   quickened: { color: '#ffc861', d: 'M5 5l7 7-7 7 M12 5l7 7-7 7' },
   warded: { color: '#8fd8ff', d: 'M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6Z M9 12l2 2 4-4' },
   volatileGround: { color: '#ff7a1f', d: 'M2 21h20 M6 21l2-6 3 3 1-8 3 6 2-3 1 8 M12 2v3 M6.5 4l1.5 2 M17.5 4 16 6' },
+  // CP5: two rings, one inside the other (a circle that bursts twice).
+  twiceFired: { color: '#ff6a3d', d: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18Z M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8Z' },
+  // A tall shield with two small foes sheltering behind it.
+  closeRanks: { color: '#8fd8ff', d: 'M9 3 3 5.5v5c0 3.5 2.5 6 6 7.5 3.5-1.5 6-4 6-7.5v-5Z M19 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z M19 16a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z' },
+  // A dash down a lane: an arrow with speed lines.
+  offTheLeash: { color: '#ff3b6b', d: 'M9 12h12 M16 7l5 5-5 5 M3 8h4 M2 12h4 M3 16h4' },
 };
 
 /** Each class's colour and a glyph for its card (from the design's ability set). */

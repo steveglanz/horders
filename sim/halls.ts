@@ -289,6 +289,21 @@ export const KILNTRASH = { foes: 2, hp: 0.3, named: 0.8 };
  */
 export const EASE_IN_FOES = [1, 1.5];
 /**
+ * Pack sizes on the Kiln run (design, 29 Nov 2026, "Add variety to dungeon maps and packs"): until then a Kiln trash
+ * pack always had KILNTRASH.foes times its foes, so the same opener was the same pull every run. Now, on a full-size run
+ * (not the ease-in), A and B roll one of `pairs` from the seed: one small and one big pack, either way round, or two of
+ * the usual size, so the two trash fights every run takes still hold about the same foes in all (the fight budgets
+ * stay as measured). The easy door's pack (F) rolls any one of `sizes`. A pack's special foe (KILNTRASH_ONE) stays one.
+ */
+export const KILN_PACK_SIZE = { pairs: [[1.5, 2.5], [2.5, 1.5], [2, 2]] as [number, number][], sizes: [1.5, 2, 2.5] };
+/** How many times its foes the Kiln run's trash pack in role `role` has on seed `seed` (KILN_PACK_SIZE). */
+export function kilnPackSize(seed: number, role: PackRole): number {
+  const h = hash(seed ^ 0x5061636b, 0);
+  if (role === 'F') return KILN_PACK_SIZE.sizes[(h >>> 8) % KILN_PACK_SIZE.sizes.length];
+  const pair = KILN_PACK_SIZE.pairs[h % KILN_PACK_SIZE.pairs.length];
+  return role === 'A' ? pair[0] : pair[1];
+}
+/**
  * A pack's special foes, which keep their count in a trash pack: the Kiln's Rift and Ashwall, and (trash rollout,
  * design 25 Nov, trash-rollout-plan.md) the Foundry's Glass Warden (Mirror Ward), Sluice Crawler (its blue ring), the
  * Ballast, and the Ember Twins (the pair is the mechanic: with four, each death starts another Rekindle); the Glarewell's
@@ -362,7 +377,8 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     // On the Kiln run's map the openers' slots are A, B and F only (C is the named foe even when it's also an opener).
     // The opening (tutorial): no trash packs, and its own foe counts (FIRST_DELVE.counts: three hounds, one slammer).
     const trash = !tutorial && trashFor(dungeon) && p.gate !== 'named' && DUNGEONS[dungeon].openers.includes(p.enc) && (!run || s.role !== 'C');
-    const foes = packFoes(seed, k, p.enc, x, y, trash, tutorial ? FIRST_DELVE.counts : undefined, trashFoes);
+    const size = trash && run && trashFoes === KILNTRASH.foes ? kilnPackSize(seed, s.role) : trashFoes;
+    const foes = packFoes(seed, k, p.enc, x, y, trash, tutorial ? FIRST_DELVE.counts : undefined, size);
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
       ...(trash ? { trash } : {}), ...(s.fork ? { fork: s.fork } : {}), ...(run ? { roomWake: true } : {}),
@@ -1096,17 +1112,39 @@ export function genTutorial(): GenMap {
  * `forkX` is how far each fork room's centre stands east or west of the path; `door` how far R3's and R5's two doorways
  * stand either side of it; `forkCorridor` the north-south run of each fork corridor (rim to rim it is about 550-640,
  * inside the checker's 300-700, and it runs mostly north-south as a main corridor must).
+ *
+ * Room shapes (design, 29 Nov 2026, "Add variety to dungeon maps and packs"): until then every Kiln room was round, so
+ * all runs had the same map (tools/mapvariety.ts: 1 room-shape map in 200 seeds). Now the rooms that have one doorway
+ * at each end roll a shape: the entrance R0 is Round or a Hall (`entrance`) and each fork room Round or a long Hall
+ * (`fork`; `forkWide` wide, so the two fork rooms stay apart). R3 and R5 stay Round, since each has two doorways in one
+ * curved wall (`rimDoor`). A's room stays Round: a Ring (the checker's other choice for A) walks round its island and puts
+ * the walk over the checker's 5,600 on nearly every roll (measured 29 Nov: 3 of 60 rolls passed).
  */
-export const KILN_RUN = { forkR: [380, 410] as [number, number], forkX: 460, door: 220, forkCorridor: [540, 580] as [number, number], round: [400, 450] as [number, number], corridor: [300, 340] as [number, number] };
+export const KILN_RUN = {
+  forkR: [380, 410] as [number, number], forkX: 460, door: 220, forkCorridor: [540, 580] as [number, number], round: [400, 450] as [number, number], corridor: [300, 340] as [number, number],
+  entrance: ['round', 'hall'] as RoomShape[], fork: ['round', 'hall'] as RoomShape[],
+  forkWide: [420, 480] as [number, number], forkLen: [700, 820] as [number, number],
+};
 function genKilnRun(rnd: () => number): GenMap {
   const K = KILN_RUN;
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
-  const r0 = genRoom('R0', true, 'round', rnd, { r: [360, 400] });
+  const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
+  const r0 = genRoom('R0', true, pick(K.entrance), rnd, { r: [360, 400] });
   const r1 = genRoom('R1', true, 'round', rnd, { r: K.round });
   const r3 = genRoom('R3', true, 'round', rnd, { r: K.round });
   const r5 = genRoom('R5', true, 'round', rnd, { r: K.round });
-  const rh = genRoom('R6', true, 'round', rnd, { r: K.forkR });
-  const re = genRoom('R4', true, 'round', rnd, { r: K.forkR });
+  const forkRoom = (id: string) => {
+    const shape = pick(K.fork);
+    if (shape !== 'hall') return genRoom(id, true, shape, rnd, { r: K.forkR });
+    const g = genRoom(id, true, 'hall', rnd, { wide: K.forkWide });
+    // A fork Hall's length: shorter than a plain Hall's, so the walk stays inside the checker's 3,600-5,600.
+    const hy = Math.round(len(K.forkLen) / 2), hx = g.ext.e;
+    g.room.parts = [{ b: [0, 0, hx, hy] }]; g.room.edge = [[-hx, -hy, hx, -hy, hx, hy, -hx, hy]]; g.room.r = Math.hypot(hx, hy);
+    g.ext = { n: hy, s: hy, e: hx, w: hx };
+    return g;
+  };
+  const rh = forkRoom('R6');
+  const re = forkRoom('R4');
   const chain = [r0, r1, r3];
   for (let k = 1; k < chain.length; k++) {
     const a = chain[k - 1], b = chain[k];
@@ -1122,9 +1160,9 @@ function genKilnRun(rnd: () => number): GenMap {
   const hardSide = rnd() < 0.5 ? -1 : 1;
   const out3 = rimDoor(r3, 0, true)[1];
   const runA = len(K.forkCorridor);
-  for (const [g, side] of [[rh, hardSide], [re, -hardSide]] as [GenRoom, number][]) shiftRoom(g, r3.ax + side * K.forkX, out3 - runA - (g.room.r - G.port));
+  for (const [g, side] of [[rh, hardSide], [re, -hardSide]] as [GenRoom, number][]) shiftRoom(g, r3.ax + side * K.forkX, out3 - runA - (g.ext.s - G.port));
   // R5 above the fork, its south doorways as far north of the fork rooms' north doorways as R3's are south of theirs.
-  const forkTop = Math.min(rh.ay - (rh.room.r - G.port), re.ay - (re.room.r - G.port));
+  const forkTop = Math.min(rh.ay - (rh.ext.n - G.port), re.ay - (re.ext.n - G.port));
   const runB = len(K.forkCorridor);
   shiftRoom(r5, r3.ax, forkTop - runB - (r5.ext.s - G.port));
   const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
