@@ -14,7 +14,7 @@ describe('omens', () => {
   it('tiers 1 and 2 have none; counts grow with tier', () => {
     expect(omensFor(1, 100)).toEqual([]);
     expect(omensFor(2, 100)).toEqual([]);
-    expect([3, 5, 6, 9, 10, 20].map(omenCount)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 20].map(omenCount)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
   });
 
   it('the rotation is fixed for a week, nests across tiers, and changes between weeks', () => {
@@ -113,7 +113,7 @@ describe('omens', () => {
 
   it('off the leash lets a foe that is not a pack hunter lunge', () => {
     const lunges = (omens: ('offTheLeash')[]) => {
-      const w = new World({ seed: 4, dungeon: 'foundry', tier: 4, omens });
+      const w = new World({ seed: 4, dungeon: 'foundry', tier: 4, omens, rules: [] });
       let n = 0;
       play(w, (x) => { for (const e of x.enemies) if (e.alive && e.lungeW > 0 && e.kind !== 'cinderhound' && e.kind !== 'ashling') n++; return n > 0; }, 200);
       return n;

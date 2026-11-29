@@ -20,7 +20,8 @@ import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
-import { OMENS, OMEN_FROM_TIER, OMEN_TUNING, OmenId, omensFor, weekOf } from '../sim/content/omens';
+import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omensFor, weekOf } from '../sim/content/omens';
+import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { BOUNTY, bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
@@ -412,7 +413,7 @@ export class Hub {
     $('tiers').innerHTML = `<div class="dungeons">${dungeons}</div>`
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
       + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${omens.length ? ` · ${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
-      + `<div class="tierrow">${tiers.join('')}</div>`
+      + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
@@ -869,6 +870,19 @@ export class Hub {
     if (!n) return '';
     const pct = Math.round(n * GRIT.perStack * 100);
     return `<div class="grit">Grit ×${n}: +${pct}% damage and health here until you win.</div>`;
+  }
+
+  /**
+   * CP5 tier rules (docs/design/tier-rules.md): what the picked tier adds, one line under the tier row, and the
+   * earlier rules it keeps, by name. Nothing below tier 3.
+   */
+  private tierRuleLine(): string {
+    const t = this.tier;
+    if (t < OMEN_FROM_TIER) return '';
+    const rule = tierRuleAt(t);
+    const adds = rule ? `<b>${rule.name}</b>: ${rule.text} ${rule.tip}` : OMEN_TIERS.includes(t) ? 'one more Omen.' : '';
+    const kept = tierRules(t).filter((id) => id !== rule?.id).map((id) => TIER_RULES.find((r) => r.id === id)!.name);
+    return `<div class="hint tierrule">${adds ? `Tier ${t} adds ${adds}` : ''}${kept.length ? `${adds ? ' ' : ''}Also: ${kept.join(', ')}.` : ''}</div>`;
   }
 
   private omenRow(id: OmenId, cls = 'box omen'): string {

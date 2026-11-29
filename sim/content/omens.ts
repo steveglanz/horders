@@ -56,12 +56,13 @@ export const OMEN_TUNING = {
 /** The first tier that carries Omens. */
 export const OMEN_FROM_TIER = 3;
 
-/** How many Omens a tier carries: 3 to 5 one, 6 to 9 two, 10 and up three. */
+/**
+ * How many Omens a tier carries: one more at tiers 3, 6, 9, 12 and 15 (CP5 tier rules, docs/design/tier-rules.md).
+ * The tiers in between add a fixed rule instead (sim/content/tierrules.ts).
+ */
+export const OMEN_TIERS = [3, 6, 9, 12, 15];
 export function omenCount(tier: number): number {
-  if (tier < OMEN_FROM_TIER) return 0;
-  if (tier < 6) return 1;
-  if (tier < 10) return 2;
-  return 3;
+  return OMEN_TIERS.filter((t) => tier >= t).length;
 }
 
 /**
