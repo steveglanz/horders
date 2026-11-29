@@ -25,6 +25,7 @@ import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, rel
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
+import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { HALLS, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
@@ -1021,6 +1022,8 @@ export interface WorldOptions {
   heat?: HeatId;
   /** Fixed Omens, overriding the weekly rotation (tests and tools). */
   omens?: OmenId[];
+  /** Fixed tier rules, overriding the tier's own (tests and tools; RULES= in tools/matrix.ts). */
+  rules?: TierRuleId[];
   /** The living world boss's Omen: added to every delve on top of the tier's Omens, for extra luck. */
   bossOmen?: OmenId;
   /** Name of the living world boss; when set, a won delve offers a bonus fight against its shadow. */
@@ -1135,6 +1138,8 @@ export class World {
   readonly omens: OmenId[];
   /** The world boss's Omen when it added one the tier didn't already have. */
   readonly bossOmen: OmenId | undefined;
+  /** CP5 tier rules this run carries (sim/content/tierrules.ts): fixed per tier, from tier 4. */
+  readonly rules: TierRuleId[];
   readonly dungeonId: DungeonId;
   /** Relics (1.0 CP2): whether this run offers one after the door guard (not the first delve, the bounty or a stress run). */
   readonly relicsOn: boolean;
@@ -1639,6 +1644,8 @@ export class World {
     const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn ? opts.bossOmen : undefined;
     this.bossOmen = bossOmen && !omens.includes(bossOmen) ? bossOmen : undefined;
     this.omens = this.bossOmen ? [...omens, this.bossOmen] : omens;
+    // Tier rules go with Omens: none in the opening or a stress run.
+    this.rules = this.firstDelve || this.stress ? [] : opts.rules ?? tierRules(this.tier);
     // The boss's Omen always pays its bonus, even when the tier already rolled that Omen.
     // Omen luck only: the tier's own lean towards better loot is in the loot tables (LOOT.tierStep).
     this.luck = (1 + OMEN_TUNING.luckPerOmen * this.omens.length) * (bossOmen ? 1 + OMEN_TUNING.bossOmenLuck : 1)
@@ -2393,7 +2400,8 @@ export class World {
     if (this.namedAt === -2) {
       const r = new Rng((this.seed ^ 0x6e616d65) >>> 0);
       const fights = this.route.length - 1; // never the boss fight
-      this.namedAt = r.chance(NAMED.chance) ? r.int(fights) : -1;
+      // Named Hunt (a tier rule): every delve has one. The chance is still drawn first, so lower tiers don't move.
+      this.namedAt = r.chance(NAMED.chance) || this.hasRule('namedHunt') ? r.int(fights) : -1;
       this.namedTitle = r.int(NAMED_TITLES.length);
       this.namedAffix = r.int(C2_AFFIXES);
       // Phase 14 X2: an extra draw after the C2 ones, so the route pick and title don't move.
@@ -2433,7 +2441,8 @@ export class World {
     this.namedMet = this.namedAffix;
     e.maxHp *= NAMED.hp;
     e.hp = e.maxHp;
-    if (AFFIXES[e.affix] === 'Warded') {
+    // Named Ward (a tier rule): every named foe shields itself below half, as the Warded mark does.
+    if (AFFIXES[e.affix] === 'Warded' || this.hasRule('namedWard')) {
       e.ward = e.maxHp * NAMED.ward;
       e.warded = true;
     }
@@ -2479,7 +2488,8 @@ export class World {
     if (t === undefined) return t;
     // Loose Lid (a Relic): the boss boils over sooner. Sand Glass: later (whoever in the party carries them).
     const has = (id: RelicId) => this.heroes.some((_, i) => this.heroPlayer(i).relic === id);
-    return t - (has('looseLid') ? RELIC.lidSooner : 0) + (has('sandGlass') ? RELIC.sandLater : 0);
+    // Early Boil (a tier rule): sooner by TIER_RULE_TUNING.boilSooner.
+    return t - (has('looseLid') ? RELIC.lidSooner : 0) + (has('sandGlass') ? RELIC.sandLater : 0) - (this.hasRule('earlyBoil') ? TIER_RULE_TUNING.boilSooner : 0);
   }
 
   /** Every step of a fight: Boil-over in a boss fight, the stall breaker in any other (see BOIL and STALL). */
@@ -2917,7 +2927,8 @@ export class World {
     p.level++;
     p.pendingLevels++;
     this.events.push({ type: 'levelUp', level: p.level, hero: this.acting });
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
+    // Lean Clears (a tier rule): half the heal.
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3 * (this.hasRule('leanClears') ? TIER_RULE_TUNING.clearHeal : 1));
     if (def.id === 'shrine') {
       p.hp = p.maxHp;
     } else {
@@ -4737,7 +4748,9 @@ export class World {
    * Whether the acting hero's F can stop this foe's cast. An interrupt stops any. The Lumen's and Slagbinder's stun stops
    * any alone too (solo bosses are tuned for every class), but in a party a boss shrugs it off: its casts need an interrupter.
    */
-  canStop(e: { interruptible: boolean; def: { rank: string } }): boolean {
+  canStop(e: { interruptible: boolean; def: { rank: string }; castT?: number }): boolean {
+    // Hard Casts (a tier rule): not in a cast's first TIER_RULE_TUNING.hardCastLock s (the cast bar turns blue when it can).
+    if (this.hasRule('hardCasts') && (e.castT ?? 0) < TIER_RULE_TUNING.hardCastLock) return false;
     return e.interruptible && this.unlocked(3) && (this.classDef.kick || e.def.rank !== 'boss' || this.heroes.length === 1);
   }
 
@@ -6902,6 +6915,11 @@ export class World {
     return { x: wx / wl, y: wy / wl };
   }
 
+  /** A lunge lane's length: FOE_AI.lungeLen, longer under Long Lunges (a tier rule). */
+  get lungeLen(): number {
+    return FOE_AI.lungeLen * (this.hasRule('longLunges') ? TIER_RULE_TUNING.lungeLen : 1);
+  }
+
   /**
    * FOE_AI lunge: from `lungeMin` to `lungeMax` away, now and then a chaser stops, shows a red lane `lungeLen` long for
    * `lungeWind` s, then dashes down it. The lane hits like `lungeHit` touches. At most `lungeCap` foes lunge at once, so
@@ -6917,7 +6935,7 @@ export class World {
       e.lungeW -= dt;
       if (e.lungeW <= 0) {
         e.lungeW = 0;
-        e.lungeD = FOE_AI.lungeLen / (FOE_AI.lungeSpeed * this.moveScale); // run the lane it showed, no further
+        e.lungeD = this.lungeLen / (FOE_AI.lungeSpeed * this.moveScale); // run the lane it showed, no further
       }
       return { x: 0, y: 0 };
     }
@@ -6926,10 +6944,10 @@ export class World {
     let busy = 0;
     for (const o of this.enemies) if (o.alive && (o.lungeW > 0 || o.lungeD > 0)) busy++;
     if (busy >= FOE_AI.lungeCap) { e.lungeT = 0.5; return null; }
-    e.lungeT = FOE_AI.lungeEvery * (0.75 + 0.5 * foeHash(i, 4 + Math.floor(this.time)));
+    e.lungeT = FOE_AI.lungeEvery * (this.hasRule('restlessPacks') ? TIER_RULE_TUNING.lungeEvery : 1) * (0.75 + 0.5 * foeHash(i, 4 + Math.floor(this.time)));
     e.lungeW = FOE_AI.lungeWind;
     e.lungeA = Math.atan2(p.y - e.y, p.x - e.x);
-    this.addTelegraph('cone', e.x, e.y, FOE_AI.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
     return { x: 0, y: 0 };
   }
 
@@ -8335,6 +8353,8 @@ export class World {
   ): void {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return;
+    // Wide Circles (a tier rule): a red circle a living non-boss foe casts is wider (not soaks, blooms, hazards or a boss's).
+    if (shape === 'circle' && kind === 'hit' && owner >= 0 && this.hasRule('wideCircles') && this.enemies[owner]?.alive && this.enemies[owner].def.rank !== 'boss') r *= TIER_RULE_TUNING.circleScale;
     Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
@@ -10495,6 +10515,11 @@ export class World {
 
   hasOmen(id: OmenId): boolean {
     return this.omens.includes(id);
+  }
+
+  /** A CP5 tier rule is on for this run (sim/content/tierrules.ts). */
+  hasRule(id: TierRuleId): boolean {
+    return this.rules.includes(id);
   }
 
   /** Per-tick Omens during a fight. */

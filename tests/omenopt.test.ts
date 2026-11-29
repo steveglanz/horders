@@ -8,9 +8,9 @@ describe('balance tools: OMENS picks the Omens a tool run plays with', () => {
     expect(toolOmens(13, 1, { OMENS: 'none' })).toEqual([]);
   });
 
-  it('client: what a normal delve gets, this week or WEEK=n; three from tier 10', () => {
+  it('client: what a normal delve gets, this week or WEEK=n; four from tier 12', () => {
     expect(toolOmens(13, 1, { OMENS: 'client', WEEK: '7' })).toEqual(omensFor(13, 7));
-    expect(toolOmens(13, 1, { OMENS: 'client', WEEK: '7' })).toHaveLength(3);
+    expect(toolOmens(13, 1, { OMENS: 'client', WEEK: '7' })).toHaveLength(4);
     expect(toolOmens(4, 1, { OMENS: 'client' })).toEqual(omensFor(4, weekOf(Date.now())));
   });
 
