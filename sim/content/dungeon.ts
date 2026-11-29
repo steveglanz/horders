@@ -23,7 +23,7 @@ export type EncounterId =
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conch'
   | 'houndSpout' | 'urnHounds' | 'urnSpouts' | 'crackHounds' | 'crackUrn' | 'crockHounds'
   | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass'
-  | 'lampsInk' | 'lampeyeBrand' | 'lampsBrand';
+  | 'lampsInk' | 'lampeyeBrand';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -103,7 +103,6 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   // Lensbearer caster, Brandkeeper bomber, Lampeye spitter) and its twist, the Twin Lamps. No other place's foe in them.
   lampsInk: { id: 'lampsInk', name: 'Lamps and Inkpots', tip: 'Never stand in the beam between the lamps: break one to end it. Pull the Inkpots into the light.', spawns: [{ kind: 'twinLamp', n: 2 }, { kind: 'shade', n: 2 }] },
   lampeyeBrand: { id: 'lampeyeBrand', name: 'The Lampeye and the Brand', tip: 'Put a pillar between you and the Lampeye, but burst a Brand out in the open, away from your cover.', spawns: [{ kind: 'lampeye', n: 1 }, { kind: 'brandkeeper', n: 1 }] },
-  lampsBrand: { id: 'lampsBrand', name: 'Brand between the Lamps', tip: 'Burst a Brand in the open, but never in the beam between the lamps. Break one lamp to end the beam.', spawns: [{ kind: 'twinLamp', n: 2 }, { kind: 'brandkeeper', n: 1 }] },
   lensmother: { id: 'lensmother', name: 'The Glass Heir', tip: 'Hide from her Glare, burst Brands in the open, and save your pillars.', spawns: [{ kind: 'lensmother', n: 1 }] },
   worldShadow: { id: 'worldShadow', name: 'Shadow of the World Boss', tip: 'Bonus fight: 60 seconds to hurt it. Every hit counts triple toward the world boss.', spawns: [{ kind: 'worldShadow', n: 1 }] },
   anvilguard: { id: 'anvilguard', name: 'The Anvil Guard', tip: 'Two Crocks at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'cinderBrute', n: 2 }] },
@@ -222,7 +221,7 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 7,
     // 1.0 CP5 (docs/design/glarewell-foes.md): four jobs and one twist, in packs of two jobs no other place uses. The
     // Kiln's Spouts and Wall Crack and the Foundry's Kettle left the Glarewell; it keeps no charger (its Inkpots lunge).
-    openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lamps', 'brandShades', 'lampsBrand'], hard: ['lensShades', 'lamps'],
+    openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lampeyeBrand', 'lamps', 'brandShades'], hard: ['lensShades', 'lamps'],
     blurb: 'A sunken observatory. Hide behind pillars from the Glare; burst Brands in the open.', style: 'solo', minParty: 1,
   },
   coldmarrow: {

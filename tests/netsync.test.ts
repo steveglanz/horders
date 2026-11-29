@@ -74,6 +74,18 @@ describe('co-op snapshots', () => {
     expect(guest.events).toEqual([{ type: 'levelUp', level: 2 }]);
   });
 
+  it("CP5: the Twin Lamps' beam reaches the guest, and clears there when it breaks", () => {
+    const host = new World(opts);
+    const guest = new World(opts);
+    const beam = { x1: 1, y1: 2, x2: 3, y2: 4 };
+    host.lampBeam = beam;
+    applySnapshot(guest, JSON.parse(JSON.stringify(snapshot(host, []))), 1);
+    expect(guest.lampBeam).toEqual(beam);
+    host.lampBeam = null;
+    applySnapshot(guest, JSON.parse(JSON.stringify(snapshot(host, []))), 1);
+    expect(guest.lampBeam).toBeNull();
+  });
+
   it('stays small enough for a data channel', () => {
     const { biggest } = play(120);
     // SCTP data channels carry up to 64 KiB reliably across browsers; unreliable
