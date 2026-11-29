@@ -85,3 +85,7 @@ The roadmap also halves per-tier growth (about x1.10 health and x1.06 damage). T
 - What this grid can't show: the bots at average skill win nearly every one of these runs, so it shows the rules break no budget and no floor, not how much harder the tiers feel. That is for the playtest panel and cold testers.
 
 `tools/matrix.ts` takes `RULES=` (`tier`, `none` or ids) to force rules in a grid. Raw output: /mnt/project-files/horders/design/tier-rules/.
+
+## Names
+
+Plain English phrases (Steve's 21 Nov rule). Searched 29 Nov 2026 on warcraft.wiki.gg, wowpedia and wowhead: none of the eight is a page title there (the nearest hits were unrelated pages such as "Wild Hunt" and "Wey'nan's Ward"). Steve can veto any name; design then brings one searched alternative.
