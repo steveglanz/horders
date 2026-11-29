@@ -11373,7 +11373,10 @@ export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, numb
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
-  glarewell: { foes: 0.6, boss: 0.85 },
+  // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
+  // quick borrowed ones (the Wall Crack, Spouts, Kettles): Emberwright trash read 33 s and Lumen's Glass Heir 97 s on the
+  // gate seeds 1-6; now 29 s and 78 s.
+  glarewell: { foes: 0.55, boss: 0.8 },
   coldmarrow: { foes: 0.75, boss: 1 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.

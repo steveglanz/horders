@@ -21,9 +21,10 @@ export const POOLS = ['enemies', 'orbs', 'gems', 'zones', 'telegraphs', 'strikes
 export const ARRAYS = ['omens', 'vents', 'gates', 'paths', 'route', 'coalEmbers', 'pillars', 'rafts', 'colDmg', 'regentDecree', 'stones', 'lava', 'flareVents', 'driftEmbers', 'islands', 'kmEggs', 'kmRings', 'slagPatches', 'lightMotes'] as const;
 /**
  * Plain objects on World a guest draws from, sent whole alongside ARRAYS (QA, 25 Nov: BOSSV2's kmHeat never reached
- * guests, so they saw no burning or safe quarters). A new plain object goes here or in NOT_SENT.
+ * guests, so they saw no burning or safe quarters; CP5, 29 Nov: the Twin Lamps' beam, lampBeam, was missing too, so a
+ * guest saw no beam). A new plain object goes here or in NOT_SENT.
  */
-export const OBJECTS = ['kmHeat'] as const;
+export const OBJECTS = ['kmHeat', 'lampBeam'] as const;
 /** Arrays a snapshot carries in fields of their own (Snapshot.heroes, strikeOwner, bossThreat, events). */
 export const SENT_APART = ['heroes', 'strikeOwner', 'threat', 'events'] as const;
 /** Arrays on World that a guest never needs, and why. */
@@ -148,7 +149,8 @@ export function snapshot(w: World, events: SimEvent[] = [], recent?: Snapshot['r
   }
   const arrays: Snapshot['arrays'] = {};
   for (const name of ARRAYS) if (Array.isArray(W[name])) arrays[name] = W[name];
-  for (const name of OBJECTS) if (W[name] && typeof W[name] === 'object') arrays[name] = W[name];
+  // A null object (the Twin Lamps' beam once a lamp breaks, CP5) is sent too, so the guest's clears.
+  for (const name of OBJECTS) if (typeof W[name] === 'object') arrays[name] = W[name];
   const heroes = w.heroes.map((_, i) => w.heroData(i));
   const so = W.strikeOwner as Int8Array | undefined;
   const bossThreat = w.bossIndex >= 0 ? w.threat[w.bossIndex] : undefined;

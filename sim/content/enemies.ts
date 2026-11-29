@@ -44,7 +44,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // Phase 16 U2 (the Foundry): it drops anchor when you stand in its reach, and planted it shrugs off hits. Keep it walking.
   ballast: { id: 'ballast', name: 'Ballast', hp: 950, speed: 46, damage: 14, radius: 21, xp: 6, rank: 'elite', title: 'Brute' },
   // Phase 16 U2 (the Glarewell): a lamp with an eye in it. While it can see you its gaze builds, and when it is full it sears you. Look away behind a pillar.
-  lampeye: { id: 'lampeye', name: 'Lampeye', hp: 800, speed: 28, damage: 10, radius: 18, xp: 6, rank: 'elite', title: 'Break its gaze' },
+  lampeye: { id: 'lampeye', name: 'Lampeye', hp: 800, speed: 28, damage: 10, radius: 18, xp: 6, rank: 'elite', title: 'Spitter' },
   conchblower: { id: 'conchblower', name: 'Conchblower', hp: 560, speed: 50, damage: 9, radius: 17, xp: 6, rank: 'elite', title: 'Calls the Ebb' },
   dimhorn: { id: 'dimhorn', name: 'Dimhorn', hp: 750, speed: 70, damage: 9, radius: 17, xp: 6, rank: 'elite', title: 'Calls from the dark' },
   cinderhound: { id: 'cinderhound', name: 'Hound', hp: 150, speed: 100, damage: 7, radius: 11, xp: 1, rank: 'elite', title: 'Charger' },
@@ -58,10 +58,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   sluiceCrawler: { id: 'sluiceCrawler', name: 'Sluice Crawler', hp: 820, speed: 50, damage: 12, radius: 18, xp: 6, rank: 'elite', title: 'Bomber' },
   maelra: { id: 'maelra', name: 'Dowager Bellows', hp: 6000, speed: 36, damage: 24, radius: 40, xp: 0, rank: 'boss', title: 'Boss' },
   // The Glarewell: light hurts, shadow hides you, and shadow has things in it.
-  lensbearer: { id: 'lensbearer', name: 'Lensbearer', hp: 1000, speed: 34, damage: 12, radius: 20, xp: 6, rank: 'elite', title: 'Glare' },
-  shade: { id: 'shade', name: 'Shade', hp: 300, speed: 70, damage: 8, radius: 13, xp: 2, rank: 'elite', title: 'Shadowborn' },
-  brandkeeper: { id: 'brandkeeper', name: 'Brandkeeper', hp: 900, speed: 44, damage: 12, radius: 19, xp: 6, rank: 'elite', title: 'Brand' },
-  twinLamp: { id: 'twinLamp', name: 'Twin Lamp', hp: 760, speed: 30, damage: 10, radius: 17, xp: 5, rank: 'elite', title: 'Lamp' },
+  lensbearer: { id: 'lensbearer', name: 'Lensbearer', hp: 1000, speed: 34, damage: 12, radius: 20, xp: 6, rank: 'elite', title: 'Caster' },
+  // CP5 (docs/design/glarewell-foes.md): a black-glazed pot that hides in shadow (was the Shade, a WoW creature type).
+  shade: { id: 'shade', name: 'Inkpot', hp: 300, speed: 70, damage: 8, radius: 13, xp: 2, rank: 'elite', title: 'Swarm' },
+  brandkeeper: { id: 'brandkeeper', name: 'Brandkeeper', hp: 900, speed: 44, damage: 12, radius: 19, xp: 6, rank: 'elite', title: 'Bomber' },
+  twinLamp: { id: 'twinLamp', name: 'Twin Lamp', hp: 760, speed: 30, damage: 10, radius: 17, xp: 5, rank: 'elite', title: 'Stay out of the beam' },
   lensmother: { id: 'lensmother', name: 'The Glass Heir', hp: 6200, speed: 32, damage: 22, radius: 40, xp: 0, rank: 'boss', title: 'Boss' },
   // A shadow of the shared world boss: it can't be killed, only hurt for 60 seconds.
   worldShadow: { id: 'worldShadow', name: 'Shadow of the World Boss', hp: 1e9, speed: 34, damage: 22, radius: 48, xp: 0, rank: 'boss', title: 'World boss' },
