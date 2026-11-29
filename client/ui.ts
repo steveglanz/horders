@@ -722,6 +722,9 @@ export class Hud {
     d.style.top = `${Math.round(top)}px`;
   }
 
+  /** 1.0 CP4 step 2: the mark on a draft card that is a held Blueprint not yet picked ('' for none; main.ts sets it). */
+  bpMark: (id: string) => string = () => '';
+
   showDraft(w: World): void {
     // Re-render only when a new set of choices appears.
     const key = w.player.level * 100 + w.player.pendingLevels + (w.choices.length ? 0 : 50) + (w.choices[0]?.relic ? 25 : 0);
@@ -760,13 +763,15 @@ export class Hud {
       // 1.0 CP2: one card in each draft changes how you play (SPARKS change) until you catch one of the three.
       const change = isChangeSpark(c.id as TalentId);
       btn.className = 'card' + (change ? ' capstone' : '');
+      const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
       const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : ''}</div><div class="name">${def.name}</div><div class="text">${def.text}</div><div class="meta"><div class="rank">${rank}</div></div>`;
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div><div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : '';
-      setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
+      const found = mark ? 'A Blueprint you found: new to your pool.' : '';
+      setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
