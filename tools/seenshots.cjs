@@ -1,4 +1,5 @@
-// Phase 15 Y4: the Seen log. The end screen's run-shape chips with every chip met for the first time (starred), and
+// Phase 15 Y4: the Seen log. The end screen's run-shape chips with every chip met for the first time (starred). Since CP6 the
+// hub half lives in the Journal (tools/journalshots.cjs); the old chip check below just finds no chip. Before CP6 it also shot
 // the hub's Seen chip and sheet for the Kiln with some entries met. Shoots 320 x 568, 568 x 320 and desktop.
 // Usage: npm run build && node tools/seenshots.cjs <outDir> [prefix]
 const { chromium } = require('playwright');

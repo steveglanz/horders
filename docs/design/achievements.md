@@ -48,4 +48,4 @@ All sixteen together pay 880 embers (840 before Pressbreaker) over a long time. 
 
 **Later:** skill deeds that need new run tracking, such as winning at tier 6 or higher without dropping below half health. Those would need a `lowHp` field on the run summary.
 
-Screenshots: `node tools/deedshots.cjs <outDir>` after a build.
+Screenshots: since CP6 the list is the Journal's Deeds page (docs/design/journal.md); `node tools/journalshots.cjs <outDir>` after a build.

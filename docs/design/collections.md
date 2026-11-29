@@ -34,7 +34,7 @@ The book has 44 entries in all. It is **shared by every class**, like titles: a 
   - Reward rows with progress bars.
 - **End screen:** notes how many entries are new, and any reward paid.
 
-`tools/bookshots.cjs` screenshots it on desktop, iPhone 13 and a 320 px phone. None had page errors or horizontal scroll. Phone shot: `docs/design/shots/collection-phone.png`.
+`tools/bookshots.cjs` screenshotted it (replaced in CP6 by `tools/journalshots.cjs`: the book is now the Journal's Finds page, docs/design/journal.md) on desktop, iPhone 13 and a 320 px phone. None had page errors or horizontal scroll. Phone shot: `docs/design/shots/collection-phone.png`.
 
 ## When content is added
 `BOOK` and `COLLECTION_REWARDS` are built from `SETS`, `MYTHICS` and `WEAPON_FX`, so a new set, Mythic or weapon effect joins the book on its own. A new set also gets its own set reward and title. A reward someone has already been paid stays paid. "Every Mythic" grows with the list, so a player who had them all can earn it again only if its id changes. Keep the id when adding Mythics, and decide then whether to add a new reward.

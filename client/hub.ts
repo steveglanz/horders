@@ -24,6 +24,7 @@ import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omensFor, weekO
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
+import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, type JournalPage } from '../sim/journal';
 import { BOUNTY, bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { weekState, weeklyText, weeklyTitle, WEEKLY_QUESTS, type WeeklyQuest } from '../sim/content/weekly';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
@@ -33,9 +34,17 @@ import { telemetry } from './telemetry';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
-import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, glowMarkClass, MEDAL_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon, SEEN_GLYPH } from './icons';
+import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, glowMarkClass, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
+const JOURNAL_READ_KEY = 'horders.ui.journal';
+function readFlag(key: string): boolean {
+  try { return localStorage.getItem(key) === '1'; } catch { return false; }
+}
+function writeFlag(key: string): void {
+  try { localStorage.setItem(key, '1'); } catch { /* private mode: it shows again next visit */ }
+}
 const KIT_KEY = 'horders.ui.kit';
 function readKitOpen(): boolean {
   try {
@@ -96,6 +105,9 @@ export class Hub {
   hosting = false;
   /** Gear and talents fold into one summary row on phones; open by default on wide screens. */
   private kitOpen = readKitOpen();
+  /** CP6: the Journal's open page and place, kept while the hub lives. */
+  private journalPage: JournalPage = 'places';
+  private journalPlace: DungeonId = 'kiln';
   /** The open hub tab in tab mode (the Bags tab is the bag overlay). */
   tab: HubTab = 'delve';
   private tabs = typeof matchMedia === 'function' ? matchMedia(TABS_MQ) : null;
@@ -265,7 +277,7 @@ export class Hub {
         <div><b>${CLASSES[cls].name}</b>${h.wear?.title ? `<div class="worn-title">${h.wear.title}</div>` : ''}<div class="sub"><span class="lv">Lv ${h.level}</span><span>${CLASSES[cls].role}</span></div></div></div>
       <div class="meter" title="Hero experience"><div style="width:${xpPct}%"></div></div>
       <div class="kv"><span>${atCap ? 'Max level' : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span><span class="xp">${atCap ? '' : `${(need - h.xp).toLocaleString()} to Lv ${h.level + 1}`}</span></div>
-      ${h.runs > 0 ? this.collectionButton() + this.deedsButton() : ''}
+      ${journalOpen(h) ? this.journalButton() : ''}
       <details class="kit" ${this.kitOpen || this.tabs?.matches ? 'open' : ''}>
         <summary><span class="ks">Gear <b>${gearScore(h)}</b></span><span class="ks">${worn}/${SLOTS.length} worn</span>`
           + `<span class="ks ${pts ? 'pts' : ''}">${pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'}` : 'Talents'}</span><i class="chev" aria-hidden="true"></i></summary>
@@ -279,8 +291,7 @@ export class Hub {
         </div></div>
       </details>`;
     const worn2 = setsWorn(h);
-    $('heroCard').querySelector<HTMLButtonElement>('[data-book]')?.addEventListener('click', () => openSheet('Collection', this.collectionLine()));
-    $('heroCard').querySelector<HTMLButtonElement>('[data-deeds]')?.addEventListener('click', () => openSheet('Achievements', this.deedsLine()));
+    $('heroCard').querySelector<HTMLButtonElement>('[data-journal]')?.addEventListener('click', () => this.openJournal());
     $('heroCard').querySelectorAll<HTMLElement>('.slot[data-slot]').forEach((el) => {
       const it = items.find((i) => i.slot === el.dataset.slot);
       if (it) setTip(el, () => itemHtml(it, '', worn2));
@@ -418,7 +429,7 @@ export class Hub {
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.bountyLine()}${this.keyLine()}${this.weeklyLine()}${this.seasonLine()}${this.seenLine(true)}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.bountyLine()}${this.keyLine()}${this.weeklyLine()}${this.seasonLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -431,7 +442,7 @@ export class Hub {
       this.render();
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
-      b.addEventListener('click', () => this.openPrep(b.dataset.prep as 'heat' | 'omens' | 'bounty' | 'weekly' | 'key' | 'season' | 'seen', omens)));
+      b.addEventListener('click', () => this.openPrep(b.dataset.prep as 'heat' | 'omens' | 'bounty' | 'weekly' | 'key' | 'season', omens)));
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.t);
@@ -518,12 +529,7 @@ export class Hub {
       chips.push(`<button class="prep-chip ${n === wk.quests.length ? 'on' : ''}" data-prep="weekly" data-sfx="open"><span class="star" aria-hidden="true">◆</span>`
         + `<span>Weekly <b>${n}/${wk.quests.length}</b></span></button>`);
     }
-    // Phase 15 Y4: the Seen log for the picked dungeon, after the first delve like the weekly quests.
-    if (h.runs > 0) {
-      const sn = seenIn(h, this.dungeon);
-      chips.push(`<button class="prep-chip ${sn.seen === sn.total ? 'on' : ''}" data-prep="seen" data-sfx="open" aria-label="Seen log: ${sn.seen} of ${sn.total} met"><span class="star seen-eye" aria-hidden="true">${glyph(SEEN_GLYPH, 18)}</span>`
-        + `<span>Seen <b>${sn.seen}/${sn.total}</b></span></button>`);
-    }
+    // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
     // P2: the season track, after the first delve like the weekly quests.
     if (h.runs > 0) {
       const st = seasonState(h.season, weekOf(Date.now()));
@@ -538,12 +544,11 @@ export class Hub {
   }
 
   /** Opens the sheet for one prep chip. */
-  private openPrep(kind: 'heat' | 'omens' | 'bounty' | 'weekly' | 'key' | 'season' | 'seen', omens: OmenId[]): void {
-    const titles = { seen: `Seen in ${DUNGEONS[this.dungeon].name}`, heat: "The Court's Mood", omens: "This week's Omens", bounty: 'Daily bounty', weekly: 'Weekly quests', key: "Delver's Key", season: this.seasonTitle() };
+  private openPrep(kind: 'heat' | 'omens' | 'bounty' | 'weekly' | 'key' | 'season', omens: OmenId[]): void {
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", bounty: 'Daily bounty', weekly: 'Weekly quests', key: "Delver's Key", season: this.seasonTitle() };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
       ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
-      : kind === 'seen' ? this.seenLine(false)
       : kind === 'weekly' ? this.weeklyLine() : kind === 'season' ? this.seasonLine() : kind === 'key' ? this.keyLine() : this.bountyLine();
     openSheet(titles[kind], body);
     $('sheet').dataset.prep = kind;
@@ -698,12 +703,6 @@ export class Hub {
       + `</div>`;
   }
 
-  /** P6: the hero card's one-line Achievements button, with how many are done. */
-  private deedsButton(): string {
-    const n = (this.hero().achieved ?? []).length;
-    return `<button class="bookbtn" data-deeds data-sfx="open"><span class="crest" aria-hidden="true">${glyph(MEDAL_ICON, 16)}</span><span>Achievements</span><b>${n}/${ACHIEVEMENTS.length}</b><i class="chev" aria-hidden="true"></i></button>`;
-  }
-
   /** P6: every achievement with its progress, title and embers; shared by every class. */
   private deedsLine(): string {
     const h = this.hero();
@@ -723,12 +722,34 @@ export class Hub {
       + `<div class="hint">Shared by every class. Each pays its title once, plus embers to your shared purse. Wear titles from the Season sheet.</div></div>`;
   }
 
-  /** P4: the hero card's one-line Collection button, with the book's count. */
-  private collectionButton(): string {
-    const have = collectionOf(this.hero());
-    const total = BOOK.sets.length * BOOK.sets[0].entries.length + BOOK.mythics.length + BOOK.weaponFx.length;
-    const n = [...have].length;
-    return `<button class="bookbtn" data-book data-sfx="open"><span class="crest" aria-hidden="true">${glyph(BOOK_ICON, 16)}</span><span>Collection</span><b>${n}/${total}</b><i class="chev" aria-hidden="true"></i></button>`;
+  /** CP6: the hero card's one Journal button (docs/design/journal.md), once the Journal is lit. "New" until first opened. */
+  private journalButton(): string {
+    const fresh = !readFlag(JOURNAL_READ_KEY);
+    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${glyph(BOOK_ICON, 16)}</span><span>Journal</span>`
+      + `${fresh ? '<b class="jr-new">New</b>' : ''}<i class="chev" aria-hidden="true"></i></button>`;
+  }
+
+  /** CP6: the Journal sheet: Places (the old Seen log), Finds (the old Collection) and Deeds (the old Achievements). */
+  openJournal(page: JournalPage = this.journalPage, place?: DungeonId): void {
+    const h = this.hero();
+    this.journalPage = page;
+    const places = journalPlaces(h);
+    if (place) this.journalPlace = place;
+    if (!places.includes(this.journalPlace)) this.journalPlace = places.includes(this.dungeon) ? this.dungeon : places[0] ?? 'kiln';
+    const first = !readFlag(JOURNAL_READ_KEY);
+    const tabs = `<div class="seg jr-tabs" role="tablist" aria-label="Journal pages">${JOURNAL_PAGES.map((p) =>
+      `<button type="button" role="tab" data-jpage="${p}" class="${p === page ? 'on' : ''}" aria-selected="${p === page}">${JOURNAL_PAGE_NAME[p]}</button>`).join('')}</div>`;
+    let body: string;
+    if (page === 'places') {
+      const pick = places.length > 1 ? `<div class="jr-places">${places.map((d) =>
+        `<button type="button" data-jplace="${d}" class="${d === this.journalPlace ? 'on' : ''}" aria-pressed="${d === this.journalPlace}">${DUNGEONS[d].name}</button>`).join('')}</div>` : '';
+      body = pick + `<div class="sec-h"><span>${DUNGEONS[this.journalPlace].name}</span></div>` + this.seenLine(this.journalPlace);
+    } else body = page === 'finds' ? this.collectionLine() : this.deedsLine();
+    openSheet('Journal', (first ? `<p class="jr-keeper">${JOURNAL_FIRST_LINE}</p>` : '') + tabs + body);
+    if (first) { writeFlag(JOURNAL_READ_KEY); this.render(); }
+    const root = $('sheetBody');
+    root.querySelectorAll<HTMLButtonElement>('[data-jpage]').forEach((b) => b.addEventListener('click', () => this.openJournal(b.dataset.jpage as JournalPage)));
+    root.querySelectorAll<HTMLButtonElement>('[data-jplace]').forEach((b) => b.addEventListener('click', () => this.openJournal('places', b.dataset.jplace as DungeonId)));
   }
 
   /** P4: the collection book, shared by every class: sets, Mythics, weapon effects, and the rewards for finishing them. */
@@ -904,11 +925,9 @@ export class Hub {
     return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New each day</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
   }
 
-  /** Phase 15 Y4: what the picked dungeon can show, met or not yet, by kind (after the first delve). */
-  private seenLine(heading: boolean): string {
-    const h = this.hero();
-    if (!h.runs) return '';
-    const sn = seenIn(h, this.dungeon);
+  /** Phase 15 Y4: what one place can show, met or not yet, by kind (the Journal's Places page since CP6). */
+  private seenLine(dungeon: DungeonId): string {
+    const sn = seenIn(this.hero(), dungeon);
     const kinds = (Object.keys(SEEN_KIND_NAME) as SeenKind[]).filter((k) => sn.entries.some((e) => e.kind === k));
     const rows = kinds.map((k) => `<div class="seen-k">${SEEN_KIND_NAME[k]}</div><div class="seen-row">`
       + sn.entries.filter((e) => e.kind === k).map((e) => {
@@ -917,9 +936,8 @@ export class Hub {
         return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? glyph(ic.d, 14) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
       }).join('')
       + '</div>').join('');
-    return (heading ? `<div class="sec-h"><span>Seen log</span><span class="muted">${sn.seen} of ${sn.total} met</span></div>` : '')
-      + `<div class="seen">${rows}</div>`
-      + (heading ? '' : `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and the Court's moods change from run to run: keep delving to meet them all.</div>`);
+    return `<div class="seen">${rows}</div>`
+      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and the Court's moods change from run to run: keep delving to meet them all.</div>`;
   }
 
   /** This week's Omens for the picked tier, or a hint about when they start. */
