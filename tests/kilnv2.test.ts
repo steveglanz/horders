@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, KILN_V2, KM_MOUTH } from '../sim/world';
+import { World, KILN_V2, KM_MOUTH, KILN_SOLO, SOLO_BOSS } from '../sim/world';
 import { HALLS } from '../sim/halls';
 
 /** BOSSV2 (design's kiln-mother-v2.md, 25 Nov): the three-stage Kiln Mother and the Glutton's Gorge. */
@@ -215,11 +215,26 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     expect(e.stunT).toBeGreaterThan(7.5);
     const hp = e.hp;
     q.damageEnemy(b, 100, false);
-    expect(hp - e.hp).toBeCloseTo(200, 0);
+    // The test hero is a solo Emberwright, whose hits on her are scaled by KILN_SOLO (CP4).
+    expect(hp - e.hp).toBeCloseTo(200 * (KILN_SOLO.emberwright ?? 1), 0);
     step(w, 8.2);
     const hp2 = e.hp;
     q.damageEnemy(b, 100, false);
     expect(hp2 - e.hp).toBeLessThan(150);
+  });
+
+  it('KILN_SOLO scales a solo hero\'s hits on her at tiers 1-3 only (CP4)', () => {
+    const hit = (tier: number, cls: 'emberwright' | 'lumen'): number => {
+      const { w, q, b } = mother({ tier, cls });
+      const e = w.enemies[b];
+      e.stunT = 0;
+      const hp = e.hp;
+      q.damageEnemy(b, 100, false);
+      return hp - e.hp;
+    };
+    const lumen = SOLO_BOSS.lumen ?? 1;
+    expect(hit(2, 'emberwright') / hit(2, 'lumen')).toBeCloseTo((KILN_SOLO.emberwright ?? 1) / lumen, 2);
+    expect(hit(4, 'emberwright') / hit(4, 'lumen')).toBeCloseTo(1 / lumen, 2);
   });
 
   it('after 40 s she comes out on her own, not stunned, and the bellows go', () => {
