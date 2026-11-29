@@ -78,6 +78,18 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
     }
     expect(wins / 2000).toBeCloseTo(BLUEPRINT_DROP.boss, 1);
     expect(elites / 2000).toBeCloseTo(BLUEPRINT_DROP.elite, 1);
+    // Step 3: a cleared hard fork door pays at `hardDoor`, on a win or a loss; the first kill still comes first.
+    let hardWins = 0;
+    let hardLosses = 0;
+    for (let seed = 0; seed < 2000; seed++) {
+      if (rollBlueprint(seed, { victory: true, dungeon: 'kiln', forkHard: true }, after, true)) hardWins++;
+      if (rollBlueprint(seed, { victory: false, dungeon: 'kiln', forkHard: true }, after, true)) hardLosses++;
+    }
+    expect(BLUEPRINT_DROP.hardDoor).toBe(0.5);
+    expect(hardWins / 2000).toBeCloseTo(BLUEPRINT_DROP.hardDoor, 1);
+    expect(hardLosses / 2000).toBeCloseTo(BLUEPRINT_DROP.hardDoor, 1);
+    expect(rollBlueprint(1, { victory: true, dungeon: 'kiln', forkHard: true }, h, true)).toEqual({ id: 'grudge', first: true });
+    expect(rollBlueprint(1, { victory: true, dungeon: 'kiln', forkHard: true, bounty: 9 }, after, true)).toBeUndefined();
     const full = { cls: 'bulwark' as const, blueprints: BLUEPRINTS.bulwark.map((b) => b.id), bpBosses: [] };
     expect(rollBlueprint(1, { victory: true, dungeon: 'glarewell' }, full, true)).toBeUndefined();
   });

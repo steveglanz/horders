@@ -1069,6 +1069,8 @@ export interface RunSummary {
   namedKills?: number;
   /** The hero's first delve (the tutorial Kiln): it sets no best time. */
   firstDelve?: boolean;
+  /** 1.0 CP4 (blueprints.md step 3): the Kiln fork's hard door was taken and its named fight cleared. */
+  forkHard?: boolean;
   /** The ease-in after the opening (World.easeIn): this run was a save's 2nd or 3rd delve, with smaller packs. */
   easeIn?: number;
   /** The opening: blows that would have felled the hero, held at 1 health instead (opening.md rule 1). */
@@ -2263,6 +2265,7 @@ export class World {
       namedKills: this.namedKills,
       ...(this.firstDelve ? { firstDelve: true, floorSaves: this.floorSaves } : {}),
       ...(this.easeIn ? { easeIn: this.easeIn } : {}),
+      ...(this.halls?.packs.some((p) => p.fork === 'hard' && !p.skipped && p.state === 'cleared') ? { forkHard: true } : {}),
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
     };
   }
