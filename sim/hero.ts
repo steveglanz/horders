@@ -20,7 +20,7 @@ import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -268,11 +268,30 @@ export interface Loadout {
   sets: Partial<Record<SetId, number>>;
   /** Class weapon effects from the equipped weapon. */
   weaponFx: WeaponFxId[];
+  /** CP6: the rank of each worn Treasure's rule, by rule id (a rule worn without a Treasure counts as rank 1). */
+  ranks?: Partial<Record<string, number>>;
 }
 
 export const EMPTY_LOADOUT: Loadout = {
   dmgMult: 1, maxHpBonus: 0, hasteMult: 1, critBonus: 0, speedMult: 1, pickupMult: 1, xpMult: 1, mythics: [], sets: {}, weaponFx: [],
 };
+
+/** A worn item's set pieces: one for a plain piece; a set Treasure counts as 2 at rank 1 and 3 from rank 2 (rule 4). */
+export function setPieces(it: Item): number {
+  if (!it.set) return 0;
+  return it.treasure ? ((it.rank ?? 1) >= 2 ? 3 : 2) : 1;
+}
+
+/** The rank of each worn Treasure's rule, by rule id (the highest, if two are worn). */
+export function treasureRanks(items: Item[]): Partial<Record<string, number>> {
+  const out: Partial<Record<string, number>> = {};
+  for (const it of items) {
+    if (!it.treasure || !TREASURES[it.treasure]) continue;
+    const id = ruleId(TREASURES[it.treasure].rule);
+    out[id] = Math.max(out[id] ?? 0, it.rank ?? 1);
+  }
+  return out;
+}
 
 export function equippedItems(h: HeroProfile): Item[] {
   return SLOTS.map((s) => h.inventory.find((i) => i.id === h.equipped[s])).filter((i): i is Item => !!i);
@@ -295,6 +314,7 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
   const p = (id: PassiveId) => passives[id] ?? 0;
   let treePts = 0;
   for (const [id, n] of Object.entries(passives)) if (isTreeNode(id)) treePts += n ?? 0;
+  const ranks = treasureRanks(items);
   return {
     dmgMult: (1 + t.power / 100) * (1 + 0.03 * p('might')),
     maxHpBonus: Math.round(t.vitality + 8 * p('fortitude') + TREE.bulkHp * (passives.bulk ?? 0) + TREE.hardyHp * (passives.hardy ?? 0) + TREE.warmthHp * (passives.warmth ?? 0) + TREE.sturdyHp * (passives.sturdy ?? 0) + TREE.heftHp * (passives.heft ?? 0) + TREE.pointHp * treePts),
@@ -302,10 +322,11 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
     critBonus: t.crit / 100,
     speedMult: (1 + t.swiftness / 100) * (1 + TREE.strideSpeed * (passives.stride ?? 0)),
     pickupMult: 1 + t.reach / 100,
-    xpMult: 1 + 0.04 * p('insight') + (items.some((i) => i.mythic === 'gluttonsGem') ? 0.25 : 0),
+    xpMult: 1 + 0.04 * p('insight') + (items.some((i) => i.mythic === 'gluttonsGem') ? treasureValue('gluttonsGem', ranks.gluttonsGem) : 0),
     mythics: items.map((i) => i.mythic).filter((m): m is MythicId => !!m),
-    sets: items.reduce<Partial<Record<SetId, number>>>((a, i) => (i.set ? { ...a, [i.set]: (a[i.set] ?? 0) + 1 } : a), {}),
+    sets: items.reduce<Partial<Record<SetId, number>>>((a, i) => (i.set ? { ...a, [i.set]: (a[i.set] ?? 0) + setPieces(i) } : a), {}),
     weaponFx: items.map((i) => i.weaponFx).filter((f): f is WeaponFxId => !!f),
+    ...(Object.keys(ranks).length ? { ranks } : {}),
   };
 }
 
@@ -335,6 +356,8 @@ export interface RunRewards {
   keyFrom?: number;
   keyTo?: number;
   keyEmbers?: number;
+  /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
+  treasures?: TreasureNote[];
   /** P4: book entries this run added for the first time, and the collection rewards it completed. */
   collectionNew?: EntryKey[];
   collectionRewards?: CollectionReward[];
@@ -464,6 +487,11 @@ function rollRarity(rng: Rng, luck: number, tier: number, source: LootSource): R
  * Other slots and every stat roll are the same for all classes.
  */
 export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl: number, cls?: ClassId, place?: DungeonId): Item {
+  // CP6 Treasures (treasures.md rule 1): an Epic-or-better drop from a place with Treasures is one of that place's
+  // Treasures this class can find, picked from the slot roll and the item's id, so no new random call is made. The item
+  // takes the Treasure's slot and its stats roll for that slot (every slot makes the same number of rolls).
+  const treasure = RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined;
+  if (treasure) slot = treasure.slot;
   const main = SLOT_MAIN[slot];
   // A flat base keeps early drops meaningful; item level still scales them.
   const lvl = ilvl + 5;
@@ -476,15 +504,26 @@ export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl:
   // Two name rolls for every item (4 choices each), so a place's written names keep the run's rolls the same.
   const a = rng.int(4);
   const b = rng.int(4);
-  const item: Item = { id, slot, rarity, ilvl, name: itemName(slot, rarity, a, b, cls, place), stats };
+  const item: Item = { id, slot, rarity, ilvl, name: treasure ? treasure.name : itemName(slot, rarity, a, b, cls, place), stats };
   if (rarity === 'mythic') {
-    // Class Mythics drop only for their own class; with no class, only the shared ones.
+    // Class Mythics drop only for their own class; with no class, only the shared ones. A Treasure still makes this
+    // roll (and ignores it), so the run's random stream stays the same.
     const ids = mythicPool(cls);
-    item.mythic = ids[rng.int(ids.length)];
+    const m = ids[rng.int(ids.length)];
+    if (!treasure) item.mythic = m;
   }
+  if (treasure) return { ...item, ...treasure.rule, treasure: treasure.id, rank: 1 };
   // Class weapon effect on an Epic or better weapon found by a class.
   if (slot === 'weapon' && cls && RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic')) item.weaponFx = weaponFxFor(cls, id);
   return item;
+}
+
+/** Which of `place`'s Treasures an Epic-or-better drop is: from its slot roll and its id, no random call. */
+export function pickTreasure(place: DungeonId, cls: ClassId | undefined, slot: Slot, id: string): TreasureDef | undefined {
+  const pool = treasurePool(place, cls);
+  if (!pool.length) return undefined;
+  const n = Number(id.replace(/\D/g, '')) || 0;
+  return pool[(SLOTS.indexOf(slot) + n) % pool.length];
 }
 
 /**
@@ -628,6 +667,10 @@ export function applyRun(
   if (hero.level >= heroMaxLevel()) hero.xp = Math.min(hero.xp, heroXpToNext(hero.level));
   // Auto-equip into empty slots so new players see gear working right away.
   for (const it of loot.items) if (!hero.equipped[it.slot]) hero.equipped[it.slot] = it.id;
+  // CP6 Treasures (treasures.md rule 3): a second copy raises the held one's rank, or breaks down at rank 3.
+  const fresh = [...runDrops, ...loot.items];
+  const treasures = rankUpTreasures(hero, fresh);
+  convertBag(hero);
   const collection = applyCollection(hero, known);
   const season = s.week !== undefined ? applySeason(hero, s, weekly?.weeklyDone?.length ?? 0) : undefined;
   const achievements = applyAchievements(hero, s, deedsBefore);
@@ -639,7 +682,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: [...runDrops, ...loot.items], levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...weekly, ...key, ...collection, ...season, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...weekly, ...key, ...collection, ...season, ...achievements };
 }
 
 /**
@@ -821,8 +864,8 @@ export function salvage(hero: HeroProfile, itemId: string): number {
 }
 
 /**
- * Salvage all: the spare items it breaks down, and what it keeps. It never takes what you wear, a set piece, an
- * Epic or Mythic, a weapon with a class effect, or an upgrade on what you wear in that slot (or an item for a slot you
+ * Salvage all: the spare items it breaks down, and what it keeps. It never takes what you wear, a set piece, a
+ * Treasure, an Epic, Legendary or Mythic, a weapon with a class effect, or an upgrade on what you wear in that slot (or an item for a slot you
  * have empty), so one tap can't throw away anything worth a second look.
  */
 export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: number; kept: number } {
@@ -834,7 +877,7 @@ export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: numb
   for (const it of hero.inventory) {
     if (worn.has(it.id)) continue;
     const cur = wornScore.get(it.slot);
-    const keep = !!it.set || it.rarity === 'epic' || it.rarity === 'mythic' || !!it.mythic || !!it.weaponFx
+    const keep = !!it.set || !!it.treasure || it.rarity === 'epic' || it.rarity === 'legendary' || it.rarity === 'mythic' || !!it.mythic || !!it.weaponFx
       || cur === undefined || itemScore(it) > cur;
     if (keep) kept++;
     else items.push(it);
@@ -910,6 +953,141 @@ export function toTree(h: HeroProfile): HeroProfile {
   refundStatPoints(h);
   for (const c of Object.values(h.roster ?? {})) if (c?.passives) refundStatPoints(c);
   renameRarities(h);
+  toTreasures(h);
+  return h;
+}
+
+// ------------------------------------------------------------------ Treasures (CP6, docs/design/treasures.md)
+
+/** One end-screen line's worth: a Treasure copy found, and the held one's rank after it (or the embers it paid at rank 3). */
+export interface TreasureNote {
+  treasure: TreasureId;
+  rank: number;
+  embers?: number;
+}
+
+/** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
+export function treasureLine(n: TreasureNote): string {
+  const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+  if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
+  return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
+}
+
+type Bag = Pick<HeroProfile, 'inventory' | 'equipped'>;
+
+/** Whether `it` carries `rule`. */
+function carries(it: Item, rule: TreasureDef['rule']): boolean {
+  return 'mythic' in rule ? it.mythic === rule.mythic : 'weaponFx' in rule ? it.weaponFx === rule.weaponFx : it.set === rule.set;
+}
+
+/** A copy is better if it is rarer, or as rare with a higher item level. */
+function betterCopy(a: Item, b: Item): boolean {
+  const ra = RARITIES.indexOf(a.rarity);
+  const rb = RARITIES.indexOf(b.rarity);
+  return ra > rb || (ra === rb && a.ilvl > b.ilvl);
+}
+
+/** Wears the best bag piece for `slot` (by item score) when nothing is worn there. */
+function fillSlot(bag: Bag, slot: Slot): void {
+  if (bag.equipped[slot]) return;
+  const worn = new Set(Object.values(bag.equipped));
+  const best = bag.inventory.filter((i) => i.slot === slot && !worn.has(i.id)).sort((x, y) => itemScore(y) - itemScore(x))[0];
+  if (best) bag.equipped[slot] = best.id;
+}
+
+/** The held Treasure takes a better copy's rarity, item level, stats and slot; if it was worn, it stays worn. */
+function takeCopy(bag: Bag, held: Item, copy: Item): void {
+  const from = held.slot;
+  const worn = bag.equipped[from] === held.id;
+  held.rarity = copy.rarity;
+  held.ilvl = copy.ilvl;
+  held.stats = copy.stats.map((x) => ({ ...x }));
+  held.slot = copy.slot;
+  if (worn && from !== held.slot) {
+    delete bag.equipped[from];
+    bag.equipped[held.slot] = held.id;
+    fillSlot(bag, from);
+  }
+}
+
+/**
+ * Rule 3, at the end of a run: a Treasure copy in `fresh` (this run's new items, already in the bags) whose Treasure the
+ * hero already holds never stays in the bags. The held one goes up a rank (up to 3); a copy of a rank-3 one breaks down
+ * for its rarity's salvage embers instead. Either way, a better copy gives the held one its rarity, item level and stats,
+ * so a rarer drop is never wasted. A copy the run wore is swapped for the held one.
+ */
+export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[] {
+  const freshIds = new Set(fresh.map((i) => i.id));
+  const held = new Map<TreasureId, Item>();
+  for (const it of hero.inventory) if (it.treasure && !freshIds.has(it.id) && !held.has(it.treasure)) held.set(it.treasure, it);
+  const notes: TreasureNote[] = [];
+  for (const copy of fresh) {
+    if (!copy.treasure || !hero.inventory.includes(copy)) continue;
+    const h = held.get(copy.treasure);
+    if (!h) {
+      held.set(copy.treasure, copy);
+      continue;
+    }
+    const worn = hero.equipped[copy.slot] === copy.id;
+    hero.inventory.splice(hero.inventory.indexOf(copy), 1);
+    if (worn) delete hero.equipped[copy.slot];
+    if ((h.rank ?? 1) >= TREASURE_MAX_RANK) {
+      const embers = RARITY[copy.rarity].salvage;
+      hero.embers += embers;
+      notes.push({ treasure: copy.treasure, rank: TREASURE_MAX_RANK, embers });
+    } else {
+      h.rank = (h.rank ?? 1) + 1;
+      notes.push({ treasure: copy.treasure, rank: h.rank });
+    }
+    if (betterCopy(copy, h)) takeCopy(hero, h, copy);
+    if (worn) {
+      const from = h.slot;
+      const was = Object.entries(hero.equipped).find(([, id]) => id === h.id)?.[0] as Slot | undefined;
+      if (was && was !== from) delete hero.equipped[was];
+      hero.equipped[from] = h.id;
+      if (copy.slot !== from) fillSlot(hero, copy.slot);
+      if (was && was !== from) fillSlot(hero, was);
+    }
+  }
+  return notes;
+}
+
+/**
+ * The converter (treasures.md "Old saves"), for every rule whose place has Treasures. Safe on every load: it only
+ * touches items that carry such a rule without being its Treasure. With no Treasure held yet, the best carrier (worn
+ * first, then rarity, then item level) becomes the Treasure, keeping its id, slot, rarity, item level and stats, at
+ * rank = copies (a set: pieces - 1, at least 1), up to 3. Any other carrier loses that rule and stays a plain item
+ * with the same stats (a held Treasure goes up a rank for each). Plain Epic+ pieces with no rule are left alone.
+ */
+export function convertBag(bag: Bag): void {
+  const worn = new Set(Object.values(bag.equipped));
+  for (const t of Object.values(TREASURES)) {
+    const found = bag.inventory.filter((it) => !it.treasure && carries(it, t.rule));
+    if (!found.length) continue;
+    let held = bag.inventory.find((it) => it.treasure === t.id);
+    let rest = found;
+    if (held) held.rank = Math.min(TREASURE_MAX_RANK, (held.rank ?? 1) + found.length);
+    else {
+      found.sort((a, b) => Number(worn.has(b.id)) - Number(worn.has(a.id)) || RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) || b.ilvl - a.ilvl);
+      held = found[0];
+      rest = found.slice(1);
+      const n = 'set' in t.rule ? Math.max(1, found.length - 1) : found.length;
+      held.treasure = t.id;
+      held.rank = Math.min(TREASURE_MAX_RANK, n);
+      held.name = t.name;
+    }
+    for (const it of rest) {
+      if ('mythic' in t.rule) delete it.mythic;
+      else if ('weaponFx' in t.rule) delete it.weaponFx;
+      else delete it.set;
+    }
+  }
+}
+
+/** Converts the playing character's bags and every roster character's (safe on every load). */
+export function toTreasures(h: HeroProfile): HeroProfile {
+  if (Array.isArray(h.inventory)) convertBag({ inventory: h.inventory, equipped: h.equipped ?? (h.equipped = {}) });
+  for (const c of Object.values(h.roster ?? {})) if (c && Array.isArray(c.inventory)) convertBag({ inventory: c.inventory, equipped: c.equipped ?? (c.equipped = {}) });
   return h;
 }
 

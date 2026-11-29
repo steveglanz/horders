@@ -35,8 +35,9 @@ describe('Kiln item names (CP3, docs/design/kiln-items.md)', () => {
 
   it("a place's names don't change the item's rolls", () => {
     for (const slot of SLOTS) {
-      const a = makeItem(new Rng(9), 'x', slot, 'legendary', 8, 'lumen');
-      const b = makeItem(new Rng(9), 'x', slot, 'legendary', 8, 'lumen', 'kiln');
+      // Common to Rare: only the name changes. Epic and up are Treasures since CP6 (tests/treasures.test.ts).
+      const a = makeItem(new Rng(9), 'x', slot, 'rare', 8, 'lumen');
+      const b = makeItem(new Rng(9), 'x', slot, 'rare', 8, 'lumen', 'kiln');
       expect({ ...b, name: a.name }).toEqual(a);
     }
   });

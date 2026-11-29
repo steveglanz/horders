@@ -50,7 +50,9 @@ export const COLLECTION_REWARDS: CollectionReward[] = [
 /** The book entries an item fills (a set piece, a Mythic and a weapon effect can all be on one item). */
 export function entriesOf(it: Item): EntryKey[] {
   const out: EntryKey[] = [];
-  if (it.set && SET_SLOTS.includes(it.slot)) out.push(`set:${it.set}:${it.slot}`);
+  // A set Treasure (CP6) stands for the whole set, so its book page fills with it (pieces no longer drop there).
+  if (it.set && it.treasure) for (const s of SET_SLOTS) out.push(`set:${it.set}:${s}`);
+  else if (it.set && SET_SLOTS.includes(it.slot)) out.push(`set:${it.set}:${it.slot}`);
   if (it.mythic) out.push(`mythic:${it.mythic}`);
   if (it.weaponFx) out.push(`fx:${it.weaponFx}`);
   return out;

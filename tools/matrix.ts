@@ -27,7 +27,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { World, WorldOptions } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
-import { equippedItems, HeroProfile } from '../sim/hero';
+import { equippedItems, HeroProfile, toTreasures } from '../sim/hero';
 import { DUNGEONS, DungeonId } from '../sim/content/dungeon';
 import { ENEMIES } from '../sim/content/enemies';
 import { BLUEPRINTS } from '../sim/content/emberwright';
@@ -78,7 +78,8 @@ const median = (xs: number[]): number | null => {
 const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
   if (!file) return null;
   const f = new URL(`./heroes/matrix/${cls}/${file}.json`, import.meta.url);
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  // The files go through the CP6 Treasure converter, as a player's save does on load (treasures.md "Old saves").
+  return existsSync(f) ? toTreasures(JSON.parse(readFileSync(f, 'utf8'))) : null;
 };
 
 /** One run: wins, and seconds per fight by kind. */

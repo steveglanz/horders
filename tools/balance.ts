@@ -1,6 +1,6 @@
 // Plays bot runs and reports outcomes plus how often the MMO mechanics fire.
 import { readFileSync } from 'fs';
-import { equippedItems, HeroProfile } from '../sim/hero';
+import { equippedItems, HeroProfile, toTreasures } from '../sim/hero';
 import * as WORLD from '../sim/world';
 import { World } from '../sim/world';
 import { toolOmens, toolRules } from './omenopt';
@@ -30,7 +30,7 @@ const react = Number(process.env.REACT ?? 0);
 // weeks players meet; it used to play week 0's set on every seed, the harshest five at tier 15 (Wrackline t15 13/20).
 // OMENS= (empty) or none plays none, OMENS=client this week's, OMENS=a,b exactly those. RULES=none|tier|ids as in omenopt.
 // HERO=tools/heroes/hero-t6.json plays with that hero's gear, passives and level (as in tools/foundry.ts), for the higher tiers.
-const hero: HeroProfile | null = process.env.HERO ? JSON.parse(readFileSync(process.env.HERO, 'utf8')) : null;
+const hero: HeroProfile | null = process.env.HERO ? toTreasures(JSON.parse(readFileSync(process.env.HERO, 'utf8'))) : null;
 // TREE=bastion|retribution|vanguard (character trees, content/trees.ts): the hero's stat points become that branch's fixed
 // build (TREE_BUILDS) with the same number of points (level - 1), for the class given by CLS.
 const treePoints = (h: { level: number; passives: Record<string, number | undefined> }) => (process.env.TREE ? buildPoints((process.env.CLS ?? 'emberwright') as ClassId, process.env.TREE, h.level - 1) : h.passives);
