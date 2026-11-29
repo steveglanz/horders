@@ -19,7 +19,7 @@ import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -527,9 +527,14 @@ export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl:
 
 /** Which of `place`'s Treasures an Epic-or-better drop is: from its slot roll and its id, no random call. */
 export function pickTreasure(place: DungeonId, cls: ClassId | undefined, slot: Slot, id: string): TreasureDef | undefined {
+  const n = Number(id.replace(/\D/g, '')) || 0;
+  // A group place: an even id is its own Treasure, an odd one comes from the solo places' (GROUP_HOARD).
+  if (GROUP_HOARD.includes(place) && n % 2 === 1) {
+    const hoard = hoardPool(cls);
+    if (hoard.length) return hoard[(SLOTS.indexOf(slot) + (n >> 1)) % hoard.length];
+  }
   const pool = treasurePool(place, cls);
   if (!pool.length) return undefined;
-  const n = Number(id.replace(/\D/g, '')) || 0;
   return pool[(SLOTS.indexOf(slot) + n) % pool.length];
 }
 

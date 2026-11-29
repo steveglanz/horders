@@ -21,20 +21,20 @@ describe('collections (P4)', () => {
   });
 
   it('a run records new finds, and a finished set pays its embers and title once', () => {
-    // The Hearthkeeper: a place without Treasures yet still drops pieces (the Kiln's set is one Treasure, CP6).
+    // The Ventwalker (the held Ashvents): a place without Treasures still drops pieces (the Kiln's set is one Treasure, CP6).
     const h = newHero();
-    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'hearthkeeper' }), item('s2', { slot: 'hands', set: 'hearthkeeper' })]);
-    expect(r1.collectionNew).toEqual(['set:hearthkeeper:hands', 'set:hearthkeeper:head']);
+    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'ventwalker' }), item('s2', { slot: 'hands', set: 'ventwalker' })]);
+    expect(r1.collectionNew).toEqual(['set:ventwalker:hands', 'set:ventwalker:head']);
     expect(r1.collectionRewards).toBeUndefined();
     const embers = h.embers;
-    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'hearthkeeper' })]);
-    expect(r2.collectionNew).toEqual(['set:hearthkeeper:trinket']);
-    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:hearthkeeper']);
+    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'ventwalker' })]);
+    expect(r2.collectionNew).toEqual(['set:ventwalker:trinket']);
+    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:ventwalker']);
     expect(h.embers - embers).toBe(COLLECTION_TUNING.setEmbers);
-    expect(h.titles).toContain('the Hearthkeeper');
+    expect(h.titles).toContain('the Ventwalker');
     // A second copy is not new, and the reward never pays twice.
     const e2 = h.embers;
-    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'hearthkeeper' })]);
+    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'ventwalker' })]);
     expect(r3.collectionNew).toBeUndefined();
     expect(r3.collectionRewards).toBeUndefined();
     expect(h.embers).toBe(e2);

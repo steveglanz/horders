@@ -6,7 +6,7 @@
 
 A Treasure is a named thing the Court owns, stolen from one place. It is an Epic, Legendary or Mythic item with three fixed parts:
 
-- **A place.** It drops only there. The Journal (CP6) shows where.
+- **A place.** It drops there, and in the two group places, which hold the Court's spoils from every layer ([group-items.md](group-items.md)). The Journal (CP6) shows its place.
 - **A slot, and sometimes a class.** A class Treasure drops only for that class, like today's class Mythics.
 - **One rule.** Every rule is one of today's 36 rule-changers: 14 Mythic effects, 10 class weapon effects and 12 verb sets (sim/content/items.ts `MYTHICS`, `WEAPON_FX`; sim/content/sets.ts `SETS`). No rule is new in this pass.
 
@@ -60,8 +60,8 @@ Names: only the Kiln's are written here. They reuse six of the ten Kiln stand-in
 | | Chest | Bulwark | Ringwall Vow (`ringwallVow`) | Guards every side for 20 / 25 / 30% |
 | | Ring | Slagbinder | Clinker Crown (`clinkerCrown`) | Brittle lasts x2 / 2.5 / 3 |
 | | Weapon | Lumen | Tender Light (`tenderLight`) | Sunmote heal x2 / 2.5 / 3 below half |
-| **The Hammerdeep** | Chest | all | Deepguard set (`deepguard`) | 2-piece / + 3-piece / both x1.25 |
-| **The Strongroom** | Trinket | all | Crawsplitter set (`crawsplitter`) | 2-piece / + 3-piece / both x1.25 |
+| **The Hammerdeep** | Chest | all | The Iron Uncle's Mail: Deepguard set (`deepguard`) | 2-piece / + 3-piece / both x1.25 |
+| **The Strongroom** | Trinket | all | Uncle Glut's Toothpick: Crawsplitter set (`crawsplitter`) | 2-piece / + 3-piece / both x1.25 |
 
 Checks on the table: 10 weapons (2 per class), 10 class Mythics (2 per class), 4 shared Mythics, 7 sets = 31. Each solo place has at least one Treasure every class can find (its set), so an Epic drop there is never empty. The numbers in the last column are today's literals in sim/world.ts (for example `1.3` for Giant's Bane at world.ts:7916, `2.5` for Banked Flame at world.ts:6511, `0.5` for Wanderer's Wake at world.ts:2048).
 
@@ -89,8 +89,8 @@ The balance reference heroes (heroes-r2) wear 36 Mythic, 21 weapon-effect and 15
 1. **The engine and the Kiln.** `TREASURES` table in sim/content/items.ts (id, place, slot, class, rule, name, line, rank numbers); `Item.treasure` and `Item.rank`; makeItem turns an Epic-or-better drop at a place with Treasures into one (rule 1, no new random calls); `loadoutFrom` reads the rule from the Treasure; a `treasureRank` lookup in sim/world.ts replaces the literal for the six Kiln rules; the rank-up and break-down at the end of the run (rule 3) in applyRun with its end-screen line; the tooltip shows "Treasure · rank 1 of 3", the line and the rule (client/ui.ts); `withSet` stops for a place with Treasures; the converter for the six Kiln rules; tests (rule 1 keeps the random stream, a dupe ranks up, rank 3 breaks down, the converter keeps a reference hero's loadout). Gate must pass.
    *Built 29 Nov 2026 (engineering step 1). Notes from the build:* the pick uses the slot roll and the item's id (as `weaponFxFor` does), because the name rolls come after the stats, which must already roll for the Treasure's slot; still no new random call. A better copy improves the held one at rank 3 too, so a rarer copy is never wasted, and the copy still pays its embers. A set Treasure fills its set's whole Collection page, since the pieces no longer drop. A copy picked up mid-run plays at the worn one's rank. A rule from a place without Treasures yet (a Foundry Mythic that rolls Glutton's Gem) joins the Treasure at the end of the run, like the converter: the held one gains a rank and the copy becomes plain. At a rank-3 Kilnbreaker, the exposed foe's +15% uses the hitter's rank.
 2. **Foundry and Glarewell:** each place's item-name pass (plain gear and Treasure names, searched) and its 6 Treasures. Built 29 Nov 2026: [foundry-glarewell-items.md](foundry-glarewell-items.md).
-3. **Coldmarrow and Wrackline:** the same.
-4. **The group places,** the rest of the converter, and the Collection book's Mythic, weapon-effect and set pages handed to the Journal (CP6 Journal item).
+3. **Coldmarrow and Wrackline:** the same. Built 29 Nov 2026: [coldmarrow-wrackline-items.md](coldmarrow-wrackline-items.md).
+4. **The group places,** the rest of the converter, and the Collection book's Mythic, weapon-effect and set pages handed to the Journal (CP6 Journal item). Group places and converter built 29 Nov 2026: [group-items.md](group-items.md) (half a group place's Epic-or-better drops are any solo Treasure the class can find). The Journal hand-off is its own PR.
 5. **About 9 new Treasures** from event-log data.
 
 The run_end event could later record which Treasure was found; any new field updates privacy.html and event-log.md in the same PR (event-log.md rule).
