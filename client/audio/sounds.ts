@@ -431,6 +431,16 @@ export const SOUNDS = {
   anvilPick: join(clang(260, 0.2, 0.5), boom(70, 0.25, 0.18)),
   /** Picking the Bellows stance in the hub: the bellows breathe once and the coals brighten. */
   bellowsPick: join(whoosh(300, 3200, 0.4, 0.3), chime(E5 * 2, 0.25, 0.12, 0.3)),
+  /**
+   * 1.0 CP4: a Blueprint found (docs/design/blueprints.md step 5): a plan sheet unrolls (a rising paper rustle), a
+   * soft kiln-iron tap, then a figure that climbs a fifth and lifts one step to rest (D, A, B), apart from unlock's straight
+   * rise and seenNew's question. Played once on the end screen, right after any achievement.
+   */
+  blueprint: join(
+    [{ wave: 'noise', f: 0, dur: 0.22, vol: 0.12, a: 0.12, lp: 1800, lp2: 7000, hp: 900, curve: 1.6 }],
+    clang(note(10), 0.14, 0.35).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.18 })),
+    chime(D5, 0.2, 0.22, 0.35), chime(A5, 0.32, 0.22, 0.35), chime(B5(), 0.5, 0.2, 0.9),
+  ),
   /** A title or reward unlocked: a smaller three-note chime. */
   unlock: join(chime(E5, 0, 0.22, 0.4), chime(A5, 0.08, 0.22, 0.4), chime(E6, 0.16, 0.24, 0.8)),
   /** Phase 15 Y4: something new went into your Seen log this run. A page turns, then a soft questioning figure that
@@ -2071,6 +2081,7 @@ const PHONE_LIFT: Partial<Record<SoundId, number>> = {
   // Phase 15 Y1 waves: the warning 1.5 dB over the floor (landing slams mask it: busycheck WHO), 6.8 dB over the Foundry and Pressworks mix; the start calls and landing about -28 dB, over a layout sting.
   reinforceWarn: 4.8, wavePincer: 3.7, waveRing: 6.0, reinforceLand: 2.8,
   seenNew: 1.7, // level with unlock (-23.8 dB)
+  blueprint: 2.4, // 1.0 CP4 Blueprint sting: -26.2 dB raw, lifted level with unlock (-23.8 dB)
   // X3 part 2 landings, level with the solo dungeons' (cave-ins about -28.5, surges about -26 dB).
   caveInDeep: 1.8, caveInAsh: 3.0, caveInPress: 2.2, surgeDeep: 2.0, surgeAsh: 2.3,
   namedBrood: 2.1, namedSmolder: 2.1, ventSurgeWarn: 2.0, coldSnapWarn: 2.8, highWaterWarn: 5.9, caveInWarn: 6.0, // cave-in +1.5 and surge +1.0 for raid trash (Y2): party sounds held them near 6 dB over the mix
