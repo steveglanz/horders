@@ -7885,6 +7885,7 @@ export class World {
     let crit = false;
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= 1.3;
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
+    if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
     if (e.burnT > 0) dmg *= 1 + 0.1 * this.rank('hemorrhage') + TREE.torrentDmg * this.tree('torrent') + TREE.ablazeDmg * this.tree('ablaze');
     // Steadfast (Duskblade tree keystone): harder hits while the Duskblade stays above half health.
     // Glow (Emberwright tree keystone) works the same way.
@@ -11332,10 +11333,17 @@ export const KM_MOUTH = { x: 0, y: -522, w: 120 };
 export const KILN_T1 = { bossHp: 0.65 };
 /**
  * CP3 Kiln Mother remake (docs/design/kiln-mother.md): her health share by tier in the remade fight, on top of the usual
- * tier scaling, so the fight runs 60-90 s at average skill for the Emberwright and Cutwick at tiers 1 to 3. Tiers not
+ * tier scaling, so the fight runs 60-90 s at average skill for every class at tiers 1 to 3 (with KILN_SOLO). Tiers not
  * listed get 1.
  */
-export const KILN_BOSS_HP: Record<number, number> = { 1: 1.7, 2: 1.6, 3: 1.3 };
+export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
+/**
+ * CP4 (vision.md section 9, "every class kills the Kiln Mother in 60 to 90 s at average skill"): a class's solo damage to
+ * the remade Kiln Mother at the KILN_BOSS_HP tiers, on top of SOLO_BOSS. KILN_BOSS_HP went 1.7/1.6/1.3 -> 2.3/2.0/1.5,
+ * which lifts every class into 60-90 s but the Emberwright, which stayed at 39-44 s (tools/matrix.ts setup, seeds 1-20).
+ * A class-wide SOLO_BOSS cut for it was tried and pushes the Glass Heir to 107 s, so the cut is hers alone.
+ */
+export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6 };
 /**
  * CP4 pacing (design, 27 Nov 2026): a place's own health share, on top of the tier's, for every foe but its boss
  * (`foes`: trash, named and hard fights, the rare, adds) and for its boss. The Glarewell is the first place past tier 4

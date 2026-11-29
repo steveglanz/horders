@@ -90,7 +90,7 @@ The Hoard goes down in layers. Each place is one layer, has one Court member, on
 
 ### Foes: what the Court sends
 
-Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from one of 8 jobs (charger, spitter, shielder, caster, mender, bomber, swarmling, brute; roadmap). Each place re-glazes 4 or 5 jobs and adds one twist foe. **Naming rule for foes:** name it for the pot or clay thing it is, or for its job in plain words (an Urn Warden, a Spout, a Sherd swarm), never with an Ember-, Cinder- or Ash- prefix. Today's foes get their final names in the job pass: the Kiln's are done (Checkpoint 3, [kiln-foes.md](kiln-foes.md)), the rest come at Checkpoint 5. Each one's place in the world:
+Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from one of 8 jobs (charger, spitter, shielder, caster, mender, bomber, swarmling, brute; roadmap). Each place re-glazes 4 or 5 jobs and adds one twist foe. **Naming rule for foes:** name it for the pot or clay thing it is, or for its job in plain words (an Urn Warden, a Spout, a Sherd swarm), never with an Ember-, Cinder- or Ash- prefix. Today's foes get their final names in the job pass: the Kiln's are done (Checkpoint 3, [kiln-foes.md](kiln-foes.md)), the Foundry's too (Checkpoint 5, [foundry-foes.md](foundry-foes.md)), the rest come later in Checkpoint 5. Each one's place in the world:
 
 | Place | Foe (today's name) | Its place in the world |
 |---|---|---|
@@ -102,11 +102,12 @@ Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from
 | Kiln | **Wall Crack**, **Sherd** (the Kiln's twist; were Hollow Rift, Ashling) | A crack in the kiln wall that spills sherds until it breaks. |
 | Kiln | The Taster (named) | Uncle Glut's taster, sent up to eat stolen embers first. |
 | Kiln | Kiln Bellows | The Kiln Mother's bellows, part of her fight. |
-| Foundry | Glass Warden | A glazed guard whose Mirror Ward throws your damage back. |
-| Foundry | Sluice Crawler | Crawls out of the flood and leaves a bursting ring. |
-| Foundry | Ballast | A drowned weight that anchors when you're close. |
-| Foundry | Ember Twin | Two pots fired together; break them together or one relights the other. |
-| Foundry | Ashbuck, Ashwall | A charging ram-pot and a shield-wall, both waterlogged works the flood woke. |
+| Foundry | **Glass Warden** (caster) | A glazed guard whose Mirror Ward throws your damage back: Quench it. |
+| Foundry | **Sluice Crawler** (bomber) | Crawls out of the flood and leaves a bursting ring that mends any foe inside. |
+| Foundry | **Ballast** (brute) | A drowned weight that anchors when you're close. |
+| Foundry | **Kettle** (charger; was Ashbuck) | A waterlogged kettle that builds a head of steam, shows its lane and runs it. |
+| Foundry | **Platter** (shielder; was Ashwall) | A great clay platter carried as a shield; it shelters whatever stands behind it. |
+| Foundry | **Twin Jug** (the Foundry's twist; was Ember Twin) | Two jugs fired together; break them together or one relights the other. |
 | Glarewell | Shade | A dark-glazed thing that is hard to hit in shadow; pull it into the light. |
 | Glarewell | Lensbearer, Lampeye, Twin Lamp | The Glass Heir's lenses and lamps: they look, and what they see burns. |
 | Glarewell | Brandkeeper | Marks you with a Brand that bursts. |
