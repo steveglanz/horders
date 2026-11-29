@@ -71,7 +71,7 @@ async function raids(b) {
         document.querySelector('[data-cls="bulwark"]').click(); document.querySelector('[data-cls="emberwright"]').click();
       }, all);
       await page.waitForTimeout(200);
-      await page.evaluate(() => document.querySelector('[data-prep="weekly"]')?.click());
+      await page.evaluate(() => document.querySelector('[data-prep="board"]')?.click());
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(out, `${tag}-${name}.png`) });
       await page.keyboard.press('Escape');
