@@ -1716,8 +1716,12 @@ const FORCE_CAP = typeof process !== 'undefined' ? (process.env.BOT_CAP ?? '').s
 const FORCE_SITE = typeof process !== 'undefined' && process.env.BOT_SITE === '1';
 /** BOT_RELIC=fireBrick (balance tools only): the bot takes this Relic whenever it's offered. */
 const FORCE_RELIC = (typeof process !== 'undefined' ? process.env.BOT_RELIC : undefined) as RelicId | undefined;
-/** The bot's Relic order (design, 27 Nov: the plainest first; Fire Brick last, as a bot that kites seldom stands still). */
-const BOT_RELICS: RelicId[] = ['spareWick', 'looseLid', 'slipGlaze', 'fireBrick'];
+/**
+ * The bot's Relic order (design, 27 Nov: the plainest first; Fire Brick last, as a bot that kites seldom stands still).
+ * CP4 (29 Nov): the eight new ones slot in by how plainly a bot plays them. Deep Pocket never changes a fight, so it
+ * goes last (a bot can't weigh embers against a loss); Thin Wall and Wet Rag ask for play a bot doesn't plan for.
+ */
+const BOT_RELICS: RelicId[] = ['spareWick', 'looseLid', 'kilnWash', 'warmingPan', 'sandGlass', 'crackleJar', 'wetClay', 'slipGlaze', 'wetRag', 'thinWall', 'fireBrick', 'deepPocket'];
 
 /**
  * 1.0 CP2: the play-changing Sparks per class, in the order the bot would wait for them (only used while

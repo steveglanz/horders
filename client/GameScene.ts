@@ -1682,6 +1682,12 @@ export class GameScene extends Phaser.Scene {
           if (ev.hero !== w.acting) break;
           // 1.0 CP2: a Relic picked up (a short line), or the Spare Wick catching a fatal blow (the old Rising Draught's gold column).
           if (ev.picked) { this.hud.ding(RELICS[ev.id].name); break; }
+          // CP4 Kiln Wash: a blow turned aside (a small line, like a Parry; it can come every 8 s).
+          if (ev.id === 'kilnWash') {
+            this.floatText(ev.x, ev.y - 34, 'Washed off', '#5fe0c8', 16);
+            this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: 46, angle: 0, color: 0x5fe0c8, life: 0.3 });
+            break;
+          }
           this.hud.banner(`${RELICS[ev.id].name}!`, 'Back on your feet at a quarter health');
           this.ring(ev.x, ev.y, 120, 0xffc861, 0.6);
           this.burst(ev.x, ev.y, 24);

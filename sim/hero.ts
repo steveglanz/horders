@@ -18,6 +18,7 @@ import { ALT_OPTIONS, AltId, cleanAlts } from './content/classes';
 import { TREE, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
 import type { SetId } from './content/sets';
 import { RunSummary } from './world';
+import { RELIC } from './content/relics';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -451,11 +452,14 @@ export function rollLoot(
 export const RUN_EMBERS = { perFight: 1, perTier: 0.25, boss: 2 };
 
 /** Embers a finished run carried home (0 for a run that cleared no fight). */
-export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier'>): number {
+export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier' | 'relic'>): number {
   const cleared = Math.max(0, s.fightsCleared ?? 0);
   if (!s.victory && cleared === 0) return 0;
+  // Deep Pocket (a Relic, CP4): a win carries half again as many home, a loss carries none.
+  if (!s.victory && s.relic === 'deepPocket') return 0;
   const per = Math.round(RUN_EMBERS.perFight + RUN_EMBERS.perTier * (s.tier ?? 1));
-  return per * (cleared + (s.victory ? RUN_EMBERS.boss : 0));
+  const n = per * (cleared + (s.victory ? RUN_EMBERS.boss : 0));
+  return s.victory && s.relic === 'deepPocket' ? Math.round(n * RELIC.pocketWin) : n;
 }
 
 /**
