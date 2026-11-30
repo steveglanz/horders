@@ -42,6 +42,13 @@ const loopsOf = (m: HallsMap): Loop[][] => LOOPS.get(m) ?? LOOPS.set(m, m.rooms.
 const HEARTH_H = 0.5;
 
 /**
+ * The back ledge (HD-2D step 5, Kiln only for now): far wall pieces (outward normal z at most `ny`) become a `low` wall
+ * with a walk `d` deep behind it and the rest of the wall set back; a piece keeps it only if the set-back wall stands at
+ * least `minUpper` over the walk. One far piece per room is a stair of `steps` steps instead. 3D units.
+ */
+export const LEDGE = { ny: -0.45, low: 0.95, d: 0.7, minUpper: 0.5, steps: 4 };
+
+/**
  * The map's walls as straight pieces about 70 world units long: each room's outline, leaving a gap where a corridor
  * meets it (and the door alcove's north side, where the boss door stands), and both sides of each corridor between the
  * rooms. Any room shape works: the outline is HallsRoom.edge, or the room's circle when there is none.
@@ -152,7 +159,7 @@ export interface HallsView {
   theme(i: number): Theme;
 }
 
-export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
+export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
   const { S, floor: FLOOR } = o;
   const group = new THREE.Group();
   const tex = new THREE.CanvasTexture(tileCanvas(o.tile));
@@ -238,26 +245,78 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
   let seed = 11;
   const sr = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const byChunk = new Map<Chunk, WallPiece[]>();
+  const byChunk = new Map<Chunk, { p: WallPiece; room: number }[]>();
   const chunkWall = new Map<Chunk, string>();
   for (const w of pieces) {
     const ch = w.room >= 0 ? roomChunk[w.room] : corChunk[w.corridor];
-    (byChunk.get(ch) ?? byChunk.set(ch, []).get(ch)!).push(w.p);
+    (byChunk.get(ch) ?? byChunk.set(ch, []).get(ch)!).push({ p: w.p, room: w.room });
     chunkWall.set(ch, w.room >= 0 ? themes[w.room].wall : CORRIDOR_WALL);
   }
+  const heightOf = (p: WallPiece) => p.island ? HEARTH_H : Math.max(NEAR_H, Math.min(wallHeight(p.ny), clearance(m, o.corridor, p, S)));
+  // HD-2D step 5 (Kiln verticality): a room's tall far wall becomes a back ledge, a low wall with a stone walk on top and
+  // the rest of the wall set back behind it, and one far piece per room is a stair up onto the walk. The walk lies
+  // outside the floor (behind the wall line), so nothing in the fight stands on it or behind it, and the sim stays flat.
+  // The set-back wall stands LEDGE.d/0.88 lower, so it hides no more of the floor beyond than the old wall did.
+  const ledgeOf = (p: WallPiece, room: number) => {
+    if (!o.ledge || room < 0 || room === o.doorRoom || p.island || p.ny > LEDGE.ny) return null;
+    const top = heightOf(p) - LEDGE.d / 0.88;
+    return top >= LEDGE.low + LEDGE.minUpper ? top : null;
+  };
+  const stairAt = new Set<WallPiece>();
+  if (o.ledge) m.rooms.forEach((_, i) => {
+    if (i === o.doorRoom) return;
+    // The far piece that faces the camera most squarely, not one with a prop in front of it.
+    const props = themeSpots(m, i, o.corridor / 2, o.doorRoom);
+    let best: WallPiece | null = null;
+    for (const w of pieces) {
+      if (w.room !== i || ledgeOf(w.p, i) === null) continue;
+      if (props.some((q) => Math.hypot(q.x - w.p.x, q.y - w.p.y) < w.p.len * 1.2)) continue;
+      if (!best || w.p.ny < best.ny) best = w.p;
+    }
+    if (best) stairAt.add(best);
+  });
   for (const [ch, list] of byChunk) {
     const wallCol = new THREE.Color(chunkWall.get(ch) ?? CORRIDOR_WALL);
-    const walls = new THREE.InstancedMesh(box, wallMat, list.length), caps = new THREE.InstancedMesh(box, capMat, list.length);
-    list.forEach((p, k) => {
-      // Islands stand HEARTH_H all round (low enough by design, so the clearance cap would only make them uneven).
-      const h = p.island ? HEARTH_H : Math.max(NEAR_H, Math.min(wallHeight(p.ny), clearance(m, o.corridor, p, S))), len = p.len * S;
-      // Along the rim: local x runs along the wall (the tangent), so it turns by the normal's angle.
+    const n = list.reduce((a, w) => a + (ledgeOf(w.p, w.room) === null ? 1 : stairAt.has(w.p) ? 1 + LEDGE.steps : 2), 0);
+    const walls = new THREE.InstancedMesh(box, wallMat, n), caps = new THREE.InstancedMesh(box, capMat, n);
+    let nw = 0, nc = 0;
+    // Along the rim: local x runs along the wall (the tangent), so it turns by the normal's angle; `out` is how far
+    // outward (world units of 3D) the box's middle sits from the wall line.
+    const put = (mesh: THREE.InstancedMesh, k: number, p: WallPiece, out: number, y0: number, h: number, len: number, depth: number) => {
       e.set(0, -Math.atan2(p.ny, p.nx) + Math.PI / 2, 0); q.setFromEuler(e);
-      const px = (p.x + p.nx * (WALL_T / S / 2)) * S, pz = (p.y + p.ny * (WALL_T / S / 2)) * S;
-      m4.compose(new THREE.Vector3(px, FLOOR + h / 2, pz), q, new THREE.Vector3(len, h, WALL_T)); walls.setMatrixAt(k, m4);
-      col.copy(wallCol).multiplyScalar(0.82 + sr() * 0.22); walls.setColorAt(k, col);
-      m4.compose(new THREE.Vector3(px, FLOOR + h + 0.04, pz), q, new THREE.Vector3(len * 1.02, 0.08, WALL_T + 0.08)); caps.setMatrixAt(k, m4);
+      m4.compose(new THREE.Vector3(p.x * S + p.nx * out, FLOOR + y0 + h / 2, p.y * S + p.ny * out), q, new THREE.Vector3(len, h, depth)); mesh.setMatrixAt(k, m4);
+    };
+    const capCol = (k: number, l: number) => { col.setScalar(l); caps.setColorAt(k, col); };
+    list.forEach(({ p, room }) => {
+      const len = p.len * S, top = ledgeOf(p, room);
+      const shade = 0.82 + sr() * 0.22;
+      if (top === null) {
+        // Islands stand HEARTH_H all round (low enough by design, so the clearance cap would only make them uneven).
+        const h = heightOf(p);
+        put(walls, nw, p, WALL_T / 2, 0, h, len, WALL_T); col.copy(wallCol).multiplyScalar(shade); walls.setColorAt(nw++, col);
+        put(caps, nc, p, WALL_T / 2, h, 0.08, len * 1.02, WALL_T + 0.08); capCol(nc++, 1);
+        return;
+      }
+      const deep = WALL_T + LEDGE.d, r = m.rooms[room].r * S;
+      // The set-back wall, a little darker (it stands in the ledge's shade), its length grown with the larger radius.
+      put(walls, nw, p, LEDGE.d + WALL_T / 2, LEDGE.low, top - LEDGE.low, len * (1 + LEDGE.d / r), WALL_T);
+      col.copy(wallCol).multiplyScalar(shade * 0.78); walls.setColorAt(nw++, col);
+      put(caps, nc, p, LEDGE.d + WALL_T / 2, top, 0.08, len * (1 + LEDGE.d / r) * 1.02, WALL_T + 0.08); capCol(nc++, 1);
+      if (stairAt.has(p)) {
+        // The stair climbs straight north from the floor's edge onto the walk: each step runs from its own front back to
+        // the set-back wall, so the treads show as bands from this camera. Lighter stone than the walk's edge.
+        const dd = deep / LEDGE.steps;
+        for (let k = 0; k < LEDGE.steps; k++) {
+          const h = (LEDGE.low * (k + 1)) / LEDGE.steps, d = deep - k * dd;
+          put(caps, nc, p, k * dd + d / 2, 0, h + 0.08, len * 1.02, d); capCol(nc++, 1.5 - k * 0.08);
+        }
+        return;
+      }
+      // The low front wall and the walk on top of it.
+      put(walls, nw, p, WALL_T / 2, 0, LEDGE.low, len, WALL_T); col.copy(wallCol).multiplyScalar(shade); walls.setColorAt(nw++, col);
+      put(caps, nc, p, deep / 2, LEDGE.low, 0.08, len * 1.04, deep + 0.04); capCol(nc++, 1.15);
     });
+    walls.count = nw; caps.count = nc;
     walls.castShadow = !o.saver && true; walls.receiveShadow = true; caps.receiveShadow = true;
     ch.g.add(walls, caps);
   }
