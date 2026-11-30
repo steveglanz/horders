@@ -240,8 +240,8 @@ export class Hud {
   private showOmens(w: World): void {
     const box = $('pauseOmens');
     const ids = (w.omens ?? []) as OmenId[];
-    this.showOmenChips(ids);
     const heat = w.heat ? HEATS[w.heat] : undefined;
+    this.showOmenChips(ids, heat);
     box.hidden = !ids.length && !heat;
     if (box.hidden) { box.innerHTML = ''; return; }
     const head = ids.length ? `${ids.length === 1 ? 'Omen' : 'Omens'}${heat ? " and the Court's Mood" : ' this delve'}` : "The Court's Mood";
@@ -262,13 +262,17 @@ export class Hud {
    * next tap anywhere, or 4 s, hides it. A mouse gets it on hover too.
    */
   private omenTipTimer = 0;
-  private showOmenChips(ids: OmenId[]): void {
+  private showOmenChips(ids: OmenId[], heat?: (typeof HEATS)[keyof typeof HEATS]): void {
     const chips = $('omenChips');
-    chips.hidden = !ids.length;
-    chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('');
+    chips.hidden = !ids.length && !heat;
+    chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('')
+      // The Court's Mood (today's Heat) gets the same chip after the Omens, so it shows in play too, not only in pause.
+      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="The Court's Mood: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
     chips.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
-      const o = OMENS[el.dataset.omen as OmenId];
-      setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
+      if (el.dataset.omen) {
+        const o = OMENS[el.dataset.omen as OmenId];
+        setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
+      } else if (heat) setTip(el, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}`);
       el.addEventListener('click', () => {
         clearTimeout(this.omenTipTimer);
         if (toggleTip(el)) this.omenTipTimer = window.setTimeout(() => hideTipFor(el), 4000);

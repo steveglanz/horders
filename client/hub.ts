@@ -20,7 +20,7 @@ import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
-import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omensFor, weekOf } from '../sim/content/omens';
+import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
@@ -980,7 +980,7 @@ export class Hub {
     const t = this.tier;
     if (t < OMEN_FROM_TIER) return '';
     const rule = tierRuleAt(t);
-    const adds = rule ? `<b>${rule.name}</b>: ${rule.text} ${rule.tip}` : OMEN_TIERS.includes(t) ? 'one more Omen.' : '';
+    const adds = rule ? `<b>${rule.name}</b>: ${rule.text} ${rule.tip}` : OMEN_TIERS.includes(t) ? (t === OMEN_FROM_TIER ? 'its first Omen.' : `one more Omen, ${omenCount(t)} in all.`) : '';
     const kept = tierRules(t).filter((id) => id !== rule?.id).map((id) => TIER_RULES.find((r) => r.id === id)!.name);
     return `<div class="hint tierrule">${adds ? `Tier ${t} adds ${adds}` : ''}${kept.length ? `${adds ? ' ' : ''}Also: ${kept.join(', ')}.` : ''}</div>`;
   }

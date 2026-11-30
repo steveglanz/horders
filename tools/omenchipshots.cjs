@@ -1,4 +1,4 @@
-// Screenshots the in-run Omen chips (next to the buff chips) and the tip a tap opens.
+// Screenshots the in-run Omen chips and the Court's Mood chip (next to the buff chips) and the tips a tap opens.
 // The opening's title overlay (a fresh save) is hidden so the tap reaches the chip.
 // Usage: npm run build && node tools/omenchipshots.cjs <outDir> [pro|small|desk]
 const { chromium, devices } = require('playwright');
@@ -27,12 +27,12 @@ const CTX = {
   await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 15000 });
   await page.evaluate(() => {
     const s = window.__ember.scene();
-    s.scene.restart({ opts: { seed: 5, cls: 'emberwright', dungeon: 'kiln', tier: 6, omens: ['warded', 'quickened', 'twiceFired'], invulnerable: true }, hud: s.hud, onEnd: () => {} });
+    s.scene.restart({ opts: { seed: 5, cls: 'emberwright', dungeon: 'kiln', tier: 6, omens: ['warded', 'quickened', 'twiceFired'], heat: 'richHaul', invulnerable: true }, hud: s.hud, onEnd: () => {} });
   });
   await page.waitForTimeout(1500);
   await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 0; const wk = document.getElementById('wake'); if (wk) wk.hidden = true; });
   const n = await page.evaluate(() => document.querySelectorAll('#omenChips button').length);
-  if (n !== 3) errs.push(`chips: ${n}`);
+  if (n !== 4) errs.push(`chips: ${n}`);
   await page.screenshot({ path: path.join(out, `${size}-1-chips.png`) });
   if (size === 'desk') await page.click('#omenChips button');
   else await page.tap('#omenChips button');
@@ -40,6 +40,13 @@ const CTX = {
   const tip = await page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
   if (!tip.includes('Warded')) errs.push(`tip: "${tip}"`);
   await page.screenshot({ path: path.join(out, `${size}-2-tap.png`) });
-  console.log(size, 'tip:', tip, errs.length ? errs.join('\n') : 'no errors');
+  // The last chip is the Court's Mood.
+  if (size === 'desk') await page.click('#omenChips [data-heat]');
+  else await page.tap('#omenChips [data-heat]');
+  await page.waitForTimeout(300);
+  const tip2 = await page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
+  if (!tip2.includes("The Court's Mood")) errs.push(`mood tip: "${tip2}"`);
+  await page.screenshot({ path: path.join(out, `${size}-3-mood.png`) });
+  console.log(size, 'tip:', tip, '| mood:', tip2, errs.length ? errs.join('\n') : 'no errors');
   await b.close(); srv.close();
 })();
