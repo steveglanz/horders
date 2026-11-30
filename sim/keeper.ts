@@ -1,0 +1,102 @@
+/**
+ * 1.0 CP6, the Hearthkeeper's lines (docs/design/keeper-lines.md): Wick's one voice reacting to progress.
+ * Vision section 3 and world.md part 2 ask for about 30 of her lines. Seven already live where they belong (the two
+ * wake lines and "Bring more." in client/opening.ts, the first Quench in sim/content/firstdelve.ts, and the first
+ * lines of the Journal, the Weekly Cache and the Notice Board). The rest are here: one short line on the hub's Delve
+ * tab after a delve, when something new has happened.
+ *
+ * Rules (design ruling 30 Nov, simplest option): each line is said once per browser, never again; at most one line
+ * per hub visit (a visit ends when the next delve is saved); the first line in KEEPER_LINES whose moment has come and
+ * that hasn't been said wins, so a loss is answered first, then a door that opened, then a boss that fell.
+ * World.md voice: dry, warm, practical, 15 words or fewer, no exclamation marks, never cheers.
+ * Pure: reads the save, never writes it. Which lines were said is a client list (localStorage), not save data.
+ */
+import { DUNGEONS, type DungeonId } from './content/dungeon';
+import { bossesFelled } from './journal';
+import { heroMaxLevel, savedRuns, type Character, type HeroProfile } from './hero';
+
+export interface KeeperLine {
+  id: string;
+  text: string;
+  /** True once the moment for this line has come. */
+  when(h: HeroProfile): boolean;
+}
+
+/** Every character of the save: the one in play and the roster (their runs, wins, levels, keys and Grit). */
+function characters(h: HeroProfile): Partial<Character>[] {
+  return [h, ...Object.values(h.roster ?? {}).filter((c): c is Character => !!c)];
+}
+
+/** Delves lost, across every class. */
+function losses(h: HeroProfile): number {
+  return characters(h).reduce((a, c) => a + Math.max(0, (c.runs ?? 0) - (c.wins ?? 0)), 0);
+}
+
+/** The character in play has just lost (Grit is set by a loss and cleared by a win, sim/hero.ts applyRun). */
+function justLost(h: HeroProfile): boolean {
+  return (h.grit?.stacks ?? 0) > 0;
+}
+
+const felled = (d: DungeonId) => (h: HeroProfile) => bossesFelled(h).includes(d);
+/** The highest tier any class has opened (tiers are per class). */
+function topTier(h: HeroProfile): number {
+  return Math.max(...characters(h).map((c) => c.maxTier ?? 1));
+}
+const opened = (d: DungeonId) => (h: HeroProfile) => topTier(h) >= DUNGEONS[d].unlockTier;
+
+/** In the order they win when several are due at once. */
+export const KEEPER_LINES: readonly KeeperLine[] = [
+  // A loss is answered first.
+  { id: 'loss1', text: "You came back. That's the part that counts. The embers help.", when: (h) => justLost(h) && losses(h) >= 1 },
+  { id: 'loss3', text: "That's three in a row. A tier lower is no shame. Nobody here counts.", when: (h) => (h.grit?.stacks ?? 0) >= 3 },
+  { id: 'loss2', text: 'Everyone falls down there. The ones I like get up again.', when: (h) => justLost(h) && losses(h) >= 2 },
+  // Doors that opened: something new to do.
+  { id: 'classes', text: 'Others in Wick want to go down too. Pick one and lend them the coal.', when: (h) => savedRuns(h) >= 2 },
+  { id: 'tier2', text: "She'll be hotter next time. That's how you know she noticed.", when: (h) => topTier(h) >= 2 },
+  { id: 'tier3', text: 'From here down the Court bends its own rules. Read the Omens first.', when: (h) => topTier(h) >= 3 },
+  { id: 'openFoundry', text: "There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet.", when: opened('foundry') },
+  { id: 'openHammerdeep', text: 'The Hammerdeep needs more than one of you. Bring a shield and a healer.', when: opened('hammerdeep') },
+  { id: 'openGlarewell', text: "The Glarewell is open. Whatever she shows you down there, don't stare.", when: opened('glarewell') },
+  { id: 'openColdmarrow', text: "The Coldmarrow is open. Keep your coal close. It's all the warm you'll get.", when: opened('coldmarrow') },
+  { id: 'openWrackline', text: 'The Wrackline is open. Everything that floats ends up there. Try not to.', when: opened('wrackline') },
+  { id: 'tier15', text: "Tier fifteen. That's as deep as the Court digs. Mind the bottom step.", when: (h) => topTier(h) >= 15 },
+  // Bosses that fell (the Kiln Mother's is the opening's "Bring more.").
+  { id: 'downFoundry', text: 'Dowager Bellows has gone quiet. The pipes in Wick have stopped knocking.', when: felled('foundry') },
+  { id: 'downHammerdeep', text: "The Iron Uncle is down. You didn't do that alone. Thank whoever went.", when: felled('hammerdeep') },
+  { id: 'downGlarewell', text: "The Glass Heir won't be looking at anything for a while. Good.", when: felled('glarewell') },
+  { id: 'downColdmarrow', text: "You brought warmth up out of the Coldmarrow. I didn't know it kept any.", when: felled('coldmarrow') },
+  { id: 'downWrackline', text: 'Aunt Ebb lets go of nothing. You must have pried her fingers open.', when: felled('wrackline') },
+  // Things found and done.
+  { id: 'forge', text: "The smith says the Forge is warm enough. Don't tell her I said thanks.", when: (h) => (h.forged ?? 0) >= 1 },
+  { id: 'blueprint', text: 'A new Spark in your pool. Try it before you decide you hate it.', when: (h) => (h.blueprints?.length ?? 0) >= 1 },
+  { id: 'treasure', text: 'That one has a name. Somebody down there will want it back.', when: (h) => heldTreasureRank(h) >= 1 },
+  { id: 'treasure3', text: "That one's at its last rank. It knows your hands now.", when: (h) => heldTreasureRank(h) >= 3 },
+  { id: 'title', text: 'A title. Wear it if you like. Nobody in Wick will call you it.', when: (h) => (h.titles?.length ?? 0) >= 1 },
+  { id: 'quick', text: 'Your name went up on the board. Pell read it out twice.', when: (h) => (h.deeds?.bounties ?? 0) >= 1 },
+  { id: 'twoClasses', text: "Two of you have brought fire home now. Wick's starting to talk.", when: (h) => (h.deeds?.classes?.length ?? 0) >= 2 },
+  { id: 'key', text: 'A Key makes the same door meaner each turn. Stop when you like.', when: (h) => characters(h).some((c) => Object.values(c.keyBest ?? {}).some((n) => (n ?? 0) >= 1)) },
+  { id: 'named', text: 'Ten of their named ones. The Court must be running short of names.', when: (h) => (h.deeds?.named ?? 0) >= 10 },
+  { id: 'quench', text: "A hundred of their casts Quenched. They'll be gargling water for a week.", when: (h) => (h.deeds?.interrupts ?? 0) >= 100 },
+  { id: 'maxLevel', text: "You've learned what a body can learn. The rest is gear and nerve.", when: (h) => characters(h).some((c) => (c.level ?? 1) >= heroMaxLevel()) },
+  { id: 'allClasses', text: "Every trade in Wick has been down and back. I never thought I'd see it.", when: (h) => (h.deeds?.classes?.length ?? 0) >= 5 },
+];
+
+/** The best rank of any Treasure in any class's bags (0: none held). */
+function heldTreasureRank(h: HeroProfile): number {
+  let best = 0;
+  for (const c of characters(h)) for (const it of c.inventory ?? []) if (it.treasure) best = Math.max(best, it.rank ?? 1);
+  return best;
+}
+
+/** The line to say now: the first one whose moment has come and that hasn't been said. */
+export function keeperLine(h: HeroProfile, said: ReadonlySet<string>): KeeperLine | undefined {
+  return KEEPER_LINES.find((l) => !said.has(l.id) && l.when(h));
+}
+
+/**
+ * The first time a browser meets these lines, a save that has already played past the opening counts every line that
+ * is already due as said, so an old save isn't handed twenty stale lines one visit at a time. A new save starts empty.
+ */
+export function keeperBackfill(h: HeroProfile): string[] {
+  return savedRuns(h) > 1 ? KEEPER_LINES.filter((l) => l.when(h)).map((l) => l.id) : [];
+}

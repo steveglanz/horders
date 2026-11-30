@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
-  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, type CacheReward,
+  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -26,6 +26,7 @@ import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
+import { keeperBackfill, keeperLine } from '../sim/keeper';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { clock } from '../sim/mastery';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
@@ -45,6 +46,8 @@ const JOURNAL_READ_KEY = 'horders.ui.journal';
 const CACHE_READ_KEY = 'horders.ui.cache';
 /** CP6: set once the Notice Board has been opened (its "New" mark and the Hearthkeeper's first line go away). */
 const BOARD_READ_KEY = 'horders.ui.board';
+/** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
+const KEEPER_KEY = 'horders.ui.keeper';
 type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
@@ -233,6 +236,31 @@ export class Hub {
       if (this.tabs?.matches) this.openItem(id);
       else $('bagList').querySelector<HTMLElement>(`[data-it="${id}"]`)?.scrollIntoView({ block: 'center' });
     });
+  }
+
+  /** The Hearthkeeper's line for this hub visit, and the delve count it was picked at (a new delve starts a new visit). */
+  private keeper: { at: number; text?: string } | null = null;
+
+  /**
+   * CP6 the Hearthkeeper's lines (docs/design/keeper-lines.md): after a delve, one line she hasn't said yet whose moment
+   * has come (sim/keeper.ts). It is marked said when picked and stays for the rest of the visit. Not on the home hub,
+   * which has its own next-goal line.
+   */
+  private renderKeeper(h: HeroProfile): void {
+    const el = $('keeperLine');
+    if (homeHub(h)) { el.hidden = true; return; }
+    const at = savedRuns(h);
+    if (this.keeper?.at !== at) {
+      let said: string[] | null = null;
+      try { const raw = localStorage.getItem(KEEPER_KEY); said = raw ? JSON.parse(raw) : null; } catch { said = null; }
+      if (!Array.isArray(said)) said = keeperBackfill(h);
+      const line = keeperLine(h, new Set(said));
+      if (line) said.push(line.id);
+      try { localStorage.setItem(KEEPER_KEY, JSON.stringify(said)); } catch { /* private mode: lines can come again */ }
+      this.keeper = { at, text: line?.text };
+    }
+    el.hidden = !this.keeper.text;
+    el.innerHTML = this.keeper.text ? `<span class="kp-who">Hearthkeeper</span>${this.keeper.text}` : '';
   }
 
   private renderTabs(): void {
@@ -436,6 +464,7 @@ export class Hub {
       }));
 
     this.renderHomeNext(h);
+    this.renderKeeper(h);
 
     // Delve setup. The Foundry unlocks once tier 4 is unlocked.
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';

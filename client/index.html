@@ -656,6 +656,10 @@
   .homenext .hn-forge { margin-top: 8px; color: var(--muted); font-size: 14px; }
   .homenext .hn-btn { margin-top: 10px; min-height: 44px; padding: 0 18px; }
   .hub:not(.home1) .homenext { display: none; }
+  /* CP6 the Hearthkeeper's lines (docs/design/keeper-lines.md): one short line after a delve, said once. */
+  .keeper-line { margin: 8px 0 0; padding: 0 4px; font-style: italic; font-size: 14px; line-height: 1.4; color: var(--ink); }
+  .keeper-line .kp-who { font-style: normal; font-weight: 700; color: #ffc861; margin-right: 6px; }
+  .hub.home1 .keeper-line { display: none; }
   #end.home #rewards { width: 100%; max-width: 440px; margin: 0 auto; }
   #end.home #endMastery { text-align: center; padding: 12px 14px; }
   #end.home #endMastery .m-home { font-size: 17px; font-weight: 700; color: #ffe2c2; }
@@ -1733,6 +1737,7 @@
       <section class="hub-delve">
         <div data-pane="delve">
           <button id="heroStrip" class="box hstrip" data-sfx="select"></button>
+          <p id="keeperLine" class="keeper-line" hidden></p>
           <div class="sec-h big" title="Your gear and levels carry over between delves."><span>Choose a delve</span><span class="muted aside">Your gear and levels carry over</span></div>
           <div class="tiers" id="tiers"></div>
           <div id="homeNext" class="box homenext" hidden></div>
