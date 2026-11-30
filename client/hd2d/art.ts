@@ -682,7 +682,8 @@ function coalPan(P, hx, hy, heat = 1) {
 }
 /**
  * Emberwright poses. `o`: body bob (by), legs [lx, ly, rx, ry], hood shift (hy), the tongs' hand and tips
- * (t: [hx, hy, tx, ty], open, coal), the pan's handle spot (pan: [x, y]), glow (heat 0-3), fx 'fling' | 'trail'.
+ * (t: [hx, hy, tx, ty], open, coal), the pan's handle spot (pan: [x, y]), glow (heat 0-3), fx 'fling' | 'trail' |
+ * 'wave' (the cast's flame fan out of the pan) | 'embers' (falling after it).
  */
 function ember48(P, o = {}) {
   const by = o.by ?? 0, [lx, ly, rx, ry] = o.legs ?? [0, 0, 0, 0], AM = RAMP.amber, SO = RAMP.soot, LE = RAMP.leather, BR = RAMP.brass, SK = RAMP.skin, SL = RAMP.slag;
@@ -742,6 +743,20 @@ function ember48(P, o = {}) {
     for (let y = fy - 3; y <= fy + 3; y++) for (let x = fx - 3; x <= fx + 3; x++) { const d = (x + 0.5 - fx) ** 2 + (y + 0.5 - fy) ** 2; if (d < 7) px1(P, x, y, d < 2 ? SL[3] : d < 4.5 ? SL[2] : SL[1], 1); }
   } else if (o.fx === 'trail') {
     [[6, -1, 2], [9, 0, 1], [11, -2, 1], [8, 2, 0], [13, 0, 0]].forEach(([x, y, c]) => px1(P, Math.round(tx + x), Math.round(ty + by + y), SL[c], 1));
+  } else if (o.fx === 'wave') {
+    // The cast going off: a fan of flame thrown up and forward out of the pan, hottest at its root over the coals.
+    const ox = pan[0] + 11, oy = pan[1] + by - 4;
+    for (let k = 0; k < 5; k++) {
+      const an = -1.2 + k * 0.33, L = 9 + (k % 2 ? 0 : 3);
+      for (let r = 2; r <= L; r++) {
+        const x = Math.round(ox + Math.cos(an) * r), y = Math.round(oy + Math.sin(an) * r);
+        px1(P, x, y, SL[r < 5 ? 3 : r < 9 ? 2 : 1], 1);
+        if (r < L - 2) { px1(P, x + 1, y, SL[r < 6 ? 2 : 1], 1); px1(P, x, y - 1, SL[r < 4 ? 3 : 1], 1); }
+      }
+    }
+  } else if (o.fx === 'embers') {
+    // After the cast: embers drifting down from where the flame went up.
+    [[10, -10, 2], [14, -7, 1], [8, -5, 1], [16, -2, 0], [12, -1, 2], [6, -8, 0]].forEach(([x, y, c]) => px1(P, pan[0] + x, pan[1] + by + y, SL[c], 1));
   }
 }
 /** The Emberwright tucked for a dodge roll, the coal-pan hugged in (the renderer turns it a quarter a frame). */
@@ -766,6 +781,12 @@ function emberwright48() {
   f.atk1 = draw({ t: [38, 28, 46, 23], coal: false, open: 1.2, heat: 2, fx: 'trail' });
   f.atk = f.atk0;
   f.settle = draw({ t: [36, 30, 42, 22], coal: false, open: 0.4, heat: 1 });
+  // The cast (Flame Wave, Blink, Combustion): the pan hauled up to the chest with the tongs raised high over it as the
+  // coals go white-hot, then the pan heaved up and forward so a fan of flame leaps out of it, then it comes back down
+  // with embers falling. The coal stays pinched in the tongs: the cast is the pan's fire, the blow is the thrown coal.
+  f.cast0 = draw({ by: 1, t: [36, 26, 40, 16], pan: [33, 33], heat: 3 });
+  f.cast1 = draw({ legs: [-1, 0, 2, 0], t: [37, 25, 42, 15], pan: [35, 30], heat: 3, fx: 'wave' });
+  f.cast2 = draw({ t: [36, 29, 41, 20], pan: [34, 35], heat: 2, fx: 'embers' });
   f.hit = hitOf(f.idle0, 27, 57);
   const P = new Pix(S.W, S.H, S.ox, S.oy); emberTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
   [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });

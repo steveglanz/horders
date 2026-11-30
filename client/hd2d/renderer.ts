@@ -2385,7 +2385,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const M = h.mats, nWalk = M.walk5 ? 6 : 4;
       const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
       const rollT = p.rollT ?? 0;
-      // Casters' cast frames (cast0-2: the Lumen lifts the lantern, the light bursts, it comes down), HERO_ANIM.cast long.
+      // Casters' cast frames (cast0-2: the Lumen lifts the lantern, the light bursts, it comes down; the Emberwright heaves
+      // the coal-pan up and a fan of flame leaps out), HERO_ANIM.cast long.
       const castSince = w.time - h.castAt, castNow = !dead && !!M.cast0 && castSince >= 0 && castSince < A_.cast;
       const strikePose = since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
       const pose = dead ? (M.down ? 'down' : 'idle')
