@@ -16,42 +16,6 @@ type Ctx = CanvasRenderingContext2D;
 type Draw = (ctx: Ctx, s: number) => void;
 type FrameDraw = (ctx: Ctx, s: number, f: number) => void;
 
-/**
- * Draws `draw`, then re-glazes it in the Wrackline's sea teal: the colour (hue and saturation) changes and each
- * pixel keeps its brightness and alpha, so outlines, glow marks and the foe contrast rule survive.
- */
-function wrackGlaze(draw: FrameDraw): FrameDraw { return glaze(draw, '#3f8fa3'); }
-
-/**
- * Draws `draw` and re-glazes it in `colour` (hue and saturation only; brightness and alpha kept). The Wrackline's sea
- * teal above, until visuals gives its Bilge Pot and Bollard their own bodies.
- */
-function glaze(draw: FrameDraw, colour: string): FrameDraw {
-  return (ctx, s, f) => {
-    ctx.save();
-    draw(ctx, s, f);
-    ctx.restore();
-    const src = ctx.canvas;
-    const m = ctx.getTransform();
-    const x0 = Math.round(m.e), y0 = Math.round(m.f), w = Math.round(s * m.a), h = Math.round(s * m.d);
-    const off = document.createElement('canvas');
-    off.width = w; off.height = h;
-    const o = off.getContext('2d');
-    if (!o) return;
-    o.drawImage(src, x0, y0, w, h, 0, 0, w, h);
-    o.globalCompositeOperation = 'color';
-    o.fillStyle = colour;
-    o.fillRect(0, 0, w, h);
-    o.globalCompositeOperation = 'destination-in';
-    o.drawImage(src, x0, y0, w, h, 0, 0, w, h);
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(x0, y0, w, h);
-    ctx.drawImage(off, x0, y0);
-    ctx.restore();
-  };
-}
-
 /** Frame counts for animated sheets, read by the scene. */
 export const FRAMES: Record<string, number> = {};
 
@@ -2179,6 +2143,228 @@ function drawFilings(ctx: Ctx, _s: number, f: number): void {
   slitEyes(ctx, [[16.4, 12.8 + hop], [18.4, 13.1 + hop]], 0.65, HD_HOT);
 }
 
+// ------------------------------------------------------------------ the Wrackline's foes (CP5)
+// docs/design/wrackline-foes.md and world.md: "the quay's own clay: a bailing pot that lobs bilge, and a mooring post
+// that walks". Court clay (HD_CLAY above, style.ts MASTER.clay), half-dipped in the quay's sea-slate glaze (ACCENTS.wrackline[0] and
+// the teal from the old re-glaze) and crusted with barnacles; the light in them is the Wrackline's lantern amber
+// (ACCENTS.wrackline[1]). The warm clay reads against the teal water floor, which the all-teal re-glazes sank into.
+// Each keeps the sheet size of the foe it fights as (Spout 50, Urn Warden 56) and faces right.
+const WR_SLATE = ['#1d2f37', '#2f4a55', '#3f8fa3'] as const;
+const WR_AMBER = '#d99a3e';
+const WR_BONE = '#ede3cf';
+const WR_ROPE = ['#9c7a3c', '#d9ae82'] as const;
+
+/** Barnacles: little pale cones with a dark hole on top. */
+function barnacles(ctx: Ctx, pts: [number, number, number][]): void {
+  ctx.save();
+  for (const [x, y, r] of pts) {
+    ctx.beginPath(); ctx.moveTo(x - r, y + r * 0.6); ctx.lineTo(x - r * 0.45, y - r * 0.6); ctx.lineTo(x + r * 0.45, y - r * 0.6); ctx.lineTo(x + r, y + r * 0.6); ctx.closePath();
+    ctx.fillStyle = WR_BONE; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.6; ctx.stroke();
+    ctx.fillStyle = WR_SLATE[0]; ctx.beginPath(); ctx.ellipse(x, y - r * 0.55, r * 0.4, r * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Glaze drips: slate tongues running down from a glaze line at y0, clipped to the current shape by the caller. */
+function glazeDrips(ctx: Ctx, x0: number, x1: number, y0: number, drips: [number, number][]): void {
+  ctx.beginPath(); ctx.moveTo(x0, y0 - 30);
+  ctx.lineTo(x1, y0 - 30); ctx.lineTo(x1, y0);
+  for (const [x, len] of [...drips].sort((a, b) => b[0] - a[0])) {
+    ctx.lineTo(x + 1.6, y0); ctx.quadraticCurveTo(x + 1.4, y0 + len, x, y0 + len); ctx.quadraticCurveTo(x - 1.4, y0 + len, x - 1.6, y0);
+  }
+  ctx.lineTo(x0, y0); ctx.closePath();
+}
+
+/**
+ * Bilge Pot (spitter, moves and lobs as the Spout): a squat bailing pot scuttling on four stubby crab legs. The pot is
+ * its whole body and its face: a heavy clay brow over lantern eyes and a wide fanged mouth across its front, drooling
+ * bilge. Its top half is dipped in sea-slate glaze that runs down in drips over the bare clay, barnacles crust its
+ * belly, and a rope is lashed round its short neck. The open mouth on top is brim-full of bilge that heaves up, lit
+ * amber, as it winds up a lob. Faces right.
+ */
+function drawBilgePot(ctx: Ctx, _s: number, f: number): void {
+  const slosh = [0, 0.8, 1.6, 0.8][f];
+  const bob = [0, -0.7, 0, -0.7][f];
+  const step = [1, 0, -1, 0][f];
+  // Four stubby legs, splayed like a crab's, with bone toe claws.
+  for (const [x, k] of [[12, step], [18, -step], [29, step], [35, -step]] as [number, number][]) {
+    const fx = x + k * 1.4 + (x < 24 ? -1.5 : 1.5);
+    limb(ctx, x, 37 + bob, fx, 44, 3.4, HD_CLAY[0]);
+    ctx.save(); ctx.fillStyle = WR_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(fx - 2, 44); ctx.lineTo(fx + 2.4, 44.4); ctx.lineTo(fx + 0.6, 46.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // A broken-off lug handle on its back, gone to jagged fins.
+  spikes(ctx, [[8, 28 + bob, 11, 23 + bob, 3, 19 + bob], [11, 24 + bob, 15, 21 + bob, 9.5, 14.5 + bob]], WR_SLATE[2], WR_SLATE[0], 1);
+  // The short neck and the open mouth on top, brim-full of bilge.
+  ctx.beginPath(); ctx.moveTo(17, 22 + bob); ctx.lineTo(18.5, 15.5 + bob); ctx.lineTo(28.5, 15.5 + bob); ctx.lineTo(30, 22 + bob); ctx.closePath();
+  shade(ctx, WR_SLATE[2], WR_SLATE[1], 15, 22, 1.3);
+  softGlow(ctx, 23.5, 14 - slosh * 0.8 + bob, 6 + slosh * 1.4, 'rgba(217,154,62,0.7)');
+  ell(ctx, 23.5, 15 + bob, 7, 2.4); shade(ctx, HD_CLAY[3], HD_CLAY[1], 12.6, 17.4, 1.3);
+  ell(ctx, 23.5, 15 + bob, 5.4, 1.5); ctx.fillStyle = '#0e1418'; ctx.fill();
+  // The bilge: a lit, scummy surface just under the lip, bubbles rising and bursting, and a slop over the side at
+  // the peak of the wind-up.
+  ell(ctx, 23.5, 15.2 - slosh * 0.25 + bob, 5.2, 1.3); ctx.fillStyle = '#4d6b5c'; ctx.fill();
+  softGlow(ctx, 23.5, 15 + bob, 4, 'rgba(217,154,62,0.9)');
+  ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+  for (const [x, y0, r] of [[21, 0, 1.1], [25.6, 1.2, 1.4], [23.4, 2.2, 0.8]] as [number, number, number][]) {
+    const y = 14.2 - ((slosh * 1.6 + y0) % 4) + bob;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#4d6b5c'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(217,154,62,0.9)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  if (slosh > 1) {
+    ctx.beginPath(); ctx.moveTo(27.6, 15.6 + bob); ctx.quadraticCurveTo(30.4, 16.4 + bob, 30, 19.4 + bob); ctx.quadraticCurveTo(29, 20.6 + bob, 28.6, 18.6 + bob); ctx.quadraticCurveTo(28.4, 17 + bob, 27, 16.4 + bob); ctx.closePath();
+    shade(ctx, '#4d6b5c', WR_SLATE[0], 15.5, 20.5, 0.6);
+  }
+  // The pot: a wide belly, the body and the face in one.
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(8, 32 + bob);
+    ctx.quadraticCurveTo(7, 21 + bob, 21, 20 + bob);
+    ctx.quadraticCurveTo(36, 19 + bob, 40, 28 + bob);
+    ctx.quadraticCurveTo(41, 38 + bob, 30, 41 + bob);
+    ctx.quadraticCurveTo(21, 42.5 + bob, 13, 40 + bob);
+    ctx.quadraticCurveTo(8.5, 37.5 + bob, 8, 32 + bob);
+    ctx.closePath();
+  };
+  body(); shade(ctx, HD_CLAY[3], HD_CLAY[0], 19, 42, 1.6);
+  // Slate glaze over the top half, dripping down; a wet sheen on it.
+  ctx.save(); body(); ctx.clip();
+  glazeDrips(ctx, 4, 44, 28 + bob, [[11, 4], [15.5, 7], [21, 3.5], [25.5, 6]]);
+  const g = ctx.createLinearGradient(0, 19 + bob, 0, 35 + bob); g.addColorStop(0, WR_SLATE[2]); g.addColorStop(1, WR_SLATE[1]);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(12,5,6,0.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(237,227,207,0.45)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(11.5, 27 + bob); ctx.quadraticCurveTo(13.5, 22.5 + bob, 18.5, 22 + bob); ctx.stroke();
+  ctx.restore();
+  body(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+  // Cracks with lantern light in them, and barnacles on the belly.
+  cracks(ctx, [[[13.5, 33 + bob], [15.5, 36.5 + bob], [14.5, 39.5 + bob]], [[21, 35 + bob], [22.5, 39 + bob]]], WR_AMBER, 0.9);
+  barnacles(ctx, [[10.5, 35.5 + bob, 1.3], [18, 39 + bob, 1.5], [25.5, 39.6 + bob, 1.1], [17.5, 34.5 + bob, 0.9]]);
+  // The rope lashed round its neck, one end hanging down its side.
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [w, c] of [[3, INK], [1.9, WR_ROPE[0]]] as [number, string][]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(17.4, 19.6 + bob); ctx.quadraticCurveTo(23.5, 21.6 + bob, 29.8, 19.6 + bob); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18.5, 20.4 + bob); ctx.quadraticCurveTo(16, 24 + bob, 16.6 - step * 0.6, 28 + bob); ctx.stroke();
+  }
+  ctx.restore();
+  // The face on the front of the pot: a wide mouth lit from inside, fangs top and bottom, bilge drooling from the lip.
+  ctx.beginPath(); ctx.moveTo(29, 30.5 + bob); ctx.quadraticCurveTo(35, 29.5 + bob, 41, 28.4 + bob); ctx.lineTo(40, 33.8 + bob); ctx.quadraticCurveTo(35, 36.4 + bob, 30, 34 + bob); ctx.closePath();
+  ctx.fillStyle = '#140805'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke();
+  softGlow(ctx, 36, 32 + bob, 3.6 + slosh * 0.5, 'rgba(217,154,62,0.8)');
+  fangRow(ctx, 30, 40.6, 29.9 + bob - 0.6, 5, 2.1, WR_BONE);
+  fangRow(ctx, 31, 39.6, 34.6 + bob, 4, -1.9, WR_BONE);
+  ctx.beginPath(); ctx.moveTo(33.4, 35 + bob); ctx.quadraticCurveTo(34.6, 37.4 + bob + slosh, 33.8, 38.4 + bob + slosh * 1.3); ctx.quadraticCurveTo(32.6, 37.6 + bob, 32.6, 35.2 + bob); ctx.closePath();
+  shade(ctx, '#4d6b5c', WR_SLATE[0], 35, 39, 0.6);
+  // A heavy brow ridge of bare clay, and slit eyes under it.
+  ctx.beginPath(); ctx.moveTo(28.6, 23.4 + bob); ctx.quadraticCurveTo(34, 21.4 + bob, 41.4, 25.2 + bob); ctx.lineTo(40.6, 27.4 + bob);
+  ctx.quadraticCurveTo(38.6, 26.2 + bob, 35, 26.8 + bob); ctx.quadraticCurveTo(32.4, 25 + bob, 29.4, 26.2 + bob); ctx.closePath();
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 21.4, 27.4, 1.1);
+  slitEyes(ctx, [[32.4, 26.8 + bob], [37.2, 27.8 + bob]], 1.45, WR_AMBER);
+}
+
+/**
+ * Bollard (brute, slams as the Urn Warden): a squat clay mooring post that walks. Its broad cap overhangs like a brow
+ * with lantern eyes glaring from under it and weed hanging off the rim; a fanged maw splits the post's face. The top is
+ * dipped in slate glaze, the base crusted in barnacles, and the barge rope is still coiled round its waist with a
+ * frayed end trailing. Short thick arms, the front fist wrapped in rope and raised for the slam. Faces right.
+ */
+function drawBollard(ctx: Ctx, _s: number, f: number): void {
+  const bob = [0, -1, 0, -1][f];
+  const swing = [1.5, 0, -1.5, 0][f];
+  const claws = (x: number, y: number) => {
+    ctx.save(); ctx.fillStyle = WR_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.9;
+    for (const dx of [-2.6, 0, 2.6]) { ctx.beginPath(); ctx.moveTo(x + dx - 1.1, y); ctx.quadraticCurveTo(x + dx + 1.4, y + 3.2, x + dx + 2.8, y + 4.6); ctx.lineTo(x + dx + 1.1, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  };
+  // Two stumpy legs.
+  for (const x of [20 - swing, 32 + swing]) { ell(ctx, x, 47, 5.4, 3.8); shade(ctx, HD_CLAY[1], HD_CLAY[0], 43, 51, 1.4); }
+  claws(22 - swing, 48); claws(34 + swing, 48);
+  // Back arm, hanging.
+  limb(ctx, 15, 27 + bob, 10, 40 + bob - swing, 6.5, HD_CLAY[0]);
+  ell(ctx, 10, 41 + bob - swing, 4.4, 3.8); shade(ctx, HD_CLAY[1], HD_CLAY[0], 37, 45);
+  claws(10, 43 + bob - swing);
+  // The post: a thick drum, a little wider at the foot, leaning forward.
+  const post = () => {
+    ctx.beginPath();
+    ctx.moveTo(15, 18 + bob); ctx.lineTo(37, 17 + bob);
+    ctx.quadraticCurveTo(40, 31 + bob, 39, 44 + bob);
+    ctx.quadraticCurveTo(26, 47 + bob, 13, 44 + bob);
+    ctx.quadraticCurveTo(12, 31 + bob, 15, 18 + bob);
+    ctx.closePath();
+  };
+  post(); shade(ctx, HD_CLAY[3], HD_CLAY[0], 17, 46, 1.6);
+  ctx.save(); post(); ctx.clip();
+  glazeDrips(ctx, 8, 44, 25 + bob, [[16, 5], [20, 9], [31, 4], [36, 7]]);
+  const g = ctx.createLinearGradient(0, 15 + bob, 0, 33 + bob); g.addColorStop(0, WR_SLATE[2]); g.addColorStop(1, WR_SLATE[1]);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(12,5,6,0.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+  // Round shading: dark down both sides of the drum, a wet sheen on the left.
+  const side = ctx.createLinearGradient(12, 0, 40, 0);
+  side.addColorStop(0, 'rgba(12,5,6,0.45)'); side.addColorStop(0.25, 'rgba(12,5,6,0)'); side.addColorStop(0.75, 'rgba(12,5,6,0)'); side.addColorStop(1, 'rgba(12,5,6,0.5)');
+  ctx.fillStyle = side; ctx.fillRect(10, 10, 32, 40);
+  ctx.strokeStyle = 'rgba(237,227,207,0.4)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(18, 21 + bob); ctx.lineTo(17.5, 29 + bob); ctx.stroke();
+  ctx.restore();
+  // The cap throws a deep shadow over the face, so the eyes glare out of the dark.
+  ctx.save(); post(); ctx.clip();
+  const shadow = ctx.createLinearGradient(0, 17 + bob, 0, 25 + bob); shadow.addColorStop(0, 'rgba(12,5,6,0.85)'); shadow.addColorStop(1, 'rgba(12,5,6,0)');
+  ctx.fillStyle = shadow; ctx.fillRect(10, 17 + bob, 32, 8);
+  ctx.restore();
+  post(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+  // Barnacles round the foot, and cracks with lantern light in them.
+  cracks(ctx, [[[22, 34 + bob], [23.5, 38 + bob], [22, 42 + bob]]], WR_AMBER, 1.1);
+  barnacles(ctx, [[15.5, 42 + bob, 1.6], [19, 44 + bob, 1.3], [27, 44.6 + bob, 1.5], [33.5, 43.4 + bob, 1.3], [36.5, 40 + bob, 1.1], [16, 37.5 + bob, 1]]);
+  // The barge rope, coiled twice round its waist, the frayed end trailing behind.
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [w, c] of [[4, INK], [2.8, WR_ROPE[0]]] as [number, string][]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w;
+    for (const y of [32, 36]) { ctx.beginPath(); ctx.moveTo(13.4, y + bob); ctx.quadraticCurveTo(26, y + 3 + bob, 39.4, y - 0.6 + bob); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(13.6, 34 + bob); ctx.quadraticCurveTo(8, 37 + bob, 6 - swing, 43 + bob); ctx.stroke();
+  }
+  ctx.strokeStyle = WR_ROPE[1]; ctx.lineWidth = 0.7;
+  for (const y of [32, 36]) for (const x of [17, 21, 25, 29, 33, 37]) { const yy = y + bob + Math.sin(((x - 13.4) / 26) * Math.PI) * 1.6 + 0.3; ctx.beginPath(); ctx.moveTo(x - 0.9, yy - 0.9); ctx.lineTo(x + 0.7, yy + 0.9); ctx.stroke(); }
+  ctx.restore();
+  // Frayed rope end.
+  ctx.save(); ctx.strokeStyle = WR_ROPE[1]; ctx.lineWidth = 0.6;
+  for (const d of [-1.4, 0, 1.4]) { ctx.beginPath(); ctx.moveTo(6 - swing, 43 + bob); ctx.lineTo(5 - swing + d, 46 + bob); ctx.stroke(); }
+  ctx.restore();
+  // The maw: a jagged split across the post's face, fangs top and bottom, lit from inside.
+  ctx.beginPath(); ctx.moveTo(24, 25.4 + bob); ctx.lineTo(29, 24.6 + bob); ctx.lineTo(31, 25.8 + bob); ctx.lineTo(39.6, 24 + bob); ctx.lineTo(40, 31.6 + bob); ctx.lineTo(33, 32.4 + bob); ctx.lineTo(25.4, 30.6 + bob); ctx.closePath();
+  ctx.fillStyle = '#140805'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke();
+  softGlow(ctx, 33.5, 28.4 + bob, 5.4, 'rgba(217,154,62,0.75)');
+  fangRow(ctx, 25, 39.4, 25.3 + bob, 6, 3, WR_BONE);
+  fangRow(ctx, 26.4, 39.6, 31.4 + bob, 5, -2.6, WR_BONE);
+  // The cap: a broad mushroom head overhanging the face as a brow, weed hanging from its rim.
+  ctx.beginPath();
+  ctx.moveTo(10, 17 + bob); ctx.quadraticCurveTo(11, 7 + bob, 25, 6.5 + bob); ctx.quadraticCurveTo(41, 7 + bob, 45, 18.6 + bob);
+  ctx.lineTo(41.6, 19.4 + bob); ctx.lineTo(40.4, 17.8 + bob); ctx.lineTo(38.4, 19.8 + bob);
+  ctx.quadraticCurveTo(24, 20.6 + bob, 10, 17 + bob); ctx.closePath();
+  shade(ctx, WR_SLATE[2], WR_SLATE[0], 7.5, 20, 1.6);
+  ctx.strokeStyle = 'rgba(237,227,207,0.5)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(15, 13 + bob); ctx.quadraticCurveTo(19, 9.5 + bob, 26, 9.4 + bob); ctx.stroke();
+  barnacles(ctx, [[33, 10.6 + bob, 1.2], [37.5, 12.4 + bob, 1]]);
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [x, len, k] of [[12.5, 5, 1], [16, 7, -1], [41.5, 6, 1], [43.6, 4, -1]] as [number, number, number][]) {
+    const sway = swing * 0.5 * k;
+    for (const [w, c] of [[2.4, INK], [1.4, WR_SLATE[1]]] as [number, string][]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(x, 18.4 + bob); ctx.quadraticCurveTo(x + 1.5 * k, 18.4 + len * 0.5 + bob, x + sway, 18.4 + len + bob); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // Lantern eyes glaring out of the shadow under the cap's rim.
+  slitEyes(ctx, [[30.6, 21.4 + bob], [37, 20.8 + bob]], 1.85, WR_AMBER);
+  // Front arm, raised forward with a rope-wrapped fist for the slam.
+  limb(ctx, 35, 31 + bob, 44, 39 + bob + swing, 8.5, HD_CLAY[1]);
+  barnacles(ctx, [[39.2, 33.6 + bob + swing * 0.5, 1.1]]);
+  ell(ctx, 45.5, 41 + bob + swing, 6, 4.8); shade(ctx, HD_CLAY[2], HD_CLAY[0], 36, 46);
+  ctx.save(); ctx.strokeStyle = WR_ROPE[0]; ctx.lineWidth = 1.2;
+  for (const dx of [-2.2, 0, 2.2]) { ctx.beginPath(); ctx.moveTo(45 + dx - 1, 37.4 + bob + swing); ctx.lineTo(45 + dx + 1, 44.4 + bob + swing); ctx.stroke(); }
+  ctx.restore();
+  claws(46, 43.5 + bob + swing);
+}
+
 /** Ember Acolyte: a robed channeler holding green fire aloft. */
 function drawAcolyte(ctx: Ctx, _s: number, f: number): void {
   const fl = [0, 1, 0.4, 1.4][f];
@@ -3906,8 +4092,8 @@ export function buildTextures(scene: Phaser.Scene): void {
   sheet(scene, 'conchblower', 48, 4, drawConchblower);
   // CP5 (docs/design/wrackline-foes.md): the Wrackline's spitter and brute wear the Spout's and the Urn Warden's
   // bodies re-glazed sea teal (near proposal-art.md's Wrackline slate) until visuals gives them their own.
-  sheet(scene, 'bilgePot', 50, 4, wrackGlaze((ctx, sz, f) => { ctx.scale(1.25, 1.25); drawSpitter(ctx, sz, f); }));
-  sheet(scene, 'bollard', 56, 4, wrackGlaze(drawWarden));
+  sheet(scene, 'bilgePot', 50, 4, drawBilgePot);
+  sheet(scene, 'bollard', 56, 4, drawBollard);
   sheet(scene, 'hessa', 120, 4, drawHessa);
   sheet(scene, 'oskel', 120, 4, drawOskel);
   // Raid 2, the Hoard.
