@@ -22,7 +22,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { frames as artFrames, HERO, BOSS } from './art';
+import { frames as artFrames, HERO, HERO_SPEC, BOSS } from './art';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -42,7 +42,6 @@ const S = 1 / 70;
 const ROOM_R = 7.45;
 const FLOOR = 0.125;
 /** Handoff hero sprites are 46 px tall; this makes a hero about 1.5 units (105 world units) tall, near the handoff's size. */
-const HERO_PX = 0.032;
 const BOSS_PX = 0.03;
 /**
  * The 2D short side shows 500 world units (GameScene viewFor); the 3D view frames about the same, a little wider.
@@ -61,7 +60,7 @@ const SELF_LIFT = 1.6;
  * and a slower `settle` back. Walking steps one stride frame every `stride` world units walked, bobbing `bob` on the
  * passing frames and leaning `runLean` radians into the run. Smears sit `smearY` above the floor.
  */
-export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, bob: 0.05, runLean: 0.07, smearY: 0.42 };
+export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, idleFps: 4, bob: 0.05, runLean: 0.07, smearY: 0.42 };
 /** Smear colours: hero blows in their class colour washed toward white-hot (values over 1 bloom); foe blows hot red. */
 const SMEAR_COL = {
   bulwark: new THREE.Color(1.5, 1.45, 1.3),
@@ -1177,7 +1176,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
   /* heroes */
   const F = artFrames(true) as Record<string, Record<string, Frame>>;
-  const heroGeo = standGeo(HERO.pad / HERO.H);
+  // One standing plane per hero grid (HERO_SPEC: the 48 px sets and the old 36 px ones), so each set's feet sit on the floor.
+  type HeroGrid = { W: number; H: number; pad: number; px: number };
+  const heroGrids: HeroGrid[] = [HERO, ...Object.values(HERO_SPEC as Record<string, HeroGrid>)];
+  const heroGeos = new Map<HeroGrid, THREE.BufferGeometry>(heroGrids.map((g) => [g, standGeo(g.pad / g.H)]));
+  const gridOf = (cls: string): HeroGrid => (HERO_SPEC as Record<string, HeroGrid>)[ART[cls] ?? 'ew'] ?? HERO;
   // Every hero's green ring, its faint disc and its blob shadow are three instanced meshes for the whole party, not three
   // meshes each: a raid party of four cost 21 draws over solo, 7 a hero (design, H5 raid trash, 25 Nov).
   // The colour is GOOD (#5dff8a), declared further down.
@@ -1200,6 +1203,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     atkAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
     /** Walk cycle: world units walked (picks the stride frame) and where the hero stood last frame. Which way the last swing swept. */
     walked: number; wx: number; wy: number; sweepDir: number;
+    /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
+    grid: HeroGrid; selfBob: boolean;
     /** Your own hero only: an invisible twin at the true spot that casts the shadow, since the drawn sprite is lifted. */
     twin?: THREE.Mesh;
     /** The green outline (outline()). */
@@ -1211,10 +1216,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
     for (const p of Object.keys(set)) mats[p] = spriteMat(set[p], 1.8, true, fireOn);
+    const grid = gridOf(cls), heroGeo = heroGeos.get(grid)!;
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = i !== 0;
-    mesh.scale.set(HERO.W * HERO_PX, HERO.H * HERO_PX, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
+    mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
     const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(heroGeo, rimMat(GOOD, false)); rim.renderOrder = 4; scene.add(rim);
-    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1 };
+    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
     if (i === 0) {
       const tm = new THREE.MeshBasicMaterial({ map: mats.idle.map, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false });
       h.twin = new THREE.Mesh(heroGeo, tm); h.twin.castShadow = true; scene.add(h.twin);
@@ -1321,7 +1327,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // The sprites lean back by SPRITE_TILT, which would turn their normals up into the lights and wash them out; these
   // normals point straight at the camera's side of the room (world +z) once leaned, so they light as they did upright.
   const bossGeo = standGeo(BOSS.pad / BOSS.H);
-  for (const g of [heroGeo, foeGeo, bossGeo]) { const n = g.attributes.normal as THREE.BufferAttribute; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, -tiltSin, tiltCos); }
+  for (const g of [...heroGeos.values(), foeGeo, bossGeo]) { const n = g.attributes.normal as THREE.BufferAttribute; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, -tiltSin, tiltCos); }
   const regentMat = spriteMat(F.boss.idle, 0.85);
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
   const foeMat = (key: string, n: number) => {
@@ -1850,7 +1856,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (!m || !H) return 0;
     m.updateMatrixWorld();
     heroFoot.set(0, 0, 0); m.localToWorld(heroFoot).project(camera);
-    heroTop.set(0, 1 - HERO.pad / HERO.H, 0); m.localToWorld(heroTop).project(camera);
+    heroTop.set(0, 1 - h.grid.pad / h.grid.H, 0); m.localToWorld(heroTop).project(camera);
     return +(Math.abs(heroTop.y - heroFoot.y) / 2 * H).toFixed(1);
   };
   const times: number[] = [];
@@ -1975,11 +1981,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       h.wx = p.x; h.wy = p.y;
       const moving = (p.x - p.px) ** 2 + (p.y - p.py) ** 2 > 0.01;
       if (moving && stepD < 60) h.walked += stepD;
-      const strideN = Math.floor(h.walked / A_.stride) % 4;
-      const pose = swing ? 'atk' : winding ? 'wind' : p.hurtFlash > 0 ? 'hit' : moving && !dead ? `walk${strideN}` : 'idle';
-      h.mesh.material = h.mats[pose] ?? h.mats.idle;
-      // Up on the passing frames (1 and 3), down on the contacts.
-      const bob = moving && !swing ? (strideN % 2 ? A_.bob : 0) : 0;
+      // 48 px sets (HD-2D step 3) have 6 walk frames over the same stride length, a 4-beat idle, two shot frames and a
+      // settle, a dodge roll and a fallen frame; the 36 px sets fall back to their single frames.
+      const M = h.mats, nWalk = M.walk5 ? 6 : 4;
+      const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
+      const rollT = p.rollT ?? 0;
+      const strikePose = since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
+      const pose = dead ? (M.down ? 'down' : 'idle')
+        : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
+        : swing ? strikePose : winding ? 'wind' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
+      h.mesh.material = M[pose] ?? M.idle;
+      // Up on the passing frames (1 and 3), down on the contacts; the 48 px walk frames bob in their own pixels.
+      const bob = moving && !swing && !h.selfBob ? (strideN % 2 ? A_.bob : 0) : 0;
       const face = p.x - p.px < -0.05 ? -1 : p.x - p.px > 0.05 ? 1 : Math.sign(h.mesh.scale.x) || 1;
       // Strike: a fast ease-out to full reach in `strike` s, then a slow ease back over `settle` s. Wind-up: a pull back.
       const k = swing ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
@@ -1987,7 +2000,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const fx = Math.cos(p.facing ?? 0), fz = Math.sin(p.facing ?? 0);
       const faceNow = (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
       // The punch and the idle breath kept small, so a hero never reads as stretched (Steve, 25 Nov).
-      h.mesh.scale.set(faceNow * HERO.W * HERO_PX * (1 + 0.04 * k), HERO.H * HERO_PX * (1 + (moving ? 0 : 0.015 * Math.sin(t * 2.4 + i)) - 0.03 * k) * (dead ? 0.35 : 1), 1);
+      const G = h.grid, breath = M.idle0 ? 0 : 0.015 * Math.sin(t * 2.4 + i);
+      h.mesh.scale.set(faceNow * G.W * G.px * (1 + 0.04 * k), G.H * G.px * (1 + (moving ? 0 : breath) - 0.03 * k) * (dead && !M.down ? 0.35 : 1), 1);
       // The Slagbinder's cannon kicks: it rocks back from the shot instead of lunging in.
       const lunge = (cls === 'slagbinder' ? -A_.kick : A_.lunge) * k - A_.pull * wk;
       h.mesh.position.set(x + fx * lunge, FLOOR + bob, z + fz * lunge);
@@ -2009,7 +2023,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         heroRings.setMatrixAt(nRing, hfM.makeTranslation(x, FLOOR + 0.03, z));
         heroDiscs.setMatrixAt(nRing++, hfM.makeTranslation(x, FLOOR + 0.028, z));
       }
-      outline(h.rim, h.mesh, RIM_GROW); if (dead) h.rim.visible = false;
+      outline(h.rim, h.mesh, RIM_GROW, HERO.px / h.grid.px); if (dead) h.rim.visible = false;
       // The Hoard: a hero the Craw has swallowed is inside Vorhulm, as 2D fades them out (hoardHeroes); their class-colour
       // ring on his belly is a floor mark the bridge carries.
       if ((p.swallowT ?? 0) > 0) { h.mesh.visible = false; h.rim.visible = false; if (h.twin) h.twin.visible = false; }
