@@ -40,13 +40,22 @@ Cost: 1-3 draws for any number of round telegraphs (one per run), instead of 2 e
 | same, solo, 430x932 (9 / 6 telegraphs) | 68 / 83 / 75 | 68 / 73 / 70 |
 | Ashvents, Cousin Fork, 4 heroes, 430x932 (cousins48/shots.cjs): walk / wind / atk | 76 / 76 / 81 | 76 / 76 / 79 |
 
+Re-measured after #1013 (hero shadows and outlines batched) landed on main and was merged into this branch:
+
+| Scene | main (with #1013) | this branch |
+| --- | --- | --- |
+| Pressworks, 4 heroes, 430x932: walk / wind-up / 0.5 s on | 73 / 100 / 93 | 73 / **78** / 76 |
+| same at 320x568 | 71 / 98 / 92 | 71 / **76** / 75 |
+
 ## Look
 
 Each `party-*-before-after-diff.jpg` is main | this branch | difference (magenta = a pixel that moved by more than 8 of
 255), with both builds' three uuid maker swapped to a seeded generator (see kiln-room-draws/README.md; the function is
 the one that starts `{const e=Math.random()*4294967295|0`). Two runs of main against each other differ by 165 / 467 /
 2,928 pixels (walk / wind / wind-late; the GPU emulator is not quite deterministic); main against this branch by 412 /
-5,740 / 7,168.
+5,740 / 7,168. On main with #1013 the same check gives 1,104 / 3,419 / 1,202 (main twice) and 1,482 / 1,439 / 4,357
+(this branch twice) against 647 / 9,188 / 11,765 (main against this branch): the extra is the fill fix below plus the
+Stamp reticle's pulse, which follows the page's real clock (`stampMark`'s `now`), so it differs run to run in any build.
 
 The one real difference is in `fill-on-raised-tiles-before-after.jpg`: on main the fill had no polygon offset (only the
 ring did), so where a floor tile stands a little proud the fill was cut off in square chunks. In one batch the fill shares
