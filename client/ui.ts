@@ -114,6 +114,13 @@ function fmt(t: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A won Quick Delve's end line: "Quick Delve time 3:40", and how it stands against your best earlier today. */
+export function quickTimeLine(t: number, bestBefore?: number): string {
+  if (bestBefore === undefined) return `Quick Delve time ${fmt(t)}`;
+  if (t < bestBefore) return `Quick Delve time ${fmt(t)}, a new best today (was ${fmt(bestBefore)})`;
+  return `Quick Delve time ${fmt(t)} (best today ${fmt(bestBefore)})`;
+}
+
 /** A banner to show after the current one times out; it can carry one of its own (a fight, then its wave, then a named foe). */
 export type BannerNext = { title: string; sub: string; next?: BannerNext };
 
@@ -1090,6 +1097,9 @@ export class Hud {
       // CP6 Treasures (treasures.md rule 3): one line per copy found.
       for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
+      // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's
+      // rank for the day fills #qdRank once the time is posted (main.ts submitBounty).
+      if (rewards.bountyTime !== undefined) notes.push(`<b>${quickTimeLine(rewards.bountyTime, rewards.bountyBestBefore)}</b><span id="qdRank"></span>`);
       if (rewards.bountyEmbers) notes.push(`<b>Quick Delve paid: +${rewards.bountyEmbers} embers</b>`);
       // 1.0 CP6 (docs/design/weekly-cache.md): a win that opened a Cache pick says so; the pick waits in Wick.
       if (rewards.cacheOpened) notes.push(`<b>${cacheLine(rewards.cacheWins ?? 0)}</b>`);

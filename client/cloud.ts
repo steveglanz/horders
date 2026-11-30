@@ -234,10 +234,10 @@ export const cloud = {
     });
   },
 
-  /** Daily bounty (supabase/migrations/0006): report a bounty win's time. Null when offline or before the migration. */
+  /** Daily bounty (supabase/migrations/0006): report a bounty win's time, in whole seconds cut down (as the end screen shows it). Null when offline or before the migration. */
   submitBounty(day: number, tier: number, dungeon: string, cls: string, seconds: number, name: string): Promise<BountySubmit | null> {
     return rpc<BountySubmit>('submit_bounty', {
-      p_day: Math.round(day), p_tier: Math.round(tier), p_dungeon: dungeon, p_cls: cls, p_seconds: Math.round(seconds), p_name: name,
+      p_day: Math.round(day), p_tier: Math.round(tier), p_dungeon: dungeon, p_cls: cls, p_seconds: Math.floor(seconds), p_name: name,
     });
   },
 

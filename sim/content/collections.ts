@@ -44,7 +44,7 @@ export const COLLECTION_REWARDS: CollectionReward[] = [
   })),
   { id: 'mythics:half', name: 'Half the Mythics', entries: BOOK.mythics, need: Math.ceil(BOOK.mythics.length / 2), embers: COLLECTION_TUNING.mythicsHalfEmbers },
   { id: 'mythics:all', name: 'Every Mythic', entries: BOOK.mythics, need: BOOK.mythics.length, embers: COLLECTION_TUNING.mythicsAllEmbers, title: 'the Mythbound' },
-  { id: 'fx:all', name: 'Every weapon effect', entries: BOOK.weaponFx, need: BOOK.weaponFx.length, embers: COLLECTION_TUNING.weaponFxEmbers, title: 'Weaponsworn' },
+  { id: 'fx:all', name: 'Every weapon effect', entries: BOOK.weaponFx, need: BOOK.weaponFx.length, embers: COLLECTION_TUNING.weaponFxEmbers, title: 'the Edgekeeper' },
 ];
 
 /** The book entries an item fills (a set piece, a Mythic and a weapon effect can all be on one item). */

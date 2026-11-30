@@ -83,6 +83,25 @@ describe('Quick Delve (the daily bounty)', () => {
     expect(BOUNTY.emberBase).toBe(30);
   });
 
+  it('a win reports its time and your best earlier that day (playtest fix, 29 Nov panel)', () => {
+    const h = newHero();
+    const base = { victory: true, tier: 3, time: 220.4, kills: 10, level: 5, damageDealt: 5000, talents: {}, dungeon: 'kiln' as const, bounty: 20412 };
+    const r1 = applyRun(h, 1, base, false);
+    expect([r1.bountyTime, r1.bountyBestBefore]).toEqual([220, undefined]);
+    const r2 = applyRun(h, 2, { ...base, time: 240 }, false);
+    expect([r2.bountyTime, r2.bountyBestBefore]).toEqual([240, 220]);
+    const r3 = applyRun(h, 3, { ...base, time: 199.6 }, false);
+    expect([r3.bountyTime, r3.bountyBestBefore]).toEqual([199, 220]);
+    expect(h.bountyBest).toEqual({ day: 20412, seconds: 199 });
+    // A loss shows no time; a new day starts with no best.
+    expect(applyRun(h, 4, { ...base, victory: false }, false).bountyTime).toBeUndefined();
+    const r5 = applyRun(h, 5, { ...base, bounty: 20413, time: 300 }, false);
+    expect([r5.bountyTime, r5.bountyBestBefore]).toEqual([300, undefined]);
+    // A delve that isn't Quick Delve has no time line.
+    const { bounty: _b, ...plain } = base;
+    expect(applyRun(h, 6, plain, false).bountyTime).toBeUndefined();
+  });
+
   it('is played on its own small map: the named fight, then the hard fight guarding the boss door', () => {
     const g = genQuick();
     expect(hallsCheck({ rooms: g.rooms, corridors: g.corridors, door: g.door, packs: g.spots, layoutRooms: g.layoutRooms })).toEqual([]);

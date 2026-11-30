@@ -264,10 +264,21 @@ function finishRun(w: World, quit = false) {
   return rewards;
 }
 
+/** 1 -> "1st", 22 -> "22nd", 13 -> "13th". */
+function ordinal(n: number): string {
+  const t = n % 100;
+  const suf = t >= 11 && t <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return `${n}${suf}`;
+}
+
 /** Records a daily bounty win's time on that day's board (solo runs only). */
 async function submitBounty(day: number, tier: number, dungeon: string, seconds: number): Promise<void> {
   const r = await cloud.submitBounty(day, tier, dungeon, hero.cls ?? 'emberwright', seconds, myCard().name);
-  if (r?.ok) hub.bountyBoardStale();
+  if (!r?.ok) return;
+  hub.bountyBoardStale();
+  // The end screen's Quick Delve line gets your place on today's board (your best time's rank, which the reply carries).
+  const at = document.getElementById('qdRank');
+  if (at && r.rank) at.textContent = ` · ${ordinal(r.rank)} on today's board`;
 }
 
 /** Records a timed key clear on the Delver's Keys leaderboard (solo runs only). */

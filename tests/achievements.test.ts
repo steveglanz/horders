@@ -73,4 +73,17 @@ describe('CP6 title rename', () => {
     expect(h.titles).toEqual(['Board Regular', 'Namebreaker']);
     expect(h.wear.title).toBe('Board Regular');
   });
+
+  it('Weaponsworn is now the Edgekeeper, and old saves are renamed on load', async () => {
+    const { newHero, toTree } = await import('../sim/hero');
+    const { COLLECTION_REWARDS } = await import('../sim/content/collections');
+    expect(COLLECTION_REWARDS.find((r) => r.id === 'fx:all')?.title).toBe('the Edgekeeper');
+    expect(COLLECTION_REWARDS.some((r) => /sworn/i.test(r.title ?? ''))).toBe(false);
+    const h = newHero();
+    h.titles = ['Weaponsworn'];
+    h.wear = { title: 'Weaponsworn' };
+    toTree(h);
+    expect(h.titles).toEqual(['the Edgekeeper']);
+    expect(h.wear.title).toBe('the Edgekeeper');
+  });
 });
