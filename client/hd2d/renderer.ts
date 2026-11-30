@@ -7,7 +7,7 @@
  * - the Flue's room (tiled floor ringed by lava, curb, back wall, chimneys, the throne, braziers), scaled to the arena;
  * - pillars from the layout;
  * - heroes as the handoff's pixel sprites with their class rings, allies named;
- * - the Furnace Regent as the handoff's sprite, every other foe as its 2D sheet standing upright;
+ * - every foe as its 2D sheet standing upright, or its pixel set (foes48.ts and the boss files, the Furnace Regent's regent48.ts too);
  * - telegraphs (hatched danger, gold soaks) filling as they near landing, Decrees and their scorch;
  * - hero bolts, strikes, gems and drops, and rising embers.
  * Foe health and cast bars, foe names and damage numbers are drawn by the 2D scene on the overlay canvas over this view,
@@ -22,7 +22,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { frames as artFrames, HERO, HERO_SPEC, BOSS } from './art';
+import { frames as artFrames, HERO, HERO_SPEC } from './art';
 import { foeSets, FOE_PX, FOE_WALK } from './foes48';
 import { coldSets } from './foescold48';
 import { bossSets } from './bosses48';
@@ -35,6 +35,7 @@ import { hammerSets } from './foeshammer48';
 import { queenSets } from './bankedqueen48';
 import { slagSets } from './slag48';
 import { colossusSets } from './colossus48';
+import { regentSets } from './regent48';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -103,7 +104,6 @@ function buildTerrace(room: THREE.Group, ter: Terrace, faceMat: THREE.MeshStanda
   for (const q of stoneParts) q.dispose();
 }
 /** Handoff hero sprites are 46 px tall; this makes a hero about 1.5 units (105 world units) tall, near the handoff's size. */
-const BOSS_PX = 0.03;
 /**
  * The 2D short side shows 500 world units (GameScene viewFor); the 3D view frames about the same, a little wider.
  * 520 (was 560) puts your hero at 70 to 80 px on a 390x844 phone, the vision v2 camera rule (client/camera.ts).
@@ -1610,13 +1610,13 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const foeGeo = standGeo(0.04);
   // The sprites lean back by SPRITE_TILT, which would turn their normals up into the lights and wash them out; these
   // normals point straight at the camera's side of the room (world +z) once leaned, so they light as they did upright.
-  const bossGeo = standGeo(BOSS.pad / BOSS.H);
-  for (const g of [...heroGeos.values(), foeGeo, bossGeo]) { const n = g.attributes.normal as THREE.BufferAttribute; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, -tiltSin, tiltCos); }
-  const regentMat = spriteMat(F.boss.idle, 0.85);
+  for (const g of [...heroGeos.values(), foeGeo]) { const n = g.attributes.normal as THREE.BufferAttribute; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, -tiltSin, tiltCos); }
+  /** A foe mesh's material until its first frame sets its own (every foe, the Regent too, now draws a sheet or pixel set). */
+  const blankMat = new THREE.MeshBasicMaterial({ visible: false });
   // HD-2D step 4 (foes48.ts): foes with a pixel set draw it instead of their 2D sheet, nearest-filtered on the heroes'
   // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
-  // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) Dowager Bellows (maelra48.ts) and Aunt Ebb (ebb48.ts) the Banked Queen (bankedqueen48.ts) the Iron Uncle (uncle48.ts) and Uncle Glut + his Craw (glut48.ts) and Grandmother Slag (slag48.ts) and the Colossus (colossus48.ts) have their own files.
-  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) Dowager Bellows (maelra48.ts) and Aunt Ebb (ebb48.ts) the Banked Queen (bankedqueen48.ts) the Iron Uncle (uncle48.ts) and Uncle Glut + his Craw (glut48.ts) and Grandmother Slag (slag48.ts) and the Colossus (colossus48.ts) and the Furnace Regent (regent48.ts) have their own files.
+  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets(), ...regentSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
@@ -1875,7 +1875,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const foeRingGeo = new THREE.RingGeometry(0.76, 1, 40);
   const foeBlobMat = darkRoom ? (() => { const m = blobMat.clone(); m.opacity = 0.45; return m; })() : blobMat;
   /** Foes made of rime or pale stone glow more of their own colour, so they read pale on the dark floor. */
-  const FOE_GLOW: Partial<Record<string, number>> = { rimehound: 0.8 };
+  // The Furnace Regent stands in the Flue's hot light: at the usual self-glow his soot-and-oxblood robe washed out to bright red.
+  const FOE_GLOW: Partial<Record<string, number>> = { rimehound: 0.8, regent: 0.25 };
   const foeGlow = 0.6;
   const FOE_EDGE = 2;
   // Every foe's blob shadow and red ring are two instanced meshes, one draw each for the whole room (they were two
@@ -1903,7 +1904,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const foe = (i: number): FoeS => {
     let f = foes[i];
     if (!f) {
-      const mesh = new THREE.Mesh(foeGeo, regentMat); mesh.castShadow = !saver; scene.add(mesh);
+      const mesh = new THREE.Mesh(foeGeo, blankMat); mesh.castShadow = !saver; scene.add(mesh);
       const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(foeGeo, rimMat(BAD, true)); rim.renderOrder = 6; scene.add(rim);
       f = foes[i] = { mesh, rim };
     }
@@ -2418,12 +2419,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
       const rear = e.castId ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
-      if (e.kind === 'regent') {
-        f.mesh.geometry = bossGeo; f.mesh.material = regentMat;
-        wd = BOSS.W * BOSS_PX; ht = BOSS.H * BOSS_PX;
-        regentMat.emissiveIntensity = e.flash > 0 ? 1.15 : 0.85;
-        bossOn = true; bossLight.position.set(x, 2, z + 0.6);
-      } else {
+      // The Furnace Regent (regent48.ts) draws from his pixel set like every boss now. He keeps his warm light, moved
+      // behind him and up (it sat in front of the old flat sprite and washed his dark robe out to bright red).
+      if (e.kind === 'regent') { bossOn = true; bossLight.position.set(x, 3.2, z - 0.8); }
+      {
         const key = A.enemyTex(i);
         const n = PIX[key] ? FOE_WALK : A.frames(key);
         const moving = (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01;
