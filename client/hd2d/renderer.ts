@@ -2021,6 +2021,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       h.wx = p.x; h.wy = p.y;
       const moving = (p.x - p.px) ** 2 + (p.y - p.py) ** 2 > 0.01;
       if (moving && stepD < 60) h.walked += stepD;
+      // A Bulwark holding the shield up (Parry, sim World.shieldRaised: holdSlot 1) shows its guard frame.
       // 48 px sets (HD-2D step 3) have 6 walk frames over the same stride length, a 4-beat idle, two shot frames and a
       // settle, a dodge roll and a fallen frame; the 36 px sets fall back to their single frames.
       const M = h.mats, nWalk = M.walk5 ? 6 : 4;
@@ -2029,7 +2030,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const strikePose = since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
       const pose = dead ? (M.down ? 'down' : 'idle')
         : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
-        : swing ? strikePose : winding ? 'wind' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
+        : swing ? strikePose : winding ? 'wind' : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
       h.mesh.material = M[pose] ?? M.idle;
       // Up on the passing frames (1 and 3), down on the contacts; the 48 px walk frames bob in their own pixels.
       const bob = moving && !swing && !h.selfBob ? (strideN % 2 ? A_.bob : 0) : 0;
@@ -2142,7 +2143,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         const key = A.enemyTex(i);
         const n = PIX[key] ? FOE_WALK : A.frames(key);
         const moving = (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01;
-        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal') ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal' || (PIX[key] && e.def.stationary)) ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        // (A stationary pixel foe, the Wall Crack, cycles its frames too: they breathe instead of walk.)
         // A pixel set has its own wind-up and blow frames: shown while a swing or cast winds up, and through the strike.
         if (PIX[key]) { if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
         const m = foeMat(key, fr);

@@ -39,3 +39,31 @@ New frames are only more textures and materials on the same mesh, so no new draw
 - `phone-before.jpg` / `phone-after.jpg`, `party-320x568-before.jpg` / `-after.jpg`.
 
 Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out slagbinder after` (and PARTY=1 VW=320 VH=568).
+
+# The Bulwark at 48 px (HD-2D step 3b, 30 Nov 2026)
+
+`bulwark48()` in `client/hd2d/art.ts`, same grid (`HERO48`), shading and pipeline as the Slagbinder.
+
+- **New look, from the world bible** (docs/design/world.md: the Bulwark is Wick's anvil-smith, iron, "a shield that was
+  an anvil's face"): steel plate over a slate-blue tabard (`CLOTH.bulwark`), a flat-topped great helm with a T visor,
+  a brass brow band and a slate crest, a **smith's hammer** (was a sword), and an **anvil-face shield**: a dark iron
+  slab with the anvil's horn jutting forward at the top, a brass rim, the hardy hole and the ember diamond.
+- **Frames (23):** idle 4 (breath, the diamond pulses), walk 6, wind (hammer raised high behind the helm), strike 2
+  (slammed down in front past the shield with a glowing face, then the follow-through with sparks), settle, **guard**
+  (new: shield up over the face while Parry is held, `holdSlot === 1`, the sim's `shieldRaised`), hit, roll 4 (tucked
+  behind the shield), fallen.
+- **Under the lamp:** steel is lighter than the gunner's iron, so the steel ramp is darker and `underLamp()` now takes
+  the top factor: 0.4 for the Bulwark (0.55 Slagbinder). The first try read nearly white in the Kiln.
+- New helpers: `capsule()` (shaded limb or haft), `hammer()`, `anvilShield()`.
+- Known gap: the guard frame shows from the local player's `holdSlot`; it isn't in netsync, so co-op guests see
+  other Bulwarks' guard only through the sim's own effects.
+
+| Scene (hd2d.stats().calls) | Before | After |
+|---|---|---|
+| Kiln boss room, Bulwark, 430x932 | 80 | 80 |
+| Kiln map room, Bulwark, 430x932 | 70 | 70 |
+| 4 heroes, 320x568 | 90 | 90 |
+
+Shots: `bulwark-frames.jpg` (`node tools/heroframes.cjs out.png bw`), `bulwark-before-after.jpg`,
+`bulwark-in-fight.jpg` (row 1 stand and swing, row 2 walk then roll), `bulwark-phone-before.jpg` / `-after.jpg`.
+Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out bulwark after`.
