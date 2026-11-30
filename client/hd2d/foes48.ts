@@ -320,7 +320,7 @@ const COLD = [SO[2], ACCENTS.wrackline[0], VERDIGRIS, ACCENTS.coldmarrow[0], BON
 const STEAM = [SO[4], ASHGREY];
 
 /** A filled polygon on the pixel grid (pixel centres inside), no smoothing. `col` is a colour or (x, y) => colour. */
-function poly(P, pts, col, g) {
+export function poly(P, pts, col, g) {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
     const X = x + 0.5, Y = y + 0.5;
@@ -333,7 +333,7 @@ function poly(P, pts, col, g) {
   }
 }
 /** A one-pixel line (Bresenham). */
-function line(P, x0, y0, x1, y1, c, g) {
+export function line(P, x0, y0, x1, y1, c, g) {
   x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let e = dx + dy;
@@ -345,7 +345,7 @@ function steam(P, x, y, s = 1) {
   pts.forEach(([dx, dy], i) => px1(P, Math.round(x + dx), Math.round(y + dy), i === 0 ? HE[1] : STEAM[i < 4 ? 1 : 0]));
 }
 /** Glaze over the top of an ellipse (cx, cy, rx, ry) down to `depth` rows, with drips. */
-function glazeTop(P, cx, cy, rx, ry, depth, ramp, seed = 7) {
+export function glazeTop(P, cx, cy, rx, ry, depth, ramp, seed = 7) {
   for (let x = Math.ceil(cx - rx); x < cx + rx; x++) {
     const u = (x + 0.5 - cx) / rx;
     if (Math.abs(u) >= 1) continue;
