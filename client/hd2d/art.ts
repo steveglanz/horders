@@ -667,9 +667,161 @@ function cutwick48() {
   return f;
 }
 
+/* ---------- Emberwright at 48 px (HD-2D step 3d, 30 Nov) ---------- */
+/**
+ * The Emberwright is Wick's coal-carrier (docs/design/world.md, the five trades): "carries live fire from hearth to
+ * hearth, and can throw it", with brass tongs and a coal-pan. An amber hooded coat (CLOTH.emberwright) under a short
+ * mantle, brass goggles and a soot scarf in the hood's shadow, a scorched leather apron, a coal sack on the back.
+ * The near hand holds the tongs up with a live coal in them (it reads like a torch); the far hand carries the
+ * coal-pan out front, heaped with coals that brighten with the fire. The blow: dip the tongs in the pan, fling the
+ * coal (the orb the sim fires), follow through with sparks. Same grid and shading as the others (HERO48, tone(),
+ * finalize(P, false), underLamp()). Amber sits close to the Kiln's fire light, so the amber ramp tops out at CLOTH's
+ * #c27a2c (the fire light lifts it the rest of the way) and the apron, sack and scarf are soot dark: the figure reads
+ * as amber cloth on black, not one orange blob on the orange floor.
+ */
+RAMP.amber = ['#1f1007', '#341c0c', '#4e2c12', '#6c3e18', '#8f5520', '#b06a26', '#c27a2c'];
+RAMP.soot = ['#0f0c0b', '#1a1513', '#271f1b', '#362b25', '#4a3c33'];
+RAMP.skin = ['#3a2219', '#5e3a2a', '#86563e', '#a87456'];
+/** A 1 px line from (x0, y0) to (x1, y1), each pixel colour `c` (a function of t 0..1, or a string). */
+function line1(P, x0, y0, x1, y1, c, g) {
+  const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  for (let k = 0; k <= n; k++) { const t = k / n; px1(P, Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), typeof c === 'function' ? c(t) : c, g); }
+}
+/** Brass tongs from the hand (hx, hy) to the tips (tx, ty); `open` splays the jaws; `coal` pinches a live coal. */
+function tongs(P, hx, hy, tx, ty, open = 0, coal = false, heat = 1) {
+  const BR = RAMP.brass, SL = RAMP.slag;
+  const L = Math.hypot(tx - hx, ty - hy) || 1, nx = -(ty - hy) / L, ny = (tx - hx) / L;
+  // The near arm of the tongs lit, the far one a step darker and a pixel off; the jaws splay over the last third.
+  const jaw = (side, ramp) => {
+    const mx = hx + (tx - hx) * 0.62, my = hy + (ty - hy) * 0.62;
+    line1(P, hx, hy, mx + nx * side * 0.5, my + ny * side * 0.5, ramp);
+    line1(P, mx + nx * side * 0.5, my + ny * side * 0.5, tx + nx * side * (0.6 + open), ty + ny * side * (0.6 + open), ramp);
+  };
+  jaw(1, BR[2]); jaw(-1, (t) => BR[t < 0.3 ? 3 : t > 0.8 ? 4 : 3]);
+  px1(P, Math.round(hx + (tx - hx) * 0.62 - nx * 0.5), Math.round(hy + (ty - hy) * 0.62 - ny * 0.5), BR[4]); // the rivet
+  if (coal) {
+    const cx = tx + (tx - hx) / L * 1.6, cy = ty + (ty - hy) / L * 1.6;
+    ball(P, cx, cy, 2.4, 2.4, [SL[0], SL[1], SL[2 + (heat > 1 ? 1 : 0)]], 0);
+    for (let y = Math.floor(cy - 3); y <= Math.ceil(cy + 3); y++) for (let x = Math.floor(cx - 3); x <= Math.ceil(cx + 3); x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      if (dx * dx + dy * dy <= 5.8) px1(P, x, y, dx * dx + dy * dy < 1.2 && heat > 0 ? SL[3] : dx + dy > 1.2 ? SL[0] : SL[heat > 1 ? 2 : 1], 1);
+    }
+  }
+}
+/** The coal-pan held by its short handle at (hx, hy): a shallow iron dish heaped with coals (heat 0-3). */
+function coalPan(P, hx, hy, heat = 1) {
+  const I = RAMP.iron, SL = RAMP.slag, BR = RAMP.brass;
+  P.r(hx, hy, 4, 1, BR[2]); P.r(hx, hy + 1, 4, 1, BR[1]); // the handle
+  const x0 = hx + 4, x1 = x0 + 10;
+  // Coals heaped over the rim: dark lumps with glowing seams, brighter with heat; ash flecks on top.
+  for (let y = hy - 4; y <= hy; y++) for (let x = x0 + 1; x <= x1 - 1; x++) {
+    const u = (x + 0.5 - (x0 + x1 + 1) / 2) / 5, top = hy + 0.5 - (1 - u * u) * 4.2;
+    if (y + 0.5 < top) continue;
+    const s = (x * 5 + y * 3) % 7;
+    const lit = s < 2 + heat ? 1 : 0;
+    px1(P, x, y, lit ? SL[Math.min(3, (s === 0 ? 1 : 0) + Math.min(2, heat))] : (s === 6 ? '#5a4d46' : RAMP.soot[2 + (s & 1)]), lit);
+  }
+  // The dish: brass lip, iron bowl tapering to the foot.
+  for (let x = x0 - 1; x <= x1 + 1; x++) px1(P, x, hy + 1, BR[x < x0 + 4 ? 4 : 3]);
+  for (let x = x0; x <= x1; x++) px1(P, x, hy + 2, tone(I, (x - (x0 + x1) / 2) / 6, 0.3, 0.8, 1));
+  for (let x = x0 + 1; x <= x1 - 1; x++) px1(P, x, hy + 3, tone(I, (x - (x0 + x1) / 2) / 6, 0.6, 0.6, 0));
+}
+/**
+ * Emberwright poses. `o`: body bob (by), legs [lx, ly, rx, ry], hood shift (hy), the tongs' hand and tips
+ * (t: [hx, hy, tx, ty], open, coal), the pan's handle spot (pan: [x, y]), glow (heat 0-3), fx 'fling' | 'trail'.
+ */
+function ember48(P, o = {}) {
+  const by = o.by ?? 0, [lx, ly, rx, ry] = o.legs ?? [0, 0, 0, 0], AM = RAMP.amber, SO = RAMP.soot, LE = RAMP.leather, BR = RAMP.brass, SK = RAMP.skin, SL = RAMP.slag;
+  const heat = o.heat ?? 1, t = o.t ?? [35, 31, 41, 22], pan = o.pan ?? [34, 37];
+  // The coal sack on the back: soot sacking, a tie at the top with coals glinting in its mouth.
+  ball(P, 17, 32 + by, 5, 7.5, SO, 0);
+  ball(P, 17.5, 25 + by, 3, 1.6, SO, 1);
+  px1(P, 16, 24 + by, SL[1], 1); px1(P, 18, 24 + by, SL[heat > 1 ? 2 : 0], 1);
+  [[15, 29], [19, 33], [16, 37]].forEach(([x, y]) => px1(P, x, y + by, SO[4])); // the sacking's patches
+  // Legs: leather breeches, soot-black boots with a brass buckle. The far leg (left) a step darker.
+  const leg = (x, fx, fy, lift) => {
+    post(P, x + Math.round(fx * 0.4), 42, x + 4 + Math.round(fx * 0.4), 48 - Math.round(fy * 0.5), LE, lift + 1);
+    post(P, x + fx, 48 - fy, x + 5 + fx, 54 - fy, SO, lift + 1);
+    P.r(x + fx - 1, 54 - fy, 8, 2, SO[2 + lift]); P.r(x + fx - 1, 56 - fy, 8, 1, SO[0]);
+    P.r(x + fx, 48 - fy, 6, 1, SO[4 + lift]); px1(P, x + fx + 4, 50 - fy, BR[2 + lift]);
+  };
+  leg(19, lx, ly, -1); leg(27, rx, ry, 0);
+  // The amber coat, the skirt longer behind, split over the legs.
+  post(P, 19, 26 + by, 34, 41 + by, AM);
+  for (let x = 19; x <= 34; x++) { const sk = x < 26 ? 47 : x === 26 || x === 27 ? 42 : 45; P.r(x, 41 + by, 1, sk - 41, tone(AM, (x - 26.5) / 9, 0.2, 0.9, -1)); }
+  P.r(26, 39 + by, 1, 7, AM[0]); for (let x = 19; x <= 25; x++) px1(P, x, 46 + by, AM[1]); // the back vent and hem
+  // The scorched leather apron down the front, a bib to the chest, two live sparks burnt into it.
+  post(P, 28, 29 + by, 34, 46 + by, LE, 1);
+  P.r(28, 46 + by, 7, 1, LE[0]); P.r(29, 29 + by, 5, 1, LE[4]);
+  [[30, 41], [33, 36]].forEach(([x, y]) => { px1(P, x, y + by, SO[0]); px1(P, x + 1, y + by, SL[0], 1); });
+  // Belt over the coat, the sack strap across the chest from the near shoulder to the far hip.
+  P.r(19, 37 + by, 16, 2, LE[1]); P.r(19, 37 + by, 16, 1, LE[2]); P.r(23, 37 + by, 3, 2, BR[3]); px1(P, 24, 38 + by, BR[1]);
+  for (let i = 0; i < 10; i++) P.r(32 - i, 27 + i + by, 1, 2, LE[i < 4 ? 4 : 3]);
+  // The far arm carries the coal-pan out front: an amber sleeve from behind the body to a soot glove on the handle.
+  capsule(P, 31, 33 + by, pan[0] - 0.5, pan[1] + by, 1.9, AM, -1);
+  ball(P, pan[0], pan[1] + 0.5 + by, 1.6, 1.6, SO, 2);
+  coalPan(P, pan[0] + 1, pan[1] + by, heat);
+  // The mantle: a short amber cape over both shoulders, its lit edge along the top.
+  ball(P, 27, 27 + by, 9.5, 4, AM, 1, (x, y) => y < 24 + by);
+  for (let x = 19; x <= 35; x++) px1(P, x, 30 + by, AM[x < 27 ? 2 : 1]);
+  // Hood: an amber cowl drawn forward, its point hanging back; a dark opening with brass goggles and a soot scarf.
+  const hy = by + (o.hy ?? 0);
+  ball(P, 27, 17 + hy, 7, 7.2, AM, 0, (x, y) => y > 24 + hy);
+  for (let k = 0; k < 5; k++) P.r(19 - (k > 2 ? 1 : 0), 18 + k + hy, 2 + (k & 1), 1, AM[k < 2 ? 2 : 1]); // the hanging point
+  for (let y = 13; y <= 23; y++) { const x0 = 29 + (y < 15 ? 15 - y : 0) - (y > 20 ? 1 : 0); P.r(x0, y + hy, 35 - x0, 1, SO[1]); }
+  for (let y = 15; y <= 18; y++) P.r(31, y + hy, 4, 1, SK[y < 16 ? 1 : 2]); px1(P, 35, 18 + hy, SK[3]); // face
+  P.r(30, 16 + hy, 6, 1, BR[3]); P.r(30, 17 + hy, 6, 1, BR[1]); // goggle band
+  px1(P, 32, 16 + hy, '#ffd38a', 1); px1(P, 34, 16 + hy, '#ffd38a', 1); px1(P, 32, 17 + hy, SL[1]); px1(P, 34, 17 + hy, SL[1]);
+  for (let y = 19; y <= 22; y++) P.r(30, y + hy, 6 - (y > 21 ? 1 : 0), 1, SO[y === 19 ? 4 : 3]); px1(P, 33, 20 + hy, SO[2]); // scarf
+  for (let y = 12; y <= 22; y++) { const x = 28 + (y < 15 ? 15 - y : 0) - (y > 20 ? 1 : 0); px1(P, x, y + hy, AM[y < 17 ? 6 : 5]); } // the hood's lit rim
+  px1(P, 25, 11 + hy, AM[6]); px1(P, 26, 10 + hy, AM[6]);
+  // The near arm and the tongs.
+  const [hx, hy2, tx, ty] = t;
+  capsule(P, 31, 27 + by, hx, hy2 + by, 2, AM, 1);
+  tongs(P, hx, hy2 + by, tx, ty + by, o.open ?? 0, o.coal ?? true, heat);
+  ball(P, hx, hy2 + by, 1.8, 1.8, SO, 2); P.r(Math.round(hx) - 1, Math.round(hy2 + by) + 1, 3, 1, LE[3]); // glove and cuff
+  // The thrown coal: a fireball with a streak back toward the tongs; then the sparks it sheds.
+  if (o.fx === 'fling') {
+    const fx = tx + 6, fy = ty + by - 1;
+    for (let k = 1; k <= 6; k++) px1(P, fx - 2 - k, fy + (k > 3 ? 1 : 0), SL[k < 3 ? 2 : k < 5 ? 1 : 0], 1);
+    ball(P, fx, fy, 2.6, 2.4, [SL[1], SL[2], SL[3]], 0);
+    for (let y = fy - 3; y <= fy + 3; y++) for (let x = fx - 3; x <= fx + 3; x++) { const d = (x + 0.5 - fx) ** 2 + (y + 0.5 - fy) ** 2; if (d < 7) px1(P, x, y, d < 2 ? SL[3] : d < 4.5 ? SL[2] : SL[1], 1); }
+  } else if (o.fx === 'trail') {
+    [[6, -1, 2], [9, 0, 1], [11, -2, 1], [8, 2, 0], [13, 0, 0]].forEach(([x, y, c]) => px1(P, Math.round(tx + x), Math.round(ty + by + y), SL[c], 1));
+  }
+}
+/** The Emberwright tucked for a dodge roll, the coal-pan hugged in (the renderer turns it a quarter a frame). */
+function emberTuck(P) {
+  const AM = RAMP.amber, SO = RAMP.soot, SL = RAMP.slag;
+  ball(P, 33.5, 44.5, 10, 10, AM);
+  ball(P, 28, 40, 5.5, 5, SO, 1); ball(P, 39, 40.5, 5, 5, AM, 1);
+  P.r(39, 39, 4, 2, SO[1]); px1(P, 41, 39, '#ffd38a', 1);
+  for (let x = 30; x <= 38; x++) { px1(P, x, 49, RAMP.brass[3]); px1(P, x, 50, RAMP.iron[2]); if (x > 30 && x < 38) px1(P, x, 48, SL[(x & 1) + 1], 1); }
+}
+function emberwright48() {
+  const S = HERO48, f = {};
+  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); ember48(P, o); return underLamp(finalize(P, false), 9, 57, 0.42); };
+  // Idle: the breath (body and hood settle a pixel), the coal held up in the tongs, the pan's coals flickering.
+  [[0, 0, 1], [0, 0, 2], [1, 0, 1], [1, 1, 0]].forEach(([by, hy, h], n) => { f['idle' + n] = draw({ by, hy: hy - by, heat: h, t: [35, 31, 41, 22 + (n === 3 ? 1 : 0)] }); });
+  f.idle = f.idle0;
+  STRIDE48.forEach((legs, n) => { f['walk' + n] = draw({ legs, by: BOB48[n], t: [35, 31 + (n % 3 === 1 ? 1 : 0), 41, 22 + (n % 3 === 1 ? 1 : 0)], pan: [34, 37 + (n % 3 === 2 ? 1 : 0)] }); });
+  // The blow: the tongs dip into the pan (the coals flare), the coal is flung forward (the orb), the jaws open on the
+  // follow-through with sparks, then the settle as the empty tongs come back up.
+  f.wind = draw({ by: 1, t: [36, 31, 42, 36], coal: false, heat: 3 });
+  f.atk0 = draw({ t: [39, 27, 48, 24], coal: false, open: 1, heat: 2, fx: 'fling' });
+  f.atk1 = draw({ t: [38, 28, 46, 23], coal: false, open: 1.2, heat: 2, fx: 'trail' });
+  f.atk = f.atk0;
+  f.settle = draw({ t: [36, 30, 42, 22], coal: false, open: 0.4, heat: 1 });
+  f.hit = hitOf(f.idle0, 27, 57);
+  const P = new Pix(S.W, S.H, S.ox, S.oy); emberTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
+  f.down = quarter(f.idle0, 1, 29, 41);
+  return f;
+}
+
 export const HERO = { W: 50, H: 46, ox: 9, oy: 4, pad: 2, px: 0.032 };
 /** Each hero art set's grid: the 48 px sets, the rest HERO. */
-export const HERO_SPEC = { sb: HERO48, bw: HERO48, db: HERO48 };
+export const HERO_SPEC = { sb: HERO48, bw: HERO48, db: HERO48, ew: HERO48 };
 export const BOSS = { W: 130, H: 132, ox: 3, oy: 4, s: 1.25, pad: 8 };
 let _frames = null;
 let _framesV = null;
@@ -688,7 +840,7 @@ export function frames(v2 = true) {
   _frames = {
     bw: bulwark48(),
     lu: hero(lumen, k => { k.strokeStyle = '#ffe7a8'; k.lineWidth = 1.2; [[25.5, 2, 25.5, -1], [31, 5, 33, 3], [20, 5, 18, 3], [31, 10, 34, 10]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); }); }),
-    ew: hero(emberwright),
+    ew: emberwright48(),
     db: cutwick48(),
     sb: slagbinder48(),
   };

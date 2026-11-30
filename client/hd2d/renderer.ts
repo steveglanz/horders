@@ -73,6 +73,7 @@ const SMEAR_COL = {
   bulwark: new THREE.Color(1.5, 1.45, 1.3),
   duskblade: new THREE.Color(1.6, 0.75, 1.15),
   slagbinder: new THREE.Color(2.2, 1.1, 0.4),
+  emberwright: new THREE.Color(2.4, 0.95, 0.3),
   foe: new THREE.Color(1.7, 0.42, 0.3),
 };
 const BALLAST_PLANT = SIM.ballastPlant;
@@ -1990,6 +1991,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           if (cls === 'bulwark') smear(p.x * S, p.y * S, a0, Math.min(Math.PI * 0.95, w.sweepHalfArc), w.sweepReach * S, SMEAR_COL.bulwark, (h.sweepDir = -h.sweepDir), 0.2, 0.55);
           else if (cls === 'duskblade') smear(p.x * S, p.y * S, a0, 1.05, w.swingReach * S, SMEAR_COL.duskblade, (h.sweepDir = -h.sweepDir), 0.15, 0.62);
           else if (cls === 'slagbinder' && w.gunner && shot) burst(p.x * S + Math.cos(a0) * 0.42, p.y * S + Math.sin(a0) * 0.42, a0, SMEAR_COL.slagbinder);
+          // The Emberwright's cast flash (HD-2D step 3d): the coal leaves the tongs in a burst of fire.
+          else if (cls === 'emberwright' && shot) burst(p.x * S + Math.cos(a0) * 0.36, p.y * S + Math.sin(a0) * 0.36, a0, SMEAR_COL.emberwright);
         }
       }
       if (cls === 'slagbinder' && w.gunner && p.volleyT > h.lastVolley + 0.05) { const tr = tracerFor(i); tr.at = w.time; tr.x = p.x * S; tr.z = p.y * S; tr.a = p.facing ?? 0; }

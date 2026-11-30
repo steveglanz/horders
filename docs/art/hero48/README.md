@@ -95,3 +95,33 @@ Before and after were measured on the same base (#982's branch). After merging m
 Shots: `cutwick-frames.jpg` (`node tools/heroframes.cjs out.png db`), `cutwick-before-after.jpg` (top before, bottom
 after: stand and strike, walk, roll in a real Kiln fight), `cutwick-in-fight.jpg`, `cutwick-phone-*.jpg`,
 `cutwick-party-320x568-*.jpg`. Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out duskblade after`.
+# The Emberwright at 48 px (HD-2D step 3d, 30 Nov 2026)
+
+`emberwright48()` in `client/hd2d/art.ts`, same grid (`HERO48`), shading and pipeline as the Slagbinder and Bulwark.
+
+- **New look, from the world bible** (docs/design/world.md: the Emberwright is Wick's coal-carrier, "carries live fire
+  from hearth to hearth, and can throw it", brass tongs and a coal-pan). An amber hooded coat (`CLOTH.emberwright`,
+  was a purple wizard robe and pointed hat) under a short mantle, brass goggles and a soot scarf in the hood's shadow,
+  a scorched leather apron, soot boots, a coal sack on the back. The near hand holds **brass tongs** up with a live
+  coal in them; the far hand carries the **coal-pan** out front, heaped with coals that brighten with the fire.
+- **Frames (22):** idle 4 (breath, the coals flicker), walk 6, wind (tongs dipped in the pan, coals flare), strike 2
+  (the coal flung forward as a fireball, then the open jaws with sparks), settle (empty tongs come back up), hit,
+  roll 4 (tucked round the pan), fallen.
+- **Cast flash:** the renderer bursts fire from the tongs on each auto-attack orb (`SMEAR_COL.emberwright`, the same
+  instanced smear mesh as the cannon's muzzle burst: +1 draw only while it shows).
+- **Amber vs the Kiln's fire light:** the first try (ramp up to #ddae64) washed to light orange on the orange floor.
+  The amber ramp now tops out at CLOTH's #c27a2c and `underLamp` top factor is 0.42; apron, sack, scarf and boots are
+  soot dark so the figure reads as amber on black. It still reads warmer than the old purple robe; if Steve finds it
+  hard to pick out, the next lever is a darker coat with amber only on hood and mantle.
+- New helpers: `line1()`, `tongs()`, `coalPan()`. No cast frames yet (the Lumen thread is adding a cast pose in
+  renderer.ts; the Emberwright falls back to its strike frames).
+
+| Scene (hd2d.stats().calls) | Before | After |
+|---|---|---|
+| Kiln boss room, Emberwright, 430x932 | 80 | 80 |
+| Kiln map room, Emberwright, 430x932 | 70 | 70 |
+| 4 heroes, 320x568 | 91 | 91 |
+
+Shots: `emberwright-frames.jpg` (`node tools/heroframes.cjs out.png ew`), `emberwright-before-after.jpg` (close-up,
+same sim moment), `emberwright-in-fight.jpg` (row 1 stand and throw, row 2 walk, row 3 roll),
+`emberwright-phone-before-after.jpg`. Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out emberwright after`.
