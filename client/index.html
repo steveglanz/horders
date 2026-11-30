@@ -159,7 +159,13 @@
   @keyframes decreePulse { from { box-shadow: 0 0 4px rgba(255,138,61,0.35); } to { box-shadow: 0 0 12px rgba(255,138,61,0.75); } }
   @media (prefers-reduced-motion: reduce) { .pf.decree { animation: none; } }
   .pf.down .pfn i { display: inline; }
-  #buffs { display: flex; gap: 5px; margin: 6px 0 0 48px; flex-wrap: wrap; }
+  /* The buff chips sit on one line with this delve's Omens (30 Nov playtest: Omens were never shown in play).
+     Each Omen is a small glyph chip; a tap (or hover) shows its name and what it does. */
+  #fxRow { display: flex; gap: 5px; margin: 6px 0 0 48px; }
+  #buffs { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
+  #omenChips[hidden] { display: none; }
+  #omenChips button { width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent); background: rgba(0,0,0,0.6); color: var(--gc); display: grid; place-items: center; line-height: 0; -webkit-tap-highlight-color: transparent; }
   .buff { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid var(--bc, var(--line)); color: var(--bc, var(--ink)); white-space: nowrap; }
   .buff.warmth { display: inline-flex; align-items: center; gap: 4px; color: #c9a37c; border-color: #6b4a2e; transition: color .2s, border-color .2s, box-shadow .2s; }
   .buff.warmth svg { flex: none; }
@@ -1646,7 +1652,7 @@
     <div class="stat"><b id="timer">0:00</b><span id="killsBit"> · <span id="kills">0</span> <span id="killsLabel">slain</span></span><br /><span id="next"></span></div>
     <button id="pauseBtn" aria-label="Pause">II</button>
   </div>
-  <div id="buffs"></div>
+  <div id="fxRow"><div id="omenChips" hidden></div><div id="buffs"></div></div>
   <div id="party" hidden></div>
   <div id="quests"></div>
   <div id="target" hidden>
