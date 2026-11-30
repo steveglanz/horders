@@ -25,6 +25,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { frames as artFrames, HERO, HERO_SPEC, BOSS } from './art';
 import { foeSets, FOE_PX, FOE_WALK } from './foes48';
 import { coldSets } from './foescold48';
+import { bossSets } from './bosses48';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -1247,7 +1248,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     rim: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
-  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number } | undefined)[] = [];
+  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean } | undefined)[] = [];
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
@@ -1367,7 +1368,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const regentMat = spriteMat(F.boss.idle, 0.85);
   // HD-2D step 4 (foes48.ts): foes with a pixel set draw it instead of their 2D sheet, nearest-filtered on the heroes'
   // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
-  const PIX = { ...foeSets(), ...coldSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  // Bosses (bosses48.ts) join the same table: the Kiln Mother first.
+  const PIX = { ...foeSets(), ...coldSets(), ...bossSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
@@ -2147,7 +2149,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           smear(e.x * S, e.y * S, e.swingA, SIM.swingArc / 2, (e.def.radius + 12 + SIM.swingReach) * S, SMEAR_COL.foe, (fa.sd = -(fa.sd ?? 1)), big ? 0.2 : 0.14, big ? 0.45 : 0.3, big ? 1 : 0.85);
         }
       }
-      fa.touch = e.touchCd; fa.abil = e.abilityT;
+      // A pixel foe's cast that goes off (its cast bar ends, not stunned out of it) shows its blow frame and lunge too:
+      // casters like the Kiln Mother (NO_TOUCH, her Swipe is a cast) never reset touchCd or abilityT, so `atk` never showed.
+      if (fa.cast && !e.castId && e.stunT <= 0 && PIX[A.enemyTex(i)]) {
+        fa.at = w.time;
+        let best = Infinity;
+        for (const q of heroPts) { const d = (q.x - e.x) ** 2 + (q.y - e.y) ** 2; if (d < best) { best = d; const l = Math.sqrt(d) || 1; fa.dx = (q.x - e.x) / l; fa.dz = (q.y - e.y) / l; } }
+      }
+      fa.touch = e.touchCd; fa.abil = e.abilityT; fa.cast = !!e.castId;
       const sinceAtk = w.time - fa.at;
       // A snap out to full reach in the first fifth, then a slower ease back (it read as a soft pulse at a sine's pace).
       const FOE_SNAP = FOE_ATK * 0.2;
