@@ -159,6 +159,17 @@ const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
   // Phones show the Forge as a tab (the tab bar replaces the Bags button); wider screens keep the button.
   const forge = hub.shown.includes('#bagBtn') ? hub.bag.startsWith('Forge') : hub.tabs.join() === 'Delve,Forge';
   if (!hub.home1 || hub.wake || !forge || hub.shown.filter((s) => s !== '#bagBtn').join() !== '#startBtn') fail('the hub after the opening is not Delve and the Forge only');
+  // Design ruling 30 Nov: a next-goal line under Delve and a first Forge buy (Upgrade her item), whose button opens it.
+  const next = await page.evaluate(() => { const b = document.querySelector('#homeNext'); return { shown: !!b && b.offsetParent !== null, goal: b?.querySelector('.hn-goal')?.textContent, forge: b?.querySelector('.hn-forge')?.textContent, btn: !!b?.querySelector('[data-hnup]') }; });
+  console.log('home next:', JSON.stringify(next));
+  if (!next.shown || !/^Next: delve again\./.test(next.goal || '') || !/Upgrade costs \d+\.$/.test(next.forge || '') || !next.btn) fail('the home hub has no next-goal line or first Forge buy');
+  await page.click('#homeNext [data-hnup]');
+  await page.waitForTimeout(500);
+  const upBtn = await page.evaluate(() => { const b = document.querySelector('#sheet:not([hidden]) [data-u], #bag:not([hidden]) [data-u]'); return b ? { ok: !b.disabled, text: b.textContent.trim() } : null; });
+  await page.screenshot({ path: `${out}/6b-forge.png` });
+  console.log('forge upgrade:', JSON.stringify(upBtn));
+  if (!upBtn || !upBtn.ok) fail('the Upgrade it button does not open an Upgrade the hero can afford');
+  await page.evaluate(() => { document.querySelector('#sheet').hidden = true; document.querySelector('#bag').hidden = true; });
   await page.click('#startBtn');
   await page.waitForTimeout(1500);
   const d2 = await page.evaluate(() => { const w = window.__ember.scene().world; return { first: w.firstDelve, tier: w.tier, dungeon: w.dungeonId, relics: w.relicsOn }; });

@@ -6,7 +6,9 @@
  * into the opening run. No hub, no class picker and no tier row on the way in. Lines are from the spec
  * (world.md voice: the Hearthkeeper is dry and short, no exclamation marks).
  */
-import { HeroProfile, savedRuns } from '../sim/hero';
+import { equippedItems, HeroProfile, savedRuns } from '../sim/hero';
+import { canUpgrade } from '../sim/forge';
+import { Item } from '../sim/content/items';
 
 /** The Hearthkeeper's two lines, shown one at a time on the dark scene. */
 export const WAKE_LINES = [
@@ -115,4 +117,27 @@ export function isHome(w: { firstDelve: boolean; victory: boolean }): boolean {
  */
 export function homeHub(h: HeroProfile): boolean {
   return savedRuns(h) === 1 && h.wins === 1 && (h.cls ?? 'emberwright') === 'emberwright';
+}
+
+/**
+ * The hub after the opening was bare (panel 29 Nov, cp4-cp6 issue 4: Delve, a Forge with "Nothing spare", 45 embers and
+ * nothing to say what they buy). Design ruling 30 Nov (teams/design.md): one next-goal line under Delve, and a first
+ * Forge buy the opening's embers cover. That buy is the existing Upgrade on her item (a Rare at item level 2 costs 7,
+ * the opening pays about 45), so no new shop: the hub just points at it.
+ */
+export const HOME_HUB_LINES = {
+  next: 'Next: delve again. After it, Wick opens your hero, the other classes and tier 2.',
+  forge: (name: string, cost: number) => `Your embers can raise your ${name} one item level at the Forge. Upgrade costs ${cost}.`,
+  forgeBtn: 'Upgrade it',
+  spent: 'Embers raise item levels at the Forge. Delves bring more.',
+} as const;
+
+/** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */
+export function homeForgeBuy(h: HeroProfile): { item: Item; cost: number } | undefined {
+  let best: { item: Item; cost: number } | undefined;
+  for (const item of equippedItems(h)) {
+    const c = canUpgrade(h, item);
+    if (c.ok && (!best || c.cost < best.cost)) best = { item, cost: c.cost };
+  }
+  return best;
 }
