@@ -63,6 +63,12 @@ const KILN_TERRACE = { h: 0.75, r: 8.95, span: 1.5, stairAt: 0.36, stairW: 1.2, 
  * side of the great boiler. The great boiler is 1.5 wide at 9.4, so stairs 0.36 rad out clear it.
  */
 const FOUNDRY_GANTRY = { h: 0.7, r: 8.95, span: 1.5, stairAt: 0.36, stairW: 1.1, stairFrom: 7.65, steps: 4 };
+/**
+ * The Glarewell's viewing gallery (HD-2D verticality for the Glarewell, 30 Nov): a raised walk of pale slate round the
+ * back where the great lens's arms and the two telescopes stand, with two stairs climbing to it out of the starry void
+ * either side of the lens (the telescopes stand at 0.75 rad, so stairs 0.4 rad out run between them and the lens).
+ */
+const GLARE_GALLERY = { h: 0.8, r: 8.95, span: 1.5, stairAt: 0.4, stairW: 1.0, stairFrom: 7.65, steps: 4 };
 type Terrace = typeof KILN_TERRACE;
 /**
  * Builds a terrace (KILN_TERRACE, FOUNDRY_GANTRY): its face (one mesh, seen from inside, so it draws its back side) and
@@ -365,13 +371,15 @@ export const roomOf = (dungeonId: string | undefined): RoomId => (dungeonId && O
  * The foreground occluder (HD-2D step 2b): the dark near-side of a Kiln room, out of focus along the bottom of the
  * screen, as in Octopath's towns. A soot rubble bank with broken brick piers and two cracked jars, in silhouette, the
  * piers' tops caught faintly by the room's light (soot, never glow). Small and linear-filtered, so it reads soft even
- * before the tilt-shift blurs it. It tiles left to right. The Foundry has its own (foundryOccluder).
+ * before the tilt-shift blurs it. It tiles left to right. The Foundry and the Glarewell have their own (foundryOccluder,
+ * glarewellOccluder).
  */
 function occluderCanvas(id: RoomId = 'kiln'): HTMLCanvasElement {
   const W = 256, H = 48, c = mk(W, H), k = c.getContext('2d')!;
   let seed = 7;
   const r = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); };
   if (id === 'foundry') return foundryOccluder(c, k, W, H, r);
+  if (id === 'glarewell') return glarewellOccluder(c, k, W, H, r);
   k.fillStyle = MASTER.soot[1];
   // The rubble bank: whole periods only, so the two ends meet.
   k.beginPath(); k.moveTo(0, H);
@@ -434,6 +442,49 @@ function foundryOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W: n
   // A pipe riser standing out of the silt with an elbow turned toward the boiler, its end open.
   k.fillStyle = dark; k.fillRect(156, H - 40, 8, 32); k.fillRect(156, H - 40, 20, 8); k.fillRect(174, H - 43, 5, 14);
   k.fillStyle = lit; k.fillRect(156, H - 40, 18, 1);
+  return c;
+}
+
+/**
+ * The Glarewell's foreground (HD-2D step 2b for the Glarewell, 30 Nov): the observatory's near side in silhouette, black
+ * shadow under white glare. A low bank of fallen masonry, two broken pillar stumps (the pillars you hide behind), a
+ * toppled telescope on its splayed tripod, a lens frame standing on edge and a cluster of crystal shards. Only the tops
+ * catch the glare from above, a thin line of the place's brass darkened (never glow). Tiles left to right like the Kiln's.
+ */
+function glarewellOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W: number, H: number, r: (a: number, b: number) => number): HTMLCanvasElement {
+  // Thick shapes only (the tilt-shift blurs this strip hard; a thin tube or ring blurred away on the Foundry's first try).
+  const dark = MASTER.soot[1], lit = '#4a3c1e';
+  k.fillStyle = dark;
+  // The masonry bank: whole periods only, so the two ends meet; a few squared blocks break its line.
+  k.beginPath(); k.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4) k.lineTo(x, H - 10 - 3 * Math.sin((x / W) * Math.PI * 6) - (x > 0 && x < W ? r(0, 2) : 0));
+  k.lineTo(W, H); k.closePath(); k.fill();
+  for (const [x, w, h] of [[30, 16, 16], [118, 14, 15], [232, 18, 17]] as const) { k.fillStyle = dark; k.fillRect(x, H - h, w, h); k.fillStyle = lit; k.fillRect(x, H - h, w, 1); }
+  // Two broken pillar stumps: fluted shafts with a jagged top, one tall, one short, each on a square base.
+  for (const [x, h, w] of [[10, 40, 15], [208, 30, 13]] as const) {
+    k.fillStyle = dark; k.fillRect(x - 3, H - 8, w + 6, 8);
+    k.beginPath(); k.moveTo(x, H - 8); k.lineTo(x, H - h + 3); k.lineTo(x + w * 0.3, H - h); k.lineTo(x + w * 0.55, H - h + 5); k.lineTo(x + w * 0.8, H - h + 1); k.lineTo(x + w, H - h + 6); k.lineTo(x + w, H - 8); k.closePath(); k.fill();
+    k.fillStyle = MASTER.soot[2]; for (const f of [0.33, 0.66]) k.fillRect(x + w * f, H - h + 8, 1, h - 16);
+    k.fillStyle = lit; k.fillRect(x, H - h + 3, Math.round(w * 0.3), 1); k.fillRect(x - 3, H - 8, 3, 1);
+  }
+  // A toppled telescope: a thick tube lying aslant on its splayed tripod, its wide end down in the rubble.
+  k.save(); k.translate(52, H - 20); k.rotate(-0.28);
+  k.fillStyle = dark; k.fillRect(0, -5, 52, 10); k.fillRect(48, -7, 8, 14); k.fillRect(-4, -4, 6, 8);
+  k.fillStyle = lit; k.fillRect(0, -5, 48, 1); k.fillRect(48, -7, 8, 1);
+  k.restore();
+  k.strokeStyle = dark; k.lineWidth = 4; k.beginPath();
+  k.moveTo(78, H - 28); k.lineTo(68, H - 6); k.moveTo(78, H - 28); k.lineTo(90, H - 6); k.moveTo(78, H - 28); k.lineTo(80, H - 4); k.stroke();
+  // A lens frame standing on edge in the rubble: a thick ring on a short post.
+  const lx = 160, ly = H - 26;
+  k.fillStyle = dark; k.fillRect(lx - 3, ly + 8, 6, 18);
+  k.strokeStyle = dark; k.lineWidth = 4.5; k.beginPath(); k.arc(lx, ly, 10, 0, Math.PI * 2); k.stroke();
+  k.strokeStyle = lit; k.lineWidth = 1; k.beginPath(); k.arc(lx, ly, 12, Math.PI * 1.1, Math.PI * 1.8); k.stroke();
+  // Crystal shards: a cluster of tall slivers leaning out of the bank, each with a lit edge on top.
+  k.fillStyle = dark;
+  for (const [x, h, lean, w] of [[184, 22, -4, 7], [191, 30, 2, 8], [199, 18, 5, 6]] as const) {
+    k.beginPath(); k.moveTo(x - w / 2, H - 6); k.lineTo(x + lean, H - 6 - h); k.lineTo(x + w / 2, H - 6); k.closePath(); k.fill();
+  }
+  k.fillStyle = lit; k.fillRect(190, H - 34, 3, 1); k.fillRect(183, H - 27, 2, 1);
   return c;
 }
 
@@ -542,20 +593,36 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (id === 'glarewell') {
     // The great lens, high at the back in a brass ring on two arms, glowing pale gold (the light that burns),
     // and two brass telescopes trained on it. Outside the floor.
+    // HD-2D verticality (30 Nov): the lens's arms and the telescopes stand on a raised viewing gallery with two stairs
+    // up out of the void (GLARE_GALLERY). The brass is one mesh for the lens ring and arms (no shadow, as before) and one
+    // for both telescopes (with shadows): it was 7 meshes and 11 draws, now 3, so the gallery's 2 draws come out ahead.
     const brassG = new THREE.MeshStandardMaterial({ color: '#b8904a', roughness: 0.3, metalness: 0.9 });
-    const lg = new THREE.Group(); lg.position.set(0, 6.2, -9.6); lg.rotation.x = 0.35;
+    const gal = GLARE_GALLERY, galH = gal.h;
+    buildTerrace(room, gal,
+      new THREE.MeshStandardMaterial({ map: grain, color: '#3a3650', roughness: 0.55, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ map: grain, color: '#7a7494', roughness: 0.5, metalness: 0.08 }));
+    const lg = new THREE.Group(); lg.position.set(0, 6.2 + galH, -9.6); lg.rotation.x = 0.35; lg.updateMatrix();
     const lensMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,246,214,1)', 'rgba(220,170,90,0.75)')), transparent: true }); lensMat.userData.base = lensMat.color.clone(); glows.push(lensMat);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), lensMat); lg.add(lens);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.18, 10, 48), brassG); lg.add(ring);
-    for (const x of [-2.6, 2.6]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7, 0.22), brassG); arm.position.set(x, -3.3, -0.3); lg.add(arm); }
-    room.add(lg);
+    // The lens's glare lights the sprites' edges and tops (FIRE), pale gold and strong: it hangs high and far back.
+    Object.assign(lens.userData, { fireCol: GLARE_LENS, fireK: GLARE_LENS_K }); fires.push(lens);
+    const lensParts: THREE.BufferGeometry[] = [new THREE.TorusGeometry(2.3, 0.18, 10, 48)];
+    for (const x of [-2.6, 2.6]) lensParts.push(new THREE.BoxGeometry(0.22, 7, 0.22).translate(x, -3.3, -0.3));
+    const lensFrame = new THREE.Mesh(mergeGeometries(lensParts.map((q) => q.index ? q.toNonIndexed() : q).map((q) => q.applyMatrix4(lg.matrix))), brassG);
+    for (const q of lensParts) q.dispose();
+    room.add(lg, lensFrame);
+    const scopeParts: THREE.BufferGeometry[] = [];
     for (const a of [Math.PI - 0.75, Math.PI + 0.75]) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.6, 0, Math.cos(a) * 9.6); g.lookAt(0, 0, 0);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.6, 8), brassG); leg.position.y = 1.3; g.add(leg);
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.2, 14), brassG); tube.position.set(0, 2.9, 0.2); tube.rotation.x = -0.9; tube.rotation.z = a > Math.PI ? -0.5 : 0.5; g.add(tube);
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-      room.add(g);
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.6, galH, Math.cos(a) * 9.6); g.lookAt(0, galH, 0); g.updateMatrix();
+      const tube = new THREE.Object3D(); tube.position.set(0, 2.9, 0.2); tube.rotation.x = -0.9; tube.rotation.z = a > Math.PI ? -0.5 : 0.5; tube.updateMatrix();
+      scopeParts.push(
+        new THREE.CylinderGeometry(0.12, 0.2, 2.6, 8).translate(0, 1.3, 0).applyMatrix4(g.matrix),
+        new THREE.CylinderGeometry(0.28, 0.42, 3.2, 14).applyMatrix4(tube.matrix).applyMatrix4(g.matrix),
+      );
     }
+    const scopes = new THREE.Mesh(mergeGeometries(scopeParts.map((q) => q.index ? q.toNonIndexed() : q)), brassG);
+    scopes.castShadow = scopes.receiveShadow = true; room.add(scopes);
+    for (const q of scopeParts) q.dispose();
   } else if (id === 'ashvents') {
     // Three fumaroles: ash-rock cones with a gold vent glowing in each crater and smoke rising into the dark.
     const ashRock = new THREE.MeshStandardMaterial({ color: '#6a5a54', roughness: 0.95, map: grain });
@@ -909,7 +976,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     put(bracket, k, Math.sin(a) * r, 2.6, Math.cos(a) * r, a, 1);
     put(scFlame, k, Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25), 0, 1);
     // The Foundry has no braziers: its teal wall lamps are its light, so they light the sprites' edges too (FIRE).
-    if (id === 'foundry') { const o = new THREE.Object3D(); o.position.set(Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25)); Object.assign(o.userData, { fireCol: FOUNDRY_LAMP, fireK: FOUNDRY_LAMP_K }); room.add(o); fires.push(o); }
+    // The Glarewell's pale wall lamps light them too, cold white (flameCanvas 'pale'), under the lens's warm glare.
+    if (id === 'foundry' || id === 'glarewell') { const o = new THREE.Object3D(); o.position.set(Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25)); Object.assign(o.userData, id === 'foundry' ? { fireCol: FOUNDRY_LAMP, fireK: FOUNDRY_LAMP_K } : { fireCol: GLARE_LAMP, fireK: 1 }); room.add(o); fires.push(o); }
   }
   room.add(bracket, scFlame);
   // Banners between the sconces: dark red cloth with a pale anvil mark.
@@ -1111,6 +1179,14 @@ export const FIRE = { n: 4, range: 5, edge: 1.1, top: 0.7, wash: 0.04 };
 const FOUNDRY_LAMP = '#4fe3c1';
 /** Teal on the Foundry's teal-lit slate read too faintly at the Kiln's strength (30 Nov shots), so its lamps light this much more. */
 const FOUNDRY_LAMP_K = 1.8;
+/**
+ * The Glarewell's light on sprites (30 Nov): the great lens's glare, pale gold (the room's lamp colour), and its wall
+ * lamps' cold white (flameCanvas 'pale'). The lens hangs high and about 9 units back, past FIRE.range, so it lights
+ * this much more to reach the fight; its light falls on sprites' tops and edges from above and behind.
+ */
+const GLARE_LENS = '#ffe2a8';
+const GLARE_LENS_K = 4.5;
+const GLARE_LAMP = '#b8c4f0';
 const fireU = {
   fireP: { value: Array.from({ length: FIRE.n }, () => new THREE.Vector3(0, -99, 0)) },
   fireC: { value: Array.from({ length: FIRE.n }, () => new THREE.Color(0, 0, 0)) },
@@ -1245,7 +1321,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const addLight = (c: string, i: number, d: number, p: THREE.Vector3, speed = 1) => { const l = new THREE.PointLight(c, i, d, 2); l.position.copy(p); scene.add(l); flick.push({ l, base: i, seed: Math.random() * 100, speed }); };
   const { room, flames, basalt, glows, drift, life, heard, kilnMouth, fires } = buildRoom(scene, saver, addLight, rid);
   /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln and the Foundry (its teal lamps and gauges), not in battery saver. */
-  const fireOn = (rid === 'kiln' || rid === 'foundry') && !saver;
+  const fireOn = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell') && !saver;
   const firePool = fires.map((o) => ({ p: new THREE.Vector3(), c: new THREE.Color(), d: 0, base: new THREE.Color((o.userData.fireCol as string | undefined) ?? MASTER.fire[3]).multiplyScalar((o.userData.fireK as number | undefined) ?? 1) }));
   const mapFire = { p: new THREE.Vector3(), c: new THREE.Color(), d: 0 };
   /**
@@ -1258,7 +1334,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const occTex = canvasTex(occluderCanvas(rid), { repeat: [1, 1] });
   occTex.wrapT = THREE.ClampToEdgeWrapping;
   const occ = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: occTex, transparent: true, opacity: OCC.opacity, depthTest: false, depthWrite: false, fog: false }));
-  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry') && fx; scene.add(occ);
+  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell') && fx; scene.add(occ);
   const occFwd = new THREE.Vector3(), occUp = new THREE.Vector3();
   let roomFor = -1;
 
@@ -1790,7 +1866,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     sleepers.length = 0;
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
