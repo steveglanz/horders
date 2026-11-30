@@ -212,6 +212,16 @@ describe('the opening ends at home', () => {
     // The hub after it is Delve and the Forge only, until the second delve.
     expect(savedRuns(h)).toBe(1);
     expect(homeHub(h)).toBe(true);
+    // Design ruling 30 Nov: the home hub points at a first Forge buy the opening's embers cover (Upgrade her item).
+    const { homeForgeBuy, HOME_HUB_LINES } = await import('../client/opening');
+    const buy = homeForgeBuy(h);
+    expect(buy?.item.id).toBe(r.items[0].id);
+    expect(buy!.cost).toBeLessThanOrEqual(r.embersGained!);
+    expect(HOME_HUB_LINES.forge(buy!.item.name, buy!.cost)).toContain(`Upgrade costs ${buy!.cost}.`);
+    const purse = h.embers;
+    h.embers = buy!.cost - 1;
+    expect(homeForgeBuy(h)).toBeUndefined();
+    h.embers = purse;
     h.runs++;
     expect(homeHub(h)).toBe(false);
   });
