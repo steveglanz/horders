@@ -68,6 +68,18 @@ function show(el: Element): void {
   box.style.top = `${Math.round(Math.max(8, y))}px`;
 }
 
+/** A tap toggles this element's tip (for chips that only explain, such as the in-run Omen chips). */
+export function toggleTip(el: Element): boolean {
+  if (shownFor === el && box && !box.hidden) { hideTip(); return false; }
+  show(el);
+  return true;
+}
+
+/** Hides the tip only if it is still the one for `el`. */
+export function hideTipFor(el: Element): void {
+  if (shownFor === el) hideTip();
+}
+
 export function hideTip(): void {
   if (box) box.hidden = true;
   shownFor = null;

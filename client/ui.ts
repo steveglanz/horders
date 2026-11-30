@@ -12,9 +12,9 @@ import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
 import { trailLabel } from '../sim/content/season';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
-import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, omenTile } from './icons';
+import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
-import { setTip } from './tips';
+import { hideTipFor, setTip, toggleTip } from './tips';
 import { display } from './settings';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
@@ -240,6 +240,7 @@ export class Hud {
   private showOmens(w: World): void {
     const box = $('pauseOmens');
     const ids = (w.omens ?? []) as OmenId[];
+    this.showOmenChips(ids);
     const heat = w.heat ? HEATS[w.heat] : undefined;
     box.hidden = !ids.length && !heat;
     if (box.hidden) { box.innerHTML = ''; return; }
@@ -253,6 +254,27 @@ export class Hud {
     });
     const hEl = box.querySelector<HTMLElement>('[data-heat]');
     if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">The same for everyone today.</span>`);
+  }
+
+  /**
+   * In play: one small glyph chip per Omen next to the buff chips, so a delve's Omens stay on screen the whole run
+   * (30 Nov playtest: they were only on the hub and end chips). A tap shows the Omen's name and its one line; the
+   * next tap anywhere, or 4 s, hides it. A mouse gets it on hover too.
+   */
+  private omenTipTimer = 0;
+  private showOmenChips(ids: OmenId[]): void {
+    const chips = $('omenChips');
+    chips.hidden = !ids.length;
+    chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('');
+    chips.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
+      const o = OMENS[el.dataset.omen as OmenId];
+      setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
+      el.addEventListener('click', () => {
+        clearTimeout(this.omenTipTimer);
+        if (toggleTip(el)) this.omenTipTimer = window.setTimeout(() => hideTipFor(el), 4000);
+      });
+    });
+    this.stackDirty = true;
   }
 
   /** Briefly pulses an action button when it fires. */
@@ -407,8 +429,8 @@ export class Hud {
     // Restack right away: the observer runs after layout and before paint, so the reads are
     // cheap and the frames never overlap for a frame (waiting for the next tick lagged 100 ms).
     this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); });
-    const buffs = $('buffs');
-    for (const el of [buffs.previousElementSibling, buffs, $('target'), $('quests'), $('party')]) if (el) this.stackWatch.observe(el);
+    const fx = $('fxRow');
+    for (const el of [fx.previousElementSibling, fx, $('target'), $('quests'), $('party')]) if (el) this.stackWatch.observe(el);
     addEventListener('resize', dirty);
     this.narrow.addEventListener('change', dirty);
   }
@@ -429,7 +451,7 @@ export class Hud {
     let tTop = 0;
     let qTop = 0;
     if (this.narrow.matches) {
-      tTop = Math.round($('buffs').getBoundingClientRect().bottom + 6);
+      tTop = Math.round($('fxRow').getBoundingClientRect().bottom + 6);
       qTop = Math.max(118, target.hidden ? tTop : Math.round(tTop + target.offsetHeight + 6));
       key = `${tTop}:${qTop}:${quests.offsetHeight}:${target.hidden}:${party.hidden}`;
     }
@@ -438,7 +460,7 @@ export class Hud {
     target.style.top = key ? `${tTop}px` : '';
     quests.style.top = key ? `${qTop}px` : '';
     // Co-op party frames go under the route line.
-    const above = quests.offsetHeight ? quests : target.hidden ? $('buffs') : target;
+    const above = quests.offsetHeight ? quests : target.hidden ? $('fxRow') : target;
     party.style.top = key ? `${Math.max(150, Math.round(above.getBoundingClientRect().bottom + 6))}px` : '';
   }
 
@@ -475,7 +497,7 @@ export class Hud {
       const buffs = $('buffs');
       const below = Math.round(Math.max(
         target.hidden ? 0 : target.getBoundingClientRect().bottom + 8,
-        buffs.childElementCount ? buffs.getBoundingClientRect().bottom + 6 : 0,
+        buffs.childElementCount || !$('omenChips').hidden ? $('fxRow').getBoundingClientRect().bottom + 6 : 0,
       ));
       if (below > base || slim) { top = `${Math.max(below, base)}px`; bottom = 'auto'; }
     }
