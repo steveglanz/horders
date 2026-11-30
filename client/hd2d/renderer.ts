@@ -26,6 +26,8 @@ import { frames as artFrames, HERO, HERO_SPEC, BOSS } from './art';
 import { foeSets, FOE_PX, FOE_WALK } from './foes48';
 import { coldSets } from './foescold48';
 import { bossSets } from './bosses48';
+import { heirSets } from './glassheir48';
+import { maelraSets } from './maelra48';
 import { hammerSets } from './foeshammer48';
 import { queenSets } from './bankedqueen48';
 import type { Hd2dAdapter, Hd2dView } from './api';
@@ -1370,8 +1372,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const regentMat = spriteMat(F.boss.idle, 0.85);
   // HD-2D step 4 (foes48.ts): foes with a pixel set draw it instead of their 2D sheet, nearest-filtered on the heroes'
   // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
-  // Bosses (bosses48.ts) join the same table: the Kiln Mother first.
-  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...queenSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) and Dowager Bellows (maelra48.ts) and the Banked Queen (bankedqueen48.ts) have their own files.
+  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...queenSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
