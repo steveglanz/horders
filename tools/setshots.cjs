@@ -1,5 +1,5 @@
 // Screenshots verb-set pieces: the hero card's gear marker and the bag's set block.
-// Plays one god-mode run for loot, then marks two worn pieces and one bag piece as Kilnbreaker.
+// Plays one god-mode run for loot, then marks two worn pieces and one bag piece as Kilnstopper.
 // Usage: npm run build && node tools/setshots.cjs <outDir> [phone|desk] [setId]  (setId: which set to mark, default kilnbreaker)
 const { chromium, devices } = require('playwright');
 const path = require('path');

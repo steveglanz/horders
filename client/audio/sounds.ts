@@ -832,7 +832,7 @@ export const SOUNDS = {
   ),
   /** Tidewalker: the 30% surge is ready. A quick rising swell of water. */
   surgeReady: join(whoosh(700, 5000, 0.28, 0.18), [{ wave: 'sine', f: E5, f2: A5, dur: 0.22, vol: 0.1, a: 0.04, curve: 2 }]),
-  /** Kilnbreaker: an interrupt sharpens you. A whetstone scrape that rings. */
+  /** Kilnstopper: an interrupt sharpens you. A whetstone scrape that rings. */
   sharpen: join([{ wave: 'noise', f: 0, dur: 0.14, vol: 0.16, lp: 9000, hp: 3000, curve: 2 }], clang(1900, 0.18, 0.3).map((v) => ({ ...v, delay: 0.08 }))),
   /** Glarewarden: stepped out of a marked attack in time. A light sidestep and a teal ping. */
   dodged: join(whoosh(4500, 1400, 0.16, 0.16), chime(E6, 0.05, 0.14, 0.3)),

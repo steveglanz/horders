@@ -1010,6 +1010,7 @@ export function toTree(h: HeroProfile): HeroProfile {
   renameRarities(h);
   toTreasures(h);
   renameTitles(h);
+  renameItemWords(h);
   return h;
 }
 
@@ -1019,7 +1020,42 @@ export const TITLE_RENAMES: Record<string, string> = {
   Bountysworn: 'Board Regular',
   // Playtest follow-up (29 Nov panel): the Every weapon effect title, same "-sworn" ban. Searched clean 30 Nov.
   Weaponsworn: 'the Edgekeeper',
+  // 30 Nov: the Kiln set's title, banned "-breaker". The set is now Kilnstopper (an interrupt stops the cast).
+  'the Kilnbreaker': 'the Kilnstopper',
+  // 30 Nov: deed titles with banned "-breaker" / "-bane" (world.md). Searched clean on both WoW wikis and wowsurvivors.com.
+  'Kiln-Breaker': 'Kiln-Opener',
+  Anvilbreaker: 'the Hammerproof',
+  Pressbreaker: 'the Pressproof',
+  Sealbreaker: 'Flue-Sweep',
+  Platebreaker: 'Rivet-Picker',
+  Crawbreaker: 'the Crawproof',
+  Slagbane: 'Slag-Skimmer',
+  Namebreaker: 'Name-Taker',
+  Lockbreaker: 'the Lock-Turner',
 };
+
+/**
+ * Words in item names that were renamed (old -> new), for names already in a save (30 Nov, world.md banned words:
+ * -breaker, -sworn, titan, -heart, -forged). New drops already roll the new words (RARITY_PREFIX, SETS).
+ */
+export const ITEM_WORD_RENAMES: Record<string, string> = {
+  Kilnbreaker: 'Kilnstopper',
+  Titanheart: 'Crackleglazed',
+  'Furnace-Sworn': 'Furnace-Kept',
+  Tidebreaker: 'Tidewashed',
+  Hoardsworn: 'Hoardgilt',
+  Cinderforged: 'Cinderbaked',
+};
+
+/** Renames an old first word in every item name on the save, played character and roster. Safe on every load. */
+export function renameItemWords(h: HeroProfile): void {
+  const bags = [h.inventory, ...Object.values(h.roster ?? {}).map((c) => c?.inventory)];
+  for (const bag of bags) for (const it of bag ?? []) {
+    const sp = it.name.indexOf(' ');
+    const first = sp < 0 ? it.name : it.name.slice(0, sp);
+    if (first in ITEM_WORD_RENAMES) it.name = ITEM_WORD_RENAMES[first] + (sp < 0 ? '' : it.name.slice(sp));
+  }
+}
 
 /** Renames old titles in the earned list and the worn one. Safe to run on every load. */
 function renameTitles(h: HeroProfile): void {
@@ -1168,10 +1204,18 @@ export function renameRarities(h: HeroProfile): void {
   for (const bag of bags) for (const it of bag ?? []) it.rarity = fixRarity(it.rarity);
 }
 
-/** A rough single-number strength used to compare items. */
+/** Gear score an item's effect adds: a Mythic's, and a Treasure's at rank 1. */
+export const EFFECT_SCORE = 25;
+
+/**
+ * A rough single-number strength used to compare items. Ruling (30 Nov, playtest panel: a rank 2 Legendary Treasure
+ * showed -7 against an old Mythic): every Treasure scores its effect like a Mythic, EFFECT_SCORE at rank 1, and its
+ * ranks raise that like they raise the main number (x1.25, x1.5). A Mythic Treasure at rank 1 scores what it did.
+ */
 export function itemScore(it: Item): number {
   const w: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 1.4, reach: 0.5 };
-  return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + (it.mythic ? 25 : 0);
+  const effect = it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0;
+  return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect;
 }
 
 function round1(v: number): number {

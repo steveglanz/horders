@@ -112,7 +112,7 @@ export interface SetFlags {
   planted: boolean;
   /** Tidewalker (3): the next hit's surge is ready. */
   surge: boolean;
-  /** Kilnbreaker (2): sharpened by an interrupt (kbT > 0). */
+  /** Kilnstopper (2): sharpened by an interrupt (kbT > 0). */
   sharp: boolean;
   /** Hearthkeeper (3): at full Warmth. */
   warmFull: boolean;

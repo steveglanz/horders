@@ -22,12 +22,12 @@ describe('P6 achievements', () => {
     expect(d.bounties).toBe(1);
   });
 
-  it('a first Kiln win pays Kiln-Breaker once: its title and embers', () => {
+  it('a first Kiln win pays Kiln-Opener once: its title and embers', () => {
     const h = newHero();
     const embers = h.embers;
     const r = applyRun(h, 1, win(), false);
     expect(r.achievements?.map((a) => a.id)).toEqual(['boss:kiln']);
-    expect(h.titles).toContain('Kiln-Breaker');
+    expect(h.titles).toContain('Kiln-Opener');
     expect(h.embers - embers).toBeGreaterThanOrEqual(ACHIEVEMENT_TUNING.small);
     const again = applyRun(h, 2, win(), false);
     expect(again.achievements).toBeUndefined();
@@ -70,7 +70,7 @@ describe('CP6 title rename', () => {
     h.titles = ['Bountysworn', 'Namebreaker'];
     h.wear = { title: 'Bountysworn' };
     toTree(h);
-    expect(h.titles).toEqual(['Board Regular', 'Namebreaker']);
+    expect(h.titles).toEqual(['Board Regular', 'Name-Taker']);
     expect(h.wear.title).toBe('Board Regular');
   });
 

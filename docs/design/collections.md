@@ -17,7 +17,7 @@ The book has 44 entries in all. It is **shared by every class**, like titles: a 
 ## Rewards (paid once, to the class being played)
 | Reward | Needs | Embers | Title |
 |---|---|---|---|
-| Each set | All 3 pieces of it | 80 | the Kilnbreaker, the Tidewalker, the Glarewarden, the Hearthkeeper, the Wrackrider, the Deepguard, the Ventwalker, the Kinbound, the Relayer |
+| Each set | All 3 pieces of it | 80 | the Kilnstopper (was the Kilnbreaker, renamed 30 Nov: "-breaker" banned), the Tidewalker, the Glarewarden, the Hearthkeeper, the Wrackrider, the Deepguard, the Ventwalker, the Kinbound, the Relayer |
 | Half the Mythics | 6 of 12 | 80 | |
 | Every Mythic | 12 of 12 | 200 | the Mythbound |
 | Every weapon effect | 8 of 8 | 120 | the Edgekeeper |

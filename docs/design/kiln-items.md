@@ -9,7 +9,7 @@ Every item that drops in the Kiln Depths (in-run drops, boss items, the end ches
 - **Common to Rare** are plain gear (vision section 4): four names per slot, four weapons per class. The rarity colour says how good it is; the name says what it is.
 - **Epic and up** are one named piece per slot, and one per class for weapons, each with a line in its tooltip (world.md: "a maker and one line"). These are the Kiln's first stand-ins for Treasures, which arrive at Checkpoint 6 and will take over the Mythic effects, weapon effects and sets.
 - Stats, rarity odds and every roll are unchanged: each item still makes the same two name rolls, so seeds, bots and balance grids give the same results.
-- Set pieces (head, hands, trinket from the boss) keep the set word plus the last word of the name ("Kilnbreaker Mitts"). "Kilnbreaker" breaks the "-breaker" rule; sets are renamed when they merge into Treasures (CP6).
+- Set pieces (head, hands, trinket from the boss) keep the set word plus the last word of the name ("Kilnstopper Mitts"). The set was Kilnbreaker until 30 Nov (banned "-breaker"); saves are renamed on load (ITEM_WORD_RENAMES, TITLE_RENAMES in sim/hero.ts).
 - Old saves keep the names their items already have.
 
 ## The names

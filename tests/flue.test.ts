@@ -49,7 +49,7 @@ describe('raid 4: the Furnace Regent in the Flue (B1)', () => {
     expect(raidCountsTriple('flue', 'Old Vorhulm')).toBe(false);
     let n = 0;
     expect(rollRoute(() => n++ % 2, 'flue')[3]).toBe('regent');
-    expect(ACHIEVEMENTS.find((a) => a.id === 'boss:flue')?.name).toBe('Sealbreaker');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'boss:flue')?.name).toBe('Flue-Sweep');
   });
 
   it('a Decree never lands on the tank', () => {

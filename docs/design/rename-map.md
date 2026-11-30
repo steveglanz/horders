@@ -102,9 +102,10 @@ Card names follow world.md: concrete, plain English, the trade's tools and mater
 
 | Today | Where | Rule | When |
 |---|---|---|---|
-| Kilnbreaker (set) | sim/content/sets.ts | banned "-breaker" | sets merge into Treasures |
+| ~~Kilnbreaker (set)~~ | sim/content/sets.ts | banned "-breaker" | **done 30 Nov**: Kilnstopper |
 | Hearthkeeper (set) | sim/content/sets.ts:39 | name now belongs to the Hearthkeeper | sets merge into Treasures |
-| Lockbreaker, Namebreaker (achievements) | sim/content/achievements.ts | banned "-breaker" | Journal (Checkpoint 6) |
+| ~~Lockbreaker, Namebreaker and the boss -breaker/-bane deeds~~ | sim/content/achievements.ts | banned "-breaker", "-bane" | **done 30 Nov**: see achievements.md |
+| ~~Titanheart, Furnace-Sworn, Tidebreaker, Hoardsworn, Cinderforged (RARITY_PREFIX)~~ | sim/content/items.ts | banned words | **done 30 Nov**: Crackleglazed, Furnace-Kept, Tidewashed, Hoardgilt, Cinderbaked (held places and world-boss drops still use the generator) |
 | Banked Heart, Phoenix Feather (items) | sim/content/items.ts | "-heart"; stock fantasy | items are rewritten by hand per place |
 | Every generated gear name (prefix + slot) | sim/content/items.ts (RARITY_PREFIX, SLOT_NAMES) | rule 3 | **Kiln done 27 Nov** ([kiln-items.md](kiln-items.md)); other places at CP5, then the generator is deleted |
 | "the Cold Hearth" (Season 3 title) | sim/content/season.ts:62 | free now that the boss is the Banked Queen; seasons are off at launch | with Season 3 |

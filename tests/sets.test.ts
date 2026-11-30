@@ -47,7 +47,7 @@ describe('verb sets (R4)', () => {
     expect(setForDungeon('flue')).toBe('handover');
   });
 
-  it('Kilnbreaker: an interrupt sharpens you at 2 pieces and exposes the foe at 3', () => {
+  it('Kilnstopper: an interrupt sharpens you at 2 pieces and exposes the foe at 3', () => {
     for (const n of [1, 2, 3]) {
       const w = world(gear('kilnbreaker', n));
       const i = w.enemies.findIndex((e) => e.alive);

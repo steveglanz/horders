@@ -126,9 +126,9 @@ export const WEAPON_NAMES: Record<ClassId, string[]> = {
 export const RARITY_PREFIX: Record<Rarity, string[]> = {
   common: ['Worn', 'Sooty', 'Plain', 'Cracked'],
   uncommon: ['Ashwoven', 'Tempered', 'Warded', 'Banked'],
-  rare: ['Cinderforged', 'Kilnfired', 'Emberbound', 'Smoldering'],
-  epic: ['Titanheart', 'Rimeburnt', 'Furnace-Sworn', 'Tidebreaker'],
-  legendary: ['Ashcrowned', 'Starkiln', 'Hoardsworn', 'Sunbanked'],
+  rare: ['Cinderbaked', 'Kilnfired', 'Emberbound', 'Smoldering'],
+  epic: ['Crackleglazed', 'Rimeburnt', 'Furnace-Kept', 'Tidewashed'],
+  legendary: ['Ashcrowned', 'Starkiln', 'Hoardgilt', 'Sunbanked'],
   mythic: ['Heartfire', 'Everburning', 'Kaldera', 'Firstflame'],
 };
 

@@ -47,7 +47,7 @@ describe('raid 3: the Cinder Colossus in the Smeltery (Y1)', () => {
     expect(raidCountsTriple('smeltery', 'Old Vorhulm')).toBe(false);
     let n = 0;
     expect(rollRoute(() => n++ % 2, 'smeltery')[3]).toBe('colossus');
-    expect(ACHIEVEMENTS.find((a) => a.id === 'boss:smeltery')?.name).toBe('Platebreaker');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'boss:smeltery')?.name).toBe('Rivet-Picker');
   });
 
   it('his plated front takes half, his open back 150%, his sides full', () => {
