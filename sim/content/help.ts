@@ -13,6 +13,8 @@ export const HELP = {
     'When you level up in a delve, catch 1 of 3 Sparks. Each draft offers one that changes how you play, until you take one. Sparks fade when the delve ends.',
   /** Under talent-card tooltips: damage figures are base numbers. */
   cardNumbers: 'Damage numbers on Sparks are before your damage bonuses from gear, Might and level.',
+  /** Draft tip on the pick that reaches a plain Spark's last rank (MAXED_SPARK). */
+  maxed: 'Last rank: this Spark is Maxed, and every Maxed Spark adds +5% damage for the rest of the delve.',
   /** One line that tells the two kinds apart, for the first time a player sees either. */
   bothKinds:
     'Hero talents stay with your hero for good. Sparks you catch in a delve last until the delve ends.',
