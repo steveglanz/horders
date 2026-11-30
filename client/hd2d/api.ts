@@ -48,7 +48,7 @@ export interface Hd2dAdapter {
   hitFx?(i: number): { x: number; y: number; flash: number } | null;
 }
 
-export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
+export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
 
 export interface Hd2dView {
   /** Draws one frame from the world as it is now. `dt` is seconds since the last frame. */
