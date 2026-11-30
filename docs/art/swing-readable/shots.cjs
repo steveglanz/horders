@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => {
 const RAIDS = [['crucible', 'grandmotherSlag'], ['smeltery', 'colossus'], ['flue', 'regent']];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: +(process.env.DSF || 2), isMobile: true, hasTouch: true });
+  const ctx = await b.newContext({ viewport: { width: +(process.env.VW || 430), height: +(process.env.VH || 932) }, deviceScaleFactor: +(process.env.DSF || 2), isMobile: true, hasTouch: true });
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   await ctx.addInitScript(() => localStorage.setItem('horders.display.v1', JSON.stringify({ graphics: 'full' })));
   // A hero past the opening (else the first-ever delve's "Tap to wake" screen comes up).
