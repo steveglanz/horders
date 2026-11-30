@@ -23,6 +23,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { frames as artFrames, HERO, HERO_SPEC, BOSS } from './art';
+import { foeSets, FOE_PX, FOE_WALK } from './foes48';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -1329,15 +1330,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const bossGeo = standGeo(BOSS.pad / BOSS.H);
   for (const g of [...heroGeos.values(), foeGeo, bossGeo]) { const n = g.attributes.normal as THREE.BufferAttribute; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, -tiltSin, tiltCos); }
   const regentMat = spriteMat(F.boss.idle, 0.85);
+  // HD-2D step 4 (foes48.ts): foes with a pixel set draw it instead of their 2D sheet, nearest-filtered on the heroes'
+  // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
+  const PIX = foeSets() as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
+  const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
-  const foeMat = (key: string, n: number) => {
+  const foeMat = (key: string, n: number | string) => {
     const id = `${key}#${n}`;
     let m = foeMats.get(id);
     if (m === undefined) {
-      const c = A.frame(key, n);
+      const c = foeCanvas(key, n);
       if (c) {
-        m = new THREE.MeshStandardMaterial({ map: canvasTex(c), alphaTest: 0.45, roughness: 1, metalness: 0, side: THREE.DoubleSide, emissive: new THREE.Color(1, 1, 1), emissiveMap: canvasTex(c), emissiveIntensity: 0.22 });
-        (m.map as THREE.Texture).userData = { w: c.width, h: c.height };
+        const near = { nearest: !!PIX[key] };
+        m = new THREE.MeshStandardMaterial({ map: canvasTex(c, near), alphaTest: 0.45, roughness: 1, metalness: 0, side: THREE.DoubleSide, emissive: new THREE.Color(1, 1, 1), emissiveMap: canvasTex(c, near), emissiveIntensity: 0.22 });
+        (m.map as THREE.Texture).userData = foeSize(key, c);
         if (fireOn) foeFire(m, c.width, c.height);
       } else m = null;
       foeMats.set(id, m);
@@ -1347,17 +1354,17 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // CP2 feel kit (client/feel.ts): a hit foe's white flash. The same frame washed toward warm white (by FLASH_MIX: 0.8
   // trash, 0.6 elites), unlit so it reads white in any room, swapped in for the flash's 70-80 ms. No extra draws.
   const flashMats = new Map<string, THREE.MeshBasicMaterial | null>();
-  const foeFlashMat = (key: string, n: number, mix: number) => {
+  const foeFlashMat = (key: string, n: number | string, mix: number) => {
     const id = `${key}#${n}#${mix}`;
     let m = flashMats.get(id);
     if (m === undefined) {
-      const c = A.frame(key, n);
+      const c = foeCanvas(key, n);
       if (c) {
         const cv = document.createElement('canvas'); cv.width = c.width; cv.height = c.height;
         const k = cv.getContext('2d')!;
         k.drawImage(c, 0, 0); k.globalCompositeOperation = 'source-atop'; k.fillStyle = `rgba(255,248,240,${mix})`; k.fillRect(0, 0, cv.width, cv.height);
-        m = new THREE.MeshBasicMaterial({ map: canvasTex(cv), alphaTest: 0.45, side: THREE.DoubleSide });
-        (m.map as THREE.Texture).userData = { w: c.width, h: c.height };
+        m = new THREE.MeshBasicMaterial({ map: canvasTex(cv, { nearest: !!PIX[key] }), alphaTest: 0.45, side: THREE.DoubleSide });
+        (m.map as THREE.Texture).userData = foeSize(key, c);
       } else m = null;
       flashMats.set(id, m);
     }
@@ -2100,9 +2107,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         bossOn = true; bossLight.position.set(x, 2, z + 0.6);
       } else {
         const key = A.enemyTex(i);
-        const n = A.frames(key);
+        const n = PIX[key] ? FOE_WALK : A.frames(key);
         const moving = (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01;
-        const fr = n > 1 && (moving || e.def.rank !== 'normal') ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal') ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        // A pixel set has its own wind-up and blow frames: shown while a swing or cast winds up, and through the strike.
+        if (PIX[key]) { if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
         const m = foeMat(key, fr);
         if (!m) { f.mesh.visible = f.rim.visible = false; if (f.shield) f.shield.visible = false; if (f.anchor) f.anchor.visible = false; if (f.eye) { f.eye.g.visible = false; f.eye.beam.visible = false; } if (f.horn) f.horn.g.visible = false; if (f.conch) { f.conch.g.visible = false; f.conch.ripple.visible = false; } hideExtra(f); continue; }
         f.mesh.geometry = foeGeo; f.mesh.material = m;
@@ -2237,7 +2246,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           C.rippleMat.opacity = 0.55 * (1 - ph);
         }
       } else if (f.conch) { f.conch.g.visible = false; f.conch.ripple.visible = false; }
-      outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, FOE_EDGE);
+      // A pixel foe's texel is 3x a 2D sheet's, so its red edge takes 0.7 of a texel to stay as thick in the world.
+      outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
     }
     foeBlobs.count = foeRings.count = feetN; foeBlobs.instanceMatrix.needsUpdate = foeRings.instanceMatrix.needsUpdate = true;
     for (let i = fi; i < foes.length; i++) { foes[i].mesh.visible = false; foes[i].rim.visible = false; if (foes[i].shield) foes[i].shield!.visible = false; if (foes[i].anchor) foes[i].anchor!.visible = false; if (foes[i].eye) { foes[i].eye!.g.visible = false; foes[i].eye!.beam.visible = false; } if (foes[i].horn) foes[i].horn!.g.visible = false; if (foes[i].conch) { foes[i].conch!.g.visible = false; foes[i].conch!.ripple.visible = false; } hideExtra(foes[i]); }

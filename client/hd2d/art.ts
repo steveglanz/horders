@@ -9,7 +9,7 @@
 /* ---------- pixel sprite authoring ---------- */
 const OUT = [26, 13, 10];
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-class Pix {
+export class Pix {
   constructor(w, h, ox, oy, s = 1) {
     this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.s = s;
     this.m = mk(w, h); this.em = mk(w, h);
@@ -24,7 +24,7 @@ class Pix {
   o(x, y, rx, ry, w, c, g) { this._d(k => { k.lineWidth = w; k.beginPath(); k.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); k.stroke(); }, c, g); }
   t(x, y, a, f) { this.cs.forEach(c => { c.save(); c.translate(x, y); c.rotate(a); }); f(); this.cs.forEach(c => c.restore()); }
 }
-function finalize(P, bevel = true) {
+export function finalize(P, bevel = true) {
   const { w, h } = P, [mc, ec] = P.cs;
   mc.setTransform(1, 0, 0, 1, 0, 0); ec.setTransform(1, 0, 0, 1, 0, 0);
   const md = mc.getImageData(0, 0, w, h), ed = ec.getImageData(0, 0, w, h), M = md.data, E = ed.data;
@@ -59,7 +59,7 @@ function finalize(P, bevel = true) {
   return { m: P.m, e: P.em, w, h, ox: P.ox, oy: P.oy, s: P.s };
 }
 let HIT_GLOW = 0.4;
-function hitOf(f, fx, fy) {
+export function hitOf(f, fx, fy) {
   const m = mk(f.w, f.h), e = mk(f.w, f.h);
   const k = m.getContext('2d'); k.imageSmoothingEnabled = false;
   k.translate(fx - 2, fy); k.rotate(-0.14); k.translate(-fx, -fy); k.drawImage(f.m, 0, 0);
@@ -233,15 +233,15 @@ const RAMP = {
   slag: ['#c2410c', '#f07a1f', '#ffa040', '#ffe2a0'],
 };
 /** One pixel. */
-const px1 = (P, x, y, c, g) => P.r(x, y, 1, 1, c, g);
+export const px1 = (P, x, y, c, g) => P.r(x, y, 1, 1, c, g);
 /** The tone of `ramp` for a surface normal, banded: ambient + the top-left light, `lift` steps brighter. */
-function tone(ramp, nx, ny, nz, lift = 0) {
+export function tone(ramp, nx, ny, nz, lift = 0) {
   const d = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
   const i = Math.round((0.18 + 0.82 * d) * (ramp.length - 1)) + lift;
   return ramp[Math.max(0, Math.min(ramp.length - 1, i))];
 }
 /** A shaded ball (ellipsoid) centred on cx, cy. `clip(x, y)` may skip pixels. */
-function ball(P, cx, cy, rx, ry, ramp, lift = 0, clip) {
+export function ball(P, cx, cy, rx, ry, ramp, lift = 0, clip) {
   for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
     const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d2 = dx * dx + dy * dy;
     if (d2 > 1 || (clip && clip(x, y))) continue;
@@ -249,7 +249,7 @@ function ball(P, cx, cy, rx, ry, ramp, lift = 0, clip) {
   }
 }
 /** A shaded upright cylinder (box, rounded across x): x0..x1, y0..y1 inclusive. */
-function post(P, x0, y0, x1, y1, ramp, lift = 0) {
+export function post(P, x0, y0, x1, y1, ramp, lift = 0) {
   const cx = (x0 + x1 + 1) / 2, hw = (x1 - x0 + 1) / 2;
   for (let x = x0; x <= x1; x++) {
     const nx = Math.max(-0.95, Math.min(0.95, (x + 0.5 - cx) / hw));
@@ -258,7 +258,7 @@ function post(P, x0, y0, x1, y1, ramp, lift = 0) {
   }
 }
 /** A shaded lying cylinder (rounded across y), from x0 to x1 with radius r about the axis at y = cy. */
-function pipe(P, x0, x1, cy, r, ramp, lift = 0) {
+export function pipe(P, x0, x1, cy, r, ramp, lift = 0) {
   for (let y = Math.floor(cy - r); y < Math.ceil(cy + r); y++) {
     const ny = Math.max(-0.95, Math.min(0.95, (y + 0.5 - cy) / r));
     P.r(x0, y, x1 - x0 + 1, 1, tone(ramp, -0.12, ny, Math.sqrt(1 - ny * ny), lift));
