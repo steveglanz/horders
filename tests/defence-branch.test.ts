@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World, DEFENCE_BRANCH } from '../sim/world';
-import { TALENTS, TalentId } from '../sim/content/emberwright';
+import { MAXED_SPARK, TALENTS, TalentId } from '../sim/content/emberwright';
 import type { ClassId } from '../sim/content/emberwright';
 
 type Inner = { talents: Partial<Record<TalentId, number>> };
@@ -16,7 +16,7 @@ describe('defence branches deal damage (Ashguard, Crust)', () => {
     const { w, inner } = world('emberwright');
     const base = w.dmgMult;
     inner.talents = { cinderSkin: 2, mend: 3 };
-    expect(w.dmgMult).toBeCloseTo(base * (1 + 2 * DEFENCE_BRANCH.skinDmg + 3 * DEFENCE_BRANCH.mendDmg));
+    expect(w.dmgMult).toBeCloseTo(base * (1 + 2 * DEFENCE_BRANCH.skinDmg + 3 * DEFENCE_BRANCH.mendDmg) * (1 + MAXED_SPARK.dmg * w.maxedSparks));
     expect(TALENTS.cinderSkin.text).toContain(`+${Math.round(DEFENCE_BRANCH.skinDmg * 100)}% damage`);
     expect(TALENTS.mend.text).toContain(`+${Math.round(DEFENCE_BRANCH.mendDmg * 100)}% damage`);
   });
@@ -62,11 +62,11 @@ describe('more branch coverage (Forge, Grace, Wildfire)', () => {
     const lumen = world('lumen');
     const lb = lumen.w.dmgMult;
     lumen.inner.talents = { renewal: 2, aegisOfLight: 1 };
-    expect(lumen.w.dmgMult).toBeCloseTo(lb * (1 + 3 * DEFENCE_BRANCH.graceDmg));
+    expect(lumen.w.dmgMult).toBeCloseTo(lb * (1 + 3 * DEFENCE_BRANCH.graceDmg) * (1 + MAXED_SPARK.dmg * lumen.w.maxedSparks));
     const ember = world('emberwright');
     const eb = ember.w.dmgMult;
     ember.inner.talents = { kindledGround: 3 };
-    expect(ember.w.dmgMult).toBeCloseTo(eb * (1 + 3 * DEFENCE_BRANCH.groundDmg));
+    expect(ember.w.dmgMult).toBeCloseTo(eb * (1 + 3 * DEFENCE_BRANCH.groundDmg) * (1 + MAXED_SPARK.dmg * ember.w.maxedSparks));
     const pct = (k: number) => `+${Math.round(k * 100)}% damage`;
     expect(TALENTS.renewal.text).toContain(pct(DEFENCE_BRANCH.graceDmg));
     expect(TALENTS.aegisOfLight.text).toContain(pct(DEFENCE_BRANCH.graceDmg));
