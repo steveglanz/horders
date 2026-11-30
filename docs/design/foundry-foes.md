@@ -78,7 +78,7 @@ The CI fight-budget gate (`CHECK=1 PLACES=foundry npx tsx tools/matrix.ts`, seed
 
 ## Open
 
-- Art: the Kettle, Platter and Twin Jug still wear the Ashbuck, Ashwall and Ember Twin bodies and sprites (client/textures.ts drawAshbuck/drawAshwall/twin, the 3D bodies); visuals re-glazes them as pottery with the look test winner.
+- Art: done (30 Nov, docs/art/foundry-foes): the Kettle, Platter and Twin Jug have their own hand-drawn pottery bodies (client/textures.ts drawKettle/drawPlatter/twinJug), and the Platter's 3D shield is a clay dish.
 - Sound: no change (cues key on ids). The Platter's Shield Bash and glance sounds still describe iron and slag in their comments only.
 - The Kettle still charges in the Glarewell (`shadeCharge`, `lensCharge`) and the Wrackline (`quayCharge`); those places drop it in their own passes.
 - Next place: the Glarewell (teams/design.md item 7).

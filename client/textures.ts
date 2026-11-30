@@ -499,49 +499,6 @@ function drawSpitter(ctx: Ctx, _s: number, f: number): void {
 }
 
 /**
- * V5 (variety) Ashbuck: an ash-grey charger with great forward horns, head down, an ember mane and glowing seams on
- * its flank. The horns point along its run, so the lane it shows before a charge and the beast agree. Faces right.
- */
-function drawAshbuck(ctx: Ctx, _s: number, f: number): void {
-  const a = [0.55, 0.2, -0.55, -0.2][f];
-  const bob = [0, -1, 0, -1][f];
-  // Legs at a gallop.
-  for (const [x, k] of [[16, a], [21, -a], [33, -a], [38, a]] as [number, number][]) {
-    limb(ctx, x, 36 + bob, x + Math.sin(k) * 6, 46, 2.8, '#2a2220');
-    ctx.fillStyle = '#141010'; ell(ctx, x + Math.sin(k) * 6, 46.5, 1.8, 1.2); ctx.fill();
-  }
-  // Short tail.
-  limb(ctx, 12, 30 + bob, 8, 27 + bob - a * 2, 2.4, '#3a3230');
-  // The body.
-  ell(ctx, 27, 32 + bob, 15, 8.5);
-  shade(ctx, '#7a706a', '#2a2422', 24, 41, 1.5);
-  cracks(ctx, [[[15, 31 + bob], [20, 29 + bob], [25, 31 + bob], [30, 29 + bob]], [[22, 36 + bob], [28, 35 + bob]]], '#ff8a3a', 1.1);
-  // An ember mane along the neck.
-  flameLick(ctx, 36, 26 + bob, 1.8, 34, 19 + bob);
-  flameLick(ctx, 39, 26 + bob, 1.8, 38, 18 + bob);
-  flameLick(ctx, 42, 27 + bob, 1.6, 42, 20 + bob);
-  // Neck and lowered head.
-  ell(ctx, 40, 31 + bob, 6, 6.5, 0.4);
-  shade(ctx, '#857a74', '#2e2826', 25, 38, 1.3);
-  ctx.beginPath();
-  ctx.moveTo(40, 28 + bob); ctx.lineTo(50, 34 + bob); ctx.lineTo(51, 38 + bob); ctx.lineTo(46, 41 + bob); ctx.lineTo(38, 37 + bob); ctx.closePath();
-  shade(ctx, '#7a706a', '#2a2422', 30, 40, 1.2);
-  eyes(ctx, [[45, 32.5 + bob]], 1.3, '#ff7a3a');
-  // Horns: thick bone curves sweeping forward past the nose, hot at the tips.
-  for (const [dy, w] of [[0, 3.6], [-2.5, 2.6]] as [number, number][]) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = INK; ctx.lineWidth = w + 2;
-    ctx.beginPath(); ctx.moveTo(41, 29 + bob + dy); ctx.quadraticCurveTo(47, 21 + bob + dy, 54.5, 26 + bob + dy); ctx.stroke();
-    ctx.strokeStyle = '#d8cbb8'; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(41, 29 + bob + dy); ctx.quadraticCurveTo(47, 21 + bob + dy, 54.5, 26 + bob + dy); ctx.stroke();
-    ctx.restore();
-  }
-  softGlow(ctx, 54.5, 26 + bob, 3.4, 'rgba(255,150,60,0.95)');
-  softGlow(ctx, 54.5, 23.5 + bob, 2.6, 'rgba(255,150,60,0.9)');
-}
-
-/**
  * Hollow Warden: a hunched brute of dark stone with pink runes (Steve, 25 Nov: foes must look "intentionally menacing
  * and creature like"). Head thrust low and forward under a jagged spined back, an underbite of fangs, slit eyes, and
  * long arms that end in three hooked claws, the front one raised to slam. Faces right.
@@ -992,34 +949,6 @@ function drawSnuffer(ctx: Ctx, _s: number, f: number): void {
 // ---- Phase 16 U2 foes (design #603, #606, #612, #621, #623). Bodies only where the 3D view adds the prop itself
 // (the Ashwall's slab, the Ballast's anchor, the Dimhorn's horn, the Conchblower's shell): 3D is the baseline look,
 // and 2D shows those tells on the floor. All face right, like the other sheets.
-
-/** Ashwall: a hunched heap of cooled slag, broad as a door, its cracks still glowing; one arm braced forward. */
-function drawAshwall(ctx: Ctx, _s: number, f: number): void {
-  const bob = [0, -0.8, 0, -0.8][f];
-  const step = [1.4, 0, -1.4, 0][f];
-  ell(ctx, 28, 51, 18, 3.4); ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fill();
-  // Stumpy legs.
-  ctx.fillStyle = '#2c2522';
-  ell(ctx, 20 - step, 47, 7, 5); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
-  ell(ctx, 36 + step, 47, 7, 5); ctx.fill(); ctx.stroke();
-  // Back arm, hanging.
-  limb(ctx, 13, 24 + bob, 9, 38 + bob, 7, '#3b302b');
-  // The body: a lumpy boulder, wider at the shoulders.
-  ctx.beginPath();
-  ctx.moveTo(12, 22 + bob); ctx.quadraticCurveTo(14, 10 + bob, 26, 9 + bob); ctx.quadraticCurveTo(42, 8 + bob, 45, 21 + bob);
-  ctx.quadraticCurveTo(48, 34 + bob, 41, 44 + bob); ctx.lineTo(16, 44 + bob); ctx.quadraticCurveTo(9, 34 + bob, 12, 22 + bob); ctx.closePath();
-  shade(ctx, '#6a5a50', '#241d1a', 9, 44, 1.8);
-  // Ash-grey crust on top.
-  ell(ctx, 28, 13 + bob, 13, 4); ctx.fillStyle = 'rgba(170,160,150,0.35)'; ctx.fill();
-  cracks(ctx, [[[18, 20 + bob], [22, 27 + bob], [20, 34 + bob]], [[30, 15 + bob], [33, 24 + bob], [38, 28 + bob], [37, 38 + bob]], [[25, 30 + bob], [29, 36 + bob]]], '#ff8a3a', 1.3);
-  // Sunken head under the shoulder line, two coal eyes.
-  ell(ctx, 36, 17 + bob, 6.5, 5); shade(ctx, '#5a4a42', '#2a221e', 12, 22, 1.3);
-  eyes(ctx, [[35, 17 + bob], [39, 17 + bob]], 1.1, '#ffb050');
-  // Front arm braced forward, a great slag fist.
-  limb(ctx, 41, 24 + bob, 50, 31 + bob - step * 0.3, 8, '#4a3d36');
-  ell(ctx, 50, 32 + bob, 5, 4.6); shade(ctx, '#5e4e45', '#2a221e', 28, 37, 1.3);
-  cracks(ctx, [[[48, 31 + bob], [52, 33 + bob]]], '#ff8a3a', 1);
-}
 
 /** Ballast: a squat iron hulk in a riveted diving shell, a round porthole for a face, a chain over its shoulder. */
 function drawBallast(ctx: Ctx, _s: number, f: number): void {
@@ -3314,66 +3243,266 @@ function drawGlassWarden(ctx: Ctx, _s: number, f: number): void {
   ctx.restore();
 }
 
-/** Ember Twins: flame spirits behind horned iron skull masks; the palette tells the pair apart. */
-function twin(core: string, mid: string, outer: string, mask: string): FrameDraw {
+// ------------------------------------------------------------------ the Foundry's foes (CP5)
+// docs/design/foundry-foes.md and world.md: "a waterlogged kettle that builds a head of steam, shows its lane and runs
+// it", "a great clay platter carried as a shield", "two jugs fired together". Court clay (HD_CLAY, style.ts MASTER.clay)
+// under the Foundry's rust glaze, with verdigris copper fittings (ACCENTS.foundry). The glaze stays on the warm side:
+// the Foundry floor is green-grey stone and an all-verdigris body would sink into it, as the Wrackline's teal did.
+// Each keeps its old sheet size (Kettle 56, Platter 56, Twin Jug 40) and faces right.
+const FD_RUST = ['#5a2e1c', '#8a4a2a', '#b06a3e'] as const;
+const FD_VERD = ['#24564a', '#3f8f7a', '#7cc4ae'] as const;
+const FD_BONE = '#ede3cf';
+
+/** A puff of steam: three overlapping soft discs, pale and see-through. */
+function steamPuff(ctx: Ctx, x: number, y: number, r: number, a = 0.55): void {
+  ctx.save();
+  for (const [dx, dy, k] of [[0, 0, 1], [-r * 0.7, r * 0.25, 0.75], [r * 0.6, r * 0.35, 0.7]] as [number, number, number][]) {
+    softGlow(ctx, x + dx, y + dy, r * k * 1.3, `rgba(237,227,207,${a})`);
+  }
+  ctx.restore();
+}
+
+/**
+ * Kettle (charger): a waterlogged clay kettle galloping on four stubby legs, its long spout thrust forward like a horn
+ * along the lane it runs. A head of steam: the lid rattles up on a slit of fire, steam jets from the spout tip and
+ * trails off its back. Rust glaze over the top half, dripping; a riveted verdigris hoop round the belly; the handle
+ * arches over its back as a ridge of clay spines. Slit eyes over the spout and a fanged crack of a mouth under it.
+ */
+function drawKettle(ctx: Ctx, _s: number, f: number): void {
+  const a = [0.55, 0.2, -0.55, -0.2][f];
+  const bob = [0, -1, 0, -1][f];
+  const lid = [0.4, 1.6, 0.8, 2][f];
+  // Steam trailing off its back.
+  steamPuff(ctx, 7 - f * 0.8, 24 + bob - f * 0.6, 3.6 + (f % 2) * 0.6, 0.4);
+  steamPuff(ctx, 3 - f * 0.5, 19 + bob - f * 0.5, 2.6, 0.28);
+  // Legs at a gallop, bone toe claws.
+  for (const [x, k] of [[15, a], [20, -a], [31, -a], [36, a]] as [number, number][]) {
+    const fx = x + Math.sin(k) * 6;
+    limb(ctx, x, 37 + bob, fx, 46, 3.2, HD_CLAY[0]);
+    ctx.save(); ctx.fillStyle = FD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(fx - 1.8, 46); ctx.lineTo(fx + 2.6, 46.4); ctx.lineTo(fx + 0.6, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // The spout: thick at the belly, tapering forward and up past the nose.
+  ctx.beginPath();
+  ctx.moveTo(35, 27 + bob); ctx.quadraticCurveTo(44, 26 + bob, 52.5, 20 + bob); ctx.lineTo(54, 23.4 + bob);
+  ctx.quadraticCurveTo(46, 31 + bob, 37, 35 + bob); ctx.closePath();
+  shade(ctx, FD_RUST[2], FD_RUST[0], 20, 35, 1.4);
+  ctx.save(); ctx.strokeStyle = 'rgba(237,227,207,0.4)'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(38, 28 + bob); ctx.quadraticCurveTo(45, 27.4 + bob, 51.6, 21.6 + bob); ctx.stroke(); ctx.restore();
+  // A verdigris collar at the spout tip, hot inside, steam jetting forward.
+  ctx.beginPath(); ctx.ellipse(53.2, 21.7 + bob, 1.4, 2.2, -0.6, 0, Math.PI * 2); shade(ctx, FD_VERD[2], FD_VERD[0], 19.5, 24, 0.9);
+  softGlow(ctx, 53.6, 21.4 + bob, 2.6 + lid * 0.4, 'rgba(255,160,64,0.95)');
+  steamPuff(ctx, 54 + lid * 0.4, 17.5 + bob - lid * 0.6, 1.8 + lid * 0.35, 0.5);
+  // The handle: an arch over its back, studded with clay spines.
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [w, c] of [[5.4, INK], [3.4, HD_CLAY[1]]] as [number, string][]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(11, 30 + bob); ctx.quadraticCurveTo(9, 14 + bob, 21, 15 + bob); ctx.stroke();
+  }
+  ctx.restore();
+  spikes(ctx, [[8.6, 24 + bob, 9.4, 20 + bob, 4.2, 19 + bob], [10.4, 18.6 + bob, 13.4, 16 + bob, 9.8, 11.4 + bob], [15.6, 15 + bob, 19, 14.6 + bob, 16.6, 9.6 + bob]], HD_CLAY[3], HD_CLAY[0], 1);
+  // The belly, the body and the face in one.
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(10, 31 + bob);
+    ctx.quadraticCurveTo(10, 20 + bob, 24, 19.5 + bob);
+    ctx.quadraticCurveTo(38, 19.5 + bob, 39.5, 30 + bob);
+    ctx.quadraticCurveTo(39.5, 39.5 + bob, 26, 40.5 + bob);
+    ctx.quadraticCurveTo(11, 40.5 + bob, 10, 31 + bob);
+    ctx.closePath();
+  };
+  body(); shade(ctx, HD_CLAY[3], HD_CLAY[0], 20, 41, 1.6);
+  // Rust glaze over the top half, running down in drips; a wet sheen on it.
+  ctx.save(); body(); ctx.clip();
+  glazeDrips(ctx, 6, 44, 28 + bob, [[13, 4], [18.5, 6.5], [24, 3], [29.5, 5]]);
+  const g = ctx.createLinearGradient(0, 19 + bob, 0, 34 + bob); g.addColorStop(0, FD_RUST[2]); g.addColorStop(1, FD_RUST[1]);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(12,5,6,0.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(237,227,207,0.45)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(13.5, 27 + bob); ctx.quadraticCurveTo(15.5, 22.6 + bob, 21, 22 + bob); ctx.stroke();
+  // The verdigris hoop, riveted.
+  ctx.beginPath(); ctx.moveTo(6, 34.4 + bob); ctx.quadraticCurveTo(25, 37.6 + bob, 44, 33.4 + bob); ctx.lineTo(44, 36.4 + bob); ctx.quadraticCurveTo(25, 40.6 + bob, 6, 37.4 + bob); ctx.closePath();
+  shade(ctx, FD_VERD[2], FD_VERD[0], 34, 40, 0.8);
+  ctx.fillStyle = FD_BONE;
+  for (const x of [13, 19, 25, 31]) { ctx.beginPath(); ctx.arc(x, 36.2 + bob + Math.sin((x - 6) / 38 * Math.PI) * 1.4, 0.55, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  body(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+  // The lid, rattling up on a slit of fire and a jet of steam.
+  softGlow(ctx, 24.5, 19.6 + bob, 5 + lid, 'rgba(255,160,64,0.75)');
+  ctx.beginPath(); ctx.ellipse(24.5, 19.8 + bob, 7.4, 1.6, 0, 0, Math.PI * 2); ctx.fillStyle = '#ffe2a0'; ctx.fill();
+  steamPuff(ctx, 21 - lid, 14 + bob - lid * 1.4, 2.6 + lid * 0.5, 0.5);
+  ctx.save(); ctx.translate(24.5, 18.4 + bob - lid); ctx.rotate([0.06, -0.08, 0.04, -0.1][f]);
+  ctx.beginPath(); ctx.moveTo(-8, 1.4); ctx.quadraticCurveTo(-7, -4.6, 0, -4.8); ctx.quadraticCurveTo(7, -4.6, 8, 1.4); ctx.quadraticCurveTo(0, 3, -8, 1.4); ctx.closePath();
+  shade(ctx, FD_RUST[2], FD_RUST[0], -5, 2, 1.3);
+  ctx.beginPath(); ctx.ellipse(0, -5.4, 2, 1.6, 0, 0, Math.PI * 2); shade(ctx, FD_VERD[2], FD_VERD[0], -7, -4, 0.9);
+  ctx.restore();
+  // Cracks lit from the fire inside.
+  cracks(ctx, [[[14, 31 + bob], [16, 34 + bob]], [[21, 38 + bob], [23, 40 + bob]]], HD_HOT, 0.9);
+  // The mouth: a wide crescent grin under the spout, fanged and lit.
+  ctx.beginPath(); ctx.moveTo(27.6, 30 + bob); ctx.quadraticCurveTo(34, 34 + bob, 40.2, 29 + bob); ctx.lineTo(39.6, 31.6 + bob); ctx.quadraticCurveTo(34, 39.4 + bob, 28.2, 32.2 + bob); ctx.closePath();
+  ctx.fillStyle = '#140805'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
+  softGlow(ctx, 34, 34 + bob, 3.6, 'rgba(255,160,64,0.85)');
+  ctx.save(); ctx.fillStyle = FD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+  for (const [x, l] of [[29.6, 2.2], [32, 2.8], [34.4, 3], [36.8, 2.6], [39, 1.8]] as [number, number][]) {
+    const y = 30 + bob + Math.sin((x - 27.6) / 12.6 * Math.PI) * 2;
+    ctx.beginPath(); ctx.moveTo(x - 1, y); ctx.lineTo(x, y + l); ctx.lineTo(x + 1, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  for (const [x, l] of [[31.4, 1.8], [34, 2.2], [36.6, 1.8]] as [number, number][]) {
+    const y = 32 + bob + Math.sin((x - 28.2) / 11.4 * Math.PI) * 3.6;
+    ctx.beginPath(); ctx.moveTo(x - 0.9, y); ctx.lineTo(x, y - l); ctx.lineTo(x + 0.9, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+  // A heavy brow ridge sloping down over slit eyes, right above the spout.
+  ctx.beginPath(); ctx.moveTo(28.6, 23.6 + bob); ctx.lineTo(39, 24.8 + bob); ctx.lineTo(38.4, 26.2 + bob); ctx.lineTo(29, 25.6 + bob); ctx.closePath();
+  shade(ctx, FD_RUST[1], FD_RUST[0], 23.5, 26.5, 0.9);
+  slitEyes(ctx, [[31.4, 27.4 + bob], [35.8, 27.8 + bob]], 1.1, HD_HOT);
+}
+
+/**
+ * Platter (shielder): a squat, broad clay carrier hunched behind the great platter it holds before it. 3D draws the
+ * platter itself (renderer.ts, turned to its shield facing) and 2D shows the front arc on the floor, so the sheet is
+ * the body only: a heavy rust-glazed hump with a stack of spare plates slung on its back, a sunken head under a chipped
+ * rim of a brow, an underbite of fangs, and both thick arms braced forward to take the blow.
+ */
+function drawPlatter(ctx: Ctx, _s: number, f: number): void {
+  const bob = [0, -0.8, 0, -0.8][f];
+  const step = [1.4, 0, -1.4, 0][f];
+  ell(ctx, 28, 51, 18, 3.4); ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fill();
+  // Stumpy legs with bone toe claws.
+  for (const x of [20 - step, 36 + step]) {
+    ell(ctx, x, 47, 6.4, 4.6); shade(ctx, HD_CLAY[1], HD_CLAY[0], 43, 51, 1.4);
+    ctx.save(); ctx.fillStyle = FD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+    for (const dx of [2, 5]) { ctx.beginPath(); ctx.moveTo(x + dx - 1.4, 49.4); ctx.lineTo(x + dx + 1.8, 50.2); ctx.lineTo(x + dx, 51.6); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  }
+  // Back arm, braced forward too.
+  limb(ctx, 14, 25 + bob, 22, 37 + bob + step * 0.3, 7, HD_CLAY[0]);
+  // The stack of spare plates slung on its back, edge-on, a rope round them.
+  for (const [dy, c] of [[0, FD_RUST[1]], [-3.2, HD_CLAY[2]], [-6.4, FD_RUST[2]]] as [number, string][]) {
+    ctx.beginPath(); ctx.ellipse(13, 18 + bob + dy, 9, 2.4, -0.5, 0, Math.PI * 2);
+    shade(ctx, c, FD_RUST[0], 12 + dy, 24 + dy, 1.1);
+    ctx.save(); ctx.strokeStyle = 'rgba(124,196,174,0.75)'; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.ellipse(13, 18 + bob + dy, 6.6, 1.5, -0.5, Math.PI * 1.05, Math.PI * 1.9); ctx.stroke(); ctx.restore();
+  }
+  // The body: a broad hump, wider at the shoulders.
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(12, 24 + bob); ctx.quadraticCurveTo(15, 11 + bob, 28, 10 + bob); ctx.quadraticCurveTo(43, 10 + bob, 46, 23 + bob);
+    ctx.quadraticCurveTo(48, 35 + bob, 41, 44 + bob); ctx.lineTo(16, 44 + bob); ctx.quadraticCurveTo(9, 35 + bob, 12, 24 + bob); ctx.closePath();
+  };
+  body(); shade(ctx, HD_CLAY[3], HD_CLAY[0], 10, 44, 1.8);
+  ctx.save(); body(); ctx.clip();
+  glazeDrips(ctx, 6, 50, 26 + bob, [[16, 6], [22, 3.5], [28, 7], [34, 4], [40, 5.5]]);
+  const g = ctx.createLinearGradient(0, 10 + bob, 0, 32 + bob); g.addColorStop(0, FD_RUST[2]); g.addColorStop(1, FD_RUST[1]);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(12,5,6,0.5)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(237,227,207,0.45)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(17, 20 + bob); ctx.quadraticCurveTo(19, 14 + bob, 26, 13 + bob); ctx.stroke();
+  // Verdigris weathering creeping up from the foot.
+  ctx.fillStyle = 'rgba(63,143,122,0.55)';
+  ctx.beginPath(); ctx.moveTo(10, 44 + bob); ctx.quadraticCurveTo(14, 39 + bob, 18, 41 + bob); ctx.quadraticCurveTo(22, 38 + bob, 26, 41 + bob); ctx.lineTo(26, 46 + bob); ctx.lineTo(10, 46 + bob); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  body(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke();
+  cracks(ctx, [[[19, 30 + bob], [22, 35 + bob], [20, 40 + bob]], [[30, 31 + bob], [33, 37 + bob]]], HD_HOT, 1.1);
+  // The sunken head, low between the shoulders: a lump of clay with a jutting jaw and an underbite of tusks.
+  ctx.beginPath(); ctx.moveTo(31.5, 17 + bob); ctx.quadraticCurveTo(37, 12.5 + bob, 44, 15.5 + bob); ctx.quadraticCurveTo(47, 18 + bob, 46.4, 21 + bob);
+  ctx.quadraticCurveTo(47.6, 25.6 + bob, 41, 27 + bob); ctx.quadraticCurveTo(34, 27.6 + bob, 32, 24 + bob); ctx.quadraticCurveTo(30, 20.5 + bob, 31.5, 17 + bob); ctx.closePath();
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 13, 27, 1.3);
+  // A wide grin across it, lit from inside, tusks pointing up from the jutting jaw.
+  ctx.beginPath(); ctx.moveTo(33, 21.6 + bob); ctx.quadraticCurveTo(39.6, 24.4 + bob, 46.6, 20.6 + bob); ctx.lineTo(46, 22.6 + bob); ctx.quadraticCurveTo(39.6, 28.4 + bob, 33.6, 23.6 + bob); ctx.closePath();
+  ctx.fillStyle = '#140805'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.stroke();
+  softGlow(ctx, 40, 24 + bob, 3, 'rgba(255,160,64,0.75)');
+  spikes(ctx, [[35, 24.6 + bob, 37, 25.4 + bob, 35.4, 20.6 + bob], [42.2, 25.2 + bob, 44.4, 24 + bob, 44.6, 19.4 + bob]], FD_BONE, HD_CLAY[2], 0.7);
+  fangRow(ctx, 34.4, 45.4, 22.4 + bob - 0.2, 5, 1.6, FD_BONE);
+  // The brow: a chipped plate rim, thick and low, sloping down to the front.
+  ctx.beginPath(); ctx.moveTo(30, 15.4 + bob); ctx.lineTo(46.4, 16.4 + bob); ctx.lineTo(45.8, 18.6 + bob); ctx.lineTo(43.6, 18 + bob); ctx.lineTo(42.4, 19 + bob); ctx.lineTo(30.6, 17.8 + bob); ctx.closePath();
+  shade(ctx, FD_RUST[2], FD_RUST[0], 15, 19, 1);
+  slitEyes(ctx, [[36, 19.4 + bob], [40.6, 19.8 + bob]], 1.1, HD_HOT);
+  // Front arm braced forward, a broad clay fist with a verdigris band.
+  limb(ctx, 41, 26 + bob, 50, 32 + bob - step * 0.3, 8, HD_CLAY[1]);
+  ell(ctx, 50, 33 + bob, 5, 4.6); shade(ctx, HD_CLAY[2], HD_CLAY[0], 29, 38, 1.3);
+  ctx.beginPath(); ctx.ellipse(46.6, 30.4 + bob, 1.6, 4.2, 0.55, 0, Math.PI * 2); shade(ctx, FD_VERD[2], FD_VERD[0], 26, 35, 0.8);
+  cracks(ctx, [[[48.5, 32 + bob], [52, 34 + bob]]], HD_HOT, 0.9);
+}
+
+/**
+ * Twin Jug (the twist): a small clay jug hopping on stubby feet, a fire burning up out of its neck and sweeping back
+ * like a mane, a loop handle on its back and a fanged face on its belly lit by the same fire. On its side is the jagged
+ * stub where it was fired joined to its twin, still glowing at the break. The fire and the glaze tell the pair apart:
+ * one burns ember-orange under rust glaze, the other blue under verdigris (its Rekindle is blue).
+ */
+function twinJug(core: string, mid: string, outer: string, glaze: readonly [string, string, string]): FrameDraw {
   return (ctx, _s, f) => {
     const fl = [0, 1.2, 0.4, 1.6][f];
-    const bob = [0, -1, -1.5, -0.5][f];
-    softGlow(ctx, 20, 24 + bob, 16, outer);
-    // Flame body: sharp, licking tongues that sweep back like a mane.
+    const hop = [0, -1.2, -1.8, -0.6][f];
+    softGlow(ctx, 20, 18 + hop, 15, outer);
+    ell(ctx, 20, 37.5, 8, 1.8); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+    // Three stubby feet, tucked as it hops.
+    for (const x of [14, 20, 26]) limb(ctx, x, 31 + hop, x + (x - 20) * 0.12, 35 + hop * 0.4, 2.6, HD_CLAY[0]);
+    // The fire out of its neck: licking tongues that sweep back like a mane.
     ctx.save();
-    const g = ctx.createLinearGradient(0, 4, 0, 37);
-    g.addColorStop(0, core);
-    g.addColorStop(0.45, mid);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
+    const fg = ctx.createLinearGradient(0, 1, 0, 16 + hop);
+    fg.addColorStop(0, core); fg.addColorStop(0.55, mid); fg.addColorStop(1, outer);
+    ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.moveTo(10, 33 + bob);
-    ctx.quadraticCurveTo(6, 24, 4 - fl, 15);
-    ctx.quadraticCurveTo(10, 19, 12, 18);
-    ctx.quadraticCurveTo(10, 10, 9 - fl, 4 - fl);
-    ctx.quadraticCurveTo(16, 10, 18, 13);
-    ctx.quadraticCurveTo(19, 6, 22, 1 - fl * 1.5);
-    ctx.quadraticCurveTo(23, 9, 26, 13);
-    ctx.quadraticCurveTo(29, 9, 32, 7 - fl);
-    ctx.quadraticCurveTo(31, 14, 31, 18);
-    ctx.quadraticCurveTo(36, 26, 30, 33 + bob);
-    ctx.quadraticCurveTo(26, 30, 24, 36 + bob);
-    ctx.quadraticCurveTo(21, 31, 17, 37 + bob);
-    ctx.quadraticCurveTo(14, 31, 10, 33 + bob);
-    ctx.fill();
+    ctx.moveTo(16, 14 + hop);
+    ctx.quadraticCurveTo(10, 12 + hop, 6 - fl, 5 + hop);
+    ctx.quadraticCurveTo(11, 8 + hop, 14, 8 + hop);
+    ctx.quadraticCurveTo(12, 3 + hop, 13 - fl, -1 + hop - fl);
+    ctx.quadraticCurveTo(18, 4 + hop, 19.5, 6 + hop);
+    ctx.quadraticCurveTo(21, 1 + hop, 24, -2 + hop - fl);
+    ctx.quadraticCurveTo(24, 5 + hop, 25.5, 9 + hop);
+    ctx.quadraticCurveTo(27, 12 + hop, 24, 14 + hop);
+    ctx.closePath(); ctx.fill();
     ctx.restore();
-    // Iron mask: a skull with long horns curling up and out, and a pointed jaw.
-    ctx.beginPath();
-    ctx.moveTo(14.5, 17 + bob);
-    ctx.quadraticCurveTo(9, 15 + bob, 7, 6 + bob);
-    ctx.quadraticCurveTo(12.5, 10 + bob, 17, 14.5 + bob);
-    ctx.quadraticCurveTo(20.5, 13.5 + bob, 24, 14.5 + bob);
-    ctx.quadraticCurveTo(28.5, 10 + bob, 34, 6 + bob);
-    ctx.quadraticCurveTo(32, 15 + bob, 26.5, 17 + bob);
-    ctx.quadraticCurveTo(28, 22 + bob, 25.5, 25.5 + bob);
-    ctx.lineTo(20.5, 31.5 + bob);
-    ctx.lineTo(15.5, 25.5 + bob);
-    ctx.quadraticCurveTo(13, 22 + bob, 14.5, 17 + bob);
-    ctx.closePath();
-    shade(ctx, mask, '#1c1418', 8, 30, 1.2);
-    // Deep sockets with slanted burning slits.
-    ctx.fillStyle = '#0b0608';
-    ctx.beginPath(); ctx.moveTo(14.8, 17.6 + bob); ctx.lineTo(20.2, 20.4 + bob); ctx.lineTo(16, 22.4 + bob); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(26.2, 17.6 + bob); ctx.lineTo(20.8, 20.4 + bob); ctx.lineTo(25, 22.4 + bob); ctx.closePath(); ctx.fill();
-    ctx.save();
-    ctx.fillStyle = core; ctx.shadowColor = core; ctx.shadowBlur = 4;
-    ctx.beginPath(); ctx.moveTo(15.6, 18.4 + bob); ctx.lineTo(19.4, 20.4 + bob); ctx.lineTo(16.4, 21.4 + bob); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(25.4, 18.4 + bob); ctx.lineTo(21.6, 20.4 + bob); ctx.lineTo(24.6, 21.4 + bob); ctx.closePath(); ctx.fill();
+    // The loop handle on its back.
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [w, c] of [[4.4, INK], [2.6, HD_CLAY[1]]] as [number, string][]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(15.4, 15.4 + hop); ctx.quadraticCurveTo(7, 14 + hop, 9.6, 24 + hop); ctx.stroke();
+    }
     ctx.restore();
-    // A jagged mouth of fangs, the flame showing through.
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(16.5, 24 + bob); ctx.lineTo(24.5, 24 + bob); ctx.lineTo(20.5, 29.5 + bob); ctx.closePath();
-    ctx.fillStyle = mid; ctx.shadowColor = mid; ctx.shadowBlur = 3; ctx.fill();
+    // The broken stub where it was fired to its twin, the break still glowing.
+    ctx.beginPath(); ctx.moveTo(11.4, 25 + hop); ctx.lineTo(5.4, 24 + hop); ctx.lineTo(4.4, 26.4 + hop); ctx.lineTo(5.8, 27.6 + hop); ctx.lineTo(4.6, 29.4 + hop); ctx.lineTo(11.4, 30 + hop); ctx.closePath();
+    shade(ctx, HD_CLAY[2], HD_CLAY[0], 24, 30, 1.1);
+    ctx.save(); ctx.strokeStyle = mid; ctx.shadowColor = mid; ctx.shadowBlur = 4; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(5.4, 24.4 + hop); ctx.lineTo(4.8, 26.4 + hop); ctx.lineTo(6, 27.6 + hop); ctx.lineTo(5, 29.2 + hop); ctx.stroke(); ctx.restore();
+    // The jug: a narrow neck with a flared lip, a round belly.
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(16.6, 13.4 + hop); ctx.lineTo(23.4, 13.4 + hop);
+      ctx.quadraticCurveTo(23, 17 + hop, 25.4, 18.6 + hop);
+      ctx.quadraticCurveTo(31, 21.6 + hop, 30, 27.6 + hop);
+      ctx.quadraticCurveTo(28.6, 33 + hop, 20, 33 + hop);
+      ctx.quadraticCurveTo(11.4, 33 + hop, 10, 27.6 + hop);
+      ctx.quadraticCurveTo(9, 21.6 + hop, 14.6, 18.6 + hop);
+      ctx.quadraticCurveTo(17, 17 + hop, 16.6, 13.4 + hop);
+      ctx.closePath();
+    };
+    body(); shade(ctx, HD_CLAY[3], HD_CLAY[0], 13, 33, 1.4);
+    ctx.save(); body(); ctx.clip();
+    glazeDrips(ctx, 6, 34, 23 + hop, [[13.4, 3], [17.6, 5], [22, 2.6], [25.6, 4]]);
+    const g = ctx.createLinearGradient(0, 13 + hop, 0, 28 + hop); g.addColorStop(0, glaze[2]); g.addColorStop(1, glaze[1]);
+    ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(12,5,6,0.5)'; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.strokeStyle = 'rgba(237,227,207,0.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(12.4, 24 + hop); ctx.quadraticCurveTo(13, 20.6 + hop, 16, 19.8 + hop); ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = '#16100f';
-    for (const x of [17.6, 20.5, 23.4]) { ctx.beginPath(); ctx.moveTo(x - 1.1, 23.8 + bob); ctx.lineTo(x, 27 + bob); ctx.lineTo(x + 1.1, 23.8 + bob); ctx.fill(); }
-    for (const x of [19.2, 21.8]) { ctx.beginPath(); ctx.moveTo(x - 0.8, 28.6 + bob); ctx.lineTo(x, 26.4 + bob); ctx.lineTo(x + 0.8, 28.6 + bob); ctx.fill(); }
+    body(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+    // The flared lip, the fire showing inside it.
+    ell(ctx, 20, 13.4 + hop, 4.6, 1.5); shade(ctx, glaze[2], glaze[0], 12, 15, 1.1);
+    ell(ctx, 20, 13.3 + hop, 3.2, 0.8); ctx.fillStyle = core; ctx.fill();
+    // The face on the belly: slit eyes under a glazed brow and a crescent grin lit by the fire inside.
+    ctx.beginPath(); ctx.moveTo(18.6, 25.6 + hop); ctx.quadraticCurveTo(24, 28.8 + hop, 29.4, 24.6 + hop); ctx.lineTo(29, 26.6 + hop); ctx.quadraticCurveTo(24, 33 + hop, 19.2, 27.4 + hop); ctx.closePath();
+    ctx.fillStyle = '#140805'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.stroke();
+    softGlow(ctx, 24, 28.4 + hop, 3, mid);
+    ctx.save(); ctx.fillStyle = FD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.5;
+    for (const [x, l] of [[20.6, 1.6], [22.8, 2.2], [25, 2.2], [27.2, 1.6]] as [number, number][]) {
+      const y = 25.6 + hop + Math.sin((x - 18.6) / 10.8 * Math.PI) * 1.6;
+      ctx.beginPath(); ctx.moveTo(x - 0.8, y); ctx.lineTo(x, y + l); ctx.lineTo(x + 0.8, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(19.4, 20.2 + hop); ctx.lineTo(28.2, 21.4 + hop); ctx.lineTo(27.8, 22.6 + hop); ctx.lineTo(19.8, 21.8 + hop); ctx.closePath();
+    shade(ctx, glaze[1], glaze[0], 20, 23, 0.8);
+    slitEyes(ctx, [[21.8, 23.2 + hop], [25.8, 23.6 + hop]], 0.95, core);
   };
 }
 
@@ -4131,19 +4260,19 @@ export function buildTextures(scene: Phaser.Scene): void {
   sheet(scene, 'slagling', 26, 4, drawSlagling);
   sheet(scene, 'cinderhound', 36, 4, drawHound);
   sheet(scene, 'husk', 56, 4, drawWarden);
-  sheet(scene, 'ashwall', 56, 4, drawAshwall);
+  sheet(scene, 'ashwall', 56, 4, drawPlatter); // the Platter
   sheet(scene, 'cinderBrute', 64, 4, drawBrute);
   sheet(scene, 'ashmaw', 60, 4, drawAshmaw);
   sheet(scene, 'kilnMother', 112, 4, drawKiln);
   sheet(scene, 'kilnBellows', 56, 4, drawKilnBellows);
   sheet(scene, 'acolyte', 34, 4, drawAcolyte);
   sheet(scene, 'emberSpitter', 50, 4, (ctx, sz, f) => { ctx.scale(1.25, 1.25); drawSpitter(ctx, sz, f); });
-  sheet(scene, 'ashbuck', 56, 4, drawAshbuck);
+  sheet(scene, 'ashbuck', 56, 4, drawKettle); // the Kettle
 
   // The Drowned Foundry.
   sheet(scene, 'glassWarden', 56, 4, drawGlassWarden);
-  sheet(scene, 'emberTwin', 40, 4, twin('#fff2c0', '#ff8a3d', 'rgba(255,140,60,0.55)', '#5a4a48'));
-  sheet(scene, 'emberTwinB', 40, 4, twin('#e8fbff', '#5fd0ff', 'rgba(90,200,255,0.5)', '#4a5058'));
+  sheet(scene, 'emberTwin', 40, 4, twinJug('#ffe2a0', '#f07a1f', 'rgba(240,122,31,0.5)', FD_RUST)); // the Twin Jugs
+  sheet(scene, 'emberTwinB', 40, 4, twinJug('#e8fbff', '#5fd0ff', 'rgba(90,200,255,0.45)', FD_VERD));
   sheet(scene, 'sluiceCrawler', 48, 4, drawCrawler);
   sheet(scene, 'ballast', 56, 4, drawBallast);
   sheet(scene, 'maelra', 120, 4, drawMaelra);
