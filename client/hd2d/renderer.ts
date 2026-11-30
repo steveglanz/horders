@@ -2313,6 +2313,108 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (!t) { t = tels[i] = { m: flat(plane, telMat(telTex.hit), 0.02), fill: flat(circle, new THREE.MeshBasicMaterial({ map: fillTex.hit, transparent: true, depthWrite: false }), 0.022) }; }
     return t;
   };
+  /*
+   * Round telegraphs in a few draw calls (30 Nov). Each used to be two meshes, the hatched ring and the fill growing in it,
+   * each with its own material, so Cousin Stamp's eleven Rivets rings alone cost 22 draws (the Pressworks went to 107
+   * of the 96 bar with four heroes). Now one InstancedMesh: its geometry is the ring's quad followed by the fill's disc
+   * (so each instance draws its ring, then its fill, as the two meshes did), sampling one atlas of the same canvases
+   * (ring art 256 px on top, fill art 128 px under it) at their own pixels. Per instance: kind (hit / soak), the ring's
+   * pulsing opacity, and the fill's size as a share of the ring's. Instances are drawn far to near, the order three
+   * gave the separate meshes. Cones and foe swings keep their own meshes (tel()); more than TEL_CAP round ones also
+   * fall back to them. Draws: one per run (below), so 1-3 for any number of rings.
+   */
+  const TEL_CAP = 64;
+  const telAtlas = (() => {
+    const c = mk(512, 384), k = c.getContext('2d')!;
+    k.drawImage(circleTel('hit'), 0, 0); k.drawImage(circleTel('soak'), 256, 0);
+    k.drawImage(fillDisc('hit'), 0, 256); k.drawImage(fillDisc('soak'), 128, 256);
+    return canvasTex(c);
+  })();
+  const telBaseGeo = (() => {
+    // The fill sits 0.004 over its ring (0.024 against 0.02, as the old meshes were placed), in the quad's local z.
+    const ring = plane.clone(), fill = circle.clone().translate(0, 0, 0.004);
+    ring.setAttribute('part', new THREE.Float32BufferAttribute(new Float32Array(ring.attributes.position.count), 1));
+    fill.setAttribute('part', new THREE.Float32BufferAttribute(new Float32Array(fill.attributes.position.count).fill(1), 1));
+    return mergeGeometries([ring, fill])!;
+  })();
+  const telBatchMat = new THREE.MeshBasicMaterial({ map: telAtlas, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  telBatchMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float part;\nattribute vec3 aTel;\nvarying float vTelOp;\nvarying float vTelCol;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (part > 0.5) transformed.xy *= aTel.z;')
+      .replace('#include <uv_vertex>', [
+        '#include <uv_vertex>',
+        // Ring art: 256 px cell aTel.x along the top row; fill art: 128 px cell under it (canvas y 256-384; flipY).
+        'vMapUv = part < 0.5 ? vec2((aTel.x * 256.0 + uv.x * 256.0) / 512.0, (128.0 + uv.y * 256.0) / 384.0)',
+        '                    : vec2((aTel.x * 128.0 + uv.x * 128.0) / 512.0, (uv.y * 128.0) / 384.0);',
+        'vTelOp = part < 0.5 ? aTel.y : 1.0;',
+        'vTelCol = part < 0.5 ? 1.25 : 1.0;',
+      ].join('\n'));
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTelOp;\nvarying float vTelCol;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vTelCol;\ndiffuseColor.a *= vTelOp;');
+  };
+  /**
+   * The batches. The old meshes were sorted one by one among the other floor marks (hero rings, foe feet, ghost and
+   * safe rings: everything transparent at renderOrder 2), so a ring nearer the camera than the heroes' rings lay over
+   * them and a farther one under them. To keep that, rings are cut into runs between those marks' sort depths, one
+   * batch per run (usually one to three), each told to sort at its first ring's depth.
+   */
+  type TelBatch = { m: THREE.InstancedMesh; a: THREE.InstancedBufferAttribute };
+  const telBatches: TelBatch[] = [];
+  const TEL_RUNS = 6;
+  const telBatch = (k: number): TelBatch => {
+    let b = telBatches[k];
+    if (!b) {
+      const g = new THREE.BufferGeometry(); g.setIndex(telBaseGeo.index);
+      for (const [n, at] of Object.entries(telBaseGeo.attributes)) g.setAttribute(n, at);
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(TEL_CAP * 3), 3); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aTel', a);
+      const m = new THREE.InstancedMesh(g, telBatchMat, TEL_CAP); m.count = 0; m.frustumCulled = false; m.renderOrder = 2;
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
+      scene.add(m); b = telBatches[k] = { m, a };
+    }
+    return b;
+  };
+  type TelRound = { x: number; y: number; z: number; s: number; kind: number; op: number; fr: number; d: number };
+  const telRound: TelRound[] = [];
+  let telRoundN = 0;
+  const telM4 = new THREE.Matrix4(), telQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  const telV = new THREE.Vector3(), telV4 = new THREE.Vector4(), telSc = new THREE.Vector3(), telProj = new THREE.Matrix4();
+  const telKeys: number[] = [];
+  /** three's transparent sort depth for a point (WebGLRenderer.projectObject: clip-space z, no divide). */
+  const telDepth = (x: number, y: number, z: number, m?: THREE.Matrix4) => { telV4.set(x, y, z, 1); if (m) telV4.applyMatrix4(m); return telV4.applyMatrix4(telProj).z; };
+  /** Fills the batches once the camera is set: far to near, as three sorted the separate meshes. */
+  function telFlush(): void {
+    scene.updateMatrixWorld(); camera.updateMatrixWorld();
+    telProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    for (const b of telBatches) b.m.count = 0;
+    if (!telRoundN) return;
+    // The other floor marks' depths, found as three finds them.
+    telKeys.length = 0;
+    scene.traverseVisible((o) => {
+      const me = o as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; isInstancedMesh?: boolean; count?: number; computeBoundingSphere?: () => void };
+      if (o.renderOrder !== 2 || !me.isMesh || telBatches.some((b) => b.m === o)) return;
+      const mat = me.material as THREE.Material;
+      if (Array.isArray(mat) || !mat.transparent || (me.isInstancedMesh && !me.count)) return;
+      let c: THREE.Vector3;
+      if (me.boundingSphere !== undefined) { if (me.boundingSphere === null) me.computeBoundingSphere!(); c = me.boundingSphere!.center; }
+      else { if (!me.geometry.boundingSphere) me.geometry.computeBoundingSphere(); c = me.geometry.boundingSphere!.center; }
+      telKeys.push(telDepth(c.x, c.y, c.z, o.matrixWorld));
+    });
+    const list = telRound.slice(0, telRoundN);
+    for (const r of list) r.d = telDepth(r.x, r.y, r.z);
+    list.sort((a, b) => b.d - a.d);
+    let run = -1, at = -1, b: TelBatch | undefined;
+    for (const r of list) {
+      // Which gap between the other marks this ring falls in: the count of marks drawn before it (farther).
+      let gap = 0; for (const k of telKeys) if (k > r.d) gap++;
+      if (gap !== at && run < TEL_RUNS - 1) { at = gap; b = telBatch(++run); b.m.boundingSphere!.center.set(r.x, r.y, r.z); }
+      const m = b!.m, i = m.count++;
+      m.setMatrixAt(i, telM4.compose(telV.set(r.x, r.y, r.z), telQ, telSc.set(r.s, r.s, 1)));
+      b!.a.setXYZ(i, r.kind, r.op, r.fr);
+      m.instanceMatrix.needsUpdate = true; b!.a.needsUpdate = true;
+    }
+  }
   /* Decrees: a molten scorch ring round the holder and a burning crown over them. */
   const scorchMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.9, 0.25), transparent: true, opacity: 0.55, depthWrite: false });
   const crownMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, 0.8) });
@@ -2959,10 +3061,22 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     }
 
     // Telegraphs.
-    let ti = 0;
+    // ti counts every mark drawn (their heights and pulses step with it, as before the batch); tix is the next tel() mesh.
+    let ti = 0, tix = 0;
+    telRoundN = 0;
     for (const g of w.telegraphs) {
       if (!g.alive) continue;
-      const s = tel(ti++);
+      ti++;
+      if (g.shape !== 'cone' && telRoundN < TEL_CAP) {
+        // Round: into the batch (telFlush), with the heights, size and pulse the old ring and fill meshes had.
+        const r = g.r * S, prog = Math.min(1, Math.max(0, g.t / Math.max(0.01, g.dur)));
+        const sR = r * 2 * (256 / 240);
+        const o = (telRound[telRoundN++] ??= { x: 0, y: 0, z: 0, s: 1, kind: 0, op: 1, fr: 0, d: 0 });
+        o.x = g.x * S; o.y = FLOOR + 0.02 + ti * 0.0004; o.z = g.y * S; o.s = sR;
+        o.kind = g.kind === 'soak' ? 1 : 0; o.op = 0.82 + 0.18 * Math.sin(t * 6 + ti); o.fr = Math.max(0.001, r * prog) / sR;
+        continue;
+      }
+      const s = tel(tix++);
       const kind: TelKind = g.kind === 'soak' ? 'soak' : 'hit';
       const prog = Math.min(1, Math.max(0, g.t / Math.max(0.01, g.dur)));
       const mat = s.m.material as THREE.MeshBasicMaterial;
@@ -2992,7 +3106,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const x = L(e.px, e.x) * S, z = L(e.py, e.y) * S;
       if (Math.abs(x - cx) > 9 || z - cz > 6 || cz - z > 12) continue;
       swings++;
-      const s = tel(ti++);
+      ti++;
+      const s = tel(tix++);
       const mat = s.m.material as THREE.MeshBasicMaterial;
       const map = (swingTex ??= canvasTex(swingCone(SIM.swingArc / 2)));
       if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
@@ -3003,7 +3118,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       s.fill.visible = false;
       mat.opacity = 0.6 + 0.4 * Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind));
     }
-    for (let i = ti; i < tels.length; i++) { tels[i].m.visible = false; tels[i].fill.visible = false; }
+    for (let i = tix; i < tels.length; i++) { tels[i].m.visible = false; tels[i].fill.visible = false; }
     // Your hero's danger ring: on a phone your own hero is drawn over foes, so it hides a small foe's swing wedge beside
     // it, and a raid boss's hits (RAID_BOSS) can take most of your health. The ring says "this lands on you" either way.
     {
@@ -3192,6 +3307,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       }
     }
 
+    telFlush();
     batchesEnd();
     drawSmears(w.time);
     const t0 = performance.now();
