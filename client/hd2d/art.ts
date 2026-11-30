@@ -77,9 +77,34 @@ function flame(P, x, y, s) {
   P.p([[x, y - 2 * s], [x + 1.2 * s, y + 0.6 * s], [x, y + 2 * s], [x - 1.2 * s, y + 0.6 * s]], '#ffe2a0', 1);
 }
 
-function bulwark(P, pose) {
+/**
+ * Walk cycle (30 Nov, Steve's playtest: "the animations for moving for everything are pretty basic"). Four strides,
+ * as [left foot forward, left lift, right foot forward, right lift] in sprite pixels (sprites face right): contact,
+ * passing with the right foot up, the other contact, passing with the left foot up. The renderer picks the frame by
+ * the distance walked, so feet don't slide, and bobs the body up on the passing frames.
+ */
+const ST0 = [0, 0, 0, 0];
+export const STRIDE = [[3.5, 0, -3.5, 0], [0.5, 0, -0.5, 3], [-3.5, 0, 3.5, 0], [-0.5, 3, 0.5, 0]];
+/** Robed classes: two boots peeking under the hem, stepping with the stride. */
+function robeFeet(P, st, col) {
+  const [lx, ly, rx, ry] = st;
+  P.r(17 + rx, 38.5 - ry, 4.5, 2.5, col); P.r(11 + lx, 38.5 - ly, 4.5, 2.5, col);
+}
+/** A frame leant about its feet by `a` radians and slid `dx` pixels: the wind-up before a blow (body back, weight on the heel). */
+function leanOf(f, a, dx, fx, fy) {
+  const out = { ...f, m: mk(f.w, f.h), e: mk(f.w, f.h) };
+  [[f.m, out.m], [f.e, out.e]].forEach(([src, dst]) => {
+    const k = dst.getContext('2d'); k.imageSmoothingEnabled = false;
+    k.translate(fx + dx, fy); k.rotate(a); k.translate(-fx, -fy); k.drawImage(src, 0, 0);
+  });
+  return out;
+}
+function bulwark(P, pose, st = ST0) {
   const atk = pose === 'atk';
-  P.r(11, 31, 4, 8, '#5d6672'); P.r(17, 31, 4, 8, '#474f5a'); P.r(10, 37, 5, 3, '#2e2622'); P.r(17, 37, 5, 3, '#2e2622');
+  const [lx, ly, rx, ry] = st;
+  // Legs in two parts (thigh, then shin and boot), so a stride slants them and a lifted foot shortens them.
+  P.r(17 + rx * 0.5, 31, 4, 4, '#474f5a'); P.r(17 + rx, 34, 4, 5 - ry, '#474f5a'); P.r(17 + rx, 37 - ry, 5, 3, '#2e2622');
+  P.r(11 + lx * 0.5, 31, 4, 4, '#5d6672'); P.r(11 + lx, 34, 4, 5 - ly, '#5d6672'); P.r(10 + lx, 37 - ly, 5, 3, '#2e2622');
   P.r(8, 21, 16, 11, '#9aa4b1'); P.r(16, 21, 8, 11, '#6c7582');
   P.r(12, 22, 8, 10, '#a8322c'); P.r(16, 22, 4, 10, '#7d211e');
   P.p([[16, 23.5], [18, 26], [16, 28.5], [14, 26]], '#ff8a3d', 1);
@@ -100,11 +125,13 @@ function bulwark(P, pose) {
   P.p([[sx, sy - 4.2], [sx + 2.7, sy], [sx, sy + 4.2], [sx - 2.7, sy]], '#ff8a3d', 1);
   P.r(sx - 1, sy - 1, 2, 2, '#ffe2a0', 1);
 }
-function lumen(P, pose) {
+function lumen(P, pose, st = ST0) {
   const atk = pose === 'atk';
-  P.p([[9, 40], [11, 25], [16, 20], [21, 25], [23, 40]], '#efe4d2');
-  P.p([[16, 20], [21, 25], [23, 40], [16, 40]], '#cbb99f');
-  P.r(9, 37, 15, 2, '#ffc861'); P.r(15, 25, 2, 12, '#ffc861');
+  const [lx, ly, rx, ry] = st, sw = (lx - rx) * 0.4;
+  robeFeet(P, st, '#5a4632');
+  P.p([[9 + sw, 40], [11, 25], [16, 20], [21, 25], [23 + sw, 40]], '#efe4d2');
+  P.p([[16, 20], [21, 25], [23 + sw, 40], [16 + sw, 40]], '#cbb99f');
+  P.p([[9 + sw * 0.85, 37], [24 + sw * 0.85, 37], [24 + sw, 39], [9 + sw, 39]], '#ffc861'); P.r(15, 25, 2, 12, '#ffc861');
   P.e(10.5, 28, 2.8, 4, '#e4d7c2');
   P.e(16, 16, 6, 6.5, '#f6ecdd'); P.p([[16, 9.5], [21.5, 14], [22, 20], [16, 22.5]], '#d8c9b0');
   P.e(16, 17, 3.4, 4, '#f0c9a2'); P.r(14, 17, 1, 1.4, '#3a2018'); P.r(17, 17, 1, 1.4, '#3a2018');
@@ -117,10 +144,12 @@ function lumen(P, pose) {
     P.r(24, 5, 3, 1, '#8a6524'); P.r(24, 12, 3, 1, '#8a6524');
   }
 }
-function emberwright(P, pose) {
+function emberwright(P, pose, st = ST0) {
   const atk = pose === 'atk';
-  P.p([[9, 40], [11, 26], [21, 26], [23, 40]], '#6c3fa3'); P.p([[16, 26], [21, 26], [23, 40], [16, 40]], '#47287a');
-  P.r(9, 37, 15, 2, '#ff8a3d'); P.r(11, 28, 10, 1, '#ffc861');
+  const [lx, ly, rx, ry] = st, sw = (lx - rx) * 0.4;
+  robeFeet(P, st, '#2a1838');
+  P.p([[9 + sw, 40], [11, 26], [21, 26], [23 + sw, 40]], '#6c3fa3'); P.p([[16, 26], [21, 26], [23 + sw, 40], [16 + sw, 40]], '#47287a');
+  P.p([[9 + sw * 0.85, 37], [24 + sw * 0.85, 37], [24 + sw, 39], [9 + sw, 39]], '#ff8a3d'); P.r(11, 28, 10, 1, '#ffc861');
   P.p([[10, 27], [7, 32], [10, 33], [13, 29]], '#7d4bb8');
   P.p([[9, 26], [11, 15], [15, 8], [21, 1.5], [20, 10], [22, 17], [23, 26]], '#7d4bb8');
   P.p([[19.5, 6], [20, 10], [22, 17], [23, 26], [17, 26]], '#583090');
@@ -132,11 +161,13 @@ function emberwright(P, pose) {
     P.e(32, 23, 4, 4, '#ff8a3d', 1); P.e(32, 23, 2, 2, '#ffe2a0', 1);
   }
 }
-function duskblade(P, pose) {
+function duskblade(P, pose, st = ST0) {
   const atk = pose === 'atk';
+  // The stance's back foot (left) and front foot (right) each step by the stride.
+  const [lx, ly, rx, ry] = st;
   P.t(atk ? 2 : 0, 0, 0, () => {
-    P.p([[12, 30], [8, 39], [11, 40], [15, 31]], '#3a2244'); P.p([[20, 30], [24, 39], [21, 40], [17, 31]], '#2a1833');
-    P.r(7, 38, 5, 2, '#1f1424'); P.r(20, 38, 5, 2, '#1f1424');
+    P.p([[12, 30], [8 + lx, 39 - ly], [11 + lx, 40 - ly], [15, 31]], '#3a2244'); P.p([[20, 30], [24 + rx, 39 - ry], [21 + rx, 40 - ry], [17, 31]], '#2a1833');
+    P.r(7 + lx, 38 - ly, 5, 2, '#1f1424'); P.r(20 + rx, 38 - ry, 5, 2, '#1f1424');
     P.p([[11, 31], [11, 23], [13, 20], [19, 20], [21, 23], [21, 31]], '#5a2f6e');
     P.p([[16, 20], [19, 20], [21, 23], [21, 31], [16, 31]], '#3e1f4e');
     P.r(11, 28, 10, 1.5, '#2a1833'); P.r(15, 28, 2, 1.5, '#ffc861');
@@ -155,9 +186,11 @@ function duskblade(P, pose) {
   });
 }
 // v2: the fifth class, missing from the handoff. Squat, in cooling slag plate with orange seams, a slag cannon at the hip (the gunner, 25 Nov).
-function slagbinder(P, pose) {
+function slagbinder(P, pose, st = ST0) {
   const atk = pose === 'atk';
-  P.r(10, 33, 5, 6, '#3b302b'); P.r(17, 33, 5, 6, '#2b221e'); P.r(9, 37, 6, 3, '#1f1814'); P.r(17, 37, 6, 3, '#1f1814');
+  const [lx, ly, rx, ry] = st;
+  P.r(17 + rx * 0.5, 33, 5, 3, '#2b221e'); P.r(17 + rx, 35, 5, 4 - ry, '#2b221e'); P.r(17 + rx, 37 - ry, 6, 3, '#1f1814');
+  P.r(10 + lx * 0.5, 33, 5, 3, '#3b302b'); P.r(10 + lx, 35, 5, 4 - ly, '#3b302b'); P.r(9 + lx, 37 - ly, 6, 3, '#1f1814');
   P.e(16, 27, 9, 8, '#5a4a40'); P.p([[16, 19], [25, 25], [24, 34], [16, 35]], '#3f332c');
   P.l(10, 24, 13, 31, 1.2, '#ff7a1f', 1); P.l(21, 23, 19, 32, 1.2, '#ff7a1f', 1); P.r(12, 30, 9, 1.2, '#ffb35c', 1);
   P.r(9, 31, 14, 3, '#6b4a2e'); P.r(15, 31, 2, 3, '#c99a3e');
@@ -222,8 +255,10 @@ export function frames(v2 = true) {
   const hero = (fn, fxFn) => {
     const f = {};
     ['idle', 'atk'].forEach(p => { const P = new Pix(HERO.W, HERO.H, HERO.ox, HERO.oy); fn(P, p); f[p] = finalize(P); });
+    STRIDE.forEach((st, n) => { const P = new Pix(HERO.W, HERO.H, HERO.ox, HERO.oy); fn(P, 'idle', st); f['walk' + n] = finalize(P); });
     if (fxFn) fx(f.atk, fxFn);
     f.hit = hitOf(f.idle, HERO.ox + 16, HERO.oy + 40);
+    f.wind = leanOf(f.idle, -0.16, -2, HERO.ox + 16, HERO.oy + 40);
     return f;
   };
   const arc = (cx, cy, r, a0, a1, col, w = 1.6) => k => { k.strokeStyle = col; k.lineWidth = w; k.lineCap = 'round'; k.beginPath(); k.arc(cx, cy, r, a0, a1); k.stroke(); };

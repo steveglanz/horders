@@ -56,6 +56,21 @@ const CAM_FOV = 30;
 const CAM_PITCH = 55;
 /** How far (world units) your own hero's sprite is drawn toward the camera, so nothing standing next to you covers it. */
 const SELF_LIFT = 1.6;
+/**
+ * How heroes move and strike (30 Nov, Steve's playtest of the Kiln: moving looked basic and blows hardly read). Seconds
+ * and 3D units. A blow: `wind` s of lean-back as the next auto-attack comes due (the cannon braces for `windCannon`),
+ * then the strike frame reaching full lunge in `strike` s (or the cannon kicking back by `kick`, tipping `kickTilt`),
+ * and a slower `settle` back. Walking steps one stride frame every `stride` world units walked, bobbing `bob` on the
+ * passing frames and leaning `runLean` radians into the run. Smears sit `smearY` above the floor.
+ */
+export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, bob: 0.05, runLean: 0.07, smearY: 0.42 };
+/** Smear colours: hero blows in their class colour washed toward white-hot (values over 1 bloom); foe blows hot red. */
+const SMEAR_COL = {
+  bulwark: new THREE.Color(1.5, 1.45, 1.3),
+  duskblade: new THREE.Color(1.6, 0.75, 1.15),
+  slagbinder: new THREE.Color(2.2, 1.1, 0.4),
+  foe: new THREE.Color(1.7, 0.42, 0.3),
+};
 const BALLAST_PLANT = SIM.ballastPlant;
 const LAMPEYE_FULL = SIM.lampeyeFull;
 const DIMHORN_CALL = SIM.dimhornCall;
@@ -1023,13 +1038,15 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
     atkAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
+    /** Walk cycle: world units walked (picks the stride frame) and where the hero stood last frame. Which way the last swing swept. */
+    walked: number; wx: number; wy: number; sweepDir: number;
     /** Your own hero only: an invisible twin at the true spot that casts the shadow, since the drawn sprite is lifted. */
     twin?: THREE.Mesh;
     /** The green outline (outline()). */
     rim: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
-  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number } | undefined)[] = [];
+  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number } | undefined)[] = [];
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
@@ -1037,7 +1054,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = i !== 0;
     mesh.scale.set(HERO.W * HERO_PX, HERO.H * HERO_PX, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
     const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(heroGeo, rimMat(GOOD, false)); rim.renderOrder = 4; scene.add(rim);
-    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [] };
+    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1 };
     if (i === 0) {
       const tm = new THREE.MeshBasicMaterial({ map: mats.idle.map, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false });
       h.twin = new THREE.Mesh(heroGeo, tm); h.twin.castShadow = true; scene.add(h.twin);
@@ -1060,6 +1077,83 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       tracers[i] = { trail, at: -9, x: 0, z: 0, a: 0 };
     }
     return tracers[i];
+  };
+
+  /**
+   * Smears (30 Nov, Steve's playtest: "not a lot of swinging/attacking going on from myself or the enemies"). Every
+   * melee blow sweeps a bright crescent through the arc it hits, at waist height, and the cannon blows a cone of flame
+   * out of its muzzle. One instanced mesh for every smear on screen (one draw, and only while one shows); the shader
+   * draws each from its own head position, so the crescent races round and fades behind its leading edge.
+   * Foe smears are hot red (red = bad), hero smears their class's colour.
+   */
+  const SMEAR_CAP = 24;
+  const smearGeo = new THREE.PlaneGeometry(1, 1, 20, 1);
+  const smearP = new THREE.InstancedBufferAttribute(new Float32Array(SMEAR_CAP * 4), 4);
+  const smearC = new THREE.InstancedBufferAttribute(new Float32Array(SMEAR_CAP * 4), 4);
+  smearP.setUsage(THREE.DynamicDrawUsage); smearC.setUsage(THREE.DynamicDrawUsage);
+  smearGeo.setAttribute('aP', smearP); smearGeo.setAttribute('aC', smearC);
+  const smearMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec4 aP; attribute vec4 aC; varying vec2 vUv; varying vec4 vP; varying vec4 vC;
+      void main() {
+        vUv = uv; vP = aP; vC = aC;
+        float ang = (uv.x - 0.5) * 2.0 * aP.y;
+        float rad = mix(aP.z, 1.0, uv.y);
+        vec4 lp = vec4(cos(ang) * rad, 0.0, sin(ang) * rad, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * lp;
+      }`,
+    fragmentShader: `
+      varying vec2 vUv; varying vec4 vP; varying vec4 vC;
+      void main() {
+        float h = vP.x, a;
+        if (vC.w > 0.5) {
+          // Muzzle burst: brightest at the muzzle, soft at the cone's sides, gone in its life.
+          a = pow(1.0 - vUv.y, 1.4) * sin(3.14159 * vUv.x) * clamp(1.0 - h, 0.0, 1.0) * 1.6;
+        } else {
+          // Crescent: a short bright head, a trail fading behind it, brightest along the outer edge.
+          float u = vUv.x;
+          a = smoothstep(h - 0.65, h, u) * (1.0 - smoothstep(h, h + 0.03, u));
+          a *= clamp(1.0 - (h - 1.0) / 0.55, 0.0, 1.0);
+          a *= smoothstep(0.0, 0.3, vUv.y) * (0.3 + 0.7 * vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y) * 0.6);
+        }
+        a *= vP.w;
+        gl_FragColor = vec4(vC.rgb * a, a);
+      }`,
+  });
+  const smearMesh = new THREE.InstancedMesh(smearGeo, smearMat, SMEAR_CAP);
+  smearMesh.count = 0; smearMesh.frustumCulled = false; smearMesh.renderOrder = 5; smearMesh.visible = false; scene.add(smearMesh);
+  type Smear = { x: number; z: number; a: number; half: number; r: number; inner: number; col: THREE.Color; at: number; dur: number; burst: boolean; y: number; alpha: number };
+  const smears: Smear[] = [];
+  let smearsLive = 0;
+  /** A crescent round (x, z) facing `a`, `half` radians each side, out to `r`; `dir` flips which side it starts from. */
+  const smear = (x: number, z: number, a: number, half: number, r: number, col: THREE.Color, dir: number, dur: number, inner: number, alpha = 1) => {
+    if (smears.length >= SMEAR_CAP) smears.shift();
+    smears.push({ x, z, a, half: half * dir, r, inner, col, at: A.world().time, dur, burst: false, y: FLOOR + HERO_ANIM.smearY, alpha });
+  };
+  const burst = (x: number, z: number, a: number, col: THREE.Color) => {
+    if (smears.length >= SMEAR_CAP) smears.shift();
+    smears.push({ x, z, a, half: 0.42, r: 0.75, inner: 0, col, at: A.world().time, dur: 0.11, burst: true, y: FLOOR + 0.5, alpha: 1 });
+  };
+  const smearQ = new THREE.Quaternion(), smearE = new THREE.Euler(), smearV = new THREE.Vector3(), smearS = new THREE.Vector3(), smearM = new THREE.Matrix4();
+  const drawSmears = (now: number) => {
+    let n = 0;
+    for (let k = smears.length - 1; k >= 0; k--) {
+      const sm = smears[k], h = (now - sm.at) / sm.dur;
+      if (h < 0 || h > (sm.burst ? 1 : 1.55)) { smears.splice(k, 1); continue; }
+    }
+    for (const sm of smears) {
+      const h = (now - sm.at) / sm.dur;
+      // The crescent starts on the far side of the arc from where the blade ends: angle runs -half..+half.
+      smearE.set(0, -sm.a, 0); smearQ.setFromEuler(smearE);
+      smearV.set(sm.x, sm.y, sm.z); smearS.set(sm.r, 1, sm.r);
+      smearMesh.setMatrixAt(n, smearM.compose(smearV, smearQ, smearS));
+      smearP.setXYZW(n, h, sm.half, sm.inner, sm.alpha);
+      smearC.setXYZW(n, sm.col.r, sm.col.g, sm.col.b, sm.burst ? 1 : 0);
+      n++;
+    }
+    smearMesh.count = n; smearMesh.visible = n > 0; smearsLive = n;
+    if (n) { smearMesh.instanceMatrix.needsUpdate = true; smearP.needsUpdate = true; smearC.needsUpdate = true; }
   };
 
   /* foes */
@@ -1679,7 +1773,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // swing lands (swings counts up), or an ability goes on cooldown. Steve, 23 Nov: his hero never animated, because
       // this read p.lastSwingAt, which only the Killing Rhythm talent sets.
       const cds = p.cds ?? [];
-      if (p.volleyT > h.lastVolley + 0.05 || p.swings > h.lastSwings || cds.some((c, k) => c > (h.lastCds[k] ?? 0) + 0.05)) { h.atkAt = w.time; if (i === 0) attacks++; }
+      const swung = p.swings > h.lastSwings, shot = p.volleyT > h.lastVolley + 0.05;
+      if (shot || swung || cds.some((c, k) => c > (h.lastCds[k] ?? 0) + 0.05)) {
+        h.atkAt = w.time; if (i === 0) attacks++;
+        // The blow's smear (30 Nov): melee classes sweep a bright crescent through the arc they hit, alternating sides
+        // swing to swing; the cannon blows a flash out of the muzzle.
+        if (!dead && (swung || shot)) {
+          const a0 = p.facing ?? 0;
+          if (cls === 'bulwark') smear(p.x * S, p.y * S, a0, Math.min(Math.PI * 0.95, w.sweepHalfArc), w.sweepReach * S, SMEAR_COL.bulwark, (h.sweepDir = -h.sweepDir), 0.2, 0.55);
+          else if (cls === 'duskblade') smear(p.x * S, p.y * S, a0, 1.05, w.swingReach * S, SMEAR_COL.duskblade, (h.sweepDir = -h.sweepDir), 0.15, 0.62);
+          else if (cls === 'slagbinder' && w.gunner && shot) burst(p.x * S + Math.cos(a0) * 0.42, p.y * S + Math.sin(a0) * 0.42, a0, SMEAR_COL.slagbinder);
+        }
+      }
       if (cls === 'slagbinder' && w.gunner && p.volleyT > h.lastVolley + 0.05) { const tr = tracerFor(i); tr.at = w.time; tr.x = p.x * S; tr.z = p.y * S; tr.a = p.facing ?? 0; }
       const tr = tracers[i];
       if (tr) {
@@ -1697,21 +1802,36 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       }
       h.lastVolley = p.volleyT; h.lastSwings = p.swings; h.lastCds = cds.slice();
       const since = w.time - h.atkAt;
-      const swing = !dead && since >= 0 && since < 0.24;
-      const pose = swing ? 'atk' : p.hurtFlash > 0 ? 'hit' : 'idle';
-      h.mesh.material = h.mats[pose] ?? h.mats.idle;
+      // Each blow in three beats (30 Nov, Steve's playtest: little visible swinging): a wind-up as the next auto-attack
+      // comes due (the body leans back), the strike (attack frame, a fast lunge in or the cannon's kick back, and the
+      // smear), then a slower settle. Numbers in HERO_ANIM.
+      const A_ = HERO_ANIM;
+      const swing = !dead && since >= 0 && since < A_.strike + A_.settle;
+      const period = cls === 'slagbinder' ? A_.windCannon : A_.wind;
+      const winding = !dead && !swing && p.volleyT > 0 && p.volleyT < period && (cls !== 'slagbinder' || !!w.gunner);
+      // Walk cycle: the stride frame comes from the distance walked, so the feet keep pace with the floor.
+      const stepD = Number.isNaN(h.wx) ? 0 : Math.hypot(p.x - h.wx, p.y - h.wy);
+      h.wx = p.x; h.wy = p.y;
       const moving = (p.x - p.px) ** 2 + (p.y - p.py) ** 2 > 0.01;
-      const bob = moving ? Math.abs(Math.sin(t * 11 + i)) * 0.05 : 0;
+      if (moving && stepD < 60) h.walked += stepD;
+      const strideN = Math.floor(h.walked / A_.stride) % 4;
+      const pose = swing ? 'atk' : winding ? 'wind' : p.hurtFlash > 0 ? 'hit' : moving && !dead ? `walk${strideN}` : 'idle';
+      h.mesh.material = h.mats[pose] ?? h.mats.idle;
+      // Up on the passing frames (1 and 3), down on the contacts.
+      const bob = moving && !swing ? (strideN % 2 ? A_.bob : 0) : 0;
       const face = p.x - p.px < -0.05 ? -1 : p.x - p.px > 0.05 ? 1 : Math.sign(h.mesh.scale.x) || 1;
-      // While attacking: face the target (p.facing), lunge a little toward it and punch out, then settle back.
-      const k = swing ? Math.sin(Math.min(1, since / 0.24) * Math.PI) : 0;
+      // Strike: a fast ease-out to full reach in `strike` s, then a slow ease back over `settle` s. Wind-up: a pull back.
+      const k = swing ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
+      const wk = winding ? 1 - p.volleyT / period : 0;
       const fx = Math.cos(p.facing ?? 0), fz = Math.sin(p.facing ?? 0);
-      const faceNow = swing && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
+      const faceNow = (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
       // The punch and the idle breath kept small, so a hero never reads as stretched (Steve, 25 Nov).
       h.mesh.scale.set(faceNow * HERO.W * HERO_PX * (1 + 0.04 * k), HERO.H * HERO_PX * (1 + (moving ? 0 : 0.015 * Math.sin(t * 2.4 + i)) - 0.03 * k) * (dead ? 0.35 : 1), 1);
       // The Slagbinder's cannon kicks: it rocks back from the shot instead of lunging in.
-      const lunge = cls === 'slagbinder' ? -0.1 : 0.12;
-      h.mesh.position.set(x + fx * lunge * k, FLOOR + bob, z + fz * lunge * k);
+      const lunge = (cls === 'slagbinder' ? -A_.kick : A_.lunge) * k - A_.pull * wk;
+      h.mesh.position.set(x + fx * lunge, FLOOR + bob, z + fz * lunge);
+      // Leaning into a run, and the cannon's barrel throwing the body back on a shot.
+      h.mesh.rotation.set(-SPRITE_TILT, 0, dead ? 0 : -faceNow * ((moving && !swing ? A_.runLean : 0) + (cls === 'slagbinder' ? -A_.kickTilt * k : 0)));
       if (h.twin) {
         // Your own hero always draws over allies and foes it overlaps, as in 2D (depth 6 over allies' 5.9): phones saw
         // a Lumen bot a step in front cover you completely. The sprite slides toward the camera along its own view ray,
@@ -1782,10 +1902,17 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         fa.at = w.time; foeAttacks++;
         let best = Infinity;
         for (const q of heroPts) { const d = (q.x - e.x) ** 2 + (q.y - e.y) ** 2; if (d < best) { best = d; const l = Math.sqrt(d) || 1; fa.dx = (q.x - e.x) / l; fa.dz = (q.y - e.y) / l; } }
+        // A landed swing (FOE_SWING: the touch timer resets as the blow falls) sweeps a red crescent through its wedge.
+        if (e.touchCd > fa.touch + 0.05 && e.def.damage > 0) {
+          const big = e.def.rank === 'boss' || e.def.rank === 'elite';
+          smear(e.x * S, e.y * S, e.swingA, SIM.swingArc / 2, (e.def.radius + 12 + SIM.swingReach) * S, SMEAR_COL.foe, (fa.sd = -(fa.sd ?? 1)), big ? 0.2 : 0.14, big ? 0.45 : 0.3, big ? 1 : 0.85);
+        }
       }
       fa.touch = e.touchCd; fa.abil = e.abilityT;
       const sinceAtk = w.time - fa.at;
-      const ak = sinceAtk >= 0 && sinceAtk < FOE_ATK ? Math.sin((sinceAtk / FOE_ATK) * Math.PI) : 0;
+      // A snap out to full reach in the first fifth, then a slower ease back (it read as a soft pulse at a sine's pace).
+      const FOE_SNAP = FOE_ATK * 0.2;
+      const ak = sinceAtk >= 0 && sinceAtk < FOE_ATK ? (sinceAtk < FOE_SNAP ? 1 - (1 - sinceAtk / FOE_SNAP) ** 2 : 1 - ((sinceAtk - FOE_SNAP) / (FOE_ATK - FOE_SNAP)) ** 2) : 0;
       // Steve, 28 Nov (no touch damage): a foe winding up a swing (FOE_SWING) rears back away from its hero, then lunges.
       const wu = e.swingT > 0 ? Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind)) : 0;
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
@@ -1812,14 +1939,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         if (hfx && hfx.flash > 0) { const fm = foeFlashMat(key, fr, hfx.flash); if (fm) f.mesh.material = fm; }
       }
       const flip = !e.def.stationary && x > cx ? -1 : 1;
+      // Walking foes waddle (30 Nov): a small hop on each step and a rock side to side, so a pack coming in reads alive.
+      const walking = !e.def.stationary && e.def.rank !== 'boss' && (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01 && ak === 0 && wu === 0;
+      const ph = t * 9 + i * 1.3;
+      const hop = walking ? Math.abs(Math.sin(ph)) * 0.035 : 0, rock = walking ? Math.sin(ph) * 0.07 : 0;
       f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu), 1);
       const reach = Math.min(0.35, (e.def.radius * S) * 0.6) * (ak - 0.5 * wu);
-      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
+      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR + hop, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
       // Where this foe's head is drawn, for its health and cast bar on the overlay (view.foeHead).
       (foeHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
       foeHeads[i].x = f.mesh.position.x; foeHeads[i].z = f.mesh.position.z - ht * rise * 0.96 * tiltSin; foeHeads[i].h = FLOOR + ht * rise * 0.96 * tiltCos; foeHeads[i].at = frameNo;
       if (i === w.bossIndex) { bossX = x; bossZ = z; bossH = ht * rise; bossR = e.def.radius * S; bossMesh = f.mesh; }
-      f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * 0.22 * ak);
+      f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock);
       f.mesh.visible = true;
       addFeet(x, z, e.def.radius * S * 1.25 * rise, e.def.radius * S * rise);
       if (e.kind === 'ashwall') {
@@ -2214,6 +2345,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     key.position.set(cx - 7, 14, cz - 3); key.target.position.set(cx, 0, cz);
     lamp.position.set(cx, 2.4, cz + 0.6);
 
+    drawSmears(w.time);
     const t0 = performance.now();
     if (composer) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();
@@ -2259,7 +2391,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     shatter,
     stats() {
       const ms = times.length ? times.reduce((x, y) => x + y, 0) / times.length : 0;
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx, pixelRatio: pr, attacks, foeAttacks, heroPx: heroPx() };
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
     },
   };
 }
