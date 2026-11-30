@@ -333,10 +333,14 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
   };
 }
 
-/** Average item level of equipped gear, empty slots count as 0. */
+/**
+ * Average item level of the gear you wear. Empty slots are left out: counting them as 0 showed "Gear score 0" with a
+ * Rare worn after the opening delve (one ilvl 1 piece over 6 slots rounds to 0), and an Upgrade on it didn't move the
+ * number. 0 only when nothing is worn.
+ */
 export function gearScore(h: HeroProfile): number {
   const items = equippedItems(h);
-  return Math.round(items.reduce((a, i) => a + i.ilvl, 0) / SLOTS.length);
+  return items.length ? Math.round(items.reduce((a, i) => a + i.ilvl, 0) / items.length) : 0;
 }
 
 // ------------------------------------------------------------------ loot
