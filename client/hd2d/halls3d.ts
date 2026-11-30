@@ -42,7 +42,7 @@ const loopsOf = (m: HallsMap): Loop[][] => LOOPS.get(m) ?? LOOPS.set(m, m.rooms.
 const HEARTH_H = 0.5;
 
 /**
- * The back ledge (HD-2D step 5; the Kiln, the Foundry and the Glarewell): far wall pieces (outward normal z at most `ny`) become a `low` wall
+ * The back ledge (HD-2D step 5; the Kiln, the Foundry, the Glarewell, the Coldmarrow and the Wrackline): far wall pieces (outward normal z at most `ny`) become a `low` wall
  * with a walk `d` deep behind it and the rest of the wall set back; a piece keeps it only if the set-back wall stands at
  * least `minUpper` over the walk. One far piece per room is a stair of `steps` steps instead. 3D units.
  */
