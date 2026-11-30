@@ -37,11 +37,13 @@ export function journalOpen(hero: Pick<HeroProfile, 'deeds' | 'bpBosses'>): bool
 }
 
 /**
- * The places the Places page lists: every place where the account has met something, in the game's place order.
+ * The places the Places page lists: every place where the account has met something or beaten the boss, in the game's
+ * place order. The boss half matters for old saves whose kill was backfilled into the deeds without a Seen entry: that
+ * kill lights the Journal, so its place must be on the page too (29 Nov panel, wow-veteran B1).
  * A place never entered is not drawn at all (unlock-curve.md: nothing locked on the hub).
  */
-export function journalPlaces(hero: Pick<HeroProfile, 'seen'>): DungeonId[] {
-  const met = new Set((hero.seen ?? []).map((k) => k.split(':')[0]));
+export function journalPlaces(hero: Pick<HeroProfile, 'seen' | 'deeds' | 'bpBosses'>): DungeonId[] {
+  const met = new Set<string>([...(hero.seen ?? []).map((k) => k.split(':')[0]), ...bossesFelled(hero)]);
   return (Object.keys(DUNGEONS) as DungeonId[]).filter((d) => met.has(d));
 }
 
@@ -79,7 +81,7 @@ export function journalTreasures(
   const bags: Item[] = [...(hero.inventory ?? []), ...Object.values(hero.roster ?? {}).flatMap((c) => c?.inventory ?? [])];
   const best = new Map<string, number>();
   for (const it of bags) if (it.treasure) best.set(it.treasure, Math.max(best.get(it.treasure) ?? 0, it.rank ?? 1));
-  const reached = new Set<DungeonId>([...journalPlaces(hero), ...bossesFelled(hero)]);
+  const reached = new Set<DungeonId>(journalPlaces(hero));
   const rows = TREASURE_IDS.map((id): JournalTreasure => {
     const def = TREASURES[id];
     const rank = best.get(id) ?? 0;
