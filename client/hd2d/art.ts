@@ -24,7 +24,7 @@ class Pix {
   o(x, y, rx, ry, w, c, g) { this._d(k => { k.lineWidth = w; k.beginPath(); k.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); k.stroke(); }, c, g); }
   t(x, y, a, f) { this.cs.forEach(c => { c.save(); c.translate(x, y); c.rotate(a); }); f(); this.cs.forEach(c => c.restore()); }
 }
-function finalize(P) {
+function finalize(P, bevel = true) {
   const { w, h } = P, [mc, ec] = P.cs;
   mc.setTransform(1, 0, 0, 1, 0, 0); ec.setTransform(1, 0, 0, 1, 0, 0);
   const md = mc.getImageData(0, 0, w, h), ed = ec.getImageData(0, 0, w, h), M = md.data, E = ed.data;
@@ -40,7 +40,7 @@ function finalize(P) {
     if (op[i]) {
       for (let c = 0; c < 3; c++) S[k + c] = M[k + c];
       S[k + 3] = 255;
-      if (!em[i]) {
+      if (!em[i] && bevel) {
         if (!at(x - 1, y) || !at(x, y - 1)) for (let c = 0; c < 3; c++) S[k + c] = M[k + c] + (255 - M[k + c]) * 0.24;
         else if (!at(x + 1, y) || !at(x, y + 1)) for (let c = 0; c < 3; c++) S[k + c] = M[k + c] * 0.7;
       }
@@ -185,38 +185,7 @@ function duskblade(P, pose, st = ST0) {
     }
   });
 }
-// v2: the fifth class, missing from the handoff. Squat, in cooling slag plate with orange seams, a slag cannon at the hip (the gunner, 25 Nov).
-function slagbinder(P, pose, st = ST0) {
-  const atk = pose === 'atk';
-  const [lx, ly, rx, ry] = st;
-  P.r(17 + rx * 0.5, 33, 5, 3, '#2b221e'); P.r(17 + rx, 35, 5, 4 - ry, '#2b221e'); P.r(17 + rx, 37 - ry, 6, 3, '#1f1814');
-  P.r(10 + lx * 0.5, 33, 5, 3, '#3b302b'); P.r(10 + lx, 35, 5, 4 - ly, '#3b302b'); P.r(9 + lx, 37 - ly, 6, 3, '#1f1814');
-  P.e(16, 27, 9, 8, '#5a4a40'); P.p([[16, 19], [25, 25], [24, 34], [16, 35]], '#3f332c');
-  P.l(10, 24, 13, 31, 1.2, '#ff7a1f', 1); P.l(21, 23, 19, 32, 1.2, '#ff7a1f', 1); P.r(12, 30, 9, 1.2, '#ffb35c', 1);
-  P.r(9, 31, 14, 3, '#6b4a2e'); P.r(15, 31, 2, 3, '#c99a3e');
-  P.e(8, 22, 4.5, 3.8, '#6a5a50'); P.e(24, 22, 4.5, 3.8, '#46392f');
-  P.e(16, 14, 6.5, 6, '#6a5a50'); P.p([[16, 8], [22.5, 13], [22, 19], [16, 20]], '#4a3d34');
-  P.r(11, 13, 10, 3, '#1a0d0a'); P.r(12, 14, 8, 1.2, '#ffb35c', 1);
-  // The slag cannon, held level at the hip. The attack pose is the recoil: the barrel kicks up and back,
-  // flame and slag blow out of the muzzle, and smoke puffs off the breech.
-  const gx = atk ? 16 : 18, gy = atk ? 27 : 28;
-  P.l(24, 23, gx + 1, gy, 2.4, '#6a5a50');
-  P.t(gx, gy, atk ? -0.3 : 0, () => {
-    P.e(-3, 0, 3.4, 3.6, '#2b221e');
-    P.p([[-2, -3.2], [14, -2.8], [14, 2.8], [-2, 3.2]], '#3b302b');
-    P.r(-1, -3, 15, 1.1, '#6a5a50');
-    P.r(3, -3.4, 1.5, 6.8, '#c99a3e'); P.r(9.5, -3.2, 1.4, 6.4, '#8a7a6e');
-    P.p([[14, -4], [17, -4.6], [17, 4.6], [14, 4]], '#4a3d34');
-    P.e(17.1, 0, 0.9, 2.4, '#ff7a1f', 1);
-    P.l(-4.5, -1, 1, -0.5, 0.9, '#ff7a1f', 1);
-    P.e(0.5, 1.6, 2, 1.8, '#6a5a50');
-    if (atk) {
-      P.p([[17, -3.6], [23, 0], [17, 3.6]], '#ff8a3d', 1);
-      P.e(18.5, 0, 2.4, 2.2, '#fff1c4', 1);
-      P.e(-6.5, -3.5, 2, 1.8, '#8a7a6e'); P.e(-8, -6, 1.4, 1.3, '#6a5a50');
-    }
-  });
-}
+// The Slagbinder moved to the 48 px set (slagbinder48, below).
 function regent(P) {
   P.p([[26, 35], [18, 65], [13, 93], [50, 98], [87, 93], [82, 65], [74, 35]], '#8f1f2e');
   P.p([[56, 36], [74, 35], [82, 65], [87, 93], [63, 96]], '#5e1420');
@@ -245,7 +214,204 @@ function regent(P) {
   P.r(36, 14, 28, 4, '#c99a3e'); P.r(43, 15, 2, 2, '#ff3b6b'); P.r(49, 15, 2, 2, '#ff3b6b'); P.r(55, 15, 2, 2, '#ff3b6b');
 }
 
-export const HERO = { W: 50, H: 46, ox: 9, oy: 4, pad: 2 };
+/* ---------- 48 px heroes (HD-2D step 3, 30 Nov) ---------- */
+/**
+ * The hero sprite pass at 48 px (docs/art/hd2d-direction.md, step 3). Same size in the world as the 36 px heroes,
+ * on a finer grid (HERO48.px is 3/4 of HERO's), so each figure has a third more pixels a side for shading and
+ * detail. Drawn pixel by pixel: every part is a shaded volume (ball, upright or lying cylinder) whose pixels take
+ * one tone of a 4-6 step ramp from a light at the top left, so the bands read as hand-shaded pixel art, then the
+ * details (visor, seams, rivets, bands) go on by hand. No smoothing anywhere; finalize() adds the 1 px dark outline.
+ * The Slagbinder is first (Steve's class); the other four still use the 36 px set until they get theirs.
+ */
+export const HERO48 = { W: 67, H: 61, ox: 0, oy: 0, pad: 3, px: 0.024 };
+const LIGHT = (() => { const v = [-0.55, -0.7, 0.55], n = Math.hypot(...v); return v.map(c => c / n); })();
+const RAMP = {
+  iron: ['#14161a', '#1f2226', '#2c3036', '#3d434b', '#535a64', '#6f7782', '#959da7'],
+  olive: ['#26260f', '#36361d', '#4a4a28', '#5e5e33', '#6f6f3e', '#86864e'],
+  brass: ['#36290f', '#604a22', '#8a6c34', '#a8843f', '#d0ad66'],
+  leather: ['#171210', '#241c18', '#3d2f28', '#574539', '#6e5a4a'],
+  slag: ['#c2410c', '#f07a1f', '#ffa040', '#ffe2a0'],
+};
+/** One pixel. */
+const px1 = (P, x, y, c, g) => P.r(x, y, 1, 1, c, g);
+/** The tone of `ramp` for a surface normal, banded: ambient + the top-left light, `lift` steps brighter. */
+function tone(ramp, nx, ny, nz, lift = 0) {
+  const d = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+  const i = Math.round((0.18 + 0.82 * d) * (ramp.length - 1)) + lift;
+  return ramp[Math.max(0, Math.min(ramp.length - 1, i))];
+}
+/** A shaded ball (ellipsoid) centred on cx, cy. `clip(x, y)` may skip pixels. */
+function ball(P, cx, cy, rx, ry, ramp, lift = 0, clip) {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d2 = dx * dx + dy * dy;
+    if (d2 > 1 || (clip && clip(x, y))) continue;
+    px1(P, x, y, tone(ramp, dx, dy, Math.sqrt(1 - d2), lift));
+  }
+}
+/** A shaded upright cylinder (box, rounded across x): x0..x1, y0..y1 inclusive. */
+function post(P, x0, y0, x1, y1, ramp, lift = 0) {
+  const cx = (x0 + x1 + 1) / 2, hw = (x1 - x0 + 1) / 2;
+  for (let x = x0; x <= x1; x++) {
+    const nx = Math.max(-0.95, Math.min(0.95, (x + 0.5 - cx) / hw));
+    const c = tone(ramp, nx, -0.15, Math.sqrt(1 - nx * nx), lift);
+    P.r(x, y0, 1, y1 - y0 + 1, c);
+  }
+}
+/** A shaded lying cylinder (rounded across y), from x0 to x1 with radius r about the axis at y = cy. */
+function pipe(P, x0, x1, cy, r, ramp, lift = 0) {
+  for (let y = Math.floor(cy - r); y < Math.ceil(cy + r); y++) {
+    const ny = Math.max(-0.95, Math.min(0.95, (y + 0.5 - cy) / r));
+    P.r(x0, y, x1 - x0 + 1, 1, tone(ramp, -0.12, ny, Math.sqrt(1 - ny * ny), lift));
+  }
+}
+/**
+ * Slagbinder poses. `o` holds: body bob (by, pixels down), legs [lx, ly, rx, ry] (feet forward/up), gun shift
+ * (gx, gy), glow level (heat 0-3: the breech window and the tank's slag), and fx: 'flash' | 'smoke' | 'puff'.
+ */
+function slag48(P, o = {}) {
+  const by = o.by ?? 0, [lx, ly, rx, ry] = o.legs ?? [0, 0, 0, 0], gx = o.gx ?? 0, gy = (o.gy ?? 0) + by, heat = o.heat ?? 1;
+  const I = RAMP.iron, OL = RAMP.olive, BR = RAMP.brass, LE = RAMP.leather, SL = RAMP.slag;
+  // Slag hopper on the back: an iron tank with two brass bands and a window onto the molten slag inside.
+  post(P, 11, 22 + by, 19, 38 + by, I, -1);
+  ball(P, 15, 22 + by, 4.5, 2.2, I, 0); ball(P, 15, 38.5 + by, 4.5, 1.6, I, -2);
+  pipe(P, 11, 19, 25 + by, 1, BR); pipe(P, 11, 19, 35 + by, 1, BR, -1);
+  for (let y = 27; y <= 32; y++) for (let x = 13; x <= 17; x++) {
+    const edge = x === 13 || x === 17 || y === 27 || y === 32;
+    px1(P, x, y + by, edge ? I[0] : SL[Math.min(3, (y > 29 ? 1 : 0) + (heat > 1 ? 1 : 0) + ((x + y) % 3 === 0 ? 1 : 0))], !edge);
+  }
+  px1(P, 14, 21 + by, BR[3]); px1(P, 15, 20 + by, BR[2]); px1(P, 16, 20 + by, BR[2]); // the filler cap
+  // Legs: olive breeches over heavy iron boots. The far leg (left) is a step darker. A lifted foot shortens the shin.
+  const leg = (x, fx, fy, lift) => {
+    post(P, x + Math.round(fx * 0.4), 42, x + 4 + Math.round(fx * 0.4), 47 - Math.round(fy * 0.5), OL, lift);
+    post(P, x + fx, 47 - fy, x + 5 + fx, 54 - fy, I, lift);
+    P.r(x + fx - 1, 54 - fy, 8, 2, I[2 + lift]); P.r(x + fx - 1, 56 - fy, 8, 1, LE[0]);
+    px1(P, x + fx + 4, 49 - fy, BR[2 + lift]); // a brass buckle on the boot
+  };
+  leg(19, lx, ly, -1); leg(27, rx, ry, 0);
+  // The coat: olive, longer at the back, split skirt over the legs.
+  post(P, 18, 26 + by, 35, 41 + by, OL);
+  for (let x = 18; x <= 35; x++) { const sk = x < 26 ? 44 : x === 26 || x === 27 ? 41 : 43; P.r(x, 41 + by, 1, sk - 41, tone(OL, (x - 26.5) / 9, 0.2, 0.9, -1)); }
+  P.r(26, 38 + by, 1, 6, OL[0]);
+  // Far pauldron, then a small breastplate over the olive coat, a leather bandolier across it.
+  ball(P, 20, 26 + by, 5, 4, I, -1);
+  ball(P, 29, 29 + by, 6, 5, I, 0, (x, y) => y < 25 + by);
+  for (let x = 23; x <= 35; x++) px1(P, x, 33 + by, BR[x < 27 ? 3 : x < 31 ? 2 : 1]);
+  for (let i = 0; i < 12; i++) { const x = 21 + i, y = 27 + Math.round(i * 0.85) + by; P.r(x, y, 1, 2, LE[i < 5 ? 3 : 2]); if (i % 4 === 1) px1(P, x, y, BR[3]); }
+  // Belt and buckle.
+  P.r(18, 37 + by, 18, 2, LE[2]); P.r(18, 37 + by, 18, 1, LE[3]); P.r(26, 37 + by, 3, 2, BR[3]); px1(P, 27, 38 + by, BR[1]);
+  // Slag seams: the plate is cooled slag, still glowing in its cracks.
+  [[25, 28], [26, 29], [26, 30], [32, 27], [31, 28]].forEach(([x, y]) => px1(P, x, y + by, heat > 2 ? SL[2] : SL[1], 1));
+  // Helm: a round pot helm, brass crest, a brow plate over a visor slit facing forward, a slatted jaw guard.
+  const hy = by + (o.hy ?? 0);
+  ball(P, 27.5, 18 + hy, 7.5, 7.5, I, 0, (x, y) => y > 23 + hy);
+  ball(P, 27.5, 23 + hy, 7, 1.8, I, -1);
+  for (let y = 10; y <= 16; y++) { px1(P, 26, y + hy, BR[y < 13 ? 4 : 3]); px1(P, 27, y + hy, BR[y < 13 ? 3 : 2]); }
+  px1(P, 25, 11 + hy, BR[2]); px1(P, 28, 11 + hy, BR[1]);
+  P.r(27, 16 + hy, 10, 1, I[5]); P.r(28, 15 + hy, 7, 1, I[6]); P.r(36, 16 + hy, 1, 1, I[3]);
+  P.r(28, 17 + hy, 8, 3, I[0]);
+  for (let x = 29; x <= 35; x++) px1(P, x, 18 + hy, x > 32 ? SL[3] : SL[2], 1);
+  for (let x = 28; x <= 34; x += 2) P.r(x, 21 + hy, 1, 3, I[1]);
+  [[22, 19], [22, 22], [33, 22]].forEach(([x, y]) => px1(P, x, y + hy, I[6])); // rivets
+  // Hose from the tank's foot to the cannon's breech.
+  for (let i = 0; i <= 6; i++) { const x = 18 + i, y = Math.round(39 + Math.sin(i / 6 * Math.PI) * 2) + gy; P.r(x, y, 1, 2, LE[i % 3 === 0 ? 3 : 2]); }
+  // Near arm: olive sleeve down from the pauldron to the elbow, the forearm forward to the grip, an iron cuff.
+  post(P, 31, 28 + by, 35, 35 + gy, OL, 1);
+  pipe(P, 32 + gx, 37 + gx, 37 + gy, 2.2, OL, 1);
+  // The slag cannon, at the hip: breech chamber with a window on the slag, iron barrel, brass bands, a bell muzzle.
+  const cy = 38 + gy, X = gx;
+  ball(P, 25 + X, cy, 4, 4, I, 0);
+  pipe(P, 25 + X, 31 + X, cy, 4, I, 0);
+  pipe(P, 31 + X, 49 + X, cy, 2.6, I, 1);
+  pipe(P, 32 + X, 33 + X, cy, 3.2, BR); pipe(P, 43 + X, 44 + X, cy, 3.2, BR, -1);
+  pipe(P, 49 + X, 53 + X, cy, 3.8, I, 0);
+  P.r(53 + X, cy - 3, 1, 6, I[0]); P.r(54 + X, cy - 2, 1, 4, I[0]);
+  P.r(53 + X, cy - 1, 2, 2, heat > 2 ? SL[3] : SL[1], 1);
+  for (let x = 35; x <= 47; x++) if ((x * 7) % 5 < 3) px1(P, x + X, cy - 2, SL[x % 4 === 0 ? 2 : 1], 1);
+  for (let y = -2; y <= 1; y++) for (let x = 23; x <= 27; x++) {
+    const edge = x === 23 || x === 27 || y === -2 || y === 1;
+    px1(P, x + X, cy + y, edge ? I[0] : SL[Math.min(3, heat + (y > -1 ? 0 : 1) - ((x + y) & 1))], !edge);
+  }
+  // Hands: the near glove on the grip under the barrel (iron cuff), the far glove over the barrel.
+  P.r(36 + gx, 35 + gy, 1, 4, I[4]);
+  P.r(37 + gx, 38 + gy, 3, 3, LE[3]); P.r(37 + gx, 40 + gy, 3, 1, LE[1]); px1(P, 37 + gx, 38 + gy, LE[4]);
+  P.r(40 + gx, cy - 4, 3, 2, LE[3]); P.r(40 + gx, cy - 2, 3, 1, LE[1]); px1(P, 40 + gx, cy - 4, LE[4]);
+  // Near pauldron, over the arm.
+  ball(P, 33, 26 + by, 5.5, 4.2, I, 1);
+  for (let x = 28; x <= 38; x++) px1(P, x, 29 + by, BR[x < 32 ? 3 : 2]);
+  px1(P, 31, 24 + by, I[6]); px1(P, 35, 25 + by, I[6]);
+  // Shot effects.
+  const mx = 55 + X;
+  if (o.fx === 'flash') {
+    P.p([[mx, cy - 4], [mx + 5, cy - 6], [mx + 4, cy - 2], [mx + 9, cy], [mx + 4, cy + 2], [mx + 5, cy + 6], [mx, cy + 4]], SL[1], 1);
+    P.p([[mx, cy - 2], [mx + 5, cy], [mx, cy + 2]], SL[3], 1); P.r(mx - 1, cy - 2, 2, 4, SL[3], 1);
+  } else if (o.fx === 'smoke') {
+    ball(P, mx + 2, cy, 2.5, 3, ['#4b525b', '#646c76', '#8a929c'], 0); P.r(mx, cy - 1, 2, 2, SL[2], 1);
+    ball(P, 22 + X, cy - 6, 1.6, 1.4, ['#4b525b', '#8a929c'], 0);
+  } else if (o.fx === 'puff') {
+    ball(P, mx + 3, cy - 3, 2, 1.8, ['#4b525b', '#646c76', '#8a929c'], 0); ball(P, mx + 6, cy - 6, 1.3, 1.2, ['#4b525b', '#646c76'], 0);
+  }
+}
+/** The Slagbinder tucked into a dodge roll: hopper, helm and cannon in one ball (rotated a quarter turn a frame). */
+function slagTuck(P) {
+  const I = RAMP.iron, OL = RAMP.olive, BR = RAMP.brass, SL = RAMP.slag;
+  ball(P, 33.5, 44.5, 10, 10, OL);
+  ball(P, 28, 41, 6, 6, I, -1); ball(P, 39, 40, 5.5, 5.5, I, 0);
+  P.r(36, 39, 6, 2, I[0]); P.r(37, 39, 4, 1, SL[2], 1);
+  pipe(P, 27, 44, 49, 2.5, I, 0); P.r(44, 47, 2, 4, I[0]); px1(P, 44, 48, SL[2], 1);
+  P.r(30, 42, 1, 6, BR[2]);
+}
+/**
+ * The 3D view hangs a point lamp 2.4 units over the hero (renderer.ts `lamp`), so a sprite's head gets about three
+ * times the light its feet do and the top of a figure blew out to white in the Kiln. The 48 px art is authored for
+ * even light, so its unlit pixels are scaled from LAMP_TOP at the top of the figure to 1 at the feet.
+ */
+const LAMP_TOP = 0.55;
+function underLamp(f, top = 10, foot = 57) {
+  const k = f.m.getContext('2d'), d = k.getImageData(0, 0, f.w, f.h), E = f.e.getContext('2d').getImageData(0, 0, f.w, f.h).data, D = d.data;
+  for (let y = 0; y < f.h; y++) {
+    const m = LAMP_TOP + (1 - LAMP_TOP) * Math.max(0, Math.min(1, (y - top) / (foot - top)));
+    for (let x = 0; x < f.w; x++) { const i = (y * f.w + x) * 4; if (E[i] + E[i + 1] + E[i + 2] > 0) continue; D[i] *= m; D[i + 1] *= m; D[i + 2] *= m; }
+  }
+  k.putImageData(d, 0, 0);
+  return f;
+}
+/** A pixel-exact quarter-turn copy of a finished frame, about (cx, cy). */
+function quarter(f, turns, cx, cy) {
+  const out = { ...f, m: mk(f.w, f.h), e: mk(f.w, f.h) };
+  [[f.m, out.m], [f.e, out.e]].forEach(([src, dst]) => {
+    const k = dst.getContext('2d'); k.imageSmoothingEnabled = false;
+    k.translate(cx, cy); k.rotate(turns * Math.PI / 2); k.translate(-cx, -cy); k.drawImage(src, 0, 0);
+  });
+  return out;
+}
+/** Walk in six (contact, push, pass, other contact, push, pass): [lx, ly, rx, ry] in 48 px pixels, body bob. */
+export const STRIDE48 = [[4, 0, -4, 0], [2, 0, -2, 2], [0, 0, 1, 3], [-4, 0, 4, 0], [-2, 2, 2, 0], [1, 3, 0, 0]];
+const BOB48 = [1, 0, 0, 1, 0, 0];
+function slagbinder48() {
+  const S = HERO48, f = {};
+  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); slag48(P, o); return underLamp(finalize(P, false)); };
+  // Idle: four beats of breath (the helm and gun settle a pixel) while the slag in the window and hopper flickers.
+  [[0, 0, 1], [0, 0, 2], [1, 0, 1], [1, 1, 0]].forEach(([by, hy, h], n) => { f['idle' + n] = draw({ by, hy: hy - by, heat: h }); });
+  f.idle = f.idle0;
+  STRIDE48.forEach((legs, n) => { f['walk' + n] = draw({ legs, by: BOB48[n], heat: 1 }); });
+  // The blow: wind (gun drawn in, slag glowing white), the shot (flash, kick back), smoke, then the settle (a puff).
+  f.wind = draw({ gx: -1, by: 1, heat: 3 });
+  f.atk0 = draw({ gx: -3, gy: -1, heat: 3, fx: 'flash' });
+  f.atk1 = draw({ gx: -2, heat: 2, fx: 'smoke' });
+  f.atk = f.atk0;
+  f.settle = draw({ gx: -1, heat: 1, fx: 'puff' });
+  f.hit = hitOf(f.idle0, 27, 57);
+  // Roll: the tuck, a quarter turn a frame, rolling forward (clockwise as drawn facing right).
+  const P = new Pix(S.W, S.H, S.ox, S.oy); slagTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
+  // Down: the idle frame laid on its back (pixel exact), for a fallen hero.
+  f.down = quarter(f.idle0, 1, 30, 45);
+  return f;
+}
+
+export const HERO = { W: 50, H: 46, ox: 9, oy: 4, pad: 2, px: 0.032 };
+/** Each hero art set's grid: the 48 px sets, the rest HERO. */
+export const HERO_SPEC = { sb: HERO48 };
 export const BOSS = { W: 130, H: 132, ox: 3, oy: 4, s: 1.25, pad: 8 };
 let _frames = null;
 let _framesV = null;
@@ -267,7 +433,7 @@ export function frames(v2 = true) {
     lu: hero(lumen, k => { k.strokeStyle = '#ffe7a8'; k.lineWidth = 1.2; [[25.5, 2, 25.5, -1], [31, 5, 33, 3], [20, 5, 18, 3], [31, 10, 34, 10]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); }); }),
     ew: hero(emberwright),
     db: hero(duskblade, arc(26, 23, 11, -1.3, 1.1, '#ff9fc8', 1.4)),
-    sb: hero(slagbinder),
+    sb: slagbinder48(),
   };
   const P = new Pix(BOSS.W, BOSS.H, BOSS.ox, BOSS.oy, BOSS.s); regent(P);
   _frames.boss = { idle: finalize(P) };
