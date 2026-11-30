@@ -28,7 +28,7 @@ Every job here is answered with the rafts and the Ebb, the Wrackline's own verb:
 
 **The new kinds share code, not names.** The Bilge Pot moves and lobs as the Spout does (it joins FOE_AI_OWN_MOVE and the new SPITTERS set, which also covers the Spitter situations of site cards and Reaching Light); the Bollard slams as the Urn Warden does ("Bollard Slam"). Same stats as the foes they replace, so the fights measure the same. Neither is in KILNTRASH_ONE (they double in a trash pack, as the Spout and Warden did). Both drift with the Ebb like every foe but the Lurker and the Conchblower. NEW_FOES (the Seen bits) is unchanged. REINFORCE_KINDS keeps the Lurker.
 
-**Art:** until visuals re-glazes them, the Bilge Pot wears the Spout's body and the Bollard the Urn Warden's, both re-glazed sea teal (#3f8fa3, near the Wrackline's slate in [proposal-art.md](vision/proposal-art.md)) by `wrackGlaze` in client/textures.ts: hue and saturation change, each pixel keeps its brightness and alpha, so the outline and contrast stay. Contact sheet (Spout, Bilge Pot, Urn Warden, Bollard) in /mnt/project-files/horders/design/wrackline-foes/new-foes-art.png. 3D stands the same sheets up. The Bollard's death is a big one, as the Warden's.
+**Art:** since 30 Nov the Bilge Pot and the Bollard have their own hand-drawn bodies (client/textures.ts `drawBilgePot`, `drawBollard`): Court clay half-dipped in sea-slate glaze, barnacles, barge rope and lantern-amber eyes. Before and after shots in [docs/art/wrackline-foes](../art/wrackline-foes/README.md). Until then they wore teal re-glazes of the Spout and Urn Warden. 3D stands the same sheets up. The Bollard's death is a big one, as the Warden's.
 
 ## The packs
 
@@ -62,5 +62,5 @@ Smallest grid that answers "did the Wrackline get harder or easier": average ski
 
 ## Open
 
-- Art: the Bilge Pot and the Bollard need their own bodies (visuals); today they are teal-glazed Spout and Urn Warden sheets. Their lob and slam sounds are the Spout's and Warden's.
+- Sound: the Bilge Pot's lob and the Bollard's slam are still the Spout's and Warden's sounds. (Art done 30 Nov, docs/art/wrackline-foes.)
 - Next place: the Hammerdeep (teams/design.md item 7c). After it, every place has its own trash list; the shared group and raid fights stay until their places come back (vision: raids are held for later seasons).

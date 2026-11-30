@@ -1,0 +1,13 @@
+# The Wrackline's own foe bodies (CP5, 30 Nov 2026)
+
+Pillar 5 (one world, one voice, honestly made). Since #947 the Wrackline's two new foes wore the Kiln bodies they fight as (the Spout and the Urn Warden), re-glazed sea teal. Each now has its own body, drawn by hand in client/textures.ts (no AI image tools), on world.md's line for them: "the quay's own clay: a bailing pot that lobs bilge, and a mooring post that walks".
+
+- **Bilge Pot** (spitter): a squat bailing pot scuttling on four stubby crab legs. The pot is its body and its face: a heavy clay brow over lantern eyes and a wide fanged mouth across its front, drooling bilge. The top half is dipped in sea-slate glaze that runs down in drips over the bare clay, barnacles crust its belly, and a rope is lashed round its neck. The open mouth on top is full of bilge, lit amber, with bubbles rising and a slop over the lip at the peak of its wind-up.
+- **Bollard** (brute): a squat clay mooring post that walks. Its broad, chipped cap overhangs like a brow and throws the face into shadow, so lantern eyes glare out of the dark; weed hangs off the rim and a fanged maw splits the post. The barge rope is still coiled round its waist, the frayed end trailing; barnacles crust the foot. Short thick arms, the front fist rope-wrapped and swinging for the slam.
+
+The other three Wrackline foes (Shoal Lurker, Barge Hauler, Conchblower) already had their own sheets. Both keep the sheet size of the foe they fight as (50 and 56) and face right, so hit sizes, bars and the death size don't change. The Bilge Pot is now drawn at its sheet size, not a 1.25x-scaled Spout. Colours: style.ts MASTER clay and hearth bone/brass, the Wrackline's accents (sea slate #2f4a55, lantern amber #d99a3e) and the old re-glaze teal for the glaze highlight. The warm clay reads against the teal water floor, which the all-teal re-glazes sank into. The contrast rule (red edge, red feet ring) is drawn by the renderer and is unchanged. `wrackGlaze` and `glaze` had no callers left and are deleted.
+
+Draw cost: only canvas textures changed, no meshes. The solo Wrackline fight at 320x568 with all five foe kinds spawned counts **78 draw calls before and after** (bar 96).
+
+- `sheet-before-after.jpg`: before (teal re-glazes) on top, after below, at 2x. Re-make one half with `ZOOM=2 KEYS=bilgePot,bollard node tools/artsheet.cjs <out.png>` after `npm run build`.
+- `fight-before-after.jpg`: Bilge Pots, Bollards, a Shoal Lurker, the Barge Hauler and the Conchblower spawned round the hero in a Wrackline room in 3D at 320x568, before left, after right. Re-make with `node docs/art/wrackline-foes/shots.cjs dist <outDir> wrackline <tag>` after `npm run build`; it prints the draw calls. `KINDS=a,b,c` changes the foes.
