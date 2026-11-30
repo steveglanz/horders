@@ -143,6 +143,18 @@ export const CAPSTONE_RANKS = 3;
  * has one play style ("this run I'm an exploding-orb Emberwright"). The other TALENTS cards stay in code, unoffered:
  * they are the pool that Blueprints (Checkpoint 4) add back.
  */
+/**
+ * Maxed Sparks (design ruling 30 Nov, playtest cp4-cp6 "late drafts are rank-up filler"): a plain Spark that reaches
+ * its last rank (maxRank 2-98, not a capstone) is Maxed: its card says so and it adds +5% damage on top of its own
+ * effect, for the rest of the delve. Play-changers stay one per delve.
+ */
+export const MAXED_SPARK = { dmg: 0.05 };
+
+/** Whether this card counts toward MAXED_SPARK when held at its last rank. */
+export function canMax(def: TalentDef): boolean {
+  return def.maxRank > 1 && def.maxRank < 99 && !def.capstone;
+}
+
 export const SPARKS: Record<ClassId, { plain: TalentId[]; change: TalentId[] }> = {
   emberwright: { plain: ['searingBurn', 'kindledGround', 'extraOrb', 'quickcast', 'mend'], change: ['conflagration', 'phoenixLance', 'ringOfAsh'] },
   duskblade: { plain: ['serratedEdge', 'thirst', 'quickBlades', 'longReach', 'thickHide'], change: ['crimsonTide', 'bladeStorm', 'killingRhythm'] },
