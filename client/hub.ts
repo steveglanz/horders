@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
-  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, type CacheReward,
+  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, type CacheReward,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -27,6 +27,7 @@ import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
+import { clock } from '../sim/mastery';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
@@ -495,7 +496,9 @@ export class Hub {
     const h = this.hero();
     root.querySelectorAll<HTMLButtonElement>('[data-cache]').forEach((b) =>
       b.addEventListener('click', () => {
-        if (!pickCache(h, b.dataset.cache as CacheRewardKind)) return;
+        const got = pickCache(h, b.dataset.cache as CacheRewardKind);
+        if (!got) return;
+        this.cacheTaken = this.cacheTakenLine(got);
         this.save();
         this.render();
         if (!$('sheet').hidden && $('sheet').dataset.prep === 'board') this.openPrep('board', []);
@@ -559,6 +562,7 @@ export class Hub {
       : kind === 'omens'
       ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
       : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : this.keyLine();
+    if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
       const fresh = !readFlag(BOARD_READ_KEY);
@@ -833,10 +837,29 @@ export class Hub {
     const marks = CACHE.opens.map((w) => `<span class="cache-mark${st.wins >= w ? ' on' : ''}">${st.wins >= w ? '✓' : '◆'} ${w} ${w === 1 ? 'win' : 'wins'}</span>`).join('');
     const next = cacheNextAt(st.wins);
     const first = sheet && !readFlag(CACHE_READ_KEY) ? `<div class="hint keeper">${CACHE_FIRST_LINE}</div>` : '';
+    // Playtest fix (29 Nov panel): taking a pick says what you got and where it went, until the board is next opened.
+    const taken = this.cacheTaken ? `<div class="cache-done" role="status"><span aria-hidden="true">✓</span> ${this.cacheTaken}</div>` : '';
     const pick = st.pending ? `<div class="lbl">Pick one${st.pending > 1 ? ` (${st.pending} waiting)` : ''}</div><div class="cache-picks">${cacheChoices(h).map((c) => this.cacheChoice(c)).join('')}</div>` : '';
     return `<div class="box weekly cache">${first}<div class="lbl">Weekly Cache <span class="wq-count">${st.wins}/${CACHE.opens[CACHE.opens.length - 1]} wins</span></div>`
-      + `<div class="cache-marks">${marks}</div>${pick}`
+      + `<div class="cache-marks">${marks}</div>${taken}${pick}`
       + `<div class="hint">Every win fills it, any place, any class. ${next ? `The next pick opens at ${next} wins.` : 'All three picks are open this week.'} It empties each week; a pick you haven't taken waits.</div></div>`;
+  }
+
+  /** The Cache pick just taken, said once on the board (cacheLine); cleared when the board next opens. */
+  private cacheTaken = '';
+
+  /** "Taken: +56 embers, in your purse" and the like, for the pick just taken. */
+  private cacheTakenLine(c: CacheReward): string {
+    if (c.kind === 'embers') return `Taken: <b>+${c.embers} embers</b>, in your purse`;
+    if (c.kind === 'blueprint') {
+      const relic = isRelicBlueprint(c.id);
+      const name = relic ? RELICS[c.id as RelicId].name : TALENTS[c.id as keyof typeof TALENTS].name;
+      return `Taken: <b>${name}</b>, a new ${relic ? 'Relic' : 'Spark'} for your pool`;
+    }
+    // A Treasure you already hold ranks up instead (treasures.md rule 3): say that, as the end screen does.
+    if (c.treasure) return `Taken: ${treasureLine(c.treasure)}`;
+    const worn = Object.values(this.hero().equipped).includes(c.item.id);
+    return `Taken: <b style="color:${RARITY[c.item.rarity].color}">${c.item.name}</b>, ${worn ? 'equipped' : 'in your bags'}`;
   }
 
   /** One reward button in the Cache. */
@@ -870,11 +893,12 @@ export class Hub {
     const day = dayOf(Date.now());
     const b = bountyFor(day, h.maxTier);
     const paid = h.bountyDay === day;
+    const best = h.bountyBest?.day === day ? h.bountyBest.seconds : undefined;
     const twist = OMENS[b.twist];
     return `<div class="box bounty quick"><div class="lbl">Quick Delve</div>`
       + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 2 fights and the boss</div>`
       + `<div class="tw" title="${twist.tip}">${omenTile(b.twist, 30)}<div>Twist: <b>${twist.name}</b>. ${twist.text}</div></div>`
-      + `<div class="row2">${paid ? '<span class="muted">Paid today. Run it again to beat your time.</span>' : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
+      + `<div class="row2">${paid ? `<span class="muted">Paid today.${best !== undefined ? ` Your best <b>${clock(best)}</b>.` : ''} Run it again to beat ${best !== undefined ? 'it' : 'your time'}.</span>` : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
       + `<button class="sbtn gold" data-bounty>${paid ? 'Run again' : 'Quick Delve'}</button></div>`
       + `<div class="hint">Same map and seed for everyone today. A win posts your time.</div>${this.bountyBoardHtml(day, b.tier)}</div>`;
   }
@@ -1287,8 +1311,11 @@ export class Hub {
   private bagTile(it: Item, isWorn: boolean, tap = true): string {
     const r = RARITY[it.rarity];
     const tag = tap ? 'button' : 'span';
-    return `<${tag} class="itile${isWorn ? ' worn' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${isWorn ? ', equipped' : ''}">`
-      + `<span class="ig">${glyph(SLOT_ICON[it.slot], 26)}</span><span class="il">${it.ilvl}</span>`
+    // Playtest fix (29 Nov panel): a Treasure says so on its tile (rank pips), not only once opened.
+    const rank = it.treasure ? Math.min(TREASURE_MAX_RANK, it.rank ?? 1) : 0;
+    const pips = rank ? `<span class="itr" aria-hidden="true">${Array.from({ length: TREASURE_MAX_RANK }, (_, k) => `<i${k < rank ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+    return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${isWorn ? ', equipped' : ''}">`
+      + `<span class="ig">${glyph(SLOT_ICON[it.slot], 26)}</span><span class="il">${it.ilvl}</span>${pips}`
       + (it.set ? `<span class="is" style="color:${SET_COLOR}">${glyph(SET_ICON[it.set], 11)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
   }

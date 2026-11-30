@@ -94,6 +94,27 @@ describe('the Weekly Cache (CP6, weekly-cache.md)', () => {
     expect(h.inventory.some((i) => i.id === got.item.id)).toBe(true);
   });
 
+  it('an item that is a Treasure you hold ranks it up, and the pick says so (playtest fix, 29 Nov panel)', () => {
+    const h = lit();
+    h.maxTier = 12;
+    applyRun(h, 1, run(true), false);
+    h.cache = { ...h.cache!, taken: 1 };
+    const offer = cacheChoices(h).find((c) => c.kind === 'item');
+    if (offer?.kind !== 'item') throw new Error('no item offered');
+    expect(offer.item.treasure).toBeTruthy();
+    h.inventory.push({ ...offer.item, id: 'held', rank: 1 });
+    const got = pickCache(h, 'item');
+    expect(got?.kind === 'item' && got.treasure).toEqual({ treasure: offer.item.treasure, rank: 2 });
+    expect(h.inventory.find((i) => i.id === 'held')?.rank).toBe(2);
+    // A first copy carries no note.
+    const h2 = lit();
+    h2.maxTier = 12;
+    applyRun(h2, 1, run(true), false);
+    h2.cache = { ...h2.cache!, taken: 1 };
+    const first = pickCache(h2, 'item');
+    expect(first?.kind === 'item' && first.treasure).toBeUndefined();
+  });
+
   it('leaves out the Blueprint once none is left', () => {
     const h = lit();
     applyRun(h, 1, run(true), false);

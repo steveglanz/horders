@@ -73,6 +73,8 @@ export interface HeroProfile {
   grit?: { key: string; stacks: number };
   /** Day of the last daily bounty that paid out. */
   bountyDay?: number;
+  /** Playtest fix (29 Nov panel): your fastest Quick Delve win today, in whole seconds, for the end screen and the board. */
+  bountyBest?: { day: number; seconds: number };
   /**
    * The classes not being played right now, each with its own progress. The
    * top-level fields are always the selected class's character. Saves from
@@ -349,6 +351,9 @@ export interface RunRewards {
   carriedEmbers?: number;
   /** Embers paid by the daily bounty (0 if not a bounty, a loss, or already paid today). */
   bountyEmbers?: number;
+  /** A won Quick Delve's time in whole seconds, and your best earlier today (none before the first win of the day). */
+  bountyTime?: number;
+  bountyBestBefore?: number;
   /** 1.0 CP6: Weekly Cache picks this run opened, and the week's wins after it (weekly-cache.md). */
   cacheOpened?: number;
   cacheWins?: number;
@@ -633,6 +638,7 @@ export function applyRun(
   const carried = runEmbers(s);
   hero.embers += carried;
   let bountyEmbersPaid = 0;
+  let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
   let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
@@ -647,6 +653,11 @@ export function applyRun(
         bountyEmbersPaid = bountyEmbers(s.tier ?? 1);
         hero.embers += bountyEmbersPaid;
       }
+      // Whole seconds, cut down like the end screen's Time tile, and the same number cloud.submitBounty posts.
+      const t = Math.floor(s.time);
+      const before = hero.bountyBest?.day === s.bounty ? hero.bountyBest.seconds : undefined;
+      bounty = { bountyTime: t, ...(before !== undefined ? { bountyBestBefore: before } : {}) };
+      if (before === undefined || t < before) hero.bountyBest = { day: s.bounty, seconds: t };
     }
   } else {
     const key = gritKey(s.dungeon ?? 'kiln', s.tier ?? 1);
@@ -694,7 +705,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...season, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...season, ...achievements };
 }
 
 /**
@@ -839,7 +850,8 @@ function applyCache(hero: HeroProfile, s: RunSummary, runsBefore: number): Pick<
 }
 
 /** One reward a Cache pick offers. */
-export type CacheReward = { kind: 'embers'; embers: number } | { kind: 'blueprint'; id: BlueprintId } | { kind: 'item'; item: Item };
+/** `treasure` (on a taken item only): the copy raised a held Treasure's rank, or broke down at rank 3 (rankUpTreasures). */
+export type CacheReward = { kind: 'embers'; embers: number } | { kind: 'blueprint'; id: BlueprintId } | { kind: 'item'; item: Item; treasure?: TreasureNote };
 
 /**
  * The rewards the next Cache pick offers this hero (the class being played): embers, the next Blueprint (left out
@@ -872,8 +884,10 @@ export function pickCache(hero: HeroProfile, kind: CacheRewardKind): CacheReward
     hero.nextItemId++;
     hero.inventory.push(r.item);
     if (!hero.equipped[r.item.slot]) hero.equipped[r.item.slot] = r.item.id;
-    rankUpTreasures(hero, [r.item]);
+    const [note] = rankUpTreasures(hero, [r.item]);
     convertBag(hero);
+    hero.cache = { ...st, pending: st.pending - 1, taken: st.taken + 1 };
+    return note ? { ...r, treasure: note } : r;
   }
   hero.cache = { ...st, pending: st.pending - 1, taken: st.taken + 1 };
   return r;
@@ -1003,6 +1017,8 @@ export function toTree(h: HeroProfile): HeroProfile {
 export const TITLE_RENAMES: Record<string, string> = {
   // CP6 (docs/design/quick-delve.md): "-sworn" is banned (world.md), and the bounty is now Quick Delve on the Notice Board.
   Bountysworn: 'Board Regular',
+  // Playtest follow-up (29 Nov panel): the Every weapon effect title, same "-sworn" ban. Searched clean 30 Nov.
+  Weaponsworn: 'the Edgekeeper',
 };
 
 /** Renames old titles in the earned list and the worn one. Safe to run on every load. */

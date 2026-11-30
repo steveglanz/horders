@@ -20,10 +20,10 @@ The book has 44 entries in all. It is **shared by every class**, like titles: a 
 | Each set | All 3 pieces of it | 80 | the Kilnbreaker, the Tidewalker, the Glarewarden, the Hearthkeeper, the Wrackrider, the Deepguard, the Ventwalker, the Kinbound, the Relayer |
 | Half the Mythics | 6 of 12 | 80 | |
 | Every Mythic | 12 of 12 | 200 | the Mythbound |
-| Every weapon effect | 8 of 8 | 120 | Weaponsworn |
+| Every weapon effect | 8 of 8 | 120 | the Edgekeeper |
 
 - **Total:** 1,120 embers over the whole book (1,040 before the Relayer set, 720 before the Wrackrider, Deepguard, Ventwalker and Kinbound sets). At about 85 to 90 embers a delve (economy.md), that is about 12 delves of income (8 before the new sets) spread over weeks of play. Three of the new sets need group or raid runs, so few players fill them fast. The Forge targets in economy.md were checked with the 720 total, not re-run with this one.
-- **Names:** the set titles reuse our own set names. Web searches for "Mythbound" and "Weaponsworn" (21 Nov 2026) found no game, title or achievement with those names.
+- **Names:** the set titles reuse our own set names. Web searches for "Mythbound" and "Weaponsworn" (21 Nov 2026) found no game, title or achievement with those names. Weaponsworn was renamed the Edgekeeper on 30 Nov 2026 ("-sworn" is banned in world.md); "Edgekeeper" had no hit on warcraft.wiki.gg, wowpedia, wowsurvivors.com or a web search for it as a game title, and old saves are renamed on load (TITLE_RENAMES).
 - **No power:** the rewards are embers and titles, so the book doesn't change win rates or the hashcheck.
 
 ## UI

@@ -991,7 +991,8 @@
   .sheet[hidden] { display: none; }
   .sheet-panel { width: min(100%, 560px); max-height: 82vh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 8px max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); border-radius: 20px 20px 0 0; background: #1a100e; border: 1px solid var(--card-line); border-bottom: 0; box-shadow: 0 -12px 40px rgba(0,0,0,0.6); animation: sheetUp 0.2s ease-out; text-align: left; }
   .sheet-panel::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 8px; border-radius: 2px; background: rgba(255,240,225,0.2); }
-  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  /* Playtest fix (29 Nov panel): the head (title and close) stays put while a long sheet scrolls, like the Journal's Treasures. */
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: -8px; z-index: 3; margin: 0 -4px; padding: 4px; background: #1a100e; }
   .sheet-head b { font: 600 20px var(--serif); }
   .sheet-x { font-size: 24px; }
   .sheet .how { margin-top: 14px; }
@@ -1197,6 +1198,11 @@
   .cache-marks { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
   .cache-mark { font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
   .cache-mark.on { color: var(--ink); border-color: rgba(79,227,193,0.5); background: rgba(79,227,193,0.12); }
+  /* Playtest fix (29 Nov panel): a taken pick says so, green because it is good (colour rule). */
+  .cache-done { margin: 2px 0 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(111,227,154,0.45); background: rgba(111,227,154,0.1); color: var(--ink); font: 500 13px var(--sans); line-height: 1.35; animation: cacheDone 0.35s ease-out; }
+  .cache-done > span { color: #6fe39a; font-weight: 700; }
+  @keyframes cacheDone { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .cache-done { animation: none; } }
   .cache-picks { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 8px; }
   .sbtn.cache-pick { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-height: 52px; padding: 6px 14px; border-radius: 12px; text-align: left; border-color: var(--rc, rgba(79,227,193,0.4)); }
   .cache-pick b { font-size: 14px; }
@@ -1316,6 +1322,7 @@
   .tr-head b { color: var(--gold); font: 600 20px var(--serif); margin-right: 2px; }
   .box.book .tr-place .lbl { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
   .tr-place .hint { margin: 4px 0 0; }
+  .tr-place { scroll-margin-top: 56px; }
   .tr-row { display: block; margin-top: 6px; border-radius: 10px; background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.12); color: var(--muted); font-size: 13px; }
   div.tr-row, .tr-row > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; }
   .tr-row > summary { list-style: none; cursor: pointer; }
@@ -1424,6 +1431,11 @@
   .itile .il { position: absolute; right: 5px; bottom: 3px; font: 700 11px var(--sans); color: var(--ink); text-shadow: 0 1px 2px #000; }
   .itile .is { position: absolute; left: 5px; bottom: 2px; line-height: 0; }
   .itile .ie { position: absolute; left: 5px; top: 4px; font: 700 9px var(--sans); color: #6fe39a; letter-spacing: 0.04em; }
+  /* Playtest fix (29 Nov panel): a Treasure's tile shows its rank as gold pips, top centre (E is top left, new top right). */
+  .itile .itr { position: absolute; top: 4px; left: 50%; translate: -50% 0; display: flex; gap: 2px; line-height: 0; }
+  .itile .itr i { width: 5px; height: 5px; border-radius: 50%; border: 1px solid var(--gold); box-sizing: border-box; }
+  .itile .itr i.on { background: var(--gold); box-shadow: 0 0 4px var(--gold); }
+  .itile.tr { box-shadow: inset 0 0 0 1px rgba(255,200,97,0.35); }
   .itile .inew { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
   body.tabs .bag-help { display: none; }
   .sheet-item { margin-top: 10px; }
