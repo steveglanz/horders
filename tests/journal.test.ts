@@ -20,6 +20,13 @@ describe('journal', () => {
     expect(journalPlaces({})).toEqual([]);
     expect(journalPlaces({ seen: ['foundry:wave:ring', 'kiln:boss:draw', 'kiln:mark:Swift'] })).toEqual(['kiln', 'foundry']);
   });
+  it('lists a place whose boss fell even with nothing in the Seen log (backfilled old saves)', () => {
+    const old = { seen: ['foundry:wave:ring'], deeds: { bosses: { kiln: 1 } } };
+    expect(journalOpen({ ...old, deeds: { bosses: { kiln: 1, foundry: 1 } } })).toBe(true);
+    expect(journalPlaces(old)).toEqual(['kiln', 'foundry']);
+    expect(journalPlaces({ bpBosses: ['glarewell', 'kiln'] })).toEqual(['kiln', 'glarewell']);
+    expect(journalPlaces({ deeds: { bosses: { kiln: 0 } } })).toEqual([]);
+  });
   it('has three named pages and a short Hearthkeeper line', () => {
     expect(JOURNAL_PAGES.map((p) => JOURNAL_PAGE_NAME[p])).toEqual(['Places', 'Treasures', 'Deeds']);
     expect(JOURNAL_FIRST_LINE.split(/\s+/).length).toBeLessThanOrEqual(15);

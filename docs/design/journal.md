@@ -22,7 +22,7 @@ It opens the shared bottom sheet with three page tabs (44 px taps, full width at
 
 | Page | Holds | From |
 |---|---|---|
-| **Places** | What you have met in each place: boss versions, Old Tricks, new foes, wave shapes, named-foe traits, events, the Court's Moods. A row of place buttons picks the place; only places where you have met something are listed. It opens on the place picked for the next delve. | The Seen log |
+| **Places** | What you have met in each place: boss versions, Old Tricks, new foes, wave shapes, named-foe traits, events, the Court's Moods. A row of place buttons picks the place; only places where you have met something or beaten the boss are listed (the boss half keeps an old save's backfilled kill, which lights the Journal, on the page; 30 Nov). It opens on the place picked for the next delve. | The Seen log |
 | **Treasures** | Each Treasure by place: where it drops, who can find it, its rank; then the Collection rewards. | The Collection (called Finds until 29 Nov) |
 | **Deeds** | Each deed with its progress, title and embers. | The Achievements |
 
