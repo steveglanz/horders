@@ -34,6 +34,7 @@ import { glutSets } from './glut48';
 import { hammerSets } from './foeshammer48';
 import { queenSets } from './bankedqueen48';
 import { slagSets } from './slag48';
+import { colossusSets } from './colossus48';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -1697,8 +1698,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const regentMat = spriteMat(F.boss.idle, 0.85);
   // HD-2D step 4 (foes48.ts): foes with a pixel set draw it instead of their 2D sheet, nearest-filtered on the heroes'
   // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
-  // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) Dowager Bellows (maelra48.ts) and Aunt Ebb (ebb48.ts) the Banked Queen (bankedqueen48.ts) the Iron Uncle (uncle48.ts) and Uncle Glut + his Craw (glut48.ts) and Grandmother Slag (slag48.ts) have their own files.
-  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) Dowager Bellows (maelra48.ts) and Aunt Ebb (ebb48.ts) the Banked Queen (bankedqueen48.ts) the Iron Uncle (uncle48.ts) and Uncle Glut + his Craw (glut48.ts) and Grandmother Slag (slag48.ts) and the Colossus (colossus48.ts) have their own files.
+  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
@@ -2523,7 +2524,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         m.emissiveIntensity = e.flash > 0 ? Math.max(0.7, FOE_GLOW[e.kind] ?? 0) : FOE_GLOW[e.kind] ?? foeGlow; // 0.22 hid foes on the dark floor (Steve, 23 Nov)
         if (hfx && hfx.flash > 0) { const fm = foeFlashMat(key, fr, hfx.flash); if (fm) f.mesh.material = fm; }
       }
-      const flip = !e.def.stationary && x > cx ? -1 : 1;
+      // The Colossus faces where the sim turns him (colFacing), as the 2D view does: his plate is his front, his hatch his back.
+      const flip = e.kind === 'colossus' ? (Math.cos(w.colFacing) < 0 ? -1 : 1) : !e.def.stationary && x > cx ? -1 : 1;
       // Walking foes waddle (30 Nov): a small hop on each step and a rock side to side, so a pack coming in reads alive.
       const walking = !e.def.stationary && e.def.rank !== 'boss' && (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01 && ak === 0 && wu === 0;
       const ph = t * 9 + i * 1.3;
