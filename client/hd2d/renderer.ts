@@ -1455,13 +1455,26 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // Phase 16 U2, the Ballast (design #606): an iron anchor on a chain at its side. It drops as Enemy.aux counts up to
   // BALLAST.plantDelay, bites into the floor once planted, and heaves up and glows while it winds up its slam.
   const anchorIron = new THREE.MeshStandardMaterial({ color: '#5a6470', roughness: 0.5, metalness: 0.85, emissive: new THREE.Color('#ff9040'), emissiveIntensity: 0 });
+  // The anchor's iron parts are baked into one geometry (one draw, one shadow draw) instead of 6 meshes: with 4 heroes
+  // the Ballast pack was 98-99 draws at 320x568, over the 96 bar. Only the chain stays its own mesh (it stretches).
+  let anchorGeo: THREE.BufferGeometry | null = null;
+  const anchorIronGeo = () => {
+    if (anchorGeo) return anchorGeo;
+    const at = (geo: THREE.BufferGeometry, x: number, y: number, rz = 0) => { geo.applyMatrix4(new THREE.Matrix4().makeRotationZ(rz).setPosition(x, y, 0)); return geo; };
+    const parts = [
+      new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8).translate(0, 0.35, 0),
+      at(new THREE.TorusGeometry(0.26, 0.05, 6, 16, Math.PI), 0, 0.26, Math.PI),
+      at(new THREE.ConeGeometry(0.08, 0.18, 4), -0.26, 0.3), at(new THREE.ConeGeometry(0.08, 0.18, 4), 0.26, 0.3),
+      at(new THREE.BoxGeometry(0.4, 0.06, 0.06), 0, 0.62),
+      at(new THREE.TorusGeometry(0.08, 0.025, 6, 12), 0, 0.76),
+    ];
+    anchorGeo = mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q)));
+    for (const q of parts) q.dispose();
+    return anchorGeo;
+  };
   const makeAnchor = () => {
     const g = new THREE.Group();
-    const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8).translate(0, 0.35, 0), anchorIron); g.add(shank);
-    const arms = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 6, 16, Math.PI), anchorIron); arms.rotation.z = Math.PI; arms.position.y = 0.26; g.add(arms);
-    for (const sx of [-1, 1]) { const fluke = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), anchorIron); fluke.position.set(sx * 0.26, 0.3, 0); g.add(fluke); }
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.06), anchorIron); stock.position.y = 0.62; g.add(stock);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 12), anchorIron); ring.position.y = 0.76; g.add(ring);
+    g.add(new THREE.Mesh(anchorIronGeo(), anchorIron));
     const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 5).translate(0, 0.5, 0), anchorIron); chain.position.y = 0.82; chain.name = 'chain'; g.add(chain);
     g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !saver; });
     scene.add(g); return g;
