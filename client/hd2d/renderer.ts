@@ -90,6 +90,26 @@ const COLD_SHELF = { h: 0.65, r: 8.95, span: 1.5, stairAt: 0.42, stairW: 1.0, st
 const WRACK_QUAY = { h: 0.55, r: 8.95, span: 1.5, stairAt: 0.52, stairW: 1.0, stairFrom: 7.65, steps: 4 };
 type Terrace = typeof KILN_TERRACE;
 /**
+ * Bakes static instanced batches (and loose geometries already in room space) into one plain mesh: every instance's
+ * matrix is applied to a copy of its geometry and all of it is merged. One draw (plus one shadow pass) for what was a
+ * draw per batch (plus a shadow pass each). The matrices, UVs and material stay the same, so it looks the same; only for
+ * pieces that never move. The batches are disposed and must not be added to the scene.
+ */
+function bakeStatic(ims: THREE.InstancedMesh[], loose: THREE.BufferGeometry[], mat: THREE.Material): THREE.Mesh {
+  const parts: THREE.BufferGeometry[] = [...loose];
+  const m4 = new THREE.Matrix4();
+  for (const im of ims) {
+    im.updateMatrix();
+    for (let k = 0; k < im.count; k++) { im.getMatrixAt(k, m4); parts.push(im.geometry.clone().applyMatrix4(m4.premultiply(im.matrix))); }
+  }
+  const flat = parts.map((q) => q.index ? q.toNonIndexed() : q);
+  const mesh = new THREE.Mesh(mergeGeometries(flat), mat);
+  for (const q of [...parts, ...flat]) q.dispose();
+  for (const im of ims) { im.geometry.dispose(); im.dispose(); }
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+/**
  * Builds a terrace (KILN_TERRACE, FOUNDRY_GANTRY): its face (one mesh, seen from inside, so it draws its back side) and
  * its walk and stairs (one merged mesh). All of it lies outside the floor (the floor's edge is ROOM_R and the stairs
  * start past the pit's inner edge), so the sim stays flat and nothing here can stand in front of a fighter. 2 draws.
@@ -676,7 +696,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const a = (i / curbN) * Math.PI * 2; e.set(0, a, 0); q.setFromEuler(e);
     m4.compose(new THREE.Vector3(Math.sin(a) * 8.62, -0.05 + rnd(-0.04, 0.04), Math.cos(a) * 8.62), q, one); curb.setMatrixAt(i, m4);
   }
-  curb.castShadow = curb.receiveShadow = true; room.add(curb);
+  curb.castShadow = curb.receiveShadow = true;
+  // The Kiln bakes its curb into one basalt mesh with its kilns' plinths (below); every other room draws it as a batch.
+  if (id !== 'kiln') room.add(curb);
   const brick = brickCanvas();
   // The wall wraps all the way round here (the handoff's fixed camera only ever saw the back half).
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92, side: THREE.BackSide }));
@@ -966,6 +988,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // All of it lies outside the floor (the floor's edge is ROOM_R, the stairs start past the lava's inner edge), so
     // the sim stays flat and nothing here can stand in front of a fighter.
     const ter = id === 'kiln' ? KILN_TERRACE : null, terH = ter ? ter.h : 0;
+    const kilnStone: THREE.BufferGeometry[] = [], kilnBrick: THREE.BufferGeometry[] = [];
     // The terrace's walk and the stairs are pale fired stone, lighter than the basalt so the treads read against the lava.
     if (ter) buildTerrace(room, ter, new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * ter.span * 2 / 1.1), 1] }), color: '#b87c64', roughness: 0.92 }), new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain }));
     for (const [a, r] of [[Math.PI, 2.3], [Math.PI - 0.8, 1.65], [Math.PI + 0.8, 1.65]] as const) {
@@ -975,14 +998,18 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       // On the Kiln's terrace the plinth runs down to the ground, so each kiln stands on a pedestal over the lava.
       const stone = [new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.5 + terH, 20).translate(0, 0.1 - terH / 2, 0), new THREE.CylinderGeometry(r * 0.24, r * 0.24, 0.12, 10).translate(0, 0.35 + r * 1.95, 0)];
       const brickParts = [new THREE.CylinderGeometry(r, r, r * 0.55, 24, 1, true).translate(0, 0.35 + r * 0.275, 0), new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.35 + r * 0.55, 0), new THREE.CylinderGeometry(r * 0.18, r * 0.22, r * 0.9, 10).translate(0, 0.35 + r * 1.5, 0)];
-      g.add(new THREE.Mesh(mergeGeometries(stone), basalt), new THREE.Mesh(mergeGeometries(brickParts), kb));
-      for (const q of [...stone, ...brickParts]) q.dispose();
+      // Draw cost (30 Nov): the three kilns' basalt (with the curb) and their brick are one mesh each for the room, not
+      // two meshes a kiln: with four heroes in a Kiln crowd the room was 99 of 96. Baked into room space here.
+      g.updateMatrix();
+      for (const q of stone) kilnStone.push(q.applyMatrix4(g.matrix));
+      for (const q of brickParts) kilnBrick.push(q.applyMatrix4(g.matrix));
       const gm = new THREE.MeshBasicMaterial({ map: arch, transparent: true, color: new THREE.Color(1, 1, 1) }); gm.userData.base = gm.color.clone(); glows.push(gm);
       if (a === Math.PI) kilnMouth = gm; // the great kiln the three-stage Kiln Mother climbs into (kilnmother3d.ts)
       const mouth = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.75, r * 0.94), gm); mouth.position.set(0, 0.36 + r * 0.47, r + 0.02); g.add(mouth); fires.push(mouth);
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== mouth) o.castShadow = o.receiveShadow = true; });
       room.add(g);
     }
+    room.add(bakeStatic(id === 'kiln' ? [curb] : [], kilnStone, basalt), bakeStatic([], kilnBrick, kb));
   }
   const flames: THREE.Mesh[] = [];
   const flameTex = canvasTex(flameCanvas(th.flame));
@@ -1101,7 +1128,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       }
     });
     pots.count = np; glazed.count = ng; shelves.count = ns; posts.count = npo; logs.count = nl;
-    for (const im of [pots, glazed, shelves, posts, logs]) { im.castShadow = im.receiveShadow = true; room.add(im); }
+    for (const im of [pots, glazed]) { im.castShadow = im.receiveShadow = true; room.add(im); }
+    // Draw cost (30 Nov): the shelves, their posts and the firewood share the wood and never move: one baked mesh, 2
+    // draws with its shadow, not 6.
+    room.add(bakeStatic([shelves, posts, logs], [], wood));
   }
   // Broken basalt columns round the wall, for a skyline at the edge of view.
   // The Kiln's are square brick piers, the Flue's broken basalt.
