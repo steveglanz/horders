@@ -67,3 +67,31 @@ Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out slagbinder af
 Shots: `bulwark-frames.jpg` (`node tools/heroframes.cjs out.png bw`), `bulwark-before-after.jpg`,
 `bulwark-in-fight.jpg` (row 1 stand and swing, row 2 walk then roll), `bulwark-phone-before.jpg` / `-after.jpg`.
 Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out bulwark after`.
+
+# The Cutwick at 48 px (HD-2D step 3c, 30 Nov 2026)
+
+`cutwick48()` in `client/hd2d/art.ts` (code id `duskblade`, art key `db`), same grid (`HERO48`), shading and pipeline.
+
+- **New look, from the world bible** (docs/design/world.md: the Cutwick is Wick's lamp-snuffer, works best in the dark
+  and from behind, a born thief; material "shears, cloth"): a deep plum hood and cloak (`CLOTH.duskblade`) with the face
+  lost in shadow but for two pink eye glints (the class ring colour #ff5fa2), a crimson scarf over the mouth whose tail
+  streams behind, a lean leather jerkin, soft strapped boots, **wick shears** in the near hand (were twin daggers) and a
+  brass **snuffer bell** on a short rod in the far hand. Lower and slimmer than the Bulwark, so they read apart in silhouette.
+- **Frames (22):** idle 4 (breath, scarf stirs, the shears tick open and shut), walk 6, wind (crouch, shears drawn back
+  and wide open), strike 2 (the Snip: lunge with the blades snapping shut at full reach with a glint, then the
+  follow-through low), settle, hit, roll 4 (tucked in the cloak), fallen.
+- **Under the lamp:** top factor 0.45 (0.6 washed the hood pink under the lamp and the Kiln's fire light).
+- New helpers: `shears()`, `snuffer()`. The old 36 px `duskblade()` and the `arc` smear are gone (the renderer's
+  instanced smear draws the Snip crescent).
+
+| Scene | Before | After |
+|---|---|---|
+| Kiln boss room, Cutwick, 430x932 | 80 | 80 |
+| 4 heroes, 320x568 | 90 | 90 |
+
+Before and after were measured on the same base (#982's branch). After merging main with the Kiln terraces
+(#983) the same scenes measure 82 and 92, the same as main alone (82, 92): this PR changes only textures.
+
+Shots: `cutwick-frames.jpg` (`node tools/heroframes.cjs out.png db`), `cutwick-before-after.jpg` (top before, bottom
+after: stand and strike, walk, roll in a real Kiln fight), `cutwick-in-fight.jpg`, `cutwick-phone-*.jpg`,
+`cutwick-party-320x568-*.jpg`. Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out duskblade after`.

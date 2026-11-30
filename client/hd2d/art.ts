@@ -161,30 +161,7 @@ function emberwright(P, pose, st = ST0) {
     P.e(32, 23, 4, 4, '#ff8a3d', 1); P.e(32, 23, 2, 2, '#ffe2a0', 1);
   }
 }
-function duskblade(P, pose, st = ST0) {
-  const atk = pose === 'atk';
-  // The stance's back foot (left) and front foot (right) each step by the stride.
-  const [lx, ly, rx, ry] = st;
-  P.t(atk ? 2 : 0, 0, 0, () => {
-    P.p([[12, 30], [8 + lx, 39 - ly], [11 + lx, 40 - ly], [15, 31]], '#3a2244'); P.p([[20, 30], [24 + rx, 39 - ry], [21 + rx, 40 - ry], [17, 31]], '#2a1833');
-    P.r(7 + lx, 38 - ly, 5, 2, '#1f1424'); P.r(20 + rx, 38 - ry, 5, 2, '#1f1424');
-    P.p([[11, 31], [11, 23], [13, 20], [19, 20], [21, 23], [21, 31]], '#5a2f6e');
-    P.p([[16, 20], [19, 20], [21, 23], [21, 31], [16, 31]], '#3e1f4e');
-    P.r(11, 28, 10, 1.5, '#2a1833'); P.r(15, 28, 2, 1.5, '#ffc861');
-    P.p([[11, 20], [4, 22], [1, 28], [6, 25], [11, 23]], '#c42a4e'); P.r(11, 18.5, 10, 3, '#d93a5e');
-    P.e(16, 13.5, 5.5, 6, '#4a2860'); P.p([[16, 7.5], [21.5, 13], [21, 19], [16, 19]], '#341a45');
-    P.r(12, 12, 8, 3.5, '#1a0d0a'); P.r(13, 13, 6, 1.2, '#ff5fa2', 1);
-    if (!atk) {
-      P.l(11, 23, 8, 28, 2.5, '#5a2f6e'); P.l(21, 23, 24, 28, 2.5, '#3e1f4e');
-      P.l(8, 29, 1, 35, 2, '#dfe4ea'); P.l(24, 29, 31, 35, 2, '#dfe4ea');
-      P.r(7, 28, 2, 2, '#c42a4e'); P.r(23, 28, 2, 2, '#c42a4e');
-    } else {
-      P.l(11, 23, 20, 24, 2.5, '#5a2f6e'); P.l(21, 23, 24, 22, 2.5, '#3e1f4e');
-      P.l(21, 25, 31, 16, 2, '#dfe4ea'); P.l(23, 19, 32, 28, 2, '#dfe4ea');
-      P.r(20, 24, 2, 2, '#c42a4e'); P.r(23, 20, 2, 2, '#c42a4e');
-    }
-  });
-}
+// The Cutwick (duskblade) moved to the 48 px set (cutwick48, below).
 // The Slagbinder moved to the 48 px set (slagbinder48, below).
 function regent(P) {
   P.p([[26, 35], [18, 65], [13, 93], [50, 98], [87, 93], [82, 65], [74, 35]], '#8f1f2e');
@@ -557,9 +534,142 @@ function bulwark48() {
   return f;
 }
 
+/* ---------- Cutwick at 48 px (HD-2D step 3c, 30 Nov) ---------- */
+/**
+ * The Cutwick (code id duskblade) is Wick's lamp-snuffer (docs/design/world.md, the five trades): trims wicks and puts
+ * out lamps for a living, works best in the dark and from behind, a born thief. Material: shears and cloth. So: a deep
+ * plum hood and cloak (CLOTH.duskblade) with the face lost in shadow but for two pink eye glints (the class ring
+ * colour), a crimson scarf over the mouth whose tail streams behind, a lean leather jerkin, soft wrapped boots, a
+ * pair of long **wick shears** in the near hand (the blades snap shut on the blow: Snip) and a brass **snuffer bell**
+ * on a short rod in the far hand. Same grid and shading as the other 48 px heroes (HERO48, tone(), finalize(P, false),
+ * underLamp()). Slimmer and lower than the Bulwark, so the two read apart at phone size even in silhouette.
+ */
+RAMP.plum = ['#1a0e18', '#2a1627', '#3e2139', '#55304e', '#6e3a5e', '#8a4f78', '#a66a93'];
+RAMP.crimson = ['#3a0e1b', '#661a2e', '#94233f', '#c42a4e', '#e0506f'];
+const EYE = '#ff5fa2';
+/**
+ * Wick shears held at hx, hy: blades pointing at angle `a` (0 = straight ahead, + = down), opened `open` radians.
+ * Two ring handles behind the hand, a brass pivot, two tapering steel blades with a lit top edge.
+ */
+function shears(P, hx, hy, a, open, glint = false) {
+  const ST = RAMP.steel, BR = RAMP.brass, I = RAMP.iron;
+  const L = 14, piv = [hx + Math.cos(a) * 3, hy + Math.sin(a) * 3];
+  // Ring handles, behind the grip (one each side of the blade line).
+  [-1, 1].forEach(s => {
+    const ra = a + Math.PI + s * (0.55 + open * 0.3), cx = hx + Math.cos(ra) * 2.6, cy = hy + Math.sin(ra) * 2.6;
+    for (let y = Math.floor(cy - 2); y <= Math.ceil(cy + 2); y++) for (let x = Math.floor(cx - 2); x <= Math.ceil(cx + 2); x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (d > 1 && d < 2.2) px1(P, x, y, y + 0.5 < cy ? I[5] : I[3]);
+    }
+  });
+  // The blades: the lower one first, then the upper one over it.
+  [1, -1].forEach(s => {
+    const ba = a + s * open / 2;
+    for (let t = 0; t <= L; t += 0.5) {
+      const x = piv[0] + Math.cos(ba) * t, y = piv[1] + Math.sin(ba) * t, w = t < L - 4 ? 1 : 0;
+      px1(P, Math.round(x), Math.round(y), ST[s < 0 ? 7 : 6]);
+      if (w) px1(P, Math.round(x - Math.sin(ba) * -1), Math.round(y + Math.cos(ba) * 1), ST[s < 0 ? 4 : 3]);
+    }
+    if (glint) px1(P, Math.round(piv[0] + Math.cos(ba) * (L - 1)), Math.round(piv[1] + Math.sin(ba) * (L - 1)), '#fff2e6', 1);
+  });
+  P.r(Math.round(piv[0]), Math.round(piv[1]), 1, 1, BR[4]);
+}
+/** The snuffer: a short brass rod from the far hand, ending in a little bell-shaped cap (the wick end down). */
+function snuffer(P, hx, hy, a) {
+  const BR = RAMP.brass, d = [Math.cos(a), Math.sin(a)];
+  for (let t = 0; t <= 8; t++) px1(P, Math.round(hx + d[0] * t), Math.round(hy + d[1] * t), BR[t < 4 ? 2 : 3]);
+  const bx = hx + d[0] * 9, by = hy + d[1] * 9;
+  for (let y = -1; y <= 3; y++) for (let x = -3; x <= 3; x++) {
+    if (Math.abs(x) > 1 + y * 0.7 || (y === -1 && x)) continue;
+    px1(P, Math.round(bx + x), Math.round(by + y), y === 3 ? BR[0] : tone(BR, x / 3, -0.4, 0.8));
+  }
+}
+/**
+ * Cutwick poses. `o`: body bob (by), legs [lx, ly, rx, ry], crouch (cr, pixels the upper body drops and leans in),
+ * hood shift (hy), shears ([hx, hy, angle, open]), the snuffer hand ([x, y, angle]), scarf wave (sc 0-3), fx 'glint'.
+ */
+function cut48(P, o = {}) {
+  const by = (o.by ?? 0) + (o.cr ?? 0), lean = Math.round((o.cr ?? 0) * 0.7), [lx, ly, rx, ry] = o.legs ?? [0, 0, 0, 0];
+  const PL = RAMP.plum, CR = RAMP.crimson, LE = RAMP.leather, BR = RAMP.brass, I = RAMP.iron;
+  const sh = o.sh ?? [36, 37, 0.5, 0.15], fh = o.fh ?? [19, 34, 2.0], sc = o.sc ?? 0, X = lean;
+  // The scarf's tail, streaming behind the hood (it waves: sc picks the phase).
+  for (let i = 0; i < 12; i++) {
+    const x = 22 + X - i, y = 22 + by + Math.round(i * 0.45 + Math.sin(i * 0.7 + sc * 1.6) * 1.3);
+    P.r(x, y, 1, i < 9 ? 2 : 1, CR[i < 4 ? 3 : i < 8 ? 2 : 1]);
+  }
+  // Far arm and the snuffer, behind the body.
+  capsule(P, 23 + X, 28 + by, fh[0] + X, fh[1] + by, 1.6, PL, -2);
+  snuffer(P, fh[0] + X, fh[1] + by, fh[2]);
+  ball(P, fh[0] + X, fh[1] + by, 1.5, 1.5, LE, 0);
+  // The cloak's back, hanging behind the legs with a ragged hem.
+  for (let x = 17 + X; x <= 26 + X; x++) { const hem = 45 + ((x * 5) % 3) - (x < 19 + X ? 2 : 0); P.r(x, 26 + by, 1, hem - 26 - by + (o.cr ? 0 : 0), tone(PL, (x - 22 - X) / 6, 0.1, 0.9, -2)); }
+  // Legs: dark trousers, soft boots wrapped in leather straps. The far leg (left) a step darker.
+  const leg = (x, fx, fy, lift) => {
+    post(P, x + Math.round(fx * 0.4), 41, x + 3 + Math.round(fx * 0.4), 47 - Math.round(fy * 0.5), PL, lift - 1);
+    post(P, x + fx, 47 - fy, x + 3 + fx, 54 - fy, LE, lift + 1);
+    P.r(x + fx, 49 - fy, 4, 1, LE[1]); P.r(x + fx, 52 - fy, 4, 1, LE[1]);
+    P.r(x + fx, 54 - fy, 6, 2, LE[2 + lift]); P.r(x + fx, 56 - fy, 6, 1, LE[0]);
+  };
+  leg(21, lx, ly, -1); leg(27, rx, ry, 0);
+  // The jerkin: lean leather over a plum tunic whose skirt splits over the legs, a belt with a brass buckle and pouch.
+  post(P, 22 + X, 26 + by, 32 + X, 39 + by, LE, 1);
+  for (let x = 21 + X; x <= 33 + X; x++) P.r(x, 39 + by, 1, (x === 27 + X ? 2 : 4) + (lean ? -1 : 0), tone(PL, (x - 27 - X) / 7, 0.2, 0.9, 0));
+  for (let y = 28; y <= 37; y += 3) { px1(P, 27 + X, y + by, LE[1]); px1(P, 28 + X, y + 1 + by, LE[4]); } // the laces
+  P.r(21 + X, 37 + by, 13, 2, LE[1]); P.r(21 + X, 37 + by, 13, 1, LE[2]); P.r(27 + X, 37 + by, 2, 2, BR[3]);
+  ball(P, 23 + X, 40 + by, 2, 1.8, LE, 1); // pouch
+  // The cloak's open front edges, framing the jerkin and falling past the belt.
+  post(P, 21 + X, 27 + by, 22 + X, 43 + by, PL, -1); post(P, 32 + X, 27 + by, 33 + X, 42 + by, PL, 0);
+  px1(P, 21 + X, 44 + by, PL[1]); px1(P, 33 + X, 43 + by, PL[2]);
+  // Mantle over the shoulders, then the hood: deep, peaked at the back, the face a dark hollow with two eye glints.
+  ball(P, 27 + X, 26 + by, 7.5, 3.2, PL, 0);
+  const hy = by + (o.hy ?? 0);
+  ball(P, 27 + X, 18 + hy, 6.5, 7, PL, 0);
+  P.p([[21 + X, 14 + hy], [18 + X, 16 + hy], [20 + X, 20 + hy]], PL[2]); px1(P, 18 + X, 16 + hy, PL[1]); // the hood's soft peak, falling back
+  for (let y = 14; y <= 22; y++) { const w = y < 16 ? 3 : y > 20 ? 4 : 5; P.r(34 + X - w, y + hy, w, 1, PL[0]); }
+  px1(P, 30 + X, 17 + hy, EYE, 1); px1(P, 32 + X, 17 + hy, EYE, 1);
+  P.r(26 + X, 11 + hy, 3, 1, PL[6]); P.r(24 + X, 12 + hy, 2, 1, PL[5]); // lit hood rim
+  // The scarf over the mouth and wound at the neck.
+  for (let x = 23 + X; x <= 34 + X; x++) P.r(x, 20 + hy + (x > 31 + X ? 0 : 1), 1, x > 31 + X ? 3 : 2, tone(CR, (x - 28 - X) / 7, -0.2, 0.9, x > 31 + X ? 1 : 0));
+  // Near arm: plum sleeve to the elbow, a leather bracer, the glove on the shears.
+  const [hx, hyy, a, op] = sh;
+  capsule(P, 31 + X, 28 + by, (31 + X + hx + X) / 2, (29 + by + hyy + by) / 2 + 1, 1.8, PL, 1);
+  capsule(P, (31 + X + hx + X) / 2, (29 + by + hyy + by) / 2 + 1, hx + X, hyy + by, 1.6, LE, 2);
+  shears(P, hx + X, hyy + by, a, op, o.fx === 'glint');
+  ball(P, hx + X, hyy + by, 1.7, 1.7, LE, 1);
+}
+/** The Cutwick tucked for a dodge roll: hood, cloak and scarf in one ball, the shears tucked in. */
+function cutTuck(P) {
+  const PL = RAMP.plum, CR = RAMP.crimson;
+  ball(P, 33.5, 44.5, 10, 10, PL);
+  ball(P, 38, 40, 5.5, 5.5, PL, 1); P.r(39, 39, 4, 3, PL[0]); px1(P, 41, 40, EYE, 1);
+  P.r(26, 43, 12, 2, CR[3]); P.r(22, 45, 5, 1, CR[2]);
+  for (let t = 0; t < 9; t++) px1(P, 29 + t, 50 - Math.round(t * 0.3), RAMP.steel[6]);
+}
+function cutwick48() {
+  const S = HERO48, f = {};
+  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); cut48(P, o); return underLamp(finalize(P, false), 10, 57, 0.45); };
+  // Idle: a low ready breath, the scarf's tail stirring, the shears ticking open and shut.
+  [[0, 0, 0, 0.15], [0, 0, 1, 0.3], [1, 0, 2, 0.15], [1, 1, 3, 0.05]].forEach(([by, hy, sc, op], n) => { f['idle' + n] = draw({ by, hy: hy - by, sc, sh: [36, 37, 0.5, op] }); });
+  f.idle = f.idle0;
+  // Soft steps: the scarf streams harder while moving.
+  STRIDE48.forEach((legs, n) => { f['walk' + n] = draw({ legs, by: BOB48[n], sc: n % 4, sh: [36, 37 + (n % 3 === 1 ? 1 : 0), 0.45, 0.1] }); });
+  // The Snip: crouch with the shears drawn back and wide open, lunge with them snapping shut at full reach (a glint),
+  // the follow-through low, then the settle back up.
+  f.wind = draw({ cr: 2, sh: [31, 35, -0.35, 0.95], fh: [19, 33, 1.7], sc: 1 });
+  f.atk0 = draw({ cr: 2, legs: [-3, 0, 4, 0], sh: [41, 34, -0.05, 0.08], fh: [18, 32, 2.3], sc: 2, fx: 'glint' });
+  f.atk1 = draw({ cr: 1, legs: [-3, 0, 4, 0], sh: [40, 37, 0.35, 0], fh: [18, 33, 2.2], sc: 3 });
+  f.atk = f.atk0;
+  f.settle = draw({ by: 1, sh: [37, 37, 0.5, 0.3], sc: 0 });
+  f.hit = hitOf(f.idle0, 28, 57);
+  const P = new Pix(S.W, S.H, S.ox, S.oy); cutTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
+  f.down = quarter(f.idle0, 1, 29, 42);
+  return f;
+}
+
 export const HERO = { W: 50, H: 46, ox: 9, oy: 4, pad: 2, px: 0.032 };
 /** Each hero art set's grid: the 48 px sets, the rest HERO. */
-export const HERO_SPEC = { sb: HERO48, bw: HERO48 };
+export const HERO_SPEC = { sb: HERO48, bw: HERO48, db: HERO48 };
 export const BOSS = { W: 130, H: 132, ox: 3, oy: 4, s: 1.25, pad: 8 };
 let _frames = null;
 let _framesV = null;
@@ -575,12 +685,11 @@ export function frames(v2 = true) {
     f.wind = leanOf(f.idle, -0.16, -2, HERO.ox + 16, HERO.oy + 40);
     return f;
   };
-  const arc = (cx, cy, r, a0, a1, col, w = 1.6) => k => { k.strokeStyle = col; k.lineWidth = w; k.lineCap = 'round'; k.beginPath(); k.arc(cx, cy, r, a0, a1); k.stroke(); };
   _frames = {
     bw: bulwark48(),
     lu: hero(lumen, k => { k.strokeStyle = '#ffe7a8'; k.lineWidth = 1.2; [[25.5, 2, 25.5, -1], [31, 5, 33, 3], [20, 5, 18, 3], [31, 10, 34, 10]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); }); }),
     ew: hero(emberwright),
-    db: hero(duskblade, arc(26, 23, 11, -1.3, 1.1, '#ff9fc8', 1.4)),
+    db: cutwick48(),
     sb: slagbinder48(),
   };
   const P = new Pix(BOSS.W, BOSS.H, BOSS.ox, BOSS.oy, BOSS.s); regent(P);
