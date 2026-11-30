@@ -12,7 +12,8 @@
  * while a swing is coming) and `atk` (the blow).
  *
  * Done: every Kiln foe. Hound (charger), Urn Warden (brute), Spout (spitter) (#980); Crock (caster), Censer (mender),
- * Wall Crack (twist, stationary: its frames breathe instead of walk) and Sherds (swarm) (part 2).
+ * Wall Crack (twist, stationary: its frames breathe instead of walk) and Sherds (swarm) (part 2). The Foundry, part 1
+ * (step 4c): Kettle (charger), Twin Jugs (twist, both glazes) and Glass Warden (caster).
  */
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
@@ -303,6 +304,179 @@ function sherd(P, o = {}) {
   leg(7, -1 - s, SO[4]); leg(13, 1 + s, SO[4]); // near legs
 }
 
+/* ======================= the Drowned Foundry (HD-2D step 4c) ======================= */
+// docs/design/foundry-foes.md and world.md: Court clay under the Foundry's rust glaze, with verdigris copper fittings
+// (ACCENTS.foundry). The glaze stays warm: the Foundry floor is green-grey stone and an all-verdigris body sinks into it.
+const [VERDIGRIS, FDRUST] = ACCENTS.foundry;
+/** The Foundry's rust glaze, shadow to the thin bright run. */
+const RUST = [SO[1], SO[2], CL[0], FDRUST, EMBERGLAZE];
+/** Verdigris copper: hoops, collars, knobs. */
+const VERD = [SO[1], ACCENTS.wrackline[0], VERDIGRIS, ACCENTS.coldmarrow[0]];
+/** Furnace glass (the Glass Warden): slate where thick, frost and bone where it catches the light. */
+const GLASS = [SO[1], ACCENTS.wrackline[0], ACCENTS.hammerdeep[0], VERDIGRIS, ACCENTS.coldmarrow[0], BONE];
+/** A cold flame (the second Twin Jug, whose Rekindle is blue): verdigris to frost to bone, never the Interrupt blue. */
+const COLD = [SO[2], ACCENTS.wrackline[0], VERDIGRIS, ACCENTS.coldmarrow[0], BONE];
+/** Steam: pale, unlit. */
+const STEAM = [SO[4], ASHGREY];
+
+/** A filled polygon on the pixel grid (pixel centres inside), no smoothing. `col` is a colour or (x, y) => colour. */
+function poly(P, pts, col, g) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.ceil(Math.max(...xs)); x++) {
+    const X = x + 0.5, Y = y + 0.5;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > Y) !== (yj > Y) && X < (xj - xi) * (Y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) px1(P, x, y, typeof col === 'function' ? col(x, y) : col, g);
+  }
+}
+/** A one-pixel line (Bresenham). */
+function line(P, x0, y0, x1, y1, c, g) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (;;) { px1(P, x0, y0, c, g); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+/** A puff of steam: a few pale pixels round x, y, size 0-2. */
+function steam(P, x, y, s = 1) {
+  const pts = s > 1 ? [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, 1], [2, 1], [0, 1], [1, 1], [-2, 0], [0, -2]] : s > 0 ? [[0, 0], [1, 0], [0, -1], [-1, 0], [1, 1]] : [[0, 0], [1, -1]];
+  pts.forEach(([dx, dy], i) => px1(P, Math.round(x + dx), Math.round(y + dy), i === 0 ? HE[1] : STEAM[i < 4 ? 1 : 0]));
+}
+/** Glaze over the top of an ellipse (cx, cy, rx, ry) down to `depth` rows, with drips. */
+function glazeTop(P, cx, cy, rx, ry, depth, ramp, seed = 7) {
+  for (let x = Math.ceil(cx - rx); x < cx + rx; x++) {
+    const u = (x + 0.5 - cx) / rx;
+    if (Math.abs(u) >= 1) continue;
+    const top = Math.round(cy - ry * Math.sqrt(1 - u * u));
+    const run = depth + Math.round(1.2 * Math.sin(x * 0.9 + seed)) + ((x * seed) % 9 === 0 ? 2 : 0);
+    for (let y = top; y < top + run; y++) {
+      const v = (y + 0.5 - cy) / ry, nz = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+      px1(P, x, y, tone(ramp, u, v, nz));
+    }
+  }
+}
+
+/* ---------- Kettle: a waterlogged clay kettle galloping on four stubby legs, its spout a horn along its lane ---------- */
+const KETTLE = { W: 44, H: 34 };
+/** o: legs [front, back] stride, by (bob), lid (0-3 rattle), aim (spout 0 raised, 1 level: lowered to charge), lean, jet (steam 0-2), trail. */
+function kettle(P, o = {}) {
+  const [fs, bs] = o.legs ?? [0, 0], by = o.by ?? 0, lid = o.lid ?? 0, aim = o.aim ?? 0, lx = o.lean ?? 0, jet = o.jet ?? 1;
+  const leg = (x, s, t) => { post(P, x + s, 24 + by, x + 2 + s, 30, CLAY, t); P.r(x + s - 1, 30, 4, 1, CLAY[1 + t]); px1(P, x + s + 3, 30, BONE); };
+  leg(9 + lx, -bs, -2); leg(24 + lx, -fs, -2);
+  // Steam trailing off its back while it runs.
+  const tr = o.trail ?? 0;
+  if (tr > 0) { steam(P, 5 + lx - tr, 14 + by, 1); steam(P, 2 + lx - tr, 18 + by, tr > 1 ? 2 : 0); }
+  // The handle: a thick clay arch over its back, three clay spines along it.
+  for (let a = 0; a <= 16; a++) { const t = Math.PI * (0.5 + a / 16 * 0.6); const x = Math.round(14 + lx + Math.cos(t) * 7), y = Math.round(17 + by - Math.sin(t) * 7.5); P.r(x, y, 2, 2, CLAY[a < 8 ? 4 : 3]); px1(P, x + 1, y + 1, CLAY[2]); }
+  [[11, 10], [8, 13]].forEach(([x, y]) => { px1(P, x + lx - 1, y + by - 1, CLAY[4]); px1(P, x + lx - 2, y + by - 1, CLAY[3]); });
+  // The spout: thick at the belly, tapering forward; raised at rest, lowered level like a horn to charge.
+  const ex = 39 + lx, ey = Math.round(11 + aim * 6 + by);
+  for (let i = 0; i <= 10; i++) { const x = 27 + lx + (ex - 27 - lx) * i / 10, y = 21 + by + (ey - 21 - by) * i / 10; ball(P, x, y, 1.3, 2.6 - i * 0.14, RUST, 1); }
+  ball(P, ex + 1, ey, 1.2, 2, VERD, 1);
+  hot(P, ex + 2, ey, jet > 1 ? FI[4] : FI[3]); hot(P, ex + 2, ey + 1, FI[2]);
+  if (jet > 0) { steam(P, ex + 3 + (aim > 0.5 ? 1 : 0), ey - 2 - (aim > 0.5 ? 0 : 1), jet); if (jet > 1) steam(P, ex + 5, ey - 4 + (aim > 0.5 ? 3 : 0), 1); }
+  // The belly: one clay ball, rust glaze running down its top half.
+  ball(P, 19 + lx, 20 + by, 11, 8.5, CLAY);
+  glazeTop(P, 19 + lx, 20 + by, 11, 8.5, 6, RUST, 5);
+  // The verdigris hoop, riveted.
+  for (let x = 9; x <= 29; x++) { const u = (x + 0.5 - 19) / 11, y = Math.round(24 + by + (1 - u * u) * 1.2); px1(P, x + lx, y, VERD[x < 13 ? 1 : 2]); px1(P, x + lx, y + 1, VERD[1]); if (x % 5 === 2) px1(P, x + lx, y, BONE); }
+  // Cracks lit from the fire inside.
+  [[12, 21], [13, 22], [14, 23], [18, 27], [19, 28]].forEach(([x, y]) => hot(P, x + lx, y + by, FI[2]));
+  // The lid, rattling up on a slit of fire.
+  if (lid > 0) for (let x = 14; x <= 24; x++) hot(P, x + lx, 12 + by, lid > 1 && x % 2 ? FI[4] : FI[3]);
+  ball(P, 19 + lx, 11.5 + by - lid, 6, 1.8, RUST, 1);
+  ball(P, 19 + lx, 9 + by - lid, 1.6, 1.3, VERD, 1);
+  if (lid > 1) steam(P, 15 + lx, 7 + by - lid, 1);
+  // Face, right above the spout: a sloped brow, slit eyes, a fanged crescent grin.
+  P.r(22 + lx, 15 + by, 8, 1, RUST[1]); px1(P, 29 + lx, 16 + by, RUST[1]);
+  hot(P, 23 + lx, 16 + by, FI[4]); hot(P, 24 + lx, 16 + by, FI[3]); hot(P, 27 + lx, 17 + by, FI[4]); hot(P, 28 + lx, 17 + by, FI[3]);
+  const wide = o.bite ? 1 : 0;
+  P.r(22 + lx, 20 + by, 8, 2 + wide, SO[0]); P.r(23 + lx, 22 + by + wide, 5, 1, SO[0]);
+  hot(P, 25 + lx, 21 + by, FI[2]); if (wide) hot(P, 25 + lx, 22 + by, FI[3]);
+  [[22, 20], [24, 20], [26, 20], [28, 20]].forEach(([x, y]) => px1(P, x + lx, y + by, BONE));
+  [[23, 22], [27, 22]].forEach(([x, y]) => px1(P, x + lx, y + by + wide, BONE));
+  leg(13 + lx, bs, 0); leg(28 + lx, fs, 0);
+}
+
+/* ---------- Twin Jug: a small clay jug hopping on stubby feet, a fire out of its neck swept back like a mane ---------- */
+const JUG = { W: 32, H: 31 };
+/** o: hop, flame (0-3 height), fire ramp, glaze ramp, lean, jaw (0-1), feet (tuck). */
+function twinJug(P, o = {}) {
+  const hp = -(o.hop ?? 0), fl = o.flame ?? 1, F = o.fire, G = o.glaze, lx = o.lean ?? 0, jaw = o.jaw ?? 0;
+  const fire = (x, y, lvl) => hot(P, x, y, F[Math.max(1, Math.min(F.length - 1, lvl))]);
+  // Three stubby feet.
+  [11, 16, 21].forEach((x, i) => { post(P, x + lx, 25 + hp, x + 2 + lx, 28 + Math.round(hp * 0.4), CLAY, i === 1 ? -1 : 0); });
+  // The loop handle on its back.
+  for (let a = 0; a <= 12; a++) { const t = Math.PI * (0.35 + a / 12 * 1.05); P.r(Math.round(10 + lx + Math.cos(t) * 4.5), Math.round(15 + hp - Math.sin(t) * 4.5), 2, 1, CLAY[a < 6 ? 3 : 2]); }
+  // The broken stub where it was fired to its twin, the break still glowing.
+  ball(P, 6 + lx, 20 + hp, 3, 2.2, CLAY, -1);
+  [[3, 18], [4, 19], [3, 20], [4, 21], [3, 22]].forEach(([x, y]) => fire(x + lx, y + hp, 3));
+  // Neck and belly.
+  post(P, 13 + lx, 9 + hp, 19 + lx, 14 + hp, CLAY, 0);
+  ball(P, 16 + lx, 20 + hp, 8.5, 6.8, CLAY);
+  glazeTop(P, 16 + lx, 20 + hp, 8.5, 6.8, 4, G, 3);
+  post(P, 13 + lx, 9 + hp, 19 + lx, 11 + hp, G, 1);
+  // The fire out of its neck: tongues that sweep back like a mane, brightest at the lip.
+  // Each tongue: [base x, tip x, tip y]; the mane leans back further the further back it sits.
+  const T = [[18, 18, 3], [16, 14, 1], [14, 10, 2], [13, 6, 5], [13, 3, 8]];
+  T.forEach(([bx, tx, ty], i) => {
+    const top = ty - fl + (i > 2 ? Math.round(fl / 2) : 0), tx2 = tx - (i > 0 ? fl : 0);
+    poly(P, [[bx - 1.5 + lx, 10 + hp], [bx + 2 + lx, 10 + hp], [tx2 + 0.5 + lx, top + hp]], (x, y) => F[Math.max(1, Math.min(F.length - 1, Math.round(1 + 3 * (y - top - hp) / Math.max(1, 10 - top)) + (i < 2 ? 1 : 0)))], 1);
+  });
+  for (let x = 13; x <= 19; x++) fire(x + lx, 8 + hp, 4);
+  // Lip.
+  pipe(P, 12 + lx, 20 + lx, 9.5 + hp, 1, G, 1); for (let x = 14; x <= 18; x++) fire(x + lx, 9 + hp, 4);
+  // The face on the belly: a glazed brow, slit eyes, a fanged grin lit by the same fire.
+  P.r(17 + lx, 16 + hp, 7, 1, G[1]);
+  fire(18 + lx, 17 + hp, 4); fire(19 + lx, 17 + hp, 3); fire(21 + lx, 17 + hp, 4); fire(22 + lx, 17 + hp, 3);
+  P.r(17 + lx, 20 + hp, 7, 2 + jaw, SO[0]);
+  fire(20 + lx, 21 + hp, 2 + jaw); if (jaw) fire(19 + lx, 22 + hp, 2);
+  [[17, 20], [19, 20], [21, 20], [23, 20]].forEach(([x, y]) => px1(P, x + lx, y + hp, BONE));
+  [[18, 21], [22, 21]].forEach(([x, y]) => px1(P, x + lx, y + hp + jaw, BONE));
+}
+
+/* ---------- Glass Warden: a hunched golem of cracked furnace glass round a banked ember, bristling with shards ---------- */
+const WARDEN = { W: 48, H: 42 };
+/** o: by (bob), sw (stride), shield 'low' | 'up' (Mirror Ward) | 'thrust', core 0-2, lean. */
+function glassWarden(P, o = {}) {
+  const by = o.by ?? 0, sw = o.sw ?? 0, sh = o.shield ?? 'low', core = o.core ?? 1, lx = o.lean ?? 0;
+  const glassIn = (cx, cy, rx, ry, lift = 0) => (x, y) => { const u = Math.max(-0.95, Math.min(0.95, (x + 0.5 - cx) / rx)), v = Math.max(-0.95, Math.min(0.95, (y + 0.5 - cy) / ry)); return tone(GLASS, u, v, Math.sqrt(Math.max(0.05, 1 - u * u - v * v)), lift); };
+  const S = (pts, dy = by, dx = lx) => pts.map(([x, y]) => [x + dx, y + dy]);
+  // Feet: jagged glass hooves.
+  poly(P, S([[12 - sw, 40], [14 - sw, 36], [19 - sw, 35.5], [21 - sw, 40]], 0), GLASS[1]);
+  poly(P, S([[24 + sw, 40], [26 + sw, 36], [31 + sw, 35.5], [33 + sw, 40]], 0), GLASS[2]);
+  // Back arm: a long broken shard, sharp at the end.
+  poly(P, S([[8, 17], [13, 16], [12, 28 - sw], [7, 36 - sw], [5, 28 - sw]]), glassIn(9, 22, 6, 12, -1));
+  // Shard spikes off the back and shoulders.
+  poly(P, S([[13, 16], [7, 5], [18, 12]]), glassIn(11, 9, 6, 7, 1));
+  poly(P, S([[17, 12], [15, 1], [22, 10]]), glassIn(17, 5, 5, 7, 1));
+  poly(P, S([[28, 12], [34, 4], [31, 15]]), glassIn(31, 8, 4, 6, 0));
+  // Torso: faceted panes, hunched forward, the ember core seen through the glass.
+  const torso = S([[11, 15], [21, 10], [32, 13], [35, 26], [28, 36], [17, 36], [10, 27]]);
+  poly(P, torso, glassIn(21, 21, 14, 15));
+  const cx = 22 + lx, cy = 25 + by;
+  ball(P, cx, cy, 5.5, 5.5, [FI[0], FI[1], FI[1], FI[2]], 0); // the ember's glow in the glass
+  for (let y = cy - 6; y <= cy + 6; y++) for (let x = cx - 6; x <= cx + 6; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d < 2.6 + core * 0.6) hot(P, x, y, d < 1.4 + core * 0.4 ? FI[4] : FI[3]); else if (d < 4.2 && (x + y) % 2 === 0) hot(P, x, y, FI[2]); }
+  // Facet lines and cracks: bone-white where they catch the light.
+  line(P, 21 + lx, 10 + by, 22 + lx, 18 + by, GLASS[4]); line(P, 22 + lx, 18 + by, 11 + lx, 15 + by, GLASS[4]); line(P, 22 + lx, 18 + by, 32 + lx, 13 + by, GLASS[3]);
+  line(P, 10 + lx, 27 + by, 17 + lx, 31 + by, GLASS[3]); line(P, 17 + lx, 31 + by, 27 + lx, 31 + by, GLASS[2]); line(P, 27 + lx, 31 + by, 35 + lx, 26 + by, GLASS[2]);
+  [[14, 18], [16, 21], [15, 23], [17, 26], [30, 18], [28, 21], [29, 23]].forEach(([x, y]) => px1(P, x + lx, y + by, BONE));
+  // Head: a low wedge thrust forward, a heavy brow over a slanted eye slit, shard tusks below.
+  poly(P, S([[24, 14], [25, 18], [27, 14]]), GLASS[4]); poly(P, S([[29, 13], [30, 17], [31, 13]]), GLASS[4]);
+  poly(P, S([[19, 9], [24, 5], [33, 7], [35, 11], [29, 14], [21, 13]]), glassIn(25, 8, 9, 5, 1));
+  poly(P, S([[23, 8.5], [34, 9.5], [33, 11.5], [25, 11]]), SO[0]);
+  hot(P, 27 + lx, 9 + by, FI[4]); hot(P, 28 + lx, 10 + by, FI[3]); hot(P, 31 + lx, 10 + by, FI[4]); hot(P, 32 + lx, 10 + by, FI[3]);
+  // Front arm: a mirror shield, its edge broken into a saw of shards. Raised before its face for Mirror Ward.
+  const sy = sh === 'up' ? -9 : 0, sx = sh === 'thrust' ? 4 : sh === 'up' ? 1 : 0;
+  const shield = S([[31, 17], [37, 19], [39, 23], [41, 24], [39, 27], [41, 30], [39, 32], [33, 34 + (sh === 'low' ? sw : 0)]], by + sy, lx + sx);
+  poly(P, shield, glassIn(36 + lx + sx, 22 + by + sy, 6, 10, 1));
+  line(P, 33 + lx + sx, 20 + by + sy, 34 + lx + sx, 28 + by + sy, BONE); px1(P, 35 + lx + sx, 20 + by + sy, BONE);
+  if (sh === 'up') { [[43, 14], [44, 18], [42, 22], [43, 10]].forEach(([x, y], i) => px1(P, x + lx, y + by, i % 2 ? GLASS[4] : BONE)); }
+  if (sh === 'thrust') { [[44, 24], [45, 28], [43, 31], [45, 20], [42, 35]].forEach(([x, y], i) => px1(P, x + lx, y + by, i % 2 ? GLASS[4] : BONE)); }
+}
+
 /** Leg strides for a four-step trot: [front, back] in pixels (front and back legs swing opposite). */
 const TROT = [[2, -2], [0, 0], [-2, 2], [0, 0]];
 const TROT_BOB = [0, 1, 0, 1];
@@ -349,7 +523,25 @@ export function foeSets() {
   wc.atk = make(CRACK, wallCrack, { pulse: 2, open: 2 });
   sh.wind = make(SHERD, sherd, { hop: 0, legs: 1, jaw: 0 });
   sh.atk = make(SHERD, sherd, { hop: 2, legs: -1, jaw: 1 });
-  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh };
+  // The Foundry (step 4c). Kettle: a gallop with the lid rattling; Charge winds up crouched, spout lowered level like a
+  // horn and steam jetting, then runs it. Twin Jugs: a hop, the fire mane flaring for the wind-up, a lunge with the
+  // jaw open; the second jug (emberTwinB) burns cold under verdigris. Glass Warden: a stomp; `wind` (Mirror Ward is a
+  // cast) raises the mirror shield before its face, `atk` drives it forward.
+  const kt = {}, ja = {}, jb = {}, gw = {};
+  const JA = { fire: FI, glaze: RUST }, JB = { fire: COLD, glaze: VERD };
+  TROT.forEach((legs, n) => {
+    kt[n] = make(KETTLE, kettle, { legs: [legs[0] * 1.5, legs[1] * 1.5], by: TROT_BOB[n], lid: [0, 2, 1, 2][n], jet: 1, trail: 0 });
+    ja[n] = make(JUG, twinJug, { ...JA, hop: [0, 1, 2, 1][n], flame: [1, 2, 1, 0][n] });
+    jb[n] = make(JUG, twinJug, { ...JB, hop: [0, 1, 2, 1][n], flame: [1, 2, 1, 0][n] });
+    gw[n] = make(WARDEN, glassWarden, { sw: [1, 0, -1, 0][n], by: TROT_BOB[n], core: n === 1 ? 2 : 1 });
+  });
+  kt.wind = make(KETTLE, kettle, { legs: [-1, 2], by: 1, lid: 3, aim: 1, jet: 2, lean: -1 });
+  kt.atk = make(KETTLE, kettle, { legs: [3, -3], lid: 1, aim: 1, jet: 1, lean: 2, trail: 2, bite: 1 });
+  ja.wind = make(JUG, twinJug, { ...JA, hop: 0, flame: 3 }); ja.atk = make(JUG, twinJug, { ...JA, hop: 2, flame: 2, lean: 2, jaw: 1 });
+  jb.wind = make(JUG, twinJug, { ...JB, hop: 0, flame: 3 }); jb.atk = make(JUG, twinJug, { ...JB, hop: 2, flame: 2, lean: 2, jaw: 1 });
+  gw.wind = make(WARDEN, glassWarden, { shield: 'up', core: 2, by: -1 });
+  gw.atk = make(WARDEN, glassWarden, { shield: 'thrust', core: 1, lean: 1, by: 1 });
+  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw };
   return _sets;
 }
 /** How many walk frames each pixel set has. */
