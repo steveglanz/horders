@@ -1,0 +1,76 @@
+# The Hearthkeeper's lines (CP6)
+
+Pillar 5 (one world, one voice). Vision section 3 and [world.md](world.md) part 2 ask for about 30 Hearthkeeper lines that react to progress (vision section 9, Checkpoint 6, design task). This is that batch. Steve may veto any line; work doesn't wait for it (Steve 27 Nov 06:00Z "don't wait on me").
+
+## Where she speaks
+
+Seven lines already live where they belong:
+
+| Where | Line | Code |
+|---|---|---|
+| Wake screen | The Court took the fire. Go down and take some back. | client/opening.ts WAKE_LINES |
+| Wake screen | Take this coal. It's the last one in Wick. | client/opening.ts WAKE_LINES |
+| Opening, first Quench | It fears water. Of course it does. | sim/content/firstdelve.ts OPENING_LINES.firstQuench |
+| Opening's Home card | Bring more. | client/opening.ts HOME_LINES.keeper |
+| Journal, first open | I wrote down what you brought back. Read it when you like. | sim/journal.ts |
+| Weekly Cache, first open | Wick keeps a store for those who come back winning. Take your share. | sim/content/cache.ts |
+| Notice Board, first open | One run is posted for all of Wick today. The fastest names go up here. | sim/noticeboard.ts |
+
+The new 29 (36 in all) show as one line on the hub's Delve tab, under the hero strip, after a delve: `Hearthkeeper` in gold, then her line in italics.
+
+## Rules (design ruling 30 Nov, simplest option)
+
+1. Each line is said **once**, never again (said ids in localStorage `horders.ui.keeper`; no save change, so a new browser can hear lines again, which is harmless).
+2. **At most one line per hub visit.** A visit ends when the next delve is saved (`savedRuns` changes); the line stays through tab switches and re-renders.
+3. When several are due, the **first in the table wins**: a loss is answered first, then a door that opened, then a boss that fell, then things found and done. The rest come on later visits.
+4. **Old saves:** the first time a browser meets the lines, a save past the opening (more than 1 delve) counts every line already due as said, so nobody gets twenty stale lines. A new save starts empty.
+5. **Not on the home hub** (after the opening), which has its own next-goal line, so the hub stays at Play plus 2 new things.
+6. Triggers read the whole save: tiers and Keys from any class (they are per class), bosses from `bossesFelled` (sim/journal.ts), losses as runs minus wins over every class, "just lost" as Grit set on the class in play.
+
+## The lines (sim/keeper.ts KEEPER_LINES, in priority order)
+
+| id | Line |
+|---|---|
+| `loss1` | You came back. That's the part that counts. The embers help. |
+| `loss3` | That's three in a row. A tier lower is no shame. Nobody here counts. |
+| `loss2` | Everyone falls down there. The ones I like get up again. |
+| `classes` | Others in Wick want to go down too. Pick one and lend them the coal. |
+| `tier2` | She'll be hotter next time. That's how you know she noticed. |
+| `tier3` | From here down the Court bends its own rules. Read the Omens first. |
+| `openFoundry` | There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet. |
+| `openHammerdeep` | The Hammerdeep needs more than one of you. Bring a shield and a healer. |
+| `openGlarewell` | The Glarewell is open. Whatever she shows you down there, don't stare. |
+| `openColdmarrow` | The Coldmarrow is open. Keep your coal close. It's all the warm you'll get. |
+| `openWrackline` | The Wrackline is open. Everything that floats ends up there. Try not to. |
+| `tier15` | Tier fifteen. That's as deep as the Court digs. Mind the bottom step. |
+| `downFoundry` | Dowager Bellows has gone quiet. The pipes in Wick have stopped knocking. |
+| `downHammerdeep` | The Iron Uncle is down. You didn't do that alone. Thank whoever went. |
+| `downGlarewell` | The Glass Heir won't be looking at anything for a while. Good. |
+| `downColdmarrow` | You brought warmth up out of the Coldmarrow. I didn't know it kept any. |
+| `downWrackline` | Aunt Ebb lets go of nothing. You must have pried her fingers open. |
+| `forge` | The smith says the Forge is warm enough. Don't tell her I said thanks. |
+| `blueprint` | A new Spark in your pool. Try it before you decide you hate it. |
+| `treasure` | That one has a name. Somebody down there will want it back. |
+| `treasure3` | That one's at its last rank. It knows your hands now. |
+| `title` | A title. Wear it if you like. Nobody in Wick will call you it. |
+| `quick` | Your name went up on the board. Pell read it out twice. |
+| `twoClasses` | Two of you have brought fire home now. Wick's starting to talk. |
+| `key` | A Key makes the same door meaner each turn. Stop when you like. |
+| `named` | Ten of their named ones. The Court must be running short of names. |
+| `quench` | A hundred of their casts Quenched. They'll be gargling water for a week. |
+| `maxLevel` | You've learned what a body can learn. The rest is gear and nerve. |
+| `allClasses` | Every trade in Wick has been down and back. I never thought I'd see it. |
+
+## Voice checks
+
+tests/keeper-lines.test.ts holds all 36 to world.md: 15 words or fewer, no exclamation marks, em-dashes or ellipses, no banned words or shapes (-heart, -breaker, -sworn, shadow-, ...), no repeats. No new proper names: Pell is from world.md's Wick first names; places and bosses use their shipped names.
+
+## Checks
+
+- tests/keeper-lines.test.ts (6 tests): count and voice, fresh save says nothing, a loss first then the next due line, three-in-a-row, place doors from any class and boss lines, old-save backfill.
+- tools/keepershots.cjs (`npm run build && node tools/keepershots.cjs <out>`): backfill shows nothing, a loss shows `loss1`, it stays for the visit, a reload moves on, no sideways scroll, no errors; PASS at 320x568, iPhone 15 Pro Max, desktop. Shots: /mnt/project-files/horders/design/keeper-lines/.
+
+## Later
+
+- The line moves to the Hearthkeeper's hearth when Wick becomes a town (visuals).
+- Read the event log for which lines players see in hour 1-5; trim any that never come up.
