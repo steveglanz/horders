@@ -366,10 +366,10 @@ function slagTuck(P) {
  * even light, so its unlit pixels are scaled from LAMP_TOP at the top of the figure to 1 at the feet.
  */
 const LAMP_TOP = 0.55;
-function underLamp(f, top = 10, foot = 57) {
+function underLamp(f, top = 10, foot = 57, lampTop = LAMP_TOP) {
   const k = f.m.getContext('2d'), d = k.getImageData(0, 0, f.w, f.h), E = f.e.getContext('2d').getImageData(0, 0, f.w, f.h).data, D = d.data;
   for (let y = 0; y < f.h; y++) {
-    const m = LAMP_TOP + (1 - LAMP_TOP) * Math.max(0, Math.min(1, (y - top) / (foot - top)));
+    const m = lampTop + (1 - lampTop) * Math.max(0, Math.min(1, (y - top) / (foot - top)));
     for (let x = 0; x < f.w; x++) { const i = (y * f.w + x) * 4; if (E[i] + E[i + 1] + E[i + 2] > 0) continue; D[i] *= m; D[i + 1] *= m; D[i + 2] *= m; }
   }
   k.putImageData(d, 0, 0);
@@ -409,9 +409,157 @@ function slagbinder48() {
   return f;
 }
 
+/* ---------- Bulwark at 48 px (HD-2D step 3b, 30 Nov) ---------- */
+/**
+ * The Bulwark is Wick's anvil-smith (docs/design/world.md, the five trades): steel plate over a slate-blue tabard
+ * (CLOTH.bulwark), a flat-topped great helm with a T visor and a slate crest, a smith's hammer, and a shield that was
+ * an anvil's face (a dark iron slab with the anvil's horn jutting forward at the top, a brass rim and the class's
+ * ember diamond burning at its heart). Same grid and shading as the Slagbinder (HERO48, tone(), finalize(P, false),
+ * underLamp()). Steel is lighter and bluer than the gunner's iron, so the two read apart at phone size.
+ */
+RAMP.steel = ['#16191e', '#20252c', '#2d353e', '#3e4852', '#525d69', '#6b7784', '#8b97a4', '#aab4bf'];
+RAMP.slate = ['#18212d', '#243243', '#33455c', '#4c6585', '#6982a3', '#8aa0bd'];
+/** A shaded capsule (a limb, a haft) from x0, y0 to x1, y1 with radius r. */
+function capsule(P, x0, y0, x1, y1, r, ramp, lift = 0) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+  for (let y = Math.floor(Math.min(y0, y1) - r); y <= Math.ceil(Math.max(y0, y1) + r); y++) for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.ceil(Math.max(x0, x1) + r); x++) {
+    const qx = x + 0.5, qy = y + 0.5, t = Math.max(0, Math.min(1, ((qx - x0) * dx + (qy - y0) * dy) / L2));
+    const ox = (qx - x0 - t * dx) / r, oy = (qy - y0 - t * dy) / r, d2 = ox * ox + oy * oy;
+    if (d2 > 1) continue;
+    px1(P, x, y, tone(ramp, ox, oy, Math.sqrt(1 - d2), lift));
+  }
+}
+/**
+ * The smith's hammer, gripped at hx, hy, the haft pointing at angle `a` (0 = straight up, + = toward the front).
+ * The head is a steel block across the haft's end with a brass collar; `hot` makes its striking face glow.
+ */
+function hammer(P, hx, hy, a, hot = false) {
+  const ST = RAMP.steel, LE = RAMP.leather, BR = RAMP.brass, SL = RAMP.slag;
+  const d = [Math.sin(a), -Math.cos(a)], n = [Math.cos(a), Math.sin(a)], L = 19;
+  capsule(P, hx - d[0] * 3, hy - d[1] * 3, hx + d[0] * L, hy + d[1] * L, 1.4, LE, 2);
+  const cx = hx + d[0] * L, cy = hy + d[1] * L, hw = 6.5, hh = 3.3;
+  for (let y = Math.floor(cy - 8); y <= Math.ceil(cy + 8); y++) for (let x = Math.floor(cx - 8); x <= Math.ceil(cx + 8); x++) {
+    const qx = x + 0.5 - cx, qy = y + 0.5 - cy, u = qx * n[0] + qy * n[1], v = qx * d[0] + qy * d[1];
+    if (Math.abs(u) > hw || Math.abs(v) > hh) continue;
+    if (Math.abs(u) > hw - 1 && Math.abs(v) > hh - 0.8) continue; // bevelled corners
+    const nv = v / hh * 0.85, face = u > hw - 1.2 ? 0.7 : u < -hw + 1.2 ? -0.7 : 0;
+    const nx = d[0] * nv + n[0] * face, ny = d[1] * nv + n[1] * face;
+    if (Math.abs(u) < 1) { px1(P, x, y, tone(BR, nx, ny, 0.7)); continue; }
+    if (hot && u > hw - 1.2) { px1(P, x, y, SL[Math.abs(v) < 1 ? 3 : 2], 1); continue; }
+    px1(P, x, y, tone(ST, nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny)), 1));
+  }
+}
+/** The anvil-face shield: a slab x0..x0+w-1, y0..y0+h-1 with the horn forward at the top and the ember diamond. */
+function anvilShield(P, x0, y0, w, h, glow = 1) {
+  const I = RAMP.iron, BR = RAMP.brass, SL = RAMP.slag, x1 = x0 + w - 1, y1 = y0 + h - 1;
+  // The horn: a tapered cone off the top front corner, then the slab over its root.
+  for (let x = x1; x <= x1 + 7; x++) { const r = 2.4 * (1 - (x - x1) / 8.5); if (r < 0.5) break; pipe(P, x, x, y0 + 3, Math.max(1, r), I, 1); }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const cut = (y - y0 < 2 || y1 - y < 2) && (x - x0 < 2 - Math.min(y - y0, y1 - y) || x1 - x < 2 - Math.min(y - y0, y1 - y));
+    if (cut) continue;
+    const rim = x === x0 || x === x1 || y === y0 || y === y1;
+    const nx = ((x + 0.5 - x0) / w - 0.5) * 1.1, ny = y - y0 < 3 ? -0.8 : ((y + 0.5 - y0) / h - 0.5) * 0.5;
+    px1(P, x, y, rim ? tone(BR, nx, ny, 0.6) : tone(I, nx, ny, Math.sqrt(Math.max(0.1, 1 - nx * nx - ny * ny)), 2));
+  }
+  // The anvil's polished top face, the hardy hole, four rivets.
+  P.r(x0 + 1, y0 + 1, w - 2, 1, I[6]);
+  P.r(x1 - 3, y0 + 2, 2, 2, I[0]);
+  [[x0 + 1, y0 + 4], [x1 - 1, y0 + 5], [x0 + 1, y1 - 1], [x1 - 1, y1 - 1]].forEach(([x, y]) => px1(P, x, y, BR[4]));
+  // The ember diamond, hot white at its heart.
+  const mx = x0 + Math.floor(w / 2), my = y0 + Math.floor(h / 2) + 1;
+  for (let y = -4; y <= 4; y++) for (let x = -3; x <= 3; x++) {
+    const k = Math.abs(x) / 3 + Math.abs(y) / 4;
+    if (k > 1) continue;
+    px1(P, mx + x, my + y, k > 0.75 ? I[0] : SL[Math.min(3, (k < 0.3 ? 3 : k < 0.55 ? 2 : 1) + (glow > 1 ? 1 : 0) - (glow < 1 ? 1 : 0))], k <= 0.75);
+  }
+}
+/**
+ * Bulwark poses. `o`: body bob (by), legs [lx, ly, rx, ry], helm shift (hy), the hammer (h: [hx, hy, angle], in
+ * front of the body when `front`), the shield's spot (sx, sy), glow (heat 0-2), fx 'sparks'.
+ */
+function bulw48(P, o = {}) {
+  const by = o.by ?? 0, [lx, ly, rx, ry] = o.legs ?? [0, 0, 0, 0], ST = RAMP.steel, CL = RAMP.slate, LE = RAMP.leather, BR = RAMP.brass, I = RAMP.iron, SL = RAMP.slag;
+  const hm = o.h ?? [24, 34, -0.6], front = !!o.front;
+  if (!front) hammer(P, hm[0], hm[1] + by, hm[2]);
+  // Legs: slate breeches, steel greaves, iron sabatons. The far leg (left) a step darker.
+  const leg = (x, fx, fy, lift) => {
+    post(P, x + Math.round(fx * 0.4), 42, x + 4 + Math.round(fx * 0.4), 47 - Math.round(fy * 0.5), CL, lift);
+    post(P, x + fx, 47 - fy, x + 5 + fx, 54 - fy, ST, lift);
+    P.r(x + fx - 1, 54 - fy, 8, 2, ST[3 + lift]); P.r(x + fx - 1, 56 - fy, 8, 1, LE[0]);
+    P.r(x + fx, 47 - fy, 6, 1, ST[6 + lift]); // the knee cop's lit rim
+  };
+  leg(19, lx, ly, -1); leg(27, rx, ry, 0);
+  // Far pauldron, then the breastplate, the slate tabard down the front, the faulds and the belt.
+  ball(P, 20, 26 + by, 5, 4, ST, -1);
+  post(P, 19, 25 + by, 33, 38 + by, ST);
+  for (let x = 19; x <= 33; x++) P.r(x, 39 + by, 1, 5, tone(ST, (x - 26.5) / 8, 0.3, 0.9, (x & 1) ? -1 : -2));
+  P.r(19, 41 + by, 15, 1, ST[2]);
+  post(P, 23, 29 + by, 30, 46 + by, CL);
+  P.r(23, 46 + by, 8, 1, CL[0]); P.r(26, 33 + by, 2, 1, BR[3]); P.r(26, 34 + by, 2, 1, BR[2]);
+  P.r(19, 37 + by, 15, 2, LE[2]); P.r(19, 37 + by, 15, 1, LE[3]); P.r(25, 37 + by, 3, 2, BR[3]); px1(P, 26, 38 + by, BR[1]);
+  // Helm: a flat-topped great helm, brass brow band, a T visor (one ember glint behind it), breath holes, a slate crest.
+  const hy = by + (o.hy ?? 0);
+  ball(P, 27.5, 24.5 + by, 6.5, 1.8, ST, -1); // gorget
+  for (let x = 22; x <= 32; x++) { const t = Math.round(4 - Math.abs(x - 26.5) / 2); P.r(x, 9 - t + hy, 1, 3 + t, tone(CL, (x - 26.5) / 7, -0.6, 0.6, 1)); }
+  post(P, 21, 12 + hy, 34, 23 + hy, ST, 1);
+  ball(P, 27.5, 12 + hy, 7, 1.6, ST, 1);
+  for (let x = 21; x <= 34; x++) px1(P, x, 14 + hy, BR[x < 26 ? 4 : x < 31 ? 3 : 2]);
+  P.r(27, 17 + hy, 8, 2, I[0]); P.r(30, 15 + hy, 2, 7, I[0]);
+  px1(P, 33, 17 + hy, SL[2], 1);
+  [[28, 21], [33, 21], [33, 20]].forEach(([x, y]) => px1(P, x, y + hy, I[1]));
+  [[22, 16], [22, 21]].forEach(([x, y]) => px1(P, x, y + hy, ST[7]));
+  // Near pauldron, then the shield over the body (the near arm is behind it).
+  ball(P, 32, 26 + by, 5.5, 4.2, ST, 1);
+  for (let x = 27; x <= 37; x++) px1(P, x, 29 + by, BR[x < 31 ? 3 : 2]);
+  px1(P, 30, 23 + by, ST[7]);
+  const sx = o.sx ?? 32, sy = (o.sy ?? 26) + by;
+  anvilShield(P, sx, sy, 11, 21, o.heat ?? 1);
+  if (front) {
+    // The hammer arm comes across the body for the blow: sleeve from the far shoulder, a steel vambrace, the hand.
+    capsule(P, 24, 28 + by, hm[0], hm[1] + by, 2.1, ST, 0);
+    hammer(P, hm[0], hm[1] + by, hm[2], (o.heat ?? 1) > 1);
+    ball(P, hm[0], hm[1] + by, 1.8, 1.8, LE, 1);
+  }
+  if (o.fx === 'sparks') {
+    const a = hm[2], L = 19, ex = hm[0] + Math.sin(a) * L + Math.cos(a) * 6, ey = hm[1] + by - Math.cos(a) * L + Math.sin(a) * 6;
+    [[2, -3], [4, -1], [3, -5], [6, -3], [1, -6], [5, 1]].forEach(([x, y], k) => px1(P, Math.round(ex + x), Math.round(ey + y), SL[k % 2 ? 3 : 2], 1));
+  }
+}
+/** The Bulwark tucked behind the shield for a dodge roll (the renderer turns it a quarter a frame). */
+function bulwTuck(P) {
+  const ST = RAMP.steel, CL = RAMP.slate;
+  ball(P, 33.5, 44.5, 10, 10, CL);
+  ball(P, 29, 41, 6, 5.5, ST, -1); ball(P, 39, 39.5, 5.5, 5.5, ST, 1);
+  P.r(38, 39, 5, 1, RAMP.iron[0]); P.r(40, 37, 1, 4, RAMP.iron[0]);
+  anvilShield(P, 27, 41, 10, 13, 1);
+}
+function bulwark48() {
+  const S = HERO48, f = {};
+  // Steel is brighter than the gunner's iron, so it goes darker still under the lamp (the first try read white in the Kiln).
+  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); bulw48(P, o); return underLamp(finalize(P, false), 8, 57, 0.4); };
+  // Idle: the breath (body and helm settle a pixel), the hammer resting on the far shoulder, the diamond pulsing.
+  [[0, 0, 1], [0, 0, 2], [1, 0, 1], [1, 1, 0]].forEach(([by, hy, h], n) => { f['idle' + n] = draw({ by, hy: hy - by, heat: h }); });
+  f.idle = f.idle0;
+  STRIDE48.forEach((legs, n) => { f['walk' + n] = draw({ legs, by: BOB48[n], h: [24, 34, -0.6 + (n % 3 === 1 ? 0.06 : 0)] }); });
+  // The blow: the hammer raised high behind the helm, slammed down in front past the shield (glowing face), the
+  // follow-through low with sparks, then the settle as it comes back up.
+  f.wind = draw({ by: 1, h: [24, 29, -0.3], sx: 31, heat: 2 });
+  f.atk0 = draw({ h: [39, 32, 2.0], front: true, sx: 30, heat: 2 });
+  f.atk1 = draw({ by: 1, h: [38, 34, 2.45], front: true, sx: 30, heat: 2, fx: 'sparks' });
+  f.atk = f.atk0;
+  f.settle = draw({ h: [37, 31, 1.1], front: true, sx: 31 });
+  // Parry: shield up and forward over the face, knees bent (shown while the shield is held, sim shieldRaised).
+  f.guard = draw({ by: 1, sx: 35, sy: 15, heat: 2 });
+  f.hit = hitOf(f.idle0, 27, 57);
+  const P = new Pix(S.W, S.H, S.ox, S.oy); bulwTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
+  f.down = quarter(f.idle0, 1, 29, 41);
+  return f;
+}
+
 export const HERO = { W: 50, H: 46, ox: 9, oy: 4, pad: 2, px: 0.032 };
 /** Each hero art set's grid: the 48 px sets, the rest HERO. */
-export const HERO_SPEC = { sb: HERO48 };
+export const HERO_SPEC = { sb: HERO48, bw: HERO48 };
 export const BOSS = { W: 130, H: 132, ox: 3, oy: 4, s: 1.25, pad: 8 };
 let _frames = null;
 let _framesV = null;
@@ -429,7 +577,7 @@ export function frames(v2 = true) {
   };
   const arc = (cx, cy, r, a0, a1, col, w = 1.6) => k => { k.strokeStyle = col; k.lineWidth = w; k.lineCap = 'round'; k.beginPath(); k.arc(cx, cy, r, a0, a1); k.stroke(); };
   _frames = {
-    bw: hero(bulwark, arc(25, 29, 19, -2.2, -0.35, '#fff4e2')),
+    bw: bulwark48(),
     lu: hero(lumen, k => { k.strokeStyle = '#ffe7a8'; k.lineWidth = 1.2; [[25.5, 2, 25.5, -1], [31, 5, 33, 3], [20, 5, 18, 3], [31, 10, 34, 10]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); }); }),
     ew: hero(emberwright),
     db: hero(duskblade, arc(26, 23, 11, -1.3, 1.1, '#ff9fc8', 1.4)),
