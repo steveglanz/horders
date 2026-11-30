@@ -57,6 +57,36 @@ const FLOOR = 0.125;
  * great kiln, climb to it in `steps` steps from radius `stairFrom` (past the lava's inner edge). Room units (ROOM_R).
  */
 const KILN_TERRACE = { h: 0.75, r: 8.95, span: 1.5, stairAt: 0.36, stairW: 1.2, stairFrom: 7.65, steps: 4 };
+/**
+ * The Drowned Foundry's boiler gantry (HD-2D verticality for the Foundry, 30 Nov): the same shape as the Kiln's terrace,
+ * a raised slate walk round the back with the boilers on it, and two stairs climbing to it out of the dark water either
+ * side of the great boiler. The great boiler is 1.5 wide at 9.4, so stairs 0.36 rad out clear it.
+ */
+const FOUNDRY_GANTRY = { h: 0.7, r: 8.95, span: 1.5, stairAt: 0.36, stairW: 1.1, stairFrom: 7.65, steps: 4 };
+type Terrace = typeof KILN_TERRACE;
+/**
+ * Builds a terrace (KILN_TERRACE, FOUNDRY_GANTRY): its face (one mesh, seen from inside, so it draws its back side) and
+ * its walk and stairs (one merged mesh). All of it lies outside the floor (the floor's edge is ROOM_R and the stairs
+ * start past the pit's inner edge), so the sim stays flat and nothing here can stand in front of a fighter. 2 draws.
+ */
+function buildTerrace(room: THREE.Group, ter: Terrace, faceMat: THREE.MeshStandardMaterial, stepMat: THREE.MeshStandardMaterial): void {
+  const a0 = Math.PI - ter.span, len = ter.span * 2, terH = ter.h;
+  faceMat.side = THREE.BackSide;
+  const face = new THREE.CylinderGeometry(ter.r, ter.r, terH + 0.35, 64, 1, true, a0, len).translate(0, (terH - 0.35) / 2, 0);
+  const faceMesh = new THREE.Mesh(face, faceMat); faceMesh.receiveShadow = true; room.add(faceMesh);
+  const stoneParts: THREE.BufferGeometry[] = [
+    new THREE.RingGeometry(ter.r - 0.06, 10.7, 64, 1, a0 - Math.PI / 2, len).rotateX(-Math.PI / 2).translate(0, terH, 0),
+  ];
+  for (const sa of [-1, 1]) {
+    const ang = Math.PI + sa * ter.stairAt, dd = (ter.r - ter.stairFrom) / ter.steps;
+    for (let k = 0; k < ter.steps; k++) {
+      const f = ter.stairFrom + k * dd, top = FLOOR + ((terH - FLOOR) * (k + 1)) / ter.steps, depth = ter.r + 0.06 - f, mid = f + depth / 2;
+      stoneParts.push(new THREE.BoxGeometry(ter.stairW, top + 0.35, depth).translate(0, (top - 0.35) / 2, 0).rotateY(ang).translate(Math.sin(ang) * mid, 0, Math.cos(ang) * mid));
+    }
+  }
+  const stoneMesh = new THREE.Mesh(mergeGeometries(stoneParts.map((q) => q.index ? q.toNonIndexed() : q)), stepMat); stoneMesh.receiveShadow = true; room.add(stoneMesh);
+  for (const q of stoneParts) q.dispose();
+}
 /** Handoff hero sprites are 46 px tall; this makes a hero about 1.5 units (105 world units) tall, near the handoff's size. */
 const BOSS_PX = 0.03;
 /**
@@ -335,12 +365,13 @@ export const roomOf = (dungeonId: string | undefined): RoomId => (dungeonId && O
  * The foreground occluder (HD-2D step 2b): the dark near-side of a Kiln room, out of focus along the bottom of the
  * screen, as in Octopath's towns. A soot rubble bank with broken brick piers and two cracked jars, in silhouette, the
  * piers' tops caught faintly by the room's light (soot, never glow). Small and linear-filtered, so it reads soft even
- * before the tilt-shift blurs it. It tiles left to right.
+ * before the tilt-shift blurs it. It tiles left to right. The Foundry has its own (foundryOccluder).
  */
-function occluderCanvas(): HTMLCanvasElement {
+function occluderCanvas(id: RoomId = 'kiln'): HTMLCanvasElement {
   const W = 256, H = 48, c = mk(W, H), k = c.getContext('2d')!;
   let seed = 7;
   const r = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); };
+  if (id === 'foundry') return foundryOccluder(c, k, W, H, r);
   k.fillStyle = MASTER.soot[1];
   // The rubble bank: whole periods only, so the two ends meet.
   k.beginPath(); k.moveTo(0, H);
@@ -361,6 +392,48 @@ function occluderCanvas(): HTMLCanvasElement {
     k.fillRect(x - rr * 0.45, H - 10 - rr * 2.3, rr * 0.9, rr * 0.5);
     k.fillStyle = MASTER.soot[3]; k.fillRect(x - rr * 0.5, H - 10 - rr * 2.05, rr * 0.35, 1);
   }
+  return c;
+}
+
+/**
+ * The Drowned Foundry's foreground (HD-2D step 2b for the Foundry, 30 Nov): a silted slate bank in silhouette with a
+ * fallen pipe run along it (flanged joints, one end snapped and drooping), a stopcock with its valve wheel, a rusted
+ * stub of a sunken boiler and a hanging chain. The pipe's top and the wheel's rim catch a thin line of the lamps' teal
+ * (the place's verdigris accent darkened, never glow). Tiles left to right like the Kiln's.
+ */
+function foundryOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W: number, H: number, r: (a: number, b: number) => number): HTMLCanvasElement {
+  // Shapes are kept thick: the tilt-shift blurs this strip hard, and a thin pipe or wheel spoke blurred away to nothing.
+  const dark = MASTER.soot[1], lit = '#1f4a42';
+  k.fillStyle = dark;
+  // The silt bank: whole periods only, so the two ends meet.
+  k.beginPath(); k.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4) k.lineTo(x, H - 11 - 4 * Math.sin((x / W) * Math.PI * 4) - 2 * Math.sin((x / W) * Math.PI * 18) - (x > 0 && x < W ? r(0, 2) : 0));
+  k.lineTo(W, H); k.closePath(); k.fill();
+  // The fallen pipe run, 10 px thick, from the left edge to x 132, its end snapped and drooping into the silt.
+  const py = H - 25, pt = 10;
+  k.fillRect(0, py, 132, pt);
+  k.save(); k.translate(132, py); k.rotate(0.4); k.fillRect(0, 0, 20, pt); k.fillStyle = lit; k.fillRect(0, 0, 20, 1); k.restore();
+  k.fillStyle = lit; k.fillRect(0, py, 132, 1);
+  // Flanges every 44 px (and at the tile's seam), each with a lit rim.
+  for (const x of [44, 88]) { k.fillStyle = dark; k.fillRect(x - 3, py - 3, 7, pt + 6); k.fillStyle = lit; k.fillRect(x - 3, py - 3, 7, 1); }
+  k.fillStyle = dark; k.fillRect(0, py - 3, 4, pt + 6); k.fillRect(W - 4, py - 3, 4, pt + 6); k.fillRect(W - 14, py, 14, pt);
+  k.fillStyle = lit; k.fillRect(0, py - 3, 4, 1); k.fillRect(W - 14, py, 14, 1);
+  // A stopcock on the pipe with its valve wheel (a thick ring with a cross of spokes).
+  const vx = 66, vy = py - 12;
+  k.fillStyle = dark; k.fillRect(vx - 3, vy, 6, 12);
+  k.strokeStyle = dark; k.lineWidth = 3.5; k.beginPath(); k.arc(vx, vy - 3, 8, 0, Math.PI * 2); k.stroke();
+  k.lineWidth = 2.5; k.beginPath(); k.moveTo(vx - 8, vy - 3); k.lineTo(vx + 8, vy - 3); k.moveTo(vx, vy - 11); k.lineTo(vx, vy + 5); k.stroke();
+  k.strokeStyle = lit; k.lineWidth = 1; k.beginPath(); k.arc(vx, vy - 3, 9.5, Math.PI * 1.1, Math.PI * 1.7); k.stroke();
+  // The stub of a sunken boiler: a squat drum with a domed shoulder, a stack and two riveted bands.
+  const bx = 186, bw = 40, bh = 38;
+  k.fillStyle = dark; k.fillRect(bx, H - bh, bw, bh);
+  k.beginPath(); k.ellipse(bx + bw / 2, H - bh, bw / 2, 8, 0, Math.PI, 0); k.fill();
+  k.fillRect(bx + bw / 2 - 4, H - bh - 9 - 6, 8, 10);
+  k.fillStyle = lit; k.fillRect(bx + 3, H - bh - 3, 6, 1); k.fillRect(bx + bw / 2 - 4, H - bh - 15, 8, 1);
+  for (const y of [H - bh + 10, H - bh + 24]) { k.fillStyle = MASTER.soot[2]; k.fillRect(bx - 1, y, bw + 2, 3); }
+  // A pipe riser standing out of the silt with an elbow turned toward the boiler, its end open.
+  k.fillStyle = dark; k.fillRect(156, H - 40, 8, 32); k.fillRect(156, H - 40, 20, 8); k.fillRect(174, H - 43, 5, 14);
+  k.fillStyle = lit; k.fillRect(156, H - 40, 18, 1);
   return c;
 }
 
@@ -639,22 +712,40 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // gauge glowing teal on each, joined by a pipe run. Outside the floor, like the Flue's chimneys.
     const bronze = new THREE.MeshStandardMaterial({ color: '#8a6a34', roughness: 0.38, metalness: 0.85 });
     const verd = new THREE.MeshStandardMaterial({ color: '#4f8a78', roughness: 0.6, metalness: 0.4 });
+    // HD-2D verticality (30 Nov): the boilers stand on a raised slate gantry with two stairs up out of the water
+    // (FOUNDRY_GANTRY); each tank runs down past the gantry's lip to the water, so it stands in it like a pier.
+    const gan = FOUNDRY_GANTRY, ganH = gan.h;
+    buildTerrace(room, gan,
+      new THREE.MeshStandardMaterial({ map: grain, color: '#34463f', roughness: 0.45, metalness: 0.1 }),
+      new THREE.MeshStandardMaterial({ map: grain, color: '#5c736c', roughness: 0.42, metalness: 0.12 }));
+    // One mesh per material for all three boilers and the pipe runs (30 Nov): a mesh per part (tank, dome, three bands,
+    // bezel, stack), each casting a shadow, was about 15 draws a boiler, and the gantry's 3 draws took the boss room's
+    // east rim with 4 heroes to 99 of 96. Only the gauges, which glow and flicker one by one, stay a mesh each.
+    const bronzeParts: THREE.BufferGeometry[] = [], verdParts: THREE.BufferGeometry[] = [], ironParts: THREE.BufferGeometry[] = [];
     for (const [a, r] of [[Math.PI, 1.5], [Math.PI - 0.8, 1.15], [Math.PI + 0.8, 1.15]] as const) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.4, 0, Math.cos(a) * 9.4); g.lookAt(0, 0, 0);
-      const h = r * 2.6;
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), bronze); tank.position.y = h / 2; g.add(tank);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), bronze); dome.position.y = h; g.add(dome);
-      for (const y of [0.25, 0.55, 0.85]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.12, 24), verd); b.position.y = h * y; g.add(b); }
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.4, ganH, Math.cos(a) * 9.4); g.lookAt(0, ganH, 0); g.updateMatrix();
+      const h = r * 2.6, at = (geo: THREE.BufferGeometry) => geo.applyMatrix4(g.matrix);
+      bronzeParts.push(
+        at(new THREE.CylinderGeometry(r, r, h + ganH, 24).translate(0, (h - ganH) / 2, 0)),
+        at(new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0)),
+        at(new THREE.RingGeometry(r * 0.3, r * 0.38, 20).translate(0, h * 0.68, r + 0.03)),
+      );
+      for (const y of [0.25, 0.55, 0.85]) verdParts.push(at(new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.12, 24).translate(0, h * y, 0)));
+      ironParts.push(at(new THREE.CylinderGeometry(r * 0.2, r * 0.2, 5, 10).translate(0, h + r + 2.2, 0)));
       const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.22, 0.7, 0.6) }); gm.userData.base = gm.color.clone(); glows.push(gm);
       const gauge = new THREE.Mesh(new THREE.CircleGeometry(r * 0.3, 20), gm); gauge.position.set(0, h * 0.68, r + 0.02); g.add(gauge);
-      const bezel = new THREE.Mesh(new THREE.RingGeometry(r * 0.3, r * 0.38, 20), bronze); bezel.position.set(0, h * 0.68, r + 0.03); g.add(bezel);
-      const stack = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.2, r * 0.2, 5, 10), iron); stack.position.y = h + r + 2.2; g.add(stack);
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== gauge) o.castShadow = o.receiveShadow = true; });
+      Object.assign(gauge.userData, { fireCol: FOUNDRY_LAMP, fireK: FOUNDRY_LAMP_K }); fires.push(gauge); // the gauges' teal lights the sprites' edges (FIRE)
       room.add(g);
     }
-    // A pipe run round the back wall at head height, and the waterline stain under it.
-    const pipe = new THREE.Mesh(new THREE.TorusGeometry(10.2, 0.16, 8, 64, 2.6), bronze); pipe.rotation.x = Math.PI / 2; pipe.rotation.z = -Math.PI / 2 - 1.3; // the arc's middle at the back (-z) pipe.position.y = 3.4; room.add(pipe);
-    const pipe2 = new THREE.Mesh(new THREE.TorusGeometry(10.25, 0.1, 8, 64, 2.2), verd); pipe2.rotation.x = Math.PI / 2; pipe2.rotation.z = -Math.PI / 2 - 1.1; pipe2.position.y = 4.1; room.add(pipe2);
+    // A pipe run round the back wall at head height, and a thinner verdigris one above it (the arcs' middles at the
+    // back, -z). The lower pipe was never added before (its add sat inside a comment); it rides in the bronze mesh now.
+    const arc = (rad: number, tube: number, len: number, rz: number, y: number) => new THREE.TorusGeometry(rad, tube, 8, 64, len).rotateZ(rz).rotateX(Math.PI / 2).translate(0, y, 0);
+    bronzeParts.push(arc(10.2, 0.16, 2.6, -Math.PI / 2 - 1.3, 3.4));
+    verdParts.push(arc(10.25, 0.1, 2.2, -Math.PI / 2 - 1.1, 4.1));
+    for (const [parts, mat] of [[bronzeParts, bronze], [verdParts, verd], [ironParts, iron]] as const) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => q.index ? q.toNonIndexed() : q)), mat); mesh.castShadow = mesh.receiveShadow = true; room.add(mesh);
+      for (const q of parts) q.dispose();
+    }
   } else {
     // Three beehive kilns against the back wall, where the Flue has its chimneys: brick domes on a plinth, each
     // with an arched mouth of fire and a short stack. They stand outside the floor, so they never hide a fight.
@@ -665,27 +756,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // All of it lies outside the floor (the floor's edge is ROOM_R, the stairs start past the lava's inner edge), so
     // the sim stays flat and nothing here can stand in front of a fighter.
     const ter = id === 'kiln' ? KILN_TERRACE : null, terH = ter ? ter.h : 0;
-    if (ter) {
-      const a0 = Math.PI - ter.span, len = ter.span * 2;
-      const face = new THREE.CylinderGeometry(ter.r, ter.r, terH + 0.35, 64, 1, true, a0, len).translate(0, (terH - 0.35) / 2, 0);
-      const faceMat = new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * len / 1.1), 1] }), color: '#b87c64', roughness: 0.92, side: THREE.BackSide });
-      const faceMesh = new THREE.Mesh(face, faceMat); faceMesh.receiveShadow = true; room.add(faceMesh);
-      // The terrace's walk and the stairs: one mesh of pale fired stone, lighter than the basalt so the treads read against
-      // the lava (the brick face is seen from inside, so it draws its back side).
-      const stoneParts: THREE.BufferGeometry[] = [
-        new THREE.RingGeometry(ter.r - 0.06, 10.7, 64, 1, a0 - Math.PI / 2, len).rotateX(-Math.PI / 2).translate(0, terH, 0),
-      ];
-      for (const sa of [-1, 1]) {
-        const ang = Math.PI + sa * ter.stairAt, dd = (ter.r - ter.stairFrom) / ter.steps;
-        for (let k = 0; k < ter.steps; k++) {
-          const f = ter.stairFrom + k * dd, top = FLOOR + ((terH - FLOOR) * (k + 1)) / ter.steps, depth = ter.r + 0.06 - f, mid = f + depth / 2;
-          stoneParts.push(new THREE.BoxGeometry(ter.stairW, top + 0.35, depth).translate(0, (top - 0.35) / 2, 0).rotateY(ang).translate(Math.sin(ang) * mid, 0, Math.cos(ang) * mid));
-        }
-      }
-      const stepMat = new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain });
-      const stoneMesh = new THREE.Mesh(mergeGeometries(stoneParts.map((q) => q.index ? q.toNonIndexed() : q)), stepMat); stoneMesh.receiveShadow = true; room.add(stoneMesh);
-      for (const q of stoneParts) q.dispose();
-    }
+    // The terrace's walk and the stairs are pale fired stone, lighter than the basalt so the treads read against the lava.
+    if (ter) buildTerrace(room, ter, new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * ter.span * 2 / 1.1), 1] }), color: '#b87c64', roughness: 0.92 }), new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain }));
     for (const [a, r] of [[Math.PI, 2.3], [Math.PI - 0.8, 1.65], [Math.PI + 0.8, 1.65]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * (9.2 + r * 0.25), terH, Math.cos(a) * (9.2 + r * 0.25)); g.lookAt(0, terH, 0);
       // One mesh per material (26 Nov): the plinth and lip are basalt, the drum, dome and stack brick. Six meshes a
@@ -836,6 +908,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     if (near(a)) { put(bracket, k, 0, -50, 0, 0, 0.001); put(scFlame, k, 0, -50, 0, 0, 0.001); continue; }
     put(bracket, k, Math.sin(a) * r, 2.6, Math.cos(a) * r, a, 1);
     put(scFlame, k, Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25), 0, 1);
+    // The Foundry has no braziers: its teal wall lamps are its light, so they light the sprites' edges too (FIRE).
+    if (id === 'foundry') { const o = new THREE.Object3D(); o.position.set(Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25)); Object.assign(o.userData, { fireCol: FOUNDRY_LAMP, fireK: FOUNDRY_LAMP_K }); room.add(o); fires.push(o); }
   }
   room.add(bracket, scFlame);
   // Banners between the sconces: dark red cloth with a pale anvil mark.
@@ -1020,7 +1094,7 @@ type Frame = { m: HTMLCanvasElement; e: HTMLCanvasElement; w: number; h: number 
  */
 const RIM_LIGHT = { col: new THREE.Color('#ede3cf'), top: 1.7, side: 0.8, hue: 0.6 };
 /**
- * Fire light on sprites (HD-2D step 2b, 30 Nov; docs/art/hd2d-direction.md part C, the Kiln only). The sprites are
+ * Fire light on sprites (HD-2D step 2b, 30 Nov; docs/art/hd2d-direction.md part C; the Kiln, and the Foundry's teal lamps since 30 Nov). The sprites are
  * flat cards facing the camera, so the Kiln's fires behind them (the beehive kiln mouths, the braziers, the warm light
  * at the back of each Halls room) never lit their faces: every hero and foe got the same flat light. Now the up to
  * `n` nearest fires light the edge texels of each sprite on the side facing them (a fire to the left lights the left
@@ -1029,6 +1103,14 @@ const RIM_LIGHT = { col: new THREE.Color('#ede3cf'), top: 1.7, side: 0.8, hue: 0
  * `range` is where a fire's light falls to half (world units), `edge`/`top`/`wash` its strengths.
  */
 export const FIRE = { n: 4, range: 5, edge: 1.1, top: 0.7, wash: 0.04 };
+/**
+ * The Drowned Foundry's light on sprites (30 Nov): its boilers' sea-glass gauges and its wall lamps burn teal (the
+ * lamps' flame, flameCanvas 'teal'), so their light on a sprite's edge is teal, not the Kiln's fire. A fire's colour
+ * comes from its object's userData.fireCol, else MASTER.fire[3].
+ */
+const FOUNDRY_LAMP = '#4fe3c1';
+/** Teal on the Foundry's teal-lit slate read too faintly at the Kiln's strength (30 Nov shots), so its lamps light this much more. */
+const FOUNDRY_LAMP_K = 1.8;
 const fireU = {
   fireP: { value: Array.from({ length: FIRE.n }, () => new THREE.Vector3(0, -99, 0)) },
   fireC: { value: Array.from({ length: FIRE.n }, () => new THREE.Color(0, 0, 0)) },
@@ -1162,22 +1244,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const flick: { l: THREE.PointLight; base: number; seed: number; speed: number }[] = [];
   const addLight = (c: string, i: number, d: number, p: THREE.Vector3, speed = 1) => { const l = new THREE.PointLight(c, i, d, 2); l.position.copy(p); scene.add(l); flick.push({ l, base: i, seed: Math.random() * 100, speed }); };
   const { room, flames, basalt, glows, drift, life, heard, kilnMouth, fires } = buildRoom(scene, saver, addLight, rid);
-  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln only, and not in battery saver. */
-  const fireOn = rid === 'kiln' && !saver;
-  const fireCol = new THREE.Color(MASTER.fire[3]);
-  const firePool = fires.map(() => ({ p: new THREE.Vector3(), c: new THREE.Color(), d: 0 }));
+  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln and the Foundry (its teal lamps and gauges), not in battery saver. */
+  const fireOn = (rid === 'kiln' || rid === 'foundry') && !saver;
+  const firePool = fires.map((o) => ({ p: new THREE.Vector3(), c: new THREE.Color(), d: 0, base: new THREE.Color((o.userData.fireCol as string | undefined) ?? MASTER.fire[3]).multiplyScalar((o.userData.fireK as number | undefined) ?? 1) }));
   const mapFire = { p: new THREE.Vector3(), c: new THREE.Color(), d: 0 };
   /**
-   * HD-2D step 2b: the foreground occluder, one mesh (one draw) in the Kiln with the tilt-shift on. It stands between
+   * HD-2D step 2b: the foreground occluder, one mesh (one draw) in the Kiln and the Foundry with the tilt-shift on. It stands between
    * the camera and the fight at OCC.depth of the camera's distance, across the bottom OCC.h of the screen, and its
    * texture is pinned to the world as it moves with the camera, so it slides past faster than the floor (parallax).
    * It draws over everything but is never quite opaque, so a red mark under it still shows.
    */
   const OCC = { depth: 0.42, h: 0.22, tile: 256 / 48, opacity: 0.94 };
-  const occTex = canvasTex(occluderCanvas(), { repeat: [1, 1] });
+  const occTex = canvasTex(occluderCanvas(rid), { repeat: [1, 1] });
   occTex.wrapT = THREE.ClampToEdgeWrapping;
   const occ = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: occTex, transparent: true, opacity: OCC.opacity, depthTest: false, depthWrite: false, fog: false }));
-  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = rid === 'kiln' && fx; scene.add(occ);
+  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry') && fx; scene.add(occ);
   const occFwd = new THREE.Vector3(), occUp = new THREE.Vector3();
   let roomFor = -1;
 
@@ -1709,7 +1790,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     sleepers.length = 0;
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -2622,7 +2703,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       } else {
         fires.forEach((o, i) => {
           const f = firePool[i]; o.getWorldPosition(f.p);
-          f.c.copy(fireCol).multiplyScalar(0.84 + 0.1 * Math.sin(t * 9 + i * 1.7) + 0.06 * Math.sin(t * 19 + i * 3.1));
+          f.c.copy(f.base).multiplyScalar(0.84 + 0.1 * Math.sin(t * 9 + i * 1.7) + 0.06 * Math.sin(t * 19 + i * 3.1));
           f.d = (f.p.x - cx) ** 2 + (f.p.z - cz) ** 2;
         });
         setFires([...firePool].sort((p, q) => p.d - q.d));
