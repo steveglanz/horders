@@ -289,7 +289,7 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     out.innerHTML = r.defeated
       ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${r.name}!</b> Claim your reward from the main menu.`)
       : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">Your delve struck <b>${r.name}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from the shadow fight or the raid, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
+        + `<div style="margin-top:6px">Your delve struck <b>${r.name}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
         + (offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
   } else if (r.reason === 'too_soon') {
     out.innerHTML = card('Recovering', 'The world boss is recovering. Your next delve can strike it again.');
@@ -332,7 +332,7 @@ function startRun(bounty = false, key = false): void {
     blueprints: hero.blueprints,
     // Abilities unlock over the first character levels (SLOT_UNLOCK, class progression 25 Nov).
     unlockLevel: hero.level,
-    // Only offer the shadow fight when the world boss is actually reachable.
+    // Only count boss hits triple when the world boss is actually reachable.
     worldBoss: cloud.online && hub.boss ? hub.boss.name : undefined,
     bossOmen: hub.bossOmen(),
   };
