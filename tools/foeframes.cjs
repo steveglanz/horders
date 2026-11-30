@@ -1,7 +1,8 @@
 // Contact sheet of the 3D view's pixel foe frames (client/hd2d/foes48.ts), nearest-neighbour at ZOOM x, on a dark
 // floor and a warm Kiln floor, so a frame can be judged without a delve. No build needed (bundles foes48.ts).
 // Usage: node tools/foeframes.cjs out.png [keys]   keys: comma list of texture keys, default all sets.
-// ZOOM=8 (default) sets the size. MASK=1 also shows each frame's glow mask.
+// ZOOM=8 (default) sets the size. MASK=1 also shows each frame's glow mask. FLOOR=#hex swaps the warm Kiln floor
+// (e.g. FLOOR=#4a5550 for the Foundry's green-grey stone).
 const { chromium } = require('playwright');
 const esbuild = require('esbuild');
 const path = require('path');
@@ -14,7 +15,7 @@ const zoom = Number(process.env.ZOOM) || 8;
   const page = await b.newPage({ viewport: { width: 1800, height: 900 } });
   await page.setContent('<body style="margin:0;background:#120d0b"></body>');
   await page.addScriptTag({ content: js });
-  await page.evaluate(({ only, zoom, mask }) => {
+  await page.evaluate(({ only, zoom, mask, floor }) => {
     const sets = FOES.foeSets();
     document.body.style.cssText = 'margin:0;background:#120d0b;color:#d9c3b0;font:13px system-ui;padding:12px';
     for (const [k, set] of Object.entries(sets)) {
@@ -24,7 +25,7 @@ const zoom = Number(process.env.ZOOM) || 8;
       const h = document.createElement('div'); h.textContent = `${k}  (${f0.w}x${f0.h})`; h.style.width = '100%'; row.appendChild(h);
       for (const [name, f] of Object.entries(set)) {
         const fig = document.createElement('figure'); fig.style.cssText = 'margin:0;text-align:center';
-        for (const [src, bg] of [[f.m, '#2a1d17'], [f.m, '#8a4a28'], ...(mask ? [[f.e, '#000']] : [])]) {
+        for (const [src, bg] of [[f.m, '#2a1d17'], [f.m, floor], ...(mask ? [[f.e, '#000']] : [])]) {
           const c = document.createElement('canvas'); c.width = f.w * zoom; c.height = f.h * zoom;
           c.style.cssText = `display:block;background:${bg};margin-bottom:2px`;
           const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height);
@@ -35,7 +36,7 @@ const zoom = Number(process.env.ZOOM) || 8;
       }
       document.body.appendChild(row);
     }
-  }, { only, zoom, mask: !!process.env.MASK });
+  }, { only, zoom, mask: !!process.env.MASK, floor: process.env.FLOOR || '#8a4a28' });
   await page.screenshot({ path: out, fullPage: true });
   await b.close();
 })();
