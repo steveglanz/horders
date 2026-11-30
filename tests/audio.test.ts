@@ -644,7 +644,7 @@ describe('audio', () => {
     expect(src).toContain('Math.sin(a) * 9.4, ganH, Math.cos(a) * 9.4'); // boilers (on the gantry since 30 Nov: raised, same place on the floor plan)
     expect(src).toContain('Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5'); // anvils
     expect(src).toContain('Math.sin(a) * 9.7, 0, Math.cos(a) * 9.7'); // chimneys
-    expect(src).toContain('lg.position.set(0, 6.2, -9.6)'); // the Glarewell's lens, at the back wall centre (z -9.6)
+    expect(src).toContain('lg.position.set(0, 6.2 + galH, -9.6)'); // the Glarewell's lens, at the back wall centre (z -9.6; raised with its gallery since 30 Nov)
     expect(src).toContain('lg.position.set(0, 0, -9.3)'); // the Crucible's ladle
     expect(src).toContain('for (const a of [Math.PI - 0.8, Math.PI + 0.8]) {\n      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5);'); // its slag pots
     expect(src).toContain('[[Math.PI, 3.4], [Math.PI - 0.85, 2.0], [Math.PI + 0.85, 2.0]]'); // the Hoard's mounds
