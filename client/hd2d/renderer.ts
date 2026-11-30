@@ -1578,7 +1578,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     rim: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
-  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean } | undefined)[] = [];
+  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number } | undefined)[] = [];
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
@@ -2455,7 +2455,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     // 0.6 s touchCd) or its ability timer jumps back up (a shot, a summon, a boss move): it lunges at the nearest hero
     // and squashes, for FOE_ATK s. While casting it rears up and pulses.
     const FOE_ATK = 0.3;
+    /** How long a pixel foe's blow frame stays up before a move chained straight after it may show its wind-up. */
+    const STRIKE_HOLD = 0.2;
     const heroPts: { x: number; y: number }[] = [];
+    const partyView = w.heroes.length >= 3;
     for (let j = 0; j < w.heroes.length; j++) { const q = w.heroData(j).player; if (q.hp > 0) heroPts.push({ x: q.x, y: q.y }); }
     let bossMesh: THREE.Mesh | null = null;
     frameNo++;
@@ -2465,6 +2468,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const x = L(e.px, e.x) * S, z = L(e.py, e.y) * S;
       if (Math.abs(x - cx) > 9 || z - cz > 6 || cz - z > 12) continue;
       const f = foe(fi++);
+      // With a party on screen (each hero costs a sprite, its shadow, an outline and a name: about +7 draws), plain trash
+      // keeps its blob shadow and red ring but casts no sprite shadow: Grandmother Slag's five Slaglings arriving with
+      // four heroes were 100 draws of the 96 bar (30 Nov). Bosses, elites and rares keep theirs; solo runs keep all.
+      f.mesh.castShadow = !saver && !(partyView && e.def.rank === 'normal');
       const age = w.time - e.spawnedAt;
       const rise = age < 0.3 ? 0.3 + 0.7 * (age / 0.3) + Math.sin((age / 0.3) * Math.PI) * 0.25 : 1;
       // Kept small (Steve, 25 Nov: sprites "sometimes looking a little stretched"): a hit and a lunge together
@@ -2487,20 +2494,28 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       }
       // A pixel foe's cast that goes off (its cast bar ends, not stunned out of it) shows its blow frame and lunge too:
       // casters like the Kiln Mother (NO_TOUCH, her Swipe is a cast) never reset touchCd or abilityT, so `atk` never showed.
-      if (fa.cast && !e.castId && e.stunT <= 0 && PIX[A.enemyTex(i)]) {
+      // A cast can chain straight into the next one (Uncle Glut's Gorge into Chomp) with no frame between, so a new id, or
+      // the same id starting over, counts as the first one going off too (30 Nov).
+      const chained = !!e.castId && (e.castId !== fa.castId || e.castT < (fa.castT ?? 0));
+      if (fa.cast && (!e.castId || chained) && e.stunT <= 0 && PIX[A.enemyTex(i)]) {
         fa.at = w.time;
         let best = Infinity;
         for (const q of heroPts) { const d = (q.x - e.x) ** 2 + (q.y - e.y) ** 2; if (d < best) { best = d; const l = Math.sqrt(d) || 1; fa.dx = (q.x - e.x) / l; fa.dz = (q.y - e.y) / l; } }
       }
       fa.touch = e.touchCd; fa.abil = e.abilityT; fa.cast = !!e.castId;
+      fa.castId = e.castId; fa.castT = e.castT;
       const sinceAtk = w.time - fa.at;
+      // The blow frame holds for STRIKE_HOLD s even when the next move winds up at once (Ladle Pour into Grandmother
+      // Slag's tank swing, Gorge into Chomp): the next wind-up's frame used to win on the very next frame, so the first
+      // move's strike never showed. The sim's wind-up and danger marks are not delayed, only the pose.
+      const hold = sinceAtk >= 0 && sinceAtk < STRIKE_HOLD && !!PIX[A.enemyTex(i)];
       // A snap out to full reach in the first fifth, then a slower ease back (it read as a soft pulse at a sine's pace).
       const FOE_SNAP = FOE_ATK * 0.2;
       const ak = sinceAtk >= 0 && sinceAtk < FOE_ATK ? (sinceAtk < FOE_SNAP ? 1 - (1 - sinceAtk / FOE_SNAP) ** 2 : 1 - ((sinceAtk - FOE_SNAP) / (FOE_ATK - FOE_SNAP)) ** 2) : 0;
       // Steve, 28 Nov (no touch damage): a foe winding up a swing (FOE_SWING) rears back away from its hero, then lunges.
-      const wu = e.swingT > 0 ? Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind)) : 0;
+      const wu = e.swingT > 0 && !hold ? Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind)) : 0;
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
-      const rear = e.castId ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
+      const rear = e.castId && !hold ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
       // The Furnace Regent (regent48.ts) draws from his pixel set like every boss now. He keeps his warm light, moved
       // behind him and up (it sat in front of the old flat sprite and washed his dark robe out to bright red).
@@ -2512,7 +2527,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal' || (PIX[key] && e.def.stationary)) ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
         // (A stationary pixel foe, the Wall Crack, cycles its frames too: they breathe instead of walk.)
         // A pixel set has its own wind-up and blow frames: shown while a swing or cast winds up, and through the strike.
-        if (PIX[key]) { if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
+        if (PIX[key]) { if (hold) fr = 'atk'; else if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
         const m = foeMat(key, fr);
         if (!m) { f.mesh.visible = f.rim.visible = false; if (f.shield) f.shield.visible = false; if (f.anchor) f.anchor.visible = false; if (f.eye) { f.eye.g.visible = false; f.eye.beam.visible = false; } if (f.horn) f.horn.g.visible = false; if (f.conch) { f.conch.g.visible = false; f.conch.ripple.visible = false; } hideExtra(f); continue; }
         f.mesh.geometry = foeGeo; f.mesh.material = m;
