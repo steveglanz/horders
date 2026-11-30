@@ -16,7 +16,30 @@ ACCENTS.foundry, the glass from slate/blued steel/verdigris/frost accents plus b
 World sizes match the old sheets (see the before/after crops). Draw calls are unchanged: 79 (twinsKettle) and 76
 (glassKettle) at 430x932, before = after; 86 with 4 heroes at 320x568 (twinsKettle), before = after.
 
-Still 2D sheets in 3D: Sluice Crawler, Ballast, Platter (part 2).
+## Part 2 (30 Nov): Sluice Crawler, Ballast, Platter
+
+| Foe (texture key) | Packs it is in | Size | Frames |
+|---|---|---|---|
+| Sluice Crawler (`sluiceCrawler`) | crawlerCharge, ashwall, tidepair (and group dungeons) | 42x30 | scuttle 0-3 (claw bobs, tank water sloshes), wind (claw raised wide open, tank glowing cold, valve venting: the ring is coming), atk (claw slammed down shut in a spray) |
+| Ballast (`ballast`) | ballast, glassBallast | 44x44 | stomp 0-3 (visor flickers), wind (both fists heaved overhead), atk (fists slammed into the floor, silt thrown up) |
+| Platter (`ashwall`) | ashwall, platterKettles | 44x38 | waddle 0-3, wind (Shield Bash: hunched back behind the platter, fist drawn in, eyes flare), atk (lunge, jaw open) |
+
+Materials: the Crawler is brass plate (hearth brass, soot creases, biscuit catch-light) with a cold foundry-water tank
+(the cold ramp, never the Interrupt blue); the Ballast is a waterlogged clay jar bound in stolen iron (MASTER.iron), rust
+glaze, verdigris at the foot, a diving helm with a burning visor; the Platter keeps its rust-glazed clay hump, spare
+plates and verdigris wrist band. The 3D view still draws the Ballast's anchor and the Platter's platter, so the sheets
+are bodies only. New helper `disc()` (a tilted shaded ellipse, the plates).
+
+Draw calls before = after: ashwall 78 (430x932) and 86 (4 heroes, 320x568); ballast 90 (430x932) and 98 (4 heroes,
+320x568). The ballast pack with 4 heroes is over the 96 bar on main already (the 3D anchor and the Kettle); this change
+adds nothing.
+
+- `frames-part2.jpg`: `FLOOR=#4a5550 ZOOM=6 node tools/foeframes.cjs out.png sluiceCrawler,ballast,ashwall`
+- `ashwall-before-after.jpg`, `ballast-before-after.jpg`: top row before, bottom after, same moments
+  (`node docs/art/foundry-foes48/shots.cjs <dist> <out> <tag> ashwall|ballast`).
+- `phone-after-part2.jpg`: full 430x932 frame, Platter + Crawler pack.
+
+Every Foundry foe is pixel art now (Maelra, the boss, is still the 2D sheet).
 
 - `frames.jpg`: contact sheet (`FLOOR=#4a5550 ZOOM=6 node tools/foeframes.cjs out.png ashbuck,emberTwin,emberTwinB,glassWarden`;
   FLOOR is new and swaps the warm Kiln floor for the Foundry's green-grey).

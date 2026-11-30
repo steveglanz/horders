@@ -13,7 +13,8 @@
  *
  * Done: every Kiln foe. Hound (charger), Urn Warden (brute), Spout (spitter) (#980); Crock (caster), Censer (mender),
  * Wall Crack (twist, stationary: its frames breathe instead of walk) and Sherds (swarm) (part 2). The Foundry, part 1
- * (step 4c): Kettle (charger), Twin Jugs (twist, both glazes) and Glass Warden (caster).
+ * (step 4c): Kettle (charger), Twin Jugs (twist, both glazes) and Glass Warden (caster); part 2: Sluice Crawler (bomber),
+ * Ballast (brute) and Platter (shielder), bodies only where the 3D view draws the prop (anchor, platter).
  */
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
@@ -477,6 +478,149 @@ function glassWarden(P, o = {}) {
   if (sh === 'thrust') { [[44, 24], [45, 28], [43, 31], [45, 20], [42, 35]].forEach(([x, y], i) => px1(P, x + lx, y + by, i % 2 ? GLASS[4] : BONE)); }
 }
 
+/** A shaded, tilted disc (an ellipse turned by `ang` radians): a plate seen edge-on. */
+function disc(P, cx, cy, rx, ry, ang, ramp, lift = 0) {
+  const c = Math.cos(ang), s = Math.sin(ang), R = Math.max(rx, ry) + 1;
+  for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+    const X = x + 0.5 - cx, Y = y + 0.5 - cy, u = (X * c + Y * s) / rx, v = (-X * s + Y * c) / ry, d2 = u * u + v * v;
+    if (d2 > 1) continue;
+    px1(P, x, y, tone(ramp, u * 0.6, v, Math.sqrt(1 - d2), lift));
+  }
+}
+
+/* ---------- Sluice Crawler: a brass-plated crab hauling foundry water in its shell, one serrated great claw ---------- */
+const CRAWLER = { W: 42, H: 30 };
+/** Brass plate: soot in the creases, the Foundry's brass, a biscuit-pale catch-light. */
+const BRASS = [SO[2], SO[4], HE[0], CL[2], CL[3]];
+/** o: legs (phase -2..2), by (bob), claw (raise in px), snap (0 shut .. 2 wide), tank (0-2 glow), vent (steam 0-2), slam. */
+function crawler(P, o = {}) {
+  const ph = o.legs ?? 0, by = o.by ?? 0, cl = o.claw ?? 0, snap = o.snap ?? 0, tank = o.tank ?? 1, vent = o.vent ?? 0;
+  // Legs: three a side, bent at the knee and ending in points; far legs a shade darker, near legs over the shell's rim.
+  const leg = (bx, dir, k, c0, c1, p) => {
+    const kx = bx + dir * (4 + k) + p, ky = 18 + by + 1, fx = bx + dir * (5 + k * 1.3) + p * 1.5, fy = 27;
+    line(P, bx, 19 + by, kx, ky - 2, c0); line(P, bx, 20 + by, kx, ky - 1, c0);
+    line(P, kx, ky - 1, fx, fy, c1); px1(P, fx, fy, SO[1]);
+  };
+  for (let k = 0; k < 3; k++) { const p = (k % 2 ? ph : -ph); leg(9 + k * 3, -1, k, SO[3], SO[3], p); leg(22 + k * 3, 1, k, SO[3], SO[3], -p); }
+  // The valve stack on its back, venting steam.
+  post(P, 13, 7 + by, 14, 11 + by, IRONR, 0); ball(P, 13.5, 6.5 + by, 2, 1, VERD, 1);
+  if (vent > 0) { steam(P, 13, 4 + by, vent); if (vent > 1) steam(P, 11, 1 + by, 1); }
+  // Shell: a low brass dome, flat underneath, a saw-tooth ridge of spikes along its top.
+  ball(P, 17, 18 + by, 13, 8, BRASS, -1, (x, y) => y > 21 + by);
+  [[8, 12, 10, 6, 12, 11], [12, 10, 15, 4, 17, 9], [17, 9, 20, 4, 22, 9], [22, 10, 25, 5, 26, 11]].forEach(([a, b, c, d, e, f], i) => poly(P, [[a, b + by], [c, d + by], [e, f + by]], (x, y) => y < d + by + 2 ? BRASS[3] : BRASS[i % 2 ? 2 : 1]));
+  P.r(5, 21 + by, 25, 1, BRASS[1]); P.r(7, 22 + by, 21, 1, SO[2]); // the rim and its shadow
+  // Plate seams and rivets.
+  line(P, 11, 12 + by, 10, 21 + by, BRASS[1]); line(P, 24, 12 + by, 25, 21 + by, BRASS[1]);
+  [[7, 18], [27, 18], [12, 20], [23, 20]].forEach(([x, y]) => px1(P, x, y + by, BONE));
+  // The water tank window: a sunken slit of foundry water, sloshing, glowing cold when the ring is coming.
+  const W = tank > 1 ? [COLD[2], COLD[3], COLD[4]] : tank > 0 ? [COLD[1], COLD[2], COLD[3]] : [SO[2], COLD[1], COLD[2]];
+  poly(P, [[12, 15 + by], [23, 14.5 + by], [22, 18 + by], [13, 18 + by]], SO[0]);
+  for (let x = 13; x <= 21; x++) { const s = (x + (o.slosh ?? 0)) % 4 === 0 ? 0 : 1; px1(P, x, 16 + by + s, W[2], tank > 1 ? 1 : 0); px1(P, x, 17 + by, W[1], tank > 1 ? 1 : 0); if (!s) px1(P, x, 16 + by + 1, W[1]); }
+  // Eye stalks, cold slit eyes.
+  line(P, 25, 12 + by, 25, 6 + by, BRASS[2]); line(P, 27, 12 + by, 28, 7 + by, BRASS[2]);
+  [[25, 5], [28, 6]].forEach(([x, y]) => { P.r(x - 1, y - 1 + by, 3, 2, SO[0]); px1(P, x, y - 1 + by, COLD[4], 1); px1(P, x + 1, y - 1 + by, COLD[3], 1); });
+  // Mandibles under the front of the shell.
+  line(P, 29, 20 + by, 31, 22 + by + (snap > 1 ? 1 : 0), SO[3]); line(P, 28, 21 + by, 29, 23 + by, SO[2]); px1(P, 31, 21 + by, BONE);
+  // The great claw: a jointed brass arm raised off the front, a serrated pincer at its end.
+  const hx = 31 + (o.slam ? 3 : 0), hy = 12 + by - cl + (o.slam ? 8 : 0);
+  ball(P, 28, 17 + by, 2, 2, BRASS, 0);
+  for (let i = 0; i <= 5; i++) ball(P, 28 + (hx - 28) * i / 5, 17 + by + (hy - 17 - by) * i / 5, 2, 2, BRASS, i > 3 ? 1 : 0);
+  // Upper jaw (fixed) and lower jaw (opens by `snap`), with teeth along their inner edges.
+  ball(P, hx, hy, 2.8, 2.6, BRASS, 1); // the claw's palm
+  const lj = snap * 1.5;
+  poly(P, [[hx - 1, hy - 1], [hx + 2, hy - 6], [hx + 8, hy - 5], [hx + 7, hy - 3], [hx + 2, hy - 0.5]], (x, y) => y < hy - 4 ? BRASS[4] : BRASS[3]);
+  poly(P, [[hx, hy + 1], [hx + 7, hy + 0.5 + lj * 0.6], [hx + 6, hy + 3 + lj], [hx + 1, hy + 3.5 + lj * 0.5]], (x, y) => y > hy + 2 + lj * 0.5 ? BRASS[1] : BRASS[2]);
+  // The gape between the fingers, dark, notched where the serrations meet.
+  if (snap > 0) for (let x = hx + 2; x <= hx + 6; x++) { const a = Math.round(hy - 2 + (x - hx) * 0.1), b = Math.round(hy + 1 + (x - hx) * lj * 0.09); for (let y = a; y < b; y++) px1(P, x, y, SO[0]); }
+  if (o.slam) [[hx + 5, hy + 4], [hx + 7, hy + 3], [hx + 3, hy + 5], [hx, hy + 6], [hx + 6, hy + 5]].forEach(([x, y], i) => px1(P, x, Math.min(CRAWLER.H - 1, y), COLD[i % 2 ? 3 : 4], 1)); // spray where it slams
+}
+
+/* ---------- Ballast: a drowned clay ballast-jar bound in stolen iron, a diving helm for a head, a chain on its shoulder ---------- */
+const BALLAST = { W: 44, H: 44 };
+/** Stolen iron (helm, hoops, boots, sleeves), from MASTER.iron. */
+const IRONR = [SO[1], ...MASTER.iron];
+/** o: feet [left, right] lift, by (bob), arms 'down' | 'up' (heaving, the slam's cast) | 'slam', visor 0-2 glow. */
+function ballast(P, o = {}) {
+  const [lf, rf] = o.feet ?? [0, 0], by = o.by ?? 0, arms = o.arms ?? 'down', vz = o.visor ?? 1;
+  // Lead boots.
+  ball(P, 15, 39 - lf, 5.5, 3, IRONR, -1); ball(P, 28, 39 - rf, 5.5, 3, IRONR, 0);
+  post(P, 13, 33 + by, 17, 37 - lf, IRONR, -1); post(P, 26, 33 + by, 30, 37 - rf, IRONR, 0);
+  // Far arm: a thick iron sleeve, a clay fist.
+  const arm = (sx, sy, ex, ey, t) => {
+    for (let i = 0; i <= 6; i++) ball(P, sx + (ex - sx) * i / 6, sy + (ey - sy) * i / 6, 2.6, 2.6, IRONR, t);
+    ball(P, ex, ey, 3.4, 3.2, CLAY, t + 1); px1(P, Math.round(ex - 1), Math.round(ey - 2), CLAY[5]);
+  };
+  const A = arms === 'up' ? [[10, 20, 9, 6], [34, 20, 35, 5]] : arms === 'slam' ? [[10, 22, 6, 38], [34, 22, 39, 38]] : [[10, 21, 6, 31], [34, 21, 38, 31]];
+  arm(A[0][0], A[0][1] + by, A[0][2], A[0][3] + by, -1);
+  // The jar: a fat waterlogged clay belly, rust glaze running off its shoulder, verdigris creeping up from the foot.
+  ball(P, 22, 25 + by, 13, 11.5, CLAY);
+  glazeTop(P, 22, 25 + by, 13, 11.5, 5, RUST, 4);
+  for (let x = 11; x <= 33; x++) { const h = 2 + Math.round(1.5 + 1.5 * Math.sin(x * 1.3)); for (let y = 0; y < h; y++) { const yy = 34 + by - y; if (yy > 25 + by) px1(P, x, yy, y === h - 1 ? VERD[2] : VERD[1]); } }
+  // Two riveted iron hoops round it.
+  [21, 29].forEach((hy, j) => {
+    for (let x = 10; x <= 34; x++) { const u = (x + 0.5 - 22) / 13; if (Math.abs(u) >= 1) continue; const y = Math.round(hy + by + (1 - u * u) * 1.5); px1(P, x, y, IRONR[x < 16 ? 3 : 2]); px1(P, x, y + 1, IRONR[1]); if (x % 4 === j * 2) px1(P, x, y, BONE); }
+  });
+  // A crack through the clay, lit from inside.
+  [[16, 24], [17, 25], [17, 26], [18, 27]].forEach(([x, y]) => hot(P, x, y + by, FI[2]));
+  // The diving helm: an iron dome with three spikes, a burning visor slit and a grille of iron teeth.
+  ball(P, 24, 11 + by, 7.5, 7, IRONR, 1);
+  [[19, 5, 3], [23, 4, 4.5], [27, 5, 3.5]].forEach(([x, y, h]) => poly(P, [[x - 1.5, y + by + 1], [x + 0.5, y + by - h], [x + 2, y + by + 1]], (xx, yy) => yy < y + by - h / 2 ? IRONR[4] : IRONR[2]));
+  P.r(23, 10 + by, 9, 3, SO[0]);
+  for (let x = 24; x <= 30; x++) hot(P, x, 11 + by, x > 28 ? FI[3] : vz > 1 ? FI[4] : FI[3]);
+  if (vz > 0) { hot(P, 26, 10 + by, FI[2]); hot(P, 29, 10 + by, FI[2]); }
+  P.r(24, 14 + by, 7, 2, SO[0]); [24, 26, 28, 30].forEach((x) => { px1(P, x, 14 + by, IRONR[4]); px1(P, x, 15 + by, IRONR[3]); });
+  ball(P, 18, 15 + by, 3, 1.2, IRONR, 0); // the collar where helm meets jar
+  // A loop of chain over the near shoulder.
+  for (let k = 0; k < 6; k++) { const x = 33 + Math.round(k * 0.4), y = 14 + by + k * 3; px1(P, x, y, IRONR[4]); px1(P, x + 1, y + 1, IRONR[3]); px1(P, x, y + 2, IRONR[2]); px1(P, x - 1, y + 1, IRONR[2]); }
+  arm(A[1][0], A[1][1] + by, A[1][2], A[1][3] + by, 0);
+  if (arms === 'slam') [[3, 41], [7, 42], [11, 42], [35, 42], [40, 41], [42, 42], [38, 43]].forEach(([x, y], i) => px1(P, x, y, i % 2 ? VERD[2] : STEAM[1])); // silt and spray thrown up
+}
+
+/* ---------- Platter: a broad clay carrier hunched behind its great platter (3D draws the platter), spare plates on its back ---------- */
+const PLATTER = { W: 44, H: 38 };
+/** o: feet [left, right] lift, by (bob), lean, pose 'walk' | 'brace' (Shield Bash wind-up) | 'bash', eyes 0-2. */
+function platter(P, o = {}) {
+  const [lf, rf] = o.feet ?? [0, 0], by = o.by ?? 0, lx = o.lean ?? 0, pose = o.pose ?? 'walk', ey = o.eyes ?? 1;
+  // Stumpy legs with bone toe claws.
+  const leg = (x, lift, t) => { ball(P, x, 33 - lift, 4.5, 3.5, CLAY, t); px1(P, x + 2, 36 - lift, BONE); px1(P, x + 4, 36 - lift, BONE); };
+  leg(14, lf, -1);
+  // Back arm, braced forward too.
+  const arm = (sx, sy, ex, ey2, fist, t) => { for (let i = 0; i <= 6; i++) ball(P, sx + (ex - sx) * i / 6, sy + (ey2 - sy) * i / 6, 2.6, 2.6, CLAY, t); ball(P, ex, ey2, fist, fist * 0.9, CLAY, t + 1); };
+  const reach = pose === 'bash' ? 2 : pose === 'brace' ? -3 : 0;
+  arm(12 + lx, 19 + by, 19 + lx + reach, 28 + by, 3, -1);
+  // The stack of spare plates slung on its back, edge-on, a verdigris rope round them.
+  [[0, RUST, 0], [-3, CLAY, 1], [-6, RUST, 1]].forEach(([dy, R, t]) => {
+    disc(P, 10 + lx, 14 + by + dy, 7, 2, -0.5, R, t);
+    for (let k = -3; k <= 3; k++) px1(P, Math.round(10 + lx + k), Math.round(14 + by + dy - k * 0.55 + 1), k === 0 ? VERD[3] : VERD[1]);
+  });
+  // The body: a broad hump, rust glaze over the shoulders, verdigris weathering at the foot.
+  const bx = 22 + lx, bcy = 21 + by;
+  ball(P, bx, bcy, 14, 12, CLAY, 0, (x, y) => y > 32 + by);
+  glazeTop(P, bx, bcy, 14, 12, 7, RUST, 3);
+  for (let x = bx - 13; x <= bx - 1; x++) { const h = 1 + Math.round(1.2 + Math.sin(x * 1.7)); for (let y = 0; y < h; y++) px1(P, x, 32 + by - y, y === h - 1 ? VERD[2] : VERD[1]); }
+  [[bx - 7, 24], [bx - 6, 25], [bx - 6, 26], [bx - 7, 27], [bx + 2, 25], [bx + 3, 26], [bx + 3, 27]].forEach(([x, y]) => hot(P, x, y + by, FI[2]));
+  P.r(bx - 13, 32 + by, 26, 1, CLAY[1]); // its heavy underside
+  leg(28, rf, 0);
+  // The sunken head, low between the shoulders: a lump of clay with a jutting jaw.
+  const hx = 32 + lx + (pose === 'bash' ? 1 : 0), hy = 16 + by + (pose === 'brace' ? 1 : 0);
+  ball(P, hx, hy, 6, 5, CLAY, 0);
+  // The wide grin, lit from inside, tusks up from the jaw and a row of fangs.
+  const open = pose === 'bash' ? 1 : 0;
+  P.r(hx - 4, hy + 2, 11, 2 + open, SO[0]); P.r(hx - 3, hy + 4 + open, 8, 1, SO[0]);
+  hot(P, hx + 1, hy + 3, open ? FI[3] : FI[2]); hot(P, hx + 2, hy + 3, FI[2]); if (open) hot(P, hx + 1, hy + 4, FI[3]);
+  [hx - 2, hx + 1, hx + 4].forEach((x) => px1(P, x, hy + 2, BONE));
+  px1(P, hx - 3, hy + 4 + open, BONE); px1(P, hx - 3, hy + 3 + open, BONE); px1(P, hx + 5, hy + 4 + open, BONE); px1(P, hx + 5, hy + 3 + open, BONE); // tusks up from the jaw
+  // The brow: a chipped plate rim, thick and low, sloping down to the front, over two slit eyes.
+  poly(P, [[hx - 6, hy - 3], [hx + 6, hy - 2.5], [hx + 6, hy - 0.5], [hx + 4, hy - 1], [hx + 3, hy], [hx - 5, hy - 1]], (x, y) => y < hy - 2 ? RUST[3] : RUST[2]);
+  const E = ey > 1 ? [FI[4], FI[4]] : [FI[4], FI[3]];
+  hot(P, hx - 1, hy - 0, E[0]); hot(P, hx, hy, E[1]); hot(P, hx + 3, hy + 0, E[0]); hot(P, hx + 4, hy, E[1]);
+  // Front arm braced forward: a broad clay fist with a verdigris band.
+  const fx = Math.min(40, 39 + lx + reach), fy = 28 + by + (pose === 'brace' ? -2 : 0);
+  arm(30 + lx, 25 + by, fx, fy, 3.6, 0);
+  { const wx = Math.round(30 + lx + (fx - 30 - lx) * 0.6), wy = Math.round(25 + by + (fy - 25 - by) * 0.6); for (let d = -2; d <= 2; d++) { px1(P, wx, wy + d, d < 0 ? VERD[3] : VERD[2]); px1(P, wx + 1, wy + d, VERD[1]); } }
+  hot(P, fx + 1, fy, FI[2]);
+}
+
 /** Leg strides for a four-step trot: [front, back] in pixels (front and back legs swing opposite). */
 const TROT = [[2, -2], [0, 0], [-2, 2], [0, 0]];
 const TROT_BOB = [0, 1, 0, 1];
@@ -541,7 +685,24 @@ export function foeSets() {
   jb.wind = make(JUG, twinJug, { ...JB, hop: 0, flame: 3 }); jb.atk = make(JUG, twinJug, { ...JB, hop: 2, flame: 2, lean: 2, jaw: 1 });
   gw.wind = make(WARDEN, glassWarden, { shield: 'up', core: 2, by: -1 });
   gw.atk = make(WARDEN, glassWarden, { shield: 'thrust', core: 1, lean: 1, by: 1 });
-  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw };
+  // Foundry part 2. Sluice Crawler: a scuttle with the claw bobbing; `wind` (the ring's cast) raises the claw wide open
+  // while its tank glows cold and the valve vents, `atk` slams it down shut in a spray. Ballast: a heavy stomp; `wind`
+  // heaves both fists overhead (the slam's cast), `atk` brings them down into the floor. Platter: a waddle; `wind`
+  // (Shield Bash) hunches back behind the platter with its fists drawn in, `atk` lunges, jaw open. The 3D view draws
+  // the Ballast's anchor and the Platter's platter itself, so these are bodies only.
+  const sc = {}, bl = {}, pl = {};
+  TROT.forEach((legs, n) => {
+    sc[n] = make(CRAWLER, crawler, { legs: [2, 0.7, -2, -0.7][n], by: TROT_BOB[n], claw: [0, 1, 0, 1][n], snap: n % 2, slosh: n, vent: n === 1 ? 1 : 0 });
+    bl[n] = make(BALLAST, ballast, { feet: n === 0 ? [2, 0] : n === 2 ? [0, 2] : [0, 0], by: TROT_BOB[n], visor: n === 1 ? 2 : 1 });
+    pl[n] = make(PLATTER, platter, { feet: n === 0 ? [2, 0] : n === 2 ? [0, 2] : [0, 0], by: TROT_BOB[n] });
+  });
+  sc.wind = make(CRAWLER, crawler, { claw: 4, snap: 2, tank: 2, vent: 2, by: 1, slosh: 2 });
+  sc.atk = make(CRAWLER, crawler, { slam: true, snap: 0, tank: 0, by: 0 });
+  bl.wind = make(BALLAST, ballast, { arms: 'up', visor: 2, by: -1 });
+  bl.atk = make(BALLAST, ballast, { arms: 'slam', visor: 1, by: 1 });
+  pl.wind = make(PLATTER, platter, { pose: 'brace', lean: -2, eyes: 2, by: 1 });
+  pl.atk = make(PLATTER, platter, { pose: 'bash', lean: 1, eyes: 2, feet: [0, 2] });
+  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl };
   return _sets;
 }
 /** How many walk frames each pixel set has. */
