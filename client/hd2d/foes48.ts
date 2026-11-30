@@ -11,11 +11,11 @@
  * silhouette and its glowing eyes; the frames are walk 0-3 (the sheet's four), `wind` (the wind-up the renderer shows
  * while a swing is coming) and `atk` (the blow).
  *
- * Done: Hound (charger), Urn Warden (brute), Spout (spitter), the three Kiln openers' foes. Still on their old
- * sheets: Crock, Censer, Wall Crack and Sherds (next PR).
+ * Done: every Kiln foe. Hound (charger), Urn Warden (brute), Spout (spitter) (#980); Crock (caster), Censer (mender),
+ * Wall Crack (twist, stationary: its frames breathe instead of walk) and Sherds (swarm) (part 2).
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, pipe, px1 } from './art';
+import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
 
 /** World units per foe texel: the 48 px heroes' texel, so heroes and foes share one pixel grid. */
 export const FOE_PX = 0.024;
@@ -144,6 +144,165 @@ function spout(P, o = {}) {
   if (o.fx === 'lob') { ball(P, tx + 2, ty - 1, 1.6, 1.6, [FI[1], FI[2], FI[3], FI[4]], 0); hot(P, tx + 2, ty - 2, FI[4]); }
 }
 
+/** A molten ball: the fire ramp shaded like clay, every pixel on the glow mask (the Crock's fists, hot spills). */
+function hotBall(P, cx, cy, rx, ry, lift = 0) {
+  const R = [FI[1], FI[2], FI[3], FI[4]];
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d2 = dx * dx + dy * dy;
+    if (d2 > 1) continue;
+    hot(P, x, y, tone(R, dx, dy, Math.sqrt(1 - d2), lift));
+  }
+}
+
+/* ---------- Crock: a hulking stoneware crock on stubby legs, its open mouth full of fire, two molten fists ---------- */
+const CROCK = { W: 48, H: 46 };
+/** o: legs [left, right] lift, by (bob), arms 'down' | 'up' (casting Ground Pound) | 'slam', flare 0-2 (fire in the mouth). */
+function crock(P, o = {}) {
+  const [ll, rl] = o.legs ?? [0, 0], by = o.by ?? 0, arms = o.arms ?? 'down', flare = o.flare ?? 0;
+  const leg = (x, lift, t) => { post(P, x, 35 + by, x + 5, 41 - lift, CLAY, t); P.r(x - 1, 41 - lift, 8, 2, CLAY[1 + t]); };
+  leg(15, ll, -1); leg(27, rl, 0);
+  const arm = (sx, sy, ex, ey, fist, t) => {
+    for (let i = 0; i <= 7; i++) { const x = Math.round(sx + (ex - sx) * i / 7), y = Math.round(sy + (ey - sy) * i / 7); ball(P, x, y, 2.4, 2.4, CLAY, t); }
+    hotBall(P, ex, ey, fist, fist, arms === 'up' ? 1 : 0);
+  };
+  const A = arms === 'up' ? [[11, 20, 11, 6], [37, 20, 37, 5]] : arms === 'slam' ? [[11, 22, 9, 40], [37, 22, 40, 40]] : [[11, 21, 6, 32], [37, 21, 42, 31]];
+  arm(A[0][0], A[0][1] + by, A[0][2], A[0][3] + by, 3.6, -1);
+  // The crock: a fat stoneware belly, glazed soot-black over the shoulder where the glaze ran thick.
+  ball(P, 24, 25 + by, 14, 12, CLAY);
+  pipe(P, 15, 33, 36 + by, 1.5, CLAY, -1);
+  for (let x = 11; x <= 37; x++) {
+    const top = Math.round(25 + by - 12 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - 24) / 14) ** 2)));
+    const run = 4 + Math.round(1.5 * Math.sin(x * 0.9)) + ((x * 7) % 9 === 0 ? 3 : 0);
+    P.r(x, top, 1, run, GLAZE[1]); px1(P, x, top, GLAZE[0]);
+    if ((x * 7) % 9 === 0) px1(P, x, top + run - 1, GLAZE[2]); // a drip's ember-thin tip
+  }
+  // Glowing cracks down the belly.
+  [[16, 22], [17, 23], [17, 24], [16, 25], [17, 26], [18, 27], [21, 28], [22, 29], [22, 30], [23, 31], [33, 25], [32, 26], [33, 27], [34, 28]].forEach(([x, y]) => hot(P, x, y + by, y > 27 ? FI[2] : FI[3]));
+  // The rim: a thick lip round the open mouth, and the fire inside it.
+  ball(P, 24, 13 + by, 10, 3, CLAY, 1);
+  ball(P, 24, 12.5 + by, 7.5, 1.8, [FI[0], FI[1], FI[2], FI[3]], flare);
+  for (let x = 18; x <= 30; x++) if ((x * 5) % 3 === 0) hot(P, x, 12 + by, flare > 0 ? FI[4] : FI[3]);
+  if (flare > 0) { // the fire stands up out of the mouth while it casts
+    [[22, 10], [24, 9], [26, 10], [23, 8], [25, 7], [24, 6]].forEach(([x, y], i) => { if (i < 3 + flare * 2) hot(P, x, y + by, i > 3 ? FI[4] : FI[3]); });
+  }
+  // Bone-white lug handles curling up off the shoulders like horns.
+  [[11, 16], [10, 15], [9, 14], [9, 13], [9, 12], [10, 11]].forEach(([x, y], i) => px1(P, x, y + by, i < 2 ? HE[0] : BONE));
+  [[37, 16], [38, 15], [39, 14], [39, 13], [40, 12], [40, 11]].forEach(([x, y], i) => px1(P, x, y + by, i < 2 ? HE[0] : BONE));
+  // Face on the belly, looking right: a heavy brow, two slit eyes, a cracked grin.
+  P.r(26, 19 + by, 10, 1, SO[0]);
+  P.r(27, 20 + by, 3, 2, SO[0]); P.r(31, 20 + by, 3, 2, SO[0]);
+  hot(P, 28, 20 + by, FI[4]); hot(P, 32, 20 + by, FI[4]); hot(P, 28, 21 + by, FI[3]); hot(P, 32, 21 + by, FI[3]);
+  P.r(27, 25 + by, 8, 2, SO[0]);
+  [[28, 25], [30, 26], [32, 25], [34, 26]].forEach(([x, y]) => hot(P, x, y + by, arms === 'up' ? FI[4] : FI[2]));
+  arm(A[1][0], A[1][1] + by, A[1][2], A[1][3] + by, 4.4, 0);
+  if (arms === 'slam') [[5, 42], [8, 43], [12, 43], [36, 43], [43, 42], [41, 43], [45, 41]].forEach(([x, y], i) => px1(P, x, y, i % 2 ? CLAY[3] : ASHGREY));
+}
+
+/* ---------- Censer: a perforated clay censer that walks on its foot, embers glowing through its holes ---------- */
+const CENSER = { W: 28, H: 34 };
+/** o: by (bob), sway (top lean in px), puff 0-3 (smoke phase), glow 0-2. */
+function censer(P, o = {}) {
+  const by = o.by ?? 0, sw = o.sway ?? 0, puff = o.puff ?? 0, glow = o.glow ?? 1;
+  // Foot and stem.
+  P.r(9, 30, 10, 2, CLAY[1]); P.r(10, 29, 8, 1, CLAY[2]);
+  post(P, 12, 26 + by, 15, 29, CLAY, -1);
+  // Arms: thin clay arms held out, palms up, as if offering the smoke.
+  const hand = (sx, ex, ey, t) => { for (let i = 0; i <= 4; i++) ball(P, Math.round(sx + (ex - sx) * i / 4), Math.round(20 + by + (ey - 20) * i / 4), 1, 1, CLAY, t); ball(P, ex, ey + by, 1.6, 1.2, CLAY, t + 1); };
+  hand(8, 3, 13, -1);
+  // The bowl: a round clay belly with a glaze band, and a bell-shaped lid.
+  ball(P, 14, 21 + by, 8, 6, CLAY);
+  pipe(P, 6, 22, 17 + by, 1, GLAZE, 0);
+  ball(P, 14 + sw * 0.5, 12 + by, 6, 5, CLAY, 1);
+  pipe(P, 8, 20, 16 + by, 1, CLAY, 1);
+  // The holes: rows of embers glowing through the clay (they flicker frame to frame).
+  const H = glow > 1 ? [FI[4], FI[3]] : glow > 0 ? [FI[3], FI[2]] : [FI[2], FI[1]];
+  [[9, 21], [12, 22], [15, 22], [18, 21], [11, 24], [14, 25], [17, 24]].forEach(([x, y], i) => hot(P, x, y + by, H[(i + puff) % 2]));
+  [[11, 11], [16, 11], [13, 13]].forEach(([x, y], i) => hot(P, Math.round(x + sw * 0.5), y + by, H[(i + puff + 1) % 2]));
+  // Eyes: two slots under the lid's brow, looking right.
+  const ex = Math.round(15 + sw * 0.5);
+  P.r(ex, 13 + by, 6, 2, SO[0]);
+  hot(P, ex + 1, 13 + by, FI[4]); hot(P, ex + 4, 13 + by, FI[4]); hot(P, ex + 1, 14 + by, FI[3]); hot(P, ex + 4, 14 + by, FI[3]);
+  // The knob, and the smoke it gives off: ash curls rising, an ember or two in them.
+  const kx = Math.round(14 + sw);
+  P.r(kx - 1, 6 + by, 3, 2, CLAY[3]); px1(P, kx - 1, 6 + by, CLAY[5] ?? CL[3]);
+  const curl = [[0, 4], [1, 3], [1, 2], [0, 1], [-1, 0], [-1, -1], [0, -2], [1, -3]];
+  for (let k = 0; k < 6; k++) {
+    const [dx] = curl[(k + puff) % curl.length];
+    const y = 5 + by - k - 1, x = kx + dx;
+    if (y < 0) continue;
+    px1(P, x, y, k < 2 ? ASH[3] : k < 4 ? ASH[2] : ASH[1]);
+  }
+  hot(P, kx + (puff % 2 ? 1 : -1), Math.max(0, 2 + by - (puff % 3)), FI[3]);
+  hand(20, 25, 13, 0);
+  if (glow > 1) { hot(P, 2, 11 + by, FI[3]); hot(P, 25, 11 + by, FI[3]); } // the offered embers flare
+}
+
+/* ---------- Wall Crack: a slab of the Kiln's brick wall, split by a burning crack with an eye in it ---------- */
+const CRACK = { W: 42, H: 44 };
+/** Crack path: [x, y, half-width] from top to bottom. */
+const CRACK_PATH = [[21, 5, 0], [22, 7, 0], [21, 9, 1], [20, 11, 1], [21, 13, 1], [22, 15, 2], [22, 17, 2], [21, 19, 2], [21, 21, 2], [20, 23, 1], [21, 25, 1], [22, 27, 1], [21, 29, 1], [20, 31, 1], [21, 33, 0], [22, 35, 0], [21, 37, 0]];
+/** o: pulse 0-3, open 0-2 (crack widened, as it spills Sherds), eye (eye open). */
+function wallCrack(P, o = {}) {
+  const pulse = o.pulse ?? 0, open = o.open ?? 0;
+  // Ragged top edge: a broken course of bricks.
+  const top = (x) => 4 + [3, 1, 0, 2, 2, 0, 1, 3, 4, 2][Math.floor(x / 4) % 10] + (x < 6 || x > 35 ? 3 : 0);
+  for (let y = 4; y <= 38; y++) {
+    const row = Math.floor((y - 4) / 4), off = row % 2 ? 2 : 0;
+    for (let x = 3; x <= 38; x++) {
+      if (y < top(x)) continue;
+      const bx = (x + off) % 6, by = (y - 4) % 4;
+      let c = by === 3 || bx === 0 ? SO[2] : by === 0 ? CL[2] : bx === 5 ? CLAY[2] : CL[1];
+      if (x < 6 || x > 35) c = by === 3 || bx === 0 ? SO[1] : CLAY[2]; // the slab's sides fall into shadow
+      px1(P, x, y, c);
+    }
+  }
+  // Fire light spilling onto the bricks either side of the crack.
+  const w = open;
+  CRACK_PATH.forEach(([x, y, hw]) => {
+    for (let d = 1; d <= 3; d++) { px1(P, x - hw - w - d, y, d === 1 ? FI[1] : FI[0]); px1(P, x + hw + w + d, y, d === 1 ? FI[1] : FI[0]); }
+  });
+  // The crack itself: white-hot at its widest, ember at its ends, its brightness breathing frame to frame.
+  const breathe = [0, 1, 2, 1][pulse] + (open ? 1 : 0);
+  CRACK_PATH.forEach(([x, y, hw], i) => {
+    const mid = 1 - Math.abs(i - 8) / 8;
+    for (let dy = 0; dy < 2; dy++) for (let dx = -hw - w; dx <= hw + w; dx++) {
+      const core = Math.abs(dx) <= Math.max(0, hw + w - 1);
+      const lvl = Math.min(4, Math.round(mid * 2 + (core ? 1 : 0) + breathe * 0.5));
+      hot(P, x + dx, y + dy, FI[Math.max(1, lvl)]);
+    }
+  });
+  // An eye peering out of the widest part of the crack.
+  const ey = 19;
+  if (o.eye !== false) { P.r(21 - w, ey, 2 + w * 2, 2, SO[0]); hot(P, 22, ey, FI[4]); px1(P, 22, ey + 1, SO[1]); }
+  // Embers rising out of the top of the crack.
+  [[22, 3], [20, 1], [23, 0], [19, 2]].forEach(([x, y], i) => { const yy = y + ((pulse + i) % 4) - 1; if (yy >= 0 && yy < 5 && (i + pulse) % 2 === 0) hot(P, x, yy, FI[i % 2 ? 2 : 3]); });
+  // Rubble and spilled sherds at its foot.
+  ball(P, 9, 40, 4, 2, CLAY, -1); ball(P, 33, 40, 5, 2, CLAY, -1); ball(P, 21, 41, 6, 1.6, CLAY, 0);
+  [[14, 41], [27, 42], [5, 41], [37, 42]].forEach(([x, y], i) => { px1(P, x, y, CL[3]); px1(P, x + 1, y, i % 2 ? GLAZE[1] : CL[2]); });
+  if (open > 1) { hot(P, 17, 41, FI[3]); hot(P, 25, 40, FI[3]); hot(P, 21, 39, FI[4]); }
+}
+
+/* ---------- Sherds: a broken shard of pot scuttling on four thin legs, its broken edge a row of teeth ---------- */
+const SHERD = { W: 20, H: 16 };
+/** o: hop (body lift), legs (stride), jaw (0 shut, 1 open). */
+function sherd(P, o = {}) {
+  const hop = o.hop ?? 0, s = o.legs ?? 0, jaw = o.jaw ?? 0, by = -hop;
+  const leg = (x, d, c) => { px1(P, x, 10 + by, c); px1(P, x + d, 11 + by, c); px1(P, x + d, 12, c); px1(P, x + d * 2, 13, c); };
+  leg(5, -1, SO[3]); leg(11, 1, SO[3]); // far legs
+  // The shard: a curved fragment of a pot's shoulder, glazed black outside, raw clay on the broken edges.
+  ball(P, 9, 8 + by, 6.5, 4.5, CLAY, 0, (x, y) => y > 9 + by);
+  for (let x = 4; x <= 14; x++) { const t = Math.round(8 + by - 4.5 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - 9) / 6.5) ** 2))); P.r(x, t, 1, 2, GLAZE[x % 4 === 0 ? 2 : 1]); }
+  P.r(3, 9 + by, 13, 1, CLAY[3]); // the raw underside edge
+  // A glowing crack across its back.
+  [[6, 7], [7, 8], [8, 7], [9, 8], [10, 8]].forEach(([x, y]) => hot(P, x, y + by, FI[2]));
+  // The broken front edge is its mouth: bone teeth, a hot throat when it opens.
+  P.r(15, 6 + by, 2, 4, CLAY[3]);
+  if (jaw) { P.r(16, 7 + by, 2, 2, FI[0]); hot(P, 16, 8 + by, FI[2]); }
+  [[17, 6], [18, 7], [17, 9], [18, 10]].forEach(([x, y]) => px1(P, x, y + by + (jaw && y > 8 ? 1 : 0), BONE));
+  hot(P, 14, 6 + by, FI[4]); // the eye
+  leg(7, -1 - s, SO[4]); leg(13, 1 + s, SO[4]); // near legs
+}
+
 /** Leg strides for a four-step trot: [front, back] in pixels (front and back legs swing opposite). */
 const TROT = [[2, -2], [0, 0], [-2, 2], [0, 0]];
 const TROT_BOB = [0, 1, 0, 1];
@@ -171,7 +330,26 @@ export function foeSets() {
   // The Spout's Lob: spout up and white-hot, then the fire leaves it.
   sp.wind = make(SPOUT, spout, { up: 2, heat: 2, by: 1 });
   sp.atk = make(SPOUT, spout, { up: 1, heat: 1, fx: 'lob' });
-  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp };
+  // Crock: a heavy waddle; Ground Pound is a cast, so `wind` (shown through the cast bar) raises both fists over the
+  // mouth while the fire stands up out of it, and `atk` brings them down into the floor.
+  const cr = {}, ce = {}, wc = {}, sh = {};
+  TROT.forEach((_, n) => {
+    cr[n] = make(CROCK, crock, { legs: n === 0 ? [2, 0] : n === 2 ? [0, 2] : [0, 0], by: TROT_BOB[n] });
+    // The Censer stands still and circles its ward: it sways, its smoke curls and its holes flicker.
+    ce[n] = make(CENSER, censer, { sway: [0, 1, 0, -1][n], by: n % 2, puff: n, glow: n === 1 ? 2 : 1 });
+    // The Wall Crack never moves: its crack breathes and its embers rise.
+    wc[n] = make(CRACK, wallCrack, { pulse: n });
+    sh[n] = make(SHERD, sherd, { hop: [0, 1, 2, 1][n], legs: [1, 0, -1, 0][n], jaw: n === 2 ? 1 : 0 });
+  });
+  cr.wind = make(CROCK, crock, { arms: 'up', flare: 2, by: -1 });
+  cr.atk = make(CROCK, crock, { arms: 'slam', flare: 1, by: 1 });
+  ce.wind = make(CENSER, censer, { sway: -1, glow: 2, puff: 1 });
+  ce.atk = make(CENSER, censer, { sway: 1, glow: 2, puff: 2, by: 1 });
+  wc.wind = make(CRACK, wallCrack, { pulse: 2, open: 1 });
+  wc.atk = make(CRACK, wallCrack, { pulse: 2, open: 2 });
+  sh.wind = make(SHERD, sherd, { hop: 0, legs: 1, jaw: 0 });
+  sh.atk = make(SHERD, sherd, { hop: 2, legs: -1, jaw: 1 });
+  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh };
   return _sets;
 }
 /** How many walk frames each pixel set has. */
