@@ -1174,39 +1174,94 @@ function drawConchblower(ctx: Ctx, _s: number, f: number): void {
   ell(ctx, 38, 30 + bob, 2.8, 2.4); shade(ctx, '#5abcaa', '#22685e', 28, 33, 1);
 }
 
-/** Frost Warden: a blocky guard clad in ice plates over dark stone; the ice cracks orange when warmed. */
+// The Coldmarrow's Frost Jar (CP5): Court clay gone cold (world.md: "brittle, slow to crack unless warmed by your
+// coal"). Cold clay is MASTER.clay greyed toward the place's frost accent (ACCENTS.coldmarrow[0] #a9c8d8); the rime
+// glaze uses RIME_HI/RIME. The warm undertone keeps it off the blue-grey flagstones.
+const CM_CLAY = ['#4a4048', '#6e6268', '#9a8c8c', '#c9bcb4'] as const;
+const CM_FROST = '#a9c8d8';
+const CM_EYE = '#7fd8ff';
+
+/** Icicles: pale spikes hanging down from (x, y), each [x, length]. */
+function icicles(ctx: Ctx, y: number, list: [number, number][]): void {
+  for (const [x, len] of list) {
+    ctx.beginPath(); ctx.moveTo(x - 1.1, y); ctx.lineTo(x + 0.2, y + len); ctx.lineTo(x + 1.1, y); ctx.closePath();
+    shade(ctx, RIME_HI, CM_FROST, y, y + len, 0.6);
+  }
+}
+
+/**
+ * Frost Jar (brute; the sim kind is still `frostWarden`): a big storage jar of clay gone cold, walking on two stumpy
+ * feet with thick clay arms. Its lid is knocked askew like a helm, and cold eyes stare out of the dark gap under it.
+ * Rime glaze crusts its shoulders and runs down in frozen drips, icicles hang off the shoulder and the lid, and a
+ * jagged crack splits its belly into a mouth of icicle fangs. The front fist is cased in a block of ice for the slam.
+ * Blue hairline cracks web the clay: these are the seams GameScene lights orange when a coal warms it. Faces right.
+ */
 function drawFrostWarden(ctx: Ctx, _s: number, f: number): void {
   const bob = [0, -1, 0, -1][f];
   const swing = [1.5, 0, -1.5, 0][f];
-  ctx.fillStyle = '#1a2030';
-  ell(ctx, 21 - swing, 46, 5.5, 4); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
-  ell(ctx, 33 + swing, 46, 5.5, 4); ctx.fill(); ctx.stroke();
-  // Back arm.
-  ctx.beginPath(); ctx.rect(6, 24 + bob - swing, 9, 16);
-  shade(ctx, '#46546e', '#1a2030', 24, 40);
-  // Torso: a squared block.
-  ctx.beginPath();
-  ctx.moveTo(13, 16 + bob); ctx.lineTo(41, 16 + bob); ctx.lineTo(43, 42 + bob); ctx.lineTo(11, 42 + bob); ctx.closePath();
-  shade(ctx, '#3e4a62', '#141a28', 16, 42, 1.6);
-  // Ice plates over it.
-  for (const [x0, y0, x1, y1] of [[14, 18, 27, 30], [28, 18, 40, 28], [15, 32, 39, 40]]) {
-    ctx.beginPath(); ctx.moveTo(x0, y0 + bob); ctx.lineTo(x1, y0 + bob); ctx.lineTo(x1 - 1, y1 + bob); ctx.lineTo(x0 + 1, y1 + bob); ctx.closePath();
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, 'rgba(234,246,255,0.95)'); g.addColorStop(1, 'rgba(120,170,220,0.75)');
-    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(20,30,50,0.9)'; ctx.stroke();
+  // Two stumpy feet, frosted at the toes.
+  for (const x of [20 - swing, 33 + swing]) {
+    ell(ctx, x, 47, 5.6, 3.8); shade(ctx, CM_CLAY[1], CM_CLAY[0], 43, 51, 1.4);
+    ell(ctx, x + 1.5, 45.6, 3, 1.2); ctx.fillStyle = 'rgba(234,246,255,0.7)'; ctx.fill();
   }
-  // Fine cracks: the seams that glow orange when it's warmed in a coal's light.
-  cracks(ctx, [[[20, 20 + bob], [22, 25 + bob], [19, 29 + bob]], [[33, 20 + bob], [31, 24 + bob]], [[24, 33 + bob], [28, 36 + bob], [26, 39 + bob]]], 'rgba(90,140,200,0.9)', 0.9);
-  // Head: a helm of ice with a slit.
-  ctx.beginPath(); ctx.rect(20, 5 + bob, 14, 12);
-  shade(ctx, '#e2f0fc', '#6c8cb0', 5, 17, 1.4);
-  ctx.fillStyle = '#0a0e18'; ctx.fillRect(22, 10 + bob, 10, 2.4);
-  eyes(ctx, [[25, 11.2 + bob], [29.5, 11.2 + bob]], 1.1, '#7fd8ff');
-  // Front arm with an ice maul fist.
-  ctx.beginPath(); ctx.rect(40, 22 + bob + swing, 8, 15);
-  shade(ctx, '#4a5874', '#1a2030', 22, 37);
-  ctx.beginPath(); ctx.rect(38, 36 + bob + swing, 12, 9);
-  shade(ctx, RIME_HI, RIME, 36, 45, 1.3);
+  // Back arm, hanging, a clay fist.
+  limb(ctx, 13, 23 + bob, 8, 36 + bob - swing, 6.5, CM_CLAY[1]);
+  ell(ctx, 8, 38 + bob - swing, 4.4, 4); shade(ctx, CM_CLAY[2], CM_CLAY[0], 34, 42);
+  // The jar: narrow shoulders swelling to a wide belly, tapering to the foot.
+  const jar = () => {
+    ctx.beginPath();
+    ctx.moveTo(18, 14 + bob);
+    ctx.lineTo(35, 14 + bob);
+    ctx.quadraticCurveTo(46, 18 + bob, 45, 31 + bob);
+    ctx.quadraticCurveTo(44, 41 + bob, 36, 44 + bob);
+    ctx.lineTo(18, 44 + bob);
+    ctx.quadraticCurveTo(10, 41 + bob, 9.5, 31 + bob);
+    ctx.quadraticCurveTo(8, 18 + bob, 18, 14 + bob);
+    ctx.closePath();
+  };
+  jar(); shade(ctx, CM_CLAY[3], CM_CLAY[0], 14, 44, 1.6);
+  // Rime glaze over the shoulders, frozen drips running down; a cold sheen on it.
+  ctx.save(); jar(); ctx.clip();
+  glazeDrips(ctx, 4, 50, 22 + bob, [[12, 5], [17, 9], [23, 4], [29, 7.5], [36, 5], [41, 3]]);
+  const g = ctx.createLinearGradient(0, 14 + bob, 0, 30 + bob); g.addColorStop(0, RIME_HI); g.addColorStop(1, RIME);
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(20,30,50,0.6)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(12.5, 24 + bob); ctx.quadraticCurveTo(13.5, 18.5 + bob, 19, 16.5 + bob); ctx.stroke();
+  ctx.restore();
+  jar(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+  // Hairline frost cracks through the clay: the seams that glow orange in a coal's light.
+  cracks(ctx, [[[14, 30 + bob], [16.5, 34 + bob], [14.5, 38 + bob]], [[21, 36 + bob], [24, 39 + bob], [22.5, 42.5 + bob]], [[39, 21 + bob], [37, 25 + bob]]], 'rgba(90,150,210,0.9)', 0.9);
+  // The belly crack: a jagged mouth, dark and cold inside, with icicle fangs.
+  ctx.beginPath();
+  ctx.moveTo(27, 31 + bob); ctx.lineTo(30, 29.6 + bob); ctx.lineTo(33, 31 + bob); ctx.lineTo(36.5, 29.4 + bob); ctx.lineTo(40, 30.6 + bob); ctx.lineTo(44.6, 29 + bob);
+  ctx.lineTo(44, 34.5 + bob); ctx.lineTo(40, 36.2 + bob); ctx.lineTo(36, 35 + bob); ctx.lineTo(32, 36.6 + bob); ctx.lineTo(28, 34.6 + bob); ctx.closePath();
+  ctx.fillStyle = '#0a0e18'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke();
+  softGlow(ctx, 36, 33 + bob, 4.5, 'rgba(127,216,255,0.55)');
+  fangRow(ctx, 28.5, 44, 30.6 + bob, 6, 2.6, RIME_HI);
+  fangRow(ctx, 29, 43, 35.6 + bob, 5, -2, RIME_HI);
+  // Icicles off the shoulder rim of glaze.
+  icicles(ctx, 23.5 + bob, [[10.5, 3], [44.2, 3.6]]);
+  // The neck, and the lid knocked askew like a helm, its brim shading the eyes.
+  ctx.beginPath(); ctx.rect(19, 9 + bob, 15, 6); shade(ctx, CM_CLAY[2], CM_CLAY[0], 9, 15, 1.4);
+  ctx.fillStyle = '#0a0e18'; ctx.fillRect(20.5, 9.6 + bob, 12.5, 3.6);
+  slitEyes(ctx, [[26.4, 11.6 + bob], [31, 11.9 + bob]], 1.25, CM_EYE);
+  // The lid: a domed clay cap with a knob, slid forward and down over the brow, rimed white, icicles off its edge.
+  ctx.save(); ctx.translate(27, 9 + bob); ctx.rotate(0.22);
+  ctx.beginPath(); ctx.moveTo(-10, 1.2); ctx.quadraticCurveTo(-9, -5.6, 0.5, -5.8); ctx.quadraticCurveTo(10, -5.6, 11, 1.2); ctx.closePath();
+  shade(ctx, CM_CLAY[3], CM_CLAY[0], -5.8, 1.2, 1.3);
+  ctx.save(); ctx.clip(); ctx.beginPath(); ctx.ellipse(-1.5, -5, 9, 3.2, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(234,246,255,0.9)'; ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.moveTo(-10, 1.2); ctx.quadraticCurveTo(-9, -5.6, 0.5, -5.8); ctx.quadraticCurveTo(10, -5.6, 11, 1.2); ctx.closePath(); ctx.lineWidth = 1.3; ctx.strokeStyle = INK; ctx.stroke();
+  ell(ctx, 0.5, -6.6, 2.2, 1.6); shade(ctx, RIME_HI, CM_CLAY[1], -8.2, -5, 1);
+  ctx.beginPath(); ctx.moveTo(-11, 1.2); ctx.lineTo(12, 1.2); ctx.lineTo(11.4, 2.6); ctx.lineTo(-10.4, 2.6); ctx.closePath(); shade(ctx, CM_CLAY[2], CM_CLAY[0], 1.2, 2.6, 1);
+  icicles(ctx, 2.6, [[-7, 2], [5.5, 2.6], [10, 3.4]]);
+  ctx.restore();
+  // Front arm with the ice-cased fist raised for the slam.
+  limb(ctx, 41, 21 + bob, 47, 33 + bob + swing, 6.5, CM_CLAY[1]);
+  ctx.beginPath(); ctx.moveTo(41.5, 32 + bob + swing); ctx.lineTo(52, 30.5 + bob + swing); ctx.lineTo(53, 40 + bob + swing); ctx.lineTo(42.5, 41.5 + bob + swing); ctx.closePath();
+  shade(ctx, RIME_HI, RIME, 30, 42, 1.3);
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(43.5, 33.5 + bob + swing); ctx.lineTo(50, 32.6 + bob + swing); ctx.stroke();
+  spikes(ctx, [[47, 31 + bob + swing, 50, 30.6 + bob + swing, 49.6, 27 + bob + swing], [51.6, 33 + bob + swing, 52.4, 37 + bob + swing, 55, 34.6 + bob + swing]], RIME_HI, CM_FROST, 0.8);
 }
 
 // ------------------------------------------------------------------ the Wrackline
@@ -3684,41 +3739,85 @@ function drawLensbearer(ctx: Ctx, _s: number, f: number): void {
   ctx.restore();
 }
 
-/** Shade: a wisp of living shadow with a trailing tail and two cold eyes. Faces right. */
+/**
+ * Inkpot (swarm; the sim kind is still `shade`): a small black-glazed pot that runs on legs of its own ink. World.md:
+ * "a black-glazed pot that is hard to hit in shadow". The glaze is near-black with a violet sheen (ACCENTS.glarewell[1]
+ * #8c7bff) so it still has an edge on the lilac floor; ink wells over its tipped lip, drips down its sides and trails
+ * behind it in streamers. Cold slanted eyes and a torn maw of needle teeth on its front; ink claws reach forward for
+ * the lunge. A faint dark halo is kept from the old Shade body: the shadow it hides in. Faces right.
+ */
 function drawShade(ctx: Ctx, _s: number, f: number): void {
   const w = [0, 1.2, 0, -1.2][f];
-  softGlow(ctx, 19, 17, 17, 'rgba(60,40,140,0.5)');
-  // Tail: three tapering streamers drifting behind (to the left).
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (const [y, a, ww] of [[16, 0.55, 5], [22, 0.45, 4], [27, 0.35, 3]] as [number, number, number][]) {
-    ctx.strokeStyle = `rgba(30,22,70,${a})`; ctx.lineWidth = ww;
-    ctx.beginPath(); ctx.moveTo(14, y); ctx.quadraticCurveTo(8, y + w * 2, 2, y - 2 + w); ctx.stroke();
+  const run = [1, 0, -1, 0][f];
+  const bob = [0, -0.8, 0, -0.8][f];
+  const INKC = '#120d22';
+  softGlow(ctx, 19, 20, 16, 'rgba(40,24,100,0.45)');
+  // Ink streamers trailing behind (to the left).
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [y, a, ww] of [[17, 0.8, 3.4], [22, 0.65, 2.8], [26.5, 0.5, 2.2]] as [number, number, number][]) {
+    ctx.strokeStyle = `rgba(18,13,34,${a})`; ctx.lineWidth = ww;
+    ctx.beginPath(); ctx.moveTo(11, y + bob); ctx.quadraticCurveTo(6, y + w * 2 + bob, 1.5, y - 1.5 + w); ctx.stroke();
   }
   ctx.restore();
-  ctx.beginPath();
-  ctx.moveTo(20, 4);
-  ctx.quadraticCurveTo(32, 7, 31, 19);
-  ctx.quadraticCurveTo(30 + w, 27, 26 - w, 32);
-  ctx.quadraticCurveTo(23, 27, 20, 31 + w);
-  ctx.quadraticCurveTo(17, 27, 14 + w, 32);
-  ctx.quadraticCurveTo(10, 25, 10, 19);
-  ctx.quadraticCurveTo(9, 7, 20, 4);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, 4, 0, 33);
-  g.addColorStop(0, 'rgba(58,48,112,0.97)'); g.addColorStop(0.6, 'rgba(22,16,52,0.95)'); g.addColorStop(1, 'rgba(10,8,24,0.55)');
-  ctx.fillStyle = g; ctx.fill();
-  ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(138,156,255,0.55)'; ctx.stroke();
-  // Slanted eyes and a torn maw of needle teeth (menacing pass, 25 Nov).
-  ctx.save(); ctx.fillStyle = '#a8c8ff'; ctx.shadowColor = '#a8c8ff'; ctx.shadowBlur = 4;
-  for (const [x, d] of [[22, 1], [27, -1]] as [number, number][]) { ctx.beginPath(); ctx.moveTo(x - 2 * d, 13.4); ctx.lineTo(x + 2 * d, 14.8); ctx.lineTo(x - 1.2 * d, 16.2); ctx.closePath(); ctx.fill(); }
+  // Legs of ink: four splayed running tendrils, thinning to a splash on the floor.
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [x, k, out] of [[13, run, -3], [17.5, -run, -1.2], [23, run, 1.2], [27.5, -run, 3]] as [number, number, number][]) {
+    const fx = x + out + k * 1.8;
+    for (const [lw, c] of [[3.6, INK], [2.4, INKC]] as [number, string][]) {
+      ctx.strokeStyle = c; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x, 25 + bob); ctx.quadraticCurveTo(x + out * 1.3, 29 + bob, fx, 32.6); ctx.stroke();
+    }
+    ell(ctx, fx, 33.2, 2.4, 0.8); ctx.fillStyle = INKC; ctx.fill();
+  }
   ctx.restore();
-  ctx.beginPath(); ctx.moveTo(19.5, 19.5); ctx.quadraticCurveTo(24.5, 23.5, 29.5, 19); ctx.quadraticCurveTo(24.5, 26.5, 19.5, 19.5); ctx.closePath(); ctx.fillStyle = '#05040c'; ctx.fill();
+  // The pot: a round black-glazed belly under a short neck.
+  const pot = () => {
+    ctx.beginPath();
+    ctx.moveTo(15, 11 + bob);
+    ctx.lineTo(24, 10 + bob);
+    ctx.quadraticCurveTo(32, 13 + bob, 31.5, 20.5 + bob);
+    ctx.quadraticCurveTo(31, 28 + bob, 21, 28.5 + bob);
+    ctx.quadraticCurveTo(10, 28.5 + bob, 9.6, 20.5 + bob);
+    ctx.quadraticCurveTo(9.4, 13.5 + bob, 15, 11 + bob);
+    ctx.closePath();
+  };
+  pot();
+  const g = ctx.createLinearGradient(0, 10 + bob, 0, 29 + bob);
+  g.addColorStop(0, '#3c3270'); g.addColorStop(0.45, '#1c1638'); g.addColorStop(1, '#0a0816');
+  ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  // Glaze sheen: a violet rim light and a bright streak top-left.
+  ctx.save(); pot(); ctx.clip();
+  ctx.strokeStyle = 'rgba(140,123,255,0.55)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(10.6, 23 + bob); ctx.quadraticCurveTo(10.4, 14.5 + bob, 16, 12.2 + bob); ctx.stroke();
+  ctx.strokeStyle = 'rgba(232,226,255,0.85)'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(12.6, 18.5 + bob); ctx.quadraticCurveTo(13, 15 + bob, 15.8, 13.8 + bob); ctx.stroke();
+  ctx.restore();
+  // The neck and a wide lip, ink brimming up over it in a bulge and running down the sides in drips.
+  ctx.beginPath(); ctx.moveTo(15, 11.5 + bob); ctx.lineTo(15.6, 8 + bob); ctx.lineTo(25, 7.2 + bob); ctx.lineTo(25, 11 + bob); ctx.closePath();
+  shade(ctx, '#3c3270', '#141028', 7, 11.5, 1.2);
+  ell(ctx, 20.3, 7.6 + bob, 6.6, 2, -0.08); ctx.fillStyle = '#4a3f86'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14.6, 7.8 + bob); ctx.quadraticCurveTo(15.5, 3.6 - w * 0.4 + bob, 20.3, 3.4 - w * 0.6 + bob); ctx.quadraticCurveTo(25.5, 3.6 + bob, 26, 7.2 + bob); ctx.closePath();
+  ctx.fillStyle = INKC; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(168,150,255,0.8)'; ctx.lineWidth = 0.7;
+  ctx.beginPath(); ctx.moveTo(17, 5.6 + bob); ctx.quadraticCurveTo(18, 4.4 - w * 0.4 + bob, 20.6, 4.2 - w * 0.5 + bob); ctx.stroke();
+  ctx.fillStyle = INKC; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+  for (const [x, len] of [[25, 5 + w], [15.4, 3.6 - w * 0.5], [21, 2.4]] as [number, number][]) {
+    ctx.beginPath(); ctx.moveTo(x - 1.3, 7.6 + bob); ctx.quadraticCurveTo(x - 1.2, 7.6 + len + bob, x, 8.2 + len + bob); ctx.quadraticCurveTo(x + 1.2, 7.6 + len + bob, x + 1.3, 7.6 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // Slanted cold eyes and a torn maw of needle teeth on its front.
+  ctx.save(); ctx.fillStyle = '#a8c8ff'; ctx.shadowColor = '#a8c8ff'; ctx.shadowBlur = 4;
+  for (const [x, d] of [[22.5, 1], [27.4, -1]] as [number, number][]) { ctx.beginPath(); ctx.moveTo(x - 2 * d, 15.4 + bob); ctx.lineTo(x + 2 * d, 16.8 + bob); ctx.lineTo(x - 1.2 * d, 18.2 + bob); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  ctx.beginPath(); ctx.moveTo(20, 21 + bob); ctx.quadraticCurveTo(25, 24.6 + bob, 30.6, 20.4 + bob); ctx.quadraticCurveTo(25.5, 27.6 + bob, 20, 21 + bob); ctx.closePath(); ctx.fillStyle = '#05040c'; ctx.fill();
   ctx.fillStyle = '#d8e4ff';
-  for (const x of [21.5, 23.5, 25.5, 27.5]) { const y = 19.6 + Math.sin((x - 19.5) / 10 * Math.PI) * 2.2; ctx.beginPath(); ctx.moveTo(x - 0.6, y); ctx.lineTo(x, y + 1.8); ctx.lineTo(x + 0.6, y); ctx.fill(); }
-  // Clawed wisps reaching forward.
-  ctx.save(); ctx.strokeStyle = 'rgba(168,200,255,0.75)'; ctx.lineWidth = 0.9; ctx.lineCap = 'round';
-  for (const d of [-1.4, 0, 1.4]) { ctx.beginPath(); ctx.moveTo(30.5, 23 + w * 0.5); ctx.quadraticCurveTo(33.5, 23.5 + d + w * 0.5, 35, 25.5 + d * 1.4 + w * 0.5); ctx.stroke(); }
+  for (const x of [22, 24, 26, 28]) { const y = 21.2 + Math.sin((x - 20) / 10.6 * Math.PI) * 2.2 + bob; ctx.beginPath(); ctx.moveTo(x - 0.6, y); ctx.lineTo(x, y + 1.8); ctx.lineTo(x + 0.6, y); ctx.fill(); }
+  // Ink claws reaching forward.
+  ctx.save(); ctx.lineCap = 'round';
+  for (const d of [-1.4, 0, 1.4]) {
+    ctx.strokeStyle = INKC; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(30.5, 22.5 + w * 0.5 + bob); ctx.quadraticCurveTo(33.5, 23 + d + w * 0.5 + bob, 35, 25 + d * 1.4 + w * 0.5 + bob); ctx.stroke();
+    ctx.strokeStyle = 'rgba(140,123,255,0.7)'; ctx.lineWidth = 0.5; ctx.stroke();
+  }
   ctx.restore();
 }
 
