@@ -89,6 +89,9 @@ Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out bulwark after
 | Kiln boss room, Cutwick, 430x932 | 80 | 80 |
 | 4 heroes, 320x568 | 90 | 90 |
 
+Before and after were measured on the same base (#982's branch). After merging main with the Kiln terraces
+(#983) the same scenes measure 82 and 92: the +2 is the new stair geometry; this PR changes only textures.
+
 Shots: `cutwick-frames.jpg` (`node tools/heroframes.cjs out.png db`), `cutwick-before-after.jpg` (top before, bottom
 after: stand and strike, walk, roll in a real Kiln fight), `cutwick-in-fight.jpg`, `cutwick-phone-*.jpg`,
 `cutwick-party-320x568-*.jpg`. Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out duskblade after`.
