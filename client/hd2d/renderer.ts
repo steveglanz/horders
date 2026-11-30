@@ -1782,7 +1782,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     shardMesh.instanceMatrix.needsUpdate = true;
     shardsMoving = moving;
   };
-  type FoeS = { mesh: THREE.Mesh; rim: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shield?: THREE.Mesh; anchor?: THREE.Group; eye?: EyeS; horn?: HornS; conch?: ConchS; bellows?: ReturnType<typeof makeKmBellows>; gorge?: THREE.Mesh };
+  type FoeS = { mesh: THREE.Mesh; rim: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; inst?: { key: string; fr: number | string }; glow?: number; flashK?: number; shield?: THREE.Mesh; anchor?: THREE.Group; eye?: EyeS; horn?: HornS; conch?: ConchS; bellows?: ReturnType<typeof makeKmBellows>; gorge?: THREE.Mesh };
   // Phase 16 U2, the Ballast (design #606): an iron anchor on a chain at its side. It drops as Enemy.aux counts up to
   // BALLAST.plantDelay, bites into the floor once planted, and heaves up and glows while it winds up its slam.
   const anchorIron = new THREE.MeshStandardMaterial({ color: '#5a6470', roughness: 0.5, metalness: 0.85, emissive: new THREE.Color('#ff9040'), emissiveIntensity: 0 });
@@ -1993,6 +1993,154 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     }
     return f;
   };
+  // One atlas and one instanced draw per foe kind (30 Nov). Every foe was three draws of its own (its sprite,
+  // its shadow and its red x-ray outline), so a pack of six cost 18 and the Crucible's ten Slaglings with four heroes went
+  // over the 96 bar. Now a kind's frames sit in one atlas, and all its foes on screen are one instanced sprite (its
+  // shadow pass one more) and one instanced outline, whatever the count. Each instance carries its frame's place in the
+  // atlas (mirrored to face left), its glow, its white hit flash and whether it casts a shadow, so it looks as before.
+  // Bosses keep their own meshes (one each anyway, and their sets are large).
+  type Atlas = { tex: THREE.CanvasTexture; rect: Map<string, [number, number, number, number]>; size: Map<string, HTMLCanvasElement>; first: string; tx: THREE.Vector2; pix: boolean };
+  /** A kind's frames: a pixel set's named frames, or a 2D sheet's numbered ones. */
+  const framesOf = (key: string): Map<string, HTMLCanvasElement> => {
+    const out = new Map<string, HTMLCanvasElement>();
+    if (PIX[key]) for (const n of Object.keys(PIX[key])) out.set(n, PIX[key][n].m);
+    else for (let n = 0; n < A.frames(key); n++) { const c = A.frame(key, n); if (c) out.set(String(n), c); }
+    return out;
+  };
+  const atlasOf = (key: string): Atlas => {
+    const set = framesOf(key), names = [...set.keys()], pix = !!PIX[key];
+    // A 2D sheet is filtered (and mipmapped), so its frames sit further apart than a pixel set's.
+    const G = pix ? 2 : 8;
+    let cw = 0, ch = 0;
+    for (const c of set.values()) { cw = Math.max(cw, c.width); ch = Math.max(ch, c.height); }
+    const cols = Math.ceil(Math.sqrt(names.length)), rows = Math.ceil(names.length / cols);
+    const W = cols * (cw + G) + G, H = rows * (ch + G) + G;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const k = cv.getContext('2d')!;
+    const rect = new Map<string, [number, number, number, number]>();
+    names.forEach((n, j) => {
+      const c = set.get(n)!, px = G + (j % cols) * (cw + G), py = G + Math.floor(j / cols) * (ch + G);
+      k.drawImage(c, px, py);
+      rect.set(n, [px / W, 1 - (py + c.height) / H, c.width / W, c.height / H]);
+    });
+    return { tex: canvasTex(cv, { nearest: pix }), rect, size: set, first: names[0], tx: new THREE.Vector2(1 / W, 1 / H), pix };
+  };
+  // The sprite: today's foe material, its uv moved to the instance's frame. rimA (the fire light's edge test) stops at
+  // the frame's own edge, so a neighbour frame in the atlas never counts as sprite.
+  const INST_VERT_PARS = 'attribute vec4 iRect; attribute vec3 iFx; varying vec4 vRect; varying vec3 vFx;';
+  const INST_RIM_A = 'float rimA(vec2 u) { vec2 l = (u - vRect.xy) / vRect.zw; if (l.x < 0.0 || l.x > 1.0 || l.y < 0.0 || l.y > 1.0) return 0.0; return step(0.5, texture2D(map, u).a); }';
+  const instSpriteMat = (a: Atlas) => {
+    const m = new THREE.MeshStandardMaterial({ map: a.tex, alphaTest: 0.45, roughness: 1, metalness: 0, side: THREE.DoubleSide, emissive: new THREE.Color(1, 1, 1), emissiveMap: a.tex, emissiveIntensity: 1 });
+    m.onBeforeCompile = (sh) => {
+      if (fireOn) fireShader(sh, a.tx, false);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\n${INST_VERT_PARS}`)
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = iRect.xy + uv * iRect.zw; vEmissiveMapUv = vMapUv; vRect = iRect; vFx = iFx;')
+        // The fire light's world spot takes the instance's place, and a left-facing foe is one whose frame is mirrored.
+        .replace(FIRE_VERT, 'vFireW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vFireFlip = sign(iRect.z);');
+      sh.fragmentShader = sh.fragmentShader
+        .replace(RIM_A, INST_RIM_A)
+        .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nvarying vec4 vRect; varying vec3 vFx;')
+        // Glow (emissiveIntensity per foe) scales the frame's own colour, before the fire light is added.
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vFx.x;')
+        // The hit flash: the frame washed toward warm white by vFx.y in sRGB, unlit (what the swapped-in flash material drew).
+        .replace('#include <opaque_fragment>', `if (vFx.y > 0.0) outgoingLight = sRGBTransferEOTF(vec4(mix(sRGBTransferOETF(vec4(diffuseColor.rgb, 1.0)).rgb, vec3(1.0, 248.0 / 255.0, 240.0 / 255.0), vFx.y), 1.0)).rgb;
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => (fireOn ? 'foeInstFire' : 'foeInst');
+    return m;
+  };
+  // Its shadow: the same frame cut-out; instances that cast none (plain trash in a party, vFx.z 0) drop out of the pass.
+  const instDepthMat = () => {
+    const m = new THREE.MeshDepthMaterial();
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\n${INST_VERT_PARS}`)
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = iRect.xy + uv * iRect.zw; vFx = iFx;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vFx;\nvoid main() {\n if (vFx.z < 0.5) discard;');
+    };
+    m.customProgramCacheKey = () => 'foeInstDepth';
+    return m;
+  };
+  // The red outline, as rimMat(BAD, true) per foe: iK holds its grow (k) and one edge texel in frame uv.
+  const instRimMat = (a: Atlas) => new THREE.ShaderMaterial({
+    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: BAD.clone() } },
+    vertexShader: `attribute vec4 iRect; attribute vec4 iK; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
+      void main() { vUv = uv; vRect = iRect; vK = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform vec3 tint; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
+      float A(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return texture2D(map, vRect.xy + u * vRect.zw).a; }
+      void main() {
+        vec2 u = (vUv - vec2(0.5, 0.0)) * vK.xy + vec2(0.5, 0.0);
+        vec2 dx = vec2(vK.z * 1.5, 0.0), dy = vec2(0.0, vK.w * 1.5);
+        float n = max(max(max(A(u + dx), A(u - dx)), max(A(u + dy), A(u - dy))), max(max(A(u + dx + dy), A(u - dx - dy)), max(A(u + dx - dy), A(u - dx + dy))));
+        float e = step(0.5, n) * (1.0 - step(0.5, A(u)));
+        if (e * opacity < 0.01) discard;
+        gl_FragColor = vec4(tint, e * opacity);
+      }`,
+    transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false,
+  });
+  type Batch = { a: Atlas; cap: number; mesh: THREE.InstancedMesh; rim: THREE.InstancedMesh; n: number; nr: number; rect: THREE.InstancedBufferAttribute; fx: THREE.InstancedBufferAttribute; rRect: THREE.InstancedBufferAttribute; rK: THREE.InstancedBufferAttribute };
+  const batches = new Map<string, Batch>();
+  const makeBatch = (a: Atlas, cap: number, old?: Batch): Batch => {
+    const sg = foeGeo.clone(), rg = foeGeo.clone();
+    const ia = (g: THREE.BufferGeometry, name: string, n: number) => { const at = new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, at); return at; };
+    const rect = ia(sg, 'iRect', 4), fx = ia(sg, 'iFx', 3), rRect = ia(rg, 'iRect', 4), rK = ia(rg, 'iK', 4);
+    const mesh = new THREE.InstancedMesh(sg, old?.mesh.material ?? instSpriteMat(a), cap);
+    mesh.customDepthMaterial = old?.mesh.customDepthMaterial ?? instDepthMat();
+    mesh.castShadow = !saver; mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
+    const rim = new THREE.InstancedMesh(rg, old?.rim.material ?? instRimMat(a), cap);
+    rim.renderOrder = 6; rim.frustumCulled = false; rim.count = 0; scene.add(rim);
+    if (old) { scene.remove(old.mesh, old.rim); old.mesh.geometry.dispose(); old.rim.geometry.dispose(); }
+    return { a, cap, mesh, rim, n: 0, nr: 0, rect, fx, rRect, rK };
+  };
+  const batchOf = (key: string, need: number, rimNeed: number): Batch => {
+    let b = batches.get(key);
+    if (!b) { b = makeBatch(atlasOf(key), 16); batches.set(key, b); }
+    if (need > b.cap || rimNeed > b.cap) {
+      const nb = makeBatch(b.a, b.cap * 2, b);
+      // Copy what this frame already wrote.
+      for (let k = 0; k < b.n; k++) { b.mesh.getMatrixAt(k, footM); nb.mesh.setMatrixAt(k, footM); }
+      for (let k = 0; k < b.nr; k++) { b.rim.getMatrixAt(k, footM); nb.rim.setMatrixAt(k, footM); }
+      (nb.rect.array as Float32Array).set(b.rect.array as Float32Array); (nb.fx.array as Float32Array).set(b.fx.array as Float32Array);
+      (nb.rRect.array as Float32Array).set(b.rRect.array as Float32Array); (nb.rK.array as Float32Array).set(b.rK.array as Float32Array);
+      nb.n = b.n; nb.nr = b.nr; batches.set(key, nb); b = nb;
+    }
+    return b;
+  };
+  const instQ = new THREE.Quaternion(), instS = new THREE.Vector3(), instP = new THREE.Vector3();
+  /**
+   * Draws pixel foe `key` frame `fr` with mesh `m`'s place, lean and size (its x scale's sign = facing), as the old
+   * per-foe mesh did. `rim`: its outline's grow and edge (as outline()), or none (sleepers have no outline).
+   */
+  const pushFoe = (key: string, fr: number | string, m: THREE.Object3D, glow: number, flash: number, shadow: boolean, rim?: { grow: number; edge: number }) => {
+    const b0 = batches.get(key);
+    const b = batchOf(key, (b0?.n ?? 0) + 1, (b0?.nr ?? 0) + (rim ? 1 : 0));
+    const name = b.a.rect.has(String(fr)) ? String(fr) : b.a.first;
+    const r = b.a.rect.get(name)!;
+    const left = m.scale.x < 0, sx = Math.abs(m.scale.x), sy = m.scale.y;
+    instQ.setFromEuler(m.rotation);
+    b.mesh.setMatrixAt(b.n, footM.compose(m.position, instQ, instS.set(sx, sy, 1)));
+    b.rect.setXYZW(b.n, left ? r[0] + r[2] : r[0], r[1], left ? -r[2] : r[2], r[3]);
+    b.fx.setXYZ(b.n, glow, flash, shadow ? 1 : 0);
+    b.n++;
+    if (!rim) return;
+    const c = b.a.size.get(name)!;
+    const kx = 1 + (2 * rim.grow) / (sx || 1), ky = 1 + rim.grow / (sy || 1);
+    b.rim.setMatrixAt(b.nr, footM.compose(instP.copy(m.position).addScaledVector(camDir, 0.01), instQ, instS.set(sx * kx, sy * ky, 1)));
+    b.rRect.setXYZW(b.nr, left ? r[0] + r[2] : r[0], r[1], left ? -r[2] : r[2], r[3]);
+    b.rK.setXYZW(b.nr, kx, ky, rim.edge / c.width, rim.edge / c.height);
+    b.nr++;
+  };
+  const batchesBegin = () => { for (const b of batches.values()) b.n = b.nr = 0; };
+  const batchesEnd = () => {
+    for (const b of batches.values()) {
+      b.mesh.count = b.n; b.rim.count = b.nr;
+      b.mesh.instanceMatrix.needsUpdate = b.rim.instanceMatrix.needsUpdate = true;
+      b.rect.needsUpdate = b.fx.needsUpdate = b.rRect.needsUpdate = b.rK.needsUpdate = true;
+    }
+  };
+  /** Foes drawn through the batches: every kind but a boss (pixel sets, and the 2D sheets still left, the Slagling's). */
+  const batched = (key: string, rank: string) => rank !== 'boss' && (!!PIX[key] || (A.frames(key) > 0 && !!A.frame(key, 0)));
   const bossLight = new THREE.PointLight('#ff7a2e', 0, 6, 2); scene.add(bossLight);
   // BOSSV2, the three-stage Kiln Mother (kilnmother3d.ts): her eggs, the heated quarters and the eruption rings; hidden
   // unless World.kmStage is set.
@@ -2016,8 +2164,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // party walks the map and comes back when they go through the boss door (World.halls.done).
   let halls: HallsView | null = null, hallsOf: HallsMap | null = null;
   /** Sleeping packs' foes: they aren't in World.enemies until their pack wakes, so they're drawn from the map's plan. */
-  type Sleeper = { pack: number; x: number; z: number; mesh: THREE.Mesh; wd: number; ht: number; ph: number };
+  type Sleeper = { pack: number; x: number; z: number; mesh?: THREE.Mesh; key?: string; wd: number; ht: number; ph: number };
   const sleepers: Sleeper[] = [];
+  /** The pose a batched sleeper is drawn with (upright, as their meshes were). */
+  const sleepPose = new THREE.Object3D();
   // Their blob shadows and red rings are two instanced meshes for the whole map, one draw each (30 Nov: they were two
   // meshes a foe, and a Coldmarrow room with 13 sleepers in view drew 26 for them and went over 96). Made per map.
   let sleepBlobs: THREE.InstancedMesh | null = null, sleepRings: THREE.InstancedMesh | null = null;
@@ -2032,7 +2182,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const hallsDoorOf = (m: HallsMap): number => { const i = m.rooms.findIndex((r) => r.id === 'door'); return i < 0 ? SIM.hallsDoorRoom : i; };
   const buildHallsView = (m: HallsMap) => {
     if (halls) scene.remove(halls.group);
-    for (const z of sleepers) scene.remove(z.mesh);
+    for (const z of sleepers) if (z.mesh) scene.remove(z.mesh);
     sleepers.length = 0;
     if (sleepBlobs) scene.remove(sleepBlobs);
     if (sleepRings) scene.remove(sleepRings);
@@ -2043,6 +2193,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
       const key = A.kindTex?.(f.kind) ?? f.kind;
+      // Sleepers go through their kind's batch too (frame 0, no outline, the foe material's resting glow 0.22).
+      if (batched(key, 'normal')) {
+        const d = foeSize(key, foeCanvas(key, 0)!);
+        sleepers.push({ pack: k, x: f.x * S, z: f.y * S, key, wd: d.w * A.texScale * S, ht: d.h * A.texScale * S, ph: k * 1.3 + j * 0.7 });
+        return;
+      }
       const mat = foeMat(key, 0);
       if (!mat) return;
       const d = (mat.map as THREE.Texture).userData as { w: number; h: number };
@@ -2450,6 +2606,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
     // Foes.
     feetN = 0;
+    batchesBegin();
     let fi = 0, bossOn = false, bossX = 0, bossZ = 0, bossH = 0, bossR = 0;
     // Steve, 23 Nov: enemies had no attack animation. A foe attacks when its touch timer resets (a melee hit, the
     // 0.6 s touchCd) or its ability timer jumps back up (a shot, a summon, a boss move): it lunges at the nearest hero
@@ -2528,6 +2685,16 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         // (A stationary pixel foe, the Wall Crack, cycles its frames too: they breathe instead of walk.)
         // A pixel set has its own wind-up and blow frames: shown while a swing or cast winds up, and through the strike.
         if (PIX[key]) { if (hold) fr = 'atk'; else if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
+        if (batched(key, e.def.rank)) {
+          // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
+          const c = foeCanvas(key, fr)!, d = foeSize(key, c);
+          f.mesh.geometry = foeGeo; f.mesh.material = blankMat; f.inst = { key, fr };
+          const big = e.def.size ?? 1;
+          wd = d.w * A.texScale * S * big; ht = d.h * A.texScale * S * big;
+          f.glow = e.flash > 0 ? Math.max(0.7, FOE_GLOW[e.kind] ?? 0) : FOE_GLOW[e.kind] ?? foeGlow;
+          f.flashK = hfx && hfx.flash > 0 ? hfx.flash : 0;
+        } else {
+        f.inst = undefined;
         const m = foeMat(key, fr);
         if (!m) { f.mesh.visible = f.rim.visible = false; if (f.shield) f.shield.visible = false; if (f.anchor) f.anchor.visible = false; if (f.eye) { f.eye.g.visible = false; f.eye.beam.visible = false; } if (f.horn) f.horn.g.visible = false; if (f.conch) { f.conch.g.visible = false; f.conch.ripple.visible = false; } hideExtra(f); continue; }
         f.mesh.geometry = foeGeo; f.mesh.material = m;
@@ -2537,6 +2704,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         wd = d.w * A.texScale * S * big; ht = d.h * A.texScale * S * big;
         m.emissiveIntensity = e.flash > 0 ? Math.max(0.7, FOE_GLOW[e.kind] ?? 0) : FOE_GLOW[e.kind] ?? foeGlow; // 0.22 hid foes on the dark floor (Steve, 23 Nov)
         if (hfx && hfx.flash > 0) { const fm = foeFlashMat(key, fr, hfx.flash); if (fm) f.mesh.material = fm; }
+        }
       }
       // The Colossus faces where the sim turns him (colFacing), as the 2D view does: his plate is his front, his hatch his back.
       const flip = e.kind === 'colossus' ? (Math.cos(w.colFacing) < 0 ? -1 : 1) : !e.def.stationary && x > cx ? -1 : 1;
@@ -2664,7 +2832,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         }
       } else if (f.conch) { f.conch.g.visible = false; f.conch.ripple.visible = false; }
       // A pixel foe's texel is 3x a 2D sheet's, so its red edge takes 0.7 of a texel to stay as thick in the world.
-      outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
+      if (f.inst) {
+        // A pixel foe's texel is 3x a 2D sheet's, so its red edge takes 0.7 of a texel to stay as thick in the world.
+        if (f.mesh.visible) pushFoe(f.inst.key, f.inst.fr, f.mesh, f.glow ?? foeGlow, f.flashK ?? 0, f.mesh.castShadow, { grow: RIM_GROW * FOE_EDGE, edge: PIX[f.inst.key] ? 0.7 : FOE_EDGE });
+        f.mesh.visible = f.rim.visible = false;
+      } else outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
     }
     foeBlobs.count = foeRings.count = feetN; foeBlobs.instanceMatrix.needsUpdate = foeRings.instanceMatrix.needsUpdate = true;
     for (let i = fi; i < foes.length; i++) { foes[i].mesh.visible = false; foes[i].rim.visible = false; if (foes[i].shield) foes[i].shield!.visible = false; if (foes[i].anchor) foes[i].anchor!.visible = false; if (foes[i].eye) { foes[i].eye!.g.visible = false; foes[i].eye!.beam.visible = false; } if (foes[i].horn) foes[i].horn!.g.visible = false; if (foes[i].conch) { foes[i].conch!.g.visible = false; foes[i].conch!.ripple.visible = false; } hideExtra(foes[i]); }
@@ -2921,11 +3093,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       let nSl = 0;
       for (const z of sleepers) {
         const on = onMap && hm.packs[z.pack].state === 'asleep' && Math.abs(z.x - look.x) < 10 && z.z - look.z < 7 && look.z - z.z < 14;
-        z.mesh.visible = on;
+        if (z.mesh) z.mesh.visible = on;
         if (!on) continue;
         // Asleep: standing still, breathing slowly.
         const br = 1 + 0.025 * Math.sin(t * 1.6 + z.ph);
-        z.mesh.scale.set(z.wd, z.ht * br, 1); z.mesh.position.set(z.x, FLOOR, z.z);
+        if (z.mesh) { z.mesh.scale.set(z.wd, z.ht * br, 1); z.mesh.position.set(z.x, FLOOR, z.z); }
+        else { sleepPose.scale.set(z.wd, z.ht * br, 1); sleepPose.position.set(z.x, FLOOR, z.z); pushFoe(z.key!, 0, sleepPose, 0.22, 0, !saver); }
         sleepBlobs?.setMatrixAt(nSl, footM.compose(footP.set(z.x, FLOOR + 0.005, z.z), flatQ, footS.setScalar(z.wd * 0.55)));
         sleepRings?.setMatrixAt(nSl, footM.compose(footP.set(z.x, FLOOR + 0.031, z.z), flatQ, footS.setScalar(z.wd * 0.45)));
         nSl++;
@@ -2986,6 +3159,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       }
     }
 
+    batchesEnd();
     drawSmears(w.time);
     const t0 = performance.now();
     if (composer) composer.render(); else renderer.render(scene, camera);
