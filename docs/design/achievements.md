@@ -2,28 +2,28 @@
 
 **Problem.** Titles show over a hero in co-op (engineering's P6 work), but only weekly quests, the season track and the collection book give them. Nothing recognises what a player has *done*: beating each boss, the raid, a deep key, every class.
 
-**Design.** Sixteen achievements (fifteen at launch, plus Pressbreaker), shared by every class like titles and the book. Each one pays its title once, plus embers to the class playing. All the numbers are in `sim/content/achievements.ts`.
+**Design.** Sixteen achievements (deed titles with banned "-breaker"/"-bane" renamed 30 Nov, TITLE_RENAMES in sim/hero.ts; raid titles: Flue-Sweep was Sealbreaker, Rivet-Picker was Platebreaker, the Crawproof was Crawbreaker) (fifteen at launch, plus Pressproof), shared by every class like titles and the book. Each one pays its title once, plus embers to the class playing. All the numbers are in `sim/content/achievements.ts`.
 
 | Achievement | What to do | Title | Embers |
 |---|---|---|---|
-| Kiln-Breaker | Beat the Kiln Mother | Kiln-Breaker | 40 |
+| Kiln-Opener (was Kiln-Breaker) | Beat the Kiln Mother | Kiln-Opener | 40 |
 | Floodwalker | Beat Maelra in the Drowned Foundry | Floodwalker | 40 |
 | Lightproof | Beat the Lensmother in the Glarewell | the Lightproof | 40 |
 | Winterproof | Beat Nhevra in the Coldmarrow | the Winterproof | 40 |
 | Ebbproof | Beat Hessa of the Ebb in the Wrackline | the Ebbproof | 40 |
-| Anvilbreaker | Beat Ondrel in the Hammerdeep | Anvilbreaker | 40 |
+| Hammerproof (was Anvilbreaker) | Beat Ondrel in the Hammerdeep | the Hammerproof | 40 |
 | Twice-Burned | Beat Ysmeret in the Ashvents | Twice-Burned | 40 |
-| Pressbreaker | Beat Oskel in the Pressworks | Pressbreaker | 40 |
-| Slagbane | Beat Grandmother Slag in the Crucible | Slagbane | 100 |
+| Pressproof (was Pressbreaker) | Beat Oskel in the Pressworks | the Pressproof | 40 |
+| Slag-Skimmer (was Slagbane) | Beat Grandmother Slag in the Crucible | Slag-Skimmer | 100 |
 | Many Hands | Win a delve with every class | the Many-Handed | 100 |
 | Quencher | Interrupt 100 casts | the Quencher | 40 |
 | Spellsnuffer | Interrupt 1,000 casts | Spellsnuffer | 100 |
-| Namebreaker | Fell 25 named foes | Namebreaker | 40 |
+| Name-Taker (was Namebreaker) | Fell 25 named foes | Name-Taker | 40 |
 | Board Regular (was Bountysworn, renamed CP6: "-sworn" banned) | Win 10 Quick Delves | Board Regular | 40 |
 | Keybearer | Beat a level 5 Delver's Key | the Keybearer | 40 |
-| Lockbreaker | Beat a level 10 Delver's Key | Lockbreaker | 100 |
+| Lock-Turner (was Lockbreaker) | Beat a level 10 Delver's Key | the Lock-Turner | 100 |
 
-All sixteen together pay 880 embers (840 before Pressbreaker) over a long time. That is a little under the collection book's 1,120, so it doesn't move the Forge targets in economy.md.
+All sixteen together pay 880 embers (840 before Pressproof) over a long time. That is a little under the collection book's 1,120, so it doesn't move the Forge targets in economy.md.
 
 **Names (checked 21 Nov 2026).** Steve's rule is no names from WoW or Azeroth Survivors.
 - **WoW:** each of the 14 titles was checked against Wowpedia's full title list (the Title page's wikitext, through the fandom API) and with web searches. None is a WoW title. Two were renamed anyway:

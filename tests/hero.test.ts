@@ -80,7 +80,7 @@ describe('one hero per class', () => {
     const h = newHero();
     h.cls = 'emberwright';
     Object.assign(h, { level: 7, xp: 50, embers: 30, maxTier: 4, passives: { might: 3 } });
-    h.inventory = [{ id: 'i1', slot: 'weapon', rarity: 'epic', ilvl: 5, name: 'Titanheart Focus', stats: [] }];
+    h.inventory = [{ id: 'i1', slot: 'weapon', rarity: 'epic', ilvl: 5, name: 'Crackleglazed Focus', stats: [] }];
     h.equipped = { weapon: 'i1' };
     switchClass(h, 'duskblade');
     expect(h.cls).toBe('duskblade');

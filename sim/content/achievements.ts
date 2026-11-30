@@ -48,18 +48,18 @@ const boss = (id: string, d: DungeonId, name: string, foe: string, title: string
 
 /** Every achievement, in sheet order. Titles are plain compound words picked for Horders and checked against WoW and Azeroth Survivors (see achievements.md). */
 export const ACHIEVEMENTS: Achievement[] = [
-  boss('boss:kiln', 'kiln', 'Kiln-Breaker', 'the Kiln Mother', 'Kiln-Breaker'),
+  boss('boss:kiln', 'kiln', 'Kiln-Opener', 'the Kiln Mother', 'Kiln-Opener'),
   boss('boss:foundry', 'foundry', 'Floodwalker', 'Dowager Bellows in the Drowned Foundry', 'Floodwalker'),
   boss('boss:glarewell', 'glarewell', 'Lightproof', 'the Glass Heir in the Glarewell', 'the Lightproof'),
   boss('boss:coldmarrow', 'coldmarrow', 'Winterproof', 'the Banked Queen in the Coldmarrow', 'the Winterproof'),
   boss('boss:wrackline', 'wrackline', 'Ebbproof', 'Aunt Ebb in the Wrackline', 'the Ebbproof'),
-  boss('boss:hammerdeep', 'hammerdeep', 'Anvilbreaker', 'the Iron Uncle in the Hammerdeep', 'Anvilbreaker'),
+  boss('boss:hammerdeep', 'hammerdeep', 'Hammerproof', 'the Iron Uncle in the Hammerdeep', 'the Hammerproof'),
   boss('boss:ashvents', 'ashvents', 'Twice-Burned', 'Cousin Fork in the Ashvents', 'Twice-Burned'),
-  boss('boss:pressworks', 'pressworks', 'Pressbreaker', 'Cousin Stamp in the Pressworks', 'Pressbreaker'),
-  boss('boss:flue', 'flue', 'Sealbreaker', 'the Furnace Regent in the Flue', 'Sealbreaker', T.big),
-  boss('boss:smeltery', 'smeltery', 'Platebreaker', 'the Colossus in the Smeltery', 'Platebreaker', T.big),
-  boss('boss:hoard', 'hoard', 'Crawbreaker', 'Uncle Glut in the Strongroom', 'Crawbreaker', T.big),
-  boss('boss:crucible', 'crucible', 'Slagbane', 'Grandmother Slag in the Crucible', 'Slagbane', T.big),
+  boss('boss:pressworks', 'pressworks', 'Pressproof', 'Cousin Stamp in the Pressworks', 'the Pressproof'),
+  boss('boss:flue', 'flue', 'Flue-Sweep', 'the Furnace Regent in the Flue', 'Flue-Sweep', T.big),
+  boss('boss:smeltery', 'smeltery', 'Rivet-Picker', 'the Colossus in the Smeltery', 'Rivet-Picker', T.big),
+  boss('boss:hoard', 'hoard', 'Crawproof', 'Uncle Glut in the Strongroom', 'the Crawproof', T.big),
+  boss('boss:crucible', 'crucible', 'Slag-Skimmer', 'Grandmother Slag in the Crucible', 'Slag-Skimmer', T.big),
   {
     id: 'classes', name: 'Many Hands', text: 'Win a delve with every class.', title: 'the Many-Handed', embers: T.big,
     need: ALL_CLASSES.length, have: (v) => ALL_CLASSES.filter((c) => v.deeds.classes?.includes(c)).length,
@@ -73,7 +73,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     need: T.interrupts[1], have: (v) => Math.min(T.interrupts[1], v.deeds.interrupts ?? 0),
   },
   {
-    id: 'named', name: 'Namebreaker', text: `Fell ${T.named} named foes.`, title: 'Namebreaker', embers: T.small,
+    id: 'named', name: 'Name-Taker', text: `Fell ${T.named} named foes.`, title: 'Name-Taker', embers: T.small,
     need: T.named, have: (v) => Math.min(T.named, v.deeds.named ?? 0),
   },
   {
@@ -85,7 +85,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     need: T.keys[0], have: (v) => Math.min(T.keys[0], bestKey(v)),
   },
   {
-    id: 'keys:2', name: 'Lockbreaker', text: `Beat a level ${T.keys[1]} Delver's Key.`, title: 'Lockbreaker', embers: T.big,
+    id: 'keys:2', name: 'Lock-Turner', text: `Beat a level ${T.keys[1]} Delver's Key.`, title: 'the Lock-Turner', embers: T.big,
     need: T.keys[1], have: (v) => Math.min(T.keys[1], bestKey(v)),
   },
 ];

@@ -414,7 +414,7 @@ export interface Enemy {
   castDur: number;
   interruptible: boolean;
   stunT: number;
-  /** Kilnbreaker 3-piece: takes extra damage after being interrupted. */
+  /** Kilnstopper 3-piece: takes extra damage after being interrupted. */
   exposedT?: number;
   /** The opening: a Quenched caster is staggered, taking FIRST_DELVE.stagger.taken times the damage while this runs. */
   staggerT?: number;
@@ -681,7 +681,7 @@ export interface Player {
   relicSpent?: boolean;
   /** Kiln Wash (a Relic): when it last turned a blow aside. */
   washAt?: number;
-  /** Set timers (R4): Kilnbreaker damage, time on the move and a charged Tidewalker hit, Glarewarden damage. */
+  /** Set timers (R4): Kilnstopper damage, time on the move and a charged Tidewalker hit, Glarewarden damage. */
   kbT?: number;
   moveT?: number;
   moving?: boolean;
@@ -4806,7 +4806,7 @@ export class World {
       }
       // Reaching Light: Hushing a Spitter gives some of Hush back.
       if (SPITTERS.has(e.kind) && this.rank('reachingLight') > 0) p.cds[3] = Math.max(0, p.cds[3] - SITE_CARDS.hushRefund * this.rank('reachingLight'));
-      // Kilnbreaker: an interrupt sharpens you (2 pieces) and exposes the foe (3).
+      // Kilnstopper: an interrupt sharpens you (2 pieces) and exposes the foe (3).
       const kb = this.setCount('kilnbreaker');
       if (kb >= 2) p.kbT = SET_TUNING.kbTime;
       if (kb >= 3) e.exposedT = SET_TUNING.kbExposedTime;
@@ -8061,7 +8061,7 @@ export class World {
   private setDamageMult(e: Enemy, silent: boolean): number {
     const p = this.player;
     let m = 1;
-    // A rank-3 Kiln Mother's Mitts raises both Kilnbreaker numbers by x1.25 (the hitter's rank, for exposure too).
+    // A rank-3 Kiln Mother's Mitts raises both Kilnstopper numbers by x1.25 (the hitter's rank, for exposure too).
     if ((p.kbT ?? 0) > 0) m *= 1 + SET_TUNING.kbDamage * this.treasureNum('kilnbreaker');
     if ((e.exposedT ?? 0) > 0) m *= 1 + SET_TUNING.kbExposed * this.treasureNum('kilnbreaker');
     if ((e.staggerT ?? 0) > 0) m *= FIRST_DELVE.stagger.taken;
@@ -8070,7 +8070,7 @@ export class World {
     if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage * this.treasureNum('wrackrider');
     if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond;
     if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage;
-    // A rank-3 Uncle Glut's Toothpick raises both Crawsplitter numbers by x1.25 (the hitter's rank, as for Kilnbreaker).
+    // A rank-3 Uncle Glut's Toothpick raises both Crawsplitter numbers by x1.25 (the hitter's rank, as for Kilnstopper).
     if ((p.freedT ?? 0) > 0) m *= 1 + SET_TUNING.csFreed * this.treasureNum('crawsplitter');
     if (e.kind === 'craw' && this.setCount('crawsplitter') >= 2) m *= 1 + SET_TUNING.csCraw * this.treasureNum('crawsplitter');
     if (e.kind === 'colossus' && this.setCount('platewalker') >= 3 && this.behindColossus(e, p.x, p.y)) m *= 1 + SET_TUNING.pwDamage;
@@ -10748,7 +10748,7 @@ export class World {
     if (!set || hasTreasures(this.dungeonId) || this.bounty !== undefined || this.stress || !SET_SLOTS.includes(item.slot) || item.rarity === 'mythic') return item;
     const r = new Rng((this.seed ^ 0x5e75) + this.nextItemId);
     if (!r.chance(SET_TUNING.dropChance)) return item;
-    // The last word is the thing itself ("Pot Helm" -> "Kilnbreaker Helm"), for prefix names and written ones.
+    // The last word is the thing itself ("Pot Helm" -> "Kilnstopper Helm"), for prefix names and written ones.
     const noun = item.name.split(' ').pop();
     return { ...item, set, name: `${SETS[set].name} ${noun}` };
   }

@@ -24,7 +24,7 @@ export const SET_SLOTS: Slot[] = ['head', 'hands', 'trinket'];
 
 export const SETS: Record<SetId, SetDef> = {
   kilnbreaker: {
-    id: 'kilnbreaker', name: 'Kilnbreaker', verb: 'Interrupt', dungeon: 'kiln',
+    id: 'kilnbreaker', name: 'Kilnstopper', verb: 'Interrupt', dungeon: 'kiln',
     bonus: ['Interrupting a cast gives you +10% damage for 8s.', 'A foe you interrupt takes +15% damage for 6s.'],
   },
   tidewalker: {
