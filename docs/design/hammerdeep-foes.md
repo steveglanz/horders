@@ -32,7 +32,7 @@ Also kept as before:
 - The Scrap Bin joins KILNTRASH_ONE, as the Wall Crack is, though group dungeons have no trash today.
 - The boss fight (the Iron Uncle) is unchanged.
 
-**Art:** until visuals makes their own bodies, the new foes wear the Kiln bodies they fight as, re-glazed iron grey (#7d8a99) by `glaze` in client/textures.ts (the Wrackline's `wrackGlaze` is now `glaze` with sea teal). Only hue and saturation change. Each pixel keeps its brightness and alpha, so the outline and the contrast rule stay. 3D stands the same sheets up. The Anvil Guard and the Banded Jar die big, as the Crock and the Warden do. Their sounds are the Crock's, Censer's, Warden's, Hound's and Crack's.
+**Art:** each new foe has its own hand-drawn body (visuals, 30 Nov 2026, docs/art/hammerdeep-foes): Court clay fitted with stolen Wick iron, at the sheet size of the Kiln foe it fights as. 3D stands the same sheets up. The Anvil Guard and the Banded Jar die big, as the Crock and the Warden do. Their sounds are the Crock's, Censer's, Warden's, Hound's and Crack's.
 
 ## The packs
 
@@ -69,5 +69,5 @@ The smallest group grid that answers "did the Hammerdeep get harder or easier": 
 
 ## Open
 
-- Art: the six new foes need their own bodies, with the iron fitted on (visuals). Today they are iron-grey re-glazes of the Kiln sheets. They use the Kiln foes' sounds.
+- Art: done (visuals, 30 Nov 2026, docs/art/hammerdeep-foes). They still use the Kiln foes' sounds.
 - The Ashvents, the Pressworks and the four raids still share the Kiln and Foundry packs. They are held places, so each one gets its pass when it comes back.

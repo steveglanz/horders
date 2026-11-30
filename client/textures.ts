@@ -24,7 +24,7 @@ function wrackGlaze(draw: FrameDraw): FrameDraw { return glaze(draw, '#3f8fa3');
 
 /**
  * Draws `draw` and re-glazes it in `colour` (hue and saturation only; brightness and alpha kept). The Wrackline's sea
- * teal above; the Hammerdeep's iron grey (CP5, docs/design/hammerdeep-foes.md) until visuals gives its foes own bodies.
+ * teal above, until visuals gives its Bilge Pot and Bollard their own bodies.
  */
 function glaze(draw: FrameDraw, colour: string): FrameDraw {
   return (ctx, s, f) => {
@@ -1838,6 +1838,345 @@ function drawOndrel(ctx: Ctx, s: number, f: number): void {
   // A crest of three iron blades.
   spikes(ctx, [[57, 22, 59, 21, 56, 12], [59.5, 20.5, 61.5, 20.5, 61, 9], [62, 21, 64, 22, 66, 13]], '#7a7486', '#1a181f', 1);
   void s;
+}
+
+// ------------------------------------------------------------------ the Hammerdeep's foes (CP5)
+// docs/design/hammerdeep-foes.md and world.md: Court clay fitted with stolen Wick iron, the Iron Uncle's pride. Clay
+// from style.ts MASTER.clay, iron from MASTER.iron and the Hammerdeep's steel-blue accent, embers from MASTER.fire. Each
+// keeps the size and frames of the Kiln foe it fights as, so hit boxes, bars and draw calls don't change.
+const HD_IRON = ['#23262b', '#414750', '#646c76', '#8a929c'] as const;
+const HD_STEEL = '#3e5168';
+const HD_CLAY = ['#6b4a3a', '#8e6248', '#b5835e', '#d9ae82'] as const;
+const HD_EMBER = '#f07a1f';
+const HD_HOT = '#ffa040';
+const HD_BONE = '#ede3cf';
+
+/** A row of rivet heads: dark dot with a pale glint. */
+function rivets(ctx: Ctx, pts: [number, number][], r = 0.7): void {
+  ctx.save();
+  for (const [x, y] of pts) {
+    ctx.fillStyle = HD_IRON[0]; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = HD_IRON[3]; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Andiron (charger, fights as the Hound): a fireplace dog come alive. A lean clay hound with ember seams, legs of
+ * wrought iron ending in curled feet, an iron bar riveted down its spine (where the logs once lay) and the andiron's
+ * tall post rising from its shoulders, capped with a brass knob. Its snout is an iron jaw plate with a fire in its
+ * throat. Faces right.
+ */
+function drawAndiron(ctx: Ctx, _s: number, f: number): void {
+  const a = [0.5, 0.15, -0.5, -0.15][f];
+  const bob = [0, -0.8, 0, -0.8][f];
+  // Wrought-iron legs with curled scroll feet.
+  for (const [x, k] of [[10, a], [13, -a], [22, -a], [25, a]] as [number, number][]) {
+    const fx = x + Math.sin(k) * 5;
+    limb(ctx, x, 21 + bob, fx, 28, 1.7, HD_IRON[1]);
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(fx + 1.2, 28.2, 1.3, Math.PI, Math.PI * 2.5); ctx.stroke();
+    ctx.strokeStyle = HD_IRON[3]; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(fx + 1.2, 28.2, 1.3, Math.PI, Math.PI * 2.5); ctx.stroke();
+    ctx.restore();
+  }
+  // Tail: a stub of iron bar, an ember still caught on its end.
+  limb(ctx, 9, 18 + bob, 3.5, 15 + bob - a * 2, 1.6, HD_IRON[2]);
+  softGlow(ctx, 3.5, 15 + bob - a * 2, 3.2, 'rgba(255,160,64,0.95)');
+  // Body: lean fired clay with a tucked belly.
+  ctx.beginPath();
+  ctx.moveTo(8, 18 + bob);
+  ctx.quadraticCurveTo(14, 13 + bob, 25, 14 + bob);
+  ctx.quadraticCurveTo(29, 17 + bob, 26, 22 + bob);
+  ctx.quadraticCurveTo(19, 21 + bob, 15, 23 + bob);
+  ctx.quadraticCurveTo(9, 23 + bob, 8, 18 + bob);
+  ctx.closePath();
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 13, 24);
+  cracks(ctx, [[[11, 19 + bob], [14, 20.5 + bob], [17, 19.5 + bob]], [[19, 18 + bob], [21, 20.5 + bob]]], HD_EMBER, 0.9);
+  // The log bar down its spine, riveted on.
+  ctx.beginPath();
+  ctx.moveTo(7.5, 16.6 + bob); ctx.quadraticCurveTo(15, 12.2 + bob, 25.5, 13 + bob);
+  ctx.lineTo(25.5, 15.4 + bob); ctx.quadraticCurveTo(15, 14.6 + bob, 8, 18.6 + bob); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[1], 12, 18.6, 0.9);
+  rivets(ctx, [[11, 15.4 + bob], [15.5, 13.9 + bob], [20, 13.5 + bob]], 0.55);
+  // The andiron's post, standing up from the shoulders, with its brass knob.
+  ctx.beginPath(); ctx.rect(21.6, 5.5 + bob, 2.4, 9); shade(ctx, HD_IRON[3], HD_IRON[0], 5.5, 14.5, 0.9);
+  ctx.beginPath(); ctx.rect(20.8, 9 + bob, 4, 1.4); shade(ctx, HD_IRON[2], HD_IRON[0], 9, 10.4, 0.6);
+  ell(ctx, 22.8, 4.4 + bob, 2.3, 2.3); shade(ctx, '#ede3cf', '#9c7a3c', 2, 6.7, 0.9);
+  // Head held low: a clay skull with an iron collar and an iron jaw plate for a snout.
+  ell(ctx, 27.5, 17.5 + bob, 4.8, 4.1);
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 13, 22);
+  ctx.beginPath(); ctx.moveTo(23.4, 14.6 + bob); ctx.lineTo(25.4, 14 + bob); ctx.lineTo(25, 21.8 + bob); ctx.lineTo(23, 21.4 + bob); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[1], 14, 22, 0.8);
+  ctx.beginPath(); ctx.moveTo(27.6, 14.4 + bob); ctx.lineTo(35.8, 16.2 + bob); ctx.lineTo(35.2, 18.2 + bob); ctx.lineTo(28.6, 18.8 + bob); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[0], 14, 19, 1);
+  ctx.beginPath(); ctx.moveTo(28.5, 20.2 + bob); ctx.lineTo(34.4, 23.4 + bob); ctx.lineTo(33.4, 24.4 + bob); ctx.lineTo(28, 22.2 + bob); ctx.closePath();
+  shade(ctx, HD_IRON[2], HD_IRON[0], 20, 24, 1);
+  ctx.fillStyle = '#1c0604';
+  ctx.beginPath(); ctx.moveTo(28.6, 18.8 + bob); ctx.lineTo(35.2, 18.2 + bob); ctx.lineTo(34.4, 23.4 + bob); ctx.lineTo(28.5, 20.2 + bob); ctx.closePath(); ctx.fill();
+  softGlow(ctx, 31.5, 20 + bob, 2.6, 'rgba(255,160,64,0.95)');
+  ctx.fillStyle = HD_BONE;
+  for (const x of [30.4, 32.2, 34]) { ctx.beginPath(); ctx.moveTo(x - 0.55, 18.7 + bob - (x - 30) * 0.1); ctx.lineTo(x, 20.4 + bob); ctx.lineTo(x + 0.55, 18.6 + bob - (x - 30) * 0.1); ctx.fill(); }
+  for (const x of [30, 32.6]) { ctx.beginPath(); ctx.moveTo(x - 0.5, 21 + bob + (x - 30) * 0.5); ctx.lineTo(x + 0.2, 19.4 + bob + (x - 30) * 0.4); ctx.lineTo(x + 0.7, 21.1 + bob + (x - 30) * 0.5); ctx.fill(); }
+  rivets(ctx, [[29.4, 16 + bob]], 0.5);
+  // Ears pinned back, and a slit of fire for an eye under the iron.
+  ctx.fillStyle = HD_CLAY[0];
+  ctx.beginPath(); ctx.moveTo(26, 14.4 + bob); ctx.lineTo(23.6, 11.4 + bob); ctx.lineTo(28, 13.8 + bob); ctx.fill();
+  slitEyes(ctx, [[29.6, 15.6 + bob]], 0.9, HD_HOT);
+}
+
+/**
+ * Anvil Guard (caster, fights as the Crock): a big Court clay brute in Wick armour a size too big. An iron bucket helm
+ * slips down over its face with fire behind the eye slit, a fanged clay jaw juts out under the rim, one shoulder wears
+ * a stolen pauldron and its front fist is a whole anvil, held up for the Ground Pound. Faces right.
+ */
+function drawAnvilGuard(ctx: Ctx, _s: number, f: number): void {
+  const bob = [0, -1.2, 0, -1.2][f];
+  const swing = [2, 0, -2, 0][f];
+  // Feet in iron sabatons.
+  for (const x of [25 - swing, 39 + swing]) { ell(ctx, x, 56, 6.2, 4); shade(ctx, HD_IRON[2], HD_IRON[0], 52, 60, 1.4); }
+  // Back arm: clay, an iron cuff, a clay fist.
+  limb(ctx, 18, 26 + bob, 11, 40 + bob - swing, 7, HD_CLAY[0]);
+  ell(ctx, 11, 42 + bob - swing, 4.6, 4.6); shade(ctx, HD_CLAY[1], HD_CLAY[0], 38, 47, 1.2);
+  ctx.beginPath(); ctx.rect(10, 35 + bob - swing, 6, 3); shade(ctx, HD_IRON[3], HD_IRON[1], 35, 38, 0.9);
+  // Torso: broad fired-clay shoulders over the waist.
+  ctx.beginPath();
+  ctx.moveTo(14, 24 + bob);
+  ctx.quadraticCurveTo(32, 14 + bob, 50, 24 + bob);
+  ctx.quadraticCurveTo(47, 44 + bob, 40, 52);
+  ctx.lineTo(24, 52);
+  ctx.quadraticCurveTo(17, 44 + bob, 14, 24 + bob);
+  ctx.closePath();
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 16, 52, 1.6);
+  cracks(ctx, [[[22, 28 + bob], [26, 34 + bob], [24, 41 + bob]], [[34, 30 + bob], [36, 37 + bob], [34, 45 + bob]]], HD_EMBER, 1.2);
+  // A breastplate strap and a wide iron belt.
+  ctx.beginPath(); ctx.moveTo(17, 40 + bob * 0.5); ctx.lineTo(47, 40 + bob * 0.5); ctx.lineTo(45.5, 44.5 + bob * 0.3); ctx.lineTo(18.5, 44.5 + bob * 0.3); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[0], 40, 45, 1.1);
+  rivets(ctx, [[22, 42.2 + bob * 0.4], [28, 42.2 + bob * 0.4], [34, 42.2 + bob * 0.4], [40, 42.2 + bob * 0.4]], 0.8);
+  ctx.beginPath(); ctx.moveTo(19, 23 + bob); ctx.lineTo(23, 21 + bob); ctx.lineTo(40, 40 + bob * 0.5); ctx.lineTo(35.5, 40 + bob * 0.5); ctx.closePath();
+  shade(ctx, HD_IRON[2], HD_IRON[0], 21, 40, 1);
+  // The stolen pauldron on the back shoulder: three lames, spiked.
+  spikes(ctx, [[14, 20 + bob, 18, 18 + bob, 12, 11 + bob]], HD_IRON[3], HD_IRON[0], 1);
+  for (const [dy, w] of [[0, 1], [3.2, 0.92], [6.2, 0.82]] as [number, number][]) {
+    ctx.beginPath(); ctx.ellipse(19, 21.5 + bob + dy, 8 * w, 4, -0.25, Math.PI, Math.PI * 2.05); ctx.closePath();
+    shade(ctx, dy ? HD_IRON[2] : HD_IRON[3], HD_IRON[0], 17 + dy, 23 + dy, 1.1);
+  }
+  // The jaw jutting out under the helm: clay, with an underbite of fangs.
+  ctx.beginPath(); ctx.moveTo(29, 19 + bob); ctx.lineTo(46, 18.5 + bob); ctx.lineTo(44.5, 27 + bob); ctx.lineTo(31, 26.5 + bob); ctx.closePath();
+  shade(ctx, HD_CLAY[1], HD_CLAY[0], 18, 27, 1.2);
+  ctx.fillStyle = '#1c0604'; ctx.fillRect(33, 20.4 + bob, 12.4, 3);
+  softGlow(ctx, 39, 21.8 + bob, 3.5, 'rgba(255,160,64,0.8)');
+  fangRow(ctx, 33, 45.4, 23.4 + bob, 5, -3.2, HD_BONE);
+  // The bucket helm, too big: it sits low and tilts forward, dented, with a glowing slit and a crest blade.
+  spikes(ctx, [[33, 6 + bob, 37, 5.6 + bob, 36, -1 + bob]], HD_IRON[3], HD_IRON[0], 1);
+  ctx.save(); ctx.translate(36, 11 + bob); ctx.rotate(0.12);
+  ctx.beginPath(); ctx.moveTo(-8.5, -6); ctx.quadraticCurveTo(0, -9.5, 8.5, -6); ctx.lineTo(9.6, 7); ctx.lineTo(-9.4, 7); ctx.closePath();
+  shade(ctx, HD_STEEL, HD_IRON[0], -9, 7, 1.5);
+  ctx.beginPath(); ctx.rect(-10.4, 5.4, 21, 2.6); shade(ctx, HD_IRON[3], HD_IRON[1], 5.4, 8, 1);
+  ctx.strokeStyle = 'rgba(138,146,156,0.7)'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.moveTo(-6, -6.6); ctx.lineTo(-6.6, 5.4); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ell(ctx, -3, -2, 2.2, 1.6); ctx.fill();
+  ctx.fillStyle = '#120806'; ctx.fillRect(-1, -0.6, 10.2, 2.4);
+  ctx.restore();
+  slitEyes(ctx, [[40, 11.6 + bob], [44, 12.1 + bob]], 1.15, HD_HOT);
+  rivets(ctx, [[29, 9 + bob], [29.4, 15 + bob]], 0.7);
+  // Front arm: clay up to an iron cuff, then the anvil, horn forward, held ready to pound.
+  limb(ctx, 46, 26 + bob, 50, 36 + bob + swing, 8, HD_CLAY[1]);
+  ctx.beginPath(); ctx.rect(46.5, 31 + bob + swing * 0.5, 7, 3.4); shade(ctx, HD_IRON[3], HD_IRON[1], 31, 35, 1);
+  const ay = 37 + bob + swing;
+  ctx.beginPath();
+  ctx.moveTo(43, ay); ctx.lineTo(57, ay); ctx.quadraticCurveTo(61, ay + 0.4, 63.5, ay + 1.6); ctx.quadraticCurveTo(60, ay + 3.4, 56, ay + 4);
+  ctx.lineTo(54, ay + 7); ctx.lineTo(57, ay + 10.5); ctx.lineTo(42, ay + 10.5); ctx.lineTo(45, ay + 7); ctx.lineTo(43, ay + 4); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[0], ay, ay + 10.5, 1.3);
+  ctx.fillStyle = 'rgba(237,227,207,0.55)'; ctx.fillRect(43.6, ay + 0.6, 13, 0.9);
+  softGlow(ctx, 50, ay + 11, 6, 'rgba(255,160,64,0.35)');
+}
+
+/**
+ * Solder Pot (mender, fights as the Censer): a squat clay crucible on stubby legs, bound with an iron band, full to the
+ * brim with bright molten solder that bubbles over its lip. Thin iron arms hold up a ladle dripping it, ready to mend
+ * whatever leads its pack; the green of its heal beam lights the melt. Faces right.
+ */
+function drawSolderPot(ctx: Ctx, _s: number, f: number): void {
+  const fl = [0, 1, 0.4, 1.4][f];
+  // Stubby clay legs.
+  for (const x of [11, 17, 23]) limb(ctx, x, 27, x + (x - 17) * 0.15, 31.5, 2.6, HD_CLAY[0]);
+  // Back arm, reaching up to steady the ladle.
+  limb(ctx, 10, 19, 7, 10, 1.4, HD_IRON[1]);
+  // The pot: round fired clay, a jagged mouth and glowing seams.
+  ell(ctx, 17, 22, 9.5, 7.6);
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 14, 30, 1.4);
+  cracks(ctx, [[[11, 18.5], [12.5, 21.5], [11.5, 24.5]]], HD_EMBER, 0.8);
+  // The iron band round its belly.
+  ctx.save(); ell(ctx, 17, 22, 9.5, 7.6); ctx.clip();
+  ctx.beginPath(); ctx.rect(6, 25.4, 22, 2.4); shade(ctx, HD_IRON[3], HD_IRON[1], 25.4, 27.8, 0.9);
+  ctx.restore();
+  rivets(ctx, [[11, 26.6], [15.5, 26.6], [20, 26.6], [24.4, 26.6]], 0.55);
+  // A face on the pot's shoulder: slit eyes and a gash of teeth.
+  ctx.fillStyle = '#1c0604';
+  ctx.beginPath(); ctx.moveTo(17.6, 22.4); ctx.lineTo(25.8, 21.6); ctx.lineTo(24.8, 24.4); ctx.lineTo(18.4, 24.6); ctx.closePath(); ctx.fill();
+  fangRow(ctx, 18.2, 25.2, 22.3, 4, 1.4, HD_BONE);
+  slitEyes(ctx, [[19.8, 19.6], [23.6, 19.2]], 0.9, HD_HOT);
+  // The rim, iron, and the melt inside it.
+  ell(ctx, 17, 15, 8.4, 2.6); shade(ctx, HD_IRON[3], HD_IRON[0], 12.4, 17.6, 1.1);
+  softGlow(ctx, 17, 14, 9 + fl, 'rgba(125,255,176,0.55)');
+  ell(ctx, 17, 14.8, 6.6, 1.7); shade(ctx, '#ffffff', '#c8d8cc', 13, 16.5, 0.6);
+  // Solder bubbling over the lip and running down the side.
+  ctx.fillStyle = '#e6f2ea';
+  ell(ctx, 13 + fl, 13.6 - fl * 0.5, 1.2 + fl * 0.3, 1.1 + fl * 0.3); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(24.4, 15.4); ctx.quadraticCurveTo(26, 17, 25.4, 18.6 + fl); ctx.quadraticCurveTo(24.4, 17.4, 23.6, 15.8); ctx.closePath(); ctx.fill();
+  // Front arm, iron, holding the ladle up; the ladle drips.
+  limb(ctx, 24, 18, 28, 9, 1.4, HD_IRON[1]);
+  limb(ctx, 28, 10, 21, 4.5, 1.1, HD_IRON[2]);
+  ell(ctx, 20, 4.2, 3, 1.8); shade(ctx, HD_IRON[3], HD_IRON[0], 2.4, 6, 0.9);
+  softGlow(ctx, 20, 3.2, 5 + fl, 'rgba(125,255,176,0.7)');
+  ctx.fillStyle = '#f4fff8'; ell(ctx, 20, 3.6, 2.1, 0.8); ctx.fill();
+  ell(ctx, 18.8, 7.4 + fl * 1.4, 0.7, 1); ctx.fill();
+}
+
+/**
+ * Banded Jar (brute, fights as the Urn Warden): a great clay storage jar hunched into a beast, bound in three riveted
+ * iron hoops with fire showing through the cracks between them. The jar's mouth is its own maw, rimmed in iron and
+ * full of fangs; thick clay arms in iron cuffs end in heavy clawed fists for the Jar Slam. Faces right.
+ */
+function drawBandedJar(ctx: Ctx, _s: number, f: number): void {
+  const bob = [0, -1, 0, -1][f];
+  const swing = [1.5, 0, -1.5, 0][f];
+  const claws = (x: number, y: number) => {
+    ctx.save(); ctx.fillStyle = HD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.9;
+    for (const dx of [-2.6, 0, 2.6]) { ctx.beginPath(); ctx.moveTo(x + dx - 1.1, y); ctx.quadraticCurveTo(x + dx + 1.4, y + 3.2, x + dx + 2.8, y + 4.6); ctx.lineTo(x + dx + 1.1, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  };
+  // Short bowed legs.
+  for (const x of [19 - swing, 31 + swing]) { ell(ctx, x, 46, 5, 3.6); shade(ctx, HD_CLAY[1], HD_CLAY[0], 42, 50, 1.4); }
+  claws(21 - swing, 47); claws(33 + swing, 47);
+  // Back arm hanging to the floor.
+  limb(ctx, 14, 26 + bob, 9, 40 + bob - swing, 6.5, HD_CLAY[0]);
+  ctx.beginPath(); ctx.rect(8, 33 + bob - swing * 0.6, 7, 3); shade(ctx, HD_IRON[3], HD_IRON[1], 33, 36, 0.9);
+  ell(ctx, 9, 41 + bob - swing, 4.6, 3.8); shade(ctx, HD_CLAY[1], HD_CLAY[0], 37, 45);
+  claws(9, 43 + bob - swing);
+  // The jar: a fat body leaning forward, its neck rising to the front.
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(10, 32 + bob);
+    ctx.quadraticCurveTo(9, 15 + bob, 24, 13 + bob);
+    ctx.quadraticCurveTo(33, 12 + bob, 37, 17 + bob);
+    ctx.quadraticCurveTo(41, 26 + bob, 39, 34 + bob);
+    ctx.quadraticCurveTo(35, 43 + bob, 24, 43 + bob);
+    ctx.quadraticCurveTo(12, 43 + bob, 10, 32 + bob);
+    ctx.closePath();
+  };
+  body(); shade(ctx, HD_CLAY[3], HD_CLAY[0], 12, 43, 1.6);
+  // Glowing cracks, then three iron hoops over them.
+  cracks(ctx, [[[17, 20 + bob], [19, 25 + bob], [17.5, 29 + bob]], [[27, 25 + bob], [29, 31 + bob], [27.5, 36 + bob]]], HD_EMBER, 1.2);
+  ctx.save(); body(); ctx.clip();
+  for (const hx of [14.5, 23, 31.5]) {
+    ctx.beginPath(); ctx.ellipse(hx, 28 + bob, 3, 17, 0.12, -Math.PI / 2, Math.PI / 2); ctx.lineWidth = 4.4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = HD_IRON[2]; ctx.stroke();
+    ctx.lineWidth = 0.9; ctx.strokeStyle = HD_IRON[3];
+    ctx.beginPath(); ctx.ellipse(hx - 0.7, 28 + bob, 3, 17, 0.12, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+  }
+  ctx.restore();
+  rivets(ctx, [[17.4, 21 + bob], [18, 34 + bob], [26, 18 + bob], [26.4, 37 + bob], [34.4, 22 + bob], [34.2, 33 + bob]], 0.75);
+  // The neck and the maw: the jar's own mouth turned forward, rimmed in iron, full of fangs.
+  ctx.beginPath(); ctx.moveTo(32, 14 + bob); ctx.lineTo(44, 15 + bob); ctx.lineTo(45, 29 + bob); ctx.lineTo(35, 31 + bob); ctx.closePath();
+  shade(ctx, HD_CLAY[2], HD_CLAY[0], 14, 31, 1.4);
+  ell(ctx, 46, 22 + bob, 4.4, 8.4); shade(ctx, HD_IRON[3], HD_IRON[0], 13.6, 30.4, 1.4);
+  ell(ctx, 46.6, 22 + bob, 2.9, 6.6); ctx.fillStyle = '#1a0604'; ctx.fill();
+  softGlow(ctx, 46.6, 22 + bob, 4.5, 'rgba(255,140,50,0.75)');
+  ctx.save(); ctx.fillStyle = HD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+  for (const [y, d] of [[16.6, 1], [19.6, 1], [22.6, 1], [25.6, 1], [27.8, 1]] as [number, number][]) {
+    ctx.beginPath(); ctx.moveTo(44.4, y + bob); ctx.lineTo(47.8 * d, y + 1 + bob); ctx.lineTo(44.4, y + 2 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(49.4, y + 0.6 + bob); ctx.lineTo(46.8, y + 1.4 + bob); ctx.lineTo(49.2, y + 2.2 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+  rivets(ctx, [[46, 14.6 + bob], [46, 29.4 + bob]], 0.7);
+  // A heavy brow and slit eyes on the neck.
+  ctx.fillStyle = HD_IRON[1];
+  ctx.beginPath(); ctx.moveTo(33, 15.4 + bob); ctx.lineTo(43.5, 16.4 + bob); ctx.lineTo(43, 19 + bob); ctx.lineTo(34, 18.2 + bob); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
+  slitEyes(ctx, [[37, 20 + bob], [41.2, 20.6 + bob]], 1.25, HD_HOT);
+  // Front arm, reaching down and forward with its fist spread for the slam.
+  limb(ctx, 34, 28 + bob, 43, 38 + bob + swing, 7.5, HD_CLAY[1]);
+  ctx.beginPath(); ctx.rect(38, 31 + bob + swing * 0.5, 7, 3.2); shade(ctx, HD_IRON[3], HD_IRON[1], 31, 34.2, 0.9);
+  ell(ctx, 44, 40 + bob + swing, 5.2, 4.2); shade(ctx, HD_CLAY[2], HD_CLAY[0], 36, 45);
+  claws(45, 42 + bob + swing);
+}
+
+/**
+ * Scrap Bin (the twist, fights as the Wall Crack): a riveted iron tub of stolen scrap with something living in it. Saw
+ * teeth, nails and a bent horseshoe jut over its rim like fangs, two coals of eyes watch from the dark inside, and
+ * filings spill from a split in its side. It stands still, so it doesn't spin as the Crack does. Faces right.
+ */
+function drawScrapBin(ctx: Ctx, _s: number, f: number): void {
+  const blink = [1, 1, 0.25, 1][f];
+  const jig = [0, -0.6, 0, 0.4][f];
+  // Feet: four stubby iron claws.
+  for (const x of [13, 21, 35, 43]) { ell(ctx, x, 49, 3, 2); shade(ctx, HD_IRON[2], HD_IRON[0], 47, 51, 1); }
+  // The tub, wider at the top, with a riveted band and a glowing split.
+  ctx.beginPath(); ctx.moveTo(8, 22); ctx.lineTo(48, 22); ctx.lineTo(44, 48); ctx.lineTo(12, 48); ctx.closePath();
+  shade(ctx, HD_STEEL, HD_IRON[0], 22, 48, 1.6);
+  ctx.save(); ctx.strokeStyle = 'rgba(138,146,156,0.55)'; ctx.lineWidth = 1;
+  for (const x of [18, 28, 38]) { ctx.beginPath(); ctx.moveTo(x, 25); ctx.lineTo(x - (x - 28) * 0.1, 46); ctx.stroke(); }
+  ctx.restore();
+  ctx.beginPath(); ctx.moveTo(9.6, 33); ctx.lineTo(46.4, 33); ctx.lineTo(46, 36); ctx.lineTo(10, 36); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[1], 33, 36, 1);
+  rivets(ctx, [[13, 34.5], [20, 34.5], [28, 34.5], [36, 34.5], [43, 34.5]], 0.8);
+  cracks(ctx, [[[33, 37], [31.5, 41], [33.5, 44.5], [32, 47.5]]], HD_EMBER, 1.3);
+  softGlow(ctx, 32.5, 42, 5, 'rgba(240,122,31,0.45)');
+  // Spilled filings on the floor at the split.
+  ctx.fillStyle = HD_IRON[3];
+  for (const [x, y] of [[30, 49.5], [33, 50.6], [36, 49.8], [34.5, 52], [38.5, 51.4]] as [number, number][]) { ctx.fillRect(x, y, 1.6, 0.7); }
+  // The dark inside, under the rim, and the eyes in it.
+  ell(ctx, 28, 22, 20, 5.2); shade(ctx, HD_IRON[3], HD_IRON[0], 17, 27, 1.6);
+  ell(ctx, 28, 22.4, 17, 3.6); ctx.fillStyle = '#0e0706'; ctx.fill();
+  softGlow(ctx, 30, 23, 9, 'rgba(255,120,40,0.35)');
+  ctx.save(); ctx.translate(0, jig); ctx.scale(1, 1);
+  slitEyes(ctx, [[26, 22.4], [32, 22.8]], 1.3 * blink + 0.01, HD_HOT);
+  ctx.restore();
+  // Scrap jutting over the rim like teeth: a saw blade, nails, a bent horseshoe, a blade shard.
+  ctx.save(); ctx.translate(0, jig);
+  ctx.beginPath(); ctx.moveTo(10, 20); ctx.lineTo(22, 15); ctx.lineTo(23, 18.5); ctx.lineTo(11.5, 22.5); ctx.closePath();
+  shade(ctx, HD_IRON[3], HD_IRON[1], 15, 22.5, 1);
+  spikes(ctx, [[11.4, 19.4, 13.6, 18.5, 11.6, 17.2], [14.2, 18.2, 16.4, 17.3, 14.4, 16], [17, 17, 19.2, 16.1, 17.2, 14.8], [19.8, 15.9, 22, 15, 20, 13.6]], HD_IRON[3], HD_IRON[1], 0.6);
+  spikes(ctx, [[33, 19, 34.4, 19, 35, 9], [37, 19.4, 38.2, 19.4, 40.6, 11], [24.4, 18.6, 25.6, 18.6, 25.6, 12.4]], HD_IRON[3], HD_IRON[0], 0.9);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.arc(44, 17, 4, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+  ctx.strokeStyle = HD_IRON[2]; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(44, 17, 4, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+  ctx.fillStyle = HD_BONE;
+  for (const [x, y] of [[29.4, 19.6], [21.5, 19.8]] as [number, number][]) { ctx.beginPath(); ctx.moveTo(x - 0.8, y); ctx.lineTo(x, y + 2.6); ctx.lineTo(x + 0.8, y); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
+/**
+ * Filings (the Scrap Bin's swarm, fight as Sherds): a scuttling knot of iron shavings no bigger than a fist, bristling
+ * with bright slivers, a hot core showing through, on four needle legs, with a snapping pair of pincers. Faces right.
+ */
+function drawFilings(ctx: Ctx, _s: number, f: number): void {
+  const hop = [0, -1.2, -1.6, -0.5][f];
+  const leg = [1, 0, -1, 0][f];
+  for (const [x, k] of [[7, leg], [10, -leg], [13, leg], [16, -leg]] as [number, number][]) limb(ctx, x, 15 + hop, x + k * 1.6 - 1, 21.5, 0.8, HD_IRON[1]);
+  // Slivers bristling up and back.
+  spikes(ctx, [
+    [4.5, 14 + hop, 6.5, 12 + hop, 1.2, 8 + hop], [6.5, 11.5 + hop, 8.5, 10.5 + hop, 4.6, 4.6 + hop], [9, 10 + hop, 11, 10 + hop, 9, 3.4 + hop],
+    [11.4, 10 + hop, 13.4, 10.6 + hop, 13.6, 4 + hop], [13.6, 11 + hop, 15.4, 12 + hop, 17.4, 6.6 + hop],
+  ], HD_IRON[3], HD_IRON[0], 0.7);
+  ell(ctx, 10.5, 14 + hop, 6.2, 4.2); shade(ctx, HD_IRON[2], HD_IRON[0], 10, 18, 1);
+  ctx.save(); ctx.strokeStyle = 'rgba(138,146,156,0.9)'; ctx.lineWidth = 0.6;
+  for (const [x1, y1, x2, y2] of [[6, 13, 9, 12], [8, 16, 11.5, 15], [12, 12.4, 14.6, 13.6]]) { ctx.beginPath(); ctx.moveTo(x1, y1 + hop); ctx.lineTo(x2, y2 + hop); ctx.stroke(); }
+  ctx.restore();
+  softGlow(ctx, 9.5, 15 + hop, 3, 'rgba(240,122,31,0.8)');
+  // Head and pincers.
+  ell(ctx, 16.4, 13.6 + hop, 3.2, 2.7); shade(ctx, HD_IRON[3], HD_IRON[1], 11, 16.4, 0.9);
+  const o = [0.5, 1.3, 0.5, 0][f];
+  ctx.save(); ctx.fillStyle = HD_BONE; ctx.strokeStyle = INK; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(18.6, 13.6 + hop); ctx.quadraticCurveTo(21.4, 12 + hop - o, 22.6, 13.4 + hop - o); ctx.lineTo(19, 14.2 + hop); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(18.6, 14.6 + hop); ctx.quadraticCurveTo(21.4, 16.4 + hop + o, 22.6, 15.2 + hop + o); ctx.lineTo(19, 14.4 + hop); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  slitEyes(ctx, [[16.4, 12.8 + hop], [18.4, 13.1 + hop]], 0.65, HD_HOT);
 }
 
 /** Ember Acolyte: a robed channeler holding green fire aloft. */
@@ -3678,15 +4017,14 @@ export function buildTextures(scene: Phaser.Scene): void {
     ctx.restore();
   };
   sheet(scene, 'rift', 56, 1, drawRift);
-  // CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep's foes wear the Kiln's bodies (the Foundry has none of these
-  // jobs) re-glazed iron grey, the stolen Wick iron, until visuals gives them their own.
-  const iron = '#7d8a99';
-  sheet(scene, 'andiron', 36, 4, glaze(drawHound, iron));
-  sheet(scene, 'anvilGuard', 64, 4, glaze(drawBrute, iron));
-  sheet(scene, 'solderPot', 34, 4, glaze(drawAcolyte, iron));
-  sheet(scene, 'bandedJar', 56, 4, glaze(drawWarden, iron));
-  sheet(scene, 'scrapBin', 56, 1, glaze(drawRift, iron));
-  sheet(scene, 'filings', 24, 4, glaze(drawAshling, iron));
+  // CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep's own foes, Court clay fitted with stolen Wick iron. Each keeps
+  // the sheet size of the Kiln foe it fights as. The Scrap Bin has 4 frames (its eyes blink, its scrap jigs).
+  sheet(scene, 'andiron', 36, 4, drawAndiron);
+  sheet(scene, 'anvilGuard', 64, 4, drawAnvilGuard);
+  sheet(scene, 'solderPot', 34, 4, drawSolderPot);
+  sheet(scene, 'bandedJar', 56, 4, drawBandedJar);
+  sheet(scene, 'scrapBin', 56, 4, drawScrapBin);
+  sheet(scene, 'filings', 24, 4, drawFilings);
 
   // Soft contact shadow under every unit.
   make(scene, 'shadow', 32, (ctx, s) => {
