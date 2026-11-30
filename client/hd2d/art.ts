@@ -125,25 +125,6 @@ function bulwark(P, pose, st = ST0) {
   P.p([[sx, sy - 4.2], [sx + 2.7, sy], [sx, sy + 4.2], [sx - 2.7, sy]], '#ff8a3d', 1);
   P.r(sx - 1, sy - 1, 2, 2, '#ffe2a0', 1);
 }
-function lumen(P, pose, st = ST0) {
-  const atk = pose === 'atk';
-  const [lx, ly, rx, ry] = st, sw = (lx - rx) * 0.4;
-  robeFeet(P, st, '#5a4632');
-  P.p([[9 + sw, 40], [11, 25], [16, 20], [21, 25], [23 + sw, 40]], '#efe4d2');
-  P.p([[16, 20], [21, 25], [23 + sw, 40], [16 + sw, 40]], '#cbb99f');
-  P.p([[9 + sw * 0.85, 37], [24 + sw * 0.85, 37], [24 + sw, 39], [9 + sw, 39]], '#ffc861'); P.r(15, 25, 2, 12, '#ffc861');
-  P.e(10.5, 28, 2.8, 4, '#e4d7c2');
-  P.e(16, 16, 6, 6.5, '#f6ecdd'); P.p([[16, 9.5], [21.5, 14], [22, 20], [16, 22.5]], '#d8c9b0');
-  P.e(16, 17, 3.4, 4, '#f0c9a2'); P.r(14, 17, 1, 1.4, '#3a2018'); P.r(17, 17, 1, 1.4, '#3a2018');
-  P.o(16, 6, 7, 2, 1.8, '#ffc861', 1);
-  if (!atk) {
-    P.l(21, 24, 24, 30, 3, '#e4d7c2'); P.r(23.5, 30, 1, 2, '#8a6524'); P.r(23, 31, 3, 1, '#8a6524');
-    P.r(22, 32, 5, 6, '#c99a3e'); P.r(23, 33, 3, 4, '#fff1b8', 1); P.r(23, 38, 3, 1, '#8a6524');
-  } else {
-    P.l(21, 23, 25, 14, 3, '#e4d7c2'); P.r(23, 6, 5, 6, '#c99a3e'); P.r(24, 7, 3, 4, '#fff1b8', 1);
-    P.r(24, 5, 3, 1, '#8a6524'); P.r(24, 12, 3, 1, '#8a6524');
-  }
-}
 function emberwright(P, pose, st = ST0) {
   const atk = pose === 'atk';
   const [lx, ly, rx, ry] = st, sw = (lx - rx) * 0.4;
@@ -819,9 +800,147 @@ function emberwright48() {
   return f;
 }
 
+/* ---------- Lumen at 48 px (HD-2D step 3e, 30 Nov) ---------- */
+/**
+ * The Lumen is Wick's lamp-bearer (docs/design/world.md, the five trades): carries the lamp that keeps a party alive in
+ * the dark; the healer; verb light motes; material brass lamp and glass, bells and chimes. So: a long bone-ivory robe
+ * (CLOTH.lumen) with a soft cowl and a brass-trimmed stole, a warm face under the cowl, and a tall ash staff whose crook
+ * holds a brass lantern with a glowing glass belly and two little bells; light motes drift about the lantern. Same grid
+ * and shading as the other 48 px heroes (HERO48, tone(), finalize(P, false), underLamp()). The tall staff and the
+ * lantern glow at head height give it a silhouette none of the others have. It is the first caster on the grid, so it
+ * also has cast frames (cast0-2: the lantern lifted high, a ring of motes bursting from it, then brought down).
+ */
+RAMP.bone = ['#33271c', '#54412f', '#7a6448', '#a08767', '#c2aa84', '#dcc8a2', '#ede0c4'];
+RAMP.ash = ['#3a2a1d', '#5e4632', '#856549', '#a8875f'];
+RAMP.skin = ['#6e4630', '#9c6a4a', '#c99268', '#e8b88e'];
+const GLOW = ['#c99a3e', '#ffc861', '#ffe7a8', '#fff6dc'];
+/**
+ * The staff gripped at hx, hy, leaning `a` radians (0 = upright, + = toward the front), with the lantern on its crook.
+ * `glow` 0-3 lights the glass, `sway` swings the lantern a pixel, fx: 'flare' (rays) | 'burst' (a ring of motes).
+ */
+function lumStaff(P, hx, hy, a, glow = 1, sway = 0, fx) {
+  const AS = RAMP.ash, BR = RAMP.brass, d = [Math.sin(a), -Math.cos(a)];
+  const tx = hx + d[0] * 21, ty = hy + d[1] * 21;
+  capsule(P, hx - d[0] * 18, hy - d[1] * 18, tx, ty, 1.1, AS, 1);
+  // The crook: a brass-shod hook curling forward off the top, two bells hung on it.
+  const T = [Math.round(tx), Math.round(ty)];
+  [[0, -1], [1, -2], [2, -2], [3, -2], [4, -1], [4, 0]].forEach(([x, y], k) => px1(P, T[0] + x, T[1] + y, BR[k < 3 ? 4 : 3]));
+  px1(P, T[0] - 1, T[1] + 1, BR[2]); px1(P, T[0] - 1, T[1] + 2, BR[1]);
+  P.r(T[0] - 2, T[1] + 1, 1, 2, BR[3]); P.r(T[0] - 2, T[1] + 3, 1, 1, BR[0]);
+  // The lantern hangs plumb from the hook end: a chain link, a brass cap, the glass belly in a brass cage, a foot.
+  const lx = T[0] + 4 + sway, ly = T[1] + 1;
+  px1(P, T[0] + 4, ly, BR[2]);
+  P.r(lx - 1, ly + 1, 3, 1, BR[4]); P.r(lx - 2, ly + 2, 5, 1, BR[3]);
+  for (let y = 3; y <= 8; y++) for (let x = -2; x <= 2; x++) {
+    const cage = Math.abs(x) === 2 || y === 3;
+    const core = Math.abs(x) + Math.abs(y - 5.5) * 0.7;
+    if (cage) px1(P, lx + x, ly + y, x < 0 ? BR[3] : BR[2]);
+    else px1(P, lx + x, ly + y, GLOW[Math.max(0, Math.min(3, glow + (core < 1 ? 1 : core < 2 ? 0 : -1)))], 1);
+  }
+  P.r(lx - 2, ly + 9, 5, 1, BR[2]); P.r(lx - 1, ly + 10, 3, 1, BR[1]); px1(P, lx, ly + 11, BR[3]);
+  const cx = lx, cy = ly + 5.5;
+  if (fx === 'flare') {
+    [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, -1]].forEach(([u, v], k) => {
+      const L = k % 2 ? 4 : 6, n = Math.hypot(u, v);
+      for (let t = 4; t <= L; t++) px1(P, Math.round(cx + u / n * t), Math.round(cy + v / n * t), GLOW[t < 5 ? 3 : 2], 1);
+    });
+  } else if (fx === 'burst') {
+    for (let k = 0; k < 12; k++) { const an = k / 12 * Math.PI * 2, r = 8 + (k % 2); px1(P, Math.round(cx + Math.cos(an) * r), Math.round(cy + Math.sin(an) * r), GLOW[k % 3 ? 2 : 3], 1); }
+  }
+  return [cx, cy];
+}
+/** Light motes: a few glowing specks about (cx, cy), drifting by phase `m`; `out` throws them forward. */
+function motes(P, cx, cy, m, n = 3, out = 0) {
+  for (let k = 0; k < n; k++) {
+    const an = k * 2.1 + m * 0.9, r = 5 + ((k + m) % 3) + out;
+    px1(P, Math.round(cx + Math.cos(an) * r + out), Math.round(cy + Math.sin(an) * r * 0.8 - m % 2), GLOW[(k + m) % 2 ? 2 : 3], 1);
+  }
+}
+/**
+ * Lumen poses. `o`: body bob (by), legs [lx, ly, rx, ry] (feet under the hem), cowl shift (hy), the staff
+ * ([hx, hy, angle], gripped by the near hand), `up` (both hands on the staff, raised for a cast), glow 0-3, lantern
+ * sway, mote phase (m, null for none), mote throw (out), fx 'flare' | 'burst'.
+ */
+function lum48(P, o = {}) {
+  const by = o.by ?? 0, [lx, ly, rx, ry] = o.legs ?? [0, 0, 0, 0], BO = RAMP.bone, BR = RAMP.brass, SK = RAMP.skin, LE = RAMP.leather;
+  const st = o.st ?? [37, 37, 0.05], up = !!o.up, sw = (lx - rx) * 0.35;
+  // Far arm behind the body: hanging at the side, or up to the staff for a cast.
+  if (up) capsule(P, 23, 28 + by, st[0] - 3, st[1] + by + 1, 1.7, BO, -2);
+  else capsule(P, 22, 28 + by, 20, 38 + by, 1.7, BO, -2);
+  // Feet: soft leather shoes peeking under the hem, stepping with the stride.
+  const foot = (x, fx, fy, lift) => { P.r(x + fx, 54 - fy, 6, 2, LE[2 + lift]); P.r(x + fx, 56 - fy, 6, 1, LE[0]); };
+  foot(20, lx, ly, -1); foot(27, rx, ry, 0);
+  // The robe: narrow at the shoulders, flaring to the hem, which swings with the stride. Shaded as a cone.
+  for (let y = 26; y <= 54; y++) {
+    const t = (y - 26) / 28, hs = Math.round(sw * t), x0 = Math.round(21 - t * 3) + hs, x1 = Math.round(32 + t * 3) + hs;
+    for (let x = x0; x <= x1; x++) {
+      const nx = (x + 0.5 - (x0 + x1 + 1) / 2) / ((x1 - x0 + 1) / 2);
+      px1(P, x, y + (y > 50 ? 0 : by), tone(BO, nx * 0.95, 0.15, Math.sqrt(Math.max(0.05, 1 - nx * nx)), y > 47 ? -1 : 0));
+    }
+    // A fold down the robe, and the brass hem band.
+    if (y > 40 && y < 52) px1(P, 25 + hs, y + by, BO[2]);
+    if (y === 52 || y === 53) P.r(x0, y, x1 - x0 + 1, 1, y === 52 ? BR[3] : BR[1]);
+  }
+  // The stole: a brass-edged band down the front with a lamp sigil, and a rope belt with a hanging tassel.
+  for (let y = 27; y <= 49; y++) { const hs = Math.round(sw * (y - 26) / 28); px1(P, 29 + hs, y + by, BR[y < 34 ? 4 : 3]); px1(P, 30 + hs, y + by, BR[y < 34 ? 3 : 2]); }
+  P.r(20, 37 + by, 14, 1, BO[3]); P.r(20, 38 + by, 14, 1, BO[1]);
+  px1(P, 23, 39 + by, BO[3]); px1(P, 23, 40 + by, BO[2]); px1(P, 23, 41 + by, BR[2]);
+  // Mantle over the shoulders, then the cowl: soft, folded back, the face warm in its opening, a brass circlet glint.
+  ball(P, 27, 27 + by, 7, 3, BO, 0);
+  const hy = by + (o.hy ?? 0);
+  ball(P, 26.5, 18 + hy, 6.5, 7, BO, 0);
+  ball(P, 31, 18.5 + hy, 3, 4, SK, 0, (x, y) => x < 29);
+  px1(P, 32, 17 + hy, '#2a1810'); px1(P, 33, 20 + hy, SK[1]);
+  P.r(28, 13 + hy, 1, 9, BO[2]); // the cowl's front edge, in shade
+  P.r(29, 14 + hy, 4, 1, BR[4]); px1(P, 31, 14 + hy, GLOW[2], 1);
+  // The staff in the near hand (and the lantern), then the near sleeve over it, the hand on the haft.
+  const [hx, hh, a] = st, h2 = hh + by;
+  const [cx, cy] = lumStaff(P, hx, h2, a, o.glow ?? 1, o.sway ?? 0, o.fx);
+  capsule(P, 31, 28 + by, (31 + hx) / 2, (28 + by + h2) / 2 + 1, 2, BO, 1);
+  capsule(P, (31 + hx) / 2, (28 + by + h2) / 2 + 1, hx - 1, h2, 1.8, BO, 1);
+  ball(P, hx, h2, 1.6, 1.6, SK, 1);
+  if (up) ball(P, hx - 3, h2 + 2, 1.5, 1.5, SK, 0);
+  if (o.m != null) motes(P, cx, cy, o.m, o.n ?? 3, o.out ?? 0);
+}
+/** The Lumen tucked for a dodge roll: robe and cowl in one ball, the lantern hugged in, still lit. */
+function lumTuck(P) {
+  const BO = RAMP.bone, BR = RAMP.brass;
+  ball(P, 33.5, 44.5, 10, 10, BO);
+  ball(P, 38, 40, 5.5, 5.5, BO, 1); ball(P, 41, 41, 2, 2.5, RAMP.skin, 0);
+  P.r(24, 47, 19, 1, BR[3]);
+  P.r(30, 42, 4, 1, BR[3]); P.r(30, 43, 4, 3, GLOW[2], 1); P.r(31, 44, 2, 1, GLOW[3], 1); P.r(30, 46, 4, 1, BR[2]);
+}
+function lumen48() {
+  const S = HERO48, f = {};
+  // Ivory is the brightest cloth, so it goes as dark under the lamp as the Bulwark's steel (0.5 washed the cowl out in the Kiln).
+  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); lum48(P, o); return underLamp(finalize(P, false), 8, 57, 0.4); };
+  // Idle: the breath, the lantern swaying on its hook and pulsing, motes drifting round it.
+  [[0, 0, 0, 1], [0, 0, 1, 2], [1, 0, 0, 1], [1, 1, -1, 1]].forEach(([by, hy, sway, glow], n) => { f['idle' + n] = draw({ by, hy: hy - by, sway, glow, m: n }); });
+  f.idle = f.idle0;
+  // Walking: the hem swings with the stride, the staff steps with the body, the lantern lags a pixel.
+  STRIDE48.forEach((legs, n) => { f['walk' + n] = draw({ legs, by: BOB48[n], sway: n < 3 ? -1 : 0, st: [37, 37, 0.05 + (n % 3 === 1 ? 0.04 : 0)], glow: 1 }); });
+  // The blow (light motes): the staff drawn back with the lantern brightening, swung forward so the lantern flares,
+  // the motes thrown ahead, then the settle back upright.
+  f.wind = draw({ by: 1, st: [33, 37, -0.2], sway: 1, glow: 2, m: 1 });
+  f.atk0 = draw({ st: [37, 36, 0.45], sway: -1, glow: 3, fx: 'flare' });
+  f.atk1 = draw({ st: [37, 36, 0.38], glow: 2, m: 2, n: 4, out: 4 });
+  f.atk = f.atk0;
+  f.settle = draw({ st: [36, 37, 0.15], sway: 1, glow: 1 });
+  // The cast (heals, Sanctuary, Lightwell): both hands lift the staff so the lantern rides high, light bursts from it
+  // in a ring of motes, then it comes down with the motes falling.
+  f.cast0 = draw({ st: [34, 31, 0], up: true, glow: 2, m: 0 });
+  f.cast1 = draw({ st: [34, 28, 0], up: true, glow: 3, fx: 'burst' });
+  f.cast2 = draw({ st: [34, 32, 0.05], up: true, glow: 2, m: 3, n: 4, out: 2 });
+  f.hit = hitOf(f.idle0, 27, 57);
+  const P = new Pix(S.W, S.H, S.ox, S.oy); lumTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
+  f.down = quarter(f.idle0, 1, 29, 42);
+  return f;
+}
+
 export const HERO = { W: 50, H: 46, ox: 9, oy: 4, pad: 2, px: 0.032 };
 /** Each hero art set's grid: the 48 px sets, the rest HERO. */
-export const HERO_SPEC = { sb: HERO48, bw: HERO48, db: HERO48, ew: HERO48 };
+export const HERO_SPEC = { sb: HERO48, bw: HERO48, db: HERO48, ew: HERO48, lu: HERO48 };
 export const BOSS = { W: 130, H: 132, ox: 3, oy: 4, s: 1.25, pad: 8 };
 let _frames = null;
 let _framesV = null;
@@ -839,7 +958,7 @@ export function frames(v2 = true) {
   };
   _frames = {
     bw: bulwark48(),
-    lu: hero(lumen, k => { k.strokeStyle = '#ffe7a8'; k.lineWidth = 1.2; [[25.5, 2, 25.5, -1], [31, 5, 33, 3], [20, 5, 18, 3], [31, 10, 34, 10]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); }); }),
+    lu: lumen48(),
     ew: emberwright48(),
     db: cutwick48(),
     sb: slagbinder48(),
