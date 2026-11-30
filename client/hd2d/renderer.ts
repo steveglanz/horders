@@ -42,6 +42,12 @@ const S = 1 / 70;
 /** The handoff room's floor radius, which everything in the room is built around (scaled to the arena after). */
 const ROOM_R = 7.45;
 const FLOOR = 0.125;
+/**
+ * The Kiln boss room's firing terrace (HD-2D step 5): a brick-faced walk `h` tall from radius `r` to the wall, `span`
+ * radians either side of the back, the kilns on it; two stairs `stairW` wide, `stairAt` radians either side of the
+ * great kiln, climb to it in `steps` steps from radius `stairFrom` (past the lava's inner edge). Room units (ROOM_R).
+ */
+const KILN_TERRACE = { h: 0.75, r: 8.95, span: 1.5, stairAt: 0.36, stairW: 1.2, stairFrom: 7.65, steps: 4 };
 /** Handoff hero sprites are 46 px tall; this makes a hero about 1.5 units (105 world units) tall, near the handoff's size. */
 const BOSS_PX = 0.03;
 /**
@@ -645,11 +651,38 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // with an arched mouth of fire and a short stack. They stand outside the floor, so they never hide a fight.
     const kb = new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [6, 3] }), color: '#d89a80', roughness: 0.9 });
     const arch = canvasTex(archCanvas());
+    // HD-2D step 5 (Kiln verticality): the kilns stand on a raised firing terrace that runs round the back of the
+    // room between the curb and the wall, and two stone stairs climb to it over the lava either side of the great kiln.
+    // All of it lies outside the floor (the floor's edge is ROOM_R, the stairs start past the lava's inner edge), so
+    // the sim stays flat and nothing here can stand in front of a fighter.
+    const ter = id === 'kiln' ? KILN_TERRACE : null, terH = ter ? ter.h : 0;
+    if (ter) {
+      const a0 = Math.PI - ter.span, len = ter.span * 2;
+      const face = new THREE.CylinderGeometry(ter.r, ter.r, terH + 0.35, 64, 1, true, a0, len).translate(0, (terH - 0.35) / 2, 0);
+      const faceMat = new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * len / 1.1), 1] }), color: '#b87c64', roughness: 0.92, side: THREE.BackSide });
+      const faceMesh = new THREE.Mesh(face, faceMat); faceMesh.receiveShadow = true; room.add(faceMesh);
+      // The terrace's walk and the stairs: one mesh of pale fired stone, lighter than the basalt so the treads read against
+      // the lava (the brick face is seen from inside, so it draws its back side).
+      const stoneParts: THREE.BufferGeometry[] = [
+        new THREE.RingGeometry(ter.r - 0.06, 10.7, 64, 1, a0 - Math.PI / 2, len).rotateX(-Math.PI / 2).translate(0, terH, 0),
+      ];
+      for (const sa of [-1, 1]) {
+        const ang = Math.PI + sa * ter.stairAt, dd = (ter.r - ter.stairFrom) / ter.steps;
+        for (let k = 0; k < ter.steps; k++) {
+          const f = ter.stairFrom + k * dd, top = FLOOR + ((terH - FLOOR) * (k + 1)) / ter.steps, depth = ter.r + 0.06 - f, mid = f + depth / 2;
+          stoneParts.push(new THREE.BoxGeometry(ter.stairW, top + 0.35, depth).translate(0, (top - 0.35) / 2, 0).rotateY(ang).translate(Math.sin(ang) * mid, 0, Math.cos(ang) * mid));
+        }
+      }
+      const stepMat = new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain });
+      const stoneMesh = new THREE.Mesh(mergeGeometries(stoneParts.map((q) => q.index ? q.toNonIndexed() : q)), stepMat); stoneMesh.receiveShadow = true; room.add(stoneMesh);
+      for (const q of stoneParts) q.dispose();
+    }
     for (const [a, r] of [[Math.PI, 2.3], [Math.PI - 0.8, 1.65], [Math.PI + 0.8, 1.65]] as const) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * (9.2 + r * 0.25), 0, Math.cos(a) * (9.2 + r * 0.25)); g.lookAt(0, 0, 0);
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * (9.2 + r * 0.25), terH, Math.cos(a) * (9.2 + r * 0.25)); g.lookAt(0, terH, 0);
       // One mesh per material (26 Nov): the plinth and lip are basalt, the drum, dome and stack brick. Six meshes a
       // kiln, each casting a shadow, were 11 draws a kiln and 94-96 of 96 with the camera at the arena's north rim.
-      const stone = [new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.5, 20).translate(0, 0.1, 0), new THREE.CylinderGeometry(r * 0.24, r * 0.24, 0.12, 10).translate(0, 0.35 + r * 1.95, 0)];
+      // On the Kiln's terrace the plinth runs down to the ground, so each kiln stands on a pedestal over the lava.
+      const stone = [new THREE.CylinderGeometry(r * 1.08, r * 1.14, 0.5 + terH, 20).translate(0, 0.1 - terH / 2, 0), new THREE.CylinderGeometry(r * 0.24, r * 0.24, 0.12, 10).translate(0, 0.35 + r * 1.95, 0)];
       const brickParts = [new THREE.CylinderGeometry(r, r, r * 0.55, 24, 1, true).translate(0, 0.35 + r * 0.275, 0), new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.35 + r * 0.55, 0), new THREE.CylinderGeometry(r * 0.18, r * 0.22, r * 0.9, 10).translate(0, 0.35 + r * 1.5, 0)];
       g.add(new THREE.Mesh(mergeGeometries(stone), basalt), new THREE.Mesh(mergeGeometries(brickParts), kb));
       for (const q of [...stone, ...brickParts]) q.dispose();
@@ -1653,7 +1686,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     sleepers.length = 0;
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -1958,7 +1991,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           if (cls === 'bulwark') smear(p.x * S, p.y * S, a0, Math.min(Math.PI * 0.95, w.sweepHalfArc), w.sweepReach * S, SMEAR_COL.bulwark, (h.sweepDir = -h.sweepDir), 0.2, 0.55);
           else if (cls === 'duskblade') smear(p.x * S, p.y * S, a0, 1.05, w.swingReach * S, SMEAR_COL.duskblade, (h.sweepDir = -h.sweepDir), 0.15, 0.62);
           else if (cls === 'slagbinder' && w.gunner && shot) burst(p.x * S + Math.cos(a0) * 0.42, p.y * S + Math.sin(a0) * 0.42, a0, SMEAR_COL.slagbinder);
-          // The Emberwright's cast flash (HD-2D step 3c): the coal leaves the tongs in a burst of fire.
+          // The Emberwright's cast flash (HD-2D step 3d): the coal leaves the tongs in a burst of fire.
           else if (cls === 'emberwright' && shot) burst(p.x * S + Math.cos(a0) * 0.36, p.y * S + Math.sin(a0) * 0.36, a0, SMEAR_COL.emberwright);
         }
       }
