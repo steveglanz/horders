@@ -31,7 +31,7 @@ import { clock } from '../sim/mastery';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
-import { homeHub } from './opening';
+import { HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
@@ -211,6 +211,28 @@ export class Hub {
     const h = this.hero();
     this.seen[h.cls ?? 'emberwright'] = h.inventory.map((i) => i.id);
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen)); } catch { /* private mode */ }
+  }
+
+  /**
+   * The hub after the opening (homeHub) was only Delve and a Forge tab (panel 29 Nov). Design ruling 30 Nov: one
+   * next-goal line under Delve, and a pointer to a first Forge buy the opening's embers cover (Upgrade on a worn item).
+   */
+  private renderHomeNext(h: HeroProfile): void {
+    const box = $('homeNext');
+    if (!homeHub(h)) { box.hidden = true; box.innerHTML = ''; return; }
+    const buy = homeForgeBuy(h);
+    box.hidden = false;
+    box.innerHTML = `<p class="hn-goal">${HOME_HUB_LINES.next}</p>`
+      + (buy
+        ? `<p class="hn-forge">${HOME_HUB_LINES.forge(buy.item.name, buy.cost)}</p><button class="sbtn hn-btn" data-hnup="${buy.item.id}" data-sfx="open">${HOME_HUB_LINES.forgeBtn}</button>`
+        : `<p class="hn-forge">${HOME_HUB_LINES.spent}</p>`);
+    box.querySelector<HTMLButtonElement>('[data-hnup]')?.addEventListener('click', (e) => {
+      const id = (e.currentTarget as HTMLElement).dataset.hnup!;
+      this.openBag();
+      // Phones: the Forge is icon tiles, so open the item's card with its Upgrade button. Wider screens list it inline.
+      if (this.tabs?.matches) this.openItem(id);
+      else $('bagList').querySelector<HTMLElement>(`[data-it="${id}"]`)?.scrollIntoView({ block: 'center' });
+    });
   }
 
   private renderTabs(): void {
@@ -412,6 +434,8 @@ export class Hub {
         this.save();
         this.render();
       }));
+
+    this.renderHomeNext(h);
 
     // Delve setup. The Foundry unlocks once tier 4 is unlocked.
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
