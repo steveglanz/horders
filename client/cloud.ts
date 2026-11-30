@@ -47,7 +47,7 @@ export interface StrikeResult {
   reason?: string;
   name?: string;
   dealt?: number;
-  /** The shadow fight's share of `dealt`, already tripled. */
+  /** The boss fight's share of `dealt` (a run's boss or a raid's), already tripled. */
   shadow?: number;
   hp: number;
   max_hp: number;

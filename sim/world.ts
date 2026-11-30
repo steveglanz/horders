@@ -1026,7 +1026,7 @@ export interface WorldOptions {
   rules?: TierRuleId[];
   /** The living world boss's Omen: added to every delve on top of the tier's Omens, for extra luck. */
   bossOmen?: OmenId;
-  /** Name of the living world boss; when set, a won delve offers a bonus fight against its shadow. */
+  /** Name of the living world boss; when set, hits on the run's own boss count triple toward it (shadowDamage). */
   worldBoss?: string;
   /** Which dungeon to delve (default the Kiln Depths). */
   dungeon?: DungeonId;
@@ -1122,7 +1122,10 @@ export class World {
   readonly day: number | undefined;
   shadowDamage = 0;
   shadowStart = -1;
-  /** C3: when the raid boss appeared (-1 until then). Her fight is the "shadow" part of the strike. */
+  /**
+   * C3: when the raid boss appeared (-1 until then). Her fight is the "shadow" part of the strike. Outside a raid
+   * it is when the run's own boss was first hit, since that fight is the tripled part of the strike (design, 30 Nov).
+   */
   raidStart = -1;
   shadowDone = false;
   passives: Partial<Record<PointId, number>>;
@@ -1633,7 +1636,7 @@ export class World {
     if (this.firstDelve) {
       this.keyHp *= FIRST_DELVE.hp;
       this.keyDmg *= FIRST_DELVE.dmg;
-      // The opening (opening.md rule 4): no world-boss bonus fight after the Kiln Mother.
+      // The opening (opening.md rule 4): the world boss stays out of it, so the Kiln Mother's hits don't count triple.
       this.worldBoss = '';
     }
     this.grit = Math.max(0, Math.floor(opts.grit ?? 0));
@@ -8017,10 +8020,15 @@ export class World {
     }
     this.damageDealt += dmg;
     if (this.threat.length) damageThreat(this.threat[i], this.heroes[this.acting].id, dmg, this.threatMult);
-    // The shadow fight and the raid bosses all count triple toward the world boss (a raid only while its boss is the live one: raidCountsTriple).
-    // A raid boss counts its PLACE_HP share back in, so a raid kill still credits the world boss what a full-health boss did (CP4, RAID_BOSS).
+    // Hits on the run's boss count triple toward the world boss (a raid only while its boss is the live one: raidCountsTriple).
+    // A boss counts its PLACE_HP share back in, so a kill credits the world boss what a full-health boss did (CP4, RAID_BOSS).
+    // Design, 30 Nov: this replaces the 60 s shadow fight that used to follow every won run (playtest cp4-cp6 issue 1).
     if (e.kind === 'worldShadow') this.shadowDamage += dmg;
     else if (e.kind === 'grandmotherSlag' || e.kind === 'vorhulm' || e.kind === 'colossus' || e.kind === 'regent') this.shadowDamage += dmg / this.placeHp(true);
+    else if (this.worldBoss && e.def.rank === 'boss' && !this.dungeonDef.raid) {
+      if (this.raidStart < 0) this.raidStart = this.time;
+      this.shadowDamage += dmg / this.placeHp(true);
+    }
     // Wheel turns on whoever hurt him most lately.
     if (e.kind === 'colossus') this.colDmg[this.acting] = (this.colDmg[this.acting] ?? 0) + dmg;
     const thirst = this.rank('thirst');
@@ -8243,7 +8251,7 @@ export class World {
     }
     if (e.def.rank === 'boss') {
       this.victory = true;
-      // The run ends on this tick (or moves to the shadow fight), so boss loot goes straight to the bags.
+      // The run ends on this tick, so boss loot goes straight to the bags.
       // The first time you beat a tier, the boss's item is at least FIRST_CLEAR_LADDER's rarity; otherwise it rolls on the boss table.
       // Every hero in the party gets their own boss item (not only whoever landed the
       // killing blow). Group dungeons add a second boss-table item each, but only
@@ -8268,12 +8276,6 @@ export class World {
           give();
         }
         this.use(at);
-      }
-      // The raid's boss is the world boss in person: no shadow fight after her.
-      if (this.worldBoss && !this.dungeonDef.raid && !this.route.includes('worldShadow')) {
-        this.route.push('worldShadow');
-        // Clear the field so the bonus fight starts clean.
-        for (let j = 0; j < this.enemies.length; j++) if (this.enemies[j].alive) this.despawn(j);
       }
       return;
     }

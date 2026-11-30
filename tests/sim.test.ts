@@ -245,9 +245,10 @@ describe('classes', () => {
   });
 });
 
-describe('world boss shadow fight', () => {
-  it('follows a won delve, lasts 60 seconds and keeps the victory', async () => {
-    const { World, SHADOW_TIME } = await import('../sim/world');
+describe('world boss credit from the run\'s boss', () => {
+  // Design, 30 Nov (playtest cp4-cp6 issue 1): no shadow fight after a won run; hits on the run's own boss count triple.
+  it('ends a won delve on its own boss and credits the boss fight as the tripled part', async () => {
+    const { World } = await import('../sim/world');
     const { botChoose, botInput } = await import('../sim/bot');
     const w = new World({ seed: 5, worldBoss: 'Grandmother Slag', invulnerable: true });
     while (w.state !== 'ended' && w.time < 900) {
@@ -256,13 +257,15 @@ describe('world boss shadow fight', () => {
     }
     const s = w.summary();
     expect(s.victory).toBe(true);
-    expect(w.route[w.route.length - 1]).toBe('worldShadow');
-    expect(s.shadowTime).toBe(SHADOW_TIME);
+    expect(w.route).not.toContain('worldShadow');
+    expect(w.route[w.route.length - 1]).toBe(w.dungeonDef.boss);
     expect(s.shadowDamage).toBeGreaterThan(0);
+    expect(s.shadowTime).toBeGreaterThan(0);
+    expect(s.shadowTime).toBeLessThan(s.time);
     expect(s.damageDealt).toBeGreaterThanOrEqual(s.shadowDamage!);
   });
 
-  it('skips the shadow fight when no world boss is known', async () => {
+  it('counts nothing triple when no world boss is known', async () => {
     const { World } = await import('../sim/world');
     const { botChoose, botInput } = await import('../sim/bot');
     const w = new World({ seed: 5, invulnerable: true });
@@ -272,9 +275,12 @@ describe('world boss shadow fight', () => {
     }
     expect(w.victory).toBe(true);
     expect(w.route).not.toContain('worldShadow');
+    expect(w.summary().shadowDamage).toBe(0);
     expect(w.summary().shadowTime).toBe(0);
   });
+});
 
+describe('more runs', () => {
   it('plays the Lumen through a run with only Lumen talents', async () => {
     const { World } = await import('../sim/world');
     const { botChoose, botInput } = await import('../sim/bot');

@@ -380,8 +380,8 @@ export function rollRoute(pick: (n: number) => number, dungeon: DungeonId = 'kil
 }
 
 /**
- * W3: whether a run's boss hits (shadowDamage) count triple toward the live world boss. A shadow
- * fight always does: it is the live boss's shadow. A raid does only when its own boss is the live
+ * W3: whether a run's boss hits (shadowDamage) count triple toward the live world boss. Any other
+ * place's boss always does (design, 30 Nov: this replaced the shadow fight after a won run). A raid does only when its own boss is the live
  * one; in another week its hits still count, once, as ordinary delve damage (finishRun in main.ts).
  */
 export function raidCountsTriple(dungeon: DungeonId | undefined, liveBoss: string | undefined): boolean {

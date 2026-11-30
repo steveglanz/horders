@@ -1041,7 +1041,7 @@ export class Hub {
       <div class="meter danger" title="${b.hp.toLocaleString()} / ${b.max_hp.toLocaleString()}"><div style="width:${pct}%"></div></div>
       <div class="kv"><span>${Math.round(pct)}% remaining<span class="wb-hpn"> · ${b.hp.toLocaleString()} health</span></span><span>You: ${b.my_damage.toLocaleString()} damage</span></div>
       ${this.bossOmenLine(b)}
-      <p>Every delve you finish strikes it with the damage you dealt. When it falls, everyone who struck it gets an Epic reward.</p>
+      <p>Every delve you finish strikes it with the damage you dealt, and your hits on the boss count triple. When it falls, everyone who struck it gets an Epic reward.</p>
       ${claims}${this.bossNote ? `<p style="color:var(--gold)">${this.bossNote}</p>` : ''}`;
     // X2: the boss's portrait, drawn from its in-game sheet. It flashes when its health has dropped since the
     // card last showed it (a delve's strike, or everyone else's).
@@ -1054,7 +1054,7 @@ export class Hub {
     $('groupBadge').hidden = !b.unclaimed.length;
     // Tab mode hides the card's explanations (CSS); a long press on the card shows them.
     const om = b.omen && b.omen in OMENS ? OMENS[b.omen as OmenId] : undefined;
-    setTip(el, () => `<b>${worldBossLabel(b.name)}</b><br>Every delve you finish strikes it with the damage you dealt. When it falls, everyone who struck it gets an Epic reward.`
+    setTip(el, () => `<b>${worldBossLabel(b.name)}</b><br>Every delve you finish strikes it with the damage you dealt, and your hits on the boss count triple. When it falls, everyone who struck it gets an Epic reward.`
       + (om ? `<br><span class="tip-m">While it lives, every delve carries ${om.name} for ${Math.round(OMEN_TUNING.bossOmenLuck * 100)}% more loot.</span>` : ''));
     el.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((btn) =>
       btn.addEventListener('click', () => void this.claim(Number(btn.dataset.claim))));
