@@ -59,6 +59,6 @@ Smallest grid that answers "did the Coldmarrow get harder or easier": average sk
 
 ## Open
 
-- Art: the Frost Jar still wears the Frost Warden's ice-plated guard body (client/textures.ts, the 3D body); visuals re-glazes it as a cold-fired jar. Comments and tools still say "Frost Warden"; only player text changed.
+- Art: the Frost Jar has its own hand-drawn jar body since the visuals pass of 30 Nov (docs/art/frost-jar-inkpot): cold clay, rime glaze, a lid slid over cold eyes, an icicle-fanged belly crack, an ice-cased fist. Code and tools still say "Frost Warden" (`frostWarden`); only player text changed.
 - Coldmarrow bosses stay under the 60 s floor (Nhevra 46-61 s on the gate's seeds 1-6), as before this pass (open design call, horders-glarewell-pacing).
 - Next place: the Wrackline (teams/design.md item 7c).

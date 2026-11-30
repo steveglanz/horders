@@ -67,7 +67,7 @@ Smallest grid that answers "did the Glarewell get harder or easier": average ski
 
 ## Open
 
-- Art: the Inkpot still wears the Shade's wisp-of-shadow body (client/textures.ts drawShade, the 3D body); visuals re-glazes it as a black-glazed pot. The Halls theme "Shade colonnade" is a room name (shade as in shadow) and stays.
+- Art: the Inkpot has its own hand-drawn body since the visuals pass of 30 Nov (docs/art/frost-jar-inkpot): a black-glazed pot with a violet sheen running on legs of its own ink. The kind id stays `shade`. The Halls theme "Shade colonnade" is a room name (shade as in shadow) and stays.
 - Twin Jug (Foundry) and Twin Lamp (Glarewell) are both "twin" twists in neighbouring places. Their mechanics differ (break together against keep out of the beam); a later naming pass can revisit one.
 - The Foundry's Kettle still charges in the Wrackline (`quayCharge`); that place drops it in its own pass.
 - Next place: the Coldmarrow (teams/design.md item 7c).
