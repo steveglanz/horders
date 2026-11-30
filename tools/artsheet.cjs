@@ -8,8 +8,12 @@ const zoom = Number(process.env.ZOOM) || 1;
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  // A hero past the opening, else the first-ever delve's "Tap to wake" screen covers the Delve button.
+  const hero = require('fs').readFileSync(path.resolve(__dirname, 'heroes/hero-t8.json'), 'utf8');
+  await page.addInitScript((h) => localStorage.setItem('horders.hero.v1', h), hero);
   await page.goto('file://' + path.resolve('dist/index.html') + '?seed=1&god=1');
-  await page.click('#startBtn');
+  await page.waitForFunction(() => !!window.__ember && !document.getElementById('startBtn').disabled, null, { timeout: 60000 });
+  await page.evaluate(() => document.getElementById('startBtn').click());
   await page.waitForFunction(() => window.__ember.scene() && window.__ember.scene().textures.exists('player'));
   const only = process.env.KEYS ? process.env.KEYS.split(',') : null;
   const imgs = await page.evaluate((only) => {

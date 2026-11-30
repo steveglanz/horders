@@ -2312,7 +2312,7 @@ export class GameScene extends Phaser.Scene {
       s.setVisible(true).setPosition(x, y).setFlipX(e.kind === 'colossus' ? Math.cos(w.colFacing) < 0 : !e.def.stationary && x > px).setScale(BASE * k * (1 + hit) * (e.kind === 'worldShadow' ? shadowScale : 1), BASE * k * (1 - hit) * (e.kind === 'worldShadow' ? shadowScale : 1));
       const r = e.def.radius;
       if (cheap && e.def.rank === 'normal') { if (sh.visible) sh.setVisible(false); } else sh.setVisible(true).setPosition(x, y + r * 0.85).setScale((r * 2.5 * k) / 32, (r * 0.9 * k) / 32);
-      if (like(e.kind) === 'rift') s.setRotation(now / 900);
+      if (like(e.kind) === 'rift' && e.kind !== 'scrapBin') s.setRotation(now / 900); // the Scrap Bin is a tub: it stands still
       else s.setRotation(e.stunT > 0 ? Math.sin(now / 60) * 0.15 : 0);
       if (!cheap && e.burnT > 0 && Math.random() < 0.03) this.spark(x + (Math.random() - 0.5) * r, y - r * 0.5, 0, -50, 0.5, 1.4);
       // Hit flash: small foes blink solid white; bosses and rares brighten instead, so a
