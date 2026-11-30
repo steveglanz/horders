@@ -315,6 +315,39 @@ export const roomOf = (dungeonId: string | undefined): RoomId => (dungeonId && O
  * A flame's colour up a cone (ConeGeometry's v runs 0 at the base to 1 at the tip): gold at the base to deep
  * orange at the tip. A flat colour read as one pale blob once bloom spread it (mobile's 568x320 check, 23 Nov).
  */
+/**
+ * The foreground occluder (HD-2D step 2b): the dark near-side of a Kiln room, out of focus along the bottom of the
+ * screen, as in Octopath's towns. A soot rubble bank with broken brick piers and two cracked jars, in silhouette, the
+ * piers' tops caught faintly by the room's light (soot, never glow). Small and linear-filtered, so it reads soft even
+ * before the tilt-shift blurs it. It tiles left to right.
+ */
+function occluderCanvas(): HTMLCanvasElement {
+  const W = 256, H = 48, c = mk(W, H), k = c.getContext('2d')!;
+  let seed = 7;
+  const r = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); };
+  k.fillStyle = MASTER.soot[1];
+  // The rubble bank: whole periods only, so the two ends meet.
+  k.beginPath(); k.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4) k.lineTo(x, H - 9 - 4 * Math.sin((x / W) * Math.PI * 6) - 2 * Math.sin((x / W) * Math.PI * 22) - (x > 0 && x < W ? r(0, 2.5) : 0));
+  k.lineTo(W, H); k.closePath(); k.fill();
+  // Broken brick piers, jagged on top, with the near edge of the top lit (soot[3]).
+  for (const [x, w, h] of [[22, 17, 40], [118, 13, 28], [196, 20, 44]]) {
+    k.fillStyle = MASTER.soot[1];
+    k.beginPath(); k.moveTo(x, H); k.lineTo(x, H - h);
+    for (let i = 1; i <= 4; i++) k.lineTo(x + (w * i) / 4, H - h + (i % 2 ? r(3, 7) : r(0, 2)));
+    k.lineTo(x + w, H); k.closePath(); k.fill();
+    k.fillStyle = MASTER.soot[3]; k.fillRect(x, H - h, 2, 1);
+  }
+  // Two cracked jars on the bank.
+  for (const [x, rr] of [[70, 8], [160, 6]]) {
+    k.fillStyle = MASTER.soot[1];
+    k.beginPath(); k.ellipse(x, H - 10 - rr, rr, rr * 1.1, 0, 0, Math.PI * 2); k.fill();
+    k.fillRect(x - rr * 0.45, H - 10 - rr * 2.3, rr * 0.9, rr * 0.5);
+    k.fillStyle = MASTER.soot[3]; k.fillRect(x - rr * 0.5, H - 10 - rr * 2.05, rr * 0.35, 1);
+  }
+  return c;
+}
+
 function flameCanvas(kind: 'fire' | 'teal' | 'pale' = 'fire') {
   const c = mk(8, 64), k = c.getContext('2d')!, g = k.createLinearGradient(0, 64, 0, 0);
   // The Foundry's lamps burn sea-glass teal, like its boilers' gauges.
@@ -343,6 +376,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
   let kilnMouth: THREE.MeshBasicMaterial | null = null;
+  /** Where the room's fires burn (kiln mouths, brazier flames), for the fire light on sprites (FIRE). */
+  const fires: THREE.Object3D[] = [];
   /** Textures whose offset drifts each frame (the Wrackline's water). */
   const drift: THREE.Texture[] = [];
   const room = new THREE.Group(); scene.add(room);
@@ -619,7 +654,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       for (const q of [...stone, ...brickParts]) q.dispose();
       const gm = new THREE.MeshBasicMaterial({ map: arch, transparent: true, color: new THREE.Color(1, 1, 1) }); gm.userData.base = gm.color.clone(); glows.push(gm);
       if (a === Math.PI) kilnMouth = gm; // the great kiln the three-stage Kiln Mother climbs into (kilnmother3d.ts)
-      const mouth = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.75, r * 0.94), gm); mouth.position.set(0, 0.36 + r * 0.47, r + 0.02); g.add(mouth);
+      const mouth = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.75, r * 0.94), gm); mouth.position.set(0, 0.36 + r * 0.47, r + 0.02); g.add(mouth); fires.push(mouth);
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== mouth) o.castShadow = o.receiveShadow = true; });
       room.add(g);
     }
@@ -638,7 +673,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     brIron.push(new THREE.CylinderGeometry(0.5, 0.26, 0.4, 10).translate(bx, by + 0.75, bz), new THREE.CylinderGeometry(0.08, 0.14, 0.6, 6).translate(bx, by + 0.3, bz));
     brCoals.push(new THREE.CylinderGeometry(0.44, 0.44, 0.06, 10).translate(bx, by + 0.95, bz));
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.0, 8), new THREE.MeshBasicMaterial({ map: flameTex, color: new THREE.Color(0.9, 0.9, 0.9), transparent: true, opacity: 0.92 }));
-    fl.position.set(bx, by + 1.45, bz); room.add(fl); flames.push(fl);
+    fl.position.set(bx, by + 1.45, bz); room.add(fl); flames.push(fl); fires.push(fl);
   }
   if (brIron.length) {
     const bowls = new THREE.Mesh(mergeGeometries(brIron), iron); bowls.castShadow = true; room.add(bowls);
@@ -907,7 +942,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       }
     }
   }
-  return { room, flames, basalt, glows, th, drift, life, heard, kilnMouth };
+  return { room, flames, basalt, glows, th, drift, life, heard, kilnMouth, fires };
 }
 
 /**
@@ -941,19 +976,78 @@ type Frame = { m: HTMLCanvasElement; e: HTMLCanvasElement; w: number; h: number 
  * washed the hero into one orange shape on the orange floor. One texel thick, on the art's own pixels, so it costs no draw.
  */
 const RIM_LIGHT = { col: new THREE.Color('#ede3cf'), top: 1.7, side: 0.8, hue: 0.6 };
-function spriteMat(f: Frame, glow: number, rim = false): THREE.MeshStandardMaterial {
+/**
+ * Fire light on sprites (HD-2D step 2b, 30 Nov; docs/art/hd2d-direction.md part C, the Kiln only). The sprites are
+ * flat cards facing the camera, so the Kiln's fires behind them (the beehive kiln mouths, the braziers, the warm light
+ * at the back of each Halls room) never lit their faces: every hero and foe got the same flat light. Now the up to
+ * `n` nearest fires light the edge texels of each sprite on the side facing them (a fire to the left lights the left
+ * edge; one behind lights the top), with a soft warm wash, flickering with the flame. Done in the sprite's own shader
+ * from shared uniforms, so it costs no draw and no light (a light switched on or off recompiles every material).
+ * `range` is where a fire's light falls to half (world units), `edge`/`top`/`wash` its strengths.
+ */
+export const FIRE = { n: 4, range: 5, edge: 1.1, top: 0.7, wash: 0.04 };
+const fireU = {
+  fireP: { value: Array.from({ length: FIRE.n }, () => new THREE.Vector3(0, -99, 0)) },
+  fireC: { value: Array.from({ length: FIRE.n }, () => new THREE.Color(0, 0, 0)) },
+  fireK: { value: new THREE.Vector4(1 / (FIRE.range * FIRE.range), FIRE.edge, FIRE.top, FIRE.wash) },
+};
+const FIRE_VERT_PARS = 'varying vec3 vFireW; varying float vFireFlip;';
+const FIRE_VERT = `vFireW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFireFlip = sign((modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).x);`;
+const FIRE_FRAG_PARS = `varying vec3 vFireW; varying float vFireFlip; uniform vec3 fireP[${FIRE.n}]; uniform vec3 fireC[${FIRE.n}]; uniform vec4 fireK; uniform vec2 fireTx;`;
+// The texel to the right of a sprite's uv is world +x unless the sprite is flipped to face left (vFireFlip).
+const fireFrag = (to: string) => `{ float sR = 1.0 - rimA(vMapUv + vec2(fireTx.x, 0.0)), sL = 1.0 - rimA(vMapUv - vec2(fireTx.x, 0.0)), sT = 1.0 - rimA(vMapUv + vec2(0.0, fireTx.y));
+    vec3 fl = vec3(0.0);
+    for (int i = 0; i < ${FIRE.n}; i++) {
+      vec3 d = fireP[i] - vFireW;
+      float fall = 1.0 / (1.0 + dot(d, d) * fireK.x);
+      float sx = clamp(d.x * vFireFlip / (length(d.xz) + 0.4), -1.0, 1.0);
+      float bk = clamp(-d.z / (length(d) + 0.1), 0.0, 1.0);
+      fl += fireC[i] * fall * ((max(sx, 0.0) * sR + max(-sx, 0.0) * sL) * fireK.y + sT * bk * fireK.z + fireK.w);
+    }
+    ${to} += fl * mix(vec3(1.0), diffuseColor.rgb, 0.45); }`;
+const RIM_A = `float rimA(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return step(0.5, texture2D(map, u).a); }`;
+/**
+ * Adds the fire light to a sprite material's shader (tx: one edge's width in uv). On a hero (rim material) it goes in
+ * after the hue trade-back, so the fire's warmth on the edge isn't traded away with the floor's orange.
+ */
+function fireShader(sh: THREE.WebGLProgramParametersWithUniforms, tx: THREE.Vector2, rimDone: boolean): void {
+  Object.assign(sh.uniforms, fireU, { fireTx: { value: tx } });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${FIRE_VERT_PARS}`).replace('#include <project_vertex>', `#include <project_vertex>\n${FIRE_VERT}`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${FIRE_FRAG_PARS}${rimDone ? '' : `\n${RIM_A}`}`)
+    .replace(rimDone ? '#include <opaque_fragment>' : '#include <emissivemap_fragment>', rimDone ? `${fireFrag('outgoingLight')}\n#include <opaque_fragment>` : `#include <emissivemap_fragment>\n${fireFrag('totalEmissiveRadiance')}`);
+}
+/** A foe's material under the fire light: a one-texel edge (the art is drawn at 2x, so half an art pixel: a two-texel edge lit too much of a spiky foe and washed its dark body pink). */
+function foeFire(m: THREE.MeshStandardMaterial, w: number, h: number): void {
+  const tx = new THREE.Vector2(1 / w, 1 / h);
+  m.onBeforeCompile = (sh) => fireShader(sh, tx, false);
+  m.customProgramCacheKey = () => 'foeFire';
+}
+/** Points the shared fire light at this frame's fires (world positions, linear colours times strength); the rest off. */
+function setFires(list: { p: THREE.Vector3; c: THREE.Color }[]): void {
+  for (let i = 0; i < FIRE.n; i++) {
+    const f = list[i];
+    if (f) { fireU.fireP.value[i].copy(f.p); fireU.fireC.value[i].copy(f.c); } else { fireU.fireP.value[i].set(0, -99, 0); fireU.fireC.value[i].setRGB(0, 0, 0); }
+  }
+}
+function spriteMat(f: Frame, glow: number, rim = false, fire = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: canvasTex(f.m, { nearest: true }), emissiveMap: canvasTex(f.e, { nearest: true }), emissive: new THREE.Color(1, 1, 1), emissiveIntensity: glow, alphaTest: 0.5, roughness: 1, metalness: 0, side: THREE.DoubleSide });
   // The handoff's trick: a little of the sprite's own colour always glows, so sprites never go black in shadow.
   const own = '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.32;';
-  if (!rim) { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', own); }; return m; }
+  const tx = new THREE.Vector2(1 / f.w, 1 / f.h);
+  if (!rim) {
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', own); if (fire) fireShader(sh, tx, false); };
+    if (fire) m.customProgramCacheKey = () => 'spriteFire';
+    return m;
+  }
   m.onBeforeCompile = (sh) => {
     sh.uniforms.rimCol = { value: RIM_LIGHT.col.clone().convertSRGBToLinear() };
-    sh.uniforms.rimTx = { value: new THREE.Vector2(1 / f.w, 1 / f.h) };
+    sh.uniforms.rimTx = { value: tx };
     sh.uniforms.rimK = { value: new THREE.Vector2(RIM_LIGHT.top, RIM_LIGHT.side) };
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
         uniform vec3 rimCol; uniform vec2 rimTx; uniform vec2 rimK;
-        float rimA(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return step(0.5, texture2D(map, u).a); }`)
+        ${RIM_A}`)
       .replace('#include <emissivemap_fragment>', `${own}
         { float top = 1.0 - rimA(vMapUv + vec2(0.0, rimTx.y));
           float side = 1.0 - min(rimA(vMapUv + vec2(rimTx.x, 0.0)), rimA(vMapUv - vec2(rimTx.x, 0.0)));
@@ -964,8 +1058,9 @@ function spriteMat(f: Frame, glow: number, rim = false): THREE.MeshStandardMater
           vec3 own = diffuseColor.rgb * (dot(outgoingLight, Y) / max(dot(diffuseColor.rgb, Y), 0.04));
           outgoingLight = mix(outgoingLight, min(own, vec3(4.0)), ${RIM_LIGHT.hue.toFixed(2)}); }
         #include <opaque_fragment>`);
+    if (fire) fireShader(sh, tx, true);
   };
-  m.customProgramCacheKey = () => 'heroRim';
+  m.customProgramCacheKey = () => (fire ? 'heroRimFire' : 'heroRim');
   return m;
 }
 /** A unit plane standing on its bottom edge, scaled per sprite. */
@@ -1023,7 +1118,24 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const rimCool = new THREE.DirectionalLight('#7f8cff', 0.35); rimCool.position.set(4, 6, -10); scene.add(rimCool);
   const flick: { l: THREE.PointLight; base: number; seed: number; speed: number }[] = [];
   const addLight = (c: string, i: number, d: number, p: THREE.Vector3, speed = 1) => { const l = new THREE.PointLight(c, i, d, 2); l.position.copy(p); scene.add(l); flick.push({ l, base: i, seed: Math.random() * 100, speed }); };
-  const { room, flames, basalt, glows, drift, life, heard, kilnMouth } = buildRoom(scene, saver, addLight, rid);
+  const { room, flames, basalt, glows, drift, life, heard, kilnMouth, fires } = buildRoom(scene, saver, addLight, rid);
+  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln only, and not in battery saver. */
+  const fireOn = rid === 'kiln' && !saver;
+  const fireCol = new THREE.Color(MASTER.fire[3]);
+  const firePool = fires.map(() => ({ p: new THREE.Vector3(), c: new THREE.Color(), d: 0 }));
+  const mapFire = { p: new THREE.Vector3(), c: new THREE.Color(), d: 0 };
+  /**
+   * HD-2D step 2b: the foreground occluder, one mesh (one draw) in the Kiln with the tilt-shift on. It stands between
+   * the camera and the fight at OCC.depth of the camera's distance, across the bottom OCC.h of the screen, and its
+   * texture is pinned to the world as it moves with the camera, so it slides past faster than the floor (parallax).
+   * It draws over everything but is never quite opaque, so a red mark under it still shows.
+   */
+  const OCC = { depth: 0.42, h: 0.22, tile: 256 / 48, opacity: 0.94 };
+  const occTex = canvasTex(occluderCanvas(), { repeat: [1, 1] });
+  occTex.wrapT = THREE.ClampToEdgeWrapping;
+  const occ = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: occTex, transparent: true, opacity: OCC.opacity, depthTest: false, depthWrite: false, fog: false }));
+  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = rid === 'kiln' && fx; scene.add(occ);
+  const occFwd = new THREE.Vector3(), occUp = new THREE.Vector3();
   let roomFor = -1;
 
   const flat = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = FLOOR + y; m.renderOrder = 2; scene.add(m); return m; };
@@ -1098,7 +1210,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
-    for (const p of Object.keys(set)) mats[p] = spriteMat(set[p], 1.8, true);
+    for (const p of Object.keys(set)) mats[p] = spriteMat(set[p], 1.8, true, fireOn);
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = i !== 0;
     mesh.scale.set(HERO.W * HERO_PX, HERO.H * HERO_PX, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
     const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(heroGeo, rimMat(GOOD, false)); rim.renderOrder = 4; scene.add(rim);
@@ -1220,6 +1332,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (c) {
         m = new THREE.MeshStandardMaterial({ map: canvasTex(c), alphaTest: 0.45, roughness: 1, metalness: 0, side: THREE.DoubleSide, emissive: new THREE.Color(1, 1, 1), emissiveMap: canvasTex(c), emissiveIntensity: 0.22 });
         (m.map as THREE.Texture).userData = { w: c.width, h: c.height };
+        if (fireOn) foeFire(m, c.width, c.height);
       } else m = null;
       foeMats.set(id, m);
     }
@@ -2390,8 +2503,33 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       } else flick.forEach((f, k) => { f.l.position.copy(lightHome[k]); f.l.color.copy(lightHomeCol[k]); f.base = lightHomeBase[k]; });
     }
     camera.lookAt(look);
+    if (occ.visible) {
+      // Sized and placed on the camera each frame (the zoom and the phone's shape change the view).
+      const d = camDist * OCC.depth, hv = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wv = hv * camera.aspect * 1.08, oh = hv * OCC.h;
+      occFwd.set(0, 0, -1).applyQuaternion(camera.quaternion); occUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      occ.quaternion.copy(camera.quaternion); occ.scale.set(wv, oh, 1);
+      occ.position.copy(camera.position).addScaledVector(occFwd, d).addScaledVector(occUp, -hv / 2 + oh / 2);
+      // One tile of the strip is OCC.tile times as wide as it is tall; pinned to the world at this depth.
+      const tw = oh * OCC.tile;
+      occTex.repeat.x = wv / tw; occTex.offset.x = (camera.position.x - wv / 2) / tw;
+    }
     key.position.set(cx - 7, 14, cz - 3); key.target.position.set(cx, 0, cz);
     lamp.position.set(cx, 2.4, cz + 0.6);
+    if (fireOn) {
+      // On the map the room's warm back light is its fire; in the boss room, the nearest kiln mouths and braziers.
+      if (onMap) {
+        const f0 = flick[0];
+        if (f0) { mapFire.p.copy(f0.l.position); mapFire.c.copy(f0.l.color).multiplyScalar(f0.l.intensity / (lightHomeBase[0] || 1)); }
+        setFires(f0 ? [mapFire] : []);
+      } else {
+        fires.forEach((o, i) => {
+          const f = firePool[i]; o.getWorldPosition(f.p);
+          f.c.copy(fireCol).multiplyScalar(0.84 + 0.1 * Math.sin(t * 9 + i * 1.7) + 0.06 * Math.sin(t * 19 + i * 3.1));
+          f.d = (f.p.x - cx) ** 2 + (f.p.z - cz) ** 2;
+        });
+        setFires([...firePool].sort((p, q) => p.d - q.d));
+      }
+    }
 
     drawSmears(w.time);
     const t0 = performance.now();
