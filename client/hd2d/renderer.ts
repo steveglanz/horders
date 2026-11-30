@@ -1247,13 +1247,17 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const ripple = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), rippleMat); ripple.rotation.x = -Math.PI / 2; scene.add(ripple);
     return { g, shell, mat, rings, ripple, rippleMat };
   };
-  // Phase 16 U2, the Ashwall: a real slab of cooled slag carried before it, glowing in its cracks, turned to Enemy.aux
-  // (its shield facing). The front arc and the shelter wedge are 2D floor marks the bridge already carries.
+  // Phase 16 U2, the Ashwall, now the Foundry's Platter (CP5): a great clay platter carried before it, rust-glazed with a
+  // verdigris band and its cracks still glowing, turned to Enemy.aux (its shield facing). A shallow dish (wider face than
+  // back) so the rim reads from the side; one mesh as before. The front arc and the shelter wedge are 2D floor marks.
   const slagCracks = (() => { const c = mk(64, 64), k = c.getContext('2d')!; k.fillStyle = '#000'; k.fillRect(0, 0, 64, 64); k.strokeStyle = '#ffffff'; k.lineWidth = 2;
     for (let i = 0; i < 9; i++) { k.beginPath(); let x = Math.random() * 64, y = Math.random() * 64; k.moveTo(x, y); for (let j = 0; j < 4; j++) { x += (Math.random() - 0.5) * 26; y += (Math.random() - 0.5) * 26; k.lineTo(x, y); } k.stroke(); }
     return canvasTex(c); })();
-  const shieldMat = new THREE.MeshStandardMaterial({ color: '#4a3e38', roughness: 0.85, metalness: 0.15, emissive: new THREE.Color('#ff7a30'), emissiveMap: slagCracks, emissiveIntensity: 1.1 });
-  const shieldGeo = new THREE.BoxGeometry(1, 1, 0.14).translate(0, 0.5, 0);
+  const platterTex = (() => { const c = mk(64, 64), k = c.getContext('2d')!; // cap UVs are radial: centre (32,32), rim at r 32
+    for (const [r, col] of [[32, '#5a2e1c'], [30, '#b06a3e'], [24, '#8a4a2a'], [21, '#3f8f7a'], [18.5, '#d9ae82'], [9, '#b5835e']] as [number, string][]) { k.fillStyle = col; k.beginPath(); k.arc(32, 32, r, 0, Math.PI * 2); k.fill(); }
+    return canvasTex(c); })();
+  const shieldMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: platterTex, roughness: 0.6, metalness: 0.05, emissive: new THREE.Color('#ff7a30'), emissiveMap: slagCracks, emissiveIntensity: 1.1 });
+  const shieldGeo = new THREE.CylinderGeometry(0.5, 0.4, 0.12, 24).rotateX(Math.PI / 2).translate(0, 0.5, 0);
   // Steve, 23 Nov: "Can't see the enemies... Green = good, red = bad". Every foe gets a faint red outline and a red
   // ring the size of its hit box at its feet; every hero (you and allies) a green outline and a green ring.
   const GOOD = new THREE.Color('#5dff8a'), BAD = new THREE.Color('#ff3b3b');
