@@ -155,3 +155,23 @@ Measured on #984's branch (main + Cutwick) before and after; textures only plus 
 Shots: `lumen-frames.jpg` (`node tools/heroframes.cjs out.png lu`), `lumen-before-after.jpg` (top before, bottom after:
 stand and strike, walk, roll in a real Kiln fight), `lumen-casts.jpg` (abilities 1-3, three looks each),
 `lumen-phone-430x932.jpg`, `lumen-party-320x568.jpg`. Re-make: `npm run build && CAST=1 node docs/art/hero48/shots.cjs dist out lumen after`.
+
+# Emberwright cast frames (30 Nov 2026)
+
+`emberwright48()` now draws **cast0-2**, so the renderer's cast pose (added with the Lumen, `HERO_ANIM.cast` 0.42 s on an
+ability going on cooldown) plays for Flame Wave, Blink and Combustion too. 25 frames now.
+
+- **cast0:** crouch a pixel, the coal-pan hauled up to the chest, the tongs raised high over it, coals white-hot.
+- **cast1:** the pan heaved up and forward and a fan of flame leaps out of it (`fx: 'wave'`, hottest at the root).
+- **cast2:** the pan comes back down, embers falling where the flame went up (`fx: 'embers'`).
+- The coal stays pinched in the tongs through the cast: the cast is the pan's fire, the basic blow is the thrown coal.
+- No renderer logic change (only a comment). Textures only.
+
+| Scene | Before | After |
+|---|---|---|
+| 4 heroes, 320x568 (Kiln boss room, Emberwright first) | 93 | 93 |
+
+Shots: `emberwright-cast-frames.jpg` (settle, cast0, cast1, cast2 from `node tools/heroframes.cjs out.png ew`, dark and
+Kiln floor), `emberwright-casts.jpg` (top before, bottom after: abilities 1-3 in a real Kiln fight, three looks each).
+In that run the Blink press landed on the same tick as an orb, so it showed the strike pose in both (the renderer
+keeps the strike when the basic attack fires on the same tick). Re-make: `npm run build && CAST=1 node docs/art/hero48/shots.cjs dist out emberwright after`.
