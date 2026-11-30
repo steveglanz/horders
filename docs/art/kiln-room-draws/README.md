@@ -50,11 +50,13 @@ Each jpg is before | after | difference (magenta = a pixel that moved by more th
 - `party-back-rim-before-after-diff.jpg`: the kilns, terrace, stairs and wall: no difference.
 - `solo-north-rim-before-after-diff.jpg`, `party-centre-before-after-diff.jpg`.
 
-The only magenta is on the foes, their bars and the drifting motes. That is not the renderer: three's object uuids draw
-from `Math.random`, baking makes a different number of objects, and the sim's random draws while the view loads land
-differently, so the foes stand a few pixels apart. For the shots both builds had three's uuid maker patched to its own
-seeded generator (in the built `hd2d.js`, `function ma(){const e=Math.random()*4294967295|0,...` with `Math.random`
-swapped for a fixed-seed generator); without that patch the motes differ as well.
+The only magenta is on the foes, their bars and the drifting motes. That is not the renderer and not the sim: three's
+object uuids draw from `Math.random`, baking makes a different number of objects, so the client's cosmetic randoms
+(motes, camera shake, hit sparks and jitter, all `Math.random` in GameScene) come out differently. The sim never uses
+`Math.random` (sim/rng.ts only): a dump of the world at the shot moment (tick, rng state, every foe's and hero's
+position and health) is byte-identical in both builds, party and solo, so replays and co-op are untouched. For the
+shots both builds had three's uuid maker patched to its own seeded generator (in the built `hd2d.js`,
+`function ma(){const e=Math.random()*4294967295|0,...` with `Math.random` swapped for a fixed-seed generator).
 
 `node docs/art/kiln-room-draws/shots.cjs <dist> <out> <tag>`, env as foe-batch/shots.cjs plus `POS=x,y` (hero 0's spot
 as a fraction of the arena radius).
