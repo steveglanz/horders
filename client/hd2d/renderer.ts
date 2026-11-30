@@ -1604,10 +1604,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     walked: number; wx: number; wy: number; sweepDir: number;
     /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
     grid: HeroGrid; selfBob: boolean;
-    /** Your own hero only: an invisible twin at the true spot that casts the shadow, since the drawn sprite is lifted. */
-    twin?: THREE.Mesh;
-    /** The green outline (outline()). */
-    rim: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> };
+    /** Your own hero only: its pose at the true spot (the shadow is cast from there, since the drawn sprite is lifted). */
+    twin?: THREE.Object3D;
+    /** The frame drawn this frame, as named in the hero atlas (heroAtlas): its shadow and green outline use it. */
+    frame: string };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
   const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number } | undefined)[] = [];
@@ -1616,17 +1616,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
     for (const p of Object.keys(set)) mats[p] = spriteMat(set[p], 1.8, true, fireOn);
     const grid = gridOf(cls), heroGeo = heroGeos.get(grid)!;
-    const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = i !== 0;
+    // Its shadow and green outline are drawn by the party's hero batch (heroBatch), so the sprite casts none itself.
+    const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = false;
     mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
-    const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(heroGeo, rimMat(GOOD, false)); rim.renderOrder = 4; scene.add(rim);
-    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
-    if (i === 0) {
-      const tm = new THREE.MeshBasicMaterial({ map: mats.idle.map, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false });
-      h.twin = new THREE.Mesh(heroGeo, tm); h.twin.castShadow = true; scene.add(h.twin);
-    }
+    const h: HeroS = { cls, mesh, mats, frame: '', name: null, nameText: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
+    if (i === 0) h.twin = new THREE.Object3D();
     heroes[i] = h; return h;
   };
-  const dropHero = (h: HeroS) => { for (const o of [h.mesh, h.name, h.twin, h.rim]) if (o) scene.remove(o); };
+  const dropHero = (h: HeroS) => { for (const o of [h.mesh, h.name]) if (o) scene.remove(o); };
   /**
    * The Slagbinder's Cannon tracer, one per hero slot: a white-hot slug races down the shot line at waist height and
    * leaves a glowing trail that thins and fades (the 2D view draws the same on its effects layer, which the 3D floor
@@ -2039,8 +2036,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     else for (let n = 0; n < A.frames(key); n++) { const c = A.frame(key, n); if (c) out.set(String(n), c); }
     return out;
   };
-  const atlasOf = (key: string): Atlas => {
-    const set = framesOf(key), names = [...set.keys()], pix = !!PIX[key];
+  const atlasOf = (key: string): Atlas => atlasFrom(framesOf(key), !!PIX[key]);
+  const atlasFrom = (set: Map<string, HTMLCanvasElement>, pix: boolean): Atlas => {
+    const names = [...set.keys()];
     // A 2D sheet is filtered (and mipmapped), so its frames sit further apart than a pixel set's.
     const G = pix ? 2 : 8;
     let cw = 0, ch = 0;
@@ -2094,9 +2092,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     m.customProgramCacheKey = () => 'foeInstDepth';
     return m;
   };
-  // The red outline, as rimMat(BAD, true) per foe: iK holds its grow (k) and one edge texel in frame uv.
-  const instRimMat = (a: Atlas) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: BAD.clone() } },
+  // The red outline, as rimMat(BAD, true) per foe: iK holds its grow (k) and one edge texel in frame uv. The heroes'
+  // green one (heroBatch) is the same with GOOD and the depth test on, as rimMat(GOOD, false).
+  const instRimMat = (a: Atlas, tint = BAD, xray = true) => new THREE.ShaderMaterial({
+    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() } },
     vertexShader: `attribute vec4 iRect; attribute vec4 iK; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
       void main() { vUv = uv; vRect = iRect; vK = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform sampler2D map; uniform float opacity; uniform vec3 tint; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
@@ -2109,7 +2108,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         if (e * opacity < 0.01) discard;
         gl_FragColor = vec4(tint, e * opacity);
       }`,
-    transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false,
+    transparent: true, depthWrite: false, depthTest: !xray, side: THREE.DoubleSide, toneMapped: false,
   });
   type Batch = { a: Atlas; cap: number; mesh: THREE.InstancedMesh; rim: THREE.InstancedMesh; n: number; nr: number; rect: THREE.InstancedBufferAttribute; fx: THREE.InstancedBufferAttribute; rRect: THREE.InstancedBufferAttribute; rK: THREE.InstancedBufferAttribute };
   const batches = new Map<string, Batch>();
@@ -2173,6 +2172,50 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   };
   /** Foes drawn through the batches: every kind but a boss (pixel sets, and the 2D sheets still left, the Slagling's). */
   const batched = (key: string, rank: string) => rank !== 'boss' && (!!PIX[key] || (A.frames(key) > 0 && !!A.frame(key, 0)));
+  // The party's shadows and green outlines in one batch each (30 Nov). Every hero was its sprite, its shadow pass and its
+  // outline, and your own hero's shadow came from an invisible twin (a draw of its own) at the true spot: 13 draws for a
+  // party of four. The sprites stay one lit mesh each, but every hero frame also sits in one atlas, so all the shadows
+  // are one instanced caster that only the key light's shadow pass sees (layer 1, not the camera's) and all the outlines
+  // one instanced outline. Same frames, poses, alpha cut and edge as before, so they look the same: 2 draws for any party.
+  const HERO_LAYER = 1;
+  key.shadow.camera.layers.enable(HERO_LAYER);
+  const heroAtlas = atlasFrom(new Map(Object.entries(F).flatMap(([sk, set]) => Object.entries(set).map(([p, f]) => [`${sk}:${p}`, f.m] as [string, HTMLCanvasElement]))), true);
+  const heroIa = (g: THREE.BufferGeometry, name: string, n: number) => { const at = new THREE.InstancedBufferAttribute(new Float32Array(MAX_HEROES * n), n); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, at); return at; };
+  const hcGeo = standGeo(0), hrGeo = standGeo(0);
+  const hcRect = heroIa(hcGeo, 'iRect', 4), hcFx = heroIa(hcGeo, 'iFx', 3), hrRect = heroIa(hrGeo, 'iRect', 4), hrK = heroIa(hrGeo, 'iK', 4);
+  for (let k = 0; k < MAX_HEROES; k++) hcFx.setXYZ(k, 0, 0, 1);
+  // The caster's own material is never drawn (the camera doesn't see layer 1); the shadow pass takes its map, alpha cut
+  // and sides, as it did from each hero's sprite material.
+  const heroCasts = new THREE.InstancedMesh(hcGeo, new THREE.MeshBasicMaterial({ map: heroAtlas.tex, alphaTest: 0.5, side: THREE.DoubleSide }), MAX_HEROES);
+  heroCasts.customDepthMaterial = instDepthMat(); heroCasts.castShadow = true; heroCasts.layers.set(HERO_LAYER);
+  heroCasts.frustumCulled = false; heroCasts.count = 0; scene.add(heroCasts);
+  const heroRims = new THREE.InstancedMesh(hrGeo, instRimMat(heroAtlas, GOOD, false), MAX_HEROES);
+  heroRims.renderOrder = 4; heroRims.frustumCulled = false; heroRims.count = 0; scene.add(heroRims);
+  let nHeroCast = 0, nHeroRim = 0;
+  const hbM = new THREE.Matrix4(), padM = new THREE.Matrix4(), rimPose = new THREE.Object3D();
+  /** o's pose on the hero plane of grid g (the old per-hero geometry stood the plane pad texels lower). */
+  const heroPoseM = (o: THREE.Object3D, g: HeroGrid) => { o.updateMatrix(); return hbM.multiplyMatrices(o.matrix, padM.makeTranslation(0, -g.pad / g.H, 0)); };
+  /** Hero h's shadow, cast from the true spot (your own hero's twin pose) in this frame's frame. */
+  const pushHeroCast = (h: HeroS) => {
+    const r = heroAtlas.rect.get(h.frame);
+    if (!r || nHeroCast >= MAX_HEROES) return;
+    heroCasts.setMatrixAt(nHeroCast, heroPoseM(h.twin ?? h.mesh, h.grid));
+    hcRect.setXYZW(nHeroCast++, r[0], r[1], r[2], r[3]);
+  };
+  /** Hero h's green outline, laid over its drawn sprite as outline() laid rimMat(GOOD) over it. */
+  const pushHeroRim = (h: HeroS) => {
+    const r = heroAtlas.rect.get(h.frame), c = heroAtlas.size.get(h.frame);
+    if (!r || !c || nHeroRim >= MAX_HEROES) return;
+    const m = h.mesh, edge = HERO.px / h.grid.px;
+    const sx = Math.abs(m.scale.x) || 1, sy = m.scale.y || 1;
+    const kx = 1 + (2 * RIM_GROW) / sx, ky = 1 + RIM_GROW / sy;
+    rimPose.position.copy(m.position).addScaledVector(camDir, 0.01);
+    rimPose.rotation.copy(m.rotation);
+    rimPose.scale.set(m.scale.x * kx, sy * ky, 1);
+    heroRims.setMatrixAt(nHeroRim, heroPoseM(rimPose, h.grid));
+    hrRect.setXYZW(nHeroRim, r[0], r[1], r[2], r[3]);
+    hrK.setXYZW(nHeroRim++, kx, ky, edge / c.width, edge / c.height);
+  };
   const bossLight = new THREE.PointLight('#ff7a2e', 0, 6, 2); scene.add(bossLight);
   // BOSSV2, the three-stage Kiln Mother (kilnmother3d.ts): her eggs, the heated quarters and the eruption rings; hidden
   // unless World.kmStage is set.
@@ -2611,6 +2654,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     // Heroes.
     let cx = 0, cz = 0;
     let nRing = 0, nBlob = 0;
+    nHeroCast = nHeroRim = 0;
     for (let i = 0; i < w.heroes.length; i++) {
       const cls = w.heroes[i].cls;
       let h = heroes[i];
@@ -2683,7 +2727,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
         : castNow ? `cast${Math.min(2, Math.floor(castSince / A_.cast * 3))}`
         : swing ? strikePose : winding ? 'wind' : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
-      h.mesh.material = M[pose] ?? M.idle;
+      const fr = M[pose] ? pose : 'idle';
+      h.mesh.material = M[fr]; h.frame = `${ART[cls] ?? 'ew'}:${fr}`;
       // Up on the passing frames (1 and 3), down on the contacts; the 48 px walk frames bob in their own pixels.
       const bob = moving && !swing && !h.selfBob ? (strideN % 2 ? A_.bob : 0) : 0;
       const face = p.x - p.px < -0.05 ? -1 : p.x - p.px > 0.05 ? 1 : Math.sign(h.mesh.scale.x) || 1;
@@ -2716,10 +2761,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         heroRings.setMatrixAt(nRing, hfM.makeTranslation(x, FLOOR + 0.03, z));
         heroDiscs.setMatrixAt(nRing++, hfM.makeTranslation(x, FLOOR + 0.028, z));
       }
-      outline(h.rim, h.mesh, RIM_GROW, HERO.px / h.grid.px); if (dead) h.rim.visible = false;
       // The Hoard: a hero the Craw has swallowed is inside Vorhulm, as 2D fades them out (hoardHeroes); their class-colour
-      // ring on his belly is a floor mark the bridge carries.
-      if ((p.swallowT ?? 0) > 0) { h.mesh.visible = false; h.rim.visible = false; if (h.twin) h.twin.visible = false; }
+      // ring on his belly is a floor mark the bridge carries. Otherwise its shadow, and its outline while it stands.
+      if ((p.swallowT ?? 0) > 0) h.mesh.visible = false;
+      else { pushHeroCast(h); if (!dead) pushHeroRim(h); }
       if (i > 0) {
         const nm = A.heroName(i);
         if (nm !== h.nameText) {
@@ -2737,6 +2782,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     for (let i = w.heroes.length; i < tracers.length; i++) if (tracers[i]) tracers[i].trail.visible = false;
     heroRings.count = heroDiscs.count = nRing; heroBlobs.count = nBlob;
     heroRings.instanceMatrix.needsUpdate = heroDiscs.instanceMatrix.needsUpdate = heroBlobs.instanceMatrix.needsUpdate = true;
+    heroCasts.count = nHeroCast; heroRims.count = nHeroRim;
+    heroCasts.instanceMatrix.needsUpdate = heroRims.instanceMatrix.needsUpdate = hcRect.needsUpdate = hrRect.needsUpdate = hrK.needsUpdate = true;
     unstackNames();
 
     // Foes.
