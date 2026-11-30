@@ -2109,7 +2109,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         const key = A.enemyTex(i);
         const n = PIX[key] ? FOE_WALK : A.frames(key);
         const moving = (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01;
-        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal') ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal' || (PIX[key] && e.def.stationary)) ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        // (A stationary pixel foe, the Wall Crack, cycles its frames too: they breathe instead of walk.)
         // A pixel set has its own wind-up and blow frames: shown while a swing or cast winds up, and through the strike.
         if (PIX[key]) { if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
         const m = foeMat(key, fr);
