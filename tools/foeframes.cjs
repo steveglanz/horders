@@ -10,15 +10,15 @@ const out = process.argv[2] || 'tools/shots/foeframes.png';
 const only = process.argv[3] ? process.argv[3].split(',') : null;
 const zoom = Number(process.env.ZOOM) || 8;
 (async () => {
-  // Every place's pixel sets: foes48.ts (Kiln, Foundry, Glarewell), the files split off it (foescold48.ts, foeshammer48.ts) and the bosses (bosses48.ts, glassheir48.ts, maelra48.ts, ebb48.ts).
-  const entry = "export { foeSets } from './foes48'; export { coldSets } from './foescold48'; export { hammerSets } from './foeshammer48'; export { bossSets } from './bosses48'; export { heirSets } from './glassheir48'; export { maelraSets } from './maelra48'; export { ebbSets } from './ebb48';";
+  // Every place's pixel sets: foes48.ts (Kiln, Foundry, Glarewell), the files split off it (foescold48.ts, foeshammer48.ts) and the bosses (bosses48.ts, glassheir48.ts, maelra48.ts, ebb48.ts, bankedqueen48.ts).
+  const entry = "export { foeSets } from './foes48'; export { coldSets } from './foescold48'; export { hammerSets } from './foeshammer48'; export { bossSets } from './bosses48'; export { heirSets } from './glassheir48'; export { maelraSets } from './maelra48'; export { ebbSets } from './ebb48'; export { queenSets } from './bankedqueen48';";
   const js = esbuild.buildSync({ stdin: { contents: entry, resolveDir: path.resolve(__dirname, '../client/hd2d'), loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'FOES' }).outputFiles[0].text;
   const b = await chromium.launch();
   const page = await b.newPage({ viewport: { width: 1800, height: 900 } });
   await page.setContent('<body style="margin:0;background:#120d0b"></body>');
   await page.addScriptTag({ content: js });
   await page.evaluate(({ only, zoom, mask, floor }) => {
-    const sets = { ...FOES.foeSets(), ...FOES.coldSets(), ...FOES.hammerSets(), ...FOES.bossSets(), ...FOES.heirSets(), ...FOES.maelraSets(), ...FOES.ebbSets() };
+    const sets = { ...FOES.foeSets(), ...FOES.coldSets(), ...FOES.hammerSets(), ...FOES.bossSets(), ...FOES.heirSets(), ...FOES.maelraSets(), ...FOES.ebbSets(), ...FOES.queenSets() };
     document.body.style.cssText = 'margin:0;background:#120d0b;color:#d9c3b0;font:13px system-ui;padding:12px';
     for (const [k, set] of Object.entries(sets)) {
       if (only && !only.includes(k)) continue;
