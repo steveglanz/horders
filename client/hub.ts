@@ -727,7 +727,9 @@ export class Hub {
       const what = r.kind === 'glow' ? `<span class="swatch${glowMarkClass(r.glow.id)}" style="--sw:${r.glow.color}"></span>${r.glow.name}${/glow$/i.test(r.glow.name) ? '' : ' glow'}` : r.kind === 'trail' ? `<span class="swatch trail" style="--sw:${r.trail.color}"></span>${trailLabel(r.trail, r.stage)} trail` : `<span>Title: <b>${r.title}</b></span>`;
       return `<div class="sr${got ? ' got' : ''}"><span class="sr-lv">${r.level}</span><span class="sr-what">${what}</span><span class="sr-st">${got ? '✓' : ''}</span></div>`;
     }).join('');
-    const titles = h.titles ?? [];
+    // CP6 (journal.md step 2): once the Journal is lit, titles are worn from its Deeds page, so the Season sheet keeps
+    // only its own looks (glows and trails). Before that the Season sheet is still the only place to wear one.
+    const titles = journalOpen(h) ? [] : h.titles ?? [];
     const glows = (h.glows ?? []).map((g) => GLOWS[g]).filter(Boolean);
     const wearT = titles.map((t) => `<button class="wear${h.wear?.title === t ? ' on' : ''}" data-wear="title" data-id="${t}">${t}</button>`).join('');
     const wearG = glows.map((g) => `<button class="wear${h.wear?.glow === g.id ? ' on' : ''}" data-wear="glow" data-id="${g.id}"><span class="swatch${glowMarkClass(g.id)}" style="--sw:${g.color}"></span>${g.name}</button>`).join('');
@@ -763,8 +765,18 @@ export class Hub {
         + `</div></div>`;
     }).join('');
     return `<div class="box weekly deeds"><div class="lbl">Deeds <span class="wq-count">${done.size}/${ACHIEVEMENTS.length}</span></div>`
-      + `<div class="deed-strip" aria-hidden="true">${ACHIEVEMENTS.map((a) => medalTile(a.id, done.has(a.id), 22)).join('')}</div>${rows}`
-      + `<div class="hint">Shared by every class. Each pays its title once, plus embers to your shared purse. Wear titles from the Season sheet.</div></div>`;
+      + `<div class="deed-strip" aria-hidden="true">${ACHIEVEMENTS.map((a) => medalTile(a.id, done.has(a.id), 22)).join('')}</div>${this.titleWears()}${rows}`
+      + `<div class="hint">Shared by every class. Each pays its title once, plus embers to your shared purse.</div></div>`;
+  }
+
+  /** CP6 (journal.md step 2): every title earned (deeds, Collection, seasons), worn from the Deeds page. Tap again to take off. */
+  private titleWears(): string {
+    const h = this.hero();
+    const titles = h.titles ?? [];
+    if (!titles.length) return '';
+    return `<div class="sec-h"><span>Wear a title</span><span class="muted">Tap again to take off</span></div><div class="wears">`
+      + titles.map((t) => `<button class="wear${h.wear?.title === t ? ' on' : ''}" data-wear="title" data-id="${t}" aria-pressed="${h.wear?.title === t}">${t}</button>`).join('')
+      + `</div>`;
   }
 
   /** CP6: the hero card's one Journal button (docs/design/journal.md), once the Journal is lit. "New" until first opened. */
@@ -797,6 +809,15 @@ export class Hub {
     const root = $('sheetBody');
     root.querySelectorAll<HTMLButtonElement>('[data-jpage]').forEach((b) => b.addEventListener('click', () => this.openJournal(b.dataset.jpage as JournalPage)));
     root.querySelectorAll<HTMLButtonElement>('[data-jplace]').forEach((b) => b.addEventListener('click', () => this.openJournal('places', b.dataset.jplace as DungeonId)));
+    root.querySelectorAll<HTMLButtonElement>('[data-wear="title"]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.id || undefined;
+      if (!wearCosmetic(h, 'title', h.wear?.title === id ? undefined : id)) return;
+      this.save();
+      this.render();
+      const top = $('sheetBody').scrollTop;
+      this.openJournal('deeds');
+      $('sheetBody').scrollTop = top;
+    }));
     root.querySelectorAll<HTMLButtonElement>('[data-jto]').forEach((b) => b.addEventListener('click', () => {
       this.openJournal('treasures');
       $('sheetBody').querySelector(`[data-tplace="${b.dataset.jto}"]`)?.scrollIntoView({ block: 'start' });

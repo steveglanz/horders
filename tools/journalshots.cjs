@@ -30,6 +30,7 @@ let bad = 0;
       const h = window.__ember.hero();
       h.runs = Math.max(h.runs, 12); h.maxTier = Math.max(h.maxTier, 5); h.seen = seen;
       h.deeds = { ...(h.deeds ?? {}), bosses }; h.bpBosses = Object.keys(bosses);
+      h.titles = ['the Kilnstopper', 'Board Regular']; h.wear = {};
       h.collection = ['set:kilnbreaker:head', 'set:kilnbreaker:hands', 'mythic:giantsBane', 'fx:bankedFlame', 'fx:castCutter'];
       // Two held Treasures (one ranked up) so the Treasures page shows names, rank pips and a ladder.
       const t = (id, slot, name, rule, rank) => ({ id: `jt-${id}`, slot, rarity: 'epic', ilvl: 6, name, stats: [{ stat: 'power', value: 4 }], ...rule, treasure: id, rank });
@@ -62,6 +63,21 @@ let bad = 0;
     for (const p of ['treasures', 'deeds']) {
       await page.evaluate((p) => document.querySelector(`[data-jpage="${p}"]`).click(), p); await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(out, `${tag}-journal-${p}.png`) });
+      if (p === 'deeds') {
+        // journal.md step 2: titles are worn from Deeds once the Journal is lit; the Season sheet no longer lists them.
+        await page.evaluate(() => document.querySelector('#sheetBody [data-wear="title"][data-id="Board Regular"]').click()); await page.waitForTimeout(300);
+        await page.screenshot({ path: path.join(out, `${tag}-journal-deeds-worn.png`) });
+        const worn = await page.evaluate(() => ({
+          on: document.querySelector('#sheetBody [data-wear="title"].on')?.textContent ?? null,
+          card: document.querySelector('#heroCard .worn-title')?.textContent ?? null,
+          page: document.querySelector('#sheetBody .jr-tabs .on')?.dataset.jpage,
+        }));
+        await page.evaluate(() => document.querySelector('#sheetBody [data-wear="title"].on').click()); await page.waitForTimeout(300);
+        const off = await page.evaluate(() => ({ on: !!document.querySelector('#sheetBody [data-wear="title"].on'), card: !!document.querySelector('#heroCard .worn-title') }));
+        const season = await page.evaluate(() => document.querySelectorAll('.prep-full [data-wear="title"]').length);
+        console.log(tag, 'wear title', JSON.stringify(worn), 'off', JSON.stringify(off), 'season sheet titles', season);
+        if (worn.on !== 'Board Regular' || worn.card !== 'Board Regular' || worn.page !== 'deeds' || off.on || off.card || season) bad++;
+      }
       if (p !== 'treasures') continue;
       const tr = await page.evaluate(() => {
         const rows = [...document.querySelectorAll('#sheetBody .tr-row')];
