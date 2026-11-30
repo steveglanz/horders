@@ -67,7 +67,7 @@ const SELF_LIFT = 1.6;
  * and a slower `settle` back. Walking steps one stride frame every `stride` world units walked, bobbing `bob` on the
  * passing frames and leaning `runLean` radians into the run. Smears sit `smearY` above the floor.
  */
-export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, idleFps: 4, bob: 0.05, runLean: 0.07, smearY: 0.42 };
+export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, idleFps: 4, cast: 0.42, bob: 0.05, runLean: 0.07, smearY: 0.42 };
 /** Smear colours: hero blows in their class colour washed toward white-hot (values over 1 bloom); foe blows hot red. */
 const SMEAR_COL = {
   bulwark: new THREE.Color(1.5, 1.45, 1.3),
@@ -1234,7 +1234,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
-    atkAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
+    atkAt: number; castAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
     /** Walk cycle: world units walked (picks the stride frame) and where the hero stood last frame. Which way the last swing swept. */
     walked: number; wx: number; wy: number; sweepDir: number;
     /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
@@ -1254,7 +1254,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = i !== 0;
     mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
     const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(heroGeo, rimMat(GOOD, false)); rim.renderOrder = 4; scene.add(rim);
-    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
+    const h: HeroS = { cls, mesh, mats, rim, name: null, nameText: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
     if (i === 0) {
       const tm = new THREE.MeshBasicMaterial({ map: mats.idle.map, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false });
       h.twin = new THREE.Mesh(heroGeo, tm); h.twin.castShadow = true; scene.add(h.twin);
@@ -1981,8 +1981,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // this read p.lastSwingAt, which only the Killing Rhythm talent sets.
       const cds = p.cds ?? [];
       const swung = p.swings > h.lastSwings, shot = p.volleyT > h.lastVolley + 0.05;
-      if (shot || swung || cds.some((c, k) => c > (h.lastCds[k] ?? 0) + 0.05)) {
+      const cast = cds.some((c, k) => c > (h.lastCds[k] ?? 0) + 0.05);
+      if (shot || swung || cast) {
         h.atkAt = w.time; if (i === 0) attacks++;
+        // An ability (a cooldown starting, not the basic attack) plays the set's cast frames when it has them (Lumen).
+        if (cast && !shot && !swung) h.castAt = w.time;
         // The blow's smear (30 Nov): melee classes sweep a bright crescent through the arc they hit, alternating sides
         // swing to swing; the cannon blows a flash out of the muzzle.
         if (!dead && (swung || shot)) {
@@ -2027,16 +2030,19 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const M = h.mats, nWalk = M.walk5 ? 6 : 4;
       const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
       const rollT = p.rollT ?? 0;
+      // Casters' cast frames (cast0-2: the Lumen lifts the lantern, the light bursts, it comes down), HERO_ANIM.cast long.
+      const castSince = w.time - h.castAt, castNow = !dead && !!M.cast0 && castSince >= 0 && castSince < A_.cast;
       const strikePose = since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
       const pose = dead ? (M.down ? 'down' : 'idle')
         : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
+        : castNow ? `cast${Math.min(2, Math.floor(castSince / A_.cast * 3))}`
         : swing ? strikePose : winding ? 'wind' : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
       h.mesh.material = M[pose] ?? M.idle;
       // Up on the passing frames (1 and 3), down on the contacts; the 48 px walk frames bob in their own pixels.
       const bob = moving && !swing && !h.selfBob ? (strideN % 2 ? A_.bob : 0) : 0;
       const face = p.x - p.px < -0.05 ? -1 : p.x - p.px > 0.05 ? 1 : Math.sign(h.mesh.scale.x) || 1;
       // Strike: a fast ease-out to full reach in `strike` s, then a slow ease back over `settle` s. Wind-up: a pull back.
-      const k = swing ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
+      const k = swing && !castNow ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
       const wk = winding ? 1 - p.volleyT / period : 0;
       const fx = Math.cos(p.facing ?? 0), fz = Math.sin(p.facing ?? 0);
       const faceNow = (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;

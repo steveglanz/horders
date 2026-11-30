@@ -3,7 +3,7 @@
 // stepped by hand (scene frozen at warp 0), so "before" and "after" builds show the same sim moments.
 // Usage: npm run build && node docs/art/hero48/shots.cjs <dist> <outDir> <cls> <tag>   (writes <cls>-<tag>-*.png)
 //   Env: VW/VH (430x932, iPhone 15 Pro Max), DSF (2), PARTY=1 for 4 heroes (draw cost check),
-//   MAP=1 for a Halls room on the map (the hero is set by the first pack, which wakes); else the boss room.
+//   CAST=1 also presses abilities 1-3 (cast frames), MAP=1 for a Halls room on the map (the hero is set by the first pack, which wakes); else the boss room.
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const dist = path.resolve(process.argv[2] || 'dist'); const out = process.argv[3] || 'shots';
@@ -70,6 +70,8 @@ const srv = http.createServer((q, r) => {
   // A dodge roll: press roll once, then 4 looks through its 0.3 s.
   await step({ x: 0, y: -1, roll: true }, 1); await crop('roll0');
   for (let n = 1; n < 5; n++) { await step({ x: 0, y: -1 }, 4); await crop(`roll${n}`); }
+  // Abilities (casters show cast frames): press each ability once, then 3 looks 4 ticks apart.
+  if (process.env.CAST) for (const k of [1, 2, 3]) { await step({ x: 0, y: 0, cast: k }, 1); for (let n = 0; n < 3; n++) { await crop(`cast${k}-${n}`); await step({ x: 0, y: 0 }, 4); } }
   console.log(errs.length ? errs.join('\n') : 'no errors');
   await b.close(); srv.close();
 })();

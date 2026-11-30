@@ -95,3 +95,33 @@ Before and after were measured on the same base (#982's branch). After merging m
 Shots: `cutwick-frames.jpg` (`node tools/heroframes.cjs out.png db`), `cutwick-before-after.jpg` (top before, bottom
 after: stand and strike, walk, roll in a real Kiln fight), `cutwick-in-fight.jpg`, `cutwick-phone-*.jpg`,
 `cutwick-party-320x568-*.jpg`. Re-make: `npm run build && node docs/art/hero48/shots.cjs dist out duskblade after`.
+
+# The Lumen at 48 px (HD-2D step 3d, 30 Nov 2026)
+
+`lumen48()` in `client/hd2d/art.ts` (art key `lu`), same grid (`HERO48`), shading and pipeline. The old 36 px `lumen()` is gone.
+
+- **New look, from the world bible** (docs/design/world.md: the Lumen is Wick's lamp-bearer, "carries the lamp that keeps
+  a party alive in the dark", the healer; verb light motes; material "brass lamp, glass; bells and chimes"): a long
+  bone-ivory robe (`CLOTH.lumen`) flaring to a brass hem, a soft cowl with a warm face and a brass circlet glint, a
+  brass-edged stole and rope belt, and a tall ash staff whose brass crook holds a **lantern** (brass cage, glowing glass
+  belly) and two little **bells**. Light motes drift round the lantern. The tall staff and the light at head height give
+  it a silhouette none of the other heroes have.
+- **Frames (25):** idle 4 (breath, lantern sways and pulses, motes drift), walk 6 (hem swings with the stride), wind
+  (staff drawn back, lantern brightens), strike 2 (staff swung forward, the lantern flares with rays, then motes thrown
+  ahead), settle, **cast 3** (both hands lift the staff so the lantern rides high, a ring of motes bursts out, it comes
+  down), hit, roll 4 (tucked, lantern hugged in, still lit), fallen.
+- **Cast frames in the renderer** (first caster on the grid): when an ability goes on cooldown (not the basic attack)
+  the hero's `castAt` is set, and a set that has `cast0` shows cast0-2 over `HERO_ANIM.cast` (0.42 s) with no lunge.
+  Sets without cast frames keep the strike poses. The Emberwright can opt in by drawing `cast0-2`.
+- **Under the lamp:** top factor 0.4 (0.5 washed the cowl and face out in the Kiln).
+
+| Scene | Before | After |
+|---|---|---|
+| Kiln boss room, Lumen, 430x932 | 81 | 81 |
+| 4 heroes, 320x568 | 92 | 92 |
+
+Measured on #984's branch (main + Cutwick) before and after; textures only plus the cast pose pick.
+
+Shots: `lumen-frames.jpg` (`node tools/heroframes.cjs out.png lu`), `lumen-before-after.jpg` (top before, bottom after:
+stand and strike, walk, roll in a real Kiln fight), `lumen-casts.jpg` (abilities 1-3, three looks each),
+`lumen-phone-430x932.jpg`, `lumen-party-320x568.jpg`. Re-make: `npm run build && CAST=1 node docs/art/hero48/shots.cjs dist out lumen after`.
