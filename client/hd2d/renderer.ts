@@ -70,6 +70,13 @@ const FOUNDRY_GANTRY = { h: 0.7, r: 8.95, span: 1.5, stairAt: 0.36, stairW: 1.1,
  * either side of the lens (the telescopes stand at 0.75 rad, so stairs 0.4 rad out run between them and the lens).
  */
 const GLARE_GALLERY = { h: 0.8, r: 8.95, span: 1.5, stairAt: 0.4, stairW: 1.0, stairFrom: 7.65, steps: 4 };
+/**
+ * The Coldmarrow's frost shelf (HD-2D verticality for the Coldmarrow, 30 Nov): a raised walk of rimed slate round the
+ * back where the three ice arches stand, with two stairs climbing to it out of the frozen pit either side of the great
+ * arch. The great arch is 3.2 wide at 9.6 (its legs reach 0.2 rad out), the side arches stand at 0.8 rad, so stairs
+ * 0.42 rad out run between them.
+ */
+const COLD_SHELF = { h: 0.65, r: 8.95, span: 1.5, stairAt: 0.42, stairW: 1.0, stairFrom: 7.65, steps: 4 };
 type Terrace = typeof KILN_TERRACE;
 /**
  * Builds a terrace (KILN_TERRACE, FOUNDRY_GANTRY): its face (one mesh, seen from inside, so it draws its back side) and
@@ -381,6 +388,7 @@ function occluderCanvas(id: RoomId = 'kiln'): HTMLCanvasElement {
   const r = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + ((seed - 1) / 2147483646) * (b - a); };
   if (id === 'foundry') return foundryOccluder(c, k, W, H, r);
   if (id === 'glarewell') return glarewellOccluder(c, k, W, H, r);
+  if (id === 'coldmarrow') return coldmarrowOccluder(c, k, W, H, r);
   k.fillStyle = MASTER.soot[1];
   // The rubble bank: whole periods only, so the two ends meet.
   k.beginPath(); k.moveTo(0, H);
@@ -486,6 +494,51 @@ function glarewellOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W:
     k.beginPath(); k.moveTo(x - w / 2, H - 6); k.lineTo(x + lean, H - 6 - h); k.lineTo(x + w / 2, H - 6); k.closePath(); k.fill();
   }
   k.fillStyle = lit; k.fillRect(190, H - 34, 3, 1); k.fillRect(183, H - 27, 2, 1);
+  return c;
+}
+
+/**
+ * The Coldmarrow's foreground (HD-2D step 2b for the Coldmarrow, 30 Nov): the bottom of the world's near side in
+ * silhouette, where even the Court's fire died. A bank of drifted rime over the slate, the stump of a fallen arch with
+ * icicles hanging from its broken lintel, a cold brazier tipped on its side with its dead coals spilled, a cracked clay
+ * jar frozen to the floor and a spur of ice. No warm light at all (your coal is the only light): the tops catch only a
+ * thin line of dim frost, never glow. Tiles left to right like the Kiln's.
+ */
+function coldmarrowOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W: number, H: number, r: (a: number, b: number) => number): HTMLCanvasElement {
+  // Thick shapes only (the tilt-shift blurs this strip hard; thin icicles must be wide at the root to survive it).
+  const dark = '#0a0d14', lit = '#33435a';
+  k.fillStyle = dark;
+  // The rime drift: whole periods only, so the two ends meet; soft, rounded swells like banked snow.
+  k.beginPath(); k.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4) k.lineTo(x, H - 11 - 4 * Math.sin((x / W) * Math.PI * 4 + 0.6) - (x > 0 && x < W ? r(0, 1.5) : 0));
+  k.lineTo(W, H); k.closePath(); k.fill();
+  k.fillStyle = lit;
+  for (let x = 0; x < W; x += 4) { const y = H - 11 - 4 * Math.sin((x / W) * Math.PI * 4 + 0.6); if (Math.sin((x / W) * Math.PI * 4 + 0.6) > 0.3) k.fillRect(x, Math.round(y), 4, 1); }
+  // The stump of a fallen arch: one leg standing, its lintel snapped off aslant, icicles hanging from the break.
+  const ax = 14, aw = 16, ah = 42;
+  k.fillStyle = dark; k.fillRect(ax, H - ah, aw, ah);
+  k.beginPath(); k.moveTo(ax, H - ah); k.lineTo(ax + aw + 26, H - ah - 4); k.lineTo(ax + aw + 30, H - ah + 6); k.lineTo(ax + aw, H - ah + 9); k.closePath(); k.fill();
+  for (const [x, len] of [[ax + aw + 4, 9], [ax + aw + 12, 13], [ax + aw + 20, 7], [ax + aw + 27, 10]] as const) {
+    k.beginPath(); k.moveTo(x - 3, H - ah + 6); k.lineTo(x, H - ah + 6 + len); k.lineTo(x + 3, H - ah + 5); k.closePath(); k.fill();
+  }
+  k.fillStyle = lit; k.fillRect(ax, H - ah, aw, 1); k.fillRect(ax + aw, H - ah - 1, 24, 1);
+  // A cold brazier tipped on its side: the bowl on its rim, its stem and foot sticking up, dead coals spilled.
+  const bx = 96, by = H - 14;
+  k.fillStyle = dark; k.beginPath(); k.ellipse(bx, by, 15, 11, -0.5, 0, Math.PI * 2); k.fill();
+  k.save(); k.translate(bx + 8, by - 8); k.rotate(-0.95); k.fillRect(0, -3, 20, 6); k.fillRect(18, -8, 5, 16); k.restore();
+  for (const [x, y, rr] of [[118, H - 9, 4], [126, H - 8, 3], [111, H - 7, 3]] as const) { k.beginPath(); k.arc(x, y, rr, 0, Math.PI * 2); k.fill(); }
+  k.fillStyle = lit; k.fillRect(bx - 10, by - 10, 9, 1);
+  // A cracked clay jar frozen to the floor: a round belly with a short neck and a lid of rime.
+  const jx = 168, jy = H - 18;
+  k.fillStyle = dark; k.beginPath(); k.ellipse(jx, jy, 14, 15, 0, 0, Math.PI * 2); k.fill();
+  k.fillRect(jx - 6, jy - 21, 12, 8); k.fillRect(jx - 9, jy - 23, 18, 4);
+  k.fillStyle = lit; k.fillRect(jx - 9, jy - 23, 18, 1); k.fillRect(jx - 12, jy - 9, 4, 1);
+  // A spur of ice: three thick blades leaning out of the drift, lit along their tops.
+  k.fillStyle = dark;
+  for (const [x, h, lean, w] of [[212, 26, -5, 9], [222, 34, 3, 10], [233, 20, 6, 8]] as const) {
+    k.beginPath(); k.moveTo(x - w / 2, H - 8); k.lineTo(x + lean, H - 8 - h); k.lineTo(x + w / 2, H - 8); k.closePath(); k.fill();
+  }
+  k.fillStyle = lit; k.fillRect(224, H - 42, 2, 1); k.fillRect(206, H - 33, 2, 1); k.fillRect(238, H - 28, 2, 1);
   return c;
 }
 
@@ -675,23 +728,34 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     ribs.castShadow = true; room.add(ribs);
   } else if (id === 'coldmarrow') {
     // Three ice-crusted stone arches against the back wall (coldArch), hung with icicles, frost on their caps.
+    // HD-2D verticality (30 Nov): the arches stand on a frost shelf, a raised walk of rimed slate round the back with
+    // two stairs climbing to it out of the frozen pit either side of the great arch (COLD_SHELF). The arches were a mesh
+    // per part casting shadows (12 meshes, about 24 draws); now all their stone is one mesh and all their ice caps one.
     const frostStone = new THREE.MeshStandardMaterial({ color: '#8aa0c0', roughness: 0.35, metalness: 0.1 });
     const ice = new THREE.MeshStandardMaterial({ color: '#d8ecff', roughness: 0.1, metalness: 0, transparent: true, opacity: 0.85, emissive: new THREE.Color('#182a44') });
+    const shelf = COLD_SHELF, shH = shelf.h;
+    buildTerrace(room, shelf,
+      new THREE.MeshStandardMaterial({ map: grain, color: '#222c40', roughness: 0.4, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ map: grain, color: '#5a6c8a', roughness: 0.35, metalness: 0.05 }));
     const icicles = new THREE.InstancedMesh(new THREE.ConeGeometry(0.1, 1, 6), ice, 36);
+    const stoneParts: THREE.BufferGeometry[] = [], capParts: THREE.BufferGeometry[] = [];
     let ni = 0;
     for (const [a, w] of [[Math.PI, 3.2], [Math.PI - 0.8, 2.2], [Math.PI + 0.8, 2.2]] as const) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.6, 0, Math.cos(a) * 9.6); g.lookAt(0, 0, 0);
-      for (const x of [-w / 2, w / 2]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.6, 0.8), frostStone); leg.position.set(x, 1.8, 0); g.add(leg); }
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.36, 8, 20, Math.PI), frostStone); arc.position.y = 3.6; g.add(arc);
-      const cap = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.2, 6, 20, Math.PI), ice); cap.position.set(0, 3.82, 0.05); g.add(cap);
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-      room.add(g);
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.6, shH, Math.cos(a) * 9.6); g.lookAt(0, shH, 0); g.updateMatrix();
+      for (const x of [-w / 2, w / 2]) stoneParts.push(new THREE.BoxGeometry(0.7, 3.6, 0.8).translate(x, 1.8, 0).applyMatrix4(g.matrix));
+      stoneParts.push(new THREE.TorusGeometry(w / 2, 0.36, 8, 20, Math.PI).translate(0, 3.6, 0).applyMatrix4(g.matrix));
+      capParts.push(new THREE.TorusGeometry(w / 2, 0.2, 6, 20, Math.PI).translate(0, 3.82, 0.05).applyMatrix4(g.matrix));
       for (let j = 0; j < 12 && ni < 36; j++) {
-        const t = (j + 0.5) / 12 * Math.PI, lx = Math.cos(t) * w / 2, ly = 3.6 + Math.sin(t) * (w / 2) - 0.45, len = 0.4 + ((j * 7) % 5) * 0.15;
+        const t = (j + 0.5) / 12 * Math.PI, lx = Math.cos(t) * w / 2, ly = shH + 3.6 + Math.sin(t) * (w / 2) - 0.45, len = 0.4 + ((j * 7) % 5) * 0.15;
         const wx = Math.sin(a) * 9.6 + Math.cos(a) * lx, wz = Math.cos(a) * 9.6 - Math.sin(a) * lx;
         e.set(Math.PI, 0, 0); q.setFromEuler(e); m4.compose(new THREE.Vector3(wx, ly - len / 2 + 0.2, wz), q, new THREE.Vector3(1, len, 1)); icicles.setMatrixAt(ni++, m4);
       }
     }
+    const nonIdx = (l: THREE.BufferGeometry[]) => l.map((q) => q.index ? q.toNonIndexed() : q);
+    const arches = new THREE.Mesh(mergeGeometries(nonIdx(stoneParts)), frostStone), caps = new THREE.Mesh(mergeGeometries(nonIdx(capParts)), ice);
+    arches.castShadow = arches.receiveShadow = caps.castShadow = caps.receiveShadow = true;
+    room.add(arches, caps);
+    for (const q of [...stoneParts, ...capParts]) q.dispose();
     icicles.count = ni; room.add(icicles);
   } else if (id === 'pressworks') {
     // Three press frames against the back wall (pressFrame): two iron posts, a crown beam, a ram hanging from it
@@ -892,10 +956,12 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     let nbt = 0;
     for (const a of spots) {
       const r0 = sr(9.4, 9.9), cx = Math.sin(a) * r0, cz = Math.cos(a) * r0;
+      // The Coldmarrow's ice chunks beside its frost shelf stand on the shelf, not buried in it.
+      const lift = id === 'coldmarrow' && Math.abs(((a - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < COLD_SHELF.span ? COLD_SHELF.h : 0;
       for (let j = 0; j < 7 && nbt < 64; j++) {
         if (plates) { const smelt = id === 'smeltery'; put(bits, nbt++, cx + (smelt ? (j % 2) * 0.34 - 0.17 : sr(-0.05, 0.05)), 0.02 + (smelt ? Math.floor(j / 2) : j) * 0.15, cz + sr(-0.05, 0.05), smelt ? a + (Math.floor(j / 2) % 2) * Math.PI / 2 : sr(-0.15, 0.15), 1); }
         else if (hoard) { if (j < 3) { const sc = sr(0.6, 1.3); put(bits, nbt++, cx + sr(-0.7, 0.7), -0.06, cz + sr(-0.7, 0.7), sr(0, 6), sc, sc * 0.45, sc); } }
-        else if (glare) { const sc = sr(0.6, 1.8); put(bits, nbt++, cx + sr(-0.7, 0.7), sc * 0.3, cz + sr(-0.7, 0.7), sr(0, 6), sc * 0.7, sc * 1.6, sc * 0.7, sr(-0.3, 0.3), sr(-0.3, 0.3)); }
+        else if (glare) { const sc = sr(0.6, 1.8); put(bits, nbt++, cx + sr(-0.7, 0.7), lift + sc * 0.3, cz + sr(-0.7, 0.7), sr(0, 6), sc * 0.7, sc * 1.6, sc * 0.7, sr(-0.3, 0.3), sr(-0.3, 0.3)); }
         else { const sc = 1 - j * 0.11; put(bits, nbt++, cx + sr(-0.08, 0.08), 0.05 + j * 0.17, cz + sr(-0.08, 0.08), sr(0, 6), sc); }
       }
     }
@@ -1188,6 +1254,16 @@ const FOUNDRY_LAMP_K = 1.8;
 const GLARE_LENS = '#ffe2a8';
 const GLARE_LENS_K = 4.5;
 const GLARE_LAMP = '#b8c4f0';
+/**
+ * The Coldmarrow's light on sprites (30 Nov): "your coal is the only light" (docs/design/world.md). No braziers or
+ * lamps light the sprites there; each living hero's Hearthcoal does, held a little ahead of them, as warm as it is
+ * (Player.coal), so foes inside your coal's light catch its ember on the side facing you and foes out in the cold
+ * stay dark. Its falloff `range` (3D units) is about the coal's full light radius (COLD.maxR 170 world units), not
+ * FIRE.range, so the light stops near where the 2D coal pool ends. `ahead`/`y`: where the coal is held. `k`: at 1.6 and
+ * 3.5 the coal hardly showed on the Banked Queen beside you (30 Nov shots, docs/art/coldmarrow-hd2d); at 8 her near side
+ * catches it and she stays cold-coloured, at 30 it washed her orange.
+ */
+const COAL_LIGHT = { col: MASTER.fire[3], k: 8, range: 3, ahead: 0.4, y: 0.6 };
 const fireU = {
   fireP: { value: Array.from({ length: FIRE.n }, () => new THREE.Vector3(0, -99, 0)) },
   fireC: { value: Array.from({ length: FIRE.n }, () => new THREE.Color(0, 0, 0)) },
@@ -1321,10 +1397,15 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const flick: { l: THREE.PointLight; base: number; seed: number; speed: number }[] = [];
   const addLight = (c: string, i: number, d: number, p: THREE.Vector3, speed = 1) => { const l = new THREE.PointLight(c, i, d, 2); l.position.copy(p); scene.add(l); flick.push({ l, base: i, seed: Math.random() * 100, speed }); };
   const { room, flames, basalt, glows, drift, life, heard, kilnMouth, fires } = buildRoom(scene, saver, addLight, rid);
-  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln and the Foundry (its teal lamps and gauges), not in battery saver. */
-  const fireOn = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell') && !saver;
+  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln, the Foundry (its teal lamps and gauges), the Glarewell (its lens) and the Coldmarrow (the heroes' coals), not in battery saver. */
+  const fireOn = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow') && !saver;
   const firePool = fires.map((o) => ({ p: new THREE.Vector3(), c: new THREE.Color(), d: 0, base: new THREE.Color((o.userData.fireCol as string | undefined) ?? MASTER.fire[3]).multiplyScalar((o.userData.fireK as number | undefined) ?? 1) }));
   const mapFire = { p: new THREE.Vector3(), c: new THREE.Color(), d: 0 };
+  // The Coldmarrow's coals (COAL_LIGHT): one light a hero, falling off over the coal's reach, not FIRE.range. The
+  // uniform is shared by every view, so each room sets its own.
+  const coalPool = Array.from({ length: FIRE.n }, () => ({ p: new THREE.Vector3(), c: new THREE.Color() }));
+  const coalBase = new THREE.Color(COAL_LIGHT.col).multiplyScalar(COAL_LIGHT.k);
+  fireU.fireK.value.x = 1 / (rid === 'coldmarrow' ? COAL_LIGHT.range ** 2 : FIRE.range ** 2);
   /**
    * HD-2D step 2b: the foreground occluder, one mesh (one draw) in the Kiln and the Foundry with the tilt-shift on. It stands between
    * the camera and the fight at OCC.depth of the camera's distance, across the bottom OCC.h of the screen, and its
@@ -1335,7 +1416,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const occTex = canvasTex(occluderCanvas(rid), { repeat: [1, 1] });
   occTex.wrapT = THREE.ClampToEdgeWrapping;
   const occ = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: occTex, transparent: true, opacity: OCC.opacity, depthTest: false, depthWrite: false, fog: false }));
-  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell') && fx; scene.add(occ);
+  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow') && fx; scene.add(occ);
   const occFwd = new THREE.Vector3(), occUp = new THREE.Vector3();
   let roomFor = -1;
 
@@ -1850,8 +1931,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // party walks the map and comes back when they go through the boss door (World.halls.done).
   let halls: HallsView | null = null, hallsOf: HallsMap | null = null;
   /** Sleeping packs' foes: they aren't in World.enemies until their pack wakes, so they're drawn from the map's plan. */
-  type Sleeper = { pack: number; x: number; z: number; mesh: THREE.Mesh; blob: THREE.Mesh; ring: THREE.Mesh; wd: number; ht: number; ph: number };
+  type Sleeper = { pack: number; x: number; z: number; mesh: THREE.Mesh; wd: number; ht: number; ph: number };
   const sleepers: Sleeper[] = [];
+  // Their blob shadows and red rings are two instanced meshes for the whole map, one draw each (30 Nov: they were two
+  // meshes a foe, and a Coldmarrow room with 13 sleepers in view drew 26 for them and went over 96). Made per map.
+  let sleepBlobs: THREE.InstancedMesh | null = null, sleepRings: THREE.InstancedMesh | null = null;
   const sleepRingMat = new THREE.MeshBasicMaterial({ color: BAD.clone().multiplyScalar(1.2), transparent: true, opacity: 0.45, depthWrite: false });
   const sleepRingGeo = new THREE.RingGeometry(0.86, 1, 40);
   /** Where the two warm room lights stand in today's room, to put them back after the map. */
@@ -1863,11 +1947,13 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const hallsDoorOf = (m: HallsMap): number => { const i = m.rooms.findIndex((r) => r.id === 'door'); return i < 0 ? SIM.hallsDoorRoom : i; };
   const buildHallsView = (m: HallsMap) => {
     if (halls) scene.remove(halls.group);
-    for (const z of sleepers) scene.remove(z.mesh, z.blob, z.ring);
+    for (const z of sleepers) scene.remove(z.mesh);
     sleepers.length = 0;
+    if (sleepBlobs) scene.remove(sleepBlobs);
+    if (sleepRings) scene.remove(sleepRings);
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -1876,10 +1962,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (!mat) return;
       const d = (mat.map as THREE.Texture).userData as { w: number; h: number };
       const mesh = new THREE.Mesh(foeGeo, mat); mesh.castShadow = !saver; scene.add(mesh);
-      const blob = flat(circle, foeBlobMat, 0.005);
-      const ring = flat(sleepRingGeo, sleepRingMat, 0.031);
-      sleepers.push({ pack: k, x: f.x * S, z: f.y * S, mesh, blob, ring, wd: d.w * A.texScale * S, ht: d.h * A.texScale * S, ph: k * 1.3 + j * 0.7 });
+      sleepers.push({ pack: k, x: f.x * S, z: f.y * S, mesh, wd: d.w * A.texScale * S, ht: d.h * A.texScale * S, ph: k * 1.3 + j * 0.7 });
     }));
+    const nS = Math.max(1, sleepers.length);
+    sleepBlobs = feetOf(circle, foeBlobMat, nS); sleepRings = feetOf(sleepRingGeo, sleepRingMat, nS);
   };
   // Old Vorhulm's Inhale (the Hoard, phase 3): his maw glows and air, ash and embers stream in to it from all round.
   // The floor ring of his bite and the 2D streaks still come through the bridge.
@@ -2733,16 +2819,19 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (hm && halls) {
       const me = w.player;
       halls.update(hm, look.x, look.z, me.x, me.y, t);
+      let nSl = 0;
       for (const z of sleepers) {
         const on = onMap && hm.packs[z.pack].state === 'asleep' && Math.abs(z.x - look.x) < 10 && z.z - look.z < 7 && look.z - z.z < 14;
-        z.mesh.visible = z.blob.visible = z.ring.visible = on;
+        z.mesh.visible = on;
         if (!on) continue;
         // Asleep: standing still, breathing slowly.
         const br = 1 + 0.025 * Math.sin(t * 1.6 + z.ph);
         z.mesh.scale.set(z.wd, z.ht * br, 1); z.mesh.position.set(z.x, FLOOR, z.z);
-        z.blob.position.set(z.x, FLOOR + 0.005, z.z); z.blob.scale.setScalar(z.wd * 0.55);
-        z.ring.position.set(z.x, FLOOR + 0.031, z.z); z.ring.scale.setScalar(z.wd * 0.45);
+        sleepBlobs?.setMatrixAt(nSl, footM.compose(footP.set(z.x, FLOOR + 0.005, z.z), flatQ, footS.setScalar(z.wd * 0.55)));
+        sleepRings?.setMatrixAt(nSl, footM.compose(footP.set(z.x, FLOOR + 0.031, z.z), flatQ, footS.setScalar(z.wd * 0.45)));
+        nSl++;
       }
+      for (const im of [sleepBlobs, sleepRings]) if (im) { im.count = nSl; im.instanceMatrix.needsUpdate = true; }
       // The two warm room lights stay two (a light switched on or off recompiles every material): on the map they move
       // to the back of the room the hero is in and just ahead of the hero; through the boss door, back home.
       if (onMap) {
@@ -2773,7 +2862,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     lamp.position.set(cx, 2.4, cz + 0.6);
     if (fireOn) {
       // On the map the room's warm back light is its fire; in the boss room, the nearest kiln mouths and braziers.
-      if (onMap) {
+      // The Coldmarrow, map and boss room alike: only the heroes' coals, each as warm as it still is.
+      if (rid === 'coldmarrow') {
+        let n = 0;
+        for (let i = 0; i < w.heroes.length && n < FIRE.n; i++) {
+          const p = w.heroData(i).player;
+          if (p.hp <= 0 || !p.coal) continue;
+          const f = coalPool[n++], fa = p.facing ?? 0;
+          f.p.set(L(p.px, p.x) * S + Math.cos(fa) * COAL_LIGHT.ahead, COAL_LIGHT.y, L(p.py, p.y) * S + Math.sin(fa) * COAL_LIGHT.ahead);
+          f.c.copy(coalBase).multiplyScalar(p.coal * (0.9 + 0.06 * Math.sin(t * 7 + i * 1.9) + 0.04 * Math.sin(t * 17 + i)));
+        }
+        setFires(coalPool.slice(0, n));
+      } else if (onMap) {
         const f0 = flick[0];
         if (f0) { mapFire.p.copy(f0.l.position); mapFire.c.copy(f0.l.color).multiplyScalar(f0.l.intensity / (lightHomeBase[0] || 1)); }
         setFires(f0 ? [mapFire] : []);
