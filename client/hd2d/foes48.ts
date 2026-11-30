@@ -13,7 +13,8 @@
  *
  * Done: every Kiln foe. Hound (charger), Urn Warden (brute), Spout (spitter) (#980); Crock (caster), Censer (mender),
  * Wall Crack (twist, stationary: its frames breathe instead of walk) and Sherds (swarm) (part 2). The Foundry, part 1
- * (step 4c): Kettle (charger), Twin Jugs (twist, both glazes) and Glass Warden (caster).
+ * (step 4c): Kettle (charger), Twin Jugs (twist, both glazes) and Glass Warden (caster). The Glarewell (step 4d):
+ * Inkpot (swarm), Lensbearer (caster), Brandkeeper (bomber) and Twin Lamp (twist); its Lampeye is a 3D eye, no sprite.
  */
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
@@ -477,6 +478,188 @@ function glassWarden(P, o = {}) {
   if (sh === 'thrust') { [[44, 24], [45, 28], [43, 31], [45, 20], [42, 35]].forEach(([x, y], i) => px1(P, x + lx, y + by, i % 2 ? GLASS[4] : BONE)); }
 }
 
+/* ======================= the Glarewell (HD-2D step 4d) ======================= */
+// docs/design/glarewell-foes.md and world.md: the Glass Heir's lens-tower. Court clay again, under black glaze with a
+// lens-violet sheen, fitted with polished brass (ACCENTS.glarewell); the light they carry is white-gold. The floor is
+// cool lilac slate, so warm clay and brass stand off it and the black Inkpot keeps a violet edge.
+const [GLBRASS, VIOLET] = ACCENTS.glarewell;
+/** Black glaze with a lens-violet sheen where it catches the light (the Inkpot, the Lensbearer's cowl). */
+const INKG = [SO[0], SO[1], SO[2], ACCENTS.hammerdeep[0], VIOLET];
+/** Wet ink: black, a violet glint at most. */
+const INK = [SO[0], SO[1], SO[2]];
+/** Polished brass, shadow to the bone-white glint. */
+const BRASS = [SO[2], HE[0], GLBRASS, CL[3], BONE];
+/** Lens glass: violet where thick, frost, bone where the light sits in it. */
+const LENS = [SO[1], VIOLET, ACCENTS.coldmarrow[0], BONE];
+/** Cold eyes (the Inkpot): frost round a bone pinprick, never the Interrupt blue. */
+const FROST = ACCENTS.coldmarrow[0];
+/** White-gold light (the Glare, the lamp flames): fire's hottest steps and bone. */
+const GLARE = [FI[2], FI[3], FI[4], BONE];
+
+/* ---------- Inkpot: a small black-glazed pot running on legs of its own ink, its lip brimming over ---------- */
+const INKPOT = { W: 28, H: 24 };
+/** o: legs (stride phase -1..1), by (bob), lean, claws ('rest' | 'back' | 'reach'), jaw (0-2), well (ink bulge 0-2). */
+function inkpot(P, o = {}) {
+  const s = o.legs ?? 0, by = o.by ?? 0, lx = o.lean ?? 0, claws = o.claws ?? 'rest', jaw = o.jaw ?? 0, well = o.well ?? 1;
+  // Ink streamers trailing behind it.
+  [[10, 3, 0], [13, 4, 1], [16, 3, 2]].forEach(([y, len, k]) => { for (let i = 0; i < len + Math.abs(s); i++) px1(P, 6 + lx - i, y + by + ((i + k + (s > 0 ? 1 : 0)) % 3 === 0 ? 1 : 0), i > len - 1 ? INK[1] : INK[2]); });
+  // Legs of ink: four splayed tendrils, thinning to a splash on the floor; near and far pairs swing opposite.
+  const leg = (x, d, ph, c) => { const fx = x + d + Math.round(ph * 2); line(P, x + lx, 17 + by, fx + lx, 21, c); px1(P, fx + lx - 1, 22, INK[1]); px1(P, fx + lx, 22, INK[1]); px1(P, fx + lx + 1, 22, INK[0]); };
+  leg(9, -3, s, INK[1]); leg(17, 1, s, INK[1]); // far
+  // The pot: a round black-glazed belly under a short neck.
+  ball(P, 14 + lx, 13 + by, 8, 6.5, INKG);
+  post(P, 11 + lx, 5 + by, 17 + lx, 7 + by, INKG, 0);
+  ball(P, 14 + lx, 5.5 + by, 5.5, 1.5, INKG, 1);
+  // Ink brimming up over the lip, and dripping down the sides.
+  ball(P, 14 + lx, 4.5 + by - (well > 1 ? 1 : 0), 3.6, 1.2 + well * 0.5, INK, 0);
+  px1(P, 13 + lx, 3 + by - well, VIOLET);
+  [[9, 7, 3], [19, 7, 4], [12, 8, 2]].forEach(([x, y, l]) => { for (let i = 0; i < l; i++) px1(P, x + lx, y + by + i, i === l - 1 ? INK[2] : INK[0]); });
+  // The glaze's bright streak, top left.
+  [[9, 11], [9, 10], [10, 9]].forEach(([x, y]) => px1(P, x + lx, y + by, BONE));
+  // Slanted cold eyes and a torn maw of needle teeth on its front.
+  const glint = (x, y) => { hot(P, x, y, BONE); hot(P, x + 1, y, FROST); };
+  glint(16 + lx, 11 + by); glint(19 + lx, 11 + by); px1(P, 15 + lx, 10 + by, SO[0]); px1(P, 21 + lx, 10 + by, SO[0]);
+  P.r(16 + lx, 15 + by, 6, 1 + jaw, SO[0]); P.r(17 + lx, 16 + by + jaw, 4, 1, SO[0]);
+  [[16, 15], [18, 15], [20, 15]].forEach(([x, y]) => px1(P, x + lx, y + by, BONE));
+  if (jaw) [[17, 16], [19, 16]].forEach(([x, y]) => px1(P, x + lx, y + by + jaw, BONE));
+  // Ink claws: at rest, pulled back for the lunge, or reaching out along it.
+  const cx = claws === 'reach' ? 27 : claws === 'back' ? 22 : 25, cy = claws === 'back' ? 12 : 16;
+  [-1, 0, 1].forEach((d) => { line(P, 21 + lx, 15 + by, cx + lx - (d === 0 ? 0 : 1), cy + by + d * 2, INK[1]); px1(P, cx + lx - (d === 0 ? 0 : 1), cy + by + d * 2, VIOLET); });
+  leg(12, -1, -s, INK[2]); leg(20, 3, -s, INK[2]); // near
+}
+
+/* ---------- Lensbearer: a tall clay jar under a black-glazed cowl, holding up the Glass Heir's brass lens ---------- */
+const LENSB = { W: 42, H: 46 };
+/** o: legs [l, r] lift, by (bob), staff ('rest' | 'up' (Glare) | 'aim'), heat 0-2 (the lens's light), sway. */
+function lensbearer(P, o = {}) {
+  const [ll, rl] = o.legs ?? [0, 0], by = o.by ?? 0, st = o.staff ?? 'rest', heat = o.heat ?? 0, sw = o.sway ?? 0;
+  const foot = (x, lift, t) => { post(P, x, 39 + by, x + 3, 43 - lift, CLAY, t); P.r(x - 1, 43 - lift, 6, 2, CLAY[1 + t]); };
+  foot(12, ll, -1); foot(20, rl, 0);
+  // The staff: brass, held in the near hand; lens ring on top. Positions: hand (hx, hy), top (tx, ty).
+  const S = st === 'up' ? { hx: 28, hy: 19, tx: 29, ty: 2 } : st === 'aim' ? { hx: 30, hy: 22, tx: 37, ty: 10 } : { hx: 28, hy: 25, tx: 31 + sw, ty: 7 };
+  const bx = S.hx + (S.hx - S.tx) * 0.6, byy = S.hy + (S.hy - S.ty) * 0.6;
+  line(P, bx, byy + by, S.tx, S.ty + 3 + by, BRASS[1]); line(P, bx + 1, byy + by, S.tx + 1, S.ty + 3 + by, BRASS[2]);
+  // The body: a tall clay jar, terracotta below, the black-violet glaze running down from the cowl like a robe.
+  ball(P, 17, 30 + by, 10, 11, CLAY);
+  glazeTop(P, 17, 30 + by, 10, 11, 12, INKG, 4);
+  // Glaze hem: ragged drips over the bare clay.
+  for (let x = 8; x <= 26; x++) if ((x * 5) % 4 === 0) { const y = 31 + by + ((x * 3) % 5); P.r(x, y - 2, 1, 3, INKG[1]); px1(P, x, y + 1, INKG[0]); }
+  // A brass band round the belly with the Heir's lens-mark.
+  for (let x = 8; x <= 26; x++) { const u = (x + 0.5 - 17) / 10, y = Math.round(36 + by + (1 - u * u) * 1); px1(P, x, y, BRASS[x < 12 ? 1 : x < 22 ? 2 : 1]); }
+  px1(P, 21, 37 + by, BRASS[4]);
+  // The far arm: a thin clay arm hanging, bone talons.
+  line(P, 10, 25 + by, 7, 34 + by, CLAY[2]); line(P, 9, 25 + by, 6, 34 + by, CLAY[1]); [[5, 35], [7, 36], [6, 36]].forEach(([x, y]) => px1(P, x, y + by, BONE));
+  // The cowl: the jar's neck tipped forward into a pointed hood, a dark hollow under it.
+  poly(P, [[9, 22 + by], [10, 12 + by], [14, 6 + by], [19, 5 + by], [25, 9 + by], [28, 14 + by], [27, 20 + by], [20, 23 + by]], (x, y) => { const u = (x + 0.5 - 17) / 11, v = (y + 0.5 - 13 - by) / 10; return tone(INKG, u, v, Math.sqrt(Math.max(0.05, 1 - u * u - v * v)), 1); });
+  poly(P, [[18, 12 + by], [25, 12 + by], [27, 18 + by], [22, 20 + by], [18, 18 + by]], SO[0]);
+  // Two glints in the hollow and a row of needle teeth.
+  hot(P, 21, 14 + by, heat > 1 ? BONE : FI[4]); hot(P, 24, 14 + by, heat > 1 ? BONE : FI[4]); hot(P, 21, 15 + by, FI[3]); hot(P, 24, 15 + by, FI[3]);
+  [[21, 17], [23, 17], [25, 17]].forEach(([x, y]) => px1(P, x, y + by, BONE));
+  // A clay spine pressing through the glaze of the hunched back.
+  [[10, 14], [9, 18], [8, 22]].forEach(([x, y]) => { px1(P, x, y + by, CLAY[3]); px1(P, x + 1, y + by - 1, CLAY[4]); });
+  // The near arm: a sleeve of glaze, a clay hand round the staff, bone talons over it.
+  line(P, 24, 24 + by, S.hx - 1, S.hy + by, INKG[2]); line(P, 24, 25 + by, S.hx - 1, S.hy + 1 + by, INKG[1]);
+  ball(P, S.hx, S.hy + by, 1.8, 1.8, CLAY, 1); px1(P, S.hx + 1, S.hy - 1 + by, BONE); px1(P, S.hx + 2, S.hy + by, BONE);
+  // The lens: a brass ring with three thorns curling round it, glass glowing more as the Glare builds.
+  const lx = S.tx, ly = S.ty + by;
+  ball(P, lx, ly, 4.2, 4.2, BRASS, 0);
+  for (let y = Math.floor(ly - 3); y <= Math.ceil(ly + 3); y++) for (let x = Math.floor(lx - 3); x <= Math.ceil(lx + 3); x++) {
+    const d = Math.hypot(x + 0.5 - lx, y + 0.5 - ly);
+    if (d > 2.9) continue;
+    if (heat > 0) hot(P, x, y, d < 1.2 ? BONE : d < 2.2 ? GLARE[heat > 1 ? 2 : 1] : GLARE[heat > 1 ? 1 : 0]);
+    else px1(P, x, y, d < 1.2 ? LENS[3] : (x + y) % 3 === 0 ? LENS[2] : LENS[1]);
+  }
+  [[-4, -4], [4, -4], [0, -5]].forEach(([dx, dy]) => { px1(P, lx + dx, ly + dy, BRASS[3]); px1(P, lx + dx + Math.sign(dx), ly + dy - 1, BRASS[2]); });
+  if (heat > 1) [[-6, 0], [6, 0], [0, -7], [-5, -5], [5, -5], [5, 5], [-5, 5]].forEach(([dx, dy], i) => hot(P, lx + dx, ly + dy, i % 2 ? GLARE[1] : GLARE[2]));
+  if (st === 'aim') for (let i = 1; i <= 3; i++) { hot(P, lx + 4 + i, ly + i, GLARE[3 - Math.min(2, i - 1)]); hot(P, lx + 5 + i, ly - 1 + i * 2, GLARE[2]); hot(P, lx + 3 + i, ly + 2 + i * 2, GLARE[1]); }
+}
+
+/* ---------- Brandkeeper: a tall clay keeper in a brass-rimmed mantle of sherd spikes, a bone mask, a burning brand ---------- */
+const BRANDK = { W: 42, H: 46 };
+/** o: legs [l, r] lift, by (bob), arm ('rest' | 'up' (Brand) | 'throw'), pulse 0-2 (the brand's glow). */
+function brandkeeper(P, o = {}) {
+  const [ll, rl] = o.legs ?? [0, 0], by = o.by ?? 0, arm = o.arm ?? 'rest', pulse = o.pulse ?? 0;
+  const foot = (x, lift, t) => { post(P, x, 38 + by, x + 3, 43 - lift, CLAY, t); P.r(x - 1, 43 - lift, 6, 2, CLAY[1 + t]); };
+  foot(13, ll, -1); foot(21, rl, 0);
+  // The far arm: long and thin, talons hooked low.
+  line(P, 12, 23 + by, 7, 33 + by, CLAY[1]); line(P, 13, 23 + by, 8, 33 + by, CLAY[2]);
+  [[6, 34], [7, 35], [9, 35]].forEach(([x, y]) => px1(P, x, y + by, BONE));
+  // The body: a tall clay jar under a soot glaze, torn into a ragged hem.
+  ball(P, 19, 30 + by, 9.5, 11, CLAY);
+  glazeTop(P, 19, 30 + by, 9.5, 11, 15, [SO[0], SO[1], SO[2], SO[3], CL[0]], 6);
+  // The brand on its chest: a burning sun-eye that pulses.
+  const cx = 21, cy = 30 + by, r = 2.2 + pulse * 0.5;
+  for (let y = Math.floor(cy - r - 2); y <= Math.ceil(cy + r + 2); y++) for (let x = Math.floor(cx - r - 2); x <= Math.ceil(cx + r + 2); x++) {
+    const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+    if (d < 1) hot(P, x, y, SO[0]);
+    else if (d < r) hot(P, x, y, d < r - 0.8 ? FI[4] : FI[3]);
+    else if (d < r + 1.6 && (x + y + pulse) % 2 === 0) hot(P, x, y, FI[2]);
+  }
+  hot(P, cx, cy, SO[0]);
+  // The mantle: a brass-rimmed collar of clay sherd spikes over the shoulders.
+  const M = [[10, 23], [9, 16], [13, 20], [14, 14], [17, 19], [21, 17], [25, 19], [27, 14], [28, 20], [31, 17], [30, 23], [26, 25]];
+  poly(P, [...M.map(([x, y]) => [x, y + by]), [20, 22 + by], [14, 25 + by]], (x, y) => tone(CLAY, (x + 0.5 - 18) / 12, (y + 0.5 - 19 - by) / 6, 0.7, 0));
+  for (let x = 13; x <= 27; x++) { const u = (x + 0.5 - 20) / 7.5, y = Math.round(23 + by - (1 - u * u) * 2); px1(P, x, y, BRASS[x < 17 ? 3 : 2]); px1(P, x, y + 1, BRASS[1]); }
+  [[9, 16], [14, 14], [27, 14], [31, 17]].forEach(([x, y]) => px1(P, x, y + by, CL[3]));
+  // Horns sweeping back off the mask.
+  poly(P, [[18, 9 + by], [14, 8 + by], [10, 9 + by], [7, 7.5 + by], [10, 5 + by], [15, 5 + by], [20, 7 + by]], (x, y) => tone(CLAY, -0.4, (y + 0.5 - 7 - by) / 4, 0.6, -1));
+  poly(P, [[21, 6 + by], [17, 3 + by], [13, 3.5 + by], [11, 2 + by], [15, 0.5 + by], [20, 1.5 + by], [24, 5 + by]], (x, y) => tone(CLAY, -0.2, (y + 0.5 - 3 - by) / 4, 0.7, 0));
+  px1(P, 7, 8 + by, BONE); px1(P, 11, 2 + by, BONE); // horn tips worn to bone
+  // The mask: long bone-white glaze, a pointed chin, burning slits, a slot of fangs.
+  poly(P, [[17, 8 + by], [22, 5 + by], [27, 7 + by], [29, 12 + by], [25, 19 + by], [20, 16 + by], [17, 12 + by]], (x, y) => { const u = (x + 0.5 - 22) / 7, v = (y + 0.5 - 11 - by) / 8; return tone([SO[3], CL[2], CL[3], BONE], u, v, Math.sqrt(Math.max(0.05, 1 - u * u - v * v)), 1); });
+  poly(P, [[20, 10 + by], [29, 10.5 + by], [28.5, 12.5 + by], [20.5, 12 + by]], SO[0]);
+  hot(P, 23, 11 + by, FI[4]); hot(P, 24, 11 + by, FI[3]); hot(P, 26, 11 + by, FI[4]); hot(P, 27, 11 + by, FI[3]);
+  P.r(22, 14 + by, 5, 2, SO[0]); [[22, 14], [24, 14], [26, 14]].forEach(([x, y]) => px1(P, x, y + by, BONE));
+  // The near arm: up with the brand spark held high (Brand), thrown forward, or at rest by its side.
+  const A = arm === 'up' ? { ex: 31, ey: 5 } : arm === 'throw' ? { ex: 37, ey: 18 } : { ex: 33, ey: 20 };
+  line(P, 27, 23 + by, A.ex, A.ey + by, CLAY[3]); line(P, 27, 24 + by, A.ex, A.ey + 1 + by, CLAY[2]);
+  [[1, -2], [2, 0], [0, -2]].forEach(([dx, dy]) => px1(P, A.ex + dx, A.ey + dy + by, BONE));
+  // The spark of the brand caught in the talons; bigger as it winds up, bursting as it throws.
+  const sr = arm === 'up' ? 2.6 : arm === 'throw' ? 2 : 1.3, sx = A.ex + 1, sy = A.ey - 3 + by;
+  ball(P, sx, sy, sr + 1, sr + 1, [FI[1], FI[2], FI[3], FI[4]], 1);
+  for (let y = Math.floor(sy - sr - 1); y <= Math.ceil(sy + sr + 1); y++) for (let x = Math.floor(sx - sr - 1); x <= Math.ceil(sx + sr + 1); x++) { const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy); if (d < sr + 1) hot(P, x, y, d < sr * 0.6 ? FI[4] : d < sr ? FI[3] : FI[2]); }
+  if (arm !== 'rest') [[-4, -2], [4, -3], [0, -5], [3, 3], [-3, 3], [5, 1]].forEach(([dx, dy], i) => { if (arm === 'throw' || i < 3) hot(P, sx + dx * (arm === 'throw' ? 1.3 : 1), sy + dy, i % 2 ? FI[3] : FI[4]); });
+}
+
+/* ---------- Twin Lamp: a floating brass lantern with a clay cap and foot, white-gold flame behind its panes ---------- */
+const TLAMP = { W: 32, H: 40 };
+/** o: hover (lift in px), flame (0-3), flare (rays out of the panes), sway. */
+function twinLamp(P, o = {}) {
+  const hv = -(o.hover ?? 0), fl = o.flame ?? 1, flare = o.flare ?? 0, sw = o.sway ?? 0;
+  const y0 = 2 + hv;
+  // A ring and a short chain stub on top.
+  for (let a = 0; a < 10; a++) { const t = a / 10 * Math.PI * 2; px1(P, Math.round(16 + sw + Math.cos(t) * 2), Math.round(y0 + 2 + Math.sin(t) * 2), BRASS[a < 5 ? 1 : 3]); }
+  P.r(16, y0 + 4, 1, 3, BRASS[2]);
+  // The clay cap: a pot lid, two slits of the flame's light glaring out under its brim like eyes.
+  ball(P, 16, y0 + 9, 8.5, 2.6, CLAY, 1);
+  ball(P, 16, y0 + 7.5, 4, 1.8, CLAY, 1);
+  // The cage: four brass bars round glass panes, tapering down; the flame behind.
+  const top = y0 + 11, bot = y0 + 26;
+  for (let y = top; y <= bot; y++) {
+    const k = (y - top) / (bot - top), hw = Math.round(7 - k * 1.5);
+    for (let x = 16 - hw; x <= 16 + hw - 1; x++) {
+      const edge = x === 16 - hw || x === 16 + hw - 1, bar = x === 16 - 1 || x === 16 - Math.round(hw / 2) - 1 || x === 16 + Math.round(hw / 2);
+      if (edge) px1(P, x, y, BRASS[x < 16 ? 3 : 1]);
+      else if (bar) px1(P, x, y, BRASS[x < 16 ? 2 : 1]);
+      else hot(P, x, y, flare ? (y < top + 4 ? FI[4] : FI[3]) : (y < top + 3 ? FI[3] : y > bot - 3 ? FI[1] : FI[2]));
+    }
+  }
+  // The flame inside: a teardrop over the panes, taller as it flares.
+  const fy = top + 11, h = 5 + fl * 1.5;
+  for (let y = Math.floor(fy - h); y <= fy + 2; y++) { const k = (fy + 2 - y) / (h + 2), w = Math.max(0, Math.round(2.5 * Math.sin(Math.PI * Math.min(1, k * 1.1)))); for (let x = 16 - w; x < 16 + w + (w ? 0 : 1); x++) if (y > top - 1) hot(P, x + (k > 0.7 ? sw : 0), y, k > 0.55 ? FI[4] : BONE); }
+  hot(P, 16, fy, BONE); hot(P, 15, fy + 1, BONE);
+  // Slit eyes under the brim, glaring; a dark brow above them.
+  P.r(16, y0 + 8, 8, 2, SO[0]);
+  hot(P, 17, y0 + 8, flare ? BONE : FI[4]); hot(P, 18, y0 + 9, FI[3]); hot(P, 21, y0 + 8, flare ? BONE : FI[4]); hot(P, 22, y0 + 9, FI[3]);
+  // The clay foot it floats on, a drip of brass under it.
+  ball(P, 16, bot + 2, 6, 2, CLAY, -1);
+  pipe(P, 11, 21, bot + 1, 0.8, BRASS, 0);
+  ball(P, 16, bot + 4.5, 2.5, 1.2, CLAY, -1); px1(P, 16, bot + 6, BRASS[2]);
+  // Motes drifting off the flame; rays out of the panes when it flares.
+  [[25, 6], [6, 13], [27, 16]].forEach(([x, y], i) => { const yy = y + hv - fl + i; if (yy >= 0) hot(P, x + (i === 1 ? -sw : sw), yy, i % 2 ? GLARE[2] : GLARE[3]); });
+  if (flare) [[3, 19], [1, 22], [29, 19], [31, 22], [4, 25], [28, 25], [2, 16], [30, 16]].forEach(([x, y], i) => { if (i < 4 + flare * 2) hot(P, x, y + hv, i % 2 ? GLARE[2] : GLARE[3]); });
+}
+
 /** Leg strides for a four-step trot: [front, back] in pixels (front and back legs swing opposite). */
 const TROT = [[2, -2], [0, 0], [-2, 2], [0, 0]];
 const TROT_BOB = [0, 1, 0, 1];
@@ -541,7 +724,26 @@ export function foeSets() {
   jb.wind = make(JUG, twinJug, { ...JB, hop: 0, flame: 3 }); jb.atk = make(JUG, twinJug, { ...JB, hop: 2, flame: 2, lean: 2, jaw: 1 });
   gw.wind = make(WARDEN, glassWarden, { shield: 'up', core: 2, by: -1 });
   gw.atk = make(WARDEN, glassWarden, { shield: 'thrust', core: 1, lean: 1, by: 1 });
-  _sets = { cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw };
+  // The Glarewell (step 4d). Inkpot: an ink-legged scuttle; the lunge winds up crouched with its claws drawn back
+  // and the ink welling, then reaches out along the lane with its maw wide. Lensbearer: a hunched shuffle; Glare is a
+  // cast, so `wind` raises the lens high, white-hot, and `atk` aims it with rays. Brandkeeper: `wind` lifts the brand
+  // spark overhead, `atk` throws it. Twin Lamp: hovers; its flame flares for the wind-up and blazes for the blow.
+  const ip = {}, lb = {}, bk = {}, tl = {};
+  TROT.forEach((_, n) => {
+    ip[n] = make(INKPOT, inkpot, { legs: [1, 0, -1, 0][n], by: TROT_BOB[n], well: n % 2 ? 2 : 1, jaw: n === 2 ? 1 : 0 });
+    lb[n] = make(LENSB, lensbearer, { legs: n === 0 ? [2, 0] : n === 2 ? [0, 2] : [0, 0], by: TROT_BOB[n], sway: [0, 1, 0, -1][n] });
+    bk[n] = make(BRANDK, brandkeeper, { legs: n === 0 ? [2, 0] : n === 2 ? [0, 2] : [0, 0], by: TROT_BOB[n], pulse: [0, 1, 2, 1][n] });
+    tl[n] = make(TLAMP, twinLamp, { hover: [0, 1, 2, 1][n], flame: [1, 2, 1, 3][n] % 3, sway: [0, 1, 0, -1][n] });
+  });
+  ip.wind = make(INKPOT, inkpot, { by: 1, lean: -1, claws: 'back', well: 2, jaw: 0 });
+  ip.atk = make(INKPOT, inkpot, { lean: 1, legs: 1, claws: 'reach', jaw: 2, well: 1 });
+  lb.wind = make(LENSB, lensbearer, { staff: 'up', heat: 2, by: -1 });
+  lb.atk = make(LENSB, lensbearer, { staff: 'aim', heat: 1, by: 1 });
+  bk.wind = make(BRANDK, brandkeeper, { arm: 'up', pulse: 2, by: -1 });
+  bk.atk = make(BRANDK, brandkeeper, { arm: 'throw', pulse: 1, by: 1 });
+  tl.wind = make(TLAMP, twinLamp, { hover: 2, flame: 3, flare: 1 });
+  tl.atk = make(TLAMP, twinLamp, { hover: 1, flame: 3, flare: 2 });
+  _sets = { shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw };
   return _sets;
 }
 /** How many walk frames each pixel set has. */
