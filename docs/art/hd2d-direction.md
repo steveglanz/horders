@@ -57,7 +57,7 @@ Motion rules live in `HERO_ANIM`:
 
 ## Order (one PR each, visuals queue)
 1. ✅ (this PR) **Blows and steps read:** a walk cycle for all five heroes, 3-beat blows (wind-up, strike, settle), smears through melee arcs, the cannon's muzzle blast and kick, and foe strikes that snap with a red smear and waddle as they walk. Shots in `hero-anim/`.
-2. **Kiln light and depth pass:** banded tilt-shift, rim light on heroes, one foreground occluder strip, fire lights on sprites. Cheap, and the biggest change to the look.
+2. ✅ (part, 30 Nov, `kiln-light/`) **Kiln light and depth pass:** banded tilt-shift and a rim light on heroes done, and heroes keep their own colours under the fire light. Still to do: one foreground occluder strip and fire lights on sprites (step 2b).
 3. **Hero sprite pass at 48 px**, with full animation sets. The Slagbinder goes first (Steve's class), then the other four.
 4. **Kiln foes as pixel art** on the same grid: the 5 jobs plus the Wall Crack (`kiln-foes.md`, waiting on this verdict).
 5. **Kiln verticality:** a dais with steps under the Kiln Mother, a ledge on the back wall, an entrance arch in front.

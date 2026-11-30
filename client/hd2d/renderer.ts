@@ -22,8 +22,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js';
-import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { frames as artFrames, HERO, BOSS } from './art';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
@@ -912,12 +910,62 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   return { room, flames, basalt, glows, th, drift, life, heard, kilnMouth };
 }
 
+/**
+ * Banded tilt-shift (HD-2D step 2, 30 Nov): the middle of the screen, where your hero and the fight are, stays sharp;
+ * the top and bottom `band` of the screen blur harder toward the edge, so the room reads as a miniature. The old
+ * three.js tilt-shift ramped from one focus line and had been softened to 0.9 so heroes off the line kept sharp, so it
+ * barely showed (docs/art/hd2d-direction.md). `px` is the sample step at the very edge in CSS px (9 taps, so +-4 steps).
+ */
+export const TILT = { band: 0.3, px: 2.8 };
+const bandBlur = () => ({
+  uniforms: { tDiffuse: { value: null }, d: { value: new THREE.Vector2() }, band: { value: TILT.band } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 d; uniform float band; varying vec2 vUv;
+    void main() {
+      float f = max(1.0 - smoothstep(0.0, band, vUv.y), smoothstep(1.0 - band, 1.0, vUv.y));
+      vec2 s = d * f;
+      vec4 c = texture2D(tDiffuse, vUv) * 0.1633;
+      c += (texture2D(tDiffuse, vUv - s) + texture2D(tDiffuse, vUv + s)) * 0.1531;
+      c += (texture2D(tDiffuse, vUv - 2.0 * s) + texture2D(tDiffuse, vUv + 2.0 * s)) * 0.12245;
+      c += (texture2D(tDiffuse, vUv - 3.0 * s) + texture2D(tDiffuse, vUv + 3.0 * s)) * 0.0918;
+      c += (texture2D(tDiffuse, vUv - 4.0 * s) + texture2D(tDiffuse, vUv + 4.0 * s)) * 0.051;
+      gl_FragColor = c;
+    }`,
+});
+
 /* ---------- sprites ---------- */
 type Frame = { m: HTMLCanvasElement; e: HTMLCanvasElement; w: number; h: number };
-function spriteMat(f: Frame, glow: number): THREE.MeshStandardMaterial {
+/**
+ * Hero rim light (HD-2D step 2, 30 Nov): a cool bone-white edge (style.ts MASTER.hearth[1]) along the top of the
+ * figure and a fainter one down its sides, as if a lamp stood behind it. Steve's Kiln delve (30 Nov): the warm light
+ * washed the hero into one orange shape on the orange floor. One texel thick, on the art's own pixels, so it costs no draw.
+ */
+const RIM_LIGHT = { col: new THREE.Color('#ede3cf'), top: 1.7, side: 0.8, hue: 0.6 };
+function spriteMat(f: Frame, glow: number, rim = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: canvasTex(f.m, { nearest: true }), emissiveMap: canvasTex(f.e, { nearest: true }), emissive: new THREE.Color(1, 1, 1), emissiveIntensity: glow, alphaTest: 0.5, roughness: 1, metalness: 0, side: THREE.DoubleSide });
   // The handoff's trick: a little of the sprite's own colour always glows, so sprites never go black in shadow.
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.32;'); };
+  const own = '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.32;';
+  if (!rim) { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', own); }; return m; }
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.rimCol = { value: RIM_LIGHT.col.clone().convertSRGBToLinear() };
+    sh.uniforms.rimTx = { value: new THREE.Vector2(1 / f.w, 1 / f.h) };
+    sh.uniforms.rimK = { value: new THREE.Vector2(RIM_LIGHT.top, RIM_LIGHT.side) };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+        uniform vec3 rimCol; uniform vec2 rimTx; uniform vec2 rimK;
+        float rimA(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return step(0.5, texture2D(map, u).a); }`)
+      .replace('#include <emissivemap_fragment>', `${own}
+        { float top = 1.0 - rimA(vMapUv + vec2(0.0, rimTx.y));
+          float side = 1.0 - min(rimA(vMapUv + vec2(rimTx.x, 0.0)), rimA(vMapUv - vec2(rimTx.x, 0.0)));
+          totalEmissiveRadiance += rimCol * max(top * rimK.x, side * rimK.y); }`)
+      // Keep the art's own hues: the fire light still sets how bright the hero is, but `hue` of its orange tint is
+      // traded back for the sprite's colours, so cloth and iron don't all go the floor's orange.
+      .replace('#include <opaque_fragment>', `{ vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+          vec3 own = diffuseColor.rgb * (dot(outgoingLight, Y) / max(dot(diffuseColor.rgb, Y), 0.04));
+          outgoingLight = mix(outgoingLight, min(own, vec3(4.0)), ${RIM_LIGHT.hue.toFixed(2)}); }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'heroRim';
   return m;
 }
 /** A unit plane standing on its bottom edge, scaled per sprite. */
@@ -1050,7 +1098,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
-    for (const p of Object.keys(set)) mats[p] = spriteMat(set[p], 1.8);
+    for (const p of Object.keys(set)) mats[p] = spriteMat(set[p], 1.8, true);
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = i !== 0;
     mesh.scale.set(HERO.W * HERO_PX, HERO.H * HERO_PX, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
     const rim = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(heroGeo, rimMat(GOOD, false)); rim.renderOrder = 4; scene.add(rim);
@@ -1642,8 +1690,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.45, 0.95); composer.addPass(bloom);
-    hT = new ShaderPass(HorizontalTiltShiftShader); hT.uniforms.r.value = 0.55; composer.addPass(hT);
-    vT = new ShaderPass(VerticalTiltShiftShader); vT.uniforms.r.value = 0.55; composer.addPass(vT);
+    hT = new ShaderPass(bandBlur()); composer.addPass(hT);
+    vT = new ShaderPass(bandBlur()); composer.addPass(vT);
     composer.addPass(new ShaderPass({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -1673,8 +1721,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       composer.setSize(w, h);
       // Bloom at half size: a third of its cost, and it blurs anyway.
       bloom!.resolution.set(w / 2, h / 2);
-      // Softer than the handoff's 1.5: this camera is close, so a strong tilt-shift blurred heroes near the screen edges.
-      hT!.uniforms.h.value = 0.9 / (w * pr); vT!.uniforms.v.value = 0.9 / (h * pr);
+      // Steps in CSS px, so phones and desktops blur alike (the buffer is w * pr wide).
+      hT!.uniforms.d.value.set(TILT.px / w, 0); vT!.uniforms.d.value.set(0, TILT.px / h);
     }
   };
 
