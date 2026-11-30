@@ -26,6 +26,7 @@ import { frames as artFrames, HERO, HERO_SPEC, BOSS } from './art';
 import { foeSets, FOE_PX, FOE_WALK } from './foes48';
 import { coldSets } from './foescold48';
 import { bossSets } from './bosses48';
+import { hammerSets } from './foeshammer48';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -1369,7 +1370,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // HD-2D step 4 (foes48.ts): foes with a pixel set draw it instead of their 2D sheet, nearest-filtered on the heroes'
   // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
   // Bosses (bosses48.ts) join the same table: the Kiln Mother first.
-  const PIX = { ...foeSets(), ...coldSets(), ...bossSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
