@@ -79,6 +79,13 @@ const GLARE_GALLERY = { h: 0.8, r: 8.95, span: 1.5, stairAt: 0.4, stairW: 1.0, s
  * 0.42 rad out run between them.
  */
 const COLD_SHELF = { h: 0.65, r: 8.95, span: 1.5, stairAt: 0.42, stairW: 1.0, stairFrom: 7.65, steps: 4 };
+/**
+ * The Wrackline's quay (HD-2D verticality for the Wrackline, 30 Nov): a raised stone quay round the back where the
+ * wrecked barge lies hauled up, its old mooring piles standing in the black water along its face, and two flights of
+ * landing steps climbing to it out of the harbour. The hull's keel is 6.5 long at 9.6 (about 0.34 rad either side) and
+ * the piles start at 0.7 rad, so steps 0.52 rad out run between the hull's bow and the first pile.
+ */
+const WRACK_QUAY = { h: 0.55, r: 8.95, span: 1.5, stairAt: 0.52, stairW: 1.0, stairFrom: 7.65, steps: 4 };
 type Terrace = typeof KILN_TERRACE;
 /**
  * Builds a terrace (KILN_TERRACE, FOUNDRY_GANTRY): its face (one mesh, seen from inside, so it draws its back side) and
@@ -390,6 +397,7 @@ function occluderCanvas(id: RoomId = 'kiln'): HTMLCanvasElement {
   if (id === 'foundry') return foundryOccluder(c, k, W, H, r);
   if (id === 'glarewell') return glarewellOccluder(c, k, W, H, r);
   if (id === 'coldmarrow') return coldmarrowOccluder(c, k, W, H, r);
+  if (id === 'wrackline') return wracklineOccluder(c, k, W, H, r);
   k.fillStyle = MASTER.soot[1];
   // The rubble bank: whole periods only, so the two ends meet.
   k.beginPath(); k.moveTo(0, H);
@@ -540,6 +548,59 @@ function coldmarrowOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W
     k.beginPath(); k.moveTo(x - w / 2, H - 8); k.lineTo(x + lean, H - 8 - h); k.lineTo(x + w / 2, H - 8); k.closePath(); k.fill();
   }
   k.fillStyle = lit; k.fillRect(224, H - 42, 2, 1); k.fillRect(206, H - 33, 2, 1); k.fillRect(238, H - 28, 2, 1);
+  return c;
+}
+
+/**
+ * The Wrackline's foreground (HD-2D step 2b for the Wrackline, 30 Nov): the near edge of the quay in silhouette, where
+ * the stolen fire came ashore. The quay's dressed edge stones with black water lapping below them, a squat iron bollard
+ * with its mooring rope slung over, a rowboat hauled out keel-up, a crate on a barrel, a coil of rope and a fouled
+ * anchor leaning on the edge. Only the tops catch the dock lanterns, a thin line of the place's amber darkened (style.ts
+ * ACCENTS.wrackline), never glow. Tiles left to right like the Kiln's.
+ */
+function wracklineOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W: number, H: number, r: (a: number, b: number) => number): HTMLCanvasElement {
+  // Thick shapes only (the tilt-shift blurs this strip hard; thin rope or chain blurs away, as the Foundry's pipe did).
+  const dark = '#080d10', lit = '#5a4422', wet = '#1c2a30';
+  k.fillStyle = dark;
+  // The quay edge: a flat course of dressed stones, a few a little proud or sunk; whole stones only, so the ends meet.
+  const top = H - 10;
+  k.fillRect(0, top, W, H - top);
+  for (let x = 0; x < W; x += 16) {
+    const dy = Math.round(r(-1.5, 1.5));
+    k.fillStyle = dark; k.fillRect(x, top + dy, 16, H - top - dy);
+    k.fillStyle = lit; k.fillRect(x + 1, top + dy, 14, 1);
+    k.fillStyle = wet; k.fillRect(x + 15, top + dy + 2, 1, H - top - dy - 2);
+  }
+  // A squat iron bollard: a waisted post with a wide cap, the mooring rope slung over it in a thick loop.
+  const bx = 22;
+  k.fillStyle = dark; k.fillRect(bx - 6, top - 14, 12, 14); k.fillRect(bx - 9, top - 19, 18, 6); k.fillRect(bx - 4, top - 13, 8, 2);
+  k.strokeStyle = dark; k.lineWidth = 4; k.beginPath(); k.moveTo(bx - 7, top - 12); k.quadraticCurveTo(bx - 20, top - 4, bx - 30, top + 2); k.stroke();
+  k.beginPath(); k.moveTo(bx + 7, top - 12); k.quadraticCurveTo(bx + 18, top - 2, bx + 22, top + 4); k.stroke();
+  k.fillStyle = lit; k.fillRect(bx - 9, top - 19, 18, 1);
+  // A rowboat hauled out keel-up on the stones: a long low hull, bow lifted, a keel line along its back.
+  k.save(); k.translate(78, top - 2); k.rotate(-0.08);
+  k.fillStyle = dark; k.beginPath(); k.moveTo(-34, 0); k.quadraticCurveTo(-30, -16, 0, -17); k.quadraticCurveTo(30, -17, 38, -6); k.lineTo(36, 0); k.closePath(); k.fill();
+  k.fillRect(-30, -19, 62, 3);
+  k.fillStyle = lit; k.fillRect(-28, -19, 58, 1);
+  k.restore();
+  // A crate on a barrel, ready to load: the barrel's swell, its hoops, the crate square on top.
+  const cx = 148;
+  k.fillStyle = dark; k.beginPath(); k.ellipse(cx, top - 10, 11, 12, 0, 0, Math.PI * 2); k.fill(); k.fillRect(cx - 9, top - 20, 18, 20);
+  k.fillStyle = wet; k.fillRect(cx - 10, top - 15, 20, 1); k.fillRect(cx - 10, top - 6, 20, 1);
+  k.fillStyle = dark; k.fillRect(cx - 12, top - 38, 24, 18);
+  k.fillStyle = lit; k.fillRect(cx - 12, top - 38, 24, 1); k.fillStyle = wet; k.fillRect(cx - 1, top - 37, 2, 16);
+  // A coil of rope beside it: a fat low ring, lit along its top.
+  k.fillStyle = dark; k.beginPath(); k.ellipse(176, top - 3, 12, 6, 0, 0, Math.PI * 2); k.fill();
+  k.fillStyle = lit; k.fillRect(169, top - 9, 13, 1);
+  // An anchor leaning on the edge: a short thick shank with its ring and stock, and the broad arms curving up either
+  // side to fluke points, all of it above the stones so it reads as an anchor, not a cross, once blurred.
+  k.save(); k.translate(222, top - 2); k.rotate(0.18);
+  k.fillStyle = dark; k.fillRect(-3, -30, 6, 26); k.fillRect(-10, -27, 20, 4);
+  k.beginPath(); k.arc(0, -33, 4.5, 0, Math.PI * 2); k.fill();
+  k.strokeStyle = dark; k.lineWidth = 5; k.beginPath(); k.arc(0, -16, 14, Math.PI * 0.05, Math.PI * 0.95); k.stroke();
+  for (const sx of [-1, 1]) { k.beginPath(); k.moveTo(sx * 9, -15); k.lineTo(sx * 19, -21); k.lineTo(sx * 15, -10); k.closePath(); k.fill(); }
+  k.fillStyle = lit; k.fillRect(-10, -27, 20, 1); k.fillRect(-19, -21, 4, 1); k.fillRect(15, -21, 4, 1);
+  k.restore();
   return c;
 }
 
@@ -811,14 +872,28 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     }
   } else if (id === 'wrackline') {
     // A wrecked hull against the back wall (wrackWreck): a keel and ribs of dark wet timber, a broken mast; and
-    // mooring posts either side (wrackPost), all standing in the water outside the floor.
+    // mooring posts either side (wrackPost), standing in the water outside the floor.
+    // HD-2D verticality (30 Nov): the hull lies hauled up on a stone quay round the back, the posts are its mooring
+    // piles along the quay's face, and two flights of landing steps climb to it out of the harbour (WRACK_QUAY). A dock
+    // lantern hangs from the broken mast, the place's amber, and lights the sprites' edges (FIRE). The hull was a mesh
+    // per part casting shadows (9 meshes, about 18 draws); now all its timber is one mesh.
     const timber = new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 0.75, map: grain });
-    const wg = new THREE.Group(); wg.position.set(0, -0.2, -9.6); wg.rotation.y = 0.2;
-    const keel = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.4, 0.5), timber); keel.position.y = 0.2; wg.add(keel);
-    for (let k = 0; k < 7; k++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(1.5 - Math.abs(k - 3) * 0.12, 0.1, 6, 14, Math.PI), timber); rib.position.set(-2.7 + k * 0.9, 0.2, 0); rib.rotation.y = Math.PI / 2; rib.rotation.z = 0; wg.add(rib); }
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 5.5, 8), timber); mast.position.set(0.6, 2.4, 0); mast.rotation.z = 0.35; wg.add(mast);
-    wg.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-    room.add(wg);
+    const quay = WRACK_QUAY, quH = quay.h;
+    buildTerrace(room, quay,
+      new THREE.MeshStandardMaterial({ map: grain, color: '#1e2c32', roughness: 0.35, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ map: grain, color: '#55605c', roughness: 0.55, metalness: 0.05 }));
+    const wg = new THREE.Group(); wg.position.set(0, quH - 0.2, -9.6); wg.rotation.y = 0.2; wg.updateMatrix();
+    const hull: THREE.BufferGeometry[] = [new THREE.BoxGeometry(6.5, 0.4, 0.5).translate(0, 0.2, 0)];
+    for (let k = 0; k < 7; k++) hull.push(new THREE.TorusGeometry(1.5 - Math.abs(k - 3) * 0.12, 0.1, 6, 14, Math.PI).rotateY(Math.PI / 2).translate(-2.7 + k * 0.9, 0.2, 0));
+    hull.push(new THREE.CylinderGeometry(0.16, 0.2, 5.5, 8).rotateZ(0.35).translate(0.6, 2.4, 0));
+    const wreck = new THREE.Mesh(mergeGeometries(hull.map((g) => (g.index ? g.toNonIndexed() : g).applyMatrix4(wg.matrix))), timber);
+    wreck.castShadow = wreck.receiveShadow = true; room.add(wreck);
+    for (const g of hull) g.dispose();
+    // The mast's lantern: hung off the broken top (mast tip at local (0.6 - 2.75 sin 0.35, 2.4 + 2.75 cos 0.35)).
+    const tip = new THREE.Vector3(0.6 - Math.sin(0.35) * 2.75 - 0.15, 2.4 + Math.cos(0.35) * 2.75 - 0.4, 0.2).applyMatrix4(wg.matrix);
+    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color(WRACK_LANTERN).multiplyScalar(1.6) }));
+    lantern.position.copy(tip); room.add(lantern);
+    Object.assign(lantern.userData, { fireCol: WRACK_LANTERN, fireK: WRACK_LANTERN_K }); fires.push(lantern);
     const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.24, 2.4, 8), timber, 6);
     [Math.PI - 0.7, Math.PI - 1.0, Math.PI - 1.3, Math.PI + 0.7, Math.PI + 1.0, Math.PI + 1.3].forEach((a, k) => { e.set(0.06 * (k % 2 ? 1 : -1), 0, 0.05); q.setFromEuler(e); m4.compose(new THREE.Vector3(Math.sin(a) * 8.9, 0.9, Math.cos(a) * 8.9), q, one); posts.setMatrixAt(k, m4); });
     posts.castShadow = true; room.add(posts);
@@ -1045,7 +1120,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     put(scFlame, k, Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25), 0, 1);
     // The Foundry has no braziers: its teal wall lamps are its light, so they light the sprites' edges too (FIRE).
     // The Glarewell's pale wall lamps light them too, cold white (flameCanvas 'pale'), under the lens's warm glare.
-    if (id === 'foundry' || id === 'glarewell') { const o = new THREE.Object3D(); o.position.set(Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25)); Object.assign(o.userData, id === 'foundry' ? { fireCol: FOUNDRY_LAMP, fireK: FOUNDRY_LAMP_K } : { fireCol: GLARE_LAMP, fireK: 1 }); room.add(o); fires.push(o); }
+    // The Wrackline's wall flames are its dock lanterns, amber (WRACK_LANTERN).
+    if (id === 'foundry' || id === 'glarewell' || id === 'wrackline') { const o = new THREE.Object3D(); o.position.set(Math.sin(a) * (r - 0.25), 3.05, Math.cos(a) * (r - 0.25)); Object.assign(o.userData, id === 'foundry' ? { fireCol: FOUNDRY_LAMP, fireK: FOUNDRY_LAMP_K } : id === 'wrackline' ? { fireCol: WRACK_LANTERN, fireK: 1.6 } : { fireCol: GLARE_LAMP, fireK: 1 }); room.add(o); fires.push(o); }
   }
   room.add(bracket, scFlame);
   // Banners between the sconces: dark red cloth with a pale anvil mark.
@@ -1256,6 +1332,13 @@ const GLARE_LENS = '#ffe2a8';
 const GLARE_LENS_K = 4.5;
 const GLARE_LAMP = '#b8c4f0';
 /**
+ * The Wrackline's light on sprites (30 Nov): dock lanterns, the place's amber (style.ts ACCENTS.wrackline), over black
+ * water. Its wall flames are the quay's lanterns (k 1) and a lantern hangs off the wreck's broken mast on the quay
+ * (WRACK_LANTERN_K, about 9.4 back and 4 up, past FIRE.range like the Glarewell's lens).
+ */
+const WRACK_LANTERN = '#d99a3e';
+const WRACK_LANTERN_K = 7;
+/**
  * The Coldmarrow's light on sprites (30 Nov): "your coal is the only light" (docs/design/world.md). No braziers or
  * lamps light the sprites there; each living hero's Hearthcoal does, held a little ahead of them, as warm as it is
  * (Player.coal), so foes inside your coal's light catch its ember on the side facing you and foes out in the cold
@@ -1398,8 +1481,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const flick: { l: THREE.PointLight; base: number; seed: number; speed: number }[] = [];
   const addLight = (c: string, i: number, d: number, p: THREE.Vector3, speed = 1) => { const l = new THREE.PointLight(c, i, d, 2); l.position.copy(p); scene.add(l); flick.push({ l, base: i, seed: Math.random() * 100, speed }); };
   const { room, flames, basalt, glows, drift, life, heard, kilnMouth, fires } = buildRoom(scene, saver, addLight, rid);
-  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln, the Foundry (its teal lamps and gauges), the Glarewell (its lens) and the Coldmarrow (the heroes' coals), not in battery saver. */
-  const fireOn = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow') && !saver;
+  /** HD-2D step 2b: fire light on sprites (FIRE), in the Kiln, the Foundry (its teal lamps and gauges), the Glarewell (its lens), the Coldmarrow (the heroes' coals) and the Wrackline (its dock lanterns), not in battery saver. */
+  const fireOn = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline') && !saver;
   const firePool = fires.map((o) => ({ p: new THREE.Vector3(), c: new THREE.Color(), d: 0, base: new THREE.Color((o.userData.fireCol as string | undefined) ?? MASTER.fire[3]).multiplyScalar((o.userData.fireK as number | undefined) ?? 1) }));
   const mapFire = { p: new THREE.Vector3(), c: new THREE.Color(), d: 0 };
   // The Coldmarrow's coals (COAL_LIGHT): one light a hero, falling off over the coal's reach, not FIRE.range. The
@@ -1417,7 +1500,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const occTex = canvasTex(occluderCanvas(rid), { repeat: [1, 1] });
   occTex.wrapT = THREE.ClampToEdgeWrapping;
   const occ = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: occTex, transparent: true, opacity: OCC.opacity, depthTest: false, depthWrite: false, fog: false }));
-  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow') && fx; scene.add(occ);
+  occ.renderOrder = 60; occ.frustumCulled = false; occ.visible = (rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline') && fx; scene.add(occ);
   const occFwd = new THREE.Vector3(), occUp = new THREE.Vector3();
   let roomFor = -1;
 
@@ -1955,7 +2038,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (sleepRings) scene.remove(sleepRings);
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
