@@ -641,7 +641,7 @@ describe('audio', () => {
     expect(src).toMatch(/\[Math\.PI, 2\.3\], \[Math\.PI - 0\.8, 1\.65\]/);
     expect(src).toContain('Math.sin(a) * 8.62, 0.22'); // braziers
     expect(src).toContain('[Math.PI - 0.5, Math.PI + 0.5, Math.PI - 1.1, Math.PI + 1.1]');
-    expect(src).toContain('Math.sin(a) * 9.4, 0, Math.cos(a) * 9.4'); // boilers
+    expect(src).toContain('Math.sin(a) * 9.4, ganH, Math.cos(a) * 9.4'); // boilers (on the gantry since 30 Nov: raised, same place on the floor plan)
     expect(src).toContain('Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5'); // anvils
     expect(src).toContain('Math.sin(a) * 9.7, 0, Math.cos(a) * 9.7'); // chimneys
     expect(src).toContain('lg.position.set(0, 6.2, -9.6)'); // the Glarewell's lens, at the back wall centre (z -9.6)
