@@ -1,4 +1,4 @@
-// Free pixel-art sprites for heroes and Kiln foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
+// Free pixel-art sprites for heroes and the Kiln, Foundry and Glarewell foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
 // tools/kit/kitsprites.py. A set's frames replace a drawn set's frames by key; keys the kit lacks keep its first frame.
 export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string> };
 export const KIT_CH = '0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
@@ -37,4 +37,5 @@ export const KIT_FOE_K = 0.85;
  * Sprites drawn without the glow outline (Steve 01 Dec 06:07Z approved the motion mockup, which had none; a glow edge
  * makes this art read as stickers). Green/red stays on the feet ring. 'hero' = every hero; the rest are foe keys.
  */
-export const KIT_NO_RIM = new Set(['hero', 'cinderhound', 'husk', 'cinderBrute', 'emberSpitter', 'acolyte', 'ashling']);
+export const KIT_NO_RIM = new Set(['hero', 'cinderhound', 'husk', 'cinderBrute', 'emberSpitter', 'acolyte', 'ashling',
+  'ashbuck', 'ballast', 'ashwall', 'glassWarden', 'sluiceCrawler', 'emberTwin', 'emberTwinB', 'shade', 'lensbearer', 'brandkeeper']);
