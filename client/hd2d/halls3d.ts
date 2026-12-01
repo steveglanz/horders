@@ -16,6 +16,7 @@ import type { HallsMap } from '../../sim/halls';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
+import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, Placed, Shaft, kilnDressing, nearestTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
 
 /** Floor tiles: the room's 0.62-unit firebrick tiles (renderer.ts buildRoom), drawn into one repeating texture. */
@@ -143,9 +144,9 @@ export function clearance(m: HallsMap, corridor: number, p: WallPiece, S: number
 }
 
 /** Sets a floor geometry's uvs from its world position, so every room and corridor shares one seamless tiling. */
-function worldUv(g: THREE.BufferGeometry): void {
+function worldUv(g: THREE.BufferGeometry, repeat = 2 * TILE): void {
   const p = g.attributes.position as THREE.BufferAttribute, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / (2 * TILE); uv[i * 2 + 1] = p.getZ(i) / (2 * TILE); }
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / repeat; uv[i * 2 + 1] = p.getZ(i) / repeat; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
@@ -159,11 +160,15 @@ export interface HallsView {
   theme(i: number): Theme;
 }
 
-export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
+export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; kiln?: boolean; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
   const { S, floor: FLOOR } = o;
   const group = new THREE.Group();
-  const tex = new THREE.CanvasTexture(tileCanvas(o.tile));
-  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
+  const paint = (c: string) => (o.kiln ? pixelFloorCanvas(c) : tileCanvas(c));
+  const pixel = (t: THREE.Texture) => { if (o.kiln) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
+  const uvAt = (g: THREE.BufferGeometry) => worldUv(g, o.kiln ? FLOOR_REPEAT : 2 * TILE);
+  const tex = new THREE.CanvasTexture(paint(o.tile));
+  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; pixel(tex);
   const floorMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02 });
   // Walls are white here and coloured per instance: the corridors keep the Kiln's brick, rooms take their theme's.
   const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
@@ -175,13 +180,17 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const floorFor = (th: Theme) => {
     let f = themeFloor.get(th.id);
     if (!f) {
-      const t = new THREE.CanvasTexture(themeTileCanvas(th, tileCanvas)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      const t = new THREE.CanvasTexture(themeTileCanvas(th, paint)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; pixel(t);
       f = new THREE.MeshStandardMaterial({ map: t, roughness: th.water ? 0.55 : th.id === 'cooling' ? 0.7 : 0.9, metalness: 0.02 }); themeFloor.set(th.id, f);
       if (th.water) waterTex.push(t);
     }
     return f;
   };
   const capMat = new THREE.MeshStandardMaterial({ color: '#4a3a34', roughness: 0.8 });
+  // Round 4: walls and their thick stone caps in pixel brick, sampled in world space (one texel size on every box).
+  if (o.kiln) { worldMapped(wallMat, nearestTex(pixelBrickCanvas('#ffffff')), BRICK_REPEAT); worldMapped(capMat, nearestTex(pixelBrickCanvas('#ffffff')), BRICK_REPEAT); capMat.color.set('#a8988c'); }
+  /** Round 4's chunky WoW caps: thicker, with more overhang. */
+  const CAP = o.kiln ? { h: 0.24, over: 0.3, walk: 0.18, walkOver: 0.16 } : { h: 0.08, over: 0.08, walk: 0.08, walkOver: 0.04 };
   // Islands (the Cross's corner pillars, the Ring's middle) are dark stone plinths in every dungeon, with no glow:
   // glow means lava (design, 25 Nov: the old coal hearth broke that rule and hid the Glarewell's lens).
   const plinthMat = new THREE.MeshStandardMaterial({ color: '#3e3836', roughness: 0.85 });
@@ -207,12 +216,12 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     const pts = (l: Loop) => { const v: THREE.Vector2[] = []; for (let k = 0; k < l.length; k += 2) v.push(new THREE.Vector2(l[k] * S, -l[k + 1] * S)); return v; };
     const shape = new THREE.Shape(pts(loops[0]));
     for (let k = 1; k < loops.length; k++) shape.holes.push(new THREE.Path(pts(loops[k])));
-    const g = new THREE.ShapeGeometry(shape, 4); g.rotateX(-Math.PI / 2); g.translate(0, FLOOR, 0); worldUv(g);
+    const g = new THREE.ShapeGeometry(shape, 4); g.rotateX(-Math.PI / 2); g.translate(0, FLOOR, 0); uvAt(g);
     const mesh = new THREE.Mesh(g, floorFor(themes[i])); mesh.receiveShadow = true; roomChunk[i].g.add(mesh);
     // Islands: a stone top level with the plinth's low wall, so the corridor floor that runs under it never shows,
     // and it reads as something shots can't cross.
     for (let k = 1; k < loops.length; k++) {
-      const hg = new THREE.ShapeGeometry(new THREE.Shape(pts(loops[k])), 4); hg.rotateX(-Math.PI / 2); hg.translate(0, FLOOR + HEARTH_H + 0.002, 0); worldUv(hg);
+      const hg = new THREE.ShapeGeometry(new THREE.Shape(pts(loops[k])), 4); hg.rotateX(-Math.PI / 2); hg.translate(0, FLOOR + HEARTH_H + 0.002, 0); uvAt(hg);
       roomChunk[i].g.add(new THREE.Mesh(hg, plinthMat));
       // The Glarewell's Ring room: its light sits in the middle of the island, so the plinth carries the lens (a brass
       // rim round a pale gold disc), and you can see where the light is from above.
@@ -229,7 +238,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   m.corridors.forEach((c, i) => {
     const { x1, y1, x2, y2 } = corridorEnds(m, c), L = Math.hypot(x2 - x1, y2 - y1);
     const g = new THREE.PlaneGeometry(L * S, o.corridor * S); g.rotateX(-Math.PI / 2); g.rotateY(-Math.atan2(y2 - y1, x2 - x1));
-    g.translate(((x1 + x2) / 2) * S, FLOOR - 0.004, ((y1 + y2) / 2) * S); worldUv(g);
+    g.translate(((x1 + x2) / 2) * S, FLOOR - 0.004, ((y1 + y2) / 2) * S); uvAt(g);
     const mesh = new THREE.Mesh(g, floorMat); mesh.receiveShadow = true; corChunk[i].g.add(mesh);
   });
 
@@ -294,14 +303,14 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
         // Islands stand HEARTH_H all round (low enough by design, so the clearance cap would only make them uneven).
         const h = heightOf(p);
         put(walls, nw, p, WALL_T / 2, 0, h, len, WALL_T); col.copy(wallCol).multiplyScalar(shade); walls.setColorAt(nw++, col);
-        put(caps, nc, p, WALL_T / 2, h, 0.08, len * 1.02, WALL_T + 0.08); capCol(nc++, 1);
+        put(caps, nc, p, WALL_T / 2, h, CAP.h, len * 1.02, WALL_T + CAP.over); capCol(nc++, 1);
         return;
       }
       const deep = WALL_T + LEDGE.d, r = m.rooms[room].r * S;
       // The set-back wall, a little darker (it stands in the ledge's shade), its length grown with the larger radius.
       put(walls, nw, p, LEDGE.d + WALL_T / 2, LEDGE.low, top - LEDGE.low, len * (1 + LEDGE.d / r), WALL_T);
       col.copy(wallCol).multiplyScalar(shade * 0.78); walls.setColorAt(nw++, col);
-      put(caps, nc, p, LEDGE.d + WALL_T / 2, top, 0.08, len * (1 + LEDGE.d / r) * 1.02, WALL_T + 0.08); capCol(nc++, 1);
+      put(caps, nc, p, LEDGE.d + WALL_T / 2, top, CAP.h, len * (1 + LEDGE.d / r) * 1.02, WALL_T + CAP.over); capCol(nc++, 1);
       if (stairAt.has(p)) {
         // The stair climbs straight north from the floor's edge onto the walk: each step runs from its own front back to
         // the set-back wall, so the treads show as bands from this camera. Lighter stone than the walk's edge.
@@ -314,11 +323,89 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       }
       // The low front wall and the walk on top of it.
       put(walls, nw, p, WALL_T / 2, 0, LEDGE.low, len, WALL_T); col.copy(wallCol).multiplyScalar(shade); walls.setColorAt(nw++, col);
-      put(caps, nc, p, deep / 2, LEDGE.low, 0.08, len * 1.04, deep + 0.04); capCol(nc++, 1.15);
+      put(caps, nc, p, deep / 2, LEDGE.low, CAP.walk, len * 1.04, deep + CAP.walkOver); capCol(nc++, 1.15);
     });
     walls.count = nw; caps.count = nc;
     walls.castShadow = !o.saver && true; walls.receiveShadow = true; caps.receiveShadow = true;
     ch.g.add(walls, caps);
+  }
+
+  // The Kiln, round 4 (kilnroom.ts): a working pottery. On each room's back ledge, drying racks and one firing mouth
+  // with fire and smoke; iron sconces with flickering flames and dim light pools; clay bins and kiln wood at the side
+  // walls; two glowing cracks in the floor; a breathing light shaft from a high vent; chunky timber posts with iron
+  // bands at every third wall joint. Every piece is batched for the whole map (a fixed handful of draws), not per room.
+  let dressTick: ((t: number) => void) | null = null;
+  if (o.kiln) {
+    const face = (nx: number, ny: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-nx, -ny), 0));
+    const flatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const lit: Placed[] = [], glow: Placed[] = [], puffs: THREE.Vector3[] = [], shafts: Shaft[] = [];
+    const posts: THREE.Matrix4[] = [], bands: THREE.Matrix4[] = [];
+    /** A light pool: `r` its radius, on a wall (q faces out) or flat on the floor. */
+    const pool = (pos: THREE.Vector3, q: THREE.Quaternion, r: number, ph: number, sp: number) => glow.push({ pos, q, kind: GLOW.pool, w: r * 2, h: r * 2, ph, sp, gain: 0.38 });
+    m.rooms.forEach((rm, i) => {
+      const mine = pieces.filter((w) => w.room === i && !w.p.island);
+      const far = mine.filter((w) => ledgeOf(w.p, i) !== null && !stairAt.has(w.p));
+      // The firing mouth: on the back ledge's piece that faces the camera most squarely.
+      let mouthP: WallPiece | null = null;
+      for (const w of far) if (w.p.len * S > 0.7 && (!mouthP || Math.abs(w.p.nx) < Math.abs(mouthP.nx))) mouthP = w.p;
+      // A point `out` units outward from the wall line, `y` over the floor, `along` world units along the wall.
+      const at = (p: WallPiece, out: number, y: number, along = 0) => { const tx = -p.ny, ty = p.nx; return new THREE.Vector3((p.x + tx * along) * S + p.nx * out, FLOOR + y, (p.y + ty * along) * S + p.ny * out); };
+      let n = 0;
+      const sconceAt = (p: WallPiece, out: number, y: number) => {
+        const q = face(p.nx, p.ny), ph = n * 2.3 + i, sp = 7 + (n % 3) * 2;
+        lit.push({ pos: at(p, out - 0.02, y), q, kind: DRESS.sconce });
+        glow.push({ pos: at(p, out - 0.07, y + 0.36), q, kind: GLOW.flame, ph, sp, k: 1.1, gain: 1.6 });
+        pool(at(p, out - 0.03, y + 0.55), q, 0.85, ph, sp);
+        n++;
+      };
+      far.forEach((w, k) => {
+        const p = w.p, out = LEDGE.d - 0.02, y = LEDGE.low + 0.02, q = face(p.nx, p.ny), len = p.len * S;
+        if (p === mouthP) {
+          lit.push({ pos: at(p, out, y), q, kind: DRESS.mouth, k: 1.25 });
+          glow.push({ pos: at(p, out - 0.03, y), q, kind: GLOW.fire, ph: i, sp: 3, k: 1.25, gain: 1.6 });
+          pool(at(p, -0.6, 0.03), flatQ, 1.7, i, 3);
+          puffs.push(at(p, out - 0.2, y + 0.85));
+          return;
+        }
+        if (len > 0.6 && k % 3 !== 1) lit.push({ pos: at(p, out, y), q, kind: DRESS.rack0 + (k % 3), flip: k % 2 === 1, k: Math.min(1.25, (len * 0.92) / 1.1) });
+        if (k % 3 === 1) { sconceAt(p, out, y + 1.1); lit.push({ pos: at(p, out, y), q, kind: DRESS.bin, k: 1.1 }); }
+      });
+      // Side walls: a sconce on every third tall piece (with a pool on the floor below), clay bins and kiln wood between.
+      mine.filter((w) => ledgeOf(w.p, i) === null && Math.abs(w.p.nx) > 0.55 && w.p.ny < 0.35).forEach((w, k) => {
+        const p = w.p, h = heightOf(p);
+        if (k % 3 === 0 && h > 1.4) { sconceAt(p, 0, Math.min(h - 0.45, 1.5)); pool(at(p, -0.7, 0.03), flatQ, 1.0, n * 2.3, 8); }
+        else lit.push({ pos: at(p, -0.12, 0), q: face(p.nx, p.ny), kind: k % 4 === 1 ? DRESS.bin : DRESS.wood, k: 1.2 });
+      });
+      // Two glowing cracks in the floor toward the edge.
+      let sd = 50 + i * 13; const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+      for (let c = 0, tries = 0; c < 2 && tries < 30; tries++) {
+        const a = rr() * Math.PI * 2, f = 0.55 + rr() * 0.25, x = rm.x + Math.cos(a) * rm.r * f, y = rm.y + Math.sin(a) * rm.r * f;
+        if (!inRoom(loopsOf(m)[i], x, y)) continue;
+        // Placed by the crack's middle: the quad stands on its bottom edge, so shift it back half its length.
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, a)), L = 40 * 0.024 * 2.6;
+        glow.push({ pos: new THREE.Vector3(x * S, FLOOR + 0.012, y * S).sub(new THREE.Vector3(0, L / 2, 0).applyQuaternion(q)), q, kind: GLOW.crack, ph: c * 3 + i, sp: 1.4, k: 2.6, gain: 1.6 });
+        pool(new THREE.Vector3(x * S, FLOOR + 0.014, y * S), flatQ, 0.7, c * 3 + i, 1.4); c++;
+      }
+      // Heavy timber: a thick post with an iron band at every third joint of the far and side walls.
+      mine.filter((w) => w.p.ny < 0.35).forEach((w, kk) => {
+        if (kk % 3 !== 0) return;
+        const p = w.p, ledge = ledgeOf(p, i), foot = ledge !== null ? LEDGE.low : 0, h = (ledge ?? heightOf(p)) + 0.25, out = ledge !== null ? LEDGE.d : 0;
+        const q = face(p.nx, p.ny), base = at(p, out - 0.12, 0, (p.len / 2) * 0.99);
+        posts.push(new THREE.Matrix4().compose(base.clone().setY(FLOOR + foot + (h - foot) / 2), q, new THREE.Vector3(0.4, h - foot, 0.4)));
+        bands.push(new THREE.Matrix4().compose(base.clone().setY(FLOOR + h * 0.72), q, new THREE.Vector3(0.46, 0.1, 0.46)));
+      });
+      if (i !== o.doorRoom) shafts.push({ top: new THREE.Vector3((rm.x - rm.r * 0.25) * S, FLOOR + 5.2, (rm.y - rm.r * 0.75) * S), yaw: 0.35, h: 6.2, w: 1.5 });
+    });
+    if (posts.length) {
+      const wood = worldMapped(new THREE.MeshStandardMaterial({ color: '#d8b898', roughness: 0.9 }), nearestTex(pixelWoodCanvas()), 32 * 0.024);
+      const pm = new THREE.InstancedMesh(box, wood, posts.length); posts.forEach((mm, k) => pm.setMatrixAt(k, mm)); pm.castShadow = !o.saver; pm.receiveShadow = true; pm.frustumCulled = false;
+      const bm = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: '#3a3a44', roughness: 0.4, metalness: 0.7 }), bands.length); bands.forEach((mm, k) => bm.setMatrixAt(k, mm)); bm.frustumCulled = false;
+      group.add(pm, bm);
+    }
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const r of m.rooms) { a0 = Math.min(a0, r.x - r.r); a1 = Math.max(a1, r.x + r.r); b0 = Math.min(b0, r.y - r.r); b1 = Math.max(b1, r.y + r.r); }
+    const d = kilnDressing({ lit, glow, puffs, shafts, saver: o.saver, bounds: { w: (a1 - a0) * S + 10, d: (b1 - b0) * S + 10, cx: ((a0 + a1) / 2) * S, cz: ((b0 + b1) / 2) * S, y: FLOOR + 0.02 } });
+    group.add(d.group); dressTick = d.tick;
   }
 
   // H2d props: each themed room gets one batch of its theme's prop along its far and side walls (never the low near
@@ -331,7 +418,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   m.rooms.forEach((_, i) => {
     const th = themes[i];
     const pick = themeSpots(m, i, o.corridor / 2, o.doorRoom);
-    if (!pick.length) return;
+    if (!pick.length || o.kiln) return;
     const geo = propGeo.get(th.id) ?? propGeo.set(th.id, themeProp(th.id)).get(th.id)!;
     const mesh = new THREE.InstancedMesh(geo, propMat, pick.length);
     const at: THREE.Matrix4[] = [];
@@ -489,6 +576,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       glowMat.opacity = openK * (0.9 + 0.1 * Math.sin(t * 3));
       drawGrates(mm, t);
       roomLife(t);
+      dressTick?.(t);
       mm.packs.forEach((p, k) => {
         const near = Math.hypot(hx - p.x, hy - p.y) < SIM.hallsShowRing;
         const target = p.state === 'asleep' && near ? 0.38 + 0.06 * Math.sin(t * 2 + k) : 0;
