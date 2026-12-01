@@ -1,7 +1,7 @@
-// Foundry, Glarewell, Coldmarrow and Wrackline foes as free sprites (01 Dec 2026): one Halls room of the place with 4 heroes and every one of
+// Foundry, Glarewell, Coldmarrow, Wrackline and Hammerdeep foes as free sprites (01 Dec 2026): one Halls room of the place with 4 heroes and every one of
 // its trash foes spawned round the party, a few clock-stepped frames, the draw count. Copied from the free-kit mock tool.
 // Usage: npm run build && DUNGEON=foundry node docs/art/kit-places/shots.cjs dist <outDir> <tag>
-//   Env: DUNGEON (foundry | glarewell | coldmarrow | wrackline), MAP (room index, default 1), PARTY=1 for 4 heroes, FRAMES (default 8).
+//   Env: DUNGEON (foundry | glarewell | coldmarrow | wrackline | hammerdeep), MAP (room index, default 1), PARTY=1 for 4 heroes, FRAMES (default 8).
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const dist = path.resolve(process.argv[2] || 'dist'); const out = process.argv[3] || 'shots';
@@ -52,7 +52,9 @@ const srv = http.createServer((q, r) => {
     const FOES = { foundry: [['ashbuck',80,-10],['ballast',-110,10],['ashwall',150,-70],['glassWarden',-150,-80],['sluiceCrawler',40,-130],['emberTwin',-50,100],['emberTwin',30,110]],
       glarewell: [['shade',80,-10],['shade',100,50],['lensbearer',-120,0],['brandkeeper',150,-70],['twinLamp',-150,-80],['twinLamp',-40,110],['lampeye',40,-130]],
       coldmarrow: [['rimehound',80,-10],['snuffer',100,50],['snuffer',60,80],['frostWarden',-120,0],['hoarfrostWeaver',150,-70],['dimhorn',-150,-80]],
-      wrackline: [['shoalLurker',80,-10],['bargeHauler',-120,0],['bilgePot',150,-70],['bollard',-150,-80],['conchblower',40,-130]] };
+      wrackline: [['shoalLurker',80,-10],['bargeHauler',-120,0],['bilgePot',150,-70],['bollard',-150,-80],['conchblower',40,-130]],
+      hammerdeep: [['andiron',80,-10],['anvilGuard',-120,10],['solderPot',150,-70],['bandedJar',-150,-80],['scrapBin',40,-140],['filings',-40,100],['filings',20,110],['filings',60,95]] };
+
     const p = w.heroData(0).player; if (!w.__h) { w.__h = 1; FOES[dg].forEach(([k,dx,dy]) => w.spawn(k, p.x + dx, p.y + dy)); }
     for (let k = 0; k < 2; k++) w.step(w.heroes.map(() => ({ x: 0, y: 0 }))); }, [mapRoom, spot, process.env.DUNGEON || 'foundry']);
   const N = +(process.env.FRAMES || 8), WARP = +(process.env.WARPR || 0.25);

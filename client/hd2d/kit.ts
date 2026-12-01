@@ -1,4 +1,4 @@
-// Free pixel-art sprites for heroes and the Kiln, Foundry, Glarewell, Coldmarrow and Wrackline foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
+// Free pixel-art sprites for heroes and the Kiln, Foundry, Glarewell, Coldmarrow, Wrackline and Hammerdeep foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
 // tools/kit/kitsprites.py. A set's frames replace a drawn set's frames by key; keys the kit lacks keep its first frame.
 export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string> };
 export const KIT_CH = '0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
@@ -39,4 +39,5 @@ export const KIT_FOE_K = 0.85;
  */
 export const KIT_NO_RIM = new Set(['hero', 'cinderhound', 'husk', 'cinderBrute', 'emberSpitter', 'acolyte', 'ashling',
   'ashbuck', 'ballast', 'ashwall', 'glassWarden', 'sluiceCrawler', 'emberTwin', 'emberTwinB', 'shade', 'lensbearer', 'brandkeeper',
-  'rimehound', 'snuffer', 'frostWarden', 'hoarfrostWeaver', 'dimhorn', 'shoalLurker', 'bargeHauler', 'bilgePot', 'bollard', 'conchblower']);
+  'rimehound', 'snuffer', 'frostWarden', 'hoarfrostWeaver', 'dimhorn', 'shoalLurker', 'bargeHauler', 'bilgePot', 'bollard', 'conchblower',
+  'andiron', 'anvilGuard', 'solderPot', 'bandedJar', 'filings']);

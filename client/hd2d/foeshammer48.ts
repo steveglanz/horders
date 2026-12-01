@@ -17,6 +17,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
 import { line } from './foes48';
+import { kitAll, KIT_FOE_K } from './kit';
+import { ANDIRON_KIT, ANVILG_KIT, SOLDER_KIT, BJAR_KIT, FILINGS_KIT } from './kitsprites';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [STEEL, WHET] = ACCENTS.hammerdeep;
@@ -350,6 +352,10 @@ export function hammerSets() {
   sb.atk = make(BIN, scrapBin, { pulse: 2, open: 2 });
   fl.wind = make(FIL, filings, { hop: 0, legs: 1, jaw: 0 });
   fl.atk = make(FIL, filings, { hop: 2, legs: -1, jaw: 1 });
+  // Free sprites (01 Dec, docs/art/credits.md), recoloured to Hammerdeep's clay and stolen iron by tools/kit/kitsprites.py.
+  // The Scrap Bin keeps its drawn set: like the Kiln's Wall Crack it is a split in a heap, and no free sprite fits.
+  kitAll(an, ANDIRON_KIT, KIT_FOE_K); kitAll(ag, ANVILG_KIT, KIT_FOE_K); kitAll(sp, SOLDER_KIT, KIT_FOE_K);
+  kitAll(bj, BJAR_KIT, KIT_FOE_K); kitAll(fl, FILINGS_KIT, KIT_FOE_K);
   _hammer = { andiron: an, anvilGuard: ag, solderPot: sp, bandedJar: bj, scrapBin: sb, filings: fl };
   return _hammer;
 }
