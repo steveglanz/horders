@@ -38,11 +38,12 @@ def _a(k, idle, atk, walk, wind, blow):
     return a
 
 sets = []
-# The Kiln Mother: chierit's Boss: Demon Slime (free version), the horned fire demon with a cleaver. Already clay and fire;
-# its reds go to the Kiln's banked ember (red is the foe-signal colour). Cleave: the blade hauled up, then brought down.
+# The Kiln Mother: chierit's Boss: Demon Slime (free version), the horned fire demon with a cleaver, at its own pixel
+# size. Its orange-red body goes to dark fired clay (an orange body sank into the Kiln's warm brick floor, as her drawn
+# set found; red is also the foe-signal colour); the flames on its horns and its eyes stay bright. Cleave: the blade hauled up, then brought down.
 _di, _dw, _dc = seq(DS + '01_demon_idle'), seq(DS + '02_demon_walk'), seq(DS + '03_demon_cleave')
 sets.append(('KM_KIT', build('kilnMother', _a('km', flip(_di), flip(_dc), flip(_dw), 8, 10),
-    [(lambda h, s, v: (h >= 345 or h <= 12) and s > 0.5 and v > 0.25, '#a8481e', 1.1)], k=0.75, colours=48)))
+    [(lambda h, s, v: (h >= 340 or h <= 40) and s > 0.35 and v < 0.85, '#7a3b26', 0.95)], k=1.0)))
 # Dowager Bellows (Foundry): Clembod's Bringer of Death, a hooded, long-armed thing with a sickle whose swing throws a
 # grey wake (it reads as her steam). Soaked: robe -> verdigris, pale limbs -> wet clay, the red eye -> ember. Faces left.
 BD = 'bringer-of-death-free/x/Bringer-Of-Death/Individual Sprite/'
@@ -53,7 +54,7 @@ sets.append(('MAELRA_KIT', build('maelra', _a('ma', _bi, _ba, _bw, 3, 5),
 # -> polished brass, the shadow -> lens violet, its red eyes -> white-hot (the Glare).
 _wi, _wr, _wa = strip(EW2 + 'Idle.png', 250), strip(EW2 + 'Run.png', 250), strip(EW2 + 'Attack1.png', 250)
 sets.append(('HEIR_KIT', build('lensmother', _a('gh', _wi, _wa, _wr, 2, 4),
-    [(redish(0.4, 0.3), '#ffe2a0', 1.2), (hue(20, 60, 0.3, 0.2), BRASS, 1.1), (hue(250, 330, 0.15, 0.0), LENS, 1.45)], k=1.45)))
+    [(redish(0.4, 0.3), '#ffe2a0', 1.2), (hue(20, 60, 0.3, 0.2), BRASS, 1.1), (hue(250, 330, 0.15, 0.0), LENS, 1.45)], k=1.0)))
 # The Banked Queen (Coldmarrow): chierit's Boss: Frost Guardian (free version), a hulking giant crusted in ice with a
 # face in its chest. She banked her fire and woke cold: the ice stays, pulled to the Coldmarrow's frost and steel; its
 # leathers -> whetstone, the reds -> banked coal. Faces left. Blow: the long punch at full reach.
