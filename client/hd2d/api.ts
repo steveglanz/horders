@@ -55,6 +55,8 @@ export interface Hd2dView {
   frame(dt: number): void;
   destroy(): void;
   stats(): Hd2dStats;
+  /** Draw breakdown (shot tools only): first call hooks the scene, later calls give draws per object since the last call. */
+  draws?(): { calls: number; list: { name: string; n: number }[] };
   /**
    * Where world point (x, y) on the floor shows on screen this frame, in CSS px from the 3D view's top left,
    * or null when it is behind the camera. For overlays drawn over the 3D view (the phone edge chevrons).
