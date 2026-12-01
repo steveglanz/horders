@@ -19,6 +19,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { KM_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [ASHGREY, EMBERGLAZE] = ACCENTS.kiln;
@@ -178,6 +180,8 @@ export function bossSets() {
   // Swipe (and her casts): the peel hauled back over her head, the mouth roaring; then swept through, low and level.
   km.wind = make(KM, kilnMother, { peel: 'up', flare: 2, by: -1, puff: 1 });
   km.atk = make(KM, kilnMother, { peel: 'swing', flare: 1, by: 1, puff: 2, feet: [0, 1] });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(km, KM_KIT, KIT_FOE_K); KIT_NO_RIM.add('kilnMother');
   _bosses = { kilnMother: km };
   return _bosses;
 }

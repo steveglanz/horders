@@ -7,7 +7,7 @@ zip before adding it, and list it here in the same PR.
 
 Pixel-art heroes and foes, recoloured to our class colours and each place's palette (Kiln clay, Foundry verdigris and rust, Glarewell brass and
 lens violet) by `tools/kit/kitsprites.py` (output:
-`client/hd2d/kitsprites.ts`). None of these licences requires credit; we credit anyway because the artists ask kindly.
+`client/hd2d/kitsprites.ts`). Only chierit's CC BY 4.0 packs require credit: it is shown in the game (Settings, under the display options, `client/settings.ts`) as well as here. The rest don't require it; we credit anyway because the artists ask kindly.
 The non-CC0 packs (CraftPix, Peter Zhang) allow commercial use and edits but forbid reselling or redistributing the art files themselves,
 which shipping them inside the game does not do.
 
@@ -27,8 +27,16 @@ which shipping them inside the game does not do.
 | Free Game Assets (CraftPix) | Free Pixel Wizard 2D Art (Wanderer Magician, Lightning Mage) | https://free-game-assets.itch.io/free-wizard-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Glass Warden (Wanderer Magician), Lensbearer (Lightning Mage) |
 | Peter Zhang | Pixel Musketeer | https://peterzhang.itch.io/pixel-musketeer | Page text: "This is free to use ... whether personal or commercial" | Slagbinder (long gun with a fire blast) |
 | Atari Boy | Skull Wolf | https://atari-boy.itch.io/skull-wolf-pixel-art | CC0 1.0 (page licence field; commercial use and edits allowed) | Hound |
+| chierit | Boss: Demon Slime (free version) | https://chierit.itch.io/boss-demon-slime | CC BY 4.0 (page licence field and text: commercial use and edits allowed, credit "chierit" in the game's credits, no resale) | The Kiln Mother |
+| chierit | Boss: Frost Guardian (free version) | https://chierit.itch.io/boss-frost-guardian | CC BY 4.0 (same terms) | The Banked Queen |
+| chierit | FREE Cthulu | https://chierit.itch.io/free-cthulu | CC BY 4.0 (same terms) | Aunt Ebb |
+| chierit | Boss: Minotaur (free version) | https://chierit.itch.io/boss-minotaur | CC BY 4.0 (same terms) | The Iron Uncle |
+| LuizMelo | Evil Wizard 2 | https://luizmelo.itch.io/evil-wizard-2 | CC0, License.txt in zip | The Glass Heir |
+| Clembod | Bringer of Death (free) | https://clembod.itch.io/bringer-of-death-free | License.txt in zip: personal and commercial use, may modify, credit not required, no redistribution or resale | Dowager Bellows |
 
 ## Rebuilding the sprites
+
+Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <packs> client/hd2d/kitbosses.ts sheet.png`, packs `boss-demon-slime`, `boss-frost-guardian`, `free-cthulu`, `boss-minotaur` (chierit), `evil-wizard-2`, `bringer-of-death-free` (download each with the full itch.io url). Places' foes and heroes:
 
 1. Download each pack: `node tools/kit/itch.cjs <luizmelo slug or itch.io url> <packs>/<slug>` (it clicks the free
    download the way a browser does), then unzip each into `<packs>/<slug>/x`. The non-LuizMelo folders are

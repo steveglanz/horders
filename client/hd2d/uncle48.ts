@@ -27,6 +27,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { UNCLE_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [STEEL, WHET] = ACCENTS.hammerdeep;
@@ -258,6 +260,8 @@ export function uncleSets() {
   m.wind = make({ pose: 'up', glow: 2, by: -1, grin: 1, swing: -1 });
   // The cast going off: the sledge swept round low in front of him, sparks off the arc.
   m.atk = make({ pose: 'sweep', glow: 1, by: 1, feet: [0, 1], grin: 1, swing: 1 });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(m, UNCLE_KIT, KIT_FOE_K); KIT_NO_RIM.add('ondrel');
   _sets = { ondrel: m };
   return _sets;
 }

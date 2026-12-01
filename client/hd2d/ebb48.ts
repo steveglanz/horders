@@ -27,6 +27,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { EBB_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [SLATE, AMBER] = ACCENTS.wrackline;
@@ -257,6 +259,8 @@ export function ebbSets() {
   m.wind = make({ swirl: 1, lean: -1, hook: 'up', lamp: 'up', glow: 2 });
   // Sink goes off: the boathook driven down and out, a splash where it lands, a shout.
   m.atk = make({ swirl: 2, lean: 2, hook: 'down', glow: 1, splash: true, shout: true, fringe: 1 });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(m, EBB_KIT, KIT_FOE_K); KIT_NO_RIM.add('hessa');
   _sets = { hessa: m };
   return _sets;
 }

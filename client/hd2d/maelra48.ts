@@ -25,6 +25,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { MAELRA_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [VERDIGRIS, FDRUST] = ACCENTS.foundry;
@@ -230,6 +232,8 @@ export function maelraSets() {
   m.wind = make({ top: 38, lean: -2, arms: 'up', glow: 2, hp: 1, drip: 1 });
   // A move going off: the bellows crushed shut under both fists, a blast of steam out of the nozzle.
   m.atk = make({ top: 54, lean: 2, sx: 1, arms: 'down', blow: 2, glow: 1, hp: 2, drip: 3, chain: 1 });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(m, MAELRA_KIT, KIT_FOE_K); KIT_NO_RIM.add('maelra');
   _sets = { maelra: m };
   return _sets;
 }
