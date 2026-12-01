@@ -20,7 +20,7 @@
  * Conchblower (twist; body only, 3D carries its conch).
  */
 import { kitAll, KIT_FOE_K } from './kit';
-import { HOUND_KIT, URN_KIT, CROCK_KIT, SPOUT_KIT, CENSER_KIT, SHERD_KIT, KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT } from './kitsprites';
+import { HOUND_KIT, URN_KIT, CROCK_KIT, SPOUT_KIT, CENSER_KIT, SHERD_KIT, KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
 
@@ -1199,6 +1199,9 @@ export function foeSets() {
   kitAll(kt, KETTLE_KIT, KIT_FOE_K); kitAll(bl, BALLAST_KIT, KIT_FOE_K); kitAll(pl, PLATTER_KIT, KIT_FOE_K);
   kitAll(gw, GWARD_KIT, KIT_FOE_K); kitAll(sc, CRAWL_KIT, KIT_FOE_K); kitAll(ja, JUGA_KIT, KIT_FOE_K); kitAll(jb, JUGB_KIT, KIT_FOE_K);
   kitAll(ip, INKPOT_KIT, KIT_FOE_K); kitAll(lb, LENSB_KIT, KIT_FOE_K); kitAll(bk, BRANDK_KIT, KIT_FOE_K);
+  // The Wrackline too (01 Dec): CraftPix's free sea packs (the Conchblower's conch is still drawn by the 3D view).
+  kitAll(lu, LURK_KIT, KIT_FOE_K); kitAll(bh, HAUL_KIT, KIT_FOE_K); kitAll(bp, BILGE_KIT, KIT_FOE_K);
+  kitAll(bo, BOLL_KIT, KIT_FOE_K); kitAll(cb, CONCH_KIT, KIT_FOE_K);
   _sets = { shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl };
   return _sets;
 }

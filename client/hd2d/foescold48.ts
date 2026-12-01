@@ -16,6 +16,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
+import { kitAll, KIT_FOE_K } from './kit';
+import { RHOUND_KIT, SNUFF_KIT, FJAR_KIT, WEAVER_KIT, DIMHORN_KIT } from './kitsprites';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [FROST, CMRUST] = ACCENTS.coldmarrow;
@@ -268,6 +270,9 @@ export function coldSets() {
   // Dimhorn: Dark Call (a cast) tips the skull back, jaw wide, talons up (the 3D horn tips up with it); its swing slashes.
   dh.wind = make(DIM, dimhorn, { rear: 1, jaw: 2, claws: 'up', by: -1 });
   dh.atk = make(DIM, dimhorn, { claws: 'slash', jaw: 1, st: 2 });
+  // Free sprites recoloured to frost and coal (01 Dec, docs/art/credits.md); the 3D view still adds the Dimhorn's horn.
+  kitAll(rh, RHOUND_KIT, KIT_FOE_K); kitAll(sn, SNUFF_KIT, KIT_FOE_K); kitAll(fj, FJAR_KIT, KIT_FOE_K);
+  kitAll(hw, WEAVER_KIT, KIT_FOE_K); kitAll(dh, DIMHORN_KIT, KIT_FOE_K);
   _cold = { rimehound: rh, snuffer: sn, frostWarden: fj, hoarfrostWeaver: hw, dimhorn: dh };
   return _cold;
 }
