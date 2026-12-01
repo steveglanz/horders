@@ -1,4 +1,4 @@
-// CC0 pixel-art sprites for heroes and Kiln foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
+// Free pixel-art sprites for heroes and Kiln foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
 // tools/kit/kitsprites.py. A set's frames replace a drawn set's frames by key; keys the kit lacks keep its first frame.
 export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string> };
 export const KIT_CH = '0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
