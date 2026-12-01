@@ -1,6 +1,7 @@
 // Free pixel-art sprites for heroes and the Kiln, Foundry, Glarewell, Coldmarrow, Wrackline and Hammerdeep foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
 // tools/kit/kitsprites.py. A set's frames replace a drawn set's frames by key; keys the kit lacks keep its first frame.
-export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string> };
+/** `up`: the frames are stored at the pack's own pixel size and drawn `up` times bigger (nearest), on the shared texel. */
+export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string>; up?: number };
 export const KIT_CH = '0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
 
 const mkc = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -16,8 +17,15 @@ function frameOf(s: KitSet, px: string, k0: number) {
     d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = 255; i++;
   }
   k.putImageData(d, 0, 0);
-  const ke = e.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, s.w, s.h);
-  return { m, e, w: s.w, h: s.h, ox: 0, oy: 0, s: 1 };
+  const u = s.up || 1;
+  if (u === 1) {
+    const ke = e.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, s.w, s.h);
+    return { m, e, w: s.w, h: s.h, ox: 0, oy: 0, s: 1 };
+  }
+  const W = s.w * u, H = s.h * u, m2 = mkc(W, H), e2 = mkc(W, H), k2 = m2.getContext('2d')!;
+  k2.imageSmoothingEnabled = false; k2.drawImage(m, 0, 0, W, H);
+  const ke = e2.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, W, H);
+  return { m: m2, e: e2, w: W, h: H, ox: 0, oy: 0, s: 1 };
 }
 
 /** Swaps every frame of `set` for the kit's frame of the same key (k0 dims the art for the lit scene). */

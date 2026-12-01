@@ -34,6 +34,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { GLUT_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [ASHGREY, EMBERGLAZE] = ACCENTS.kiln;
@@ -315,6 +317,8 @@ export function glutSets() {
   m.atk = make(GL, glut, { lean: 4, jaw: 0, ladle: 'down', glow: 1, snap: true, by: 1, feet: [0, 2], sw: 2 });
   const c = {};
   [0, 1, 2, 1].forEach((p, k) => { c[k] = make(CR, craw, { p }); });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames (his Craw keeps its drawn set), by key; no glow rim on it.
+  kitAll(m, GLUT_KIT, KIT_FOE_K); KIT_NO_RIM.add('vorhulm');
   _sets = { vorhulm: m, craw: c };
   return _sets;
 }

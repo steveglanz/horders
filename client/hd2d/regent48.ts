@@ -35,6 +35,8 @@
 import { MASTER } from '../style';
 import { Pix, finalize, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { REGENT_KIT, REGENT_ABD_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 /** The state robe: soot, oxblood only where the light catches it (the Flue's hot light turned a redder robe bright red). */
@@ -386,6 +388,8 @@ export function regentSets() {
     m.atk = make({ abd, pose: 'stamp', pulse: 2, flick: 2 });
     return m;
   };
-  _sets = { regentRaid: set(false), regentAbdicate: set(true) };
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  _sets = { regentRaid: kitAll(set(false), REGENT_KIT, KIT_FOE_K), regentAbdicate: kitAll(set(true), REGENT_ABD_KIT, KIT_FOE_K) };
+  KIT_NO_RIM.add('regentRaid'); KIT_NO_RIM.add('regentAbdicate');
   return _sets;
 }

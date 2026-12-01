@@ -33,6 +33,8 @@
 import { MASTER } from '../style';
 import { Pix, finalize, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { COLOSSUS_KIT, COLOSSUS_MELT_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 /** His clay, scorched by the firing: soot in the shadows, terracotta in the light, biscuit on the top edges. */
@@ -303,6 +305,8 @@ export function colossusSets() {
     m.atk = make({ melt, pose: 'slam', pulse: 2, flick: 2 });
     return m;
   };
-  _sets = { colossusRaid: set(false), colossusMelt: set(true) };
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  _sets = { colossusRaid: kitAll(set(false), COLOSSUS_KIT, KIT_FOE_K), colossusMelt: kitAll(set(true), COLOSSUS_MELT_KIT, KIT_FOE_K) };
+  KIT_NO_RIM.add('colossusRaid'); KIT_NO_RIM.add('colossusMelt');
   return _sets;
 }

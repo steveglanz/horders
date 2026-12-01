@@ -37,10 +37,14 @@ which shipping them inside the game does not do.
 | chierit | Boss: Minotaur (free version) | https://chierit.itch.io/boss-minotaur | CC BY 4.0 (same terms) | The Iron Uncle |
 | LuizMelo | Evil Wizard 2 | https://luizmelo.itch.io/evil-wizard-2 | CC0, License.txt in zip | The Glass Heir |
 | Clembod | Bringer of Death (free) | https://clembod.itch.io/bringer-of-death-free | License.txt in zip: personal and commercial use, may modify, credit not required, no redistribution or resale | Dowager Bellows |
+| Admurin | Bosses - Gollux | https://admurin.itch.io/bosses-gollux | Page text: "You can use this asset in any game project, personal or commercial"; no resale or redistribution as a game asset; credit not required (appreciated); no AI training | The Colossus (furnace hatch painted on his back) |
+| Admurin | Bosses - Frogger | https://admurin.itch.io/bosses-frogger | Same terms as Gollux (page text) | Uncle Glut |
+| Gadgames studio (far20106) | Skeleton King | https://far20106.itch.io/skeleton-king | Page text: "You may use these assets for commercial or non-commercial projects"; no resale or distributing them as your own work; credit not required | The Furnace Regent |
+| Free Game Assets (CraftPix) | Free RPG Monster Sprites (Medusa) | https://free-game-assets.itch.io/free-monster-sprites-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Cousin Fork |
 
 ## Rebuilding the sprites
 
-Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <packs> client/hd2d/kitbosses.ts sheet.png`, packs `boss-demon-slime`, `boss-frost-guardian`, `free-cthulu`, `boss-minotaur` (chierit), `evil-wizard-2`, `bringer-of-death-free` (download each with the full itch.io url). Places' foes and heroes:
+Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <packs> client/hd2d/kitbosses.ts sheet.png`, packs `boss-demon-slime`, `boss-frost-guardian`, `free-cthulu`, `boss-minotaur` (chierit), `evil-wizard-2`, `bringer-of-death-free`, `bosses-gollux`, `bosses-frogger` (Admurin), `skeleton-king` (far20106) and `free-monster-sprites-pixel-art` (download each with the full itch.io url; if an ad box blocks the download button, remove `#lightbox_container` before the click). Places' foes and heroes:
 
 1. Download each pack: `node tools/kit/itch.cjs <luizmelo slug or itch.io url> <packs>/<slug>` (it clicks the free
    download the way a browser does), then unzip each into `<packs>/<slug>/x`. The non-LuizMelo folders are
@@ -52,6 +56,12 @@ Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <pac
 2. `python3 -I tools/kit/kitsprites.py <packs> client/hd2d/kitsprites.ts sheet.png`.
 
 ## Known gaps
+
+- Grandmother Slag (Crucible raid) and Cousin Stamp (Pressworks) keep their drawn sets, as does Uncle Glut's Craw: no free,
+  commercially usable sprite of a hunched crone with a ladle, or a squat clerk with a hand-stamp, at boss size was found
+  (searched 01 Dec 2026: itch.io free boss tag, chierit, Admurin, CraftPix boss packs, Clembod, CreativeKind, LuizMelo;
+  the CraftPix Free Bosses/Forest/Swamp Bosses packs are ~45 px figures in another style, chierit's Elementals are hero-sized,
+  Moss Guardian is painted HD, Stan the Golem is a 3D render, SPECTROX is a black silhouette).
 
 - Scrap Bin (Hammerdeep) keeps its drawn set, like the Kiln's Wall Crack: it is a split in a heap of scrap, and no free
   sprite fits (CraftPix and LuizMelo free packs searched 01 Dec 2026).
