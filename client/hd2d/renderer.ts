@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BRICK_REPEAT, nearestTex as pixelTex, pixelBrickCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -142,6 +143,12 @@ const VIEW = 520 * S;
 /** Vision v2 camera: field of view and pitch, degrees. */
 const CAM_FOV = 30;
 const CAM_PITCH = 55;
+/**
+ * The Kiln's lower camera (round 2/4 mockups, Steve 30 Nov 16:28Z: likes the lower camera; round 4 "Better!" 01 Dec):
+ * 40 degrees down, so the back walls, ledges and dressing read as a place. Other places keep CAM_PITCH until their rooms
+ * get the same treatment.
+ */
+const KILN_PITCH = 40;
 /** How far (world units) your own hero's sprite is drawn toward the camera, so nothing standing next to you covers it. */
 const SELF_LIFT = 1.6;
 /**
@@ -1497,13 +1504,16 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // The narrow lens keeps far foes the same size as near ones; the steeper look shows more floor per screen height.
   // Was the handoff's 42 degrees, up 15.5 and back 13.6 (49 degrees).
   const camera = new THREE.PerspectiveCamera(CAM_FOV, 1, 0.1, 140);
-  const camDir = new THREE.Vector3(0, Math.sin(THREE.MathUtils.degToRad(CAM_PITCH)), Math.cos(THREE.MathUtils.degToRad(CAM_PITCH)));
+  /** The Kiln, round 4 (kilnroom.ts): pixel world, pottery dressing, lower camera, warm key and cool shade, WoW grade. */
+  const kilnLook = rid === 'kiln';
+  const pitch = kilnLook ? KILN_PITCH : CAM_PITCH;
+  const camDir = new THREE.Vector3(0, Math.sin(THREE.MathUtils.degToRad(pitch)), Math.cos(THREE.MathUtils.degToRad(pitch)));
   // Hero and foe sprites lean back to face the camera. Standing straight up, the camera's 49 degree look down showed
   // them at two thirds of their drawn height, squat and wide (Steve, 25 Nov: "sometimes looking a little stretched").
   const SPRITE_TILT = Math.atan2(camDir.y, camDir.z);
   const tiltCos = Math.cos(SPRITE_TILT), tiltSin = Math.sin(SPRITE_TILT);
 
-  scene.add(new THREE.HemisphereLight(th0.hemi[0], th0.hemi[1], th0.hemi[2] * 1.6));
+  const hemi = new THREE.HemisphereLight(th0.hemi[0], th0.hemi[1], th0.hemi[2] * 1.6); scene.add(hemi);
   const key = new THREE.DirectionalLight(th0.key, 1.6);
   key.castShadow = !saver; key.shadow.mapSize.set(512, 512);
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 });
@@ -1511,6 +1521,26 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // A warm lamp over your own hero, so the ground you fight on is always lit (the room's other lights sit at its edges).
   const lamp = new THREE.PointLight(th0.lamp, saver ? 0 : 7, 8, 2); lamp.position.set(0, 2.4, 0); if (!saver) scene.add(lamp);
   const rimCool = new THREE.DirectionalLight('#7f8cff', 0.35); rimCool.position.set(4, 6, -10); scene.add(rimCool);
+  /**
+   * Round 4, on the Kiln's map: a strong warm key and a cool shade (Octopath's split), with a darker fill so light and
+   * shadow both read. Tuned for the map's pixel rooms only: in the boss room (its own lights round the great kiln) it
+   * read darker and cooler, the round 3 look Steve turned down, so the boss room keeps today's light (kilnLight).
+   */
+  const lightBase = { hemi: hemi.color.clone(), ground: hemi.groundColor.clone(), hemiI: hemi.intensity, key: key.color.clone(), keyI: key.intensity, rim: rimCool.color.clone(), rimI: rimCool.intensity };
+  const mapLight = { hemi: new THREE.Color('#5a6ea8'), ground: new THREE.Color('#2a1810'), hemiI: lightBase.hemiI * 0.8, key: new THREE.Color('#ffbe80'), keyI: 3.2, rim: new THREE.Color('#6c88ff'), rimI: 0.9 };
+  let kilnLit: boolean | null = null;
+  const kilnLight = (onMap: boolean) => {
+    if (!kilnLook || onMap === kilnLit) return;
+    kilnLit = onMap; const L = onMap ? mapLight : lightBase;
+    hemi.color.copy(L.hemi); hemi.groundColor.copy(L.ground); hemi.intensity = L.hemiI;
+    key.color.copy(L.key); key.intensity = L.keyI; rimCool.color.copy(L.rim); rimCool.intensity = L.rimI;
+  };
+  if (kilnLook) {
+    // A soft dark vignette at the screen's edges (a page overlay, no draw).
+    const vg = document.createElement('div');
+    vg.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 75% 65% at 50% 52%, rgba(0,0,0,0) 55%, rgba(4,6,14,0.62) 100%)';
+    host.appendChild(vg);
+  }
   const flick: { l: THREE.PointLight; base: number; seed: number; speed: number }[] = [];
   const addLight = (c: string, i: number, d: number, p: THREE.Vector3, speed = 1) => { const l = new THREE.PointLight(c, i, d, 2); l.position.copy(p); scene.add(l); flick.push({ l, base: i, seed: Math.random() * 100, speed }); };
   const { room, flames, basalt, glows, drift, life, heard, kilnMouth, fires } = buildRoom(scene, saver, addLight, rid);
@@ -2266,7 +2296,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (sleepRings) scene.remove(sleepRings);
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -2521,6 +2551,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const stoneMat = brickStone ? new THREE.MeshStandardMaterial({ map: canvasTex(brickCanvas(), { repeat: [1, 2] }), color: '#ffd0b4', emissive: new THREE.Color('#2a1008'), roughness: 0.9 }) : basalt.clone();
   if (!brickStone) (stoneMat as THREE.MeshStandardMaterial).color.set(th0.tile).multiplyScalar(1.15);
   const STONE_H = 1.4;
+  /**
+   * The Kiln's beehive kiln (round 4), one geometry for a unit radius: a low footing (0.2 tall, a little wider, darker
+   * by vertex colour) under a dome 1.05 tall. Pixel bricks in world space, so every size keeps the walls' texel.
+   */
+  let beehive: THREE.BufferGeometry | null = null, beehiveM: THREE.MeshStandardMaterial | null = null;
+  const beehiveGeo = () => beehive ??= (() => {
+    const foot = new THREE.CylinderGeometry(1.06, 1.12, 0.2, 20).translate(0, 0.1, 0);
+    const dome = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.05, 1).translate(0, 0.2, 0);
+    const tint = (g: THREE.BufferGeometry, k: number) => { const c = new Float32Array(g.attributes.position.count * 3).fill(k); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+    return mergeGeometries([tint(foot.toNonIndexed(), 0.55), tint(dome.toNonIndexed(), 1)])!;
+  })();
+  const beehiveMat = () => beehiveM ??= worldMapped(new THREE.MeshStandardMaterial({ color: '#86685c', roughness: 0.9, vertexColors: true }), pixelTex(pixelBrickCanvas('#b0664a')), BRICK_REPEAT);
   const UP_Y = new THREE.Vector3(0, 1, 0);
 
   /* embers */
@@ -2543,7 +2585,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     composer.addPass(new ShaderPass({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5,.52));c.rgb*=mix(.45,1.,smoothstep(.8,.35,d));gl_FragColor=c;}',
+      // The Kiln's WoW grade (round 4): saturation x1.22 and lifted mids, so the warm room reads bright and loud.
+      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5,.52));c.rgb*=mix(.45,1.,smoothstep(.8,.35,d));'
+        + (kilnLook ? 'vec3 w=clamp(c.rgb,0.,1.);float wl=dot(w,vec3(.299,.587,.114));w=mix(vec3(wl),w,1.22);w=pow(w,vec3(.92));c.rgb=w;' : '') + 'gl_FragColor=c;}',
     }));
     composer.addPass(new OutputPass());
   }
@@ -2611,6 +2655,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       room.scale.setScalar((w.arenaR * S) / ROOM_R);
     }
     const hm = w.halls, onMap = !!hm && !hm.done;
+    kilnLight(onMap);
     if (hm && hm !== hallsOf) buildHallsView(hm);
     room.visible = !onMap;
     // Through the boss door (or back): the last place's shards stay behind.
@@ -2651,7 +2696,22 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       };
       // H3b: a Cross room's own stone pillar (fixed) is drawn by the room kit.
       batch(pillarGeo, basalt, w.pillars.filter((p) => !p.fixed), 1.1, 2.2, false);
-      batch(stoneGeo, stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
+      if (kilnLook && w.stones.length) {
+        // Round 4: the Kiln's cover is part of the room, not a prop: a squat brick beehive kiln on a dark footing, built
+        // from the same pixel bricks as the walls (real geometry, no outline, no glow; one draw and one shadow draw for all
+        // of them), sooted where it meets the floor (one more). Same footprint and collision as the old brick piers.
+        const n = w.stones.length, m4 = new THREE.Matrix4(), qq = new THREE.Quaternion();
+        const dome = new THREE.InstancedMesh(beehiveGeo(), beehiveMat(), n), soot = new THREE.InstancedMesh(circle.clone().rotateX(-Math.PI / 2), blobMat, n);
+        w.stones.forEach((p, k) => {
+          const r = p.r * S * 0.95;
+          qq.setFromAxisAngle(UP_Y, k * 1.3);
+          dome.setMatrixAt(k, m4.compose(new THREE.Vector3(p.x * S, FLOOR, p.y * S), qq, new THREE.Vector3(r, r, r)));
+          soot.setMatrixAt(k, m4.makeScale(r * 1.55, 1, r * 1.45).setPosition(p.x * S, FLOOR + 0.007, p.y * S));
+        });
+        dome.computeBoundingSphere(); soot.computeBoundingSphere();
+        dome.castShadow = !saver; dome.receiveShadow = true; soot.renderOrder = 1;
+        pillarGroup.add(soot, dome);
+      } else batch(stoneGeo, stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
     }
 
     // Heroes.
