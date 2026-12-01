@@ -1940,13 +1940,19 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   type ConchS = { g: THREE.Group; shell: THREE.Group; mat: THREE.MeshStandardMaterial; rings: THREE.Mesh[]; ripple: THREE.Mesh; rippleMat: THREE.MeshBasicMaterial };
   const conchStripes = (() => { const c = mk(64, 64), k = c.getContext('2d')!; k.fillStyle = '#f1d9c4'; k.fillRect(0, 0, 64, 64); k.fillStyle = '#c98a6a';
     for (let y = 0; y < 64; y += 8) { k.save(); k.translate(0, y); k.transform(1, 0.35, 0, 1, 0, 0); k.fillRect(0, 0, 64, 3); k.restore(); } return canvasTex(c); })();
+  const conchGeo = (() => {
+    const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rx: number, ry: number, rz: number) =>
+      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
+    const parts = [at(new THREE.ConeGeometry(0.2, 0.55, 12, 1), -0.1, 0, 0, 0, 0, -Math.PI / 2), at(new THREE.TorusGeometry(0.16, 0.07, 8, 16), 0.12, 0, 0, 0, Math.PI / 2, 0)];
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; parts.push(at(new THREE.ConeGeometry(0.03, 0.1, 5), 0.02 - k * 0.06, Math.cos(a) * 0.17, Math.sin(a) * 0.17, a, 0, 0)); }
+    return mergeGeometries(parts.map((q) => q.index ? q.toNonIndexed() : q));
+  })();
   const makeConch = (): ConchS => {
     const g = new THREE.Group(), shell = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ map: conchStripes, roughness: 0.4, metalness: 0.05, emissive: new THREE.Color('#40ffc8'), emissiveIntensity: 0 });
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 12, 1), mat); body.rotation.z = -Math.PI / 2; body.position.x = -0.1; shell.add(body);
-    const whorl = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.07, 8, 16), mat); whorl.position.x = 0.12; whorl.rotation.y = Math.PI / 2; shell.add(whorl);
-    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 5), mat); const a = (k / 5) * Math.PI * 2; sp.position.set(0.02 - k * 0.06, Math.cos(a) * 0.17, Math.sin(a) * 0.17); sp.rotation.x = a; shell.add(sp); }
-    shell.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !saver; });
+    // One mesh (Wrackline draws, 01 Dec 2026): the body, whorl and five spikes were 7 shadow-casting meshes, 14 draws a
+    // conch; the same parts merged into one geometry draw the same shell for 2.
+    const body = new THREE.Mesh(conchGeo, mat); body.castShadow = !saver; shell.add(body);
     g.add(shell);
     const rings: THREE.Mesh[] = [];
     for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(hornRingGeo, new THREE.MeshBasicMaterial({ color: '#7dffd8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); r.rotation.x = -0.6; g.add(r); rings.push(r); } // facing the camera, not edge-on
@@ -2637,6 +2643,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   /** Per enemy index: where its sprite's head was drawn this frame (3D units), for view.foeHead. */
   const foeHeads: { x: number; z: number; h: number; at: number }[] = [];
   let frameNo = 0;
+  const drawHook = { hooked: new WeakSet<THREE.Object3D>(), counts: new Map<string, number>(), from: 0 };
   let t = 0;
   const place = (im: THREE.InstancedMesh, n: number, x: number, y: number, z: number, s: number) => { v3.set(x, y, z); sc.set(s, s, s); m4.compose(v3, q0, sc); im.setMatrixAt(n, m4); };
 
@@ -3464,6 +3471,31 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     },
     heroPx,
     shatter,
+    draws() {
+      // Draw breakdown tool (01 Dec 2026, docs/art/wrackline-draws): the first call hooks every object in the scene
+      // (onAfterRender / onAfterShadow); later calls return what drew in the frames since the last call, per object
+      // label, plus the rest (post passes). Only shot tools call it.
+      const label = (o: THREE.Object3D) => {
+        const parts: string[] = [];
+        for (let p: THREE.Object3D | null = o; p && p !== scene; p = p.parent) parts.unshift(p.name || p.type);
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        const img = m && !Array.isArray(m) ? (m as THREE.MeshBasicMaterial).map?.image as { width: number; height: number } | undefined : undefined;
+        const mat = m && !Array.isArray(m) ? (m.name || m.type) + (img ? `:${img.width}x${img.height}` : '') : '';
+        const geo = (o as THREE.Mesh).geometry ? (o as THREE.Mesh).geometry.type : '';
+        return `${parts.join('/')} [${geo} ${mat}]`;
+      };
+      const hooked = drawHook.hooked;
+      scene.traverse((o) => {
+        if (hooked.has(o) || !(o as THREE.Mesh).isMesh && !(o as THREE.Points).isPoints && !(o as THREE.Line).isLine && !(o as THREE.Sprite).isSprite) return;
+        hooked.add(o);
+        o.onAfterRender = () => { const k = label(o); drawHook.counts.set(k, (drawHook.counts.get(k) ?? 0) + 1); };
+        o.onAfterShadow = () => { const k = 'SHADOW ' + label(o); drawHook.counts.set(k, (drawHook.counts.get(k) ?? 0) + 1); };
+      });
+      const frames = Math.max(1, frameNo - drawHook.from);
+      const list = [...drawHook.counts].map(([name, n]) => ({ name, n: +(n / frames).toFixed(2) })).sort((x, y) => y.n - x.n);
+      drawHook.counts.clear(); drawHook.from = frameNo;
+      return { calls: renderer.info.render.calls, list };
+    },
     stats() {
       const ms = times.length ? times.reduce((x, y) => x + y, 0) / times.length : 0;
       return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
