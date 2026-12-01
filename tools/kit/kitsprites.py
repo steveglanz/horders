@@ -209,6 +209,90 @@ sets.append(('LENSB_KIT', build('lensbearer', foe_anims(strip(WZ + 'Lightning Ma
 sets.append(('BRANDK_KIT', build('brandkeeper', foe_anims(strip(EW3 + 'Idle.png'), strip(EW3 + 'Attack.png'), strip(EW3 + 'Walk.png')),
     [(hue(330, 25, 0.3, 0.0), LENS, 0.85), (hue(180, 260, 0.3, 0.5), BRASS, 1.1)], k=1.0)))
 
+# The Coldmarrow (frost on cold clay; the coal is the only light) and the Wrackline (sea slate and lantern amber), 01 Dec
+# 2026. Same rule again: keep each pixel's value, take the place's hue; reds go (foe-signal colour). The Coldmarrow is the
+# darkest floor, so its foes are lit pale on top (frost and bone), never a dark body on black; eyes are coal or bone,
+# never the Interrupt blue. The Wrackline's water floor is teal, so its foes keep warm clay bodies with slate and amber
+# (a teal body sank into the floor in #964).
+FROST = '#a9c8d8'; COAL = '#b4552a'; SLATE = '#2f4a55'; STEEL = '#3e5168'; WHET = '#7d7466'; BONE = '#ede3cf'; AMBER = '#d99a3e'
+IRON2 = '#646c76'; IRON3 = '#8a929c'
+UW = 'free-underwater-enemies-pixel-art-character-pack/x/'; OJ = 'octopus-jellyfish-shark-and-turtle-free-sprite-pixel-art/x/'
+MN2 = 'free-minotaur-sprite-sheet-pixel-art-pack/x/Minotaur_2/'; WWW = 'free-werewolf-sprite-sheets-pixel-art/x/White_Werewolf/'
+FV = 'free-wizard-sprite-sheets-pixel-art/x/Fire vizard/'; GB = MC + 'Goblin/'
+redish = lambda smin=0.35, vmin=0.25: hue(330, 25, smin, vmin)
+# Coldmarrow
+# Rimehound (charger): CraftPix Free Werewolf, the white one, on all fours; pale fur -> frost, dark hide -> steel, eyes -> coal.
+sets.append(('RHOUND_KIT', build('rimehound', foe_anims(strip(WWW + 'Idle.png'), strip(WWW + 'Run+Attack.png'), strip(WWW + 'Run.png')),
+    [(redish(0.3, 0.3), COAL, 1.2), (lambda h, s, v: v >= 0.62, FROST, 1.0), (lambda h, s, v: True, STEEL, 1.25)], k=0.6, colours=32)))
+# Snuffer (swarm): CraftPix sea pack Jellyfish, a floating bell that drinks light. Violet bell -> soot with a steel sheen,
+# its lit crown and the bubbles -> frost.
+sets.append(('SNUFF_KIT', build('snuffer', foe_anims(strip(OJ + '1/Idle.png'), strip(OJ + '1/Attack.png'), strip(OJ + '1/Walk.png')),
+    [(lambda h, s, v: v >= 0.8, FROST, 1.0), (hue(250, 300, 0.2, 0.55), IRON3, 1.0), (lambda h, s, v: True, STEEL, 1.0)], k=1.5)))
+# Frost Jar (brute): CraftPix Free Minotaur 2 (axe); tan hide -> clay gone cold (whetstone grey, frost where lit), horns
+# -> bone, axe -> steel.
+sets.append(('FJAR_KIT', build('frostWarden', foe_anims(strip(MN2 + 'Idle.png'), strip(MN2 + 'Attack.png'), strip(MN2 + 'Walk.png')),
+    [(redish(0.75, 0.3), COAL, 1.0), (lambda h, s, v: s < 0.25 and v > 0.7, BONE, 1.0), (hue(10, 50, 0.2, 0.62), FROST, 1.0),
+     (hue(10, 50, 0.15, 0.0), WHET, 1.1), (lambda h, s, v: True, STEEL, 1.2)], k=0.75, colours=32)))
+# Hoarfrost Weaver (caster): CraftPix Free Wizard, Fire Vizard; Frost Lace is its flame-jet cast (Attack 2). Grey robe ->
+# slate, orange trim and the jet -> frost, skin -> cold clay.
+sets.append(('WEAVER_KIT', build('hoarfrostWeaver', foe_anims(strip(FV + 'Idle.png'), strip(FV + 'Attack_2.png'), strip(FV + 'Walk.png')),
+    [(hue(15, 50, 0.45, 0.55), FROST, 1.15), (lambda h, s, v: v >= 0.85, FROST, 1.0), (hue(10, 45, 0.15, 0.25), WHET, 1.1),
+     (lambda h, s, v: True, SLATE, 1.5)], k=1.0)))
+# Dimhorn (twist): LuizMelo Monsters Creatures Fantasy Goblin, a crouched thing of the dark (the 3D view adds the horn on
+# its crown). Green skin -> steel, leathers -> soot, yellow eyes -> bone.
+sets.append(('DIMHORN_KIT', build('dimhorn', foe_anims(strip(GB + 'Idle.png'), strip(GB + 'Attack.png'), strip(GB + 'Run.png')),
+    [(hue(45, 70, 0.4, 0.6), BONE, 1.0), (hue(70, 160, 0.15, 0.0), STEEL, 1.35), (lambda h, s, v: v >= 0.85, FROST, 1.0),
+     (lambda h, s, v: True, '#3d2f28', 1.0)], k=1.3)))
+# Wrackline
+# Shoal Lurker (charger): CraftPix sea pack Anglerfish; body -> warm clay, fins -> slate, lure -> amber.
+sets.append(('LURK_KIT', build('shoalLurker', foe_anims(strip(OJ + '4/Idle.png'), strip(OJ + '4/Attack.png'), strip(OJ + '4/Walk.png')),
+    [(lambda h, s, v: v >= 0.85, BONE, 1.0), (hue(160, 260, 0.15, 0.4), AMBER, 1.0), (hue(0, 60, 0.1, 0.45), CLAYM, 1.0),
+     (lambda h, s, v: True, SLATE, 1.25)], k=1.4)))
+# Barge Hauler (caster): CraftPix Free Underwater Enemies, the spear fishman; Haul is its spear thrust. Grey scales ->
+# warm clay, leathers -> slate, spear tip -> amber.
+sets.append(('HAUL_KIT', build('bargeHauler', foe_anims(strip(UW + '2/Idle.png'), strip(UW + '2/Attack.png'), strip(UW + '2/Walk.png')),
+    [(hue(15, 45, 0.35, 0.6), AMBER, 1.0), (hue(0, 50, 0.15, 0.0), SLATE, 1.2), (lambda h, s, v: True, CLAY0, 1.3)], k=1.4)))
+# Bilge Pot (spitter): CraftPix sea pack Octopus, a bulb in a pot that lobs; red -> warm clay, dark side -> slate.
+sets.append(('BILGE_KIT', build('bilgePot', foe_anims(strip(OJ + '6/Idle.png'), strip(OJ + '6/Attack.png'), strip(OJ + '6/Walk.png')),
+    [(lambda h, s, v: v >= 0.97, AMBER, 1.0), (lambda h, s, v: v >= 0.55, CLAYM, 0.95), (lambda h, s, v: True, SLATE, 1.3)], k=1.3)))
+# Bollard (brute): CraftPix Free Underwater Enemies, the big fishman (a slam punch). Grey scales -> warm clay, leathers -> slate.
+sets.append(('BOLL_KIT', build('bollard', foe_anims(strip(UW + '1/Idle.png'), strip(UW + '1/Attack.png'), strip(UW + '1/Walk.png')),
+    [(hue(0, 50, 0.15, 0.0), SLATE, 1.2), (lambda h, s, v: True, CLAY0, 1.3)], k=1.6)))
+# Conchblower (twist): CraftPix Free Underwater Enemies, the mermaid with a staff (the 3D view carries the conch);
+# tail -> slate, the staff's red orb -> amber, skin -> clay.
+sets.append(('CONCH_KIT', build('conchblower', foe_anims(strip(UW + '4/Idle.png'), strip(UW + '4/Attack.png'), strip(UW + '4/Walk.png')),
+    [(redish(0.35, 0.25), AMBER, 1.1), (hue(180, 260, 0.2, 0.0), SLATE, 0.75), (hue(10, 50, 0.15, 0.0), CLAYM, 1.0)], k=1.3)))
+
+# Hammerdeep (01 Dec 2026): Court clay that has looted the town's armoury, so each foe keeps the Kiln clay as its big warm
+# shape and wears stolen iron and Hammerdeep's blued armoury steel (ACCENTS.hammerdeep) as trim; eyes and fire go ember.
+# They fight as Kiln foes (sim like()), so each takes its Kiln twin's size. Scrap Bin keeps its drawn set, like the Kiln's
+# Wall Crack it is a split in a heap, and no free sprite fits.
+STEEL = '#3e5168'; WHET = '#7d7466'; IRON = '#646c76'; IROND = '#414750'; IRONL = '#8a929c'; MELT = '#ffe2a0'
+DE = 'free-enemy-sprite-sheets-pixel-art/x/'; RM = 'free-monster-sprites-pixel-art/x/PNG/'
+def files(path, prefix):
+    """Loose numbered frames on one shared canvas (Idle1.png, Idle2.png ...), kept as drawn so the body stays put."""
+    import glob, re
+    fs = sorted(glob.glob(P + '/' + path + prefix + '[0-9]*.png'), key=lambda f: int(re.findall(r'(\d+)\.png$', f)[0]))
+    return [Image.open(f).convert('RGBA') for f in fs]
+# Andiron (charger): CraftPix Free Desert Enemy Hyena. Fur -> clay, its dark mane and spots -> stolen iron, eyes -> ember.
+sets.append(('ANDIRON_KIT', build('andiron', foe_anims(strip(DE + '2 Hyena/Hyena_idle.png'), strip(DE + '2 Hyena/Hyena_attack.png'), strip(DE + '2 Hyena/Hyena_walk.png')),
+    [(hue(340, 15, 0.45, 0.3), EMBER, 1.2), (lambda h, s, v: v < 0.36, IROND, 1.5), (lambda h, s, v: True, CLAY, 0.8)], k=1.4)))
+# Anvil Guard (caster, Ground Pound): CraftPix Free RPG Monster Demon, its overhead swing is the pound. Orange plates ->
+# clay (the big warm shape), dark hide -> blued steel, horns and claws -> polished iron, eyes -> ember.
+sets.append(('ANVILG_KIT', build('anvilGuard', foe_anims(files(RM + 'demon/', 'Idle'), files(RM + 'demon/', 'Attack'), files(RM + 'demon/', 'Walk')),
+    [(hue(45, 70, 0.5, 0.75), EMBER, 1.0), (hue(0, 40, 0.45, 0.2), CLAY, 0.85), (hue(35, 60, 0.15, 0.6), IRONL, 0.95), (lambda h, s, v: True, STEEL, 1.6)], k=0.6, colours=32)))
+# Solder Pot (mender, stands still): CraftPix Free Wizard, the Fire Wizard; the start of its flame jet is the solder mend. Robe ->
+# clay, hood and sash -> blued steel, fire -> molten solder (white-hot).
+sets.append(('SOLDER_KIT', build('solderPot', foe_anims(strip(WZ + 'Fire vizard/Idle.png'), strip(WZ + 'Fire vizard/Flame_jet.png')[1:6], strip(WZ + 'Fire vizard/Idle.png')),
+    [(hue(20, 60, 0.5, 0.7), MELT, 1.0), (hue(340, 30, 0.5, 0.45), '#ffa040', 1.0), (lambda h, s, v: v < 0.3, CLAY0, 1.9), (lambda h, s, v: True, STEEL, 1.2)], k=0.8, colours=32)))
+# Banded Jar (brute): CraftPix Free Desert Enemy Mummy. Wraps -> clay, its orange bands -> blued steel hoops (the jar's
+# bands), blade -> polished iron.
+sets.append(('BJAR_KIT', build('bandedJar', foe_anims(strip(DE + '5 Mummy/Mummy_idle.png'), strip(DE + '5 Mummy/Mummy_attack.png'), strip(DE + '5 Mummy/Mummy_walk.png')),
+    [(hue(170, 200, 0.3, 0.6), IRONL, 1.0), (hue(190, 260, 0.2, 0.0), STEEL, 1.2), (hue(15, 50, 0.4, 0.4), STEEL, 0.9), (lambda h, s, v: True, CLAY, 0.85)], k=1.5)))
+# Filings (swarm): CraftPix Free Desert Enemy Scorpion, dark crawling iron (pale grey sank into the pale floor).
+sets.append(('FILINGS_KIT', build('filings', foe_anims(strip(DE + '3 Scorpio/Scorpio_idle.png'), strip(DE + '3 Scorpio/Scorpio_attack.png'), strip(DE + '3 Scorpio/Scorpio_walk.png')),
+    [(hue(340, 30, 0.4, 0.3), EMBER, 1.2), (lambda h, s, v: v >= 0.55, IRON, 0.9), (lambda h, s, v: True, IROND, 0.75)], k=1.0)))
+
 ts = ['// Generated by tools/kit/kitsprites.py, do not edit. Free sprites by LuizMelo, Atari Boy, CraftPix, Peter Zhang (docs/art/credits.md),',
       '// recoloured. Two chars a pixel (palette index in KIT_CH), "~" + two chars = a run of transparent pixels.',
       "import type { KitSet } from './kit';"]
