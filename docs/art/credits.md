@@ -6,7 +6,7 @@ zip before adding it, and list it here in the same PR.
 ## Character sprites (CC0 and free-for-commercial-use)
 
 Pixel-art heroes and foes, recoloured to our class colours and each place's palette (Kiln clay, Foundry verdigris and rust, Glarewell brass and
-lens violet) by `tools/kit/kitsprites.py` (output:
+lens violet, Hammerdeep clay with stolen iron and blued steel) by `tools/kit/kitsprites.py` (output:
 `client/hd2d/kitsprites.ts`). None of these licences requires credit; we credit anyway because the artists ask kindly.
 The non-CC0 packs (CraftPix, Peter Zhang) allow commercial use and edits but forbid reselling or redistributing the art files themselves,
 which shipping them inside the game does not do.
@@ -24,7 +24,9 @@ which shipping them inside the game does not do.
 | Free Game Assets (CraftPix) | Free Fantasy Knight (Knight_1, 128 px sheets) | https://free-game-assets.itch.io/free-fantasy-knight | CraftPix freebie licence, https://craftpix.net/file-licenses/ section 2 (link in the zip's License.txt): personal and commercial projects, may modify, sell games with it; no resale or redistribution of the art files; credit not required | Bulwark (shield, sword) |
 | Free Game Assets (CraftPix) | Free Pixel Minotaur (Minotaur_1) | https://free-game-assets.itch.io/free-minotaur-sprite-sheet-pixel-art-pack | CraftPix freebie licence (same as above; link in the zip's Licens.txt) | Ballast |
 | Free Game Assets (CraftPix) | Free Werewolf Sprite Pixel Characters (Black_Werewolf) | https://free-game-assets.itch.io/free-werewolf-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Kettle |
-| Free Game Assets (CraftPix) | Free Pixel Wizard 2D Art (Wanderer Magician, Lightning Mage) | https://free-game-assets.itch.io/free-wizard-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Glass Warden (Wanderer Magician), Lensbearer (Lightning Mage) |
+| Free Game Assets (CraftPix) | Free Pixel Wizard 2D Art (Wanderer Magician, Lightning Mage, Fire Wizard) | https://free-game-assets.itch.io/free-wizard-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Glass Warden (Wanderer Magician), Lensbearer (Lightning Mage), Solder Pot (Fire Wizard) |
+| Free Game Assets (CraftPix) | Free Desert Enemy Sprite Sheets (Hyena, Mummy, Scorpio) | https://free-game-assets.itch.io/free-enemy-sprite-sheets-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Andiron (Hyena), Banded Jar (Mummy), Filings (Scorpio) |
+| Free Game Assets (CraftPix) | Free RPG Monster Sprites (Demon) | https://free-game-assets.itch.io/free-monster-sprites-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Anvil Guard (Demon) |
 | Peter Zhang | Pixel Musketeer | https://peterzhang.itch.io/pixel-musketeer | Page text: "This is free to use ... whether personal or commercial" | Slagbinder (long gun with a fire blast) |
 | Atari Boy | Skull Wolf | https://atari-boy.itch.io/skull-wolf-pixel-art | CC0 1.0 (page licence field; commercial use and edits allowed) | Hound |
 
@@ -33,11 +35,15 @@ which shipping them inside the game does not do.
 1. Download each pack: `node tools/kit/itch.cjs <luizmelo slug or itch.io url> <packs>/<slug>` (it clicks the free
    download the way a browser does), then unzip each into `<packs>/<slug>/x`. The non-LuizMelo folders are
    `skull-wolf`, `free-fantasy-knight`, `pixel-musketeer`, `free-minotaur-sprite-sheet-pixel-art-pack`,
-   `free-werewolf-sprite-sheets-pixel-art` and `free-wizard-sprite-sheets-pixel-art` (pass the full itch.io url for those;
+   `free-werewolf-sprite-sheets-pixel-art`, `free-wizard-sprite-sheets-pixel-art`, `free-enemy-sprite-sheets-pixel-art` and
+   `free-monster-sprites-pixel-art` (pass the full itch.io url for those;
    the folder is the url's last part, `skull-wolf` for Atari Boy's).
 2. `python3 -I tools/kit/kitsprites.py <packs> client/hd2d/kitsprites.ts sheet.png`.
 
 ## Known gaps
+
+- Scrap Bin (Hammerdeep) keeps its drawn set, like the Kiln's Wall Crack: it is a split in a heap of scrap, and no free
+  sprite fits (CraftPix and LuizMelo free packs searched 01 Dec 2026).
 
 - Twin Lamp (Glarewell) keeps its drawn set: no free floating lamp or lantern creature at this size was found (LuizMelo,
   CraftPix free packs searched 01 Dec 2026). The Lampeye stays a 3D eye.
