@@ -1,4 +1,4 @@
-# Builds client/hd2d/kitsprites.ts: CC0 pixel-art sprites (credits in docs/art/credits.md), recoloured to our class
+# Builds client/hd2d/kitsprites.ts: free pixel-art sprites (credits in docs/art/credits.md), recoloured to our class
 # colours and the Kiln's clay. Packs are not in the repo: download each with tools/kit/itch.cjs and unzip into <packs>/<slug>/x.
 # usage: python3 -I tools/kit/kitsprites.py <packs dir> client/hd2d/kitsprites.ts <contact-sheet.png>
 import sys, colorsys, json
@@ -14,6 +14,23 @@ def strip(path, fw=None, row=None, fh=None, n=None):
     fr = [im.crop((i * fw, 0, i * fw + fw, im.height)) for i in range(im.width // fw)]
     fr = [f for f in fr if f.getbbox()]
     return fr[:n] if n else fr
+
+def frames_dir(path, n=None):
+    """Loose numbered frames (one PNG each), trimmed per animation: aligned on a shared canvas by the median left edge
+    and bottom of their opaque pixels, so a muzzle flash or a reach to the right doesn't shift the body."""
+    import glob
+    fr = [Image.open(f).convert('RGBA') for f in sorted(glob.glob(P + '/' + path + '/*.png'))]
+    bb = [f.getbbox() for f in fr]
+    ml = sorted(b[0] for b in bb)[len(bb) // 2]; mb = sorted(b[3] for b in bb)[len(bb) // 2]
+    out = []
+    for f in fr:
+        c = Image.new('RGBA', (220, 170)); c.paste(f, (40 - ml, 160 - mb), f); out.append(c)
+    return out[:n] if n else out
+
+def lying(f):
+    """A down frame for packs without a death animation: the standing frame turned onto its back, feet kept on the floor."""
+    b = f.getbbox(); body = f.crop(b).rotate(90, expand=True)
+    c = Image.new('RGBA', f.size); c.paste(body, (b[0], b[3] - body.height), body); return c
 
 def pick(fr, k):
     if k >= len(fr): return [fr[i % len(fr)] for i in range(k)]
@@ -41,10 +58,30 @@ def recolour(f, rules):
 
 def scale(f, k):
     if k == 1: return f
+    if k == 0.5:  # exact halving: average each 2x2 block (keeps soft-shaded art's detail better than dropping pixels)
+        return f.resize((f.width // 2, f.height // 2), Image.BOX)
     return f.resize((max(1, round(f.width * k)), max(1, round(f.height * k))), Image.NEAREST)
 
-def build(name, anims, rules, k=1.0):
-    frames = {key: scale(recolour(f, rules), k) for key, f in anims.items()}
+def solid(f):
+    """Drops half-transparent pixels and makes the rest opaque (the renderer has no partial alpha)."""
+    px = f.load()
+    for y in range(f.height):
+        for x in range(f.width):
+            r, g, b, a = px[x, y]
+            px[x, y] = (r, g, b, 255) if a >= 128 else (0, 0, 0, 0)
+    return f
+
+def build(name, anims, rules, k=1.0, colours=None, dim=1.0):
+    frames = {key: solid(scale(recolour(f, rules), k)) for key, f in anims.items()}
+    if dim != 1:  # brighter packs than LuizMelo's wash out under the hero lamp
+        frames = {key: Image.merge('RGBA', [c.point(lambda v: int(v * dim)) for c in f.split()[:3]] + [f.getchannel('A')]) for key, f in frames.items()}
+    if colours:  # box-scaled art makes in-between colours: share one small palette across every frame
+        keys = list(frames); W0 = max(f.width for f in frames.values()); H0 = max(f.height for f in frames.values())
+        atlas = Image.new('RGBA', (W0 * len(keys), H0))
+        for i, key in enumerate(keys): atlas.paste(frames[key], (i * W0, 0))
+        q = atlas.convert('RGB').quantize(colours, method=Image.MEDIANCUT).convert('RGB')
+        for i, key in enumerate(keys):
+            f = frames[key]; c = q.crop((i * W0, 0, i * W0 + f.width, f.height)).convert('RGBA'); c.putalpha(f.getchannel('A')); frames[key] = solid(c)
     ref = frames.get('idle0') or frames.get('0')
     bx = ref.getbbox(); cx = (bx[0] + bx[2]) / 2; feet = bx[3]
     # canvas symmetric about cx, feet at H-4
@@ -66,14 +103,14 @@ def build(name, anims, rules, k=1.0):
         out[key] = (''.join(s), c)
     return name, W, H, pal, out
 
-def hero_anims(idle, run, atk, hit, death, guard=None):
+def hero_anims(idle, run, atk, hit, death, guard=None, down=None):
     a = {}
     for i, f in enumerate(pick(idle, 4)): a['idle%d' % i] = f
     a['idle'] = idle[0]
     for i, f in enumerate(pick(run, 6)): a['walk%d' % i] = f
     at = atk; n = len(at)
     a['wind'] = at[max(0, n // 4 - 1)]; a['atk0'] = at[n // 3]; a['atk1'] = at[n // 2]; a['atk'] = at[min(n - 1, n // 2 + 1)]; a['settle'] = at[-1]
-    a['hit'] = hit[0]; a['down'] = death[-1]; a['guard'] = guard or idle[0]
+    a['hit'] = hit[0]; a['down'] = down or death[-1]; a['guard'] = guard or idle[0]
     for i, f in enumerate(pick(run, 4)): a['roll%d' % i] = f
     return a
 
@@ -89,24 +126,32 @@ def hue(lo, hi, smin=0.25, vmin=0.12):
     return lambda h, s, v: s >= smin and v >= vmin and (lo <= h <= hi if lo <= hi else (h >= lo or h <= hi))
 grey = lambda vmin=0.3, smax=0.18: (lambda h, s, v: s <= smax and v >= vmin and v < 0.97)
 
+BW_K = 1.0
 CLOTH = dict(bulwark='#4c6585', duskblade='#6e3a5e', emberwright='#c27a2c', lumen='#e8dcc0', slagbinder='#6b6b3a')
 CLAY = '#a5583a'; CLAYD = '#7a3b26'; EMBER = '#ff8a2a'
 HK = 'hero-knight/x/Hero Knight/Sprites/'; MH = 'martial-hero-2/x/Martial Hero 2/Sprites/'; EW = 'evil-wizard/x/Evil Wizard/Sprites/'
 WP = 'wizard-pack/x/Wizard Pack/'; HU = 'huntress-2/x/Huntress 2/Sprites/Character/'; MC = 'monsters-creatures-fantasy/x/Monsters_Creatures_Fantasy/'
 M2 = 'monsters-creatures-fantasy-2/x/Monsters Creatures Fantasy 2/'; FW = 'fire-worm/x/Fire Worm/Sprites/Worm/'; SW = 'skull-wolf/x/Massacre Sprite Sheet.png'
+FK = 'free-fantasy-knight/x/Spritesheet 128/Knight_1/'; MU = 'pixel-musketeer/x/png/'
 
 sets = []
 # Heroes
-sets.append(('BW_KIT', build('bw', hero_anims(strip(HK + 'Idle.png', 180), strip(HK + 'Run.png', 180), strip(HK + 'Attack1.png', 180), strip(HK + 'Take Hit.png', 180), strip(HK + 'Death.png', 180)),
-    [(grey(0.25, 0.2), CLOTH['bulwark'], 1.05), (hue(330, 20, 0.3), '#c9a24a', 1.1)])))
+# Bulwark: Free Fantasy Knight (sword and shield). Attack 2 is a shield bash then a thrust; Defend's first frame (shield
+# raised) is the guard frame. Steel and shield -> class slate blue, brown tabard -> brass.
+sets.append(('BW_KIT', build('bw', hero_anims(strip(FK + 'Idle.png', 128), strip(FK + 'Walk.png', 128), strip(FK + 'Attack 2.png', 128), strip(FK + 'Hurt.png', 128), strip(FK + 'Dead.png', 128), guard=strip(FK + 'Defend.png', 128)[0]),
+    [(hue(195, 250, 0.08, 0.2), CLOTH['bulwark'], 1.1), (hue(340, 30, 0.25, 0.2), '#c9a24a', 1.1)], k=BW_K)))
 sets.append(('DB_KIT', build('db', hero_anims(strip(MH + 'Idle.png', 200), strip(MH + 'Run.png', 200), strip(MH + 'Attack1.png', 200), strip(MH + 'Take hit.png', 200), strip(MH + 'Death.png', 200)),
     [(hue(200, 260, 0.25), CLOTH['duskblade'], 1.25)])))
 sets.append(('EW_KIT', build('ew', hero_anims(strip(EW + 'Idle.png', 150), strip(EW + 'Move.png', 150), strip(EW + 'Attack.png', 150), strip(EW + 'Take Hit.png', 150), strip(EW + 'Death.png', 150)),
     [(lambda h, s, v: (h >= 340 or h <= 12) and s > 0.45 and 0.25 < v < 0.75, CLOTH['emberwright'], 1.15)])))
 sets.append(('LU_KIT', build('lu', hero_anims(strip(WP + 'Idle.png', 231), strip(WP + 'Run.png', 231), strip(WP + 'Attack1.png', 231), strip(WP + 'Hit.png', 231), strip(WP + 'Death.png', 231)),
     [(hue(250, 320, 0.3), CLOTH['lumen'], 1.35), (hue(180, 200, 0.4), '#ffd27a', 1.1)], k=0.62)))
-sets.append(('SB_KIT', build('sb', hero_anims(strip(HU + 'Idle.png', 100), strip(HU + 'Run.png', 100), strip(HU + 'Attack.png', 100), strip(HU + 'Get Hit.png', 100), strip(HU + 'Death.png', 100)),
-    [(hue(80, 170, 0.25), CLOTH['slagbinder'], 1.1)], k=1.25)))
+# Slagbinder: Pixel Musketeer (a long hand-gun that fires a flame). No hit or death frames in the pack: the first shot
+# frame stands in for hit, and the idle frame laid on its back is the down frame. Teal coat -> class olive, red coat and
+# boots -> leather (red is the foe colour).
+_mi, _mr, _ma = frames_dir(MU + 'idle'), frames_dir(MU + 'run'), frames_dir(MU + 'attack')
+sets.append(('SB_KIT', build('sb', hero_anims(_mi, _mr, _ma, [_ma[0]], [_mi[0]], down=lying(_mi[0])),
+    [(hue(160, 215, 0.25), CLOTH['slagbinder'], 1.1), (hue(345, 22, 0.45, 0.15), '#7a5232', 0.72)], k=0.5, colours=40, dim=0.8)))
 # Kiln foes (clay + ember)
 clayR = [(lambda h, s, v: True, None, 1)]
 sets.append(('HOUND_KIT', build('cinderhound', foe_anims(strip(SW, 64, 0, 64), strip(SW, 64, 1, 64)),
@@ -122,7 +167,7 @@ sets.append(('CENSER_KIT', build('acolyte', foe_anims(strip(MC + 'Flying eye/Fli
 sets.append(('SHERD_KIT', build('ashling', foe_anims(strip(M2 + 'Bat/fly.png', 87), strip(M2 + 'Bat/attack.png', 87)),
     [(lambda h, s, v: v < 0.5 and not (s > 0.5 and (h < 20 or h > 340)), '#7a3b26', 1.6)], k=0.7)))
 
-ts = ['// Generated by tools/kit/kitsprites.py, do not edit. CC0 sprites by LuizMelo and Atari Boy (docs/art/credits.md),',
+ts = ['// Generated by tools/kit/kitsprites.py, do not edit. Free sprites by LuizMelo, Atari Boy, CraftPix, Peter Zhang (docs/art/credits.md),',
       '// recoloured. Two chars a pixel (palette index in KIT_CH), "~" + two chars = a run of transparent pixels.',
       "import type { KitSet } from './kit';"]
 sheet = []
