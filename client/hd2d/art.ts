@@ -6,6 +6,8 @@
  * glow mask (e) that becomes the emissive map, so the eyes, flames and runes bloom.
  * Kept as the handoff's untyped drawing code on purpose: it is art data, and the spike may be thrown away.
  */
+import { kitAll, KIT_HERO_K } from './kit';
+import { BW_KIT, LU_KIT, EW_KIT, DB_KIT, SB_KIT } from './kitsprites';
 /* ---------- pixel sprite authoring ---------- */
 const OUT = [26, 13, 10];
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -950,11 +952,11 @@ export function frames(v2 = true) {
     return f;
   };
   _frames = {
-    bw: bulwark48(),
-    lu: lumen48(),
-    ew: emberwright48(),
-    db: cutwick48(),
-    sb: slagbinder48(),
+    bw: kitAll(bulwark48(), BW_KIT, KIT_HERO_K),
+    lu: kitAll(lumen48(), LU_KIT, KIT_HERO_K),
+    ew: kitAll(emberwright48(), EW_KIT, KIT_HERO_K),
+    db: kitAll(cutwick48(), DB_KIT, KIT_HERO_K),
+    sb: kitAll(slagbinder48(), SB_KIT, KIT_HERO_K),
   };
   return _frames;
 }

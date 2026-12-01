@@ -19,6 +19,8 @@
  * The Wrackline (step 4f): Shoal Lurker (charger), Barge Hauler (caster), Bilge Pot (spitter), Bollard (brute) and
  * Conchblower (twist; body only, 3D carries its conch).
  */
+import { kitAll, KIT_FOE_K } from './kit';
+import { HOUND_KIT, URN_KIT, CROCK_KIT, SPOUT_KIT, CENSER_KIT, SHERD_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
 
@@ -1190,6 +1192,8 @@ export function foeSets() {
   bp.atk = make(BILGE, bilgePot, { heave: 0, lob: true, jaw: 1 });
   bo.wind = make(BOLL, bollard, { arms: 'up', eyes: 2, by: -1 });
   bo.atk = make(BOLL, bollard, { arms: 'slam', eyes: 1, by: 1 });
+  kitAll(hd, HOUND_KIT, KIT_FOE_K); kitAll(ur, URN_KIT, KIT_FOE_K); kitAll(cr, CROCK_KIT, KIT_FOE_K);
+  kitAll(sp, SPOUT_KIT, KIT_FOE_K); kitAll(ce, CENSER_KIT, KIT_FOE_K); kitAll(sh, SHERD_KIT, KIT_FOE_K);
   _sets = { shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl };
   return _sets;
 }
