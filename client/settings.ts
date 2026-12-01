@@ -152,6 +152,11 @@ export function mountDisplayOptions(box: HTMLElement): void {
     rows.push(hand);
   }
   box.append(...rows.map((r) => r.el));
+  // Art credits (docs/art/credits.md). chierit's boss sprites are CC BY 4.0, which asks for this credit in the game.
+  const credits = document.createElement('p');
+  credits.className = 'hint';
+  credits.textContent = 'Character art: chierit (chierit.itch.io, CC BY 4.0), LuizMelo, Clembod, CraftPix, Peter Zhang and Atari Boy, recoloured for Horders.';
+  box.append(credits);
   const sync = () => { for (const r of rows) r.sync(); };
   listeners.push(sync);
   sync();

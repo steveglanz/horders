@@ -20,6 +20,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { HEIR_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE } = MASTER;
 const [GLBRASS, VIOLET] = ACCENTS.glarewell;
@@ -174,6 +176,8 @@ export function heirSets() {
   // Every cast (Glare, Lens Sweep, Twin Brand, Glintfall): the great lens raised to her eye, white-hot; then thrust out.
   gh.wind = make(glassHeir, { lens: 'up', by: -1, glint: 4 });
   gh.atk = make(glassHeir, { lens: 'out', sway: 2, glint: 4 });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(gh, HEIR_KIT, KIT_FOE_K); KIT_NO_RIM.add('lensmother');
   _heir = { lensmother: gh };
   return _heir;
 }

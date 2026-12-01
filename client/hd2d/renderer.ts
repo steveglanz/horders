@@ -3081,7 +3081,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         // A pixel foe's texel is 3x a 2D sheet's, so its red edge takes 0.7 of a texel to stay as thick in the world.
         if (f.mesh.visible) pushFoe(f.inst.key, f.inst.fr, f.mesh, f.glow ?? foeGlow, f.flashK ?? 0, f.mesh.castShadow, { grow: RIM_GROW * FOE_EDGE, edge: PIX[f.inst.key] ? 0.7 : FOE_EDGE });
         f.mesh.visible = f.rim.visible = false;
-      } else outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
+      } else if (KIT_NO_RIM.has(A.enemyTex(i))) f.rim.visible = false; // free-sprite bosses (kitbosses.ts): no glow edge, as the batched kit foes
+      else outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
     }
     foeBlobs.count = foeRings.count = feetN; foeBlobs.instanceMatrix.needsUpdate = foeRings.instanceMatrix.needsUpdate = true;
     for (let i = fi; i < foes.length; i++) { foes[i].mesh.visible = false; foes[i].rim.visible = false; if (foes[i].shield) foes[i].shield!.visible = false; if (foes[i].anchor) foes[i].anchor!.visible = false; if (foes[i].eye) { foes[i].eye!.g.visible = false; foes[i].eye!.beam.visible = false; } if (foes[i].horn) foes[i].horn!.g.visible = false; if (foes[i].conch) { foes[i].conch!.g.visible = false; foes[i].conch!.ripple.visible = false; } hideExtra(foes[i]); }

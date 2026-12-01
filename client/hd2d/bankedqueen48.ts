@@ -23,6 +23,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { QUEEN_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [FROST, CMRUST] = ACCENTS.coldmarrow;
@@ -213,6 +215,8 @@ export function queenSets() {
   s.wind = make({ staff: 'up', reach: 'claw', heart: 2, mouth: 1, motes: 1, by: -1 });
   // The blow: the snuffer clapped down out in front, frost bursting under it.
   s.atk = make({ staff: 'down', reach: 'fwd', heart: 1, by: 1, hem: 1 });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(s, QUEEN_KIT, KIT_FOE_K); KIT_NO_RIM.add('nhevra');
   _queen = { nhevra: s };
   return _queen;
 }
