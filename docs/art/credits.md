@@ -5,9 +5,10 @@ zip before adding it, and list it here in the same PR.
 
 ## Character sprites (CC0 and free-for-commercial-use)
 
-Pixel-art heroes and foes, recoloured to our class colours and the Kiln's clay by `tools/kit/kitsprites.py` (output:
+Pixel-art heroes and foes, recoloured to our class colours and each place's palette (Kiln clay, Foundry verdigris and rust, Glarewell brass and
+lens violet) by `tools/kit/kitsprites.py` (output:
 `client/hd2d/kitsprites.ts`). None of these licences requires credit; we credit anyway because the artists ask kindly.
-The two non-CC0 packs allow commercial use and edits but forbid reselling or redistributing the art files themselves,
+The non-CC0 packs (CraftPix, Peter Zhang) allow commercial use and edits but forbid reselling or redistributing the art files themselves,
 which shipping them inside the game does not do.
 
 | Artist | Pack | Page | Licence (checked 01 Dec 2026) | Used for |
@@ -16,9 +17,14 @@ which shipping them inside the game does not do.
 | LuizMelo | Evil Wizard | https://luizmelo.itch.io/evil-wizard | CC0, License.txt in zip | Emberwright |
 | LuizMelo | Wizard Pack | https://luizmelo.itch.io/wizard-pack | CC0, stated on the page | Lumen |
 | LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton), Crock (Mushroom), Censer (Flying Eye) |
-| LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat) |
+| LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat), Sluice Crawler (Slime), Twin Jugs (Mimic), Inkpot (Rat) |
+| LuizMelo | Medieval Warrior Pack 3 | https://luizmelo.itch.io/medieval-warrior-pack-3 | CC0, License.txt in zip | Platter |
+| LuizMelo | Evil Wizard 3 | https://luizmelo.itch.io/evil-wizard-3 | CC0, License.txt in zip | Brandkeeper |
 | LuizMelo | Fire Worm | https://luizmelo.itch.io/fire-worm | CC0, License.txt in zip | Spout |
 | Free Game Assets (CraftPix) | Free Fantasy Knight (Knight_1, 128 px sheets) | https://free-game-assets.itch.io/free-fantasy-knight | CraftPix freebie licence, https://craftpix.net/file-licenses/ section 2 (link in the zip's License.txt): personal and commercial projects, may modify, sell games with it; no resale or redistribution of the art files; credit not required | Bulwark (shield, sword) |
+| Free Game Assets (CraftPix) | Free Pixel Minotaur (Minotaur_1) | https://free-game-assets.itch.io/free-minotaur-sprite-sheet-pixel-art-pack | CraftPix freebie licence (same as above; link in the zip's Licens.txt) | Ballast |
+| Free Game Assets (CraftPix) | Free Werewolf Sprite Pixel Characters (Black_Werewolf) | https://free-game-assets.itch.io/free-werewolf-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Kettle |
+| Free Game Assets (CraftPix) | Free Pixel Wizard 2D Art (Wanderer Magician, Lightning Mage) | https://free-game-assets.itch.io/free-wizard-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Glass Warden (Wanderer Magician), Lensbearer (Lightning Mage) |
 | Peter Zhang | Pixel Musketeer | https://peterzhang.itch.io/pixel-musketeer | Page text: "This is free to use ... whether personal or commercial" | Slagbinder (long gun with a fire blast) |
 | Atari Boy | Skull Wolf | https://atari-boy.itch.io/skull-wolf-pixel-art | CC0 1.0 (page licence field; commercial use and edits allowed) | Hound |
 
@@ -26,11 +32,15 @@ which shipping them inside the game does not do.
 
 1. Download each pack: `node tools/kit/itch.cjs <luizmelo slug or itch.io url> <packs>/<slug>` (it clicks the free
    download the way a browser does), then unzip each into `<packs>/<slug>/x`. The non-LuizMelo folders are
-   `skull-wolf`, `free-fantasy-knight` and `pixel-musketeer` (pass the full itch.io url for those).
+   `skull-wolf`, `free-fantasy-knight`, `pixel-musketeer`, `free-minotaur-sprite-sheet-pixel-art-pack`,
+   `free-werewolf-sprite-sheets-pixel-art` and `free-wizard-sprite-sheets-pixel-art` (pass the full itch.io url for those;
+   the folder is the url's last part, `skull-wolf` for Atari Boy's).
 2. `python3 -I tools/kit/kitsprites.py <packs> client/hd2d/kitsprites.ts sheet.png`.
 
 ## Known gaps
 
+- Twin Lamp (Glarewell) keeps its drawn set: no free floating lamp or lantern creature at this size was found (LuizMelo,
+  CraftPix free packs searched 01 Dec 2026). The Lampeye stays a 3D eye.
 - The Bulwark should carry a hammer; no free, commercially usable knight with a hammer and shield at this size was found
   (searched itch.io and OpenGameArt, 01 Dec 2026), so it keeps the pack's sword.
 - The Pixel Musketeer pack has no hit or death frames: the first shot frame stands in for hit, and `lying()` in the

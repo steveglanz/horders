@@ -56,10 +56,12 @@ def recolour(f, rules):
                 px[x, y] = (r, g, b, 255)
     return f
 
-def scale(f, k):
+def scale(f, k, box=False):
     if k == 1: return f
     if k == 0.5:  # exact halving: average each 2x2 block (keeps soft-shaded art's detail better than dropping pixels)
         return f.resize((f.width // 2, f.height // 2), Image.BOX)
+    if box and k < 1:  # other shrinks: area-average too
+        return f.resize((max(1, round(f.width * k)), max(1, round(f.height * k))), Image.BOX)
     return f.resize((max(1, round(f.width * k)), max(1, round(f.height * k))), Image.NEAREST)
 
 def solid(f):
@@ -72,7 +74,8 @@ def solid(f):
     return f
 
 def build(name, anims, rules, k=1.0, colours=None, dim=1.0):
-    frames = {key: solid(scale(recolour(f, rules), k)) for key, f in anims.items()}
+    # box: shrink by averaging (then `colours` folds the in-between shades back into one small palette)
+    frames = {key: solid(scale(recolour(f, rules), k, box=colours is not None)) for key, f in anims.items()}
     if dim != 1:  # brighter packs than LuizMelo's wash out under the hero lamp
         frames = {key: Image.merge('RGBA', [c.point(lambda v: int(v * dim)) for c in f.split()[:3]] + [f.getchannel('A')]) for key, f in frames.items()}
     if colours:  # box-scaled art makes in-between colours: share one small palette across every frame
@@ -166,6 +169,45 @@ sets.append(('CENSER_KIT', build('acolyte', foe_anims(strip(MC + 'Flying eye/Fli
     [(hue(330, 30, 0.3), CLAYD, 1.0), (grey(0.4, 0.3), '#e0b08a', 1.0)])))
 sets.append(('SHERD_KIT', build('ashling', foe_anims(strip(M2 + 'Bat/fly.png', 87), strip(M2 + 'Bat/attack.png', 87)),
     [(lambda h, s, v: v < 0.5 and not (s > 0.5 and (h < 20 or h > 340)), '#7a3b26', 1.6)], k=0.7)))
+
+# The Foundry (verdigris + rust on clay) and the Glarewell (polished brass + lens violet), 01 Dec 2026. Same rule as the
+# Kiln: keep each pixel's value, take the place's hue; reds go (red is the foe-signal colour), hot effects go ember/brass.
+VERD = '#3f8f7a'; RUST = '#8a4a2a'; BRASS = '#b8963e'; LENS = '#8c7bff'; INK = '#2a2236'
+CLAYL = '#d9ae82'; CLAYM = '#b5835e'; CLAY0 = '#8e6248'
+WW = 'free-werewolf-sprite-sheets-pixel-art/x/Black_Werewolf/'; MN = 'free-minotaur-sprite-sheet-pixel-art-pack/x/Minotaur_1/'
+MW3 = 'medieval-warrior-pack-3/x/Medieval Warrior Pack 3/Sprites/'; WZ = 'free-wizard-sprite-sheets-pixel-art/x/'
+EW3 = 'evil-wizard-3/x/Evil Wizard 3/Sprites/'
+skin = hue(10, 45, 0.2, 0.3)
+# Foundry
+# Kettle (charger): CraftPix Free Werewolf, the black one; it runs its lane on all fours. Fur -> rust, eyes -> ember.
+sets.append(('KETTLE_KIT', build('ashbuck', foe_anims(strip(WW + 'Idle.png'), strip(WW + 'Run+Attack.png'), strip(WW + 'Run.png')),
+    [(hue(330, 25, 0.35, 0.3), EMBER, 1.2), (lambda h, s, v: True, RUST, 1.35)], k=0.7, colours=32)))
+# Ballast (brute): CraftPix Free Minotaur 1; the 3D anchor is still drawn beside it. Hide -> clay, steel -> verdigris.
+sets.append(('BALLAST_KIT', build('ballast', foe_anims(strip(MN + 'Idle.png'), strip(MN + 'Attack.png'), strip(MN + 'Walk.png')),
+    [(hue(0, 60, 0.07, 0.0), CLAY0, 1.25), (hue(330, 359, 0.3), RUST, 1.0), (lambda h, s, v: True, VERD, 1.2)], k=0.85, colours=32)))
+# Platter (shielder): LuizMelo Medieval Warrior Pack 3; the 3D platter shield is drawn in front of it. Mail -> verdigris.
+sets.append(('PLATTER_KIT', build('ashwall', foe_anims(strip(MW3 + 'Idle.png'), strip(MW3 + 'Attack1.png'), strip(MW3 + 'Run.png')),
+    [(hue(190, 260, 0.1, 0.0), VERD, 1.1), (hue(0, 50, 0.08, 0.2), CLAY, 0.95)], k=1.4)))
+# Glass Warden (caster): CraftPix Free Wizard, Wanderer Magician; Mirror Ward is its sphere cast. Robe -> deep verdigris.
+sets.append(('GWARD_KIT', build('glassWarden', foe_anims(strip(WZ + 'Wanderer Magican/Idle.png'), strip(WZ + 'Wanderer Magican/Attack_2.png'), strip(WZ + 'Wanderer Magican/Walk.png')),
+    [(hue(180, 260, 0.3, 0.45), '#9fd8c8', 1.0), (skin, CLAYM, 1.0), (lambda h, s, v: v < 0.6, VERD, 1.6)], k=1.0)))
+# Sluice Crawler (bomber): LuizMelo Monsters Creatures Fantasy 2 Slime; slime green -> verdigris.
+sets.append(('CRAWL_KIT', build('sluiceCrawler', foe_anims(strip(M2 + 'Slime/idle.png'), strip(M2 + 'Slime/attack.png')[:8], strip(M2 + 'Slime/walk.png')),
+    [(hue(60, 180, 0.2, 0.0), VERD, 1.1)], k=1.6)))
+# Twin Jugs (twist): MCF 2 Mimic (a lidded box with teeth). One rust, one verdigris, so the pair reads as two.
+_mim = (strip(M2 + 'Mimic/idle_transformed.png'), strip(M2 + 'Mimic/attack_1.png'), strip(M2 + 'Mimic/walk.png'))
+sets.append(('JUGA_KIT', build('emberTwin', foe_anims(*_mim), [(hue(250, 359, 0.08, 0.0), RUST, 1.2)], k=1.05)))
+sets.append(('JUGB_KIT', build('emberTwinB', foe_anims(*_mim), [(hue(250, 359, 0.08, 0.0), VERD, 1.1)], k=1.05)))
+# Glarewell
+# Inkpot (swarm): MCF 2 Rat in ink, with a lens-violet sheen on its lit edge (kept dark so it reads on the pale floor).
+sets.append(('INKPOT_KIT', build('shade', foe_anims(strip(M2 + 'Rat/idle.png'), strip(M2 + 'Rat/attack_bite.png'), strip(M2 + 'Rat/run.png')),
+    [(hue(330, 25, 0.35, 0.3), EMBER, 1.0), (lambda h, s, v: v >= 0.7, LENS, 0.85), (lambda h, s, v: True, INK, 1.0)], k=1.1)))
+# Lensbearer (caster): CraftPix Free Wizard, Lightning Mage; Glare is its staff beam (Attack 2). Robe -> brass, bolt -> white-hot.
+sets.append(('LENSB_KIT', build('lensbearer', foe_anims(strip(WZ + 'Lightning Mage/Idle.png'), strip(WZ + 'Lightning Mage/Attack_2.png'), strip(WZ + 'Lightning Mage/Walk.png')),
+    [(hue(40, 70, 0.4, 0.75), '#ffe2a0', 1.0), (hue(330, 25, 0.25, 0.0), BRASS, 1.25), (hue(30, 60, 0.2, 0.0), CLAYL, 1.0)], k=0.85, colours=32)))
+# Brandkeeper (bomber): LuizMelo Evil Wizard 3 (throws a skull-lit bolt). Red cloak -> lens violet, pale skin and hair -> bone.
+sets.append(('BRANDK_KIT', build('brandkeeper', foe_anims(strip(EW3 + 'Idle.png'), strip(EW3 + 'Attack.png'), strip(EW3 + 'Walk.png')),
+    [(hue(330, 25, 0.3, 0.0), LENS, 0.85), (hue(180, 260, 0.3, 0.5), BRASS, 1.1)], k=1.0)))
 
 ts = ['// Generated by tools/kit/kitsprites.py, do not edit. Free sprites by LuizMelo, Atari Boy, CraftPix, Peter Zhang (docs/art/credits.md),',
       '// recoloured. Two chars a pixel (palette index in KIT_CH), "~" + two chars = a run of transparent pixels.',
