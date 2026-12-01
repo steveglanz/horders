@@ -27,6 +27,8 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
+import { FORK_KIT } from './kitbosses';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [ASH] = ACCENTS.kiln;
@@ -231,6 +233,8 @@ export function forkSets() {
   m.wind = make({ pose: 'up', tall: 2, by: -1, ph: 0.8, argue: false, mouths: [2, 2] });
   // The cast going off: the fork slammed down in front, embers off the tines and flung from her palm.
   m.atk = make({ pose: 'slam', tall: 1, by: 1, ph: 2.4, argue: false, mouths: [1, 2], hem: 1 });
+  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
+  kitAll(m, FORK_KIT, KIT_FOE_K); KIT_NO_RIM.add('ysmeret');
   _sets = { ysmeret: m };
   return _sets;
 }
