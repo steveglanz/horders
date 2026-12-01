@@ -16,6 +16,7 @@
  * The 2D scene keeps running the sim and the HUD underneath; it only stops drawing its own camera.
  */
 import * as THREE from 'three';
+import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -2144,6 +2145,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    * per-foe mesh did. `rim`: its outline's grow and edge (as outline()), or none (sleepers have no outline).
    */
   const pushFoe = (key: string, fr: number | string, m: THREE.Object3D, glow: number, flash: number, shadow: boolean, rim?: { grow: number; edge: number }) => {
+    if (KIT_NO_RIM.has(key)) rim = undefined;
     const b0 = batches.get(key);
     const b = batchOf(key, (b0?.n ?? 0) + 1, (b0?.nr ?? 0) + (rim ? 1 : 0));
     const name = b.a.rect.has(String(fr)) ? String(fr) : b.a.first;
@@ -2204,6 +2206,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   };
   /** Hero h's green outline, laid over its drawn sprite as outline() laid rimMat(GOOD) over it. */
   const pushHeroRim = (h: HeroS) => {
+    if (KIT_NO_RIM.has('hero')) return;
     const r = heroAtlas.rect.get(h.frame), c = heroAtlas.size.get(h.frame);
     if (!r || !c || nHeroRim >= MAX_HEROES) return;
     const m = h.mesh, edge = HERO.px / h.grid.px;

@@ -1,0 +1,40 @@
+// CC0 pixel-art sprites for heroes and Kiln foes (credits: docs/art/credits.md). Data in kitsprites.ts, made by
+// tools/kit/kitsprites.py. A set's frames replace a drawn set's frames by key; keys the kit lacks keep its first frame.
+export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string> };
+export const KIT_CH = '0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
+
+const mkc = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/** One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow). */
+function frameOf(s: KitSet, px: string, k0: number) {
+  const m = mkc(s.w, s.h), e = mkc(s.w, s.h), k = m.getContext('2d')!, d = k.createImageData(s.w, s.h), n = KIT_CH.length;
+  const rgb = s.pal.map((c) => [parseInt(c.slice(1, 3), 16) * k0, parseInt(c.slice(3, 5), 16) * k0, parseInt(c.slice(5, 7), 16) * k0]);
+  let i = 0;
+  for (let j = 0; j < px.length; j += 2) {
+    if (px[j] === '~') { i += KIT_CH.indexOf(px[j + 1]) * n + KIT_CH.indexOf(px[j + 2]); j++; continue; }
+    const c = rgb[KIT_CH.indexOf(px[j]) * n + KIT_CH.indexOf(px[j + 1])];
+    d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = 255; i++;
+  }
+  k.putImageData(d, 0, 0);
+  const ke = e.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, s.w, s.h);
+  return { m, e, w: s.w, h: s.h, ox: 0, oy: 0, s: 1 };
+}
+
+/** Swaps every frame of `set` for the kit's frame of the same key (k0 dims the art for the lit scene). */
+export function kitAll<T extends Record<string, unknown>>(set: T, s: KitSet, k0 = 1): T {
+  const out = set as Record<string, unknown>;
+  const first = frameOf(s, Object.values(s.frames)[0], k0);
+  for (const k of Object.keys(out)) out[k] = s.frames[k] ? frameOf(s, s.frames[k], k0) : first;
+  for (const k of Object.keys(s.frames)) if (!(k in out)) out[k] = frameOf(s, s.frames[k], k0);
+  return set;
+}
+
+/** Hero art is lit by the hero lamp and rim, so it is dimmed more than foe art (tuned in the 01 Dec mockup). */
+export const KIT_HERO_K = 0.6;
+export const KIT_FOE_K = 0.85;
+
+/**
+ * Sprites drawn without the glow outline (Steve 01 Dec 06:07Z approved the motion mockup, which had none; a glow edge
+ * makes this art read as stickers). Green/red stays on the feet ring. 'hero' = every hero; the rest are foe keys.
+ */
+export const KIT_NO_RIM = new Set(['hero', 'cinderhound', 'husk', 'cinderBrute', 'emberSpitter', 'acolyte', 'ashling']);
