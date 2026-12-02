@@ -5,17 +5,15 @@ regenerated after any art change.
 
 ## App icon
 
-The listing icons are rendered from `assets/icon.svg`, the hoard beast emblem the
-Capacitor app uses (see `docs/art/app-icon/`), so the store page matches the app. `icon.svg`
-in this folder is the old ember sun over the anvil, still used only as the site favicon.
-The emblem is a full-bleed square. The art stays inside the central circle, so it
-survives the rounded-square and circle masks that launchers apply
+The listing icons are rendered from `assets/icon-only.png` (made by `tools/kit/appicon.py`), the same pixel-art icon the
+Capacitor app uses (see `docs/art/app-icon/`), so the store page matches the app; the site favicon
+is the same picture. The icon is a full-bleed square scene; Android's circle masks use the
+figures-only adaptive layer, shrunk into the safe zone, so nothing is cut off
 (see `icon-masks.png` in the screenshots folder).
 
 The rendered sizes are in `icons/` (1024, 512, 192, 180, 48 and 32 px).
-The site favicon in `client/index.html` is still the old `icon.svg` (inlined, because the
-build is a single file); the iOS Home Screen icon (`client/public/apple-touch-icon.png`) is
-already the hoard beast.
+The site favicon (inlined in `client/index.html`, because the build is a single file) and the
+iOS Home Screen icon (`client/public/apple-touch-icon.png`) come from the same script.
 
 ## Screenshots
 

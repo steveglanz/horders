@@ -1,4 +1,4 @@
-// Store page assets (roadmap L5): app icons from assets/icon.svg (the app's hoard beast), store screenshots
+// Store page assets (roadmap L5): app icons from assets/icon-only.png (tools/kit/appicon.py), store screenshots
 // at the sizes the stores ask for, and an optional 30 s trailer capture.
 //
 //   npm run build && node tools/storeshots.cjs <outDir> [icons] [phone] [landscape] [desktop] [trailer]
@@ -39,17 +39,19 @@ function serve() {
 }
 
 async function icons(browser) {
-  const svg = fs.readFileSync(path.resolve('assets/icon.svg'), 'utf8');
+  // Pixel-art icon made by tools/kit/appicon.py (assets/icon-only.png); scaled with nearest-neighbour so pixels stay square.
+  const src = 'data:image/png;base64,' + fs.readFileSync(path.resolve('assets/icon-only.png')).toString('base64');
+  const img = (s) => `<img src="${src}" width="${s}" height="${s}" style="display:block;image-rendering:pixelated">`;
   // Rounded-corner preview of how a launcher masks it, plus the full-bleed sizes stores take.
   const sizes = [1024, 512, 192, 180, 48, 32];
   for (const s of sizes) {
     const page = await browser.newPage({ viewport: { width: s, height: s } });
-    await page.setContent(`<html><body style="margin:0">${svg.replace('width="1024" height="1024"', `width="${s}" height="${s}"`)}</body></html>`);
+    await page.setContent(`<html><body style="margin:0">${img(s)}</body></html>`);
     await page.screenshot({ path: path.join(out, `icon-${s}.png`) });
     await page.close();
   }
   const page = await browser.newPage({ viewport: { width: 560, height: 200 } });
-  const tile = (s, r) => `<div style="width:${s}px;height:${s}px;border-radius:${r};overflow:hidden;flex:none">${svg.replace('width="1024" height="1024"', `width="${s}" height="${s}"`)}</div>`;
+  const tile = (s, r) => `<div style="width:${s}px;height:${s}px;border-radius:${r};overflow:hidden;flex:none">${img(s)}</div>`;
   await page.setContent(`<html><body style="margin:0;height:200px;display:flex;gap:28px;align-items:center;justify-content:center;background:#e9e4df">${tile(160, '22%')}${tile(160, '50%')}${tile(64, '22%')}${tile(32, '6px')}</body></html>`);
   await page.screenshot({ path: path.join(out, 'icon-masks.png') });
   await page.close();
