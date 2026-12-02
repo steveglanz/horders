@@ -4151,7 +4151,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? FOUNDRY_BOSS_HP[this.tier] ?? 1 : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -7929,6 +7929,7 @@ export class World {
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
     if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
+    if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
     if (e.burnT > 0) dmg *= 1 + 0.1 * this.rank('hemorrhage') + TREE.torrentDmg * this.tree('torrent') + TREE.ablazeDmg * this.tree('ablaze');
     // Steadfast (Duskblade tree keystone): harder hits while the Duskblade stays above half health.
     // Glow (Emberwright tree keystone) works the same way.
@@ -11425,6 +11426,15 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * A class-wide SOLO_BOSS cut for it was tried and pushes the Glass Heir to 107 s, so the cut is hers alone.
  */
 export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6 };
+
+/**
+ * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
+ * (Emberwright 33-41 s), under the 60-90 s boss budget (docs/design/fight-budgets.md). Her health share by tier, on top of
+ * tier scaling: tapers to 1 at tier 7, where she already ran 55-74 s (a flat 1.4 there gave 90-113 s). Not in a stress run.
+ */
+export const FOUNDRY_BOSS_HP: Record<number, number> = { 4: 1.4, 5: 1.3, 6: 1.15 };
+/** Solo hits on the Dowager Bellows at the FOUNDRY_BOSS_HP tiers, on top of SOLO_BOSS (the Emberwright ran ~10 s shorter than the rest). */
+export const MAELRA_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.85 };
 /**
  * CP4 pacing (design, 27 Nov 2026): a place's own health share, on top of the tier's, for every foe but its boss
  * (`foes`: trash, named and hard fights, the rare, adds) and for its boss. The Glarewell is the first place past tier 4
