@@ -96,18 +96,18 @@
    "tier": 4,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
-    "trash": 25,
-    "named": 17,
-    "boss": 34
+    "trash": 29,
+    "named": 22,
+    "boss": 69
    },
    "n": {
     "trash": 8,
     "named": 16,
-    "boss": 5
+    "boss": 6
    },
-   "delve": 158
+   "delve": 203
   },
   {
    "place": "foundry",
@@ -116,16 +116,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 9,
-    "named": 27,
-    "boss": 52
+    "trash": 10,
+    "named": 26,
+    "boss": 68
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 174
+   "delve": 193
   },
   {
    "place": "foundry",
@@ -134,16 +134,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 13,
-    "named": 21,
-    "boss": 52
+    "trash": 9,
+    "named": 22,
+    "boss": 61
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 178
+   "delve": 179
   },
   {
    "place": "foundry",
@@ -152,16 +152,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 18,
-    "named": 42,
-    "boss": 52
+    "trash": 22,
+    "named": 41,
+    "boss": 64
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 242
+   "delve": 247
   },
   {
    "place": "foundry",
@@ -171,15 +171,15 @@
    "wins": 6,
    "median": {
     "trash": 7,
-    "named": 12,
-    "boss": 63
+    "named": 10,
+    "boss": 74
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 147
+   "delve": 159
   },
   {
    "place": "hammerdeep",
