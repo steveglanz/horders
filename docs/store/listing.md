@@ -177,7 +177,7 @@ from main with the 3D look on by default: full size in the project files at
 | --- | --- | --- |
 | App Store, iPhone large display (6.9"/6.7") | 1290 x 2796 is an accepted size, up to 10, no alpha ([screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)) | `phone-1..7` at 1290 x 2796 |
 | Google Play phone | 2 to 8 screenshots, each side 320-3,840 px, long side at most 2.3x the short, JPEG or 24-bit PNG with no alpha; for games, at least three 1080 x 1920+ portrait or 1920 x 1080+ landscape ([preview assets](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)) | the same `phone-*` (2796/1290 = 2.17) or `landscape-*` |
-| Google Play icon | 512 x 512 PNG, up to 1024 KB | `icon-512.png` (hoard beast, from `assets/icon.svg`) |
+| Google Play icon | 512 x 512 PNG, up to 1024 KB | `icon-512.png` (Bulwark vs the Iron Uncle, from `assets/icon-only.png`) |
 | App Store icon | Comes from the app build (the Capacitor AppIcon set, same art) | `icon-1024.png` matches |
 | Google Play feature graphic | 1024 x 500, JPEG or 24-bit PNG, no alpha | **Not made yet** (next visuals task) |
 | Google Play preview video | Highly recommended for games (YouTube) | `trailer` target records 30 s; needs a cut on a machine with a GPU |

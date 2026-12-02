@@ -15,7 +15,7 @@
 |---|---|---|
 | Code | Written by Claude agents, reviewed through pull requests, directed by Steve | git history and PR bodies (Claude co-author and session lines) |
 | 3D models, foes, rooms | Built from shapes in code (written by Claude), no image or 3D generator | project memory: Meshy dropped 25 Nov, foes stay hand-built 3D; docs/art/ |
-| App icon and splash | An SVG written in code (`tools/appicons.cjs`), rendered with Playwright | docs/art/app-icon/README.md |
+| App icon and splash | Composed in code (`tools/kit/appicon.py`) from the game's free pixel sprites (credits in docs/art/credits.md) | docs/art/app-icon/README.md |
 | Sound effects | Synthesized in code at run time | client/audio/ |
 | **Character sprites** (01 Dec 2026) | **Free pixel art by human artists (LuizMelo, Atari Boy, CraftPix, Peter Zhang; CC0 or free for commercial use), recoloured in code**; not generated | docs/art/credits.md |
 | **Music** | **Steve's songs made with Suno, an AI music tool** (paid plan) | client/public/music/ (2 tracks); docs/design/app-stores.md:23 |

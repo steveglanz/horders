@@ -1,52 +1,34 @@
-# App icon and splash (1.0 M7, visuals)
+# App icon and splash
 
-The icon and splash for the Capacitor shell. One hand-drawn emblem, all original Horders art:
-a horned iron hoard beast with slit ember eyes and a fanged, glowing maw, rising out of a
-furnace ring over a mound of hoard gold. It uses the game's own palette (`--bg` #120b0a, ember,
-gold) and the foe look rules: dark body, hot rim, angry slanted eyes. No text, so it needs no
-font and no name check, and Apple's launch-screen guidance (no words) is met.
+Steve picked this icon on 02 Dec 2026 (round 9, option A, in the "Design a new app icon" thread; the old hoard beast
+emblem from PR #850 read as an ant's face). It shows what the game is: our tank, the **Bulwark**, braced with his
+shield in front of the **Iron Uncle**, the Hammerdeep boss, who has his axe raised. Both are the game's own sprites
+(Bulwark: CraftPix Free Fantasy Knight, Iron Uncle: chierit Boss: Minotaur, CC BY 4.0; see docs/art/credits.md). The
+knight is repainted with the boss's colours (navy lines instead of black, softer value steps) so the two read as one
+picture. No text, so no font and no name check.
 
-Made with free tools only: the SVG is written by hand in `tools/appicons.cjs` and rendered by the
-Playwright Chromium already in the repo's tooling.
-
-## Files
-
-`node tools/appicons.cjs` writes the sources into `assets/`, in the "custom mode" layout of
-[@capacitor/assets](https://www.npmjs.com/package/@capacitor/assets) 4.0.0:
-
-| File | Size | Used for |
-| --- | --- | --- |
-| `icon-only.png` | 1024² | iOS app icon, Android legacy and round icons |
-| `icon-foreground.png` | 1024², transparent | Android adaptive foreground |
-| `icon-background.jpg` | 1024² | Android adaptive background |
-| `splash.jpg` | 2732² | iOS and Android splash (cropped per device). The game is dark, so there is no separate dark splash |
-| `*.svg` | | the masters the PNGs come from |
-
-When engineering adds the shell (`npx cap add android`, `npx cap add ios`), one command makes
-every size into the native projects:
+## Making it
 
 ```
-npx @capacitor/assets generate
+python3 -I tools/kit/appicon.py
 ```
 
-This was tried on 26 Nov 2026 against stub `android/` and `ios/` folders: it made 135 Android
-files (mipmap ldpi to xxxhdpi 36 to 192 px, adaptive `mipmap-anydpi-v26` XML, portrait and
-landscape splashes with night variants) and 11 iOS files (`AppIcon-512@2x.png` at 1024 and the
-2732 splash set). `generated-android.png` shows three of its outputs: the xxxhdpi portrait
-splash, the 192 px round icon and the adaptive layers composited, and the 48 px icon.
+reads `client/hd2d/kitsprites.ts` and `kitbosses.ts` (no packs needed), builds a 128 px pixel-art scene and writes:
 
-The tool wraps both adaptive layers in a 16.7 % `<inset>`, so each layer image fills the visible
-72 dp and the 66 dp safe circle is its central 92 %. The emblem is drawn to fit inside that.
+| File | Used for |
+| --- | --- |
+| `assets/icon-only.png` (1024, 8x nearest) | source for `npx @capacitor/assets generate` |
+| `assets/icon-foreground.png`, `assets/icon-background.jpg` | Android adaptive layers (figures shrunk into the safe zone over the glow) |
+| `assets/splash.jpg` (2732) | splash source |
+| `client/public/apple-touch-icon.png` (180) | iPhone Home Screen |
+| favicon in `client/index.html` | 64 px PNG data URI |
+| `docs/store/icons/icon-*.png` | store listing sizes |
+| `ios/.../AppIcon-512@2x.png` | iOS app icon |
+| `android/.../mipmap-*/ic_launcher*.png` | Android launcher icons, every density |
+| `android/.../drawable*/splash.png` | Android splash |
 
-## Previews
+The iOS splash images in `ios/App/App/Assets.xcassets/Splash.imageset` are still Capacitor's defaults (they never had
+our art); regenerate them with `npx @capacitor/assets generate` when the iOS build is set up.
 
-- `icon-masks-light.png`, `icon-masks-dark.png`: iOS rounded square and the Android circle,
-  squircle and teardrop masks, then 60, 48, 40 and 29 px. The eyes, horns and ring still read at 29 px.
-- `splash-crops.png`: the splash as a portrait and a landscape phone crop it.
-- `generated-android.png`: real output of `@capacitor/assets generate`.
-
-## Not changed
-
-`docs/store/icon.svg` (the older ember sun over an anvil) is still the web favicon and the
-L5 store-listing icon. The store listing icon must match the app icon, so the M9 store refresh
-should switch `tools/storeshots.cjs` icons to `assets/icon.svg`.
+`pixel-icon-outputs.png` shows the 1024 icon, the Android round and legacy icons, a 48 px icon and a phone splash.
+Mockups from every round are in the project files, horders/visuals/icon-options/.
