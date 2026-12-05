@@ -1608,6 +1608,12 @@ export class GameScene extends Phaser.Scene {
             this.hud.banner(OPENING_LINES.firstQuench, '');
           }
           break;
+        case 'bossRush': {
+          // Combat pass step 2 (BOSS_RUSH): she names her rush as its red lane shows.
+          const re = w.enemies[ev.index];
+          if (re) this.floatText(re.x, re.y - re.def.radius - 30, `${ev.name}!`, '#ff6a5a', 18);
+          break;
+        }
         case 'staggered':
           this.floatText(ev.x, ev.y - 60, 'Staggered', '#8fd8ff', 16);
           break;

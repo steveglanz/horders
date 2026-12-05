@@ -52,6 +52,8 @@ export const FIRST_DELVE = {
     swipeReach: 340,
     swipeArc: (90 * Math.PI) / 180,
     swipeDamage: 24,
+    /** Combat pass step 2: her Swipe aims this share of the hero's run over its wind-up ahead of them. */
+    swipeLead: 0.7,
     castEvery: 12,
     castFirst: 6,
     castTime: 3,
