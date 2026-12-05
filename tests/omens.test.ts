@@ -113,7 +113,8 @@ describe('omens', () => {
 
   it('off the leash lets a foe that is not a pack hunter lunge', () => {
     const lunges = (omens: ('offTheLeash')[]) => {
-      const w = new World({ seed: 4, dungeon: 'foundry', tier: 4, omens, rules: [] });
+      // Seed 1: seed 4's bot run changed with ABILITY_IMPACT (it now clears without a non-hunter lunge in 200 s).
+      const w = new World({ seed: 1, dungeon: 'foundry', tier: 4, omens, rules: [] });
       let n = 0;
       play(w, (x) => { for (const e of x.enemies) if (e.alive && e.lungeW > 0 && e.kind !== 'cinderhound' && e.kind !== 'ashling') n++; return n > 0; }, 200);
       return n;

@@ -173,6 +173,21 @@ export const HOLD = { tap: 0.22 };
  * `stagger` s (`bossStagger` for a boss) and Resolve refills. Raising it again within `rest` s of the last raise gives
  * no parry window, so tapping can't keep one open.
  */
+/**
+ * Combat pass step 1, ability impact (Steve 4-5 Dec 2026, teams/classes.md "Auto-attack rethink"): on a boss, a pressed
+ * ability hits `press` times as hard and the class's auto-attack `auto` times as hard, so pressing buttons carries about
+ * half the boss's damage instead of almost none. Trash, elites and rares are unchanged (their pacing is tuned already).
+ * A pressed hit on a boss also slows it (`slow` for `slowTime` s, the stagger) and its hit event says `press`, so the
+ * client gives it the heavy hit's stop, shake and buzz. Only damage dealt while the press resolves counts (zones, burns
+ * and bleeds it leaves behind keep their numbers).
+ */
+export const ABILITY_IMPACT: { press: Record<ClassId, number>; auto: Record<ClassId, number>; slow: number; slowTime: number } = {
+  press: { emberwright: 4.5, duskblade: 1.9, bulwark: 1.9, lumen: 4, slagbinder: 1 },
+  auto: { emberwright: 0.5, duskblade: 0.78, bulwark: 0.7, lumen: 0.9, slagbinder: 1 },
+  slow: 0.5,
+  slowTime: 0.4,
+};
+
 export const PARRY = { window: 0.3, block: 0.4, slow: 0.5, stagger: 1.2, bossStagger: 0.5, rest: 0.8 };
 /**
  * 1.0 CP2 signature verb, Lumen light motes: every `every`th Sunmote hit drops a mote of light by the foe it struck.
@@ -781,7 +796,7 @@ export interface Player {
 
 export type SimEvent =
   /** `hero`: who landed it (World.acting), so a screen can tell its own hits from an ally's. */
-  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true }
+  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true }
   | { type: 'kill'; x: number; y: number; kind: EnemyKind }
   | { type: 'playerHurt'; amount: number; hero?: number }
   | { type: 'levelUp'; level: number; hero?: number }
@@ -1424,6 +1439,8 @@ export class World {
   }
   /** True while a burn or bleed tick lands (see `burnBy`). */
   private burnTick = false;
+  /** Which kind of hit is resolving now: 1 an auto-attack, 2 a pressed ability (ABILITY_IMPACT), 0 anything else. */
+  private hitSrc: 0 | 1 | 2 = 0;
   colDmg: number[] = [];
   /** Raid 4 (the Flue): the live Decrees: who holds each, seconds left, passes made, and seconds since it last moved. */
   regentDecree: { hero: number; t: number; passes: number; held: number }[] = [];
@@ -2101,7 +2118,9 @@ export class World {
       this.rebuildHash();
       this.updateAbilities(inp, dt);
       this.updateWeapons(dt);
+      this.hitSrc = 1;
       this.updateOrbs(dt, 0);
+      this.hitSrc = 0;
       this.updateEnemies(dt);
       this.updateZones(dt, 0);
       this.updateStrikes(dt, 0);
@@ -2126,7 +2145,9 @@ export class World {
       this.updateAbilities(inputs[h] ?? idle, dt);
       this.updateWeapons(dt);
     });
+    this.hitSrc = 1;
     this.eachHero((h) => this.updateOrbs(dt, h), true);
+    this.hitSrc = 0;
     this.updateEnemies(dt);
     this.eachHero((h) => this.updateZones(dt, h), true);
     this.eachHero((h) => this.updateStrikes(dt, h), true);
@@ -4246,7 +4267,12 @@ export class World {
   private releaseHold(slot: number): void {
     const p = this.player;
     const held = p.holdT ?? 0;
-    if (this.cls === 'slagbinder' && slot === 0 && held >= CHARGE.min) this.chargedShot(Math.min(1, held / CHARGE.time + 1e-6));
+    if (this.cls === 'slagbinder' && slot === 0 && held >= CHARGE.min) {
+      // A charged shot is a pressed (held) ability: it gets ABILITY_IMPACT's press number and feel.
+      this.hitSrc = 2;
+      this.chargedShot(Math.min(1, held / CHARGE.time + 1e-6));
+      this.hitSrc = 0;
+    }
   }
 
   /** Parry (PARRY): the acting Bulwark's shield is up. */
@@ -4617,6 +4643,13 @@ export class World {
       p.blinkChargeT = this.abilityCooldown(1);
     } else p.cds[slot] = this.abilityCooldown(slot);
     if (!this.abilities[slot].offGcd) p.gcd = GCD;
+    this.hitSrc = 2;
+    this.castSlot(input, slot);
+    this.hitSrc = 0;
+  }
+
+  /** Casts ability `slot` (its cost and cooldown already paid); hits that land now are pressed hits (ABILITY_IMPACT). */
+  private castSlot(input: Input, slot: number): void {
     if (this.isAlt(slot)) {
       this.castAlt(input, slot);
       return;
@@ -4909,8 +4942,15 @@ export class World {
   // ---------------------------------------------------------------- weapons
 
   private updateWeapons(dt: number): void {
-    const p = this.player;
     this.updateAlt(dt);
+    this.hitSrc = 1;
+    this.weaponsTick(dt);
+    this.hitSrc = 0;
+  }
+
+  /** The class's auto-attack (and the Sparks that fire on their own), counted as auto hits for ABILITY_IMPACT. */
+  private weaponsTick(dt: number): void {
+    const p = this.player;
     if (this.cls === 'duskblade') {
       this.updateBlades(dt);
       return;
@@ -4930,8 +4970,9 @@ export class World {
 
     p.volleyT -= dt;
     if (p.volleyT <= 0) {
-      p.volleyT += this.volleyCooldown;
-      this.fireVolley();
+      // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
+      if (this.fireVolley()) p.volleyT += this.volleyCooldown;
+      else p.volleyT = 0;
     }
 
     const rain = this.rank('emberRain');
@@ -6486,7 +6527,8 @@ export class World {
     });
   }
 
-  private fireVolley(): void {
+  /** Looses a volley of orbs at foes in reach; false (nothing fired) when no foe is in reach. */
+  private fireVolley(): boolean {
     const p = this.player;
     const n = this.orbCount;
     const targets = this.nearestEnemies(p.x, p.y, n, 650);
@@ -6496,9 +6538,10 @@ export class World {
       if (b.alive && b.def.rank === 'boss' && !(this.kmStage === 2 && b.kind === 'kilnMother') && dist2(p.x, p.y, b.x, b.y) < 480 * 480) targets.unshift(this.bossIndex);
     }
     if (this.crawIn(480) >= 0) targets.unshift(this.crawIn(480));
+    if (!targets.length) return false;
     for (let k = 0; k < n; k++) {
       const orb = this.orbs.find((o) => !o.alive);
-      if (!orb) return;
+      if (!orb) return true;
       const t = targets.length ? targets[k % targets.length] : -1;
       let ang: number;
       if (t >= 0) {
@@ -6524,6 +6567,7 @@ export class World {
       if (p.ventVolley) orb.dmg *= 2;
     }
     p.ventVolley = false;
+    return true;
   }
 
   private fireLance(): void {
@@ -7930,6 +7974,11 @@ export class World {
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
     if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
     if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
+    // ABILITY_IMPACT: on a boss, pressed abilities hit hard and auto-attacks lighter (a splash a hit sets off counts as neither).
+    const press = this.hitSrc === 2 && e.def.rank === 'boss';
+    if (e.def.rank === 'boss' && this.hitSrc > 0) dmg *= press ? ABILITY_IMPACT.press[this.cls] : ABILITY_IMPACT.auto[this.cls];
+    const src = this.hitSrc;
+    this.hitSrc = 0;
     if (e.burnT > 0) dmg *= 1 + 0.1 * this.rank('hemorrhage') + TREE.torrentDmg * this.tree('torrent') + TREE.ablazeDmg * this.tree('ablaze');
     // Steadfast (Duskblade tree keystone): harder hits while the Duskblade stays above half health.
     // Glow (Emberwright tree keystone) works the same way.
@@ -8051,8 +8100,10 @@ export class World {
     if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
     if (!silent) {
       e.flash = 0.08;
-      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: dmg, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}) });
+      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: dmg, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
     }
+    // The stagger: a pressed hit slows the boss a moment (never a stun, so it can't cancel a swing or a cast).
+    if (press && e.hp > 0 && !e.def.stationary) this.slow(i, ABILITY_IMPACT.slow, ABILITY_IMPACT.slowTime);
     if (canCrit && this.hasMythic('splittingCinders')) {
       let other = -1;
       this.forEachNear(e.x, e.y, 70, (j) => {
@@ -8061,6 +8112,7 @@ export class World {
       if (other >= 0) this.damageEnemy(other, dmg * this.treasureNum('splittingCinders'), false, true);
     }
     if (backstab && !silent) this.events.push({ type: 'backstab', x: e.x, y: e.y, hero: this.acting });
+    this.hitSrc = src;
     if (e.hp <= 0) {
       // Backstab: a killing blow from behind readies Rending Dash (not an option swapped onto Q).
       if (backstab && !this.isAlt(0)) this.player.cds[0] = 0;
