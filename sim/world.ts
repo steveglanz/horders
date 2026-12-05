@@ -126,6 +126,12 @@ export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
  * Solo only: group bosses are tuned for the party.
  */
 export const SOLO_BOSS: Partial<Record<ClassId, number>> = { duskblade: 1.6, bulwark: 1.7, lumen: 1.75, slagbinder: 0.55 };
+/**
+ * Combat pass step 3 (Steve 5 Dec 2026, teams/classes.md "Auto-attack rethink"): melee heroes hit harder than ranged ones,
+ * the reward for standing in reach of the foe. Every hit a Duskblade or Bulwark lands on any foe (trash, named or boss,
+ * solo or in a party) deals this much more; it stacks on SOLO_BOSS and ABILITY_IMPACT.
+ */
+export const MELEE_DMG: Partial<Record<ClassId, number>> = { duskblade: 1.33, bulwark: 1.33 };
 /** A hero's level is kept for unlocks while it still has a locked slot or UNLOCK_AID; past that it plays as unset. */
 const UNLOCK_LEVEL_KEPT = Math.max(MAX_UNLOCK, UNLOCK_AID.until);
 /**
@@ -8042,6 +8048,7 @@ export class World {
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
     if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
     if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
+    dmg *= MELEE_DMG[this.cls] ?? 1;
     // ABILITY_IMPACT: on a boss, pressed abilities hit hard and auto-attacks lighter (a splash a hit sets off counts as neither).
     const press = this.hitSrc === 2 && e.def.rank === 'boss';
     if (e.def.rank === 'boss' && this.hitSrc > 0) dmg *= press ? ABILITY_IMPACT.press[this.cls] : ABILITY_IMPACT.auto[this.cls];

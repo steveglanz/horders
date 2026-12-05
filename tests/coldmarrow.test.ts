@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, COLD, SOLO_BOSS } from '../sim/world';
+import { World, COLD, SOLO_BOSS, MELEE_DMG } from '../sim/world';
 import { DUNGEONS, BOUNTY_DUNGEON_IDS } from '../sim/content/dungeon';
 
 type Inner = {
@@ -60,8 +60,8 @@ describe('the Coldmarrow (C1)', () => {
     const hp = w.enemies[near].hp;
     inner.damageEnemy(near, 100, false);
     inner.damageEnemy(far, 100, false);
-    expect(hp - w.enemies[near].hp).toBeCloseTo(100 * COLD.wardenWarm, 5);
-    expect(hp - w.enemies[far].hp).toBeCloseTo(100 * COLD.wardenCold, 5);
+    expect(hp - w.enemies[near].hp).toBeCloseTo(100 * COLD.wardenWarm * (MELEE_DMG[w.cls] ?? 1), 5);
+    expect(hp - w.enemies[far].hp).toBeCloseTo(100 * COLD.wardenCold * (MELEE_DMG[w.cls] ?? 1), 5);
   });
 
   it('the Long Night takes what a bright coal cannot hold back, and Snuff can be Quenched', () => {
@@ -121,7 +121,7 @@ describe('the Coldmarrow (C1)', () => {
     // While the river is open she takes more damage.
     const before = e.hp;
     inner.damageEnemy(b, 100, false);
-    expect(before - e.hp).toBeCloseTo(100 * (1 + COLD.thinIceExposed) * (SOLO_BOSS[w.cls] ?? 1), 3);
+    expect(before - e.hp).toBeCloseTo(100 * (1 + COLD.thinIceExposed) * (SOLO_BOSS[w.cls] ?? 1) * (MELEE_DMG[w.cls] ?? 1), 3);
     // The cracks close again.
     inner.coldClock(COLD.crackOpen);
     expect(w.cracks.some((c) => c.alive)).toBe(false);
