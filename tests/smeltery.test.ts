@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { World, COLO, COLOSSUS_VARIANTS, MILL, RAID_ECHO } from '../sim/world';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { World, MELEE_DMG, COLO, COLOSSUS_VARIANTS, MILL, RAID_ECHO } from '../sim/world';
 import { DUNGEONS, partyBlocker, rollRoute, raidCountsTriple } from '../sim/content/dungeon';
 import { botFillBlocker } from '../sim/content/botfill';
 import { ACHIEVEMENTS } from '../sim/content/achievements';
 import { applySnapshot, snapshot } from '../sim/netsync';
+
+// These tests read the Colossus's own damage rules: melee heroes' extra damage (MELEE_DMG) is set aside here.
+const meleeDmg = { ...MELEE_DMG };
+beforeAll(() => { for (const k of Object.keys(MELEE_DMG) as (keyof typeof MELEE_DMG)[]) MELEE_DMG[k] = 1; });
+afterAll(() => { Object.assign(MELEE_DMG, meleeDmg); });
 
 type Inner = {
   use(i: number): void;
