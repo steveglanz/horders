@@ -585,6 +585,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     // Phase 15 Y10: one groan for any stirred fight; its reaction (event, wave, named, elite) sounds by its own cue.
     case 'stir': return { id: 'dungeonStir' };
     case 'charge': return { id: 'chargeDash', jitter: 0.04 };
+    // Combat pass step 2: a boss's rush lane shows with the Ashbuck's charge wind-up; her dash is the charge event above.
+    case 'bossRush': return { id: 'chargeWindup' };
     case 'tideTurn': return { id: 'tideTurn' };
     // Y3 Sealed Vents: a building hiss as the steam is about to move, a burst as it opens at the new vent.
     case 'ventShift': return { id: ev.stage === 'warn' ? 'steamMoveWarn' : 'steamMoveOpen' };

@@ -459,6 +459,10 @@ export interface Enemy {
   lungeW: number;
   lungeD: number;
   lungeA: number;
+  /** BOSS_RUSH: seconds her target has stayed out of her reach. */
+  farT?: number;
+  /** BOSS_RUSH: the length of the lane she showed (she rushes that far). */
+  rushLen?: number;
   /** FOE_SWING: wind-up left on its swing (0 = not swinging), and the way the swing points. */
   swingT: number;
   swingA: number;
@@ -840,6 +844,8 @@ export type SimEvent =
   /** V1: an Ember Spitter lobbed a fire circle from (x1, y1) to (x2, y2); an Ashbuck started down its lane. */
   | { type: 'spitLob'; index: number; x1: number; y1: number; x2: number; y2: number }
   | { type: 'charge'; index: number }
+  /** Combat pass step 2 (BOSS_RUSH): a boss shows her rush lane at a hero who kept out of her reach; `name` is the move's. */
+  | { type: 'bossRush'; index: number; name: string }
   /** V2: this fight's arena layout (not sent for an open arena), and a Kiln vent flaring at (x, y). */
   | { type: 'layout'; id: LayoutId }
   | { type: 'arenaEvent'; id: ArenaEventId; stage: 'warn' | 'land' }
@@ -6750,6 +6756,11 @@ export class World {
         const l = this.runLunge(i, p, d, dt, speed);
         if (l) { mx = l.x; my = l.y; }
       }
+      // Combat pass step 2 (BOSS_RUSH): a walking boss rushes a hero who keeps out of her reach.
+      if (e.def.rank === 'boss' && BOSS_RUSH.names[e.kind] && !roundWall) {
+        const l = this.runBossRush(i, p, d, dt, speed);
+        if (l) { mx = l.x; my = l.y; }
+      }
       // V1: an Ember Spitter keeps its distance: it backs off when you close in and circles at range.
       if (SPITTERS.has(e.kind)) {
         if (d < VARIETY.spitterNear) { mx = -mx; my = -my; }
@@ -7012,6 +7023,60 @@ export class World {
     e.lungeA = Math.atan2(p.y - e.y, p.x - e.x);
     this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
     return { x: 0, y: 0 };
+  }
+
+  /**
+   * BOSS_RUSH (combat pass step 2; Steve, 4 Dec: "I just ran in circles around the first boss"). Once her target has stayed
+   * more than `far` from her for `farFor` s, she plants and shows a red lane for `wind` s at where that hero is heading
+   * (`lead` of their run over the wind-up, so a steady circle or a straight run away runs into it), then rushes down it
+   * `over` past the aim. Stopping, turning back or rolling across takes a hero out of it; a stun breaks it (stopLunge).
+   * Uses the lunge fields (lungeT cooldown, lungeW wind-up, lungeD dash, lungeA angle); her own moves wait while she rushes.
+   * Returns the move to use this step, or null to keep walking.
+   */
+  private runBossRush(i: number, p: Player, d: number, dt: number, speed: number): { x: number; y: number } | null {
+    const e = this.enemies[i];
+    const R = BOSS_RUSH, open = this.kmOpen > 0 && e.kind === 'kilnMother';
+    if (e.lungeD > 0) {
+      e.lungeD -= dt;
+      return { x: Math.cos(e.lungeA) * R.speed, y: Math.sin(e.lungeA) * R.speed };
+    }
+    if (e.lungeW > 0) {
+      e.lungeW -= dt;
+      if (e.lungeW <= 0) {
+        e.lungeW = 0;
+        e.lungeD = (e.rushLen ?? 0) / (R.speed * this.moveScale); // run the lane she showed, no further
+        this.events.push({ type: 'charge', index: i });
+      }
+      return { x: 0, y: 0 };
+    }
+    if (e.lungeT > 0) e.lungeT -= dt;
+    const far = open ? R.farOpen : R.far;
+    e.farT = d > far ? (e.farT ?? 0) + dt : 0;
+    // Not mid-cast, not while she can't walk (Thin Ice, Aunt Ebb), not on the Kiln Mother's walk into the kiln.
+    if (e.farT < R.farFor || e.lungeT > 0 || e.castId || speed <= 0 || (e.kind === 'kilnMother' && this.kmStage === 2)) return null;
+    // Aim where the hero is heading: their run this step (a roll or a Blink counts as no more than a run), `lead` of the wind-up ahead.
+    const wind = this.kmShow(R.wind);
+    const v = this.heroRun(p);
+    const ax = p.x + v.x * wind * R.lead, ay = p.y + v.y * wind * R.lead;
+    const ad = Math.hypot(ax - e.x, ay - e.y) || 1;
+    const len = Math.min(R.maxLen, ad + R.over);
+    e.farT = 0;
+    e.lungeT = R.every;
+    e.lungeW = wind;
+    e.lungeA = Math.atan2(ay - e.y, ax - e.x);
+    e.rushLen = len;
+    const dmg = open ? FIRST_DELVE.boss.swipeDamage : e.def.damage * R.hit;
+    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * Math.atan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
+    this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
+    return { x: 0, y: 0 };
+  }
+
+  /** A hero's run this step in px/s (a roll or a Blink counts as no more than a run). */
+  private heroRun(p: Player): { x: number; y: number } {
+    let vx = (p.x - p.px) / TICK, vy = (p.y - p.py) / TICK;
+    const v = Math.hypot(vx, vy), top = this.moveSpeed;
+    if (v > top) { vx *= top / v; vy *= top / v; }
+    return { x: vx, y: vy };
   }
 
   /** FOE_AI: ends a lunge early (stunned or killed) and takes its lane away, so nothing lands from a foe that didn't go. */
@@ -7725,7 +7790,10 @@ export class World {
     if (c.swipe > 0) return;
     c.swipe = B.swipeEvery[this.kmOpen - 1];
     const show = this.kmShow(B.swipeShow);
-    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    // Combat pass step 2: she swipes where the hero is heading (`swipeLead` of their run over the wind-up), so a steady
+    // circle round her runs into it; stopping or turning back steps out.
+    const v = this.heroRun(p);
+    const a = Math.atan2(p.y + v.y * show * B.swipeLead - e.y, p.x + v.x * show * B.swipeLead - e.x);
     this.startCast(i, 'kmSwipe', 'Swipe', show, false);
     this.addTelegraph('cone', e.x, e.y, B.swipeReach, a, B.swipeArc, show, B.swipeDamage, 'hit', i);
   }
@@ -11697,6 +11765,21 @@ export const FOE_AI = {
   lead: 0.7, leadMax: 150, heroTop: 220, flank: 0.5, weave: 0.35, weaveHz: 0.45, close: 80, far: 300,
   lungeMin: 70, lungeMax: 200, lungeLen: 170, lungeArc: 0.32, lungeWind: 0.6, lungeSpeed: 560, lungeHit: 1.5,
   lungeEvery: 7, lungeFirst: 1, lungeSpread: 4, lungeCap: 2,
+};
+/**
+ * Combat pass step 2 (Steve, 5 Dec: the full combat pass; "I just ran in circles around the first boss"): every walking
+ * solo and group boss answers a hero who keeps out of her reach with a rush (World.runBossRush). `far` px from her middle
+ * (`farOpen` for the opening's Kiln Mother, whose Swipe reaches 340) for `farFor` s starts one, at most every `every` s.
+ * `wind` s of red lane (Halls-scaled like her Swipe), aimed `lead` of the hero's run ahead; she rushes at `speed` to
+ * `over` px past the aim (lane at most `maxLen`), the lane `width` px wider than her on each side at the aim. It hits
+ * `hit` x her base damage (the opening: her Swipe's). Raid bosses keep their tanks' rules; Aunt Ebb doesn't walk.
+ */
+export const BOSS_RUSH = {
+  far: 300, farOpen: 340, farFor: 3, every: 8, wind: 1.2, lead: 0.8, speed: 900, over: 90, maxLen: 760, width: 30, hit: 1.5,
+  names: {
+    kilnMother: 'Kiln Rush', maelra: 'Bellows Rush', lensmother: 'Glass Rush', nhevra: 'Bank Rush',
+    ondrel: 'Iron Rush', oskel: 'Press Rush', ysmeret: 'Tine Rush',
+  } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
