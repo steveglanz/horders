@@ -166,10 +166,12 @@ function lightCast(w: World, skill: number): number | undefined {
   let near = 0;
   let touching = 0;
   let bigNear = false;
+  let bossIn = false;
   for (const e of w.enemies) {
     if (!e.alive) continue;
     const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
     if (e.def.rank !== 'normal' && d2 < 300 * 300) bigNear = true;
+    if (e.def.rank === 'boss' && d2 < (w.burstRadius + e.def.radius) ** 2) bossIn = true;
     if (d2 < w.burstRadius * w.burstRadius) near++;
     if (d2 < 60 * 60) touching++;
   }
@@ -185,7 +187,8 @@ function lightCast(w: World, skill: number): number | undefined {
     if (d < w.burstRadius && a.hp < a.maxHp * 0.5 && can(w, 2)) return 2;
   }
   if (can(w, 2) && (bigNear || hurt > 0.4)) return 2;
-  if (can(w, 0) && (near >= 4 || hurt > 0.25 || (bigNear && near >= 1))) return 0;
+  // ABILITY_IMPACT: Radiant Burst hits a boss hard, so it goes off whenever the boss is inside it.
+  if (can(w, 0) && (near >= 4 || hurt > 0.25 || (bigNear && near >= 1) || bossIn)) return 0;
   if (can(w, 1) && hurt > 0.5 && touching >= 2) return 1;
   return undefined;
 }
@@ -857,6 +860,9 @@ function kmStand(e: { x: number; y: number }, mid: number, melee: boolean): { x:
 }
 
 /** BOSSV2 Kiln Mother: where to walk (stage 1 eggs, stage 2 the safe quarter and its bellows), or null. */
+/** How hard an Emberwright bot pulls in to Flame Wave a boss when the wave is ready (ABILITY_IMPACT). */
+export const BOT_WAVE_PULL = 0.2;
+
 function kmStep(w: World): { dx: number; dy: number } | null {
   if (!w.kmStage || process.env.NOKMV2 === '1') return null;
   const p = w.player;
@@ -1110,6 +1116,16 @@ function botMove(w: World, skill = 1): Input {
         fx -= (dx / d) * 0.1 * skill;
         fy -= (dy / d) * 0.1 * skill;
       }
+    }
+  }
+  // ABILITY_IMPACT: Flame Wave hits a boss hard, so with it ready an Emberwright steps in to it (unless a red mark is
+  // about to land); it comes back out to orb range on its own once the wave is spent.
+  if (w.cls === 'emberwright' && !w.isAlt(0) && w.canCast(0) && w.bossIndex >= 0 && !w.redLanding(0.8)) {
+    const b = w.enemies[w.bossIndex];
+    const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (b.alive && b.def.rank === 'boss' && d < 520 && d > 200) {
+      fx += (dx / d) * BOT_WAVE_PULL * skill;
+      fy += (dy / d) * BOT_WAVE_PULL * skill;
     }
   }
   // Phase 16 U2: an Ashwall that faces this hero shelters its foes and its own front, so a melee hero walks round

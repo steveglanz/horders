@@ -1285,11 +1285,13 @@ export class GameScene extends Phaser.Scene {
         case 'hit': {
           if (this.hitSparks < 12) {
             this.hitSparks++;
-            this.impact(ev.x, ev.y, ev.crit ? 0.75 : 0.45);
+            this.impact(ev.x, ev.y, ev.crit || ev.press ? 0.75 : 0.45);
           }
           // CP2 feel kit (client/feel.ts): flash, push, number, stop, shake and buzz by the size of the hit.
+          // ABILITY_IMPACT: your own pressed ability landing on a boss always feels heavy (stop, shake, buzz).
           const mine = ev.hero === undefined || ev.hero === w.acting;
-          this.feelHit(w, ev.x, ev.y, mine ? this.hitScale.size(ev.amount, ev.crit) : ev.crit ? 'crit' : 'tap', mine, Math.round(ev.amount));
+          const size = mine ? this.hitScale.size(ev.amount, ev.crit) : ev.crit ? 'crit' : 'tap';
+          this.feelHit(w, ev.x, ev.y, mine && ev.press ? 'heavy' : size, mine, Math.round(ev.amount));
           break;
         }
         case 'kill': {
