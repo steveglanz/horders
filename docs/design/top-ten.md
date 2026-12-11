@@ -97,6 +97,17 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **The Deeper Door:** after the boss falls, a door opens to one more hard room at +1 tier. Win: an extra Rare-or-better roll and double run embers. Lose: you keep the boss's loot but run embers are halved. Leave instead: you keep everything. A real stake, chosen with the loot in view.
 - Both are one-tap choices with one rule each. Neither appears in the opening or the ease-in delves 2-3.
 
+**Built (step 5, the Sealed Jar, 11 Dec 2026).** Rulings made while building (sim/content/sealedjar.ts):
+- **Where:** at the door guard's spot, shown once the guard falls, so a Relic is already held (the swap is a real swap) and the choice is made with the boss in view. One per delve.
+- **How you break it:** stand on it for 1 s; walk on to the boss door to leave it sealed. No new button, and it works the same with touch and keys.
+- **Odds:** Spark 30%, Relic swap 20%, Embers x2 30%, Cracked 20%. They are printed on the jar's sign the whole time it waits, rather than behind a long press (never hidden, and nothing to discover).
+- **Relic swap:** the held Relic is dealt first as "Keep your Relic", plus 2 others; swapping off Spare Wick or Kiln Wash takes their health change back off.
+- **Cracked:** adds one Omen that bites in a boss fight (Volatile Ground, Quickened, Twice Fired or Warded; the first not already on), without the Omen's usual loot luck; the boss's item rolls one rarity higher (capped at Mythic).
+- **Embers x2:** the run's embers carried home double, win or loss (after Deep Pocket).
+- **Not in:** the opening, a save's 2nd and 3rd delve, Quick Delve (same run for everyone, server replay), party runs (who would it be for). The roll uses its own stream, so a jar left sealed changes nothing else.
+- **Bots** always break it. Check, Kiln t3, average skill, seeds 1-40, main -> new: Bulwark 40/40 -> 40/40, Emberwright 35/40 -> 36/40; results Spark 13-14, Embers 9, Relic 9, Cracked 8 (all four seen); CHECK=1 gate pass.
+- Grey box art (a clay jar with a wax seal and a fill ring; shards once broken), new text lines (Steve may veto). Shots: tools/jarshots.cjs.
+
 ## 8. After launch
 
 **What we have:** seasons off at launch; Season 1 about 6 weeks after; "new places and raids after launch may be small paid packs".
