@@ -10,7 +10,9 @@ const R = 22050;
 const c: CueContext = { cls: 'bulwark', acting: 0 };
 const start = (id: string) => cueFor({ type: 'castStart', index: 0, id, name: id } as SimEvent, c)?.id;
 const done = (id: string) => cueFor({ type: 'castDone', x: 0, y: 0, id, name: id } as SimEvent, c)?.id;
-const pcm = (id: SoundId) => render(SOUNDS[id], R);
+// Render each sound once: the fights share many cues, and rendering per pair ran past the 5 s test timeout on CI.
+const rendered = new Map<SoundId, Float32Array>();
+const pcm = (id: SoundId) => rendered.get(id) ?? (rendered.set(id, render(SOUNDS[id], R)), rendered.get(id)!);
 
 /** Each Fury boss's must-hear sounds in its own fight (Fury moves, its other casts, the shared Fury cues and stings). */
 const FIGHTS: Record<string, SoundId[]> = {
