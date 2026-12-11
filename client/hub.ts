@@ -36,6 +36,7 @@ import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/key
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
+import { BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
@@ -67,7 +68,11 @@ function readKitOpen(): boolean {
 }
 /** Phones and small tablets get the tabbed hub (docs/design/mobile-ux.md §3.1); wide screens keep two columns. */
 const TABS_MQ = '(max-width: 899px), (max-height: 599px)';
-export type HubTab = 'delve' | 'hero' | 'bags' | 'group';
+/** 'town' is the town of Wick (phones); the others are what its buildings open. */
+export type HubTab = 'town' | 'delve' | 'hero' | 'bags' | 'group';
+/** The Hearthkeeper's first line for the Long Hall (docs/design/town.md "New names and lines"; Steve may veto). */
+export const LONG_HALL_LINE = 'Folk meet in the Long Hall before they go down together.';
+const LONG_SAID_KEY = 'wick.said.long';
 const SEEN_KEY = 'horders.ui.seen';
 /** Item ids each class has already seen in its bags, for the Bags badge. */
 function readSeen(): Record<string, string[]> {
@@ -128,7 +133,7 @@ export class Hub {
   private journalPage: JournalPage = 'places';
   private journalPlace: DungeonId = 'kiln';
   /** The open hub tab in tab mode (the Bags tab is the bag overlay). */
-  tab: HubTab = 'delve';
+  tab: HubTab = 'town';
   private tabs = typeof matchMedia === 'function' ? matchMedia(TABS_MQ) : null;
   private seen = readSeen();
 
@@ -156,6 +161,7 @@ export class Hub {
     mo.observe($('bag'), { attributes: true, attributeFilter: ['hidden'] });
     follow();
     $('heroStrip').addEventListener('click', () => this.go('hero'));
+    this.bindTown();
 
     // Settings sheet: display options, how to play, reset.
     const sheet = $('settings');
@@ -171,6 +177,7 @@ export class Hub {
       if (e.key !== 'Escape') return;
       if (!gen.hidden) gen.hidden = true;
       else if (!sheet.hidden) sheet.hidden = true;
+      else if (this.townOn() && this.tab !== 'town' && $('bag').hidden) this.go('town');
     });
   }
 
@@ -257,7 +264,13 @@ export class Hub {
    */
   private renderKeeper(h: HeroProfile): void {
     const el = $('keeperLine');
-    if (homeHub(h)) { el.hidden = true; return; }
+    const say = $('townSay');
+    if (homeHub(h)) {
+      el.hidden = true;
+      say.hidden = false;
+      say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${HOME_HUB_LINES.town}`;
+      return;
+    }
     const at = savedRuns(h);
     if (this.keeper?.at !== at) {
       let said: string[] | null = null;
@@ -266,17 +279,182 @@ export class Hub {
       const line = keeperLine(h, new Set(said));
       if (line) said.push(line.id);
       try { localStorage.setItem(KEEPER_KEY, JSON.stringify(said)); } catch { /* private mode: lines can come again */ }
-      this.keeper = { at, text: line?.text };
+      let text = line?.text;
+      // The town: the Long Hall's first line waits for a visit when she has nothing else to say (one line a visit).
+      if (!text && townState(h).lit.long && !readFlag(LONG_SAID_KEY)) { text = LONG_HALL_LINE; writeFlag(LONG_SAID_KEY); }
+      this.keeper = { at, text };
     }
     el.hidden = !this.keeper.text;
     el.innerHTML = this.keeper.text ? `<span class="kp-who">Hearthkeeper</span>${this.keeper.text}` : '';
+    say.hidden = el.hidden;
+    say.innerHTML = el.innerHTML;
+    // Below 700 px tall the bubble is one line and fades after 6 s (town.md), so it never covers the Hoard's mouth long.
+    say.classList.remove('fade'); void say.offsetWidth; say.classList.add('fade');
+  }
+
+  // ---- The town of Wick (roadmap "Next batch" step 7, docs/design/town.md) ----
+
+  /** The town shows in tab mode (phones and short screens); wide screens keep the two-column hub. */
+  private townOn(): boolean { return !!this.tabs?.matches; }
+  /** The scene's static layer, redrawn when the lit set or the Hearth's size changes. */
+  private townBase: HTMLCanvasElement | null = null;
+  private townKey = '';
+  private townSt: TownState | null = null;
+  private townFrame = 0;
+  private townScaleNow = 0;
+  /** Buildings lit for the first time on this visit: their plates carry "New" until tapped. */
+  private townNew = new Set<Building>();
+  /** A first light running now: the building stays dark until this time, then its windows come on. */
+  private townDarkUntil: Partial<Record<Building, number>> = {};
+
+  private bindTown(): void {
+    $('townBack').addEventListener('click', () => this.go('town'));
+    $('placePill').addEventListener('click', () => { if (!homeHub(this.hero())) this.go(this.tab === 'delve' ? 'town' : 'delve'); });
+    $('heroChip').addEventListener('click', () => { if (townState(this.hero()).lit.trade) this.go('hero'); });
+    $('townCanvas').addEventListener('click', (e) => {
+      const s = this.townScaleNow;
+      if (!s) return;
+      const x = (e as MouseEvent).offsetX / s, y = (e as MouseEvent).offsetY / s;
+      const st = townState(this.hero());
+      const hit = BUILDINGS.find((b) => { const r = TOWN_SPOTS[b]; return st.lit[b] && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
+      if (hit) { this.openBuilding(hit); return; }
+      if (Math.abs(x - HEARTH_AT.x) < 12 && y > HEARTH_AT.y - 16 && y < HEARTH_AT.y + 8 && !homeHub(this.hero())) this.go('delve');
+    });
+    $('town').addEventListener('click', (e) => { if (e.target === $('town') && this.tab === 'delve') this.go('town'); });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.layoutTown()).observe($('town'));
+    // The fire flickers at 6 fps while the town is on screen; nothing else moves (one quiet motion per place).
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) {
+      window.setInterval(() => {
+        if ($('title').hidden || !this.townOn() || (this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
+        this.townFrame++;
+        this.paintTown();
+      }, 1000 / TOWN_FPS);
+    }
+  }
+
+  /** Opens what a building stands for: the same doors the old tabs and chips were. */
+  private openBuilding(b: Building): void {
+    const h = this.hero();
+    this.townNew.delete(b);
+    if (b === 'forge') {
+      const buy = homeHub(h) ? homeForgeBuy(h) : undefined;
+      this.openBag();
+      // The home hub's Upgrade pointer (design ruling 30 Nov): on phones open that item's card with its Upgrade button.
+      if (buy) this.openItem(buy.item.id);
+    } else if (b === 'trade') this.go('hero');
+    else if (b === 'long') this.go('group');
+    else if (b === 'board') { this.go('town'); this.openPrep('board', omensFor(this.tier, weekOf(Date.now()))); }
+    else this.openJournal();
+  }
+
+  /** Plates, badges, the place pill, the hero chip and the back arrow; then the scene. */
+  private renderTown(h: HeroProfile, n: { up: number; fresh: number; pts: number }): void {
+    const on = this.townOn();
+    const hub = $('title').querySelector<HTMLElement>('.hub')!;
+    hub.classList.toggle('townmode', on);
+    $('townBack').hidden = !on || this.tab === 'town';
+    $('heroChip').hidden = !on;
+    if (!on) return;
+    const home = homeHub(h);
+    const st = townState(h);
+    // First light: a building lit since the last visit lights its windows and gets a "New" plate, once per browser.
+    // Old saves (no town key yet, past the home hub) take every lit building as already seen, silently.
+    if (!readFlag(litKey('forge')) && !home) BUILDINGS.forEach((b) => { if (st.lit[b] && b !== 'forge') writeFlag(litKey(b)); });
+    let k = 0;
+    for (const b of BUILDINGS) {
+      if (!st.lit[b] || readFlag(litKey(b))) continue;
+      writeFlag(litKey(b));
+      this.townNew.add(b);
+      this.townDarkUntil[b] = performance.now() + 250 + 350 * k++;
+    }
+    if (k) for (let i = 0; i < k; i++) setTimeout(() => this.paintTown(true), 260 + 350 * i);
+    // Hero chip: class glyph, class name (dropped below 360 px by CSS), level.
+    const cls = h.cls ?? 'emberwright';
+    const ci = CLASS_ICON[cls];
+    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
+    $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? '. Open the Trade Hall' : ''}`);
+    // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
+    const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
+    const d = DUNGEONS[home ? 'kiln' : this.dungeon];
+    $('placePill').innerHTML = `<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
+      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>');
+    $('placePill').classList.toggle('still', home);
+    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
+    // Badges: the old tab bar's and chips' rules, on the plates.
+    const badge: Partial<Record<Building, string>> = {};
+    const buy = home ? homeForgeBuy(h) : undefined;
+    badge.forge = buy ? 'Upgrade' : n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '';
+    badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
+    badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
+    if (st.lit.board) {
+      const day = dayOf(Date.now());
+      const cst = h.cache ? cacheState(h.cache, weekOf(Date.now())) : undefined;
+      badge.board = !readFlag(BOARD_READ_KEY) ? 'New' : cst?.pending ? `pick ${cst.pending}` : h.bountyDay === day ? '' : `+${bountyEmbers(bountyFor(day, h.maxTier).tier)}`;
+    }
+    if (st.lit.journal && !readFlag(JOURNAL_READ_KEY)) badge.journal = 'New';
+    const s = this.townScaleNow || 1;
+    $('townPlates').innerHTML = BUILDINGS.filter((b) => st.lit[b]).map((b) => {
+      const sp = TOWN_SPOTS[b];
+      // The home hub's Upgrade pointer outranks the Forge's first-light "New".
+      const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${sp.py * s}px">`
+        + `${BUILDING_NAME[b]}${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+    }).join('');
+    $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
+      el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
+    // The bubble points at the Hearthkeeper by the Hearth.
+    $('townSay').style.setProperty('--kx', `${KEEPER_AT.x / TOWN_W * 100}%`);
+    this.townSt = st;
+    this.layoutTown();
+  }
+
+  /** Whole-number scale for the box the scene has (390x844: x3, 320x568: x2), then paint. */
+  private layoutTown(): void {
+    if (!this.townOn() || !this.townSt) return;
+    const box = $('town');
+    const w = box.clientWidth, hh = box.clientHeight;
+    if (!w || !hh) return;
+    const s = townScale(w, hh);
+    const scene = $('townScene');
+    scene.style.width = `${TOWN_W * s}px`;
+    scene.style.height = `${TOWN_H * s}px`;
+    if (s !== this.townScaleNow) {
+      this.townScaleNow = s;
+      $('townPlates').querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
+        const sp = TOWN_SPOTS[el.dataset.b as Building];
+        el.style.left = `${sp.px * s}px`; el.style.top = `${sp.py * s}px`;
+      });
+    }
+    this.paintTown(true);
+  }
+
+  /** Draws the cached static layer plus the fire's frame. `base` redraws the static layer if the state moved on. */
+  private paintTown(base = false): void {
+    const st0 = this.townSt;
+    if (!st0) return;
+    const now = performance.now();
+    const st: TownState = { ...st0, lit: { ...st0.lit } };
+    for (const b of BUILDINGS) if ((this.townDarkUntil[b] ?? 0) > now) st.lit[b] = false;
+    const key = JSON.stringify(st);
+    if (!this.townBase) { this.townBase = document.createElement('canvas'); this.townBase.width = TOWN_W; this.townBase.height = TOWN_H; }
+    if (base || key !== this.townKey) {
+      const bctx = this.townBase.getContext('2d');
+      if (!bctx) return;
+      drawTownBase(bctx, st);
+      this.townKey = key;
+    }
+    const ctx = ($('townCanvas') as HTMLCanvasElement).getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(this.townBase, 0, 0);
+    drawTownLive(ctx, st, this.townFrame);
   }
 
   private renderTabs(): void {
     const h = this.hero();
     // CP3 opening, PR 4: after the opening, until the second delve, the hub is Delve and the Forge only (homeHub).
     const home = homeHub(h);
-    if (home && this.tab !== 'delve') this.tab = 'delve';
+    if (home && (this.tab === 'hero' || this.tab === 'group')) this.tab = 'town';
     const hubEl = $('title').querySelector<HTMLElement>('.hub')!;
     hubEl.classList.toggle('home1', home);
     $('tabbar').classList.toggle('home1', home);
@@ -299,6 +477,7 @@ export class Hub {
     $('bagBadge').title = up > 0 ? `An upgrade to wear: gear score +${up}` : fresh ? `${fresh} new in your bags` : '';
     $('groupBadge').hidden = !(this.boss?.unclaimed.length);
     this.syncTabbar();
+    this.renderTown(h, { up, fresh, pts });
   }
 
   render(): void {
