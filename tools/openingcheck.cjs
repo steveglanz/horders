@@ -174,6 +174,7 @@ const playOut = async (page, said, shot, tag) => {
     const shown = eval(shownSrc);
     return { home1: document.querySelector('.hub').classList.contains('home1'), wake: !document.querySelector('#wake').hidden, bag: document.querySelector('#bagBtn').textContent.trim(),
       shown: ['#startBtn', '#bagBtn', '#classes', '#tiers', '#worldBoss', '#coop', '#heroStrip', '#heroCard'].filter(shown),
+      cards: [...document.querySelectorAll('#tiers .dg')].filter((b) => b.offsetParent !== null && getComputedStyle(b).display !== 'none').map((b) => b.dataset.d), tierRow: shown('#tiers .tierrow'),
       tabs: [...document.querySelectorAll('#tabbar [data-tab]')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.querySelector('span').textContent.trim()) };
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/6-hub.png` });
@@ -181,7 +182,9 @@ const playOut = async (page, said, shot, tag) => {
   console.log('hub after:', JSON.stringify(hub));
   // Phones show the Forge as a tab (the tab bar replaces the Bags button); wider screens keep the button.
   const forge = hub.shown.includes('#bagBtn') ? hub.bag.startsWith('Forge') : hub.tabs.join() === 'Delve,Forge';
-  if (!hub.home1 || hub.wake || !forge || hub.shown.filter((s) => s !== '#bagBtn').join() !== '#startBtn') fail('the hub after the opening is not Delve and the Forge only');
+  if (!hub.home1 || hub.wake || !forge || hub.shown.filter((s) => s !== '#bagBtn' && s !== '#tiers').join() !== '#startBtn') fail('the hub after the opening is not Delve and the Forge only');
+  // Design 11 Dec: the home hub shows the Kiln Depths card (the next delve) and nothing else from the delve setup.
+  if (hub.cards.join() !== 'kiln' || hub.tierRow) fail('the home hub should show only the Kiln Depths card, no tier row');
   // Design ruling 30 Nov: a next-goal line under Delve and a first Forge buy (Upgrade her item), whose button opens it.
   const next = await page.evaluate(() => { const b = document.querySelector('#homeNext'); return { shown: !!b && b.offsetParent !== null, goal: b?.querySelector('.hn-goal')?.textContent, forge: b?.querySelector('.hn-forge')?.textContent, btn: !!b?.querySelector('[data-hnup]') }; });
   console.log('home next:', JSON.stringify(next));

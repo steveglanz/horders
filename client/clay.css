@@ -388,3 +388,12 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #hd2dLoad .hl-note { color: var(--ash3); }
 #hd2dLoad .hl-fail { color: var(--ash5); }
 #hd2dLoad.failed .hl-bar i { background: var(--ash2); }
+
+/* Design 11 Dec (playtest: the hub after the opening was a short card over an empty screen): the home hub shows the
+   place you delve next, the Kiln Depths card, above the next-goal box. The tier row, chips and other places stay hidden
+   until delve 2 opens the full hub. */
+#title .hub.home1 #tiers { display: block !important; }
+#title .hub.home1 #tiers > :not(.dungeons),
+#title .hub.home1 #tiers .dg:not([data-d="kiln"]) { display: none !important; }
+#title .hub.home1 #tiers .dungeons { overflow: visible; }
+#title .hub.home1 #tiers .dg[data-d="kiln"] { flex: 1 1 auto; width: 100%; max-width: none; min-height: clamp(168px, 36vh, 340px); pointer-events: none; }

@@ -54,6 +54,23 @@ describe('simulation', () => {
     }
   });
 
+  it('a plain card passed on sits out the next draft (design 11 Dec: Mend in Embers was in every draft)', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const w = new World({ seed, tier: 2 });
+      w.talents = { ...w.talents, conflagration: 1 }; // the play-changer is caught: three plain cards a draft
+      const first = w.rollDraft().map((c) => c.id);
+      // Five plain Sparks, three passed: the two fresh ones come first and one passed card fills the last place.
+      const next = w.rollDraft().map((c) => c.id);
+      expect(next.length).toBe(3);
+      expect(next.filter((id) => !first.includes(id)).length).toBe(2);
+      // With the play-changer still open (one card), two fresh plain cards fill the draft and Mend rests.
+      const v = new World({ seed, tier: 2 });
+      const a = v.rollDraft().filter((c) => SPARKS.emberwright.plain.includes(c.id)).map((c) => c.id);
+      const b = v.rollDraft().filter((c) => SPARKS.emberwright.plain.includes(c.id)).map((c) => c.id);
+      expect(b.some((id) => a.includes(id))).toBe(false);
+    }
+  });
+
   it('a committed build reaches its capstone in a normal run', () => {
     let capstones = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
