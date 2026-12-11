@@ -89,3 +89,15 @@ Party cards let bots draft party-only cards too, so I re-measured tier 8 on #241
 | Ashvents | 53 | 37 | 16 | 49 | 47 |
 
 Every bot-filled party still wins less than a real party.
+
+## Bot pings (top ten step 12 part 2, 11 Dec 2026)
+A bot shows a small badge when it does a party job, so a solo player can read their stand-ins without words (client/botpings.ts):
+
+| Ping | When | Look |
+|---|---|---|
+| Interrupt | its Player.interrupts goes up (a Kick or Quench landed) | blue ring split by a strike (the Spellsnuffer mark) |
+| Taunt | a foe's threat table is newly forced onto it (sim/threat.ts taunt: Charge, Called Out, Gather, Clout, Anvil kick) | orange shield with a "!" |
+| Heal | its Player.healsGiven goes up (World.healAllies landed on someone else; new counter, no gameplay effect) | green plus with rays |
+| Low health | under 30% health, alive (stays and pulses until healed) | red cracked heart |
+
+One ping per bot at a time, 1.4 s; an interrupt beats a taunt beats a heal. The same bot shows a taunt at most every 4 s and a heal every 5 s (Charge taunts every foe it hits, and a Lumen heals every second or two). Only Fill with bots stand-ins get pings, never real heroes. 2D: an image over the bot's name. 3D: drawn on the label overlay canvas beside the bot's shoulder, sized off the hero's height on screen (no three.js draws, renderer.ts untouched). Measured over 3 Hammerdeep t4 bot runs (160-206 s each): taunts 9-21, heals 7-16, kicks 7-10 per run, about one ping every 4 s for the party.
