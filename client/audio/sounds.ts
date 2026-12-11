@@ -79,6 +79,39 @@ const ASH_VENT_WARN: Recipe = join(
     ...[0.15, 0.32, 0.5, 0.63, 0.76, 0.86, 0.95].map((d) => [{ wave: 'noise' as const, f: 0, dur: 0.025, delay: d, vol: 0.14, lp: 8000, hp: 2500, curve: 3 }]),
   );
 
+// ---- Hits by material (11 Dec 2026, sound brief B4; vision v2's five materials). SOUNDS.hit and .crit are clay, the
+// dull knock most foes make. Each other material keeps about the clay hit's energy (tests/material-hits.test.ts) and
+// shares its throttle clock (THROTTLE_KEY in cues.ts), so a mixed pack is no louder or busier than before.
+/** A hit on iron (the Hammerdeep's iron-fitted foes, the Iron Uncle, Cousin Stamp): a short, bright, uneven ring. */
+const HIT_IRON: Recipe = [
+  ...clang(1150, 0.15, 0.16),
+  { wave: 'noise', f: 0, dur: 0.02, vol: 0.1, lp: 7000, hp: 1500 },
+];
+/** A hit on fire (Hounds, Censers, slag, the fire-keepers): a soft low whump with a spit of sparks. */
+const HIT_FIRE: Recipe = [
+  { wave: 'noise', f: 0, dur: 0.09, vol: 0.26, a: 0.008, lp: 2600, lp2: 700, hp: 250, curve: 2 },
+  { wave: 'sine', f: 260, f2: 140, dur: 0.07, vol: 0.12, curve: 2.5 },
+  ...[0.02, 0.05, 0.075].map((delay) => ({ wave: 'noise' as const, f: 0, dur: 0.014, delay, vol: 0.15, lp: 5000, hp: 1500, curve: 3 })),
+];
+/** A hit on water or steam (the Foundry and the Wrackline): a wet slap, then a short hiss. */
+const HIT_STEAM: Recipe = [
+  { wave: 'sine', f: 330, f2: 180, dur: 0.035, vol: 0.16, curve: 3 },
+  { wave: 'noise', f: 0, dur: 0.025, vol: 0.16, lp: 2200, hp: 400 },
+  { wave: 'noise', f: 0, dur: 0.17, delay: 0.015, vol: 0.14, a: 0.01, lp: 10000, hp: 4000, curve: 1.4 },
+];
+/** A hit on glass or frost (the Glarewell's lenses and lamps, the Coldmarrow's frost foes): a small high, uneven chime. */
+const HIT_GLASS: Recipe = [
+  { wave: 'sine', f: 2350, dur: 0.14, vol: 0.105, curve: 3.5 },
+  { wave: 'sine', f: 3490, dur: 0.1, vol: 0.08, curve: 4 },
+  { wave: 'sine', f: 5130, dur: 0.07, vol: 0.06, curve: 5 },
+  { wave: 'noise', f: 0, dur: 0.015, vol: 0.12, lp: 9000, hp: 3000 },
+];
+/** The clay crit's snap and ping (SOUNDS.crit's square and sine), laid over a material's hit for its crit. */
+const critOf = (hit: Recipe): Recipe => join(hit.map((v) => ({ ...v, vol: (v.vol ?? 0.5) * 1.4 })), [
+  { wave: 'square', f: 880, f2: 560, dur: 0.06, vol: 0.075, lp: 4000, curve: 3 },
+  { wave: 'sine', f: 1760, dur: 0.1, vol: 0.07, curve: 4 },
+]);
+
 export const SOUNDS = {
   // ---- combat, frequent (keep these tiny)
   hit: [
@@ -90,6 +123,12 @@ export const SOUNDS = {
     { wave: 'noise', f: 0, dur: 0.05, vol: 0.25, lp: 5000 },
     { wave: 'sine', f: 1760, dur: 0.12, vol: 0.12, curve: 4 },
   ],
+  // ---- Hits by material (11 Dec 2026, sound brief B4; vision v2's five materials). `hit` and `crit` above are clay,
+  // the dull knock most foes make. Each other material keeps about the clay hit's energy (tests/material-hits.test.ts),
+  // and shares its throttle clock (THROTTLE_KEY in cues.ts), so a mixed pack is no louder or busier than before.
+  hitIron: HIT_IRON, hitFire: HIT_FIRE, hitSteam: HIT_STEAM, hitGlass: HIT_GLASS,
+  /** A crit on each material: its hit a little louder, under the clay crit's bright snap and ping, so "crit" reads the same everywhere. */
+  critIron: critOf(HIT_IRON), critFire: critOf(HIT_FIRE), critSteam: critOf(HIT_STEAM), critGlass: critOf(HIT_GLASS),
   kill: [
     { wave: 'noise', f: 0, dur: 0.1, vol: 0.25, lp: 1600, lp2: 300 },
     { wave: 'sine', f: 240, f2: 90, dur: 0.1, vol: 0.25 },
