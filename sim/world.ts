@@ -946,6 +946,8 @@ export type SimEvent =
   | { type: 'charge'; index: number }
   /** Combat pass step 2 (BOSS_RUSH): a boss shows her rush lane at a hero who kept out of her reach; `name` is the move's. */
   | { type: 'bossRush'; index: number; name: string }
+  /** Top ten step 14, Boss Rush: a leg starts at its boss door (World.rushStart) with `picks` Sparks to draft and, after the first, the heal. */
+  | { type: 'rushLeg'; leg: number; of: number; picks: number }
   /** V2: this fight's arena layout (not sent for an open arena), and a Kiln vent flaring at (x, y). */
   | { type: 'layout'; id: LayoutId }
   | { type: 'arenaEvent'; id: ArenaEventId; stage: 'warn' | 'land' }
@@ -4094,6 +4096,8 @@ export class World {
       p.level++;
       p.pendingLevels++;
     }
+    // The door's picks open the draft with no levelUp event: this one says a boss of the Rush is next (client/audio cues).
+    this.events.push({ type: 'rushLeg', leg: r.leg, of: r.of, picks });
     p.xp = 0;
     p.xpToNext = xpFor(p.level);
     // A group leg's bots (bossrush.ts rushParty) come in at the hero's level, full health, and draft a Spark per level.
