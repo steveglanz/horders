@@ -616,6 +616,52 @@ export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tie
 }
 
 /**
+ * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7; the room itself is World.goDeeper, DEEPER in
+ * world.ts). The run's own rewards are already banked when the door opens. Going in puts `lose` of the embers it carried
+ * home at stake, paid at once (so closing the page in the room is a fall): a fall keeps the rest and every item; a win
+ * pays the stake back and the carried embers once more (`win` times in all), and keeps the room's finds.
+ */
+export const DEEPER_EMBERS = { win: 2, lose: 0.5 };
+
+/** Embers the Deeper Door puts at stake for a run that carried `carried` home. */
+export function deeperStake(carried: number): number {
+  return Math.floor(Math.max(0, carried) * DEEPER_EMBERS.lose);
+}
+
+/** Going through the Deeper Door: the stake leaves the purse at once. Returns what was taken. */
+export function payDeeperStake(hero: HeroProfile, carried: number): number {
+  const stake = Math.min(hero.embers, deeperStake(carried));
+  hero.embers -= stake;
+  return stake;
+}
+
+export interface DeeperResult {
+  won: boolean;
+  /** Embers this room paid (0 on a fall: its stake was paid going in). */
+  embers: number;
+  /** Embers lost to the stake on a fall (0 on a win). */
+  lost: number;
+  items: Item[];
+  treasures?: TreasureNote[];
+}
+
+/**
+ * The Deeper Door's room is over. A win pays the stake back plus the run's carried embers again, and banks the room's
+ * finds (`drops`, the World's runDrops after deeperFrom; given this hero's next item ids here, after the run's chest).
+ */
+export function applyDeeper(hero: HeroProfile, won: boolean, carried: number, stake: number, drops: Item[]): DeeperResult {
+  if (!won) return { won, embers: 0, lost: stake, items: [] };
+  const embers = stake + Math.max(0, carried) * (DEEPER_EMBERS.win - 1);
+  hero.embers += embers;
+  const { drops: items } = rekeyDrops(hero, drops, []);
+  hero.inventory.push(...items);
+  hero.nextItemId += items.length;
+  const treasures = rankUpTreasures(hero, items);
+  convertBag(hero);
+  return { won, embers, lost: 0, items: items.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}) };
+}
+
+/**
  * Applies a finished run to the hero and returns what was earned.
  * `runDrops` are items picked up during the run (ids from `runItemIds`);
  * `runEquipped` are the ids the run auto-equipped as upgrades.

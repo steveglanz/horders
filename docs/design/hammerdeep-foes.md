@@ -71,3 +71,20 @@ The smallest group grid that answers "did the Hammerdeep get harder or easier": 
 
 - Art: done (visuals, 30 Nov 2026, docs/art/hammerdeep-foes). They still use the Kiln foes' sounds.
 - The Ashvents, the Pressworks and the four raids still share the Kiln and Foundry packs. They are held places, so each one gets its pass when it comes back.
+
+## The Iron Uncle: Crack and Fury (epic bosses step 5, 11 Dec 2026)
+
+The first group boss to get the Kiln Mother's rules (docs/design/kiln-mother.md, "Crack and Fury"; `BOSS_FURY` in sim/world.ts): he walks 96 (was 34), +5% a step (cap 128); at 80/60/40/20% he Cracks (2 s reel, not a stun, x2 damage capped at 10% of his bar a hit; no grip, sweep or new cast while he reels) and then his Anvilfall, Hammer Sweep and Choir come 10% sooner. His own moves (`IRON_FURY`):
+
+| Step | Name | What it does |
+| --- | --- | --- |
+| 80% | Second Fall | Every Anvilfall comes down again on the same spot: a red circle (r 90, 1.2 s). The tank takes the first and steps out of the second. |
+| 60% | Slow Cooling | Each Hammer Sweep leaves a slag patch along its line where it lands, and up to 6 patches stay (was 4). Starts with his slag stage (ONDRELV2 stage 2), ends with the stage 3 burst. |
+| 40% | Hammer Run | Every 11 s a shown line (1.3 s) from him through the farthest hero; he charges and lands where they stood. |
+| 20% | Forge Fury | Every 4 s an anvil (r 75, 1.4 s) at the next living hero's feet, hero by hero, through his casts. |
+
+**His health.** On main he died in 16-22 s at Hammerdeep 4 and 7 (20-seed party grid, every class), so the four steps came within 6 s of each other and no Fury move got a turn. `BOSS_FURY.hp.ondrel` 4 (with the Crack's double damage) puts him at medians 50-58 s at Hammerdeep 4 (9-10 of 10 wins) and 59-72 s at Hammerdeep 7 (8-9 of 10 wins; was 20/20 in a 20 s fight), seeds 1-10, party fill as tools/matrix.ts. Gate (CHECK=1 PLACES=hammerdeep, seeds 1-6): pass, boss 49-61 s, Bulwark 5/6. 5 went to 61-75 s at t4 but only 4-7 of 10 at t7.
+
+**Names searched** (warcraft.wiki.gg and wowpedia search API, exact phrase, 11 Dec): Slow Cooling, Forge Fury 0 hits; Second Fall and Hammer Run one prose hit each (a lore page and a quest), no ability.
+
+Open: no art yet for the Second Fall circle, the Run line or the anvils beyond the usual telegraphs (visuals); Cousin Stamp and Cousin Fork next.

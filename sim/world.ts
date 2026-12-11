@@ -45,6 +45,22 @@ export const RARE_AT = 150;
 export const ARENA = 560;
 /** Seconds between a cleared fight (after the draft) and the next one. */
 export const INTRO_TIME = 2.5;
+
+/**
+ * Top ten step 6 (docs/design/top-ten.md idea 7, "The Deeper Door"): after a solo delve's boss falls, an optional hard
+ * room at +`tiers` tier (one of the place's hard fights, in the boss's room). Win: one more item at `min` rarity or
+ * better (rolled on the `source` table) and the run's embers again. Lose: the boss's loot stays, half the run's embers
+ * go. The ember stake is the client's (hero.ts DEEPER_EMBERS); the sim only plays the room.
+ */
+export const DEEPER = {
+  tiers: 1, hp: 1, dmg: 1, adds: 0, source: 'elite' as const, min: 'rare' as const,
+  /**
+   * The room's heat (bots dodge nearly every red mark, so only a clock makes the stake real): from `at` s into the
+   * fight a red ring rolls through the whole room every `every` s (shown `show` s ahead; a roll gets through one),
+   * for `share` of max health, `step` more each time.
+   */
+  heat: { at: 45, every: 2.5, show: 1.2, share: 0.05, step: 0.04 },
+};
 /** Seconds to pick a gate at a fork before the steady path is taken. */
 export const CHOOSE_TIME = 10;
 /** Gate size and spacing at a fork. */
@@ -852,6 +868,8 @@ export type SimEvent =
   | { type: 'bossEnrage' }
   /** Boil-over (1.0 CP2): the boss glows and taunts, and from now on hits harder every BOIL.every s. */
   | { type: 'boilOver' }
+  /** The Deeper Door (DEEPER): its fight starts, and later its heat starts rolling through the room. */
+  | { type: 'deeper'; stage: 'start' | 'heat' }
   /** CP3 Kiln Mother remake: one of her taunts (sim/content/kilnmother.ts), once per moment per fight. */
   | { type: 'bossSay'; say: KilnSay; line: string }
   /** C7: a fight has gone on too long (`warn`: 30 s left; otherwise the fire now takes everything). */
@@ -1248,6 +1266,12 @@ export class World {
   floorSaves = 0;
   /** The opening's rematch number (WorldOptions.rematch), 0 for its first fight and for every other run. */
   readonly rematch: number;
+  /** The Deeper Door (DEEPER): 0 not taken, 1 in its room, 2 won it. A lost room ends with 1 (deeperWon is false). */
+  deeper = 0;
+  /** runDrops.length when the Deeper Door was taken: the room's own finds come after it. */
+  deeperFrom = 0;
+  /** The Deeper Door's heat rings so far (DEEPER.heat). */
+  private deeperPulses = 0;
   /** BOSSV2: the three-stage Kiln Mother and the new Gorge, on every run but the first delve (which keeps the old fight). */
   readonly bossV2: boolean;
   /** Every Slagbinder in this run is the cannon gunner (no Anvil stance). */
@@ -1327,6 +1351,13 @@ export class World {
   private bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
   /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). The client draws them (GameScene.furyArtDraw); only the sim writes it. */
   bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
+  /** EBB_FURY (epic bosses step 4, Aunt Ebb): s until her next Tide Lane (Crosstide from 40%) and Flood; when the Flood's second half shows, and its angle (0: none coming). */
+  private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
+  /**
+   * IRON_FURY (epic bosses step 5, the Iron Uncle): when the Hammer Sweep's slag lands and where (0: none coming); s until
+   * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
+   */
+  private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -2454,6 +2485,92 @@ export class World {
     return i === this.acting ? this.choices : this.heroes[i].choices;
   }
 
+  /**
+   * The Deeper Door (DEEPER): whether this ended run may go on to it. A won solo delve of a solo place, played on the map,
+   * not the opening, the ease-in, a Quick Delve, a key run, a party or a stress run, and not taken yet.
+   */
+  get deeperOpen(): boolean {
+    return this.state === 'ended' && this.victory && this.deeper === 0 && !!this.halls && !this.stress && !this.firstDelve
+      && !this.easeIn && this.bounty === undefined && !this.keyLevel && this.heroes.length === 1 && this.partySize === 1
+      && this.dungeonDef.style === 'solo' && !this.dungeonDef.raid && this.deeperFight() !== undefined;
+  }
+
+  /**
+   * The Deeper Door's fight: one of the place's hard fights the run didn't already meet (any of them if it met all),
+   * hashed from the seed (no run-rng draw), or none.
+   */
+  deeperFight(): EncounterId | undefined {
+    if (this.deeper) return this.route[this.route.length - 1];
+    const met = new Set<EncounterId>([...this.route, ...(this.halls?.packs.map((p) => p.enc) ?? [])]);
+    const fresh = this.dungeonDef.hard.filter((e) => !met.has(e));
+    const hard = fresh.length ? fresh : this.dungeonDef.hard;
+    if (!hard.length) return undefined;
+    let h = Math.imul(this.seed ^ 0x44656570, 0x9e3779b1) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+    return hard[(h >>> 4) % hard.length];
+  }
+
+  /** The opener pack that comes in with the Deeper Door's fight (DEEPER.adds), hashed from the seed like deeperFight. */
+  deeperAdds(): EncounterId {
+    const open = this.dungeonDef.openers;
+    let h = Math.imul(this.seed ^ 0x41646473, 0x85ebca6b) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+    return open[(h >>> 4) % open.length];
+  }
+
+  /**
+   * The Deeper Door (DEEPER): an ended, won run goes on to one more hard fight at +1 tier, in the boss's room, at full
+   * health. The run is open again until that fight is won (deeperWon) or the hero falls. Returns false when the door
+   * isn't open (deeperOpen).
+   */
+  goDeeper(): boolean {
+    const id = this.deeperFight();
+    if (!this.deeperOpen || !id) return false;
+    this.deeper = 1;
+    this.deeperFrom = this.runDrops.length;
+    this.victory = false;
+    this.state = 'running';
+    for (const e of this.enemies) if (e.alive) { e.alive = false; this.aliveEnemies--; }
+    for (const pool of [this.telegraphs, this.zones, this.strikes, this.orbs, this.lances] as { alive: boolean }[][]) for (const o of pool) o.alive = false;
+    // The boss is gone: nothing may read a reused enemy slot as her.
+    this.bossIndex = -1;
+    this.route.push(id);
+    this.encounter = this.route.length - 1;
+    const p = this.player;
+    p.hp = p.maxHp;
+    p.x = p.px = 0;
+    p.y = p.py = ARENA * 0.45;
+    this.phase = 'intro';
+    this.phaseT = INTRO_TIME;
+    this.events.push({ type: 'deeper', stage: 'start' });
+    return true;
+  }
+
+  /** The Deeper Door was taken and its fight won. */
+  get deeperWon(): boolean {
+    return this.deeper === 2;
+  }
+
+  /** The Deeper Door's heat (DEEPER.heat): the stall breaker of its fight, and the clock that makes it a real stake. */
+  private deeperHeat(): void {
+    const H = DEEPER.heat, t = this.time - this.fightStartedAt - H.at;
+    if (t < 0) return;
+    const k = Math.floor(t / H.every);
+    if (k < this.deeperPulses) return;
+    if (k === 0) this.events.push({ type: 'deeper', stage: 'heat' });
+    this.deeperPulses = k + 1;
+    const p = this.player;
+    this.addTelegraph('circle', p.x, p.y, ARENA * 2.2, 0, 0, H.show, (p.maxHp * (H.share + H.step * k)) / this.tierDamage, 'hit', -1, 'the deep heat');
+  }
+
+  /** The Deeper Door's fight is cleared: one more item at DEEPER.min or better, and the run ends as a win. */
+  private deeperClear(): void {
+    this.deeper = 2;
+    this.events.push({ type: 'encounterClear', index: this.encounter, id: this.encounterDef.id });
+    this.pickUp(this.makeItem(DEEPER.source, DEEPER.min));
+    this.victory = true;
+  }
+
   summary(): RunSummary {
     return {
       victory: this.victory,
@@ -2544,7 +2661,10 @@ export class World {
     if (this.phase === 'fight' && this.arenaEvent) this.arenaEventClock(dt);
     if (this.phase === 'fight' && this.aliveEnemies > 0 && !this.victory) this.fightClock(dt);
     if (this.phase === 'fight' && this.reinforceN > 0 && !this.victory) this.reinforceClock(dt);
-    if (this.phase === 'fight' && this.aliveEnemies === 0 && this.reinforceN === 0 && (!this.victory || this.shadowPending)) this.clearEncounter();
+    if (this.phase === 'fight' && this.aliveEnemies === 0 && this.reinforceN === 0 && (!this.victory || this.shadowPending)) {
+      if (this.deeper === 1) this.deeperClear();
+      else this.clearEncounter();
+    }
   }
 
   /**
@@ -2680,6 +2800,7 @@ export class World {
 
   /** Every step of a fight: Boil-over in a boss fight, the stall breaker in any other (see BOIL and STALL). */
   private fightClock(dt: number): void {
+    if (this.deeper === 1) { this.deeperHeat(); return; }
     if (this.encounterDef.id === this.dungeonDef.boss) {
       const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
       // Loose Lid (a Relic): the boss comes in with less health (once, whoever in the party carries it).
@@ -2816,6 +2937,8 @@ export class World {
 
   private startEncounter(): void {
     const def = this.encounterDef;
+    // The Deeper Door's room: its hard fight with one of the place's opener packs alongside (DEEPER.adds).
+    const spawns = this.deeper && DEEPER.adds ? [...def.spawns, ...ENCOUNTERS[this.deeperAdds()].spawns] : def.spawns;
     this.fightSetup(def);
     const p = this.player;
     this.rollLayout(def.id);
@@ -2823,14 +2946,14 @@ export class World {
     this.rollStir(def.id);
     // Enter from the far side of the arena.
     const base = datan2(-p.y, -p.x) + this.rng.range(-0.6, 0.6);
-    const all = def.spawns.reduce((a, s) => a + s.n, 0);
+    const all = spawns.reduce((a, s) => a + s.n, 0);
     // Phase 15 Y1: how this wave comes in (a hash, so the run rng above is untouched).
     this.waveShape = this.waveShapeAt(this.encounter, def.id);
-    if (this.stir === 'wave') this.waveShape = (this.stirHash() >>> 12) & 1 && !ringless(def.spawns) ? 'ring' : 'pincer';
-    this.reinforceN = this.waveShape === 'reinforce' ? reinforceCount(def.spawns) : 0;
+    if (this.stir === 'wave') this.waveShape = (this.stirHash() >>> 12) & 1 && !ringless(spawns) ? 'ring' : 'pincer';
+    this.reinforceN = this.waveShape === 'reinforce' ? reinforceCount(spawns) : 0;
     this.reinforceT = WAVES.reinforceAt;
     this.reinforceA = base - Math.PI / 2; // a flank, never the hero's own side
-    const held = heldMask(def.spawns, this.reinforceN);
+    const held = heldMask(spawns, this.reinforceN);
     const n = all - this.reinforceN;
     if (this.waveShape !== 'arc') {
       const r = this.arenaR - 60;
@@ -2866,7 +2989,7 @@ export class World {
     let k = 0;
     let lead = -1;
     let firstElite = -1;
-    for (const sp of def.spawns) {
+    for (const sp of spawns) {
       for (let j = 0; j < sp.n; j++, k++) {
         if (held[k]) continue;
         const pos = wavePos(at++);
@@ -2941,6 +3064,8 @@ export class World {
           this.slagTickT = 1;
           this.ondrelStage = 1;
           this.slagPatches = [];
+          this.furyStart();
+          this.iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
           e.maxHp *= ONDRELV2.hpMult; e.hp = e.maxHp;
           e.abilityT = ONDREL.sweepEvery;
           this.events.push({ type: 'bossSpawn' });
@@ -2957,6 +3082,8 @@ export class World {
           this.echoNext = true; this.ebbEcho = false;
           this.sinkT = WRACK.firstSink;
           this.shoalT = WRACK.firstShoal;
+          this.furyStart();
+          this.aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'nhevra') {
@@ -3099,7 +3226,7 @@ export class World {
     }
     if (this.stir === 'elite') {
       // One more of the fight's first elite kind joins from the far side.
-      const kind = def.spawns.find((x) => ENEMIES[x.kind].rank === 'elite')!.kind;
+      const kind = spawns.find((x) => ENEMIES[x.kind].rank === 'elite')!.kind;
       this.spawn(kind, dcos(base) * (this.arenaR - 60), dsin(base) * (this.arenaR - 60));
     }
     if (this.stir === 'named') this.namedAt = this.encounter;
@@ -4044,7 +4171,8 @@ export class World {
     this.flareVents = [];
     this.layout = 'open';
     const h = this.layoutHash(this.encounter);
-    if (h === undefined || !this.layoutRolls(id)) return;
+    // The Deeper Door's fight is in the boss's open room (no floor blocks, events or stirs).
+    if (h === undefined || !this.layoutRolls(id) || this.deeper) return;
     this.layout = this.layoutAt(this.encounter, id);
     const turn = ((h >>> 8) % 360) * (Math.PI / 180);
     if (this.layout === 'pillars') {
@@ -4125,7 +4253,7 @@ export class World {
     this.fightHurt = 0;
     this.fightDown = false;
     for (let k = 0; k < this.heroes.length; k++) this.heroPlayer(k).stirHurt = 0;
-    if (!this.stirOn || !this.layoutRolls(id) || this.encounter === 0) return;
+    if (!this.stirOn || !this.layoutRolls(id) || this.encounter === 0 || this.deeper) return;
     if (!this.stirNext && !STIR.force) return;
     const choices = this.stirChoices(id);
     const pick = STIR.force && STIR.force !== 'any' ? (choices.includes(STIR.force as StirId) ? (STIR.force as StirId) : undefined) : choices[this.stirHash() % Math.max(1, choices.length)];
@@ -4211,7 +4339,7 @@ export class World {
   }
 
   private rollArenaEvent(id: EncounterId): void {
-    this.arenaEvent = this.arenaEventAt(this.encounter, id);
+    this.arenaEvent = this.deeper ? '' : this.arenaEventAt(this.encounter, id);
     this.arenaEventStage = 0;
     this.arenaEventT = this.arenaEvent ? ARENA_EVENTS.at + ((this.arenaEventHash(this.encounter) >>> 20) % (ARENA_EVENTS.spread + 1)) : 0;
   }
@@ -4466,7 +4594,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : kind === 'hessa' && !this.stress ? BOSS_FURY.hp.hessa : kind === 'ondrel' && !this.stress ? BOSS_FURY.hp.ondrel : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -4666,7 +4794,8 @@ export class World {
 
   /** Foe health and damage growth for this tier and place: full up to the place's entry tier, halved above (sim/content/tiergrowth.ts). */
   get tierGrowth(): { hp: number; dmg: number } {
-    return tierGrowth(this.tier, this.dungeonDef.unlockTier);
+    const g = tierGrowth(this.tier + (this.deeper ? DEEPER.tiers : 0), this.dungeonDef.unlockTier);
+    return this.deeper ? { hp: g.hp * DEEPER.hp, dmg: g.dmg * DEEPER.dmg } : g;
   }
 
   /**
@@ -7605,6 +7734,12 @@ export class World {
         this.events.push({ type: 'slam', x: p.x, y: p.y, r: 70 });
         // ONDRELV2 stage 2: it leaves burning slag where it landed, on the tank's spot.
         if (this.ondrelStage === 2) this.leaveSlag(p.x, p.y);
+        // IRON_FURY Second Fall (80%): he lifts it and brings it down again on the same spot, shown first. Step out.
+        if (this.furyOn(e) && this.furyStep >= 1) {
+          const I = IRON_FURY;
+          this.addTelegraph('circle', p.x, p.y, I.secondR, 0, 0, I.secondShow, I.secondDamage, 'hit', i);
+          this.events.push({ type: 'castStart', index: i, id: 'iuSecond', name: 'Second Fall' });
+        }
       }
       this.use(at);
     } else if (id === 'haul') {
@@ -8133,10 +8268,11 @@ export class World {
 
   /**
    * BOSS_FURY: does this boss run Crack and Fury steps? PR 1: the Kiln Mother, in the opening and the remade fight.
-   * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY) and the Banked Queen (QUEEN_FURY), not in a stress run.
+   * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY), the Banked Queen (QUEEN_FURY) and Aunt Ebb
+   * (EBB_FURY), not in a stress run. Step 5: the Iron Uncle (IRON_FURY), the first group boss.
    */
   private furyOn(e: Enemy): boolean {
-    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra') return !this.stress;
+    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra' || e.kind === 'hessa' || e.kind === 'ondrel') return !this.stress;
     return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
   }
 
@@ -8146,12 +8282,15 @@ export class World {
     if (k === 'maelra') this.bellowsFuryCheck(i);
     else if (k === 'lensmother') this.heirFuryCheck(i);
     else if (k === 'nhevra') this.queenFuryCheck(i);
+    else if (k === 'hessa') this.ebbFuryCheck(i);
+    else if (k === 'ondrel') this.uncleFuryCheck(i);
     else this.furyCheck(i);
   }
 
   /** A foe's walk speed: its own, or BOSS_FURY's for a Fury boss (5% faster each step). */
   private foeWalk(e: Enemy): number {
-    if (!this.furyOn(e)) return e.def.speed;
+    // A boss that holds its spot (Aunt Ebb at the drain) keeps holding it.
+    if (!this.furyOn(e) || e.def.speed === 0) return e.def.speed;
     // Her walk in to the kiln keeps its own pace (KILN_V2.walkIn, set from her own speed).
     if (e.kind === 'kilnMother' && this.kmStage === 2) return e.def.speed;
     if (this.time < this.furyCrackUntil) return 0;
@@ -9344,6 +9483,9 @@ export class World {
   private runOndrel(i: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    // IRON_FURY: while he reels from a Crack he neither grips nor sweeps.
+    const fury = this.furyOn(e);
+    if (fury && this.time < this.furyCrackUntil) return;
     const reach = e.def.radius + PLAYER_RADIUS + ONDREL.gripReach;
     if (this.gripT <= 0 && dist2(p.x, p.y, e.x, e.y) < reach * reach) {
       this.gripT = ONDREL.gripEvery;
@@ -9352,9 +9494,16 @@ export class World {
       this.events.push({ type: 'slagGrip', x: p.x, y: p.y, stacks: p.slag });
     }
     if (e.abilityT > 0 || this.homeStage > 0) return;
-    e.abilityT = ONDREL.sweepEvery;
+    e.abilityT = ONDREL.sweepEvery * (fury ? this.furyPace() : 1);
     const ang = datan2(p.y - e.y, p.x - e.x);
     this.startCast(i, 'hammerSweep', 'Hammer Sweep', ONDREL.sweepCast, false);
+    // IRON_FURY Slow Cooling (60%): the Sweep slops slag out along its line, where it lands.
+    if (fury && this.furyStep >= 2 && this.ondrelStage === 2) {
+      const d = ONDREL.sweepRange * IRON_FURY.sweepSlagAt;
+      this.iuClock.slagAt = this.time + ONDREL.sweepCast;
+      this.iuClock.slagX = e.x + dcos(ang) * d;
+      this.iuClock.slagY = e.y + dsin(ang) * d;
+    }
     this.addTelegraph('cone', e.x, e.y, ONDREL.sweepRange, ang, (ONDREL.sweepArc * Math.PI) / 180, ONDREL.sweepCast, ONDREL.sweepDamage, 'hit', i); // scaled by tier as it lands
   }
 
@@ -9808,12 +9957,23 @@ export class World {
       const pull = WRACK.drag * (riptide ? WRACK.riptideDrag : 1);
       const foePull = WRACK.foeDrag * (riptide ? WRACK.riptideDrag : 1);
       const rim = this.arenaR - OUTSURGE.rimR;
+      const slip = !!boss && this.furyOn(boss) && this.furyStep >= 2;
       // H3d: on a Halls map the Ebb drains the woken quay room only (the drain is its middle; corridors are dry jetties).
       const cx = this.wrackX, cy = this.wrackY;
       const wet = (x: number, y: number) => !this.hallsOn || roomAt(this.halls!, x, y) === this.wrackRoom;
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
-        if (q.hp <= 0 || this.onRaft(q.x, q.y) || !wet(q.x, q.y)) continue;
+        if (q.hp <= 0 || !wet(q.x, q.y)) continue;
+        if (this.onRaft(q.x, q.y)) {
+          // EBB_FURY Raftslip (her 60% step on): the Ebb drags you on a raft too, at a share of its pull, but doesn't burn.
+          if (!slip || this.anchored(q)) continue;
+          const dr = dhypot(q.x - cx, q.y - cy) || 1;
+          const st = Math.min(out ? Math.max(0, this.arenaR - PLAYER_RADIUS - dr) : dr, pull * EBB_FURY.slip * CLASSES[this.heroes[k].cls].speed * dt) * (out ? -1 : 1);
+          q.x -= ((q.x - cx) / dr) * st;
+          q.y -= ((q.y - cy) / dr) * st;
+          if (this.hallsOn) this.clampArena(q, PLAYER_RADIUS);
+          continue;
+        }
         const d = dhypot(q.x - cx, q.y - cy) || 1;
         // Anvil Skin anchors the Bulwark: the water still burns, but it can't drag.
         // The pull is a share of the hero's own class speed, so every class walks out of it at the same pace.
@@ -9860,7 +10020,7 @@ export class World {
     } else {
       this.tideClockT -= dt;
       if (this.tideClockT <= 0) {
-        this.tideClockT = boss ? (late ? WRACK.tideLate : WRACK.tideBoss) : WRACK.tideEvery * (this.heat === 'slackWater' ? HEAT_TUNING.slackTide : 1);
+        this.tideClockT = boss ? (late ? WRACK.tideLate : WRACK.tideBoss * (this.furyOn(boss) ? this.furyPace() : 1)) : WRACK.tideEvery * (this.heat === 'slackWater' ? HEAT_TUNING.slackTide : 1);
         this.ebbWarnT = WRACK.tideWarn;
         // Phase 16 U1: from `HESSA_ECHO.below` health, every other Ebb runs her echo's way (the first one does).
         this.ebbEcho = false;
@@ -9886,6 +10046,8 @@ export class World {
       this.bossPhase = 2;
       this.events.push({ type: 'phase', phase: 2 });
     }
+    // EBB_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait (the water doesn't).
+    if (this.furyOn(e) && this.runEbbFury(i, dt)) return;
     this.sinkT -= dt;
     this.shoalT -= dt;
     if (this.shoalT <= 0) {
@@ -9896,7 +10058,8 @@ export class World {
     // Sink's circle rides along with the raft it marked.
     if (e.castId === 'sink') {
       const r = this.rafts[e.aux | 0];
-      if (r) for (const t of this.telegraphs) if (t.alive && t.owner === i) { t.x = r.x; t.y = r.y; }
+      // (Only Sink's own circle: her Fury marks stay where they fell.)
+      if (r) for (const t of this.telegraphs) if (t.alive && t.owner === i && t.shape === 'circle' && t.r === WRACK.raftR) { t.x = r.x; t.y = r.y; }
     }
     if (e.castId || e.stunT > 0) return;
     if (this.sinkT <= 0) {
@@ -9910,13 +10073,93 @@ export class World {
         if (d < bd) { bd = d; best = k; }
       });
       if (best >= 0) {
-        this.sinkT = WRACK.sinkEvery;
+        this.sinkT = WRACK.sinkEvery * (this.furyOn(e) ? this.furyPace() : 1);
         e.aux = best;
         this.startCast(i, 'sink', 'Sink', WRACK.sinkCast, true);
         const r = this.rafts[best];
         this.addTelegraph('circle', r.x, r.y, WRACK.raftR, 0, 0, WRACK.sinkCast, 0, 'hit', i);
       }
     }
+  }
+
+  /**
+   * EBB_FURY (epic bosses step 4): at each of BOSS_FURY.at Aunt Ebb Cracks (reels BOSS_FURY.crack s and takes double,
+   * as the Kiln Mother does) and gets furious: her Sink and the Ebb come 10% sooner, and one new move of her own:
+   * Tide Lane at 80% (a wave rolls in from the rim along one lane through you), Raftslip at 60% (the Ebb drags you on a
+   * raft too, without the burn), Crosstide at 40% (two lanes cross where you stand) and Flood at 20% (half the room goes
+   * under, then the other half). She holds the drain and never walks.
+   */
+  private ebbFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, A = EBB_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      if (e.castId) this.cancelCast(i);
+      this.aeClock.floodAt = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      // A Sink doesn't land on top of her getting up.
+      this.sinkT = Math.max(this.sinkT, F.crack + A.after + 1);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: A.names[step - 1] });
+      if (step === 1 || step === 3) this.aeClock.lane = F.crack + A.after;
+      if (step === 4) this.aeClock.flood = F.crack + A.after;
+    }
+  }
+
+  /** EBB_FURY: one lane of water, `laneN` circles along a line from (x, y) at angle a, the far end landing first. */
+  private ebbLane(i: number, x: number, y: number, a: number, from: number): void {
+    const A = EBB_FURY;
+    for (let k = 0; k < A.laneN; k++) {
+      const d = from + k * A.laneStep;
+      this.addTelegraph('circle', x + dcos(a) * d, y + dsin(a) * d, A.laneR, 0, 0, A.laneShow + (A.laneN - 1 - k) * A.laneRoll, A.laneDamage, 'hit', i);
+    }
+  }
+
+  /** EBB_FURY, every tick of her fight: her Fury moves. True while she reels (Sink and the Shoal wait). */
+  private runEbbFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const A = EBB_FURY;
+    // The Flood's second half: shown as the first lands, so you cross back over.
+    if (this.aeClock.floodAt > 0 && this.time >= this.aeClock.floodAt) {
+      this.aeClock.floodAt = 0;
+      this.addTelegraph('cone', e.x, e.y, A.floodReach, this.aeClock.floodA, Math.PI, A.floodShow, A.floodDamage, 'hit', i);
+      this.events.push({ type: 'castStart', index: i, id: 'aeFlood', name: 'Flood' });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    const step = this.furyStep;
+    if (step < 1 || e.castId || e.stunT > 0) return false;
+    const pace = this.furyPace();
+    const p = this.player;
+    const a = datan2(p.y - e.y, p.x - e.x);
+    // Flood (20%): the half of the room you stand in goes under, then the other half.
+    if (step >= 4) {
+      this.aeClock.flood -= dt;
+      if (this.aeClock.flood <= 0) {
+        this.aeClock.flood = A.floodEvery * pace;
+        this.addTelegraph('cone', e.x, e.y, A.floodReach, a, Math.PI, A.floodShow, A.floodDamage, 'hit', i);
+        this.aeClock.floodAt = this.time + A.floodShow;
+        this.aeClock.floodA = a + Math.PI;
+        // The lanes wait until the room is dry again.
+        this.aeClock.lane = Math.max(this.aeClock.lane, A.floodShow * 2 + 1);
+        this.startCast(i, 'aeFlood', 'Flood', A.castShow, false);
+        return false;
+      }
+    }
+    // Tide Lane (80%): a wave rolls in from the rim along the line through you to her; Crosstide (40%): a second one
+    // across it, square to the first, through where you stand.
+    this.aeClock.lane -= dt;
+    if (this.aeClock.lane <= 0) {
+      this.aeClock.lane = A.laneEvery * pace;
+      this.ebbLane(i, e.x, e.y, a, A.laneFrom);
+      const cross = step >= 3;
+      if (cross) {
+        const b = a + Math.PI / 2, half = ((A.laneN - 1) * A.laneStep) / 2;
+        this.ebbLane(i, p.x - dcos(b) * half, p.y - dsin(b) * half, b, 0);
+      }
+      this.startCast(i, cross ? 'aeCross' : 'aeLane', cross ? 'Crosstide' : 'Tide Lane', A.castShow, false);
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- the Ashvents
@@ -11108,12 +11351,107 @@ export class World {
   /** ONDRELV2 stage 2: a slag patch at (x, y); past the cap the oldest cools. */
   private leaveSlag(x: number, y: number): void {
     this.slagPatches.push({ x, y, tick: ONDRELV2.tick, glow: 0 });
-    while (this.slagPatches.length > ONDRELV2.cap) this.slagPatches.shift();
+    // IRON_FURY Slow Cooling (60%): more of it stays before the oldest cools.
+    const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
+    const cap = b && b.kind === 'ondrel' && this.furyOn(b) && this.furyStep >= 2 ? IRON_FURY.slagCap : ONDRELV2.cap;
+    while (this.slagPatches.length > cap) this.slagPatches.shift();
   }
 
   /** ONDRELV2: is (x, y) in a burning slag patch, with `pad` to spare? */
   inSlag(x: number, y: number, pad = 0): boolean {
     for (const a of this.slagPatches) if (a.glow === 0 && dist2(x, y, a.x, a.y) <= sq(ONDRELV2.r + pad)) return true;
+    return false;
+  }
+
+  /**
+   * IRON_FURY (epic bosses step 5): at each of BOSS_FURY.at the Iron Uncle Cracks (reels BOSS_FURY.crack s and takes
+   * double, as the Kiln Mother does) and gets furious: 5% faster, his Anvilfall, Sweep and Choir come 10% sooner, and one
+   * new move of his own: Second Fall at 80% (every Anvilfall comes down again on the same spot, shown), Slow Cooling at
+   * 60% (his Sweep slops slag where it lands, and more slag stays), Hammer Run at 40% (he charges the farthest hero
+   * along a shown line) and Forge Fury at 20% (an anvil drops at a hero's feet every few seconds, hero by hero).
+   */
+  private uncleFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, I = IRON_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      if (e.castId) this.cancelCast(i);
+      this.iuClock.runAt = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      // An Anvilfall doesn't land on top of him getting up.
+      this.anvilT = Math.max(this.anvilT, F.crack + I.after + 1);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: I.names[step - 1] });
+      if (step === 3) this.iuClock.run = F.crack + I.after;
+      if (step === 4) this.iuClock.forge = F.crack + I.after;
+    }
+  }
+
+  /** IRON_FURY, every tick of his fight: his Fury moves. True while he reels. */
+  private runUncleFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const I = IRON_FURY;
+    const c = this.iuClock;
+    // Slow Cooling: the Sweep's slag lands with it.
+    if (c.slagAt > 0 && this.time >= c.slagAt) {
+      c.slagAt = 0;
+      if (this.ondrelStage === 2) this.leaveSlag(c.slagX, c.slagY);
+    }
+    // Hammer Run: he lands where the hero stood when he picked them.
+    if (c.runAt > 0 && this.time >= c.runAt) {
+      c.runAt = 0;
+      // The Run's cast ends as he lands (his other telegraphs stay).
+      if (e.castId === 'iuRun') { e.castId = ''; e.castName = ''; e.castT = 0; }
+      e.x = e.px = c.runX;
+      e.y = e.py = c.runY;
+      this.events.push({ type: 'slam', x: e.x, y: e.y, r: I.runLand });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    const step = this.furyStep;
+    if (step < 1 || e.stunT > 0) return false;
+    const pace = this.furyPace();
+    // Forge Fury (20%): an anvil at one hero's feet every forgeEvery s, the next hero each time. It runs through his casts.
+    if (step >= 4) {
+      c.forge -= dt;
+      if (c.forge <= 0) {
+        c.forge = I.forgeEvery;
+        const n = this.heroes.length;
+        for (let t = 0; t < n; t++) {
+          const k = (c.forgeK + t) % n;
+          const q = this.heroPlayer(k);
+          if (q.hp <= 0) continue;
+          this.addTelegraph('circle', q.x, q.y, I.forgeR, 0, 0, I.forgeShow, I.forgeDamage, 'hit', i);
+          c.forgeK = (k + 1) % n;
+          break;
+        }
+      }
+    }
+    // Hammer Run (40%): a shown line from him to the farthest hero; he charges along it and lands where they stood.
+    // Its clock runs through his casts; when it's up he waits for the cast in hand to end.
+    if (step >= 3 && c.runAt === 0) {
+      c.run -= dt;
+      if (c.run <= 0 && !e.castId) {
+        c.run = I.runEvery * pace;
+        let far = -1, best = -1;
+        for (let k = 0; k < this.heroes.length; k++) {
+          const q = this.heroPlayer(k);
+          if (q.hp <= 0) continue;
+          const d = dist2(q.x, q.y, e.x, e.y);
+          if (d > best) { best = d; far = k; }
+        }
+        if (far >= 0) {
+          const q = this.heroPlayer(far);
+          const d = Math.max(1, dhypot(q.x - e.x, q.y - e.y));
+          const a = datan2(q.y - e.y, q.x - e.x);
+          this.addTelegraph('cone', e.x, e.y, d + I.runPast, a, 2 * datan(I.runWidth / d), I.runCast, I.runDamage, 'hit', i);
+          c.runAt = this.time + I.runCast;
+          c.runX = q.x; c.runY = q.y;
+          this.startCast(i, 'iuRun', 'Hammer Run', I.runCast, false);
+          return false;
+        }
+      }
+    }
     return false;
   }
 
@@ -11132,14 +11470,18 @@ export class World {
     if (this.gripT > 0) this.gripT -= dt;
     this.anvilT -= dt;
     this.choirT -= dt;
-    if (!e.castId && e.stunT <= 0) {
+    // IRON_FURY: his Crack and Fury steps every 20% of his health. While he reels, nothing new starts.
+    const fury = this.furyOn(e);
+    const reel = fury && this.runUncleFury(i, dt);
+    const pace = fury ? this.furyPace() : 1;
+    if (!reel && !e.castId && e.stunT <= 0) {
       if (this.anvilT <= 0) {
-        this.anvilT = late ? ONDREL.anvilEnraged : ONDREL.anvilEvery;
+        this.anvilT = (late ? ONDREL.anvilEnraged : ONDREL.anvilEvery) * pace;
         this.anvilTarget = this.targetOf(i, 0);
         this.startCast(i, 'anvilfall', 'Anvilfall', ONDREL.anvilCast, false);
       } else if (this.choirT <= 0) {
         // ONDRELV2 stage 3: his version's move comes on the enraged timer.
-        this.choirT = late ? ONDREL.choirEvery / 2 : this.ondrelStage === 3 ? ONDREL.choirEvery * ONDRELV2.lastChoir : ONDREL.choirEvery;
+        this.choirT = (late ? ONDREL.choirEvery / 2 : this.ondrelStage === 3 ? ONDREL.choirEvery * ONDRELV2.lastChoir : ONDREL.choirEvery) * pace;
         // Phase 16 U1: from `GROUP_ECHO.below` health, every other one is his echo's (the first one is).
         let move: string = this.bossVariant;
         if (this.bossEcho && e.hp <= e.maxHp * GROUP_ECHO.below) {
@@ -12412,7 +12754,7 @@ export const BOSS_FURY = {
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
-  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2 },
+  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2, hessa: 1.1, ondrel: 4 },
 };
 /**
  * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
@@ -12454,6 +12796,41 @@ export const QUEEN_FURY = {
   floorEvery: 7, floorR: 85, floorShow: 1.3, floorDamage: 10, floorChill: 3,
   darkEvery: 16, darkCast: 1.5, ringOwner: -6, ringR: 70, ringOff: 170, ringShow: 3.5,
   flareEvery: 9, flareN: 6, flareRing: 110, flareR: 55, flareShow: 1.5, flareDamage: 20,
+};
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): Aunt Ebb's Fury moves, one per BOSS_FURY
+ * step. `names` are the step banners. Tide Lane (80%): every `laneEvery` s a lane of `laneN` circles (`laneR`,
+ * `laneStep` apart, from `laneFrom` px out of her) along the line from her through the hero; the far end lands first
+ * (`laneShow` s) and each nearer circle `laneRoll` s later, so the wave rolls in. Raftslip (60%): in the Ebb a hero on a
+ * raft is dragged at `slip` of the pull (no burn). Crosstide (40%): each Tide Lane also sends a second lane square to
+ * it through the hero's spot. Flood (20%): every `floodEvery` s the half of the room the hero is in goes under
+ * (`floodShow` s), then the other half. A step's move first comes `after` s past the end of its Crack. Timers shrink with
+ * BOSS_FURY.paceStep. Damage is before tierDamage.
+ */
+export const EBB_FURY = {
+  names: ['Tide Lane', 'Raftslip', 'Crosstide', 'Flood'],
+  after: 1, castShow: 0.6,
+  laneEvery: 8, laneN: 7, laneR: 46, laneStep: 72, laneFrom: 50, laneShow: 1.4, laneRoll: 0.1, laneDamage: 16,
+  slip: 0.35,
+  floodEvery: 15, floodReach: 800, floodShow: 2.2, floodDamage: 24,
+};
+/**
+ * Epic bosses step 5 (design doc "Boss fights that feel epic", Fury table): the Iron Uncle's Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Second Fall (80%): every Anvilfall comes down again on the same spot, a
+ * red circle (`secondR`, shown `secondShow` s). Slow Cooling (60%): each Hammer Sweep leaves a slag patch `sweepSlagAt`
+ * of its reach out, and up to `slagCap` patches stay (was ONDRELV2.cap). Hammer Run (40%): every `runEvery` s a line
+ * `runWidth` px wide from him through the farthest hero (`runPast` px beyond), shown `runCast` s; he lands where they
+ * stood. Forge Fury (20%): every `forgeEvery` s an anvil (`forgeR`, shown `forgeShow` s) at the next living hero's feet.
+ * A step's move first comes `after` s past the end of its Crack. Timers but the anvil's shrink with BOSS_FURY.paceStep.
+ * Damage is before tierDamage.
+ */
+export const IRON_FURY = {
+  names: ['Second Fall', 'Slow Cooling', 'Hammer Run', 'Forge Fury'],
+  after: 1,
+  secondR: 90, secondShow: 1.2, secondDamage: 30,
+  sweepSlagAt: 0.6, slagCap: 6,
+  runEvery: 11, runWidth: 34, runPast: 60, runCast: 1.3, runDamage: 30, runLand: 80,
+  forgeEvery: 4, forgeR: 75, forgeShow: 1.4, forgeDamage: 24,
 };
 export const BELLOWS_FURY = {
   names: ['Gust', 'Vents Flare', 'Twin Gust', 'Inhale'],

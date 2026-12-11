@@ -629,6 +629,16 @@
   /* 1.0 CP2 mastery card (sim/mastery.ts): how you played, one row of tiles, then the blow, the lesson and the best time. */
   #endMastery { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-line); text-align: left; font-size: 13px; line-height: 1.35; }
   #endMastery:empty { display: none; }
+  /* Top ten step 6, the Deeper Door (client/ui.ts deeperCard): one hard room after the boss, chosen with the loot in view. */
+  #endDeeper { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--gold); background: rgba(255,200,97,0.08); text-align: left; font-size: 13px; line-height: 1.4; }
+  #endDeeper .dd-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #endDeeper .dd-top b { font: 600 16px var(--serif); color: #ffe2c2; }
+  #endDeeper .dd-top span { font-size: 12px; color: var(--muted); }
+  #endDeeper ul { margin: 6px 0 0; padding-left: 18px; }
+  #endDeeper .dd-win { color: #9fe3b0; }
+  #endDeeper .dd-lose { color: #ff9b8a; }
+  #endDeeper .dd-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+  #endDeeper .dd-btns button { min-height: 44px; padding: 0 16px; }
   #endMastery .m-tiles { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   #endMastery .m-tiles span { color: var(--muted); white-space: nowrap; }
   #endMastery .m-tiles b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -1787,6 +1797,7 @@
     <div class="muted" id="endSub"></div>
     <div id="endCause" hidden></div>
     <div id="endMastery" aria-label="How you played"></div>
+    <div id="endDeeper" class="box" hidden></div>
     <div id="stats"></div>
     <div class="end-grid">
       <div class="end-col">

@@ -460,6 +460,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'boilOver': return { id: 'enrage' };
     // Carry the ember (top ten step 4): an ember taken from the floor, set in the brazier, the brazier flaring at the last one.
     case 'emberJob': return ev.stage === 'take' ? { id: 'emberTaken' } : ev.stage === 'set' ? { id: 'mote' } : ev.stage === 'lit' ? { id: 'capstone' } : null;
+    // The Deeper Door (top ten step 6): the room's heat is its clock, heard like a Boil-over.
+    case 'deeper': return ev.stage === 'heat' ? { id: 'enrage' } : { id: 'eliteSpawn' };
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound
     case 'bossEnrage': return null;
     case 'phase': return { id: (c.boss === 'worldShadow' && c.worldBoss && SHADOW_STING[c.worldBoss]) || phaseSting(c.boss, ev.phase), vol: ev.phase >= 3 ? 1.15 : 1 };
