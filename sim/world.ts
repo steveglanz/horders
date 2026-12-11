@@ -685,6 +685,8 @@ export interface Player {
   slag?: number;
   /** P1 weekly quests: casts this hero interrupted this run. */
   interrupts?: number;
+  /** Heals this hero landed on another hero (healAllies); the client's bot pings read it (client/botpings.ts). */
+  healsGiven?: number;
   /**
    * 1.0 CP2 mastery card (sim/mastery.ts): red blows aimed at this hero (it stood in the tell when it appeared, or when it
    * landed) and the ones it walked or rolled out of; casts it could have Kicked (a kick class with F open) that went off.
@@ -6449,6 +6451,7 @@ export class World {
       }
     }
     if (this.threat.length && total > 0) healThreat(this.threat.filter((_, i) => this.enemies[i].alive), this.heroes[this.acting].id, total);
+    if (total > 0) p.healsGiven = (p.healsGiven ?? 0) + 1;
     if (this.cls === 'lumen' && over > 0) p.brilliance = Math.min(this.maxBrilliance, p.brilliance + over * (1 + 0.3 * this.rank('kindledLight')));
     return total;
   }

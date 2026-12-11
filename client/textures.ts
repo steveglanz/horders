@@ -8,6 +8,7 @@
  */
 import Phaser from 'phaser';
 import { BOT_GLYPH } from './icons';
+import { drawPing, PING_ICON, type PingKind } from './botpings';
 import { FLAT, flatMake, flatSheet } from './flatart';
 
 export const SPRITE_RES = 2;
@@ -4602,6 +4603,11 @@ export function buildTextures(scene: Phaser.Scene): void {
     ctx.lineWidth = 2.4;
     ctx.stroke(p);
   });
+
+  // Bot pings (client/botpings.ts): one badge per kind, drawn at 2x and shown at half scale over a bot's name.
+  for (const kind of Object.keys(PING_ICON) as PingKind[]) {
+    make(scene, `ping:${kind}`, 56, (ctx, s) => { ctx.translate(s / 2, s / 2); drawPing(ctx, kind, s); });
+  }
 
   // Season trail mote: a small white glow, so the trail's tint shows true (the orange spark would darken a blue trail).
   make(scene, 'trailMote', 16, (ctx, s) => glow(ctx, s, '#ffffff', 'rgba(255,255,255,0.55)', 0.4));

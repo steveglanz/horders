@@ -30,6 +30,7 @@ import { AFFIXES, AFFIX_TIP, NAMED as NAMED_TUNE } from '../sim/content/named';
 import { SET_TUNING } from '../sim/content/sets';
 import { GLOWS, TRAILS } from '../sim/content/season';
 import { botName, CLASS_ICON, GLOW_MARK, isBotAlly } from './icons';
+import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
 import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
@@ -286,6 +287,8 @@ export class GameScene extends Phaser.Scene {
     glow?: Phaser.GameObjects.Image;
     /** Fill with bots: the bot mark just left of the name, which then drops its "(bot)". */
     mark?: Phaser.GameObjects.Image;
+    /** Bot pings (client/botpings.ts): the badge over a bot's name when it taunts, heals, interrupts or is low. */
+    ping?: Phaser.GameObjects.Image;
     /** The name as shown (a bot's without "(bot)"). */
     name: string;
   }[] = [];
@@ -507,6 +510,8 @@ export class GameScene extends Phaser.Scene {
     this.snapAge = 0;
     this.sentPick = -1;
     this.allies = [];
+    this.pingRecs = [];
+    this.botPings = new BotPings();
     this.hud = data.hud;
     this.onEnd = data.onEnd;
     this.acc = 0;
@@ -687,6 +692,7 @@ export class GameScene extends Phaser.Scene {
         hero: j,
         name,
         mark: bot ? this.add.image(0, 0, 'botMark').setOrigin(1, 0.5).setDepth(9.5).setTint(hex(CLASS_ICON[cls].color)) : undefined,
+        ping: bot ? this.add.image(0, 0, 'ping:low').setDepth(9.6).setVisible(false) : undefined,
         shadow: this.add.image(0, 0, 'shadow').setDepth(2.5),
         img: this.add.image(0, 0, heroTex(cls, w.heroData(j).player.stance), '0').setScale(BASE).setDepth(5.9),
         label: this.add.text(0, 0, name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: CLASS_ICON[cls].color, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9.5),
@@ -2484,6 +2490,17 @@ export class GameScene extends Phaser.Scene {
       const lb = al.label;
       const s = (lb.displayHeight * 0.78) / 48;
       al.mark.setScale(s).setPosition(lb.x - lb.displayWidth / 2 - 4, lb.y - lb.displayHeight * 0.5).setAlpha(lb.alpha * (w.heroData(al.hero).player.hp <= 0 ? 0.5 : 1));
+    }
+    // Bot pings: a badge over a bot's name when it taunts, heals, interrupts or is low (3D draws them in drawLabels3d).
+    this.pingRecs = w.fillBots > 0 ? this.botPings.update(w, now / 1000) : [];
+    for (const al of this.allies) {
+      if (!al.ping) continue;
+      const pr = this.hd2d ? undefined : this.pingRecs.find((r) => r.hero === al.hero);
+      if (!pr) { if (al.ping.visible) al.ping.setVisible(false); continue; }
+      const lk = pingLook(pr.t, now / 1000);
+      const lb = al.label;
+      if (al.ping.texture.key !== `ping:${pr.kind}`) al.ping.setTexture(`ping:${pr.kind}`);
+      al.ping.setVisible(lb.visible).setScale(0.5 * lk.scale).setAlpha(lk.alpha).setPosition(lb.x, lb.y - lb.displayHeight - 16);
     }
     this.hideCoveredLabels();
 
@@ -4729,6 +4746,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** HD-2D: this frame's foe health and cast bars, for the overlay (world units, as drawBar draws them in 2D). */
+  private botPings = new BotPings();
+  private pingRecs: Ping[] = [];
   private barRecs: { i: number; pack: boolean; trash?: boolean; sx: number; sy: number; x: number; y: number; top: number; bw: number; hp: number; col: string; cast: number; castCol: string; ward: number }[] = [];
   /** The 3D view's overlay for the phone edge chevrons (it covers the Phaser canvas they are drawn on in 2D). */
   private edgeCanvas: HTMLCanvasElement | null = null;
@@ -5057,6 +5076,28 @@ export class GameScene extends Phaser.Scene {
           g.beginPath(); g.moveTo(x - 8 * zb, y + 8 * zb); g.lineTo(x + 8 * zb, y - 8 * zb); g.stroke(); g.lineCap = 'butt';
         }
       }
+    }
+    // Bot pings (client/botpings.ts): beside the bot's shoulder, sized off the hero's height on screen, so it stays clear
+    // of the name the renderer prints over the head (phone and desk frame heroes at different sizes). The 2D look shows
+    // them as images over the name (al.ping).
+    if (this.pingRecs.length) {
+      const now = this.time.now / 1000;
+      const hp = view.heroPx?.() || 70;
+      const size = Math.min(36, Math.max(24, hp * 0.42));
+      for (const pr of this.pingRecs) {
+        const q = w.heroData(pr.hero).player;
+        const p = view.project(q.x, q.y);
+        if (!p || !onScreen(p)) continue;
+        const y = p.y - hp * 0.8;
+        if (y < top) continue;
+        const lk = pingLook(pr.t, now);
+        g.save();
+        g.globalAlpha = lk.alpha;
+        g.translate(p.x + hp * 0.3 + size / 2, y);
+        drawPing(g, pr.kind, size * lk.scale);
+        g.restore();
+      }
+      g.globalAlpha = 1;
     }
     // Ysmeret's (and Grandmother Slag's) vents: the badge over each, a green tick while a hero covers it and a blinking
     // red "!" while it is empty, as 2D's ventMark (its rings are floor marks the bridge carries).
