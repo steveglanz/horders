@@ -6,11 +6,14 @@
  * (tools/kit/glaze.py RAMPS), 1-2 px ink outline, pixel-crisp frames (square corners, hard bevels, hard drop
  * shadows, no blur and no glow), no full-screen warm wash, ember only for fire, embers and danger.
  *
- * Loaded after client/index.html's own styles (imported from main.ts) and scoped to the hub's screens, so the
- * in-run HUD, draft, pause and end screens keep their look until their own pass.
+ * Loaded after client/index.html's own styles (imported from main.ts) and scoped by screen. Group 2 (the in-run HUD,
+ * action bar, banners, pause and the Spark draft) is at the end of the file; the end screens (#end) and the opening
+ * (#wake) keep their old look until their own pass.
  */
 
-:is(#title, #bag, .sheet, #tabbar, #tip) {
+/* The ramps reach the in-run HUD too (group 2); the token re-points below stop at the menus, the pause and the draft,
+   so the HUD keeps its signal colours (health red, XP, gold cast, Interrupt blue, danger). */
+:is(#title, #bag, .sheet, #tabbar, #tip, #hud, #actionbar, #banner, #pause, #draft, #hallsMapBtn, #hallsMap) {
   /* Ramps from tools/kit/glaze.py: ink, ash, sand, clay, gold, celadon, ember. */
   --k0: #0c090b;          /* drop shadow, one step under ink */
   --ink0: #140f12; --ink1: #241b1f;
@@ -19,7 +22,10 @@
   --gold2: #a8792c; --gold3: #ddb255; --gold4: #f6e19a;
   --cel2: #4a8a70; --cel3: #84c2a0; --cel4: #cbeccd;
   --emb1: #a3221b; --emb2: #e0502a; --emb3: #ff9440; --emb4: #ffd870;
-
+  --bevel: inset 1px 1px 0 rgba(239, 229, 214, 0.12), inset -1px -2px 0 rgba(12, 9, 11, 0.45);
+  --drop: 0 2px 0 var(--k0);
+}
+:is(#title, #bag, .sheet, #tabbar, #tip, #pause, #draft) {
   /* The old design tokens, re-pointed at the glaze palette. */
   --ink: var(--ash5); --text: var(--ash5); --muted: var(--ash3);
   --gold: var(--gold3); --ember: var(--clay4); --xp: var(--cel3);
@@ -27,9 +33,6 @@
   --card: var(--ash0); --card-solid: var(--ash0); --card-line: var(--ink0); --line: var(--ink0); --panel: var(--ink1);
   /* A glazed clay slab: light lip, body, darker foot, hard steps (no smooth gradient). */
   --btn: linear-gradient(180deg, var(--clay5) 0 2px, var(--clay4) 2px 72%, var(--clay3) 72%);
-  /* Bevel: lit top-left, shaded bottom-right, then the hard drop shadow. */
-  --bevel: inset 1px 1px 0 rgba(239, 229, 214, 0.12), inset -1px -2px 0 rgba(12, 9, 11, 0.45);
-  --drop: 0 2px 0 var(--k0);
 }
 
 /* ---- Screens: flat ink with a faint 2 px checker, no warm wash. ---- */
@@ -164,3 +167,142 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #title .coop button:not(.quick) { border-color: var(--ink0); background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
 #title .coop button.quick { background: color-mix(in srgb, var(--gold3) 16%, var(--ash0)); box-shadow: inset 0 0 0 1px var(--ink0), var(--drop); }
 #title .coop input { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink0); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(239, 229, 214, 0.06); }
+
+/* ======================================================================================================== */
+/* Group 2: the in-run HUD, action bar, banners, pause and the Spark draft.                                 */
+/* The HUD sits over the 3D fight, so every signal colour stays exactly as it was (health red, XP celadon,   */
+/* cast gold, Interrupt blue + dashed, danger, rarity, class colours); only the frames change: square tiles,  */
+/* a 2 px ink outline, hard steps instead of gradients' soft ends, hard 1-2 px shadows instead of blur/glow.  */
+/* ======================================================================================================== */
+
+/* ---- Top row: level tile, health, XP rail, timer, pause. ---- */
+#hud .xpbar { height: 6px; background: var(--ink0); box-shadow: 0 1px 0 var(--k0); }
+#hud #xpFill { background: linear-gradient(var(--cel4) 0 1px, var(--cel3) 1px 4px, var(--cel2) 4px); }
+#hud .lvl {
+  border-radius: 3px; border: 2px solid var(--ink0); background: var(--ink1); color: var(--gold3);
+  box-shadow: inset 0 0 0 2px var(--gold2), var(--bevel), var(--drop); text-shadow: 0 1px 0 var(--ink0);
+}
+#hud .hp { border-radius: 0; border: 2px solid var(--ink0); background: var(--ink0); box-shadow: 0 2px 0 var(--k0), inset 0 1px 0 rgba(0, 0, 0, 0.6); }
+/* Health keeps its reds; the fill is a lit lip, body and darker foot in the same reds. */
+#hud #hpFill { background: linear-gradient(#ff8a6a 0 1px, #ff6a4a 1px 55%, #c2302a 55%); }
+#hud #hpText, #hud .stat, #hud #tPct, #hud #tCastName, #hud .pfn, #actionbar #heatText, #actionbar .ab .n { text-shadow: 1px 1px 0 var(--ink0), 0 1px 0 var(--ink0); }
+#hud .stat b { text-shadow: 1px 2px 0 var(--ink0); }
+#hud #pauseBtn, #hallsMapBtn {
+  border-radius: 3px; border: 2px solid var(--ink0); background: var(--ash0); color: var(--ash5);
+  box-shadow: var(--bevel), var(--drop);
+}
+#hud #pauseBtn:active, #hallsMapBtn:active { transform: translateY(2px); box-shadow: var(--bevel); }
+#hallsMapBtn { color: var(--gold3); }
+#hallsMap { border: 2px solid var(--ink0); border-radius: 3px; box-shadow: 0 3px 0 var(--k0); }
+
+/* ---- Buffs and Omen chips: small square tags with an ink edge, their own colour on the outline. ---- */
+#hud .buff { border-radius: 2px; background: var(--ink1); box-shadow: 0 0 0 1px var(--ink0), 0 2px 0 var(--k0); }
+#hud .buff.warmth .em i { border-radius: 0; }
+#hud .buff.warmth .em i.on { box-shadow: none; }
+#hud .buff.warmth.full { background: color-mix(in srgb, #ff8a2a 28%, var(--ink1)); box-shadow: 0 0 0 1px var(--ink0), inset 0 0 0 1px #ffd28a, 0 2px 0 var(--k0); }
+#hud #omenChips button { border-radius: 3px; background: var(--ink1); box-shadow: 0 0 0 1px var(--ink0), 0 2px 0 var(--k0); }
+
+/* ---- Target frame: an ink slab, the rank colour as a 2 px rule along the top. ---- */
+#hud #target {
+  border-radius: 3px; border: 2px solid var(--ink0); border-top: 3px solid var(--tcolor, var(--ash2));
+  background: rgba(20, 15, 18, 0.9); box-shadow: var(--bevel), 0 3px 0 rgba(12, 9, 11, 0.7);
+}
+#hud #target .tname { text-shadow: 1px 1px 0 var(--ink0); }
+#hud #target .bar { border-radius: 0; background: var(--ink0); box-shadow: 0 0 0 1px var(--ink0); }
+#hud #tFill { background: linear-gradient(color-mix(in srgb, var(--danger) 60%, #fff) 0 1px, var(--danger) 1px 55%, #8e1838 55%); }
+#hud #tCast { border-radius: 0; border: 1px solid var(--gold2); background: var(--ink0); }
+#hud #tCastFill { background: linear-gradient(var(--gold4) 0 1px, var(--gold) 1px 55%, #b07a1c 55%); }
+/* Interrupt casts keep their blue and their beat, as a hard ring that steps in and out instead of a glow. */
+#hud #tCast.kick { border: 2px dashed #8fd8ff; box-shadow: none; animation: clayKick 0.5s steps(1) infinite alternate; }
+#hud #tCast.kick #tCastFill { background: linear-gradient(#c8ecff 0 1px, #8fd8ff 1px 55%, #2a6fb0 55%); }
+@keyframes clayKick { from { outline: 0 solid transparent; } to { outline: 2px solid rgba(143, 216, 255, 0.55); } }
+
+/* ---- Party frames: ink tiles, the class colour as the left edge. ---- */
+#hud .pf { border-radius: 3px; border: 2px solid var(--ink0); border-left: 4px solid var(--gc); background: rgba(20, 15, 18, 0.88); box-shadow: 0 2px 0 rgba(12, 9, 11, 0.7); }
+#hud .pf .gtile { border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(12, 9, 11, 0.5); }
+#hud .pfbar { height: 5px; border-radius: 0; background: var(--ink0); }
+#hud .pfbar div { background: linear-gradient(#9ff0b4 0 1px, #6fe08a 1px 60%, #3fa86a 60%); }
+#hud .pf.down { border-left-color: #6a5a54; }
+#hud .pf.down .pfbar div { background: linear-gradient(90deg, #6fd08a, #d8ffd8); }
+#hud .pf.reviving { border-color: var(--ink0); border-left-color: #9fe8a8; box-shadow: inset 0 0 0 1px #9fe8a8, 0 2px 0 rgba(12, 9, 11, 0.7); }
+#hud .pfrev { border-radius: 3px; border: 2px solid var(--ink0); box-shadow: inset 0 0 0 1px rgba(159, 232, 168, 0.55); }
+#hud .pfrev .rvg, #hud .pfbot { border-radius: 2px; }
+#hud .pfr { border-radius: 2px; }
+
+/* ---- Route line, loot toasts, level ding. ---- */
+#hud #quests { text-shadow: 1px 1px 0 var(--ink0); }
+#hud #quests .q.now { border-radius: 3px; border: 2px solid var(--ink0); background: rgba(20, 15, 18, 0.88); box-shadow: var(--bevel), 0 2px 0 rgba(12, 9, 11, 0.7); }
+#hud .toast { border-radius: 3px; border: 2px solid var(--ink0); border-left: 4px solid var(--rc); background: rgba(20, 15, 18, 0.92); box-shadow: var(--bevel), 0 2px 0 rgba(12, 9, 11, 0.7); }
+#hud .toast b { text-shadow: 1px 1px 0 var(--ink0); }
+#hud #ding { color: var(--gold3); text-shadow: 0 2px 0 var(--gold2), 0 4px 0 var(--ink0), 2px 4px 0 var(--ink0); }
+
+/* ---- Action bar: abilities are glazed tiles in their own colour; ready-to-Interrupt is a hard blue ring. ---- */
+#actionbar #heat { border-radius: 0; background: var(--ink0); box-shadow: 0 0 0 1px var(--ink0), 0 2px 0 rgba(12, 9, 11, 0.7); }
+#actionbar #heatFill { border-radius: 0; background: linear-gradient(90deg, #a8351a, var(--ember), #ffd27a); }
+#actionbar #heat.over { box-shadow: 0 0 0 1px var(--ink0), 0 0 0 3px #ffe2a0; }
+#actionbar .ab {
+  border-radius: 4px; border: 2px solid var(--ink0);
+  background: linear-gradient(color-mix(in srgb, var(--ac, var(--ember)) 35%, var(--ash1)) 0 2px, color-mix(in srgb, var(--ac, var(--ember)) 14%, var(--ink1)) 2px);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ac, var(--ember)) 45%, var(--ink0)), var(--bevel), var(--drop);
+}
+#actionbar .ab svg { filter: drop-shadow(1px 1px 0 var(--ink0)); }
+#actionbar .ab:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ac, var(--ember)) 45%, var(--ink0)), var(--bevel); }
+/* Kick and stun keep their colours and the kick's dashed edge (colour-blind shape rule). */
+#actionbar .ab.kick { border: 2px dashed #8fd8ff; box-shadow: var(--bevel), var(--drop); }
+#actionbar .ab.stun { box-shadow: inset 0 0 0 2px #9c7a3c, var(--bevel), var(--drop); }
+#actionbar .ab.hot { border-color: #8fd8ff; box-shadow: 0 0 0 3px #8fd8ff, 0 0 0 5px var(--ink0), var(--drop); }
+#actionbar .ab.stun.hot { border-color: #ffa040; box-shadow: 0 0 0 3px #ffa040, 0 0 0 5px var(--ink0), var(--drop); }
+#actionbar .ab .ftag { border-radius: 2px; background: var(--ink0); }
+#actionbar .ab .cd { text-shadow: 1px 2px 0 var(--ink0); }
+#actionbar .ab.holdable::after { border-radius: 0; }
+
+/* ---- Banners: clay letters with a stepped ink shadow; the slim warning line is an ink strip. ---- */
+#banner #bannerTitle { text-shadow: 0 2px 0 var(--ink0), 2px 3px 0 var(--ink0), 0 0 1px var(--ink0); }
+#banner #bannerSub { text-shadow: 1px 1px 0 var(--ink0); }
+#banner.line { border-radius: 3px; border: 2px solid var(--ink0); background: rgba(20, 15, 18, 0.92); box-shadow: var(--bevel), 0 2px 0 rgba(12, 9, 11, 0.7); }
+
+/* ---- Pause and draft: a glazed panel over a dim ink screen. ---- */
+:is(#pause, #draft).overlay { background: rgba(12, 9, 11, 0.72); }
+:is(#pause, #draft) .panel {
+  border: 2px solid var(--ink0); border-radius: 6px; background: var(--ink1);
+  box-shadow: inset 0 2px 0 rgba(239, 229, 214, 0.1), inset 0 -2px 0 rgba(12, 9, 11, 0.5), 0 4px 0 var(--k0);
+}
+:is(#pause, #draft) h2 { text-shadow: 0 2px 0 var(--ink0); }
+#draft .eyebrow { color: var(--cel3); }
+#pause .pab, #pause .po, #pause .psettings > summary { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
+#pause .pab svg { filter: drop-shadow(1px 1px 0 var(--ink0)); }
+#pause .psettings > summary::after { border-color: var(--ash3); }
+#pause .primary {
+  border: 2px solid var(--ink0); border-radius: 4px; background: var(--btn); color: var(--ink0);
+  text-shadow: 0 1px 0 rgba(235, 178, 131, 0.55); box-shadow: inset 0 -3px 0 var(--clay2), var(--drop), 0 3px 0 var(--k0);
+}
+#pause .primary:hover { transform: none; box-shadow: inset 0 -3px 0 var(--clay2), var(--drop), 0 3px 0 var(--k0); filter: brightness(1.06); }
+#pause .primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--clay2), 0 1px 0 var(--k0); }
+#pause .ghost { border: 2px solid var(--ink0); border-radius: 4px; background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
+#pause .ghost:active { transform: translateY(2px); box-shadow: var(--bevel); }
+/* Settings inside pause: the same wells and slabs as the hub's Settings sheet. */
+#pause :is(.seg, .tierrow) { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1); box-shadow: inset 0 2px 0 rgba(12, 9, 11, 0.6); }
+#pause :is(.seg, .tierrow) button { border-radius: 2px; }
+#pause :is(.seg, .tierrow) button.on { color: var(--ink0); box-shadow: inset 0 -2px 0 var(--clay2), 0 0 0 2px var(--ink0); }
+#pause :is(.snd-toggle, .setb, .pill) { border: 2px solid var(--ink0); border-radius: 3px; background-color: var(--ash0); box-shadow: var(--bevel), var(--drop); }
+
+/* Spark cards: glazed tiles, the branch colour as a 4 px top rule and a 2 px inner ring when picked or hovered. */
+#draft .card {
+  border: 2px solid var(--ink0); border-top: 4px solid var(--branch); border-radius: 4px;
+  background: linear-gradient(color-mix(in srgb, var(--branch) 10%, var(--ash0)), var(--ash0) 70%);
+  box-shadow: var(--bevel), var(--drop);
+}
+#draft .card:hover, #draft .card:focus-visible {
+  transform: translateY(-2px); background: color-mix(in srgb, var(--branch) 14%, var(--ash0));
+  box-shadow: inset 0 0 0 2px var(--branch), 0 4px 0 var(--k0);
+}
+#draft .card:active { transform: translateY(1px); box-shadow: inset 0 0 0 2px var(--branch), 0 1px 0 var(--k0); }
+#draft .card .text { color: var(--ash4); }
+/* Play-changers (deep) and capstones: hard gold or branch rings, the shimmer stays (motion, not glow). */
+#draft .card.deep { background: linear-gradient(color-mix(in srgb, var(--branch) 18%, var(--ash0)), var(--ash0) 70%); border-bottom: 2px solid var(--ink0); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--branch) 60%, var(--ink0)), var(--bevel), var(--drop); }
+#draft .card.capstone { box-shadow: inset 0 0 0 2px var(--branch), var(--bevel), var(--drop); }
+#draft .card .tglyph { border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(12, 9, 11, 0.5), 0 0 0 1px var(--ink0); }
+#draft .card .tglyph.deep { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gc) 70%, var(--ink0)), 0 0 0 1px var(--ink0), 0 0 0 3px color-mix(in srgb, var(--gc) 45%, var(--ink0)); }
+#draft .card .tglyph.cap { border-radius: 3px; box-shadow: 0 0 0 2px var(--gc), 0 0 0 3px var(--ink0); }
+#draft .card .tglyph .pbadge { border-radius: 2px; box-shadow: 0 0 0 1px var(--gold3), 0 0 0 2px var(--ink0); }
+#draft .card .deeptag, #draft .card .bpm { border-radius: 2px; }
