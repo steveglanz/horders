@@ -560,12 +560,24 @@ export const SOUNDS = {
     chime(note(24), EIGHTH * 3, 0.14, 1.1),
     emberSparks(EIGHTH * 3, 0.06),
   ),
-  defeat: [
-    { wave: 'tri', f: note(0), dur: 0.5, vol: 0.25, a: 0.02, curve: 1.5 },
-    { wave: 'tri', f: note(-4), dur: 0.5, delay: 0.35, vol: 0.25, a: 0.02, curve: 1.5 },
-    { wave: 'tri', f: note(-7), dur: 1.4, delay: 0.7, vol: 0.28, a: 0.02, curve: 1.5, vib: [4, 0.01] },
-    { wave: 'sine', f: note(-19), dur: 2.0, delay: 0.7, vol: 0.3, a: 0.2 },
-  ],
+  /**
+   * 1.0 CP3 ember motif: a run lost. A setback, not a punishment (the opening's first loss is scripted: "She boiled
+   * over", then the Forge and a rematch). The motif starts its climb (D, E) but breaks off, falls a fifth to A and
+   * settles on a low open D/A (no third, so no minor-key dirge) while the embers cool; one last spark on the high D
+   * says the fire is still lit.
+   */
+  defeat: join(
+    chime(D5, 0, 0.3, 0.32), chime(E5, EIGHTH, 0.3, 0.36),
+    chime(note(0), EIGHTH * 2, 0.3, 0.55),
+    [
+      { wave: 'sine', f: note(-19), dur: 1.1, delay: EIGHTH * 3, vol: 0.3, a: 0.04, curve: 1.4, vib: [3.5, 0.008] },
+      { wave: 'sine', f: note(-7), dur: 1.0, delay: EIGHTH * 3, vol: 0.12, a: 0.05, curve: 1.5 },
+      { wave: 'sine', f: note(-12), dur: 1.0, delay: EIGHTH * 3, vol: 0.14, a: 0.05, curve: 1.5 },
+      { wave: 'sine', f: note(-31), dur: 1.1, delay: EIGHTH * 3, vol: 0.22, a: 0.08, curve: 1.4 },
+      { wave: 'noise', f: 0, dur: 0.9, delay: EIGHTH * 2.5, vol: 0.07, a: 0.05, lp: 3500, lp2: 300, hp: 200, curve: 1.8 },
+    ],
+    chime(D5 * 4, EIGHTH * 3 + 0.7, 0.07, 0.36),
+  ),
   /** G6: an ally starts picking a downed hero up: a soft rising pair. */
   reviveStart: join(chime(C5, 0, 0.2, 0.4), chime(G5, 0.1, 0.2, 0.5)),
   /** Each second of a pick-up: a quiet ember pulse (louder as it nears the end). */
