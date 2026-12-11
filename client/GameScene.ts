@@ -1478,7 +1478,18 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'castDone':
-          if (ev.name === 'Undertow') {
+          if (ev.id === 'kmCrack') {
+            // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and a pop over her head.
+            this.burst(ev.x, ev.y, 22);
+            this.ring(ev.x, ev.y, 120, 0xffe2b0, 0.5);
+            this.shakeBy(0.4);
+            this.floatText(ev.x, ev.y - 90, 'Cracked: hit her now', '#ffe2b0', 18);
+          } else if (ev.id === 'kmFury') {
+            // ...then gets furious: a red ring and the step's name.
+            this.ring(ev.x, ev.y, 160, 0xff5a3a, 0.6);
+            this.pulseVignette('hurt');
+            this.floatText(ev.x, ev.y - 60, ev.name, '#ff8a6a', 20);
+          } else if (ev.name === 'Undertow') {
             // Water rushes from the hero to Maelra.
             this.addShape({ kind: 'line', x: w.player.x, y: w.player.y, x2: ev.x, y2: ev.y, r: 0, angle: 0, color: 0x5ab8ff, life: 0.45 });
             this.ring(w.player.x, w.player.y, 90, 0x5ab8ff, 0.4);

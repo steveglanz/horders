@@ -3,7 +3,7 @@ import { World } from '../sim/world';
 import { FIRST_DELVE, OPENING_LINES, coachLine } from '../sim/content/firstdelve';
 import { genTutorial, hallsCheck, mainRooms, doorRoom } from '../sim/halls';
 import { botChoose, botInput } from '../sim/bot';
-import { KILN_BOSS_HP } from '../sim/world';
+import { BOSS_FURY, KILN_BOSS_HP } from '../sim/world';
 
 const inner = (w: World) => w as unknown as { keyHp: number; keyDmg: number };
 
@@ -97,10 +97,10 @@ describe('L1: the first delve', () => {
       return x.enemies[x.spawn('kilnMother', 0, 0)].maxHp;
     };
     const t1 = boss({ tier: 1 }), t2 = boss({ tier: 2 });
-    expect(t1).toBeCloseTo(3800 * KILN_BOSS_HP[1]);
-    expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2]);
+    expect(t1).toBeCloseTo(3800 * KILN_BOSS_HP[1] * BOSS_FURY.hp.kiln);
+    expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln);
     // Kiln: full growth to tier 3 (the first rule tier), halved above (tiergrowth.ts).
-    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11);
-    expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp);
+    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln);
+    expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp * BOSS_FURY.hp.kilnOpen);
   });
 });
