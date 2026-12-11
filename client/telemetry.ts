@@ -15,6 +15,7 @@
  */
 import { cloud } from './cloud';
 import { BUILD_ID } from './resume';
+import { TALENTS } from '../sim/content/emberwright';
 
 /** Every event name the table takes (migration 0010's check; tests/telemetry.test.ts keeps them the same). */
 export const EVENT_NAMES = [
@@ -176,9 +177,18 @@ export class EventQueue {
 export interface WatchedWorld {
   time: number;
   hallsOn: boolean;
-  halls?: { packs: { enc: string; role: string; gate?: string; state: 'asleep' | 'awake' | 'cleared' }[] } | null;
+  halls?: { packs: { enc: string; role: string; gate?: string; state: 'asleep' | 'awake' | 'cleared'; job?: { kind: string } }[] } | null;
   events: { type: string; index?: number; id?: string }[];
+  /** Top ten step 13: the Dares the sim kept for this run (it drops them in the opening, a party, a key run...). */
+  dares?: readonly string[];
+  /** Top ten step 5: the run's Sealed Jar, or null when it had none. */
+  jar?: { state: 'hidden' | 'sealed' | 'broken'; result?: string } | null;
+  /** The hero's Sparks by id (Fusions are the ones with `fusion` parts). */
+  talents?: Partial<Record<string, number>>;
 }
+
+/** A job room (top ten steps 4 and 11) as run_end logs it: its kind, seconds from its pack waking, and whether it was cleared. */
+export interface JobLog { kind: string; secs: number; done: boolean }
 
 export type FightKind = 'trash' | 'named' | 'boss';
 
@@ -194,6 +204,8 @@ export class RunWatch {
   bossAt = -1;
   /** Fights finished so far (the quit event's `fight`). */
   fights = 0;
+  /** The job room, once its pack woke (only one per delve). */
+  job: JobLog | null = null;
 
   constructor(readonly run: string, private emit: (e: PlayEventName, data: Record<string, unknown>) => void) {}
 
@@ -213,10 +225,18 @@ export class RunWatch {
     w.halls.packs.forEach((p, k) => {
       if (p.state === 'awake' && this.woke[k] === undefined) this.woke[k] = w.time;
       if (p.state === 'cleared' && this.woke[k] !== undefined && this.woke[k] >= 0) {
+        if (p.job) this.job = { kind: p.job.kind, secs: secs1(w.time - this.woke[k]), done: true };
         if (p.enc !== 'shrine') this.fight(packKind(p), p.enc, w.time - this.woke[k], true);
         this.woke[k] = -1;
       }
     });
+  }
+
+  /** The job room at the run's end: cleared, or still awake (lost or left in it). Null when its pack never woke. */
+  jobAt(w: WatchedWorld): JobLog | null {
+    if (this.job) return this.job;
+    const k = w.halls?.packs.findIndex((p, i) => p.job && (this.woke[i] ?? -1) >= 0) ?? -1;
+    return k >= 0 ? { kind: w.halls!.packs[k].job!.kind, secs: secs1(w.time - this.woke[k]), done: false } : null;
   }
 
   /** The run ended: the boss fight on a win, or the fight it was lost in. */
@@ -230,8 +250,39 @@ export class RunWatch {
 
   private fight(kind: FightKind, enc: string, secs: number, won: boolean): void {
     this.fights++;
-    this.emit('fight_end', { run: this.run, kind, enc, secs: Math.round(secs * 10) / 10, won });
+    this.emit('fight_end', { run: this.run, kind, enc, secs: secs1(secs), won });
   }
+}
+
+/** Seconds to one decimal. */
+function secs1(s: number): number {
+  return Math.round(s * 10) / 10;
+}
+
+/** The Fusions (top ten steps 2-3) among a hero's Sparks, in the order taken. */
+export function fusionsOf(talents: Partial<Record<string, number>> | undefined): string[] {
+  return Object.keys(talents ?? {}).filter((id) => (talents![id] ?? 0) > 0 && !!TALENTS[id as keyof typeof TALENTS]?.fusion);
+}
+
+/** The Sealed Jar for run_end: what it broke into, 'sealed' when the hero reached it and left it, none when never reached. */
+export function jarOf(jar: WatchedWorld['jar']): string | undefined {
+  if (!jar || jar.state === 'hidden') return undefined;
+  return jar.result ?? 'sealed';
+}
+
+/**
+ * The Deeper Door (top ten step 6) on run_end: 'offered' (the card showed and the page went away before a choice),
+ * 'left', 'taken' (went in and the page went away in the room), 'won' or 'lost'.
+ */
+export type DeeperLog = 'offered' | 'left' | 'taken' | 'won' | 'lost';
+
+/** What run_end can add (main.ts passes these). */
+export interface RunEnd {
+  won: boolean; fights: number; level: number; cause?: string; embers: number; opening: boolean; quit?: boolean; blueprint?: string;
+  /** The Deeper Door's card shows after this run: run_end waits for the choice (deeper, deeperEnd). */
+  deeper?: boolean;
+  /** Boss Rush: each felled leg's seconds. */
+  legs?: number[];
 }
 
 export interface RunStart {
@@ -250,6 +301,10 @@ export class Telemetry {
   private hiddenAt = 0;
   private runs = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** run_start waits for the first sim step, so `dares` is what the World kept (it drops them outside a solo delve). */
+  private starting: Record<string, unknown> | null = null;
+  /** run_end of a won delve whose Deeper Door card is up: sent once the choice is known, or the page goes away. */
+  private held: { data: Record<string, unknown>; at: number } | null = null;
 
   constructor(send: Sender, private store: Store | null = storage(), build = 'dev', platform: QueuedEvent['platform'] = 'web', private now = () => Date.now()) {
     this.queue = new EventQueue(send, store, build, platform);
@@ -263,6 +318,7 @@ export class Telemetry {
   get runId(): string | null { return this.run?.run ?? null; }
 
   track(event: PlayEventName, data: Record<string, unknown> = {}): void {
+    if (this.starting) { const d = this.starting; this.starting = null; this.queue.push('run_start', d); }
     this.queue.push(event, data);
   }
 
@@ -291,14 +347,20 @@ export class Telemetry {
   }
 
   startRun(r: RunStart): void {
+    this.release();
     const run = randomUuid();
     this.run = new RunWatch(run, (e, d) => this.track(e, d));
     this.runs++;
     if (r.opening) this.tutorial('opening_start');
-    this.track('run_start', { run, dungeon: r.dungeon, tier: r.tier, cls: r.cls, party: { heroes: r.heroes, bots: r.bots }, mode: r.mode, omens: r.omens });
+    this.starting = { run, dungeon: r.dungeon, tier: r.tier, cls: r.cls, party: { heroes: r.heroes, bots: r.bots }, mode: r.mode, omens: r.omens };
   }
 
   watch(w: WatchedWorld): void {
+    if (this.starting) {
+      if (w.dares?.length) this.starting.dares = [...w.dares];
+      this.track('run_start', this.starting);
+      this.starting = null;
+    }
     this.run?.watch(w);
   }
 
@@ -307,20 +369,65 @@ export class Telemetry {
     this.track('draft_pick', { run: this.run.run, picked, offered });
   }
 
-  /** The delve ended (won, lost, or left with Leave delve). `blueprint`: the Blueprint it found (1.0 CP4), only when one was. */
-  endRun(w: WatchedWorld, r: { won: boolean; fights: number; level: number; cause?: string; embers: number; opening: boolean; quit?: boolean; blueprint?: string }): void {
+  /**
+   * The delve ended (won, lost, or left with Leave delve). `blueprint`: the Blueprint it found (1.0 CP4), only when one was.
+   * The new systems' fields (Batch step 3) are there only when the run had them: `jar`, `job`, `fusions`, `legs`, `deeper`.
+   */
+  endRun(w: WatchedWorld, r: RunEnd): void {
     const run = this.run;
     if (!run) return;
     this.run = null;
     if (r.quit) this.track('quit_mid_run', { run: run.run, secs: Math.round(w.time), fight: run.fights });
     else run.end(w, r.won);
-    this.track('run_end', { run: run.run, won: r.won, secs: Math.round(w.time), fights: r.fights, level: r.level, ...(r.won || !r.cause ? {} : { cause: r.cause }), embers: r.embers, ...(r.blueprint ? { blueprint: r.blueprint } : {}) });
+    const jar = jarOf(w.jar);
+    const job = run.jobAt(w);
+    const fusions = fusionsOf(w.talents);
+    const data: Record<string, unknown> = {
+      run: run.run, won: r.won, secs: Math.round(w.time), fights: r.fights, level: r.level, ...(r.won || !r.cause ? {} : { cause: r.cause }), embers: r.embers,
+      ...(r.blueprint ? { blueprint: r.blueprint } : {}),
+      ...(jar ? { jar } : {}),
+      ...(job ? { job } : {}),
+      ...(fusions.length ? { fusions } : {}),
+      ...(r.legs?.length ? { legs: r.legs.map(secs1) } : {}),
+    };
     if (r.opening && r.won) this.tutorial('opening_home');
+    if (r.deeper && r.won && !r.quit) {
+      // Waits for the Deeper Door's choice (deeper, deeperEnd); a new run or the page going away sends it as it stands.
+      this.held = { data: { ...data, deeper: 'offered' satisfies DeeperLog }, at: w.time };
+      return;
+    }
+    this.track('run_end', data);
+    void this.queue.flush();
+  }
+
+  /** The Deeper Door's card was answered: 'left' sends run_end now; 'taken' waits for the room (deeperEnd). */
+  deeper(choice: 'left' | 'taken', w?: WatchedWorld): void {
+    if (!this.held) return;
+    this.held.data.deeper = choice satisfies DeeperLog;
+    if (w) this.held.at = w.time;
+    if (choice === 'left') this.release();
+  }
+
+  /** The Deeper Door's room is over: run_end goes with the result and the room's seconds. */
+  deeperEnd(w: WatchedWorld, won: boolean): void {
+    if (!this.held) return;
+    this.held.data.deeper = (won ? 'won' : 'lost') satisfies DeeperLog;
+    this.held.data.deeperSecs = secs1(Math.max(0, w.time - this.held.at));
+    this.release();
+  }
+
+  /** Sends a run_end that was waiting on the Deeper Door, as it stands. */
+  private release(): void {
+    const h = this.held;
+    if (!h) return;
+    this.held = null;
+    this.track('run_end', h.data);
     void this.queue.flush();
   }
 
   /** The page went to the background. `secs` is the delve's sim time, when one is live. */
   hidden(liveSecs?: number): void {
+    this.release();
     this.hiddenAt = this.now();
     this.track('session_end', { secs: Math.round((this.now() - this.sessionAt) / 1000), runs: this.runs });
     // A delve left in the background: kept aside, sent as a quit only if the page stays away a minute.
@@ -347,6 +454,7 @@ export class Telemetry {
 
   /** The page is closing (pagehide): a live delve counts as quit now. */
   closing(liveSecs?: number): void {
+    this.release();
     if (this.run && liveSecs !== undefined && !this.pendingQuit) this.track('quit_mid_run', { run: this.run.run, secs: Math.round(liveSecs), fight: this.run.fights });
     else if (this.pendingQuit) this.track('quit_mid_run', this.pendingQuit);
     this.pendingQuit = null;
