@@ -102,7 +102,7 @@ describe('the opening run', () => {
       expect(w.summary().victory).toBe(true);
       expect(w.summary().floorSaves).toBeLessThan(5);
     }
-  }, 20000); // several opening runs (her Restless Hounds too): ~2.3 s locally, over 5 s on CI
+  }, 20000);
 });
 
 describe("the opening's short Kiln Mother", () => {
@@ -122,8 +122,7 @@ describe("the opening's short Kiln Mother", () => {
         if (ev.type === 'phase') phases.push(ev.phase);
         if (ev.type === 'boilOver') boil = true;
       }
-      // RESTLESS (11 Dec): the only foes she brings are the Hounds she calls when nobody lets her land a hit.
-      if (bossAt) for (const e of w.enemies) if (e.alive && e.kind !== 'kilnMother' && !e.restHound) spawns.add(e.kind);
+      if (bossAt) for (const e of w.enemies) if (e.alive && e.kind !== 'kilnMother') spawns.add(e.kind);
       if (bossAt && w.kmOpen === 0) throw new Error('the opening fight is off');
     }
     expect(w.summary().victory).toBe(true);
