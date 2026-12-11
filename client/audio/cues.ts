@@ -860,13 +860,13 @@ export function roomBedFor(m: HallsMap | null | undefined, x: number, y: number)
   return ROOM_THEME_BED[theme] ?? null;
 }
 
-/** Halls: seconds after hallsGrateLift that its sound plays (the clear's levelUp is 1.24 s long and covered it at 0 s). */
+/** Halls: seconds after hallsGrateLift that its sound plays (the clear's levelUp rang over it at 0 s; since the ember motif it is 0.93 s). */
 export const GRATE_LIFT_AFTER = 0.9;
 
 export function landCueFor(ev: SimEvent, dungeon?: string): Cue | null {
   if (ev.type === 'spitLob') return { id: 'spitLand', after: VARIETY.lobLand, jitter: 0.04 };
   if (ev.type === 'ventFlare') return { id: ventSounds(dungeon).land, after: LAYOUT.ventCast, jitter: 0.04 };
-  // Halls: the grates sink as the room clears, heard once the clear's level-up chord (1.2 s) has mostly rung out.
+  // Halls: the grates sink as the room clears, heard once the clear's level-up (0.93 s) has mostly rung out.
   if (ev.type === 'hallsGrateLift') return { id: 'grateLift', after: GRATE_LIFT_AFTER };
   return null;
 }
