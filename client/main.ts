@@ -21,7 +21,7 @@ import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './n
 import { MAX_PARTY } from './net/party';
 import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
-import { homeHub, opensOnWake, showWake, Wake } from './opening';
+import { bonusSlots, homeHub, opensOnWake, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { display, mountDisplayOptions, onDisplayChange } from './settings';
 import { cloud, queueCloudSave, SUPABASE } from './cloud';
@@ -229,6 +229,17 @@ function finishRun(w: World, quit = false) {
   if (runApplied || w.stress) return undefined;
   runApplied = true;
   let summary = w.summary();
+  // Epic bosses step 2: a lost opening isn't a run (the save still opens on the opening): it counts the loss, lights the
+  // Forge's one upgrade (Combustion), and the next start is the rematch at her door. A quit never gets here (quitBtn).
+  if (summary.firstDelve && !summary.victory) {
+    hero.openingLosses = (hero.openingLosses ?? 0) + 1;
+    hero.openingFire = true;
+    save();
+    telemetry.endRun(w, { won: false, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy, embers: 0, opening: true, quit: false });
+    return undefined;
+  }
+  // Won anyway on the first try: the upgrade is lit all the same, and the rematch is skipped.
+  if (summary.firstDelve) hero.openingFire = true;
   let drops = w.runDrops;
   let equipped = w.runEquipped;
   if (coop?.role === 'guest') {
@@ -346,6 +357,10 @@ function startRun(bounty = false, key = false): void {
     // The opening (opening.md rule 6): a save's first delve on any class gets the teaching route (the sim checks Kiln,
     // tier 1, solo). A second class's first run is a normal Kiln tier 1 run.
     firstDelve: !stress && savedRuns(hero) === 0,
+    // Epic bosses step 2: after a lost opening boss fight, the opening comes back as a rematch at her door
+    // (World.rematch), with the Forge's one upgrade lit (bonusSlots: Combustion before level 3).
+    rematch: !stress && savedRuns(hero) === 0 ? hero.openingLosses ?? 0 : undefined,
+    bonusSlots: bonusSlots(hero),
     // The ease-in (World.easeIn): a save's 2nd and 3rd delves get smaller Kiln tier 1 packs, no Court's Mood and no boss Omen.
     runsDone: savedRuns(hero),
     cls: hero.cls ?? 'emberwright',
@@ -641,7 +656,9 @@ el('deleteAcctBtn').addEventListener('click', async () => {
 // the player sees the Forge light and can spend the embers before delve 2 (CP3 panel, 27 Nov: Delve again skipped it,
 // and that hub only showed after a reload). From there Delve starts delve 2.
 el('againBtn').addEventListener('click', () => {
-  if (homeHub(hero) && el('end').classList.contains('home')) toHub();
+  // A lost opening's Forge card: its one button takes the upgrade (lit with the loss) and goes back to her door.
+  if (el('end').classList.contains('openloss')) startRun();
+  else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
   else startRun(lastBounty, lastKey);
 });
 el('lowerBtn').addEventListener('click', (e) => {
@@ -1040,6 +1057,7 @@ function coopButton(): void {
   // The end screen's "Delve again" did nothing for a guest: only the host starts delves.
   const again = el('againBtn') as HTMLButtonElement;
   again.disabled = coop?.role === 'guest';
+  if (el('end').classList.contains('openloss')) return;
   again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : 'Delve again';
 }
 const hubRender = hub.render.bind(hub);

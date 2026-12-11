@@ -665,6 +665,8 @@ export interface Player {
   relicBps?: RelicId[];
   /** Character level that sets which action-bar slots this hero has unlocked (SLOT_UNLOCK in content/classes.ts). Unset means all 4. */
   unlockLevel?: number;
+  /** Slots open whatever unlockLevel says (WorldOptions.bonusSlots: the opening's Forge upgrade). */
+  bonusSlots?: number[];
   /** Muster, Glow Pool, Cinder Sump and Quicken timers and positions. */
   cryUntil?: number;
   quickUntil?: number;
@@ -772,6 +774,8 @@ export interface Player {
   bastionT: number;
   /** Character tree, Onrush: seconds left of the cut after a Charge. */
   onrushT?: number;
+  /** Rim Rush (Fusion, top ten step 3): seconds left in which the next Rim Smash hits harder after a Charge. */
+  rushT?: number;
   prevented: number;
   echoT: number;
   /** Bulwark: the foe its shield faces (the last Shield Sweep target); its hits are partly blocked. */
@@ -1042,6 +1046,17 @@ export interface WorldOptions {
   blueprints?: BlueprintId[];
   /** The main hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots (tools and tests). */
   unlockLevel?: number;
+  /**
+   * Action-bar slots open whatever the character level. The opening's one Forge upgrade (FIRST_DELVE.upgrade): after
+   * the first fight with the Kiln Mother, Combustion (slot 2) is lit before level 3.
+   */
+  bonusSlots?: number[];
+  /**
+   * The opening's rematch (epic bosses step 2, FIRST_DELVE.rematch): 1 for the first rematch after losing the opening's
+   * boss fight, 2 for the next, and so on. The run starts at the boss door with the door's levels to pick. Unset or 0:
+   * the opening's first fight (or any other run).
+   */
+  rematch?: number;
   /** Week number for the Omen rotation (the client passes it; the sim never reads the clock). */
   week?: number;
   /** P2 season track: the day number (dayOf in bounty.ts), for the first win of the day. */
@@ -1118,6 +1133,8 @@ export interface RunSummary {
   easeIn?: number;
   /** The opening: blows that would have felled the hero, held at 1 health instead (opening.md rule 1). */
   floorSaves?: number;
+  /** The opening's rematch number (WorldOptions.rematch), when this run was one. */
+  rematch?: number;
   /** Real heroes in the party (bots left out), for a party run only. */
   realHeroes?: number;
   /** The Relic this hero carried (1.0 CP2; Deep Pocket changes the embers carried home). */
@@ -1194,6 +1211,8 @@ export class World {
   readonly easeIn: number;
   /** The opening: blows that would have felled the hero (held at 1 health instead). */
   floorSaves = 0;
+  /** The opening's rematch number (WorldOptions.rematch), 0 for its first fight and for every other run. */
+  readonly rematch: number;
   /** BOSSV2: the three-stage Kiln Mother and the new Gorge, on every run but the first delve (which keeps the old fight). */
   readonly bossV2: boolean;
   /** Every Slagbinder in this run is the cannon gunner (no Anvil stance). */
@@ -1239,7 +1258,7 @@ export class World {
   /** The opening's short Kiln Mother (opening.md, FIRST_DELVE.boss): her stage, 1 or 2, or 0 when she isn't that fight. */
   kmOpen = 0;
   /** The opening's short Kiln Mother: s until her next Swipe and her next blue cast. Host only. */
-  private kmOpenClock = { swipe: 0, cast: 0 };
+  private kmOpenClock: { swipe: number; cast: number; pulse?: number } = { swipe: 0, cast: 0 };
   /** BOSSV2: she's inside the kiln (stage 2; she can't be hit all through stage 2, the walk in too). */
   kmInKiln = false;
   /** CP3 remake: which taunts she has said this fight, and the ones waiting to be said (at World.time). */
@@ -1663,6 +1682,7 @@ export class World {
     this.fillBots = opts.fillBots ?? 0;
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
+    this.rematch = this.firstDelve ? Math.max(0, Math.floor(opts.rematch ?? 0)) : 0;
     // Relics from the second delve on (unlock-curve.md); the bounty is the same run for everyone.
     this.relicsOn = !this.firstDelve && !this.stress && opts.bounty === undefined;
     const done = opts.runsDone ?? 0;
@@ -1706,6 +1726,7 @@ export class World {
     this.player.blueprints = blueprintsFor(this.cls, opts.blueprints);
     this.player.relicBps = relicBpsFor(opts.blueprints);
     if (opts.unlockLevel !== undefined && opts.unlockLevel < UNLOCK_LEVEL_KEPT) this.player.unlockLevel = opts.unlockLevel;
+    if (opts.bonusSlots?.length) this.player.bonusSlots = [...opts.bonusSlots];
     if (this.cls === 'slagbinder') {
       this.player.stance = this.gunner ? 'bellows' : opts.stance ?? 'bellows';
       if (this.player.stance === 'anvil') { this.player.maxHp += SLAG_KIT.anvilHp; this.player.hp = this.player.maxHp; }
@@ -1761,10 +1782,21 @@ export class World {
    */
   private kilnT1BossHp(): number {
     if (this.stress || this.dungeonId !== 'kiln') return 1;
-    if (this.firstDelve) return (this.tier === 1 ? FIRST_DELVE.bossHp : 1) * BOSS_FURY.hp.kilnOpen;
+    if (this.firstDelve) return (this.tier === 1 ? FIRST_DELVE.bossHp : 1) * BOSS_FURY.hp.kilnOpen * this.openingBossHp();
     // CP3 remake: the remade fight's share at tiers 1 to 3 (KILN_BOSS_HP), so it lasts 60-90 s at each.
     if (this.bossV2) return (KILN_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.kiln;
     return this.tier === 1 ? KILN_T1.bossHp : 1;
+  }
+
+  /**
+   * Epic bosses step 2 (the opening loses, then rematches): the opening Kiln Mother's health share in fight 1
+   * (FIRST_DELVE.lose.hp) or a rematch (FIRST_DELVE.rematch.hp, less `retry` for each rematch after the first, down to
+   * `minHp`).
+   */
+  private openingBossHp(): number {
+    if (!this.rematch) return FIRST_DELVE.lose.hp;
+    const R = FIRST_DELVE.rematch;
+    return R.hp * Math.max(R.minHp, 1 - R.retry * (this.rematch - 1));
   }
 
   /** PLACE_HP: this dungeon's own health share for its foes or its boss (1 off the table, and in a stress run). */
@@ -2107,7 +2139,7 @@ export class World {
 
   /** Whether this hero's character level has unlocked the slot yet (SLOT_UNLOCK). */
   unlocked(slot: number): boolean {
-    return slotOpen(slot, this.player.unlockLevel);
+    return slotOpen(slot, this.player.unlockLevel) || !!this.player.bonusSlots?.includes(slot);
   }
 
   /** Whether the slot can be used right now (ignores whether a target exists). */
@@ -2352,6 +2384,7 @@ export class World {
       interrupts: this.player.interrupts ?? 0,
       namedKills: this.namedKills,
       ...(this.firstDelve ? { firstDelve: true, floorSaves: this.floorSaves } : {}),
+      ...(this.rematch ? { rematch: this.rematch } : {}),
       ...(this.easeIn ? { easeIn: this.easeIn } : {}),
       ...(this.halls?.packs.some((p) => p.fork === 'hard' && !p.skipped && p.state === 'cleared') ? { forkHard: true } : {}),
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
@@ -2519,13 +2552,15 @@ export class World {
   /** Boil-over's share on every hit a hero takes now (1 until the second step). */
   get boilMult(): number {
     const n = this.boilSteps;
-    return n > 1 ? 1 + BOIL.step * (n - 1) : 1;
+    return n > 1 ? 1 + (this.firstDelve ? FIRST_DELVE.boil.step : BOIL.step) * (n - 1) : 1;
   }
 
   /** Every hit a hero takes now is multiplied by this: Boil-over, times the raid's own share in its boss fight (RAID_BOSS.hit). */
   get bossFightMult(): number {
     const hit = RAID_BOSS.hit[this.dungeonId];
-    return this.boilMult * (hit !== undefined && this.encounterDef.id === this.dungeonDef.boss ? hit : 1);
+    // Epic bosses step 2: the opening's Kiln Mother hits harder in fight 1 (FIRST_DELVE.lose.hit) than in a rematch.
+    const open = this.kmOpen ? (this.rematch ? FIRST_DELVE.rematch.hit : FIRST_DELVE.lose.hit) : 1;
+    return this.boilMult * open * (hit !== undefined && this.encounterDef.id === this.dungeonDef.boss ? hit : 1);
   }
 
   /**
@@ -2538,8 +2573,8 @@ export class World {
       hessa: WRACK.enrageAfter, ysmeret: YSMERET.enrageAfter, oskel: OSKEL.enrageAfter, ondrel: ONDREL.enrageAfter,
       grandmotherSlag: RAID_BOSS.boilAfter, vorhulm: RAID_BOSS.boilAfter, colossus: RAID_BOSS.boilAfter, regent: RAID_BOSS.boilAfter,
     };
-    // The opening (opening.md): no Boil-over countdown in the short Kiln Mother.
-    if (this.firstDelve) return undefined;
+    // The opening: her own Boil-over (FIRST_DELVE.boil, epic bosses step 2), sooner and steeper; nothing else moves it.
+    if (this.firstDelve) return kind === 'kilnMother' ? FIRST_DELVE.boil.at : undefined;
     const t = at[kind];
     if (t === undefined) return t;
     // Loose Lid (a Relic): the boss boils over sooner. Sand Glass: later (whoever in the party carries them).
@@ -2558,7 +2593,10 @@ export class World {
         b.hp *= RELIC.lidHp;
         b.maxHp *= RELIC.lidHp;
       }
-      if (this.boilStart >= 0) return;
+      if (this.boilStart >= 0) {
+        if (this.kmOpen && b?.alive && b.kind === 'kilnMother') this.kmOpenBoil(dt);
+        return;
+      }
       const after = b?.alive ? this.boilAfter(b.kind) : undefined;
       if (this.bossEnraged || (b?.alive && after !== undefined && this.time - b.spawnedAt >= after)) {
         this.boilStart = this.time;
@@ -3242,6 +3280,20 @@ export class World {
   /** Halls, every step on the map: rooms seen, packs waking, fights clearing, and the boss door. */
   private hallsClock(dt: number): void {
     const m = this.halls!;
+    // The opening's rematch starts at the boss door: the rooms count as cleared, and the hero brings the door's levels
+    // (FIRST_DELVE.rematch.levels Sparks to pick again, at full health), as it had on fight 1.
+    if (this.rematch && !this.kmOpen) {
+      for (const pk of m.packs) pk.state = 'cleared';
+      const p = this.player;
+      for (let k = 0; k < FIRST_DELVE.rematch.levels; k++) {
+        p.level++;
+        p.xpToNext = xpFor(p.level);
+        p.pendingLevels++;
+      }
+      p.hp = p.maxHp;
+      this.hallsEnterBoss();
+      return;
+    }
     this.hallsLocks(dt);
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
@@ -4580,9 +4632,10 @@ export class World {
       this.events.push({ type: 'parry', x: p.x, y: p.y });
       return;
     }
-    // The opening (opening.md rule 1): you can't lose it. The hero holds at 1 health, nothing says so, and the run counts
-    // the blows that would have felled it (floorSaves), to see where new players struggle.
-    if (this.firstDelve && amount >= p.hp && p.hp > 0) {
+    // The opening (opening.md rule 1): its rooms can't be lost. The hero holds at 1 health, nothing says so, and the run
+    // counts the blows that would have felled it (floorSaves), to see where new players struggle. Epic bosses step 2
+    // (Steve 11 Dec): the boss fight has no floor, so the first fight with the Kiln Mother can be (and mostly is) lost.
+    if (this.firstDelve && !this.kmOpen && amount >= p.hp && p.hp > 0) {
       this.floorSaves++;
       amount = Math.max(0, p.hp - 1);
     }
@@ -5483,6 +5536,8 @@ export class World {
     const p = this.player;
     const amt = this.plateAmount;
     const twin = this.rank('twinPour') > 0;
+    // Hot Coat (Fusion): putting on Molten Plating fires the cannon at once, fully charged (a gunner's shot).
+    if (this.gunner && this.rank('hotCoat') > 0) this.chargedShot(1, false);
     if (this.heroes.length === 1) {
       this.plate(this.acting, amt * (twin ? 1.5 : 1));
       return;
@@ -5643,7 +5698,7 @@ export class World {
    * Cannon (the gunner's basic attack): a slow heavy shot at `t` that carries on in a straight line to cannonRange,
    * hitting every foe it passes through for cannonPierce of its damage. Heavy Lob, Shatterpoint and Clinging Slag apply.
    */
-  private cannon(t: number, k = 1, pierce: number = SLAG_KIT.cannonPierce, shatter = false): void {
+  private cannon(t: number, k = 1, pierce: number = SLAG_KIT.cannonPierce, shatter = false, crack = false): void {
     const p = this.player;
     const e = this.enemies[t];
     const ang = datan2(e.y - p.y, e.x - p.x);
@@ -5678,9 +5733,8 @@ export class World {
         this.damageEnemy(j, dmg * pierce, false, true);
       }
     });
-    if (!shatter) return;
     // A full charged shot shatters every Brittle foe it went through.
-    for (const j of hits) {
+    if (shatter) for (const j of hits) {
       const o = this.enemies[j];
       if ((o.brittleUntil ?? 0) <= this.time) continue;
       o.brittleUntil = 0;
@@ -5691,10 +5745,12 @@ export class World {
       });
       this.events.push({ type: 'shatter', x: sx, y: sy, hero: this.acting });
     }
+    // Crack Line (Fusion): a well-charged shot leaves everything it went through Brittle (after any shatter).
+    if (crack) for (const j of hits) this.makeBrittle(j);
   }
 
   /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). */
-  private chargedShot(c: number): void {
+  private chargedShot(c: number, reload = true): void {
     const p = this.player;
     let t = this.bladeTarget(SLAG_KIT.cannonRange);
     if (this.bossIndex >= 0) {
@@ -5706,10 +5762,10 @@ export class World {
     const ang = datan2(e.y - p.y, e.x - p.x);
     const L = SLAG_KIT.cannonRange;
     this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + dcos(ang) * L, y2: p.y + dsin(ang) * L, c, hero: this.acting });
-    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1);
+    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, c >= FUSION.crackCharge && this.rank('crackLine') > 0);
     this.addHeat(CHARGE.slag * c);
-    // The next plain shot comes a full reload later.
-    p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
+    // The next plain shot comes a full reload later (not after Hot Coat's free shot: the cannon keeps its rhythm).
+    if (reload) p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
   }
 
   private lob(t: number): void {
@@ -6004,6 +6060,13 @@ export class World {
         if (d > r + e.def.radius && d <= far + e.def.radius) this.damageEnemy(i, dmg, true);
       }
     }
+    // Noon Flash (Fusion): the burst also fires the High Noon sunbeam (its own 4s timer runs on).
+    if (this.rank('noonFlash') > 0 && this.bladeTarget(this.lumenRange) >= 0) this.sunbeam();
+    // Lamp Walk (Fusion): the burst calls your Sanctuary to where you stand.
+    if (this.rank('lampWalk') > 0 && p.sanctT > 0) {
+      p.sanctX = p.x;
+      p.sanctY = p.y;
+    }
     this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: 0, r });
   }
 
@@ -6143,6 +6206,7 @@ export class World {
       }
     }
     if ((p.onrushT ?? 0) > 0) p.onrushT = (p.onrushT ?? 0) - dt;
+    if ((p.rushT ?? 0) > 0) p.rushT = (p.rushT ?? 0) - dt;
     if (p.bastionT > 0) {
       p.bastionT -= dt;
       if (p.bastionT <= 0 && this.rank('unbreakable') > 0 && p.prevented > 0) {
@@ -6251,7 +6315,10 @@ export class World {
     const t = this.bladeTarget(260);
     const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
     p.facing = ang;
-    this.slamCone(ang, 1, true);
+    // Rim Rush (Fusion): the Rim Smash that follows a Charge hits harder.
+    const rush = (p.rushT ?? 0) > 0;
+    p.rushT = 0;
+    this.slamCone(ang, rush ? FUSION.rushMult : 1, true);
     const echo = this.rank('shieldEcho');
     if (echo > 0) {
       p.echoT = 0.4;
@@ -6323,6 +6390,11 @@ export class World {
       });
       this.events.push({ type: 'explode', x: p.x, y: p.y, r: wr });
     }
+    // Rim Rush (Fusion): Charge readies Rim Smash, and the next one soon after hits harder.
+    if (this.rank('rimRush') > 0) {
+      p.cds[0] = 0;
+      p.rushT = FUSION.rushTime;
+    }
     this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: false });
   }
 
@@ -6333,6 +6405,16 @@ export class World {
     // Anvil Skin steadies you for 10% of max health; Mended Iron adds 12% per rank.
     const amount = this.healPlayer(p.maxHp * (BASTION_HEAL * this.noviceAid + 0.12 * this.rank('lastStand')));
     if (amount > 0) this.events.push({ type: 'heal', x: p.x, y: p.y, amount });
+    // Spike Bloom (Fusion): raising Anvil Skin throws out a ring of spikes.
+    if (this.rank('spikeBloom') > 0) {
+      const r = FUSION.bloomR;
+      const dmg = (FUSION.bloomDmg + FUSION.bloomPerRank * this.rank('spikedShield')) * this.dmgMult;
+      this.forEachNear(p.x, p.y, r + 40, (i) => {
+        const e = this.enemies[i];
+        if (dist2(p.x, p.y, e.x, e.y) <= sq(r + e.def.radius)) this.damageEnemy(i, dmg * (e.def.rank === 'normal' ? 1 : FUSION.bloomBig), true);
+      });
+      this.events.push({ type: 'explode', x: p.x, y: p.y, r });
+    }
     this.events.push({ type: 'ability', slot: 2, x: p.x, y: p.y, angle: 0, r: 70 });
   }
 
@@ -7888,6 +7970,19 @@ export class World {
     const e = this.enemies[i];
     const side = Math.floor(this.time) % 2 ? 1 : -1;
     this.addTelegraph('cone', e.x, e.y, reach, ang + side * arc * BOSS_FURY.pairOff, arc, show + BOSS_FURY.pairLag, dmg, 'hit', i);
+  }
+
+  /**
+   * Epic bosses step 2: once the opening's Kiln Mother boils over (FIRST_DELVE.boil), the kiln's heat rolls through the
+   * whole room every `pulseEvery` s, even while she casts or reels: a red ring from her that reaches every wall (a roll
+   * still gets through one). It's what fight 1 is lost to.
+   */
+  private kmOpenBoil(dt: number): void {
+    const c = this.kmOpenClock, P = FIRST_DELVE.boil, e = this.enemies[this.bossIndex];
+    c.pulse = (c.pulse ?? 0) - dt;
+    if (c.pulse > 0) return;
+    c.pulse = P.pulseEvery;
+    this.addTelegraph('circle', e.x, e.y, ARENA * 2.2, 0, 0, P.pulseShow, P.pulseDamage, 'hit', this.bossIndex, 'the boiling kiln');
   }
 
   /** The opening's short Kiln Mother starts in stage 1 (called when she spawns on a first delve). */

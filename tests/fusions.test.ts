@@ -13,6 +13,13 @@ type Inner = {
   blink(input: { x: number; y: number }): void;
   execution(): void;
   rendingDash(): void;
+  charge(): void;
+  shieldSlam(): void;
+  bastion(): void;
+  radiantBurst(): void;
+  chargedShot(c: number): void;
+  moltenPlating(): void;
+  sunbeam(): void;
 };
 
 function world(cls: ClassId): { w: World; inner: Inner } {
@@ -24,9 +31,8 @@ function world(cls: ClassId): { w: World; inner: Inner } {
 const ALL: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
 
 describe('Fusions (top ten step 2)', () => {
-  it('two per free class, each one plain Spark + one play-changer of its class, in one branch, all in BOT_PRIORITY', () => {
-    expect(FUSIONS.emberwright).toHaveLength(2);
-    expect(FUSIONS.duskblade).toHaveLength(2);
+  it('two per class, each one plain Spark + one play-changer of its class, in one branch, all in BOT_PRIORITY', () => {
+    for (const cls of ALL) expect(FUSIONS[cls]).toHaveLength(2);
     const parts = new Set<string>();
     for (const cls of ALL) {
       for (const f of FUSIONS[cls]) {
@@ -51,7 +57,7 @@ describe('Fusions (top ten step 2)', () => {
   });
 
   it('the draft offers a Fusion first once both parts are held, never before, never twice', () => {
-    for (const cls of ['emberwright', 'duskblade'] as ClassId[]) {
+    for (const cls of ALL) {
       for (const f of FUSIONS[cls]) {
         const [a, b] = TALENTS[f].fusion!;
         const { w, inner } = world(cls);
@@ -123,5 +129,92 @@ describe('Fusions (top ten step 2)', () => {
     p.swings = 1;
     inner.rendingDash();
     expect((p.swings + 1) % 4).toBe(0);
+  });
+
+  // Top ten step 3: Bulwark, Lumen, Slagbinder.
+  it('Rim Rush: Charge readies Rim Smash, and the next one hits twice as hard', () => {
+    const hit = (rush: boolean): number => {
+      const { w, inner } = world('bulwark');
+      inner.talents = rush ? { momentum: 1, shieldWake: 1, rimRush: 1 } : { momentum: 1, shieldWake: 1 };
+      const p = w.player;
+      const e = w.enemies[inner.spawn('cinderBrute', p.x + 150, p.y)];
+      e.maxHp = e.hp = 1e6;
+      inner.rebuildHash();
+      p.cds[0] = 3;
+      inner.charge();
+      if (rush) expect(p.cds[0]).toBe(0);
+      inner.rebuildHash();
+      const before = e.hp;
+      inner.shieldSlam();
+      return before - e.hp;
+    };
+    expect(hit(true)).toBeCloseTo(hit(false) * FUSION.rushMult, 3);
+  });
+
+  it('Spike Bloom: raising Anvil Skin hurts every foe close by', () => {
+    const { w, inner } = world('bulwark');
+    inner.talents = { spikedShield: 2, thornwall: 1, spikeBloom: 1 };
+    const p = w.player;
+    const e = w.enemies[inner.spawn('cinderBrute', p.x + 100, p.y)];
+    e.maxHp = e.hp = 1e6;
+    inner.rebuildHash();
+    inner.bastion();
+    expect(1e6 - e.hp).toBeGreaterThan(0);
+  });
+
+  it('Noon Flash: Radiant Burst also fires the sunbeam', () => {
+    const shots = (on: boolean): number => {
+      const { w, inner } = world('lumen');
+      inner.talents = on ? { searingRadiance: 1, noon: 1, noonFlash: 1 } : { searingRadiance: 1, noon: 1 };
+      const p = w.player;
+      const e = w.enemies[inner.spawn('cinderBrute', p.x + 300, p.y)];
+      e.maxHp = e.hp = 1e6;
+      inner.rebuildHash();
+      inner.radiantBurst();
+      return 1e6 - e.hp;
+    };
+    expect(shots(false)).toBe(0);
+    expect(shots(true)).toBeGreaterThan(0);
+  });
+
+  it('Lamp Walk: Radiant Burst moves a standing Sanctuary under the Lumen', () => {
+    const { w, inner } = world('lumen');
+    inner.talents = { aegisOfLight: 1, haven: 1, lampWalk: 1 };
+    const p = w.player;
+    p.sanctT = 4; p.sanctX = p.x - 400; p.sanctY = p.y;
+    inner.rebuildHash();
+    inner.radiantBurst();
+    expect(p.sanctX).toBe(p.x);
+    expect(p.sanctY).toBe(p.y);
+  });
+
+  it('Crack Line: a half-charged shot leaves the foes it passes Brittle', () => {
+    for (const [c, want] of [[0.3, false], [0.6, true]] as [number, boolean][]) {
+      const { w, inner } = world('slagbinder');
+      inner.talents = { heavyLob: 1, shatterpoint: 1, crackLine: 1 };
+      const p = w.player;
+      const a = w.enemies[inner.spawn('cinderBrute', p.x + 150, p.y)];
+      const b = w.enemies[inner.spawn('cinderBrute', p.x + 300, p.y)];
+      a.maxHp = a.hp = b.maxHp = b.hp = 1e6;
+      inner.rebuildHash();
+      inner.chargedShot(c);
+      expect((a.brittleUntil ?? 0) > w.time).toBe(want);
+      expect((b.brittleUntil ?? 0) > w.time).toBe(want);
+    }
+  });
+
+  it('Hot Coat: Molten Plating fires a full charged shot', () => {
+    const dealt = (on: boolean): number => {
+      const { w, inner } = world('slagbinder');
+      inner.talents = on ? { quickset: 1, twinPour: 1, hotCoat: 1 } : { quickset: 1, twinPour: 1 };
+      const p = w.player;
+      const e = w.enemies[inner.spawn('cinderBrute', p.x + 200, p.y)];
+      e.maxHp = e.hp = 1e6;
+      inner.rebuildHash();
+      inner.moltenPlating();
+      return 1e6 - e.hp;
+    };
+    expect(dealt(false)).toBe(0);
+    expect(dealt(true)).toBeGreaterThan(0);
   });
 });

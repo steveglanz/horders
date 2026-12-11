@@ -1,5 +1,5 @@
 /** HTML overlay: HUD, talent drafts, banners, menus and the touch joystick. */
-import { coachLine, OPENING_LINES } from '../sim/content/firstdelve';
+import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import type { EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { World, BOSS_PHASES, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE } from '../sim/world';
@@ -24,7 +24,7 @@ import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
-import { HOME_LINES, isHome } from './opening';
+import { HOME_LINES, isHome, isOpeningLoss, LOSS_LINES } from './opening';
 
 /** X6: the run-shape chips' accents: the stone of the floors, the named Rare blue, the ember of an event, the boss's gold. */
 const SHAPE_COLOR: Record<ShapeKind, string> = { route: '#b9a596', door: '#ffc861', relic: '#5fe0c8', floor: '#c8b8a8', mark: '#5aa9ff', event: '#ff8a3d', wave: '#e06a5a', stir: '#c98bff', foe: '#ff6b8a', boss: '#ffc861', echo: '#ffe29a', heat: '#ff8a3d' };
@@ -604,7 +604,7 @@ export class Hud {
       const done = i < w.encounter;
       const now = i === w.encounter;
       // L1: the first delve's coach line replaces the fight's tip here too.
-      const tip = (w.firstDelve ? coachLine(id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name) : undefined) ?? def.tip;
+      const tip = (w.firstDelve ? coachLine(id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined) : undefined) ?? def.tip;
       return `<div class="q${done ? ' done' : ''}${now ? ' now' : ''}"><div class="qn">${def.name}</div>${now ? `<div class="qp">${tip}</div>` : ''}</div>`;
     }).join('');
   }
@@ -1115,7 +1115,9 @@ export class Hud {
       const notes = [`Fights cleared: ${s.victory ? fights : Math.min(w.encounter, fights)} of ${fights}`];
       if (rewards.levelsGained) {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
-        const fresh = w.classDef.abilities.filter((_, i) => slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained)).map((a) => `${a.name} (${a.key})`);
+        // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
+        const early = hero.openingFire ? FIRST_DELVE.upgrade.slot : -1;
+        const fresh = w.classDef.abilities.filter((_, i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained)).map((a) => `${a.name} (${a.key})`);
         notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
       }
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
@@ -1230,9 +1232,14 @@ export class Hud {
    * screen (XP, stats, run chips, Sparks, the world boss, Main menu) is hidden by #end.home (rule 4, rule 5).
    */
   private homeCard(w: World, rewards?: RunRewards): void {
-    const home = isHome(w);
+    const loss = isOpeningLoss(w);
+    const home = isHome(w) || loss;
     $('end').classList.toggle('home', home);
+    $('end').classList.toggle('openloss', loss);
+    if (loss) { this.openingLossCard(w); return; }
     if (!home) return;
+    // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
+    $('againBtn').textContent = 'Home to the Forge';
     const n = rewards?.embersGained ?? 0;
     const tiles = [`<span>Rolled <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
@@ -1246,6 +1253,23 @@ export class Hud {
       + `<div class="m-tiles">${tiles.join('')}</div>`
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
+  }
+
+  /**
+   * Epic bosses step 2 (docs/design/opening.md, "Lose, get stronger, rematch"): a lost opening's card, on the Home card's
+   * layout. Her line, one Hearthkeeper line and the Forge's one lit upgrade (Combustion, FIRST_DELVE.upgrade), then one
+   * button back to her door (main.ts againBtn starts the rematch). After a lost rematch: her line and "Back to her door".
+   */
+  private openingLossCard(w: World): void {
+    const up = w.classDef.abilities[FIRST_DELVE.upgrade.slot];
+    const first = w.rematch === 0;
+    $('endTitle').textContent = LOSS_LINES.title;
+    $('endSub').textContent = `"${LOSS_LINES.her}"`;
+    $('endCause').hidden = true;
+    $('endMastery').innerHTML = (first ? `<div class="m-home">${LOSS_LINES.forge(up.name, up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
+      + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
+    $('rewards').querySelector('.eqUp')?.remove();
+    $('againBtn').textContent = first ? LOSS_LINES.take(up.name) : LOSS_LINES.retry;
   }
 
   private setupStick(): void {
