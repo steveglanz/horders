@@ -195,6 +195,15 @@ export const ABILITY_IMPACT: { press: Record<ClassId, number>; auto: Record<Clas
   slowTime: 0.4,
 };
 
+/**
+ * Boss epic step 3, hits that land (Steve 11 Dec 2026: "bosses just soak up our regular hits that barely do anything"):
+ * a hero's auto hits on a boss land in beats. Each auto hit is banked, and every `every`th one lands the whole bank as
+ * one hit (one number, one flash), so each pop is about 3x bigger at the same damage per second. The fire rate is
+ * unchanged on purpose: Heat, Resolve, light motes and every per-hit proc still count each hit. A bank older than
+ * `hold` s lands on its own, and a bank that would kill lands at once. Pressed abilities, burns and splash never bank.
+ */
+export const AUTO_BEAT = { every: 3, hold: 1.0 };
+
 export const PARRY = { window: 0.3, block: 0.4, slow: 0.5, stagger: 1.2, bossStagger: 0.5, rest: 0.8 };
 /**
  * 1.0 CP2 signature verb, Lumen light motes: every `every`th Sunmote hit drops a mote of light by the foe it struck.
@@ -805,6 +814,12 @@ export interface Player {
   orbsFired: number;
   worryId: number;
   worryN: number;
+  /** AUTO_BEAT: auto damage banked on boss `beatI` (`beatN` hits since `beatAt`; `beatCrit` if any of them crit). */
+  beatI?: number;
+  beatN?: number;
+  beatAmt?: number;
+  beatAt?: number;
+  beatCrit?: boolean;
 }
 
 export type SimEvent =
@@ -4998,6 +5013,26 @@ export class World {
     this.hitSrc = 1;
     this.weaponsTick(dt);
     this.hitSrc = 0;
+    const p = this.player;
+    if ((p.beatN ?? 0) > 0 && this.time - (p.beatAt ?? 0) >= AUTO_BEAT.hold) this.landBeat();
+  }
+
+  /** AUTO_BEAT: the acting hero's banked auto damage lands on its boss now, as one hit. */
+  private landBeat(): void {
+    const p = this.player;
+    const i = p.beatI ?? -1;
+    const amount = p.beatAmt ?? 0;
+    const crit = !!p.beatCrit;
+    p.beatN = 0;
+    p.beatAmt = 0;
+    p.beatCrit = false;
+    const e = this.enemies[i];
+    if (!e || !e.alive || e.def.rank !== 'boss' || amount <= 0) return;
+    e.hp -= amount;
+    if (e.hp > 0 && this.furyOn(e)) this.furyCheck(i);
+    e.flash = 0.08;
+    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting });
+    if (e.hp <= 0) this.killEnemy(i);
   }
 
   /** The class's auto-attack (and the Sparks that fire on their own), counted as auto hits for ABILITY_IMPACT. */
@@ -8318,7 +8353,29 @@ export class World {
       e.ward -= soak;
       dmg -= soak;
     }
-    e.hp -= dmg;
+    // AUTO_BEAT: an auto hit on a boss is banked; every 3rd (or one that would kill) lands the whole bank as one hit.
+    let land = dmg;
+    let held = false;
+    if (src === 1 && !silent && e.def.rank === 'boss') {
+      const p = this.player;
+      if ((p.beatN ?? 0) > 0 && p.beatI !== i) this.landBeat();
+      p.beatI = i;
+      if ((p.beatN ?? 0) === 0) p.beatAt = this.time;
+      p.beatN = (p.beatN ?? 0) + 1;
+      p.beatAmt = (p.beatAmt ?? 0) + dmg;
+      p.beatCrit = !!p.beatCrit || crit;
+      if (p.beatN >= AUTO_BEAT.every || p.beatAmt >= e.hp) {
+        land = p.beatAmt;
+        crit = p.beatCrit;
+        p.beatN = 0;
+        p.beatAmt = 0;
+        p.beatCrit = false;
+      } else {
+        land = 0;
+        held = true;
+      }
+    }
+    e.hp -= land;
     // BOSS_FURY: a health step is checked as it is crossed (a stun or a cast can't make her skip one).
     if (e.hp > 0 && this.furyOn(e)) this.furyCheck(i);
     // Phase 14 X5: a named foe in the Coldmarrow feeds the hitter's coal for each tenth of its health they take,
@@ -8353,9 +8410,9 @@ export class World {
     if (this.player.relic === 'warmingPan' && dmg > 0 && this.player.hp > 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * RELIC.panLeech);
     // Wet Clay (a Relic): a hit (not a burn tick) slows the foe.
     if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
-    if (!silent) {
+    if (!silent && !held) {
       e.flash = 0.08;
-      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: dmg, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
+      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
     }
     // The stagger: a pressed hit slows the boss a moment (never a stun, so it can't cancel a swing or a cast).
     if (press && e.hp > 0 && !e.def.stationary) this.slow(i, ABILITY_IMPACT.slow, ABILITY_IMPACT.slowTime);

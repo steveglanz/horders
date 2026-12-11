@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, ABILITY_IMPACT } from '../sim/world';
+import { World, ABILITY_IMPACT, AUTO_BEAT } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 
 type Peek = { damageEnemy(i: number, a: number, c: boolean): void; hitSrc: 0 | 1 | 2; orbs: { alive: boolean }[] };
@@ -34,7 +34,9 @@ describe('ABILITY_IMPACT (combat pass step 1)', () => {
     };
     const plain = hit(0);
     expect(plain).toBeGreaterThan(0);
-    expect(hit(1) / plain).toBeCloseTo(ABILITY_IMPACT.auto.emberwright, 5);
+    // Auto hits on a boss land in beats of AUTO_BEAT.every (the bank lands on the last one).
+    const autos = Array.from({ length: AUTO_BEAT.every }, () => hit(1)).reduce((a, b) => a + b, 0);
+    expect(autos / AUTO_BEAT.every / plain).toBeCloseTo(ABILITY_IMPACT.auto.emberwright, 5);
     expect(hit(2) / plain).toBeCloseTo(ABILITY_IMPACT.press.emberwright, 5);
     expect(w.events.some((ev) => ev.type === 'hit' && ev.press)).toBe(true);
     expect((w.enemies[i].slowUntil ?? 0) > w.time).toBe(true);
