@@ -17,7 +17,7 @@ describe('Phase 14 X4: this run\'s shape', () => {
       const shape = runShape(w);
       expect(w.hash()).toBe(before);
       const fights = w.route.filter((id) => id !== 'worldShadow');
-      expect(shape[0]).toMatchObject({ kind: 'route', label: `Route: ${fights.length} fights` });
+      expect(shape[0]).toMatchObject({ kind: 'route', label: `Rooms: ${fights.length}` });
       const rolled = fights.filter((id, k) => w.layoutAt(k, id) !== 'open').length;
       const floor = shape.find((c) => c.kind === 'floor');
       if (!rolled) { expect(floor).toBeUndefined(); continue; }
@@ -47,7 +47,7 @@ describe('Phase 14 X4: this run\'s shape', () => {
     const w = kiln(11);
     const n = w.route.filter((id) => id !== 'worldShadow').length;
     w.route = [...w.route, 'worldShadow'];
-    expect(runShape(w)[0].label).toBe(`Route: ${n} fights`);
+    expect(runShape(w)[0].label).toBe(`Rooms: ${n}`);
   });
 
   it('a co-op guest\'s end screen shows the host\'s shape', () => {
