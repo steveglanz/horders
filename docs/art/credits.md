@@ -7,7 +7,7 @@ zip before adding it, and list it here in the same PR.
 
 Pixel-art heroes and foes, recoloured to our class colours and each place's palette (Kiln clay, Foundry verdigris and rust, Glarewell brass and
 lens violet, Coldmarrow frost and coal, Wrackline sea slate and amber, Hammerdeep clay with stolen iron and blued steel) by `tools/kit/kitsprites.py` (output:
-`client/hd2d/kitsprites.ts`), and the bosses by `tools/kit/kitbosses.py` (output: `client/hd2d/kitbosses.ts`). Only chierit's CC BY 4.0 packs require credit: it is shown in the game (Settings, under the display options, `client/settings.ts`) as well as here. The rest don't require it; we credit anyway because the artists ask kindly.
+`client/hd2d/kitsprites.ts`), and the bosses by `tools/kit/kitbosses.py` (output: `client/hd2d/kitbosses.ts`). Only chierit's CC BY 4.0 packs require credit: it is shown in the game (Settings > Credits and the pause menu's Settings, `client/settings.ts` ART_CREDIT) as well as here. The rest don't require it; we credit anyway because the artists ask kindly.
 The non-CC0 packs (CraftPix, Peter Zhang) allow commercial use and edits but forbid reselling or redistributing the art files themselves,
 which shipping them inside the game does not do.
 
