@@ -486,7 +486,7 @@ export const MATERIAL: Record<EnemyKind, Material> = {
   // Water and steam: the Drowned Foundry and the Wrackline's quay.
   ashbuck: 'steam', sluiceCrawler: 'steam', maelra: 'steam', shoalLurker: 'steam', bargeHauler: 'steam', conchblower: 'steam', hessa: 'steam',
   // Glass and bells: the Glarewell's lenses and lamps, the Coldmarrow's frost.
-  glassWarden: 'glass', lensbearer: 'glass', lampeye: 'glass', brandkeeper: 'glass', twinLamp: 'glass', lensmother: 'glass',
+  glassWarden: 'glass', lensbearer: 'glass', lampeye: 'glass', brandkeeper: 'glass', twinLamp: 'glass', lensmother: 'glass', glassDouble: 'glass',
   rimehound: 'glass', frostWarden: 'glass', hoarfrostWeaver: 'glass', dimhorn: 'glass',
 };
 export const HIT_SOUND: Record<Material, SoundId> = { clay: 'hit', iron: 'hitIron', fire: 'hitFire', steam: 'hitSteam', glass: 'hitGlass' };

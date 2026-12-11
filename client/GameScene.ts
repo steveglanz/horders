@@ -2542,7 +2542,9 @@ export class GameScene extends Phaser.Scene {
       : e.kind === 'vorhulm' && !this.textures.exists('vorhulm') ? 'ashmaw' : e.kind === 'craw' && !this.textures.exists('craw') ? 'rift'
       // V1 (variety): fallbacks from before their sheets existed (both drawn since #370).
       : e.kind === 'emberSpitter' && !this.textures.exists('emberSpitter') ? 'acolyte'
-      : e.kind === 'ashbuck' && !this.textures.exists('ashbuck') ? 'cinderhound' : e.kind;
+      : e.kind === 'ashbuck' && !this.textures.exists('ashbuck') ? 'cinderhound'
+      // RESTLESS: the Glass Heir's Glass Doubles are small copies of her (EnemyDef.size).
+      : e.kind === 'glassDouble' ? 'lensmother' : e.kind;
   }
 
   /** Frame `n` of a texture, cropped into its own canvas, for the HD-2D view (cached per key and frame). */
