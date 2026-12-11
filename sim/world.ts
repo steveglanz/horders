@@ -10699,7 +10699,8 @@ export class World {
       this.stampT = Math.max(this.stampT, F.crack + S.after + 1);
       this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
       this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: S.names[step - 1] });
-      if (step === 4) this.csClock.platen = F.crack + S.after;
+      // (His Fury clock waits while he reels, so `after` counts from the end of the Crack.)
+      if (step === 4) this.csClock.platen = S.after;
     }
   }
 
