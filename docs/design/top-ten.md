@@ -65,6 +65,8 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 
 **Ours, better (design ruling, final call at Checkpoint 7):** the recommendation changes to **$7.99, tested against $9.99**, no ads, never sell power. The free part must show depth: the Kiln Mother (already in it), one guaranteed Treasure drop by the end of Kiln tier 3, and the Foundry's door visible and locked. No engineering until Checkpoint 7, except the guaranteed Treasure, which is a loot rule and goes in step 11.
 
+**Built (step 11, part 4, 11 Dec 2026): the guaranteed Treasure.** The first clear of a tier now floors the boss's item at Epic from tier 3 (was tier 4; `FIRST_CLEAR_LADDER`, sim/world.ts). Only the Kiln opens at tier 3 and every Kiln Epic is a Kiln Treasure, so the tier 3 Kiln Mother always drops one (tests/loot.test.ts checks all 5 classes; the test fails on the old ladder). Rule and reasoning in treasures.md, "Changed 11 Dec 2026".
+
 ## 6. Rooms with a job
 
 **What we have:** every room is a fight. The Kiln run has a fork: a hard door (named fight, extra rare roll) or an easy door (a trash pack, extra Spark) (`sim/halls.ts` 50, 152-154). No escort, defend or carry rooms anywhere.

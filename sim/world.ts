@@ -12930,9 +12930,13 @@ export const QUENCH_RANGE = 520;
 /**
  * First clear of a tier (the hero's highest unlocked tier): the boss's item is at least this rarity, by tier
  * (Steve, 26 Nov: "depending on the tier it should give a guaranteed, so for tier one maybe a rare").
- * Each row is [from tier, rarity]; the steps line up with the Foundry (4), the Coldmarrow (10) and past the Wrackline (15).
+ * Each row is [from tier, rarity]; the steps line up with the Coldmarrow (10) and past the Wrackline (15).
+ * Top ten step 11 (roadmap row 11, "the free part shows depth"): the Epic step starts at tier 3, not the Foundry's 4, so
+ * the first clear of Kiln tier 3 always drops an Epic, and an Epic from the Kiln is always one of its Treasures (makeItem).
+ * Only the Kiln opens at tier 3 (Quick Delve and Keys never count as a first clear), so every hero holds a Treasure by
+ * the end of Kiln tier 3.
  */
-export const FIRST_CLEAR_LADDER: [number, Rarity][] = [[1, 'rare'], [4, 'epic'], [10, 'legendary'], [15, 'mythic']];
+export const FIRST_CLEAR_LADDER: [number, Rarity][] = [[1, 'rare'], [3, 'epic'], [10, 'legendary'], [15, 'mythic']];
 
 /** The rarity a first clear of `tier` guarantees from the boss. */
 export function firstClearRarity(tier: number): Rarity {
