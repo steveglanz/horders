@@ -932,10 +932,13 @@ export class Hud {
     // One line: shrink the sub until it fits (down to 10 px). A sub that still doesn't fit (a 320 px phone and a long
     // line, like the Long Night's) wraps to a second line rather than losing its end to an ellipsis.
     const two = warn ? 'warn2' : 'line2';
-    b.classList.remove('warn2', 'line2');
+    b.classList.remove('warn2', 'line2', 'stack');
     let px = parseFloat(getComputedStyle(subEl).fontSize) || 12;
     while (px > 10 && subEl.scrollWidth > subEl.clientWidth + 1) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
     if (subEl.scrollWidth > subEl.clientWidth + 1) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
+    // Playtest 11 Dec (phone): two lines beside the title still cut a long sub ("Named: Grist,..."). Then the title
+    // goes above and the sub takes the banner's whole width, up to four lines.
+    if (line && b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
     this.bannerNextAt = 0;
@@ -1064,6 +1067,9 @@ export class Hud {
     $('hud').hidden = true;
     $('actionbar').hidden = true;
     $('target').hidden = true;
+    // Playtest 11 Dec: the last fight's banner stayed up behind the hub after Quit run or Main menu.
+    $('banner').classList.remove('show');
+    this.bannerNext = undefined;
   }
 
   /**

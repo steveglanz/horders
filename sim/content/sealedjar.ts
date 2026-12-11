@@ -39,9 +39,14 @@ export const JAR_TEXT: Record<JarResult, { name: string; line: string }> = {
   cracked: { name: 'Cracked', line: 'Cracked! A bad Omen leaks out, but the boss drops better loot.' },
 };
 
-/** The sign over the jar: what it is, how to break it, and the odds. */
-export function jarSign(): string {
-  return `Sealed Jar · stand on it to break\n${SEALED_JAR.odds.map(([r, p]) => `${JAR_TEXT[r].name} ${Math.round(p * 100)}%`).join(' · ')}`;
+/**
+ * The sign over the jar: what it is, how to break it, and the odds. `narrow` (phones; playtest 11 Dec: the one-line
+ * odds ran off a 430 px screen) puts two odds on each line.
+ */
+export function jarSign(narrow = false): string {
+  const odds = SEALED_JAR.odds.map(([r, p]) => `${JAR_TEXT[r].name} ${Math.round(p * 100)}%`);
+  const rows = narrow ? [odds.slice(0, 2), odds.slice(2)].filter((r) => r.length) : [odds];
+  return `Sealed Jar · stand on it to break\n${rows.map((r) => r.join(' · ')).join('\n')}`;
 }
 
 /** The result for a roll `x` in [0, 1). */
