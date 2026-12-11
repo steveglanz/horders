@@ -890,7 +890,7 @@ export interface Player {
 
 export type SimEvent =
   /** `hero`: who landed it (World.acting), so a screen can tell its own hits from an ally's. */
-  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true }
+  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind }
   | { type: 'kill'; x: number; y: number; kind: EnemyKind }
   | { type: 'playerHurt'; amount: number; hero?: number }
   | { type: 'levelUp'; level: number; hero?: number }
@@ -5677,7 +5677,7 @@ export class World {
     e.hp -= amount;
     if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
     e.flash = 0.08;
-    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting });
+    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind });
     if (e.hp <= 0) this.killEnemy(i);
   }
 
@@ -9111,7 +9111,7 @@ export class World {
     if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
     if (!silent && !held) {
       e.flash = 0.08;
-      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
+      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, kind: e.kind, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
     }
     // The stagger: a pressed hit slows the boss a moment (never a stun, so it can't cancel a swing or a cast).
     if (press && e.hp > 0 && !e.def.stationary) this.slow(i, ABILITY_IMPACT.slow, ABILITY_IMPACT.slowTime);

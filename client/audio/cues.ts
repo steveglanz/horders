@@ -462,6 +462,45 @@ export function roomCues(state: { drip: number; chain: number }, list: readonly 
   return out;
 }
 
+/** The five materials of the sound palette (docs/design/vision/vision.md, "Sound: five materials matched to the art"). */
+export type Material = 'clay' | 'iron' | 'fire' | 'steam' | 'glass';
+
+/**
+ * What each foe is made of, so a hit on it sounds like what it strikes (11 Dec 2026, sound brief B4). Read from each
+ * foe's write-up (docs/design/world.md and the *-foes.md files): most foes are fired clay; the Hammerdeep's are Court
+ * clay fitted with stolen iron; fire things are flame or hot metal; the Foundry and the Wrackline are water and steam;
+ * the Glarewell is lenses and lamps, and the Coldmarrow's frost foes are brittle as ice. A Record, so a new foe can't
+ * ship without one. The Colossus's sides keep plateHit/backHit (your own hits), and an Ashwall glance keeps `glance`.
+ */
+export const MATERIAL: Record<EnemyKind, Material> = {
+  // The Kiln and fired clay everywhere.
+  ashling: 'clay', emberSpitter: 'clay', husk: 'clay', rift: 'clay', cinderBrute: 'clay', ashmaw: 'clay', kilnMother: 'clay',
+  kilnBellows: 'clay', courtSeal: 'clay', emberTwin: 'clay', ashwall: 'clay', shade: 'clay', snuffer: 'clay', bilgePot: 'clay',
+  bollard: 'clay', craw: 'clay', colossus: 'clay', worldShadow: 'clay',
+  // Iron: the Hammerdeep's stolen hearth iron, the Pressworks, the Foundry's anchor.
+  andiron: 'iron', anvilGuard: 'iron', bandedJar: 'iron', scrapBin: 'iron', filings: 'iron', ondrel: 'iron', oskel: 'iron', ballast: 'iron',
+  // Fire: hounds of cinder, censers, hot solder, slag, and the Court's fire-keepers.
+  cinderhound: 'fire', acolyte: 'fire', solderPot: 'fire', slagling: 'fire', grandmotherSlag: 'fire', regent: 'fire', vorhulm: 'fire',
+  ysmeret: 'fire', nhevra: 'fire',
+  // Water and steam: the Drowned Foundry and the Wrackline's quay.
+  ashbuck: 'steam', sluiceCrawler: 'steam', maelra: 'steam', shoalLurker: 'steam', bargeHauler: 'steam', conchblower: 'steam', hessa: 'steam',
+  // Glass and bells: the Glarewell's lenses and lamps, the Coldmarrow's frost.
+  glassWarden: 'glass', lensbearer: 'glass', lampeye: 'glass', brandkeeper: 'glass', twinLamp: 'glass', lensmother: 'glass',
+  rimehound: 'glass', frostWarden: 'glass', hoarfrostWeaver: 'glass', dimhorn: 'glass',
+};
+export const HIT_SOUND: Record<Material, SoundId> = { clay: 'hit', iron: 'hitIron', fire: 'hitFire', steam: 'hitSteam', glass: 'hitGlass' };
+export const CRIT_SOUND: Record<Material, SoundId> = { clay: 'crit', iron: 'critIron', fire: 'critFire', steam: 'critSteam', glass: 'critGlass' };
+
+/**
+ * Sounds that share one throttle clock: a mixed pack still plays no more hits a second than one material did before,
+ * so splitting the hit by material doesn't thicken a busy fight's mix (AudioEngine.play and tools/busycheck.ts).
+ */
+export const THROTTLE_KEY: Partial<Record<SoundId, SoundId>> = {
+  hitIron: 'hit', hitFire: 'hit', hitSteam: 'hit', hitGlass: 'hit',
+  critIron: 'crit', critFire: 'crit', critSteam: 'crit', critGlass: 'crit',
+};
+export const throttleKey = (id: SoundId): SoundId => THROTTLE_KEY[id] ?? id;
+
 export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
   const mine = (hero?: number) => hero === undefined || hero === c.acting;
   switch (ev.type) {
@@ -473,7 +512,9 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
       }
       // Phase 16 U2: a hit the Ashwall's shield cut (its front, or a foe sheltered behind it) glances off instead.
       if (ev.glance) return { id: 'glance', jitter: 0.1 };
-      return ev.crit ? { id: 'crit', jitter: 0.08 } : { id: 'hit', jitter: 0.15 };
+      // A hit sounds like what it strikes (vision v2's five materials): clay knocks, iron rings, fire whumps, steam hisses, glass chimes.
+      const m = ev.kind ? MATERIAL[ev.kind] : 'clay';
+      return ev.crit ? { id: CRIT_SOUND[m], jitter: 0.08 } : { id: HIT_SOUND[m], jitter: 0.15 };
     }
     case 'kill': {
       // The Hoard: breaking the Craw frees the swallowed hero.
