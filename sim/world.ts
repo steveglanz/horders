@@ -3200,6 +3200,8 @@ export class World {
           this.bossSpawned = true;
           this.bossIndex = i;
           this.bossPhase = 1;
+          this.tgT = TOGETHER.first;
+          this.tgMarkT = 0;
           this.ladleT = SLAG.firstLadle;
           this.raidStart = this.time;
           this.addsT = SLAG.firstAdds;
@@ -3222,6 +3224,8 @@ export class World {
           this.bossSpawned = true;
           this.bossIndex = i;
           this.bossPhase = 1;
+          this.tgT = TOGETHER.first;
+          this.tgMarkT = 0;
           this.raidStart = this.time;
           this.decreeT = REGENT.firstDecree;
           this.ashT = REGENT.ashEvery;
@@ -3239,6 +3243,8 @@ export class World {
           this.bossSpawned = true;
           this.bossIndex = i;
           this.bossPhase = 1;
+          this.tgT = TOGETHER.first;
+          this.tgMarkT = 0;
           this.raidStart = this.time;
           this.sweepT = COLO.firstSweep;
           this.wheelT = COLO.firstWheel;
@@ -3261,6 +3267,8 @@ export class World {
           this.bossSpawned = true;
           this.bossIndex = i;
           this.bossPhase = 1;
+          this.tgT = TOGETHER.first;
+          this.tgMarkT = 0;
           this.raidStart = this.time;
           this.gorgeT = COAL.firstGorge;
           this.chompT = COAL.firstChomp;
@@ -10150,7 +10158,7 @@ export class World {
     if (this.bossIndex < 0 || this.victory) return;
     const e = this.enemies[this.bossIndex];
     const move = e ? TOGETHER.moves[e.kind] : undefined;
-    if (!e?.alive || !move || !this.furyOn(e) || this.kmOpen > 0) return;
+    if (!e?.alive || !move || !(this.furyOn(e) || (RAID_TOGETHER.has(e.kind) && !this.stress)) || this.kmOpen > 0) return;
     if (this.tgMarkT > 0) {
       this.tgMarkT -= dt;
       if (this.tgMarkT <= 0) { this.tgMarkT = 0; this.togetherBurst(); }
@@ -10163,7 +10171,9 @@ export class World {
     if (e.castId || this.telegraphs.some((t) => t.alive && t.kind === 'soak')) return;
     // Aunt Ebb: not while the Ebb warns or pulls, or would before it lands (everyone is running for a raft then).
     if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
-    this.tgT = TOGETHER.every;
+    // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
+    if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
+    this.tgT = move.every ?? TOGETHER.every;
     this.tgName = move.name;
     if (move.kind === 'spread') this.tgMarkT = TOGETHER.spread.show;
     else {
@@ -10194,9 +10204,18 @@ export class World {
     const name = t.cause || this.tgName;
     if (ok) {
       const share = this.heroes.length === 1 ? S.solo : Math.min(TOGETHER.cap, S.share / took.length);
-      for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, -1, true, name); }
+      for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share * this.tgScale(), -1, true, name); }
       this.use(0);
-    } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * S.miss, -1, true, name));
+    } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * S.miss * this.tgScale(), -1, true, name));
+  }
+
+  /**
+   * TOGETHER in a raid: hurtPlayer multiplies every hit in a raid boss fight by RAID_BOSS.hit; take it back out so a
+   * share of max health stays a share (the 40% cap). Boil-over still adds on top, as for the launch bosses.
+   */
+  private tgScale(): number {
+    const h = RAID_BOSS.hit[this.dungeonId];
+    return h !== undefined && this.encounterDef.id === this.dungeonDef.boss ? 1 / h : 1;
   }
 
   /** TOGETHER spread: every living hero's mark bursts; each burst hurts every hero in it and feeds the foes it catches (not the boss). */
@@ -10204,12 +10223,13 @@ export class World {
     const S = TOGETHER.spread;
     const centres: { x: number; y: number }[] = [];
     for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push({ x: q.x, y: q.y }); }
-    const each = this.heroes.length === 1 ? S.solo : S.hit;
+    const boss = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
+    const each = this.heroes.length === 1 ? S.solo : ((boss && TOGETHER.moves[boss.kind]?.hit) ?? S.hit);
     this.eachHero(() => {
       const q = this.player;
       let n = 0;
       for (const c of centres) if (dist2(q.x, q.y, c.x, c.y) <= sq(S.r + PLAYER_RADIUS)) n++;
-      if (n) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, each * n), -1, true, this.tgName);
+      if (n) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, each * n) * this.tgScale(), -1, true, this.tgName);
     });
     for (const c of centres) {
       for (const o of this.enemies) {
@@ -13340,6 +13360,8 @@ export const BOSS_FURY = {
  *   alone) for every burst it stands in, capped at `cap`, and every foe but the boss caught in a burst is healed
  *   `spread.heal` of its health, so alone the answer is to step away from her adds.
  */
+/** The raid bosses that also take a TOGETHER move (they have no BOSS_FURY, so furyOn doesn't let them in). */
+export const RAID_TOGETHER: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['grandmotherSlag', 'vorhulm', 'colossus', 'regent']);
 export const TOGETHER = {
   first: 8, every: 21, cap: 0.4, ringOwner: -7,
   stack: { r: 85, off: 150, show: 4, need: 2, share: 0.6, solo: 0.1, miss: 0.3 },
@@ -13351,7 +13373,18 @@ export const TOGETHER = {
     nhevra: { kind: 'spread', name: 'Cinder Mark' },
     hessa: { kind: 'stack', name: 'Spring Tide' },
     ondrel: { kind: 'spread', name: 'Red Iron' },
-  } as Partial<Record<EnemyKind, { kind: 'stack' | 'spread'; name: string }>>,
+    // 11 Dec 2026 (thread "Add party moves to Cousins and raid bosses"): the Cousins and the raid bosses, every 30 s (their
+    // kits are busier). Grandmother Slag stacks (her Cinder Marks already spread); the rest spread. A gold ring cost wins
+    // where bots are busy elsewhere: Cousin Fork (Ashvents 7, 12 seeds) 7/12 vs 12/12 on main, the Colossus (Smeltery 10)
+    // rings made 8 of 23; as spreads Fork won 12/12 and the Colossus 15/36 vs 20/36 (seeds 13-36 alone 11/24 vs 12/24).
+    oskel: { kind: 'spread', name: 'Hot Blanks', every: 30 },
+    ysmeret: { kind: 'spread', name: 'Split Flame', every: 30 },
+    grandmotherSlag: { kind: 'stack', name: 'Full Ladle', every: 30 },
+    vorhulm: { kind: 'spread', name: 'Spat Coals', every: 30 },
+    // The Smeltery (5.5x raid hits, 24 seeds): at 12% a burst 12/24 vs 15/24 on main, at 8% 14/24.
+    colossus: { kind: 'spread', name: 'Slag Spatter', every: 30, hit: 0.08 },
+    regent: { kind: 'spread', name: 'Ash Writ', every: 30 },
+  } as Partial<Record<EnemyKind, { kind: 'stack' | 'spread'; name: string; /** s between moves, if not TOGETHER.every */ every?: number; /** a spread's share per burst in a party, if not spread.hit */ hit?: number }>>,
 };
 /**
  * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
