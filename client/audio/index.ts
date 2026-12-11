@@ -7,12 +7,13 @@
  * localStorage. The game keeps running fine if WebAudio is missing.
  */
 import type { RunRewards } from '../../sim/hero';
-import { lootCues, rewardCues } from './rewards';
+import { lootCues, rewardCues, rushCues } from './rewards';
+import type { RushRewards } from '../../sim/content/bossrush';
 import { render } from './synth';
 import { SOUNDS, SoundId } from './sounds';
 import { MusicPlayer, type RoomBedKind, ThemeId, THEMES } from './music';
 import { TrackPlayer, trackFor } from './tracks';
-import { BellyState, bellyCues, edgeCue, gazeCues, restCue, roomCues, millCue, islandCues, flameCues, flipCue, kmHeatCues, slagCues, withoutBankedSoaks, BELLY, DRY, Cue, CueContext, cueFor, DUCK, DEEP_DUCK, ebbCue, landCueFor, pressedCue, spentCue, panFor, partyCues, SetFlags, setCues, PRIORITY, ReviveState, reviveCues, targetCue, THROTTLE } from './cues';
+import { BellyState, bellyCues, edgeCue, gazeCues, restCue, roomCues, millCue, islandCues, flameCues, flipCue, kmHeatCues, slagCues, withoutBankedSoaks, BELLY, DRY, Cue, CueContext, cueFor, DUCK, DEEP_DUCK, ebbCue, landCueFor, pressedCue, spentCue, panFor, partyCues, SetFlags, setCues, PRIORITY, ReviveState, reviveCues, targetCue, THROTTLE, throttleKey } from './cues';
 import type { SimEvent } from '../../sim/world';
 import { buzzFor, BUZZ, Haptics } from './haptics';
 import { uiSoundFor } from './ui';
@@ -81,6 +82,8 @@ class AudioEngine {
   private last = new Map<SoundId, number>();
   private voices = 0;
   private wantTheme: ThemeId | null = null;
+  /** The boss whose fight is on (its EnemyKind), for its own song (tracks.ts BOSS_SONG); null outside a boss fight. */
+  private wantBoss: string | null = null;
   private wantIntensity = 0;
   private wantRoomBed: RoomBedKind | null = null;
   /** Steve's Suno songs (tracks.ts), in place of the synth themes; null where the browser can't play them. */
@@ -279,8 +282,9 @@ class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || this.settings.muted || this.settings.sfx <= 0 || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    const gap = THROTTLE[id];
-    if (gap !== undefined && now - (this.last.get(id) ?? -1) < gap) return;
+    const key = throttleKey(id);
+    const gap = THROTTLE[key];
+    if (gap !== undefined && now - (this.last.get(key) ?? -1) < gap) return;
     const priority = PRIORITY.has(id);
     if (this.voices >= MAX_VOICES) {
       // A boss warning or a party moment never loses out to a full mix: it takes the oldest ordinary voice.
@@ -292,7 +296,7 @@ class AudioEngine {
         // Already ended; its onended frees the voice.
       }
     }
-    this.last.set(id, now);
+    this.last.set(key, now);
     const src = ctx.createBufferSource();
     src.buffer = this.buffer(id, this.take(id));
     if (jitter) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter;
@@ -357,8 +361,8 @@ class AudioEngine {
     }
     // Banked Coals' soak events are told by their ember cues instead (withoutBankedSoaks).
     for (const ev of withoutBankedSoaks(evs)) {
-      if (ev.type === 'bossSpawn') this.intensity(1);
-      else if (ev.type === 'encounterClear') this.intensity(0);
+      if (ev.type === 'bossSpawn') { this.intensity(1); this.bossSong(ctx.boss ?? null); }
+      else if (ev.type === 'encounterClear') { this.intensity(0); this.bossSong(null); }
       // Boss phases push the music further (the raid's march floods at 2 and doubles at 3).
       else if (ev.type === 'phase') this.intensity(ev.phase);
       // The music bows out under the victory or defeat sting; the menu brings the hub theme back.
@@ -426,14 +430,23 @@ class AudioEngine {
       this.belly.frequency.setTargetAtTime(BELLY.open, this.ctx.currentTime, 0.1);
     }
     this.wantTheme = id;
+    // A new place (or the end screen, or the hub) never keeps the last boss's song.
+    this.wantBoss = null;
     this.applyTheme();
     // The end screen and the hub have no room: a Halls room bed never outlives its delve.
     if (id === null || id.startsWith('hub')) this.roomBed(null);
   }
 
-  /** Plays the wanted place's song (tracks.ts), or its synth theme when the song can't play. */
+  /** A boss fight starts (its EnemyKind) or ends (null): its own song takes over, if it has one (tracks.ts BOSS_SONG). */
+  private bossSong(boss: string | null): void {
+    if (boss === this.wantBoss) return;
+    this.wantBoss = boss;
+    this.applyTheme();
+  }
+
+  /** Plays the wanted boss's or place's song (tracks.ts trackFor), or the place's synth theme when the song can't play. */
   private applyTheme(): void {
-    const tr = trackFor(this.wantTheme);
+    const tr = trackFor(this.wantTheme, this.wantBoss);
     if (this.tracks && tr && this.tracks.can(tr)) {
       this.music?.play(null);
       this.tracks.play(tr);
@@ -461,6 +474,11 @@ class AudioEngine {
     // The loot cards' flicks follow the end screen's deal-in animation, which reduced motion turns off.
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (const c of lootCues(r, reduced)) setTimeout(() => this.play(c.id, c.id === 'lootDeal' ? 0.8 : 1, 0.05), c.at * 1000);
+  }
+
+  /** Boss Rush's end screen: its embers and a new best time, after the last leg's sting (rushCues). */
+  rushRewards(r: RushRewards): void {
+    for (const c of rushCues(r)) setTimeout(() => this.play(c.id), c.at * 1000);
   }
 
   /** The Coldmarrow's Hearthcoal, 1 (full) to 0 (out): its crackle in the music thins as it dims. */

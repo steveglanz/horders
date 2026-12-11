@@ -622,7 +622,7 @@ export type WeaponFxId =
  * attack, so they don't overlap talents (abilities and stats) or Mythics (abilities).
  */
 export const WEAPON_FX: Record<WeaponFxId, { cls: ClassId; name: string; text: string }> = {
-  piercingCinders: { cls: 'emberwright', name: 'Piercing Cinders', text: 'Cinder Volley orbs pass through the first small foe they hit.' },
+  piercingCinders: { cls: 'emberwright', name: 'Piercing Cinders', text: 'Your basic attack\'s orbs (Cinder Volley) pass through the first small foe they hit.' },
   bankedFlame: { cls: 'emberwright', name: 'Banked Flame', text: 'Every 5th orb is a big one that hits for 2.5 times the damage.' },
   castCutter: { cls: 'duskblade', name: 'Cast-Cutter', text: 'Swings hit a foe that is casting 35% harder.' },
   worryingEdge: { cls: 'duskblade', name: 'Worrying Edge', text: 'Each swing at the same target hits 2.5% harder, up to 5 times.' },

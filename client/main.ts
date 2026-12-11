@@ -1,5 +1,6 @@
 import { weekOf } from '../sim/content/omens';
 import { applyFeelParams } from './feel';
+import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatFor } from '../sim/content/heat';
@@ -13,7 +14,7 @@ import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
-import { DUNGEONS, raidCountsTriple } from '../sim/content/dungeon';
+import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
@@ -325,9 +326,9 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
-      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${r.name}!</b> Claim your reward from the main menu.`)
+      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
       : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">Your delve struck <b>${r.name}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
+        + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
   } else if (r.reason === 'too_soon') {
@@ -420,9 +421,11 @@ function startRun(bounty = false, key = false): void {
   if (!stress) opts.halls = true;
   const runOpts = hosting ? coop!.startRun(opts) : opts;
   syncLobby();
-  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op, ?stress or the opening.
+  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op or ?stress.
+  // Top ten step 7 ("never lose a run"): the opening too, so a first-time player who switches apps isn't sent back
+  // to the title (the opening and its rematch are plain solo Worlds; their options carry firstDelve and rematch).
   clearRun();
-  const logged = !hosting && !stress && !opts.firstDelve;
+  const logged = !hosting && !stress;
   runLog = logged ? new RunLog() : null;
   if (!stress) {
     const bots = runOpts.fillBots ?? 0;
@@ -448,6 +451,9 @@ function startRun(bounty = false, key = false): void {
 function runEnded(w: World): void {
   const rewards = finishRun(w);
   hud.showEnd(w, rewards, hero);
+  // finishRun's hub.render labelled the button while #end still had a Boss Rush's class (QA 11 Dec: a delve after a
+  // Rush ended on "Rush again"); showEnd took it off, so label it again.
+  coopButton();
   // Top ten step 6: a won solo delve may go on through the Deeper Door (World.deeperOpen says which).
   deeperCarried = rewards?.carriedEmbers ?? 0;
   hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards);
@@ -484,7 +490,7 @@ function rushLeg(): void {
     seed: r.seed, stress: false, invulnerable: params.has('god'), gear: equippedItems(hero), passives: hero.passives,
     heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
     stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
-  }, r.places, r.leg, r.carry);
+  }, r.places, r.leg, r.carry, (c) => ({ passives: botTree(c, hero.level - 1), unlockLevel: hero.level }));
   if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false });
   liveOpts = opts;
   game.scene.start('game', { opts, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: rushLegEnded });
@@ -808,7 +814,9 @@ el('quitBtn').addEventListener('click', () => {
   // The opening (opening.md rule 6): quitting it mid-way doesn't count as a run, so it plays again from the title.
   const opening = !!scene?.world?.firstDelve && scene.world.state !== 'ended';
   if (scene?.world && !opening) finishRun(scene.world, true);
-  else if (scene?.world) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
+  // A quit opening is never banked, but its resume save must go, or a reload would bring the quit delve back.
+  if (opening) { runInfo = null; runLog = null; clearRun(); }
+  if (scene?.world && opening) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
   game.scene.stop('game');
   el('pause').hidden = true;
   hud.hideRun();
@@ -1066,6 +1074,7 @@ const coopEvents = {
       onEnd: (w: World) => {
         const rewards = finishRun(w);
         hud.showEnd(w, rewards, hero);
+        coopButton();
         offerLowerTier(w);
         audio.rewards(rewards);
       },

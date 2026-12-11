@@ -105,3 +105,13 @@ export function applyFeelParams(search: string): void {
   if (v === null || v === '' || !Number.isFinite(+v)) return;
   FEEL.heavy.stopMs = Math.max(0, Math.min(150, Math.round(+v)));
 }
+
+/**
+ * Epic bosses' Crack and Fury steps (BOSS_FURY), made hard to miss on a phone (playtest 11 Dec 2026: no tester noticed
+ * either, when it was only floating text): a warm screen flash, a hard shake, a short hit-stop (solo), and a buzz for the
+ * Crack; a red pulse, a smaller shake and a buzz for the Fury that follows it.
+ */
+export const FURY_FEEL = {
+  crack: { shake: 0.75, stopMs: 120, buzz: [30, 40, 60] },
+  fury: { shake: 0.35, buzz: [18, 30, 18] },
+};

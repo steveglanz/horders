@@ -32,6 +32,33 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **No move takes more than 40% of a hero's health** at the tier's average gear, except the visible enrage (Boil-over). A test reads every boss move's damage at its unlock tier.
 - **One together-or-apart move per launch boss** in our existing shapes: a gold ring with chevrons that splits its damage across everyone standing in it (stack), or a mark on each hero that hurts anyone near them (spread). Solo, the stack ring is one ring you stand in and the spread mark just asks you to step away from the boss's adds. That gives our bosses Rabbit and Steel's raid feel in a 60-90 s fight, which none of the survivors-likes has.
 
+**Built (steps 9-10, 11 Dec 2026): together-or-apart moves.** Numbers in `TOGETHER` (sim/world.ts); one move per launch boss on its own clock (first 8 s after she appears, then every 21 s). The clock keeps running, but the move waits while she Cracks or casts, while any gold circle is up, in the Kiln Mother's kiln stage and (Aunt Ebb) while the Ebb warns or pulls or is under 5 s off, so it comes as soon as she is free. Never in the opening fight or its rematch (tuned to be lost, then won).
+
+| Boss | Move | Kind |
+|---|---|---|
+| The Kiln Mother (remade fight) | Hot Mark | spread |
+| The Dowager Bellows | Heavy Draught | stack |
+| The Glass Heir | Lens Focus | stack |
+| The Banked Queen | Cinder Mark | spread |
+| Aunt Ebb | Spring Tide | stack |
+| The Iron Uncle | Red Iron | spread |
+| Cousin Stamp (Pressworks) | Hot Blanks | spread |
+| Cousin Fork (Ashvents) | Split Flame | spread |
+| Grandmother Slag (Crucible raid) | Full Ladle | stack |
+| Uncle Glut (Strongroom raid) | Spat Coals | spread |
+| The Colossus (Smeltery raid) | Slag Spatter | spread (8% a burst) |
+| The Furnace Regent (Flue raid) | Ash Writ | spread |
+
+The last six came the same day (thread "Add party moves to Cousins and raid bosses"), every 30 s (their kits are busier). Raid bosses have no Fury, so `RAID_TOGETHER` lets them in and their spawn starts the clock; Uncle Glut waits while a hero is swallowed or he breathes in. Gold rings cost wins where bots are busy elsewhere: as a stack Cousin Fork won 7/12 at Ashvents 7 (12/12 on main) and the Colossus's rings were made 8 times in 23, so both spread; Grandmother Slag stacks (her Cinder Marks already spread). Checks (4-bot party, average skill, probe /mnt/project-files/horders/design/together/tgr.ts), wins new vs main on seeds 1-12: Ashvents 7 12/12 vs 12/12, Pressworks 10 12/12 vs 12/12, Crucible 8 8/12 vs 9/12, Strongroom 9 6/12 vs 5/12, Flue 11 9/12 vs 5/12; Smeltery 10 seeds 1-24 at 8% a burst 14/24 vs 15/24 (12% gave 12/24). Won boss fight medians 43-78 s (main 39-83 s; Flue 53 vs 39 s, but over 9 wins vs 5). Names searched on warcraft.wiki.gg (exact phrase): 0 hits each ("Ingot Drop" had 2, not used).
+
+Rulings made while building it:
+- **Damage is a share of each hero's max health**, so the 40% rule holds at every tier by construction (`TOGETHER.cap`; a test checks every share). Boil-over still applies on top, as for every hit; a raid's own hit share (`RAID_BOSS.hit`, up to 5.5x) is taken back out (`tgScale`), or a 12% burst would be 66% in the Smeltery.
+- **Stack:** a gold ring (the "stand here" sign, the soak drawing every gold circle uses) 150 px from a random living hero, square to the boss, so her pulls and pushes don't carry you off it; it lands in 4 s. Its 60% is split among the heroes inside (2 in: 30% each, 4 in: 15%); alone, standing in it costs 10%. Fewer than 2 inside (nobody, alone) and every hero takes 30%.
+- **Spread:** a red mark the size of its burst (85 px) round every living hero, a clock closing round the feet; it bursts in 4 s. Each hero takes 12% for every burst it stands in (its own included, capped at 40%); alone the burst is 8%. Every foe but the boss caught in a burst is healed 10% of its health, so alone the answer is to step away from her adds (the Glarewell's Brand rule). The boss herself is never fed, so melee can stay on her.
+- **Bots:** the gold ring pulls harder than other soaks (1.0 vs 0.6 of skill); a marked bot steps away from other heroes (2 x 85 + 30 px) and from every foe but the boss.
+- **Names** searched on warcraft.wiki.gg (exact phrase): Hot Mark, Heavy Draught, Lens Focus, Cinder Mark, Spring Tide 0 hits; Red Iron 1 prose hit. Steve may veto any name.
+- Check (average-skill bots, seeds 1-10, all 5 classes, tools/matrix.ts playRun; probes /mnt/project-files/horders/design/together/tg.ts and tgseen.ts): Kiln t2, Foundry t4 (hero-t4), Glarewell t7 (hero-t6), Coldmarrow t10 (hero-t10), Wrackline t13 (hero-t13), Hammerdeep t4 (hero-t4, a party). Wins 298/300 vs main 299/300 (Hammerdeep Emberwright and Lumen 9/10, main had Bulwark 9/10). Boss medians mostly within 5 s of main (largest: Glarewell Bulwark 29 vs 37, Foundry Duskblade 43 vs 46). **The move came in all 298 boss fights.** Solo bots made the ring 78% of the time (Wrackline Duskblade/Bulwark lowest, 8-9 of 13-14). In the Hammerdeep party 72% of hero-bursts caught no ally, 20% one, 8% two or more (worst 40%, at the cap). Gate `CHECK=1 npx tsx tools/matrix.ts`: pass. Shots (3D, 390x844, tools/togethershots.cjs): /mnt/project-files/horders/design/together/phone-ring-maelra.png, phone-mark-nhevra.png.
+
 ## 3. Never play alone
 
 **What we have:** "Fill with bots" in the Hammerdeep and Ashvents (docs/design/botfill.md), with the guardrails Steve asked for (bots at 80% gear, 40% of in-run drops). Solo places are solo on purpose (class mastery, tuned alone). The raid needs four real heroes (`botFillBlocker`). Co-op is by link code.
@@ -56,6 +83,8 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **A boss-kill soak test in CI**: every launch boss killed in the real 3D build at phone size, 3 seeds each, fails on any console error or a frame over 250 ms. The kill moment (loot, Blueprint sting, end screen, save) is where DRG: Survivor broke.
 - **A co-op rejoin test in CI**: two headless clients, the guest drops at the boss and comes back.
 - Sign in with Apple and Google, so a save moves to a new phone without a code, waits for the store accounts (Checkpoint 7, Steve).
+
+**Built (step 7, part 1, 11 Dec 2026):** the opening resumes. `client/main.ts` startRun now logs every solo delve's inputs, the opening and its rematch included (their options carry `firstDelve` and `rematch`, so a replay rebuilds the same World). Closing the page or switching apps mid-opening comes back paused where it was. Quitting from the pause menu still sends the opening back to the title (opening.md rule 6) and now clears the save, so a reload can't bring a quit opening back. Checks: `tests/runlog.test.ts` replays opening fight 1 and the rematch exactly; `OPENING=1 node tools/resumecheck.cjs` (fresh save, wake screen, reload while running and in a Spark draft, then Quit + reload lands on the wake screen) passes, and times out on main because the reload opens the title. Left for part 2-3: the boss-kill soak test and the co-op rejoin test in CI.
 
 ## 5. Price
 

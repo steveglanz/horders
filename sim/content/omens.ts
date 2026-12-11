@@ -20,7 +20,7 @@ export const OMENS: Record<OmenId, OmenDef> = {
   kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Elites burst into a fire circle where they die.', tip: 'Step away after a kill.' },
   sharedPain: { id: 'sharedPain', name: 'Shared Pain', text: 'When an elite dies, the other elites in the fight heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
   quickened: { id: 'quickened', name: 'Quickened', text: 'Enemy casts are 30% faster.', tip: 'Quench sooner.' },
-  warded: { id: 'warded', name: 'Warded', text: 'Enemies gain a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
+  warded: { id: 'warded', name: 'Warded', text: 'Enemies other than bosses gain a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
   volatileGround: { id: 'volatileGround', name: 'Volatile Ground', text: 'Every 15 seconds the ground erupts under you.', tip: 'Keep moving.' },
   // CP5 (29 Nov 2026, docs/design/omens.md): three more, each asking for a reaction the first five don't.
   twiceFired: { id: 'twiceFired', name: 'Twice Fired', text: 'Every red circle a foe casts bursts again a second later.', tip: "Don't step back in." },

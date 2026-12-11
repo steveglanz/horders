@@ -421,8 +421,9 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
   const relic = !!id && isRelicBlueprint(id);
   const name = !id ? undefined : relic ? RELICS[id as keyof typeof RELICS].name : TALENTS[id as TalentId]?.name;
   if (!name) return '';
-  const kind = relic ? 'Relic' : 'Spark';
-  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${kind} for your pool` : `A new ${kind} for your pool: ${name}`;
+  // Playtest 11 Dec (new player): "a new Spark for your pool" left them asking what a pool is. Say what it does.
+  const where = relic ? 'It can now be offered when a door guard falls.' : 'It can now show up when you level up.';
+  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${relic ? 'Relic' : 'Spark'}. ${where}` : `New ${relic ? 'Relic' : 'Spark'} unlocked: ${name}. ${where}`;
 }
 
 /** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */

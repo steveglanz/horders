@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -1537,9 +1537,11 @@ function botMove(w: World, skill = 1): Input {
       const dx = t.x - p.x;
       const dy = t.y - p.y;
       const d = dhypot(dx, dy) || 1;
+      // TOGETHER's ring (the boss's together move) pulls harder: missing it costs every hero TOGETHER.stack.miss.
+      const pull = t.owner === TOGETHER.ringOwner ? 1 : 0.6;
       if (d > t.r * 0.5) {
-        fx += (dx / d) * 0.6 * skill;
-        fy += (dy / d) * 0.6 * skill;
+        fx += (dx / d) * pull * skill;
+        fy += (dy / d) * pull * skill;
       } else soaking = true;
       continue;
     }
@@ -1719,6 +1721,24 @@ function botMove(w: World, skill = 1): Input {
       const d = dhypot(dx, dy) || 1;
       if (d < 90) { fx += (dx / d) * 0.4 * skill; fy += (dy / d) * 0.4 * skill; }
     }
+  }
+  if (w.tgMarkT > 0) {
+    // TOGETHER spread: a mark round every hero bursts. Step clear of the other heroes and of the boss's adds (the burst
+    // feeds them); the boss herself it doesn't touch.
+    const k = (w.tgMarkT < 1.6 ? 0.6 : 0.25) * skill;
+    const R = TOGETHER.spread.r;
+    const away = (x: number, y: number, r: number) => {
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const d = dhypot(dx, dy) || 1;
+      if (d < r) { fx += (dx / d) * k * (1 - d / r); fy += (dy / d) * k * (1 - d / r); }
+    };
+    for (let h = 0; h < w.heroes.length; h++) {
+      if (h === w.acting) continue;
+      const q = w.heroData(h).player;
+      if (q.hp > 0) away(q.x, q.y, R * 2 + 30);
+    }
+    for (const e of w.enemies) if (e.alive && e.def.rank !== 'boss') away(e.x, e.y, R + e.def.radius + 30);
   }
   // Don't get pinned against the arena wall (on a Halls map: the nearest room or corridor wall).
   const fromCenter = dhypot(p.x, p.y);

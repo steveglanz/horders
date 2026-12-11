@@ -1,7 +1,10 @@
 import type { TalentId } from './emberwright';
 import type { HeroProfile } from '../hero';
-import type { World, WorldOptions } from '../world';
+import type { HeroOptions, World, WorldOptions } from '../world';
 import { DUNGEONS, type DungeonId } from './dungeon';
+import { fillClasses, standInGear } from './botfill';
+import { CLASSES } from './classes';
+import type { ClassId } from './emberwright';
 
 /**
  * Top ten step 14, Boss Rush (docs/design/top-ten.md idea 10, docs/design/boss-rush.md): the launch places' bosses back
@@ -10,8 +13,12 @@ import { DUNGEONS, type DungeonId } from './dungeon';
  * (Sparks taken, health, level) is a RushCarry. The sim never chains legs itself: the client (main.ts) and the tools do.
  */
 export const RUSH_RUN = {
-  /** In the order they come, the order the places open. The Hammerdeep's Iron Uncle is a party boss: see the doc. */
-  places: ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'] as DungeonId[],
+  /**
+   * In the order they come, the order the places open; the Hammerdeep's Iron Uncle last, a party boss fought with a Fill
+   * with bots party (top ten step 12: rushOptions adds the bots on a group leg). He opens at tier 4 with the Foundry, so
+   * every Rush ends on him.
+   */
+  places: ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep'] as DungeonId[],
   /** It opens at the Court's First Seal (unlock-curve.md): Kiln tier 3 won, which opens tier 4. */
   openTier: 4,
   /** Sparks to pick at the first door (a normal delve reaches its boss at about this level). */
@@ -22,6 +29,13 @@ export const RUSH_RUN = {
   heal: 0.3,
   /** Each boss's health share in a Rush, on top of its place's (PLACE_HP): no Omens, and Sparks carried from boss to boss. */
   bossHp: 1,
+  /**
+   * A group leg's boss (the Iron Uncle with a bot party) instead of bossHp: the party meets him at the door with no rooms
+   * behind it (fewer Sparks than a delve) and bots in stand-in gear, so he comes in lighter. 0.55 since 11 Dec (was 0.65):
+   * his Red Iron spread (#1072, every hero takes at least its own burst every 21 s) came after 0.65 was picked, and the
+   * bot party's tank then died near 60 s (First Seal Uncle losses 10/50 -> 5/50, docs/design/boss-rush.md).
+   */
+  partyBossHp: 0.55,
   /** Embers paid per boss felled (a delve's boss pays 2 run embers, run-embers rule). */
   embersPerBoss: 2,
 };
@@ -112,12 +126,29 @@ export type RushBase = Omit<WorldOptions, 'dungeon' | 'tier' | 'rush' | 'omens' 
  * Heat, world boss or Grit; the tier's own rules stay (they are part of the tier). Each leg plays its own seed off the
  * Rush's, so the bosses' versions differ.
  */
-export function rushOptions(base: RushBase, places: DungeonId[], leg: number, carry?: RushCarry): WorldOptions {
+export function rushOptions(base: RushBase, places: DungeonId[], leg: number, carry?: RushCarry, bot?: (cls: ClassId) => HeroOptions): WorldOptions {
   return {
     ...base,
     seed: (base.seed + leg * 0x9e3779b1) >>> 0,
     dungeon: places[leg], tier: rushTier(places), halls: true, omens: [], grit: 0,
     rush: { leg, of: places.length, ...(carry ? { carry } : {}) },
+    ...(DUNGEONS[places[leg]].style === 'group' ? rushParty(base, bot) : {}),
+  };
+}
+
+/**
+ * A group leg's party: Fill with bots stand-ins as a bot-filled delve brings them (fillClasses: a tank and a healer the
+ * hero isn't, then damage), in standInGear copies of the hero's gear. `bot` adds the rest of a bot's options (main.ts:
+ * its talent tree and unlock level, as a hub bot fill does). Bots don't carry Sparks between legs: World.rushStart
+ * levels them to the hero's level at the door and they draft their own.
+ */
+export function rushParty(base: RushBase, bot?: (cls: ClassId) => HeroOptions): Pick<WorldOptions, 'party' | 'partySize' | 'fillBots'> {
+  const fill = fillClasses([{ cls: base.cls ?? 'emberwright', stance: base.stance }]);
+  const gear = standInGear(base.gear ?? []);
+  return {
+    party: fill.map((cls) => ({ cls, name: `${CLASSES[cls].name} (bot)`, gear, ...(bot?.(cls) ?? {}) })),
+    partySize: 1 + fill.length,
+    fillBots: fill.length,
   };
 }
 

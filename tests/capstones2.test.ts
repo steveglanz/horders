@@ -235,6 +235,23 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     expect(hp0 - w.player.hp).toBeCloseTo(50 * (1 - CAPSTONES_2.havenCut));
   });
 
+  it('Haven: 25% harder hits while standing in your own Sanctuary', () => {
+    const mote = (inside: boolean) => {
+      const { w, inner } = w2('lumen');
+      inner.talents.haven = 1;
+      inner.sanctuary();
+      if (!inside) w.player.sanctX += 10000;
+      w.player.brilliance = 0;
+      const e = w.enemies[inner.spawn('cinderBrute', w.player.x + 100, w.player.y)];
+      e.hp = 1e6;
+      const before = e.hp;
+      inner.sunmote(w.enemies.indexOf(e));
+      return before - e.hp;
+    };
+    // Same seed, same crit roll: exactly havenDmg more inside.
+    expect(mote(true)).toBeCloseTo(mote(false) * (1 + CAPSTONES_2.havenDmg));
+  });
+
   it('Chorus: every 8th Sunmote strikes its target twice', () => {
     const { w, inner } = w2('lumen');
     inner.talents.chorus = 1;

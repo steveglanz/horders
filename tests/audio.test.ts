@@ -974,10 +974,10 @@ describe('audio', () => {
     const move = w.events.find((e) => e.type === 'lightMove');
     const start = w.events.find((e) => e.type === 'castStart');
     expect(move && cueFor(move, c)?.id).toBe('lightSwing');
-    expect(start && cueFor(start, c)?.id).toBe('castWarn');
+    expect(start && cueFor(start, c)?.id).toBe('glareWarn');
     // It waits for the Glare's warning to end, so the priority duck doesn't bury it, and it ends well inside the warning.
     const first = Math.min(...SOUNDS.lightSwing.map((v) => v.delay ?? 0));
-    expect(first).toBeGreaterThanOrEqual(recipeLength(SOUNDS.castWarn));
+    expect(first).toBeGreaterThanOrEqual(recipeLength(SOUNDS.glareWarn));
     expect(recipeLength(SOUNDS.lightSwing)).toBeLessThan(GLARE.glareWarn);
     expect(PRIORITY.has('lightSwing')).toBe(false);
     // She is to the right of the hero, so the swing is too.
@@ -1544,7 +1544,7 @@ describe('audio', () => {
     for (const id of PRIORITY) expect(SOUNDS[id], id).toBeDefined();
     for (const s of Object.values(CAST_SOUNDS)) if (s.start) expect(PRIORITY.has(s.start), s.start).toBe(true);
     for (const id of ['targeted', 'allyDown', 'selfDown', 'bossSpawn', 'revivesSpent'] as SoundId[]) expect(PRIORITY.has(id), id).toBe(true);
-    for (const id of ['hit', 'swing', 'mote', 'crit', 'heal'] as SoundId[]) expect(PRIORITY.has(id), id).toBe(false);
+    for (const id of ['hit', 'shieldSwing', 'bladeSwing', 'emberVolley', 'mote', 'crit', 'heal'] as SoundId[]) expect(PRIORITY.has(id), id).toBe(false);
     expect(DUCK.gain).toBeLessThan(1);
   });
 
