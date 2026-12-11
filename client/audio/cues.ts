@@ -275,6 +275,24 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   pourOut: { start: 'pourOutWarn', done: 'pourOut' }, // Pour Out
   // The Flue (raid 4): the Furnace Regent. The Decrees sound from their own events (decree, decreePassed, decreeBurst).
   lastWord: { start: 'lastWordWarn', done: 'lastWord' }, // Last Word
+  // Epic bosses (11 Dec 2026): the Kiln Mother's own moves and every Fury move, each its own wind-up instead of castWarn.
+  // Reused where an old sound means the same thing in a fight it can't meet: the Hoard's Inhale and Banked Coals, the
+  // Crucible's Overflow, the trash Charge, the Coldmarrow arena's Cold Snap, and Ondrel's own anvil for its Second Fall.
+  kmSwipe: { start: 'swipeWarn' }, // Swipe
+  kmRipple: { start: 'rippleWarn' }, cataclysm: { start: 'rippleWarn' }, // Kiln Ripple (its two versions)
+  bfGust: { start: 'gustWarn' }, // Gust / Twin Gust (BELLOWS_FURY)
+  bfInhale: { start: 'inhaleWarn' }, // Inhale (BELLOWS_FURY)
+  ghLanes: { start: 'lanesWarn' }, // Glare Lanes (HEIR_FURY)
+  bqBrood: { start: 'bankWarn' }, // Coal Brood (QUEEN_FURY)
+  bqFloor: { start: 'coldSnapWarn' }, // Cold Floor
+  bqDark: { start: 'snuffOutWarn' }, // Snuffed Out
+  bqFlare: { start: 'allFlareWarn' }, // All Flare
+  aeLane: { start: 'tideLaneWarn' }, aeCross: { start: 'tideLaneWarn' }, // Tide Lane / Crosstide (EBB_FURY)
+  aeFlood: { start: 'overflowWarn' }, // Flood
+  iuSecond: { start: 'anvilWarn' }, // Second Fall (IRON_FURY)
+  iuRun: { start: 'chargeWindup' }, // Hammer Run
+  csAfter: { start: 'afterstrokeWarn' }, // Afterstroke (STAMP_FURY)
+  csPlaten: { start: 'platenWarn' }, // Platen Drop
 };
 
 /** Each boss's own phase-change sting. */
@@ -552,6 +570,9 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
       if (ev.id === 'kmEggHatch') return { id: 'riftSpit' };
       if (ev.id === 'kmFallen') return { id: 'surgeReady' };
       if (ev.id === 'kmOut') return { id: 'phaseKiln', vol: 1.15 };
+      // Epic bosses: a Crack (she reels, hits count double) and each Fury step, for every Fury boss (they share these ids).
+      if (ev.id === 'kmCrack') return { id: 'bossCrack' };
+      if (ev.id === 'kmFury') return { id: 'furyStep' };
       if (ev.id === 'wheel' || ev.id === 'millstone') return null;
       if (ev.id === 'churn') return null;
       // A Dark Call that lands is heard as the pack arriving (reinforceLand), a Conch Call as its swell (conchBlown), not a cast click.
@@ -1160,7 +1181,7 @@ export const ROLLING_VENTS = 'Rolling Vents';
 
 export const PRIORITY: ReadonlySet<SoundId> = new Set<SoundId>([
   ...Object.values(CAST_SOUNDS).flatMap((s) => (s.start ? [s.start] : [])),
-  'castWarn', 'flameAlone', 'wanderVentWarn', 'rollVentWarn', 'ventRollNext', 'ventRollLast', ...ARENA_WARN_PRIORITY, 'reinforceWarn', ...Object.values(AFFIX_SPAWN), 'targeted', 'interrupt', 'bossSpawn', 'phase', 'enrage', 'burnoutWarn', 'burnout',
+  'castWarn', 'bossCrack', 'furyStep', 'flameAlone', 'wanderVentWarn', 'rollVentWarn', 'ventRollNext', 'ventRollLast', ...ARENA_WARN_PRIORITY, 'reinforceWarn', ...Object.values(AFFIX_SPAWN), 'targeted', 'interrupt', 'bossSpawn', 'phase', 'enrage', 'burnoutWarn', 'burnout',
   'ebbPull', 'outsurgeWarn', 'outsurgePull', 'whirlWarn', 'whirlPull', 'homeBack', 'inhaleDraw', 'titheMissed', 'gaze1', 'gaze2', 'gaze3', 'gaze4', 'gaze5', 'packWake', 'packWakeExtra', 'overflowWarn', 'overflowRise', 'tideTurn', 'steamMoveWarn', 'swallowed', 'pressed', 'pressedClear', 'wheelOnMe', 'decreeOnMe', 'selfDown', 'allyDown', 'roleDown', 'revivesSpent', 'reviveStart', 'namedSpawn',
   ...Object.values(PHASE_STING).flat(),
   ...Object.values(SHADOW_STING),

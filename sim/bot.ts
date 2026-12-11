@@ -2113,7 +2113,16 @@ function hallsWalk(w: World): Input {
     // Step to the side that has floor past the obstacle: a stone near a wall or an inner corner leaves one side shut,
     // and stepping that way pinned the hero in the corner.
     const past = c.r + 40;
+    // Top ten step 11 part 4: and the side the walk goes on from. Coldmarrow t10 seed 13 stood ~1400 s between a stone
+    // and a cross room's corner hole: the line to the Sealed Jar grazed the hole, so the step went the hole's way, the
+    // line shut, the way flipped back to the room's middle, and so on. A side whose point can't walk straight on to the
+    // waypoint loses to one that can.
+    const open = (k: number) => {
+      const x = c.x + k * sx * past, y = c.y + k * sy * past;
+      return inside(m, x, y, 16) && clearWalk(m, x, y, wp.x, wp.y, 0, BOT_WALK_STEP);
+    };
     if (!inside(m, c.x + sx * past, c.y + sy * past, 16) && inside(m, c.x - sx * past, c.y - sy * past, 16)) { sx = -sx; sy = -sy; }
+    else if (!open(1) && open(-1)) { sx = -sx; sy = -sy; }
     fx += sx * k;
     fy += sy * k;
   }
