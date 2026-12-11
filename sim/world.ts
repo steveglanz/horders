@@ -133,7 +133,7 @@ export const jobRunner = (d: DungeonId): EnemyKind => JOB_RUNNER[d] ?? 'cinderho
 export const SHADOW_TIME = 60;
 /** Chance that a normal enemy drops an item. */
 const TRASH_DROP = 1 / 800;
-const PLAYER_RADIUS = 12;
+export const PLAYER_RADIUS = 12;
 /** G6: an ally standing within this distance of a downed hero picks them up... */
 export const REVIVE_RADIUS = 40;
 /** ...at this share of their health. Leaving the circle resets the count. */
