@@ -1554,6 +1554,10 @@
   #wake .wake-line.in { animation: wakeLine 0.8s ease-out forwards; }
   @keyframes wakeLine { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
   #wake[data-step="title"] .wake-line { display: none; }
+  /* Music credit on the first-load title (top-ten item 9): small, at the foot, only while the title shows. */
+  #wake .wake-credit { position: absolute; left: 16px; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; color: #ede3cf; opacity: 0.6; transition: opacity 0.6s ease; }
+  #wake:not([data-step="title"]) .wake-credit { opacity: 0; }
+  .credits .hint:first-child { margin-top: 4px; }
   @media (prefers-reduced-motion: reduce) { #wake .wake-hearth i, #wake .wake-tap { animation: none; } #wake .wake-line.in { animation: none; opacity: 1; } }
   body.tabs .coop label.open { min-height: 44px; }
   body.tabs .coop label.open input { width: 22px; height: 22px; }
@@ -1813,6 +1817,7 @@
   <div class="wake-hearth" aria-hidden="true"><i></i></div>
   <div class="wake-title"><h1>Horders</h1><div class="wake-tap">Tap to wake.</div></div>
   <p class="wake-line" aria-live="polite"></p>
+  <p class="wake-credit" id="wakeCredit"></p>
 </div>
 <div id="draft" class="overlay" hidden>
   <div class="panel">
@@ -1829,7 +1834,7 @@
     <div id="pauseAbilities" class="pabs" aria-label="Your abilities"></div>
     <div id="pauseRun" class="pomens prun" hidden></div>
     <div id="pauseOmens" class="pomens" hidden></div>
-    <details class="psettings"><summary>Settings</summary><div id="pauseSettings"><div class="opts" id="pauseOpts"></div></div></details>
+    <details class="psettings"><summary>Settings</summary><div id="pauseSettings"><div class="opts" id="pauseOpts"></div><div class="credits" id="pauseCredits"></div></div></details>
     <button class="primary" id="resumeBtn">Resume</button>
     <button class="ghost" id="quitBtn">Quit run</button>
   </div>
@@ -1869,6 +1874,7 @@
       <p class="small" id="linkMsg" aria-live="polite"></p>
     </div>
     <details class="how"><summary>How to play</summary>Each delve is a short dungeon: four tough fights, then its boss. Move with WASD or drag on a touch screen; your basic attack fires on its own. Spend your class's Heat, Momentum, Resolve, Oil or Slag on your action bar (Q, E, R, F or the thumb buttons), dodge the red, and interrupt with F when an enemy cast bar turns blue. Every fight cleared is a level, a talent and a loot bag, and your hero keeps the gear.</details>
+    <details class="how credits-box"><summary>Credits</summary><div class="credits" id="hubCredits"></div></details>
 <div class="sec-h"><span>Start over</span></div>
     <div id="startOver" class="start-over"></div>
 <div class="small muted foot-note">Alpha build. <span id="saveNote">Your hero saves in this browser.</span> <a href="?stress=1" id="stressLink">Run the stress test</a> · <button class="linkbtn" id="deleteAcctBtn">Delete my account</button><br><a href="https://horders.netlify.app/privacy.html" target="_blank" rel="noopener" id="privacyLink">Privacy policy</a> · <a href="https://horders.netlify.app/delete-account.html" target="_blank" rel="noopener" id="deleteInfoLink">What Delete my account removes</a></div>

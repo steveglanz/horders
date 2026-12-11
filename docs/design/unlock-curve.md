@@ -17,6 +17,7 @@
 | | The Kiln Mother (short, can't lose) | First delve | the Kiln Mother, embers | Tutorial Kiln, boss 19-37 s (docs/design/first-delve.md) | Remade in CP3 |
 | | **The Forge** (building 1) | Back in Wick after the first delve, with embers in hand | the Forge | Forge is a hub tab, always shown | Wick hub, CP3 |
 | **Hour 1** | Kiln tiers 1, 2, 3 | Win your top tier to open the next (today's rule) | - | Same rule (sim/hero.ts maxTier, cap 15 in sim/content/scaling.ts) | Keep |
+| | **The Trade Hall** (building): class, talents, options | Second delve (`!homeHub`, as the Hero tab today; [town.md](town.md)) | the Trade Hall | Hero tab from the second delve | Wick hub, batch step 7 |
 | | **Cutwick** (second free class) | First Kiln tier 1 win | - | Every class is pickable from the start (client/hub.ts:319, no lock) | Class lock + trade halls, CP3 |
 | | Relics (pick 1 of 2 after the door guard) | Second delve onward (the first delve stays bare) | Relics | Potions and in-run quests instead | Relics replace both, CP2 |
 | | First Blueprint | First kill of any boss always drops one (the tutorial Kiln Mother's kill counts) | - (shown as "a new Spark/Relic for your pool", the word comes in hour 2) | None | CP4 |
@@ -38,7 +39,7 @@
 | | Grit | Shown the first time it applies (losses in a row) | Grit | A hub pill | CP6 |
 | **Hour 20 on** | Delver's Keys (the endless ladder) and the Keys board | First Coldmarrow win (tier 10 won) | Keys | Keys from tier 6 (sim/content/keys.ts:13) | Move to tier 10 won, CP6 |
 | | Seasons, the world boss | Season 1, about 6 weeks after launch | - | On now | Off at launch, CP6 |
-| **Co-op** | Join a friend's run | Any time after the first delve | - | Any time | Keep (free) |
+| **Co-op** | Join a friend's run (**the Long Hall**, building) | Second delve (`!homeHub`, as the Group tab today; [town.md](town.md)) | the Long Hall | Group tab from the second delve | Wick hub, batch step 7 |
 | | Host co-op | After the First Seal (free players: one hosted run a day) | - | Any time | CP7 |
 
 ## Checks for any PR that touches the hub or a new system

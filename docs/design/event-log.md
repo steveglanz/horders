@@ -99,3 +99,21 @@ and "What is stored, and why" gets a row: "Play stats: the events listed on this
 - `build` is BUILD_ID (the per-build id from vite's __HORDERS_BUILD__), not the git sha.
 - Retention: prune_play_events() deletes rows older than 13 months; the migration schedules it daily with pg_cron and
   says so in a notice if pg_cron can't be turned on (then run it weekly by hand).
+
+## As built: the new systems (11 Dec 2026, roadmap "Next batch" step 3)
+Data fields only, inside `data` jsonb, so migration 0010 is unchanged (no new event name, no new column). Each field is
+there only when the run had the system. The privacy page's Delves line names them (date moved to 11 December 2026).
+- **run_start `dares`**: the Dares the World kept (World.dares), so a party, the opening, a key run or a Quick Delve never
+  logs any. To read it, run_start now waits for the first sim step (Telemetry.watch); any other event, or the page
+  going away, sends it first, so the order of rows is unchanged.
+- **run_end `jar`**: what the Sealed Jar broke into (`spark`, `relic`, `embers`, `cracked`), or `sealed` when the hero
+  reached it and left it. No field when the run had no jar or never cleared its door guard.
+- **run_end `job`**: `{ kind, secs, done }` for the job room (`ember`, `hearth`, `seals`): seconds from its pack waking to
+  its clear, `done: false` when the run was lost or left in it. No field when the room never woke (the Kiln's hard door).
+- **run_end `fusions`**: the Fusion ids among the hero's Sparks (TALENTS with `fusion` parts).
+- **run_end `legs`**: Boss Rush only, each felled boss's seconds.
+- **run_end `deeper`** and **`deeperSecs`**: after a won delve whose Deeper Door card shows, run_end waits for the choice:
+  `left`, or `won`/`lost` with the room's seconds. `taken` means the page went away in the room, `offered` that the
+  player never answered the card (started another delve, or the page was hidden). Waiting run_ends go out when the page
+  is hidden, so a choice made after coming back is not logged.
+- A run_end with every field is about 400 bytes of JSON, under the table's 1 KB check.
