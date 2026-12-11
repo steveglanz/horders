@@ -556,7 +556,10 @@ export class Hud {
     const shadow = e.kind === 'worldShadow';
     $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
     $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
-    const extra = e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : e.kind === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
+    // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
+    // 60% as "my hits do nothing". The frame says where she is and what to do instead.
+    const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
+    const extra = inKiln ? 'In the kiln: break the bellows' : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : e.kind === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
     // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
@@ -854,6 +857,9 @@ export class Hud {
 
   setPaused(p: boolean, w?: World): void {
     if (p && w) this.showRunPicks(w);
+    // Panel 12 Dec (bug hunter): quitting in the Deeper Door's room cost its stake with no word. Its room is a fall if
+    // you leave, so the button says so.
+    if (p && w) $('quitBtn').textContent = w.deeper === 1 && w.state !== 'ended' ? 'Quit run (counts as a fall)' : 'Quit run';
     $('pause').hidden = !p;
   }
 

@@ -407,10 +407,13 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #hallsSealTag { border-radius: 3px; border-width: 2px; background: #140f12; box-shadow: inset 1px 1px 0 rgba(239, 229, 214, 0.12), 0 2px 0 #0c090b; color: #efe5d6; }
 #hallsSealTag.in { color: #efe5d6; }
 
+/* The ember pill and the hero chip share a wrapper; on phones it steps aside so both sit in the top bar's grid. */
+.hub-left { display: contents; }
+
 /* ---- The town of Wick (roadmap "Next batch" step 7, docs/design/town.md) ----
    Phones and short screens (tab mode): the hub is one pixel scene (client/town.ts) with name plates over the lit
    buildings, the Hearthkeeper's bubble, the place pill and Delve. The tab bar is gone (its buttons stay hidden in the
-   page as hooks for the check tools); the buildings are the doors. Wide screens keep the two-column hub. */
+   page as hooks for the check tools); the buildings are the doors. Wide screens: see the end of this file. */
 #town, #townBack, #heroChip, #placePill, #townSay { display: none; }
 body.tabs { --tabh: 0px; }
 body.tabs #tabbar { display: none !important; }
@@ -493,3 +496,41 @@ body.tabs .hub.townmode #townBack:not([hidden]) {
 body.tabs .hub.townmode[data-tab="delve"] #townBack:not([hidden]) { position: fixed; z-index: 22; top: max(10px, env(safe-area-inset-top)); left: 14px; margin: 0; }
 body.tabs .hub.townmode:is([data-tab="hero"], [data-tab="group"]) #heroStrip { display: none; }
 body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibility: hidden; }
+
+/* ---- Wide screens (wider than 899 px and taller than 599 px; town.md "Wide screens") ----
+   The scene sits in the left column at a larger whole-number scale, the Hearthkeeper's bubble under it; the open
+   building's pane fills the right column (the Delve pane by default) with Delve under it. The Forge opens the bags
+   overlay as on phones, the Notice Board and the Journal their sheets. No separate desktop design. */
+.hub.townwide {
+  display: grid; height: 100dvh; min-height: 0; overflow: hidden; column-gap: 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top top" "town back" "town grid" "say foot";
+}
+.hub.townwide .hub-top { grid-area: top; }
+.hub.townwide #bagBtn { display: none; }
+.hub.townwide #heroChip:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px 0 6px; margin-left: 8px;
+  color: var(--ash5); font: 700 14px var(--sans); white-space: nowrap;
+}
+.hub.townwide .hub-top { grid-template-columns: 1fr auto 1fr; }
+.hub.townwide .hub-left { display: flex; align-items: center; gap: 8px; justify-self: start; grid-column: 1; }
+.hub.townwide #town { grid-area: town; display: flex; min-height: 0; align-items: flex-end; justify-content: center; position: relative; margin-top: 14px; }
+.hub.townwide #townBack:not([hidden]) {
+  grid-area: back; display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 40px; margin: 14px 0 0; padding: 0 12px;
+  color: var(--ash5); font: 700 14px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop);
+}
+.hub.townwide .hub-grid { grid-area: grid; display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 14px; padding-right: 6px; }
+.hub.townwide[data-tab] [data-pane] { display: none; }
+.hub.townwide[data-tab="delve"] [data-pane="delve"], .hub.townwide[data-tab="group"] [data-pane="group"] { display: block; }
+.hub.townwide[data-tab="hero"] [data-pane="hero"] { display: flex; flex-direction: column; }
+.hub.townwide :is(#heroStrip, #keeperLine) { display: none !important; }
+.hub.townwide .hub-delve > [data-pane] > .sec-h.big:first-child { margin-top: 0; }
+.hub.townwide .hub-foot { display: contents; }
+.hub.townwide #placePill { display: none; }
+.hub.townwide #townSay { grid-area: say; align-self: start; }
+.hub.townwide #townSay:not([hidden]) {
+  display: block; position: relative; margin: 10px 0 max(14px, env(safe-area-inset-bottom)); padding: 8px 12px; color: var(--ink0); font: 600 14px/1.35 var(--sans);
+  background: var(--ash5); border: 2px solid var(--ink0); border-radius: 3px; box-shadow: var(--drop);
+}
+.hub.townwide #startBtn { grid-area: foot; justify-self: end; align-self: end; width: 360px; margin: 10px 0 max(14px, env(safe-area-inset-bottom)); }

@@ -28,7 +28,7 @@ Top to bottom:
 
 The **tab bar (`#tabbar`) goes**. Its four tabs become the Hearth (Delve sheet), the Trade Hall (Hero), the Forge (Bags) and the Long Hall (Group).
 
-**Wide screens** (today's non-tab layout, wider than 899 px and taller than 599 px): the scene sits in the left column at a larger whole-number scale, and the open building's pane fills the right column (the Delve pane is open by default). No separate desktop design.
+**Wide screens** (today's non-tab layout, wider than 899 px and taller than 599 px): the scene sits in the left column at a larger whole-number scale, and the open building's pane fills the right column (the Delve pane is open by default). No separate desktop design. *Built 11 Dec (shots [shots/town/wide/](shots/town/wide/)): the place pill is hidden there (the Delve pane is already open), the Bags pill goes as on phones, and the back button reads "Delve".*
 
 ## The buildings
 
