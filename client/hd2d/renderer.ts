@@ -693,11 +693,20 @@ const FOUNDRY_CLAY = { stone: '#4e5a58', floor: '#dcdcdc', wall: '#d4d8d8', face
  * smaller pool; the front light, where nothing burns, goes from strong violet to a cool, dim grey-violet.
  */
 const GLARE_CLAY = { stone: '#6a6684', floor: '#dcdae4', wall: '#d8d6e0', face: '#a8a6b8', walk: '#e4e2ec', cap: '#d8d8d8', backI: 24, backD: 16, front: '#aeaac8', frontI: 8 };
+/**
+ * The Coldmarrow's boss room in the clay glaze (11 Dec 2026, after GLARE_CLAY): the Coldmarrow map rooms' look
+ * (PLACE_LOOK.coldmarrow: frozen slate flags, rime-pale frost stone walls and caps) on the floor, wall, frost shelf,
+ * arches, curb and wall piers, so the Banked Queen's door no longer changes art style. `stone` is the Dead hearth hall's
+ * floor colour (the room that guards the boss door). Light (rule 5, and the place's own rule: no warm colour, the
+ * Hearthcoals bring it): the back light stays a cold pool, smaller; the front light was warm orange where nothing burns,
+ * now a cool, dim frost grey.
+ */
+const COLD_CLAY = { stone: '#3c4250', floor: '#d4dce8', wall: '#8a96aa', face: '#9aa6b8', walk: '#d8e0ec', arch: '#eef4fc', cap: '#d8e0ec', backI: 24, backD: 16, front: '#a8b4c8', frontI: 8 };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
-const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY };
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
-  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY), or none yet. */
+  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY), or none yet. */
   const pc = PLACE_CLAY[id], look = pc ? PLACE_LOOK[id] : undefined;
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
@@ -738,7 +747,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true)), FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
   } else if (pc) {
-    // FOUNDRY_CLAY / GLARE_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
+    // FOUNDRY_CLAY / GLARE_CLAY / COLD_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
     const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : 0.02 }), pixelTex(pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
@@ -883,12 +892,12 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // HD-2D verticality (30 Nov): the arches stand on a frost shelf, a raised walk of rimed slate round the back with
     // two stairs climbing to it out of the frozen pit either side of the great arch (COLD_SHELF). The arches were a mesh
     // per part casting shadows (12 meshes, about 24 draws); now all their stone is one mesh and all their ice caps one.
-    const frostStone = new THREE.MeshStandardMaterial({ color: '#8aa0c0', roughness: 0.35, metalness: 0.1 });
+    // COLD_CLAY: the arches are the map's frost stone ashlar (rime-pale), not smooth blue-grey.
+    const frostStone = placeMat(look!.wall, COLD_CLAY.arch);
     const ice = new THREE.MeshStandardMaterial({ color: '#d8ecff', roughness: 0.1, metalness: 0, transparent: true, opacity: 0.85, emissive: new THREE.Color('#182a44') });
     const shelf = COLD_SHELF, shH = shelf.h;
-    buildTerrace(room, shelf,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#222c40', roughness: 0.4, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#5a6c8a', roughness: 0.35, metalness: 0.05 }));
+    // COLD_CLAY: the shelf's face is the map's frost stone a shade darker, its walk and stairs the map's frost coping.
+    buildTerrace(room, shelf, placeMat(look!.wall, COLD_CLAY.face), placeMat(look!.cap, COLD_CLAY.walk));
     const icicles = new THREE.InstancedMesh(new THREE.ConeGeometry(0.1, 1, 6), ice, 36);
     const stoneParts: THREE.BufferGeometry[] = [], capParts: THREE.BufferGeometry[] = [];
     let ni = 0;
