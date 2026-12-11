@@ -956,6 +956,8 @@ export type SimEvent =
   /** Y3 Carried Light: the Glarewell's light now comes from here. */
   | { type: 'lightMove'; x: number; y: number }
   | { type: 'homeward'; stage: 'out' | 'back'; x: number; y: number }
+  /** FOE_SWING: a foe starts winding up a melee swing (sound only; `boss` = the long boss wind-up). */
+  | { type: 'foeSwing'; index: number; x: number; y: number; boss: boolean }
   | { type: 'ventRoll'; x: number; y: number; left: number }
   | { type: 'overflow'; stage: 'warn' | 'rise' | 'ebb' }
   | { type: 'inhale'; stage: 'warn' | 'draw' | 'end' }
@@ -7743,6 +7745,7 @@ export class World {
     if (p.hp > 0 && dx * dx + dy * dy < start * start) {
       e.swingT = e.def.rank === 'boss' ? FOE_SWING.bossWind : FOE_SWING.wind;
       e.swingA = datan2(dy, dx);
+      this.events.push({ type: 'foeSwing', index: i, x: e.x, y: e.y, boss: e.def.rank === 'boss' });
     }
   }
 

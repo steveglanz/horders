@@ -1278,7 +1278,7 @@ export const SOUNDS = {
     boom(65, 0.3, 0.25),
   ),
   /** Carried Light (the Lensmother, phase 2+ on walk runs): she takes the light with her and every shadow swings round.
-   *  Starts 0.45 s in, once the Glare's castWarn (0.4 s) has finished, so it isn't ducked under it: a glassy sweep that rises and falls, with a bright shimmer on top. */
+   *  Starts 0.45 s in, once the Glare's own warning (glareWarn, 0.32 s; castWarn's 0.4 s before) has finished, so it isn't ducked under it: a glassy sweep that rises and falls, with a bright shimmer on top. */
   lightSwing: join(
     [{ wave: 'noise', f: 0, dur: 0.7, delay: 0.45, vol: 0.22, a: 0.3, lp: 1800, lp2: 7000, hp: 900, curve: 1.3 },
      { wave: 'sine', f: 1200, f2: 2400, dur: 0.35, delay: 0.45, vol: 0.08, a: 0.2, curve: 1 },
@@ -2113,6 +2113,123 @@ export const SOUNDS = {
     ]),
     boom(42, 0.5, 0.3),
   ),
+
+  // ---- Foe and boss casts that still played the generic castWarn (11 Dec 2026, sound brief B6). Each says what is coming
+  // in the place it plays in; trash wind-ups are short (many foes cast at once), boss ones longer.
+  /** A Hound's (and an Andiron's) Snap: a quick snarl and a jaw clack as it lunges its 0.6 s cone. */
+  snapWarn: [
+    { wave: 'saw', f: 210, f2: 330, dur: 0.36, vol: 0.2, a: 0.02, lp: 2200, vib: [24, 0.06], curve: 1.2 },
+    { wave: 'noise', f: 0, dur: 0.34, vol: 0.16, a: 0.1, lp: 3000, hp: 700, curve: 1.3 },
+    // A bright rasp on top: the slams and shield blows it lands among sit low, so this is what a phone keeps.
+    { wave: 'square', f: 640, f2: 1000, dur: 0.34, vol: 0.06, a: 0.03, lp: 4200, vib: [24, 0.05], curve: 1.3 },
+    // And a yelp that climbs: a tone cuts through the noisy slams where a growl alone was 2.6 dB over the Hammerdeep mix.
+    { wave: 'tri', f: 1100, f2: 1500, dur: 0.3, delay: 0.04, vol: 0.13, a: 0.03, curve: 1.4 },
+    { wave: 'noise', f: 0, dur: 0.03, delay: 0.36, vol: 0.32, lp: 7000, hp: 2000, curve: 3 },
+    { wave: 'tri', f: 900, f2: 500, dur: 0.05, delay: 0.36, vol: 0.12, curve: 3 },
+  ],
+  /** A Crock's (and an Anvil Guard's) Ground Pound: a heavy pot heaved up, the strain rising, a thud at the top. */
+  poundWarn: join(
+    [{ wave: 'saw', f: 70, f2: 130, dur: 0.75, vol: 0.2, a: 0.3, lp: 900, lp2: 1800, curve: 1.0 },
+     { wave: 'square', f: 260, f2: 390, dur: 0.6, vol: 0.07, a: 0.25, lp: 1600, curve: 1.2, trem: [9, 0.4] }],
+    [{ wave: 'tri', f: 200, f2: 120, dur: 0.12, delay: 0.62, vol: 0.2, curve: 2.5 },
+     { wave: 'noise', f: 0, dur: 0.06, delay: 0.62, vol: 0.22, lp: 2500, hp: 400, curve: 3 }],
+  ),
+  /** A Warden's Slam (Urn Warden, Bollard, Banded Jar) and the Glass Warden's Glass Shatter: two stamping steps
+   *  as it rears up, then a grinding scrape before the ring around it lands. */
+  slamWarn: join(
+    ...[0, 0.2].map((d, k) => [
+      { wave: 'tri' as const, f: 150 - k * 20, f2: 90, dur: 0.11, delay: d, vol: 0.24, curve: 2.5 },
+      { wave: 'noise' as const, f: 0, dur: 0.05, delay: d, vol: 0.24, lp: 2000, hp: 350, curve: 3 },
+    ]),
+    [{ wave: 'noise', f: 0, dur: 0.45, delay: 0.38, vol: 0.2, a: 0.3, lp: 1200, lp2: 4000, hp: 500, curve: 1.2, trem: [30, 0.6] }],
+  ),
+  /** The Glass Warden's Mirror Ward (interrupt it): a glass rim rubbed into a ringing tone that climbs. */
+  mirrorWarn: [
+    { wave: 'sine', f: 1320, f2: 1760, dur: 0.9, vol: 0.14, a: 0.25, curve: 1.1, vib: [6, 0.004] },
+    { wave: 'sine', f: 1320 * 2.76, f2: 1760 * 2.76, dur: 0.8, vol: 0.05, a: 0.3, curve: 1.3 },
+    { wave: 'tri', f: 660, f2: 880, dur: 0.9, vol: 0.1, a: 0.2, curve: 1.2, trem: [7, 0.5] },
+  ],
+  /** A Twin Jug's Twin Flare: flame sucked in through the jug's neck, then a quick whump. */
+  flareWarn: join(
+    [{ wave: 'noise', f: 0, dur: 0.4, vol: 0.28, a: 0.3, lp: 600, lp2: 3800, hp: 300, curve: 1.0 },
+     { wave: 'sine', f: 180, f2: 360, dur: 0.4, vol: 0.14, a: 0.2, curve: 1.2 }],
+    [{ wave: 'noise', f: 0, dur: 0.12, delay: 0.4, vol: 0.26, lp: 3000, lp2: 800, curve: 2.5 }],
+  ),
+  /** A Twin Jug Rekindles its fallen twin (interrupt it): an ember breathed back to life, three warm notes climbing. */
+  rekindleWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.0, vol: 0.16, a: 0.6, lp: 1500, lp2: 5000, hp: 500, curve: 0.9, trem: [18, 0.5] }],
+    ...[0, 0.25, 0.5].map((d, k) => [
+      { wave: 'tri' as const, f: note(-2 + k * 4), dur: 0.3, delay: d, vol: 0.16 + k * 0.03, a: 0.04, curve: 2 },
+      { wave: 'sine' as const, f: note(10 + k * 4), dur: 0.2, delay: d, vol: 0.06, curve: 3 },
+    ]),
+  ),
+  /** The Dowager Bellows' Undertow (interrupt it): water drawn down a drain, a falling gurgle that pulls inward. */
+  undertowWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.2, vol: 0.34, a: 0.15, lp: 3200, lp2: 500, hp: 200, curve: 1.0, trem: [6, 0.55] },
+     { wave: 'sine', f: 520, f2: 140, dur: 1.2, vol: 0.18, a: 0.1, curve: 1.1, vib: [9, 0.05] }],
+    ...[0.15, 0.4, 0.7].map((d, k) => [{ wave: 'sine' as const, f: 900 - k * 180, f2: 500 - k * 100, dur: 0.07, delay: d, vol: 0.12, curve: 2.5 }]),
+  ),
+  /** The Lensbearer's and the Glass Heir's Glare: a lens shutter snapping open (short: the glare's own sweep follows at 0.45 s). */
+  glareWarn: [
+    { wave: 'noise', f: 0, dur: 0.04, vol: 0.3, lp: 9000, hp: 3000, curve: 3 },
+    { wave: 'sine', f: 2640, dur: 0.3, vol: 0.14, curve: 2.5 },
+    { wave: 'sine', f: 3960, dur: 0.22, delay: 0.1, vol: 0.12, curve: 2.5 },
+    { wave: 'tri', f: 880, dur: 0.32, vol: 0.12, curve: 2 },
+  ],
+  /** A Brand (the Brandkeeper's, and the Glass Heir's Twin Brand): an iron heating in a fire, a sizzle and two hot pings. */
+  brandWarn: join(
+    [{ wave: 'noise', f: 0, dur: 0.9, vol: 0.24, a: 0.5, lp: 4000, lp2: 9000, hp: 2200, curve: 0.9, trem: [25, 0.4] },
+     { wave: 'saw', f: 160, f2: 240, dur: 0.9, vol: 0.12, a: 0.4, lp: 1200, curve: 1.0 }],
+    ...[0.45, 0.7].map((d) => [{ wave: 'square' as const, f: 1050, dur: 0.12, delay: d, vol: 0.08, lp: 3500, curve: 2.5 }]),
+  ),
+  /** The Glass Heir's Lens Sweep: one beam swinging across the room, a glassy tone sliding up and back under a hum. */
+  lensSweepWarn: [
+    { wave: 'sine', f: 900, f2: 2400, dur: 0.5, vol: 0.14, a: 0.1, curve: 1.2 },
+    { wave: 'sine', f: 2400, f2: 1100, dur: 0.5, delay: 0.45, vol: 0.14, curve: 1.4 },
+    { wave: 'noise', f: 0, dur: 0.95, vol: 0.18, a: 0.45, lp: 2000, lp2: 8000, hp: 1200, curve: 1.0 },
+    { wave: 'saw', f: 110, dur: 0.95, vol: 0.08, a: 0.2, lp: 900, trem: [5, 0.5], curve: 1.2 },
+  ],
+  /** The Iron Uncle's Homeward Hammer: chain paid out and spun, the hammer whirring faster before the throw. */
+  homewardWarn: join(
+    ...[0, 0.22, 0.4, 0.54, 0.65, 0.74].map((d, k) => [
+      { wave: 'noise' as const, f: 0, dur: 0.07, delay: d, vol: 0.12 + k * 0.025, lp: 2400 + k * 500, hp: 600, curve: 1.5 },
+      { wave: 'sine' as const, f: 1900 + k * 120, dur: 0.04, delay: d + 0.03, vol: 0.06, curve: 3 },
+    ]),
+    clang(note(-9), 0.2, 0.5),
+  ),
+  /** The Banked Queen's Thin Ice: the floor creaking, then sharp cracks racing out in lanes. */
+  thinIceWarn: join(
+    [{ wave: 'saw', f: 95, f2: 75, dur: 0.6, vol: 0.14, a: 0.1, lp: 1400, vib: [3, 0.08], curve: 1.3 }],
+    ...[0.32, 0.46, 0.55, 0.62, 0.68].map((d, k) => [
+      { wave: 'noise' as const, f: 0, dur: 0.035, delay: d, vol: 0.34 - k * 0.03, lp: 9000, hp: 1800, curve: 3 },
+      { wave: 'sine' as const, f: 3200 - k * 250, f2: 1600, dur: 0.06, delay: d, vol: 0.08, curve: 3 },
+    ]),
+  ),
+  /** The Iron Uncle's Choir of Iron wind-up: hanging irons set humming, a swelling beat between two close tones. */
+  choirWarn: [
+    { wave: 'sine', f: note(-5), dur: 1.2, vol: 0.16, a: 0.7, curve: 0.9 },
+    { wave: 'sine', f: note(-5) * 1.012, dur: 1.2, vol: 0.16, a: 0.7, curve: 0.9 },
+    { wave: 'tri', f: note(2), dur: 1.1, vol: 0.12, a: 0.6, curve: 1.0, vib: [5, 0.01] },
+    { wave: 'sine', f: note(2) * 2.76, dur: 0.9, vol: 0.05, a: 0.5, curve: 1.2 },
+  ],
+  /** A room's seals start their Court Ward (break them before it lands): a low hum with three dull bell tolls. */
+  sealWard: join(
+    [{ wave: 'tri', f: 147, dur: 1.4, vol: 0.08, a: 0.3, curve: 1.2, trem: [3, 0.3] }],
+    ...[0, 0.35, 0.7].map((d) => clang(note(-14), 0.16, 0.5).map((v) => ({ ...v, delay: (v.delay ?? 0) + d }))),
+  ),
+  // ---- Foe swings (FOE_SWING, 11 Dec 2026; were silent, only a landed hit played `hurt`). Ordinary, quiet and short:
+  // a pack can swing at once. The draw-back fills the wind-up; the whoosh falls on the swing itself.
+  /** A trash foe's swing (0.3 s wind-up): a short grunt of a draw-back, then a dull whoosh. */
+  foeSwing: join(
+    [{ wave: 'saw', f: 150, f2: 200, dur: 0.12, vol: 0.06, a: 0.03, lp: 1300, curve: 1.5 }],
+    whoosh(900, 3200, 0.16, 0.13).map((v) => ({ ...v, delay: 0.22 })),
+  ),
+  /** A boss's melee swing at its tank (0.8 s wind-up): a heavy haul back, then a broad low whoosh as it comes round. */
+  bossSwing: join(
+    [{ wave: 'saw', f: 70, f2: 110, dur: 0.6, vol: 0.12, a: 0.35, lp: 900, lp2: 1500, curve: 1.0 },
+     { wave: 'noise', f: 0, dur: 0.5, vol: 0.08, a: 0.35, lp: 800, lp2: 1800, hp: 250, curve: 1.0 }],
+    whoosh(700, 2600, 0.28, 0.2).map((v) => ({ ...v, delay: 0.62 })),
+  ),
 } satisfies Record<string, Recipe>;
 
 export type SoundId = keyof typeof SOUNDS;
@@ -2238,6 +2355,14 @@ const PHONE_LIFT: Partial<Record<SoundId, number>> = {
   // a little under it, measured with tools/mixcheck phoneDb (before: crack -24.9, fury -25.2, gust -27.0, flare -25.2,
   // tide -28.9, afterstroke -27.5, platen -26.6, swipe -25.8, ripple -27.0).
   bossCrack: 1, furyStep: 1.2, gustWarn: 3, allFlareWarn: 1.2, tideLaneWarn: 4.9, afterstrokeWarn: 3.5, platenWarn: 2.6, swipeWarn: 1.8, rippleWarn: 3,
+  // B6 casts (11 Dec 2026): each replaces castWarn (-22.7 dB), so the boss wind-ups sit about -24 dB like the Fury ones and the
+  // trash wind-ups about -24.5 (tools/mixcheck phoneDb; before: snap -29.8, pound -33.2, slam -35.3, mirror -25.5, flare -28.4,
+  // rekindle -28.5, undertow -26.4, glare -25.8, brand -29.2, lens sweep -25.4, homeward -31.7, thin ice -32.5, choir -26.4).
+  snapWarn: 4.0, poundWarn: 8.7, slamWarn: 10.8, mirrorWarn: 1.0, flareWarn: 3.9, rekindleWarn: 4.0, glareWarn: 1.3, brandWarn: 4.7,
+  undertowWarn: 2.4, lensSweepWarn: 1.4, homewardWarn: 7.7, thinIceWarn: 8.5, choirWarn: 2.4,
+  // Ordinary: the seals' ward about -30 dB (an ordinary room sound); a trash swing about -36 (under hurt's -28, near the heroes'
+  // own swings), a boss swing about -32 (raw -38.7, -40.6, -36.9).
+  sealWard: 8.7, foeSwing: 4.6, bossSwing: 4.9,
   // Raid 4, the Flue: its must-hear cues, lifted to about 6.5 dB over a t8 party fight (tools/busycheck.ts HEROES=heroes-r2).
   decreeOnMe: 6.3,
   phaseEdict: 4.5,

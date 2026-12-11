@@ -207,7 +207,6 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   coalChomp: { done: 'stamp' }, // Chomp (CP4): lands on the tank every 3 s; its castStart is silent (cueFor)
   // The Hammerdeep: Ondrel of the Hammerdeep (docs/design/group-dungeons.md).
   anvilfall: { start: 'anvilWarn', done: 'anvilfall' }, // Anvilfall
-  choir: { done: 'choir' }, // Choir of Iron
   // Ondrel's Ironload version: chains haul the weight up, then it is marked on a hero; it lands 5 s later as an r-110 slam.
   ironload: { start: 'ironloadWarn', done: 'ironloadMark' }, // Ironload
   // Oskel's Die Cut version: half the floor is stamped after a 2.4 s fuse; it lands as a slam of r DIECUT_R.
@@ -217,7 +216,6 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   brimming: { start: 'brimWarn' }, // The Brimming
   // Old Vorhulm's Banked Coals version (phase 3, in place of Ember Spill): three coals to smother before he eats them.
   bankedCoals: { start: 'bankWarn' }, // Banked Coals
-  hammerSweep: { done: 'sweep' }, // Hammer Sweep
   // Phase 11 variety foes: the Ember Spitter's lob and the Ashbuck's charge (each wind-up is the dodge warning).
   emberLob: { start: 'spitLob' }, // Ember Lob
   charge: { start: 'chargeWindup' }, // Charge
@@ -299,6 +297,24 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   cfFork: { start: 'turnFireWarn' }, // Fork Fire / Third Tine
   cfBridge: { start: 'lanesWarn' }, // Flame Bridge
   cfLash: { start: 'targeted' }, // Tine Lash
+  // Casts that still played the generic castWarn (11 Dec 2026, sound brief B6). Bosses first, then trash by place.
+  lensSweep: { start: 'lensSweepWarn' }, // The Glass Heir's Lens Sweep / Quick Sweep
+  twinBrand: { start: 'brandWarn' }, brand: { start: 'brandWarn' }, // Twin Brand (the Glass Heir) and the Brandkeeper's Brand: one Brand sound
+  glare: { start: 'glareWarn' }, // Glare (the Lensbearer, and the Glass Heir's): its landing is the glare event's sweep
+  hammerSweep: { start: 'sweepWarn', done: 'sweep' }, // The Iron Uncle's Hammer Sweep, as the Colossus's Slag Sweep wind-up
+  choir: { start: 'choirWarn', done: 'choir' }, // Choir of Iron
+  homeward: { start: 'homewardWarn' }, // The Iron Uncle's Homeward Hammer (the throw and return sound from the homeward event)
+  undertow: { start: 'undertowWarn' }, // The Dowager Bellows' Undertow
+  thinIce: { start: 'thinIceWarn' }, // The Banked Queen's Thin Ice
+  emberSpill: { start: 'scatterWarn' }, // Uncle Glut's Ember Spill: embers scattered round him, as Ysmeret's Scatter Embers
+  groundPound: { start: 'poundWarn' }, // Crock / Anvil Guard
+  snap: { start: 'snapWarn' }, // Hound / Andiron
+  slam: { start: 'slamWarn' }, // Warden Slam (Urn Warden, Bollard, Banded Jar) and the Glass Warden's Glass Shatter
+  spit: { start: 'spitLob' }, // The Taster's Ash Spit, as the Ember Spitter's lob
+  gorge: { start: 'gorgeWarn' }, // The Taster's Gorge (kick it), as Uncle Glut's
+  mirror: { start: 'mirrorWarn' }, // The Glass Warden's Mirror Ward
+  flare: { start: 'flareWarn' }, // A Twin Jug's Twin Flare
+  rekindle: { start: 'rekindleWarn' }, // A Twin Jug's Rekindle
 };
 
 /** Each boss's own phase-change sting. */
@@ -487,7 +503,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     // Hold the hearth (top ten step 11): the fire relit, and the brazier roaring when the clock is full.
     case 'hearthJob': return ev.stage === 'relit' ? { id: 'mote' } : ev.stage === 'held' ? { id: 'capstone' } : null;
     // Break the seals (top ten step 11 part 2): a seal breaking, the last one, and a Ward landing on the room.
-    case 'sealJob': return ev.stage === 'broken' ? { id: 'mote' } : ev.stage === 'free' ? { id: 'capstone' } : ev.stage === 'ward' ? { id: 'eliteSpawn' } : null;
+    case 'sealJob': return ev.stage === 'broken' ? { id: 'mote' } : ev.stage === 'free' ? { id: 'capstone' } : ev.stage === 'ward' ? { id: 'eliteSpawn' } : { id: 'sealWard', after: 0.5 }; // start: after the room's packWake
     // The Deeper Door (top ten step 6): the room's heat is its clock, heard like a Boil-over.
     case 'deeper': return ev.stage === 'heat' ? { id: 'enrage' } : { id: 'eliteSpawn' };
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound
@@ -545,6 +561,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'swing': return { id: ev.blade ? 'bladeSwing' : 'shieldSwing', jitter: 0.15, vol: ev.spin ? 1.4 : 1 };
     // The Emberwright's auto-attack volley leaving the hand (was silent): soft, it fires about every 0.9 s.
     case 'volley': return { id: 'emberVolley', jitter: 0.12, vol: mine(ev.hero) ? 1 : 0.4 };
+    // FOE_SWING (11 Dec 2026, was silent): a quiet draw-back and whoosh per swing (panFor pans it to the foe); a boss's swing heavier.
+    case 'foeSwing': return { id: ev.boss ? 'bossSwing' : 'foeSwing', jitter: 0.12 };
     case 'parry': return { id: 'parry' };
     case 'mote': return { id: 'mote', jitter: 0.2 };
     case 'lob': return { id: 'slagLob', jitter: 0.15 };
@@ -561,6 +579,10 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
       if (ev.id === 'churn') return { id: 'churn', jitter: 0.06 };
       // Uncle Glut's Chomp (CP4) comes every 3 s on the tank: its cast bar is the warning, and only its landing sounds.
       if (ev.id === 'coalChomp') return null;
+      // Uncle Glut's Swallow: the swallowed event on the same tick is the alarm. The seals' 22 s Court Ward: sealJob start.
+      if (ev.id === 'swallow' || ev.id === 'courtWard') return null;
+      // The Iron Uncle's Hammer Sweep borrows the Colossus's sweep wind-up, which sat 4.4 dB over the Hammerdeep mix (busycheck t8 heroes, SEEDS=3,4, n=8).
+      if (ev.id === 'hammerSweep') return { id: 'sweepWarn', vol: 1.5 };
       return { id: ev.id === 'ebb' && c.outsurge ? 'outsurgeWarn' : ev.id === 'ebb' && c.whirl ? 'whirlWarn' : CAST_SOUNDS[ev.id]?.start ?? 'castWarn' };
     case 'interrupt': return { id: 'interrupt' };
     // The opening's stagger rides on the interrupt's own sound.
@@ -1249,6 +1271,8 @@ export const THROTTLE: Partial<Record<SoundId, number>> = {
   kill: 0.05,
   shieldSwing: 0.07,
   bladeSwing: 0.07,
+  // A pack swinging at once is one rush, not a stack; trash wind-ups many foes share (Hounds, Wardens) likewise.
+  foeSwing: 0.12, bossSwing: 0.3, snapWarn: 0.5, slamWarn: 0.6, poundWarn: 0.6, flareWarn: 0.5, glareWarn: 0.6, brandWarn: 0.9,
   emberVolley: 0.12,
   mote: 0.09,
   slagLob: 0.09,
