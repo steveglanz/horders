@@ -110,6 +110,23 @@ Tuning steps: Bellow Slam 90 and Scatter 8%/25% gave 1/6 on a quick check, becau
 
 **Names:** web searches on 21 Nov 2026 for "Ashvents" game dungeon and "Ysmeret" game found no game using either (result titles only, so it's a search check, not a legal clearance).
 
+### Cousin Fork: Crack and Fury (epic bosses step 5, 11 Dec 2026)
+
+The Iron Uncle's rules (docs/design/hammerdeep-foes.md; `BOSS_FURY` in sim/world.ts): she walks 96 before she splits (was 36; her flames stay leashed), +5% a step (cap 128); at 80/60/40/20% she Cracks (2 s reel, not a stun, x2 damage capped at 10% of the bar a hit; nothing new starts while she reels, a lone flame still flares) and then her vents, Scatter Embers and Bellow Slam come 10% sooner. Her steps count her whole health: once she splits at 50%, the flames' shared health is the last half of it, so 40% and 20% come in stage 2. Her own moves (`FORK_FURY`):
+
+| Step | Name | What it does |
+| --- | --- | --- |
+| 80% | Fork Fire | Every 8 s two narrow tines of fire (1.4 s) from her, one either side of the hero farthest from her. Stand still between them. |
+| 60% | Third Tine | A third tine down the middle, on that hero, and the outer two wider: step sideways into a gap. In stage 2 her flames take turns throwing it. |
+| 40% | Flame Bridge | Stage 2: every 10 s a row of red circles (r 36, 1.6 s) along the line from one flame to the other. A healer standing between them to reach both has to step off the line. |
+| 20% | Tine Lash | Every 6 s a red circle (r 60, 1.2 s) at the feet of each hero guarding a flame (inside its flare reach), and a lone flame flares after 1.5 s, not 3. Step, but stay near your flame. |
+
+**Her health.** On main a party killed her in medians 38-51 s at the Ashvents 7 and 10 (seeds 1-10, every class, party fill as tools/matrix.ts, 10/10 wins). `BOSS_FURY.hp.ysmeret` 1.7 (stage 2's pool follows, YSMERETV2.hpMult) gives medians 56-74 s at the Ashvents 7 (wins 8-10/10: Lumen 8, Emberwright 9) and 54-74 s at the Ashvents 10 (10/10). 1.6 gave 50-71 s, 1.8 gave 57-83 s with 100-124 s tails at t7. The Ashvents is not in the fight-budget gate's places.
+
+**Names searched** (warcraft.wiki.gg search API, exact phrase, 11 Dec): Fork Fire, Third Tine, Flame Bridge, Tine Lash 0 hits. Avoided: Pitchfork (WoW items), Crossfire and Wildfire (WoW pages and a Hunter ability).
+
+Open: no art yet for the tines, bridge or lash marks beyond the usual telegraphs (visuals).
+
 ## The Ventwalker set (21 Nov 2026)
 This is the Ashvents' verb set. Ysmeret's head, hands and trinket drops can be Ventwalker pieces (`withSet`, 60% of set-slot drops, never in bounties). The verb is **split up**, the opposite of the Hammerdeep's Deepguard ("stay close"): Ysmeret's Twin Vents need the party in two places at once, and her Embers punish stacking. All the numbers are in `SET_TUNING` (`vw*`) in `sim/content/sets.ts`.
 
@@ -193,7 +210,7 @@ The Iron Uncle's rules (docs/design/hammerdeep-foes.md, "The Iron Uncle: Crack a
 
 **Names searched** (warcraft.wiki.gg search API, exact phrase, 11 Dec): Afterstroke, Rivet Cross, Through Stamp, Platen Drop 0 hits.
 
-Open: no art yet for these marks beyond the usual telegraphs (visuals). Cousin Fork next.
+Open: no art yet for these marks beyond the usual telegraphs (visuals).
 
 ## In-fight revives (G6): the boss rules
 
