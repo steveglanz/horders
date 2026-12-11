@@ -9650,6 +9650,11 @@ export class World {
     if (!t) return undefined;
     // Wide Circles (a tier rule): a red circle a living non-boss foe casts is wider (not soaks, blooms, hazards or a boss's).
     if (shape === 'circle' && kind === 'hit' && owner >= 0 && this.hasRule('wideCircles') && this.enemies[owner]?.alive && this.enemies[owner].def.rank !== 'boss') r *= TIER_RULE_TUNING.circleScale;
+    // Panel 12 Dec follow-up 1c: a red mark placed after a TOGETHER gold ring never covers it (it isn't placed). The
+    // ring already avoids the marks that were up when it landed (togetherTick); this covers the ones that come later
+    // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
+    // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
+    if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
     Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false, art: '' });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
@@ -9658,6 +9663,30 @@ export class World {
       t.inMask = m;
     }
     return t;
+  }
+
+  /** Would a red mark of this shape cover a live TOGETHER gold ring (its middle, or any point half its radius out)? */
+  private tgRingCovered(shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number): boolean {
+    for (const g of this.telegraphs) {
+      if (!g.alive || g.kind !== 'soak' || g.owner !== TOGETHER.ringOwner) continue;
+      if (this.markCovers(shape, x, y, r, angle, arc, g.x, g.y, g.r * TOGETHER.stack.keepClear, 8)) return true;
+    }
+    return false;
+  }
+
+  /** Does a red mark reach the point (gx, gy) or any of `n` points `gr` out round it? Circles and cones. */
+  private markCovers(shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number, gx: number, gy: number, gr: number, n: number): boolean {
+    if (shape === 'circle') return dist2(gx, gy, x, y) < sq(r + gr);
+    for (let k = -1; k < n; k++) {
+      const px = k < 0 ? gx : gx + dcos((k * Math.PI * 2) / n) * gr;
+      const py = k < 0 ? gy : gy + dsin((k * Math.PI * 2) / n) * gr;
+      if (dist2(px, py, x, y) > r * r) continue;
+      let d = datan2(py - y, px - x) - angle;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      if (Math.abs(d) <= arc / 2) return true;
+    }
+    return false;
   }
 
   /** Names the boss Fury move a mark belongs to (Telegraph.art), for its art. Drawn only. */
@@ -10363,6 +10392,8 @@ export class World {
     if (e.castId || this.telegraphs.some((t) => t.alive && t.kind === 'soak')) return;
     // Aunt Ebb: not while the Ebb warns or pulls, or would before it lands (everyone is running for a raft then).
     if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
+    // Her Flood covers half the room: no gold ring between its halves or just before one.
+    if (e.kind === 'hessa' && this.furyStep >= 4 && (this.aeClock.floodAt > 0 || this.aeClock.flood < TOGETHER.stack.show + 1)) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
     if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
     // The Glass Heir: not while a Glass Double's beam is up (RESTLESS; one answer on screen at a time, #1086).
@@ -10399,19 +10430,7 @@ export class World {
 
   /** Does a live red mark (a 'hit' telegraph) reach into the circle at (x, y) of radius r? Its middle and 16 rim points. */
   private redUnder(x: number, y: number, r: number): boolean {
-    for (const t of this.telegraphs) {
-      if (!t.alive || t.kind !== 'hit') continue;
-      if (t.shape === 'circle') { if (dist2(x, y, t.x, t.y) < sq(t.r + r)) return true; continue; }
-      for (let k = -1; k < 16; k++) {
-        const px = k < 0 ? x : x + dcos((k * Math.PI) / 8) * r;
-        const py = k < 0 ? y : y + dsin((k * Math.PI) / 8) * r;
-        if (dist2(px, py, t.x, t.y) > t.r * t.r) continue;
-        let d = datan2(py - t.y, px - t.x) - t.angle;
-        while (d > Math.PI) d -= Math.PI * 2;
-        while (d < -Math.PI) d += Math.PI * 2;
-        if (Math.abs(d) <= t.arc / 2) return true;
-      }
-    }
+    for (const t of this.telegraphs) if (t.alive && t.kind === 'hit' && this.markCovers(t.shape, t.x, t.y, t.r, t.angle, t.arc, x, y, r, 16)) return true;
     return false;
   }
 
@@ -10749,7 +10768,8 @@ export class World {
     // Flood (20%): the half of the room you stand in goes under, then the other half.
     if (step >= 4) {
       this.aeClock.flood -= dt;
-      if (this.aeClock.flood <= 0) {
+      // Panel 12 Dec follow-up 1c: the Flood waits for a live gold ring to land (it would cover it).
+      if (this.aeClock.flood <= 0 && !this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === TOGETHER.ringOwner)) {
         this.aeClock.flood = A.floodEvery * pace;
         this.artMark('flood', this.addTelegraph('cone', e.x, e.y, A.floodReach, a, Math.PI, A.floodShow, A.floodDamage, 'hit', i));
         this.aeClock.floodAt = this.time + A.floodShow;
@@ -13618,7 +13638,7 @@ export const BOSS_FURY = {
 export const RAID_TOGETHER: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['grandmotherSlag', 'vorhulm', 'colossus', 'regent']);
 export const TOGETHER = {
   first: 8, every: 21, cap: 0.4, ringOwner: -7,
-  stack: { r: 85, off: 150, show: 4, need: 2, share: 0.6, solo: 0.1, miss: 0.3 },
+  stack: { r: 85, off: 150, show: 4, need: 2, share: 0.6, solo: 0.1, miss: 0.3, keepClear: 0.5 },
   spread: { r: 85, show: 4, hit: 0.12, solo: 0.08, heal: 0.1 },
   moves: {
     kilnMother: { kind: 'spread', name: 'Hot Mark' },
