@@ -1,7 +1,8 @@
+import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
-import { bestKey, newHero } from '../sim/hero';
+import { bestKey, equippedItems, newHero, toTreasures } from '../sim/hero';
 import { RUSH_RUN, applyRush, carryOf, rushOpen, rushOptions, rushPlaces, rushTier, type RushCarry } from '../sim/content/bossrush';
 import { DUNGEONS } from '../sim/content/dungeon';
 
@@ -9,12 +10,13 @@ describe('Boss Rush (top ten step 14)', () => {
   it('opens at the First Seal and holds every open launch place, at the last one\'s unlock tier', () => {
     expect(rushOpen(3)).toBe(false);
     expect(rushOpen(4)).toBe(true);
-    expect(rushPlaces(4)).toEqual(['kiln', 'foundry']);
-    expect(rushPlaces(9)).toEqual(['kiln', 'foundry', 'glarewell']);
-    expect(rushPlaces(15)).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline']);
+    expect(rushPlaces(4)).toEqual(['kiln', 'foundry', 'hammerdeep']);
+    expect(rushPlaces(9)).toEqual(['kiln', 'foundry', 'glarewell', 'hammerdeep']);
+    expect(rushPlaces(15)).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep']);
     expect(rushTier(rushPlaces(4))).toBe(4);
     expect(rushTier(rushPlaces(15))).toBe(13);
-    for (const d of RUSH_RUN.places) expect(DUNGEONS[d].style).toBe('solo');
+    // Every leg is a solo place but the last, the Iron Uncle's, which brings a bot party (top ten step 12).
+    expect(RUSH_RUN.places.map((d) => DUNGEONS[d].style)).toEqual(['solo', 'solo', 'solo', 'solo', 'solo', 'group']);
   });
 
   it('a leg starts at the boss door with the carried Sparks, level, the heal and its own picks', () => {
@@ -41,16 +43,42 @@ describe('Boss Rush (top ten step 14)', () => {
     expect(w.player.hp).toBe(w.player.maxHp);
   });
 
+  it('the Iron Uncle leg brings a bot party at the hero\'s level, and his health share is partyBossHp', () => {
+    const places = rushPlaces(4);
+    const leg = places.indexOf('hammerdeep');
+    const carry: RushCarry = { talents: {}, hp: 0.5, level: 5, time: 100 };
+    const w = new World(rushOptions({ seed: 7, cls: 'emberwright' }, places, leg, carry));
+    expect(w.rush?.leg).toBe(leg);
+    expect(w.fillBots).toBe(3);
+    expect(w.heroes.map((h) => h.cls)).toEqual(['emberwright', 'bulwark', 'lumen', 'duskblade']);
+    expect(w.heroes.slice(1).every((h) => h.name.endsWith('(bot)'))).toBe(true);
+    for (let i = 0; i < 3 && w.state !== 'draft'; i++) w.step(w.heroes.map(() => ({ x: 0, y: 0 }) as never));
+    const lv = 5 + RUSH_RUN.legLevels;
+    for (let k = 0; k < 4; k++) expect(w.heroData(k).player.level).toBe(lv);
+    expect(w.heroData(1).player.pendingLevels).toBe(lv - 1);
+    expect(w.heroData(1).player.hp).toBe(w.heroData(1).player.maxHp);
+    const solo = new World({ seed: 7, cls: 'emberwright', dungeon: 'hammerdeep', tier: 4, halls: true, omens: [], party: w.heroes.slice(1).map((h) => ({ cls: h.cls })), partySize: 4, fillBots: 3 });
+    const hp = (x: World) => (x as unknown as { placeHp(b: boolean): number }).placeHp(true);
+    expect(hp(w)).toBeCloseTo(hp(solo) * RUSH_RUN.partyBossHp, 5);
+  });
+
+  const t4 = (c: string) => toTreasures(JSON.parse(readFileSync(new URL(`../tools/heroes/matrix/${c}/hero-t4.json`, import.meta.url), 'utf8')));
   it('a bot finishes the First Seal Rush, and the carry passes Sparks on', () => {
     const places = rushPlaces(4);
     let carry: RushCarry | undefined;
     let felled = 0;
     for (let leg = 0; leg < places.length; leg++) {
-      const w = new World(rushOptions({ seed: 3, cls: 'bulwark' }, places, leg, carry));
-      const drive = reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: 48 + leg });
+      // Matrix hero-t4 gear (the Iron Uncle leg's bots wear stand-in copies of it, as a hub bot fill does).
+      const w = new World(rushOptions({ seed: 3, cls: 'bulwark', gear: equippedItems(t4('bulwark')), passives: t4('bulwark').passives }, places, leg, carry, (c) => ({ passives: t4(c).passives })));
+      const drive = w.heroes.map((_, i) => reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: 48 + leg + i * 101 }));
       while (w.state !== 'ended' && w.time < 400) {
-        if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
-        w.step(drive(w));
+        if (w.state === 'draft') {
+          const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0));
+          w.use(h); const pick = botChoose(w); w.use(0);
+          w.choose(pick, h);
+          continue;
+        }
+        w.step(w.heroes.map((_, i) => { w.use(i); const inp = drive[i](w); w.use(0); return inp; }));
       }
       const before = carry;
       carry = carryOf(w, carry);

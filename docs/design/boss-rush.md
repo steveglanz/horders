@@ -22,8 +22,14 @@ Notice Board box (hub.ts `rushLine`), the end screen (ui.ts `showRushEnd`). Prob
 - **Every boss at the Rush's top tier, not each at its own unlock tier.** With the gear a hero has when the Wrackline
   opens (hero-t13), each boss at its unlock tier melted: the Glass Heir 14-21 s, the Banked Queen 10-26 s, the whole Rush
   90-138 s. At the last place's unlock tier (4 at the First Seal, 13 with all five) every boss meets the gear you have.
-- **Five bosses, not six.** The Iron Uncle (Hammerdeep) is a party boss (health share 4, Hammer Run picks the farthest
-  hero). He joins when the Rush can take the bot party (roadmap step 12), not before.
+- **Six bosses, the Iron Uncle last, with bots** (top ten step 12, 11 Dec). He is a party boss (health share 4, Hammer
+  Run picks the farthest hero), so his leg brings a Fill with bots party (bossrush.ts rushParty: fillClasses + standInGear,
+  as a hub bot fill). He opens at tier 4 with the Foundry, so every Rush ends on him. The bots come in at the hero's
+  level at the door and draft their own Sparks (they carry nothing between legs; they only play this leg). His health
+  in a Rush is RUSH_RUN.partyBossHp 0.65 (bossHp is for the solo legs): at 1 the First Seal party (level 6, stand-in gear,
+  no rooms) lost most fights at 75-115 s. 10 seeds every class: First Seal (hero-t4) 0.55 finished 49/50, Uncle med
+  42-49 s; 0.65 finished 47/50, Uncle 50-62 s; full Rush (hero-t13) 50/50 both, Uncle 42-48 s at 0.65. Picked 0.65.
+  Best times are per Rush length (rushKey), and every length grew by one, so old bests never meet the new lineup.
 - **No Omens**, so best times compare week to week. A leaderboard waits for Season 1 (needs the server replay check).
 
 ## Check (20 seeds, average skill bot, 11 Dec)

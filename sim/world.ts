@@ -1840,7 +1840,8 @@ export class World {
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
     this.rematch = this.firstDelve ? Math.max(0, Math.floor(opts.rematch ?? 0)) : 0;
-    this.rush = opts.rush && !this.firstDelve && opts.bounty === undefined && !opts.keyLevel && this.partySize === 1 && opts.halls ? opts.rush : undefined;
+    // A Rush is the hero alone, or the hero and Fill with bots stand-ins on a group leg (the Iron Uncle).
+    this.rush = opts.rush && !this.firstDelve && opts.bounty === undefined && !opts.keyLevel && this.partySize === 1 + this.fillBots && opts.halls ? opts.rush : undefined;
     // Relics from the second delve on (unlock-curve.md); the bounty is the same run for everyone.
     this.relicsOn = !this.firstDelve && !this.stress && opts.bounty === undefined;
     const done = opts.runsDone ?? 0;
@@ -1973,7 +1974,7 @@ export class World {
   private placeHp(boss: boolean): number {
     const t = PLACE_HP[this.dungeonId];
     // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? RUSH_RUN.bossHp : 1);
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -4068,6 +4069,17 @@ export class World {
     }
     p.xp = 0;
     p.xpToNext = xpFor(p.level);
+    // A group leg's bots (bossrush.ts rushParty) come in at the hero's level, full health, and draft a Spark per level.
+    for (let k = 0; k < this.heroes.length; k++) {
+      if (k === this.acting) continue;
+      const q = this.heroPlayer(k);
+      const n = Math.max(0, p.level - q.level);
+      q.level += n;
+      q.pendingLevels += n;
+      q.xp = 0;
+      q.xpToNext = xpFor(q.level);
+      q.hp = q.maxHp;
+    }
     this.hallsEnterBoss();
   }
 
