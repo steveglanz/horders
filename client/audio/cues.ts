@@ -187,10 +187,11 @@ const ALT_ABILITY: Record<AltId, SoundId> = {
 };
 
 const ABILITY: Record<ClassId, (SoundId | null)[]> = {
-  emberwright: ['emberWave', null, 'emberNova', 'zap'],
-  lumen: ['lumenBurst', null, 'lumenSanctuary', 'zap'],
-  bulwark: ['bulwarkSlam', null, 'bulwarkBastion', 'zap'],
-  duskblade: [null, null, 'duskExecute', 'zap'],
+  // Slot 3 is the F button, each class its own (11 Dec 2026; was one shared zap): Quench, Hush, Shield Toss, Kick, Clinker.
+  emberwright: ['emberWave', null, 'emberNova', 'quench'],
+  lumen: ['lumenBurst', null, 'lumenSanctuary', 'hush'],
+  bulwark: ['bulwarkSlam', null, 'bulwarkBastion', 'shieldToss'],
+  duskblade: [null, null, 'duskExecute', 'kick'],
   // Slagbinder: Molten Plating sounds on its 'plate' event and Interpose on 'dash', so slots 0 and 1 are silent here.
   slagbinder: [null, null, 'coolingShell', 'clinker'],
 };
@@ -293,6 +294,11 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   iuRun: { start: 'chargeWindup' }, // Hammer Run
   csAfter: { start: 'afterstrokeWarn' }, // Afterstroke (STAMP_FURY)
   csPlaten: { start: 'platenWarn' }, // Platen Drop
+  // Cousin Fork (FORK_FURY, #1066): fire cones reuse the Kiln Mother's Turning Fire, the line of fire between her two
+  // flames the Glass Heir's Glare Lanes (a line on the floor), and the marks at the guards' feet the "it's on you" sting.
+  cfFork: { start: 'turnFireWarn' }, // Fork Fire / Third Tine
+  cfBridge: { start: 'lanesWarn' }, // Flame Bridge
+  cfLash: { start: 'targeted' }, // Tine Lash
 };
 
 /** Each boss's own phase-change sting. */
@@ -534,7 +540,10 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
       if (c.cls === 'slagbinder') return { id: 'slagLeap' };
       if (ev.dodge) return { id: 'duskStep' };
       return { id: c.cls === 'bulwark' ? 'bulwarkCharge' : 'duskDash' };
-    case 'swing': return { id: 'swing', jitter: 0.15, vol: ev.spin ? 1.4 : 1 };
+    // Melee autos (11 Dec 2026): the Bulwark's shield blow and Cutwick's blade cut each sound their own.
+    case 'swing': return { id: ev.blade ? 'bladeSwing' : 'shieldSwing', jitter: 0.15, vol: ev.spin ? 1.4 : 1 };
+    // The Emberwright's auto-attack volley leaving the hand (was silent): soft, it fires about every 0.9 s.
+    case 'volley': return { id: 'emberVolley', jitter: 0.12, vol: mine(ev.hero) ? 1 : 0.4 };
     case 'parry': return { id: 'parry' };
     case 'mote': return { id: 'mote', jitter: 0.2 };
     case 'lob': return { id: 'slagLob', jitter: 0.15 };
@@ -1237,7 +1246,9 @@ export const THROTTLE: Partial<Record<SoundId, number>> = {
   slag: 0.2,
   crit: 0.06,
   kill: 0.05,
-  swing: 0.07,
+  shieldSwing: 0.07,
+  bladeSwing: 0.07,
+  emberVolley: 0.12,
   mote: 0.09,
   slagLob: 0.09,
   cannonShot: 0.12,

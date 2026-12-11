@@ -95,7 +95,22 @@ export const SOUNDS = {
     { wave: 'sine', f: 240, f2: 90, dur: 0.1, vol: 0.25 },
   ],
   bigKill: join(boom(55, 1.1, 0.8), chime(E5, 0.15, 0.2, 0.8)),
-  swing: whoosh(3200, 1200, 0.09, 0.14),
+  // Melee autos (11 Dec 2026; one shared swing before): a shield blow is low and heavy, a blade cut thin and bright.
+  /** Bulwark's shield sweep: a broad low swoosh and a dull thud as the rim lands. */
+  shieldSwing: join(whoosh(1800, 500, 0.13, 0.15), [
+    { wave: 'tri', f: 180, f2: 95, dur: 0.09, delay: 0.07, vol: 0.09, curve: 2.5 },
+    { wave: 'noise', f: 0, dur: 0.04, delay: 0.07, vol: 0.07, lp: 1800, hp: 300, curve: 3 },
+  ]),
+  /** Cutwick's blades: a quick thin swish with a short steel ring. */
+  bladeSwing: join(whoosh(7000, 2600, 0.07, 0.12), [
+    { wave: 'sine', f: 3300, f2: 3100, dur: 0.1, delay: 0.03, vol: 0.035, curve: 3 },
+    { wave: 'sine', f: 4900, dur: 0.07, delay: 0.03, vol: 0.02, curve: 4 },
+  ]),
+  /** The Emberwright's auto-attack: a soft puff of flame as the orbs leave the hand (about one every 0.9 s, so quiet). */
+  emberVolley: [
+    { wave: 'noise', f: 0, dur: 0.11, vol: 0.08, a: 0.015, lp: 3800, lp2: 1400, hp: 500, curve: 2 },
+    { wave: 'sine', f: 420, f2: 760, dur: 0.07, vol: 0.04, curve: 2.5 },
+  ],
   mote: [{ wave: 'sine', f: 1500, f2: 2100, dur: 0.05, vol: 0.06, curve: 3 }],
   hurt: [
     { wave: 'sine', f: 170, f2: 70, dur: 0.18, vol: 0.35 },
@@ -140,6 +155,28 @@ export const SOUNDS = {
   zap: [
     { wave: 'square', f: 1600, f2: 2400, dur: 0.07, vol: 0.12, lp: 6000 },
     { wave: 'sine', f: 2400, f2: 1800, dur: 0.15, vol: 0.12, curve: 3 },
+  ],
+  // The F button, one per class (11 Dec 2026; all but Clinker shared zap). The interrupt's own sting plays when it lands, so
+  // these stay as quiet and short as zap was (busycheck: a louder Shield Toss cost the must-hear cues 2-3 dB).
+  /** Quench (Emberwright): water thrown on a fire, a sharp steam hiss over a falling drip. */
+  quench: [
+    { wave: 'noise', f: 0, dur: 0.3, vol: 0.22, a: 0.01, lp: 9000, lp2: 4000, hp: 2200, curve: 2.2 },
+    { wave: 'sine', f: 1300, f2: 450, dur: 0.1, vol: 0.12, curve: 2 },
+  ],
+  /** Hush (Lumen): two soft bells stepping down, hushing the cast, over a low breath. */
+  hush: join(chime(G5, 0, 0.09, 0.22), chime(C5, 0.1, 0.09, 0.26), [
+    { wave: 'noise', f: 0, dur: 0.28, vol: 0.045, a: 0.06, lp: 3500, lp2: 1500, hp: 700, curve: 1.6 },
+  ]),
+  /** Shield Toss (Bulwark): the shield whirs through the air and rings off the caster. */
+  shieldToss: join(
+    [{ wave: 'saw', f: 260, f2: 300, dur: 0.14, vol: 0.06, lp: 1600, trem: [24, 0.7] }],
+    clang(620, 0.17, 0.18).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.12 })),
+  ),
+  /** Kick (Cutwick): a quick boot thump with a snap. */
+  kick: [
+    { wave: 'sine', f: 210, f2: 80, dur: 0.09, vol: 0.2, curve: 2 },
+    { wave: 'noise', f: 0, dur: 0.05, vol: 0.18, lp: 3200, hp: 400, curve: 3 },
+    { wave: 'square', f: 900, f2: 500, dur: 0.03, delay: 0.01, vol: 0.04, lp: 4000 },
   ],
   duskDash: join(whoosh(1500, 6000, 0.2, 0.35), [{ wave: 'saw', f: 400, f2: 900, dur: 0.12, vol: 0.06, lp: 3000 }]),
   duskStep: whoosh(5000, 1800, 0.22, 0.22),
