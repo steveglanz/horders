@@ -1,0 +1,116 @@
+# The top ten: what we have, what they have, how ours gets better (11 Dec 2026)
+
+Game design team, from the research write-up "what players love in this year's top survivors-likes" (Claude Doc https://claude.ai/artifact/2DCTm4TYPmWCoMiL8Hb5sS, 14 games, 85%+ on Steam or 4.6+ stars on phones). Steve, 11 Dec 2026: "i'd work on all the best parts, and polishing as much as possible ... then a game design team works on the features, working through them, what we have and what they have and how we can make ours better, and then hands it to the engineering team to build."
+
+All ten go in. The ordered engineering steps are in [roadmap.md](roadmap.md), section "1.0: the top ten (11 Dec 2026)". Two items are already being built in their own threads and are **not** repeated here: every room is a fight (room skipping, horders-room-skipping) and Restless bosses (the anti-kite v2 rule in teams/classes.md). The art step is done separately (art direction "fired clay, one hand", PR #1031).
+
+Rules every step keeps: keep it simple (one rule over several), no switches, every new name searched for WoW clashes and approved by Steve, every player-facing line approved by Steve, smallest balance grid that answers the question, gate CHECK=1 passes, deploy only on Steve's command.
+
+---
+
+## 1. Sparks that fuse
+
+**What we have (main 29f29a0):** 8 Sparks per class, 5 plain and 3 play-changing, one play-changer per delve (`sim/content/emberwright.ts`, SPARKS). A plain Spark at its last rank is Maxed and adds +5% damage (`MAXED_SPARK`, line 151). Blueprints add Sparks to the pool. No Fusions: the 27 Nov plan said "Fusions later" and the Blueprints spec held them for event-log data (horders-blueprints).
+
+**What they have:** BALL x PIT fuses two balls into a new one, its most praised system. Vampire Survivors-style evolutions (weapon + passive at max) and Hades II duo boons make two picks into a third. Megabonk's complaint is that combinations need a wiki.
+
+**Ours, better:**
+- A **Fusion** is a ninth kind of card. It shows in the draft once you hold both of its parts, and taking it merges them into one stronger Spark that frees nothing and costs nothing else. One rule, no new screen.
+- **The recipe is on the card.** Every Spark card that is half of a Fusion says "Fuses with X" (and greys it out until you have X). No wiki needed, which fixes Megabonk's complaint and BALL x PIT's "let it play itself" risk, since a Fusion always changes what a pressed ability does, never adds an auto-fire.
+- **Two Fusions per class at launch (10 in all)**, hand-picked by design, each from one plain Spark plus one play-changer, so a Fusion is reachable every delve. Blueprints then add more Fusions (the roadmap already lists Fusion Blueprints).
+- Event-log data no longer blocks this. It re-tunes picks after launch; it doesn't choose the first ten.
+- **Gate:** no Spark and no Fusion in more than 40% of winning builds (existing CP4 gate); a Fusion is taken in 20-50% of the delves where it was offered (bots take it when shown).
+
+## 2. Bosses that are fair positioning puzzles
+
+**What we have:** every boss threat has a tell in a reserved colour and shape and a melee answer (pillar 2, docs/design/melee-answers.md); no touch damage; the danger ring (#931); boss rush at out-of-reach heroes (#1027); Restless coming in its own thread. But **the first boss players meet has a long invulnerable phase**: the Kiln Mother can't be hit at all through stage 2 (`sim/world.ts` 8043-8045, `kmStage === 2` returns before damage), and stage 2 runs about 17-29 s (horders-cp3-kiln-mother). No rule caps how much of a hero's health one boss move can take.
+
+**What they have:** Rabbit and Steel (97%) builds every boss from stack, spread, soak and interrupt, each in a clear shape. Shape of Dreams and Sephiria's top complaints are "boss invincibility" and "unfair" bosses.
+
+**Ours, better:**
+- **A boss is always hittable.** Where a stage hides the boss (the Kiln Mother inside the kiln), hits on what you must break (the bellows) also hurt her, so damage is never wasted. A unit test fails any launch boss that is unhittable for more than 3 s.
+- **No move takes more than 40% of a hero's health** at the tier's average gear, except the visible enrage (Boil-over). A test reads every boss move's damage at its unlock tier.
+- **One together-or-apart move per launch boss** in our existing shapes: a gold ring with chevrons that splits its damage across everyone standing in it (stack), or a mark on each hero that hurts anyone near them (spread). Solo, the stack ring is one ring you stand in and the spread mark just asks you to step away from the boss's adds. That gives our bosses Rabbit and Steel's raid feel in a 60-90 s fight, which none of the survivors-likes has.
+
+## 3. Never play alone
+
+**What we have:** "Fill with bots" in the Hammerdeep and Ashvents (docs/design/botfill.md), with the guardrails Steve asked for (bots at 80% gear, 40% of in-run drops). Solo places are solo on purpose (class mastery, tuned alone). The raid needs four real heroes (`botFillBlocker`). Co-op is by link code.
+
+**What they have:** Absolum "feels a bit lonely in singleplayer", Spell Brigade solo "nowhere near as fun": the most repeated co-op complaints. Shape of Dreams is praised as "amazing on solo, exceptional on coop".
+
+**Ours, better:**
+- **Party places always offer the bot party in one tap**, before the link-code option, and the launch raid (the Strongroom) takes bots too, with the same guardrails (bots keep it from becoming a farm). The raid's triple world-boss credit stays for real-hero parties only.
+- **Bots call their moves** with short pings on screen (an icon over the bot, no text to approve): taunting, healing, interrupting, low health. It makes the party read as people, cheaply.
+- **Solo places stay solo.** Their balance is the class-mastery game and tuning them for a party would double every grid. The store pitch leads with "your party is always there" because every group place and the raid can be played alone with bots.
+- Quick match (join any open party) needs a server lobby: a Supabase migration and Steve's yes. It is on the list for Checkpoint 7, not before.
+
+## 4. Never lose a run
+
+**What we have:** solo pause and resume replays a closed delve from saved inputs (#910, `client/resume.ts`), but **not** the opening or online co-op (`client/main.ts` ~398). A dropped co-op guest can take their hero back mid-delve (`client/net/coop.ts` 36, 118-120). Cloud saves on Supabase, with a link code to share one hero across browser and Home Screen app (#865).
+
+**What they have:** lost progress, a crash on the boss kill (DRG: Survivor, "almost 50% crash rate as soon as you beat the final boss") and no phone/iPad sync are the top 1-2 star themes on every phone game checked.
+
+**Ours, better:**
+- **The opening resumes too**, so a first-time player who switches apps never starts the tutorial over.
+- **A boss-kill soak test in CI**: every launch boss killed in the real 3D build at phone size, 3 seeds each, fails on any console error or a frame over 250 ms. The kill moment (loot, Blueprint sting, end screen, save) is where DRG: Survivor broke.
+- **A co-op rejoin test in CI**: two headless clients, the guest drops at the boss and comes back.
+- Sign in with Apple and Google, so a save moves to a new phone without a code, waits for the store accounts (Checkpoint 7, Steve).
+
+## 5. Price
+
+**What we have:** the roadmap recommends free to download plus one **$5.99** unlock ($3.99 launch week), decided at Checkpoint 7. The free part: the opening, Kiln tiers 1-3, two classes, Quick Delve, co-op.
+
+**What they have:** BALL x PIT, DRG: Survivor and 9 Kings all charge about **$9.99** after a free slice and rate 4.8-4.9. A DRG buyer: "the trial really doesn't show how deep the progression system goes".
+
+**Ours, better (design ruling, final call at Checkpoint 7):** the recommendation changes to **$7.99, tested against $9.99**, no ads, never sell power. The free part must show depth: the Kiln Mother (already in it), one guaranteed Treasure drop by the end of Kiln tier 3, and the Foundry's door visible and locked. No engineering until Checkpoint 7, except the guaranteed Treasure, which is a loot rule and goes in step 11.
+
+## 6. Rooms with a job
+
+**What we have:** every room is a fight. The Kiln run has a fork: a hard door (named fight, extra rare roll) or an easy door (a trash pack, extra Spark) (`sim/halls.ts` 50, 152-154). No escort, defend or carry rooms anywhere.
+
+**What they have:** DRG: Survivor's objective missions are its most praised twist ("a fantastic twist", PC Gamer 90). Spell Brigade's mini objectives set it apart.
+
+**Ours, better:**
+- **The easy door becomes a job room.** It still pays the extra Spark. Three jobs, one rule each, all from the world (we steal fire and carry it home):
+  - **Carry the ember:** an ember lies in the room; whoever holds it moves at 70% and can't auto-attack; set it in the far brazier while the room's pack hunts the carrier.
+  - **Hold the hearth:** keep a brazier lit for 25 s; foes that reach it put it out bit by bit.
+  - **Break the seals:** three Court seals cast a slow blue ward; break all three before any finishes.
+- Each place picks the job that fits it (the Kiln carries, the Wrackline holds a lantern against the tide, the Glarewell breaks seals) and rolls one of its jobs per delve.
+- Jobs are fights with a twist, so they keep the "every room is a fight" rule. Bots learn each job before it ships (a job a bot can't do fails the gate).
+
+## 7. A gamble moment each delve
+
+**What we have:** the fork (a choice with known payouts), one Relic pick of 2 after the door guard. No unknown-result moment and no push-your-luck. Run embers are kept on a loss (#909).
+
+**What they have:** Megabonk's shrines and chests ("pulling the lever", "gambling for weird objects that make the numbers go up"). Deadly Days: Roadtrip's stay-longer-for-more is praised.
+
+**Ours, better:**
+- **The Sealed Jar:** one per delve, in a cleared room. Break it for one of: a Spark pick, a Relic swap, double run embers, or a Cracked Jar (a small bad Omen for the rest of the run, but the boss chest rolls one rarity higher). Odds shown on a long press, never hidden. Cracked is the chance you take.
+- **The Deeper Door:** after the boss falls, a door opens to one more hard room at +1 tier. Win: an extra Rare-or-better roll and double run embers. Lose: you keep the boss's loot but run embers are halved. Leave instead: you keep everything. A real stake, chosen with the loot in view.
+- Both are one-tap choices with one rule each. Neither appears in the opening or the ease-in delves 2-3.
+
+## 8. After launch
+
+**What we have:** seasons off at launch; Season 1 about 6 weeks after; "new places and raids after launch may be small paid packs".
+
+**What they have:** BALL x PIT's $6.99 pack after three free updates is praised. DRG: Survivor's $9.99 single-class pack and its cosmetics pop-up drew complaints.
+
+**Ours, better (design ruling, plan only):** free updates first (Season 1 and 2 free). Then one dense **$4.99-$6.99 pack** of places and bosses (the Ashvents, the Pressworks and a raid, re-glazed with their own foes). A $2.99-$4.99 supporter pack on a store screen in the Forge, never a pop-up. **Never sell a class or power.** No engineering before launch.
+
+## 9. Say the music is made with Suno, up front
+
+**What we have:** Steve keeps the Suno songs (11 Dec). docs/design/made-with-ai.md has an honest answer that names the music. There is no credits screen in the game, and pillar 5 still says "no AI music generators in new assets", which Steve's call overrides.
+
+**What they have:** The Binding of Isaac's recent reviews fell to 8% positive in Nov 2026 after players found undisclosed Suno tracks. In a 2026 poll of about 3,800 Steam players, 8% would not buy with an AI disclosure; being found out is what players punish.
+
+**Ours, better:** a **Credits** screen in Settings and a line on the title screen's first load: "Music by Steve Glanz, made with Suno, an AI music tool." Any line about the art must match the art direction as built (free sprite packs re-glazed by hand since PR #1031), so it is written then, not now. The same line goes in every store listing's description and Apple's and Google's AI questions. Pillar 5's wording is fixed to match Steve's call. Steve approves the exact line.
+
+## 10. Boss Rush and opt-in hard rules
+
+**What we have:** Delver's Keys (Mythic+ style): each key level adds Omens in the week's order and 6% health (docs/design/keys.md). Tiers add a rule each from tier 3. Players can't pick which hard rule they take. No Boss Rush.
+
+**What they have:** Yet Another Zombie Survivors (94%) added Torments (opt-in hard rules) and a Boss Rush at 1.0, and reviewers say both change how you play.
+
+**Ours, better:**
+- **Dares:** on the delve screen (from Kiln tier 3 won), turn on any of the 8 Omens for one run; each adds +10% loot luck and is shown on the end screen and the mastery card. Keys stay the ladder; Dares are a menu.
+- **Boss Rush:** after the first seal, the six launch-place bosses back to back, each at its unlock tier, a Spark pick and a 30% heal between, best time on the mastery card. A leaderboard waits for Season 1 (it needs the server replay check, like Quick Delve).
