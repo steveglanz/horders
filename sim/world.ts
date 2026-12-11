@@ -45,6 +45,22 @@ export const RARE_AT = 150;
 export const ARENA = 560;
 /** Seconds between a cleared fight (after the draft) and the next one. */
 export const INTRO_TIME = 2.5;
+
+/**
+ * Top ten step 6 (docs/design/top-ten.md idea 7, "The Deeper Door"): after a solo delve's boss falls, an optional hard
+ * room at +`tiers` tier (one of the place's hard fights, in the boss's room). Win: one more item at `min` rarity or
+ * better (rolled on the `source` table) and the run's embers again. Lose: the boss's loot stays, half the run's embers
+ * go. The ember stake is the client's (hero.ts DEEPER_EMBERS); the sim only plays the room.
+ */
+export const DEEPER = {
+  tiers: 1, hp: 1, dmg: 1, adds: 0, source: 'elite' as const, min: 'rare' as const,
+  /**
+   * The room's heat (bots dodge nearly every red mark, so only a clock makes the stake real): from `at` s into the
+   * fight a red ring rolls through the whole room every `every` s (shown `show` s ahead; a roll gets through one),
+   * for `share` of max health, `step` more each time.
+   */
+  heat: { at: 45, every: 2.5, show: 1.2, share: 0.05, step: 0.04 },
+};
 /** Seconds to pick a gate at a fork before the steady path is taken. */
 export const CHOOSE_TIME = 10;
 /** Gate size and spacing at a fork. */
@@ -852,6 +868,8 @@ export type SimEvent =
   | { type: 'bossEnrage' }
   /** Boil-over (1.0 CP2): the boss glows and taunts, and from now on hits harder every BOIL.every s. */
   | { type: 'boilOver' }
+  /** The Deeper Door (DEEPER): its fight starts, and later its heat starts rolling through the room. */
+  | { type: 'deeper'; stage: 'start' | 'heat' }
   /** CP3 Kiln Mother remake: one of her taunts (sim/content/kilnmother.ts), once per moment per fight. */
   | { type: 'bossSay'; say: KilnSay; line: string }
   /** C7: a fight has gone on too long (`warn`: 30 s left; otherwise the fire now takes everything). */
@@ -1248,6 +1266,12 @@ export class World {
   floorSaves = 0;
   /** The opening's rematch number (WorldOptions.rematch), 0 for its first fight and for every other run. */
   readonly rematch: number;
+  /** The Deeper Door (DEEPER): 0 not taken, 1 in its room, 2 won it. A lost room ends with 1 (deeperWon is false). */
+  deeper = 0;
+  /** runDrops.length when the Deeper Door was taken: the room's own finds come after it. */
+  deeperFrom = 0;
+  /** The Deeper Door's heat rings so far (DEEPER.heat). */
+  private deeperPulses = 0;
   /** BOSSV2: the three-stage Kiln Mother and the new Gorge, on every run but the first delve (which keeps the old fight). */
   readonly bossV2: boolean;
   /** Every Slagbinder in this run is the cannon gunner (no Anvil stance). */
@@ -2461,6 +2485,92 @@ export class World {
     return i === this.acting ? this.choices : this.heroes[i].choices;
   }
 
+  /**
+   * The Deeper Door (DEEPER): whether this ended run may go on to it. A won solo delve of a solo place, played on the map,
+   * not the opening, the ease-in, a Quick Delve, a key run, a party or a stress run, and not taken yet.
+   */
+  get deeperOpen(): boolean {
+    return this.state === 'ended' && this.victory && this.deeper === 0 && !!this.halls && !this.stress && !this.firstDelve
+      && !this.easeIn && this.bounty === undefined && !this.keyLevel && this.heroes.length === 1 && this.partySize === 1
+      && this.dungeonDef.style === 'solo' && !this.dungeonDef.raid && this.deeperFight() !== undefined;
+  }
+
+  /**
+   * The Deeper Door's fight: one of the place's hard fights the run didn't already meet (any of them if it met all),
+   * hashed from the seed (no run-rng draw), or none.
+   */
+  deeperFight(): EncounterId | undefined {
+    if (this.deeper) return this.route[this.route.length - 1];
+    const met = new Set<EncounterId>([...this.route, ...(this.halls?.packs.map((p) => p.enc) ?? [])]);
+    const fresh = this.dungeonDef.hard.filter((e) => !met.has(e));
+    const hard = fresh.length ? fresh : this.dungeonDef.hard;
+    if (!hard.length) return undefined;
+    let h = Math.imul(this.seed ^ 0x44656570, 0x9e3779b1) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+    return hard[(h >>> 4) % hard.length];
+  }
+
+  /** The opener pack that comes in with the Deeper Door's fight (DEEPER.adds), hashed from the seed like deeperFight. */
+  deeperAdds(): EncounterId {
+    const open = this.dungeonDef.openers;
+    let h = Math.imul(this.seed ^ 0x41646473, 0x85ebca6b) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+    return open[(h >>> 4) % open.length];
+  }
+
+  /**
+   * The Deeper Door (DEEPER): an ended, won run goes on to one more hard fight at +1 tier, in the boss's room, at full
+   * health. The run is open again until that fight is won (deeperWon) or the hero falls. Returns false when the door
+   * isn't open (deeperOpen).
+   */
+  goDeeper(): boolean {
+    const id = this.deeperFight();
+    if (!this.deeperOpen || !id) return false;
+    this.deeper = 1;
+    this.deeperFrom = this.runDrops.length;
+    this.victory = false;
+    this.state = 'running';
+    for (const e of this.enemies) if (e.alive) { e.alive = false; this.aliveEnemies--; }
+    for (const pool of [this.telegraphs, this.zones, this.strikes, this.orbs, this.lances] as { alive: boolean }[][]) for (const o of pool) o.alive = false;
+    // The boss is gone: nothing may read a reused enemy slot as her.
+    this.bossIndex = -1;
+    this.route.push(id);
+    this.encounter = this.route.length - 1;
+    const p = this.player;
+    p.hp = p.maxHp;
+    p.x = p.px = 0;
+    p.y = p.py = ARENA * 0.45;
+    this.phase = 'intro';
+    this.phaseT = INTRO_TIME;
+    this.events.push({ type: 'deeper', stage: 'start' });
+    return true;
+  }
+
+  /** The Deeper Door was taken and its fight won. */
+  get deeperWon(): boolean {
+    return this.deeper === 2;
+  }
+
+  /** The Deeper Door's heat (DEEPER.heat): the stall breaker of its fight, and the clock that makes it a real stake. */
+  private deeperHeat(): void {
+    const H = DEEPER.heat, t = this.time - this.fightStartedAt - H.at;
+    if (t < 0) return;
+    const k = Math.floor(t / H.every);
+    if (k < this.deeperPulses) return;
+    if (k === 0) this.events.push({ type: 'deeper', stage: 'heat' });
+    this.deeperPulses = k + 1;
+    const p = this.player;
+    this.addTelegraph('circle', p.x, p.y, ARENA * 2.2, 0, 0, H.show, (p.maxHp * (H.share + H.step * k)) / this.tierDamage, 'hit', -1, 'the deep heat');
+  }
+
+  /** The Deeper Door's fight is cleared: one more item at DEEPER.min or better, and the run ends as a win. */
+  private deeperClear(): void {
+    this.deeper = 2;
+    this.events.push({ type: 'encounterClear', index: this.encounter, id: this.encounterDef.id });
+    this.pickUp(this.makeItem(DEEPER.source, DEEPER.min));
+    this.victory = true;
+  }
+
   summary(): RunSummary {
     return {
       victory: this.victory,
@@ -2551,7 +2661,10 @@ export class World {
     if (this.phase === 'fight' && this.arenaEvent) this.arenaEventClock(dt);
     if (this.phase === 'fight' && this.aliveEnemies > 0 && !this.victory) this.fightClock(dt);
     if (this.phase === 'fight' && this.reinforceN > 0 && !this.victory) this.reinforceClock(dt);
-    if (this.phase === 'fight' && this.aliveEnemies === 0 && this.reinforceN === 0 && (!this.victory || this.shadowPending)) this.clearEncounter();
+    if (this.phase === 'fight' && this.aliveEnemies === 0 && this.reinforceN === 0 && (!this.victory || this.shadowPending)) {
+      if (this.deeper === 1) this.deeperClear();
+      else this.clearEncounter();
+    }
   }
 
   /**
@@ -2687,6 +2800,7 @@ export class World {
 
   /** Every step of a fight: Boil-over in a boss fight, the stall breaker in any other (see BOIL and STALL). */
   private fightClock(dt: number): void {
+    if (this.deeper === 1) { this.deeperHeat(); return; }
     if (this.encounterDef.id === this.dungeonDef.boss) {
       const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
       // Loose Lid (a Relic): the boss comes in with less health (once, whoever in the party carries it).
@@ -2823,6 +2937,8 @@ export class World {
 
   private startEncounter(): void {
     const def = this.encounterDef;
+    // The Deeper Door's room: its hard fight with one of the place's opener packs alongside (DEEPER.adds).
+    const spawns = this.deeper && DEEPER.adds ? [...def.spawns, ...ENCOUNTERS[this.deeperAdds()].spawns] : def.spawns;
     this.fightSetup(def);
     const p = this.player;
     this.rollLayout(def.id);
@@ -2830,14 +2946,14 @@ export class World {
     this.rollStir(def.id);
     // Enter from the far side of the arena.
     const base = datan2(-p.y, -p.x) + this.rng.range(-0.6, 0.6);
-    const all = def.spawns.reduce((a, s) => a + s.n, 0);
+    const all = spawns.reduce((a, s) => a + s.n, 0);
     // Phase 15 Y1: how this wave comes in (a hash, so the run rng above is untouched).
     this.waveShape = this.waveShapeAt(this.encounter, def.id);
-    if (this.stir === 'wave') this.waveShape = (this.stirHash() >>> 12) & 1 && !ringless(def.spawns) ? 'ring' : 'pincer';
-    this.reinforceN = this.waveShape === 'reinforce' ? reinforceCount(def.spawns) : 0;
+    if (this.stir === 'wave') this.waveShape = (this.stirHash() >>> 12) & 1 && !ringless(spawns) ? 'ring' : 'pincer';
+    this.reinforceN = this.waveShape === 'reinforce' ? reinforceCount(spawns) : 0;
     this.reinforceT = WAVES.reinforceAt;
     this.reinforceA = base - Math.PI / 2; // a flank, never the hero's own side
-    const held = heldMask(def.spawns, this.reinforceN);
+    const held = heldMask(spawns, this.reinforceN);
     const n = all - this.reinforceN;
     if (this.waveShape !== 'arc') {
       const r = this.arenaR - 60;
@@ -2873,7 +2989,7 @@ export class World {
     let k = 0;
     let lead = -1;
     let firstElite = -1;
-    for (const sp of def.spawns) {
+    for (const sp of spawns) {
       for (let j = 0; j < sp.n; j++, k++) {
         if (held[k]) continue;
         const pos = wavePos(at++);
@@ -3110,7 +3226,7 @@ export class World {
     }
     if (this.stir === 'elite') {
       // One more of the fight's first elite kind joins from the far side.
-      const kind = def.spawns.find((x) => ENEMIES[x.kind].rank === 'elite')!.kind;
+      const kind = spawns.find((x) => ENEMIES[x.kind].rank === 'elite')!.kind;
       this.spawn(kind, dcos(base) * (this.arenaR - 60), dsin(base) * (this.arenaR - 60));
     }
     if (this.stir === 'named') this.namedAt = this.encounter;
@@ -4055,7 +4171,8 @@ export class World {
     this.flareVents = [];
     this.layout = 'open';
     const h = this.layoutHash(this.encounter);
-    if (h === undefined || !this.layoutRolls(id)) return;
+    // The Deeper Door's fight is in the boss's open room (no floor blocks, events or stirs).
+    if (h === undefined || !this.layoutRolls(id) || this.deeper) return;
     this.layout = this.layoutAt(this.encounter, id);
     const turn = ((h >>> 8) % 360) * (Math.PI / 180);
     if (this.layout === 'pillars') {
@@ -4136,7 +4253,7 @@ export class World {
     this.fightHurt = 0;
     this.fightDown = false;
     for (let k = 0; k < this.heroes.length; k++) this.heroPlayer(k).stirHurt = 0;
-    if (!this.stirOn || !this.layoutRolls(id) || this.encounter === 0) return;
+    if (!this.stirOn || !this.layoutRolls(id) || this.encounter === 0 || this.deeper) return;
     if (!this.stirNext && !STIR.force) return;
     const choices = this.stirChoices(id);
     const pick = STIR.force && STIR.force !== 'any' ? (choices.includes(STIR.force as StirId) ? (STIR.force as StirId) : undefined) : choices[this.stirHash() % Math.max(1, choices.length)];
@@ -4222,7 +4339,7 @@ export class World {
   }
 
   private rollArenaEvent(id: EncounterId): void {
-    this.arenaEvent = this.arenaEventAt(this.encounter, id);
+    this.arenaEvent = this.deeper ? '' : this.arenaEventAt(this.encounter, id);
     this.arenaEventStage = 0;
     this.arenaEventT = this.arenaEvent ? ARENA_EVENTS.at + ((this.arenaEventHash(this.encounter) >>> 20) % (ARENA_EVENTS.spread + 1)) : 0;
   }
@@ -4677,7 +4794,8 @@ export class World {
 
   /** Foe health and damage growth for this tier and place: full up to the place's entry tier, halved above (sim/content/tiergrowth.ts). */
   get tierGrowth(): { hp: number; dmg: number } {
-    return tierGrowth(this.tier, this.dungeonDef.unlockTier);
+    const g = tierGrowth(this.tier + (this.deeper ? DEEPER.tiers : 0), this.dungeonDef.unlockTier);
+    return this.deeper ? { hp: g.hp * DEEPER.hp, dmg: g.dmg * DEEPER.dmg } : g;
   }
 
   /**

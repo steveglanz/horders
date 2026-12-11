@@ -2,7 +2,7 @@
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import type { EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
-import { World, BOSS_PHASES, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE } from '../sim/world';
+import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
@@ -19,7 +19,7 @@ import { display } from './settings';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
-import { HeroProfile, RunRewards, bestKey, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
 import { mastery } from '../sim/mastery';
 import { journalOpen } from '../sim/journal';
@@ -1102,6 +1102,8 @@ export class Hud {
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
     const s = w.summary();
     this.coach.hide();
+    // The Deeper Door's card shows only when main.ts asks for it (deeperCard), after this.
+    $('endDeeper').hidden = true;
     $('draft').hidden = true;
     $('actionbar').hidden = true;
     $('target').hidden = true;
@@ -1225,6 +1227,44 @@ export class Hud {
       .join('');
     this.homeCard(w, rewards);
     $('end').hidden = false;
+  }
+
+  /**
+   * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7): on a won run's end screen, with its loot in view,
+   * one hard room at the next tier. Its two buttons are #deeperGo (main.ts goDeeper) and #deeperLeave; hidden for any
+   * run the door isn't open to (World.deeperOpen).
+   */
+  deeperCard(w: World, rewards?: RunRewards): void {
+    const box = $('endDeeper');
+    box.hidden = !w.deeperOpen || !rewards;
+    if (box.hidden) { box.innerHTML = ''; return; }
+    const carried = rewards!.carriedEmbers ?? 0;
+    const stake = deeperStake(carried);
+    box.innerHTML = `<div class="dd-top"><b>The Deeper Door</b><span>Tier ${w.tier + DEEPER.tiers}</span></div>`
+      + `<div>One more hard room past the boss. Its heat rises after ${DEEPER.heat.at} s.</div>`
+      + '<ul>'
+      + `<li class="dd-win">Win: a Rare or better item${carried ? `, and your ${carried} embers again` : ''}</li>`
+      + `<li class="dd-lose">Fall: keep the boss's loot${stake ? `, lose ${stake} ${stake === 1 ? 'ember' : 'embers'}` : ''}</li>`
+      + '<li>Leave: keep everything</li>'
+      + '</ul>'
+      + '<div class="dd-btns"><button class="ghost" id="deeperLeave">Leave</button><button class="primary" id="deeperGo">Go deeper</button></div>';
+  }
+
+  /** The Deeper Door's room is over: the end screen again, with what the room paid or cost. */
+  showDeeperEnd(w: World, res: DeeperResult, hero: HeroProfile): void {
+    this.showEnd(w, undefined, hero);
+    $('endDeeper').hidden = true;
+    $('endTitle').textContent = res.won ? 'Deeper, and back' : 'The deep took you';
+    $('endSub').textContent = res.won ? 'The room past the boss is yours.' : "The boss's loot is still yours.";
+    $('endCause').hidden = res.won || !$('endCause').textContent;
+    const lines = res.won
+      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...(res.treasures ?? []).map((n) => `<b>${treasureLine(n)}</b>`)]
+      : [res.lost ? `<b>You lost ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} at the door</b>` : '<b>Nothing lost at the door</b>'];
+    $('endMastery').innerHTML = `<div class="m-lesson">${lines.join(' · ')}</div>`;
+    $('endXp').innerHTML = '';
+    const equipped = new Set(Object.values(hero.equipped));
+    $('rewards').innerHTML = !res.items.length ? '' : `<div class="top"><b>From the deep</b><span>${res.items.length} ${res.items.length === 1 ? 'item' : 'items'}</span></div>`
+      + res.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : '', setsWorn(hero))}</div>`).join('');
   }
 
   /**

@@ -12,7 +12,7 @@ import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
-import { altsOn, applyRun, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { DUNGEONS, raidCountsTriple } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { standInGear } from '../sim/content/botfill';
@@ -423,6 +423,7 @@ function startRun(bounty = false, key = false): void {
     });
   }
   runInfo = logged ? { build: BUILD_ID, opts: JSON.parse(JSON.stringify(runOpts)) as WorldOptions, runSeed, bounty, key, hero: heroSig() } : null;
+  liveOpts = runOpts;
   game.scene.start('game', {
     opts: runOpts,
     hud,
@@ -437,8 +438,45 @@ function startRun(bounty = false, key = false): void {
 function runEnded(w: World): void {
   const rewards = finishRun(w);
   hud.showEnd(w, rewards, hero);
+  // Top ten step 6: a won solo delve may go on through the Deeper Door (World.deeperOpen says which).
+  deeperCarried = rewards?.carriedEmbers ?? 0;
+  hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards);
   offerLowerTier(w);
   audio.rewards(rewards);
+}
+
+/** The Deeper Door (top ten step 6): the embers the run carried home, and the stake taken going in. */
+let deeperCarried = 0;
+let deeperRun: { carried: number; stake: number } | null = null;
+/** The options the live delve started with (the scene wants them again when the Deeper Door reopens the same World). */
+let liveOpts: WorldOptions | null = null;
+
+el('endDeeper').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.id === 'deeperLeave') { el('endDeeper').hidden = true; return; }
+  if (t.id !== 'deeperGo') return;
+  const scene = game.scene.getScene('game') as GameScene | null;
+  const w = scene?.world;
+  if (!w || !liveOpts || !w.deeperOpen || coop?.role === 'guest') return;
+  // The stake leaves the purse now, so a page closed in the room counts as a fall (hero.ts DEEPER_EMBERS).
+  deeperRun = { carried: deeperCarried, stake: payDeeperStake(hero, deeperCarried) };
+  save();
+  hub.render();
+  if (!w.goDeeper()) { deeperRun = null; return; }
+  el('end').hidden = true;
+  game.scene.start('game', { opts: liveOpts, world: w, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: deeperEnded });
+});
+
+/** The Deeper Door's room is over: pay (or keep) the stake, bank the room's finds on a win, and show the end screen. */
+function deeperEnded(w: World): void {
+  const d = deeperRun;
+  deeperRun = null;
+  if (!d) return;
+  const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom));
+  save();
+  hub.render();
+  hud.showDeeperEnd(w, res, hero);
+  el('lowerBtn').hidden = true;
 }
 
 /** Pause/resume: saves the live solo delve to this device (going to the background, pagehide, every few seconds). */
@@ -491,6 +529,7 @@ function resumeDelve(r: SavedRun): void {
       scene.togglePause(true);
       if (!hd2dWanted() || !hd2dMounted()) screen.hidden = true;
     });
+    liveOpts = r.opts;
     game.scene.start('game', { opts: r.opts, world: w, log: runLog, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: runEnded });
   };
   if (game.isBooted && game.scene.getScene('game')) void go();
