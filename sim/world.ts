@@ -108,8 +108,9 @@ export const EMBER_JOB = { speed: 0.7, pickR: 44, setR: 70, huntEvery: 8, huntFi
  * the fire (`heat`, 0-1) drops `douse` a second for each. At 0 the fire is out and the clock stops (it is kept, not reset);
  * a hero within `relightR` of the bowl with no Douser at it brings it back at `relight` a second. When the clock is full
  * the brazier roars: every foe left in the room burns away and the room clears (still paying the easy door's Spark).
+ * Outside the Kiln (part 3) `capAway` stands in for `cap`: with 5 a Foundry t4 Emberwright fell in 4-8 of 20 rooms, with 4 in 0-1.
  */
-export const HEARTH_JOB = { hold: 25, every: 3.5, first: 2, cap: 5, aggro: 130, reach: 46, douse: 0.25, relight: 0.4, relightR: 90, gap: 260 };
+export const HEARTH_JOB = { hold: 25, every: 3.5, first: 2, cap: 5, capAway: 4, aggro: 130, reach: 46, douse: 0.25, relight: 0.4, relightR: 90, gap: 260 };
 
 /**
  * Top ten step 11 part 2 (docs/design/top-ten.md idea 6), "Break the seals", a Kiln easy-door job (JOB_ROLL in sim/halls.ts).
@@ -117,8 +118,17 @@ export const HEARTH_JOB = { hold: 25, every: 3.5, first: 2, cap: 5, aggro: 130, 
  * (the trash pack's KILNTRASH share too), each casting Court Ward for `cast` s; it can't be stopped. A finished Ward gives
  * every foe left in the room (the seals too) a ward of `share` of its health and the seal starts again. Breaking the last
  * seal strips every ward in the room. The room clears as any room does: when its pack and its seals are all down.
+ * Outside the Kiln (part 3) `hpAway` stands in for `hp`: at 1.5 a Wrackline t13 Lumen took 75 s on average, at 1 it took 45.
  */
-export const SEAL_JOB = { cast: 22, hp: 1.5, share: 0.5 };
+export const SEAL_JOB = { cast: 22, hp: 1.5, hpAway: 1, share: 0.5 };
+
+/**
+ * Top ten step 11 part 3: the foe a job room sends in from its rim (Carry the ember's hunters, Hold the hearth's Dousers)
+ * is the place's own swarm or charger (its Brood foe, BROOD_KIND). The Foundry keeps the Hound, as its Brood does: its
+ * one charger, the Kettle (520 health, an elite), as a Douser cost a t4 Emberwright 8 of 20 hearth rooms (Hounds: 1).
+ */
+export const JOB_RUNNER: Partial<Record<DungeonId, EnemyKind>> = { glarewell: 'shade', coldmarrow: 'rimehound', wrackline: 'shoalLurker' };
+export const jobRunner = (d: DungeonId): EnemyKind => JOB_RUNNER[d] ?? 'cinderhound';
 
 export const SHADOW_TIME = 60;
 /** Chance that a normal enemy drops an item. */
@@ -3762,6 +3772,22 @@ export class World {
       if (f.kind === 'ashmaw') { this.rareSpawned = true; this.rareIndex = i; }
     });
     this.hallsWaking = -1;
+    // Break the seals: the seals stand before the rafts settle, so a raft slides off them as off a rift (H3d).
+    if (pk.job?.kind === 'seals') {
+      const seals: number[] = [];
+      this.hallsWaking = k;
+      for (const s of pk.job.seals) {
+        const i = this.spawn('courtSeal', s.x, s.y);
+        if (i < 0) continue;
+        const e = this.enemies[i];
+        e.maxHp = e.hp = e.maxHp * (this.dungeonId === 'kiln' ? SEAL_JOB.hp : SEAL_JOB.hpAway) * (pk.trash ? KILNTRASH.hp : 1);
+        this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false);
+        seals.push(i);
+      }
+      this.hallsWaking = -1;
+      this.sealJob = { pack: k, seals, left: seals.length, wards: 0 };
+      this.events.push({ type: 'sealJob', stage: 'start', x: pk.x, y: pk.y, left: seals.length });
+    }
     // H3d: a raft that would start on one of the pack's rifts slides along its circle until it's clear.
     if (this.dungeonId === 'wrackline' && first) {
       for (const r of this.rafts) {
@@ -3785,21 +3811,6 @@ export class World {
     if (pk.job?.kind === 'hearth') {
       this.hearthJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, heat: 1, held: 0, spawnT: HEARTH_JOB.first, dousers: [], atBowl: 0 };
       this.events.push({ type: 'hearthJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: HEARTH_JOB.hold });
-    }
-    if (pk.job?.kind === 'seals') {
-      const seals: number[] = [];
-      this.hallsWaking = k;
-      for (const s of pk.job.seals) {
-        const i = this.spawn('courtSeal', s.x, s.y);
-        if (i < 0) continue;
-        const e = this.enemies[i];
-        e.maxHp = e.hp = e.maxHp * SEAL_JOB.hp * (pk.trash ? KILNTRASH.hp : 1);
-        this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false);
-        seals.push(i);
-      }
-      this.hallsWaking = -1;
-      this.sealJob = { pack: k, seals, left: seals.length, wards: 0 };
-      this.events.push({ type: 'sealJob', stage: 'start', x: pk.x, y: pk.y, left: seals.length });
     }
   }
 
@@ -3863,8 +3874,9 @@ export class World {
       this.events.push({ type: 'hearthJob', stage: 'held', x: job.bx, y: job.by, left: 0 });
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
-        if (e.alive && e.pack === job.pack) this.damageEnemy(i, e.maxHp * 10, false, true);
-        if (e.alive && e.pack === job.pack) this.killEnemy(i);
+        // Straight to killEnemy, not through damageEnemy: a ten-health burn there came back off a Glass Warden's Mirror
+        // Ward as 546 damage at the hero (Foundry t4, part 3).
+        if (e.alive && e.pack === job.pack) { e.hp = 0; this.killEnemy(i); }
       }
       const k = job.pack;
       this.hearthJob = null;
@@ -3874,7 +3886,7 @@ export class World {
     job.spawnT -= dt;
     if (job.spawnT > 0) return;
     job.spawnT += J.every;
-    if (this.enemies.filter((e) => e.alive && e.pack === job.pack).length >= J.cap) return;
+    if (this.enemies.filter((e) => e.alive && e.pack === job.pack).length >= (this.dungeonId === 'kiln' ? J.cap : J.capAway)) return;
     const pk = m.packs[job.pack], rm = m.rooms[pk.room];
     const wake = this.hallsWaking;
     this.hallsWaking = job.pack;
@@ -3885,7 +3897,7 @@ export class World {
       let close = false;
       for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0 && sq(q.x - p.x) + sq(q.y - p.y) < sq(J.gap)) close = true; }
       if (close && tries < 12) continue;
-      const i = this.spawn('cinderhound', p.x, p.y);
+      const i = this.spawn(jobRunner(this.dungeonId), p.x, p.y);
       if (i >= 0) { const e = this.enemies[i]; e.maxHp = e.hp = e.maxHp * KILNTRASH.hp; job.dousers.push(i); }
       break;
     }
@@ -3949,8 +3961,9 @@ export class World {
       // The brazier flares: the room's foes burn away, and the room clears on this step's check.
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
-        if (e.alive && e.pack === job.pack) this.damageEnemy(i, e.maxHp * 10, false, true);
-        if (e.alive && e.pack === job.pack) this.killEnemy(i);
+        // Straight to killEnemy, not through damageEnemy: a ten-health burn there came back off a Glass Warden's Mirror
+        // Ward as 546 damage at the hero (Foundry t4, part 3).
+        if (e.alive && e.pack === job.pack) { e.hp = 0; this.killEnemy(i); }
       }
       const k = job.pack;
       this.emberJob = null;
@@ -3973,7 +3986,7 @@ export class World {
       let near = false;
       for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0 && sq(q.x - p.x) + sq(q.y - p.y) < sq(J.huntGap)) near = true; }
       if (near && tries < 12) continue;
-      const i = this.spawn('cinderhound', p.x, p.y);
+      const i = this.spawn(jobRunner(this.dungeonId), p.x, p.y);
       if (i >= 0) { const e = this.enemies[i]; e.maxHp = e.hp = e.maxHp * KILNTRASH.hp; }
       s++;
     }
