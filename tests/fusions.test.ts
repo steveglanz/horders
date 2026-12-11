@@ -18,7 +18,7 @@ type Inner = {
   bastion(): void;
   radiantBurst(): void;
   chargedShot(c: number): void;
-  interpose(input: { x: number; y: number }): void;
+  moltenPlating(): void;
   sunbeam(): void;
 };
 
@@ -203,16 +203,18 @@ describe('Fusions (top ten step 2)', () => {
     }
   });
 
-  it('Rebound Tide: each foe the Recoil wave hits takes time off Recoil', () => {
-    const { w, inner } = world('slagbinder');
-    inner.talents = { hotBlood: 1, slagTide: 1, reboundTide: 1 };
-    const p = w.player;
-    for (const dy of [-60, 0, 60]) w.enemies[inner.spawn('cinderBrute', p.x + 200, p.y + dy)].maxHp = 1e6;
-    for (const e of w.enemies) if (e.alive) e.hp = e.maxHp;
-    inner.rebuildHash();
-    p.cds[1] = 10;
-    inner.interpose({ x: 1, y: 0 });
-    expect(p.cds[1]).toBeLessThan(10);
-    expect(p.cds[1]).toBeGreaterThanOrEqual(10 - FUSION.reboundMax);
+  it('Hot Coat: Molten Plating fires a full charged shot', () => {
+    const dealt = (on: boolean): number => {
+      const { w, inner } = world('slagbinder');
+      inner.talents = on ? { quickset: 1, twinPour: 1, hotCoat: 1 } : { quickset: 1, twinPour: 1 };
+      const p = w.player;
+      const e = w.enemies[inner.spawn('cinderBrute', p.x + 200, p.y)];
+      e.maxHp = e.hp = 1e6;
+      inner.rebuildHash();
+      inner.moltenPlating();
+      return 1e6 - e.hp;
+    };
+    expect(dealt(false)).toBe(0);
+    expect(dealt(true)).toBeGreaterThan(0);
   });
 });

@@ -34,12 +34,14 @@ function play(maxTier = 2, cls: WorldOptions['cls'] = 'emberwright', extra: Part
 }
 
 describe('Quick Delve server check', () => {
-  const { claim, w } = play();
+  // The fixture needs a bot win. Since Fusions (top ten step 2) the Emberwright bot loses this day's run (its drafts
+  // change: same loss with Poker Step's effect off), so the check plays the Cutwick, whose bot wins it.
+  const { claim, w } = play(2, 'duskblade');
 
   it('passes a real win and reports its time', () => {
     expect(w.victory).toBe(true);
     const r = checkQuickDelve(JSON.parse(JSON.stringify(claim)), DAY, SIM);
-    expect(r).toEqual({ ok: true, day: DAY, tier: claim.opts.tier, dungeon: claim.opts.dungeon, cls: 'emberwright', seconds: Math.floor(w.time) });
+    expect(r).toEqual({ ok: true, day: DAY, tier: claim.opts.tier, dungeon: claim.opts.dungeon, cls: 'duskblade', seconds: Math.floor(w.time) });
   });
 
   it('turns down a faster time than the replay', () => {

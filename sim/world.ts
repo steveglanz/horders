@@ -5485,6 +5485,8 @@ export class World {
     const p = this.player;
     const amt = this.plateAmount;
     const twin = this.rank('twinPour') > 0;
+    // Hot Coat (Fusion): putting on Molten Plating fires the cannon at once, fully charged (a gunner's shot).
+    if (this.gunner && this.rank('hotCoat') > 0) this.chargedShot(1, false);
     if (this.heroes.length === 1) {
       this.plate(this.acting, amt * (twin ? 1.5 : 1));
       return;
@@ -5540,7 +5542,6 @@ export class World {
     // Landing: small foes are shoved aside; Slag Tide turns it into a stunning wave.
     const tide = this.rank('slagTide') > 0;
     const r = tide ? SLAG_KIT.tideRadius : 90;
-    let waved = 0;
     this.forEachNear(p.x, p.y, r + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
@@ -5554,14 +5555,8 @@ export class World {
       if (tide) {
         this.damageEnemy(i, SLAG_KIT.tideDamage * this.dmgMult, true);
         if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, SLAG_KIT.tideStun);
-        waved++;
       }
     });
-    // Rebound Tide (Fusion): each foe the wave hits brings Recoil back sooner and gives Slag.
-    if (waved > 0 && this.rank('reboundTide') > 0) {
-      p.cds[1] = Math.max(0, p.cds[1] - Math.min(FUSION.reboundMax, FUSION.reboundPer * waved));
-      this.addHeat(FUSION.reboundSlag * waved);
-    }
     this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: true });
   }
 
@@ -5704,7 +5699,7 @@ export class World {
   }
 
   /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). */
-  private chargedShot(c: number): void {
+  private chargedShot(c: number, reload = true): void {
     const p = this.player;
     let t = this.bladeTarget(SLAG_KIT.cannonRange);
     if (this.bossIndex >= 0) {
@@ -5718,8 +5713,8 @@ export class World {
     this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + dcos(ang) * L, y2: p.y + dsin(ang) * L, c, hero: this.acting });
     this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, c >= FUSION.crackCharge && this.rank('crackLine') > 0);
     this.addHeat(CHARGE.slag * c);
-    // The next plain shot comes a full reload later.
-    p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
+    // The next plain shot comes a full reload later (not after Hot Coat's free shot: the cannon keeps its rhythm).
+    if (reload) p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
   }
 
   private lob(t: number): void {

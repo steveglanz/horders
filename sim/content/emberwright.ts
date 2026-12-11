@@ -20,7 +20,7 @@ export type TalentId =
   // Top ten step 2 (11 Dec 2026): Fusions
   | 'brushFire' | 'pokerStep' | 'redSpill' | 'shearSpin'
   // Top ten step 3 (11 Dec 2026): Fusions for the other three classes
-  | 'rimRush' | 'spikeBloom' | 'noonFlash' | 'lampWalk' | 'crackLine' | 'reboundTide'
+  | 'rimRush' | 'spikeBloom' | 'noonFlash' | 'lampWalk' | 'crackLine' | 'hotCoat'
   | 'kindledGround'
   | 'emberRain'
   | 'searingBurn'
@@ -196,7 +196,7 @@ export const FUSIONS: Record<ClassId, TalentId[]> = {
   duskblade: ['redSpill', 'shearSpin'],
   bulwark: ['rimRush', 'spikeBloom'],
   lumen: ['noonFlash', 'lampWalk'],
-  slagbinder: ['crackLine', 'reboundTide'],
+  slagbinder: ['crackLine', 'hotCoat'],
 };
 
 /** Fusion tuning (docs/design/fusions.md). */
@@ -213,8 +213,6 @@ export const FUSION = {
   bloomR: 150, bloomDmg: 60, bloomPerRank: 30, bloomBig: 2,
   /** Crack Line: a charged shot charged at least crackCharge (0-1) leaves every foe it passed Brittle. */
   crackCharge: 0.5,
-  /** Rebound Tide: each foe Slag Tide's wave hits takes reboundPer s off Recoil (at most reboundMax) and gives reboundSlag Slag. */
-  reboundPer: 1, reboundMax: 5, reboundSlag: 5,
 };
 
 /** The Fusions that need this card as a part, as their other part's id (for the "Fuses with X" line on a draft card). */
@@ -365,6 +363,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   deepCoat: { id: 'deepCoat', ability: 0, cls: 'slagbinder', name: 'Deep Coat', branch: 'forge', deep: true, maxRank: 2, text: 'Molten Plating lasts 1s longer and holds 10% more.' },
   wideSpatter: { id: 'wideSpatter', ability: 0, cls: 'slagbinder', name: 'Wide Spatter', branch: 'forge', deep: true, maxRank: 3, text: 'Plating bursts 15 px wider and 10% harder.' },
   everMolten: { id: 'everMolten', cls: 'slagbinder', name: 'Ever-Molten', branch: 'forge', maxRank: 1, capstone: true, text: 'Plating that runs out unbroken gives back 15 Slag.' },
+  hotCoat: { id: 'hotCoat', cls: 'slagbinder', name: 'Hot Coat', branch: 'forge', maxRank: 1, fusion: ['quickset', 'twinPour'], text: 'Molten Plating also fires your cannon, fully charged.', tip: 'Fusion of Quickset and Twin Coat. Each time you put on Molten Plating, the cannon fires a full charged shot at your target at once (it pierces everything in line and shatters Brittle foes). The cannon keeps its rhythm.' },
   twinPour: { id: 'twinPour', cls: 'slagbinder', name: 'Twin Coat', branch: 'forge', maxRank: 1, capstone: true, text: 'Molten Plating coats a second hero. Alone, it is 50% thicker. +40% damage while plated.' },
   heavyLob: { id: 'heavyLob', cls: 'slagbinder', name: 'Packed Shot', branch: 'clinker', maxRank: 3, text: 'Your cannon shots deal 30% more damage.' },
   shrapnel: { id: 'shrapnel', cls: 'slagbinder', name: 'Shrapnel', branch: 'clinker', maxRank: 2, text: 'Slag Lob splashes 15 px wider and 30% harder.' },
@@ -404,7 +403,6 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   wideShell: { id: 'wideShell', ability: 2, cls: 'slagbinder', name: 'Wide Shell', branch: 'forge', deep: true, party: true, maxRank: 2, text: 'Cooling Shell covers allies 50 px farther away, in either stance.' },
   clinkerHeart: { id: 'clinkerHeart', cls: 'slagbinder', name: 'Clinker Heart', branch: 'crust', maxRank: 1, capstone: true, text: 'Falling below 30% health plates you for 25% of your max health, once every 30s. +50% damage while plated.' },
   slagTide: { id: 'slagTide', ability: 1, cls: 'slagbinder', name: 'Slag Tide', branch: 'crust', maxRank: 1, capstone: true, text: 'Recoil lands with a wave: 60 damage and a 1s stun within 120 px.' },
-  reboundTide: { id: 'reboundTide', cls: 'slagbinder', name: 'Rebound Tide', branch: 'crust', maxRank: 1, fusion: ['hotBlood', 'slagTide'], text: 'Each foe Slag Tide hits brings Recoil back sooner.', tip: 'Fusion of Hot Blood and Slag Tide. Each foe the Recoil wave hits takes 1s off Recoil (up to 5s) and gives you 5 Slag.' },
   // Site cards (Phase 11 variety): each pays off only in its situation, and is offered only while that situation is still ahead in the run.
   ventFed: { id: 'ventFed', cls: 'emberwright', name: 'Vent-Fed', branch: 'kindling', maxRank: 2, where: 'vents', text: 'A vent flaring near you gives Heat and doubles your next volley.', tip: 'When a vent flares within 260 px of you, and you are outside its circle, gain 25 Heat per rank, and your next Cinder Volley deals double damage.' },
   readTheLane: { id: 'readTheLane', ability: 1, cls: 'duskblade', name: 'Read the Lane', branch: 'guard', maxRank: 2, where: 'lane', text: 'Sidestep out of a lob or charge lane: Sidestep comes back sooner, and your next 3 swings hit harder.', tip: 'Sidestep while standing in a Spout Lob circle or a Kettle charge lane that has not landed: Sidestep comes back 3s sooner per rank, and your next 3 swings deal 35% more per rank.' },
