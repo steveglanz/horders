@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'fs';
+import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 import { World, RESTLESS } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 
@@ -46,6 +48,98 @@ describe('RESTLESS (Steve, 11 Dec: a boss nobody lets hit them does something)',
     b.restN = 2;
     b.restCalm = 9;
     (w as any).hurtPlayer(5, w.bossIndex);
+    expect(b.restN).toBe(0);
+    expect(b.restCalm).toBe(0);
+  });
+});
+
+describe('RESTLESS on the Dowager Bellows: Bellows Draw', () => {
+  it('not let to land a hit for 10 s, she pulls the hero in and shows her fire cone at them', () => {
+    const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL('../tools/heroes/matrix/emberwright/hero-t4.json', import.meta.url), 'utf8')));
+    const w = new World({ seed: 3, dungeon: 'foundry', tier: 4, omens: [], cls: 'emberwright', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+    while (w.state !== 'ended' && w.time < 900 && !w.bossSpawned) {
+      if (w.state === 'draft') w.choose(botChoose(w));
+      else w.step(botInput(w));
+    }
+    expect(w.enemies[w.bossIndex].kind).toBe('maelra');
+    const b = w.enemies[w.bossIndex];
+    const proto = World.prototype as any;
+    const hurt = proto.hurtPlayer;
+    proto.hurtPlayer = function () { /* nothing lands */ };
+    let go = '';
+    try {
+      while (w.state === 'running' && w.time < 900 && !go) {
+        w.step({ x: 0, y: 0 });
+        for (const ev of w.events) if (ev.type === 'bossRestless' && ev.stage === 'go') go = ev.name;
+      }
+      expect(go).toBe('Bellows Draw');
+      const cone = w.telegraphs.find((t) => t.alive && t.shape === 'cone' && t.owner === w.bossIndex && t.r === RESTLESS.draw.reach);
+      expect(cone).toBeDefined();
+      const d0 = Math.hypot(w.player.x - b.x, w.player.y - b.y);
+      for (let k = 0; k < 20; k++) w.step({ x: 0, y: 0 });
+      const d1 = Math.hypot(w.player.x - b.x, w.player.y - b.y);
+      if (d0 > b.def.radius + 40) expect(d1).toBeLessThan(d0);
+    } finally { proto.hurtPlayer = hurt; }
+    expect(b.restN).toBe(1);
+  });
+});
+
+/** The Glarewell 7 boss fight (the Glass Heir), a geared Emberwright bot played up to her. */
+function glassHeir(): World {
+  const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL('../tools/heroes/matrix/emberwright/hero-t6.json', import.meta.url), 'utf8')));
+  const w = new World({ seed: 2, dungeon: 'glarewell', tier: 7, omens: [], cls: 'emberwright', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+  while (w.state !== 'ended' && w.time < 900 && !w.bossSpawned) {
+    if (w.state === 'draft') w.choose(botChoose(w));
+    else w.step(botInput(w));
+  }
+  return w;
+}
+
+describe('RESTLESS on the Glass Heir: Glass Doubles', () => {
+  it('not let to land a hit for 10 s, she stands Glass Doubles in the hero\'s path; they beam, and one hit breaks one', () => {
+    const w = glassHeir();
+    expect(w.enemies[w.bossIndex].kind).toBe('lensmother');
+    const proto = World.prototype as any;
+    const hurt = proto.hurtPlayer;
+    proto.hurtPlayer = function () { /* nothing lands */ };
+    let go = '';
+    try {
+      while (w.state === 'running' && w.time < 900 && !go) {
+        w.step({ x: 0, y: 0 });
+        for (const ev of w.events) if (ev.type === 'bossRestless' && ev.stage === 'go') go = ev.name;
+      }
+      expect(go).toBe('Glass Doubles');
+      const doubles = () => w.enemies.map((e, i) => ({ e, i })).filter(({ e }) => e.alive && e.kind === 'glassDouble');
+      expect(doubles().length).toBe(RESTLESS.glass.first);
+      // Test-only: the hero's own autos would break them at once; keep them standing to see them beam.
+      for (const { e } of doubles()) e.hp = e.maxHp = 1e9;
+      // Each beams at the hero within a few seconds (unless a Glare or a gold circle holds it), as its own red cone.
+      let beam = false;
+      for (let k = 0; k < 240 && !beam && w.state === 'running'; k++) {
+        w.step({ x: 0, y: 0 });
+        beam = w.telegraphs.some((t) => t.alive && t.shape === 'cone' && t.owner >= 0 && w.enemies[t.owner]?.kind === 'glassDouble');
+      }
+      expect(beam).toBe(true);
+      // One hit breaks it, and its beam goes with it.
+      const rest = doubles().slice(1).map(({ i }) => i);
+      const { i, e: d } = doubles()[0];
+      d.hp = d.maxHp = 1;
+      (w as any).damageEnemy(i, 1, false);
+      expect(w.enemies[i].alive).toBe(false);
+      expect(w.telegraphs.some((t) => t.alive && t.owner === i)).toBe(false);
+      // Left alone, the rest shatter by themselves.
+      for (let k = 0; k < Math.ceil(RESTLESS.glass.life * 30) + 5; k++) w.step({ x: 0, y: 0 });
+      for (const k of rest) expect(w.enemies[k].alive && w.enemies[k].kind === 'glassDouble').toBe(false);
+    } finally { proto.hurtPlayer = hurt; }
+  });
+
+  it('a Glass Double\'s beam that lands calms her', () => {
+    const w = glassHeir();
+    const b = w.enemies[w.bossIndex];
+    const j = (w as any).spawn('glassDouble', w.player.x + 100, w.player.y);
+    b.restN = 2;
+    b.restCalm = 9;
+    (w as any).hurtPlayer(1, j);
     expect(b.restN).toBe(0);
     expect(b.restCalm).toBe(0);
   });

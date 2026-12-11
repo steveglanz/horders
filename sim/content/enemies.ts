@@ -22,7 +22,7 @@ export type EnemyKind =
   | 'rift' | 'acolyte'
   | 'cinderBrute' | 'ashmaw' | 'kilnMother' | 'kilnBellows'
   | 'glassWarden' | 'emberTwin' | 'sluiceCrawler' | 'maelra'
-  | 'lensbearer' | 'shade' | 'brandkeeper' | 'twinLamp' | 'lensmother'
+  | 'lensbearer' | 'shade' | 'brandkeeper' | 'twinLamp' | 'lensmother' | 'glassDouble'
   | 'worldShadow' | 'ondrel' | 'ysmeret' | 'oskel'
   | 'rimehound' | 'snuffer' | 'frostWarden' | 'hoarfrostWeaver' | 'nhevra'
   | 'grandmotherSlag' | 'slagling'
@@ -67,6 +67,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   brandkeeper: { id: 'brandkeeper', name: 'Brandkeeper', hp: 900, speed: 44, damage: 12, radius: 19, xp: 6, rank: 'elite', title: 'Bomber' },
   twinLamp: { id: 'twinLamp', name: 'Twin Lamp', hp: 760, speed: 30, damage: 10, radius: 17, xp: 5, rank: 'elite', title: 'Stay out of the beam' },
   lensmother: { id: 'lensmother', name: 'The Glass Heir', hp: 6200, speed: 32, damage: 22, radius: 40, xp: 0, rank: 'boss', title: 'Boss' },
+  // RESTLESS: the Glass Heir's Glass Doubles (World.restlessMove): a small glass copy of her that beams at you. One hit breaks it.
+  glassDouble: { id: 'glassDouble', name: 'Glass Double', hp: 1, speed: 0, damage: 0, radius: 18, xp: 0, rank: 'elite', stationary: true, title: 'One hit breaks it', size: 0.45 },
   // A shadow of the shared world boss: it can't be killed, only hurt for 60 seconds.
   worldShadow: { id: 'worldShadow', name: 'Shadow of the World Boss', hp: 1e9, speed: 34, damage: 22, radius: 48, xp: 0, rank: 'boss', title: 'World boss' },
   // The Hammerdeep's group boss: role checks rather than dodge checks.
