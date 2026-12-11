@@ -48,6 +48,8 @@ export const NOT_SENT: Record<string, string> = {
   kmSayQ: 'CP3 Kiln Mother taunts waiting to be said: host only',
   bfClock: 'BELLOWS_FURY timers only the host steps',
   ghClock: 'HEIR_FURY timers only the host steps',
+  bqClock: 'QUEEN_FURY timers only the host steps',
+  bqPend: 'QUEEN_FURY marks still to land, host only (guests see them as telegraphs; the host spawns and chills)',
   bfGust: 'BELLOWS_FURY: the Gust in flight, host only (guests see its cones as telegraphs and get pushed by the host)',
   kmOpenClock: 'the opening Kiln Mother timers: a first delve is solo only',
   halls: 'H4: the guest builds the same map from the start options; its moving parts ride in Snapshot.halls',
