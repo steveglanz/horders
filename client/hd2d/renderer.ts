@@ -1641,7 +1641,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     frame: string };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
-  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number } | undefined)[] = [];
+  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number; hitAt?: number; hf?: number } | undefined)[] = [];
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
@@ -1761,6 +1761,17 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) Dowager Bellows (maelra48.ts) and Aunt Ebb (ebb48.ts) the Banked Queen (bankedqueen48.ts) the Iron Uncle (uncle48.ts) and Uncle Glut + his Craw (glut48.ts) and Grandmother Slag (slag48.ts) and the Colossus (colossus48.ts) and the Furnace Regent (regent48.ts) have their own files.
   const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets(), ...regentSets(), ...forkSets(), ...stampSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
+  /** How many frames of each pose a pixel set has: walk '0'..'n-1', and idle0.., wind0.., atk0.., hit0.. (0 = none). */
+  const poseN = new Map<string, { walk: number; idle: number; wind: number; atk: number; hit: number }>();
+  const posesOf = (key: string) => {
+    let p = poseN.get(key);
+    if (!p) {
+      const s = PIX[key], cnt = (pre: string) => { let k = 0; while (s[pre + k]) k++; return k; };
+      p = { walk: cnt('') || FOE_WALK, idle: cnt('idle'), wind: cnt('wind'), atk: cnt('atk'), hit: cnt('hit') };
+      poseN.set(key, p);
+    }
+    return p;
+  };
   const foeSize = (key: string, c: HTMLCanvasElement) => PIX[key] ? { w: c.width * FOE_PX / (A.texScale * S), h: c.height * FOE_PX / (A.texScale * S), pix: true } : { w: c.width, h: c.height };
   const foeMats = new Map<string, THREE.MeshStandardMaterial | null>();
   const foeMat = (key: string, n: number | string) => {
@@ -2866,6 +2877,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const FOE_ATK = 0.3;
     /** How long a pixel foe's blow frame stays up before a move chained straight after it may show its wind-up. */
     const STRIKE_HOLD = 0.2;
+    // A full set's hit frames play over this long after a hit lands (the white flash is 70-80 ms of it).
+    const FOE_HIT = 0.22;
     const heroPts: { x: number; y: number }[] = [];
     const partyView = w.heroes.length >= 3;
     for (let j = 0; j < w.heroes.length; j++) { const q = w.heroData(j).player; if (q.hp > 0) heroPts.push({ x: q.x, y: q.y }); }
@@ -2931,12 +2944,26 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (e.kind === 'regent') { bossOn = true; bossLight.position.set(x, 3.2, z - 0.8); }
       {
         const key = A.enemyTex(i);
-        const n = PIX[key] ? FOE_WALK : A.frames(key);
+        const ps = PIX[key] ? posesOf(key) : null;
+        const n = ps ? ps.walk : A.frames(key);
         const moving = (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01;
-        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal' || (PIX[key] && e.def.stationary)) ? Math.floor(t * (moving ? 7 : 4) + i * 1.7) % n : 0;
+        // An 8-frame walk (the Kiln's full pack sets, 11 Dec) steps at 12 fps; the 4-frame sets keep 7.
+        let fr: number | string = n > 1 && (moving || e.def.rank !== 'normal' || (PIX[key] && e.def.stationary)) ? Math.floor(t * (moving ? (n > 4 ? 12 : 7) : 4) + i * 1.7) % n : 0;
         // (A stationary pixel foe, the Wall Crack, cycles its frames too: they breathe instead of walk.)
         // A pixel set has its own wind-up and blow frames: shown while a swing or cast winds up, and through the strike.
-        if (PIX[key]) { if (hold) fr = 'atk'; else if (wu > 0 || e.castId) fr = 'wind'; else if (ak > 0) fr = 'atk'; }
+        // Full sets (kitkiln.ts, 11 Dec "more frames looks better") play every frame: idle0.. standing, wind0.. by the
+        // wind-up's progress (a cast holds the last), atk0.. across the strike, hit0.. for FOE_HIT s after a hit lands.
+        // Sets with only one `wind` and one `atk` keep them. Frames cost no draws (one atlas per kind).
+        if (ps) {
+          if (hfx && hfx.flash > 0 && !(fa.hf! > 0)) fa.hitAt = w.time;
+          fa.hf = hfx ? hfx.flash : 0;
+          const sinceHit = w.time - (fa.hitAt ?? -9);
+          const strike = hold || (ak > 0 && !(wu > 0 || e.castId));
+          if (strike) fr = ps.atk ? 'atk' + Math.min(ps.atk - 1, Math.floor(Math.max(0, sinceAtk) / FOE_ATK * ps.atk)) : 'atk';
+          else if (wu > 0 || e.castId) fr = ps.wind ? 'wind' + (e.castId && !(wu > 0) ? ps.wind - 1 : Math.min(ps.wind - 1, Math.floor(wu * ps.wind))) : 'wind';
+          else if (ps.hit && sinceHit >= 0 && sinceHit < FOE_HIT) fr = 'hit' + Math.min(ps.hit - 1, Math.floor(sinceHit / FOE_HIT * ps.hit));
+          else if (!moving && ps.idle && !e.def.stationary) fr = 'idle' + (Math.floor(t * 6 + i * 1.7) % ps.idle);
+        }
         if (batched(key, e.def.rank)) {
           // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
           const c = foeCanvas(key, fr)!, d = foeSize(key, c);

@@ -138,37 +138,7 @@ M2 = 'monsters-creatures-fantasy-2/x/Monsters Creatures Fantasy 2/'; FW = 'fire-
 FK = 'free-fantasy-knight/x/Spritesheet 128/Knight_1/'; MU = 'pixel-musketeer/x/png/'
 
 sets = []
-# Heroes
-# Bulwark: Free Fantasy Knight (sword and shield). Attack 2 is a shield bash then a thrust; Defend's first frame (shield
-# raised) is the guard frame. Steel and shield -> class slate blue, brown tabard -> brass.
-sets.append(('BW_KIT', build('bw', hero_anims(strip(FK + 'Idle.png', 128), strip(FK + 'Walk.png', 128), strip(FK + 'Attack 2.png', 128), strip(FK + 'Hurt.png', 128), strip(FK + 'Dead.png', 128), guard=strip(FK + 'Defend.png', 128)[0]),
-    [(hue(195, 250, 0.08, 0.2), CLOTH['bulwark'], 1.1), (hue(340, 30, 0.25, 0.2), '#c9a24a', 1.1)], k=BW_K)))
-sets.append(('DB_KIT', build('db', hero_anims(strip(MH + 'Idle.png', 200), strip(MH + 'Run.png', 200), strip(MH + 'Attack1.png', 200), strip(MH + 'Take hit.png', 200), strip(MH + 'Death.png', 200)),
-    [(hue(200, 260, 0.25), CLOTH['duskblade'], 1.25)])))
-sets.append(('EW_KIT', build('ew', hero_anims(strip(EW + 'Idle.png', 150), strip(EW + 'Move.png', 150), strip(EW + 'Attack.png', 150), strip(EW + 'Take Hit.png', 150), strip(EW + 'Death.png', 150)),
-    [(lambda h, s, v: (h >= 340 or h <= 12) and s > 0.45 and 0.25 < v < 0.75, CLOTH['emberwright'], 1.15)])))
-sets.append(('LU_KIT', build('lu', hero_anims(strip(WP + 'Idle.png', 231), strip(WP + 'Run.png', 231), strip(WP + 'Attack1.png', 231), strip(WP + 'Hit.png', 231), strip(WP + 'Death.png', 231)),
-    [(hue(250, 320, 0.3), CLOTH['lumen'], 1.35), (hue(180, 200, 0.4), '#ffd27a', 1.1)], k=0.62)))
-# Slagbinder: Pixel Musketeer (a long hand-gun that fires a flame). No hit or death frames in the pack: the first shot
-# frame stands in for hit, and the idle frame laid on its back is the down frame. Teal coat -> class olive, red coat and
-# boots -> leather (red is the foe colour).
-_mi, _mr, _ma = frames_dir(MU + 'idle'), frames_dir(MU + 'run'), frames_dir(MU + 'attack')
-sets.append(('SB_KIT', build('sb', hero_anims(_mi, _mr, _ma, [_ma[0]], [_mi[0]], down=lying(_mi[0])),
-    [(hue(160, 215, 0.25), CLOTH['slagbinder'], 1.1), (hue(345, 22, 0.45, 0.15), '#7a5232', 0.72)], k=0.5, colours=40, dim=0.8)))
-# Kiln foes (clay + ember)
-clayR = [(lambda h, s, v: True, None, 1)]
-sets.append(('HOUND_KIT', build('cinderhound', foe_anims(strip(SW, 64, 0, 64), strip(SW, 64, 1, 64)),
-    [(hue(230, 300, 0.15, 0.0), '#3a2422', 1.2), (grey(0.75, 0.25), '#e9b48a', 1.0), (hue(340, 30, 0.3), EMBER, 1.4), (hue(160, 210, 0.2), EMBER, 1.0)], k=0.8)))
-sets.append(('URN_KIT', build('husk', foe_anims(strip(MC + 'Skeleton/Idle.png', 150), strip(MC + 'Skeleton/Attack.png', 150), strip(MC + 'Skeleton/Walk.png', 150)),
-    [(grey(0.45, 0.3), '#d9a27a', 1.0), (grey(0.15, 0.3), CLAY, 1.1), (hue(15, 60, 0.2), CLAYD, 1.0)])))
-sets.append(('CROCK_KIT', build('cinderBrute', foe_anims(strip(MC + 'Mushroom/Idle.png', 150), strip(MC + 'Mushroom/Attack.png', 150), strip(MC + 'Mushroom/Run.png', 150)),
-    [(hue(340, 15, 0.4, 0.0), '#4a2a1e', 1.3), (lambda h, s, v: s < 0.35 and v > 0.45, CLAY, 0.95), (hue(0, 0, 2), EMBER, 1)], k=1.3)))
-sets.append(('SPOUT_KIT', build('emberSpitter', foe_anims(strip(FW + 'Idle.png', 90), strip(FW + 'Attack.png', 90), strip(FW + 'Walk.png', 90)),
-    [(hue(45, 90, 0.25), CLAY, 1.0)], k=0.85)))
-sets.append(('CENSER_KIT', build('acolyte', foe_anims(strip(MC + 'Flying eye/Flight.png', 150), strip(MC + 'Flying eye/Attack.png', 150)),
-    [(hue(330, 30, 0.3), CLAYD, 1.0), (grey(0.4, 0.3), '#e0b08a', 1.0)])))
-sets.append(('SHERD_KIT', build('ashling', foe_anims(strip(M2 + 'Bat/fly.png', 87), strip(M2 + 'Bat/attack.png', 87)),
-    [(lambda h, s, v: v < 0.5 and not (s > 0.5 and (h < 20 or h > 340)), '#7a3b26', 1.6)], k=0.7)))
+# The five heroes and the Kiln's foes moved to tools/kit/kitkiln.py (glaze palette, clay glaze, full frame sets, 11 Dec 2026).
 
 # The Foundry (verdigris + rust on clay) and the Glarewell (polished brass + lens violet), 01 Dec 2026. Same rule as the
 # Kiln: keep each pixel's value, take the place's hue; reds go (red is the foe-signal colour), hot effects go ember/brass.
