@@ -154,7 +154,11 @@ export interface HallsPack {
   fork?: 'hard' | 'easy';
   /** The other fork door was taken: this pack left without a fight (state 'cleared', no reward, not shown). */
   skipped?: boolean;
-  /** 1.0 CP2 (the Kiln run): it wakes as soon as a hero steps into its room, so no pull can be walked round. */
+  /**
+   * It wakes as soon as a hero steps into its room, so no pull can be walked round. 1.0 CP2 put it on the Kiln run; Steve
+   * (11 Dec 2026, "walking into a room and being able to skip mobs ... is kind of weird") picked it for every map: the
+   * opening, Quick Delve, every place, group dungeon and raid. Every pack hallsPlan builds has it.
+   */
   roomWake?: boolean;
   /** Where each foe stands while asleep (spawned there when the pack wakes). */
   foes: { kind: EnemyKind; x: number; y: number }[];
@@ -385,7 +389,7 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     const foes = packFoes(seed, k, p.enc, x, y, trash, tutorial ? FIRST_DELVE.counts : undefined, size);
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
-      ...(trash ? { trash } : {}), ...(s.fork ? { fork: s.fork } : {}), ...(run ? { roomWake: true } : {}),
+      ...(trash ? { trash } : {}), ...(s.fork ? { fork: s.fork } : {}), roomWake: true,
     };
   });
   return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };

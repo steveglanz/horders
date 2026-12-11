@@ -3277,7 +3277,7 @@ export class World {
     for (let h = 0; h < this.heroes.length; h++) {
       const q = this.heroPlayer(h);
       if (q.hp > 0 && sq(q.x - pk.x) + sq(q.y - pk.y) <= sq(HALLS.reach)) return true;
-      // 1.0 CP2, the Kiln run: stepping into the room is enough.
+      // Every map (Steve, 11 Dec 2026; the Kiln run since 1.0 CP2): stepping into the room is enough.
       if (q.hp > 0 && pk.roomWake && roomAt(m, q.x, q.y) === pk.room) return true;
     }
     for (const e of this.enemies) if (e.alive && sq(e.x - pk.x) + sq(e.y - pk.y) <= sq(HALLS.pull)) return true;
