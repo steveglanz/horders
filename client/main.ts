@@ -257,6 +257,8 @@ function finishRun(w: World, quit = false) {
   telemetry.endRun(w, {
     won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
     embers: rewards.embersGained ?? 0, opening: !!summary.firstDelve, quit: quit && !summary.victory, blueprint: rewards.blueprint,
+    // Batch step 3: run_end waits for the Deeper Door's card (deeperCard below shows it on the same test).
+    deeper: w.deeperOpen && coop?.role !== 'guest',
   });
   // A win that opens the next tier moves the delve up to it, when you were on your top tier (a playtester's new player
   // replayed tier 1 five times: the tier was only picked at page load). A lower tier you chose to replay stays picked.
@@ -511,7 +513,7 @@ function rushLegEnded(w: World): void {
   rush = null;
   const done = { felled: r.legs.length, of: r.places.length, time: r.carry.time, legs: r.legs };
   const res = applyRush(hero, done);
-  telemetry.endRun(w, { won: done.felled === done.of, fights: done.felled, level: w.player.level, cause: w.player.lastHurtBy, embers: res.embers, opening: false, quit: false });
+  telemetry.endRun(w, { won: done.felled === done.of, fights: done.felled, level: w.player.level, cause: w.player.lastHurtBy, embers: res.embers, opening: false, quit: false, legs: done.legs });
   save();
   hub.render();
   const names = r.places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
@@ -527,7 +529,7 @@ let liveOpts: WorldOptions | null = null;
 
 el('endDeeper').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
-  if (t.id === 'deeperLeave') { el('endDeeper').hidden = true; return; }
+  if (t.id === 'deeperLeave') { el('endDeeper').hidden = true; telemetry.deeper('left'); return; }
   if (t.id !== 'deeperGo') return;
   const scene = game.scene.getScene('game') as GameScene | null;
   const w = scene?.world;
@@ -537,6 +539,7 @@ el('endDeeper').addEventListener('click', (e) => {
   save();
   hub.render();
   if (!w.goDeeper()) { deeperRun = null; return; }
+  telemetry.deeper('taken', w);
   el('end').hidden = true;
   game.scene.start('game', { opts: liveOpts, world: w, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: deeperEnded });
 });
@@ -545,6 +548,7 @@ el('endDeeper').addEventListener('click', (e) => {
 function deeperEnded(w: World): void {
   const d = deeperRun;
   deeperRun = null;
+  telemetry.deeperEnd(w, w.deeperWon);
   if (!d) return;
   const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom));
   save();
