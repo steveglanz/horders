@@ -50,11 +50,11 @@ function noise(size: number, cell: number, seed: number): (x: number, y: number)
   };
 }
 /** The world ramp (ash, sand or clay) whose steps sit nearest a colour. */
-function nearestRamp(color: string): string[] {
-  const c = new THREE.Color(color); let best = WORLD_RAMP.sand, bd = 1e9;
-  for (const k of ['ash', 'sand', 'clay'] as const) for (const s of WORLD_RAMP[k]) {
+function nearestRamp(color: string, ramps: string[][] = [WORLD_RAMP.ash, WORLD_RAMP.sand, WORLD_RAMP.clay]): string[] {
+  const c = new THREE.Color(color); let best = ramps[0], bd = 1e9;
+  for (const k of ramps) for (const s of k) {
     const q = new THREE.Color(s), d = (c.r - q.r) ** 2 + (c.g - q.g) ** 2 + (c.b - q.b) ** 2;
-    if (d < bd) { bd = d; best = WORLD_RAMP[k]; }
+    if (d < bd) { bd = d; best = k; }
   }
   return best;
 }
@@ -95,10 +95,11 @@ export const FLOOR_REPEAT = 8 * 0.62;
  * palette's world ramp nearest `color` (ash, sand or clay), every pixel a ramp colour. Rows of different heights, stones
  * of different widths, 1 px dark mortar, a lit top-left bevel and a shadowed bottom-right edge, ordered-dither wear,
  * chipped corners, pits, hairline cracks and soot. `cracked` adds long cracks across stones (the Slag channel, the
- * Cooling yard). Tiles seamlessly (208 px, one FLOOR_REPEAT).
+ * Cooling yard). Tiles seamlessly (208 px, one FLOOR_REPEAT). `ramps` (the other places, PLACE_LOOK) replaces the Kiln's
+ * ash, sand and clay with the place's own; `shift` moves the stones' middle step (darker below 0).
  */
-export function pixelFloorCanvas(color: string, cracked = false): HTMLCanvasElement {
-  const S = 208, ramp = nearestRamp(color), base = Math.max(2, Math.min(4, stepOf(ramp, color))), r = rng(11);
+export function pixelFloorCanvas(color: string, cracked = false, ramps?: string[][], shift = 0): HTMLCanvasElement {
+  const S = 208, ramp = nearestRamp(color, ramps), base = Math.max(shift < 0 ? 1 : 2, Math.min(4, stepOf(ramp, color) + shift)), r = rng(11);
   const P = rampPainter(S, S, ramp), wear = noise(S, 26, 3), grit = noise(S, 8, 5), soot = noise(S, 52, 7);
   const rows = [24, 30, 22, 28, 26, 32, 20, 26];
   let y0 = 0;
@@ -160,22 +161,110 @@ export function pixelBrickCanvas(color = '#b05a3c'): HTMLCanvasElement {
 /** The Kiln's walls (PR4): fired brick in the clay ramp, every pixel a glaze-palette colour. */
 export function kilnBrickCanvas(): HTMLCanvasElement { return brickPattern(WORLD_RAMP.clay, 5); }
 
-/** The walls' thick caps: dressed sand-stone coping blocks (31x15 px, half-offset rows), 64 px square, tiles. */
-export function kilnCopingCanvas(): HTMLCanvasElement {
-  const S = 64, P = rampPainter(S, S, WORLD_RAMP.sand), r = rng(17), wear = noise(S, 8, 19);
-  for (let row = 0; row < 4; row++) for (let i = 0; i < 2; i++) {
-    const x0 = i * 32 + (row % 2) * 16, y0 = row * 16, lv = 2.6 + r() * 1.1;
-    for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 32; lx++) {
+/**
+ * Dressed stone blocks (`bw` x `bh` px, half-offset rows) in `steps` (dark to light), 64 px square, tiles: 1 px dark
+ * mortar, lit top-left, shadowed bottom-right, dithered wear, a hairline crack in about half the blocks.
+ */
+function blockPattern(steps: string[], bw: number, bh: number, seed: number): HTMLCanvasElement {
+  const S = 64, P = rampPainter(S, S, steps), r = rng(seed), wear = noise(S, 8, seed + 2);
+  for (let row = 0; row < S / bh; row++) for (let i = 0; i < S / bw; i++) {
+    const x0 = i * bw + (row % 2) * (bw / 2), y0 = row * bh, lv = 2.6 + r() * 1.1;
+    for (let ly = 0; ly < bh; ly++) for (let lx = 0; lx < bw; lx++) {
       const x = x0 + lx, y = y0 + ly;
-      if (ly === 15 || lx === 31) { P.set(x, y, 1); continue; }
+      if (ly === bh - 1 || lx === bw - 1) { P.set(x, y, 1); continue; }
       let v = lv + wear(x, y) * 1.1;
-      if (ly === 0 || lx === 0) v += 0.9; else if (ly === 14 || lx === 30) v -= 1;
+      if (ly === 0 || lx === 0) v += 0.9; else if (ly === bh - 2 || lx === bw - 2) v -= 1;
       P.set(x, y, dith(v, x, y));
     }
-    if (r() < 0.5) crackWalk(P, x0 + 4 + ((r() * 22) | 0), y0 + 1, 12, 1, r, false);
+    if (r() < 0.5) crackWalk(P, x0 + 4 + ((r() * (bw - 10)) | 0), y0 + 1, bh - 4, 1, r, false);
   }
   return P.done();
 }
+
+/** The walls' thick caps: dressed sand-stone coping blocks (31x15 px, half-offset rows), 64 px square, tiles. */
+export function kilnCopingCanvas(): HTMLCanvasElement { return blockPattern(WORLD_RAMP.sand, 32, 16, 17); }
+
+/** Paints texel (x, y) of a canvas, wrapping, in one exact colour (stains and drips drawn over a ramp pattern). */
+function dot(k: CanvasRenderingContext2D, S: number, x: number, y: number, c: string) { k.fillStyle = c; k.fillRect(((x % S) + S) % S, ((y % S) + S) % S, 1, 1); }
+
+/** Drips running down from a row of seams or rivets: 1 px streaks in `stain`'s darker-middle steps, dithered at the tail. */
+function drips(c: HTMLCanvasElement, stain: string[], starts: [number, number][], r: () => number) {
+  const k = c.getContext('2d')!, S = c.width;
+  for (const [x, y] of starts) {
+    if (r() < 0.45) continue;
+    const len = 4 + ((r() * 12) | 0), s = 2 + ((r() * 2) | 0);
+    for (let d = 0; d < len; d++) if (d < len * 0.6 || (d + x) % 2 === 0) dot(k, S, x, y + d, stain[Math.min(stain.length - 1, s + (d === 0 ? 1 : 0))]);
+  }
+}
+
+/**
+ * Riveted metal plates (32x32 px, half-offset rows), 64 px square, tiles: dark seams, lit top-left edges, rivets
+ * (a lit texel over a dark one) along each plate's top and bottom, patchy wear, and `stain` drips from the rivets.
+ */
+function platePattern(steps: string[], stain: string[] | null, seed: number): HTMLCanvasElement {
+  const S = 64, P = rampPainter(S, S, steps), r = rng(seed), wear = noise(S, 8, seed + 1), big = noise(S, 32, seed + 2);
+  const rivets: [number, number][] = [];
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 2; i++) {
+    const x0 = i * 32 + (row % 2) * 16, y0 = row * 32, lv = 2.2 + r() * 1.2;
+    for (let ly = 0; ly < 32; ly++) for (let lx = 0; lx < 32; lx++) {
+      const x = x0 + lx, y = y0 + ly;
+      if (ly === 31 || lx === 31) { P.set(x, y, 0); continue; }
+      let v = lv + wear(x, y) * 0.7 + big(x, y) * 1.2;
+      if (ly === 0 || lx === 0) v += 1; else if (ly === 30 || lx === 30) v -= 1;
+      P.set(x, y, dith(v, x, y));
+    }
+    for (const ry of [3, 27]) for (let rx = 4; rx < 30; rx += 8) { P.set(x0 + rx, y0 + ry, steps.length - 1); P.set(x0 + rx, y0 + ry + 1, 0); rivets.push([x0 + rx, y0 + ry + 2]); }
+  }
+  const c = P.done();
+  if (stain) drips(c, stain, rivets, r);
+  return c;
+}
+
+/** Ashlar walls: 31x15 px dressed blocks in `steps`, with optional `stain` drips weeping from the bed joints. */
+function ashlarPattern(steps: string[], stain: string[] | null, seed: number): HTMLCanvasElement {
+  const c = blockPattern(steps, 32, 16, seed);
+  if (stain) { const r = rng(seed + 5), j: [number, number][] = []; for (let y = 15; y < 64; y += 16) for (let x = 0; x < 64; x += 8) j.push([x + 3, y + 1]); drips(c, stain, j, r); }
+  return c;
+}
+
+/** The other places' glaze ramps (tools/kit/glaze.py RAMPS: each place's two style.ts ACCENTS as ramps). */
+export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron', string[]> = {
+  verdigris: ['#142420', '#1f3d35', '#2e5e51', '#3f8f7a', '#72b8a2', '#b4e0cf'],
+  rust: ['#2a120a', '#4a2112', '#6e3620', '#8a4a2a', '#b06e45', '#d29a6e'],
+  lens: ['#1a1430', '#2e2558', '#4c3f98', '#8c7bff', '#b9aeff', '#e2dcff'],
+  gold: ['#3d2a10', '#6e4c1a', '#a8792c', '#ddb255', '#f6e19a'],
+  frost: ['#1c2830', '#33495a', '#577587', '#7f9fb2', '#a9c8d8', '#dcebf2'],
+  slate: ['#121c21', '#1d2f37', '#2f4a55', '#46697a', '#6a8f9f', '#9dbcc8'],
+  amber: ['#3a220c', '#6a3f16', '#a86a24', '#d99a3e', '#efc27a', '#fbe6b4'],
+  steel: ['#14181f', '#232c3a', '#3e5168', '#5a7090', '#8398b4', '#b8c6d8'],
+  iron: ['#1a1c20', '#2e3238', '#464c55', '#646c76', '#8a929c', '#bcc2c8'],
+};
+
+/** A place's map rooms on the sprite grid (step 6 of the 11 Dec art direction): floor ramps, wall and cap textures. */
+export interface PlaceLook {
+  /** The ramps a room's floor colour picks from (pixelFloorCanvas). */
+  floor: string[][];
+  /** Steps the floor sits darker (negative) or lighter than the room colour's own step. */
+  shift?: number;
+  /** Wall and cap textures (64 px, BRICK_REPEAT), drawn in the place's ramps; room wall colours only tint them. */
+  wall: () => HTMLCanvasElement;
+  cap: () => HTMLCanvasElement;
+}
+const R = PLACE_RAMP, W = WORLD_RAMP;
+/** The gold ramp held to its darker steps (full gold caps shouted over the fight and sat near the Stand-here gold). */
+const AGED_BRASS = [R.gold[0], R.gold[1], R.gold[1], R.gold[2], R.gold[2], R.gold[3]];
+export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
+  // The Drowned Foundry: dark wet slate flags, slate block walls weeping verdigris at the joints, rusted iron plate on top.
+  foundry: { floor: [R.slate, R.iron], shift: -1, wall: () => ashlarPattern(R.slate, R.verdigris, 23), cap: () => platePattern(R.rust, null, 29) },
+  // The Glarewell, a sunken observatory: grey-violet steel flags, pale dressed stone walls, polished brass coping.
+  glarewell: { floor: [R.steel, W.ash], shift: -1, wall: () => ashlarPattern(W.ash, null, 31), cap: () => blockPattern(AGED_BRASS, 32, 16, 37) },
+  // The Coldmarrow: frozen slate flags, rime-pale frost stone walls and caps (no warm colour: the Hearthcoals bring it).
+  coldmarrow: { floor: [R.frost, R.steel], shift: -1, wall: () => ashlarPattern(R.frost, null, 41), cap: () => blockPattern(R.frost, 32, 16, 43) },
+  // The Wrackline: sand-stone jetty flags, sea-slate harbour walls with weed weeping from the joints, sand coping.
+  wrackline: { floor: [W.sand, R.slate], wall: () => ashlarPattern(R.slate, R.verdigris, 47), cap: () => blockPattern(W.sand, 32, 16, 53) },
+  // The Hammerdeep, a dwarf-scale armoury: iron flags, blued steel plate walls bleeding rust, whetstone coping.
+  hammerdeep: { floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
+};
 
 /** Pixel timber for the chunky posts: planks with grain and knots. */
 export function pixelWoodCanvas(): HTMLCanvasElement {
