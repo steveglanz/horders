@@ -45,7 +45,8 @@ export const FIRST_DELVE = {
    * and damages.
    */
   boss: {
-    stage2At: 0.5,
+    /** Epic bosses (BOSS_FURY): 0.5 -> 0.6, so her blue cast comes with her second Fury step. */
+    stage2At: 0.6,
     swipeEvery: [6, 8] as [number, number],
     swipeFirst: 3,
     swipeShow: 1.2,
