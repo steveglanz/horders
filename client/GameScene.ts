@@ -1835,8 +1835,13 @@ export class GameScene extends Phaser.Scene {
         case 'castDone':
           if (ev.id === 'together') {
             // TOGETHER (top ten 9-10): her together-or-apart move. Its name over her; the HUD line says what to do.
-            this.ring(ev.x, ev.y, 140, TOGETHER.moves[w.enemies[w.bossIndex]?.kind]?.kind === 'stack' ? SOAK : DANGER, 0.5);
+            const stack = TOGETHER.moves[w.enemies[w.bossIndex]?.kind]?.kind === 'stack';
+            this.ring(ev.x, ev.y, 140, stack ? SOAK : DANGER, 0.5);
             this.floatText(ev.x, ev.y - 70, ev.name, '#ffe2b0', 20);
+            // Panel 12 Dec (co-op): the last banner (Anvilfall's) stayed up while Red Iron was the live threat, and the
+            // spread line was only a small chip. Its own warning replaces whatever banner is up.
+            const party = w.heroes.length > 1;
+            this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : party ? 'Spread out, away from allies and adds' : 'It bursts round you: keep adds out of it');
           } else if (ev.id === 'kmCrack') {
             // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and a pop over her head.
             this.burst(ev.x, ev.y, 22);
