@@ -236,7 +236,7 @@ export class RunWatch {
 
 export interface RunStart {
   dungeon: string; tier: number; cls: string; heroes: number; bots: number;
-  mode: 'delve' | 'quick' | 'daily' | 'keys'; omens: string[]; opening: boolean;
+  mode: 'delve' | 'quick' | 'daily' | 'keys' | 'rush'; omens: string[]; opening: boolean;
 }
 
 /**

@@ -17,6 +17,11 @@ export const BOT_FILL = {
    * run, so without this they paid the most loot per minute (docs/design/botfill.md).
    */
   lootShare: 0.4,
+  /**
+   * The raids bots may fill (top ten step 12, docs/design/top-ten.md idea 3): only the launch raid, the Strongroom.
+   * A bot-filled raid keeps the same guardrails and never counts triple toward the world boss (raidCountsTriple).
+   */
+  raids: ['hoard'] as DungeonId[],
 };
 
 /**
@@ -45,7 +50,7 @@ export function fillLootShare(bots: number): number {
 export function botFillBlocker(d: DungeonId): string {
   const def = DUNGEONS[d];
   if (def.style !== 'group') return 'Solo dungeon: no bots needed';
-  if (def.raid) return 'Raids need four real heroes';
+  if (def.raid && !BOT_FILL.raids.includes(d)) return 'Only the Strongroom takes bots';
   // Taking turns is the whole fight, and bots never miss a turn: a bot fill won as often as a real party.
   if (d === 'pressworks') return 'Taking turns needs real heroes';
   return '';

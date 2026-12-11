@@ -292,6 +292,20 @@ function rimCanvas() {
   for (let i = 0; i < 260; i++) { k.fillStyle = Math.random() < 0.5 ? `rgba(255,${rnd(140, 220) | 0},60,${rnd(0.3, 0.9)})` : `rgba(40,8,2,${rnd(0.3, 0.8)})`; k.beginPath(); k.arc(rnd(0, 256), rnd(0, 256), rnd(3, 14), 0, 7); k.fill(); }
   return c;
 }
+/**
+ * A dithered contact shadow (Kiln, rule 6 of the 11 Dec art direction): a 16 texel disc of hard ink pixels thinning
+ * out to its edge in a 4x4 Bayer pattern, drawn with nearest filtering so it sits on the pixel grid (the soft
+ * gradient dot read as an airbrushed smudge under pixel figures).
+ */
+function ditherDotCanvas() {
+  const n = 16, c = mk(n, n), k = c.getContext('2d')!, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  k.fillStyle = 'rgba(8,6,12,.72)';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const r = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
+    if (r < 1 && (1 - r) * 1.6 * 16 > B[(y & 3) * 4 + (x & 3)]) k.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
 function dotCanvas(inner: string, outer: string) {
   const c = mk(64, 64), k = c.getContext('2d')!, g = k.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, inner); g.addColorStop(1, outer); k.fillStyle = g; k.fillRect(0, 0, 64, 64); return c;
@@ -1344,6 +1358,25 @@ type Frame = { m: HTMLCanvasElement; e: HTMLCanvasElement; w: number; h: number 
  * figure and a fainter one down its sides, as if a lamp stood behind it. Steve's Kiln delve (30 Nov): the warm light
  * washed the hero into one orange shape on the orange floor. One texel thick, on the art's own pixels, so it costs no draw.
  */
+/**
+ * The Kiln's light, art direction "fired clay, one hand" rule 5 (11 Dec 2026, docs/art/kiln-light): a cool dim
+ * ambient and warm pools only at fires, no full-screen warm grade. Was a warm #ffbe80 key at 3.2, a warm lamp over the
+ * hero and a warm light just ahead of the hero on the map, then saturation x1.22 on the whole screen, so every room
+ * read as one orange wash (players read a warm sepia wash as AI art). Now the key and the lights that follow the hero
+ * are cool and dim; the warm light comes from the room's fire at its back (the map's back light, the boss room's kiln
+ * mouths and braziers), which also lights sprite edges (FIRE). `follow`: the light ahead of the hero on the map.
+ */
+const KILN_LIGHT = {
+  hemi: '#626a8c', ground: '#2a1a12', hemiK: 0.85, key: '#d4d2dc', keyI: 1.7, rim: '#6c88ff', rimI: 0.9,
+  lamp: '#c4c8dc', lampI: 4.5, follow: '#a4a8c4', followK: 0.7,
+  /** The boss room keeps its own warm kiln mouths and braziers; only its key and hemi go cool. */
+  bossHemi: '#a29eb0', bossKey: '#e2dcdc', bossKeyI: 1.6,
+};
+/**
+ * The Kiln's thin rings (rule 6): the hero's green ring is a thin line with no filled disc under it, and a foe's red
+ * ring is a thin band, inner radius `foeIn` of its outer one (was 0.76 everywhere: a thick glowing donut).
+ */
+const KILN_RING = { heroIn: 0.455, heroOut: 0.5, foeIn: 0.87 };
 const RIM_LIGHT = { col: new THREE.Color('#ede3cf'), top: 1.7, side: 0.8, hue: 0.6 };
 /**
  * Fire light on sprites (HD-2D step 2b, 30 Nov; docs/art/hd2d-direction.md part C; the Kiln, and the Foundry's teal lamps since 30 Nov). The sprites are
@@ -1519,7 +1552,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 });
   key.shadow.bias = -0.0008; scene.add(key); scene.add(key.target);
   // A warm lamp over your own hero, so the ground you fight on is always lit (the room's other lights sit at its edges).
-  const lamp = new THREE.PointLight(th0.lamp, saver ? 0 : 7, 8, 2); lamp.position.set(0, 2.4, 0); if (!saver) scene.add(lamp);
+  const lamp = new THREE.PointLight(kilnLook ? KILN_LIGHT.lamp : th0.lamp, saver ? 0 : kilnLook ? KILN_LIGHT.lampI : 7, 8, 2); lamp.position.set(0, 2.4, 0); if (!saver) scene.add(lamp);
   const rimCool = new THREE.DirectionalLight('#7f8cff', 0.35); rimCool.position.set(4, 6, -10); scene.add(rimCool);
   /**
    * Round 4, on the Kiln's map: a strong warm key and a cool shade (Octopath's split), with a darker fill so light and
@@ -1527,7 +1560,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    * read darker and cooler, the round 3 look Steve turned down, so the boss room keeps today's light (kilnLight).
    */
   const lightBase = { hemi: hemi.color.clone(), ground: hemi.groundColor.clone(), hemiI: hemi.intensity, key: key.color.clone(), keyI: key.intensity, rim: rimCool.color.clone(), rimI: rimCool.intensity };
-  const mapLight = { hemi: new THREE.Color('#5a6ea8'), ground: new THREE.Color('#2a1810'), hemiI: lightBase.hemiI * 0.8, key: new THREE.Color('#ffbe80'), keyI: 3.2, rim: new THREE.Color('#6c88ff'), rimI: 0.9 };
+  // KILN_LIGHT (11 Dec): cool dim ambient, warm only at fires, on the map and in the boss room.
+  if (kilnLook) { lightBase.hemi.set(KILN_LIGHT.bossHemi); lightBase.key.set(KILN_LIGHT.bossKey); lightBase.keyI = KILN_LIGHT.bossKeyI; }
+  const mapLight = { hemi: new THREE.Color(KILN_LIGHT.hemi), ground: new THREE.Color(KILN_LIGHT.ground), hemiI: lightBase.hemiI * KILN_LIGHT.hemiK, key: new THREE.Color(KILN_LIGHT.key), keyI: KILN_LIGHT.keyI, rim: new THREE.Color(KILN_LIGHT.rim), rimI: KILN_LIGHT.rimI };
   let kilnLit: boolean | null = null;
   const kilnLight = (onMap: boolean) => {
     if (!kilnLook || onMap === kilnLit) return;
@@ -1568,7 +1603,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   let roomFor = -1;
 
   const flat = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = FLOOR + y; m.renderOrder = 2; scene.add(m); return m; };
-  const blobTex = canvasTex(dotCanvas('rgba(0,0,0,.7)', 'rgba(0,0,0,0)'));
+  const blobTex = kilnLook ? canvasTex(ditherDotCanvas(), { nearest: true }) : canvasTex(dotCanvas('rgba(0,0,0,.7)', 'rgba(0,0,0,0)'));
   const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false });
   const circle = new THREE.CircleGeometry(1, 24);
 
@@ -1646,8 +1681,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroFlat = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
     const im = new THREE.InstancedMesh(geo, mat, MAX_HEROES); im.frustumCulled = false; im.renderOrder = 2; im.count = 0; scene.add(im); return im;
   };
-  const heroRings = heroFlat(new THREE.RingGeometry(0.4, 0.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dff8a').multiplyScalar(1.3), transparent: true, depthWrite: false }));
+  const heroRings = heroFlat(new THREE.RingGeometry(kilnLook ? KILN_RING.heroIn : 0.4, kilnLook ? KILN_RING.heroOut : 0.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dff8a').multiplyScalar(1.3), transparent: true, depthWrite: false }));
   const heroDiscs = heroFlat(new THREE.CircleGeometry(0.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dff8a'), transparent: true, opacity: 0.18, depthWrite: false }));
+  heroDiscs.visible = !kilnLook;
   const heroBlobs = heroFlat(circle.clone().rotateX(-Math.PI / 2), blobMat);
   // Your hero's danger ring (dangerAt): red, closing in on the green ring as a hit that will land on you nears. One mesh,
   // drawn only while you are in harm's way. It draws over the heroes (no depth test): in a raid's crowd of four the
@@ -2062,7 +2098,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // Foe contrast, one rule for every map and arena (design, 25 Nov): the Kiln's red-brown floor (#796) and then the
   // Crucible's rose floor hid small dark foes and their thin red rings at 320 px. Red stays the "bad" colour, so a foe's
   // ring is wide and bright over its dark disc, its red edge is drawn thicker, and foes glow more of their own colour.
-  const foeRingGeo = new THREE.RingGeometry(0.76, 1, 40);
+  const foeRingGeo = new THREE.RingGeometry(kilnLook ? KILN_RING.foeIn : 0.76, 1, 40);
   const foeBlobMat = darkRoom ? (() => { const m = blobMat.clone(); m.opacity = 0.45; return m; })() : blobMat;
   /** Foes made of rime or pale stone glow more of their own colour, so they read pale on the dark floor. */
   // The Furnace Regent stands in the Flue's hot light: at the usual self-glow his soot-and-oxblood robe washed out to bright red.
@@ -2332,7 +2368,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const lightHome = flick.map((f) => f.l.position.clone());
   /** Their colour and strength in today's room, for the same reason; on the map the room's theme sets them (H2d). */
   const lightHomeCol = flick.map((f) => f.l.color.clone()), lightHomeBase = flick.map((f) => f.base);
-  const themeCol = new THREE.Color();
+  const themeCol = new THREE.Color(), kilnFollow = new THREE.Color(KILN_LIGHT.follow);
   // H5: a raid's map has no R4 or R6, so its door alcove is room 5; any other map's is SIM.hallsDoorRoom (6).
   const hallsDoorOf = (m: HallsMap): number => { const i = m.rooms.findIndex((r) => r.id === 'door'); return i < 0 ? SIM.hallsDoorRoom : i; };
   const buildHallsView = (m: HallsMap) => {
@@ -2343,7 +2379,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (sleepRings) scene.remove(sleepRings);
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, place: rid, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -2632,9 +2668,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     composer.addPass(new ShaderPass({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      // The Kiln's WoW grade (round 4): saturation x1.22 and lifted mids, so the warm room reads bright and loud.
-      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5,.52));c.rgb*=mix(.45,1.,smoothstep(.8,.35,d));'
-        + (kilnLook ? 'vec3 w=clamp(c.rgb,0.,1.);float wl=dot(w,vec3(.299,.587,.114));w=mix(vec3(wl),w,1.22);w=pow(w,vec3(.92));c.rgb=w;' : '') + 'gl_FragColor=c;}',
+      // The Kiln's round 4 WoW grade (saturation x1.22 and lifted mids) went with KILN_LIGHT (11 Dec): no full-screen grade.
+      fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5,.52));c.rgb*=mix(.45,1.,smoothstep(.8,.35,d));gl_FragColor=c;}',
     }));
     composer.addPass(new OutputPass());
   }
@@ -3455,7 +3490,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         const th = halls.theme(bi), ease = Math.min(1, 2.5 * (1 / 60));
         themeCol.set(th.light);
         const swell = th.swell > 0 ? 1 + 0.12 * Math.sin(t * 2 * Math.PI * th.swell) : 1;
-        flick.slice(0, 2).forEach((f, k) => { f.l.color.lerp(themeCol, ease); f.base += (lightHomeBase[k] * th.lightK * swell - f.base) * ease * 4; });
+        flick.slice(0, 2).forEach((f, k) => {
+          // KILN_LIGHT: in the Kiln the light just ahead of the hero (flick[1]) is cool and dim; the warm one is the room's fire.
+          const cool = kilnLook && k === 1;
+          f.l.color.lerp(cool ? kilnFollow : themeCol, ease);
+          f.base += (lightHomeBase[k] * (cool ? KILN_LIGHT.followK : th.lightK * swell) - f.base) * ease * 4;
+        });
       } else flick.forEach((f, k) => { f.l.position.copy(lightHome[k]); f.l.color.copy(lightHomeCol[k]); f.base = lightHomeBase[k]; });
     }
     camera.lookAt(look);

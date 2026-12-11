@@ -62,7 +62,7 @@ const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8').split(',').map(Number);
 let wins = 0;
 let hpLeft = 0;
 for (const seed of seeds) {
-  const w = new World({ ...heroOpts, heat: (process.env.HEAT || undefined) as never, stance: (process.env.STANCE || undefined) as never, seed, dungeon: (process.env.DUNGEON as 'kiln' | 'foundry') ?? 'kiln', tier: Number(process.env.TIER ?? 1), omens: toolOmens(Number(process.env.TIER ?? 1), seed, { ...process.env, OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(Number(process.env.TIER ?? 1)), cls: (process.env.CLS as 'emberwright' | 'duskblade') ?? 'emberwright', alt: process.env.ALT === '1', alts: process.env.ALT && process.env.ALT !== '1' ? (process.env.ALT.split(',') as never) : undefined, firstDelve: process.env.FIRST === '1', route: process.env.ROUTE ? (process.env.ROUTE.split(',') as never) : undefined, halls: process.env.HALLS === '1', hallsTemplate: process.env.HALLSMAP === 'a', gunner: process.env.GUNNER === '0' ? false : undefined, unlockLevel: process.env.ULVL ? Number(process.env.ULVL) : undefined });
+  const w = new World({ ...heroOpts, heat: (process.env.HEAT || undefined) as never, stance: (process.env.STANCE || undefined) as never, seed, dungeon: (process.env.DUNGEON as 'kiln' | 'foundry') ?? 'kiln', tier: Number(process.env.TIER ?? 1), omens: toolOmens(Number(process.env.TIER ?? 1), seed, { ...process.env, OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(Number(process.env.TIER ?? 1)), cls: (process.env.CLS as 'emberwright' | 'duskblade') ?? 'emberwright', alt: process.env.ALT === '1', alts: process.env.ALT && process.env.ALT !== '1' ? (process.env.ALT.split(',') as never) : undefined, firstDelve: process.env.FIRST === '1', route: process.env.ROUTE ? (process.env.ROUTE.split(',') as never) : undefined, halls: process.env.HALLS === '1', hallsTemplate: process.env.HALLSMAP === 'a', gunner: process.env.GUNNER === '0' ? false : undefined, unlockLevel: process.env.ULVL ? Number(process.env.ULVL) : undefined, dares: process.env.DARES ? (process.env.DARES.split(",") as never) : undefined });
   const drive = react ? reactBot(react, skill, { forget: Number(process.env.FORGET ?? 0), stepErr: Number(process.env.STEPERR ?? 0), salt: seed }) : lagTicks ? laggedBot(lagTicks, skill) : (x: World) => botInput(x, skill);
   const c: Record<string, number> = {};
   const bump = (k: string) => (c[k] = (c[k] ?? 0) + 1);
@@ -91,7 +91,7 @@ for (const seed of seeds) {
   }
   const s = w.summary();
   if (s.victory) { wins++; hpLeft += w.player.hp; }
-  console.log(`seed ${seed}: ${s.victory ? 'WIN ' : 'LOSS'} t=${s.time.toFixed(0)}s lvl=${s.level} hp=${w.player.hp.toFixed(0)} bossFight=${bossAt ? (s.time - bossAt).toFixed(0) + 's' : '-'} fights=${w.encounter}/5 route=${w.route.join(',')}`);
+  console.log(`seed ${seed}: ${s.victory ? 'WIN ' : 'LOSS'} t=${s.time.toFixed(0)}s lvl=${s.level} hp=${w.player.hp.toFixed(0)} bossFight=${bossAt ? (s.time - bossAt).toFixed(0) + 's' : '-'} fights=${w.encounter}/5 route=${w.route.join(',')}${s.jar ? ` jar=${s.jar}` : ""}`);
   console.log('   ', JSON.stringify(c));
   hallsSeed(w, s.victory);
 }

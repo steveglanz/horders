@@ -3,8 +3,8 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive } from './world';
-import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark } from './content/emberwright';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY } from './world';
+import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
 import type { RelicId } from './content/relics';
@@ -12,6 +12,7 @@ import { BOT_WALK_STEP, HALLS, HallsPack, PackRole, clearWalk, hallsWay, inside,
 import { like } from './content/enemies';
 
 export const BOT_PRIORITY: TalentId[] = [
+  'brushFire', 'pokerStep', 'redSpill', 'shearSpin', 'rimRush', 'spikeBloom', 'noonFlash', 'lampWalk', 'crackLine', 'hotCoat',
   'conflagration', 'phoenixLance', 'ringOfAsh', 'cinderTide', 'searingBloom', 'ashenMantle', 'extraOrb', 'quickcast', 'ignition', 'searingBurn', 'heatSink',
   'pyroclasm', 'kindledGround', 'emberRain', 'cinderSkin', 'blazingSpeed', 'rollingInferno', 'searingFocus', 'mend',
   'flicker', 'magnetism', 'ventFed',
@@ -705,6 +706,22 @@ export function driftGrab(w: World, skill: number): { dx: number; dy: number } |
   return best;
 }
 
+/** QUEEN_FURY Snuffed Out: the way into the nearest gold ring of light, or a stop once in its middle (a less skilled bot sets off later), or null. */
+export function queenRing(w: World, skill: number): { dx: number; dy: number } | null {
+  const p = w.player;
+  let best: { dx: number; dy: number } | null = null;
+  let bestD = Infinity;
+  for (const t of w.telegraphs) {
+    if (!t.alive || t.kind !== 'soak' || t.owner !== QUEEN_FURY.ringOwner || t.t < t.dur * (1 - skill) * 0.5) continue;
+    const d = dhypot(t.x - p.x, t.y - p.y);
+    if (d >= bestD) continue;
+    bestD = d;
+    // In its middle: hold still until it lands.
+    best = d < t.r * 0.5 ? { dx: 0, dy: 0 } : { dx: (t.x - p.x) / (d || 1), dy: (t.y - p.y) / (d || 1) };
+  }
+  return best;
+}
+
 /**
  * The ember this hero should run for, or null: the nearest one no living ally is closer to,
  * within a reach that grows with skill. Tanks stay on the boss.
@@ -727,6 +744,95 @@ function emberGrab(w: World, skill: number): { dx: number; dy: number } | null {
     if (mine) { bestD = d; best = { dx: (m.x - p.x) / (d || 1), dy: (m.y - p.y) / (d || 1) }; }
   }
   return best;
+}
+
+/**
+ * Carry the ember (EMBER_JOB), or null with no job on: a carrier walks to the brazier; anyone else walks to the nearest
+ * ember nobody holds (in a party, one no other free ally is nearer to), but only once at most BOT_EMBER.fightN of the room's
+ * foes stand within BOT_EMBER.fightR (else it fights as usual). The way goes round walls and stones as in a fight.
+ */
+export const BOT_EMBER = { fightR: 320, fightN: 1 };
+export function emberStep(w: World): { dx: number; dy: number } | null {
+  const job = w.emberJob;
+  if (!job || w.player.hp <= 0) return null;
+  const p = w.player;
+  let goal: { x: number; y: number } | null = null;
+  if (w.carrying(w.acting)) goal = { x: job.bx, y: job.by };
+  else {
+    // Empty-handed with foes close, fight them first (a carrier can't auto-attack): go for an ember in a lull.
+    let close = 0;
+    for (const e of w.enemies) if (e.alive && e.pack === job.pack && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_EMBER.fightR)) close++;
+    if (close > BOT_EMBER.fightN) return null;
+    let bd = Infinity;
+    for (const m of job.embers) {
+      if (m.set || m.carrier >= 0) continue;
+      const d = dhypot(m.x - p.x, m.y - p.y);
+      let mine = true;
+      for (let k = 0; k < w.heroes.length && mine; k++) {
+        if (k === w.acting || w.carrying(k)) continue;
+        const q = w.heroes[k].player;
+        if (q.hp > 0 && dhypot(m.x - q.x, m.y - q.y) < d) mine = false;
+      }
+      if (mine && d < bd) { bd = d; goal = m; }
+    }
+  }
+  if (!goal) return null;
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true) : goal;
+  const dx = wp.x - p.x, dy = wp.y - p.y, d = dhypot(dx, dy) || 1;
+  const s = w.hallsOn ? hallsSteer(w, dx / d, dy / d) : { x: dx / d, y: dy / d };
+  return { dx: s.x, dy: s.y };
+}
+
+/**
+ * Hold the hearth (HEARTH_JOB), or null with no job on: walk back to the brazier when more than BOT_HEARTH.guard from it
+ * with at most one foe close (else fight as usual), and always when a Douser stands at the bowl and the bot is past
+ * BOT_HEARTH.home. Standing by the bowl relights it, and the bot's autos meet the Dousers there.
+ */
+export const BOT_HEARTH = { guard: 150, home: 80, closeR: 170 };
+export function hearthStep(w: World): { dx: number; dy: number } | null {
+  const job = w.hearthJob;
+  if (!job || w.player.hp <= 0) return null;
+  const p = w.player;
+  const d = dhypot(job.bx - p.x, job.by - p.y);
+  let close = 0;
+  for (const e of w.enemies) if (e.alive && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_HEARTH.closeR)) close++;
+  const go = (job.atBowl > 0 && d > BOT_HEARTH.home) || job.heat <= 0 ? d > BOT_HEARTH.home * 0.6 : d > BOT_HEARTH.guard && close <= 1;
+  if (!go) return null;
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, job.bx, job.by, BOT_WALK_STEP, true) : { x: job.bx, y: job.by };
+  const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
+  const s = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };
+  return { dx: s.x, dy: s.y };
+}
+
+/**
+ * Break the seals (SEAL_JOB), or null with no job on: walk into reach of the seal whose Ward is furthest along (melee to
+ * its side, ranged to BOT_SEAL.ranged) while at most BOT_SEAL.crowd foes are close, and always once a Ward is past
+ * BOT_SEAL.late of its cast. In reach the hero's hits go to the seal by themselves (bladeTarget counts it as closer).
+ */
+export const BOT_SEAL = { ranged: 190, crowd: 2, closeR: 150, late: 0.55 };
+export function sealStep(w: World): { dx: number; dy: number } | null {
+  const job = w.sealJob;
+  if (!job || job.left <= 0 || w.player.hp <= 0) return null;
+  const p = w.player;
+  let s: World['enemies'][number] | null = null;
+  for (const i of job.seals) {
+    const e = w.enemies[i];
+    if (!e.alive) continue;
+    const pick = !s || e.castT / (e.castDur || 1) > s.castT / (s.castDur || 1) + 0.05 || (Math.abs(e.castT - s.castT) < 0.05 * e.castDur && sq(e.x - p.x) + sq(e.y - p.y) < sq(s.x - p.x) + sq(s.y - p.y));
+    if (pick) s = e;
+  }
+  if (!s) return null;
+  const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
+  const reach = s.def.radius + (melee ? w.swingReach * 0.6 : BOT_SEAL.ranged);
+  const d = dhypot(s.x - p.x, s.y - p.y);
+  if (d <= reach) return null;
+  let close = 0;
+  for (const e of w.enemies) if (e.alive && e.kind !== 'courtSeal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_SEAL.closeR)) close++;
+  if (close > BOT_SEAL.crowd && s.castT / (s.castDur || 1) < BOT_SEAL.late) return null;
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, s.x, s.y, BOT_WALK_STEP, true) : { x: s.x, y: s.y };
+  const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
+  const st = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };
+  return { dx: st.x, dy: st.y };
 }
 
 /**
@@ -988,6 +1094,10 @@ function botMove(w: World, skill = 1): Input {
   // Halls: walk the map between fights, but a telegraph a dead pack left behind still lands, so step out of it first
   // (the arena's intro does the same through the usual dodge below).
   if (w.hallsOn && w.phase !== 'fight' && !w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 40))) return hallsWalk(w);
+  // Carry the ember (EMBER_JOB): carry an ember to the brazier, else go for the nearest loose one; the rolls on red still
+  // come from botInput.
+  const job = emberStep(w) ?? hearthStep(w) ?? sealStep(w);
+  if (job) return { x: job.dx, y: job.dy, cast: botCast(w, skill) };
   // Glarewell: a Glare beats everything else. Get into a pillar's shade and hold still there.
   if (w.pillars.length) {
     let left = Infinity;
@@ -1073,6 +1183,9 @@ function botMove(w: World, skill = 1): Input {
   // V8 Emberdrift: a hero whose coal is running low walks to the nearest fallen ember.
   const drift = driftGrab(w, skill);
   if (drift) return { x: drift.dx, y: drift.dy, cast: botCast(w, skill) };
+  // QUEEN_FURY Snuffed Out: her lights are out, so walk into the gold ring of light (it lights the coal again).
+  const ring = queenRing(w, skill);
+  if (ring) return { x: ring.dx, y: ring.dy, cast: botCast(w, skill) };
   // The Hoard: in Ember Feast a non-tank grabs the nearest spilled ember before Old Vorhulm eats it.
   const ember = emberGrab(w, skill);
   if (ember) return { x: ember.dx, y: ember.dy, cast: botCast(w, skill) };
@@ -1424,9 +1537,11 @@ function botMove(w: World, skill = 1): Input {
       const dx = t.x - p.x;
       const dy = t.y - p.y;
       const d = dhypot(dx, dy) || 1;
+      // TOGETHER's ring (the boss's together move) pulls harder: missing it costs every hero TOGETHER.stack.miss.
+      const pull = t.owner === TOGETHER.ringOwner ? 1 : 0.6;
       if (d > t.r * 0.5) {
-        fx += (dx / d) * 0.6 * skill;
-        fy += (dy / d) * 0.6 * skill;
+        fx += (dx / d) * pull * skill;
+        fy += (dy / d) * pull * skill;
       } else soaking = true;
       continue;
     }
@@ -1607,6 +1722,24 @@ function botMove(w: World, skill = 1): Input {
       if (d < 90) { fx += (dx / d) * 0.4 * skill; fy += (dy / d) * 0.4 * skill; }
     }
   }
+  if (w.tgMarkT > 0) {
+    // TOGETHER spread: a mark round every hero bursts. Step clear of the other heroes and of the boss's adds (the burst
+    // feeds them); the boss herself it doesn't touch.
+    const k = (w.tgMarkT < 1.6 ? 0.6 : 0.25) * skill;
+    const R = TOGETHER.spread.r;
+    const away = (x: number, y: number, r: number) => {
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const d = dhypot(dx, dy) || 1;
+      if (d < r) { fx += (dx / d) * k * (1 - d / r); fy += (dy / d) * k * (1 - d / r); }
+    };
+    for (let h = 0; h < w.heroes.length; h++) {
+      if (h === w.acting) continue;
+      const q = w.heroData(h).player;
+      if (q.hp > 0) away(q.x, q.y, R * 2 + 30);
+    }
+    for (const e of w.enemies) if (e.alive && e.def.rank !== 'boss') away(e.x, e.y, R + e.def.radius + 30);
+  }
   // Don't get pinned against the arena wall (on a Halls map: the nearest room or corridor wall).
   const fromCenter = dhypot(p.x, p.y);
   const edge = w.arenaR ?? ARENA;
@@ -1786,7 +1919,10 @@ export function botChoose(w: World): number {
     const committed = def.branch === 'general' ? 0 : w.branchRanks(def.branch);
     // Forced only until the branch's capstone is in; after that the bot drafts as usual.
     const forced = FORCE_BRANCH.includes(def.branch) && !(Object.keys(TALENTS) as TalentId[]).some((id) => TALENTS[id].branch === def.branch && TALENTS[id].capstone && w.rank(id) > 0) ? 2000 : 0;
-    const s = (def.capstone ? (waitForChange(w, c.id) ? 1000 : -1000) : 0) - (MEASURE_NEW && NEW_CAPS.includes(c.id) ? 500 : 0) - committed * 100 - forced - (FORCE_CAP.includes(c.id) ? 3000 : 0) - (FORCE_SITE && def.where ? 900 : 0) + BOT_PRIORITY.indexOf(c.id);
+    // A Fusion (top ten step 2) is always taken when shown, and a card that completes one (its card says "Fuses with
+    // X" and X is held) comes next, as a player reading the card would.
+    const completes = !def.fusion && fusesWith(c.id).some((f) => w.rank(f.other) > 0 && !w.rank(f.fusion));
+    const s = (def.capstone ? (waitForChange(w, c.id) ? 1000 : -1000) : 0) - (def.fusion ? 2000 : 0) - (completes ? 1500 : 0) - (MEASURE_NEW && NEW_CAPS.includes(c.id) ? 500 : 0) - committed * 100 - forced - (FORCE_CAP.includes(c.id) ? 3000 : 0) - (FORCE_SITE && def.where ? 900 : 0) + BOT_PRIORITY.indexOf(c.id);
     if (s < bestScore) {
       bestScore = s;
       best = i;
@@ -1962,7 +2098,9 @@ function hallsWalk(w: World): Input {
     if (dd < 520 && dd < bd && clearWalk(m, p.x, p.y, d.x, d.y)) { bd = dd; bag = d; }
   }
   const target = hallsTarget(w);
-  const goal = bag ?? (target ? { x: target.x, y: target.y } : m.door);
+  // Top ten step 5: a bot always breaks the Sealed Jar (stands on its middle) before it walks on to the boss door.
+  const jar = w.jar?.state === 'sealed' ? w.jar : null;
+  const goal = bag ?? jar ?? (target ? { x: target.x, y: target.y } : m.door);
   const wp = hallsWay(m, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true);
   let fx = wp.x - p.x, fy = wp.y - p.y;
   const fl = dhypot(fx, fy) || 1;
@@ -1995,7 +2133,16 @@ function hallsWalk(w: World): Input {
     // Step to the side that has floor past the obstacle: a stone near a wall or an inner corner leaves one side shut,
     // and stepping that way pinned the hero in the corner.
     const past = c.r + 40;
+    // Top ten step 11 part 4: and the side the walk goes on from. Coldmarrow t10 seed 13 stood ~1400 s between a stone
+    // and a cross room's corner hole: the line to the Sealed Jar grazed the hole, so the step went the hole's way, the
+    // line shut, the way flipped back to the room's middle, and so on. A side whose point can't walk straight on to the
+    // waypoint loses to one that can.
+    const open = (k: number) => {
+      const x = c.x + k * sx * past, y = c.y + k * sy * past;
+      return inside(m, x, y, 16) && clearWalk(m, x, y, wp.x, wp.y, 0, BOT_WALK_STEP);
+    };
     if (!inside(m, c.x + sx * past, c.y + sy * past, 16) && inside(m, c.x - sx * past, c.y - sy * past, 16)) { sx = -sx; sy = -sy; }
+    else if (!open(1) && open(-1)) { sx = -sx; sy = -sy; }
     fx += sx * k;
     fy += sy * k;
   }

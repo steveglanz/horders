@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botChoose, botInput } from '../sim/bot';
 import { checkOf, quantize, replayRun, RunLog, sameCheck, stepInputs } from '../sim/runlog';
+import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { World, type WorldOptions } from '../sim/world';
 import { BUILD_ID, resumeBlocker, RESUME_MAX_AGE, type SavedRun } from '../client/resume';
 
@@ -68,6 +69,20 @@ describe('pause/resume run log', () => {
   it('replays a bot-filled party (the bots are asked again, not logged)', () => {
     roundTrip({ seed: 9, tier: 2, halls: true, dungeon: 'kiln', cls: 'duskblade', party: [{ cls: 'lumen' }, { cls: 'bulwark' }], partySize: 3, fillBots: 2 }, 2400, 600);
   }, 20000); // a party Kiln delve: ~2.5 s locally, 5.2-5.9 s on CI (same raise as the boss-kiting PR's branch)
+
+  // Top ten step 7: the opening is saved like any solo delve (main.ts startRun logs it), so it must replay exactly.
+  it('replays the opening (fight 1) to the same tick, hero, foes and summary', () => {
+    const opts: WorldOptions = { seed: 5, tier: 1, halls: true, dungeon: 'kiln', cls: 'emberwright', firstDelve: true, rematch: 0, runsDone: 0, unlockLevel: 1 };
+    expect(new World(JSON.parse(JSON.stringify(opts))).firstDelve).toBe(true);
+    roundTrip(opts, 1800, 900);
+  }, 20000);
+
+  it("replays the opening's rematch with the Forge upgrade lit", () => {
+    const opts: WorldOptions = { seed: 6, tier: 1, halls: true, dungeon: 'kiln', cls: 'emberwright', firstDelve: true, rematch: 1, runsDone: 0, unlockLevel: 1, bonusSlots: [FIRST_DELVE.upgrade.slot] };
+    const w = new World(JSON.parse(JSON.stringify(opts)));
+    expect(w.firstDelve && w.rematch === 1).toBe(true);
+    roundTrip(opts, 1200, 900);
+  }, 20000);
 
   it('keeps standing still as one op and packs a cast into the flags', () => {
     const log = new RunLog();

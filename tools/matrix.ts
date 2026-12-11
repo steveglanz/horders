@@ -124,7 +124,9 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
       if (p.state === 'awake' && woke[k] === undefined) woke[k] = w.time;
       if (p.state === 'cleared' && woke[k] !== undefined && woke[k] >= 0) {
         // C (named), D (hard) and E (door guard) are the named-fight budget; A, B and side packs are trash.
-        if (p.enc !== 'shrine') fights[p.gate === 'named' || p.role === 'C' || p.role === 'D' || p.role === 'E' ? 'named' : 'trash'].push(w.time - woke[k]);
+        // Job rooms (top ten idea 6) keep their own 25-45 s budget (a hearth holds 25 s by rule), so they stay out of the
+        // trash median; the job probe checks them, /mnt/project-files/horders/design/job-places/jobplaces.ts (docs/design/top-ten.md idea 6).
+        if (p.enc !== 'shrine' && !p.job) fights[p.gate === 'named' || p.role === 'C' || p.role === 'D' || p.role === 'E' ? 'named' : 'trash'].push(w.time - woke[k]);
         woke[k] = -1;
       }
     });

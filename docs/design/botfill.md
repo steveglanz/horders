@@ -62,6 +62,24 @@ Bots made the raid as easy as 37 of 40 (93%), above the 70% ceiling, and how eas
 
 **The 80% gear scale.** At 100%, bot fills in the Hammerdeep at tier 8 won 18 (Bulwark) and 30 (Emberwright) of 40, against the real party's 21.5. At 80%, they won 16 and 16, below it in every class.
 
+## The Strongroom takes bots (top ten step 12, 11 Dec 2026)
+The launch raid, the Strongroom, now takes bots (`BOT_FILL.raids`, `botFillBlocker`); the Crucible, the Smeltery and the Flue still need four real heroes ("Only the Strongroom takes bots"), and so does the Pressworks. Same guardrails as the group dungeons (80% stand-in gear, 40% of in-run drops, no extra group boss item), plus one more: **a bot-filled raid counts once toward the world boss, never triple**, even in its boss's week (`raidCountsTriple(dungeon, boss, bots)`; the end card says why). A bot-filled Hammerdeep or Ashvents still counts triple, as before.
+
+**One tap.** Fill with bots is on by default for a hero alone (the hub's `fillBots`), so a party place starts with its bot party when you press Start; the chip turns it off. It sits above the invite line. The host of an online party still opts in (`hostFill`), so real guests don't lose drops to bots they didn't ask for.
+
+**Measured** (probe /mnt/project-files/horders/design/raid-bots/raidfill.ts: average skill `reactBot` like tools/matrix.ts, the client's bot party = `fillClasses` + `standInGear` + `botTree`, rotating Omens, Strongroom tier 9, seeds 1-20). Wins out of 20, then the main hero's items / Rare or better per minute:
+
+| Gear (tools/heroes/matrix) | Real party | Bulwark + bots | Cutwick + bots | Emberwright + bots | Lumen + bots | Slagbinder + bots |
+|---|---|---|---|---|---|---|
+| hero-t6 (the 28 Nov raid reference) | 11 · 1.69 / 0.44 | 7 · 0.72 / 0.20 | 10 · 0.78 / 0.32 | 14 · 0.84 / 0.35 | 10 · 0.69 / 0.24 | 15 · 0.92 / 0.37 |
+| hero-t10 | 20 · 3.03 / 1.11 | 20 · 1.83 / 0.79 | 20 · 1.67 / 0.67 | 20 · 1.44 / 0.63 | 20 · 1.55 / 0.52 | 20 · 1.65 / 0.65 |
+
+Best solo place at tier 9, hero-t10, same probe: the Kiln Bulwark 4.15 / 1.40, Lumen 2.35 / 0.76; the Glarewell Bulwark 3.64 / 1.11.
+
+- At the raid's reference gear the bot fills win 35-75% (average 56%) against the real party's 55%, about the 40-70% band. The Bulwark (35%) and the Slagbinder (75%) sit one noise step outside it; as on 21 Nov, the player's class moves it most.
+- With tier-10 gear everyone wins every run, the real party too: that is the raid's own tuning at that gear, not the bots.
+- Loot per minute: every bot-filled cell is under the best solo place in items and in Rare or better (at most 57% of the Kiln's items for the Bulwark), so the raid with bots is not a farm.
+
 ## Real parties pay more (21 Nov 2026)
 - **The party quest** (weekly-quests.md) pays 1.5 times a normal weekly quest for 2 group wins with another real hero. Bot fills don't count toward it, so a real party now pays more than bots in two ways: the group boss item and this quest.
 - **The `?botparty=` loophole is closed.** That URL switch (for tools/partyperf.cjs) built a bot party without marking it as bots, so it got full drops and the group boss item. It now sets `fillBots`, so it gets the same limits as Fill with bots.
@@ -89,3 +107,15 @@ Party cards let bots draft party-only cards too, so I re-measured tier 8 on #241
 | Ashvents | 53 | 37 | 16 | 49 | 47 |
 
 Every bot-filled party still wins less than a real party.
+
+## Bot pings (top ten step 12 part 2, 11 Dec 2026)
+A bot shows a small badge when it does a party job, so a solo player can read their stand-ins without words (client/botpings.ts):
+
+| Ping | When | Look |
+|---|---|---|
+| Interrupt | its Player.interrupts goes up (a Kick or Quench landed) | blue ring split by a strike (the Spellsnuffer mark) |
+| Taunt | a foe's threat table is newly forced onto it (sim/threat.ts taunt: Charge, Called Out, Gather, Clout, Anvil kick) | orange shield with a "!" |
+| Heal | its Player.healsGiven goes up (World.healAllies landed on someone else; new counter, no gameplay effect) | green plus with rays |
+| Low health | under 30% health, alive (stays and pulses until healed) | red cracked heart |
+
+One ping per bot at a time, 1.4 s; an interrupt beats a taunt beats a heal. The same bot shows a taunt at most every 4 s and a heal every 5 s (Charge taunts every foe it hits, and a Lumen heals every second or two). Only Fill with bots stand-ins get pings, never real heroes. 2D: an image over the bot's name. 3D: drawn on the label overlay canvas beside the bot's shoulder, sized off the hero's height on screen (no three.js draws, renderer.ts untouched). Measured over 3 Hammerdeep t4 bot runs (160-206 s each): taunts 9-21, heals 7-16, kicks 7-10 per run, about one ping every 4 s for the party.

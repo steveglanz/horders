@@ -5,7 +5,7 @@
  *
  * Boil-over's line stays in sim/world.ts BOIL_TAUNT (it is shown with the Boil-over banner).
  */
-export type KilnSay = 'enter' | 'stage2' | 'eggHatch' | 'eggStamp' | 'fallen' | 'kilnOut' | 'stage3' | 'heroLow' | 'oldTricks' | 'heroFalls' | 'sheFalls';
+export type KilnSay = 'enter' | 'stage2' | 'eggHatch' | 'eggStamp' | 'fallen' | 'kilnOut' | 'stage3' | 'heroLow' | 'oldTricks' | 'heroFalls' | 'sheFalls' | 'fury' | 'lastFiring';
 
 export const KILN_TAUNTS: Record<KilnSay, string[]> = {
   /** She is met at the boss door. */
@@ -65,6 +65,16 @@ export const KILN_TAUNTS: Record<KilnSay, string[]> = {
   sheFalls: [
     'Take it, then. I can always make more than you can carry.',
     "Take your ember. I'll be warm again by morning.",
+  ],
+  /** Epic bosses (BOSS_FURY): her first Fury step, at 80%, as her Hounds come. */
+  fury: [
+    "You've chipped my glaze. Hounds, fetch me that thief.",
+    'Now I am cross. Up, my little dogs.',
+  ],
+  /** Epic bosses (BOSS_FURY): her last Fury step, Last Firing, at 20%. */
+  lastFiring: [
+    'Last firing, dear. Everything in here comes out hard.',
+    "If I go out, I'll go out hot.",
   ],
 };
 
