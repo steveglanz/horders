@@ -18,7 +18,7 @@ which shipping them inside the game does not do.
 | LuizMelo | Wizard Pack | https://luizmelo.itch.io/wizard-pack | CC0, stated on the page | Lumen |
 | LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton) until 11 Dec 2026, Censer (Flying Eye), Dimhorn (Goblin); the Mushroom was the Crock until 11 Dec 2026 |
 | LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat), Sluice Crawler (Slime), Twin Jugs and Crock (Mimic; licence re-checked on the page 11 Dec 2026), Inkpot (Rat) |
-| Eddie's Workshop | Old Golem | https://eddies-workshop.itch.io/old-golem | Free; page says "This package can be used freely and commercially", credit not required; no licence file in the zip and nothing said about edits (checked 11 Dec 2026) | Urn Warden (from 11 Dec 2026, was the Skeleton) |
+| Eddie's Workshop | Old Golem | https://eddies-workshop.itch.io/old-golem | Free; page says "This package can be used freely and commercially", credit not required; no licence file in the zip and nothing said about edits (checked 11 Dec 2026). Used recoloured on 11 Dec so work keeps moving; before store submission, get the author's written OK for the recolour or replace it with our own drawing | Urn Warden (from 11 Dec 2026, was the Skeleton) |
 | LuizMelo | Medieval Warrior Pack 3 | https://luizmelo.itch.io/medieval-warrior-pack-3 | CC0, License.txt in zip | Platter |
 | LuizMelo | Evil Wizard 3 | https://luizmelo.itch.io/evil-wizard-3 | CC0, License.txt in zip | Brandkeeper |
 | LuizMelo | Fire Worm | https://luizmelo.itch.io/fire-worm | CC0, License.txt in zip | Spout |
