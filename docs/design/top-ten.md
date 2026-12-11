@@ -19,7 +19,7 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **The recipe is on the card.** Every Spark card that is half of a Fusion says "Fuses with X" (and greys it out until you have X). No wiki needed, which fixes Megabonk's complaint and BALL x PIT's "let it play itself" risk, since a Fusion always changes what a pressed ability does, never adds an auto-fire.
 - **Two Fusions per class at launch (10 in all)**, hand-picked by design, each from one plain Spark plus one play-changer, so a Fusion is reachable every delve. Blueprints then add more Fusions (the roadmap already lists Fusion Blueprints).
 - Event-log data no longer blocks this. It re-tunes picks after launch; it doesn't choose the first ten.
-- **Gate:** no Spark and no Fusion in more than 40% of winning builds (existing CP4 gate); a Fusion is taken in 20-50% of the delves where it was offered (bots take it when shown).
+- **Gate:** no Spark and no Fusion in more than 40% of winning builds (existing CP4 gate); bots reach a Fusion in 20-70% of delves (built 11 Dec: 50-70%, see [fusions.md](fusions.md)).
 
 ## 2. Bosses that are fair positioning puzzles
 

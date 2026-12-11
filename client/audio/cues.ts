@@ -818,7 +818,7 @@ export function partyCues(wasDown: boolean[], hp: readonly number[], acting: num
  */
 export function pickCue(id: TalentId | undefined): Cue | null {
   if (!id) return null;
-  if (TALENTS[id]?.capstone) return { id: 'capstone' };
+  if (TALENTS[id]?.capstone || TALENTS[id]?.fusion) return { id: 'capstone' };
   // Party cards (Season 2, #241): a card for the party gets its own call-and-answer chime.
   if (TALENTS[id]?.party) return { id: 'partyCard' };
   return null;
