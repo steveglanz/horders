@@ -178,6 +178,23 @@ The gain is small in the Pressworks because Stamp, not damage, decides most loss
 
 **Names:** every new name was searched on wowhead.com, warcraft.wiki.gg, wowpedia and wowsurvivors.com on 21 Nov 2026. "Pressworks", "Oskel" and "Downstroke" have no WoW matches. The only "Downstroke" hit is a Wowhead forum thread title, not a game name. "Rivets", "Stamp" and "Pressed" are plain words. None of them is used elsewhere in the game.
 
+### Cousin Stamp: Crack and Fury (epic bosses step 5, 11 Dec 2026)
+
+The Iron Uncle's rules (docs/design/hammerdeep-foes.md, "The Iron Uncle: Crack and Fury"; `BOSS_FURY` in sim/world.ts): he walks 96 (was 32), +5% a step (cap 128); at 80/60/40/20% he Cracks (2 s reel, not a stun, x2 damage capped at 10% of his bar a hit; his Downstroke, Rivets and Stamp wait while he reels, the belt doesn't) and then those three come 10% sooner. His own moves (`STAMP_FURY`):
+
+| Step | Name | What it does |
+| --- | --- | --- |
+| 80% | Afterstroke | Each Downstroke plate, as it lands, rings out 6 red circles (r 48, 1.1 s) 125 px round it. Whoever took the plate is safe under it; anyone waiting next to it steps away. |
+| 60% | Rivet Cross | Each Rivet ring comes with four more (r 36) 90 px out in a cross, so the way out is on a slant. |
+| 40% | Through Stamp | His Stamp goes on past the tank: a row of red circles (r 40) from 70 px behind the tank to the wall, shown for the Stamp's 2 s wind-up. Don't stand behind the tank. |
+| 20% | Platen Drop | Every 9 s two rows of plates (r 40) right across the floor, square to the line from him to a hero (heroes in turn): one row through that hero, one 170 px nearer him. Step into the gap or past the rows. |
+
+**His health.** On main a party killed him in medians 35-48 s at Pressworks 10 and 13 (seeds 1-10, every class, party fill as tools/matrix.ts, 10/10 wins). `BOSS_FURY.hp.oskel` 1.8 (with the Crack's double damage) gives medians 59-82 s at Pressworks 10 and 53-69 s at Pressworks 13, 10/10 wins; 1.5 gave 53-63 / 46-57 s. The Pressworks is not in the fight-budget gate's places.
+
+**Names searched** (warcraft.wiki.gg search API, exact phrase, 11 Dec): Afterstroke, Rivet Cross, Through Stamp, Platen Drop 0 hits.
+
+Open: no art yet for these marks beyond the usual telegraphs (visuals). Cousin Fork next.
+
 ## In-fight revives (G6): the boss rules
 
 **The rule.** Standing on a downed ally picks them up at 30% health (`REVIVE_RADIUS`, `REVIVE_HEALTH`). Outside a boss fight it takes 3 s, with no limit. While a boss is up, it takes 9 s, and the party gets one pick-up for the whole boss fight (`REVIVE_RULES` in sim/world.ts, read through `World.reviveSeconds` and `World.revivesLeft`). Once it's used, the downed hero's bar says "no revives left this boss", and the revive circle goes away.

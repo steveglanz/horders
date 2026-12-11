@@ -1401,6 +1401,8 @@ export class World {
    * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
    */
   private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
+  /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
+  private csClock = { platen: 0, n: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -3275,6 +3277,8 @@ export class World {
           this.osDir = ((this.seed & 7) * Math.PI) / 4;
           this.osFlipT = -1;
           if (OSKELV2.hpMult !== 1) { e.maxHp *= OSKELV2.hpMult; e.hp = e.maxHp; }
+          this.furyStart();
+          this.csClock = { platen: 0, n: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'lensbearer') e.abilityT = 4 + j * 3;
@@ -4807,7 +4811,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : kind === 'hessa' && !this.stress ? BOSS_FURY.hp.hessa : kind === 'ondrel' && !this.stress ? BOSS_FURY.hp.ondrel : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : kind === 'hessa' && !this.stress ? BOSS_FURY.hp.hessa : kind === 'ondrel' && !this.stress ? BOSS_FURY.hp.ondrel : kind === 'oskel' && !this.stress ? BOSS_FURY.hp.oskel : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -8489,10 +8493,10 @@ export class World {
   /**
    * BOSS_FURY: does this boss run Crack and Fury steps? PR 1: the Kiln Mother, in the opening and the remade fight.
    * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY), the Banked Queen (QUEEN_FURY) and Aunt Ebb
-   * (EBB_FURY), not in a stress run. Step 5: the Iron Uncle (IRON_FURY), the first group boss.
+   * (EBB_FURY), not in a stress run. Step 5: the Iron Uncle (IRON_FURY), the first group boss, and Cousin Stamp (STAMP_FURY).
    */
   private furyOn(e: Enemy): boolean {
-    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra' || e.kind === 'hessa' || e.kind === 'ondrel') return !this.stress;
+    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra' || e.kind === 'hessa' || e.kind === 'ondrel' || e.kind === 'oskel') return !this.stress;
     return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
   }
 
@@ -8504,6 +8508,7 @@ export class World {
     else if (k === 'nhevra') this.queenFuryCheck(i);
     else if (k === 'hessa') this.ebbFuryCheck(i);
     else if (k === 'ondrel') this.uncleFuryCheck(i);
+    else if (k === 'oskel') this.stampFuryCheck(i);
     else this.furyCheck(i);
   }
 
@@ -10579,12 +10584,16 @@ export class World {
       this.bossEnraged = true;
       this.events.push({ type: 'bossEnrage' });
     }
+    // STAMP_FURY: his Crack and Fury steps every 20% of his health. While he reels his clocks wait (the belt doesn't).
+    const fury = this.furyOn(e);
+    if (fury && this.runStampFury(i, dt)) return;
+    const pace = fury ? this.furyPace() : 1;
     this.downT -= dt;
     this.rivetT -= dt;
     this.stampT -= dt;
     const downOpen = this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === -3);
     if (this.downT <= 0 && !downOpen) {
-      this.downT = late ? OSKEL.downEnraged : OSKEL.downEvery;
+      this.downT = (late ? OSKEL.downEnraged : OSKEL.downEvery) * pace;
       // Off to one side of Oskel, away from the tank, so the press is a walk, not a step.
       const tgt = this.heroPlayer(this.targetOf(i, 0));
       const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI * (0.5 + 0.5 * ((this.tick >> 4) % 2));
@@ -10637,19 +10646,91 @@ export class World {
       }
       this.events.push({ type: 'castStart', index: i, id: 'punchLine', name: 'Punch Line' });
     } else if (this.rivetT <= 0) {
-      this.rivetT = OSKEL.rivetEvery;
+      this.rivetT = OSKEL.rivetEvery * pace;
+      // STAMP_FURY Rivet Cross (60%): four more rivets round each one, in a cross; step out on a slant.
+      const cross = fury && this.furyStep >= 2;
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
-        if (q.hp > 0) this.addTelegraph('circle', q.x, q.y, OSKEL.rivetRadius, 0, 0, OSKEL.rivetFuse, OSKEL.rivet, 'hit', i);
+        if (q.hp <= 0) continue;
+        this.addTelegraph('circle', q.x, q.y, OSKEL.rivetRadius, 0, 0, OSKEL.rivetFuse, OSKEL.rivet, 'hit', i);
+        if (cross) for (let n = 0; n < 4; n++) {
+          const c = { x: q.x + dcos((n * Math.PI) / 2) * STAMP_FURY.crossD, y: q.y + dsin((n * Math.PI) / 2) * STAMP_FURY.crossD };
+          this.addTelegraph('circle', c.x, c.y, STAMP_FURY.crossR, 0, 0, OSKEL.rivetFuse, OSKEL.rivet, 'hit', i);
+        }
       }
       this.events.push({ type: 'castStart', index: i, id: 'rivets', name: 'Rivets' });
     }
     if (e.castId || e.stunT > 0) return;
     if (this.stampT <= 0) {
-      this.stampT = OSKEL.stampEvery;
+      this.stampT = OSKEL.stampEvery * pace;
       this.stampTarget = this.targetOf(i, 0);
       this.startCast(i, 'stamp', 'Stamp', OSKEL.stampCast, false);
+      // STAMP_FURY Through Stamp (40%): the blow goes on past the tank, a row of red circles out to the wall behind them.
+      if (fury && this.furyStep >= 3) {
+        const S = STAMP_FURY;
+        const q = this.heroPlayer(this.stampTarget);
+        const a = datan2(q.y - e.y, q.x - e.x);
+        const d0 = dhypot(q.x - e.x, q.y - e.y) + S.throughFrom;
+        for (let d = d0; d < d0 + ARENA * 2; d += S.throughStep) {
+          const x = e.x + dcos(a) * d, y = e.y + dsin(a) * d;
+          if (dhypot(x, y) > this.arenaR - S.throughR * 0.5) break;
+          this.addTelegraph('circle', x, y, S.throughR, 0, 0, OSKEL.stampCast, S.throughDamage, 'hit', i);
+        }
+      }
     }
+  }
+
+  /**
+   * STAMP_FURY (epic bosses step 5): at each of BOSS_FURY.at Cousin Stamp Cracks (reels BOSS_FURY.crack s and takes
+   * double, as the Kiln Mother does) and gets furious: 5% faster, his Downstroke, Rivets and Stamp come 10% sooner, and one
+   * new move of his own: Afterstroke at 80% (each Downstroke rings out round its plate as it lands), Rivet Cross at 60%
+   * (each Rivet comes with four more in a cross), Through Stamp at 40% (his Stamp goes on past the tank to the wall) and
+   * Platen Drop at 20% (two rows of press plates drop right across the floor, one through a hero).
+   */
+  private stampFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, S = STAMP_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      if (e.castId) this.cancelCast(i);
+      this.furyCrackUntil = this.time + F.crack;
+      // His Stamp doesn't land on top of him getting up.
+      this.stampT = Math.max(this.stampT, F.crack + S.after + 1);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: S.names[step - 1] });
+      if (step === 4) this.csClock.platen = F.crack + S.after;
+    }
+  }
+
+  /** STAMP_FURY, every tick of his fight: his Fury moves. True while he reels (his Downstroke, Rivets and Stamp wait). */
+  private runStampFury(i: number, dt: number): boolean {
+    if (this.time < this.furyCrackUntil) return true;
+    const e = this.enemies[i];
+    const S = STAMP_FURY;
+    if (this.furyStep < 4 || e.stunT > 0) return false;
+    // Platen Drop (20%): two rows of plates right across the floor, square to the line from him to a hero: one row through
+    // the hero, one between them and him. Step off the rows, into the gap or past them. It runs through his casts.
+    const c = this.csClock;
+    c.platen -= dt;
+    if (c.platen > 0) return false;
+    c.platen = S.platenEvery * this.furyPace();
+    const up: number[] = [];
+    for (let k = 0; k < this.heroes.length; k++) if (this.heroPlayer(k).hp > 0) up.push(k);
+    if (!up.length) return false;
+    const q = this.heroPlayer(up[c.n++ % up.length]);
+    const a = datan2(q.y - e.y, q.x - e.x);
+    const ux = dcos(a), uy = dsin(a), vx = -uy, vy = ux;
+    for (const back of [0, S.platenGap]) {
+      const ox = q.x - ux * back, oy = q.y - uy * back;
+      for (let s = -ARENA * 2; s <= ARENA * 2; s += S.platenStep) {
+        const x = ox + vx * s, y = oy + vy * s;
+        if (dhypot(x, y) > this.arenaR - S.platenR * 0.5) continue;
+        this.addTelegraph('circle', x, y, S.platenR, 0, 0, S.platenShow, S.platenDamage, 'hit', i);
+      }
+    }
+    this.events.push({ type: 'castStart', index: i, id: 'csPlaten', name: 'Platen Drop' });
+    return false;
   }
 
   /**
@@ -10730,6 +10811,16 @@ export class World {
   private resolveDownstroke(t: Telegraph): number[] {
     const at = this.acting;
     const took: number[] = [];
+    // STAMP_FURY Afterstroke (80%): the plate's blow rings out round it; whoever stands under it is safe, anyone near isn't.
+    const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
+    if (b && b.alive && b.kind === 'oskel' && this.furyOn(b) && this.furyStep >= 1) {
+      const S = STAMP_FURY;
+      for (let n = 0; n < S.afterN; n++) {
+        const a = (n * 2 * Math.PI) / S.afterN;
+        this.addTelegraph('circle', t.x + dcos(a) * S.afterD, t.y + dsin(a) * S.afterD, S.afterR, 0, 0, S.afterShow, S.afterDamage, 'hit', this.bossIndex);
+      }
+      this.events.push({ type: 'castStart', index: this.bossIndex, id: 'csAfter', name: 'Afterstroke' });
+    }
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
       if (q.hp <= 0 || dist2(q.x, q.y, t.x, t.y) > sq(t.r + PLAYER_RADIUS)) continue;
@@ -12975,7 +13066,7 @@ export const BOSS_FURY = {
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
-  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2, hessa: 1.1, ondrel: 4 },
+  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2, hessa: 1.1, ondrel: 4, oskel: 1.8 },
 };
 /**
  * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
@@ -13052,6 +13143,25 @@ export const IRON_FURY = {
   sweepSlagAt: 0.6, slagCap: 6,
   runEvery: 11, runWidth: 34, runPast: 60, runCast: 1.3, runDamage: 30, runLand: 80,
   forgeEvery: 4, forgeR: 75, forgeShow: 1.4, forgeDamage: 24,
+};
+/**
+ * Epic bosses step 5 (design doc "Boss fights that feel epic", Fury table): Cousin Stamp's Fury moves, one per BOSS_FURY
+ * step. `names` are the step banners. Afterstroke (80%): each Downstroke plate, as it lands, rings out `afterN` red
+ * circles (`afterR`) `afterD` px round it, shown `afterShow` s; whoever stands under the plate is safe. Rivet Cross (60%):
+ * each Rivet comes with four circles (`crossR`) `crossD` px out in a cross. Through Stamp (40%): his Stamp also lands a
+ * row of circles (`throughR`, `throughStep` apart) from `throughFrom` px past the tank out to the wall. Platen Drop (20%):
+ * every `platenEvery` s two rows of circles (`platenR`, `platenStep` apart) right across the floor, square to the line
+ * from him to a hero (heroes in turn), one through the hero and one `platenGap` px nearer him, shown `platenShow` s.
+ * A step's move first comes `after` s past the end of its Crack. Timers shrink with BOSS_FURY.paceStep. Damage is before
+ * tierDamage.
+ */
+export const STAMP_FURY = {
+  names: ['Afterstroke', 'Rivet Cross', 'Through Stamp', 'Platen Drop'],
+  after: 1,
+  afterN: 6, afterD: 125, afterR: 48, afterShow: 1.1, afterDamage: 26,
+  crossD: 90, crossR: 36,
+  throughFrom: 70, throughStep: 70, throughR: 40, throughDamage: 34,
+  platenEvery: 9, platenStep: 70, platenR: 40, platenGap: 170, platenShow: 1.5, platenDamage: 28,
 };
 export const BELLOWS_FURY = {
   names: ['Gust', 'Vents Flare', 'Twin Gust', 'Inhale'],
