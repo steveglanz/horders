@@ -6,11 +6,10 @@ import { checkQuickDelve, quickOpts, type QuickClaim } from '../sim/quickcheck';
 import { quantize, RunLog } from '../sim/runlog';
 import { World, type WorldOptions } from '../sim/world';
 
-const DAY = 20430;
 const SIM = 'test-sim';
 
 /** Plays today's Quick Delve with a bot the way the client does (quantized inputs, logged picks) and returns the claim. */
-function play(maxTier = 2, cls: WorldOptions['cls'] = 'emberwright', extra: Partial<WorldOptions> = {}): { claim: QuickClaim; w: World } {
+function play(DAY: number, maxTier = 2, cls: WorldOptions['cls'] = 'emberwright', extra: Partial<WorldOptions> = {}): { claim: QuickClaim; w: World } {
   const b = bountyFor(DAY, maxTier);
   const opts: WorldOptions = {
     seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day, grit: 0, halls: true,
@@ -33,15 +32,23 @@ function play(maxTier = 2, cls: WorldOptions['cls'] = 'emberwright', extra: Part
   return { claim: { sim: SIM, opts: sent, ops: log.ops, seconds: w.time, name: 'Tester' }, w };
 }
 
+/**
+ * The first day from 20430 whose Quick Delve the test bot wins. These tests check the replay, not balance, so a balance
+ * change that costs the bot one day's run (Fusions, 11 Dec 2026: day 20430 died at 158 s) moves the test to the next day
+ * instead of breaking it. Each candidate is still a real, fully replayed win.
+ */
+const DAY = (() => {
+  for (let d = 20430; d < 20440; d++) if (play(d).w.victory) return d;
+  throw new Error('the test bot lost every Quick Delve from day 20430 to 20439');
+})();
+
 describe('Quick Delve server check', () => {
-  // The fixture needs a bot win. Since Fusions (top ten step 2) the Emberwright bot loses this day's run (its drafts
-  // change: same loss with Poker Step's effect off), so the check plays the Cutwick, whose bot wins it.
-  const { claim, w } = play(2, 'duskblade');
+  const { claim, w } = play(DAY);
 
   it('passes a real win and reports its time', () => {
     expect(w.victory).toBe(true);
     const r = checkQuickDelve(JSON.parse(JSON.stringify(claim)), DAY, SIM);
-    expect(r).toEqual({ ok: true, day: DAY, tier: claim.opts.tier, dungeon: claim.opts.dungeon, cls: 'duskblade', seconds: Math.floor(w.time) });
+    expect(r).toEqual({ ok: true, day: DAY, tier: claim.opts.tier, dungeon: claim.opts.dungeon, cls: 'emberwright', seconds: Math.floor(w.time) });
   });
 
   it('turns down a faster time than the replay', () => {

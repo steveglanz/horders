@@ -45,7 +45,6 @@ No Fusion yet for Warpath, Choir of Dawn or Slag Tide (Fusion Blueprints can add
 ### Decisions made while building step 3
 1. **Rebound Tide dropped for Hot Coat.** The first Slagbinder pick was Hot Blood + Slag Tide ("each foe the Recoil wave hits takes 1 s off Recoil"). With its effect switched off the probe gave the same seconds to the second, so the bot's Recoil wave almost never hits anything (the gunner leaps away from foes), and the Hot Blood path made those delves slow (192 s against 145 s for Slag Tide runs on main, Kiln t3). Hot Coat uses the Forge branch instead and changes Q, the gunner's main button.
 2. **Every effect is on a pressed ability** (Charge/Rim Smash, Anvil Skin, Radiant Burst, the charged shot, Molten Plating); none adds auto-fire. Warpath, Choir of Dawn and High Noon are auto effects, so only High Noon got a Fusion, and its Fusion ties it to a press.
-3. **The Quick Delve check test plays the Cutwick now.** Once Fusions part 1 meets main, the Emberwright bot loses that test's fixed day (Quick Delve t2, full skill, 158 s). The loss is the same with Poker Step's effect off, so it is the changed draft on one seed, not the Fusion; the Emberwright's 30-seed Kiln t3 probe is unchanged (step 2 above).
 
 ### Measured (average skill, Halls, rotating Omens; main d9a05ef)
 Probe as above with `CLS=bulwark,lumen,slagbinder`; wins and average delve seconds, new vs main:
