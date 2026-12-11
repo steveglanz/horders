@@ -15,6 +15,16 @@ RAMPS = {
     'plum':    ['#25122d', '#482552', '#76407a', '#ad6daa', '#dcaad2'],
     'gold':    ['#3d2a10', '#6e4c1a', '#a8792c', '#ddb255', '#f6e19a'],
     'olive':   ['#1f2615', '#3a4626', '#5e6d3a', '#8e9c5a', '#c4cc8e'],
+    # The places' two accents (client/style.ts ACCENTS) as ramps, for the other places' foes (tools/kit/kitsprites.py).
+    # Each ramp holds its accent at or near the middle. Brass (Glarewell) uses 'gold'; whetstone (Hammerdeep) uses 'ash'.
+    'verdigris': ['#142420', '#1f3d35', '#2e5e51', '#3f8f7a', '#72b8a2', '#b4e0cf'],
+    'rust':    ['#2a120a', '#4a2112', '#6e3620', '#8a4a2a', '#b06e45', '#d29a6e'],
+    'lens':    ['#1a1430', '#2e2558', '#4c3f98', '#8c7bff', '#b9aeff', '#e2dcff'],
+    'frost':   ['#1c2830', '#33495a', '#577587', '#7f9fb2', '#a9c8d8', '#dcebf2'],
+    'slate':   ['#121c21', '#1d2f37', '#2f4a55', '#46697a', '#6a8f9f', '#9dbcc8'],
+    'amber':   ['#3a220c', '#6a3f16', '#a86a24', '#d99a3e', '#efc27a', '#fbe6b4'],
+    'steel':   ['#14181f', '#232c3a', '#3e5168', '#5a7090', '#8398b4', '#b8c6d8'],
+    'iron':    ['#1a1c20', '#2e3238', '#464c55', '#646c76', '#8a929c', '#bcc2c8'],
 }
 _hx = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
 RG = {k: [_hx(c) for c in v] for k, v in RAMPS.items()}
