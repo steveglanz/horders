@@ -36,6 +36,7 @@ import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/key
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
+import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
@@ -162,6 +163,7 @@ export class Hub {
     follow();
     $('heroStrip').addEventListener('click', () => this.go('hero'));
     this.bindTown();
+    this.bindBack();
 
     // Settings sheet: display options, how to play, reset.
     const sheet = $('settings');
@@ -194,6 +196,7 @@ export class Hub {
     this.render();
     // The new pane eases in instead of popping (phones only; see .tabswap in index.html).
     if (changed) { const t = $('title'); t.classList.remove('tabswap'); void t.offsetWidth; t.classList.add('tabswap'); }
+    this.backNav?.sync();
   }
 
   private syncTabbar(): void {
@@ -330,6 +333,43 @@ export class Hub {
         this.townFrame++;
         this.paintTown();
       }, 1000 / TOWN_FPS);
+    }
+  }
+
+  /** The phone back gesture (client/backnav.ts): one history entry while something is open over the town. */
+  private backNav: BackNav | null = null;
+
+  private bindBack(): void {
+    if (typeof history === 'undefined' || typeof history.pushState !== 'function') return;
+    const open = (id: string) => !$(id).hidden;
+    const nav = new BackNav({
+      away: () => (!$('title').hidden || open('bag'))
+        && (open('settings') || open('sheet') || open('bag') || (!$('title').hidden && this.tab !== (this.tabs?.matches ? 'town' : 'delve'))),
+      // The top layer first: settings, then a sheet, then the bags, then a building's pane. Each closes the way its
+      // own close button does.
+      closeTop: () => {
+        if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        else if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        else if (open('bag')) $('bagBack').click();
+        else this.go('town');
+      },
+    }, history);
+    this.backNav = nav;
+    window.addEventListener('popstate', () => nav.pop());
+    const mo = new MutationObserver(() => nav.sync());
+    for (const id of ['title', 'bag', 'sheet', 'settings']) mo.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
+    // No browser back gesture in a home-screen app or the iOS store app: a swipe in from the left edge does it.
+    if (needsOwnSwipe()) {
+      let x0 = -1, y0 = 0;
+      document.addEventListener('touchstart', (e) => {
+        const t = e.touches[0];
+        x0 = e.touches.length === 1 && t.clientX <= EDGE_PX ? t.clientX : -1; y0 = t.clientY;
+      }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        const t = e.changedTouches[0];
+        if (x0 >= 0 && t && isEdgeSwipe(x0, y0, t.clientX, t.clientY)) nav.back();
+        x0 = -1;
+      }, { passive: true });
     }
   }
 
