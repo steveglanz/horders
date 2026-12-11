@@ -91,7 +91,7 @@ def shadow(c, cx, cy, rx, ry):
 
 def figures():
     """The two figures and their shadows on a transparent 128 px layer."""
-    H = load('client/hd2d/kitsprites.ts'); B = load('client/hd2d/kitbosses.ts')
+    H = load('client/hd2d/kitkiln.ts'); B = load('client/hd2d/kitbosses.ts')
     boss = crop(frame(B['UNCLE_KIT'], 'wind'))
     knight = crop(frame(H['BW_KIT'], 'atk1')); knight = repaint(crop(knight.crop((0, 0, 48, knight.height))))
     bx, by, kx, ky = 128 - boss.width + 2, 4, 0, 57

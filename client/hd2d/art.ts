@@ -7,7 +7,7 @@
  * Kept as the handoff's untyped drawing code on purpose: it is art data, and the spike may be thrown away.
  */
 import { kitAll, KIT_HERO_K } from './kit';
-import { BW_KIT, LU_KIT, EW_KIT, DB_KIT, SB_KIT } from './kitsprites';
+import { BW_KIT, LU_KIT, EW_KIT, DB_KIT, SB_KIT } from './kitkiln';
 /* ---------- pixel sprite authoring ---------- */
 const OUT = [26, 13, 10];
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };

@@ -20,7 +20,8 @@
  * Conchblower (twist; body only, 3D carries its conch).
  */
 import { kitAll, KIT_FOE_K } from './kit';
-import { HOUND_KIT, URN_KIT, CROCK_KIT, SPOUT_KIT, CENSER_KIT, SHERD_KIT, KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
+import { HOUND_KIT, URN_KIT, CROCK_KIT, SPOUT_KIT, CENSER_KIT, SHERD_KIT } from './kitkiln';
+import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
 
