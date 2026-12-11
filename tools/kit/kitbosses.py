@@ -80,22 +80,6 @@ def pre(path, prefix):
     fs.sort(key=lambda f: int(re.findall(r'(\d+)\.png$', f)[0]))
     return [Image.open(f).convert('RGBA') for f in fs]
 
-def hatch(fr, hot=True):
-    """Paints the Colossus's furnace hatch on his back (the pack's golem has none; 'hit its back, not its plates' must
-    still read): a small iron-framed grate, white-hot inside, a quarter of the way in from the back (left) edge of the
-    body at chest height. Only over the body's own pixels, in colours no recolour rule touches."""
-    out = []
-    for f in fr:
-        f = f.copy(); b = f.getbbox(); px = f.load()
-        w, h = b[2] - b[0], b[3] - b[1]; cx = b[0] + int(w * 0.27); cy = b[1] + int(h * 0.42)
-        for y in range(cy - 4, cy + 5):
-            for x in range(cx - 3, cx + 4):
-                if not (0 <= x < f.width and 0 <= y < f.height) or px[x, y][3] < 128: continue
-                edge = abs(y - cy) == 4 or abs(x - cx) == 3; bar = (y - cy) % 3 == 0
-                px[x, y] = (24, 26, 34, 255) if edge else (255, 236, 160, 255) if hot and not bar else (255, 150, 40, 255) if hot else (80, 40, 30, 255)
-        out.append(f)
-    return out
-
 def adm(path):
     """Admurin's strips: idle in 128 px cells, the rest in 384 px cells with the body at the same spot 128 px in (room
     for a tongue or a dust arc to the right). Every frame goes on a 384 px canvas so the body lines up across them."""
@@ -110,37 +94,69 @@ AG = 'bosses-gollux/x/Gollux/gollux_'
 SK = 'skeleton-king/x/'
 FR = 'bosses-frogger/x/Frogger/frogger_'
 MED = 'free-monster-sprites-pixel-art/x/PNG/medusa/'
-SOOT = '#3a2a26'; OXBLOOD = '#7a2a26'; IRONG = '#6f747c'; ASH = '#e9e0d0'
+
+# 11 Dec 2026 glaze pass (art direction "fired clay, one hand"; same tools as the places' foes, tools/kit/glazefx.py):
+# every pixel goes into one of the shared ramps (tools/kit/glaze.py), a 1 px ink outline, Court clay bodies carry ember
+# cracks, and each boss gets the pack's full frame set (walk, idle, wind-up, blow and follow-through, hit) under the keys
+# the renderer plays (renderer.ts posesOf). Rules are (test on the pack pixel's hue 0-360, saturation, value) -> (ramp,
+# lightness k); pixels no rule takes go to the body ramp, which also gets the lit-edge sheen. Part choices are the 01 Dec
+# recolours (reds go: red is the foe-signal colour; no gold on Glut, the Banked Coals' soak colour). Sizes unchanged: the
+# Colossus, Glut and Fork stay doubled at decode (KitSet.up), the Regent at the pack's own size.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from glazefx import part_glaze, foe_full, crack_template
+from glaze import RG
+
+def bset(var, name, walk, atk, impact, idle, hit, rules, body, cracks=0, seed=0, post=None):
+    tpl = crack_template(seed, cracks)
+    frames = {key: part_glaze(f, rules, body, tpl) for key, f in foe_full(walk, atk, impact, idle=idle, hit=hit).items()}
+    if post: frames = {key: post(f) for key, f in frames.items()}
+    sets.append((var, build(name, frames, [])))
+
+def hatch(f):
+    """Paints the Colossus's furnace hatch on his back (the pack's golem has none; 'hit its back, not its plates' must
+    still read): a small ink-framed grate, white-hot inside, a quarter of the way in from the back (left) edge of the body at chest height, only over the body's own pixels.
+    Drawn after the glaze, in glaze-ramp colours (ink frame, ember inside)."""
+    f = f.copy(); b = f.getbbox(); px = f.load(); E = RG['ember']; ink = RG['ink'][0]
+    w, h = b[2] - b[0], b[3] - b[1]; cx = b[0] + int(w * 0.27); cy = b[1] + int(h * 0.42)
+    for y in range(cy - 4, cy + 5):
+        for x in range(cx - 3, cx + 4):
+            if not (0 <= x < f.width and 0 <= y < f.height) or px[x, y][3] < 128: continue
+            edge = abs(y - cy) == 4 or abs(x - cx) == 3; bar = (y - cy) % 3 == 0
+            px[x, y] = (ink if edge else E[4] if not bar else E[3]) + (255,)
+    return f
+
+grey = lambda h, s, v: s < 0.25 and v > 0.4
 # The Colossus (Smeltery raid): Admurin's Bosses - Gollux, a hunched boulder golem whose overhead double-fist slam is
-# exactly his blow. Doubled to keep his size (~2.5x a hero). Maroon rock -> the Kiln Mother's warm clay, scorched
-# dark in the joints; a furnace hatch painted on his back (hatch()). Wind: both fists up over his head; blow: the slam.
-_gi, _gw, _ga = adm(AG + 'idle.png'), adm(AG + 'move.png'), adm(AG + 'attack_B.png')
-COL_RULES = [(hue(340, 20, 0.4, 0.3), CLAY, 1.5), (hue(300, 340, 0.4, 0.2), CLAYD, 1.35), (hue(270, 300, 0.3, 0.1), SOOT, 1.3)]
-sets.append(('COLOSSUS_KIT', build('colossusRaid', _a('co', hatch(_gi), hatch(_ga), hatch(_gw), 3, 5), COL_RULES, k=1.0)))
+# his blow. Maroon rock -> Court clay with ember cracks, the dark joints -> ash shadow, the grey dust arc of the slam ->
+# pale ash. A furnace hatch on his back (hatch()). Wind: fists hauled up over his head; blow: the slam and its dust.
+_ga = adm(AG + 'attack_B.png')[:11]
+COL = [(grey, 'ash', 1.3), (hue(300, 340, 0.4, 0.2), 'clay', 0.85), (hue(250, 300, 0.2, 0.0), 'ash', 0.7)]
+_col = lambda rules, var, name: bset(var, name, adm(AG + 'move.png'), _ga, 5, adm(AG + 'idle.png'), adm(AG + 'hit.png'),
+                                      rules, ('clay', 1.25), cracks=2, seed=51, post=hatch)
+_col(COL, 'COLOSSUS_KIT', 'colossusRaid')
 # Meltdown: the same body with the dark seams between the boulders running molten.
-sets.append(('COLOSSUS_MELT_KIT', build('colossusMelt', _a('cm', hatch(_gi), hatch(_ga), hatch(_gw), 3, 5),
-    COL_RULES[:2] + [(hue(270, 300, 0.3, 0.1), '#ff6a1a', 5.5)], k=1.0)))
+_col(COL[:2] + [(hue(250, 300, 0.2, 0.0), 'ember', 5.5)], 'COLOSSUS_MELT_KIT', 'colossusMelt')
 # The Furnace Regent (Flue raid): Gadgames' Skeleton King, a crowned king in a long state robe, whose "King's Decree"
-# (an arm flung out, a spark at the fingertip) is his Last Word. Crimson robe -> oxblood, bones -> ash, the crown's
-# gold and fire kept. Native size (~2.5x a hero). Abdicating: the crown goes out (soot).
-_ri, _rw, _ra = seq(SK + 'Skeleton_King_Walking')[:1], seq(SK + 'Skeleton_King_Walking'), seq(SK + 'Skeleton_King_The_Kings_Decree')
-REG_RULES = [(hue(290, 360, 0.5, 0.12), OXBLOOD, 1.1), (lambda h, s, v: s < 0.2 and v > 0.8, ASH, 1.0)]
-sets.append(('REGENT_KIT', build('regentRaid', _a('rg', _ri, _ra, _rw, 1, 5), REG_RULES, k=1.0, colours=48)))
-sets.append(('REGENT_ABD_KIT', build('regentAbdicate', _a('ra', _ri, _ra, _rw, 1, 5), [(hue(8, 70, 0.35, 0.3), SOOT, 0.9)] + REG_RULES, k=1.0, colours=48)))
+# (an arm flung out, a spark at the fingertip) is his Last Word. Crimson robe -> dark rust (oxblood), bones -> ash, the
+# crown's gold -> the gold ramp, fire and the spark -> ember. The pack has no standing idle (its idle sits on a throne),
+# so he stands on his first walk frame; hit = the Headache (a hand flung to his skull). Abdicating: the crown goes soot.
+_rw = seq(SK + 'Skeleton_King_Walking'); _ra = seq(SK + 'Skeleton_King_The_Kings_Decree'); _rh = seq(SK + 'Skeleton_King_Headache (1)')[3:7]
+REG = [(hue(330, 15, 0.5, 0.12), 'rust', 2.0), (hue(15, 40, 0.6, 0.6), 'ember', 1.0), (hue(40, 70, 0.35, 0.3), 'gold', 1.1),
+       (lambda h, s, v: s < 0.2 and v > 0.55, 'ash', 1.1)]
+bset('REGENT_KIT', 'regentRaid', _rw, _ra, 5, None, _rh, REG, ('ash', 0.75))
+bset('REGENT_ABD_KIT', 'regentAbdicate', _rw, _ra, 5, None, _rh, [(hue(15, 70, 0.35, 0.3), 'ash', 0.45)] + REG, ('ash', 0.75))
 # Uncle Glut (Strongroom raid): Admurin's Bosses - Frogger, a squat toad all belly and mouth whose tongue lash is his
-# Chomp. Doubled. Green hide -> dark fired clay and soot (the warm bone floor needs a dark bulk), the pale belly ->
-# vault iron (the strongroom is his gut), the pink tongue -> ember. No gold (the Banked Coals' soak colour).
-_fi2, _fw2, _fa2 = adm(FR + 'idle.png'), adm(FR + 'move.png'), adm(FR + 'tongue.png')
-sets.append(('GLUT_KIT', build('vorhulm', _a('gl', _fi2, _fa2, _fw2, 1, 3),
-    [(hue(290, 345, 0.3, 0.3), EMBER, 1.1), (hue(120, 190, 0.4, 0.0), CLAYD, 1.6), (hue(35, 60, 0.2, 0.6), IRONG, 0.95),
-     (hue(15, 34, 0.35, 0.6), '#4a4e56', 1.0), (hue(0, 14, 0.35, 0.3), SOOT, 1.0)], k=1.0)))
-# Cousin Fork (Ashvents): CraftPix's Medusa (Free RPG Monster Sprites), a woman on a serpent's coil with a crown of
-# writhing hair: the hair -> flame, the body -> charred clay (the Ashvents floor is pale ash), the coil -> dark clay.
-# Doubled. Wind: reared back; blow: the lunge with the hair flaring.
-_mi2, _mw2, _ma2 = pre(MED, 'Idle'), pre(MED, 'Walk'), pre(MED, 'Attack')
-sets.append(('FORK_KIT', build('ysmeret', _a('fk', _mi2, _ma2, _mw2, 2, 4),
-    [(hue(75, 125, 0.4, 0.45), '#ffa030', 1.35), (hue(75, 125, 0.4, 0.0), '#c2401a', 1.6), (hue(45, 74, 0.4, 0.0), '#5a4038', 0.5),
-     (hue(5, 44, 0.6, 0.0), CLAYD, 1.0)], k=1.0)))
+# Chomp. Green hide -> dark Court clay with ember cracks (the warm bone floor needs a dark bulk), the pale belly -> vault
+# iron (the strongroom is his gut), the pink tongue -> ember, the yellow eye -> ember. No gold.
+bset('GLUT_KIT', 'vorhulm', adm(FR + 'move.png'), adm(FR + 'tongue.png'), 3, adm(FR + 'idle.png'), adm(FR + 'hurt.png'),
+     [(hue(290, 345, 0.3, 0.3), 'ember', 1.5), (hue(50, 70, 0.5, 0.7), 'ember', 1.2), (hue(35, 60, 0.2, 0.55), 'iron', 1.0),
+      (hue(15, 34, 0.35, 0.0), 'iron', 0.8), (hue(0, 14, 0.35, 0.0), 'ink', 1.0)], ('clay', 0.8), cracks=2, seed=52)
+# Cousin Fork (Ashvents): CraftPix's Medusa, a woman on a serpent's coil with a crown of writhing hair: the hair ->
+# flame (ember), the body -> charred clay (the Ashvents floor is pale ash), the coil -> dark clay. Wind: reared back;
+# blow: the lunge with the hair flaring.
+bset('FORK_KIT', 'ysmeret', pre(MED, 'Walk'), pre(MED, 'Attack'), 4, pre(MED, 'Idle'), pre(MED, 'Hurt'),
+     [(hue(75, 125, 0.4, 0.45), 'ember', 1.25), (hue(75, 125, 0.4, 0.0), 'ember', 0.8), (hue(45, 74, 0.4, 0.0), 'ash', 0.5),
+      (hue(5, 44, 0.6, 0.0), 'clay', 0.7)], ('clay', 0.75), cracks=1, seed=53)
 
 # Sets doubled when decoded (kit.ts KitSet.up): kept at the pack's own pixel size in the file, a quarter of the data.
 UP = {'COLOSSUS_KIT': 2, 'COLOSSUS_MELT_KIT': 2, 'GLUT_KIT': 2, 'FORK_KIT': 2}
@@ -154,7 +170,7 @@ for var, (name, W, H, pal, out) in sets:
     ts.append('export const %s: KitSet = %s;' % (var, json.dumps(d)))
     sheet.append((var, out)); print(var, W, H, len(pal), len(out))
 open(sys.argv[2], 'w').write('\n'.join(ts) + '\n')
-rows = [[out[k][1] for k in ('0', '1', '2', '3', 'wind', 'atk')] for var, out in sheet]
+rows = [[out[k][1] for k in out] for var, out in sheet]
 S = 2; Wc = max(sum(c.getbbox()[2] - c.getbbox()[0] + 12 for c in r) for r in rows) * S + 20
 Hc = sum(max(c.height for c in r) * S + 10 for r in rows) + 10
 cv = Image.new('RGB', (Wc, Hc), (58, 46, 40)); y = 10

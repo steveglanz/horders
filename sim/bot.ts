@@ -12,7 +12,7 @@ import { BOT_WALK_STEP, HALLS, HallsPack, PackRole, clearWalk, hallsWay, inside,
 import { like } from './content/enemies';
 
 export const BOT_PRIORITY: TalentId[] = [
-  'brushFire', 'pokerStep', 'redSpill', 'shearSpin',
+  'brushFire', 'pokerStep', 'redSpill', 'shearSpin', 'rimRush', 'spikeBloom', 'noonFlash', 'lampWalk', 'crackLine', 'hotCoat',
   'conflagration', 'phoenixLance', 'ringOfAsh', 'cinderTide', 'searingBloom', 'ashenMantle', 'extraOrb', 'quickcast', 'ignition', 'searingBurn', 'heatSink',
   'pyroclasm', 'kindledGround', 'emberRain', 'cinderSkin', 'blazingSpeed', 'rollingInferno', 'searingFocus', 'mend',
   'flicker', 'magnetism', 'ventFed',

@@ -32,7 +32,7 @@ import { clock } from '../sim/mastery';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
-import { HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
+import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
@@ -414,7 +414,9 @@ export class Hub {
       // One two-button row per unlocked option, then one note for the next option still locked.
       + (() => {
         // SLOT_UNLOCK: until the bar is full, the next unlock is the one note shown (phones have little room).
-        const locked = [0, 1, 2, 3].filter((i) => !slotOpen(i, h.level)).sort((a, b) => SLOT_UNLOCK[a] - SLOT_UNLOCK[b]);
+        // The opening's Forge upgrade (bonusSlots) is already open.
+        const early = bonusSlots(h) ?? [];
+        const locked = [0, 1, 2, 3].filter((i) => !slotOpen(i, h.level) && !early.includes(i)).sort((a, b) => SLOT_UNLOCK[a] - SLOT_UNLOCK[b]);
         if (locked.length) {
           const nx = CLASSES[cls].abilities[locked[0]];
           return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name} (${nx.key})</p>`;

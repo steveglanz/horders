@@ -121,6 +121,13 @@ export interface HeroProfile {
   bpBosses?: string[];
   /** 1.0 CP4 step 2: held Blueprints already picked in a draft (or, for a Relic, the Relic pick) at least once (the draft marks the rest "Blueprint"). */
   bpPicked?: BlueprintId[];
+  /**
+   * Epic bosses step 2 (docs/design/opening.md, "Lose, get stronger, rematch"): the opening's one Forge upgrade is lit
+   * (Combustion opens before level 3, FIRST_DELVE.upgrade), and how many of the opening's boss fights were lost before
+   * a win (the next opening run is rematch number openingLosses).
+   */
+  openingFire?: boolean;
+  openingLosses?: number;
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
 }

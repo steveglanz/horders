@@ -24,7 +24,8 @@ function fight(opts: Partial<ConstructorParameters<typeof World>[0]>) {
 
 describe('BOSS_FURY on the Kiln Mother', () => {
   it('the opening: four Cracks, each at or just under its step, and four Fury names', () => {
-    const r = fight({ firstDelve: true });
+    // Played as the rematch: fight 1 is meant to be lost (epic bosses step 2, FIRST_DELVE.lose).
+    const r = fight({ firstDelve: true, rematch: 1, bonusSlots: [2] });
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(BOSS_FURY.names);
     expect(r.cracks.length).toBe(4);

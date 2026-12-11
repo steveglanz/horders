@@ -21,7 +21,7 @@ const opening = (extra: Record<string, unknown> = {}) => new World({ seed: 5, du
 const inner = (w: World) => w as unknown as Inner;
 
 describe('the opening run', () => {
-  it("can't be lost: the hero holds at 1 health, and the blows that would have felled it are counted", () => {
+  it("its rooms can't be lost: the hero holds at 1 health, and the blows that would have felled it are counted", () => {
     const w = opening();
     // (Second Wind, the novice aid, may heal it straight after, as in any tier 1-3 run.)
     inner(w).hurtPlayer(99999);
@@ -92,22 +92,55 @@ describe('the opening run', () => {
     expect(n.enemies[j].staggerT ?? 0).toBe(0);
   });
 
-  it('a novice bot finishes it every time, and never needs the floor more than a few times', () => {
+  it('a bot always reaches her door, never needs the floor more than a few times, and loses fight 1 to her Boil-over', () => {
+    // Epic bosses step 2 (Steve 11 Dec): fight 1 is meant to be lost. FIRST_DELVE.lose and FIRST_DELVE.boil.
     for (const seed of [1, 2, 3]) {
       const w = new World({ seed, dungeon: 'kiln', tier: 1, cls: 'emberwright', firstDelve: true, halls: true, unlockLevel: 1 });
+      let boil = false;
       while (w.state !== 'ended' && w.time < 400) {
         if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
         w.step(botInput(w));
+        if (w.events.some((e) => e.type === 'boilOver')) boil = true;
       }
-      expect(w.summary().victory).toBe(true);
+      expect(w.halls!.done).toBe(true);
       expect(w.summary().floorSaves).toBeLessThan(5);
+      expect(w.summary().victory).toBe(false);
+      expect(boil).toBe(true);
     }
   }, 20000);
+
+  it('her fight has no floor: a blow that fells the hero there fells it', () => {
+    const w = opening();
+    // (In a run her door starts it: startEncounter calls kmOpenStart.)
+    w.kmOpen = 1;
+    inner(w).hurtPlayer(99999);
+    expect(w.player.hp).toBeLessThanOrEqual(0);
+    expect(w.summary().floorSaves).toBe(0);
+  });
+
+  it('the rematch starts at her door with the door level to pick, Combustion lit, and wins', () => {
+    const w = opening({ seed: 2, rematch: 1, bonusSlots: [FIRST_DELVE.upgrade.slot] });
+    expect(w.unlocked(FIRST_DELVE.upgrade.slot)).toBe(true);
+    expect(opening().unlocked(FIRST_DELVE.upgrade.slot)).toBe(false);
+    w.step({ x: 0, y: 0 } as never);
+    expect(w.halls!.done).toBe(true);
+    expect(w.player.level).toBe(1 + FIRST_DELVE.rematch.levels);
+    expect(w.state).toBe('draft');
+    while (w.state !== 'ended' && w.time < 300) {
+      if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
+      w.step(botInput(w));
+    }
+    expect(w.summary().victory).toBe(true);
+    expect(w.summary().rematch).toBe(1);
+    // A rematch only means something in the opening.
+    expect(new World({ seed: 2, dungeon: 'kiln', tier: 1, halls: true, rematch: 2 }).rematch).toBe(0);
+  });
 });
 
 describe("the opening's short Kiln Mother", () => {
-  it('fights in two stages: Swipes, then Swipes and one blue cast to Quench; her Fury steps bring Hounds and her two Fury lines; no Boil-over', () => {
-    const w = opening({ seed: 2 });
+  it('fights in two stages: Swipes, then Swipes and one blue cast to Quench; her Fury steps bring Hounds and her two Fury lines; her own Boil-over', () => {
+    // Played as the rematch (fight 1 is lost to her Boil-over, so it doesn't get through her stages).
+    const w = opening({ seed: 1, rematch: 1, bonusSlots: [FIRST_DELVE.upgrade.slot] });
     let bossAt = 0;
     const casts = new Set<string>(), lines: string[] = [], phases: number[] = [], spawns = new Set<string>();
     let boil = false;
@@ -127,14 +160,17 @@ describe("the opening's short Kiln Mother", () => {
     }
     expect(w.summary().victory).toBe(true);
     expect(bossAt).toBeGreaterThan(0);
-    expect([...casts].sort()).toEqual(['cataclysm', 'kmSwipe']);
+    // Hers are the Swipe and the blue cast; her Fury Hounds may Snap too.
+    expect([...casts].filter((c) => c !== 'snap').sort()).toEqual(['cataclysm', 'kmSwipe']);
     expect(phases).toEqual([2]);
     // Epic bosses (BOSS_FURY): her 80% step says its line and brings two Hounds; Last Firing says its own at 20%.
-    expect(lines).toEqual([FIRST_DELVE.says.enter, kilnTaunt('fury', 2), FIRST_DELVE.says.stage2, kilnTaunt('lastFiring', 2), FIRST_DELVE.says.sheFalls]);
-    expect(boil).toBe(false);
+    expect(lines).toEqual([FIRST_DELVE.says.enter, kilnTaunt('fury', 1), FIRST_DELVE.says.stage2, kilnTaunt('lastFiring', 1), FIRST_DELVE.says.sheFalls]);
+    // Her Boil-over can come in a long rematch; her own 150 s enrage never does.
+    void boil;
     expect(w.bossEnraged).toBe(false);
     expect([...spawns]).toEqual(['cinderhound']);
-    expect(w.boilAfter('kilnMother')).toBeUndefined();
+    // Her Boil-over in the opening comes at FIRST_DELVE.boil.at (this win beat it).
+    expect(w.boilAfter('kilnMother')).toBe(FIRST_DELVE.boil.at);
   });
 
   it('only the opening plays it: the second delve meets the remade fight', () => {
@@ -198,7 +234,7 @@ describe('the opening ends at home', () => {
     const { homeHub, isHome, HOME_LINES } = await import('../client/opening');
     const h = newHero();
     expect(homeHub(h)).toBe(false);
-    const w = opening({ seed: 1, firstClear: true, heroLevel: 1, nextItemId: h.nextItemId });
+    const w = opening({ seed: 1, firstClear: true, heroLevel: 1, nextItemId: h.nextItemId, rematch: 1, bonusSlots: [FIRST_DELVE.upgrade.slot] });
     while (w.state !== 'ended' && w.time < 400) {
       if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
       w.step(botInput(w));
@@ -207,7 +243,8 @@ describe('the opening ends at home', () => {
     const before = h.embers;
     const r = applyRun(h, 1, w.summary(), w.eliteKilled, w.runDrops, w.runEquipped);
     expect(r.items).toHaveLength(1);
-    expect(r.items[0].rarity).toBe('rare');
+    // Her first-clear item: Rare at least (the boss table can roll higher; the rematch's rolls differ from fight 1's).
+    expect(['rare', 'epic', 'legendary', 'mythic']).toContain(r.items[0].rarity);
     expect(r.embersGained).toBe(h.embers - before);
     expect(r.embersGained).toBeGreaterThan(0);
     expect(HOME_LINES.embers(r.embersGained!)).toBe(`You carried home ${r.embersGained} embers.`);
@@ -250,5 +287,33 @@ describe('the opening ends at home', () => {
     expect(w.summary().victory).toBe(true);
     const r = applyRun(h, 1, w.summary(), w.eliteKilled, w.runDrops, w.runEquipped);
     expect(r.items.length).toBe(w.runDrops.length + 1);
+  });
+});
+
+describe('the lost opening (epic bosses step 2)', () => {
+  it('ends on the Forge card, and the save then has Combustion before level 3', async () => {
+    const { bonusSlots, isHome, isOpeningLoss, LOSS_LINES } = await import('../client/opening');
+    const { newHero } = await import('../sim/hero');
+    expect(isOpeningLoss({ firstDelve: true, victory: false })).toBe(true);
+    expect(isOpeningLoss({ firstDelve: true, victory: true })).toBe(false);
+    expect(isOpeningLoss({ firstDelve: false, victory: false })).toBe(false);
+    expect(isHome({ firstDelve: true, victory: false })).toBe(false);
+    const h = newHero();
+    expect(bonusSlots(h)).toBeUndefined();
+    h.openingFire = true;
+    expect(bonusSlots(h)).toEqual([FIRST_DELVE.upgrade.slot]);
+    expect(LOSS_LINES.take('Combustion')).toBe('Take Combustion');
+  });
+
+  it('the boiling kiln reaches every wall once she boils over', () => {
+    const w = opening();
+    const k = inner(w).spawn('kilnMother', 0, 0);
+    const x = w as unknown as { bossIndex: number; boilStart: number; kmOpenBoil(dt: number): void; telegraphs: { alive: boolean; r: number; dmg: number }[] };
+    x.bossIndex = k;
+    x.boilStart = w.time;
+    x.kmOpenBoil(0.1);
+    const ring = x.telegraphs.find((t) => t.alive);
+    expect(ring?.r).toBeGreaterThan(1000);
+    expect(ring?.dmg).toBe(FIRST_DELVE.boil.pulseDamage);
   });
 });
