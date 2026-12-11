@@ -1349,8 +1349,8 @@ export class World {
   ghShards: { x: number; y: number }[] = [];
   /** QUEEN_FURY (epic bosses step 4, the Banked Queen): s until her next Coal Brood, Cold Floor, Snuffed Out and All Flare; when a Snuffed Out cast puts the lights out (0: none coming). */
   private bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
-  /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). */
-  private bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
+  /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). The client draws them (GameScene.furyArtDraw); only the sim writes it. */
+  bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
   /** EBB_FURY (epic bosses step 4, Aunt Ebb): s until her next Tide Lane (Crosstide from 40%) and Flood; when the Flood's second half shows, and its angle (0: none coming). */
   private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
   /**

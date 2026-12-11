@@ -14,7 +14,7 @@ import Phaser from 'phaser';
 import { CLOTH, MASTER } from './style';
 /** style.ts hex to a Phaser colour number. */
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
-import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, WAVES, STIR_INFO, versionLive } from '../sim/world';
+import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, QUEEN_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
 import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, worldBossLabel } from '../sim/content/dungeon';
@@ -33,6 +33,7 @@ import { FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCur
 import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
+import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud } from './ui';
 import { BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput } from '../sim/bot';
@@ -333,6 +334,11 @@ export class GameScene extends Phaser.Scene {
   private ventSprites: Phaser.GameObjects.Image[] = [];
   /** V5 (variety): the Kiln's layout art, pooled and matched to World.stones / lava / flareVents each frame. */
   private stoneImgs: Phaser.GameObjects.Image[] = [];
+  /** client/propart.ts pieces on the floor layer this frame (the jar, the brazier, embers, Fury marks), pooled. */
+  private propImgs: Phaser.GameObjects.Image[] = [];
+  private propUsed = 0;
+  /** Cold Floor patches seen this fight (QUEEN_FURY), kept a moment past landing so the frost fades out. */
+  private frostSeen = new Map<string, { x: number; y: number; at: number }>();
   /** Phase 14 X6: the cave-in rocks as they fall, each the dungeon's own stone (stoneKey). */
   private caveRocks: Phaser.GameObjects.Image[] = [];
   private kilnVentImgs: Phaser.GameObjects.Image[] = [];
@@ -509,6 +515,9 @@ export class GameScene extends Phaser.Scene {
     this.motes = [];
     this.ventSprites = [];
     this.stoneImgs = [];
+    this.propImgs = [];
+    this.propUsed = 0;
+    this.frostSeen = new Map();
     this.caveRocks = [];
     this.kilnVentImgs = [];
     this.lavaStrips = [];
@@ -598,6 +607,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     if (!this.textures.exists('ground')) buildTextures(this);
+    makePropArt(this);
     const w = this.world;
     this.firstQuenchSaid = false;
     audio.theme(themeFor(w.dungeonId));
@@ -821,30 +831,82 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Top ten step 5, the Sealed Jar, grey box on the floor graphics (the floor bridge carries it into 3D): a clay jar with a
-   * wax seal and a stand-here ring that fills while the hero stands on it, its sign over it; shards once broken. style.ts
-   * colours only.
+   * Top ten step 5, the Sealed Jar (art: client/propart.ts paJar, on the floor layer so the floor bridge carries it into
+   * 3D): a glazed clay jar with a wax seal, a stand-here ring that fills while the hero stands on it (it shakes as it
+   * fills), its sign over it; the broken base and sherds once broken.
    */
   private sealedJarDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const j = this.world.jar;
     const show = !!j && j.state === 'sealed' && !this.world.halls?.done;
     if (show && j) {
       const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-      g.fillStyle(hexNum(MASTER.fire[3]), 0.12 + 0.08 * pulse).fillCircle(j.x, j.y, SEALED_JAR.r + 10);
+      g.fillStyle(hexNum(MASTER.fire[3]), 0.1 + 0.06 * pulse).fillCircle(j.x, j.y, SEALED_JAR.r + 10);
       g.lineStyle(2, hexNum(MASTER.fire[4]), 0.6).strokeCircle(j.x, j.y, SEALED_JAR.r);
-      if (j.t > 0) g.lineStyle(5, hexNum(MASTER.fire[4]), 0.95).beginPath().arc(j.x, j.y, SEALED_JAR.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, j.t / SEALED_JAR.breakT)).strokePath();
-      g.fillStyle(hexNum(MASTER.clay[1]), 1).fillEllipse(j.x, j.y, 34, 40);
-      g.fillStyle(hexNum(MASTER.clay[2]), 1).fillEllipse(j.x - 5, j.y - 6, 14, 18);
-      g.fillStyle(hexNum(MASTER.fire[0]), 1).fillCircle(j.x, j.y - 18, 7);
+      const f = Math.min(1, j.t / SEALED_JAR.breakT);
+      if (j.t > 0) g.lineStyle(5, hexNum(MASTER.fire[4]), 0.95).beginPath().arc(j.x, j.y, SEALED_JAR.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * f).strokePath();
+      // It rattles harder the closer it is to breaking, a whole art pixel at a time.
+      const shake = j.t > 0 ? Math.round(Math.sin(now / 35) * (0.5 + f)) * PROP_PX : 0;
+      this.prop('paJar', 0, j.x + shake, j.y + 20, { up: true });
       const z = this.cameras.main.zoom;
       const up = Math.max(1, 15 / (13 * this.textK * z));
-      this.jarText.setVisible(true).setText(jarSign()).setPosition(j.x, j.y - 40).setScale(up);
+      this.jarText.setVisible(true).setText(jarSign()).setPosition(j.x, j.y - (this.bridge ? 110 : 60)).setScale(up);
     } else if (this.jarText.visible) this.jarText.setVisible(false);
-    if (j?.state === 'broken' && !this.world.halls?.done) {
-      g.fillStyle(hexNum(MASTER.clay[1]), 0.9);
-      for (let k = 0; k < 6; k++) g.fillCircle(j.x + Math.cos(k * 1.1) * (14 + 6 * (k % 3)), j.y + Math.sin(k * 1.1) * (10 + 5 * (k % 2)), 4 + (k % 3));
+    if (j?.state === 'broken' && !this.world.halls?.done) this.prop('paJar', 1, j.x, j.y + 20, { up: true });
+  }
+
+  /**
+   * Takes the next pooled floor-layer image for a client/propart.ts piece at (x, y), its feet there. `up`: a standing
+   * piece, drawn 1/sin(pitch) taller under the 3D camera so it reads as standing. `scale` multiplies the art pixel size.
+   */
+  private prop(key: string, frame: number, x: number, y: number, o: { up?: boolean; scale?: number; alpha?: number; depth?: number; mid?: boolean } = {}): void {
+    let img = this.propImgs[this.propUsed];
+    if (!img) img = this.propImgs[this.propUsed] = this.add.image(0, 0, key, '0');
+    this.propUsed++;
+    const k = PROP_PX * (o.scale ?? 1);
+    img.setTexture(key, String(frame)).setOrigin(0.5, o.mid ? 0.5 : 1).setPosition(x, y)
+      .setScale(k, k * (o.up ? upright(!!this.bridge, this.world.dungeonId) : 1))
+      .setAlpha(o.alpha ?? 1).setDepth(o.depth ?? 2.1).setVisible(true);
+  }
+
+  /** Hides the pooled pieces this frame didn't use. */
+  private propEnd(): void {
+    for (let k = this.propUsed; k < this.propImgs.length; k++) if (this.propImgs[k].visible) this.propImgs[k].setVisible(false);
+  }
+
+  /**
+   * Art for the epic boss Fury moves (sim/world.ts HEIR_FURY, QUEEN_FURY; client/propart.ts): the Glass Heir's Mirror
+   * Shards standing in her room, the Banked Queen's coals as they land and heat up to hatch, Cold Floor's frost
+   * spreading in its red mark and fading after it lands, and Snuffed Out's gold ring as a pool of warm light. The red
+   * and gold marks themselves stay as they are: the art sits inside them.
+   */
+  private furyArtDraw(now: number): void {
+    const w = this.world;
+    for (const [k, m] of w.ghShards.entries()) this.prop('paShard', Math.floor(now / 140 + k * 9) % 14 === 0 ? 1 : 0, m.x, m.y + 12, { up: true });
+    const pend = w.bqPend;
+    if (pend.length || this.frostSeen.size) {
+      for (const m of pend) {
+        const left = m.at - w.time;
+        if (m.kind === 'hatch') {
+          const f = left > 1.2 ? 0 : left > 0.5 ? 1 : 2;
+          this.prop('paCoal', f, m.x, m.y + 10, { up: true, scale: 1 + 0.08 * Math.max(0, 0.5 - left) });
+        } else this.frostSeen.set(`${m.x},${m.y},${m.at}`, { x: m.x, y: m.y, at: m.at });
+      }
+      for (const [key, m] of this.frostSeen) {
+        const left = m.at - w.time;
+        if (left < -1.4 || left > 5) { this.frostSeen.delete(key); continue; }
+        // Spreads from the middle while its mark is up, then thaws away.
+        const grow = left > 0 ? Math.min(1, 0.35 + 0.65 * (1 - left / QUEEN_FURY.floorShow)) : 1;
+        const fade = left > 0 ? 0.55 + 0.35 * grow : Math.max(0, 0.9 * (1 + left / 1.4));
+        this.prop('paFrost', 0, m.x, m.y, { mid: true, scale: grow, alpha: fade * 0.8, depth: 2.05 });
+      }
+    }
+    for (const t of w.telegraphs) {
+      if (!t.alive || t.kind !== 'soak' || t.owner !== QUEEN_FURY.ringOwner) continue;
+      const breathe = 0.85 + 0.15 * Math.sin(now / 180);
+      this.prop('paLight', 0, t.x, t.y, { mid: true, alpha: breathe, depth: 2.05 });
     }
   }
+
 
   /** The Kiln run's two fork doors, while both still wait: where each sign stands, its words and colour. */
   private forkSigns(w: World): { x: number; y: number; label: string; col: number }[] {
@@ -1221,33 +1283,31 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Top ten step 4, "Carry the ember" (EMBER_JOB), grey box on the floor graphics (the floor bridge carries it into 3D): the
-   * brazier as an iron bowl by the far doorway that fills with fire an ember at a time (and stays lit once the room is done),
-   * each loose ember as a breathing coal with its pick-up ring, a carried one as a fire ring round its carrier's feet with a
-   * faint line to the brazier. style.ts colours only.
+   * Top ten step 4, "Carry the ember" (EMBER_JOB; art: client/propart.ts, on the floor layer so the floor bridge carries
+   * it into 3D): the brazier, an iron bowl on three legs by the far doorway, fills with fire an ember at a time (and
+   * stays lit once the room is done); each loose ember is a glowing coal with its pick-up ring; a carried one is a fire
+   * ring round its carrier's feet with a faint line to the brazier.
    */
   private emberJobDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const w = this.world;
     const pk = w.halls?.packs.find((p) => p.job && !p.skipped);
-    if (!pk?.job) return;
+    if (!pk?.job || w.halls?.done) return;
     const job = w.emberJob;
-    if (!job && pk.state !== 'cleared') return;
     const { x: bx, y: by } = pk.job.brazier;
     const total = pk.job.embers.length;
-    const lit = job ? job.embers.filter((e) => e.set).length / total : 1;
+    const set = job ? job.embers.filter((e) => e.set).length : pk.state === 'cleared' ? total : 0;
+    const lit = set / total;
     const flick = 0.85 + 0.15 * Math.sin(now / 90);
-    if (lit > 0) g.fillStyle(hexNum(MASTER.fire[3]), 0.18 * lit * flick).fillCircle(bx, by, 60 + 40 * lit);
-    g.fillStyle(hexNum(MASTER.iron[0]), 1).fillCircle(bx, by, 30);
-    g.lineStyle(5, hexNum(MASTER.iron[2]), 1).strokeCircle(bx, by, 30);
-    if (lit > 0) {
-      g.fillStyle(hexNum(MASTER.fire[2]), 0.95).fillCircle(bx, by, 8 + 16 * lit * flick);
-      g.fillStyle(hexNum(MASTER.fire[4]), 0.9).fillCircle(bx, by, 4 + 7 * lit * flick);
-    }
+    if (lit > 0) g.fillStyle(hexNum(MASTER.fire[3]), 0.16 * lit * flick).fillCircle(bx, by, 60 + 40 * lit);
+    const up = upright(!!this.bridge, w.dungeonId);
+    this.prop('paBrazier', 0, bx, by + 24, { up: true });
+    // The fire stands in the bowl's mouth (art row 8 of 24), bigger with each ember set.
+    if (lit > 0) this.prop('paFlame', Math.floor(now / 110) % 3, bx, by + 24 - 15 * PROP_PX * up, { up: true, scale: 0.55 + 0.6 * lit, depth: 2.11 });
     if (!job) return;
     // How far along: one notch per ember round the bowl's rim, lit once set.
     for (let k = 0; k < total; k++) {
-      const a = -Math.PI / 2 + (k - (total - 1) / 2) * 0.5;
-      g.fillStyle(hexNum(job.embers.filter((e) => e.set).length > k ? MASTER.fire[3] : MASTER.iron[1]), 1).fillCircle(bx + Math.cos(a) * 42, by + Math.sin(a) * 42, 5);
+      const a = Math.PI / 2 + (k - (total - 1) / 2) * 0.45;
+      g.fillStyle(hexNum(set > k ? MASTER.fire[3] : MASTER.iron[1]), 1).fillCircle(bx + Math.cos(a) * 46, by + Math.sin(a) * 46, 5);
     }
     job.embers.forEach((m, k) => {
       if (m.set) return;
@@ -1260,10 +1320,9 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(4, hexNum(MASTER.fire[4]), 0.85).strokeCircle(q.x, q.y, 40 + 3 * pulse);
         return;
       }
-      g.fillStyle(hexNum(MASTER.fire[2]), 0.22 + 0.12 * pulse).fillCircle(m.x, m.y, 26);
+      g.fillStyle(hexNum(MASTER.fire[2]), 0.16 + 0.1 * pulse).fillCircle(m.x, m.y, 26);
       g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, EMBER_JOB.pickR);
-      g.fillStyle(hexNum(MASTER.fire[1]), 1).fillCircle(m.x, m.y, 10);
-      g.fillStyle(hexNum(MASTER.fire[4]), 0.9).fillCircle(m.x, m.y - 2, 5 + pulse);
+      this.prop('paEmber', pulse > 0.5 ? 1 : 0, m.x, m.y + 8, { up: true });
     });
   }
 
@@ -2863,6 +2922,7 @@ export class GameScene extends Phaser.Scene {
     // 1.0 CP2, the Kiln run's fork (panel 27 Nov: 3 of 4 testers couldn't tell it was a choice): a sign at each fork
     // doorway, over the corridor's start in the room before it, until one door is taken.
     const forkSigns = w.phase === 'choose' ? [] : this.forkSigns(w);
+    this.propUsed = 0;
     this.sealedJarDraw(g, now);
     this.gateTexts.forEach((txt, k) => {
       const sign = forkSigns[k];
@@ -3088,6 +3148,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.verbDraw(g, now);
+    this.furyArtDraw(now);
+    this.propEnd();
     for (let k = this.shapes.length - 1; k >= 0; k--) {
       const s = this.shapes[k];
       s.life -= dt;
