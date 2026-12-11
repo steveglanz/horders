@@ -55,3 +55,11 @@ Stamp 72, Fork 69. All under 96.
 
 Re-make: `npm run build && node docs/art/fury-art/shots.cjs dist out after [kiln bellows inhale heir ebb uncle stamp fork sheet]`
 (env PARTY=1 for 4 heroes, AT for how far through the marks).
+
+## Making the moments unmistakable (playtest 11 Dec: nobody noticed a Crack or Fury)
+
+`client/feel.ts` `FURY_FEEL`: on a Crack, a warm screen flash (`#vignette.crack`), a hard shake (0.75), a 120 ms
+hit-stop (solo) and a buzz; the slim warning line under the HUD reads "Cracked! Hit her now · Double damage for 2 s,
+then her Fury: <move>". A Fury step that comes without a Crack (the remade Kiln Mother's walk into the kiln) gets a red
+pulse, a smaller shake, a buzz and "Fury: <move>". `live-crack.jpg` (made by `live.cjs <dist> <out>`): a real Crack in
+the Bellows fight at 60 ms, 0.4 s and 1.2 s; the line shows for about a second and a half.

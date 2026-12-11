@@ -34,7 +34,7 @@ import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
 import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
-import { FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
+import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
 import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
@@ -347,6 +347,8 @@ export class GameScene extends Phaser.Scene {
   /** Cold Floor patches seen this fight (QUEEN_FURY), kept a moment past landing so the frost fades out. */
   private frostSeen = new Map<string, { x: number; y: number; at: number }>();
   /** Fury marks that drop something (a lob, an anvil, a die), kept a moment past landing for the impact crack. */
+  /** w.time of the last boss Crack, so the Fury that comes with it shares its banner. */
+  private crackedAt = -1;
   private dropSeen = new Map<string, { x: number; y: number; r: number; art: string; at: number }>();
   /** Phase 14 X6: the cave-in rocks as they fall, each the dungeon's own stone (stoneKey). */
   private caveRocks: Phaser.GameObjects.Image[] = [];
@@ -1822,13 +1824,21 @@ export class GameScene extends Phaser.Scene {
             const be = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
             this.shatter(ev.x, ev.y, 16, be?.def.radius ?? 30);
             this.ring(ev.x, ev.y, 120, 0xffe2b0, 0.5);
-            this.shakeBy(0.4);
-            this.floatText(ev.x, ev.y - 90, 'Cracked: hit her now', '#ffe2b0', 18);
+            // Made hard to miss on a phone (playtest, 11 Dec: nobody saw it): a warm flash, a hard shake, a hit-stop, a buzz.
+            this.shakeBy(FURY_FEEL.crack.shake);
+            this.pulseVignette('crack');
+            if (!this.coop) this.stop(FURY_FEEL.crack.stopMs / 1000);
+            audio.haptics.buzz(FURY_FEEL.crack.buzz);
+            this.floatText(ev.x, ev.y - 90, 'Cracked: hit her now', '#ffe2b0', 22);
+            this.crackedAt = w.time;
           } else if (ev.id === 'kmFury') {
-            // ...then gets furious: a red ring and the step's name.
+            // ...then gets furious: a red ring, a pulse, and the step's name, in the slim warning line (with the Crack's
+            // call to hit her when it came with one).
             this.ring(ev.x, ev.y, 160, 0xff5a3a, 0.6);
-            this.pulseVignette('hurt');
+            if (this.crackedAt !== w.time) { this.pulseVignette('hurt'); this.shakeBy(FURY_FEEL.fury.shake); audio.haptics.buzz(FURY_FEEL.fury.buzz); }
             this.floatText(ev.x, ev.y - 60, ev.name, '#ff8a6a', 20);
+            if (this.crackedAt === w.time) this.hud.warn('Cracked! Hit her now', `Double damage for ${BOSS_FURY.crack} s, then her Fury: ${ev.name}`);
+            else this.hud.warn(`Fury: ${ev.name}`, 'She is faster and has a new move');
           } else if (ev.name === 'Undertow') {
             // Water rushes from the hero to Maelra.
             this.addShape({ kind: 'line', x: w.player.x, y: w.player.y, x2: ev.x, y2: ev.y, r: 0, angle: 0, color: 0x5ab8ff, life: 0.45 });
@@ -3683,7 +3693,7 @@ export class GameScene extends Phaser.Scene {
   private pulseVignette(cls: string): void {
     const v = this.vignette;
     if (!v) return;
-    v.classList.remove('hurt', 'big');
+    v.classList.remove('hurt', 'big', 'crack');
     void v.offsetWidth; // restart the CSS animation
     v.classList.add(...cls.split(' '));
   }

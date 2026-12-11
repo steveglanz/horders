@@ -54,6 +54,8 @@
   #vignette.stir::before { animation: stirPulse 1.4s ease-out; }
   @keyframes stirPulse { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes hurtFlash { from { opacity: 1; } to { opacity: 0; } }
+  #vignette.crack { animation: crackFlash 0.45s ease-out; }
+  @keyframes crackFlash { from { background-color: rgba(255, 226, 176, 0.5); } to { background-color: rgba(255, 226, 176, 0); } }
   /* The Coldmarrow: frost creeping in from the screen edge as Chill builds (opacity set each frame). */
   #frost { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,200,245,0.28) 74%, rgba(215,238,255,0.72) 100%); box-shadow: inset 0 0 70px 10px rgba(200,232,255,0.45); }
   #frost::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(225,245,255,0.8) 100%); }
