@@ -397,3 +397,12 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #title .hub.home1 #tiers .dg:not([data-d="kiln"]) { display: none !important; }
 #title .hub.home1 #tiers .dungeons { overflow: visible; }
 #title .hub.home1 #tiers .dg[data-d="kiln"] { flex: 1 1 auto; width: 100%; max-width: none; min-height: clamp(168px, 36vh, 340px); pointer-events: none; }
+
+/* ---- The Halls map overlay: the path arrow and the Sealed / Walk in tag. The corner map's own canvas is drawn in the
+   same glaze in client/hallsview.ts (MAP_GLAZE). No blur shadows: the arrow gets a hard ink edge, the tag is a square
+   ink plate with a 2 px signal border and a hard drop. ---- */
+#hallsMap { background: rgba(20, 15, 18, 0.9); }
+#hallsArrow::before { filter: drop-shadow(1px 0 0 #140f12) drop-shadow(-1px 0 0 #140f12) drop-shadow(0 1px 0 #140f12) drop-shadow(0 -1px 0 #140f12) drop-shadow(0 2px 0 #0c090b); }
+#hallsArrow.sealed::before { border-left-color: #c9bcb2; }
+#hallsSealTag { border-radius: 3px; border-width: 2px; background: #140f12; box-shadow: inset 1px 1px 0 rgba(239, 229, 214, 0.12), 0 2px 0 #0c090b; color: #efe5d6; }
+#hallsSealTag.in { color: #efe5d6; }
