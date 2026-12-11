@@ -1,5 +1,6 @@
 import { weekOf } from '../sim/content/omens';
 import { applyFeelParams } from './feel';
+import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatFor } from '../sim/content/heat';
