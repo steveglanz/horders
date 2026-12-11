@@ -31,48 +31,7 @@ FROST = '#a9c8d8'; COAL = '#b4552a'; SLATE = '#2f4a55'; AMBER = '#d99a3e'; STEEL
 CLAYM = '#b5835e'; CLAY0 = '#8e6248'
 redish = lambda smin=0.35, vmin=0.25: hue(330, 25, smin, vmin)
 
-def _a(k, idle, atk, walk, wind, blow):
-    """foe_anims, with `wind` (shown while any swing or cast winds up) and `atk` (the blow) picked by hand per boss."""
-    a = foe_anims(idle, atk, walk)
-    a['wind'] = atk[wind]; a['atk'] = atk[blow]
-    return a
-
 sets = []
-# The Kiln Mother: chierit's Boss: Demon Slime (free version), the horned fire demon with a cleaver, at its own pixel
-# size. Its orange-red body goes to dark fired clay (an orange body sank into the Kiln's warm brick floor, as her drawn
-# set found; red is also the foe-signal colour); the flames on its horns and its eyes stay bright. Cleave: the blade hauled up, then brought down.
-_di, _dw, _dc = seq(DS + '01_demon_idle'), seq(DS + '02_demon_walk'), seq(DS + '03_demon_cleave')
-sets.append(('KM_KIT', build('kilnMother', _a('km', flip(_di), flip(_dc), flip(_dw), 8, 10),
-    [(lambda h, s, v: (h >= 340 or h <= 40) and s > 0.35 and v < 0.85, '#7a3b26', 0.95)], k=1.0)))
-# Dowager Bellows (Foundry): Clembod's Bringer of Death, a hooded, long-armed thing with a sickle whose swing throws a
-# grey wake (it reads as her steam). Soaked: robe -> verdigris, pale limbs -> wet clay, the red eye -> ember. Faces left.
-BD = 'bringer-of-death-free/x/Bringer-Of-Death/Individual Sprite/'
-_bi, _bw, _ba = flip(seq(BD + 'Idle')), flip(seq(BD + 'Walk')), flip(seq(BD + 'Attack'))
-sets.append(('MAELRA_KIT', build('maelra', _a('ma', _bi, _ba, _bw, 3, 5),
-    [(redish(0.4, 0.3), EMBER, 1.1), (hue(250, 330, 0.1, 0.5), CLAYM, 1.05), (hue(250, 330, 0.1, 0.0), VERD, 1.15)], k=1.55)))
-# The Glass Heir (Glarewell): LuizMelo's Evil Wizard 2, a cloaked caster whose spell rears up as a great shadow. Gold trim
-# -> polished brass, the shadow -> lens violet, its red eyes -> white-hot (the Glare).
-_wi, _wr, _wa = strip(EW2 + 'Idle.png', 250), strip(EW2 + 'Run.png', 250), strip(EW2 + 'Attack1.png', 250)
-sets.append(('HEIR_KIT', build('lensmother', _a('gh', _wi, _wa, _wr, 2, 4),
-    [(redish(0.4, 0.3), '#ffe2a0', 1.2), (hue(20, 60, 0.3, 0.2), BRASS, 1.1), (hue(250, 330, 0.15, 0.0), LENS, 1.45)], k=1.0)))
-# The Banked Queen (Coldmarrow): chierit's Boss: Frost Guardian (free version), a hulking giant crusted in ice with a
-# face in its chest. She banked her fire and woke cold: the ice stays, pulled to the Coldmarrow's frost and steel; its
-# leathers -> whetstone, the reds -> banked coal. Faces left. Blow: the long punch at full reach.
-_fi, _fw, _fa = flip(seq(FG + 'idle')), flip(seq(FG + 'walk')), flip(seq(FG + '1_atk'))
-sets.append(('QUEEN_KIT', build('nhevra', _a('bq', _fi, _fa, _fw, 5, 8),
-    [(redish(0.35, 0.2), COAL, 1.2), (hue(170, 250, 0.15, 0.62), FROST, 1.05), (hue(170, 250, 0.15, 0.0), STEEL, 1.2), (hue(0, 50, 0.1, 0.0), WHET, 1.0)], k=0.98, colours=40)))
-# Aunt Ebb (Wrackline): chierit's FREE Cthulu, the winged sea thing with a tentacled face; its green swipe is the drain's
-# pull. The water floor is teal, so her near-black body is lifted to warm clay, her green wings go slate with amber where
-# they glowed, and the violet shading goes dark clay.
-_ci, _cw, _ca = seq(CT + 'idle'), seq(CT + 'walk'), seq(CT + '2atk')
-sets.append(('EBB_KIT', build('hessa', _a('eb', _ci, _ca, _cw, 1, 4),
-    [(hue(70, 160, 0.3, 0.7), AMBER, 1.1), (hue(70, 160, 0.1, 0.0), SLATE, 1.15), (hue(160, 225, 0.3, 0.0), CLAY0, 2.6), (lambda h, s, v: True, CLAYD, 1.4)], k=1.5)))
-# The Iron Uncle (Hammerdeep, group): chierit's Boss: Minotaur (free version), a great axe-man in wraps. The Court's clay
-# in stolen Wick iron: hide -> clay, hair -> whetstone, the axe's red haft bands -> iron, the plum breeches -> steel blue.
-_mi, _mw, _ma = seq(MI + 'idle'), seq(MI + 'walk'), seq(MI + 'atk_1')
-sets.append(('UNCLE_KIT', build('ondrel', _a('un', _mi, _ma, _mw, 2, 13),
-    [(hue(0, 20, 0.65, 0.3), '#646c76', 1.0), (hue(25, 45, 0.4, 0.95), WHET, 1.0), (hue(285, 350, 0.4, 0.0), STEEL, 1.6), (hue(0, 45, 0.15, 0.0), CLAY0, 1.15)], k=1.0, colours=40)))
-
 # --- Raid and group bosses (01 Dec, second pass) ---
 def pre(path, prefix):
     """Loose frames named <prefix><n>.png in one folder that holds several animations (the CraftPix RPG monsters)."""
@@ -103,12 +62,18 @@ MED = 'free-monster-sprites-pixel-art/x/PNG/medusa/'
 # recolours (reds go: red is the foe-signal colour; no gold on Glut, the Banked Coals' soak colour). Sizes unchanged: the
 # Colossus, Glut and Fork stay doubled at decode (KitSet.up), the Regent at the pack's own size.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from glazefx import part_glaze, foe_full, crack_template
+from glazefx import part_glaze, foe_full, crack_template, pick
 from glaze import RG
 
-def bset(var, name, walk, atk, impact, idle, hit, rules, body, cracks=0, seed=0, post=None):
-    tpl = crack_template(seed, cracks)
-    frames = {key: part_glaze(f, rules, body, tpl) for key, f in foe_full(walk, atk, impact, idle=idle, hit=hit).items()}
+def bset(var, name, walk, atk, impact, idle, hit, rules, body, cracks=0, seed=0, post=None, wind=None):
+    """`wind`: the one-frame wind-up pose older code shows (default the frame before the blow), picked by hand."""
+    tpl = crack_template(seed, cracks); ff = foe_full(walk, atk, impact, idle=idle, hit=hit)
+    if wind is not None: ff['wind'] = atk[wind]
+    wk = [k for k in ff if re.fullmatch(r'wind\d+', k)]
+    if len(wk) > 6:  # a long wind-up (the Uncle's 12) plays by its progress: 6 frames read the same, half the data
+        wf = [ff.pop('wind%d' % i) for i in range(len(wk))]
+        for i, f in enumerate(pick(wf, 6)): ff['wind%d' % i] = f
+    frames = {key: part_glaze(f, rules, body, tpl) for key, f in ff.items()}
     if post: frames = {key: post(f) for key, f in frames.items()}
     sets.append((var, build(name, frames, [])))
 
@@ -124,6 +89,51 @@ def hatch(f):
             edge = abs(y - cy) == 4 or abs(x - cx) == 3; bar = (y - cy) % 3 == 0
             px[x, y] = (ink if edge else E[4] if not bar else E[3]) + (255,)
     return f
+
+# --- Solo dungeon bosses and the Iron Uncle (11 Dec glaze pass, same tools as the raid bosses below) ---
+# Each boss keeps its 01 Dec part choices, now in the shared ramps with the 1 px ink outline and the pack's full frame
+# set (walk, idle, wind-up, blow and follow-through, hit). One pixel grid: no fractional scale any more. Dowager Bellows
+# (was x1.55) and Aunt Ebb (was x1.5) are doubled at decode (KitSet.up, as the Colossus, Glut and Fork); the Banked Queen
+# (was x0.98) is at the pack's own size. Bodies were checked against each boss room's floor (the Regent lesson).
+lowsat = lambda smax=0.15, vmin=0.0: (lambda h, s, v: s < smax and v >= vmin)
+# The Kiln Mother (Kiln): chierit's Boss: Demon Slime, the horned fire demon with a cleaver. Orange-red body -> dark
+# fired clay with ember cracks (orange sank into the warm brick floor, and red is the foe-signal colour); the horn
+# flames, eyes and lava spots -> ember; the pale cleaver -> ash. Faces left. Cleave: the blade hauled up, then down.
+_dc = flip(seq(DS + '03_demon_cleave'))
+bset('KM_KIT', 'kilnMother', flip(seq(DS + '02_demon_walk')), _dc, 10, flip(seq(DS + '01_demon_idle')), flip(seq(DS + '04_demon_take_hit')),
+     [(hue(30, 70, 0.5, 0.75), 'ember', 1.0), (lowsat(0.4, 0.55), 'ash', 1.0)], ('clay', 0.8), cracks=2, seed=61, wind=8)
+# Dowager Bellows (Foundry): Clembod's Bringer of Death, hooded and long-armed with a sickle whose swing throws a wake
+# (her steam). Soaked: robe -> verdigris, pale limbs -> wet clay, the red eye -> ember, the grey sickle and wake -> ash.
+BD = 'bringer-of-death-free/x/Bringer-Of-Death/Individual Sprite/'
+_ba = flip(seq(BD + 'Attack'))
+bset('MAELRA_KIT', 'maelra', flip(seq(BD + 'Walk')), _ba, 5, flip(seq(BD + 'Idle')), flip(seq(BD + 'Hurt')),
+     [(redish(0.4, 0.3), 'ember', 1.1), (hue(250, 330, 0.1, 0.5), 'clay', 1.05), (lowsat(0.1), 'ash', 1.0)], ('verdigris', 1.15), wind=3)
+# The Glass Heir (Glarewell): LuizMelo's Evil Wizard 2, a cloaked caster whose spell rears up as a great shadow. Gold
+# trim -> polished brass (gold ramp), cloak and shadow -> lens violet, the red eyes -> white-hot ember (the Glare).
+_wa = strip(EW2 + 'Attack1.png', 250)
+bset('HEIR_KIT', 'lensmother', strip(EW2 + 'Run.png', 250), _wa, 4, strip(EW2 + 'Idle.png', 250), strip(EW2 + 'Take hit.png', 250),
+     [(redish(0.4, 0.3), 'ember', 1.5), (hue(20, 60, 0.3, 0.2), 'gold', 1.1)], ('lens', 1.6), wind=2)
+# The Banked Queen (Coldmarrow): chierit's Boss: Frost Guardian, a hulking ice-crusted giant with a face in its chest.
+# Ice -> frost (lit) and steel (shade); the leathers and bracers -> ash (whetstone); the reds -> banked coal (clay: ember read as foe-signal red).
+# No cracks: she banked her fire. Faces left. Blow: the long punch at full reach.
+_fa = flip(seq(FG + '1_atk'))
+bset('QUEEN_KIT', 'nhevra', flip(seq(FG + 'walk')), _fa, 8, flip(seq(FG + 'idle')), flip(seq(FG + 'take_hit')),
+     [(redish(0.35, 0.2), 'clay', 1.0), (hue(170, 250, 0.15, 0.0), 'steel', 1.2), (hue(0, 50, 0.1, 0.0), 'ash', 1.0),
+      (lambda h, s, v: v < 0.62, 'steel', 1.2)], ('frost', 1.05), wind=5)
+# Aunt Ebb (Wrackline): chierit's FREE Cthulu, the winged sea thing with a tentacled face; its swipe is the drain's
+# pull. The water floor is teal: her body -> warm Court clay with an ember crack, the green wings -> slate with amber
+# where they glowed, the violet shading -> clay.
+_ca = seq(CT + '2atk')
+bset('EBB_KIT', 'hessa', seq(CT + 'walk'), _ca, 4, seq(CT + 'idle'), seq(CT + 'hurt'),
+     [(hue(70, 160, 0.3, 0.7), 'amber', 1.1), (hue(70, 160, 0.1, 0.0), 'slate', 1.15), (hue(160, 225, 0.3, 0.0), 'clay', 2.0)],
+     ('clay', 1.4), cracks=1, seed=62, wind=1)
+# The Iron Uncle (Hammerdeep, group): chierit's Boss: Minotaur, a great axe-man in wraps. Court clay in stolen Wick
+# iron: hide -> clay with ember cracks, hair -> ash (whetstone), the axe's red haft bands and the grey axe -> iron, the
+# plum breeches -> steel. The pack has no hit animation (the hit flash stays).
+_ma = seq(MI + 'atk_1')
+bset('UNCLE_KIT', 'ondrel', seq(MI + 'walk'), _ma, 13, seq(MI + 'idle'), None,
+     [(hue(0, 20, 0.65, 0.3), 'iron', 1.0), (hue(25, 45, 0.4, 0.95), 'ash', 1.0), (hue(285, 350, 0.4, 0.0), 'steel', 1.6),
+      (lowsat(0.15), 'iron', 1.5)], ('clay', 1.15), cracks=2, seed=63, wind=2)
 
 grey = lambda h, s, v: s < 0.25 and v > 0.4
 # The Colossus (Smeltery raid): Admurin's Bosses - Gollux, a hunched boulder golem whose overhead double-fist slam is
@@ -159,7 +169,7 @@ bset('FORK_KIT', 'ysmeret', pre(MED, 'Walk'), pre(MED, 'Attack'), 4, pre(MED, 'I
       (hue(5, 44, 0.6, 0.0), 'clay', 0.7)], ('clay', 0.75), cracks=1, seed=53)
 
 # Sets doubled when decoded (kit.ts KitSet.up): kept at the pack's own pixel size in the file, a quarter of the data.
-UP = {'COLOSSUS_KIT': 2, 'COLOSSUS_MELT_KIT': 2, 'GLUT_KIT': 2, 'FORK_KIT': 2}
+UP = {'MAELRA_KIT': 2, 'EBB_KIT': 2, 'COLOSSUS_KIT': 2, 'COLOSSUS_MELT_KIT': 2, 'GLUT_KIT': 2, 'FORK_KIT': 2}
 ts = ['// Generated by tools/kit/kitbosses.py, do not edit. Free boss sprites by chierit (CC-BY 4.0), LuizMelo (CC0),',
       '// Clembod, Admurin, Gadgames and CraftPix (docs/art/credits.md), recoloured. Same encoding as kitsprites.ts.',
       "import type { KitSet } from './kit';"]
