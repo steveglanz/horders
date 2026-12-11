@@ -432,7 +432,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
       return n;
     };
     expect(calls(false)).toBe(calls(true));
-  }, 30000);
+  }, 90000); // 12 s alone; 32 s on a busy CI runner (PR #1036) timed out at 30 s.
 
   it('H2c: every pack\'s foes stand on its room\'s floor, and every layout piece on the floor of its room', () => {
     for (let seed = 1; seed <= 80; seed++) {
