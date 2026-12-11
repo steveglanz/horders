@@ -3,6 +3,7 @@
 // building lit. Checks: the plates match the lit set, whole-number scale, the place pill and Delve show, the place pill
 // opens the Delve sheet with Delve under it, the Trade Hall opens the Hero pane and the back arrow returns, the Forge
 // opens the bags, no sideways scroll, no page errors.
+// Wide screens (1440x900, 1024x700): the town in the left column, the panes in the right.
 // Usage: npm run build && node tools/townshots.cjs <outDir>
 const { chromium, devices } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -84,6 +85,55 @@ const SAVES = {
         check(tag, 'bag back returns to the town', await page.evaluate(() => document.getElementById('bag').hidden && document.querySelector('.hub').dataset.tab === 'town'));
       }
       check(tag, `${name}: no sideways scroll`, !st.wide);
+      check(tag, `${name}: no page errors ${errs.join(' | ')}`, errs.length === 0);
+      await ctx.close();
+    }
+  }
+  // Wide screens (town.md "Wide screens"): the scene in the left column at a larger whole-number scale, the open
+  // building's pane in the right column (Delve by default), the Trade Hall swaps the pane and the back button returns.
+  for (const [tag, vp] of [['desk', { width: 1440, height: 900 }], ['desk-small', { width: 1024, height: 700 }]]) {
+    for (const [name, sv] of Object.entries(SAVES)) {
+      const ctx = await b.newContext({ viewport: vp });
+      await ctx.route('https://*.supabase.co/**', (r) => r.abort());
+      const page = await ctx.newPage();
+      const errs = [];
+      page.on('pageerror', (e) => errs.push(e.message));
+      const url = `http://127.0.0.1:${srv.address().port}/?seed=2&god=1`;
+      await page.goto(url); await page.waitForTimeout(700);
+      await page.evaluate((f) => {
+        const h = window.__ember.hero(); Object.assign(h, f); localStorage.setItem('horders.hero.v1', JSON.stringify(h));
+        if (f.runs === 2) localStorage.setItem('wick.lit.forge', '1');
+      }, sv.hero);
+      await page.goto(url); await page.waitForTimeout(1600);
+      const look = () => page.evaluate(() => {
+        const vis = (el) => !!el && !el.hidden && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
+        const r = (id) => document.getElementById(id).getBoundingClientRect();
+        const cv = r('townCanvas');
+        return {
+          tab: document.querySelector('.hub').dataset.tab, plates: [...document.querySelectorAll('#townPlates [data-b]')].map((p) => p.dataset.b),
+          scale: cv.width / 128, scaleH: cv.height / 160, sceneRight: cv.right,
+          tiers: vis(document.getElementById('tiers')) ? r('tiers').left : null, hero: vis(document.getElementById('heroCard')),
+          start: vis(document.getElementById('startBtn')) && r('startBtn').bottom <= innerHeight, bags: vis(document.getElementById('bagBtn')),
+          wide: document.documentElement.scrollWidth > window.innerWidth + 1, tall: document.documentElement.scrollHeight > window.innerHeight + 1,
+        };
+      });
+      const st = await look();
+      console.log(tag, name, JSON.stringify(st));
+      check(tag, `${name}: plates ${st.plates.join()}`, st.plates.join() === sv.want.join());
+      check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(st.scale) && st.scale === st.scaleH && st.scale >= 3);
+      check(tag, `${name}: Delve pane beside the town, Delve on screen, no Bags pill`, st.tab === 'delve' && st.start && !st.bags && (name === 'home' || st.tiers > st.sceneRight));
+      check(tag, `${name}: one screen, no page scroll`, !st.wide && !st.tall);
+      await page.screenshot({ path: `${out}/town-${name}-${tag}.png` });
+      if (name === 'full') {
+        await page.click('#townPlates [data-b="trade"]'); await page.waitForTimeout(400);
+        const h = await look();
+        check(tag, `Trade Hall opens the hero beside the town ${JSON.stringify(h)}`, h.tab === 'hero' && h.hero && h.scale === st.scale);
+        await page.screenshot({ path: `${out}/town-trade-${tag}.png` });
+        await page.click('#townBack'); await page.waitForTimeout(300);
+        check(tag, 'back to the Delve pane', (await look()).tab === 'delve');
+        await page.click('#townPlates [data-b="forge"]'); await page.waitForTimeout(400);
+        check(tag, 'the Forge opens the bags', await page.evaluate(() => !document.getElementById('bag').hidden));
+      }
       check(tag, `${name}: no page errors ${errs.join(' | ')}`, errs.length === 0);
       await ctx.close();
     }
