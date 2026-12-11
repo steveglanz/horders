@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'fs';
+import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 import { World, RESTLESS } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 
@@ -48,5 +50,36 @@ describe('RESTLESS (Steve, 11 Dec: a boss nobody lets hit them does something)',
     (w as any).hurtPlayer(5, w.bossIndex);
     expect(b.restN).toBe(0);
     expect(b.restCalm).toBe(0);
+  });
+});
+
+describe('RESTLESS on the Dowager Bellows: Bellows Draw', () => {
+  it('not let to land a hit for 10 s, she pulls the hero in and shows her fire cone at them', () => {
+    const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL('../tools/heroes/matrix/emberwright/hero-t4.json', import.meta.url), 'utf8')));
+    const w = new World({ seed: 3, dungeon: 'foundry', tier: 4, omens: [], cls: 'emberwright', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+    while (w.state !== 'ended' && w.time < 900 && !w.bossSpawned) {
+      if (w.state === 'draft') w.choose(botChoose(w));
+      else w.step(botInput(w));
+    }
+    expect(w.enemies[w.bossIndex].kind).toBe('maelra');
+    const b = w.enemies[w.bossIndex];
+    const proto = World.prototype as any;
+    const hurt = proto.hurtPlayer;
+    proto.hurtPlayer = function () { /* nothing lands */ };
+    let go = '';
+    try {
+      while (w.state === 'running' && w.time < 900 && !go) {
+        w.step({ x: 0, y: 0 });
+        for (const ev of w.events) if (ev.type === 'bossRestless' && ev.stage === 'go') go = ev.name;
+      }
+      expect(go).toBe('Bellows Draw');
+      const cone = w.telegraphs.find((t) => t.alive && t.shape === 'cone' && t.owner === w.bossIndex && t.r === RESTLESS.draw.reach);
+      expect(cone).toBeDefined();
+      const d0 = Math.hypot(w.player.x - b.x, w.player.y - b.y);
+      for (let k = 0; k < 20; k++) w.step({ x: 0, y: 0 });
+      const d1 = Math.hypot(w.player.x - b.x, w.player.y - b.y);
+      if (d0 > b.def.radius + 40) expect(d1).toBeLessThan(d0);
+    } finally { proto.hurtPlayer = hurt; }
+    expect(b.restN).toBe(1);
   });
 });

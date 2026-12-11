@@ -1429,6 +1429,8 @@ export class World {
    */
   private bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
   private bfGust = { at: 0, x: 0, y: 0, angs: [] as number[] };
+  /** RESTLESS: the Dowager Bellows' Bellows Draw: s left of her draw, and its pull in px/s. */
+  private bfDraw = { t: 0, pull: 0 };
   /** HEIR_FURY (epic bosses step 4, the Glass Heir): s until her next Glare Lanes. */
   private ghClock = { lanes: 0 };
   /** HEIR_FURY Mirror Shards (her 60% step on): where the shards stand that bounce her Lens Sweep at you. */
@@ -7930,9 +7932,21 @@ export class World {
     this.events.push({ type: 'bossRestless', index: i, name: move, stage: 'warn', count: (e.restN ?? 0) + 1 });
   }
 
-  /** RESTLESS: her move, the `n`th since she last landed a hit. The Kiln Mother: Hounds out of the clay round her. */
+  /**
+   * RESTLESS: her move, the `n`th since she last landed a hit. The Kiln Mother: Hounds out of the clay round her. The
+   * Dowager Bellows: Bellows Draw, a fire cone at the hero that lands after `draw.time` s while her bellows pull everyone in.
+   */
   private restlessMove(i: number, n: number): void {
     const e = this.enemies[i];
+    if (e.kind === 'maelra') {
+      const D = RESTLESS.draw, grow = 1 + D.grow * (Math.min(n, D.cap) - 1);
+      const p = this.player;
+      this.bfDraw = { t: D.time, pull: D.pull * grow };
+      const a = datan2(p.y - e.y, p.x - e.x);
+      this.artMark('gust', this.addTelegraph('cone', e.x, e.y, D.reach, a, D.arc, D.time, D.damage * grow, 'hit', i));
+      e.abilityT = Math.max(e.abilityT, D.time + 0.4);
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -12305,6 +12319,7 @@ export class World {
     this.furyStart();
     this.bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
     this.bfGust.at = 0;
+    this.bfDraw = { t: 0, pull: 0 };
     this.temper = 0;
     this.temperT = this.temperEvery;
     this.undertowT = 10;
@@ -12325,6 +12340,20 @@ export class World {
     }
     // BELLOWS_FURY: her Crack and Fury steps every 20% of her health. While she reels nothing of hers moves on.
     if (this.furyOn(e)) { if (this.runBellowsFury(i, dt)) return; }
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
+    // RESTLESS Bellows Draw: while she draws, every hero is pulled toward her (walk out of her fire cone across it).
+    if (this.bfDraw.t > 0) {
+      this.bfDraw.t -= dt;
+      this.eachHero(() => {
+        const q = this.player;
+        const d = dhypot(e.x - q.x, e.y - q.y);
+        if (d < e.def.radius + PLAYER_RADIUS) return;
+        const pull = Math.min(d - e.def.radius - PLAYER_RADIUS, this.bfDraw.pull * this.moveScale * dt);
+        q.x += ((e.x - q.x) / d) * pull;
+        q.y += ((e.y - q.y) / d) * pull;
+        this.clampArena(q, PLAYER_RADIUS);
+      });
+    }
     const frac = e.hp / e.maxHp;
     const phase = frac > 0.6 ? 1 : frac > 0.25 ? 2 : 3;
     if (phase > this.bossPhase) {
@@ -13903,7 +13932,13 @@ export const BOSS_RUSH = {
 export const RESTLESS = {
   after: 10, warn: 1.5, speed: 1.5, pace: 1.6,
   hounds: { first: 2, cap: 4, alive: 6, speed: 1.8, hp: 0.5, hpOpen: 0.35, gap: 30, spread: 0.7, lungeWait: 3 },
-  moves: { kilnMother: 'Wake the Clay' } as Partial<Record<EnemyKind, string>>,
+  /**
+   * The Dowager Bellows (Foundry): Bellows Draw. A fire cone `reach` px, `arc` wide, at the hero lands after `time` s;
+   * meanwhile her bellows pull every hero toward her at `pull` px/s (a run is ~130-150), so a hero far off is drawn into
+   * reach and has to walk out across the cone. Each repeat before she lands a hit pulls and burns `grow` more, `cap` times.
+   */
+  draw: { time: 1.6, pull: 90, reach: 280, arc: (60 * Math.PI) / 180, damage: 20, grow: 0.25, cap: 3 },
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
