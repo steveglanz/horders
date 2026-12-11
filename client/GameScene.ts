@@ -812,8 +812,8 @@ export class GameScene extends Phaser.Scene {
     // you step close" line had players walk in expecting to pick their pull.
     // The opening (opening.md rule 5, seven words): just the name; the coach says what to do.
     if (w.firstDelve) this.hud.banner(w.dungeonDef.name, '');
-    else if (w.halls?.packs.some((p) => p.roomWake)) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
-    else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'Foes sleep until you step close. Pick your fights; the door guard must fall.' : 'Foes sleep until you step into their red ring, so pick your fights. The door guard must fall before the boss door opens.');
+    // Every map since 11 Dec 2026 (Steve: no walking past a room's mobs): every pack has roomWake.
+    else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
   }
 
   /** The Kiln run's two fork doors, while both still wait: where each sign stands, its words and colour. */

@@ -3287,7 +3287,7 @@ export class World {
     for (let h = 0; h < this.heroes.length; h++) {
       const q = this.heroPlayer(h);
       if (q.hp > 0 && sq(q.x - pk.x) + sq(q.y - pk.y) <= sq(HALLS.reach)) return true;
-      // 1.0 CP2, the Kiln run: stepping into the room is enough.
+      // Every map (Steve, 11 Dec 2026; the Kiln run since 1.0 CP2): stepping into the room is enough.
       if (q.hp > 0 && pk.roomWake && roomAt(m, q.x, q.y) === pk.room) return true;
     }
     for (const e of this.enemies) if (e.alive && sq(e.x - pk.x) + sq(e.y - pk.y) <= sq(HALLS.pull)) return true;
@@ -11670,8 +11670,13 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
   // quick borrowed ones (the Wall Crack, Spouts, Kettles): Emberwright trash read 33 s and Lumen's Glass Heir 97 s on the
   // gate seeds 1-6; now 29 s and 78 s.
-  glarewell: { foes: 0.55, boss: 0.8 },
-  coldmarrow: { foes: 0.75, boss: 1 },
+  // 11 Dec 2026 (every room is a fight, PR #1033): a pack now wakes as you step into its room, not at its ring, so the
+  // Emberwright starts each fight from the doorway with the grates at its back. Its trash fights on the gate seeds 1-6
+  // read 35 s Foundry (was 31), 32 s Glarewell (28), 32 s Coldmarrow (29); the other classes moved under 2 s. Foe health
+  // pays for it here (foundry 1 -> 0.88, glarewell 0.55 -> 0.48, coldmarrow 0.75 -> 0.7); bosses unchanged.
+  foundry: { foes: 0.88, boss: 1 },
+  glarewell: { foes: 0.48, boss: 0.8 },
+  coldmarrow: { foes: 0.7, boss: 1 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
