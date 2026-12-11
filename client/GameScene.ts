@@ -865,7 +865,14 @@ export class GameScene extends Phaser.Scene {
       this.prop('paJar', 0, j.x + shake, j.y + 20, { up: true });
       const z = this.cameras.main.zoom;
       const up = Math.max(1, 15 / (13 * this.textK * z));
-      this.jarText.setVisible(true).setText(jarSign()).setPosition(j.x, j.y - (this.bridge ? 110 : 60)).setScale(up);
+      this.jarText.setVisible(true).setText(jarSign(this.hud.compact)).setPosition(j.x, j.y - (this.bridge ? 110 : 60)).setScale(up);
+      // Playtest 11 Dec (phone): a jar near the room's edge pushed its sign off the screen. In 2D the sign slides back
+      // in (3D clamps it where it draws, drawLabels3d).
+      if (!this.bridge) {
+        const v = this.cameras.main.worldView;
+        const half = (this.jarText.width * up) / 2 + 6 / z;
+        if (v.width > 2 * half) this.jarText.x = Math.min(Math.max(j.x, v.x + half), v.right - half);
+      }
     } else if (this.jarText.visible) this.jarText.setVisible(false);
     if (j?.state === 'broken' && !this.world.halls?.done) this.prop('paJar', 1, j.x, j.y + 20, { up: true });
   }
@@ -1245,7 +1252,8 @@ export class GameScene extends Phaser.Scene {
       const a = (k / m) * Math.PI * 2;
       this.emit(this.fx, 'spark', undefined, p.x + Math.cos(a) * 26, p.y + Math.sin(a) * 12, 1, { tint: c, vx: Math.cos(a) * 30, vy: -110 - Math.random() * 70, drag: 0.96, sx0: 2.4, sx1: 0.4 });
     }
-    this.hud.banner(`${BRANCH_NAMES[branch]} runs deeper`, `${n} deep card${n > 1 ? 's' : ''} now join${n > 1 ? '' : 's'} your drafts`);
+    // Playtest 11 Dec (new player): "Wildfire runs deeper: 2 deep cards now join your drafts" was three new words at once.
+    this.hud.banner('Stronger cards unlocked', `${n} stronger ${BRANCH_NAMES[branch]} card${n > 1 ? 's' : ''} can now show up when you level up.`);
   }
 
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */
@@ -5217,6 +5225,11 @@ export class GameScene extends Phaser.Scene {
       }
       const lines = t.text.split('\n');
       const lh = size * 1.15;
+      // A sign (the Sealed Jar's) stays whole on screen: slid in from the edge it would run off (playtest 11 Dec).
+      if (t === this.jarText) {
+        const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 6;
+        if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
+      }
       lines.forEach((line, i) => {
         const ly = p!.y - (lines.length - 1 - i) * lh * (t.originY >= 1 ? 1 : 0) + i * lh * (t.originY >= 1 ? 0 : 1);
         if (st.strokeThickness) { g.lineJoin = 'round'; g.lineWidth = st.strokeThickness * z; g.strokeStyle = st.stroke; g.strokeText(line, p!.x, ly); }
