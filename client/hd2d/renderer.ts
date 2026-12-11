@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BRICK_REPEAT, FLOOR_REPEAT, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -702,11 +702,20 @@ const GLARE_CLAY = { stone: '#6a6684', floor: '#dcdae4', wall: '#d8d6e0', face: 
  * now a cool, dim frost grey.
  */
 const COLD_CLAY = { stone: '#3c4250', floor: '#d4dce8', wall: '#8a96aa', face: '#9aa6b8', walk: '#d8e0ec', arch: '#eef4fc', cap: '#d8e0ec', backI: 24, backD: 16, front: '#a8b4c8', frontI: 8 };
+/**
+ * The Wrackline's boss room in the clay glaze (11 Dec 2026, after COLD_CLAY): the Wrackline map rooms' look
+ * (PLACE_LOOK.wrackline: sea-slate harbour ashlar weeping weed, sand coping) on the wall, quay face, wall piers and curb,
+ * the quay's walk and landing steps in the sand coping, and the wreck and mooring piles in the map's pixel timber, so
+ * Aunt Ebb's door no longer changes art style. The floor stays harbour water (no flags: `stone`/`floor` unused). Light:
+ * the back light stays a cold sea-green pool, smaller; the front light was warm orange where nothing burns (only the dock
+ * lanterns may be amber), now a cool, dim sea grey. `timber` tints the pixel wood darker and wet.
+ */
+const WRACK_CLAY = { stone: '#4a6a62', floor: '#d8d8d8', wall: '#8a9692', face: '#9aa8a4', walk: '#d8d4cc', cap: '#d8d4cc', timber: '#9a8878', backI: 24, backD: 16, front: '#a8bcbc', frontI: 8 };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
-const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY };
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
-  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY), or none yet. */
+  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY), or none yet. */
   const pc = PLACE_CLAY[id], look = pc ? PLACE_LOOK[id] : undefined;
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
@@ -976,11 +985,11 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // piles along the quay's face, and two flights of landing steps climb to it out of the harbour (WRACK_QUAY). A dock
     // lantern hangs from the broken mast, the place's amber, and lights the sprites' edges (FIRE). The hull was a mesh
     // per part casting shadows (9 meshes, about 18 draws); now all its timber is one mesh.
-    const timber = new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 0.75, map: grain });
+    // WRACK_CLAY: the hull and piles are the map's pixel timber (its jetty posts' planks), wet and darker.
+    const timber = worldMapped(new THREE.MeshStandardMaterial({ color: WRACK_CLAY.timber, roughness: 0.75 }), pixelTex(pixelWoodCanvas()), 32 * 0.024);
     const quay = WRACK_QUAY, quH = quay.h;
-    buildTerrace(room, quay,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#1e2c32', roughness: 0.35, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#55605c', roughness: 0.55, metalness: 0.05 }));
+    // WRACK_CLAY: the quay's face is the map's sea-slate ashlar a shade darker, its walk and landing steps the sand coping.
+    buildTerrace(room, quay, placeMat(look!.wall, WRACK_CLAY.face), placeMat(look!.cap, WRACK_CLAY.walk));
     const wg = new THREE.Group(); wg.position.set(0, quH - 0.2, -9.6); wg.rotation.y = 0.2; wg.updateMatrix();
     const hull: THREE.BufferGeometry[] = [new THREE.BoxGeometry(6.5, 0.4, 0.5).translate(0, 0.2, 0)];
     for (let k = 0; k < 7; k++) hull.push(new THREE.TorusGeometry(1.5 - Math.abs(k - 3) * 0.12, 0.1, 6, 14, Math.PI).rotateY(Math.PI / 2).translate(-2.7 + k * 0.9, 0.2, 0));
