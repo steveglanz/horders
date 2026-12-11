@@ -174,29 +174,27 @@ const playOut = async (page, said, shot, tag) => {
   await page.waitForTimeout(1500);
   const hub = await page.evaluate((shownSrc) => {
     const shown = eval(shownSrc);
-    return { home1: document.querySelector('.hub').classList.contains('home1'), wake: !document.querySelector('#wake').hidden, bag: document.querySelector('#bagBtn').textContent.trim(),
-      shown: ['#startBtn', '#bagBtn', '#classes', '#tiers', '#worldBoss', '#coop', '#heroStrip', '#heroCard'].filter(shown),
-      cards: [...document.querySelectorAll('#tiers .dg')].filter((b) => b.offsetParent !== null && getComputedStyle(b).display !== 'none').map((b) => b.dataset.d), tierRow: shown('#tiers .tierrow'),
-      tabs: [...document.querySelectorAll('#tabbar [data-tab]')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.querySelector('span').textContent.trim()) };
+    return { home1: document.querySelector('.hub').classList.contains('home1'), wake: !document.querySelector('#wake').hidden,
+      shown: ['#startBtn', '#placePill', '#townCanvas', '#classes', '#tiers', '#worldBoss', '#coop', '#heroStrip', '#heroCard', '#tabbar'].filter(shown),
+      plates: [...document.querySelectorAll('#townPlates [data-b]')].map((b) => b.dataset.b + ':' + (b.querySelector('.tb')?.textContent ?? '')),
+      pill: document.querySelector('#placePill').textContent.trim(), say: document.querySelector('#townSay').hidden ? '' : document.querySelector('#townSay').textContent };
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/6-hub.png` });
   if (!(await page.evaluate(() => document.querySelector('#end').hidden))) fail('the end screen still shows over the hub');
   console.log('hub after:', JSON.stringify(hub));
-  // Phones show the Forge as a tab (the tab bar replaces the Bags button); wider screens keep the button.
-  const forge = hub.shown.includes('#bagBtn') ? hub.bag.startsWith('Forge') : hub.tabs.join() === 'Delve,Forge';
-  if (!hub.home1 || hub.wake || !forge || hub.shown.filter((s) => s !== '#bagBtn' && s !== '#tiers').join() !== '#startBtn') fail('the hub after the opening is not Delve and the Forge only');
-  // Design 11 Dec: the home hub shows the Kiln Depths card (the next delve) and nothing else from the delve setup.
-  if (hub.cards.join() !== 'kiln' || hub.tierRow) fail('the home hub should show only the Kiln Depths card, no tier row');
-  // Design ruling 30 Nov: a next-goal line under Delve and a first Forge buy (Upgrade her item), whose button opens it.
-  const next = await page.evaluate(() => { const b = document.querySelector('#homeNext'); return { shown: !!b && b.offsetParent !== null, goal: b?.querySelector('.hn-goal')?.textContent, forge: b?.querySelector('.hn-forge')?.textContent, btn: !!b?.querySelector('[data-hnup]') }; });
-  console.log('home next:', JSON.stringify(next));
-  if (!next.shown || !/^Next: delve again\./.test(next.goal || '') || !/Upgrade costs \d+\.$/.test(next.forge || '') || !next.btn) fail('the home hub has no next-goal line or first Forge buy');
-  await page.click('#homeNext [data-hnup]');
+  // The town of Wick (docs/design/town.md): the home hub is the scene with only the Forge lit (its plate says Upgrade),
+  // the Hearthkeeper's line, a place pill naming the Kiln Depths (nothing to choose yet) and Delve. No tab bar.
+  if (!hub.home1 || hub.wake || hub.shown.join() !== '#startBtn,#placePill,#townCanvas') fail('the hub after the opening is not the town with Delve');
+  if (hub.plates.join() !== 'forge:Upgrade') fail(`the home hub should show only the Forge plate with Upgrade, got ${hub.plates.join()}`);
+  if (!/Kiln Depths/.test(hub.pill) || /▾/.test(hub.pill)) fail('the place pill should name the Kiln Depths with no arrow');
+  if (!/One ember, and the Forge woke\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
+  // Design ruling 30 Nov: a first Forge buy (Upgrade her item). The Forge plate opens the bags at that item's card.
+  await page.click('#townPlates [data-b="forge"]');
   await page.waitForTimeout(500);
   const upBtn = await page.evaluate(() => { const b = document.querySelector('#sheet:not([hidden]) [data-u], #bag:not([hidden]) [data-u]'); return b ? { ok: !b.disabled, text: b.textContent.trim() } : null; });
   await page.screenshot({ path: `${out}/6b-forge.png` });
   console.log('forge upgrade:', JSON.stringify(upBtn));
-  if (!upBtn || !upBtn.ok) fail('the Upgrade it button does not open an Upgrade the hero can afford');
+  if (!upBtn || !upBtn.ok) fail('the Forge plate does not open an Upgrade the hero can afford');
   await page.evaluate(() => { document.querySelector('#sheet').hidden = true; document.querySelector('#bag').hidden = true; });
   await page.click('#startBtn');
   await page.waitForTimeout(1500);

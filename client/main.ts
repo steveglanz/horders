@@ -25,7 +25,7 @@ import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
-import { cloud, queueCloudSave, SUPABASE } from './cloud';
+import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
 import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
@@ -36,16 +36,15 @@ import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRu
 import { telemetry } from './telemetry';
 import { audio } from './audio';
 import { installSoundControls } from './audio/controls';
-import { hubThemeFor } from './audio/music';
-import { SEASONS, seasonOf } from '../sim/content/season';
 
 const el = (id: string) => document.getElementById(id)!;
 audio.install();
 installSoundControls();
-// The hub plays its own theme whenever the main menu is showing.
+// The hub plays its own theme whenever the main menu is showing. Seasons are off at launch (roadmap "Next batch" step 5),
+// so it is always the plain hub theme; Season 1 brings back hubThemeFor (client/audio/music.ts).
 {
   const title = document.getElementById('title')!;
-  const follow = () => { if (!title.hidden) audio.theme(hubThemeFor(seasonOf(weekOf(Date.now())), SEASONS.length)); };
+  const follow = () => { if (!title.hidden) audio.theme('hub'); };
   new MutationObserver(follow).observe(title, { attributes: true, attributeFilter: ['hidden'] });
   follow();
 }
@@ -118,8 +117,8 @@ void (async () => {
   await hub.refreshBoss();
 })();
 let pulling = false;
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || pulling || el('title').hidden) return;
+async function pullCloud(): Promise<void> {
+  if (pulling || el('title').hidden) return;
   pulling = true;
   try {
     const loaded = await cloud.loadHero();
@@ -127,6 +126,18 @@ document.addEventListener('visibilitychange', async () => {
   } finally {
     pulling = false;
   }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void pullCloud();
+});
+// Solo play works with no network (roadmap next batch step 8, tools/offlinecheck.cjs): saves stay local and play events
+// wait in their queue. When the network comes back, send what waited without a reload. At the hub the cloud copy is
+// compared first, as on boot (mergeCloud sends ours when it is newer); in a run only the waiting save goes up.
+window.addEventListener('online', () => {
+  if (stress) return;
+  void telemetry.queue.flush();
+  if (el('title').hidden) cloudBackOnline();
+  else void pullCloud();
 });
 
 // Render at device resolution, capped at 2x for fill-rate; ?lowres=1 opts out and

@@ -13,8 +13,7 @@ import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, TREASURE_MAX_RANK, Trea
 import { ACHIEVEMENTS } from '../sim/content/achievements';
 import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
-import { GLOWS, SEASON, SEASONS, TRAILS, trailLabel, seasonDef, seasonLevel, seasonNumber, seasonRewards, seasonState, seasonWeeks } from '../sim/content/season';
-import { SEASON_ART } from './seasonArt';
+import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
 import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
@@ -37,10 +36,11 @@ import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/key
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
+import { BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
-import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, glowMarkClass, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
+import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
@@ -51,7 +51,7 @@ const CACHE_READ_KEY = 'horders.ui.cache';
 const BOARD_READ_KEY = 'horders.ui.board';
 /** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
 const KEEPER_KEY = 'horders.ui.keeper';
-type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season' | 'dares';
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'dares';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -68,7 +68,11 @@ function readKitOpen(): boolean {
 }
 /** Phones and small tablets get the tabbed hub (docs/design/mobile-ux.md §3.1); wide screens keep two columns. */
 const TABS_MQ = '(max-width: 899px), (max-height: 599px)';
-export type HubTab = 'delve' | 'hero' | 'bags' | 'group';
+/** 'town' is the town of Wick (phones); the others are what its buildings open. */
+export type HubTab = 'town' | 'delve' | 'hero' | 'bags' | 'group';
+/** The Hearthkeeper's first line for the Long Hall (docs/design/town.md "New names and lines"; Steve may veto). */
+export const LONG_HALL_LINE = 'Folk meet in the Long Hall before they go down together.';
+const LONG_SAID_KEY = 'wick.said.long';
 const SEEN_KEY = 'horders.ui.seen';
 /** Item ids each class has already seen in its bags, for the Bags badge. */
 function readSeen(): Record<string, string[]> {
@@ -129,7 +133,7 @@ export class Hub {
   private journalPage: JournalPage = 'places';
   private journalPlace: DungeonId = 'kiln';
   /** The open hub tab in tab mode (the Bags tab is the bag overlay). */
-  tab: HubTab = 'delve';
+  tab: HubTab = 'town';
   private tabs = typeof matchMedia === 'function' ? matchMedia(TABS_MQ) : null;
   private seen = readSeen();
 
@@ -157,6 +161,7 @@ export class Hub {
     mo.observe($('bag'), { attributes: true, attributeFilter: ['hidden'] });
     follow();
     $('heroStrip').addEventListener('click', () => this.go('hero'));
+    this.bindTown();
 
     // Settings sheet: display options, how to play, reset.
     const sheet = $('settings');
@@ -172,6 +177,7 @@ export class Hub {
       if (e.key !== 'Escape') return;
       if (!gen.hidden) gen.hidden = true;
       else if (!sheet.hidden) sheet.hidden = true;
+      else if (this.townOn() && this.tab !== 'town' && $('bag').hidden) this.go('town');
     });
   }
 
@@ -258,7 +264,13 @@ export class Hub {
    */
   private renderKeeper(h: HeroProfile): void {
     const el = $('keeperLine');
-    if (homeHub(h)) { el.hidden = true; return; }
+    const say = $('townSay');
+    if (homeHub(h)) {
+      el.hidden = true;
+      say.hidden = false;
+      say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${HOME_HUB_LINES.town}`;
+      return;
+    }
     const at = savedRuns(h);
     if (this.keeper?.at !== at) {
       let said: string[] | null = null;
@@ -267,17 +279,182 @@ export class Hub {
       const line = keeperLine(h, new Set(said));
       if (line) said.push(line.id);
       try { localStorage.setItem(KEEPER_KEY, JSON.stringify(said)); } catch { /* private mode: lines can come again */ }
-      this.keeper = { at, text: line?.text };
+      let text = line?.text;
+      // The town: the Long Hall's first line waits for a visit when she has nothing else to say (one line a visit).
+      if (!text && townState(h).lit.long && !readFlag(LONG_SAID_KEY)) { text = LONG_HALL_LINE; writeFlag(LONG_SAID_KEY); }
+      this.keeper = { at, text };
     }
     el.hidden = !this.keeper.text;
     el.innerHTML = this.keeper.text ? `<span class="kp-who">Hearthkeeper</span>${this.keeper.text}` : '';
+    say.hidden = el.hidden;
+    say.innerHTML = el.innerHTML;
+    // Below 700 px tall the bubble is one line and fades after 6 s (town.md), so it never covers the Hoard's mouth long.
+    say.classList.remove('fade'); void say.offsetWidth; say.classList.add('fade');
+  }
+
+  // ---- The town of Wick (roadmap "Next batch" step 7, docs/design/town.md) ----
+
+  /** The town shows in tab mode (phones and short screens); wide screens keep the two-column hub. */
+  private townOn(): boolean { return !!this.tabs?.matches; }
+  /** The scene's static layer, redrawn when the lit set or the Hearth's size changes. */
+  private townBase: HTMLCanvasElement | null = null;
+  private townKey = '';
+  private townSt: TownState | null = null;
+  private townFrame = 0;
+  private townScaleNow = 0;
+  /** Buildings lit for the first time on this visit: their plates carry "New" until tapped. */
+  private townNew = new Set<Building>();
+  /** A first light running now: the building stays dark until this time, then its windows come on. */
+  private townDarkUntil: Partial<Record<Building, number>> = {};
+
+  private bindTown(): void {
+    $('townBack').addEventListener('click', () => this.go('town'));
+    $('placePill').addEventListener('click', () => { if (!homeHub(this.hero())) this.go(this.tab === 'delve' ? 'town' : 'delve'); });
+    $('heroChip').addEventListener('click', () => { if (townState(this.hero()).lit.trade) this.go('hero'); });
+    $('townCanvas').addEventListener('click', (e) => {
+      const s = this.townScaleNow;
+      if (!s) return;
+      const x = (e as MouseEvent).offsetX / s, y = (e as MouseEvent).offsetY / s;
+      const st = townState(this.hero());
+      const hit = BUILDINGS.find((b) => { const r = TOWN_SPOTS[b]; return st.lit[b] && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
+      if (hit) { this.openBuilding(hit); return; }
+      if (Math.abs(x - HEARTH_AT.x) < 12 && y > HEARTH_AT.y - 16 && y < HEARTH_AT.y + 8 && !homeHub(this.hero())) this.go('delve');
+    });
+    $('town').addEventListener('click', (e) => { if (e.target === $('town') && this.tab === 'delve') this.go('town'); });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.layoutTown()).observe($('town'));
+    // The fire flickers at 6 fps while the town is on screen; nothing else moves (one quiet motion per place).
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) {
+      window.setInterval(() => {
+        if ($('title').hidden || !this.townOn() || (this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
+        this.townFrame++;
+        this.paintTown();
+      }, 1000 / TOWN_FPS);
+    }
+  }
+
+  /** Opens what a building stands for: the same doors the old tabs and chips were. */
+  private openBuilding(b: Building): void {
+    const h = this.hero();
+    this.townNew.delete(b);
+    if (b === 'forge') {
+      const buy = homeHub(h) ? homeForgeBuy(h) : undefined;
+      this.openBag();
+      // The home hub's Upgrade pointer (design ruling 30 Nov): on phones open that item's card with its Upgrade button.
+      if (buy) this.openItem(buy.item.id);
+    } else if (b === 'trade') this.go('hero');
+    else if (b === 'long') this.go('group');
+    else if (b === 'board') { this.go('town'); this.openPrep('board', omensFor(this.tier, weekOf(Date.now()))); }
+    else this.openJournal();
+  }
+
+  /** Plates, badges, the place pill, the hero chip and the back arrow; then the scene. */
+  private renderTown(h: HeroProfile, n: { up: number; fresh: number; pts: number }): void {
+    const on = this.townOn();
+    const hub = $('title').querySelector<HTMLElement>('.hub')!;
+    hub.classList.toggle('townmode', on);
+    $('townBack').hidden = !on || this.tab === 'town';
+    $('heroChip').hidden = !on;
+    if (!on) return;
+    const home = homeHub(h);
+    const st = townState(h);
+    // First light: a building lit since the last visit lights its windows and gets a "New" plate, once per browser.
+    // Old saves (no town key yet, past the home hub) take every lit building as already seen, silently.
+    if (!readFlag(litKey('forge')) && !home) BUILDINGS.forEach((b) => { if (st.lit[b] && b !== 'forge') writeFlag(litKey(b)); });
+    let k = 0;
+    for (const b of BUILDINGS) {
+      if (!st.lit[b] || readFlag(litKey(b))) continue;
+      writeFlag(litKey(b));
+      this.townNew.add(b);
+      this.townDarkUntil[b] = performance.now() + 250 + 350 * k++;
+    }
+    if (k) for (let i = 0; i < k; i++) setTimeout(() => this.paintTown(true), 260 + 350 * i);
+    // Hero chip: class glyph, class name (dropped below 360 px by CSS), level.
+    const cls = h.cls ?? 'emberwright';
+    const ci = CLASS_ICON[cls];
+    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
+    $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? '. Open the Trade Hall' : ''}`);
+    // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
+    const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
+    const d = DUNGEONS[home ? 'kiln' : this.dungeon];
+    $('placePill').innerHTML = `<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
+      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>');
+    $('placePill').classList.toggle('still', home);
+    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
+    // Badges: the old tab bar's and chips' rules, on the plates.
+    const badge: Partial<Record<Building, string>> = {};
+    const buy = home ? homeForgeBuy(h) : undefined;
+    badge.forge = buy ? 'Upgrade' : n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '';
+    badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
+    badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
+    if (st.lit.board) {
+      const day = dayOf(Date.now());
+      const cst = h.cache ? cacheState(h.cache, weekOf(Date.now())) : undefined;
+      badge.board = !readFlag(BOARD_READ_KEY) ? 'New' : cst?.pending ? `pick ${cst.pending}` : h.bountyDay === day ? '' : `+${bountyEmbers(bountyFor(day, h.maxTier).tier)}`;
+    }
+    if (st.lit.journal && !readFlag(JOURNAL_READ_KEY)) badge.journal = 'New';
+    const s = this.townScaleNow || 1;
+    $('townPlates').innerHTML = BUILDINGS.filter((b) => st.lit[b]).map((b) => {
+      const sp = TOWN_SPOTS[b];
+      // The home hub's Upgrade pointer outranks the Forge's first-light "New".
+      const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${sp.py * s}px">`
+        + `${BUILDING_NAME[b]}${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+    }).join('');
+    $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
+      el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
+    // The bubble points at the Hearthkeeper by the Hearth.
+    $('townSay').style.setProperty('--kx', `${KEEPER_AT.x / TOWN_W * 100}%`);
+    this.townSt = st;
+    this.layoutTown();
+  }
+
+  /** Whole-number scale for the box the scene has (390x844: x3, 320x568: x2), then paint. */
+  private layoutTown(): void {
+    if (!this.townOn() || !this.townSt) return;
+    const box = $('town');
+    const w = box.clientWidth, hh = box.clientHeight;
+    if (!w || !hh) return;
+    const s = townScale(w, hh);
+    const scene = $('townScene');
+    scene.style.width = `${TOWN_W * s}px`;
+    scene.style.height = `${TOWN_H * s}px`;
+    if (s !== this.townScaleNow) {
+      this.townScaleNow = s;
+      $('townPlates').querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
+        const sp = TOWN_SPOTS[el.dataset.b as Building];
+        el.style.left = `${sp.px * s}px`; el.style.top = `${sp.py * s}px`;
+      });
+    }
+    this.paintTown(true);
+  }
+
+  /** Draws the cached static layer plus the fire's frame. `base` redraws the static layer if the state moved on. */
+  private paintTown(base = false): void {
+    const st0 = this.townSt;
+    if (!st0) return;
+    const now = performance.now();
+    const st: TownState = { ...st0, lit: { ...st0.lit } };
+    for (const b of BUILDINGS) if ((this.townDarkUntil[b] ?? 0) > now) st.lit[b] = false;
+    const key = JSON.stringify(st);
+    if (!this.townBase) { this.townBase = document.createElement('canvas'); this.townBase.width = TOWN_W; this.townBase.height = TOWN_H; }
+    if (base || key !== this.townKey) {
+      const bctx = this.townBase.getContext('2d');
+      if (!bctx) return;
+      drawTownBase(bctx, st);
+      this.townKey = key;
+    }
+    const ctx = ($('townCanvas') as HTMLCanvasElement).getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(this.townBase, 0, 0);
+    drawTownLive(ctx, st, this.townFrame);
   }
 
   private renderTabs(): void {
     const h = this.hero();
     // CP3 opening, PR 4: after the opening, until the second delve, the hub is Delve and the Forge only (homeHub).
     const home = homeHub(h);
-    if (home && this.tab !== 'delve') this.tab = 'delve';
+    if (home && (this.tab === 'hero' || this.tab === 'group')) this.tab = 'town';
     const hubEl = $('title').querySelector<HTMLElement>('.hub')!;
     hubEl.classList.toggle('home1', home);
     $('tabbar').classList.toggle('home1', home);
@@ -300,6 +477,7 @@ export class Hub {
     $('bagBadge').title = up > 0 ? `An upgrade to wear: gear score +${up}` : fresh ? `${fresh} new in your bags` : '';
     $('groupBadge').hidden = !(this.boss?.unclaimed.length);
     this.syncTabbar();
+    this.renderTown(h, { up, fresh, pts });
   }
 
   render(): void {
@@ -480,14 +658,12 @@ export class Hub {
 
     // Delve setup. The Foundry unlocks once tier 4 is unlocked.
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
-    const sea = this.seasonArt();
     const dungeons = DUNGEON_IDS.map((id) => {
       const d = DUNGEONS[id];
-      const featured = !!sea && sea.dungeon === id;
       const locked = h.maxTier < d.unlockTier;
       const { label } = partyLabel(id, this.members());
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}${featured ? ' insea' : ''}" ${locked ? 'disabled' : ''} aria-pressed="${id === this.dungeon}"${featured ? ` style="${sea!.vars}"` : ''} title="${d.name}: ${d.blurb}${locked ? ` Unlocks at tier ${d.unlockTier}.` : ''} ${label}.${featured ? ` In season: +${SEASON.featured} marks a win.` : ''}">`
-        + `${featured ? `<span class="insea-b"><i aria-hidden="true"></i>In season</span>` : ''}${locked ? `<span class="lock">Tier ${d.unlockTier} to unlock</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at tier ${d.unlockTier}.` : ''} ${label}.">`
+        + `${locked ? `<span class="lock">Tier ${d.unlockTier} to unlock</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
         + `<span class="style ${d.style}">${d.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></button>`;
     }).join('');
     const tiers: string[] = [];
@@ -502,7 +678,7 @@ export class Hub {
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -599,7 +775,6 @@ export class Hub {
         if (wearCosmetic(h, kind, h.wear?.[kind] === id ? undefined : id)) {
           this.save();
           this.render();
-          if (!$('sheet').hidden && $('sheet').dataset.prep === 'season') this.openPrep('season', []);
         }
       }));
   }
@@ -636,12 +811,7 @@ export class Hub {
         + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
-    // P2: the season track, after the first delve like the weekly quests.
-    if (h.runs > 0) {
-      const st = seasonState(h.season, weekOf(Date.now()));
-      chips.push(`<button class="prep-chip" data-prep="season" data-sfx="open"><span class="star" aria-hidden="true">✦</span>`
-        + `<span>Season <b>${seasonLevel(st.marks)}</b></span></button>`);
-    }
+    // Seasons are off at launch (roadmap "Next batch" step 5): no season chip, sheet or In season badge.
     // In a party: a chip with the head count that opens the Group tab.
     if (this.partyClasses.length > 1) {
       chips.unshift(`<button class="prep-chip on" data-group data-sfx="open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15 14.6c3 .1 5.2 1.9 5.8 5.4"/></svg><span>Party <b>${this.partyClasses.length}/4</b></span></button>`);
@@ -651,11 +821,11 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle(), dares: 'Dares' };
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
-      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
+      : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
@@ -733,8 +903,8 @@ export class Hub {
     const row = (r: { rank: number; name: string; cls: string; level: number; seconds: number }, you = false) =>
       `<li${you ? ' class="you"' : ''}><span class="kr">${r.rank}</span><b>${esc(r.name)}</b><span class="kl">+${r.level}</span><span class="kt">${time(r.seconds)}</span></li>`;
     const mine = b.me && !b.top.some((r) => r.rank === b.me!.rank && r.name === b.me!.name) ? row(b.me, true) : '';
-    // A board per season (keys.md): the server says which season it ranks; the all-time board before 0005 has none.
-    const title = typeof b.season === 'number' ? `Season ${seasonNumber(b.season)} leaderboard` : 'Leaderboard';
+    // A board per season (keys.md) can come from the server (migration 0005); seasons are off at launch, so no season name.
+    const title = 'Leaderboard';
     const ever = this.hero().keyBest?.[d];
     const everLine = typeof b.season === 'number' && ever ? `<div class="hint muted">Your best ever: +${ever}</div>` : '';
     return `<div class="key-board"><div class="lbl">${title}</div><ol>${b.top.map((r) => row(r, !!b.me && r.rank === b.me.rank && r.name === b.me.name)).join('')}${mine}</ol>${everLine}</div>`;
@@ -760,64 +930,6 @@ export class Hub {
       + `<div class="key-ladder"><span class="up2">▲▲ +2 inside ${fast} min</span><span class="up1">▲ +1 inside ${par} min</span><span class="dn">▼ −1 on a loss</span></div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
       + `${this.keyBoardHtml()}</div>`;
-  }
-
-  /** The current season's dungeon and its art colours as CSS vars, once the hero has played (as the season box). */
-  private seasonArt(): { dungeon: string; vars: string; banner?: string } | undefined {
-    const h = this.hero();
-    if (h.runs === 0) return undefined;
-    const id = seasonState(h.season, weekOf(Date.now())).id;
-    const art = SEASON_ART[((id % SEASONS.length) + SEASONS.length) % SEASONS.length];
-    return { dungeon: seasonDef(id).dungeon, vars: art ? `--sa:${art.accent};--sh:${art.hi};--sd:${art.deep}` : '', banner: art?.banner };
-  }
-
-  private bannerN = 0;
-
-  /** P2: the season sheet's title, e.g. "Season 1: the Hollow Tide". */
-  private seasonTitle(): string {
-    const id = seasonState(this.hero().season, weekOf(Date.now())).id;
-    return `Season ${seasonNumber(id)}: ${seasonDef(id).name}`;
-  }
-
-  /** P2: the season track: level, marks, the first win of the day, rewards, and what to wear. */
-  private seasonLine(): string {
-    const h = this.hero();
-    if (h.runs === 0) return '';
-    const week = weekOf(Date.now());
-    const st = seasonState(h.season, week);
-    const def = seasonDef(st.id);
-    const lvl = seasonLevel(st.marks);
-    const maxed = lvl >= SEASON.levels;
-    const into = st.marks - lvl * SEASON.marksPerLevel;
-    const pct = maxed ? 100 : (100 * into) / SEASON.marksPerLevel;
-    const end = seasonWeeks(st.id)[1] * 7 - dayOf(Date.now());
-    const today = st.firstWinDay === dayOf(Date.now());
-    const rewards = seasonRewards(st.id).map((r) => {
-      const got = lvl >= r.level;
-      const what = r.kind === 'glow' ? `<span class="swatch${glowMarkClass(r.glow.id)}" style="--sw:${r.glow.color}"></span>${r.glow.name}${/glow$/i.test(r.glow.name) ? '' : ' glow'}` : r.kind === 'trail' ? `<span class="swatch trail" style="--sw:${r.trail.color}"></span>${trailLabel(r.trail, r.stage)} trail` : `<span>Title: <b>${r.title}</b></span>`;
-      return `<div class="sr${got ? ' got' : ''}"><span class="sr-lv">${r.level}</span><span class="sr-what">${what}</span><span class="sr-st">${got ? '✓' : ''}</span></div>`;
-    }).join('');
-    // CP6 (journal.md step 2): once the Journal is lit, titles are worn from its Deeds page, so the Season sheet keeps
-    // only its own looks (glows and trails). Before that the Season sheet is still the only place to wear one.
-    const titles = journalOpen(h) ? [] : h.titles ?? [];
-    const glows = (h.glows ?? []).map((g) => GLOWS[g]).filter(Boolean);
-    const wearT = titles.map((t) => `<button class="wear${h.wear?.title === t ? ' on' : ''}" data-wear="title" data-id="${t}">${t}</button>`).join('');
-    const wearG = glows.map((g) => `<button class="wear${h.wear?.glow === g.id ? ' on' : ''}" data-wear="glow" data-id="${g.id}"><span class="swatch${glowMarkClass(g.id)}" style="--sw:${g.color}"></span>${g.name}</button>`).join('');
-    const trails = Object.entries(h.trails ?? {}).filter(([id]) => TRAILS[id]);
-    const wearR = trails.map(([id, st]) => `<button class="wear${h.wear?.trail === id ? ' on' : ''}" data-wear="trail" data-id="${id}"><span class="swatch trail" style="--sw:${TRAILS[id].color}"></span>${trailLabel(TRAILS[id], st)}</button>`).join('');
-    const sea = this.seasonArt();
-    // The key art's gradient ids are made unique, since the box can be drawn twice (the hub and its sheet).
-    const n = ++this.bannerN;
-    const art = sea?.banner ? `<div class="kart-wrap">${sea.banner.replace(/\b(kb[A-Z]\w*)\b/g, (m) => `${m}-${n}`)}</div>` : '';
-    return `<div class="box season"${sea?.vars ? ` style="${sea.vars}"` : ''}>${art}<div class="lbl">Season ${seasonNumber(st.id)}: ${def.name}<span class="wq-count">Lv ${lvl}</span></div>`
-      + `<div class="wq-bar"><i style="width:${pct.toFixed(1)}%"></i></div>`
-      + `<div class="kv"><span><b>Lv ${lvl}</b> · ${maxed ? 'Track complete' : `${into} / ${SEASON.marksPerLevel} marks to Lv ${lvl + 1}`}</span><span class="muted">Ends in ${end} ${end === 1 ? 'day' : 'days'}</span></div>`
-      + `<div class="hint">${today ? 'First win of the day: done. Come back tomorrow for another' : `Your first win today pays <b>+${SEASON.firstWin}</b> marks`}. A win pays ${SEASON.win}, a loss ${SEASON.lossBase} plus ${SEASON.lossPerFight} a fight, each Weekly Cache pick opened ${SEASON.weekly}.</div>`
-      + `<div class="hint">In season: <b>${DUNGEONS[def.dungeon].name}</b>, <span class="pay">+${SEASON.featured}</span> marks a win.</div>`
-      + `<div class="sec-h"><span>Rewards</span><span class="muted">Looks only</span></div>${rewards}`
-      + (titles.length || glows.length || trails.length ? `<div class="sec-h"><span>Wear</span><span class="muted">Tap again to take off</span></div>`
-        + (titles.length ? `<div class="wears">${wearT}</div>` : '') + (glows.length ? `<div class="wears">${wearG}</div>` : '') + (trails.length ? `<div class="wears">${wearR}</div>` : '') : '')
-      + `</div>`;
   }
 
   /** P6: every achievement with its progress, title and embers; shared by every class. */
@@ -1572,8 +1684,8 @@ export class Hub {
     const name = cls ? CLASSES[cls].name : '';
     const body = cls
       ? `<p>Your ${name} goes back to level 1 and starts with the first delve again. Its talents, gear, bags, Delver's Keys and records are erased.</p>`
-        + `<p class="hint">Stays: your other heroes, the shared embers, your collection, titles, deeds and season, and your leaderboard times.</p>`
-      : `<p>Every hero goes back to level 1 and the game starts again from the first delve. All gear, embers, keys, collection, titles, deeds and season progress are erased, here and in your cloud save.</p>`
+        + `<p class="hint">Stays: your other heroes, the shared embers, your collection, titles and deeds, and your leaderboard times.</p>`
+      : `<p>Every hero goes back to level 1 and the game starts again from the first delve. All gear, embers, keys, collection, titles and deeds are erased, here and in your cloud save.</p>`
         + `<p class="hint">Stays: your online account, your leaderboard times and your display settings. To remove those too, use Delete my account.</p>`;
     openSheet(cls ? `Reset ${name}?` : 'Reset all progress?', body
       + `<div class="sheet-acts"><button class="sbtn" data-rs-no data-sfx="back">Cancel</button><button class="sbtn danger rs-go" data-rs-go data-sfx="click">${cls ? `Reset ${name}` : 'Reset everything'}</button></div>`

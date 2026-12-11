@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRun, newHero, wearCosmetic } from '../sim/hero';
+import { applyRun, applySeason, newHero, wearCosmetic } from '../sim/hero';
 import { SEASON, SEASONS, SEASON_START_WEEK, TRAILS, trailLabel, runMarks, seasonDef, seasonLevel, seasonOf, seasonRewards, seasonState, seasonWeeks } from '../sim/content/season';
 import { DUNGEONS } from '../sim/content/dungeon';
 import type { RunSummary } from '../sim/world';
@@ -38,13 +38,13 @@ describe('season track (P2)', () => {
     h.weekly = { week: W, titled: true, quests: [] };
     h.season = { id: seasonOf(W), marks: 0, firstWinDay: W * 7 + 1 };
     const home = seasonDef(seasonOf(W)).dungeon;
-    const a = applyRun(h, 1, run(true, { dungeon: home }), false);
+    const a = applySeason(h, run(true, { dungeon: home }), 0);
     expect(a.seasonFeatured).toBe(true);
     expect(a.seasonMarks).toBe(SEASON.win + SEASON.featured);
-    const b = applyRun(h, 2, run(false, { dungeon: home }), false);
+    const b = applySeason(h, run(false, { dungeon: home }), 0);
     expect(b.seasonFeatured).toBeUndefined();
     const other = home === 'kiln' ? 'foundry' : 'kiln';
-    const c = applyRun(h, 3, run(true, { dungeon: other }), false);
+    const c = applySeason(h, run(true, { dungeon: other }), 0);
     expect(c.seasonFeatured).toBeUndefined();
     expect(c.seasonMarks).toBe(SEASON.win);
   });
@@ -68,11 +68,11 @@ describe('season track (P2)', () => {
     h.weekly = { week: W, titled: true, quests: [] };
     expect(wearCosmetic(h, 'trail', t.id)).toBe(false);
     h.season = { id, marks: SEASON.marksPerLevel * 8 - 10, firstWinDay: W * 7 + 1 };
-    const r = applyRun(h, 1, run(true), false);
+    const r = applySeason(h, run(true), 0);
     expect(r.seasonRewards?.some((x) => x.kind === 'trail' && x.stage === 1)).toBe(true);
     expect(h.trails).toEqual({ [t.id]: 1 });
     h.season!.marks = SEASON.marksPerLevel * 28 - 10;
-    applyRun(h, 2, run(true), false);
+    applySeason(h, run(true), 0);
     expect(h.trails).toEqual({ [t.id]: 3 });
     expect(wearCosmetic(h, 'trail', t.id)).toBe(true);
     expect(h.wear?.trail).toBe(t.id);
@@ -80,32 +80,41 @@ describe('season track (P2)', () => {
     const old = newHero();
     old.weekly = { week: W, titled: true, quests: [] };
     old.season = { id, marks: SEASON.marksPerLevel * 19, firstWinDay: W * 7 + 1 };
-    applyRun(old, 1, run(false), false);
+    applySeason(old, run(false), 0);
     expect(old.trails).toEqual({ [t.id]: 2 });
   });
 
-  it('the first win of a day pays once, and runs without a week earn nothing', () => {
+  it('seasons are off at launch: a run pays no marks, levels or season rewards', () => {
+    const h = newHero();
+    h.season = { id: seasonOf(W), marks: SEASON.marksPerLevel * 5 - 10 };
+    const r = applyRun(h, 1, run(true), false);
+    expect(r.seasonMarks).toBeUndefined();
+    expect(r.seasonRewards).toBeUndefined();
+    expect(h.season).toEqual({ id: seasonOf(W), marks: SEASON.marksPerLevel * 5 - 10 });
+    expect(h.glows ?? []).toEqual([]);
+    const fresh = newHero();
+    applyRun(fresh, 1, run(true), false);
+    expect(fresh.season).toBeUndefined();
+  });
+
+  it('the first win of a day pays once', () => {
     const h = newHero();
     // No weekly quests this week, so only the run's own marks count.
     h.weekly = { week: W, titled: true, quests: [] };
-    const a = applyRun(h, 1, run(true), false);
+    const a = applySeason(h, run(true), 0);
     expect(a.seasonFirstWin).toBe(true);
     expect(a.seasonMarks).toBe(SEASON.win + SEASON.firstWin);
-    const b = applyRun(h, 2, run(true), false);
+    const b = applySeason(h, run(true), 0);
     expect(b.seasonFirstWin).toBeUndefined();
     expect(b.seasonMarks).toBe(SEASON.win);
-    const c = applyRun(h, 3, run(true, { day: W * 7 + 2 }), false);
+    const c = applySeason(h, run(true, { day: W * 7 + 2 }), 0);
     expect(c.seasonFirstWin).toBe(true);
-    const marks = h.season!.marks;
-    const d = applyRun(h, 4, run(true, { week: undefined }), false);
-    expect(d.seasonMarks).toBeUndefined();
-    expect(h.season!.marks).toBe(marks);
   });
 
   it('levelling grants glows and titles, the track caps at 30, and earned looks can be worn', () => {
     const h = newHero();
     h.season = { id: seasonOf(W), marks: SEASON.marksPerLevel * 5 - 10 };
-    const r = applyRun(h, 1, run(true), false);
+    const r = applySeason(h, run(true), 0);
     expect(r.seasonFrom).toBe(4);
     expect(r.seasonTo).toBe(seasonLevel(h.season!.marks));
     const glow = seasonRewards(seasonOf(W)).find((x) => x.level === 5);
@@ -114,7 +123,7 @@ describe('season track (P2)', () => {
     if (glow?.kind !== 'glow') throw new Error('level 5 is a glow');
     expect(h.glows).toEqual([glow.glow.id]);
     h.season!.marks = SEASON.marksPerLevel * SEASON.levels - 1;
-    const r2 = applyRun(h, 2, run(true), false);
+    const r2 = applySeason(h, run(true), 0);
     expect(r2.seasonTo).toBe(SEASON.levels);
     expect(h.season!.marks).toBe(SEASON.marksPerLevel * SEASON.levels);
     const title = seasonRewards(seasonOf(W)).find((x) => x.level === 30);
