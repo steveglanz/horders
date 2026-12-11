@@ -1278,6 +1278,12 @@ export class World {
   furyStep = 0;
   furyCrackUntil = 0;
   private furyLob = 0;
+  /**
+   * BELLOWS_FURY (epic bosses step 4, the Dowager Bellows): s until her next Gust, Vents Flare and Inhale; flares still
+   * to come in this burst and s to the next; and the Gust in flight (when it lands, and its cones' angles).
+   */
+  private bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
+  private bfGust = { at: 0, x: 0, y: 0, angs: [] as number[] };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -4246,7 +4252,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? FOUNDRY_BOSS_HP[this.tier] ?? 1 : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -7889,8 +7895,12 @@ export class World {
     }
   }
 
-  /** BOSS_FURY: does this boss run Crack and Fury steps? (PR 1: the Kiln Mother, in the opening and the remade fight.) */
+  /**
+   * BOSS_FURY: does this boss run Crack and Fury steps? PR 1: the Kiln Mother, in the opening and the remade fight.
+   * Step 4: the Dowager Bellows (BELLOWS_FURY), not in a stress run.
+   */
   private furyOn(e: Enemy): boolean {
+    if (e.kind === 'maelra') return !this.stress;
     return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
   }
 
@@ -7898,7 +7908,7 @@ export class World {
   private foeWalk(e: Enemy): number {
     if (!this.furyOn(e)) return e.def.speed;
     // Her walk in to the kiln keeps its own pace (KILN_V2.walkIn, set from her own speed).
-    if (this.kmStage === 2) return e.def.speed;
+    if (e.kind === 'kilnMother' && this.kmStage === 2) return e.def.speed;
     if (this.time < this.furyCrackUntil) return 0;
     return BOSS_FURY.walk * (1 + BOSS_FURY.walkStep * this.furyStep);
   }
@@ -8384,7 +8394,7 @@ export class World {
     }
     e.hp -= dmg;
     // BOSS_FURY: a health step is checked as it is crossed (a stun or a cast can't make her skip one).
-    if (e.hp > 0 && this.furyOn(e)) this.furyCheck(i);
+    if (e.hp > 0 && this.furyOn(e)) { if (e.kind === 'maelra') this.bellowsFuryCheck(i); else this.furyCheck(i); }
     // Phase 14 X5: a named foe in the Coldmarrow feeds the hitter's coal for each tenth of its health they take,
     // so one long fight with a 2x elite (and nothing dying) doesn't run the coal dry.
     if (e.named >= 0 && dmg > 0 && this.dungeonId === 'coldmarrow' && this.player.coal !== undefined) {
@@ -10766,6 +10776,9 @@ export class World {
   }
 
   private startMaelra(): void {
+    this.furyStart();
+    this.bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
+    this.bfGust.at = 0;
     this.temper = 0;
     this.temperT = this.temperEvery;
     this.undertowT = 10;
@@ -10784,6 +10797,8 @@ export class World {
       this.bossEnraged = true;
       this.events.push({ type: 'bossEnrage' });
     }
+    // BELLOWS_FURY: her Crack and Fury steps every 20% of her health. While she reels nothing of hers moves on.
+    if (this.furyOn(e)) { if (this.runBellowsFury(i, dt)) return; }
     const frac = e.hp / e.maxHp;
     const phase = frac > 0.6 ? 1 : frac > 0.25 ? 2 : 3;
     if (phase > this.bossPhase) {
@@ -10900,7 +10915,7 @@ export class World {
     e.abilityT -= dt;
     if (e.abilityT > 0) return;
     const mult = this.bossEnraged ? 2 : 1;
-    e.abilityT = this.bossEnraged ? 1.6 : phase === 3 ? 2.6 : 3.2;
+    e.abilityT = this.bossEnraged ? 1.6 : (phase === 3 ? 2.6 : 3.2) * (this.furyOn(e) ? this.furyPace() : 1);
     if (this.rng.int(2) === 0) {
       this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult, 'hit', -1, e.def.name);
     } else {
@@ -10908,6 +10923,115 @@ export class World {
       // CP4: the cone is hers (owner i), as the Kiln Mother's Swipe is: a Bulwark can parry it, and a loss names her.
       this.addTelegraph('cone', e.x, e.y, 300, ang, (65 * Math.PI) / 180, 1.1, MAELRA_HITS.cone * mult, 'hit', i);
     }
+  }
+
+  /**
+   * BELLOWS_FURY (epic bosses step 4): at each of BOSS_FURY.at the Dowager Bellows Cracks (reels BOSS_FURY.crack s and
+   * takes double, as the Kiln Mother does) and gets furious: 5% faster, her basic attacks 10% sooner, and one new move
+   * of her own: Gust at 80% (a cone that blows you back), Vents Flare at 60% (flares at your feet, one after another),
+   * Twin Gust at 40% (her Gust blows front and back), Inhale at 20% (she draws everyone in, then blasts round her).
+   */
+  private bellowsFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, B = BELLOWS_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      // She reels: no walk and no new attack for `crack` s (not a stun), and every hit on her counts double.
+      if (e.castId) this.cancelCast(i);
+      this.bfGust.at = 0;
+      this.bfClock.flareN = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      e.abilityT = Math.max(e.abilityT, F.crack);
+      this.undertowT = Math.max(this.undertowT, F.crack + B.after);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: B.names[step - 1] });
+      // The new move comes soon after she gets back up, so it reads as the step's.
+      if (step === 1) this.bfClock.gust = F.crack + B.after;
+      if (step === 2) this.bfClock.flare = F.crack + B.after;
+      if (step === 3) this.bfClock.gust = Math.min(this.bfClock.gust, F.crack + B.after);
+      if (step === 4) this.bfClock.inhale = F.crack + B.after;
+    }
+  }
+
+  /** BELLOWS_FURY, every tick of her fight: her Fury moves. True while she reels (the rest of her fight waits). */
+  private runBellowsFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const B = BELLOWS_FURY;
+    const step = this.furyStep;
+    // A Gust lands: whoever stands in one of its cones (and isn't mid-roll) is blown back, away from her.
+    if (this.bfGust.at > 0 && this.time >= this.bfGust.at) {
+      const g = this.bfGust;
+      g.at = 0;
+      this.eachHero(() => {
+        const q = this.player;
+        if ((q.rollT ?? 0) > 0) return;
+        const hit = g.angs.some((a) => this.insideFor({ shape: 'cone', x: g.x, y: g.y, r: B.gustReach, angle: a, arc: B.gustArc } as Telegraph, q));
+        if (!hit) return;
+        const d = dhypot(q.x - g.x, q.y - g.y) || 1;
+        q.x += ((q.x - g.x) / d) * B.gustPush;
+        q.y += ((q.y - g.y) / d) * B.gustPush;
+        this.clampArena(q, PLAYER_RADIUS);
+        this.events.push({ type: 'slam', x: q.x, y: q.y, r: 50 });
+      });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    // Vents Flare (60%): flares burst up at each hero's feet, `flareN` of them `flareGap` s apart, so standing still is out.
+    if (step >= 2) {
+      if (this.bfClock.flareN > 0) {
+        this.bfClock.flareGap -= dt;
+        if (this.bfClock.flareGap <= 0) {
+          this.bfClock.flareN--;
+          this.bfClock.flareGap = B.flareGap;
+          this.eachHero(() => this.addTelegraph('circle', this.player.x, this.player.y, B.flareR, 0, 0, B.flareShow, B.flareDamage, 'hit', i));
+        }
+      } else {
+        this.bfClock.flare -= dt;
+        if (this.bfClock.flare <= 0) {
+          this.bfClock.flare = B.flareEvery * this.furyPace();
+          this.bfClock.flareN = B.flareN;
+          this.bfClock.flareGap = 0;
+        }
+      }
+    }
+    // Inhale (20%): while she breathes in, everyone is drawn toward her (walk out against it), then a blast round her.
+    if (e.castId === 'bfInhale') {
+      this.eachHero(() => {
+        const q = this.player;
+        const d = dhypot(e.x - q.x, e.y - q.y);
+        if (d < e.def.radius + PLAYER_RADIUS) return;
+        const pull = Math.min(d - e.def.radius - PLAYER_RADIUS, B.inhalePull * this.moveScale * dt);
+        q.x += ((e.x - q.x) / d) * pull;
+        q.y += ((e.y - q.y) / d) * pull;
+        this.clampArena(q, PLAYER_RADIUS);
+      });
+    }
+    if (e.castId) return false;
+    const p = this.player;
+    if (step >= 4) {
+      this.bfClock.inhale -= dt;
+      if (this.bfClock.inhale <= 0) {
+        this.bfClock.inhale = B.inhaleEvery;
+        this.bfClock.gust = Math.max(this.bfClock.gust, B.inhaleCast + B.after);
+        this.startCast(i, 'bfInhale', 'Inhale', B.inhaleCast, false);
+        this.addTelegraph('circle', e.x, e.y, B.inhaleR, 0, 0, B.inhaleCast, B.inhaleDamage, 'hit', i);
+        return false;
+      }
+    }
+    if (step >= 1) {
+      this.bfClock.gust -= dt;
+      if (this.bfClock.gust <= 0) {
+        this.bfClock.gust = B.gustEvery * this.furyPace();
+        const a = datan2(p.y - e.y, p.x - e.x);
+        // Twin Gust (40%): front and back, so behind her is no longer the safe side (her flanks are).
+        const angs = step >= 3 ? [a, a + Math.PI] : [a];
+        this.startCast(i, 'bfGust', step >= 3 ? 'Twin Gust' : 'Gust', B.gustShow, false);
+        for (const g of angs) this.addTelegraph('cone', e.x, e.y, B.gustReach, g, B.gustArc, B.gustShow, B.gustDamage, 'hit', i);
+        this.bfGust = { at: this.time + B.gustShow, x: e.x, y: e.y, angs };
+        e.abilityT = Math.max(e.abilityT, B.gustShow + 0.4);
+      }
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- omens
@@ -11805,7 +11929,22 @@ export const BOSS_FURY = {
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
-  hp: { kiln: 1.1, kilnOpen: 1.12 },
+  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2 },
+};
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Gust (80%): a `gustShow` s cone toward the hero every `gustEvery` s that
+ * blows whoever it catches `gustPush` px back. Vents Flare (60%): every `flareEvery` s, `flareN` flares at each hero's
+ * feet `flareGap` s apart. Twin Gust (40%): the Gust also blows behind her. Inhale (20%): every `inhaleEvery` s a
+ * `inhaleCast` s breath that draws heroes in at `inhalePull` px/s, then a blast `inhaleR` round her. A step's move first
+ * comes `after` s past the end of its Crack. Timers shrink with BOSS_FURY.paceStep (not Inhale's). Damage is before tierDamage.
+ */
+export const BELLOWS_FURY = {
+  names: ['Gust', 'Vents Flare', 'Twin Gust', 'Inhale'],
+  after: 1,
+  gustEvery: 7, gustShow: 1.1, gustReach: 320, gustArc: (70 * Math.PI) / 180, gustDamage: 10, gustPush: 170,
+  flareEvery: 6, flareN: 2, flareGap: 0.8, flareR: 80, flareShow: 1.2, flareDamage: 16,
+  inhaleEvery: 11, inhaleCast: 2, inhaleR: 170, inhalePull: 70, inhaleDamage: 30,
 };
 /**
  * CP3 Kiln Mother remake (docs/design/kiln-mother.md): her health share by tier in the remade fight, on top of the usual
