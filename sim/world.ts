@@ -1440,7 +1440,7 @@ export class World {
   /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). The client draws them (GameScene.furyArtDraw); only the sim writes it. */
   bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
   /** EBB_FURY (epic bosses step 4, Aunt Ebb): s until her next Tide Lane (Crosstide from 40%) and Flood; when the Flood's second half shows, and its angle (0: none coming). */
-  private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
+  private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0, restUntil: 0 };
   /**
    * IRON_FURY (epic bosses step 5, the Iron Uncle): when the Hammer Sweep's slag lands and where (0: none coming); s until
    * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
@@ -3199,7 +3199,7 @@ export class World {
           this.sinkT = WRACK.firstSink;
           this.shoalT = WRACK.firstShoal;
           this.furyStart();
-          this.aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
+          this.aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0, restUntil: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'nhevra') {
@@ -7925,6 +7925,12 @@ export class World {
         e.restWarn = 0.25;
         return;
       }
+      // Aunt Ebb (#1086): her Flood Tide waits while the Ebb warns or pulls or would before it lands (everyone runs for a
+      // raft then), while a gold ring or a together mark is up, and while any mark of her own (a Tide Lane, her Flood) is.
+      if (e.restWarn <= 0 && e.kind === 'hessa' && this.ebbFloodHeld(i)) {
+        e.restWarn = 0.25;
+        return;
+      }
       if (e.restWarn <= 0) {
         e.restWarn = 0;
         e.restN = (e.restN ?? 0) + 1;
@@ -8010,6 +8016,10 @@ export class World {
       }
       return;
     }
+    if (e.kind === 'hessa') {
+      this.ebbFloodTide(i, n);
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -8026,6 +8036,57 @@ export class World {
       h.lungeT = Math.max(h.lungeT, H.lungeWait);
       h.restHound = true;
     }
+  }
+
+  /** RESTLESS Flood Tide: true while something else is already the answer on screen (#1086), so her flood waits. */
+  private ebbFloodHeld(i: number): boolean {
+    const F = RESTLESS.flood;
+    return this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < F.show + F.roll + 1 || this.tgMarkT > 0
+      || this.aeClock.floodAt > 0 || this.telegraphs.some((t) => t.alive && (t.kind === 'soak' || t.owner === i));
+  }
+
+  /**
+   * RESTLESS Flood Tide (Aunt Ebb's move; she never walks, so the room comes to you): the floor floods in from the walls.
+   * Rings of tide circles round her, the outer ring landing first and each ring further in `roll` s later; only a dry
+   * ring `dry` px round her stays clear. A hero far off has to walk in to her (or roll through the last ring) in time.
+   */
+  private ebbFloodTide(i: number, n: number): void {
+    const e = this.enemies[i];
+    const F = RESTLESS.flood, grow = 1 + F.grow * (Math.min(n, F.cap) - 1);
+    // Out to the arena's wall; on a Halls map out past the farthest hero (circles off the floor are dropped).
+    let far = this.arenaR;
+    if (this.hallsOn) {
+      far = F.hallsMin;
+      for (let k = 0; k < this.heroes.length; k++) {
+        const q = this.heroPlayer(k);
+        if (q.hp > 0) far = Math.max(far, dhypot(q.x - e.x, q.y - e.y) + F.r * 0.5);
+      }
+      far = Math.min(far, F.hallsMax);
+    }
+    const first = F.dry + F.r, last = Math.max(first, far - F.r * F.edge);
+    const rings = Math.max(1, Math.ceil((last - first) / F.step) + 1);
+    for (let k = 0; k < rings; k++) {
+      const d = rings === 1 ? first : first + ((last - first) * k) / (rings - 1);
+      const count = Math.ceil((2 * Math.PI * d) / F.gap);
+      const show = F.show + (rings - 1 - k) * F.roll;
+      const turn = k * 0.5 * ((2 * Math.PI) / count);
+      for (let c = 0; c < count; c++) {
+        const a = turn + (c * 2 * Math.PI) / count;
+        const spot = { x: e.x + dcos(a) * d, y: e.y + dsin(a) * d };
+        if (this.hallsOn) {
+          const x0 = spot.x, y0 = spot.y;
+          this.clampArena(spot, 0);
+          if (dhypot(spot.x - x0, spot.y - y0) > F.r * 0.5) continue;
+        }
+        this.artMark('tide', this.addTelegraph('circle', spot.x, spot.y, F.r, 0, 0, show, F.damage * grow, 'hit', i));
+      }
+    }
+    const done = F.show + (rings - 1) * F.roll;
+    this.aeClock.restUntil = this.time + done;
+    // Her Tide Lanes and Flood wait until the floor is dry again; the Sink too, so it doesn't land on the flood.
+    this.aeClock.lane = Math.max(this.aeClock.lane, done + 1);
+    if (this.furyStep >= 4) this.aeClock.flood = Math.max(this.aeClock.flood, done + 1);
+    this.sinkT = Math.max(this.sinkT, done + 1);
   }
 
   /**
@@ -10363,6 +10424,8 @@ export class World {
     if (e.castId || this.telegraphs.some((t) => t.alive && t.kind === 'soak')) return;
     // Aunt Ebb: not while the Ebb warns or pulls, or would before it lands (everyone is running for a raft then).
     if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
+    // ... nor while her Flood Tide (RESTLESS) is coming in.
+    if (e.kind === 'hessa' && this.time < this.aeClock.restUntil) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
     if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
     // The Glass Heir: not while a Glass Double's beam is up (RESTLESS; one answer on screen at a time, #1086).
@@ -10662,6 +10725,7 @@ export class World {
     }
     // EBB_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait (the water doesn't).
     if (this.furyOn(e) && this.runEbbFury(i, dt)) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     this.sinkT -= dt;
     this.shoalT -= dt;
     if (this.shoalT <= 0) {
@@ -14050,7 +14114,16 @@ export const RESTLESS = {
    * One answer on screen at a time (#1086): the move waits while a gold ring is up or her Snuffed Out is coming.
    */
   snuffers: { first: 3, cap: 5, alive: 6, ring: 170, speed: 2.2, hp: 0.5, lungeWait: 2 },
-  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt' } as Partial<Record<EnemyKind, string>>,
+  /**
+   * Aunt Ebb (the Wrackline): Flood Tide. She never walks, so the floor floods in from the walls: rings of tide circles
+   * (`r` px) round her, `gap` px apart along a ring, from `dry` + `r` px out to `edge` x `r` short of the wall (on a Halls
+   * map past the farthest hero, `hallsMin` to `hallsMax`), no more than `step` px between rings. The outer ring lands after
+   * `show` s and each ring further in `roll` s later; only `dry` px round her stays clear. `damage` a circle (circles
+   * overlap, so a hero often takes two), x1 + `grow` a repeat, `cap` times. Damage is before tierDamage. Waits while the
+   * Ebb warns or pulls, a gold ring or together mark is up, or any mark of hers is (World.ebbFloodHeld).
+   */
+  flood: { dry: 170, r: 140, gap: 175, step: 180, edge: 0.7, hallsMin: 420, hallsMax: 600, show: 2.2, roll: 0.8, damage: 12, grow: 0.25, cap: 3 },
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
