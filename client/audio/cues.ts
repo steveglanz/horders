@@ -460,6 +460,10 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'boilOver': return { id: 'enrage' };
     // Carry the ember (top ten step 4): an ember taken from the floor, set in the brazier, the brazier flaring at the last one.
     case 'emberJob': return ev.stage === 'take' ? { id: 'emberTaken' } : ev.stage === 'set' ? { id: 'mote' } : ev.stage === 'lit' ? { id: 'capstone' } : null;
+    // Hold the hearth (top ten step 11): the fire relit, and the brazier roaring when the clock is full.
+    case 'hearthJob': return ev.stage === 'relit' ? { id: 'mote' } : ev.stage === 'held' ? { id: 'capstone' } : null;
+    // Break the seals (top ten step 11 part 2): a seal breaking, the last one, and a Ward landing on the room.
+    case 'sealJob': return ev.stage === 'broken' ? { id: 'mote' } : ev.stage === 'free' ? { id: 'capstone' } : ev.stage === 'ward' ? { id: 'eliteSpawn' } : null;
     // The Deeper Door (top ten step 6): the room's heat is its clock, heard like a Boil-over.
     case 'deeper': return ev.stage === 'heat' ? { id: 'enrage' } : { id: 'eliteSpawn' };
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound

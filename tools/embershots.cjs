@@ -19,7 +19,7 @@ const srv = http.createServer((q, r) => {
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
-    const url = `http://127.0.0.1:${srv.address().port}/?seed=4&god=1`;
+    const url = `http://127.0.0.1:${srv.address().port}/?seed=2&god=1`;
     await page.goto(url);
     await page.waitForTimeout(600);
     await page.evaluate(() => {

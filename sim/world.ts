@@ -27,6 +27,7 @@ import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, rel
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
+import { DARE_TUNING, daresFor } from './content/dares';
 import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
 import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
@@ -98,6 +99,26 @@ export const STALL = { fight: 240, named: 60, ramp: 0.04, addCap: 150 };
  * drops the ember where they stood. Spots: EMBER_SPOTS in sim/halls.ts.
  */
 export const EMBER_JOB = { speed: 0.7, pickR: 44, setR: 70, huntEvery: 8, huntFirst: 5, huntN: 1, huntCap: 4, huntGap: 280 };
+
+/**
+ * Top ten step 11 (docs/design/top-ten.md idea 6), "Hold the hearth", a Kiln easy-door job (JOB_ROLL in sim/halls.ts).
+ * The brazier in the room's middle burns; keep it lit for `hold` s. The room's pack fights as usual, and every `every` s
+ * (first after `first`) a Douser (a Hound) comes in from the rim (none while `cap` of the room's foes stand) and runs for
+ * the brazier, not the hero, unless a hero is within `aggro`. A Douser within `reach` of the bowl stands and smothers it:
+ * the fire (`heat`, 0-1) drops `douse` a second for each. At 0 the fire is out and the clock stops (it is kept, not reset);
+ * a hero within `relightR` of the bowl with no Douser at it brings it back at `relight` a second. When the clock is full
+ * the brazier roars: every foe left in the room burns away and the room clears (still paying the easy door's Spark).
+ */
+export const HEARTH_JOB = { hold: 25, every: 3.5, first: 2, cap: 5, aggro: 130, reach: 46, douse: 0.25, relight: 0.4, relightR: 90, gap: 260 };
+
+/**
+ * Top ten step 11 part 2 (docs/design/top-ten.md idea 6), "Break the seals", a Kiln easy-door job (JOB_ROLL in sim/halls.ts).
+ * Three Court Seals (sim/content/enemies.ts courtSeal) stand round the room (SEAL_SPOTS) at `hp` of their sheet health
+ * (the trash pack's KILNTRASH share too), each casting Court Ward for `cast` s; it can't be stopped. A finished Ward gives
+ * every foe left in the room (the seals too) a ward of `share` of its health and the seal starts again. Breaking the last
+ * seal strips every ward in the room. The room clears as any room does: when its pack and its seals are all down.
+ */
+export const SEAL_JOB = { cast: 22, hp: 1.5, share: 0.5 };
 
 export const SHADOW_TIME = 60;
 /** Chance that a normal enemy drops an item. */
@@ -974,6 +995,10 @@ export type SimEvent =
   | { type: 'fork'; gates: Gate[] }
   /** Carry the ember (EMBER_JOB): the job starts, an ember is picked up, set in the brazier, dropped, or the last one lights it. */
   | { type: 'emberJob'; stage: 'start' | 'take' | 'set' | 'drop' | 'lit'; x: number; y: number; left: number }
+  /** Hold the hearth (HEARTH_JOB): the job starts, a Douser reaches the bowl, the fire goes out or is relit, or it is held. `left` = seconds to hold. */
+  | { type: 'hearthJob'; stage: 'start' | 'douse' | 'out' | 'relit' | 'held'; x: number; y: number; left: number }
+  /** Break the seals (SEAL_JOB): the job starts, a seal breaks (`left` seals stand), the last breaks, or a Ward lands. */
+  | { type: 'sealJob'; stage: 'start' | 'broken' | 'free' | 'ward'; x: number; y: number; left: number }
   | { type: 'gateChosen'; kind: GateKind; id: EncounterId; timedOut: boolean }
   | { type: 'phase'; phase: number }
   | { type: 'rareSpawn' }
@@ -1126,6 +1151,8 @@ export interface WorldOptions {
   rules?: TierRuleId[];
   /** The living world boss's Omen: added to every delve on top of the tier's Omens, for extra luck. */
   bossOmen?: OmenId;
+  /** Top ten step 13: Omens the player dared for this run (sim/content/dares.ts), each for DARE_TUNING.luckEach more luck. Solo delves only. */
+  dares?: OmenId[];
   /** Name of the living world boss; when set, hits on the run's own boss count triple toward it (shadowDamage). */
   worldBoss?: string;
   /** Which dungeon to delve (default the Kiln Depths). */
@@ -1200,6 +1227,8 @@ export interface RunSummary {
   relic?: RelicId;
   /** Top ten step 5: what this run's Sealed Jar broke into (absent when it had none or it was left sealed). */
   jar?: JarResult;
+  /** Top ten step 13: the Omens the player dared this run (also in `omens`). */
+  dares?: OmenId[];
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -1247,6 +1276,8 @@ export class World {
   readonly omens: OmenId[];
   /** The world boss's Omen when it added one the tier didn't already have. */
   readonly bossOmen: OmenId | undefined;
+  /** Top ten step 13: the Omens the player dared (also in `omens`), each paying DARE_TUNING.luckEach more luck. */
+  readonly dares: OmenId[];
   /** CP5 tier rules this run carries (sim/content/tierrules.ts): fixed per tier, from tier 4. */
   readonly rules: TierRuleId[];
   readonly dungeonId: DungeonId;
@@ -1613,6 +1644,13 @@ export class World {
    * carries it, -1 none; `set` once in the brazier), and seconds to the next Hounds. A plain object a guest draws.
    */
   emberJob: { pack: number; bx: number; by: number; embers: { x: number; y: number; carrier: number; set: boolean }[]; huntT: number } | null = null;
+  /**
+   * Hold the hearth (HEARTH_JOB), while its room is awake: which pack, the brazier, its fire (0-1), seconds held, seconds to
+   * the next Douser, the Dousers' enemy indices, and how many stand at the bowl now. A plain object a guest draws.
+   */
+  hearthJob: { pack: number; bx: number; by: number; heat: number; held: number; spawnT: number; dousers: number[]; atBowl: number } | null = null;
+  /** Break the seals (SEAL_JOB), while its room is awake: which pack, its seals' enemy indices, how many still stand, Wards landed. */
+  sealJob: { pack: number; seals: number[]; left: number; wards: number } | null = null;
   private rivetT = 0;
   private stampT = 0;
   private stampTarget = 0;
@@ -1810,11 +1848,16 @@ export class World {
     const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn && opts.bounty === undefined ? opts.bossOmen : undefined;
     this.bossOmen = bossOmen && !omens.includes(bossOmen) ? bossOmen : undefined;
     this.omens = this.bossOmen ? [...omens, this.bossOmen] : omens;
+    // Top ten step 13: Dares, a solo delve's opt-in Omens on top of the tier's (never the opening, ease-in, a Quick
+    // Delve, a key run or a party, and never an Omen the run already carries).
+    this.dares = this.firstDelve || this.stress || this.easeIn || opts.bounty !== undefined || this.keyLevel || this.partySize > 1
+      ? [] : daresFor(opts.dares, this.omens);
+    if (this.dares.length) this.omens = [...this.omens, ...this.dares];
     // Tier rules go with Omens: none in the opening or a stress run.
     this.rules = this.firstDelve || this.stress ? [] : opts.rules ?? tierRules(this.tier);
     // The boss's Omen always pays its bonus, even when the tier already rolled that Omen.
     // Omen luck only: the tier's own lean towards better loot is in the loot tables (LOOT.tierStep).
-    this.luck = (1 + OMEN_TUNING.luckPerOmen * this.omens.length) * (bossOmen ? 1 + OMEN_TUNING.bossOmenLuck : 1)
+    this.luck = (1 + OMEN_TUNING.luckPerOmen * (this.omens.length - this.dares.length) + DARE_TUNING.luckEach * this.dares.length) * (bossOmen ? 1 + OMEN_TUNING.bossOmenLuck : 1)
       * (this.heat === 'richHaul' ? HEAT_TUNING.richHaulLuck : 1); // V4 Rich Haul
     const hp = Math.round((this.classDef.baseHp + this.loadout.maxHpBonus) * gritMult(this.grit));
     this.player = {
@@ -2616,6 +2659,7 @@ export class World {
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
       ...(this.player.relic ? { relic: this.player.relic } : {}),
       ...(this.jar?.result ? { jar: this.jar.result } : {}),
+      ...(this.dares.length ? { dares: [...this.dares] } : {}),
     };
   }
 
@@ -3553,10 +3597,12 @@ export class World {
       if (this.lava.length || this.flareVents.length) this.layoutClock(dt);
       if (this.aliveEnemies > 0 && !this.victory) this.fightClock(dt);
       if (this.emberJob) this.emberTick(dt);
+      if (this.hearthJob) this.hearthTick(dt);
+      if (this.sealJob) this.sealTick();
       for (let k = 0; k < m.packs.length; k++) {
         if (m.packs[k].state !== 'awake') continue;
-        // Carry the ember: its room clears when the last ember is set, not when its foes fall.
-        if (this.emberJob?.pack === k) continue;
+        // Carry the ember / Hold the hearth: the room clears when the job is done, not when its foes fall.
+        if (this.emberJob?.pack === k || this.hearthJob?.pack === k) continue;
         if (!this.enemies.some((e) => e.alive && e.pack === k)) this.hallsClear(k);
       }
       if (!m.packs.some((pk) => pk.state === 'awake')) {
@@ -3732,6 +3778,128 @@ export class World {
       this.emberJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, embers: pk.job.embers.map((e) => ({ x: e.x, y: e.y, carrier: -1, set: false })), huntT: EMBER_JOB.huntFirst };
       this.events.push({ type: 'emberJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: pk.job.embers.length });
     }
+    if (pk.job?.kind === 'hearth') {
+      this.hearthJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, heat: 1, held: 0, spawnT: HEARTH_JOB.first, dousers: [], atBowl: 0 };
+      this.events.push({ type: 'hearthJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: HEARTH_JOB.hold });
+    }
+    if (pk.job?.kind === 'seals') {
+      const seals: number[] = [];
+      this.hallsWaking = k;
+      for (const s of pk.job.seals) {
+        const i = this.spawn('courtSeal', s.x, s.y);
+        if (i < 0) continue;
+        const e = this.enemies[i];
+        e.maxHp = e.hp = e.maxHp * SEAL_JOB.hp * (pk.trash ? KILNTRASH.hp : 1);
+        this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false);
+        seals.push(i);
+      }
+      this.hallsWaking = -1;
+      this.sealJob = { pack: k, seals, left: seals.length, wards: 0 };
+      this.events.push({ type: 'sealJob', stage: 'start', x: pk.x, y: pk.y, left: seals.length });
+    }
+  }
+
+  /** Break the seals (SEAL_JOB): counts the seals still standing; the last one down strips every ward in its room. */
+  private sealTick(): void {
+    const job = this.sealJob!;
+    const up = job.seals.filter((i) => this.enemies[i].alive && this.enemies[i].kind === 'courtSeal' && this.enemies[i].pack === job.pack);
+    if (up.length === job.left) return;
+    job.seals = up;
+    job.left = up.length;
+    const pk = this.halls!.packs[job.pack];
+    if (job.left > 0) { this.events.push({ type: 'sealJob', stage: 'broken', x: pk.x, y: pk.y, left: job.left }); return; }
+    for (const e of this.enemies) if (e.alive && e.pack === job.pack) e.ward = 0;
+    this.events.push({ type: 'sealJob', stage: 'free', x: pk.x, y: pk.y, left: 0 });
+  }
+
+  /**
+   * Break the seals: a Court Seal's Ward, every step. It can't be stopped (a stun doesn't hold it); when it lands every
+   * foe in its room is warded for SEAL_JOB.share of its health, and the seal starts the next one.
+   */
+  private sealCast(i: number, dt: number): void {
+    const e = this.enemies[i];
+    if (!e.castId) { this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false); return; }
+    e.castT += dt;
+    if (e.castT < e.castDur) return;
+    e.castId = '';
+    e.castName = '';
+    e.castT = 0;
+    for (let k = 0; k < this.enemies.length; k++) {
+      const o = this.enemies[k];
+      if (!o.alive || o.pack !== e.pack) continue;
+      o.ward = Math.max(o.ward, o.maxHp * SEAL_JOB.share);
+      this.events.push({ type: 'ward', index: k, amount: o.ward });
+    }
+    if (this.sealJob) this.sealJob.wards++;
+    this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'courtWard', name: 'Court Ward' });
+    this.events.push({ type: 'sealJob', stage: 'ward', x: e.x, y: e.y, left: this.sealJob?.left ?? 0 });
+    this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false);
+  }
+
+  /**
+   * Hold the hearth (HEARTH_JOB), every step of its fight: the fire drops for each Douser at the bowl and comes back with a
+   * hero by it, the clock runs while it burns, a Douser comes in from the rim every few seconds, and a full clock burns
+   * every foe left in the room away. The Dousers' walk is in updateEnemies (hearthWalk).
+   */
+  private hearthTick(dt: number): void {
+    const job = this.hearthJob!, J = HEARTH_JOB, m = this.halls!;
+    job.dousers = job.dousers.filter((i) => this.enemies[i]?.alive && this.enemies[i].pack === job.pack);
+    let at = 0;
+    for (const i of job.dousers) { const e = this.enemies[i]; if (sq(e.x - job.bx) + sq(e.y - job.by) <= sq(J.reach + e.def.radius)) at++; }
+    let near = false;
+    for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0 && sq(q.x - job.bx) + sq(q.y - job.by) <= sq(J.relightR)) near = true; }
+    const was = job.heat;
+    job.heat = Math.max(0, Math.min(1, job.heat - at * J.douse * dt + (near && !at ? J.relight * dt : 0)));
+    if (was > 0 && job.heat <= 0) this.events.push({ type: 'hearthJob', stage: 'out', x: job.bx, y: job.by, left: Math.ceil(J.hold - job.held) });
+    else if (was <= 0 && job.heat > 0) this.events.push({ type: 'hearthJob', stage: 'relit', x: job.bx, y: job.by, left: Math.ceil(J.hold - job.held) });
+    if (at && !job.atBowl) this.events.push({ type: 'hearthJob', stage: 'douse', x: job.bx, y: job.by, left: Math.ceil(J.hold - job.held) });
+    job.atBowl = at;
+    if (job.heat > 0) job.held += dt;
+    if (job.held >= J.hold) {
+      this.events.push({ type: 'hearthJob', stage: 'held', x: job.bx, y: job.by, left: 0 });
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (e.alive && e.pack === job.pack) this.damageEnemy(i, e.maxHp * 10, false, true);
+        if (e.alive && e.pack === job.pack) this.killEnemy(i);
+      }
+      const k = job.pack;
+      this.hearthJob = null;
+      if (m.packs[k].state === 'awake') this.hallsClear(k);
+      return;
+    }
+    job.spawnT -= dt;
+    if (job.spawnT > 0) return;
+    job.spawnT += J.every;
+    if (this.enemies.filter((e) => e.alive && e.pack === job.pack).length >= J.cap) return;
+    const pk = m.packs[job.pack], rm = m.rooms[pk.room];
+    const wake = this.hallsWaking;
+    this.hallsWaking = job.pack;
+    for (let tries = 0; tries < 16; tries++) {
+      // From a point on the room's rim, well away from every hero.
+      const a = this.rng.next() * Math.PI * 2;
+      const p = roomClamp(rm, rm.x + dcos(a) * rm.r, rm.y + dsin(a) * rm.r, 50);
+      let close = false;
+      for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0 && sq(q.x - p.x) + sq(q.y - p.y) < sq(J.gap)) close = true; }
+      if (close && tries < 12) continue;
+      const i = this.spawn('cinderhound', p.x, p.y);
+      if (i >= 0) { const e = this.enemies[i]; e.maxHp = e.hp = e.maxHp * KILNTRASH.hp; job.dousers.push(i); }
+      break;
+    }
+    this.hallsWaking = wake;
+  }
+
+  /**
+   * Hold the hearth: where Douser `i` walks this step (speed `speed`), or null to chase its hero as usual (a hero within
+   * HEARTH_JOB.aggro, or not a Douser). At the bowl it stands still.
+   */
+  private hearthWalk(i: number, speed: number): { x: number; y: number } | null {
+    const job = this.hearthJob;
+    if (!job || !job.dousers.includes(i)) return null;
+    const e = this.enemies[i], J = HEARTH_JOB;
+    for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0 && sq(q.x - e.x) + sq(q.y - e.y) <= sq(J.aggro)) return null; }
+    const dx = job.bx - e.x, dy = job.by - e.y, d = dhypot(dx, dy) || 1;
+    if (d <= J.reach + e.def.radius - 6) return { x: 0, y: 0 };
+    return { x: (dx / d) * speed, y: (dy / d) * speed };
   }
 
   /** Carry the ember (EMBER_JOB): whether hero `h` holds an ember. */
@@ -3818,6 +3986,8 @@ export class World {
     const def = ENCOUNTERS[pk.enc];
     pk.state = 'cleared';
     if (this.emberJob?.pack === k) this.emberJob = null;
+    if (this.hearthJob?.pack === k) this.hearthJob = null;
+    if (this.sealJob?.pack === k) this.sealJob = null;
     const at = this.encounter;
     this.encounter = pk.slot;
     this.namedFight = pk.gate === 'named';
@@ -6859,7 +7029,8 @@ export class World {
       if (d > maxDist) continue;
       // Big foes count as a little closer, so the blades stay on them.
       // The Craw comes first of all: a hero is inside.
-      const score = d - (e.kind === 'craw' ? 400 : e.def.rank === 'normal' ? 0 : 40);
+      // Break the seals: a Court Seal counts as much closer too (SEAL_JOB), so the hero's hits go to it in reach.
+      const score = d - (e.kind === 'craw' ? 400 : e.kind === 'courtSeal' ? 120 : e.def.rank === 'normal' ? 0 : 40);
       if (score < bestD) { bestD = score; best = i; }
     }
     return best;
@@ -7316,6 +7487,11 @@ export class World {
         const l = this.runBossRush(i, p, d, dt, speed);
         if (l) { mx = l.x; my = l.y; }
       }
+      // Hold the hearth: a Douser runs for the brazier, not its hero (HEARTH_JOB).
+      if (this.hearthJob && e.lungeW <= 0 && e.lungeD <= 0) {
+        const h = this.hearthWalk(i, speed);
+        if (h) { mx = h.x; my = h.y; }
+      }
       // V1: an Ember Spitter keeps its distance: it backs off when you close in and circles at range.
       if (SPITTERS.has(e.kind)) {
         if (d < VARIETY.spitterNear) { mx = -mx; my = -my; }
@@ -7456,6 +7632,7 @@ export class World {
   private runStationary(i: number, dt: number): void {
     const e = this.enemies[i];
     if (e.kind === 'kilnBellows') return; // BOSSV2: they only stand and wait to be broken
+    if (e.kind === 'courtSeal') { this.sealCast(i, dt); return; } // Break the seals (SEAL_JOB)
     if (like(e.kind) === 'rift') {
       e.abilityT -= dt;
       const swarm: EnemyKind = e.kind === 'scrapBin' ? 'filings' : 'ashling';
@@ -12499,7 +12676,8 @@ export class World {
       const d0 = dist2(x, y, e.x, e.y);
       if (d0 > m2) continue;
       // The Craw counts as much nearer, so auto-attacks break it and free the hero inside.
-      const d = e.kind === 'craw' ? d0 * 0.05 : d0;
+      // A Court Seal (SEAL_JOB) counts as nearer too, so the room's seals break first.
+      const d = e.kind === 'craw' ? d0 * 0.05 : e.kind === 'courtSeal' ? d0 * 0.3 : d0;
       if (best.length < n) best.push({ i, d });
       else {
         let worst = 0;

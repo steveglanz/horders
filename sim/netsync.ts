@@ -24,12 +24,13 @@ export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'co
  * guests, so they saw no burning or safe quarters; CP5, 29 Nov: the Twin Lamps' beam, lampBeam, was missing too, so a
  * guest saw no beam). A new plain object goes here or in NOT_SENT.
  */
-export const OBJECTS = ['kmHeat', 'lampBeam', 'emberJob'] as const;
+export const OBJECTS = ['kmHeat', 'lampBeam', 'emberJob', 'hearthJob', 'sealJob'] as const;
 /** Arrays a snapshot carries in fields of their own (Snapshot.heroes, strikeOwner, bossThreat, events). */
 export const SENT_APART = ['heroes', 'strikeOwner', 'threat', 'events'] as const;
 /** Arrays on World that a guest never needs, and why. */
 export const NOT_SENT: Record<string, string> = {
   head: 'spatial hash, rebuilt from enemies every step',
+  dares: 'Dares are solo only (a party run has none); the Omens they add go in omens',
   next: 'spatial hash, rebuilt from enemies every step',
   // Per-hero fields of the hero swapped in: sent per hero through Snapshot.heroes (heroData).
   gear: 'per hero, fixed at the start from the start options',

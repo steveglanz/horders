@@ -392,6 +392,11 @@ function startRun(bounty = false, key = false): void {
   }
   // V4 / Phase 14 X1: today's Heat in the picked dungeon; the sim keeps it only in a solo dungeon, and never for a bounty or key run.
   if (!bounty && !key) opts.heat = heatFor(dayOf(Date.now()), hub.dungeon);
+  // Top ten step 13: the Dares picked on the delve screen (the sim keeps them only on a solo delve).
+  if (!bounty && !key && !stress) {
+    const dares = hub.daresOn();
+    if (dares.length) opts.dares = dares;
+  }
   lastBounty = bounty;
   lastKey = key;
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;

@@ -19,6 +19,8 @@ export interface MasteryInput {
   time: number;
   place: string;
   tier: number;
+  /** Top ten step 13: how many Omens the player dared this run (0 or absent: none). */
+  dares?: number;
   /** Whether this run counts for a best time (hero.ts bestKey), the best before this run, and whether it set a new one. */
   timed: boolean;
   bestBefore?: number;
@@ -83,6 +85,9 @@ export function mastery(m: MasteryInput): Mastery {
       : 'Your gear and levels carry into the next delve.';
   } else if (tiles.length && tiles.every((t) => t.clean)) lesson = 'Clean run. Try the next tier.';
   else lesson = 'Win the next tier for better loot.';
+
+  // Top ten step 13: a run with Dares says so; a won one reads as a clean tile. After the lesson, so it never changes it.
+  if (m.dares) tiles.push({ label: m.dares === 1 ? 'Dare' : 'Dares', value: m.victory ? `${m.dares} met` : `${m.dares}`, clean: m.victory });
 
   let best = '';
   if (m.timed) {

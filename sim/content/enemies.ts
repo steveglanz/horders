@@ -33,7 +33,8 @@ export type EnemyKind =
   | 'emberSpitter' | 'ashbuck'
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conchblower'
   | 'bilgePot' | 'bollard'
-  | 'andiron' | 'anvilGuard' | 'solderPot' | 'bandedJar' | 'scrapBin' | 'filings';
+  | 'andiron' | 'anvilGuard' | 'solderPot' | 'bandedJar' | 'scrapBin' | 'filings'
+  | 'courtSeal';
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   ashling: { id: 'ashling', name: 'Sherd', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
@@ -106,6 +107,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   hessa: { id: 'hessa', name: 'Aunt Ebb', hp: 3400, speed: 0, damage: 9, radius: 44, xp: 0, rank: 'boss', title: 'Boss' },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', hp: 3800, speed: 30, damage: 25, radius: 42, xp: 0, rank: 'boss', title: 'Boss' },
   /** BOSSV2 (design, 25 Nov): the Kiln Mother's stage 2 bellows. They don't attack; break all 3 and she falls out stunned. */
+  /**
+   * Top ten step 11 (docs/design/top-ten.md idea 6), "Break the seals": a fired-clay Court seal on a plinth. It never moves
+   * or hits; it casts a slow Court Ward that can't be stopped (SEAL_JOB in sim/world.ts). Break all three before one lands.
+   */
+  courtSeal: { id: 'courtSeal', name: 'Court Seal', hp: 420, speed: 0, damage: 0, radius: 20, xp: 6, rank: 'normal', stationary: true, title: 'Break it before it wards' },
   kilnBellows: { id: 'kilnBellows', name: 'Kiln Bellows', hp: 200, speed: 0, damage: 0, radius: 24, xp: 0, rank: 'normal', stationary: true },
 };
 

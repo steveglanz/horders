@@ -26,6 +26,8 @@ import { CROCK_JAR_KIT } from './kitshapes';
 import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
+// Top ten step 11 part 2: the Break-the-seals room's Court Seal has its own file.
+import { sealSet } from './seal48';
 
 /** World units per foe texel: the 48 px heroes' texel, so heroes and foes share one pixel grid. */
 export const FOE_PX = 0.024;
@@ -1205,7 +1207,7 @@ export function foeSets() {
   // The Wrackline too (01 Dec): CraftPix's free sea packs (the Conchblower's conch is still drawn by the 3D view).
   kitAll(lu, LURK_KIT, KIT_FOE_K); kitAll(bh, HAUL_KIT, KIT_FOE_K); kitAll(bp, BILGE_KIT, KIT_FOE_K);
   kitAll(bo, BOLL_KIT, KIT_FOE_K); kitAll(cb, CONCH_KIT, KIT_FOE_K);
-  _sets = { shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl };
+  _sets = { shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
   return _sets;
 }
 /** How many walk frames each pixel set has. */
