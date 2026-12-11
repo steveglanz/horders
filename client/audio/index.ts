@@ -84,6 +84,8 @@ class AudioEngine {
   private wantTheme: ThemeId | null = null;
   /** The boss whose fight is on (its EnemyKind), for its own song (tracks.ts BOSS_SONG); null outside a boss fight. */
   private wantBoss: string | null = null;
+  /** The boss has reached a Fury step (its second song plays). */
+  private wantFury = false;
   private wantIntensity = 0;
   private wantRoomBed: RoomBedKind | null = null;
   /** Steve's Suno songs (tracks.ts), in place of the synth themes; null where the browser can't play them. */
@@ -363,6 +365,8 @@ class AudioEngine {
     for (const ev of withoutBankedSoaks(evs)) {
       if (ev.type === 'bossSpawn') { this.intensity(1); this.bossSong(ctx.boss ?? null); }
       else if (ev.type === 'encounterClear') { this.intensity(0); this.bossSong(null); }
+      // A boss's first Fury step hands its fight to the song's "II" remake (tracks.ts BOSS_FURY_SONG).
+      else if (ev.type === 'castDone' && ev.id === 'kmFury') this.bossFury();
       // Boss phases push the music further (the raid's march floods at 2 and doubles at 3).
       else if (ev.type === 'phase') this.intensity(ev.phase);
       // The music bows out under the victory or defeat sting; the menu brings the hub theme back.
@@ -432,6 +436,7 @@ class AudioEngine {
     this.wantTheme = id;
     // A new place (or the end screen, or the hub) never keeps the last boss's song.
     this.wantBoss = null;
+    this.wantFury = false;
     this.applyTheme();
     // The end screen and the hub have no room: a Halls room bed never outlives its delve.
     if (id === null || id.startsWith('hub')) this.roomBed(null);
@@ -441,12 +446,20 @@ class AudioEngine {
   private bossSong(boss: string | null): void {
     if (boss === this.wantBoss) return;
     this.wantBoss = boss;
+    this.wantFury = false;
+    this.applyTheme();
+  }
+
+  /** The boss reached a Fury step: its second song takes over for the rest of the fight (tracks.ts BOSS_FURY_SONG). */
+  private bossFury(): void {
+    if (!this.wantBoss || this.wantFury) return;
+    this.wantFury = true;
     this.applyTheme();
   }
 
   /** Plays the wanted boss's or place's song (tracks.ts trackFor), or the place's synth theme when the song can't play. */
   private applyTheme(): void {
-    const tr = trackFor(this.wantTheme, this.wantBoss);
+    const tr = trackFor(this.wantTheme, this.wantBoss, this.wantFury);
     if (this.tracks && tr && this.tracks.can(tr)) {
       this.music?.play(null);
       this.tracks.play(tr);

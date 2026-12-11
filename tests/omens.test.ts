@@ -49,7 +49,8 @@ describe('omens', () => {
   });
 
   it('warded never shields a boss (design 11 Dec: bosses stay hittable)', () => {
-    const w = new World({ seed: 5, route: ['kilnMother'], omens: ['warded'] });
+    // Invulnerable: this checks wards, not survival (her Restless Hounds end a level-1 bot's fight before half health).
+    const w = new World({ seed: 5, route: ['kilnMother'], omens: ['warded'], invulnerable: true });
     let bossWards = 0;
     play(w, (x) => { bossWards += x.events.filter((e) => e.type === 'ward' && x.enemies[(e as { index: number }).index]?.def.rank === 'boss').length; return false; }, 300);
     expect(w.enemies.some((e) => e.def.rank === 'boss' && e.hp < e.maxHp * 0.5)).toBe(true);

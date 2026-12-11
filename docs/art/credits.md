@@ -7,7 +7,7 @@ zip before adding it, and list it here in the same PR.
 
 Pixel-art heroes and foes, recoloured to our class colours and each place's palette (Kiln clay, Foundry verdigris and rust, Glarewell brass and
 lens violet, Coldmarrow frost and coal, Wrackline sea slate and amber, Hammerdeep clay with stolen iron and blued steel) by `tools/kit/kitsprites.py` (output:
-`client/hd2d/kitsprites.ts`), and the bosses by `tools/kit/kitbosses.py` (output: `client/hd2d/kitbosses.ts`). Only chierit's CC BY 4.0 packs require credit: it is shown in the game (Settings, under the display options, `client/settings.ts`) as well as here. The rest don't require it; we credit anyway because the artists ask kindly.
+`client/hd2d/kitsprites.ts`), and the bosses by `tools/kit/kitbosses.py` (output: `client/hd2d/kitbosses.ts`). Only chierit's CC BY 4.0 packs require credit: it is shown in the game (Settings > Credits and the pause menu's Settings, `client/settings.ts` ART_CREDIT) as well as here. The rest don't require it; we credit anyway because the artists ask kindly.
 The non-CC0 packs (CraftPix, Peter Zhang) allow commercial use and edits but forbid reselling or redistributing the art files themselves,
 which shipping them inside the game does not do.
 
@@ -16,8 +16,9 @@ which shipping them inside the game does not do.
 | LuizMelo | Martial Hero 2 | https://luizmelo.itch.io/martial-hero-2 | CC0, License.txt in zip | Cutwick |
 | LuizMelo | Evil Wizard | https://luizmelo.itch.io/evil-wizard | CC0, License.txt in zip | Emberwright |
 | LuizMelo | Wizard Pack | https://luizmelo.itch.io/wizard-pack | CC0, stated on the page | Lumen |
-| LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton), Censer (Flying Eye), Dimhorn (Goblin); the Mushroom was the Crock until 11 Dec 2026 |
+| LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton) until 11 Dec 2026, Censer (Flying Eye), Dimhorn (Goblin); the Mushroom was the Crock until 11 Dec 2026 |
 | LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat), Sluice Crawler (Slime), Twin Jugs and Crock (Mimic; licence re-checked on the page 11 Dec 2026), Inkpot (Rat) |
+| Kalponic Studio | Pixel Fantasy Golem Character (Golem v5, the free colour) | https://kalponic-studio.itch.io/pixel-fantasy-golem-character | Free, "License for Everyone" on the page (checked 11 Dec 2026): personal or commercial use; may "edit and modify, cut and change the asset used for commercial purposes" and "sell works created with the assets"; not in a logo/trademark, no resale of the art (original or modified); credit not required | Urn Warden (from 11 Dec 2026; replaced Eddie's Workshop Old Golem the same day, whose page said nothing about edits) |
 | LuizMelo | Medieval Warrior Pack 3 | https://luizmelo.itch.io/medieval-warrior-pack-3 | CC0, License.txt in zip | Platter |
 | LuizMelo | Evil Wizard 3 | https://luizmelo.itch.io/evil-wizard-3 | CC0, License.txt in zip | Brandkeeper |
 | LuizMelo | Fire Worm | https://luizmelo.itch.io/fire-worm | CC0, License.txt in zip | Spout |
@@ -44,7 +45,7 @@ which shipping them inside the game does not do.
 
 ## Rebuilding the sprites
 
-Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (pack `monsters-creatures-fantasy-2`) builds the Crock from the Mimic.
+Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `kalponic-golem`, the latter from `node tools/kit/itch.cjs https://kalponic-studio.itch.io/pixel-fantasy-golem-character <packs>/kalponic-golem`, unzipped into `x`) builds the Crock from the Mimic and the Urn Warden from Kalponic Studio's golem.
 
 Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <packs> client/hd2d/kitbosses.ts sheet.png`, packs `boss-demon-slime`, `boss-frost-guardian`, `free-cthulu`, `boss-minotaur` (chierit), `evil-wizard-2`, `bringer-of-death-free`, `bosses-gollux`, `bosses-frogger` (Admurin), `skeleton-king` (far20106) and `free-monster-sprites-pixel-art` (download each with the full itch.io url; if an ad box blocks the download button, remove `#lightbox_container` before the click). Places' foes and heroes:
 

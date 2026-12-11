@@ -41,6 +41,8 @@ export function rewardCues(r: RunRewards | undefined): TimedCue[] {
     ...(keyCue(r) ? [keyCue(r)!] : []),
     // A win in the season's dungeon (SeasonDef.dungeon, e.g. the Hammerdeep in the Deep Bellows) paid extra marks.
     ...(r.seasonFeatured ? ['inSeason' as const] : []),
+    // Step 4 of the 11 Dec batch: the mastery card's "New best" (a beaten best time; a first win already has the fanfare).
+    ...(r.newBest && r.bestBefore !== undefined ? ['newBest' as const] : []),
     // The daily bounty's embers.
     ...(r.bountyEmbers ? ['bountyPaid' as const] : []),
     ...(r.seasonRewards ?? []).map(() => 'unlock' as const),
@@ -55,11 +57,11 @@ export function rewardCues(r: RunRewards | undefined): TimedCue[] {
 
 /**
  * Boss Rush's end screen (ui.ts showRushEnd) after the last leg's victory or defeat sting: the embers it paid drop into
- * the purse (bountyPaid, the daily bounty's embers sound), then a new best time rings the fast clear's key turn (keyFast).
+ * the purse (bountyPaid, the daily bounty's embers sound), then a new best time rings the stopwatch chime (newBest, like the mastery card's).
  * A Rush pays no loot, achievements or titles (applyRush), so rewardCues has nothing for it.
  */
 export function rushCues(r: RushRewards): TimedCue[] {
-  const ids: SoundId[] = [...(r.embers > 0 ? ['bountyPaid' as const] : []), ...(r.newBest ? ['keyFast' as const] : [])];
+  const ids: SoundId[] = [...(r.embers > 0 ? ['bountyPaid' as const] : []), ...(r.newBest ? ['newBest' as const] : [])];
   return ids.map((id, k) => ({ id, at: FIRST + k * GAP }));
 }
 

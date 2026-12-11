@@ -42,9 +42,9 @@ export const COLLECTION_REWARDS: CollectionReward[] = [
     id: `set:${s}`, name: `${SETS[s].name} set`, entries: setEntries(s), need: SET_SLOTS.length,
     embers: COLLECTION_TUNING.setEmbers, title: `the ${SETS[s].name}`,
   })),
-  { id: 'mythics:half', name: 'Half the Mythics', entries: BOOK.mythics, need: Math.ceil(BOOK.mythics.length / 2), embers: COLLECTION_TUNING.mythicsHalfEmbers },
-  { id: 'mythics:all', name: 'Every Mythic', entries: BOOK.mythics, need: BOOK.mythics.length, embers: COLLECTION_TUNING.mythicsAllEmbers, title: 'the Mythbound' },
-  { id: 'fx:all', name: 'Every weapon effect', entries: BOOK.weaponFx, need: BOOK.weaponFx.length, embers: COLLECTION_TUNING.weaponFxEmbers, title: 'the Edgekeeper' },
+  { id: 'mythics:half', name: 'Half the Mythic powers', entries: BOOK.mythics, need: Math.ceil(BOOK.mythics.length / 2), embers: COLLECTION_TUNING.mythicsHalfEmbers },
+  { id: 'mythics:all', name: 'Every Mythic power', entries: BOOK.mythics, need: BOOK.mythics.length, embers: COLLECTION_TUNING.mythicsAllEmbers, title: 'the Mythbound' },
+  { id: 'fx:all', name: 'Every weapon power', entries: BOOK.weaponFx, need: BOOK.weaponFx.length, embers: COLLECTION_TUNING.weaponFxEmbers, title: 'the Edgekeeper' },
 ];
 
 /** The book entries an item fills (a set piece, a Mythic and a weapon effect can all be on one item). */
