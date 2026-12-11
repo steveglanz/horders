@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { EMBER_JOB, World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { EMBER_SPOTS, roomGap } from '../sim/halls';
+import { EMBER_SPOTS, JOB_ROLL, roomGap } from '../sim/halls';
+
+JOB_ROLL.force = 'ember';
 
 const kiln = (seed: number) => new World({ seed, dungeon: 'kiln', tier: 2, cls: 'bulwark', halls: true, omens: [] });
 
@@ -13,12 +15,13 @@ describe('Carry the ember (top ten step 4)', () => {
       const easy = m.packs.find((p) => p.fork === 'easy')!;
       const hard = m.packs.find((p) => p.fork === 'hard')!;
       expect(hard.job).toBeUndefined();
-      expect(easy.job?.kind).toBe('ember');
-      expect(easy.job!.embers).toHaveLength(EMBER_SPOTS.count);
+      const job = easy.job;
+      if (job?.kind !== 'ember') throw new Error('no ember job');
+      expect(job.embers).toHaveLength(EMBER_SPOTS.count);
       const rm = m.rooms[easy.room];
-      for (const q of [...easy.job!.embers, easy.job!.brazier]) expect(roomGap(rm, q.x, q.y)).toBeGreaterThan(40);
+      for (const q of [...job.embers, job.brazier]) expect(roomGap(rm, q.x, q.y)).toBeGreaterThan(40);
       // Each ember lies well away from the brazier, so every carry crosses the room.
-      for (const e of easy.job!.embers) expect(Math.hypot(e.x - easy.job!.brazier.x, e.y - easy.job!.brazier.y)).toBeGreaterThan(250);
+      for (const e of job.embers) expect(Math.hypot(e.x - job.brazier.x, e.y - job.brazier.y)).toBeGreaterThan(250);
     }
   });
 

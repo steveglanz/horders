@@ -3,7 +3,9 @@
  * into `World.step` at a fixed rate and renders interpolated state.
  */
 import { zoomCap } from './camera';
-import { corridorEnds } from '../sim/halls';
+import { corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
+/** The easy door's sign for each job room (top ten idea 6). */
+const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth' };
 import { OMENS } from '../sim/content/omens';
 import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
@@ -14,7 +16,7 @@ import Phaser from 'phaser';
 import { CLOTH, MASTER } from './style';
 /** style.ts hex to a Phaser colour number. */
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
-import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, QUEEN_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
+import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
 import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, worldBossLabel } from '../sim/content/dungeon';
@@ -925,7 +927,7 @@ export class GameScene extends Phaser.Scene {
       const hard = p.fork === 'hard';
       out.push({
         x: e.x1, y: e.y1 - 24,
-        label: hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? 'Easy door\nCarry the ember · an extra Spark' : 'Easy door\nLighter foes · an extra Spark',
+        label: hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? `Easy door\n${JOB_NAME[p.job.kind]} · an extra Spark` : 'Easy door\nLighter foes · an extra Spark',
         col: hard ? 0xffc861 : 0xd8cfc4,
       });
     }
@@ -1291,7 +1293,8 @@ export class GameScene extends Phaser.Scene {
   private emberJobDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const w = this.world;
     const pk = w.halls?.packs.find((p) => p.job && !p.skipped);
-    if (!pk?.job || w.halls?.done) return;
+    if (pk?.job?.kind === 'hearth') { this.hearthJobDraw(g, now, pk); return; }
+    if (pk?.job?.kind !== 'ember' || w.halls?.done) return;
     const job = w.emberJob;
     const { x: bx, y: by } = pk.job.brazier;
     const total = pk.job.embers.length;
@@ -1324,6 +1327,35 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, EMBER_JOB.pickR);
       this.prop('paEmber', pulse > 0.5 ? 1 : 0, m.x, m.y + 8, { up: true });
     });
+  }
+
+  /**
+   * Top ten step 11, "Hold the hearth" (HEARTH_JOB): the same brazier (client/propart.ts) in the room's middle, its fire
+   * as big as its heat (none once out), a ring on the floor round it that fills with fire as the hold clock runs (the
+   * relight reach), and a red pulse while a Douser smothers it. Stays lit once the room is done.
+   */
+  private hearthJobDraw(g: Phaser.GameObjects.Graphics, now: number, pk: HallsPack): void {
+    const w = this.world;
+    if (pk.job?.kind !== 'hearth' || w.halls?.done) return;
+    const job = w.hearthJob;
+    const { x: bx, y: by } = pk.job.brazier;
+    const heat = job ? job.heat : pk.state === 'cleared' ? 1 : 0.6;
+    const flick = 0.85 + 0.15 * Math.sin(now / 90);
+    const up = upright(!!this.bridge, w.dungeonId);
+    const R = HEARTH_JOB.relightR;
+    if (heat > 0) g.fillStyle(hexNum(MASTER.fire[3]), 0.16 * heat * flick).fillCircle(bx, by, 50 + 50 * heat);
+    if (job) {
+      // The hold clock: a ring round the bowl that fills with fire, clockwise from the top.
+      const done = Math.min(1, job.held / HEARTH_JOB.hold);
+      g.lineStyle(6, hexNum(MASTER.iron[1]), 0.7).strokeCircle(bx, by, R);
+      if (done > 0) {
+        g.lineStyle(6, hexNum(heat > 0 ? MASTER.fire[3] : MASTER.iron[2]), 0.95);
+        g.beginPath(); g.arc(bx, by, R, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2, false); g.strokePath();
+      }
+      if (job.atBowl > 0) g.lineStyle(4, hexNum(MASTER.signal[0]), 0.5 + 0.4 * Math.abs(Math.sin(now / 120))).strokeCircle(bx, by, 40);
+    }
+    this.prop('paBrazier', 0, bx, by + 24, { up: true });
+    if (heat > 0) this.prop('paFlame', Math.floor(now / 110) % 3, bx, by + 24 - 15 * PROP_PX * up, { up: true, scale: 0.4 + 0.75 * heat, depth: 2.11 });
   }
 
   /**
@@ -2198,6 +2230,14 @@ export class GameScene extends Phaser.Scene {
           else if (ev.stage === 'set') this.hud.ding(`Ember set · ${ev.left} left`);
           else if (ev.stage === 'lit') this.hud.ding('The brazier roars!');
           else if (ev.stage === 'drop') this.hud.ding('Ember dropped');
+          break;
+        case 'hearthJob':
+          // Hold the hearth (HEARTH_JOB): one line when the room wakes, a ding when a Douser reaches it, it goes out or is relit.
+          if (ev.stage === 'start') this.hud.banner('Hold the hearth', this.hud.compact ? `Keep the brazier lit for ${ev.left} s. Stop the Dousers.` : `Keep the brazier lit for ${ev.left} seconds. Dousers run for it, not for you: catch them before they smother it. Stand by it to bring it back if it goes out.`);
+          else if (ev.stage === 'douse') this.hud.ding('A Douser is at the fire!');
+          else if (ev.stage === 'out') this.hud.ding('The fire is out! Stand by it');
+          else if (ev.stage === 'relit') this.hud.ding(`Relit · ${ev.left} s to go`);
+          else if (ev.stage === 'held') this.hud.ding('The hearth roars!');
           break;
         case 'fork':
           this.hud.banner('Choose your path', 'Walk into a gate. The steady fight is taken if you wait.');
