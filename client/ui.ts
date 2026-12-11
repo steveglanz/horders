@@ -21,7 +21,8 @@ import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
-import { mastery } from '../sim/mastery';
+import { clock, mastery } from '../sim/mastery';
+import type { RushDone, RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
 import { HOME_LINES, isHome, isOpeningLoss, LOSS_LINES } from './opening';
@@ -824,6 +825,8 @@ export class Hud {
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
     $('draftTitle').textContent = 'Catch a Spark';
+    // Top ten step 14: a Boss Rush door says which boss is next.
+    if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
     $('draft').hidden = false;
   }
 
@@ -1102,6 +1105,7 @@ export class Hud {
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
     const s = w.summary();
     this.coach.hide();
+    $('end').classList.remove('rush');
     // The Deeper Door's card shows only when main.ts asks for it (deeperCard), after this.
     $('endDeeper').hidden = true;
     $('draft').hidden = true;
@@ -1252,6 +1256,34 @@ export class Hud {
   }
 
   /** The Deeper Door's room is over: the end screen again, with what the room paid or cost. */
+  /**
+   * Top ten step 14, Boss Rush (docs/design/boss-rush.md): the Rush's end screen, after its last boss or the boss that
+   * felled you. The last fight's mastery tiles stay; the title, line, per-boss times, best time and embers are the Rush's.
+   * `names`: the Rush's bosses in order.
+   */
+  showRushEnd(w: World, r: RushDone, res: RushRewards, names: string[], hero: HeroProfile): void {
+    this.showEnd(w, undefined, hero);
+    $('end').classList.add('rush');
+    const done = r.felled === r.of;
+    $('end').classList.toggle('win', done);
+    $('end').classList.toggle('loss', !done);
+    $('endTitle').textContent = done ? 'Boss Rush done' : 'The Rush ends';
+    $('endSub').textContent = done ? `${r.of} bosses in ${clock(r.time)}.` : `${names[r.felled] ?? 'A boss'} stopped you at boss ${r.felled + 1} of ${r.of}.`;
+    const best = done
+      ? res.newBest ? `New best for ${r.of} bosses: <b>${clock(r.time)}</b>` : res.best !== undefined ? `Your best for ${r.of} bosses: <b>${clock(res.best)}</b>` : ''
+      : res.best !== undefined ? `Your best for ${r.of} bosses: <b>${clock(res.best)}</b>` : 'Finish all of them for a best time.';
+    const legs = r.legs.map((t, k) => `<span>${names[k]} <b>${clock(t)}</b></span>`).join('');
+    // The last fight's lesson and run stats are about one leg (and its tier ladder), not the Rush.
+    $('endMastery').querySelector('.m-lesson')?.remove();
+    $('endMastery').querySelector('.m-best')?.remove();
+    $('stats').innerHTML = '';
+    $('endShape').innerHTML = '';
+    $('endMastery').insertAdjacentHTML('beforeend', `${legs ? `<div class="m-tiles">${legs}</div>` : ''}${best ? `<div class="m-best${res.newBest ? ' new' : ''}">${best}</div>` : ''}`);
+    $('endXp').innerHTML = `<div class="note"><span class="n"><b>${res.embers ? `Boss Rush paid +${res.embers} embers` : 'No boss felled, no embers'}</b></span></div>`;
+    $('rewards').innerHTML = '';
+    $('againBtn').textContent = 'Rush again';
+  }
+
   showDeeperEnd(w: World, res: DeeperResult, hero: HeroProfile): void {
     this.showEnd(w, undefined, hero);
     $('endDeeper').hidden = true;

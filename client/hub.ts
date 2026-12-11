@@ -30,6 +30,8 @@ import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, jour
 import { keeperBackfill, keeperLine } from '../sim/keeper';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { clock } from '../sim/mastery';
+import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
+import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
@@ -98,6 +100,8 @@ export class Hub {
   boss: BossStatus | null = null;
   bossNote = '';
   private claiming = false;
+  /** Set by main: starts a Boss Rush (top ten step 14, sim/content/bossrush.ts). */
+  onRush: () => void = () => {};
   /** Set by main: starts today's Quick Delve (the daily bounty run in the sim). */
   onBounty: () => void = () => {};
   /** A world boss reward was claimed (an Epic): main.ts plays its chime. */
@@ -570,6 +574,7 @@ export class Hub {
         if (!$('sheet').hidden && $('sheet').dataset.prep === 'dares') this.openPrep('dares', omensFor(this.tier, weekOf(Date.now())));
       }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
+    root.querySelector<HTMLButtonElement>('[data-rush]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onRush(); });
     root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
     root.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -976,7 +981,24 @@ export class Hub {
     const first = sheet && !readFlag(BOARD_READ_KEY) ? `<div class="hint keeper">${NOTICE_BOARD_FIRST_LINE}</div>` : '';
     // One Hearthkeeper line at a time: the Cache's waits until the board's own has been read.
     const cache = h.cache ? this.cacheLine(sheet && !first) : '<div class="box weekly cache"><div class="lbl">Weekly Cache</div><div class="hint">Win a delve to start it. Your 1st, 3rd and 6th win each week open a pick.</div></div>';
-    return `<div class="board">${sheet ? '' : '<div class="sec-h"><span>Notice Board</span></div>'}${first}${this.quickLine()}${cache}</div>`;
+    return `<div class="board">${sheet ? '' : '<div class="sec-h"><span>Notice Board</span></div>'}${first}${this.quickLine()}${this.rushLine()}${cache}</div>`;
+  }
+
+  /**
+   * Top ten step 14, Boss Rush (docs/design/boss-rush.md): the open places' bosses back to back on the Notice Board, from
+   * the Court's First Seal. Before it, one line on how it opens.
+   */
+  private rushLine(): string {
+    const h = this.hero();
+    if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens at the Court's First Seal: win the Kiln at tier 3.</div></div>`;
+    const places = rushPlaces(h.maxTier);
+    const names = places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
+    const best = h.rushBest?.[rushKey(places.length)];
+    return `<div class="box bounty rush"><div class="lbl">Boss Rush</div>`
+      + `<div class="ttl">${places.length} bosses back to back, tier ${rushTier(places)}</div>`
+      + `<div class="tw"><div>${names.join(', ')}. A Spark and ${Math.round(RUSH_RUN.heal * 100)}% health between bosses, no Omens.</div></div>`
+      + `<div class="row2"><span>${best !== undefined ? `Your best <b>${clock(best)}</b>` : 'No best time yet'} · <span class="pay">+${RUSH_RUN.embersPerBoss} embers a boss</span></span>`
+      + `<button class="sbtn gold" data-rush>Boss Rush</button></div></div>`;
   }
 
   /** Quick Delve: today's seeded run, the same fights, map and twist for every player (sim/content/bounty.ts). */
