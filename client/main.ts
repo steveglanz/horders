@@ -269,11 +269,12 @@ function finishRun(w: World, quit = false) {
   // R7: a won daily bounty goes on that day's board for its tier (solo runs only).
   if (summary.victory && summary.bounty !== undefined && summary.dungeon && !coop) void submitBounty(summary.bounty, summary.tier ?? 1, summary.dungeon, summary.time, played);
   const shadow = summary.shadowDamage ?? 0;
-  if (raidCountsTriple(summary.dungeon, hub.boss?.name)) {
+  if (raidCountsTriple(summary.dungeon, hub.boss?.name, w.fillBots)) {
     void strikeBoss(summary.damageDealt - shadow, summary.time - (summary.shadowTime ?? 0), shadow, summary.shadowTime ?? 0);
   } else {
     // W3: this raid's boss isn't the live world boss, so its hits count once, as ordinary delve damage.
-    void strikeBoss(summary.damageDealt, summary.time, 0, 0, DUNGEONS[summary.dungeon!].worldBoss);
+    // Top ten step 12: a bot-filled raid counts once too, even in its boss's week.
+    void strikeBoss(summary.damageDealt, summary.time, 0, 0, w.fillBots ? 'bots' : DUNGEONS[summary.dungeon!].worldBoss);
   }
   return rewards;
 }
@@ -324,7 +325,8 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
       ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${r.name}!</b> Claim your reward from the main menu.`)
       : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
         + `<div style="margin-top:6px">Your delve struck <b>${r.name}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
-        + (offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
+        + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
+          : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
   } else if (r.reason === 'too_soon') {
     out.innerHTML = card('Recovering', 'The world boss is recovering. Your next delve can strike it again.');
   }

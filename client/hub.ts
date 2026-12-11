@@ -110,8 +110,13 @@ export class Hub {
   partyClasses: string[] = [];
   /** The online party's Slagbinder stances, in partyClasses order (undefined for other classes). */
   partyStances: (string | undefined)[] = [];
-  /** Fill with bots: a solo hero takes bot allies into a group dungeon (sim/content/botfill). */
-  fillBots = false;
+  /**
+   * Fill with bots: a solo hero takes bot allies into a group dungeon (sim/content/botfill). On by default (top ten
+   * step 12, "your party is always there"): a party place starts with its bot party in one tap; the chip turns it off.
+   */
+  fillBots = true;
+  /** The host of an online party fills with bots only when asked (real guests would lose drops to bots). */
+  hostFill = false;
   /** Set by main: this player hosts an online party of 2 or more (V7: the host may fill with bots). */
   hosting = false;
   /** Gear and talents fold into one summary row on phones; open by default on wide screens. */
@@ -501,7 +506,8 @@ export class Hub {
     this.bindPrep($('tiers'));
     $('tiers').querySelector<HTMLButtonElement>('[data-group]')?.addEventListener('click', () => this.go('group'));
     $('tiers').querySelector<HTMLButtonElement>('[data-fill]')?.addEventListener('click', () => {
-      this.fillBots = !this.fillBots;
+      if (this.partyClasses.length > 1) this.hostFill = !this.hostFill;
+      else this.fillBots = !this.fillBots;
       this.render();
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
@@ -1013,7 +1019,7 @@ export class Hub {
 
   /**
    * Fill with bots is offered to a hero with no online party, or to the host of a party with
-   * room left (V7), in a group dungeon other than the raid.
+   * room left (V7), in a group dungeon or the Strongroom (botFillBlocker).
    */
   canFill(): boolean {
     const n = this.partyClasses.length;
@@ -1022,10 +1028,15 @@ export class Hub {
 
   /** The bot allies' classes for this delve ([] when filling is off or not offered). */
   fillParty(): ClassId[] {
-    if (!this.fillBots || !this.canFill()) return [];
+    if (!this.fillOn() || !this.canFill()) return [];
     const h = this.hero();
     if (this.partyClasses.length > 1) return fillClasses(this.partyClasses.map((cls, i) => ({ cls, stance: i === 0 ? h.stance : this.partyStances[i] })));
     return fillClasses([{ cls: h.cls ?? 'emberwright', stance: h.stance }]);
+  }
+
+  /** Whether the Fill with bots chip is on: by default alone, only when picked as a host. */
+  private fillOn(): boolean {
+    return this.partyClasses.length > 1 ? this.hostFill : this.fillBots;
   }
 
   /** Why the picked dungeon can't start with this party, or ''. */
@@ -1044,8 +1055,9 @@ export class Hub {
     const need = missing.length ? `Needs: ${missing.map((r) => (r === 'tank' ? 'Tank' : 'Healer')).join(' and ')}. ` : '';
     // A full party has nobody left to invite.
     const hint = need + (this.classes().length >= BOT_FILL.partySize ? '' : 'Invite friends with Party, or open it to Quick join.');
+    // Top ten step 12: the bot party comes first, before the invite (link code) option.
     return `<div class="partyroles"><div class="chips"><span class="muted">Party</span>${chip('tank', 'bulwark', 'Tank')}${chip('healer', 'lumen', 'Healer')}</div>`
-      + `${hint ? `<div class="hint">${hint.trim()}</div>` : ''}${this.fillLine()}</div>`;
+      + `${this.fillLine()}${hint ? `<div class="hint">${hint.trim()}</div>` : ''}</div>`;
   }
 
   /** The Fill with bots toggle, and what bots change. */
@@ -1053,8 +1065,10 @@ export class Hub {
     if (this.partyClasses.length > 1 && (!this.hosting || this.partyClasses.length >= BOT_FILL.partySize)) return '';
     const blocked = botFillBlocker(this.dungeon);
     if (blocked) return `<div class="hint">${blocked}: no bots.</div>`;
-    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without Mythics, weapon effects or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.`;
-    return `<button class="prep-chip fillbots${this.fillBots ? ' on' : ''}" data-fill aria-pressed="${this.fillBots}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${this.fillBots ? ' ✓' : ''}</button>`;
+    const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
+    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without Mythics, weapon effects or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
+    const on = this.fillOn();
+    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? ' ✓' : ''}</button>`;
   }
 
   private gritLine(): string {
@@ -1113,7 +1127,7 @@ export class Hub {
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
   private dareOpen(): boolean {
-    return daresOpen(this.hero().maxTier) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillBots;
+    return daresOpen(this.hero().maxTier) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillParty().length;
   }
 
   /** The Dares the next delve takes (main.ts passes them as WorldOptions.dares): none where the menu is shut. */
