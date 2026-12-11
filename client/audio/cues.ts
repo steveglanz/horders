@@ -484,6 +484,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'pillarCrack': return { id: 'crack' };
     case 'chest': return { id: 'chest' };
     case 'revive': return mine(ev.hero) ? { id: 'revive' } : { id: 'revive', vol: 0.5 };
+    // Top ten step 5: the Sealed Jar shows (a chest's ding), then breaks (a pot's shatter, a crack if it came out bad).
+    case 'sealedJar': return ev.stage === 'ready' ? { id: 'chest' } : { id: ev.result === 'cracked' ? 'crack' : 'shatter', jitter: 0.1 };
     case 'relic': return ev.picked ? null : ev.id === 'kilnWash' ? { id: 'parry' } : { id: 'revive' };
     case 'ability': {
       if (ev.alt) {

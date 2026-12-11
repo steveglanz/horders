@@ -1966,7 +1966,9 @@ function hallsWalk(w: World): Input {
     if (dd < 520 && dd < bd && clearWalk(m, p.x, p.y, d.x, d.y)) { bd = dd; bag = d; }
   }
   const target = hallsTarget(w);
-  const goal = bag ?? (target ? { x: target.x, y: target.y } : m.door);
+  // Top ten step 5: a bot always breaks the Sealed Jar (stands on its middle) before it walks on to the boss door.
+  const jar = w.jar?.state === 'sealed' ? w.jar : null;
+  const goal = bag ?? jar ?? (target ? { x: target.x, y: target.y } : m.door);
   const wp = hallsWay(m, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true);
   let fx = wp.x - p.x, fy = wp.y - p.y;
   const fl = dhypot(fx, fy) || 1;

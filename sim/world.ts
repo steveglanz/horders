@@ -27,6 +27,7 @@ import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, rel
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
+import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
@@ -714,6 +715,8 @@ export interface Player {
   pendingLevels: number;
   /** 1.0 CP2: a Relic pick is waiting (after the door guard), the Relic carried, and whether a Spare Wick has caught them. */
   relicPick?: boolean;
+  /** Top ten step 5: the Relic pick waiting is the Sealed Jar's swap (the held Relic is offered too). */
+  relicSwap?: boolean;
   relic?: RelicId;
   relicSpent?: boolean;
   /** Kiln Wash (a Relic): when it last turned a blow aside. */
@@ -899,6 +902,8 @@ export type SimEvent =
   | { type: 'revive'; hero?: number; /** Co-op: the ally who picked them up (absent for a Phoenix Feather). */ by?: number }
   /** A Relic (1.0 CP2) did its thing: the Spare Wick caught a hero, or one was picked up (`picked`). */
   | { type: 'relic'; id: RelicId; hero: number; x: number; y: number; picked?: boolean }
+  /** Top ten step 5, the Sealed Jar: 'ready' when the door guard's room is clear, 'broken' with what came out. */
+  | { type: 'sealedJar'; stage: 'ready' | 'broken'; x: number; y: number; result?: JarResult; omen?: OmenId }
   | { type: 'ability'; slot: number; x: number; y: number; angle: number; r: number; /** The hero's ability option (ALT_ABILITIES), not the class's own. */ alt?: boolean; /** Who cast the option (World.acting), so a screen draws it as that hero's class and from that hero. */ hero?: number }
   | { type: 'blink'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'dash'; x1: number; y1: number; x2: number; y2: number; dodge: boolean }
@@ -1154,6 +1159,8 @@ export interface RunSummary {
   realHeroes?: number;
   /** The Relic this hero carried (1.0 CP2; Deep Pocket changes the embers carried home). */
   relic?: RelicId;
+  /** Top ten step 5: what this run's Sealed Jar broke into (absent when it had none or it was left sealed). */
+  jar?: JarResult;
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -1407,6 +1414,12 @@ export class World {
   private markQueued = 0;
   /** The Twin Lamps' beam between them, or null. */
   lampBeam: { x1: number; y1: number; x2: number; y2: number } | null = null;
+  /**
+   * Top ten step 5, the Sealed Jar (sim/content/sealedjar.ts), or null when this run has none: where it stands (the door
+   * guard's spot), 'hidden' until the guard falls, 'sealed' while it waits, 'broken' once broken; `t` is how long a hero
+   * has stood on it.
+   */
+  jar: { x: number; y: number; pack: number; state: 'hidden' | 'sealed' | 'broken'; t: number; result?: JarResult } | null = null;
   private lampTickT = 0;
   private glareT = 0;
   /** Ondrel of the Hammerdeep (the Hammerdeep's group boss). */
@@ -1788,6 +1801,13 @@ export class World {
         this.easeIn ? EASE_IN_FOES[2 - this.easeIn] : KILNTRASH.foes, this.bounty !== undefined);
       this.hallsLayouts();
       this.phase = 'cleared';
+      // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
+      const done = opts.runsDone ?? 0;
+      const guard = this.halls.packs.findIndex((pk) => pk.guard);
+      if (guard >= 0 && !this.firstDelve && !this.easeIn && done !== 1 && done !== 2 && this.bounty === undefined && this.heroes.length === 1) {
+        const pk = this.halls.packs[guard];
+        this.jar = { x: pk.x, y: pk.y, pack: guard, state: 'hidden', t: 0 };
+      }
     }
   }
 
@@ -2337,6 +2357,12 @@ export class World {
     const p = this.player;
     if (opt.relic) {
       p.relicPick = false;
+      p.relicSwap = false;
+      // The Sealed Jar's swap may keep the Relic already held; a real swap takes the old one's health change back off.
+      if (opt.relic === p.relic) return;
+      if (p.relic === 'spareWick') p.maxHp /= RELIC.wickMaxHp;
+      if (p.relic === 'kilnWash') p.maxHp /= RELIC.washMaxHp;
+      p.hp = Math.min(p.hp, p.maxHp);
       p.relic = opt.relic;
       if (opt.relic === 'spareWick') { p.maxHp *= RELIC.wickMaxHp; p.hp = Math.min(p.hp, p.maxHp); }
       if (opt.relic === 'kilnWash') { p.maxHp *= RELIC.washMaxHp; p.hp = Math.min(p.hp, p.maxHp); }
@@ -2366,7 +2392,14 @@ export class World {
   relicCards(): DraftOption[] {
     const pool = relicPool(this.player.relicBps).filter((id) => (!RELICS[id].soloOnly || this.dungeonDef.style === 'solo') && (!RELICS[id].needsBoil || this.boilAfter(this.dungeonDef.boss as EnemyKind) !== undefined));
     const out: DraftOption[] = [];
-    while (out.length < RELIC_OFFER && pool.length) out.push({ id: 'relic' as TalentId, nextRank: 1, relic: pool.splice(this.rng.int(pool.length), 1)[0] });
+    // The Sealed Jar's swap: the Relic held comes first (keep it), then RELIC_OFFER others.
+    const held = this.player.relicSwap ? this.player.relic : undefined;
+    if (held) {
+      out.push({ id: 'relic' as TalentId, nextRank: 1, relic: held });
+      const at = pool.indexOf(held);
+      if (at >= 0) pool.splice(at, 1);
+    }
+    while (out.length < RELIC_OFFER + (held ? 1 : 0) && pool.length) out.push({ id: 'relic' as TalentId, nextRank: 1, relic: pool.splice(this.rng.int(pool.length), 1)[0] });
     return out;
   }
 
@@ -2404,6 +2437,7 @@ export class World {
       ...(this.halls?.packs.some((p) => p.fork === 'hard' && !p.skipped && p.state === 'cleared') ? { forkHard: true } : {}),
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
       ...(this.player.relic ? { relic: this.player.relic } : {}),
+      ...(this.jar?.result ? { jar: this.jar.result } : {}),
     };
   }
 
@@ -3336,12 +3370,49 @@ export class World {
     }
     this.hallsRest(dt);
     if (this.lava.length) this.layoutClock(dt);
+    if (this.jar) this.jarTick(dt);
     const guard = m.packs.find((pk) => pk.guard);
     if (guard && guard.state !== 'cleared') return;
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
       if (q.hp > 0 && sq(q.x - m.door.x) + sq(q.y - m.door.y) <= sq(HALLS.door)) { this.hallsEnterBoss(); return; }
     }
+  }
+
+  /**
+   * Top ten step 5, the Sealed Jar: it shows once the door guard's pack is cleared, and breaks after the hero has stood on
+   * it SEALED_JAR.breakT. The result rolls on its own stream (the run's rng is untouched, so leaving it sealed changes
+   * nothing else). Spark: one more pick. Relic: a swap pick. Embers: doubled at the end (runEmbers). Cracked: an Omen joins
+   * the run (luck is not raised) and the boss's item rolls up a rarity.
+   */
+  private jarTick(dt: number): void {
+    const j = this.jar!;
+    const m = this.halls!;
+    if (j.state === 'hidden') {
+      if (m.packs[j.pack].state !== 'cleared') return;
+      j.state = 'sealed';
+      this.events.push({ type: 'sealedJar', stage: 'ready', x: j.x, y: j.y });
+    }
+    if (j.state !== 'sealed') return;
+    const p = this.player;
+    if (p.hp > 0 && sq(p.x - j.x) + sq(p.y - j.y) <= sq(SEALED_JAR.r)) j.t += dt;
+    else j.t = 0;
+    if (j.t < SEALED_JAR.breakT - 1e-9) return;
+    const r = new Rng((this.seed ^ 0x5ea1ed) >>> 0);
+    let result = jarResult(r.next());
+    if (result === 'relic' && !this.relicsOn) result = 'spark';
+    j.state = 'broken';
+    j.result = result;
+    let omen: OmenId | undefined;
+    if (result === 'spark') p.pendingLevels++;
+    if (result === 'relic') { p.relicPick = true; p.relicSwap = true; }
+    if (result === 'cracked') {
+      const order = [...SEALED_JAR.omens];
+      for (let i = order.length - 1; i > 0; i--) { const k = r.int(i + 1); [order[i], order[k]] = [order[k], order[i]]; }
+      omen = order.find((o) => !this.omens.includes(o));
+      if (omen) this.omens.push(omen);
+    }
+    this.events.push({ type: 'sealedJar', stage: 'broken', x: j.x, y: j.y, result, ...(omen ? { omen } : {}) });
   }
 
   /** Halls: whether sleeping pack `k` wakes this step (a living hero inside its ring, or an awake foe close by). */
@@ -8703,7 +8774,7 @@ export class World {
       const min = floors.reduce((a, b) => (RARITIES.indexOf(b) > RARITIES.indexOf(a) ? b : a));
       const group = this.dungeonDef.style === 'group' && this.fillBots === 0;
       const give = () => {
-        this.pickUp(this.withSet(this.makeItem('boss', min)));
+        this.pickUp(this.withSet(this.makeItem('boss', min, this.jar?.result === 'cracked' ? SEALED_JAR.bossUp : 0)));
         if (group) this.pickUp(this.makeItem('boss'));
         if (raid) for (let k = 0; k < RAID_LOOT.extra; k++) this.pickUp(this.makeItem('boss'));
       };
@@ -11172,8 +11243,8 @@ export class World {
   // ---------------------------------------------------------------- loot
 
   /** One item from `source`'s loot table (LOOT), at least `min`. */
-  private makeItem(source: LootSource, min: Rarity = 'common'): Item {
-    return rollDrop(this.rng, `i${this.nextItemId++}`, this.itemLevel, this.luck, min, this.cls, this.tier, source, this.dungeonId);
+  private makeItem(source: LootSource, min: Rarity = 'common', up = 0): Item {
+    return rollDrop(this.rng, `i${this.nextItemId++}`, this.itemLevel, this.luck, min, this.cls, this.tier, source, this.dungeonId, up);
   }
 
   /**
