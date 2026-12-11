@@ -806,7 +806,7 @@ export class Hud {
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
         btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Relic'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
-        setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' A Blueprint you found: new to your pool.' : ''}</span>`);
+        setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
@@ -834,7 +834,7 @@ export class Hud {
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine;
-      const found = mark ? 'A Blueprint you found: new to your pool.' : '';
+      const found = mark ? 'Unlocked by a Blueprint you found.' : '';
       setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);
     });
@@ -1187,7 +1187,7 @@ export class Hud {
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         const d = rewards.keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> Delver's Key +${rewards.keyFrom} → <b>+${rewards.keyTo}</b>${d > 1 ? ' (fast clear!)' : d === 0 && s.victory ? ' (over par)' : ''}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> Delver's Key +${rewards.keyFrom} → <b>+${rewards.keyTo}</b>${d > 1 ? ' (fast clear!)' : d === 0 && s.victory ? ' (win faster to climb)' : ''}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
       }
       xp = `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
         // The bar fills from where this run started (from empty after a level up).
@@ -1216,7 +1216,7 @@ export class Hud {
     // The Tide is the Foundry's rising water; anywhere else a loss is plainly a fall (QA playtest, 23 Nov).
     $('endTitle').textContent = s.victory ? 'Victory' : w.dungeonId === 'foundry' ? 'The Tide took you' : 'You fell';
     $('endSub').textContent = s.victory
-      ? `${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} falls. Emberhold will sing of this.`
+      ? `${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} falls. Wick will hear of this.`
       : w.bossSpawned
         ? `So close. ${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} still stands.`
         // CP2 Kiln panel (27 Nov): naming the fight here ("Hollow Wardens bested you") clashed with the line below, which
@@ -1362,9 +1362,9 @@ export class Hud {
     // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
     $('againBtn').textContent = 'Home to the Forge';
     const n = rewards?.embersGained ?? 0;
-    const tiles = [`<span>Rolled <b>${w.player.rolls ?? 0}</b></span>`];
+    const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>${w.classDef.abilities[3].name}ed <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
@@ -1391,8 +1391,8 @@ export class Hud {
     // (her health left, your rolls and Quenches), and the cards sit in the middle (#end.home).
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
-    const tiles = [`<span>Rolled <b>${w.player.rolls ?? 0}</b></span>`];
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>${w.classDef.abilities[3].name}ed <b>${w.player.interrupts ?? 0}</b></span>`);
+    const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close

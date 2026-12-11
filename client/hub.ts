@@ -902,7 +902,7 @@ export class Hub {
     if (c.kind === 'blueprint') {
       const relic = isRelicBlueprint(c.id);
       const name = relic ? RELICS[c.id as RelicId].name : TALENTS[c.id as keyof typeof TALENTS].name;
-      return `Taken: <b>${name}</b>, a new ${relic ? 'Relic' : 'Spark'} for your pool`;
+      return `Taken: <b>${name}</b>. ${relic ? 'Door guards can now offer this Relic' : 'This Spark can now show up when you level up'}`;
     }
     // A Treasure you already hold ranks up instead (treasures.md rule 3): say that, as the end screen does.
     if (c.treasure) return `Taken: ${treasureLine(c.treasure)}`;
@@ -916,7 +916,7 @@ export class Hub {
     if (c.kind === 'blueprint') {
       const relic = isRelicBlueprint(c.id);
       const name = relic ? RELICS[c.id as RelicId].name : TALENTS[c.id as keyof typeof TALENTS].name;
-      return `<button class="sbtn cache-pick" data-cache="blueprint" data-sfx="equip"><b>${name}</b><span>A new ${relic ? 'Relic' : 'Spark'} for your pool</span></button>`;
+      return `<button class="sbtn cache-pick" data-cache="blueprint" data-sfx="equip"><b>${name}</b><span>${relic ? 'A new Relic door guards can offer' : 'A new Spark for your level-ups'}</span></button>`;
     }
     const it = c.item;
     return `<button class="sbtn cache-pick" data-cache="item" data-sfx="equip" style="--rc:${RARITY[it.rarity].color}"><b style="color:var(--rc)">${it.name}</b><span>${RARITY[it.rarity].name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}</span></button>`;
@@ -1033,7 +1033,7 @@ export class Hub {
     const blocked = botFillBlocker(this.dungeon);
     if (blocked) return `<div class="hint">${blocked}: no bots.</div>`;
     const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
-    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without Mythics, weapon effects or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
+    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without the special powers of Mythic gear, weapons or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
     const on = this.fillOn();
     return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? ' ✓' : ''}</button>`;
   }
@@ -1463,7 +1463,7 @@ export class Hub {
     const items = [...plan.items].sort((a, b) => itemScore(b) - itemScore(a));
     const body = `<div class="sa-sum"><b>${n} ${n === 1 ? 'item' : 'items'}</b><span class="sa-pay"><i class="coin"></i>+${plan.embers}</span></div>`
       + `<div class="igrid sa-grid">${items.map((it) => this.bagTile(it, false, false)).join('')}</div>`
-      + `<div class="hint">Only spares no better than what you wear in that slot${plan.kept ? `. Keeps ${plan.kept} other ${plan.kept === 1 ? 'spare' : 'spares'}` : ''}. Never breaks equipped gear, set pieces, Epics, Mythics, class weapons, upgrades or gear for an empty slot.</div>`
+      + `<div class="hint">Only spares no better than what you wear in that slot${plan.kept ? `. Keeps ${plan.kept} other ${plan.kept === 1 ? 'spare' : 'spares'}` : ''}. Never breaks equipped gear, set pieces, Epic or Mythic items, class weapons, upgrades or gear for an empty slot.</div>`
       + `<div class="sheet-acts"><button class="sbtn" data-sa-no data-sfx="back">Cancel</button><button class="sbtn eq sa-go" data-sa-go data-sfx="salvageAll">Salvage ${n} · +${plan.embers}</button></div>`;
     openSheet('Salvage all', body);
     const wornSets = setsWorn(h);

@@ -540,6 +540,16 @@ export const SOUNDS = {
     ]),
     chime(E6, 0.32, 0.16, 0.5),
   ),
+  /**
+   * Step 4 of the 11 Dec batch: a new best time on the mastery card (or a Boss Rush best). A stopwatch stops (two dry
+   * ticks), then a bright clang, a glide up the octave on D and a held high E (the ember motif's notes), so it sits over the songs.
+   */
+  newBest: join(
+    ...[0, 0.06].map((d) => [{ wave: 'noise' as const, f: 0, dur: 0.02, delay: d, vol: 0.32, lp: 9000, hp: 3500, curve: 3 }]),
+    clang(note(5), 0.14, 0.35).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.12 })),
+    [{ wave: 'tri', f: D5, f2: D5 * 2, dur: 0.22, delay: 0.16, vol: 0.18, a: 0.01, curve: 2 }],
+    chime(E6, 0.38, 0.2, 0.8),
+  ),
   /** A passive point spent in the hub: a spark catches and climbs two notes. */
   passive: join([{ wave: 'noise', f: 0, dur: 0.05, vol: 0.08, lp: 9000, hp: 3000, curve: 3 }], chime(A5, 0.02, 0.1, 0.18), chime(E6, 0.08, 0.1, 0.3)),
   /**
@@ -2426,6 +2436,7 @@ const PHONE_LIFT: Partial<Record<SoundId, number>> = {
   // Phase 15 Y1 waves: the warning 1.5 dB over the floor (landing slams mask it: busycheck WHO), 6.8 dB over the Foundry and Pressworks mix; the start calls and landing about -28 dB, over a layout sting.
   reinforceWarn: 4.8, wavePincer: 3.7, waveRing: 6.0, reinforceLand: 2.8,
   seenNew: 1.7, // level with unlock (-23.8 dB)
+  newBest: 3.5, // 11 Dec batch step 4, the mastery card's new-best chime: -27.3 dB raw, lifted level with unlock (-23.8 dB)
   blueprint: 2.4, // 1.0 CP4 Blueprint sting: -26.2 dB raw, lifted level with unlock (-23.8 dB)
   // X3 part 2 landings, level with the solo dungeons' (cave-ins about -28.5, surges about -26 dB).
   caveInDeep: 1.8, caveInAsh: 3.0, caveInPress: 2.2, surgeDeep: 2.0, surgeAsh: 2.3,

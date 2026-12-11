@@ -152,12 +152,26 @@ export function mountDisplayOptions(box: HTMLElement): void {
     rows.push(hand);
   }
   box.append(...rows.map((r) => r.el));
-  // Art credits (docs/art/credits.md). chierit's boss sprites are CC BY 4.0, which asks for this credit in the game.
-  const credits = document.createElement('p');
-  credits.className = 'hint';
-  credits.textContent = 'Character art: chierit (chierit.itch.io, CC BY 4.0), LuizMelo, Clembod, CraftPix, Admurin, Gadgames, Peter Zhang and Atari Boy, recoloured for Horders.';
-  box.append(credits);
   const sync = () => { for (const r of rows) r.sync(); };
   listeners.push(sync);
   sync();
+}
+
+/**
+ * Credits (docs/design/top-ten.md item 9, roadmap top-ten step 8). The music line says up front that the songs
+ * are made with Suno; it also shows on the first-load title (#wake). Suno's terms don't require it (help.suno.com
+ * 9601665, suno.com/legal/terms, checked 11 Dec 2026): we say it because players punish finding out later.
+ * Steve approves the exact wording. The art line is required by chierit's CC BY 4.0 packs (docs/art/credits.md).
+ */
+export const MUSIC_CREDIT = 'Music by Steve Glanz, made with Suno, an AI music tool.';
+export const ART_CREDIT = 'Character art: chierit (chierit.itch.io, CC BY 4.0), LuizMelo, Clembod, CraftPix, Admurin, Gadgames, Peter Zhang and Atari Boy, recoloured for Horders.';
+
+/** Fill a Credits box (Settings sheet and pause menu). */
+export function mountCredits(box: HTMLElement): void {
+  box.replaceChildren(...[MUSIC_CREDIT, ART_CREDIT].map((t) => {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = t;
+    return p;
+  }));
 }
