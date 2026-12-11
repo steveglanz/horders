@@ -110,11 +110,12 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     expect(Math.hypot(back.x - m.rooms[1].x, back.y - m.rooms[1].y)).toBeLessThan(Math.hypot(mid.x - m.rooms[1].x, mid.y - m.rooms[1].y));
   });
 
-  it('wakes a pack when a hero steps into its ring, spawning its foes where they stood', () => {
+  it('wakes a pack when a hero steps into its room, spawning its foes where they stood', () => {
     const w = gen(2);
     const a = pack(w, 'A');
-    put(w, a.x, a.y + HALLS.reach + 30);
+    // Outside its room (the entrance, where the run starts), it sleeps.
     w.step(idle);
+    expect(roomAt(w.halls!, w.player.x, w.player.y)).not.toBe(a.room);
     expect(a.state).toBe('asleep');
     put(w, a.x, a.y + HALLS.reach - 10);
     w.step(idle);
@@ -216,7 +217,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     const pk = m.packs.find((p) => roomAt(m, p.x, p.y) === c.room)!;
     // Standing on the crust with the pack asleep: no burn.
     const mx = (c.x1 + c.x2) / 2, my = (c.y1 + c.y2) / 2;
-    // (On the Kiln run a pack wakes as soon as a hero steps into its room, so only a ring pack can be stood beside.)
+    // (A pack wakes as soon as a hero steps into its room, on every map since 11 Dec 2026, so this only runs for a pack without roomWake.)
     const far = !pk.roomWake && Math.hypot(mx - pk.x, my - pk.y) > HALLS.reach;
     if (far) {
       put(w!, mx, my);
@@ -431,7 +432,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
       return n;
     };
     expect(calls(false)).toBe(calls(true));
-  }, 30000);
+  }, 90000); // 12 s alone; 32 s on a busy CI runner (PR #1036) timed out at 30 s.
 
   it('H2c: every pack\'s foes stand on its room\'s floor, and every layout piece on the floor of its room', () => {
     for (let seed = 1; seed <= 80; seed++) {
@@ -1588,4 +1589,34 @@ describe('H5d: the Flue on the Halls map (design, h5-plan.md)', () => {
     }
     expect(reached).toBeGreaterThanOrEqual(2);
   }, 90000);
+});
+
+describe('every room is a fight (Steve, 11 Dec 2026)', () => {
+  const idle = { mx: 0, my: 0, cast: [false, false, false, false] } as unknown as Parameters<World['step']>[0];
+  const maps: [string, World][] = [
+    ['foundry', gen(3)],
+    ['hammerdeep group', halls(3, { dungeon: 'hammerdeep' })],
+    ['the opening', new World({ seed: 3, dungeon: 'kiln', tier: 1, halls: true, firstDelve: true, unlockLevel: 1 })],
+  ];
+  for (const [name, w] of maps) {
+    it(`${name}: every pack wakes when a hero steps into its room, far outside its old ring`, () => {
+      const m = w.halls!;
+      expect(m.packs.length).toBeGreaterThan(0);
+      expect(m.packs.every((p) => p.roomWake)).toBe(true);
+      // Find a spot on A's room floor well past HALLS.reach from A's centre.
+      const pk = pack(w, 'A');
+      const rm = m.rooms[pk.room];
+      let spot: [number, number] | null = null;
+      for (let a = 0; a < 64 && !spot; a++) {
+        for (let r = rm.r; r > HALLS.reach + 30 && !spot; r -= 10) {
+          const x = rm.x + Math.cos((a / 64) * 2 * Math.PI) * r, y = rm.y + Math.sin((a / 64) * 2 * Math.PI) * r;
+          if (roomAt(m, x, y) === pk.room && roomGap(rm, x, y) > 30 && Math.hypot(x - pk.x, y - pk.y) > HALLS.reach + 30) spot = [x, y];
+        }
+      }
+      expect(spot).not.toBeNull();
+      put(w, spot![0], spot![1]);
+      w.step(idle);
+      expect(pk.state).toBe('awake');
+    });
+  }
 });

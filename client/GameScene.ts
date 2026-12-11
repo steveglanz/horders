@@ -812,8 +812,8 @@ export class GameScene extends Phaser.Scene {
     // you step close" line had players walk in expecting to pick their pull.
     // The opening (opening.md rule 5, seven words): just the name; the coach says what to do.
     if (w.firstDelve) this.hud.banner(w.dungeonDef.name, '');
-    else if (w.halls?.packs.some((p) => p.roomWake)) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
-    else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'Foes sleep until you step close. Pick your fights; the door guard must fall.' : 'Foes sleep until you step into their red ring, so pick your fights. The door guard must fall before the boss door opens.');
+    // Every map since 11 Dec 2026 (Steve: no walking past a room's mobs): every pack has roomWake.
+    else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
   }
 
   /** The Kiln run's two fork doors, while both still wait: where each sign stands, its words and colour. */
@@ -1478,7 +1478,18 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'castDone':
-          if (ev.name === 'Undertow') {
+          if (ev.id === 'kmCrack') {
+            // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and a pop over her head.
+            this.burst(ev.x, ev.y, 22);
+            this.ring(ev.x, ev.y, 120, 0xffe2b0, 0.5);
+            this.shakeBy(0.4);
+            this.floatText(ev.x, ev.y - 90, 'Cracked: hit her now', '#ffe2b0', 18);
+          } else if (ev.id === 'kmFury') {
+            // ...then gets furious: a red ring and the step's name.
+            this.ring(ev.x, ev.y, 160, 0xff5a3a, 0.6);
+            this.pulseVignette('hurt');
+            this.floatText(ev.x, ev.y - 60, ev.name, '#ff8a6a', 20);
+          } else if (ev.name === 'Undertow') {
             // Water rushes from the hero to Maelra.
             this.addShape({ kind: 'line', x: w.player.x, y: w.player.y, x2: ev.x, y2: ev.y, r: 0, angle: 0, color: 0x5ab8ff, life: 0.45 });
             this.ring(w.player.x, w.player.y, 90, 0x5ab8ff, 0.4);

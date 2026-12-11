@@ -1254,6 +1254,13 @@ export class World {
   /** BOSSV2 stage 3: eruption rings rolling out from her, each with two gaps [centre, width, centre, width] (radians). */
   kmRings: { x: number; y: number; r: number; w: number; gaps: number[]; alive: boolean; hit: number }[] = Array.from({ length: 3 }, () => ({ x: 0, y: 0, r: 0, w: 0, gaps: [0, 0, 0, 0], alive: false, hit: 0 }));
   private kmClock = { swipe: 0, egg: 0, kiln: 0, heat: 0, tick: 0, rings: 0, ringNext: 0, vuln: 0, bellows: 0 };
+  /**
+   * BOSS_FURY (epic bosses, PR 1): how many of her health steps (80/60/40/20%) she has passed, 0-4; until when her last
+   * Crack lets her take double damage; and s until her next Last Firing lob (step 4).
+   */
+  furyStep = 0;
+  furyCrackUntil = 0;
+  private furyLob = 0;
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -1756,9 +1763,9 @@ export class World {
    */
   private kilnT1BossHp(): number {
     if (this.stress || this.dungeonId !== 'kiln') return 1;
-    if (this.firstDelve) return this.tier === 1 ? FIRST_DELVE.bossHp : 1;
+    if (this.firstDelve) return (this.tier === 1 ? FIRST_DELVE.bossHp : 1) * BOSS_FURY.hp.kilnOpen;
     // CP3 remake: the remade fight's share at tiers 1 to 3 (KILN_BOSS_HP), so it lasts 60-90 s at each.
-    if (this.bossV2) return KILN_BOSS_HP[this.tier] ?? 1;
+    if (this.bossV2) return (KILN_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.kiln;
     return this.tier === 1 ? KILN_T1.bossHp : 1;
   }
 
@@ -3279,7 +3286,7 @@ export class World {
     for (let h = 0; h < this.heroes.length; h++) {
       const q = this.heroPlayer(h);
       if (q.hp > 0 && sq(q.x - pk.x) + sq(q.y - pk.y) <= sq(HALLS.reach)) return true;
-      // 1.0 CP2, the Kiln run: stepping into the room is enough.
+      // Every map (Steve, 11 Dec 2026; the Kiln run since 1.0 CP2): stepping into the room is enough.
       if (q.hp > 0 && pk.roomWake && roomAt(m, q.x, q.y) === pk.room) return true;
     }
     for (const e of this.enemies) if (e.alive && sq(e.x - pk.x) + sq(e.y - pk.y) <= sq(HALLS.pull)) return true;
@@ -6807,8 +6814,8 @@ export class World {
           this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg);
         }
       }
-      let speed = e.castId ? 0 : e.def.speed * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
-      if (e.def.rank === 'boss' && this.bossEnraged) speed *= 1.6;
+      let speed = e.castId ? 0 : this.foeWalk(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
+      if (e.def.rank === 'boss' && this.bossEnraged) speed = this.furyOn(e) ? Math.min(speed * 1.6, BOSS_FURY.walkCap) : speed * 1.6;
       if ((e.slowUntil ?? 0) > this.time) speed *= 1 - (e.slowMult ?? 0);
       // Thin Ice: Nhevra holds her ground while the river is cracked, so her strip stays hers.
       if (e.kind === 'nhevra' && this.cracks.some((c) => c.alive)) speed = 0;
@@ -7706,6 +7713,8 @@ export class World {
   private runBoss(i: number, dt: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    // BOSS_FURY: her Crack and Fury steps every 20% of her health, in both her fights.
+    if (this.furyOn(e)) { this.runFury(dt); if (this.time < this.furyCrackUntil) return; }
     // The opening: her short two-stage fight, with no enrage (opening.md, "The short Kiln Mother").
     if (this.kmOpen && e.kind === 'kilnMother') { this.runKilnOpening(i, dt); return; }
     if (!this.bossEnraged && this.time - e.spawnedAt > BOSS_ENRAGE_AFTER) {
@@ -7801,15 +7810,17 @@ export class World {
     e.abilityT = this.bossEnraged ? 1.6 : pace === 3 ? 2.4 : 3.2;
     if (v2) {
       // CP3 remake: a longer fight hits less often (stage3Pace), so a glass cannon still lasts 60-90 s.
-      e.abilityT = this.bossEnraged ? 1.6 : KILN_V2.stage3Pace[pace === 3 ? 1 : 0];
+      e.abilityT = this.bossEnraged ? 1.6 : KILN_V2.stage3Pace[pace === 3 ? 1 : 0] * this.furyPace();
       // CP3 remake: one basic attack, not three. A hero in her reach gets the stage 1 Swipe (stand at her side or
       // behind); a hero out of it gets a Lob, a red circle at their feet (step or roll out). No Ashling rings: her
       // adds come from the eggs in stage 1.
       const near = dhypot(p.x - e.x, p.y - e.y) < KILN_V2.swipeNear;
       if (near) {
         const show = this.kmShow(KILN_V2.swipeShow);
+        const sa = datan2(p.y - e.y, p.x - e.x);
         this.startCast(i, 'kmSwipe', 'Swipe', show, false);
-        this.addTelegraph('cone', e.x, e.y, KILN_V2.swipeReach, datan2(p.y - e.y, p.x - e.x), KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult, 'hit', i);
+        this.addTelegraph('cone', e.x, e.y, KILN_V2.swipeReach, sa, KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult, 'hit', i);
+        this.furyPair(i, sa, KILN_V2.swipeReach, KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult);
       } else this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, KILN_V2.lobDamage * mult);
       return;
     }
@@ -7832,10 +7843,94 @@ export class World {
     }
   }
 
+  /** BOSS_FURY: does this boss run Crack and Fury steps? (PR 1: the Kiln Mother, in the opening and the remade fight.) */
+  private furyOn(e: Enemy): boolean {
+    return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
+  }
+
+  /** A foe's walk speed: its own, or BOSS_FURY's for a Fury boss (5% faster each step). */
+  private foeWalk(e: Enemy): number {
+    if (!this.furyOn(e)) return e.def.speed;
+    // Her walk in to the kiln keeps its own pace (KILN_V2.walkIn, set from her own speed).
+    if (this.kmStage === 2) return e.def.speed;
+    if (this.time < this.furyCrackUntil) return 0;
+    return BOSS_FURY.walk * (1 + BOSS_FURY.walkStep * this.furyStep);
+  }
+
+  /** BOSS_FURY: her basic-attack timers shrink 10% a step. */
+  private furyPace(): number {
+    return 1 - BOSS_FURY.paceStep * this.furyStep;
+  }
+
+  private furyStart(): void {
+    this.furyStep = 0;
+    this.furyCrackUntil = 0;
+    this.furyLob = BOSS_FURY.lobEvery;
+  }
+
+  /**
+   * BOSS_FURY (epic bosses, Steve 11 Dec: "every like 10-20% a boss should ... feel like its getting more agitated"):
+   * at each of BOSS_FURY.at she Cracks (reels `crack` s and takes double) and then gets furious: 5% faster, her moves
+   * 10% sooner, and one new move of her own (Kiln Mother: Hounds at 80%, her stage 2 at 60%, paired Swipes at 40%,
+   * Last Firing lobs at 20%). In the remade fight her 60% step is the walk into the kiln, so it has no Crack.
+   */
+  private furyCheck(i: number): void {
+    const e = this.enemies[i];
+    const p = this.player;
+    const F = BOSS_FURY;
+    if (this.kmStage === 2) return;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      // The remade fight's 60% step is her walk into the kiln (stage 2 starts on her next tick), so it has no Crack.
+      const kiln = this.kmStage === 1 && step === 2;
+      if (!kiln) {
+        // She reels: no walk and no new attack for `crack` s (not a stun, so she still turns to face you), and every
+        // hit on her counts double. Her basic-attack clocks wait the reel out.
+        if (e.castId) this.cancelCast(i);
+        this.furyCrackUntil = this.time + F.crack;
+        e.abilityT = Math.max(e.abilityT, F.crack);
+        this.kmOpenClock.swipe = Math.max(this.kmOpenClock.swipe, F.crack);
+        this.kmClock.swipe = Math.max(this.kmClock.swipe, F.crack);
+        this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      }
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: F.names[step - 1] });
+      if (step === 1) {
+        this.kmSay('fury', F.sayDelay);
+        for (const side of [-1, 1]) {
+          const a = datan2(p.y - e.y, p.x - e.x) + side * Math.PI / 2;
+          const k = this.spawn('cinderhound', e.x + dcos(a) * F.houndRing, e.y + dsin(a) * F.houndRing);
+          if (k >= 0) { const h = this.enemies[k]; h.maxHp *= F.houndHp; h.hp = h.maxHp; }
+        }
+      }
+      if (step === 4) this.kmSay('lastFiring', F.sayDelay);
+    }
+  }
+
+  /** BOSS_FURY step 4, Last Firing: a lob at the hero's feet every lobEvery s (not while she reels or is in the kiln). */
+  private runFury(dt: number): void {
+    const F = BOSS_FURY;
+    if (this.furyStep < 4 || this.kmStage === 2 || this.time < this.furyCrackUntil) return;
+    this.furyLob -= dt;
+    if (this.furyLob <= 0) {
+      this.furyLob = F.lobEvery;
+      this.addTelegraph('circle', this.player.x, this.player.y, F.lobR, 0, 0, F.lobShow, F.lobDamage);
+    }
+  }
+
+  /** BOSS_FURY step 3+: her Swipe comes in a pair, a second cone beside the first that lands `pairLag` s later. */
+  private furyPair(i: number, ang: number, reach: number, arc: number, show: number, dmg: number): void {
+    if (this.furyStep < 3) return;
+    const e = this.enemies[i];
+    const side = Math.floor(this.time) % 2 ? 1 : -1;
+    this.addTelegraph('cone', e.x, e.y, reach, ang + side * arc * BOSS_FURY.pairOff, arc, show + BOSS_FURY.pairLag, dmg, 'hit', i);
+  }
+
   /** The opening's short Kiln Mother starts in stage 1 (called when she spawns on a first delve). */
   private kmOpenStart(): void {
     this.kmOpen = 1;
     this.kmOpenClock = { swipe: FIRST_DELVE.boss.swipeFirst, cast: 0 };
+    this.furyStart();
     this.kmSaid.clear();
     this.kmSayQ = [];
     this.kmSay('enter', KILN_V2.sayDelay);
@@ -7869,14 +7964,14 @@ export class World {
     if (this.kmOpen === 2) c.cast -= dt;
     if (e.castId) return;
     if (this.kmOpen === 2 && c.cast <= 0) {
-      c.cast = B.castEvery;
+      c.cast = B.castEvery * this.furyPace();
       if (this.startCast(i, 'cataclysm', 'Kiln Ripple', B.castTime, true)) {
         c.swipe = Math.max(c.swipe, B.castTime + 1);
         return;
       }
     }
     if (c.swipe > 0) return;
-    c.swipe = B.swipeEvery[this.kmOpen - 1];
+    c.swipe = B.swipeEvery[this.kmOpen - 1] * this.furyPace();
     const show = this.kmShow(B.swipeShow);
     // Combat pass step 2: she swipes where the hero is heading (`swipeLead` of their run over the wind-up), so a steady
     // circle round her runs into it; stopping or turning back steps out.
@@ -7884,11 +7979,13 @@ export class World {
     const a = datan2(p.y + v.y * show * B.swipeLead - e.y, p.x + v.x * show * B.swipeLead - e.x);
     this.startCast(i, 'kmSwipe', 'Swipe', show, false);
     this.addTelegraph('cone', e.x, e.y, B.swipeReach, a, B.swipeArc, show, B.swipeDamage, 'hit', i);
+    this.furyPair(i, a, B.swipeReach, B.swipeArc, show, B.swipeDamage);
   }
 
   /** BOSSV2: the Kiln Mother's fight starts in stage 1 (called when she spawns). */
   private kmStart(): void {
     this.kmStage = 1;
+    this.furyStart();
     this.kmInKiln = false;
     this.kmClock = { swipe: KILN_V2.swipeEvery, egg: KILN_V2.eggFirst, kiln: 0, heat: 0, tick: 0, rings: 0, ringNext: 0, vuln: 0, bellows: 0 };
     this.kmHeat = { safe: 0, warn: 0, on: false };
@@ -7934,11 +8031,12 @@ export class World {
       // Swipe: she turns to the nearest hero, shows the cone, and holds her facing.
       c.swipe -= dt;
       if (c.swipe <= 0) {
-        c.swipe = K.swipeEvery;
+        c.swipe = K.swipeEvery * this.furyPace();
         const ang = datan2(p.y - e.y, p.x - e.x);
         const show = this.kmShow(K.swipeShow);
         this.startCast(i, 'kmSwipe', 'Swipe', show, false);
         this.addTelegraph('cone', e.x, e.y, K.swipeReach, ang, K.swipeArc, show, K.swipeDamage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
+        this.furyPair(i, ang, K.swipeReach, K.swipeArc, show, K.swipeDamage * (this.bossEnraged ? 1.5 : 1));
       }
       // Ember eggs on the far side of her from the nearest hero.
       c.egg -= dt;
@@ -8217,12 +8315,17 @@ export class World {
       // Mirror Ward: part of the damage comes back at the attacker.
       this.hurtPlayer(dmg * FOUNDRY.mirrorReflect, -1, false, 'its Mirror Ward');
     }
+    // BOSS_FURY: a Cracked boss takes double for BOSS_FURY.crack s, but the extra never adds more than crackCap of her bar
+    // in one hit (a Cutwick's Execution crit already takes 13-38% of the Kiln Mother's bar; doubled it took 75%).
+    if (e.def.rank === 'boss' && this.time < this.furyCrackUntil) dmg += Math.min(dmg * (BOSS_FURY.crackTaken - 1), e.maxHp * BOSS_FURY.crackCap);
     if (e.ward > 0) {
       const soak = Math.min(e.ward, dmg);
       e.ward -= soak;
       dmg -= soak;
     }
     e.hp -= dmg;
+    // BOSS_FURY: a health step is checked as it is crossed (a stun or a cast can't make her skip one).
+    if (e.hp > 0 && this.furyOn(e)) this.furyCheck(i);
     // Phase 14 X5: a named foe in the Coldmarrow feeds the hitter's coal for each tenth of its health they take,
     // so one long fight with a 2x elite (and nothing dying) doesn't run the coal dry.
     if (e.named >= 0 && dmg > 0 && this.dungeonId === 'coldmarrow' && this.player.coal !== undefined) {
@@ -11627,6 +11730,25 @@ export const KM_MOUTH = { x: 0, y: -522, w: 120 };
 /** Steve, 26 Nov: the Kiln Mother at tier 1 has this share of her health, so the first boss a hero meets is short. */
 export const KILN_T1 = { bossHp: 0.65 };
 /**
+ * Epic bosses, PR 1 (Steve 11 Dec 2026, design doc "Boss fights that feel epic"): Crack then Fury at each of `at`, on the
+ * Kiln Mother first. `walk` is her walk speed (was 30; 75% of the slowest hero's 128), +`walkStep` a step, never past
+ * `walkCap` (the slowest hero) even at Boil-over. A Crack: she reels `crack` s (no walk, no new attack; not a stun, so she still turns) and takes `crackTaken` times the damage.
+ * Each Fury step cuts her basic-attack timers by `paceStep`. Step 1 brings 2 clay Hounds (`houndHp` of a normal one), step 3 pairs her Swipes, step 4 adds a lob every `lobEvery` s. `hp` pays for the Crack windows so her fights
+ * stay 60-90 s (tools/kmfight.ts, 20 seeds, average skill).
+ */
+export const BOSS_FURY = {
+  at: [0.8, 0.6, 0.4, 0.2],
+  crack: 2, crackTaken: 2, crackCap: 0.1,
+  walk: 96, walkStep: 0.05, walkCap: 128,
+  paceStep: 0.1,
+  houndRing: 120, houndHp: 1,
+  pairOff: 0.9, pairLag: 0.5,
+  lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
+  sayDelay: 2.5,
+  names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
+  hp: { kiln: 1.1, kilnOpen: 1.12 },
+};
+/**
  * CP3 Kiln Mother remake (docs/design/kiln-mother.md): her health share by tier in the remade fight, on top of the usual
  * tier scaling, so the fight runs 60-90 s at average skill for every class at tiers 1 to 3 (with KILN_SOLO). Tiers not
  * listed get 1.
@@ -11680,8 +11802,13 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
   // quick borrowed ones (the Wall Crack, Spouts, Kettles): Emberwright trash read 33 s and Lumen's Glass Heir 97 s on the
   // gate seeds 1-6; now 29 s and 78 s.
-  glarewell: { foes: 0.55, boss: 0.8 },
-  coldmarrow: { foes: 0.75, boss: 1 },
+  // 11 Dec 2026 (every room is a fight, PR #1033): a pack now wakes as you step into its room, not at its ring, so the
+  // Emberwright starts each fight from the doorway with the grates at its back. Its trash fights on the gate seeds 1-6
+  // read 35 s Foundry (was 31), 32 s Glarewell (28), 32 s Coldmarrow (29); the other classes moved under 2 s. Foe health
+  // pays for it here (foundry 1 -> 0.88, glarewell 0.55 -> 0.48, coldmarrow 0.75 -> 0.7); bosses unchanged.
+  foundry: { foes: 0.88, boss: 1 },
+  glarewell: { foes: 0.48, boss: 0.8 },
+  coldmarrow: { foes: 0.7, boss: 1 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
