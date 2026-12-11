@@ -54,6 +54,28 @@ describe('simulation', () => {
     }
   });
 
+  it('a plain card passed on for another plain card sits out the next draft (design 11 Dec: Mend in Embers was in every draft)', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const w = new World({ seed, tier: 2 });
+      w.talents = { ...w.talents, conflagration: 1 }; // the play-changer is caught: three plain cards a draft
+      const first = w.rollDraft().map((c) => c.id);
+      w.talents = { ...w.talents, [first[0]]: (w.talents[first[0]] ?? 0) + 1 }; // take the first, pass the other two
+      // Five plain Sparks, two passed: the three others fill the draft.
+      const next = w.rollDraft().map((c) => c.id);
+      expect(next.length).toBe(3);
+      expect(next.some((id) => id !== first[0] && first.includes(id))).toBe(false);
+      // Passing plain cards to take the play-changer rests nothing (CI gate: the Slagbinder lost Heavy Lob that way).
+      const v = new World({ seed, tier: 2 });
+      const a = v.rollDraft();
+      const ch = a.find((c) => SPARKS.emberwright.change.includes(c.id))!;
+      v.talents = { ...v.talents, [ch.id]: 1 };
+      const plainA = a.filter((c) => SPARKS.emberwright.plain.includes(c.id)).map((c) => c.id);
+      // With the changer caught every branch gets a card, so Mend (Ashguard's only plain Spark) is back unless it rests.
+      expect(plainA.length).toBe(2);
+      expect(v.rollDraft().map((c) => c.id)).toContain('mend');
+    }
+  });
+
   it('a committed build reaches its capstone in a normal run', () => {
     let capstones = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {

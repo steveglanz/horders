@@ -782,6 +782,11 @@ export interface Player {
   xp: number;
   xpToNext: number;
   pendingLevels: number;
+  /**
+   * Design 11 Dec (playtest: Mend in Embers in every draft): the plain Sparks the last draft showed, with the rank each
+   * offered. One the hero passed on sits out the next draft when another card can fill its place (rollDraft).
+   */
+  lastPlain?: DraftOption[];
   /** 1.0 CP2: a Relic pick is waiting (after the door guard), the Relic carried, and whether a Spare Wick has caught them. */
   relicPick?: boolean;
   /** Top ten step 5: the Relic pick waiting is the Sealed Jar's swap (the held Relic is offered too). */
@@ -948,6 +953,8 @@ export type SimEvent =
   | { type: 'charge'; index: number }
   /** Combat pass step 2 (BOSS_RUSH): a boss shows her rush lane at a hero who kept out of her reach; `name` is the move's. */
   | { type: 'bossRush'; index: number; name: string }
+  /** Top ten step 14, Boss Rush: a leg starts at its boss door (World.rushStart) with `picks` Sparks to draft and, after the first, the heal. */
+  | { type: 'rushLeg'; leg: number; of: number; picks: number }
   /** V2: this fight's arena layout (not sent for an open arena), and a Kiln vent flaring at (x, y). */
   | { type: 'layout'; id: LayoutId }
   | { type: 'arenaEvent'; id: ArenaEventId; stage: 'warn' | 'land' }
@@ -4096,6 +4103,8 @@ export class World {
       p.level++;
       p.pendingLevels++;
     }
+    // The door's picks open the draft with no levelUp event: this one says a boss of the Rush is next (client/audio cues).
+    this.events.push({ type: 'rushLeg', leg: r.leg, of: r.of, picks });
     p.xp = 0;
     p.xpToNext = xpFor(p.level);
     // A group leg's bots (bossrush.ts rushParty) come in at the hero's level, full health, and draft a Spark per level.
@@ -9102,7 +9111,9 @@ export class World {
       const steps = tenths(e.hp) - tenths(e.hp + dmg);
       if (steps > 0) this.player.coal = Math.min(1, this.player.coal + steps * COLD.namedFeed);
     }
-    if (!e.warded && e.hp > 0 && e.hp < e.maxHp * 0.5 && this.hasOmen('warded') && !this.stress) {
+    // Design 11 Dec (playtest: a Warded boss read as a 12 s stall): the Omen skips bosses, which already have their
+    // Crack and Fury steps (top ten "always hittable"). The named-foe Warded mark is unchanged.
+    if (!e.warded && e.hp > 0 && e.hp < e.maxHp * 0.5 && this.hasOmen('warded') && !this.stress && e.def.rank !== 'boss') {
       e.warded = true;
       e.ward = e.maxHp * OMEN_TUNING.wardShare;
       this.events.push({ type: 'ward', index: i, amount: e.ward });
@@ -12933,11 +12944,21 @@ export class World {
     const ok = (id: TalentId) => this.canDraft(id);
     const changed = sp.change.some((id) => this.rank(id) > 0);
     const change = changed ? [] : sp.change.filter(ok);
-    const plain = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank);
-    let used: Branch | null = null;
     // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
     // a part, so this only happens once that card's slot is free.
     const fusion = changed ? FUSIONS[this.cls].find((f) => this.rank(f) === 0 && ok(f) && TALENTS[f].fusion!.every((id) => this.rank(id) > 0)) : undefined;
+    const open = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank);
+    // Every class has one branch with a single plain Spark, so the one-card-per-branch rule showed it in nearly every
+    // draft. A plain card passed on last draft rests for this one; rested cards only fill places nothing else can.
+    // The first delve (and its rematch) keeps the old draw: its lose-then-rematch beat is tuned on it.
+    // Only when another plain card was taken over it: passing for a play-changer or a Fusion doesn't rest it (CI gate,
+    // 11 Dec: resting Heavy Lob after the Slagbinder took a play-changer doubled her boss fights).
+    const last = this.firstDelve ? [] : this.player.lastPlain ?? [];
+    const tookPlain = last.some((o) => this.rank(o.id) >= o.nextRank);
+    const passed = new Set(tookPlain ? last.filter((o) => this.rank(o.id) < o.nextRank).map((o) => o.id) : []);
+    const plain = open.filter((id) => !passed.has(id));
+    const rested = open.filter((id) => passed.has(id));
+    let used: Branch | null = null;
     if (fusion) out.push({ id: fusion, nextRank: 1 });
     if (change.length) {
       // Picks made so far (ranks held) turn the wheel; the seed and hero pick where it starts.
@@ -12959,6 +12980,11 @@ export class World {
       const id = spare.splice(this.rng.int(spare.length), 1)[0];
       out.push({ id, nextRank: this.rank(id) + 1 });
     }
+    while (out.length < 3 && rested.length) {
+      const id = rested.splice(this.rng.int(rested.length), 1)[0];
+      out.push({ id, nextRank: this.rank(id) + 1 });
+    }
+    this.player.lastPlain = out.filter((o) => open.includes(o.id));
     const fallbacks: TalentId[] = ['stoke', 'smallHeal'];
     for (const id of fallbacks) if (out.length < 3) out.push({ id, nextRank: this.rank(id) + 1 });
     return out.slice(0, 3);

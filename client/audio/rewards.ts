@@ -7,6 +7,7 @@
  * first, so a cap of three never drops one. Pure, so it can be tested.
  */
 import type { RunRewards } from '../../sim/hero';
+import type { RushRewards } from '../../sim/content/bossrush';
 import type { SoundId } from './sounds';
 
 export interface TimedCue {
@@ -50,6 +51,16 @@ export function rewardCues(r: RunRewards | undefined): TimedCue[] {
     ...(r.seenNew?.length ? ['seenNew' as const] : []),
   ];
   return ids.slice(0, MAX).map((id, k) => ({ id, at: FIRST + k * GAP }));
+}
+
+/**
+ * Boss Rush's end screen (ui.ts showRushEnd) after the last leg's victory or defeat sting: the embers it paid drop into
+ * the purse (bountyPaid, the daily bounty's embers sound), then a new best time rings the fast clear's key turn (keyFast).
+ * A Rush pays no loot, achievements or titles (applyRush), so rewardCues has nothing for it.
+ */
+export function rushCues(r: RushRewards): TimedCue[] {
+  const ids: SoundId[] = [...(r.embers > 0 ? ['bountyPaid' as const] : []), ...(r.newBest ? ['keyFast' as const] : [])];
+  return ids.map((id, k) => ({ id, at: FIRST + k * GAP }));
 }
 
 /**
