@@ -353,6 +353,8 @@ export class Hud {
     $('killsLabel').textContent = w.stress ? 'kills' : 'slain';
     let next = '';
     if (w.stress) next = 'Stress test';
+    // Boss Rush: a leg's map route said "Fight 5 of 5" (boss-rush.md open item); the Rush counts bosses.
+    else if (w.rush) next = `Boss ${w.rush.leg + 1} of ${w.rush.of}`;
     else if (w.hallsOn && w.phase !== 'fight') {
       // Phase 18 Halls H1: between fights on the map, the goal (the door guard is the one pack that can't be skipped).
       const guard = w.halls!.packs.find((p) => p.guard);

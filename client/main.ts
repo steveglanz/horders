@@ -451,6 +451,9 @@ function startRun(bounty = false, key = false): void {
 function runEnded(w: World): void {
   const rewards = finishRun(w);
   hud.showEnd(w, rewards, hero);
+  // finishRun's hub.render labelled the button while #end still had a Boss Rush's class (QA 11 Dec: a delve after a
+  // Rush ended on "Rush again"); showEnd took it off, so label it again.
+  coopButton();
   // Top ten step 6: a won solo delve may go on through the Deeper Door (World.deeperOpen says which).
   deeperCarried = rewards?.carriedEmbers ?? 0;
   hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards);
@@ -1068,6 +1071,7 @@ const coopEvents = {
       onEnd: (w: World) => {
         const rewards = finishRun(w);
         hud.showEnd(w, rewards, hero);
+        coopButton();
         offerLowerTier(w);
         audio.rewards(rewards);
       },

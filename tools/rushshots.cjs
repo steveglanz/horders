@@ -66,6 +66,20 @@ const srv = http.createServer((q, r) => {
     const end = await page.evaluate(() => ({ t: document.getElementById('endTitle').textContent, sub: document.getElementById('endSub').textContent, m: document.getElementById('endMastery').textContent, again: document.getElementById('againBtn').textContent, best: window.__ember.hero().rushBest }));
     check(tag, `end: ${JSON.stringify(end)}`, end.t === 'Boss Rush done' && end.again === 'Rush again' && end.best?.['3'] > 0);
     await page.screenshot({ path: `${out}/${tag}-4-end.png` });
+    // QA 11 Dec: a plain delve after a Rush ended on "Rush again" (the label stuck from the Rush's end screen).
+    await page.evaluate(() => document.getElementById('menuBtn').click());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => document.getElementById('startBtn').click());
+    await page.waitForFunction(() => { const w = window.__ember.scene()?.world; return w && !w.rush && w.state !== 'ended'; }, null, { timeout: 30000 });
+    // Walking a whole delve in headless 3D is slow: the hero falls instead (any end screen labels the button).
+    await page.waitForFunction(() => { const w = window.__ember.scene()?.world;
+      if (w.state === 'draft') { if (w.choicesOf(0).length) w.choose(0); return false; }
+      if (w.state === 'running') { w.invulnerable = false; w.hurtPlayer(1e9, -1, true, 'QA'); }
+      return w.state === 'ended'; }, null, { timeout: 60000, polling: 200 });
+    await page.waitForFunction(() => !document.getElementById('end').hidden, null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+    const again = await page.evaluate(() => document.getElementById('againBtn').textContent);
+    check(tag, `plain delve after a Rush: button "${again}"`, again !== 'Rush again');
     check(tag, `page errors ${errs.join(' | ')}`, !errs.length);
     await ctx.close();
   }

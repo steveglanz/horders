@@ -46,5 +46,5 @@ any raise should be per lineup).
 
 ## Open
 
-- The run HUD still says "Fight 5 of 5" during a Rush leg (the leg's map route); the door's draft says "boss N of M".
+- ~~The run HUD said "Fight 5 of 5" during a Rush leg.~~ Fixed (QA 11 Dec): the HUD says "Boss N of M", and a leg opens on a "Boss Rush / Boss N of M: <boss>" banner instead of the rooms line.
 - Event log: run_start mode 'rush' is sent once per Rush, run_end once at the end.

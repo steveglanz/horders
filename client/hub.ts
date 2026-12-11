@@ -1179,7 +1179,7 @@ export class Hub {
       const has = carried.includes(id);
       const lit = has || on.includes(id);
       return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
-        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? 'This week' : lit ? 'On' : 'Off'}</span></button>`;
+        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? 'On' : 'Off'}</span></button>`;
     }).join('');
     const head = sheet ? '' : `<div class="sec-h"><span>Dares</span><span class="muted">${on.length ? dareLootLine(on.length) : `+${Math.round(DARE_TUNING.luckEach * 100)}% loot each`}</span></div>`;
     return head + `<div class="omens dares">${rows}</div>`
