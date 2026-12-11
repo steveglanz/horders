@@ -121,7 +121,8 @@ describe("the opening's short Kiln Mother", () => {
         if (ev.type === 'phase') phases.push(ev.phase);
         if (ev.type === 'boilOver') boil = true;
       }
-      if (bossAt) for (const e of w.enemies) if (e.alive && e.kind !== 'kilnMother') spawns.add(e.kind);
+      // RESTLESS (11 Dec): the only foes she brings are the Hounds she calls when nobody lets her land a hit.
+      if (bossAt) for (const e of w.enemies) if (e.alive && e.kind !== 'kilnMother' && !e.restHound) spawns.add(e.kind);
       if (bossAt && w.kmOpen === 0) throw new Error('the opening fight is off');
     }
     expect(w.summary().victory).toBe(true);

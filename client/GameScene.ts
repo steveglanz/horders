@@ -1614,6 +1614,13 @@ export class GameScene extends Phaser.Scene {
           if (re) this.floatText(re.x, re.y - re.def.radius - 30, `${ev.name}!`, '#ff6a5a', 18);
           break;
         }
+        case 'bossRestless': {
+          // RESTLESS (Steve, 11 Dec): nobody let her land a hit, so she names her move, then it comes.
+          const re = w.enemies[ev.index];
+          if (re && ev.stage === 'warn') this.floatText(re.x, re.y - re.def.radius - 30, `${re.def.name} grows restless!`, '#ff6a5a', 18);
+          if (re && ev.stage === 'go') this.floatText(re.x, re.y - re.def.radius - 30, `${ev.name}!`, '#ff6a5a', 20);
+          break;
+        }
         case 'staggered':
           this.floatText(ev.x, ev.y - 60, 'Staggered', '#8fd8ff', 16);
           break;

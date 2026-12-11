@@ -470,6 +470,14 @@ export interface Enemy {
   farT?: number;
   /** BOSS_RUSH: the length of the lane she showed (she rushes that far). */
   rushLen?: number;
+  /** RESTLESS: seconds since she last landed a hit on any hero. */
+  restCalm?: number;
+  /** RESTLESS: how many times she has gone Restless since her last hit (0 = calm; she walks faster while above 0). */
+  restN?: number;
+  /** RESTLESS: warning left before her Restless move lands (0 = none showing). */
+  restWarn?: number;
+  /** RESTLESS: a Hound she called; it lunges even in the opening (the red-lane lesson is behind the hero by then). */
+  restHound?: boolean;
   /** FOE_SWING: wind-up left on its swing (0 = not swinging), and the way the swing points. */
   swingT: number;
   swingA: number;
@@ -853,6 +861,8 @@ export type SimEvent =
   | { type: 'charge'; index: number }
   /** Combat pass step 2 (BOSS_RUSH): a boss shows her rush lane at a hero who kept out of her reach; `name` is the move's. */
   | { type: 'bossRush'; index: number; name: string }
+  /** RESTLESS (Steve, 11 Dec): a boss nobody let her hit for RESTLESS.after s grows restless (`stage` 'warn'), then her move lands ('go'). */
+  | { type: 'bossRestless'; index: number; name: string; stage: 'warn' | 'go'; count: number }
   /** V2: this fight's arena layout (not sent for an open arena), and a Kiln vent flaring at (x, y). */
   | { type: 'layout'; id: LayoutId }
   | { type: 'arenaEvent'; id: ArenaEventId; stage: 'warn' | 'land' }
@@ -4216,6 +4226,10 @@ export class World {
     e.lungeA = 0;
     e.ward = 0;
     e.warded = false;
+    e.restCalm = 0;
+    e.restN = 0;
+    e.restWarn = 0;
+    e.restHound = false;
     e.named = -1;
     e.affix = 0;
     // Halls: a waking pack's foe is that pack's; anything summoned later joins the awake pack nearest it.
@@ -4575,6 +4589,13 @@ export class World {
     }
     // The opening (opening.md rule 1): you can't lose it. The hero holds at 1 health, nothing says so, and the run counts
     // the blows that would have felled it (floorSaves), to see where new players struggle.
+    // RESTLESS: a boss that lands a hit calms down (her clock and her count start again).
+    const by = src >= 0 ? src : this.tellFrom;
+    if (by >= 0 && this.enemies[by]?.def.rank === 'boss') {
+      const b = this.enemies[by];
+      b.restCalm = 0;
+      b.restN = 0;
+    }
     if (this.firstDelve && amount >= p.hp && p.hp > 0) {
       this.floorSaves++;
       amount = Math.max(0, p.hp - 1);
@@ -6730,6 +6751,8 @@ export class World {
       }
       let speed = e.castId ? 0 : e.def.speed * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
       if (e.def.rank === 'boss' && this.bossEnraged) speed *= 1.6;
+      if (e.def.rank === 'boss' && (e.restN ?? 0) > 0) speed *= RESTLESS.speed;
+      if (e.restHound) speed *= RESTLESS.hounds.speed;
       if ((e.slowUntil ?? 0) > this.time) speed *= 1 - (e.slowMult ?? 0);
       // Thin Ice: Nhevra holds her ground while the river is cracked, so her strip stays hers.
       if (e.kind === 'nhevra' && this.cracks.some((c) => c.alive)) speed = 0;
@@ -6761,7 +6784,7 @@ export class World {
       // The opening's hounds don't lunge: red on the floor is R3's lesson (FIRST_DELVE.hound).
       // Off the Leash (an Omen, CP5): every chaser lunges, not only the pack hunters.
       const lunger = FOE_AI_LUNGERS.has(e.kind) || (this.hasOmen('offTheLeash') && !FOE_AI_OWN_MOVE.has(e.kind));
-      if (lunger && e.def.rank !== 'boss' && !this.firstDelve) {
+      if (lunger && e.def.rank !== 'boss' && (!this.firstDelve || e.restHound)) {
         const l = this.runLunge(i, p, d, dt, speed);
         if (l) { mx = l.x; my = l.y; }
       }
@@ -7078,6 +7101,55 @@ export class World {
     this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
+  }
+
+  /**
+   * RESTLESS (Steve, 11 Dec: "if you don't get hit on a boss for like X seconds it needs to... do something different...
+   * maybe summon some enemies"). Once she has gone `after` s without landing a hit on anyone, she grows restless: her
+   * name and move show for `warn` s (Halls-scaled), then the move lands. Each time it lands before she hits someone, the
+   * next one is bigger; while restless she walks `speed` x faster. A hit she lands (World.hurtPlayer) calms her: clock and
+   * count start again. Not while she's casting or hidden in the kiln (her stage 2), or on the way into it.
+   */
+  private runRestless(i: number, dt: number): void {
+    const e = this.enemies[i];
+    const R = RESTLESS, move = R.moves[e.kind]!;
+    if (e.kind === 'kilnMother' && (this.kmStage === 2 || this.kmInKiln)) { e.restCalm = 0; e.restWarn = 0; return; }
+    if ((e.restWarn ?? 0) > 0) {
+      e.restWarn = (e.restWarn ?? 0) - dt;
+      if (e.restWarn <= 0) {
+        e.restWarn = 0;
+        e.restN = (e.restN ?? 0) + 1;
+        this.restlessMove(i, e.restN);
+        this.events.push({ type: 'bossRestless', index: i, name: move, stage: 'go', count: e.restN });
+      }
+      return;
+    }
+    e.restCalm = (e.restCalm ?? 0) + dt;
+    if (e.restCalm < R.after || e.castId) return;
+    e.restCalm = 0;
+    e.restWarn = this.kmShow(R.warn);
+    this.events.push({ type: 'bossRestless', index: i, name: move, stage: 'warn', count: (e.restN ?? 0) + 1 });
+  }
+
+  /** RESTLESS: her move, the `n`th since she last landed a hit. The Kiln Mother: Hounds out of the clay round her. */
+  private restlessMove(i: number, n: number): void {
+    const e = this.enemies[i];
+    if (e.kind !== 'kilnMother') return;
+    const H = RESTLESS.hounds, open = this.kmOpen > 0;
+    let called = 0;
+    for (const f of this.enemies) if (f.alive && f.restHound) called++;
+    const count = Math.min(H.cap, H.first + n - 1, H.alive - called);
+    const toHero = datan2(this.player.y - e.y, this.player.x - e.x);
+    for (let k = 0; k < count; k++) {
+      // Spread on her far side and flanks, so they come round her at the hero rather than spawning on top of them.
+      const a = toHero + Math.PI + (k - (count - 1) / 2) * H.spread;
+      const j = this.spawn('cinderhound', e.x + dcos(a) * (e.def.radius + H.gap), e.y + dsin(a) * (e.def.radius + H.gap));
+      if (j < 0) continue;
+      const h = this.enemies[j];
+      h.maxHp = h.hp = h.maxHp * (open ? H.hpOpen : H.hp);
+      h.lungeT = Math.max(h.lungeT, H.lungeWait);
+      h.restHound = true;
+    }
   }
 
   /** A hero's run this step in px/s (a roll or a Blink counts as no more than a run). */
@@ -7627,6 +7699,7 @@ export class World {
   private runBoss(i: number, dt: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     // The opening: her short two-stage fight, with no enrage (opening.md, "The short Kiln Mother").
     if (this.kmOpen && e.kind === 'kilnMother') { this.runKilnOpening(i, dt); return; }
     if (!this.bossEnraged && this.time - e.spawnedAt > BOSS_ENRAGE_AFTER) {
@@ -7786,7 +7859,7 @@ export class World {
       c.cast = B.castFirst;
       c.swipe = Math.max(c.swipe, B.castFirst + B.castTime + 1);
     }
-    c.swipe -= dt;
+    c.swipe -= dt * ((e.restN ?? 0) > 0 ? RESTLESS.pace : 1); // RESTLESS: she swings faster while restless
     if (this.kmOpen === 2) c.cast -= dt;
     if (e.castId) return;
     if (this.kmOpen === 2 && c.cast <= 0) {
@@ -7853,7 +7926,7 @@ export class World {
         return;
       }
       // Swipe: she turns to the nearest hero, shows the cone, and holds her facing.
-      c.swipe -= dt;
+      c.swipe -= dt * ((e.restN ?? 0) > 0 ? RESTLESS.pace : 1); // RESTLESS: she swings faster while restless
       if (c.swipe <= 0) {
         c.swipe = K.swipeEvery;
         const ang = datan2(p.y - e.y, p.x - e.x);
@@ -11790,6 +11863,21 @@ export const BOSS_RUSH = {
     kilnMother: 'Kiln Rush', maelra: 'Bellows Rush', lensmother: 'Glass Rush', nhevra: 'Bank Rush',
     ondrel: 'Iron Rush', oskel: 'Press Rush', ysmeret: 'Tine Rush',
   } as Partial<Record<EnemyKind, string>>,
+};
+/**
+ * RESTLESS (Steve, 11 Dec 2026: "if you don't get hit on a boss for like X seconds it needs to like charge you or do
+ * something different or unique... maybe summon some enemies"; he picked "tutorial boss first, then the rest"). A boss
+ * that has gone `after` s without landing a hit on any hero shows `warn` s of warning (her move's name), then does her
+ * move; each one before her next hit is bigger, and she walks `speed` x faster until she lands one (World.runRestless).
+ * `moves`: the bosses that have one, and its name. The Kiln Mother (the opening and the Kiln): `hounds.first` clay
+ * Hounds, one more each time to `cap`, at `hp` of a Hound's health (`hpOpen` in the opening, where the hero can't fall
+ * anyway), out of the clay `gap` px from her edge on her far side, `spread` rad apart; their first lunge waits `lungeWait` s.
+ * A hero who stands and fights kills them where they come; one who keeps circling drags them along.
+ */
+export const RESTLESS = {
+  after: 10, warn: 1.5, speed: 1.5, pace: 1.6,
+  hounds: { first: 2, cap: 4, alive: 6, speed: 1.8, hp: 0.5, hpOpen: 0.35, gap: 30, spread: 0.7, lungeWait: 3 },
+  moves: { kilnMother: 'Wake the Clay' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */

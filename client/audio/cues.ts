@@ -587,6 +587,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'charge': return { id: 'chargeDash', jitter: 0.04 };
     // Combat pass step 2: a boss's rush lane shows with the Ashbuck's charge wind-up; her dash is the charge event above.
     case 'bossRush': return { id: 'chargeWindup' };
+    // RESTLESS: her warning with the charge wind-up; her Hounds come out of the clay with the egg hatch's spit.
+    case 'bossRestless': return { id: ev.stage === 'warn' ? 'chargeWindup' : 'riftSpit' };
     case 'tideTurn': return { id: 'tideTurn' };
     // Y3 Sealed Vents: a building hiss as the steam is about to move, a burst as it opens at the new vent.
     case 'ventShift': return { id: ev.stage === 'warn' ? 'steamMoveWarn' : 'steamMoveOpen' };
