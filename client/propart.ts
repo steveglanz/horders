@@ -21,6 +21,7 @@ const R = {
   gold: ['#3d2a10', '#6e4c1a', '#a8792c', '#ddb255', '#f6e19a'],
   lens: ['#1a1430', '#2e2558', '#4c3f98', '#8c7bff', '#b9aeff', '#e2dcff'],
   frost: ['#1c2830', '#33495a', '#577587', '#7f9fb2', '#a9c8d8', '#dcebf2'],
+  slate: ['#121c21', '#1d2f37', '#2f4a55', '#46697a', '#6a8f9f', '#9dbcc8'],
   iron: ['#1a1c20', '#2e3238', '#464c55', '#646c76', '#8a929c', '#bcc2c8'],
 } as const;
 type Ramp = readonly string[];
@@ -320,6 +321,195 @@ function wardRune(rad: number): Pix {
   return p;
 }
 
+// ------------------------------------------------------------------ the epic bosses' Fury moves and Crack (11 Dec)
+
+/** A floor crack that splits out from under a Cracked boss: ink fissures with hot seams, sherds kicked up. Frames 0..2 grow. */
+function crackDecal(): Pix[] {
+  const N = 72, C = N / 2;
+  const r = rng(4242);
+  // Seven jagged branches, each a random walk out from the middle, with a fork part way.
+  const walks: { pts: [number, number][]; w: number }[] = [];
+  for (let k = 0; k < 7; k++) {
+    let a = (k / 7) * Math.PI * 2 + r() * 0.5, x = C, y = C;
+    const pts: [number, number][] = [];
+    const len = 22 + r() * 12;
+    for (let s = 0; s < len; s++) {
+      a += (r() - 0.5) * 0.7;
+      x += Math.cos(a); y += Math.sin(a);
+      pts.push([x, y]);
+      if (s === Math.floor(len * 0.45)) {
+        let b = a + (r() < 0.5 ? 0.8 : -0.8), fx = x, fy = y;
+        const fork: [number, number][] = [];
+        for (let q = 0; q < len * 0.4; q++) { b += (r() - 0.5) * 0.6; fx += Math.cos(b); fy += Math.sin(b); fork.push([fx, fy]); }
+        walks.push({ pts: fork, w: 0 });
+      }
+    }
+    walks.push({ pts, w: 1 });
+  }
+  const sherds: [number, number, number][] = [];
+  for (let k = 0; k < 12; k++) { const a = r() * Math.PI * 2, d = 8 + r() * 24; sherds.push([C + Math.cos(a) * d, C + Math.sin(a) * d, Math.floor(r() * 3)]); }
+  return [0.45, 0.75, 1].map((grow, f) => {
+    const p = new Pix(N, N);
+    // A shallow crater where she stands: dithered dark clay.
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x + 0.5 - C, y + 0.5 - C);
+      if (d < 7 * grow + 3 && (x + y) % 2 === 0) p.set(x, y, R.clay[1]);
+    }
+    for (const wk of walks) {
+      const n = Math.floor(wk.pts.length * grow);
+      wk.pts.slice(0, n).forEach(([x, y], s) => {
+        const near = s < n * 0.6;
+        // Ink lips round a seam that glows hot near the middle (2 px wide so it holds at phone size).
+        for (const [ox, oy] of [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]]) if (wk.w || ox >= 0 && oy >= 0) p.set(x + ox, y + oy, p.get(x + ox, y + oy) ?? (oy > 0 ? R.ink[1] : INK));
+        p.set(x, y, near && wk.w ? R.ember[Math.min(4, 2 + f - (s > n * 0.3 ? 1 : 0))] : INK);
+        if (wk.w && s < n * 0.3) p.set(x - 1, y, R.ember[1]);
+      });
+    }
+    // Sherds of the floor's clay thrown up round the crack (more as it grows).
+    sherds.slice(0, 4 + f * 4).forEach(([x, y, c]) => {
+      p.set(x, y, R.clay[5 - c]); p.set(x + 1, y, R.clay[4 - c]); p.set(x, y + 1, R.clay[2]); p.set(x + 1, y + 1, INK);
+    });
+    return p;
+  });
+}
+
+/** The Kiln Mother's Last Firing: a fired clay pot she lobs, its mouth still burning. */
+function lobPot(): Pix {
+  const p = new Pix(16, 18);
+  p.ball(8, 10.5, 6.6, 6.2, R.clay, 1, 5);
+  p.ball(8, 4.5, 3.6, 1.8, R.clay, 2, 5);
+  p.ball(8, 3.6, 2.6, 1, R.ember, 2, 4);
+  for (let x = 2; x <= 14; x++) if (p.get(x, 11)) p.set(x, 11, x % 3 ? R.clay[2] : R.gold[3]);
+  p.set(9, 2, R.ember[4]); p.set(7, 1, R.ember[3]); p.set(8, 0, R.ember[2]);
+  p.outline();
+  return p;
+}
+
+/** A falling thing's shadow on the floor: a dithered ink ellipse. */
+function dropShadow(): Pix {
+  const p = new Pix(32, 16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
+    const u = (x + 0.5 - 16) / 16, v = (y + 0.5 - 8) / 8, d = u * u + v * v;
+    if (d > 1) continue;
+    if (d < 0.45 || (x + y) % 2 === 0) p.set(x, y, d < 0.45 ? R.ink[1] : INK);
+  }
+  return p;
+}
+
+/** The Iron Uncle's anvil (Second Fall, Forge Fury): black iron, a horn, the face lit, the waist glowing from the forge. */
+function anvil(): Pix {
+  const W = 30, H = 20;
+  const p = new Pix(W, H);
+  // Face and horn.
+  for (let x = 6; x <= 25; x++) for (let y = 2; y <= 6; y++) p.set(x, y, R.iron[y === 2 ? 5 : y < 5 ? 4 : 2]);
+  for (let x = 0; x <= 6; x++) { const h = Math.round(1 + (x / 6) * 2.5); for (let y = 4 - Math.floor(h / 2); y <= 4 + Math.ceil(h / 2) - 1; y++) p.set(x, y, R.iron[y <= 3 ? 4 : 2]); }
+  // Waist, glowing at the seam, and a wide foot.
+  for (let y = 7; y <= 12; y++) { const hw = 5 - Math.min(2, y - 7) + Math.max(0, y - 10); for (let x = 16 - hw; x <= 16 + hw; x++) p.set(x, y, x < 15 ? R.iron[3] : R.iron[1]); }
+  for (let x = 13; x <= 19; x++) p.set(x, 8, R.ember[x % 2 ? 2 : 3]);
+  for (let y = 13; y <= 16; y++) for (let x = 8; x <= 24; x++) p.set(x, y, R.iron[y === 13 ? 3 : x < 12 ? 2 : 1]);
+  p.set(10, 3, R.iron[5]); p.set(20, 3, '#ffffff');
+  p.outline();
+  p.shadow(16, 18.3, 12, 1.5);
+  return p;
+}
+
+/** Cousin Stamp's die: a square iron punch block, brass rivets, its face hot from the press. */
+function stampDie(): Pix {
+  const W = 22, H = 22;
+  const p = new Pix(W, H);
+  for (let y = 1; y <= 15; y++) for (let x = 2; x <= 19; x++) p.set(x, y, R.iron[x < 5 ? 4 : x > 16 ? 1 : y < 4 ? 4 : 3]);
+  for (let x = 2; x <= 19; x++) p.set(x, 1, R.iron[5]);
+  for (const [x, y] of [[4, 4], [17, 4], [4, 12], [17, 12]]) { p.set(x, y, R.gold[4]); p.set(x + 1, y + 1, R.gold[2]); }
+  // The struck face at the bottom, red hot.
+  for (let y = 16; y <= 18; y++) for (let x = 3; x <= 18; x++) p.set(x, y, R.ember[y === 16 ? 3 : y === 17 ? 2 : 1]);
+  p.outline();
+  p.shadow(11, 20.5, 9, 1.2);
+  return p;
+}
+
+/** A wind streak for the Dowager Bellows' Gust and Inhale: a curl at the head, a dithered tail (flat, faces right). */
+function gustStreak(): Pix[] {
+  return [0, 1, 2].map((f) => {
+    const p = new Pix(30, 11);
+    for (let x = 0; x < 23; x++) {
+      const y = 4 + Math.round(Math.sin(x * 0.35 + f * 1.4) * 1.2);
+      if (x < 9 && (x + f) % 2) continue;
+      // Two pixels thick with an ink shadow under it, so it reads over a red mark too.
+      p.set(x, y, R.ash[x < 9 ? 4 : 5]); p.set(x, y + 1, R.ash[x < 9 ? 3 : 4]);
+      if (x >= 6) p.set(x, y + 2, R.ink[1]);
+    }
+    // The curl.
+    for (const [x, y] of [[23, 4], [24, 3], [25, 2], [26, 2], [27, 3], [27, 4], [26, 5], [25, 5]]) { p.set(x, y, '#ffffff'); p.set(x, y + 1, p.get(x, y + 1) ?? R.ink[1]); }
+    return p;
+  });
+}
+
+/** Vents Flare: a clay vent ring in the floor round an iron grate, the fire under it heating frame by frame (flat). */
+function ventGrate(): Pix[] {
+  return [0, 1, 2].map((f) => {
+    const N = 30, C = 15;
+    const p = new Pix(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = (x + 0.5 - C) / 14, v = (y + 0.5 - C) / 10, d = Math.hypot(u, v);
+      if (d > 1) continue;
+      if (d > 0.72) p.set(x, y, R.clay[d > 0.9 ? 1 : v < 0 ? 4 : 2]);
+      else {
+        const bar = x % 4 === 0;
+        const heat = f === 0 ? 0 : f === 1 ? 2 : d < 0.35 ? 4 : 3;
+        p.set(x, y, bar ? R.iron[f === 2 ? 3 : 2] : R.ember[Math.max(0, heat - (d > 0.5 ? 1 : 0))]);
+      }
+    }
+    return p;
+  });
+}
+
+/** A streak of glare along a Glass Heir beam: a lens-violet diamond with a white core (flat, faces right). */
+function glint(): Pix[] {
+  return [0, 1].map((f) => {
+    const p = new Pix(24, 7);
+    for (let x = 0; x < 24; x++) {
+      const hw = Math.round(3 * (1 - Math.abs(x - 12) / 12));
+      for (let dy = -hw; dy <= hw; dy++) p.set(x, 3 + dy, Math.abs(dy) === hw ? R.lens[3] : Math.abs(dy) === 0 && x > 6 && x < 18 ? '#ffffff' : R.lens[5]);
+    }
+    if (f) { p.set(12, 0, '#ffffff'); p.set(12, 6, '#ffffff'); p.set(11, 3, R.gold[4]); }
+    return p;
+  });
+}
+
+/** Aunt Ebb's water rising (Tide Lane, Flood): slate-green rings round a swell, a foam crest that climbs frame by frame (flat). */
+function swell(): Pix[] {
+  return [0, 1, 2].map((f) => {
+    const N = 40, C = 20;
+    const p = new Pix(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x + 0.5 - C, (y + 0.5 - C) * 1.05) / C;
+      if (d > 0.98) continue;
+      const ring = (d * 6 - f * 0.6) % 1;
+      if (d > 0.75 && (x + y) % 2) continue;
+      p.set(x, y, ring < 0.18 ? R.slate[5] : R.slate[d < 0.4 ? 3 + (f > 1 ? 1 : 0) : d < 0.7 ? 2 : 1]);
+    }
+    // Foam on the crest: a broken white ring that tightens as the wave comes in.
+    const fr = [0.8, 0.6, 0.4][f] * C;
+    for (let k = 0; k < 64; k++) {
+      if (k % 5 === 4) continue;
+      const a = (k / 64) * Math.PI * 2;
+      p.set(C + Math.cos(a) * fr, C + Math.sin(a) * fr, k % 3 ? R.ash[5] : '#ffffff');
+    }
+    return p;
+  });
+}
+
+/** The Iron Uncle's Hammer Run: two scraped grooves in the floor with sparks (flat, faces right). */
+function skid(): Pix {
+  const p = new Pix(26, 10);
+  for (let x = 0; x < 26; x++) {
+    for (const y0 of [2, 7]) { p.set(x, y0, INK); p.set(x, y0 + 1, R.iron[2]); }
+    if (x % 6 === 2) p.set(x, 5, R.ember[3]);
+    if (x % 6 === 4) p.set(x, 4, R.ember[4]);
+  }
+  return p;
+}
+
 /** Makes every texture here once per game (keys start with 'pa'). */
 export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paJar', 26, 30, sealedJar());
@@ -332,6 +522,16 @@ export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paWard', 40, 40, [wardRune(20)]);
   const lp = lightPool(28);
   add(scene, 'paLight', 56, 56, [lp.p], (x, y) => lp.alpha(x, y));
+  add(scene, 'paCrack', 72, 72, crackDecal());
+  add(scene, 'paPot', 16, 18, [lobPot()]);
+  add(scene, 'paDrop', 32, 16, [dropShadow()], () => 0.55);
+  add(scene, 'paAnvil', 30, 20, [anvil()]);
+  add(scene, 'paDie', 22, 22, [stampDie()]);
+  add(scene, 'paGust', 30, 11, gustStreak(), (x) => 0.45 + 0.55 * (x / 30));
+  add(scene, 'paVent', 30, 30, ventGrate());
+  add(scene, 'paGlint', 24, 7, glint());
+  add(scene, 'paSwell', 40, 40, swell(), () => 0.8);
+  add(scene, 'paSkid', 26, 10, [skid()]);
 }
 
 /** The 3D camera's pitch for a place (renderer.ts CAM_PITCH 55, KILN_PITCH 40 in the Kiln). */
