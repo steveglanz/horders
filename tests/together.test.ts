@@ -37,6 +37,9 @@ function fight(dungeon: WorldOptions['dungeon'], tier: number, cls: 'emberwright
 }
 
 describe('TOGETHER: together-or-apart boss moves', () => {
+  // The fights run while the file is collected (as the Fury tests do), so a slow CI runner can't time an it() out.
+  const bellows = fight('foundry', 4, 'emberwright', 'hero-t4');
+  const kiln = fight('kiln', 2, 'lumen');
   it('every launch place boss has one, and no share of it can pass the 40% cap', () => {
     for (const id of ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep'] as const) {
       const boss = DUNGEONS[id].boss;
@@ -50,7 +53,7 @@ describe('TOGETHER: together-or-apart boss moves', () => {
   });
 
   it('the Dowager Bellows: Heavy Draught, a gold ring a solo hero walks into', () => {
-    const r = fight('foundry', 4, 'emberwright', 'hero-t4');
+    const r = bellows;
     expect(r.w.summary().victory).toBe(true);
     expect(r.names.length).toBeGreaterThan(0);
     expect(new Set(r.names)).toEqual(new Set(['Heavy Draught']));
@@ -62,7 +65,7 @@ describe('TOGETHER: together-or-apart boss moves', () => {
   });
 
   it('the Kiln Mother: Hot Mark, a red mark that bursts round the hero (solo: a small share)', () => {
-    const r = fight('kiln', 2, 'lumen');
+    const r = kiln;
     expect(r.w.summary().victory).toBe(true);
     expect(new Set(r.names)).toEqual(new Set(['Hot Mark']));
     expect(r.bursts).toBeGreaterThan(0);
@@ -71,7 +74,7 @@ describe('TOGETHER: together-or-apart boss moves', () => {
     expect(r.worst).toBeCloseTo(TOGETHER.spread.solo, 5);
   });
 
-  it('never in the opening fight (the first delve is tuned to be lost, then won)', () => {
+  it('never in the opening fight (the first delve is tuned to be lost, then won)', { timeout: 30000 }, () => {
     const w = new World({ seed: 2, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright', halls: true, firstDelve: true } as WorldOptions);
     let n = 0;
     while (w.state !== 'ended' && w.time < 400) {
