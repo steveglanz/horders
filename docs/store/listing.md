@@ -71,8 +71,11 @@ order-entry app with nothing to tell them apart.
 >
 > FAIR AND PRIVATE
 > Free, with no ads and no purchases. No sign-up: the game never asks for your name or email. Your hero is saved to the cloud under an anonymous id so a new phone doesn't lose it, and you can delete it any time from Settings.
+>
+> CREDITS
+> Music by Steve Glanz, made with Suno, an AI music tool.
 
-About 1,730 characters. Facts checked against the game: classes `sim/content/classes.ts`; 5 solo,
+About 1,800 characters. The CREDITS line is the in-game music credit (`client/settings.ts` MUSIC_CREDIT, top-ten step 8); it changes only with Steve's yes and must match the game. On Apple's and Google's AI-content questions, if asked, answer: the music was made with Suno, an AI music tool; in-game text and code were drafted with an AI assistant and reviewed by a person (docs/design/made-with-ai.md). Facts checked against the game: classes `sim/content/classes.ts`; 5 solo,
 3 group (minParty 2) and 4 raids (minParty 4) in `sim/content/dungeon.ts` DUNGEONS; tier cap 15
 (#863); rarities Common to Mythic (#860, #862); world boss, Omens, daily bounty, Delver's Keys
 and bots are in the game today. **Re-check the "Free, no ads, no purchases" line if Steve adds a

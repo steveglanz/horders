@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { World } from '../sim/world';
+import { botChoose, botInput } from '../sim/bot';
+import { JOB_ROLL } from '../sim/halls';
 import { BATCH, EVENT_NAMES, EventQueue, MAX_QUEUE, NEW_SESSION_MS, QUIT_AFTER_MS, QueuedEvent, RunWatch, Sender, Telemetry, WatchedWorld, platformOf } from '../client/telemetry';
 
 function memStore() {
@@ -225,5 +228,131 @@ describe('server and privacy page match the client', () => {
     expect(page).toMatch(/<h2>Play statistics<\/h2>/);
     expect(page).toMatch(/<b>Play stats<\/b> to <b>Off<\/b>/);
     expect(page).toMatch(/kept for 13 months/);
+  });
+});
+
+// Batch step 3 (roadmap "Next batch", 11 Dec 2026): run_start's `dares` and run_end's jar, job room, Fusions, Boss Rush
+// legs and Deeper Door, read from a scripted run. Data fields only, so the table (migration 0010) is unchanged.
+describe('the event log sees the new systems', () => {
+  function setup() {
+    const store = memStore();
+    const tel = new Telemetry(async () => ({ ok: true, offline: false }), store, 'b1', 'web');
+    const data = (e: string) => tel.queue.items.filter((i) => i.event === e).map((i) => i.data);
+    return { tel, data, names: () => tel.queue.items.map((i) => i.event) };
+  }
+  const run = { dungeon: 'kiln', tier: 3, cls: 'slagbinder', heroes: 1, bots: 0, mode: 'delve' as const, omens: [], opening: false };
+  const play = (w: World, tel: Telemetry, until: number) => {
+    while (w.state !== 'ended' && w.time < until) {
+      if (w.state === 'draft') { w.choose(botChoose(w), 0); continue; }
+      w.step(botInput(w));
+      tel.watch(w);
+    }
+  };
+
+  it('a scripted Kiln delve: dares on run_start; jar, job room, Fusions and the Deeper Door on run_end', () => {
+    JOB_ROLL.force = 'ember';
+    try {
+      const { tel, data, names } = setup();
+      // Seed 4: the bot takes the fork's easy door, the job room. The sim keeps the Dare (a solo delve).
+      const w = new World({ seed: 4, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [], dares: ['closeRanks'] });
+      tel.startRun(run);
+      expect(names()).toEqual([]); // run_start waits for the first sim step
+      play(w, tel, 1500);
+      expect(w.summary().victory).toBe(true);
+      expect(data('run_start')[0].dares).toEqual(['closeRanks']);
+      // A Fusion the hero took (the bot's draft may not reach one; the field reads the run's Sparks).
+      w.talents.crackLine = 1;
+      tel.endRun(w, { won: true, fights: 5, level: w.player.level, embers: 7, opening: false, deeper: w.deeperOpen });
+      expect(w.deeperOpen).toBe(true);
+      expect(names()).not.toContain('run_end'); // waits for the Deeper Door's card
+      tel.deeper('taken', w);
+      expect(w.goDeeper()).toBe(true);
+      const at = w.time;
+      play(w, tel, w.time + 300);
+      tel.deeperEnd(w, w.deeperWon);
+      const end = data('run_end');
+      expect(end).toHaveLength(1);
+      expect(end[0].run).toBe(data('run_start')[0].run);
+      expect(end[0].jar).toBe(w.jar?.result ?? 'sealed');
+      expect(['spark', 'relic', 'embers', 'cracked', 'sealed']).toContain(end[0].jar);
+      const job = end[0].job as { kind: string; secs: number; done: boolean };
+      expect(job.kind).toBe('ember');
+      expect(job.done).toBe(true);
+      expect(job.secs).toBeGreaterThan(5);
+      expect(job.secs).toBeLessThan(120);
+      expect(end[0].fusions).toEqual(['crackLine']);
+      expect(end[0].deeper).toBe(w.deeperWon ? 'won' : 'lost');
+      expect(end[0].deeperSecs).toBeCloseTo(w.time - at, 0);
+      expect('legs' in end[0]).toBe(false);
+      // Small enough for the table's 1 KB check on `data`.
+      expect(JSON.stringify(end[0]).length).toBeLessThan(600);
+    } finally {
+      JOB_ROLL.force = '';
+    }
+  });
+
+  it('no Dares kept by the sim (a party) means no dares field', () => {
+    const { tel, data } = setup();
+    const w = new World({ seed: 1, tier: 4, party: [{ cls: 'lumen' }], dares: ['warded'] });
+    tel.startRun(run);
+    tel.watch(w);
+    expect('dares' in data('run_start')[0]).toBe(false);
+  });
+
+  it('run_start still goes out if the run ends before a sim step, and before any other event', () => {
+    const { tel, names } = setup();
+    tel.startRun(run);
+    tel.hidden(0);
+    expect(names()).toEqual(['run_start', 'session_end']);
+  });
+
+  it('the Deeper Door: left sends at once; no choice sends "offered" when the next run starts or the page hides', () => {
+    const w: WatchedWorld = { time: 200, hallsOn: true, halls: { packs: [] }, events: [] };
+    const a = setup();
+    a.tel.startRun(run);
+    a.tel.endRun(w, { won: true, fights: 5, level: 5, embers: 4, opening: false, deeper: true });
+    a.tel.deeper('left');
+    expect(a.data('run_end')[0].deeper).toBe('left');
+    a.tel.startRun(run);
+    a.tel.endRun(w, { won: true, fights: 5, level: 5, embers: 4, opening: false, deeper: true });
+    a.tel.startRun(run);
+    expect(a.data('run_end')[1].deeper).toBe('offered');
+    a.tel.endRun(w, { won: true, fights: 5, level: 5, embers: 4, opening: false, deeper: true });
+    a.tel.deeper('taken', w);
+    a.tel.hidden(0);
+    expect(a.data('run_end')[2].deeper).toBe('taken');
+    // A loss or a run with no door never waits, and carries no deeper field.
+    a.tel.startRun(run);
+    a.tel.endRun(w, { won: false, fights: 2, level: 5, embers: 1, opening: false, deeper: false });
+    expect('deeper' in a.data('run_end')[3]).toBe(false);
+  });
+
+  it('a job room lost in, an unreached jar, and Boss Rush legs', () => {
+    const { tel, data } = setup();
+    tel.startRun(run);
+    const packs: NonNullable<WatchedWorld['halls']>['packs'] = [{ enc: 'kilnB', role: 'B', state: 'asleep', job: { kind: 'hearth' } }];
+    const w = (time: number, jar: WatchedWorld['jar']): WatchedWorld => ({ time, hallsOn: true, halls: { packs }, events: [], jar });
+    tel.watch(w(10, { state: 'hidden' }));
+    packs[0].state = 'awake';
+    tel.watch(w(20, { state: 'hidden' }));
+    tel.endRun(w(32.44, { state: 'hidden' }), { won: false, fights: 1, level: 2, embers: 1, opening: false });
+    const end = data('run_end')[0];
+    expect(end.job).toEqual({ kind: 'hearth', secs: 12.4, done: false });
+    expect('jar' in end).toBe(false);
+    expect('fusions' in end).toBe(false);
+    tel.startRun({ ...run, mode: 'rush' });
+    tel.endRun(w(50, null), { won: true, fights: 2, level: 9, embers: 20, opening: false, legs: [61.26, 74.04] });
+    expect(data('run_end')[1].legs).toEqual([61.3, 74]);
+    expect(readFileSync('client/main.ts', 'utf8')).toMatch(/legs: done\.legs/);
+  });
+
+  it('the privacy page names the new fields', () => {
+    const page = readFileSync('client/public/privacy.html', 'utf8');
+    expect(page).toMatch(/Dares/);
+    expect(page).toMatch(/Sealed Jar/);
+    expect(page).toMatch(/Deeper Door/);
+    expect(page).toMatch(/job room/);
+    expect(page).toMatch(/Fusions/);
+    expect(page).toMatch(/Boss Rush/);
   });
 });

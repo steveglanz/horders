@@ -43,15 +43,16 @@ A family, not an army. The members below are the bosses. Their creatures are fir
 
 ### Wick, the last town
 
-Wick is one fixed scene at night: a square of iron-roofed houses round **the Hearth**, with the mouth of the Hoard at the bottom of the hill. It is the hub. Buildings stay dark until their system unlocks, and each one is one system:
+Wick is one fixed scene at night: a square of iron-roofed houses round **the Hearth**, with the mouth of the Hoard at the bottom of the hill. It is the hub. Buildings stay dark until their system unlocks, and each one is one system (layout, unlocks and build plan: [town.md](town.md)):
 
 | Building | What it holds |
 |---|---|
 | **The Hearth** | The middle of town and the Play button. It burns brighter as you bring embers home. |
 | **The Forge** | Gear upgrades, paid in embers (the one currency sink). |
-| **The Notice Board** | Quick Delve (the daily seed) and the Weekly Cache. |
+| **The Notice Board** | Quick Delve (the daily seed), Boss Rush and the Weekly Cache. |
 | **The Journal** (kept by the Hearthkeeper) | Where each Treasure drops, foes met, titles earned. From hour 2. |
-| **The trade halls** | One per class, lit as each trade unlocks. The talent tree lives here. |
+| **The Trade Hall** | One hall for the five trades (a window each): class, talents, ability options. *(11 Dec: one building, not one per class; [town.md](town.md).)* |
+| **The Long Hall** *(new)* | Where delvers meet to go down together: co-op and the world boss. |
 
 **People of Wick.** The **Hearthkeeper** is an old woman who kept the last coal alight. She is the only voice in town: dry, warm, short with words. Bots who fill your party are Wick folk with a trade and a first name ("Anvil-smith Brenna", "Coal-carrier Tam"), never "Hero 2". First names are short, old, ordinary ones: Brenna, Tam, Hal, Edda, Wyn, Pell, Ruth, Mags, Ossie, Jory, Nell, Abe. Never a famous fantasy or Warcraft name.
 

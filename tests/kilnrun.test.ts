@@ -243,7 +243,7 @@ describe('CP2 Kiln panel (27 Nov): the run leaves a trace of its choices', () =>
     pack(w, 'C').skipped = true;
     w.player.relic = 'fireBrick';
     const shape = runShape(w);
-    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Door: Easy');
-    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Relic: ${RELICS.fireBrick.name}`);
+    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Took: the easy door');
+    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Carried: ${RELICS.fireBrick.name}`);
   });
 });

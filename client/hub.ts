@@ -13,8 +13,7 @@ import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, TREASURE_MAX_RANK, Trea
 import { ACHIEVEMENTS } from '../sim/content/achievements';
 import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
-import { GLOWS, SEASON, SEASONS, TRAILS, trailLabel, seasonDef, seasonLevel, seasonNumber, seasonRewards, seasonState, seasonWeeks } from '../sim/content/season';
-import { SEASON_ART } from './seasonArt';
+import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
 import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
@@ -41,7 +40,7 @@ import { BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOW
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
-import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, glowMarkClass, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
+import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
@@ -52,7 +51,7 @@ const CACHE_READ_KEY = 'horders.ui.cache';
 const BOARD_READ_KEY = 'horders.ui.board';
 /** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
 const KEEPER_KEY = 'horders.ui.keeper';
-type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season' | 'dares';
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'dares';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -659,14 +658,12 @@ export class Hub {
 
     // Delve setup. The Foundry unlocks once tier 4 is unlocked.
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
-    const sea = this.seasonArt();
     const dungeons = DUNGEON_IDS.map((id) => {
       const d = DUNGEONS[id];
-      const featured = !!sea && sea.dungeon === id;
       const locked = h.maxTier < d.unlockTier;
       const { label } = partyLabel(id, this.members());
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}${featured ? ' insea' : ''}" ${locked ? 'disabled' : ''} aria-pressed="${id === this.dungeon}"${featured ? ` style="${sea!.vars}"` : ''} title="${d.name}: ${d.blurb}${locked ? ` Unlocks at tier ${d.unlockTier}.` : ''} ${label}.${featured ? ` In season: +${SEASON.featured} marks a win.` : ''}">`
-        + `${featured ? `<span class="insea-b"><i aria-hidden="true"></i>In season</span>` : ''}${locked ? `<span class="lock">Tier ${d.unlockTier} to unlock</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at tier ${d.unlockTier}.` : ''} ${label}.">`
+        + `${locked ? `<span class="lock">Tier ${d.unlockTier} to unlock</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
         + `<span class="style ${d.style}">${d.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></button>`;
     }).join('');
     const tiers: string[] = [];
@@ -681,7 +678,7 @@ export class Hub {
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -778,7 +775,6 @@ export class Hub {
         if (wearCosmetic(h, kind, h.wear?.[kind] === id ? undefined : id)) {
           this.save();
           this.render();
-          if (!$('sheet').hidden && $('sheet').dataset.prep === 'season') this.openPrep('season', []);
         }
       }));
   }
@@ -815,12 +811,7 @@ export class Hub {
         + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
-    // P2: the season track, after the first delve like the weekly quests.
-    if (h.runs > 0) {
-      const st = seasonState(h.season, weekOf(Date.now()));
-      chips.push(`<button class="prep-chip" data-prep="season" data-sfx="open"><span class="star" aria-hidden="true">✦</span>`
-        + `<span>Season <b>${seasonLevel(st.marks)}</b></span></button>`);
-    }
+    // Seasons are off at launch (roadmap "Next batch" step 5): no season chip, sheet or In season badge.
     // In a party: a chip with the head count that opens the Group tab.
     if (this.partyClasses.length > 1) {
       chips.unshift(`<button class="prep-chip on" data-group data-sfx="open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15 14.6c3 .1 5.2 1.9 5.8 5.4"/></svg><span>Party <b>${this.partyClasses.length}/4</b></span></button>`);
@@ -830,11 +821,11 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle(), dares: 'Dares' };
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
-      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
+      : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
@@ -912,8 +903,8 @@ export class Hub {
     const row = (r: { rank: number; name: string; cls: string; level: number; seconds: number }, you = false) =>
       `<li${you ? ' class="you"' : ''}><span class="kr">${r.rank}</span><b>${esc(r.name)}</b><span class="kl">+${r.level}</span><span class="kt">${time(r.seconds)}</span></li>`;
     const mine = b.me && !b.top.some((r) => r.rank === b.me!.rank && r.name === b.me!.name) ? row(b.me, true) : '';
-    // A board per season (keys.md): the server says which season it ranks; the all-time board before 0005 has none.
-    const title = typeof b.season === 'number' ? `Season ${seasonNumber(b.season)} leaderboard` : 'Leaderboard';
+    // A board per season (keys.md) can come from the server (migration 0005); seasons are off at launch, so no season name.
+    const title = 'Leaderboard';
     const ever = this.hero().keyBest?.[d];
     const everLine = typeof b.season === 'number' && ever ? `<div class="hint muted">Your best ever: +${ever}</div>` : '';
     return `<div class="key-board"><div class="lbl">${title}</div><ol>${b.top.map((r) => row(r, !!b.me && r.rank === b.me.rank && r.name === b.me.name)).join('')}${mine}</ol>${everLine}</div>`;
@@ -939,64 +930,6 @@ export class Hub {
       + `<div class="key-ladder"><span class="up2">▲▲ +2 inside ${fast} min</span><span class="up1">▲ +1 inside ${par} min</span><span class="dn">▼ −1 on a loss</span></div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
       + `${this.keyBoardHtml()}</div>`;
-  }
-
-  /** The current season's dungeon and its art colours as CSS vars, once the hero has played (as the season box). */
-  private seasonArt(): { dungeon: string; vars: string; banner?: string } | undefined {
-    const h = this.hero();
-    if (h.runs === 0) return undefined;
-    const id = seasonState(h.season, weekOf(Date.now())).id;
-    const art = SEASON_ART[((id % SEASONS.length) + SEASONS.length) % SEASONS.length];
-    return { dungeon: seasonDef(id).dungeon, vars: art ? `--sa:${art.accent};--sh:${art.hi};--sd:${art.deep}` : '', banner: art?.banner };
-  }
-
-  private bannerN = 0;
-
-  /** P2: the season sheet's title, e.g. "Season 1: the Hollow Tide". */
-  private seasonTitle(): string {
-    const id = seasonState(this.hero().season, weekOf(Date.now())).id;
-    return `Season ${seasonNumber(id)}: ${seasonDef(id).name}`;
-  }
-
-  /** P2: the season track: level, marks, the first win of the day, rewards, and what to wear. */
-  private seasonLine(): string {
-    const h = this.hero();
-    if (h.runs === 0) return '';
-    const week = weekOf(Date.now());
-    const st = seasonState(h.season, week);
-    const def = seasonDef(st.id);
-    const lvl = seasonLevel(st.marks);
-    const maxed = lvl >= SEASON.levels;
-    const into = st.marks - lvl * SEASON.marksPerLevel;
-    const pct = maxed ? 100 : (100 * into) / SEASON.marksPerLevel;
-    const end = seasonWeeks(st.id)[1] * 7 - dayOf(Date.now());
-    const today = st.firstWinDay === dayOf(Date.now());
-    const rewards = seasonRewards(st.id).map((r) => {
-      const got = lvl >= r.level;
-      const what = r.kind === 'glow' ? `<span class="swatch${glowMarkClass(r.glow.id)}" style="--sw:${r.glow.color}"></span>${r.glow.name}${/glow$/i.test(r.glow.name) ? '' : ' glow'}` : r.kind === 'trail' ? `<span class="swatch trail" style="--sw:${r.trail.color}"></span>${trailLabel(r.trail, r.stage)} trail` : `<span>Title: <b>${r.title}</b></span>`;
-      return `<div class="sr${got ? ' got' : ''}"><span class="sr-lv">${r.level}</span><span class="sr-what">${what}</span><span class="sr-st">${got ? '✓' : ''}</span></div>`;
-    }).join('');
-    // CP6 (journal.md step 2): once the Journal is lit, titles are worn from its Deeds page, so the Season sheet keeps
-    // only its own looks (glows and trails). Before that the Season sheet is still the only place to wear one.
-    const titles = journalOpen(h) ? [] : h.titles ?? [];
-    const glows = (h.glows ?? []).map((g) => GLOWS[g]).filter(Boolean);
-    const wearT = titles.map((t) => `<button class="wear${h.wear?.title === t ? ' on' : ''}" data-wear="title" data-id="${t}">${t}</button>`).join('');
-    const wearG = glows.map((g) => `<button class="wear${h.wear?.glow === g.id ? ' on' : ''}" data-wear="glow" data-id="${g.id}"><span class="swatch${glowMarkClass(g.id)}" style="--sw:${g.color}"></span>${g.name}</button>`).join('');
-    const trails = Object.entries(h.trails ?? {}).filter(([id]) => TRAILS[id]);
-    const wearR = trails.map(([id, st]) => `<button class="wear${h.wear?.trail === id ? ' on' : ''}" data-wear="trail" data-id="${id}"><span class="swatch trail" style="--sw:${TRAILS[id].color}"></span>${trailLabel(TRAILS[id], st)}</button>`).join('');
-    const sea = this.seasonArt();
-    // The key art's gradient ids are made unique, since the box can be drawn twice (the hub and its sheet).
-    const n = ++this.bannerN;
-    const art = sea?.banner ? `<div class="kart-wrap">${sea.banner.replace(/\b(kb[A-Z]\w*)\b/g, (m) => `${m}-${n}`)}</div>` : '';
-    return `<div class="box season"${sea?.vars ? ` style="${sea.vars}"` : ''}>${art}<div class="lbl">Season ${seasonNumber(st.id)}: ${def.name}<span class="wq-count">Lv ${lvl}</span></div>`
-      + `<div class="wq-bar"><i style="width:${pct.toFixed(1)}%"></i></div>`
-      + `<div class="kv"><span><b>Lv ${lvl}</b> · ${maxed ? 'Track complete' : `${into} / ${SEASON.marksPerLevel} marks to Lv ${lvl + 1}`}</span><span class="muted">Ends in ${end} ${end === 1 ? 'day' : 'days'}</span></div>`
-      + `<div class="hint">${today ? 'First win of the day: done. Come back tomorrow for another' : `Your first win today pays <b>+${SEASON.firstWin}</b> marks`}. A win pays ${SEASON.win}, a loss ${SEASON.lossBase} plus ${SEASON.lossPerFight} a fight, each Weekly Cache pick opened ${SEASON.weekly}.</div>`
-      + `<div class="hint">In season: <b>${DUNGEONS[def.dungeon].name}</b>, <span class="pay">+${SEASON.featured}</span> marks a win.</div>`
-      + `<div class="sec-h"><span>Rewards</span><span class="muted">Looks only</span></div>${rewards}`
-      + (titles.length || glows.length || trails.length ? `<div class="sec-h"><span>Wear</span><span class="muted">Tap again to take off</span></div>`
-        + (titles.length ? `<div class="wears">${wearT}</div>` : '') + (glows.length ? `<div class="wears">${wearG}</div>` : '') + (trails.length ? `<div class="wears">${wearR}</div>` : '') : '')
-      + `</div>`;
   }
 
   /** P6: every achievement with its progress, title and embers; shared by every class. */
@@ -1148,7 +1081,7 @@ export class Hub {
     if (c.kind === 'blueprint') {
       const relic = isRelicBlueprint(c.id);
       const name = relic ? RELICS[c.id as RelicId].name : TALENTS[c.id as keyof typeof TALENTS].name;
-      return `Taken: <b>${name}</b>, a new ${relic ? 'Relic' : 'Spark'} for your pool`;
+      return `Taken: <b>${name}</b>. ${relic ? 'Door guards can now offer this Relic' : 'This Spark can now show up when you level up'}`;
     }
     // A Treasure you already hold ranks up instead (treasures.md rule 3): say that, as the end screen does.
     if (c.treasure) return `Taken: ${treasureLine(c.treasure)}`;
@@ -1162,7 +1095,7 @@ export class Hub {
     if (c.kind === 'blueprint') {
       const relic = isRelicBlueprint(c.id);
       const name = relic ? RELICS[c.id as RelicId].name : TALENTS[c.id as keyof typeof TALENTS].name;
-      return `<button class="sbtn cache-pick" data-cache="blueprint" data-sfx="equip"><b>${name}</b><span>A new ${relic ? 'Relic' : 'Spark'} for your pool</span></button>`;
+      return `<button class="sbtn cache-pick" data-cache="blueprint" data-sfx="equip"><b>${name}</b><span>${relic ? 'A new Relic door guards can offer' : 'A new Spark for your level-ups'}</span></button>`;
     }
     const it = c.item;
     return `<button class="sbtn cache-pick" data-cache="item" data-sfx="equip" style="--rc:${RARITY[it.rarity].color}"><b style="color:var(--rc)">${it.name}</b><span>${RARITY[it.rarity].name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}</span></button>`;
@@ -1279,7 +1212,7 @@ export class Hub {
     const blocked = botFillBlocker(this.dungeon);
     if (blocked) return `<div class="hint">${blocked}: no bots.</div>`;
     const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
-    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without Mythics, weapon effects or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
+    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without the special powers of Mythic gear, weapons or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
     const on = this.fillOn();
     return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? ' ✓' : ''}</button>`;
   }
@@ -1709,7 +1642,7 @@ export class Hub {
     const items = [...plan.items].sort((a, b) => itemScore(b) - itemScore(a));
     const body = `<div class="sa-sum"><b>${n} ${n === 1 ? 'item' : 'items'}</b><span class="sa-pay"><i class="coin"></i>+${plan.embers}</span></div>`
       + `<div class="igrid sa-grid">${items.map((it) => this.bagTile(it, false, false)).join('')}</div>`
-      + `<div class="hint">Only spares no better than what you wear in that slot${plan.kept ? `. Keeps ${plan.kept} other ${plan.kept === 1 ? 'spare' : 'spares'}` : ''}. Never breaks equipped gear, set pieces, Epics, Mythics, class weapons, upgrades or gear for an empty slot.</div>`
+      + `<div class="hint">Only spares no better than what you wear in that slot${plan.kept ? `. Keeps ${plan.kept} other ${plan.kept === 1 ? 'spare' : 'spares'}` : ''}. Never breaks equipped gear, set pieces, Epic or Mythic items, class weapons, upgrades or gear for an empty slot.</div>`
       + `<div class="sheet-acts"><button class="sbtn" data-sa-no data-sfx="back">Cancel</button><button class="sbtn eq sa-go" data-sa-go data-sfx="salvageAll">Salvage ${n} · +${plan.embers}</button></div>`;
     openSheet('Salvage all', body);
     const wornSets = setsWorn(h);
@@ -1751,8 +1684,8 @@ export class Hub {
     const name = cls ? CLASSES[cls].name : '';
     const body = cls
       ? `<p>Your ${name} goes back to level 1 and starts with the first delve again. Its talents, gear, bags, Delver's Keys and records are erased.</p>`
-        + `<p class="hint">Stays: your other heroes, the shared embers, your collection, titles, deeds and season, and your leaderboard times.</p>`
-      : `<p>Every hero goes back to level 1 and the game starts again from the first delve. All gear, embers, keys, collection, titles, deeds and season progress are erased, here and in your cloud save.</p>`
+        + `<p class="hint">Stays: your other heroes, the shared embers, your collection, titles and deeds, and your leaderboard times.</p>`
+      : `<p>Every hero goes back to level 1 and the game starts again from the first delve. All gear, embers, keys, collection, titles and deeds are erased, here and in your cloud save.</p>`
         + `<p class="hint">Stays: your online account, your leaderboard times and your display settings. To remove those too, use Delete my account.</p>`;
     openSheet(cls ? `Reset ${name}?` : 'Reset all progress?', body
       + `<div class="sheet-acts"><button class="sbtn" data-rs-no data-sfx="back">Cancel</button><button class="sbtn danger rs-go" data-rs-go data-sfx="click">${cls ? `Reset ${name}` : 'Reset everything'}</button></div>`
