@@ -162,7 +162,7 @@ const playOut = async (page, said, shot, tag) => {
   console.log('home card:', JSON.stringify(home));
   if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
   if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
-  if (!/Rolled \d+/.test(home.tiles) || !/Quenched \d+/.test(home.tiles)) fail('Rolled / Quenched missing');
+  if (!/Dodge rolls \d+/.test(home.tiles) || !/Casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
   if (home.items !== 1) fail(`the opening gave ${home.items} items, not 1`);
   if (home.buttons.join() !== '#againBtn') fail(`buttons shown: ${home.buttons.join()}`);
