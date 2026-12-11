@@ -144,3 +144,40 @@ describe('RESTLESS on the Glass Heir: Glass Doubles', () => {
     expect(b.restCalm).toBe(0);
   });
 });
+
+describe('RESTLESS on the Banked Queen: Snuffer Hunt', () => {
+  it('not let to land a hit for 10 s, Snuffers rise round the hero and hunt them; not while a gold ring is up', () => {
+    const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL('../tools/heroes/matrix/emberwright/hero-t10.json', import.meta.url), 'utf8')));
+    const w = new World({ seed: 2, dungeon: 'coldmarrow', tier: 10, omens: [], cls: 'emberwright', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+    while (w.state !== 'ended' && w.time < 900 && !w.bossSpawned) {
+      if (w.state === 'draft') w.choose(botChoose(w));
+      else w.step(botInput(w));
+    }
+    const b = w.enemies[w.bossIndex];
+    expect(b.kind).toBe('nhevra');
+    const proto = World.prototype as any;
+    const hurt = proto.hurtPlayer;
+    proto.hurtPlayer = function () { /* nothing lands */ };
+    try {
+      // A gold ring is up when her warning runs out: she holds the move.
+      b.restCalm = RESTLESS.after;
+      (w as any).addTelegraph('circle', w.player.x + 200, w.player.y, 60, 0, 0, 30, 0, 'soak');
+      let go = '';
+      for (let k = 0; k < 150 && !go; k++) {
+        w.step({ x: 0, y: 0 });
+        for (const ev of w.events) if (ev.type === 'bossRestless' && ev.stage === 'go') go = ev.name;
+      }
+      expect(go).toBe('');
+      expect(b.restWarn).toBeGreaterThan(0);
+      for (const t of w.telegraphs) if (t.kind === 'soak') t.alive = false;
+      for (let k = 0; k < 60 && !go; k++) {
+        w.step({ x: 0, y: 0 });
+        for (const ev of w.events) if (ev.type === 'bossRestless' && ev.stage === 'go') go = ev.name;
+      }
+      expect(go).toBe('Snuffer Hunt');
+      const hunt = w.enemies.filter((e) => e.alive && e.restHound && e.kind === 'snuffer');
+      expect(hunt.length).toBe(RESTLESS.snuffers.first);
+      for (const s of hunt) expect(Math.hypot(s.x - w.player.x, s.y - w.player.y)).toBeLessThan(RESTLESS.snuffers.ring + 40);
+    } finally { proto.hurtPlayer = hurt; }
+  });
+});

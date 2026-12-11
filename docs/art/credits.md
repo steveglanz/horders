@@ -43,6 +43,12 @@ which shipping them inside the game does not do.
 | Gadgames studio (far20106) | Skeleton King | https://far20106.itch.io/skeleton-king | Page text: "You may use these assets for commercial or non-commercial projects"; no resale or distributing them as your own work; credit not required | The Furnace Regent |
 | Free Game Assets (CraftPix) | Free RPG Monster Sprites (Medusa) | https://free-game-assets.itch.io/free-monster-sprites-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Cousin Fork |
 
+## The town of Wick (hub)
+
+| Artist | Pack | Page | Licence (checked 11 Dec 2026) | Used for |
+|---|---|---|---|---|
+| Kenney | Tiny Town 1.1 | https://kenney.nl/assets/tiny-town (mirror https://opengameart.org/content/tiny-town, zip kenney_tiny-town.zip) | CC0 1.0, License.txt in zip: "free to use in personal, educational and commercial projects", credit not required (given anyway); hand-made pixel art | The Long Hall, Trade Hall, Journal and Forge houses: tiles cut, re-joined and mapped into the glaze ramps by `tools/kit/townkit.py` (output `client/townkit.ts`; usage at the top of the tool) |
+
 ## Rebuilding the sprites
 
 Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `kalponic-golem`, the latter from `node tools/kit/itch.cjs https://kalponic-studio.itch.io/pixel-fantasy-golem-character <packs>/kalponic-golem`, unzipped into `x`) builds the Crock from the Mimic and the Urn Warden from Kalponic Studio's golem.

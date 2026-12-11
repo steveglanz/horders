@@ -133,7 +133,7 @@ export const jobRunner = (d: DungeonId): EnemyKind => JOB_RUNNER[d] ?? 'cinderho
 export const SHADOW_TIME = 60;
 /** Chance that a normal enemy drops an item. */
 const TRASH_DROP = 1 / 800;
-const PLAYER_RADIUS = 12;
+export const PLAYER_RADIUS = 12;
 /** G6: an ally standing within this distance of a downed hero picks them up... */
 export const REVIVE_RADIUS = 40;
 /** ...at this share of their health. Leaving the circle resets the count. */
@@ -7548,7 +7548,7 @@ export class World {
       let speed = e.castId ? 0 : this.foeWalk(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
       if (e.def.rank === 'boss' && this.bossEnraged) speed = this.furyOn(e) ? Math.min(speed * 1.6, BOSS_FURY.walkCap) : speed * 1.6;
       if (e.def.rank === 'boss' && (e.restN ?? 0) > 0) speed *= RESTLESS.speed;
-      if (e.restHound) speed *= RESTLESS.hounds.speed;
+      if (e.restHound) speed *= e.kind === 'snuffer' ? RESTLESS.snuffers.speed : RESTLESS.hounds.speed;
       if ((e.slowUntil ?? 0) > this.time) speed *= 1 - (e.slowMult ?? 0);
       // Thin Ice: Nhevra holds her ground while the river is cracked, so her strip stays hers.
       if (e.kind === 'nhevra' && this.cracks.some((c) => c.alive)) speed = 0;
@@ -7920,6 +7920,11 @@ export class World {
     if (e.kind === 'kilnMother' && (this.kmStage === 2 || this.kmInKiln)) { e.restCalm = 0; e.restWarn = 0; return; }
     if ((e.restWarn ?? 0) > 0) {
       e.restWarn = (e.restWarn ?? 0) - dt;
+      // The Banked Queen (#1086): her Snuffers don't rise while a gold ring is up or her Snuffed Out is coming.
+      if (e.restWarn <= 0 && e.kind === 'nhevra' && (this.bqClock.darkAt > 0 || this.telegraphs.some((t) => t.alive && t.kind === 'soak'))) {
+        e.restWarn = 0.25;
+        return;
+      }
       if (e.restWarn <= 0) {
         e.restWarn = 0;
         e.restN = (e.restN ?? 0) + 1;
@@ -7979,6 +7984,28 @@ export class World {
         g.abilityT = G.firstBeam + k * G.stagger;
         g.aux = G.life;
         g.aux2 = 1 + G.grow * (Math.min(n, G.growCap) - 1);
+        this.events.push({ type: 'slam', x: spot.x, y: spot.y, r: 30 });
+      }
+      return;
+    }
+    if (e.kind === 'nhevra') {
+      // Snuffer Hunt: Snuffers rise out of the ice round the hero, the first one ahead on their run.
+      const S = RESTLESS.snuffers, p = this.player;
+      let up = 0;
+      for (const f of this.enemies) if (f.alive && f.restHound) up++;
+      const count = Math.min(S.cap, S.first + n - 1, S.alive - up);
+      const v = this.heroRun(p);
+      const run = dhypot(v.x, v.y) > RESTLESS.glass.still ? datan2(v.y, v.x) : datan2(p.y - e.y, p.x - e.x);
+      for (let k = 0; k < count; k++) {
+        const a = run + (k * 2 * Math.PI) / count;
+        const spot = { x: p.x + dcos(a) * S.ring, y: p.y + dsin(a) * S.ring };
+        this.clampArena(spot, ENEMIES.snuffer.radius);
+        const j = this.spawn('snuffer', spot.x, spot.y);
+        if (j < 0) continue;
+        const h = this.enemies[j];
+        h.maxHp = h.hp = h.maxHp * S.hp;
+        h.lungeT = Math.max(h.lungeT, S.lungeWait);
+        h.restHound = true;
         this.events.push({ type: 'slam', x: spot.x, y: spot.y, r: 30 });
       }
       return;
@@ -10164,6 +10191,7 @@ export class World {
     }
     // QUEEN_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait.
     if (this.furyOn(e) && this.runQueenFury(i, dt)) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     this.snuffT -= dt;
     this.tideT -= dt;
     this.nightT -= dt;
@@ -14014,7 +14042,15 @@ export const RESTLESS = {
     reach: 340, arc: 14, show: 1.3, damage: 16, grow: 0.25, growCap: 3,
     firstBeam: 0.8, stagger: 0.4, every: 2.6, life: 9, glareGap: 0.5,
   },
-  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles' } as Partial<Record<EnemyKind, string>>,
+  /**
+   * The Banked Queen (Coldmarrow): Snuffer Hunt. `first` Snuffers (+1 a repeat, `cap` a call, `alive` called up at once)
+   * rise out of the ice `ring` px round the hero, the first one ahead on their run (away from her if they stand still),
+   * the rest spread evenly round them. They walk `speed` x a Snuffer's pace, at `hp` of its health, and their first
+   * lunge waits `lungeWait` s. A hero who stands and kills them is done in seconds; one who keeps circling drags them on.
+   * One answer on screen at a time (#1086): the move waits while a gold ring is up or her Snuffed Out is coming.
+   */
+  snuffers: { first: 3, cap: 5, alive: 6, ring: 170, speed: 2.2, hp: 0.5, lungeWait: 2 },
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
