@@ -24,7 +24,7 @@ import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
-import { display, mountDisplayOptions, onDisplayChange } from './settings';
+import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { cloud, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
 import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
@@ -848,6 +848,9 @@ window.addEventListener('pagehide', () => { if (!stress) telemetry.closing(liveR
 
 mountDisplayOptions(el('pauseOpts'));
 mountDisplayOptions(el('hubOpts'));
+mountCredits(el('pauseCredits'));
+mountCredits(el('hubCredits'));
+el('wakeCredit').textContent = MUSIC_CREDIT;
 
 // Hook for automated checks.
 (window as unknown as { __ember: unknown }).__ember = {
