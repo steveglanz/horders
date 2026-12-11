@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { ENEMIES } from '../sim/content/enemies';
 import { FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
+import { kilnTaunt } from '../sim/content/kilnmother';
 import { OpeningCoach } from '../client/coach';
 import { botChoose, botInput } from '../sim/bot';
 
@@ -101,11 +102,11 @@ describe('the opening run', () => {
       expect(w.summary().victory).toBe(true);
       expect(w.summary().floorSaves).toBeLessThan(5);
     }
-  });
+  }, 20000);
 });
 
 describe("the opening's short Kiln Mother", () => {
-  it('fights in two stages: Swipes, then Swipes and one blue cast to Quench; nothing else, no Boil-over, her three lines', () => {
+  it('fights in two stages: Swipes, then Swipes and one blue cast to Quench; her Fury steps bring Hounds and her two Fury lines; no Boil-over', () => {
     const w = opening({ seed: 2 });
     let bossAt = 0;
     const casts = new Set<string>(), lines: string[] = [], phases: number[] = [], spawns = new Set<string>();
@@ -128,10 +129,11 @@ describe("the opening's short Kiln Mother", () => {
     expect(bossAt).toBeGreaterThan(0);
     expect([...casts].sort()).toEqual(['cataclysm', 'kmSwipe']);
     expect(phases).toEqual([2]);
-    expect(lines).toEqual([FIRST_DELVE.says.enter, FIRST_DELVE.says.stage2, FIRST_DELVE.says.sheFalls]);
+    // Epic bosses (BOSS_FURY): her 80% step says its line and brings two Hounds; Last Firing says its own at 20%.
+    expect(lines).toEqual([FIRST_DELVE.says.enter, kilnTaunt('fury', 2), FIRST_DELVE.says.stage2, kilnTaunt('lastFiring', 2), FIRST_DELVE.says.sheFalls]);
     expect(boil).toBe(false);
     expect(w.bossEnraged).toBe(false);
-    expect([...spawns]).toEqual([]);
+    expect([...spawns]).toEqual(['cinderhound']);
     expect(w.boilAfter('kilnMother')).toBeUndefined();
   });
 

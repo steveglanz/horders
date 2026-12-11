@@ -95,3 +95,15 @@ Tier 1 is 1.7, not 2.0, because of the fight-budget gate (tools/matrix.ts, Kiln 
 - The boss glow at Boil-over and art for the new Kiln Draw cone (visuals). The client draws it as a normal red cone today.
 - The end screen showing her hero-falls line (engineering, with the felling blow).
 - The first delve's coach lines still say "Cataclysm" (sim/content/firstdelve.ts); the opening build (docs/design/opening.md, engineering) rewrites them.
+
+## Crack and Fury (epic bosses, PR 1, 11 Dec 2026)
+
+Steve, 11 Dec, after playing: the hero is so much faster that circling her is easy, hits barely do anything, she has about one attack, and nothing changes as she loses health. Plan: design Doc "Boss fights that feel epic" (https://claude.ai/artifact/QqdwRx9m49KtxVpin1pTxg). This is its first step, on the Kiln Mother only (`BOSS_FURY` in sim/world.ts).
+
+- **Walk:** 96 (was 30, 75% of the slowest hero's 128), +5% each Fury step, capped at 128 even at Boil-over. Her walk into the kiln keeps its own pace.
+- **Crack** at 80%, 60%, 40% and 20%: she reels for 2 s (no walk, no new attack, no stun, so she still turns), and hits on her count double. The extra from the double is capped at 10% of her bar per hit, because a Cutwick's Execution crit already takes 13-38% of her bar and doubled it took 75%. In the remade fight, the 60% step is her walk into the kiln and has no Crack.
+- **Fury** after each Crack: she says the step's name, her basic-attack timers drop 10%, and she gets one new move. At 80%, 2 clay Hounds join her and she says a new line. At 60%, the stage 2 she already has (the opening's stage 2 moved from 50% to 60% to line up). At 40%, Hot Lid: each Swipe comes with a second cone beside it that lands 0.5 s later. At 20%, Last Firing: a red lob at your feet every 3 s, plus a new line.
+- **Health:** x1.1 (remade fight) and x1.12 (opening), so the fights stay as long as they were.
+- **Lines** (Steve can veto): "You've chipped my glaze. Hounds, fetch me that thief." / "Now I am cross. Up, my little dogs." / "Last firing, dear. Everything in here comes out hard." / "If I go out, I'll go out hot."
+
+Measured with tools/kmfight.ts, 20 seeds, average skill (main d4e67b9, then this change). Opening: 20/20, median 58 s, then 20/20, 59 s (novice 20/20, 56 s). Kiln t1 Emberwright: 19/20, 64 s, then 20/20, 63 s. Kiln t1 Cutwick: 20/20, 54 s, then 20/20, 54 s. The fight-budget gate (CHECK=1 tools/matrix.ts) passes. The tutorial that you lose comes in step 2, so the opening still has its 1-hp floor.

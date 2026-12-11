@@ -17,6 +17,8 @@ export type Branch =
 export type ClassId = 'emberwright' | 'duskblade' | 'bulwark' | 'lumen' | 'slagbinder';
 
 export type TalentId =
+  // Top ten step 2 (11 Dec 2026): Fusions
+  | 'brushFire' | 'pokerStep' | 'redSpill' | 'shearSpin'
   | 'kindledGround'
   | 'emberRain'
   | 'searingBurn'
@@ -131,6 +133,8 @@ export interface TalentDef {
   ability?: number;
   /** A site card (Phase 11 variety): offered only while its layout or foe is still ahead in this run's route. */
   where?: Situation;
+  /** A Fusion (top ten step 2): offered once the hero holds both of these Sparks; taking it adds its own effect on top. */
+  fusion?: [TalentId, TalentId];
 }
 
 /** Ranks in one branch that unlock its capstone. A run has about four drafts. */
@@ -178,6 +182,44 @@ export const BLUEPRINTS: Record<ClassId, { id: TalentId; change?: true }[]> = {
   slagbinder: [{ id: 'cinderHail', change: true }, { id: 'searingShell' }, { id: 'slagScales' }, { id: 'clinkerHeart', change: true }, { id: 'deepCoat' }, { id: 'wideSpatter' }],
 };
 
+/**
+ * Top ten step 2 (docs/design/fusions.md, 11 Dec 2026): Fusions. A Fusion shows in the draft once the hero holds both
+ * of its parts (any rank), always as the first card, and only after the delve's play-changer is caught (every Fusion
+ * has one as a part, so the play-changer's card slot is free by then). Taking it keeps both parts and adds the Fusion's
+ * own effect, which always changes a pressed ability. Each part's card says what it fuses with. Both parts sit in one
+ * branch, so the branch you build toward is the Fusion you reach. Two per class; Bulwark, Lumen, Slagbinder in step 3.
+ */
+export const FUSIONS: Record<ClassId, TalentId[]> = {
+  emberwright: ['brushFire', 'pokerStep'],
+  duskblade: ['redSpill', 'shearSpin'],
+  bulwark: [],
+  lumen: [],
+  slagbinder: [],
+};
+
+/** Fusion tuning (docs/design/fusions.md). */
+export const FUSION = {
+  /** Brush Fire: Flame Wave sets foes burning at this dps per Searing Burn rank, for burnTime s; a foe already burning bursts for burstK of the wave's damage on foes within burstR. */
+  brushDps: 30, burnTime: 3, burstK: 0.6, burstR: 100,
+  /** Poker Step: Blink stabs every foe along its path for pathDmg, and the Long Poker fires at once from where you land. */
+  pathDmg: 75,
+  /** Red Spill: Execution bursts the target's bleed onto every foe within spillR, for spillTime s, at least spillDps per Serrated Edge rank. */
+  spillR: 160, spillTime: 4, spillDps: 5,
+};
+
+/** The Fusions that need this card as a part, as their other part's id (for the "Fuses with X" line on a draft card). */
+export function fusesWith(id: TalentId): { fusion: TalentId; other: TalentId }[] {
+  const out: { fusion: TalentId; other: TalentId }[] = [];
+  const c = TALENTS[id]?.cls;
+  if (!c) return out;
+  for (const f of FUSIONS[c]) {
+    const [a, b] = TALENTS[f].fusion!;
+    if (a === id) out.push({ fusion: f, other: b });
+    else if (b === id) out.push({ fusion: f, other: a });
+  }
+  return out;
+}
+
 /** A class's draft pool: its 8 Sparks plus the Blueprints given (others' and unknown ids are dropped). */
 export function sparkPool(cls: ClassId, blueprints: readonly string[] = []): { plain: TalentId[]; change: TalentId[] } {
   const own = BLUEPRINTS[cls].filter((b) => blueprints.includes(b.id));
@@ -216,6 +258,9 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   magnetism: { id: 'magnetism', cls: 'emberwright', name: 'Ember Pull', branch: 'ashguard', maxRank: 3, text: '+40% pickup range, +6% move speed.' },
   flicker: { id: 'flicker', ability: 1, cls: 'emberwright', name: 'Flicker', branch: 'ashguard', maxRank: 3, text: 'Blink recharges 1.5s faster and shields you briefly.' },
   blazingSpeed: { id: 'blazingSpeed', ability: 1, cls: 'emberwright', name: 'Hot Heels', branch: 'ashguard', maxRank: 2, text: 'Run 30% faster for 2s after Blink. Rank 2: Blink holds a second charge.' },
+  // Top ten step 2: Fusions (FUSIONS above). Branch = their parts' branch.
+  brushFire: { id: 'brushFire', cls: 'emberwright', name: 'Brush Fire', branch: 'wildfire', maxRank: 1, fusion: ['searingBurn', 'conflagration'], text: 'Flame Wave sets every foe it hits burning. Foes already burning burst.', tip: "Fusion of Searing Burn and Conflagration. Flame Wave sets each foe it hits burning for 3s (30 damage per second per Searing Burn rank). A foe that was already burning bursts: foes within 100 px take 60% of the wave's damage." },
+  pokerStep: { id: 'pokerStep', cls: 'emberwright', name: 'Poker Step', branch: 'kindling', maxRank: 1, fusion: ['quickcast', 'phoenixLance'], text: 'Blink stabs every foe on your path, and the Long Poker fires as you land.', tip: "Fusion of Quickcast and Long Poker. Blink hits every foe along its path for 75 damage, and the Long Poker fires at once from where you land (its 2.5s timer starts again)." },
   ringOfAsh: { id: 'ringOfAsh', cls: 'emberwright', name: 'Ring of Ash', branch: 'ashguard', maxRank: 1, capstone: true, text: 'Three embers orbit and burn foes.', tip: "Three embers circle you 200 px out and burn each foe they touch for 45 damage, at most once every 0.4s per foe." },
   ashenMantle: { id: 'ashenMantle', ability: 1, cls: 'emberwright', name: 'Ashen Mantle', branch: 'ashguard', maxRank: 1, capstone: true, text: 'For 3s after Blink, you take 40% less damage.' },
   // Fallbacks once the tree runs dry
@@ -237,6 +282,8 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   momentumFlow: { id: 'momentumFlow', cls: 'duskblade', name: 'Flow', branch: 'tempo', maxRank: 3, text: 'Hits build 30% more Momentum; Execution recharges 3s faster.' },
   flurryStep: { id: 'flurryStep', ability: 0, cls: 'duskblade', name: 'Flurry Step', branch: 'tempo', maxRank: 2, text: 'Rending Dash comes back at once if it kills. Rank 2: it costs 10 less Momentum.' },
   bladeStorm: { id: 'bladeStorm', cls: 'duskblade', name: 'Whirling Dusk', branch: 'tempo', maxRank: 1, capstone: true, text: 'Every fourth swing is a full spin for double damage.' },
+  redSpill: { id: 'redSpill', cls: 'duskblade', name: 'Red Spill', branch: 'bloodletting', maxRank: 1, fusion: ['serratedEdge', 'crimsonTide'], text: "Execution spills the target's bleed onto every foe near it.", tip: "Fusion of Serrated Edge and Crimson Tide. Execution bursts its target's bleed onto every foe within 160 px, kill or not: they bleed for 4s, at least 5 damage per second per Serrated Edge rank." },
+  shearSpin: { id: 'shearSpin', cls: 'duskblade', name: 'Shear Spin', branch: 'tempo', maxRank: 1, fusion: ['quickBlades', 'bladeStorm'], text: 'Rending Dash lands in a Whirling Dusk spin.', tip: "Fusion of Quick Blades and Whirling Dusk. The swing you land with after Rending Dash is always a full spin for double damage. The every-fourth-swing count carries on from there." },
   killingRhythm: { id: 'killingRhythm', cls: 'duskblade', name: 'Killing Rhythm', branch: 'tempo', maxRank: 1, capstone: true, text: 'Each swing soon after the last is 4% faster, up to 10 times. A pause resets it.' },
   // Guard: survival
   thickHide: { id: 'thickHide', cls: 'duskblade', name: 'Thick Hide', branch: 'guard', maxRank: 3, text: '+30 max health, and heal 30.' },
