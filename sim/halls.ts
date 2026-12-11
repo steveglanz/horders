@@ -402,17 +402,18 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
   return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
 }
 
-/** A job room's job (top ten idea 6): Carry the ember (step 4) or Hold the hearth (step 11). */
+/** A job room's job (top ten idea 6): Carry the ember (step 4), Hold the hearth or Break the seals (step 11). */
 export type HallsJob =
   | { kind: 'ember'; embers: { x: number; y: number }[]; brazier: { x: number; y: number } }
-  | { kind: 'hearth'; brazier: { x: number; y: number } };
+  | { kind: 'hearth'; brazier: { x: number; y: number } }
+  | { kind: 'seals'; seals: { x: number; y: number }[] };
 export type JobKind = HallsJob['kind'];
 
 /**
  * Top ten step 11 (docs/design/top-ten.md idea 6): each place rolls one of its jobs per delve. Only the Kiln run has a job
- * room yet (its fork's easy door); it rolls Carry the ember or Hold the hearth. `force` (tests, probes) picks one.
+ * room yet (its fork's easy door); it rolls Carry the ember, Hold the hearth or Break the seals. `force` (tests, probes) picks one.
  */
-export const JOB_ROLL: { kiln: JobKind[]; force: JobKind | '' } = { kiln: ['ember', 'hearth'], force: '' };
+export const JOB_ROLL: { kiln: JobKind[]; force: JobKind | '' } = { kiln: ['ember', 'hearth', 'seals'], force: '' };
 /** Which job a delve's job room gets: from the map seed's high bits (the fork's door goes by its low bit). */
 export function jobRoll(seed: number, dungeon: DungeonId): JobKind {
   if (JOB_ROLL.force) return JOB_ROLL.force;
@@ -423,7 +424,27 @@ export function jobRoll(seed: number, dungeon: DungeonId): JobKind {
 /** Room `room`'s job of kind `kind`, with its spots. */
 export function jobFor(m: HallsGeo, room: number, kind: JobKind): HallsJob {
   if (kind === 'hearth') return { kind: 'hearth', brazier: hearthSpot(m, room) };
+  if (kind === 'seals') return { kind: 'seals', seals: sealSpots(m, room) };
   return emberJobSpots(m, room);
+}
+/**
+ * Break the seals: three Court seals in a wide triangle round the room's middle, one toward the far doorway and two out
+ * to the sides nearer the way in, each `SEAL_SPOTS.out` of the room's radius from the middle, so the hero has to cross
+ * the room between them while the pack follows.
+ */
+export const SEAL_SPOTS = { out: 0.58, pad: 70 };
+export function sealSpots(m: HallsGeo, room: number): { x: number; y: number }[] {
+  const rm = m.rooms[room];
+  const c = m.corridors.find((q) => q.a === room);
+  let a = 0;
+  if (c) { const e = corridorEnds(m, c); a = datan2(e.y1 - rm.y, e.x1 - rm.x); }
+  const out: { x: number; y: number }[] = [];
+  for (let k = 0; k < 3; k++) {
+    const t = a + (k * 2 * Math.PI) / 3;
+    const q = roomClamp(rm, rm.x + dcos(t) * rm.r * SEAL_SPOTS.out, rm.y + dsin(t) * rm.r * SEAL_SPOTS.out, SEAL_SPOTS.pad);
+    out.push({ x: Math.round(q.x), y: Math.round(q.y) });
+  }
+  return out;
 }
 /**
  * Hold the hearth: the brazier stands in the room's middle (pulled `HEARTH_SPOT.back` of the way back toward the near

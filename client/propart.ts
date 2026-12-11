@@ -294,6 +294,32 @@ function lightPool(rad: number): { p: Pix; alpha: (x: number, y: number) => numb
   return { p, alpha: (x, y) => { const d = Math.hypot((x + 0.5 - rad) / rad, (y + 0.5 - rad) / rad); return d < 0.3 ? 0.75 : d < 0.6 ? 0.55 : 0.42; } };
 }
 
+/**
+ * Break the seals (top ten step 11 part 2): the Court Ward's circle on the floor round a seal, flat. A ring of the
+ * Court's brass-dot stamps and twelve cold runes (crown and bar marks) in frost; the GameScene draws it brighter and
+ * bigger as the seal's cast runs, so the floor shows how close its Ward is.
+ */
+function wardRune(rad: number): Pix {
+  const N = rad * 2;
+  const p = new Pix(N, N);
+  const C = rad - 0.5;
+  // Two thin rings, the outer one dotted like the Court's stamp ring.
+  for (let k = 0; k < 160; k++) {
+    const a = (k / 160) * Math.PI * 2;
+    p.set(C + Math.cos(a) * (rad - 1.5), C + Math.sin(a) * (rad - 1.5), k % 8 < 5 ? R.frost[4] : null);
+    p.set(C + Math.cos(a) * (rad - 7), C + Math.sin(a) * (rad - 7), R.frost[3]);
+  }
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; p.set(C + Math.cos(a) * (rad - 4), C + Math.sin(a) * (rad - 4), k % 2 ? R.gold[3] : R.frost[5]); }
+  // Twelve runes between the rings' inner edge and the middle: little crowns and bars, turned to face out.
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2, r0 = rad - 12, ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+    const at = (s: number, t: number, col: string) => p.set(C + ux * (r0 - s) + vx * t, C + uy * (r0 - s) + vy * t, col);
+    if (k % 2) { for (let t = -2; t <= 2; t++) at(0, t, R.frost[4]); at(1, -2, R.frost[4]); at(1, 0, R.frost[5]); at(1, 2, R.frost[4]); at(2, 0, R.frost[5]); }
+    else { for (let s2 = 0; s2 <= 3; s2++) at(s2, 0, R.frost[4]); at(1, -1, R.frost[3]); at(1, 1, R.frost[3]); }
+  }
+  return p;
+}
+
 /** Makes every texture here once per game (keys start with 'pa'). */
 export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paJar', 26, 30, sealedJar());
@@ -303,6 +329,7 @@ export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paCoal', 16, 12, bankedCoal());
   add(scene, 'paShard', 18, 28, mirrorShard());
   add(scene, 'paFrost', 68, 68, [frostPatch(34)], () => 0.85);
+  add(scene, 'paWard', 40, 40, [wardRune(20)]);
   const lp = lightPool(28);
   add(scene, 'paLight', 56, 56, [lp.p], (x, y) => lp.alpha(x, y));
 }

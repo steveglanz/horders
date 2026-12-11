@@ -24,7 +24,7 @@ export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'co
  * guests, so they saw no burning or safe quarters; CP5, 29 Nov: the Twin Lamps' beam, lampBeam, was missing too, so a
  * guest saw no beam). A new plain object goes here or in NOT_SENT.
  */
-export const OBJECTS = ['kmHeat', 'lampBeam', 'emberJob', 'hearthJob'] as const;
+export const OBJECTS = ['kmHeat', 'lampBeam', 'emberJob', 'hearthJob', 'sealJob'] as const;
 /** Arrays a snapshot carries in fields of their own (Snapshot.heroes, strikeOwner, bossThreat, events). */
 export const SENT_APART = ['heroes', 'strikeOwner', 'threat', 'events'] as const;
 /** Arrays on World that a guest never needs, and why. */

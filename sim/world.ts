@@ -110,6 +110,15 @@ export const EMBER_JOB = { speed: 0.7, pickR: 44, setR: 70, huntEvery: 8, huntFi
  */
 export const HEARTH_JOB = { hold: 25, every: 3.5, first: 2, cap: 5, aggro: 130, reach: 46, douse: 0.25, relight: 0.4, relightR: 90, gap: 260 };
 
+/**
+ * Top ten step 11 part 2 (docs/design/top-ten.md idea 6), "Break the seals", a Kiln easy-door job (JOB_ROLL in sim/halls.ts).
+ * Three Court Seals (sim/content/enemies.ts courtSeal) stand round the room (SEAL_SPOTS) at `hp` of their sheet health
+ * (the trash pack's KILNTRASH share too), each casting Court Ward for `cast` s; it can't be stopped. A finished Ward gives
+ * every foe left in the room (the seals too) a ward of `share` of its health and the seal starts again. Breaking the last
+ * seal strips every ward in the room. The room clears as any room does: when its pack and its seals are all down.
+ */
+export const SEAL_JOB = { cast: 22, hp: 1.5, share: 0.5 };
+
 export const SHADOW_TIME = 60;
 /** Chance that a normal enemy drops an item. */
 const TRASH_DROP = 1 / 800;
@@ -987,6 +996,8 @@ export type SimEvent =
   | { type: 'emberJob'; stage: 'start' | 'take' | 'set' | 'drop' | 'lit'; x: number; y: number; left: number }
   /** Hold the hearth (HEARTH_JOB): the job starts, a Douser reaches the bowl, the fire goes out or is relit, or it is held. `left` = seconds to hold. */
   | { type: 'hearthJob'; stage: 'start' | 'douse' | 'out' | 'relit' | 'held'; x: number; y: number; left: number }
+  /** Break the seals (SEAL_JOB): the job starts, a seal breaks (`left` seals stand), the last breaks, or a Ward lands. */
+  | { type: 'sealJob'; stage: 'start' | 'broken' | 'free' | 'ward'; x: number; y: number; left: number }
   | { type: 'gateChosen'; kind: GateKind; id: EncounterId; timedOut: boolean }
   | { type: 'phase'; phase: number }
   | { type: 'rareSpawn' }
@@ -1626,6 +1637,8 @@ export class World {
    * the next Douser, the Dousers' enemy indices, and how many stand at the bowl now. A plain object a guest draws.
    */
   hearthJob: { pack: number; bx: number; by: number; heat: number; held: number; spawnT: number; dousers: number[]; atBowl: number } | null = null;
+  /** Break the seals (SEAL_JOB), while its room is awake: which pack, its seals' enemy indices, how many still stand, Wards landed. */
+  sealJob: { pack: number; seals: number[]; left: number; wards: number } | null = null;
   private rivetT = 0;
   private stampT = 0;
   private stampTarget = 0;
@@ -3569,6 +3582,7 @@ export class World {
       if (this.aliveEnemies > 0 && !this.victory) this.fightClock(dt);
       if (this.emberJob) this.emberTick(dt);
       if (this.hearthJob) this.hearthTick(dt);
+      if (this.sealJob) this.sealTick();
       for (let k = 0; k < m.packs.length; k++) {
         if (m.packs[k].state !== 'awake') continue;
         // Carry the ember / Hold the hearth: the room clears when the job is done, not when its foes fall.
@@ -3752,6 +3766,58 @@ export class World {
       this.hearthJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, heat: 1, held: 0, spawnT: HEARTH_JOB.first, dousers: [], atBowl: 0 };
       this.events.push({ type: 'hearthJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: HEARTH_JOB.hold });
     }
+    if (pk.job?.kind === 'seals') {
+      const seals: number[] = [];
+      this.hallsWaking = k;
+      for (const s of pk.job.seals) {
+        const i = this.spawn('courtSeal', s.x, s.y);
+        if (i < 0) continue;
+        const e = this.enemies[i];
+        e.maxHp = e.hp = e.maxHp * SEAL_JOB.hp * (pk.trash ? KILNTRASH.hp : 1);
+        this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false);
+        seals.push(i);
+      }
+      this.hallsWaking = -1;
+      this.sealJob = { pack: k, seals, left: seals.length, wards: 0 };
+      this.events.push({ type: 'sealJob', stage: 'start', x: pk.x, y: pk.y, left: seals.length });
+    }
+  }
+
+  /** Break the seals (SEAL_JOB): counts the seals still standing; the last one down strips every ward in its room. */
+  private sealTick(): void {
+    const job = this.sealJob!;
+    const up = job.seals.filter((i) => this.enemies[i].alive && this.enemies[i].kind === 'courtSeal' && this.enemies[i].pack === job.pack);
+    if (up.length === job.left) return;
+    job.seals = up;
+    job.left = up.length;
+    const pk = this.halls!.packs[job.pack];
+    if (job.left > 0) { this.events.push({ type: 'sealJob', stage: 'broken', x: pk.x, y: pk.y, left: job.left }); return; }
+    for (const e of this.enemies) if (e.alive && e.pack === job.pack) e.ward = 0;
+    this.events.push({ type: 'sealJob', stage: 'free', x: pk.x, y: pk.y, left: 0 });
+  }
+
+  /**
+   * Break the seals: a Court Seal's Ward, every step. It can't be stopped (a stun doesn't hold it); when it lands every
+   * foe in its room is warded for SEAL_JOB.share of its health, and the seal starts the next one.
+   */
+  private sealCast(i: number, dt: number): void {
+    const e = this.enemies[i];
+    if (!e.castId) { this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false); return; }
+    e.castT += dt;
+    if (e.castT < e.castDur) return;
+    e.castId = '';
+    e.castName = '';
+    e.castT = 0;
+    for (let k = 0; k < this.enemies.length; k++) {
+      const o = this.enemies[k];
+      if (!o.alive || o.pack !== e.pack) continue;
+      o.ward = Math.max(o.ward, o.maxHp * SEAL_JOB.share);
+      this.events.push({ type: 'ward', index: k, amount: o.ward });
+    }
+    if (this.sealJob) this.sealJob.wards++;
+    this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'courtWard', name: 'Court Ward' });
+    this.events.push({ type: 'sealJob', stage: 'ward', x: e.x, y: e.y, left: this.sealJob?.left ?? 0 });
+    this.startCast(i, 'courtWard', 'Court Ward', SEAL_JOB.cast, false);
   }
 
   /**
@@ -3905,6 +3971,7 @@ export class World {
     pk.state = 'cleared';
     if (this.emberJob?.pack === k) this.emberJob = null;
     if (this.hearthJob?.pack === k) this.hearthJob = null;
+    if (this.sealJob?.pack === k) this.sealJob = null;
     const at = this.encounter;
     this.encounter = pk.slot;
     this.namedFight = pk.gate === 'named';
@@ -6919,7 +6986,8 @@ export class World {
       if (d > maxDist) continue;
       // Big foes count as a little closer, so the blades stay on them.
       // The Craw comes first of all: a hero is inside.
-      const score = d - (e.kind === 'craw' ? 400 : e.def.rank === 'normal' ? 0 : 40);
+      // Break the seals: a Court Seal counts as much closer too (SEAL_JOB), so the hero's hits go to it in reach.
+      const score = d - (e.kind === 'craw' ? 400 : e.kind === 'courtSeal' ? 120 : e.def.rank === 'normal' ? 0 : 40);
       if (score < bestD) { bestD = score; best = i; }
     }
     return best;
@@ -7521,6 +7589,7 @@ export class World {
   private runStationary(i: number, dt: number): void {
     const e = this.enemies[i];
     if (e.kind === 'kilnBellows') return; // BOSSV2: they only stand and wait to be broken
+    if (e.kind === 'courtSeal') { this.sealCast(i, dt); return; } // Break the seals (SEAL_JOB)
     if (like(e.kind) === 'rift') {
       e.abilityT -= dt;
       const swarm: EnemyKind = e.kind === 'scrapBin' ? 'filings' : 'ashling';
@@ -12564,7 +12633,8 @@ export class World {
       const d0 = dist2(x, y, e.x, e.y);
       if (d0 > m2) continue;
       // The Craw counts as much nearer, so auto-attacks break it and free the hero inside.
-      const d = e.kind === 'craw' ? d0 * 0.05 : d0;
+      // A Court Seal (SEAL_JOB) counts as nearer too, so the room's seals break first.
+      const d = e.kind === 'craw' ? d0 * 0.05 : e.kind === 'courtSeal' ? d0 * 0.3 : d0;
       if (best.length < n) best.push({ i, d });
       else {
         let worst = 0;

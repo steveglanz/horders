@@ -9,10 +9,10 @@ const kiln = (seed: number) => new World({ seed, dungeon: 'kiln', tier: 2, cls: 
 describe('Hold the hearth (top ten step 11)', () => {
   afterAll(() => { JOB_ROLL.force = ''; });
 
-  it('the Kiln rolls its job per delve: both jobs come up over 40 seeds', () => {
+  it('the Kiln rolls its job per delve: every job comes up over 40 seeds', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) seen.add(jobRoll(seed, 'kiln'));
-    expect([...seen].sort()).toEqual(['ember', 'hearth']);
+    expect([...seen].sort()).toEqual(['ember', 'hearth', 'seals']);
     // And the easy door's room carries the rolled job.
     for (let seed = 1; seed <= 12; seed++) expect(kiln(seed).halls!.packs.find((p) => p.fork === 'easy')!.job?.kind).toBe(jobRoll(seed, 'kiln'));
   });

@@ -5,7 +5,7 @@
 import { zoomCap } from './camera';
 import { corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
 /** The easy door's sign for each job room (top ten idea 6). */
-const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth' };
+const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
 import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
@@ -13,9 +13,11 @@ import { RELICS } from '../sim/content/relics';
 import { CoopSession, SNAP_SECONDS, cleanLooks } from './net/coop';
 import { applySnapshot } from '../sim/netsync';
 import Phaser from 'phaser';
-import { CLOTH, MASTER } from './style';
+import { ACCENTS, CLOTH, MASTER } from './style';
 /** style.ts hex to a Phaser colour number. */
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
+/** The Court Ward's muted frost (style.ts ACCENTS.coldmarrow: never the Interrupt blue, nothing stops it). */
+const ACCENT_FROST = ACCENTS.coldmarrow[0];
 import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
@@ -1294,6 +1296,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     const pk = w.halls?.packs.find((p) => p.job && !p.skipped);
     if (pk?.job?.kind === 'hearth') { this.hearthJobDraw(g, now, pk); return; }
+    if (pk?.job?.kind === 'seals') { this.sealJobDraw(g, now); return; }
     if (pk?.job?.kind !== 'ember' || w.halls?.done) return;
     const job = w.emberJob;
     const { x: bx, y: by } = pk.job.brazier;
@@ -1327,6 +1330,27 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, EMBER_JOB.pickR);
       this.prop('paEmber', pulse > 0.5 ? 1 : 0, m.x, m.y + 8, { up: true });
     });
+  }
+
+  /**
+   * Top ten step 11 part 2, "Break the seals" (SEAL_JOB): under each standing Court Seal the Ward's rune circle
+   * (client/propart.ts paWard), growing and brightening as its cast runs, and a thin frost arc round it that fills like
+   * the cast bar, so the floor shows which seal is closest to warding the room.
+   */
+  private sealJobDraw(g: Phaser.GameObjects.Graphics, now: number): void {
+    const w = this.world, job = w.sealJob;
+    if (!job || w.halls?.done) return;
+    const frost = hexNum(ACCENT_FROST);
+    for (const i of job.seals) {
+      const e = w.enemies[i];
+      if (!e?.alive || e.kind !== 'courtSeal') continue;
+      const f = e.castId ? Math.min(1, e.castT / Math.max(0.01, e.castDur)) : 0;
+      const breathe = 0.85 + 0.15 * Math.sin(now / 200 + i);
+      this.prop('paWard', 0, e.x, e.y, { mid: true, scale: 0.8 + 0.5 * f, alpha: (0.25 + 0.6 * f) * breathe, depth: 2.05 });
+      const R = 40 + 20 * f;
+      g.lineStyle(3, frost, 0.35).strokeCircle(e.x, e.y, R);
+      if (f > 0) { g.lineStyle(4, frost, 0.9); g.beginPath(); g.arc(e.x, e.y, R, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2, false); g.strokePath(); }
+    }
   }
 
   /**
@@ -2238,6 +2262,13 @@ export class GameScene extends Phaser.Scene {
           else if (ev.stage === 'out') this.hud.ding('The fire is out! Stand by it');
           else if (ev.stage === 'relit') this.hud.ding(`Relit · ${ev.left} s to go`);
           else if (ev.stage === 'held') this.hud.ding('The hearth roars!');
+          break;
+        case 'sealJob':
+          // Break the seals (SEAL_JOB): one line when the room wakes, a ding per seal, when they're all down or a Ward lands.
+          if (ev.stage === 'start') this.hud.banner('Break the seals', this.hud.compact ? `${ev.left} Court Seals cast a Ward. Break them all first.` : `${ev.left} Court Seals are casting a Ward on this room, and nothing can stop it. Break all of them before one finishes.`);
+          else if (ev.stage === 'broken') this.hud.ding(`Seal broken · ${ev.left} left`);
+          else if (ev.stage === 'free') this.hud.ding('The seals are broken!');
+          else if (ev.stage === 'ward') this.hud.ding('A Ward lands: the room is shielded');
           break;
         case 'fork':
           this.hud.banner('Choose your path', 'Walk into a gate. The steady fight is taken if you wait.');

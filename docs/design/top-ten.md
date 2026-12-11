@@ -94,6 +94,15 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - Bots walk back to the bowl when more than 150 from it with at most one foe close, and always when a Douser is at it or the fire is out.
 - Check (Kiln t2, easy door forced to the hearth, average skill, seeds 2-11, all 5 classes): room done 10/10 for every class in 25-32 s; the fire went out for Emberwright (4 times) and Lumen (5), never for the others. Wins: same as the ember room except Emberwright seed 9 (19/20 over seeds 2-21 vs 20/20). Probe: /mnt/project-files/horders/design/hearth-job/jobprobe.ts (JOB, HJ=key=value tunes HEARTH_JOB).
 
+**Built (step 11, part 2, 11 Dec 2026): Break the seals.** Numbers in `SEAL_JOB` (sim/world.ts); spots in `SEAL_SPOTS` (sim/halls.ts); the foe is `courtSeal` (sim/content/enemies.ts).
+- **The Kiln now rolls one of three jobs** (ember, hearth, seals) for its easy door. Seeds 2/4/6 roll ember/hearth/seals (used by the shot tools).
+- **Three Court Seals** stand in a wide triangle round the room's middle (0.58 of its radius, one toward the far door). They never move or hit. Each casts **Court Ward** for 22 s, shown on its cast bar in the can't-stop colour; a stun doesn't hold it. A finished Ward shields every foe left in the room (the seals too) for half its health and the seal starts again. Breaking the last seal strips every ward in the room.
+- **The room clears as any room does**: when its pack and its seals are all down. It still pays the easy door's Spark.
+- **Seal health:** 1.5 x a Wall Crack's sheet health, at the trash pack's KILNTRASH share. Hits go to a seal in reach first (bladeTarget counts it 120 closer, nearestEnemies 0.3 of its distance).
+- **Bots** walk into reach of the seal whose Ward is furthest along while at most 2 other foes are close, and always once a Ward is past 55%.
+- **Look:** pixel art seal (client/hd2d/seal48.ts, 2D sheet in client/textures.ts) and a rune circle under each seal that grows as its Ward comes (client/propart.ts paWard). The Ward's blue is muted frost (ACCENTS.coldmarrow), never the Interrupt blue, because nothing stops it.
+- Check (Kiln t2, easy door forced to the seals, average skill): seeds 2-11, room done 10/10 every class, avg Bulwark 16 s, Cutwick 15 s, Slagbinder 23 s, Emberwright 25 s, Lumen 35 s; a Ward landed in 0/0/3/2/4 of 10 runs. Seeds 2-21: Emberwright 19/20 wins (seed 9, which the hearth also loses), Lumen 20/20. Probe: /mnt/project-files/horders/design/seal-job/sealprobe.ts (JOB, SJ=key=value tunes SEAL_JOB).
+
 ## 7. A gamble moment each delve
 
 **What we have:** the fork (a choice with known payouts), one Relic pick of 2 after the door guard. No unknown-result moment and no push-your-luck. Run embers are kept on a loss (#909).
