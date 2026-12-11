@@ -19,6 +19,8 @@ export type ClassId = 'emberwright' | 'duskblade' | 'bulwark' | 'lumen' | 'slagb
 export type TalentId =
   // Top ten step 2 (11 Dec 2026): Fusions
   | 'brushFire' | 'pokerStep' | 'redSpill' | 'shearSpin'
+  // Top ten step 3 (11 Dec 2026): Fusions for the other three classes
+  | 'rimRush' | 'spikeBloom' | 'noonFlash' | 'lampWalk' | 'crackLine' | 'reboundTide'
   | 'kindledGround'
   | 'emberRain'
   | 'searingBurn'
@@ -192,9 +194,9 @@ export const BLUEPRINTS: Record<ClassId, { id: TalentId; change?: true }[]> = {
 export const FUSIONS: Record<ClassId, TalentId[]> = {
   emberwright: ['brushFire', 'pokerStep'],
   duskblade: ['redSpill', 'shearSpin'],
-  bulwark: [],
-  lumen: [],
-  slagbinder: [],
+  bulwark: ['rimRush', 'spikeBloom'],
+  lumen: ['noonFlash', 'lampWalk'],
+  slagbinder: ['crackLine', 'reboundTide'],
 };
 
 /** Fusion tuning (docs/design/fusions.md). */
@@ -205,6 +207,14 @@ export const FUSION = {
   pathDmg: 75,
   /** Red Spill: Execution bursts the target's bleed onto every foe within spillR, for spillTime s, at least spillDps per Serrated Edge rank. */
   spillR: 160, spillTime: 4, spillDps: 5,
+  /** Rim Rush: Charge readies Rim Smash, and one within rushTime s hits rushMult as hard. */
+  rushTime: 3, rushMult: 2,
+  /** Spike Bloom: raising Anvil Skin hits every foe within bloomR for bloomDmg + bloomPerRank per Spiked Shield rank, bloomBig x on elites and bosses. */
+  bloomR: 150, bloomDmg: 60, bloomPerRank: 30, bloomBig: 2,
+  /** Crack Line: a charged shot charged at least crackCharge (0-1) leaves every foe it passed Brittle. */
+  crackCharge: 0.5,
+  /** Rebound Tide: each foe Slag Tide's wave hits takes reboundPer s off Recoil (at most reboundMax) and gives reboundSlag Slag. */
+  reboundPer: 1, reboundMax: 5, reboundSlag: 5,
 };
 
 /** The Fusions that need this card as a part, as their other part's id (for the "Fuses with X" line on a draft card). */
@@ -309,6 +319,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   hardKnocks: { id: 'hardKnocks', ability: 0, cls: 'bulwark', name: 'Hard Knocks', branch: 'retribution', deep: true, maxRank: 3, text: 'Rim Smash deals 20% more damage.' },
   grimTally: { id: 'grimTally', cls: 'bulwark', name: 'Grim Tally', branch: 'retribution', deep: true, maxRank: 2, text: 'Hits you take build 25% more Resolve.' },
   thornwall: { id: 'thornwall', cls: 'bulwark', name: 'Thornwall', branch: 'retribution', maxRank: 1, capstone: true, text: 'You always turn back 15% of each hit, and damage you turn back hits every enemy around you. While Anvil Skin is up, Shield Sweep hits three times as hard.', tip: 'Turns back 15% of each hit, before armour. While Anvil Skin (R) is up, Shield Sweep deals 3x damage, so raise it beside the boss, not only when hurt.' },
+  spikeBloom: { id: 'spikeBloom', cls: 'bulwark', name: 'Spike Bloom', branch: 'retribution', maxRank: 1, fusion: ['spikedShield', 'thornwall'], text: 'Raising Anvil Skin throws out a ring of spikes.', tip: 'Fusion of Spiked Shield and Thornwall. When you raise Anvil Skin, every foe within 150 px takes 60 damage plus 30 per Spiked Shield rank, double on elites and bosses.' },
   grudge: { id: 'grudge', cls: 'bulwark', name: 'Grudge', branch: 'retribution', maxRank: 1, capstone: true, text: 'Every 4th hit you take, you lash out at everything around you with twice the damage those hits did.', tip: "Every 4th hit that lands on you, you strike every foe within 150 px for 30 plus twice the damage those 4 hits did to you, and stagger them for 0.5s." },
   // Vanguard: cleave and charge
   wideSweep: { id: 'wideSweep', cls: 'bulwark', name: 'Wide Sweep', branch: 'vanguard', maxRank: 2, text: 'Shield Sweep swings wider and farther. Rank 2: a full circle.', tip: "Shield Sweep reaches 15 farther per rank. Its arc grows from 150 degrees to 250 at rank 1, then a full circle at rank 2." },
@@ -318,6 +329,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   fullWeight: { id: 'fullWeight', ability: 1, cls: 'bulwark', name: 'Full Weight', branch: 'vanguard', deep: true, maxRank: 2, text: 'Charge hits 50% harder.' },
   warpath: { id: 'warpath', cls: 'bulwark', name: 'Warpath', branch: 'vanguard', maxRank: 1, capstone: true, text: 'Every 4th Shield Sweep sends out a shockwave for double damage.' },
   shieldWake: { id: 'shieldWake', ability: 1, cls: 'bulwark', name: 'Shield Wake', branch: 'vanguard', maxRank: 1, capstone: true, text: 'Charge lands with a shockwave that hits and stuns everything close.', tip: "Where Charge lands, a shockwave hits every foe within 120 px for 80 damage (triple on elites and bosses) and stuns it for 1s. It works up close too: Charge the boss you are already on." },
+  rimRush: { id: 'rimRush', cls: 'bulwark', name: 'Rim Rush', branch: 'vanguard', maxRank: 1, fusion: ['momentum', 'shieldWake'], text: 'Charge readies Rim Smash, and the next one hits twice as hard.', tip: 'Fusion of Momentum and Shield Wake. Charge brings Rim Smash back at once, and a Rim Smash within 3s of the Charge deals double damage.' },
 
   // Lumen. Dawn: healing turned into damage
   kindledLight: { id: 'kindledLight', cls: 'lumen', name: 'Kindled Light', branch: 'dawn', maxRank: 3, text: 'Overhealing stores 30% more Brilliance.' },
@@ -326,6 +338,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   daybreakPulse: { id: 'daybreakPulse', ability: 0, cls: 'lumen', name: 'Daybreak Pulse', branch: 'dawn', deep: true, maxRank: 2, text: 'Radiant Burst recovers 0.5s sooner and heals 10% more.' },
   lanternHeart: { id: 'lanternHeart', cls: 'lumen', name: 'Lantern Heart', branch: 'dawn', deep: true, maxRank: 3, text: 'You can store 30 more Brilliance, and Sunmotes deal 10% more damage.' },
   noon: { id: 'noon', cls: 'lumen', name: 'High Noon', branch: 'dawn', maxRank: 1, capstone: true, text: 'Every 4s, a piercing sunbeam fires at your target, stronger with stored Brilliance.', tip: "Every 4s, a 520 px sunbeam pierces everything in line with your target: 40 damage plus 1.5 per Brilliance, and it spends all your Brilliance." },
+  noonFlash: { id: 'noonFlash', cls: 'lumen', name: 'Noon Flash', branch: 'dawn', maxRank: 1, fusion: ['searingRadiance', 'noon'], text: 'Radiant Burst also fires the High Noon sunbeam.', tip: 'Fusion of Searing Radiance and High Noon. Each Radiant Burst fires the High Noon sunbeam at your target as well (it spends your Brilliance, as ever). The beam\'s own 4s timer runs on.' },
   noonfire: { id: 'noonfire', cls: 'lumen', name: 'Noonfire', branch: 'dawn', maxRank: 1, capstone: true, text: 'Sunmotes deal 15% more to elites, rares and bosses.' },
   // Grace: shields and staying alive
   aegisOfLight: { id: 'aegisOfLight', ability: 0, cls: 'lumen', name: 'Gleam Guard', branch: 'grace', maxRank: 3, text: 'Radiant Burst also shields you for 8% of your max health, and +8% damage.' },
@@ -335,6 +348,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   steadyHalo: { id: 'steadyHalo', cls: 'lumen', name: 'Steady Halo', branch: 'grace', deep: true, maxRank: 2, text: 'You take 5% less damage.' },
   martyrsHalo: { id: 'martyrsHalo', cls: 'lumen', name: "Martyr's Halo", branch: 'grace', maxRank: 1, capstone: true, text: 'Once per fight, a killing blow leaves you at 1 health and untouchable for 2s.' },
   haven: { id: 'haven', cls: 'lumen', name: 'Haven', branch: 'grace', maxRank: 1, capstone: true, text: 'You take 30% less damage while standing in your Sanctuary.' },
+  lampWalk: { id: 'lampWalk', cls: 'lumen', name: 'Lamp Walk', branch: 'grace', maxRank: 1, fusion: ['aegisOfLight', 'haven'], text: 'Radiant Burst calls your Sanctuary to where you stand.', tip: 'Fusion of Gleam Guard and Haven. While your Sanctuary is up, each Radiant Burst moves it under your feet, so you can keep Haven\'s cut on the move.' },
   // Choir: more light, faster
   hastedHymn: { id: 'hastedHymn', cls: 'lumen', name: 'Hasted Hymn', branch: 'choir', maxRank: 3, text: 'Sunmotes fly 12% more often.' },
   prism: { id: 'prism', cls: 'lumen', name: 'Prism', branch: 'choir', maxRank: 2, text: 'Each Sunmote also strikes one more enemy.' },
@@ -358,6 +372,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   fastLadle: { id: 'fastLadle', cls: 'slagbinder', name: 'Fast Ladle', branch: 'clinker', deep: true, maxRank: 3, text: 'Slag Lob throws 10% more often.' },
   denseGlob: { id: 'denseGlob', cls: 'slagbinder', name: 'Dense Glob', branch: 'clinker', deep: true, maxRank: 2, text: 'Each Slag Lob gives 3 more Slag.' },
   shatterpoint: { id: 'shatterpoint', cls: 'slagbinder', name: 'Breakpoint', branch: 'clinker', maxRank: 1, capstone: true, text: 'Slag Lob hits Brittle foes 25% harder, and every 4th Lob makes its target Brittle.' },
+  crackLine: { id: 'crackLine', cls: 'slagbinder', name: 'Crack Line', branch: 'clinker', maxRank: 1, fusion: ['heavyLob', 'shatterpoint'], text: 'A charged shot leaves every foe it passes Brittle.', tip: 'Fusion of Packed Shot and Breakpoint. A charged shot held at least halfway leaves every foe it went through Brittle (after a full shot shatters them), so the next shot breaks them.' },
   cinderHail: { id: 'cinderHail', cls: 'slagbinder', name: 'Cinder Hail', branch: 'clinker', maxRank: 1, capstone: true, text: 'Every 4th Slag Lob throws three globs.' },
   crustedHide: { id: 'crustedHide', cls: 'slagbinder', name: 'Crusted Hide', branch: 'crust', maxRank: 3, text: '+15 max health.' },
   hotBlood: { id: 'hotBlood', cls: 'slagbinder', name: 'Hot Blood', branch: 'crust', maxRank: 2, text: 'Each hit you take gives 2 more Slag.' },
@@ -389,6 +404,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   wideShell: { id: 'wideShell', ability: 2, cls: 'slagbinder', name: 'Wide Shell', branch: 'forge', deep: true, party: true, maxRank: 2, text: 'Cooling Shell covers allies 50 px farther away, in either stance.' },
   clinkerHeart: { id: 'clinkerHeart', cls: 'slagbinder', name: 'Clinker Heart', branch: 'crust', maxRank: 1, capstone: true, text: 'Falling below 30% health plates you for 25% of your max health, once every 30s. +50% damage while plated.' },
   slagTide: { id: 'slagTide', ability: 1, cls: 'slagbinder', name: 'Slag Tide', branch: 'crust', maxRank: 1, capstone: true, text: 'Recoil lands with a wave: 60 damage and a 1s stun within 120 px.' },
+  reboundTide: { id: 'reboundTide', cls: 'slagbinder', name: 'Rebound Tide', branch: 'crust', maxRank: 1, fusion: ['hotBlood', 'slagTide'], text: 'Each foe Slag Tide hits brings Recoil back sooner.', tip: 'Fusion of Hot Blood and Slag Tide. Each foe the Recoil wave hits takes 1s off Recoil (up to 5s) and gives you 5 Slag.' },
   // Site cards (Phase 11 variety): each pays off only in its situation, and is offered only while that situation is still ahead in the run.
   ventFed: { id: 'ventFed', cls: 'emberwright', name: 'Vent-Fed', branch: 'kindling', maxRank: 2, where: 'vents', text: 'A vent flaring near you gives Heat and doubles your next volley.', tip: 'When a vent flares within 260 px of you, and you are outside its circle, gain 25 Heat per rank, and your next Cinder Volley deals double damage.' },
   readTheLane: { id: 'readTheLane', ability: 1, cls: 'duskblade', name: 'Read the Lane', branch: 'guard', maxRank: 2, where: 'lane', text: 'Sidestep out of a lob or charge lane: Sidestep comes back sooner, and your next 3 swings hit harder.', tip: 'Sidestep while standing in a Spout Lob circle or a Kettle charge lane that has not landed: Sidestep comes back 3s sooner per rank, and your next 3 swings deal 35% more per rank.' },

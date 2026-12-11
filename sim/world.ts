@@ -772,6 +772,8 @@ export interface Player {
   bastionT: number;
   /** Character tree, Onrush: seconds left of the cut after a Charge. */
   onrushT?: number;
+  /** Rim Rush (Fusion, top ten step 3): seconds left in which the next Rim Smash hits harder after a Charge. */
+  rushT?: number;
   prevented: number;
   echoT: number;
   /** Bulwark: the foe its shield faces (the last Shield Sweep target); its hits are partly blocked. */
@@ -5531,6 +5533,7 @@ export class World {
     // Landing: small foes are shoved aside; Slag Tide turns it into a stunning wave.
     const tide = this.rank('slagTide') > 0;
     const r = tide ? SLAG_KIT.tideRadius : 90;
+    let waved = 0;
     this.forEachNear(p.x, p.y, r + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
@@ -5544,8 +5547,14 @@ export class World {
       if (tide) {
         this.damageEnemy(i, SLAG_KIT.tideDamage * this.dmgMult, true);
         if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, SLAG_KIT.tideStun);
+        waved++;
       }
     });
+    // Rebound Tide (Fusion): each foe the wave hits brings Recoil back sooner and gives Slag.
+    if (waved > 0 && this.rank('reboundTide') > 0) {
+      p.cds[1] = Math.max(0, p.cds[1] - Math.min(FUSION.reboundMax, FUSION.reboundPer * waved));
+      this.addHeat(FUSION.reboundSlag * waved);
+    }
     this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: true });
   }
 
@@ -5636,7 +5645,7 @@ export class World {
    * Cannon (the gunner's basic attack): a slow heavy shot at `t` that carries on in a straight line to cannonRange,
    * hitting every foe it passes through for cannonPierce of its damage. Heavy Lob, Shatterpoint and Clinging Slag apply.
    */
-  private cannon(t: number, k = 1, pierce: number = SLAG_KIT.cannonPierce, shatter = false): void {
+  private cannon(t: number, k = 1, pierce: number = SLAG_KIT.cannonPierce, shatter = false, crack = false): void {
     const p = this.player;
     const e = this.enemies[t];
     const ang = datan2(e.y - p.y, e.x - p.x);
@@ -5671,9 +5680,8 @@ export class World {
         this.damageEnemy(j, dmg * pierce, false, true);
       }
     });
-    if (!shatter) return;
     // A full charged shot shatters every Brittle foe it went through.
-    for (const j of hits) {
+    if (shatter) for (const j of hits) {
       const o = this.enemies[j];
       if ((o.brittleUntil ?? 0) <= this.time) continue;
       o.brittleUntil = 0;
@@ -5684,6 +5692,8 @@ export class World {
       });
       this.events.push({ type: 'shatter', x: sx, y: sy, hero: this.acting });
     }
+    // Crack Line (Fusion): a well-charged shot leaves everything it went through Brittle (after any shatter).
+    if (crack) for (const j of hits) this.makeBrittle(j);
   }
 
   /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). */
@@ -5699,7 +5709,7 @@ export class World {
     const ang = datan2(e.y - p.y, e.x - p.x);
     const L = SLAG_KIT.cannonRange;
     this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + dcos(ang) * L, y2: p.y + dsin(ang) * L, c, hero: this.acting });
-    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1);
+    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, c >= FUSION.crackCharge && this.rank('crackLine') > 0);
     this.addHeat(CHARGE.slag * c);
     // The next plain shot comes a full reload later.
     p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
@@ -5997,6 +6007,13 @@ export class World {
         if (d > r + e.def.radius && d <= far + e.def.radius) this.damageEnemy(i, dmg, true);
       }
     }
+    // Noon Flash (Fusion): the burst also fires the High Noon sunbeam (its own 4s timer runs on).
+    if (this.rank('noonFlash') > 0 && this.bladeTarget(this.lumenRange) >= 0) this.sunbeam();
+    // Lamp Walk (Fusion): the burst calls your Sanctuary to where you stand.
+    if (this.rank('lampWalk') > 0 && p.sanctT > 0) {
+      p.sanctX = p.x;
+      p.sanctY = p.y;
+    }
     this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: 0, r });
   }
 
@@ -6136,6 +6153,7 @@ export class World {
       }
     }
     if ((p.onrushT ?? 0) > 0) p.onrushT = (p.onrushT ?? 0) - dt;
+    if ((p.rushT ?? 0) > 0) p.rushT = (p.rushT ?? 0) - dt;
     if (p.bastionT > 0) {
       p.bastionT -= dt;
       if (p.bastionT <= 0 && this.rank('unbreakable') > 0 && p.prevented > 0) {
@@ -6244,7 +6262,10 @@ export class World {
     const t = this.bladeTarget(260);
     const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
     p.facing = ang;
-    this.slamCone(ang, 1, true);
+    // Rim Rush (Fusion): the Rim Smash that follows a Charge hits harder.
+    const rush = (p.rushT ?? 0) > 0;
+    p.rushT = 0;
+    this.slamCone(ang, rush ? FUSION.rushMult : 1, true);
     const echo = this.rank('shieldEcho');
     if (echo > 0) {
       p.echoT = 0.4;
@@ -6316,6 +6337,11 @@ export class World {
       });
       this.events.push({ type: 'explode', x: p.x, y: p.y, r: wr });
     }
+    // Rim Rush (Fusion): Charge readies Rim Smash, and the next one soon after hits harder.
+    if (this.rank('rimRush') > 0) {
+      p.cds[0] = 0;
+      p.rushT = FUSION.rushTime;
+    }
     this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: false });
   }
 
@@ -6326,6 +6352,16 @@ export class World {
     // Anvil Skin steadies you for 10% of max health; Mended Iron adds 12% per rank.
     const amount = this.healPlayer(p.maxHp * (BASTION_HEAL * this.noviceAid + 0.12 * this.rank('lastStand')));
     if (amount > 0) this.events.push({ type: 'heal', x: p.x, y: p.y, amount });
+    // Spike Bloom (Fusion): raising Anvil Skin throws out a ring of spikes.
+    if (this.rank('spikeBloom') > 0) {
+      const r = FUSION.bloomR;
+      const dmg = (FUSION.bloomDmg + FUSION.bloomPerRank * this.rank('spikedShield')) * this.dmgMult;
+      this.forEachNear(p.x, p.y, r + 40, (i) => {
+        const e = this.enemies[i];
+        if (dist2(p.x, p.y, e.x, e.y) <= sq(r + e.def.radius)) this.damageEnemy(i, dmg * (e.def.rank === 'normal' ? 1 : FUSION.bloomBig), true);
+      });
+      this.events.push({ type: 'explode', x: p.x, y: p.y, r });
+    }
     this.events.push({ type: 'ability', slot: 2, x: p.x, y: p.y, angle: 0, r: 70 });
   }
 
