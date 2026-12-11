@@ -42,9 +42,17 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 | The Banked Queen | Cinder Mark | spread |
 | Aunt Ebb | Spring Tide | stack |
 | The Iron Uncle | Red Iron | spread |
+| Cousin Stamp (Pressworks) | Hot Blanks | spread |
+| Cousin Fork (Ashvents) | Split Flame | spread |
+| Grandmother Slag (Crucible raid) | Full Ladle | stack |
+| Uncle Glut (Strongroom raid) | Spat Coals | spread |
+| The Colossus (Smeltery raid) | Slag Spatter | spread (8% a burst) |
+| The Furnace Regent (Flue raid) | Ash Writ | spread |
+
+The last six came the same day (thread "Add party moves to Cousins and raid bosses"), every 30 s (their kits are busier). Raid bosses have no Fury, so `RAID_TOGETHER` lets them in and their spawn starts the clock; Uncle Glut waits while a hero is swallowed or he breathes in. Gold rings cost wins where bots are busy elsewhere: as a stack Cousin Fork won 7/12 at Ashvents 7 (12/12 on main) and the Colossus's rings were made 8 times in 23, so both spread; Grandmother Slag stacks (her Cinder Marks already spread). Checks (4-bot party, average skill, probe /mnt/project-files/horders/design/together/tgr.ts), wins new vs main on seeds 1-12: Ashvents 7 12/12 vs 12/12, Pressworks 10 12/12 vs 12/12, Crucible 8 8/12 vs 9/12, Strongroom 9 6/12 vs 5/12, Flue 11 9/12 vs 5/12; Smeltery 10 seeds 1-24 at 8% a burst 14/24 vs 15/24 (12% gave 12/24). Won boss fight medians 43-78 s (main 39-83 s; Flue 53 vs 39 s, but over 9 wins vs 5). Names searched on warcraft.wiki.gg (exact phrase): 0 hits each ("Ingot Drop" had 2, not used).
 
 Rulings made while building it:
-- **Damage is a share of each hero's max health**, so the 40% rule holds at every tier by construction (`TOGETHER.cap`; a test checks every share). Boil-over and a raid's share still apply on top, as for every hit.
+- **Damage is a share of each hero's max health**, so the 40% rule holds at every tier by construction (`TOGETHER.cap`; a test checks every share). Boil-over still applies on top, as for every hit; a raid's own hit share (`RAID_BOSS.hit`, up to 5.5x) is taken back out (`tgScale`), or a 12% burst would be 66% in the Smeltery.
 - **Stack:** a gold ring (the "stand here" sign, the soak drawing every gold circle uses) 150 px from a random living hero, square to the boss, so her pulls and pushes don't carry you off it; it lands in 4 s. Its 60% is split among the heroes inside (2 in: 30% each, 4 in: 15%); alone, standing in it costs 10%. Fewer than 2 inside (nobody, alone) and every hero takes 30%.
 - **Spread:** a red mark the size of its burst (85 px) round every living hero, a clock closing round the feet; it bursts in 4 s. Each hero takes 12% for every burst it stands in (its own included, capped at 40%); alone the burst is 8%. Every foe but the boss caught in a burst is healed 10% of its health, so alone the answer is to step away from her adds (the Glarewell's Brand rule). The boss herself is never fed, so melee can stay on her.
 - **Bots:** the gold ring pulls harder than other soaks (1.0 vs 0.6 of skill); a marked bot steps away from other heroes (2 x 85 + 30 px) and from every foe but the boss.

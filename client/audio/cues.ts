@@ -7,6 +7,7 @@ import { ARENA, BRIM, YSMERETV2, CREEPING_RIME, IRONLOAD, isPunchR, KILN_TURN, L
 import { TALENTS, type ClassId, type TalentId } from '../../sim/content/emberwright';
 import { ENEMIES, EnemyKind } from '../../sim/content/enemies';
 import type { SoundId } from './sounds';
+import type { Rarity } from '../../sim/content/items';
 import { SET_TUNING, type SetId } from '../../sim/content/sets';
 import { ALT_OPTIONS, type AltId } from '../../sim/content/classes';
 import { ENCOUNTERS, type EncounterId } from '../../sim/content/dungeon';
@@ -498,8 +499,14 @@ export const CRIT_SOUND: Record<Material, SoundId> = { clay: 'crit', iron: 'crit
 export const THROTTLE_KEY: Partial<Record<SoundId, SoundId>> = {
   hitIron: 'hit', hitFire: 'hit', hitSteam: 'hit', hitGlass: 'hit',
   critIron: 'crit', critFire: 'crit', critSteam: 'crit', critGlass: 'crit',
+  dropUncommon: 'drop', // Uncommon shares Common's clock, so a pile of bags plays no more stings than before
 };
 export const throttleKey = (id: SoundId): SoundId => THROTTLE_KEY[id] ?? id;
+
+/** The loot sting for each rarity, Common to Mythic (sounds.ts lootMotif): the rarer, the more of the ember motif. */
+export const DROP_SOUND: Record<Rarity, SoundId> = {
+  common: 'drop', uncommon: 'dropUncommon', rare: 'dropRare', epic: 'dropEpic', legendary: 'dropLegendary', mythic: 'dropMythic',
+};
 
 export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
   const mine = (hero?: number) => hero === undefined || hero === c.acting;
@@ -723,7 +730,9 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     // YSMERETV2: a lone flame flares and hits every hero: its own fiery whump.
     case 'ysFlare': return { id: 'ysFlare' };
     case 'drop':
-      return { id: ev.rarity === 'mythic' || ev.rarity === 'legendary' ? 'dropMythic' : ev.rarity === 'epic' ? 'dropEpic' : ev.rarity === 'rare' ? 'dropRare' : 'drop', jitter: 0.03 };
+      // 1.0 CP3: one loot sting per rarity, each a longer run of the ember motif, kept in key (no pitch jitter: +-3%
+      // playback rate is half a semitone, which pulled the old chimes off the songs' D).
+      return { id: DROP_SOUND[ev.rarity] };
     case 'loot': return mine(ev.hero) && ev.equipped ? { id: 'equip' } : null;
     case 'dodge': return { id: 'dodged' };
     // Today's Heat: a sting with the first fight's banner. The floor Heats already sound their layout sting then.
@@ -860,13 +869,13 @@ export function roomBedFor(m: HallsMap | null | undefined, x: number, y: number)
   return ROOM_THEME_BED[theme] ?? null;
 }
 
-/** Halls: seconds after hallsGrateLift that its sound plays (the clear's levelUp is 1.24 s long and covered it at 0 s). */
+/** Halls: seconds after hallsGrateLift that its sound plays (the clear's levelUp rang over it at 0 s; since the ember motif it is 0.93 s). */
 export const GRATE_LIFT_AFTER = 0.9;
 
 export function landCueFor(ev: SimEvent, dungeon?: string): Cue | null {
   if (ev.type === 'spitLob') return { id: 'spitLand', after: VARIETY.lobLand, jitter: 0.04 };
   if (ev.type === 'ventFlare') return { id: ventSounds(dungeon).land, after: LAYOUT.ventCast, jitter: 0.04 };
-  // Halls: the grates sink as the room clears, heard once the clear's level-up chord (1.2 s) has mostly rung out.
+  // Halls: the grates sink as the room clears, heard once the clear's level-up (0.93 s) has mostly rung out.
   if (ev.type === 'hallsGrateLift') return { id: 'grateLift', after: GRATE_LIFT_AFTER };
   return null;
 }

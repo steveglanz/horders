@@ -1,0 +1,166 @@
+/*
+ * Clay glaze UI, screen group 1: the hub (Delve, Hero, Group tabs), Bags & Forge, the hub's bottom sheets
+ * (Settings and every chip sheet) and the tab bar.
+ *
+ * Art direction "fired clay, one hand" (11 Dec 2026, teams/visuals.md item 9): one glaze palette in ramps
+ * (tools/kit/glaze.py RAMPS), 1-2 px ink outline, pixel-crisp frames (square corners, hard bevels, hard drop
+ * shadows, no blur and no glow), no full-screen warm wash, ember only for fire, embers and danger.
+ *
+ * Loaded after client/index.html's own styles (imported from main.ts) and scoped to the hub's screens, so the
+ * in-run HUD, draft, pause and end screens keep their look until their own pass.
+ */
+
+:is(#title, #bag, .sheet, #tabbar, #tip) {
+  /* Ramps from tools/kit/glaze.py: ink, ash, sand, clay, gold, celadon, ember. */
+  --k0: #0c090b;          /* drop shadow, one step under ink */
+  --ink0: #140f12; --ink1: #241b1f;
+  --ash0: #2c2427; --ash1: #4a4044; --ash2: #6f6467; --ash3: #9b8f8c; --ash4: #c9bcb2; --ash5: #efe5d6;
+  --clay1: #4f2417; --clay2: #7c3b22; --clay3: #a95a36; --clay4: #cf8253; --clay5: #ebb283;
+  --gold2: #a8792c; --gold3: #ddb255; --gold4: #f6e19a;
+  --cel2: #4a8a70; --cel3: #84c2a0; --cel4: #cbeccd;
+  --emb1: #a3221b; --emb2: #e0502a; --emb3: #ff9440; --emb4: #ffd870;
+
+  /* The old design tokens, re-pointed at the glaze palette. */
+  --ink: var(--ash5); --text: var(--ash5); --muted: var(--ash3);
+  --gold: var(--gold3); --ember: var(--clay4); --xp: var(--cel3);
+  --radius: 3px;
+  --card: var(--ash0); --card-solid: var(--ash0); --card-line: var(--ink0); --line: var(--ink0); --panel: var(--ink1);
+  /* A glazed clay slab: light lip, body, darker foot, hard steps (no smooth gradient). */
+  --btn: linear-gradient(180deg, var(--clay5) 0 2px, var(--clay4) 2px 72%, var(--clay3) 72%);
+  /* Bevel: lit top-left, shaded bottom-right, then the hard drop shadow. */
+  --bevel: inset 1px 1px 0 rgba(239, 229, 214, 0.12), inset -1px -2px 0 rgba(12, 9, 11, 0.45);
+  --drop: 0 2px 0 var(--k0);
+}
+
+/* ---- Screens: flat ink with a faint 2 px checker, no warm wash. ---- */
+#title.overlay.screen, #bag.overlay.screen { background: repeating-conic-gradient(#1a1417 0 25%, #161013 0 50%) 0 0 / 4px 4px; }
+/* The furnace arch stays as the hub's one landmark, but its breathing glow (a full-width warm wash) goes,
+   and the embers are square pixels with no blur. */
+#title .backdrop { opacity: 0.5; }
+#title .backdrop .breath { display: none; }
+#title .backdrop i { border-radius: 0; width: var(--s, 3px); height: var(--s, 3px); background: var(--emb4); box-shadow: none; }
+#title .backdrop i.s { background: var(--emb3); box-shadow: none; }
+
+/* ---- Title: glazed clay letters with a stepped ink shadow, no glow. ---- */
+#title h1 {
+  background: none; -webkit-background-clip: border-box; background-clip: border-box; filter: none;
+  color: var(--clay5); -webkit-text-fill-color: currentColor;
+  text-shadow: 0 2px 0 var(--clay2), 0 4px 0 var(--ink0), 2px 4px 0 var(--ink0);
+}
+#title .logo .tag { color: var(--ash3); }
+#title .sec-h, #bag .sec-h, .sheet .sec-h { color: var(--ash3); }
+#title .sec-h.big, .sheet .sec-h.big { color: var(--ash5); text-shadow: 0 2px 0 var(--ink0); }
+#bag .bag-top h2, .sheet .sheet-head b { text-shadow: 0 2px 0 var(--ink0); }
+
+/* ---- Frames: every card, tile, chip and pill is a glazed tile with an ink outline. ---- */
+:is(#title, #bag, .sheet) :is(.box, .cls, .dg, .pot, .slot, .tal, .tierrow, .pill, .round, .setbtn, .item, .tree-reset,
+  .stance button, .seg, .seat, .itile, .sheet-item, .wboss, .coop, .bounty, .board, .setb, .snd-toggle, .prep-chip) {
+  border-width: 2px; border-style: solid; border-radius: var(--radius); backdrop-filter: none;
+}
+:is(#title, #bag, .sheet) :is(.box, .cls, .pot, .tal, .pill, .round, .setbtn, .snd-toggle, .prep-chip, .item, .tree-reset, .stance button, .seat) {
+  border-color: var(--ink0); background-color: var(--ash0); background-image: none; box-shadow: var(--bevel), var(--drop);
+}
+#title .kit > summary { border: 2px solid var(--ink0); border-radius: var(--radius); background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
+/* Recessed wells (rows of choices sit IN the panel): dark fill, shade on top. */
+:is(#title, .sheet) :is(.tierrow, .seg) {
+  border-color: var(--ink0); background: var(--ink1); box-shadow: inset 0 2px 0 rgba(12, 9, 11, 0.6), 0 1px 0 rgba(239, 229, 214, 0.06);
+}
+/* Gear slots: ink frame, the rarity colour stays on the left edge. */
+#title .slot { border-color: var(--ink0); border-left-width: 4px; border-left-color: var(--rc, var(--ash1)); background: var(--ink1); box-shadow: var(--bevel); }
+#bag .item, .sheet .sheet-item { border-left-width: 4px; border-left-color: var(--rc); }
+
+/* Selected and ready states: a gold inner ring inside the ink outline (no glow). */
+#title .cls.active { border-color: var(--ink0); background: color-mix(in srgb, var(--gc) 14%, var(--ash0)); box-shadow: inset 0 0 0 2px var(--gc), var(--drop); }
+#title .cls:hover { transform: none; }
+#title .tal.can { border-color: var(--ink0); box-shadow: inset 0 0 0 1px var(--gold3), var(--bevel), var(--drop); }
+#title .tal.locked { box-shadow: none; background: var(--ink1); }
+:is(#title, .sheet) .pot.on { border-color: var(--ink0); background: color-mix(in srgb, var(--gold3) 10%, var(--ash0)); box-shadow: inset 0 0 0 2px var(--gold3), var(--drop); }
+:is(#title, .sheet) .pot.on .gtile { box-shadow: none; }
+:is(#title, .sheet) .stance button.on { border-color: var(--ink0); background: color-mix(in srgb, var(--clay4) 16%, var(--ash0)); box-shadow: inset 0 0 0 2px var(--clay4), var(--drop); }
+:is(#title, #bag, .sheet) button.pill:hover, #title .setbtn:hover { border-color: var(--ink0); background-color: var(--ash1); }
+
+/* Place cards keep their own place art underneath; the frame is ink, the pick is a gold inner ring. */
+#title .prep-chip.on { border-color: var(--ink0); box-shadow: inset 0 0 0 1px var(--gold3), var(--bevel), var(--drop); }
+:is(#title, .sheet) .seen-e { border-radius: 2px; }
+#title .dg { border-color: var(--ink0); box-shadow: inset 1px 1px 0 rgba(239, 229, 214, 0.1), var(--drop); }
+#title .dg.on { border-color: var(--ink0); box-shadow: inset 0 0 0 2px var(--gold3), var(--drop); }
+
+/* ---- Buttons: glazed clay slabs that press down 2 px. ---- */
+:is(#title, #bag, .sheet) .primary {
+  border: 2px solid var(--ink0); border-radius: 4px; background: var(--btn); color: var(--ink0);
+  text-shadow: 0 1px 0 rgba(235, 178, 131, 0.55);
+  box-shadow: inset 0 -3px 0 var(--clay2), var(--drop), 0 3px 0 var(--k0);
+}
+:is(#title, #bag, .sheet) .primary:hover { transform: none; box-shadow: inset 0 -3px 0 var(--clay2), var(--drop), 0 3px 0 var(--k0); filter: brightness(1.06); }
+:is(#title, #bag, .sheet) .primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--clay2), 0 1px 0 var(--k0); }
+:is(#title, #bag, .sheet) .primary:disabled { transform: none; filter: saturate(0.3) brightness(0.8); box-shadow: var(--drop); }
+:is(#title, .sheet) .tierrow button { border-radius: 2px; }
+:is(#title, .sheet) .tierrow button.on, :is(#title, .sheet) .seg button.on {
+  border-radius: 2px; color: var(--ink0); box-shadow: inset 0 -2px 0 var(--clay2), 0 0 0 2px var(--ink0);
+}
+:is(#title, .sheet) .seg button { border-radius: 2px; }
+#title .tal i { border-radius: 2px; box-shadow: 0 0 0 1px var(--ink0); color: var(--clay1); }
+:is(#bag, .sheet) :is(.item .acts .eq, .sheet-acts .sbtn.eq) { color: var(--clay1); box-shadow: 0 0 0 2px var(--ink0); }
+
+/* ---- Small parts. ---- */
+:is(#title, #bag, .sheet, #tabbar) .gtile { border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(12, 9, 11, 0.5); }
+#title .hero .who .gtile.glowing { box-shadow: inset 0 0 0 2px var(--glow); }
+#title .hero .who .gtile.glowing::after { display: none; }
+:is(#title, #bag, .sheet) .lv { border-radius: 2px; background: color-mix(in srgb, var(--gold3) 18%, var(--ink1)); }
+/* The ember coin: a stepped ember disc with an ink ring. */
+:is(#title, #bag, .sheet) .coin {
+  background: radial-gradient(circle at 38% 34%, var(--emb4) 0 22%, var(--emb3) 23% 55%, var(--emb2) 56%);
+  box-shadow: 0 0 0 1px var(--ink0);
+}
+/* Meters: square ends, ink well, flat fill with a 1 px glaze lip. */
+:is(#title, #bag, .sheet) .meter { border-radius: 0; background: var(--ink0); box-shadow: 0 0 0 1px var(--ink0), 0 1px 0 1px rgba(239, 229, 214, 0.06); }
+:is(#title, #bag, .sheet) .meter > div { border-radius: 0; background: linear-gradient(var(--cel4) 0 1px, var(--cel3) 1px 60%, var(--cel2) 60%); }
+:is(#title, #bag, .sheet) .meter.gold > div { background: linear-gradient(var(--gold4) 0 1px, var(--gold3) 1px 60%, var(--gold2) 60%); }
+:is(#title, #bag, .sheet) .meter.danger > div { background: linear-gradient(var(--emb3) 0 1px, var(--emb2) 1px 60%, var(--emb1) 60%); }
+#title #heroStrip .hs-pts { border-radius: 2px; background: color-mix(in srgb, var(--gold3) 18%, var(--ink1)); }
+/* The sticky Delve footer fades into the screen colour (its old fade ended in the old, darker brown). */
+#title .hub-foot { background: linear-gradient(rgba(24, 18, 21, 0), #181215 45%); }
+#title .hub.home1 .hub-foot { background: none; }
+#title .kit > summary .pts::after { border-radius: 0; box-shadow: none; }
+
+/* Bag tiles: ink frame, rarity on the inside edge, a flat dark centre. */
+:is(#bag, .sheet) .itile {
+  border-color: var(--ink0); border-radius: 3px;
+  background: color-mix(in srgb, var(--rc) 12%, var(--ink1));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 75%, var(--ink0)), var(--drop);
+}
+:is(#bag, .sheet) .itile.tr { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rc) 75%, var(--ink0)), inset 0 0 0 3px var(--gold3), var(--drop); }
+:is(#bag, .sheet) .itile .il { text-shadow: 1px 1px 0 var(--ink0); }
+:is(#bag, .sheet) :is(.itile .inew, .itile .itr i) { border-radius: 0; box-shadow: none; }
+
+/* ---- Sheets: a glazed slab that slides up, square shoulders, ink rim. ---- */
+.sheet { background: rgba(12, 9, 11, 0.66); }
+.sheet .sheet-panel {
+  border: 2px solid var(--ink0); border-bottom: 0; border-radius: 6px 6px 0 0;
+  background: var(--ink1); box-shadow: inset 0 2px 0 rgba(239, 229, 214, 0.1), 0 -4px 0 rgba(12, 9, 11, 0.5);
+}
+.sheet .sheet-panel::before { border-radius: 0; height: 4px; width: 36px; background: var(--ash1); box-shadow: 0 1px 0 var(--ink0); }
+.sheet .sheet-head { background: var(--ink1); }
+.sheet :is(.box, .pot, .item, .tal, .seat) { background-color: var(--ash0); }
+
+/* ---- Tab bar: one ink rail, a square gold notch on the open tab. ---- */
+body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid var(--ink0); box-shadow: inset 0 1px 0 rgba(239, 229, 214, 0.08), 0 -3px 0 rgba(12, 9, 11, 0.45); }
+#tabbar svg { stroke-linecap: square; stroke-linejoin: miter; stroke-width: 2; }
+#tabbar button.on { color: var(--gold3); }
+#tabbar button.on::before { height: 3px; border-radius: 0; background: var(--gold3); box-shadow: 0 1px 0 var(--ink0); }
+#tabbar .badge { border-radius: 0; box-shadow: 0 0 0 1px var(--ink0); background: var(--gold3); }
+#tabbar .badge.num { border-radius: 2px; }
+#tabbar .badge.num.up { box-shadow: 0 0 0 1px var(--ink0); }
+
+/* ---- Hold tooltips on hub screens: the same ink-framed tile. ---- */
+#tip { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1); box-shadow: inset 1px 1px 0 rgba(239, 229, 214, 0.1), 0 3px 0 var(--k0); }
+
+/* ---- Small buttons and fields (item sheet actions, party join). ---- */
+:is(#title, #bag, .sheet) .sbtn { border-width: 2px; border-radius: 3px; }
+:is(#title, #bag, .sheet) .sbtn:not(.eq) { background-color: var(--ash0); box-shadow: var(--bevel), var(--drop); }
+:is(#title, #bag, .sheet) .sbtn:not(.eq, .danger, .gold) { border-color: var(--ink0); }
+:is(#title, #bag, .sheet) .sbtn.eq { border: 2px solid var(--ink0); box-shadow: inset 0 -2px 0 var(--clay2), var(--drop); }
+#title .coop button { border-width: 2px; border-radius: 3px; }
+#title .coop button:not(.quick) { border-color: var(--ink0); background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
+#title .coop button.quick { background: color-mix(in srgb, var(--gold3) 16%, var(--ash0)); box-shadow: inset 0 0 0 1px var(--ink0), var(--drop); }
+#title .coop input { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink0); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(239, 229, 214, 0.06); }

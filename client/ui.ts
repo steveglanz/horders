@@ -632,14 +632,14 @@ export class Hud {
     }
     if (soak) out.push(`<span class="buff debuff">${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
     // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
-    if (w.tgMarkT > 0) out.push(`<span class="buff debuff">${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from her adds!'}</span>`);
+    if (w.tgMarkT > 0) out.push(`<span class="buff debuff">${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
     if (p.shieldT > 0) out.push('<span class="buff" style="--bc:#8fd8ff">Shielded</span>');
     if (p.hasteT > 0) out.push('<span class="buff" style="--bc:#ffb04a">Hot Heels</span>');
     if (p.bastionT > 0) out.push('<span class="buff" style="--bc:#ffd27a">Anvil Skin</span>');
     if (p.sanctT > 0) out.push(p.canopy ? '<span class="buff" style="--bc:#a8d0ff">Canopy</span>' : '<span class="buff" style="--bc:#ffd27a">Sanctuary</span>');
     if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Brilliance ${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2">Ward ${Math.ceil(p.ward)}</span>`);
-    if (p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
+    if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
     if ((p.pressedT ?? 0) > 0 && !press) out.push(`<span class="buff" style="--bc:#ff6a5a" title="You took the last Downstroke: stay out of the next one">Pressed ${Math.ceil(p.pressedT ?? 0)}s</span>`);
     // Verb sets: show the timed bonuses while they run.
@@ -1360,7 +1360,7 @@ export class Hud {
     $('endSub').textContent = `"${LOSS_LINES.her}"`;
     $('endCause').hidden = true;
     // Playtest 11 Dec (phone): this card was two lines over ~700 px of black. It now says how close the fight was
-    // (her health left, how long you stood, your rolls and Quenches), and the cards sit in the middle (#end.home).
+    // (her health left, your rolls and Quenches), and the cards sit in the middle (#end.home).
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
     const tiles = [`<span>Rolled <b>${w.player.rolls ?? 0}</b></span>`];
@@ -1369,7 +1369,7 @@ export class Hud {
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close
       + `<div class="m-tiles">${tiles.join('')}</div>`
-      + (first ? `<div class="m-home ol-forge">${LOSS_LINES.forge(up.name, up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
+      + (first ? `<div class="m-home ol-forge">${LOSS_LINES.forge(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
       + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
     $('againBtn').textContent = first ? LOSS_LINES.take(up.name) : LOSS_LINES.retry;
