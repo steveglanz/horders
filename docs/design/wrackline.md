@@ -153,3 +153,29 @@ Each was searched on wowhead.com, warcraft.wiki.gg and wowpedia, and the bigger 
 ## Watch item: the Lumen in the Lurkers opener (23 Nov 2026)
 
 Skills' U4 check: in a forced Lurkers opener at t10 (hero-t8-0, seeds 41 to 200) the Lumen loses 30 of 160 in the first fight, and no other class loses more than 4. The two Cinderhounds board a raft with it in the first Ebb while the pack is still up, because its damage is short range. Lurkers can't board. A later first Ebb (`WRACK.firstTide` 20) only moves the deaths later. In natural runs it is mild: the Lumen loses 10 of 160 in its first fight, against 9 for the Emberwright. So nothing changes for now. If real player data shows it, the first lever to try is swapping the opener's two hounds for lurkers.
+
+## Crack and Fury (epic bosses step 4, 11 Dec 2026)
+At 80, 60, 40 and 20% of her health Aunt Ebb Cracks (2 s reel, every hit on her counts double, capped at 10% of her bar a hit) and gets furious: the Ebb and her Sink come 10% sooner each step, and she adds one move of her own (`EBB_FURY` in `sim/world.ts`). She still holds the drain and never walks (`foeWalk` keeps a speed-0 boss at 0).
+
+| Step | Move | What it does | Answer |
+|---|---|---|---|
+| 80% | **Tide Lane** | Every 8 s a lane of 7 red circles runs from her out through you; the far end lands first, so the wave rolls in | Step sideways off the lane |
+| 60% | **Raftslip** | In the Ebb a raft no longer holds you still: you're dragged at 35% of the pull (no burn) | Keep walking to the raft's middle (Anvil Skin still anchors) |
+| 40% | **Crosstide** | Each Tide Lane also sends a second lane square to it through where you stand | Step out on a diagonal |
+| 20% | **Flood** | Every 15 s the half of the room you stand in goes under (2.2 s), then the other half | Cross the line through her, then cross back |
+
+Health: `BOSS_FURY.hp.hessa` 1.1 (1.2 made the Slagbinder's fight 8-11 s longer; this place's notes already say to push on her moves, not her health).
+
+Grid: 20 seeds, average skill, `hero-t13` gear, main (with #1053) vs this change, boss fight median seconds:
+
+| Class | W13 main | W13 new | W15 main | W15 new |
+|---|---|---|---|---|
+| Emberwright | 52 | 47 | 66 | 60 |
+| Cutwick | 37 | 37 | 53 | 47 |
+| Slagbinder | 49 | 51 | 61 | 64 |
+| Bulwark (hp 1.2) | 38 | 36 | 60 | 60 |
+| Lumen (hp 1.2) | 65 | 63 | 77 | 79 |
+
+Wins unchanged (W13 20/20 all; W15 Bulwark and Cutwick 19/20 on both). Fight-budget gate `CHECK=1 PLACES=wrackline`: pass. Names searched on warcraft.wiki.gg and wowpedia (no hits for Tide Lane, Raftslip, Crosstide; Flood is a single plain word with no WoW page of that name).
+
+Open: her fights are under 60 s for melee and the Emberwright at t13 (as on main). No art yet for the lanes beyond the red circles, or for the Flood's half-room (it draws as a 180-degree red cone).
