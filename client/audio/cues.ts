@@ -512,7 +512,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
       if (c.dungeon === 'kiln' && ev.r === KILN_TURN.reach) return { id: 'turnCone' };
       return { id: 'slam' };
     case 'glare': return { id: ev.hit ? 'glareHit' : 'glare' };
-    case 'brandBurst': return { id: 'brand' };
+    case 'brandBurst':
+    case 'tgBurst': return { id: 'brand' };
     case 'pillarCrack': return { id: 'crack' };
     case 'chest': return { id: 'chest' };
     case 'revive': return mine(ev.hero) ? { id: 'revive' } : { id: 'revive', vol: 0.5 };
