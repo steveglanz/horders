@@ -23,7 +23,7 @@ function fight(cls: 'emberwright' | 'lumen', seed: number) {
     if (b?.alive && b.kind === 'nhevra') {
       if (b.castName) casts.add(b.castName);
       maxWalk = Math.max(maxWalk, (w as unknown as { foeWalk(e: unknown): number }).foeWalk(b));
-      snuffers = Math.max(snuffers, w.enemies.filter((o) => o.alive && o.kind === 'snuffer').length);
+      snuffers = Math.max(snuffers, w.enemies.filter((o) => o.alive && o.kind === 'snuffer' && !o.restHound).length);
     }
   }
   return { w, cracks, furies, casts, maxWalk, snuffers, rings, ringsOk, darkOuts };
@@ -42,7 +42,7 @@ describe('QUEEN_FURY on the Banked Queen', () => {
   it('casts her Fury moves, hatches Snuffers (never past the cap) and puts the lights out with a ring to answer', () => {
     for (const n of ['Coal Brood', 'Cold Floor']) expect(r.casts.has(n)).toBe(true);
     expect(r.snuffers).toBeGreaterThan(0);
-    expect(r.snuffers).toBeLessThanOrEqual(QUEEN_FURY.broodCap + 2); // + a Snuffer Tide of COLD.tideN
+    expect(r.snuffers).toBeLessThanOrEqual(QUEEN_FURY.broodCap + 2); // + a Snuffer Tide of COLD.tideN (Restless Snuffer Hunt ones have their own cap, RESTLESS.snuffers.alive)
     expect(r.darkOuts).toBeGreaterThan(0);
     expect(r.rings).toBe(r.darkOuts);
   });
