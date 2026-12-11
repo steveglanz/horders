@@ -71,6 +71,17 @@ Steve, 11 Dec 2026 (via the coordinator): "nothing should be waiting on me or on
 | 8 | **Solo play with no network** (Checkpoint 7 gate and Apple guideline 4.2). Booting and a solo delve work offline: cloud and event-log calls fail soft and queue, the music and the 3D bundle load from the app's own files, nothing hangs on the wake screen | engineering | A Playwright check in an offline browser context plays the opening and a Kiln delve and the save survives a reload; in CI with step 2's runner |
 | 9 | **Art for the together/apart moves.** The stack ring gets the pillar-2 look (gold, chevrons pointing in, a fill showing how many stand in it) and the spread mark a burst-sized clock round the feet, for all 12 bosses, floor layer only like the Fury art (#1078) | visuals | Shots of one stack and one spread boss at 390x844; draws unchanged |
 
+**Follow-up from step 1 (panel 12 Dec, playtesters/reports/2026-12-12-main/SUMMARY.md).** No blockers; scores 6.4 / 5.9 / 6.4 / 5.4 (fun, clarity, keep, pay). Small fixes landed with the panel (Kiln Mother "In the kiln" on her frame, a warning line for each together/apart move, "Quit run (counts as a fall)" in the Deeper Door room). Pillar 3's delve target is now 2-4 min (measured). Fix steps, in order:
+
+| # | Step | Owner | Done when |
+|---|---|---|---|
+| 1a | **The Kiln Mother's stage 2 reads.** A mid-screen line each time the cool quarter moves ("Stand in the green") and an outline on the quarter; her stuck health is already explained on the frame | design + visuals | A fresh tester survives stage 2 on the first try in a panel re-run; shots at 390x844 and 320x568 |
+| 1b | **Fury steps say what's next.** Notches on the boss bar at each Crack step and the next Fury's name under it | design + engineering | Every launch boss shows its notches; 320x568 shot fits |
+| 1c | **A late red mark never covers a gold ring.** A boss red mark placed after a stack ring avoids it, solo and party (open from #1086; the WoW vet died to it on Dowager Bellows) | engineering | Probe design/together/clash.ts: rings under red 0 for every stack boss; CHECK=1 passes |
+| 1d | **The fork is a beat.** Reaching the fork by hand shows both door signs and a one-line choice, so the job room isn't missed | design | Panel tester picks the easy door unprompted |
+| 1e | **Fusions reach humans.** Once a hero holds one half, the other half shows more often | design | Bots reach a Fusion in 20-70% of delves still; a hand-picking tester sees one in 2 runs |
+| 1f | **Recheck the Sealed Jar at Kiln t7, hero-t8** (seen once missing by the bug hunter, not confirmed) | QA | A few driver commands; bug filed or closed |
+
 **Still only Steve (listed, nothing waits on them):** turn on the Quick Delve check (apply migration 0011, create the `quick-delve` Edge Function) and, if he wants it kept in step automatically, a Supabase access token for a GitHub Action; cold testers for Checkpoints 2-3 (we have the kit, playtesters/cold/); the Horders contact email for the privacy pages; store accounts at Checkpoint 7; his Suno songs per place and boss (sound queue A3).
 
 ### The vision in one page
@@ -86,7 +97,7 @@ Steve, 11 Dec 2026 (via the coordinator): "nothing should be waiting on me or on
 |---|---|---|
 | 1 | **A dungeon night in your pocket.** Pull, trash, named fight, boss, loot, ding, roles; you press abilities and choose when | Names the beat or role it strengthens; adds no auto-firing ability |
 | 2 | **Read it, answer it.** Every threat has one tell in a reserved colour **and** shape (red jagged = move, gold ring with chevrons = stand, cracked blue ring = interrupt) and an answer for every class | Tell from `style.ts`, at least 0.8 s warning, a melee-range answer or can be rolled through |
-| 3 | **Short, fair, and it always pays.** Trash 15-30 s, named 30-45 s, boss 60-90 s, delve 6-8 min; never lose to a clock; every run sends you home with something | Bot matrix inside the fight budgets; at average skill no class below 60% of the best class's wins in any launch place; the loss screen is never empty |
+| 3 | **Short, fair, and it always pays.** Trash 15-30 s, named 30-45 s, boss 60-90 s, delve 2-4 min; never lose to a clock; every run sends you home with something | Bot matrix inside the fight budgets; at average skill no class below 60% of the best class's wins in any launch place; the loss screen is never empty |
 | 4 | **Big in the hand.** Portrait 390x844, hero 70-80 px tall, trash 40 px+, every hit flashes and sounds within 50 ms, 60 fps | 390x844 shots or a clip; measured sizes; frame rate held |
 | 5 | **One world, one voice, honestly made.** Every name, line, colour and sound follows the world bible, the voice guide and `style.ts`. **No AI image or voice generators in new assets. The music is Steve's Suno songs (his call, 11 Dec 2026), credited in the game and the store text.** Text and code are written by Claude agents and every player-facing name and line is approved by Steve | Names in the rename map; no colour outside `style.ts` (unit test); no generated images or voices added; every Suno song is covered by the music credit |
 
@@ -103,7 +114,7 @@ Steve, 11 Dec 2026 (via the coordinator): "nothing should be waiting on me or on
 - **One signature verb per class:** Emberwright Overheat, Cutwick Snip (was Backstab, a WoW Rogue ability; rename-map section 4), Bulwark Parry, Lumen light motes, Slagbinder charged shot.
 - **Interrupts stay on some classes** (Steve's call, 25 Nov; #841). The plan's proposal to give every class one was overruled; instead the stun-vs-interrupt difference must be readable on the button and in the fight.
 - **Foes built from 8 jobs** (charger, spitter, shielder, caster, mender, bomber, swarmling, brute), each with one tell; each place re-glazes 4-5 jobs and adds one twist foe. **No two places share a trash list** (today 7 of 12 do, sim/content/dungeon.ts:211-249).
-- Delves of **5 rooms with one fork**, 6-8 minutes.
+- Delves of **5 rooms with one fork**, 2-4 minutes (was 6-8; measured 12 Dec: average-skill bots, 10 seeds, class medians 1:52-3:51 in every launch place, and hand play 2:12-2:45; testers said it fits a bus).
 - Every made-up name goes through the rename map, existing ones too (Maelra, Nhevra, Ysmeret and the rest).
 
 **Systems: keep, merge, cut**
