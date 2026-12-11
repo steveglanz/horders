@@ -71,7 +71,7 @@ export const FIRST_DELVE = {
    * Combustion in hand (`upgrade`). Her health share `hp` and hits `hit`; each rematch after the first takes `retry` off
    * her health, down to `minHp` of it.
    */
-  rematch: { levels: 3, hp: 1.7, hit: 1.5, retry: 0.1, minHp: 0.6 },
+  rematch: { levels: 3, hp: 1.6, hit: 1.5, retry: 0.1, minHp: 0.6 },
   /**
    * Her Boil-over in the opening (both fights): at `at` s into her fight every hit lands `step` harder each BOIL.every
    * s (from its second step, as in the remade fight), and the heat rolls through the whole room every `pulseEvery` s
