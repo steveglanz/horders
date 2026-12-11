@@ -25,9 +25,18 @@ describe('Carry the ember (top ten step 4)', () => {
     }
   });
 
-  it('no job on other places or the opening', () => {
-    const f = new World({ seed: 2, dungeon: 'foundry', tier: 4, cls: 'bulwark', halls: true, omens: [] });
-    expect(f.halls!.packs.some((p) => p.job)).toBe(false);
+  it('other solo places put their job on a main-path trash room (part 3); group places have none', () => {
+    for (const dungeon of ['foundry', 'glarewell', 'coldmarrow', 'wrackline'] as const) {
+      for (const seed of [2, 3]) {
+        const f = new World({ seed, dungeon, tier: 13, cls: 'bulwark', halls: true, omens: [] });
+        const jobs = f.halls!.packs.filter((p) => p.job);
+        expect(jobs, `${dungeon} ${seed}`).toHaveLength(1);
+        expect(jobs[0].main && jobs[0].trash && (jobs[0].role === 'B' || jobs[0].role === 'A')).toBe(true);
+        expect(jobs[0].job!.kind).toBe('ember'); // JOB_ROLL.force above
+      }
+    }
+    const h = new World({ seed: 2, dungeon: 'hammerdeep', tier: 4, cls: 'bulwark', halls: true, omens: [], party: [] });
+    expect(h.halls!.packs.some((p) => p.job)).toBe(false);
   });
 
   it('a carrier walks slower and holds no auto-attack', () => {
