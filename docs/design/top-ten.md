@@ -86,6 +86,14 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - Bots fight first while 2 or more of the room's foes stand within 320, then carry. Rushing the embers with the pack alive lost 3-4 of 10 Emberwright runs.
 - Check (Kiln t2, easy door, average skill, 20 seeds): the room was done in 20 of 20 runs for every class, averaging 21-31 s (Lumen slowest, max 52 s). Wins matched main (Emberwright 18/20 on both). Probe: /mnt/project-files/horders/design/ember-job/emberprobe.ts.
 
+**Built (step 11, part 1, 11 Dec 2026): Hold the hearth.** Numbers in `HEARTH_JOB` (sim/world.ts); the roll is `JOB_ROLL`/`jobRoll` (sim/halls.ts).
+- **The Kiln rolls its job per delve** (ember or hearth, from the map seed) until the other places get job rooms. Only the Kiln run has an easy door today, so this is the one place a new job can show.
+- **The brazier stands in the room's middle** and starts lit. Hold it lit for 25 s; the room clears when the clock is full (the brazier roars and the room's foes burn away), not on kills.
+- **Dousers.** The room's own pack fights as usual. Every 3.5 s a Hound comes in from the rim (none while 5 of the room's foes stand) and runs for the brazier, not for you, until a hero is within 130 of it. At the bowl it smothers the fire (0.25 of it a second each).
+- **"Bit by bit":** at 0 the fire is out and the clock stops (kept, not reset). A hero standing within 90 of the bowl with no Douser at it brings it back (0.4 a second). The floor ring round the bowl fills as the clock runs.
+- Bots walk back to the bowl when more than 150 from it with at most one foe close, and always when a Douser is at it or the fire is out.
+- Check (Kiln t2, easy door forced to the hearth, average skill, seeds 2-11, all 5 classes): room done 10/10 for every class in 25-32 s; the fire went out for Emberwright (4 times) and Lumen (5), never for the others. Wins: same as the ember room except Emberwright seed 9 (19/20 over seeds 2-21 vs 20/20). Probe: /mnt/project-files/horders/design/hearth-job/jobprobe.ts (JOB, HJ=key=value tunes HEARTH_JOB).
+
 ## 7. A gamble moment each delve
 
 **What we have:** the fork (a choice with known payouts), one Relic pick of 2 after the door guard. No unknown-result moment and no push-your-luck. Run embers are kept on a loss (#909).
