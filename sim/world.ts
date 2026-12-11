@@ -1327,6 +1327,13 @@ export class World {
   private bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
   /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). */
   private bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
+  /** EBB_FURY (epic bosses step 4, Aunt Ebb): s until her next Tide Lane (Crosstide from 40%) and Flood; when the Flood's second half shows, and its angle (0: none coming). */
+  private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
+  /**
+   * IRON_FURY (epic bosses step 5, the Iron Uncle): when the Hammer Sweep's slag lands and where (0: none coming); s until
+   * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
+   */
+  private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -2941,6 +2948,8 @@ export class World {
           this.slagTickT = 1;
           this.ondrelStage = 1;
           this.slagPatches = [];
+          this.furyStart();
+          this.iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
           e.maxHp *= ONDRELV2.hpMult; e.hp = e.maxHp;
           e.abilityT = ONDREL.sweepEvery;
           this.events.push({ type: 'bossSpawn' });
@@ -2957,6 +2966,8 @@ export class World {
           this.echoNext = true; this.ebbEcho = false;
           this.sinkT = WRACK.firstSink;
           this.shoalT = WRACK.firstShoal;
+          this.furyStart();
+          this.aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'nhevra') {
@@ -4466,7 +4477,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : kind === 'hessa' && !this.stress ? BOSS_FURY.hp.hessa : kind === 'ondrel' && !this.stress ? BOSS_FURY.hp.ondrel : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -7605,6 +7616,12 @@ export class World {
         this.events.push({ type: 'slam', x: p.x, y: p.y, r: 70 });
         // ONDRELV2 stage 2: it leaves burning slag where it landed, on the tank's spot.
         if (this.ondrelStage === 2) this.leaveSlag(p.x, p.y);
+        // IRON_FURY Second Fall (80%): he lifts it and brings it down again on the same spot, shown first. Step out.
+        if (this.furyOn(e) && this.furyStep >= 1) {
+          const I = IRON_FURY;
+          this.addTelegraph('circle', p.x, p.y, I.secondR, 0, 0, I.secondShow, I.secondDamage, 'hit', i);
+          this.events.push({ type: 'castStart', index: i, id: 'iuSecond', name: 'Second Fall' });
+        }
       }
       this.use(at);
     } else if (id === 'haul') {
@@ -8133,10 +8150,11 @@ export class World {
 
   /**
    * BOSS_FURY: does this boss run Crack and Fury steps? PR 1: the Kiln Mother, in the opening and the remade fight.
-   * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY) and the Banked Queen (QUEEN_FURY), not in a stress run.
+   * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY), the Banked Queen (QUEEN_FURY) and Aunt Ebb
+   * (EBB_FURY), not in a stress run. Step 5: the Iron Uncle (IRON_FURY), the first group boss.
    */
   private furyOn(e: Enemy): boolean {
-    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra') return !this.stress;
+    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra' || e.kind === 'hessa' || e.kind === 'ondrel') return !this.stress;
     return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
   }
 
@@ -8146,12 +8164,15 @@ export class World {
     if (k === 'maelra') this.bellowsFuryCheck(i);
     else if (k === 'lensmother') this.heirFuryCheck(i);
     else if (k === 'nhevra') this.queenFuryCheck(i);
+    else if (k === 'hessa') this.ebbFuryCheck(i);
+    else if (k === 'ondrel') this.uncleFuryCheck(i);
     else this.furyCheck(i);
   }
 
   /** A foe's walk speed: its own, or BOSS_FURY's for a Fury boss (5% faster each step). */
   private foeWalk(e: Enemy): number {
-    if (!this.furyOn(e)) return e.def.speed;
+    // A boss that holds its spot (Aunt Ebb at the drain) keeps holding it.
+    if (!this.furyOn(e) || e.def.speed === 0) return e.def.speed;
     // Her walk in to the kiln keeps its own pace (KILN_V2.walkIn, set from her own speed).
     if (e.kind === 'kilnMother' && this.kmStage === 2) return e.def.speed;
     if (this.time < this.furyCrackUntil) return 0;
@@ -9344,6 +9365,9 @@ export class World {
   private runOndrel(i: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    // IRON_FURY: while he reels from a Crack he neither grips nor sweeps.
+    const fury = this.furyOn(e);
+    if (fury && this.time < this.furyCrackUntil) return;
     const reach = e.def.radius + PLAYER_RADIUS + ONDREL.gripReach;
     if (this.gripT <= 0 && dist2(p.x, p.y, e.x, e.y) < reach * reach) {
       this.gripT = ONDREL.gripEvery;
@@ -9352,9 +9376,16 @@ export class World {
       this.events.push({ type: 'slagGrip', x: p.x, y: p.y, stacks: p.slag });
     }
     if (e.abilityT > 0 || this.homeStage > 0) return;
-    e.abilityT = ONDREL.sweepEvery;
+    e.abilityT = ONDREL.sweepEvery * (fury ? this.furyPace() : 1);
     const ang = datan2(p.y - e.y, p.x - e.x);
     this.startCast(i, 'hammerSweep', 'Hammer Sweep', ONDREL.sweepCast, false);
+    // IRON_FURY Slow Cooling (60%): the Sweep slops slag out along its line, where it lands.
+    if (fury && this.furyStep >= 2 && this.ondrelStage === 2) {
+      const d = ONDREL.sweepRange * IRON_FURY.sweepSlagAt;
+      this.iuClock.slagAt = this.time + ONDREL.sweepCast;
+      this.iuClock.slagX = e.x + dcos(ang) * d;
+      this.iuClock.slagY = e.y + dsin(ang) * d;
+    }
     this.addTelegraph('cone', e.x, e.y, ONDREL.sweepRange, ang, (ONDREL.sweepArc * Math.PI) / 180, ONDREL.sweepCast, ONDREL.sweepDamage, 'hit', i); // scaled by tier as it lands
   }
 
@@ -9808,12 +9839,23 @@ export class World {
       const pull = WRACK.drag * (riptide ? WRACK.riptideDrag : 1);
       const foePull = WRACK.foeDrag * (riptide ? WRACK.riptideDrag : 1);
       const rim = this.arenaR - OUTSURGE.rimR;
+      const slip = !!boss && this.furyOn(boss) && this.furyStep >= 2;
       // H3d: on a Halls map the Ebb drains the woken quay room only (the drain is its middle; corridors are dry jetties).
       const cx = this.wrackX, cy = this.wrackY;
       const wet = (x: number, y: number) => !this.hallsOn || roomAt(this.halls!, x, y) === this.wrackRoom;
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
-        if (q.hp <= 0 || this.onRaft(q.x, q.y) || !wet(q.x, q.y)) continue;
+        if (q.hp <= 0 || !wet(q.x, q.y)) continue;
+        if (this.onRaft(q.x, q.y)) {
+          // EBB_FURY Raftslip (her 60% step on): the Ebb drags you on a raft too, at a share of its pull, but doesn't burn.
+          if (!slip || this.anchored(q)) continue;
+          const dr = dhypot(q.x - cx, q.y - cy) || 1;
+          const st = Math.min(out ? Math.max(0, this.arenaR - PLAYER_RADIUS - dr) : dr, pull * EBB_FURY.slip * CLASSES[this.heroes[k].cls].speed * dt) * (out ? -1 : 1);
+          q.x -= ((q.x - cx) / dr) * st;
+          q.y -= ((q.y - cy) / dr) * st;
+          if (this.hallsOn) this.clampArena(q, PLAYER_RADIUS);
+          continue;
+        }
         const d = dhypot(q.x - cx, q.y - cy) || 1;
         // Anvil Skin anchors the Bulwark: the water still burns, but it can't drag.
         // The pull is a share of the hero's own class speed, so every class walks out of it at the same pace.
@@ -9860,7 +9902,7 @@ export class World {
     } else {
       this.tideClockT -= dt;
       if (this.tideClockT <= 0) {
-        this.tideClockT = boss ? (late ? WRACK.tideLate : WRACK.tideBoss) : WRACK.tideEvery * (this.heat === 'slackWater' ? HEAT_TUNING.slackTide : 1);
+        this.tideClockT = boss ? (late ? WRACK.tideLate : WRACK.tideBoss * (this.furyOn(boss) ? this.furyPace() : 1)) : WRACK.tideEvery * (this.heat === 'slackWater' ? HEAT_TUNING.slackTide : 1);
         this.ebbWarnT = WRACK.tideWarn;
         // Phase 16 U1: from `HESSA_ECHO.below` health, every other Ebb runs her echo's way (the first one does).
         this.ebbEcho = false;
@@ -9886,6 +9928,8 @@ export class World {
       this.bossPhase = 2;
       this.events.push({ type: 'phase', phase: 2 });
     }
+    // EBB_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait (the water doesn't).
+    if (this.furyOn(e) && this.runEbbFury(i, dt)) return;
     this.sinkT -= dt;
     this.shoalT -= dt;
     if (this.shoalT <= 0) {
@@ -9896,7 +9940,8 @@ export class World {
     // Sink's circle rides along with the raft it marked.
     if (e.castId === 'sink') {
       const r = this.rafts[e.aux | 0];
-      if (r) for (const t of this.telegraphs) if (t.alive && t.owner === i) { t.x = r.x; t.y = r.y; }
+      // (Only Sink's own circle: her Fury marks stay where they fell.)
+      if (r) for (const t of this.telegraphs) if (t.alive && t.owner === i && t.shape === 'circle' && t.r === WRACK.raftR) { t.x = r.x; t.y = r.y; }
     }
     if (e.castId || e.stunT > 0) return;
     if (this.sinkT <= 0) {
@@ -9910,13 +9955,93 @@ export class World {
         if (d < bd) { bd = d; best = k; }
       });
       if (best >= 0) {
-        this.sinkT = WRACK.sinkEvery;
+        this.sinkT = WRACK.sinkEvery * (this.furyOn(e) ? this.furyPace() : 1);
         e.aux = best;
         this.startCast(i, 'sink', 'Sink', WRACK.sinkCast, true);
         const r = this.rafts[best];
         this.addTelegraph('circle', r.x, r.y, WRACK.raftR, 0, 0, WRACK.sinkCast, 0, 'hit', i);
       }
     }
+  }
+
+  /**
+   * EBB_FURY (epic bosses step 4): at each of BOSS_FURY.at Aunt Ebb Cracks (reels BOSS_FURY.crack s and takes double,
+   * as the Kiln Mother does) and gets furious: her Sink and the Ebb come 10% sooner, and one new move of her own:
+   * Tide Lane at 80% (a wave rolls in from the rim along one lane through you), Raftslip at 60% (the Ebb drags you on a
+   * raft too, without the burn), Crosstide at 40% (two lanes cross where you stand) and Flood at 20% (half the room goes
+   * under, then the other half). She holds the drain and never walks.
+   */
+  private ebbFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, A = EBB_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      if (e.castId) this.cancelCast(i);
+      this.aeClock.floodAt = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      // A Sink doesn't land on top of her getting up.
+      this.sinkT = Math.max(this.sinkT, F.crack + A.after + 1);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: A.names[step - 1] });
+      if (step === 1 || step === 3) this.aeClock.lane = F.crack + A.after;
+      if (step === 4) this.aeClock.flood = F.crack + A.after;
+    }
+  }
+
+  /** EBB_FURY: one lane of water, `laneN` circles along a line from (x, y) at angle a, the far end landing first. */
+  private ebbLane(i: number, x: number, y: number, a: number, from: number): void {
+    const A = EBB_FURY;
+    for (let k = 0; k < A.laneN; k++) {
+      const d = from + k * A.laneStep;
+      this.addTelegraph('circle', x + dcos(a) * d, y + dsin(a) * d, A.laneR, 0, 0, A.laneShow + (A.laneN - 1 - k) * A.laneRoll, A.laneDamage, 'hit', i);
+    }
+  }
+
+  /** EBB_FURY, every tick of her fight: her Fury moves. True while she reels (Sink and the Shoal wait). */
+  private runEbbFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const A = EBB_FURY;
+    // The Flood's second half: shown as the first lands, so you cross back over.
+    if (this.aeClock.floodAt > 0 && this.time >= this.aeClock.floodAt) {
+      this.aeClock.floodAt = 0;
+      this.addTelegraph('cone', e.x, e.y, A.floodReach, this.aeClock.floodA, Math.PI, A.floodShow, A.floodDamage, 'hit', i);
+      this.events.push({ type: 'castStart', index: i, id: 'aeFlood', name: 'Flood' });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    const step = this.furyStep;
+    if (step < 1 || e.castId || e.stunT > 0) return false;
+    const pace = this.furyPace();
+    const p = this.player;
+    const a = datan2(p.y - e.y, p.x - e.x);
+    // Flood (20%): the half of the room you stand in goes under, then the other half.
+    if (step >= 4) {
+      this.aeClock.flood -= dt;
+      if (this.aeClock.flood <= 0) {
+        this.aeClock.flood = A.floodEvery * pace;
+        this.addTelegraph('cone', e.x, e.y, A.floodReach, a, Math.PI, A.floodShow, A.floodDamage, 'hit', i);
+        this.aeClock.floodAt = this.time + A.floodShow;
+        this.aeClock.floodA = a + Math.PI;
+        // The lanes wait until the room is dry again.
+        this.aeClock.lane = Math.max(this.aeClock.lane, A.floodShow * 2 + 1);
+        this.startCast(i, 'aeFlood', 'Flood', A.castShow, false);
+        return false;
+      }
+    }
+    // Tide Lane (80%): a wave rolls in from the rim along the line through you to her; Crosstide (40%): a second one
+    // across it, square to the first, through where you stand.
+    this.aeClock.lane -= dt;
+    if (this.aeClock.lane <= 0) {
+      this.aeClock.lane = A.laneEvery * pace;
+      this.ebbLane(i, e.x, e.y, a, A.laneFrom);
+      const cross = step >= 3;
+      if (cross) {
+        const b = a + Math.PI / 2, half = ((A.laneN - 1) * A.laneStep) / 2;
+        this.ebbLane(i, p.x - dcos(b) * half, p.y - dsin(b) * half, b, 0);
+      }
+      this.startCast(i, cross ? 'aeCross' : 'aeLane', cross ? 'Crosstide' : 'Tide Lane', A.castShow, false);
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- the Ashvents
@@ -11108,12 +11233,107 @@ export class World {
   /** ONDRELV2 stage 2: a slag patch at (x, y); past the cap the oldest cools. */
   private leaveSlag(x: number, y: number): void {
     this.slagPatches.push({ x, y, tick: ONDRELV2.tick, glow: 0 });
-    while (this.slagPatches.length > ONDRELV2.cap) this.slagPatches.shift();
+    // IRON_FURY Slow Cooling (60%): more of it stays before the oldest cools.
+    const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
+    const cap = b && b.kind === 'ondrel' && this.furyOn(b) && this.furyStep >= 2 ? IRON_FURY.slagCap : ONDRELV2.cap;
+    while (this.slagPatches.length > cap) this.slagPatches.shift();
   }
 
   /** ONDRELV2: is (x, y) in a burning slag patch, with `pad` to spare? */
   inSlag(x: number, y: number, pad = 0): boolean {
     for (const a of this.slagPatches) if (a.glow === 0 && dist2(x, y, a.x, a.y) <= sq(ONDRELV2.r + pad)) return true;
+    return false;
+  }
+
+  /**
+   * IRON_FURY (epic bosses step 5): at each of BOSS_FURY.at the Iron Uncle Cracks (reels BOSS_FURY.crack s and takes
+   * double, as the Kiln Mother does) and gets furious: 5% faster, his Anvilfall, Sweep and Choir come 10% sooner, and one
+   * new move of his own: Second Fall at 80% (every Anvilfall comes down again on the same spot, shown), Slow Cooling at
+   * 60% (his Sweep slops slag where it lands, and more slag stays), Hammer Run at 40% (he charges the farthest hero
+   * along a shown line) and Forge Fury at 20% (an anvil drops at a hero's feet every few seconds, hero by hero).
+   */
+  private uncleFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, I = IRON_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      if (e.castId) this.cancelCast(i);
+      this.iuClock.runAt = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      // An Anvilfall doesn't land on top of him getting up.
+      this.anvilT = Math.max(this.anvilT, F.crack + I.after + 1);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: I.names[step - 1] });
+      if (step === 3) this.iuClock.run = F.crack + I.after;
+      if (step === 4) this.iuClock.forge = F.crack + I.after;
+    }
+  }
+
+  /** IRON_FURY, every tick of his fight: his Fury moves. True while he reels. */
+  private runUncleFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const I = IRON_FURY;
+    const c = this.iuClock;
+    // Slow Cooling: the Sweep's slag lands with it.
+    if (c.slagAt > 0 && this.time >= c.slagAt) {
+      c.slagAt = 0;
+      if (this.ondrelStage === 2) this.leaveSlag(c.slagX, c.slagY);
+    }
+    // Hammer Run: he lands where the hero stood when he picked them.
+    if (c.runAt > 0 && this.time >= c.runAt) {
+      c.runAt = 0;
+      // The Run's cast ends as he lands (his other telegraphs stay).
+      if (e.castId === 'iuRun') { e.castId = ''; e.castName = ''; e.castT = 0; }
+      e.x = e.px = c.runX;
+      e.y = e.py = c.runY;
+      this.events.push({ type: 'slam', x: e.x, y: e.y, r: I.runLand });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    const step = this.furyStep;
+    if (step < 1 || e.stunT > 0) return false;
+    const pace = this.furyPace();
+    // Forge Fury (20%): an anvil at one hero's feet every forgeEvery s, the next hero each time. It runs through his casts.
+    if (step >= 4) {
+      c.forge -= dt;
+      if (c.forge <= 0) {
+        c.forge = I.forgeEvery;
+        const n = this.heroes.length;
+        for (let t = 0; t < n; t++) {
+          const k = (c.forgeK + t) % n;
+          const q = this.heroPlayer(k);
+          if (q.hp <= 0) continue;
+          this.addTelegraph('circle', q.x, q.y, I.forgeR, 0, 0, I.forgeShow, I.forgeDamage, 'hit', i);
+          c.forgeK = (k + 1) % n;
+          break;
+        }
+      }
+    }
+    // Hammer Run (40%): a shown line from him to the farthest hero; he charges along it and lands where they stood.
+    // Its clock runs through his casts; when it's up he waits for the cast in hand to end.
+    if (step >= 3 && c.runAt === 0) {
+      c.run -= dt;
+      if (c.run <= 0 && !e.castId) {
+        c.run = I.runEvery * pace;
+        let far = -1, best = -1;
+        for (let k = 0; k < this.heroes.length; k++) {
+          const q = this.heroPlayer(k);
+          if (q.hp <= 0) continue;
+          const d = dist2(q.x, q.y, e.x, e.y);
+          if (d > best) { best = d; far = k; }
+        }
+        if (far >= 0) {
+          const q = this.heroPlayer(far);
+          const d = Math.max(1, dhypot(q.x - e.x, q.y - e.y));
+          const a = datan2(q.y - e.y, q.x - e.x);
+          this.addTelegraph('cone', e.x, e.y, d + I.runPast, a, 2 * datan(I.runWidth / d), I.runCast, I.runDamage, 'hit', i);
+          c.runAt = this.time + I.runCast;
+          c.runX = q.x; c.runY = q.y;
+          this.startCast(i, 'iuRun', 'Hammer Run', I.runCast, false);
+          return false;
+        }
+      }
+    }
     return false;
   }
 
@@ -11132,14 +11352,18 @@ export class World {
     if (this.gripT > 0) this.gripT -= dt;
     this.anvilT -= dt;
     this.choirT -= dt;
-    if (!e.castId && e.stunT <= 0) {
+    // IRON_FURY: his Crack and Fury steps every 20% of his health. While he reels, nothing new starts.
+    const fury = this.furyOn(e);
+    const reel = fury && this.runUncleFury(i, dt);
+    const pace = fury ? this.furyPace() : 1;
+    if (!reel && !e.castId && e.stunT <= 0) {
       if (this.anvilT <= 0) {
-        this.anvilT = late ? ONDREL.anvilEnraged : ONDREL.anvilEvery;
+        this.anvilT = (late ? ONDREL.anvilEnraged : ONDREL.anvilEvery) * pace;
         this.anvilTarget = this.targetOf(i, 0);
         this.startCast(i, 'anvilfall', 'Anvilfall', ONDREL.anvilCast, false);
       } else if (this.choirT <= 0) {
         // ONDRELV2 stage 3: his version's move comes on the enraged timer.
-        this.choirT = late ? ONDREL.choirEvery / 2 : this.ondrelStage === 3 ? ONDREL.choirEvery * ONDRELV2.lastChoir : ONDREL.choirEvery;
+        this.choirT = (late ? ONDREL.choirEvery / 2 : this.ondrelStage === 3 ? ONDREL.choirEvery * ONDRELV2.lastChoir : ONDREL.choirEvery) * pace;
         // Phase 16 U1: from `GROUP_ECHO.below` health, every other one is his echo's (the first one is).
         let move: string = this.bossVariant;
         if (this.bossEcho && e.hp <= e.maxHp * GROUP_ECHO.below) {
@@ -12412,7 +12636,7 @@ export const BOSS_FURY = {
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
-  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2 },
+  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2, hessa: 1.1, ondrel: 4 },
 };
 /**
  * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
@@ -12454,6 +12678,41 @@ export const QUEEN_FURY = {
   floorEvery: 7, floorR: 85, floorShow: 1.3, floorDamage: 10, floorChill: 3,
   darkEvery: 16, darkCast: 1.5, ringOwner: -6, ringR: 70, ringOff: 170, ringShow: 3.5,
   flareEvery: 9, flareN: 6, flareRing: 110, flareR: 55, flareShow: 1.5, flareDamage: 20,
+};
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): Aunt Ebb's Fury moves, one per BOSS_FURY
+ * step. `names` are the step banners. Tide Lane (80%): every `laneEvery` s a lane of `laneN` circles (`laneR`,
+ * `laneStep` apart, from `laneFrom` px out of her) along the line from her through the hero; the far end lands first
+ * (`laneShow` s) and each nearer circle `laneRoll` s later, so the wave rolls in. Raftslip (60%): in the Ebb a hero on a
+ * raft is dragged at `slip` of the pull (no burn). Crosstide (40%): each Tide Lane also sends a second lane square to
+ * it through the hero's spot. Flood (20%): every `floodEvery` s the half of the room the hero is in goes under
+ * (`floodShow` s), then the other half. A step's move first comes `after` s past the end of its Crack. Timers shrink with
+ * BOSS_FURY.paceStep. Damage is before tierDamage.
+ */
+export const EBB_FURY = {
+  names: ['Tide Lane', 'Raftslip', 'Crosstide', 'Flood'],
+  after: 1, castShow: 0.6,
+  laneEvery: 8, laneN: 7, laneR: 46, laneStep: 72, laneFrom: 50, laneShow: 1.4, laneRoll: 0.1, laneDamage: 16,
+  slip: 0.35,
+  floodEvery: 15, floodReach: 800, floodShow: 2.2, floodDamage: 24,
+};
+/**
+ * Epic bosses step 5 (design doc "Boss fights that feel epic", Fury table): the Iron Uncle's Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Second Fall (80%): every Anvilfall comes down again on the same spot, a
+ * red circle (`secondR`, shown `secondShow` s). Slow Cooling (60%): each Hammer Sweep leaves a slag patch `sweepSlagAt`
+ * of its reach out, and up to `slagCap` patches stay (was ONDRELV2.cap). Hammer Run (40%): every `runEvery` s a line
+ * `runWidth` px wide from him through the farthest hero (`runPast` px beyond), shown `runCast` s; he lands where they
+ * stood. Forge Fury (20%): every `forgeEvery` s an anvil (`forgeR`, shown `forgeShow` s) at the next living hero's feet.
+ * A step's move first comes `after` s past the end of its Crack. Timers but the anvil's shrink with BOSS_FURY.paceStep.
+ * Damage is before tierDamage.
+ */
+export const IRON_FURY = {
+  names: ['Second Fall', 'Slow Cooling', 'Hammer Run', 'Forge Fury'],
+  after: 1,
+  secondR: 90, secondShow: 1.2, secondDamage: 30,
+  sweepSlagAt: 0.6, slagCap: 6,
+  runEvery: 11, runWidth: 34, runPast: 60, runCast: 1.3, runDamage: 30, runLand: 80,
+  forgeEvery: 4, forgeR: 75, forgeShow: 1.4, forgeDamage: 24,
 };
 export const BELLOWS_FURY = {
   names: ['Gust', 'Vents Flare', 'Twin Gust', 'Inhale'],
