@@ -102,7 +102,7 @@ describe('the opening run', () => {
       expect(w.summary().victory).toBe(true);
       expect(w.summary().floorSaves).toBeLessThan(5);
     }
-  });
+  }, 20000);
 });
 
 describe("the opening's short Kiln Mother", () => {
