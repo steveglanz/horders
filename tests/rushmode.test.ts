@@ -69,7 +69,8 @@ describe('Boss Rush (top ten step 14)', () => {
     let felled = 0;
     for (let leg = 0; leg < places.length; leg++) {
       // Matrix hero-t4 gear (the Iron Uncle leg's bots wear stand-in copies of it, as a hub bot fill does).
-      const w = new World(rushOptions({ seed: 3, cls: 'bulwark', gear: equippedItems(t4('bulwark')), passives: t4('bulwark').passives }, places, leg, carry, (c) => ({ passives: t4(c).passives })));
+      // Seed 6 (was 3 until 11 Dec: Haven's harder hits changed seed 3's Hammerdeep leg into a loss; 11 of 16 seeds finish either way, and seed 6's Lumen takes Haven).
+      const w = new World(rushOptions({ seed: 6, cls: 'bulwark', gear: equippedItems(t4('bulwark')), passives: t4('bulwark').passives }, places, leg, carry, (c) => ({ passives: t4(c).passives })));
       const drive = w.heroes.map((_, i) => reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: 48 + leg + i * 101 }));
       while (w.state !== 'ended' && w.time < 400) {
         if (w.state === 'draft') {

@@ -317,6 +317,8 @@ export const CAPSTONES_2 = {
   noonfireMult: 1.15,
   /** Haven: damage taken is cut by this share inside your own Sanctuary. */
   havenCut: 0.3,
+  /** Haven: and the Lumen's hits land harder while it stands there (classes 11 Dec: the cut alone left its named fights 8-10 s slower than the other two play-changers). */
+  havenDmg: 0.25,
   /** Chorus: every this-many Sunmotes, the target is struck twice. */
   chorusEvery: 8,
 };
@@ -8992,6 +8994,8 @@ export class World {
     if (this.tree('breach') > 0 && (e.brittleUntil ?? 0) > this.time) dmg *= 1 + TREE.breachDmg;
     // Refrain (Lumen tree keystone): harder on a foe standing in the Lumen's Sanctuary.
     if (this.tree('refrain') > 0 && this.player.sanctT > 0 && dist2(this.player.sanctX, this.player.sanctY, e.x, e.y) <= sq(this.sanctuaryRadius + e.def.radius)) dmg *= 1 + TREE.refrainDmg;
+    // Haven (Lumen play-changer): harder hits while the Lumen stands in its own Sanctuary.
+    if (this.rank('haven') > 0 && this.player.sanctT > 0 && dist2(this.player.x, this.player.y, this.player.sanctX, this.player.sanctY) <= sq(this.sanctuaryRadius)) dmg *= 1 + CAPSTONES_2.havenDmg;
     // Character tree, Kickback: harder on a foe that hit this hero in the last few seconds.
     if (e.struckBy === this.acting && this.time - (e.struckAt ?? -99) < TREE.kickbackWindow) dmg *= 1 + TREE.kickbackDmg * this.tree('kickback');
     // Turned Back (party card): the boss is busy with someone else.
