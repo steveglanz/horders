@@ -70,6 +70,17 @@ export const BOIL_TAUNT: { kilnMother: string; other: string } = { kilnMother: "
  * foes (summons past it fizzle).
  */
 export const STALL = { fight: 240, named: 60, ramp: 0.04, addCap: 150 };
+
+/**
+ * Top ten step 4 (docs/design/top-ten.md idea 6), "Carry the ember", the Kiln fork's easy door. Walk over an ember to
+ * pick it up; its carrier moves at `speed` and can't auto-attack (abilities still work). Set it in the brazier by walking
+ * within `setR`. The room's foes go for a carrier, and while any ember is still out, `huntN` Hounds come in from the rim
+ * every `huntEvery` s (no more while `huntCap` of the room's foes stand). The last ember set flares the brazier: every
+ * foe left in the room burns away and the room clears (still paying the easy door's extra Spark). A carrier who falls
+ * drops the ember where they stood. Spots: EMBER_SPOTS in sim/halls.ts.
+ */
+export const EMBER_JOB = { speed: 0.7, pickR: 44, setR: 70, huntEvery: 8, huntFirst: 5, huntN: 1, huntCap: 4, huntGap: 280 };
+
 export const SHADOW_TIME = 60;
 /** Chance that a normal enemy drops an item. */
 const TRASH_DROP = 1 / 800;
@@ -937,6 +948,8 @@ export type SimEvent =
   | { type: 'heal'; x: number; y: number; amount: number }
   | { type: 'ward'; index: number; amount: number }
   | { type: 'fork'; gates: Gate[] }
+  /** Carry the ember (EMBER_JOB): the job starts, an ember is picked up, set in the brazier, dropped, or the last one lights it. */
+  | { type: 'emberJob'; stage: 'start' | 'take' | 'set' | 'drop' | 'lit'; x: number; y: number; left: number }
   | { type: 'gateChosen'; kind: GateKind; id: EncounterId; timedOut: boolean }
   | { type: 'phase'; phase: number }
   | { type: 'rareSpawn' }
@@ -1525,6 +1538,11 @@ export class World {
   coalFed = 0;
   /** Spilled embers on the floor, with seconds left before he inhales them. */
   coalEmbers: { x: number; y: number; t: number }[] = [];
+  /**
+   * Carry the ember (EMBER_JOB), while its room is awake: which pack, the brazier, each ember (where it lies or which hero
+   * carries it, -1 none; `set` once in the brazier), and seconds to the next Hounds. A plain object a guest draws.
+   */
+  emberJob: { pack: number; bx: number; by: number; embers: { x: number; y: number; carrier: number; set: boolean }[]; huntT: number } | null = null;
   private rivetT = 0;
   private stampT = 0;
   private stampTarget = 0;
@@ -1913,6 +1931,18 @@ export class World {
   /** Who enemy `i` attacks: by threat in co-op, else the only hero. */
   private targetOf(i: number, dt: number): number {
     if (this.heroes.length === 1) return 0;
+    // Carry the ember: the room's foes go for a carrier (the nearest, if two carry).
+    const job = this.emberJob, me = this.enemies[i];
+    if (job && me.pack === job.pack) {
+      let best = -1, bd = Infinity;
+      for (const m of job.embers) {
+        if (m.carrier < 0) continue;
+        const q = this.heroPlayer(m.carrier);
+        const d = dist2(q.x, q.y, me.x, me.y);
+        if (q.hp > 0 && d < bd) { bd = d; best = m.carrier; }
+      }
+      if (best >= 0) return best;
+    }
     const id = updateTarget(this.threat[i], dt);
     let k = id ? this.heroes.findIndex((h) => h.id === id) : -1;
     if (k >= 0 && this.heroPlayer(k).hp > 0 && !((this.heroPlayer(k).swallowT ?? 0) > 0)) return k;
@@ -2046,7 +2076,9 @@ export class World {
     const held = (this.player.holdSlot ?? -1) < 0 ? 1 : this.cls === 'bulwark' ? PARRY.slow : this.cls === 'slagbinder' ? CHARGE.slow : 1;
     // Wet Clay (a Relic): its carrier moves slower.
     const clay = this.player.relic === 'wetClay' ? RELIC.claySpeed : 1;
-    return clay * held * this.classDef.speed * (1 + 0.06 * this.rank('magnetism') + 0.07 * this.rank('nimble')) * this.loadout.speedMult * boost * chill * halls;
+    // Carry the ember: its carrier walks slower.
+    const ember = this.carrying(this.acting) ? EMBER_JOB.speed : 1;
+    return ember * clay * held * this.classDef.speed * (1 + 0.06 * this.rank('magnetism') + 0.07 * this.rank('nimble')) * this.loadout.speedMult * boost * chill * halls;
   }
   /** Halls H2a (Steve, 25 Nov: "monster and player movements are very slow"): the move speed scale, 1 off a Halls run. */
   /** Share of max health a Sluice Crawler's Bloom heals a foe caught in its burst (less on a Halls run). */
@@ -3323,8 +3355,11 @@ export class World {
       this.dungeonClocks(dt);
       if (this.lava.length || this.flareVents.length) this.layoutClock(dt);
       if (this.aliveEnemies > 0 && !this.victory) this.fightClock(dt);
+      if (this.emberJob) this.emberTick(dt);
       for (let k = 0; k < m.packs.length; k++) {
         if (m.packs[k].state !== 'awake') continue;
+        // Carry the ember: its room clears when the last ember is set, not when its foes fall.
+        if (this.emberJob?.pack === k) continue;
         if (!this.enemies.some((e) => e.alive && e.pack === k)) this.hallsClear(k);
       }
       if (!m.packs.some((pk) => pk.state === 'awake')) {
@@ -3459,6 +3494,84 @@ export class World {
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
     this.events.push({ type: 'encounterStart', index: pk.slot, id: def.id });
+    if (pk.job?.kind === 'ember') {
+      this.emberJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, embers: pk.job.embers.map((e) => ({ x: e.x, y: e.y, carrier: -1, set: false })), huntT: EMBER_JOB.huntFirst };
+      this.events.push({ type: 'emberJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: pk.job.embers.length });
+    }
+  }
+
+  /** Carry the ember (EMBER_JOB): whether hero `h` holds an ember. */
+  carrying(h: number): boolean {
+    return !!this.emberJob && this.emberJob.embers.some((m) => m.carrier === h);
+  }
+
+  /**
+   * Carry the ember, every step of its fight: carried embers move with their carriers (and drop where one falls), a hero
+   * who walks over a loose ember picks it up, one brought within reach of the brazier is set, the Hounds come in while
+   * any ember is out, and the last one set flares the brazier, burning every foe left in the room away.
+   */
+  private emberTick(dt: number): void {
+    const job = this.emberJob!, J = EMBER_JOB, m = this.halls!;
+    const left = () => job.embers.filter((e) => !e.set).length;
+    for (const e of job.embers) {
+      if (e.set) continue;
+      if (e.carrier >= 0) {
+        const q = this.heroPlayer(e.carrier);
+        e.x = q.x; e.y = q.y;
+        if (q.hp <= 0) {
+          e.carrier = -1;
+          this.events.push({ type: 'emberJob', stage: 'drop', x: e.x, y: e.y, left: left() });
+        } else if (sq(e.x - job.bx) + sq(e.y - job.by) <= sq(J.setR)) {
+          e.carrier = -1; e.set = true; e.x = job.bx; e.y = job.by;
+          this.events.push({ type: 'emberJob', stage: left() ? 'set' : 'lit', x: job.bx, y: job.by, left: left() });
+        }
+        continue;
+      }
+      let best = -1, bd = sq(J.pickR);
+      for (let h = 0; h < this.heroes.length; h++) {
+        const q = this.heroPlayer(h);
+        if (q.hp <= 0 || this.carrying(h)) continue;
+        const d = sq(q.x - e.x) + sq(q.y - e.y);
+        if (d <= bd) { bd = d; best = h; }
+      }
+      if (best >= 0) {
+        e.carrier = best;
+        this.events.push({ type: 'emberJob', stage: 'take', x: e.x, y: e.y, left: left() });
+      }
+    }
+    if (!left()) {
+      // The brazier flares: the room's foes burn away, and the room clears on this step's check.
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (e.alive && e.pack === job.pack) this.damageEnemy(i, e.maxHp * 10, false, true);
+        if (e.alive && e.pack === job.pack) this.killEnemy(i);
+      }
+      const k = job.pack;
+      this.emberJob = null;
+      if (m.packs[k].state === 'awake') this.hallsClear(k);
+      return;
+    }
+    job.huntT -= dt;
+    if (job.huntT > 0) return;
+    job.huntT += J.huntEvery;
+    const standing = this.enemies.filter((e) => e.alive && e.pack === job.pack).length;
+    const n = Math.min(J.huntN, J.huntCap - standing);
+    if (n <= 0) return;
+    const pk = m.packs[job.pack], rm = m.rooms[pk.room];
+    const was = this.hallsWaking;
+    this.hallsWaking = job.pack;
+    for (let s = 0, tries = 0; s < n && tries < 16; tries++) {
+      // From a point on the room's rim, well away from every hero.
+      const a = this.rng.next() * Math.PI * 2;
+      const p = roomClamp(rm, rm.x + dcos(a) * rm.r, rm.y + dsin(a) * rm.r, 50);
+      let near = false;
+      for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0 && sq(q.x - p.x) + sq(q.y - p.y) < sq(J.huntGap)) near = true; }
+      if (near && tries < 12) continue;
+      const i = this.spawn('cinderhound', p.x, p.y);
+      if (i >= 0) { const e = this.enemies[i]; e.maxHp = e.hp = e.maxHp * KILNTRASH.hp; }
+      s++;
+    }
+    this.hallsWaking = was;
   }
 
   /**
@@ -3470,6 +3583,7 @@ export class World {
     const pk = m.packs[k];
     const def = ENCOUNTERS[pk.enc];
     pk.state = 'cleared';
+    if (this.emberJob?.pack === k) this.emberJob = null;
     const at = this.encounter;
     this.encounter = pk.slot;
     this.namedFight = pk.gate === 'named';
@@ -5089,6 +5203,8 @@ export class World {
   /** The class's auto-attack (and the Sparks that fire on their own), counted as auto hits for ABILITY_IMPACT. */
   private weaponsTick(dt: number): void {
     const p = this.player;
+    // Carry the ember: both hands are full, so no auto-attack (and no Spark that fires on its own).
+    if (this.carrying(this.acting)) return;
     if (this.cls === 'duskblade') {
       this.updateBlades(dt);
       return;

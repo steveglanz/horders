@@ -731,6 +731,43 @@ function emberGrab(w: World, skill: number): { dx: number; dy: number } | null {
 }
 
 /**
+ * Carry the ember (EMBER_JOB), or null with no job on: a carrier walks to the brazier; anyone else walks to the nearest
+ * ember nobody holds (in a party, one no other free ally is nearer to), but only once at most BOT_EMBER.fightN of the room's
+ * foes stand within BOT_EMBER.fightR (else it fights as usual). The way goes round walls and stones as in a fight.
+ */
+export const BOT_EMBER = { fightR: 320, fightN: 1 };
+export function emberStep(w: World): { dx: number; dy: number } | null {
+  const job = w.emberJob;
+  if (!job || w.player.hp <= 0) return null;
+  const p = w.player;
+  let goal: { x: number; y: number } | null = null;
+  if (w.carrying(w.acting)) goal = { x: job.bx, y: job.by };
+  else {
+    // Empty-handed with foes close, fight them first (a carrier can't auto-attack): go for an ember in a lull.
+    let close = 0;
+    for (const e of w.enemies) if (e.alive && e.pack === job.pack && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_EMBER.fightR)) close++;
+    if (close > BOT_EMBER.fightN) return null;
+    let bd = Infinity;
+    for (const m of job.embers) {
+      if (m.set || m.carrier >= 0) continue;
+      const d = dhypot(m.x - p.x, m.y - p.y);
+      let mine = true;
+      for (let k = 0; k < w.heroes.length && mine; k++) {
+        if (k === w.acting || w.carrying(k)) continue;
+        const q = w.heroes[k].player;
+        if (q.hp > 0 && dhypot(m.x - q.x, m.y - q.y) < d) mine = false;
+      }
+      if (mine && d < bd) { bd = d; goal = m; }
+    }
+  }
+  if (!goal) return null;
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true) : goal;
+  const dx = wp.x - p.x, dy = wp.y - p.y, d = dhypot(dx, dy) || 1;
+  const s = w.hallsOn ? hallsSteer(w, dx / d, dy / d) : { x: dx / d, y: dy / d };
+  return { dx: s.x, dy: s.y };
+}
+
+/**
  * The Flue (raid 4): where to step for a Decree, or null. A holder walks to the nearest ally who
  * can take it; the nearest such ally walks to meet it. NOPASS=1 turns this off for measuring.
  */
@@ -989,6 +1026,10 @@ function botMove(w: World, skill = 1): Input {
   // Halls: walk the map between fights, but a telegraph a dead pack left behind still lands, so step out of it first
   // (the arena's intro does the same through the usual dodge below).
   if (w.hallsOn && w.phase !== 'fight' && !w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 40))) return hallsWalk(w);
+  // Carry the ember (EMBER_JOB): carry an ember to the brazier, else go for the nearest loose one; the rolls on red still
+  // come from botInput.
+  const job = emberStep(w);
+  if (job) return { x: job.dx, y: job.dy, cast: botCast(w, skill) };
   // Glarewell: a Glare beats everything else. Get into a pillar's shade and hold still there.
   if (w.pillars.length) {
     let left = Infinity;
