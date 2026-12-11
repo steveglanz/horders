@@ -70,6 +70,11 @@ const emberSparks = (at: number, vol: number): Recipe => [0, 0.05, 0.11, 0.16, 0
   { wave: 'noise' as const, f: 0, dur: 0.02, delay: at + d, vol: vol * (1 - k * 0.12), lp: 9000, hp: 2500 + k * 700, curve: 3 }
 ));
 
+/** The first `n` notes of the ember motif an octave up (D6, E6, A6, D7) on the songs' sixteenths; the last rings `last` s. */
+const lootMotif = (n: number, vol: number, last: number): Recipe => [0, 2, 7, 12].slice(0, n).flatMap((st, k) => (
+  chime(D5 * 2 * 2 ** (st / 12), k * SIXTEENTH, k === n - 1 ? vol * 1.1 : vol, k === n - 1 ? last : 0.3)
+));
+
 /** A world boss's shadow arrives: a dark, swelling chord, then a deep landing. Each boss's shadow adds its own mark. */
 const phaseShadow = (): Recipe => [
   { wave: 'saw', f: note(-17), dur: 1.4, vol: 0.14, a: 0.9, curve: 0.8, lp: 900 },
@@ -446,15 +451,35 @@ export const SOUNDS = {
   brand: join(boom(80, 0.4, 0.45), [{ wave: 'saw', f: 300, f2: 120, dur: 0.3, vol: 0.12, lp: 1500 }]),
 
   // ---- loot and progress
-  drop: chime(C6, 0, 0.18, 0.25),
-  dropRare: join(chime(E6, 0, 0.2, 0.4), chime(G6, 0.07, 0.16, 0.5)),
-  dropEpic: join(chime(C6, 0, 0.2, 0.5), chime(E6, 0.06, 0.18, 0.5), chime(G6, 0.12, 0.18, 0.7)),
-  dropMythic: join(chime(C5, 0, 0.22, 1.0), chime(G5, 0.06, 0.2, 1.0), chime(C6, 0.12, 0.2, 1.0), chime(E6, 0.18, 0.2, 1.1), chime(G6, 0.24, 0.18, 1.2)),
+  /**
+   * 1.0 CP3 ember motif in the loot sting (vision v2 sound item 2): the rarer the drop, the more of the motif it plays,
+   * an octave above level-up and on the songs' sixteenths (D6, E6, A6, D7). Common rings the root, Uncommon adds the
+   * step, Rare reaches the fifth, Epic lands the octave; Legendary and Mythic play the whole motif and ring on an open
+   * D/A fifth (Mythic climbs it twice, low then high). No third, so it sits over the Suno songs (on D) in either mode.
+   */
+  drop: lootMotif(1, 0.16, 0.25),
+  dropUncommon: lootMotif(2, 0.16, 0.3),
+  dropRare: lootMotif(3, 0.17, 0.42),
+  dropEpic: lootMotif(4, 0.2, 0.6),
+  dropLegendary: join(
+    lootMotif(4, 0.22, 0.9),
+    chime(A5 * 2, SIXTEENTH * 3, 0.14, 0.9),
+    horn(D5 / 2, 0.8, 0.24).map((v) => ({ ...v, delay: (v.delay ?? 0) + SIXTEENTH * 3 })),
+    emberSparks(SIXTEENTH * 3, 0.06),
+  ),
+  dropMythic: join(
+    [D5, E5, A5, D5 * 2].flatMap((f, k) => chime(f, k * SIXTEENTH / 2, 0.2, 0.3)),
+    lootMotif(4, 0.26, 1.2).map((v) => ({ ...v, delay: (v.delay ?? 0) + SIXTEENTH * 2 })),
+    chime(A5 * 2, SIXTEENTH * 5, 0.18, 1.2),
+    [{ wave: 'tri', f: D5 / 2, dur: 1.3, vol: 0.1, a: 0.25, curve: 1.6 }, { wave: 'tri', f: A5 / 2, dur: 1.3, vol: 0.07, a: 0.25, curve: 1.6 }],
+    emberSparks(SIXTEENTH * 5, 0.07),
+  ),
   equip: [
     { wave: 'square', f: 1200, dur: 0.05, vol: 0.08, lp: 4000 },
     { wave: 'square', f: 1800, dur: 0.12, delay: 0.06, vol: 0.08, lp: 4000, curve: 3 },
   ],
-  chest: join(chime(G5, 0, 0.2, 0.4), chime(C6, 0.06, 0.2, 0.4), chime(E6, 0.12, 0.2, 0.5), chime(G6, 0.18, 0.2, 0.7), [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.1, lp: 9000, hp: 4000 }]),
+  /** A chest (or a Sealed Jar) shows: the motif's notes as a quick rolled chord from the fifth below (A, D, E, A) and a glint. */
+  chest: join(chime(A5, 0, 0.2, 0.4), chime(D5 * 2, 0.06, 0.2, 0.4), chime(E6, 0.12, 0.2, 0.5), chime(A5 * 2, 0.18, 0.2, 0.7), [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.1, lp: 9000, hp: 4000 }]),
   gather: [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.2, a: 0.05, lp: 1500, lp2: 5000 }, { wave: 'sine', f: 300, f2: 600, dur: 0.3, vol: 0.12 }],
   /**
    * 1.0 CP3 ember motif (vision v2 sound item 2): a level gained. The motif's four notes as quick sixteenths at the
