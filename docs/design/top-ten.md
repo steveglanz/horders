@@ -97,6 +97,14 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **The Deeper Door:** after the boss falls, a door opens to one more hard room at +1 tier. Win: an extra Rare-or-better roll and double run embers. Lose: you keep the boss's loot but run embers are halved. Leave instead: you keep everything. A real stake, chosen with the loot in view.
 - Both are one-tap choices with one rule each. Neither appears in the opening or the ease-in delves 2-3.
 
+**Built (step 6, the Deeper Door, 11 Dec):** sim `DEEPER` / `World.goDeeper` (sim/world.ts), stake `DEEPER_EMBERS` / `applyDeeper` (sim/hero.ts), end-screen card `deeperCard` (client/ui.ts), wiring in client/main.ts. Rulings:
+- The run is banked first (applyRun as usual); the door is a card on the won end screen: Go deeper or Leave. Same World goes on, so the hero keeps its level, Sparks, Relic and gear.
+- Open only on a won solo delve of a solo place on the map: not the opening, the ease-in, a Quick Delve, a key run, a party or a raid. Bots never take it, so the balance grids can't move (the sim before the door is untouched).
+- The room: one of the place's hard fights the run didn't meet, at tier +1, in the boss's open room, at full health, with no floor blocks, events or stirs.
+- Its heat (DEEPER.heat): from 45 s a red ring rolls through the room every 2.5 s, 5% of max health +4% each time (a roll gets through one). It's there because the average bot dodged every mark and won 100% even at 1.5x foe damage; only a clock makes it a stake.
+- Stake: going in pays half the run's carried embers at once (so closing the page in the room is a fall). Win: the stake back plus the carried embers again (x2 in all) and one Elite-table item at Rare or better. Fall: the half is gone, everything else stays.
+- Check (avg bot, Kiln t3, seeds 1-10): door won Ember 9/9, Bulwark 10/10, Cutwick 9/10, Slagbinder 10/10, Lumen 5/10 (slow kills on the Crock and its Censers; 49-109 s). Foundry t5 Lumen 2/6. Open: whether Lumen needs a later heat; probe /mnt/project-files/horders/design/deeper-door/deeperprobe.ts.
+
 ## 8. After launch
 
 **What we have:** seasons off at launch; Season 1 about 6 weeks after; "new places and raids after launch may be small paid packs".
