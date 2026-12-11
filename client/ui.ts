@@ -570,6 +570,16 @@ export class Hud {
       $('tFill').style.width = `${100 * pct}%`;
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
     }
+    // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
+    // after her health (or over its end when it would run past full), so you can see it go down as you hit it.
+    const ward = $('tWard');
+    const share = shadow ? 0 : Math.min(1, Math.max(0, e.ward) / e.maxHp);
+    ward.hidden = share <= 0.002;
+    if (!ward.hidden) {
+      const hp = Math.max(0, e.hp) / e.maxHp;
+      ward.style.left = `${100 * Math.min(hp, 1 - share)}%`;
+      ward.style.width = `${100 * share}%`;
+    }
     const cast = $('tCast');
     if (e.castId) {
       cast.hidden = false;
@@ -934,8 +944,11 @@ export class Hud {
     const two = warn ? 'warn2' : 'line2';
     b.classList.remove('warn2', 'line2', 'stack');
     let px = parseFloat(getComputedStyle(subEl).fontSize) || 12;
-    while (px > 10 && subEl.scrollWidth > subEl.clientWidth + 1) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
-    if (subEl.scrollWidth > subEl.clientWidth + 1) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
+    // Measured to the fraction of a pixel: scrollWidth rounds, and a sub 0.4 px too wide lost its end to the ellipsis
+    // ("then her Fury: Fu..." on a 430 px phone, QA 11 Dec).
+    const over = (): boolean => { const r = document.createRange(); r.selectNodeContents(subEl); return r.getBoundingClientRect().width > subEl.getBoundingClientRect().width + 0.01; };
+    while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+    if (over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
     // Playtest 11 Dec (phone): two lines beside the title still cut a long sub ("Named: Grist,..."). Then the title
     // goes above and the sub takes the banner's whole width, up to four lines.
     if (line && b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
@@ -944,6 +957,17 @@ export class Hud {
     this.bannerNextAt = 0;
     this.bannerTimer = performance.now() + (full ? 5000 : 3200);
     this.placeDing();
+  }
+
+  /**
+   * Shows this banner now and the one already on screen (with its own follow-ups) right after it: a job room's goal
+   * goes up before the pack banner that woke on the same tick.
+   */
+  bannerFirst(title: string, sub: string): void {
+    const b = $('banner');
+    const shown = b.classList.contains('show') && !b.classList.contains('warn');
+    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined);
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
