@@ -20,7 +20,8 @@ import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
-import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
+import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
+import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
@@ -48,7 +49,7 @@ const CACHE_READ_KEY = 'horders.ui.cache';
 const BOARD_READ_KEY = 'horders.ui.board';
 /** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
 const KEEPER_KEY = 'horders.ui.keeper';
-type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season';
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season' | 'dares';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -491,7 +492,7 @@ export class Hub {
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -558,6 +559,16 @@ export class Hub {
         this.render();
         if (!$('sheet').hidden && $('sheet').dataset.prep === 'board') this.openPrep('board', []);
       }));
+    root.querySelectorAll<HTMLButtonElement>('[data-dare]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const id = b.dataset.dare as OmenId;
+        const now = h.dares ?? [];
+        h.dares = now.includes(id) ? now.filter((x) => x !== id) : daresFor([...now, id]);
+        if (!h.dares.length) delete h.dares;
+        this.save();
+        this.render();
+        if (!$('sheet').hidden && $('sheet').dataset.prep === 'dares') this.openPrep('dares', omensFor(this.tier, weekOf(Date.now())));
+      }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
     root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
     root.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) =>
@@ -581,6 +592,11 @@ export class Hub {
     if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="The Court's Mood: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
     if (omens.length) {
       chips.push(`<button class="prep-chip" data-prep="omens" data-sfx="open">${omenTile(omens[0], 22)}<span>${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}</span></button>`);
+    }
+    // Top ten step 13: Dares, the Omens a hero turns on for more loot.
+    if (this.dareOpen()) {
+      const n = this.daresOn(omens).length;
+      chips.push(`<button class="prep-chip dare-chip${n ? ' on' : ''}" data-prep="dares" data-sfx="open" aria-label="Dares: ${n} on"><span class="star" aria-hidden="true">✕</span><span>Dares${n ? ` <b>${n}</b>` : ''}</span></button>`);
     }
     // 1.0 CP6: the Notice Board (docs/design/quick-delve.md) holds Quick Delve and the Weekly Cache, after 3 delves.
     if (boardOpen(h)) {
@@ -612,11 +628,11 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle() };
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle(), dares: 'Dares' };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
       ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
-      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : this.keyLine();
+      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
@@ -1093,6 +1109,36 @@ export class Hub {
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
       + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and the Court's moods change from run to run: keep delving to meet them all.</div>`;
+  }
+
+  /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
+  private dareOpen(): boolean {
+    return daresOpen(this.hero().maxTier) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillBots;
+  }
+
+  /** The Dares the next delve takes (main.ts passes them as WorldOptions.dares): none where the menu is shut. */
+  daresOn(omens: OmenId[] = omensFor(this.tier, weekOf(Date.now()))): OmenId[] {
+    if (!this.dareOpen()) return [];
+    const boss = this.bossOmen();
+    return daresFor(this.hero().dares, boss ? [...omens, boss] : omens);
+  }
+
+  /** The Dares menu: every Omen as a switch; the ones this delve already carries are shown as on and can't be dared. */
+  private dareLine(omens: OmenId[], sheet = false): string {
+    if (!this.dareOpen()) return '';
+    const boss = this.bossOmen();
+    const carried = boss ? [...omens, boss] : omens;
+    const on = this.daresOn(omens);
+    const rows = OMEN_IDS.map((id) => {
+      const o = OMENS[id];
+      const has = carried.includes(id);
+      const lit = has || on.includes(id);
+      return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
+        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? 'This week' : lit ? 'On' : 'Off'}</span></button>`;
+    }).join('');
+    const head = sheet ? '' : `<div class="sec-h"><span>Dares</span><span class="muted">${on.length ? dareLootLine(on.length) : `+${Math.round(DARE_TUNING.luckEach * 100)}% loot each`}</span></div>`;
+    return head + `<div class="omens dares">${rows}</div>`
+      + `<div class="hint">Turn on any Omen for your solo delves. Each one you dare adds ${Math.round(DARE_TUNING.luckEach * 100)}% loot. They stay on until you turn them off.</div>`;
   }
 
   /** This week's Omens for the picked tier, or a hint about when they start. */
