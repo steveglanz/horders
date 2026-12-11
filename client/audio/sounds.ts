@@ -53,6 +53,23 @@ const horn = (f: number, dur: number, vol = 0.45): Recipe => [
 
 const join = (...parts: Recipe[]): Recipe => parts.flat();
 
+/**
+ * 1.0 CP3: the ember motif, four notes that tie the stings together (docs/design/vision/vision.md "ember motif"):
+ * root, step, fifth, octave (D, E, A, D from D5). Steve's Suno songs measure on D with A, G and C strong and an
+ * unclear third (chroma of client/public/music/*.m4a, 11 Dec 2026), at about 144 BPM, so the motif stays on D and
+ * leaves the third out: it sits over the song in either mode. `step` is the gap between notes; the last note rings `last` s.
+ */
+const emberMotif = (root: number, step: number, vol: number, last: number): Recipe => join(
+  chime(root, 0, vol, 0.3), chime(root * 2 ** (2 / 12), step, vol, 0.3), chime(root * 2 ** (7 / 12), step * 2, vol, 0.34),
+  chime(root * 2, step * 3, vol * 1.1, last),
+);
+/** The songs' beat (about 144 BPM, measured): a sixteenth and an eighth in seconds. */
+const SIXTEENTH = 60 / 144 / 4, EIGHTH = 60 / 144 / 2;
+/** Embers crackling up: five tiny bright ticks, each a little higher, starting at `at` s. */
+const emberSparks = (at: number, vol: number): Recipe => [0, 0.05, 0.11, 0.16, 0.23].map((d, k) => (
+  { wave: 'noise' as const, f: 0, dur: 0.02, delay: at + d, vol: vol * (1 - k * 0.12), lp: 9000, hp: 2500 + k * 700, curve: 3 }
+));
+
 /** A world boss's shadow arrives: a dark, swelling chord, then a deep landing. Each boss's shadow adds its own mark. */
 const phaseShadow = (): Recipe => [
   { wave: 'saw', f: note(-17), dur: 1.4, vol: 0.14, a: 0.9, curve: 0.8, lp: 900 },
@@ -400,8 +417,14 @@ export const SOUNDS = {
   ],
   chest: join(chime(G5, 0, 0.2, 0.4), chime(C6, 0.06, 0.2, 0.4), chime(E6, 0.12, 0.2, 0.5), chime(G6, 0.18, 0.2, 0.7), [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.1, lp: 9000, hp: 4000 }]),
   gather: [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.2, a: 0.05, lp: 1500, lp2: 5000 }, { wave: 'sine', f: 300, f2: 600, dur: 0.3, vol: 0.12 }],
+  /**
+   * 1.0 CP3 ember motif (vision v2 sound item 2): a level gained. The motif's four notes as quick sixteenths at the
+   * songs' 144 BPM (D, E, A, D: root, step, fifth, octave), a few sparks crackling up, over a soft open fifth.
+   */
   levelUp: join(
-    chime(C5, 0, 0.3, 0.6), chime(E5, 0.08, 0.3, 0.6), chime(G5, 0.16, 0.3, 0.6), chime(C6, 0.24, 0.35, 1.0),
+    emberMotif(D5, SIXTEENTH, 0.34, 0.62),
+    [{ wave: 'tri', f: note(-7), dur: 0.9, vol: 0.09, a: 0.05, curve: 1.8 }, { wave: 'tri', f: note(0), dur: 0.9, vol: 0.07, a: 0.05, curve: 1.8 }],
+    emberSparks(0.02, 0.07),
     [{ wave: 'noise', f: 0, dur: 0.8, vol: 0.08, a: 0.3, lp: 9000, hp: 5000 }],
   ),
   /** An achievement unlocked at the end of a run: a bright four-note rise over a warm horn, with a sparkle. */
@@ -486,9 +509,17 @@ export const SOUNDS = {
     [{ wave: 'noise', f: 0, dur: 0.12, vol: 0.12, a: 0.03, lp: 7000, lp2: 3000, hp: 1200, curve: 2 }],
     chime(D5 * 2, 0.12, 0.2, 0.4), chime(G5 * 2, 0.24, 0.18, 0.4), chime(A5 * 2, 0.4, 0.2, 0.8)),
   quest: join(chime(G5, 0, 0.25, 0.4), chime(D5 * 2, 0.1, 0.25, 0.7)),
+  /**
+   * 1.0 CP3 ember motif: a run won. The same four notes as level-up, but as eighths on a horn over a low D, landing
+   * on an open fifth (D and A, no third) that rings out as the song bows out; sparks rise into it.
+   */
   victory: join(
-    horn(note(-9), 0.5, 0.25), chime(C5, 0, 0.25, 0.4), chime(E5, 0.15, 0.25, 0.4), chime(G5, 0.3, 0.28, 0.4),
-    chime(C6, 0.45, 0.32, 1.4), chime(E6, 0.45, 0.18, 1.4), horn(note(3) / 2, 1.2, 0.2).map((v) => ({ ...v, delay: 0.45 })),
+    horn(note(-19), 0.7, 0.22),
+    emberMotif(D5, EIGHTH, 0.32, 1.1),
+    horn(note(-7), 0.55, 0.12).map((v) => ({ ...v, delay: (v.delay ?? 0) + EIGHTH * 2 })),
+    horn(note(-12), 1.1, 0.2).map((v) => ({ ...v, delay: (v.delay ?? 0) + EIGHTH * 3 })),
+    chime(note(24), EIGHTH * 3, 0.14, 1.1),
+    emberSparks(EIGHTH * 3, 0.06),
   ),
   defeat: [
     { wave: 'tri', f: note(0), dur: 0.5, vol: 0.25, a: 0.02, curve: 1.5 },
