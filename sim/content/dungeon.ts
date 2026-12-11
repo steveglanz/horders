@@ -384,8 +384,10 @@ export function rollRoute(pick: (n: number) => number, dungeon: DungeonId = 'kil
  * place's boss always does (design, 30 Nov: this replaced the shadow fight after a won run). A raid does only when its own boss is the live
  * one; in another week its hits still count, once, as ordinary delve damage (finishRun in main.ts).
  */
-export function raidCountsTriple(dungeon: DungeonId | undefined, liveBoss: string | undefined): boolean {
+export function raidCountsTriple(dungeon: DungeonId | undefined, liveBoss: string | undefined, bots = 0): boolean {
   const d = dungeon ? DUNGEONS[dungeon] : undefined;
+  // Top ten step 12: a raid filled with bots counts once; the triple credit is for real-hero raids only.
+  if (d?.raid && bots > 0) return false;
   return !d?.raid || (!!d.worldBoss && d.worldBoss === liveBoss);
 }
 
