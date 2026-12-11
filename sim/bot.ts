@@ -805,6 +805,37 @@ export function hearthStep(w: World): { dx: number; dy: number } | null {
 }
 
 /**
+ * Break the seals (SEAL_JOB), or null with no job on: walk into reach of the seal whose Ward is furthest along (melee to
+ * its side, ranged to BOT_SEAL.ranged) while at most BOT_SEAL.crowd foes are close, and always once a Ward is past
+ * BOT_SEAL.late of its cast. In reach the hero's hits go to the seal by themselves (bladeTarget counts it as closer).
+ */
+export const BOT_SEAL = { ranged: 190, crowd: 2, closeR: 150, late: 0.55 };
+export function sealStep(w: World): { dx: number; dy: number } | null {
+  const job = w.sealJob;
+  if (!job || job.left <= 0 || w.player.hp <= 0) return null;
+  const p = w.player;
+  let s: World['enemies'][number] | null = null;
+  for (const i of job.seals) {
+    const e = w.enemies[i];
+    if (!e.alive) continue;
+    const pick = !s || e.castT / (e.castDur || 1) > s.castT / (s.castDur || 1) + 0.05 || (Math.abs(e.castT - s.castT) < 0.05 * e.castDur && sq(e.x - p.x) + sq(e.y - p.y) < sq(s.x - p.x) + sq(s.y - p.y));
+    if (pick) s = e;
+  }
+  if (!s) return null;
+  const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
+  const reach = s.def.radius + (melee ? w.swingReach * 0.6 : BOT_SEAL.ranged);
+  const d = dhypot(s.x - p.x, s.y - p.y);
+  if (d <= reach) return null;
+  let close = 0;
+  for (const e of w.enemies) if (e.alive && e.kind !== 'courtSeal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_SEAL.closeR)) close++;
+  if (close > BOT_SEAL.crowd && s.castT / (s.castDur || 1) < BOT_SEAL.late) return null;
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, s.x, s.y, BOT_WALK_STEP, true) : { x: s.x, y: s.y };
+  const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
+  const st = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };
+  return { dx: st.x, dy: st.y };
+}
+
+/**
  * The Flue (raid 4): where to step for a Decree, or null. A holder walks to the nearest ally who
  * can take it; the nearest such ally walks to meet it. NOPASS=1 turns this off for measuring.
  */
@@ -1065,7 +1096,7 @@ function botMove(w: World, skill = 1): Input {
   if (w.hallsOn && w.phase !== 'fight' && !w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 40))) return hallsWalk(w);
   // Carry the ember (EMBER_JOB): carry an ember to the brazier, else go for the nearest loose one; the rolls on red still
   // come from botInput.
-  const job = emberStep(w) ?? hearthStep(w);
+  const job = emberStep(w) ?? hearthStep(w) ?? sealStep(w);
   if (job) return { x: job.dx, y: job.dy, cast: botCast(w, skill) };
   // Glarewell: a Glare beats everything else. Get into a pillar's shade and hold still there.
   if (w.pillars.length) {
