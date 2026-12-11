@@ -1607,10 +1607,38 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   /* heroes */
   const F = artFrames(true) as Record<string, Record<string, Frame>>;
   // One standing plane per hero grid (HERO_SPEC: the 48 px sets and the old 36 px ones), so each set's feet sit on the floor.
-  type HeroGrid = { W: number; H: number; pad: number; px: number };
-  const heroGrids: HeroGrid[] = [HERO, ...Object.values(HERO_SPEC as Record<string, HeroGrid>)];
+  // `top`: empty rows above the art in the idle frame (heroPx measures the figure, not its canvas).
+  type HeroGrid = { W: number; H: number; pad: number; px: number; top?: number };
+  // Each set's grid comes from its own frames (11 Dec): the free-pack sets are wider and taller than the 48 px grid
+  // (HERO48, 67x61) they used to be stretched onto, which drew heroes squeezed to about half their width ("a thin flat
+  // sprite", Steve). Now every hero texel is FOE_PX, the same pixel grid as the foes, feet on the frame's lowest row.
+  const gridOfSet = (set: Record<string, Frame>, fallback: HeroGrid): HeroGrid => {
+    const f = set.idle0 ?? set.idle;
+    const c = f?.m;
+    if (!c || !c.getContext) return fallback;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let lo = -1, hi = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 127) { if (hi < 0) hi = y; lo = y; break; }
+    if (lo < 0) return fallback;
+    return { W: c.width, H: c.height, pad: c.height - 1 - lo, px: FOE_PX, top: hi };
+  };
+  const setGrid = new Map<string, HeroGrid>(Object.entries(F).map(([k, set]) => [k, gridOfSet(set, (HERO_SPEC as Record<string, HeroGrid>)[k] ?? HERO)]));
+  const heroGrids: HeroGrid[] = [HERO, ...setGrid.values()];
   const heroGeos = new Map<HeroGrid, THREE.BufferGeometry>(heroGrids.map((g) => [g, standGeo(g.pad / g.H)]));
-  const gridOf = (cls: string): HeroGrid => (HERO_SPEC as Record<string, HeroGrid>)[ART[cls] ?? 'ew'] ?? HERO;
+  const gridOf = (cls: string): HeroGrid => setGrid.get(ART[cls] ?? 'ew') ?? HERO;
+  /** How many numbered frames each pose of a hero's set has (0 = none; walk falls back to 6 or 4). */
+  const heroPoseN = new Map<object, { walk: number; idle: number; wind: number; strike: number; hit: number; cast: number }>();
+  const heroPoses = (h: { mats: Record<string, unknown> }) => {
+    let p = heroPoseN.get(h.mats);
+    if (!p) {
+      const M = h.mats, cnt = (pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
+      p = { walk: cnt('walk') || 4, idle: cnt('idle'), wind: cnt('wind'), strike: cnt('strike'), hit: cnt('hit'), cast: cnt('cast') };
+      heroPoseN.set(h.mats, p);
+    }
+    return p;
+  };
+  /** A hero's hit frames play over this long after a hit lands. */
+  const HERO_HIT = 0.24;
   // Every hero's green ring, its faint disc and its blob shadow are three instanced meshes for the whole party, not three
   // meshes each: a raid party of four cost 21 draws over solo, 7 a hero (design, H5 raid trash, 25 Nov).
   // The colour is GOOD (#5dff8a), declared further down.
@@ -1635,6 +1663,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     walked: number; wx: number; wy: number; sweepDir: number;
     /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
     grid: HeroGrid; selfBob: boolean;
+    /** When the last hit landed and the hurt flash last frame (the hit frames play over HERO_HIT). */
+    hitAt?: number; hurt?: number;
     /** Your own hero only: its pose at the true spot (the shadow is cast from there, since the drawn sprite is lifted). */
     twin?: THREE.Object3D;
     /** The frame drawn this frame, as named in the hero atlas (heroAtlas): its shadow and green outline use it. */
@@ -2646,7 +2676,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (!m || !H) return 0;
     m.updateMatrixWorld();
     heroFoot.set(0, 0, 0); m.localToWorld(heroFoot).project(camera);
-    heroTop.set(0, 1 - h.grid.pad / h.grid.H, 0); m.localToWorld(heroTop).project(camera);
+    heroTop.set(0, 1 - (h.grid.pad + (h.grid.top ?? 0)) / h.grid.H, 0); m.localToWorld(heroTop).project(camera);
     return +(Math.abs(heroTop.y - heroFoot.y) / 2 * H).toFixed(1);
   };
   const times: number[] = [];
@@ -2797,17 +2827,31 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // A Bulwark holding the shield up (Parry, sim World.shieldRaised: holdSlot 1) shows its guard frame.
       // 48 px sets (HD-2D step 3) have 6 walk frames over the same stride length, a 4-beat idle, two shot frames and a
       // settle, a dodge roll and a fallen frame; the 36 px sets fall back to their single frames.
-      const M = h.mats, nWalk = M.walk5 ? 6 : 4;
+      // Full pack sets (kitkiln.ts, 11 Dec) carry every frame: idle0.., walk0.., wind0.. (before the blow lands), strike0..
+      // (the blow on), hit0.., cast0..; heroPoses() counts them. Sets without a pose's numbered frames keep its one frame.
+      const M = h.mats, N = heroPoses(h), nWalk = N.walk;
       const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
       const rollT = p.rollT ?? 0;
-      // Casters' cast frames (cast0-2: the Lumen lifts the lantern, the light bursts, it comes down; the Emberwright heaves
-      // the coal-pan up and a fan of flame leaps out), HERO_ANIM.cast long.
+      // Casters' cast frames (the Lumen's light burst, the Emberwright's fire breath), over HERO_ANIM.cast.
       const castSince = w.time - h.castAt, castNow = !dead && !!M.cast0 && castSince >= 0 && castSince < A_.cast;
-      const strikePose = since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
+      // The strike: strike0 (the blow) holds for HERO_ANIM.strike, the rest play out over the settle.
+      const strikePose = N.strike
+        ? `strike${since < A_.strike ? 0 : Math.min(N.strike - 1, 1 + Math.floor((since - A_.strike) / A_.settle * (N.strike - 1)))}`
+        : since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
+      const windK = winding ? 1 - p.volleyT / period : 0;
+      if (p.hurtFlash > 0 && !(h.hurt! > 0)) h.hitAt = w.time;
+      h.hurt = p.hurtFlash;
+      const hitSince = w.time - (h.hitAt ?? -9);
+      // The idle loop keeps a one-second cycle whatever its length (4 frames at HERO_ANIM.idleFps).
       const pose = dead ? (M.down ? 'down' : 'idle')
         : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
-        : castNow ? `cast${Math.min(2, Math.floor(castSince / A_.cast * 3))}`
-        : swing ? strikePose : winding ? 'wind' : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
+        : castNow ? `cast${Math.min(N.cast - 1, Math.floor(castSince / A_.cast * N.cast))}`
+        : swing ? strikePose
+        : winding ? (N.wind ? `wind${Math.min(N.wind - 1, Math.floor(windK * N.wind))}` : 'wind')
+        : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard'
+        : p.hurtFlash > 0 || (N.hit > 1 && hitSince >= 0 && hitSince < HERO_HIT) ? (N.hit ? `hit${Math.min(N.hit - 1, Math.max(0, Math.floor(hitSince / HERO_HIT * N.hit)))}` : 'hit')
+        : moving ? `walk${strideN}`
+        : N.idle ? `idle${Math.floor(t * A_.idleFps * N.idle / 4 + i) % N.idle}` : 'idle';
       const fr = M[pose] ? pose : 'idle';
       h.mesh.material = M[fr]; h.frame = `${ART[cls] ?? 'ew'}:${fr}`;
       // Up on the passing frames (1 and 3), down on the contacts; the 48 px walk frames bob in their own pixels.
@@ -2856,7 +2900,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           h.name.scale.set(1.7, 0.425, 1); h.name.renderOrder = 10; scene.add(h.name); h.nameText = nm;
         }
         // Over the leaning sprite's head (1.45 straight up sat on the head once the sprite leant back).
-        h.name!.position.set(x, FLOOR + 1.62 * tiltCos, z - 1.62 * tiltSin);
+        // The name floats just over the figure's own head (sets differ in height since the 11 Dec size pass).
+        const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22);
+        h.name!.position.set(x, FLOOR + nameY * tiltCos, z - nameY * tiltSin);
       }
     }
     for (let i = w.heroes.length; i < heroes.length; i++) if (heroes[i]) { dropHero(heroes[i]); delete heroes[i]; }

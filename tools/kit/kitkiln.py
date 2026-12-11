@@ -117,14 +117,46 @@ HERO_RULES = {
 }
 hg = lambda key: (lambda f: hero_glaze(recolour(solid(f.convert('RGBA')), HERO_RULES[key]), HERO_RAMPS[key]))
 sets = []
-# Heroes (same packs and frame picks as kitsprites.py had; now in their class glaze with the ink outline)
-sets.append(('BW_KIT', build('bw', {k: hg('bw')(f) for k, f in hero_anims(strip(FK + 'Idle.png', 128), strip(FK + 'Walk.png', 128), strip(FK + 'Attack 2.png', 128), strip(FK + 'Hurt.png', 128), strip(FK + 'Dead.png', 128), guard=strip(FK + 'Defend.png', 128)[0]).items()}, [])))
-sets.append(('DB_KIT', build('db', {k: hg('db')(f) for k, f in hero_anims(strip(MH + 'Idle.png', 200), strip(MH + 'Run.png', 200), strip(MH + 'Attack1.png', 200), strip(MH + 'Take hit.png', 200), strip(MH + 'Death.png', 200)).items()}, [])))
-sets.append(('EW_KIT', build('ew', {k: hg('ew')(f) for k, f in hero_anims(strip(EW + 'Idle.png', 150), strip(EW + 'Move.png', 150), strip(EW + 'Attack.png', 150), strip(EW + 'Take Hit.png', 150), strip(EW + 'Death.png', 150)).items()}, [])))
-# Lumen: the Wizard Pack figure is drawn big; it keeps kitsprites.py's 0.62 shrink until the native-size pass.
-sets.append(('LU_KIT', build('lu', {k: hg('lu')(scale(solid(f), 0.62, box=True)) for k, f in hero_anims(strip(WP + 'Idle.png', 231), strip(WP + 'Run.png', 231), strip(WP + 'Attack1.png', 231), strip(WP + 'Hit.png', 231), strip(WP + 'Death.png', 231)).items()}, [])))
+# Heroes: every frame of their packs (hero_full), in their class glaze with the ink outline.
+def hero_full(idle, run, atk, impact, hit, death=None, guard=None, down=None, cast=None, n_idle=8):
+    """Every frame the pack has (11 Dec, Steve: the heroes looked thin and flat next to the full Kiln sets).
+    idle0.. and walk0.. play in loops; wind0.. are the attack's frames before `impact`, strike0.. the impact on (the
+    renderer holds strike0 for the blow, then plays the rest through the settle); hit0.. a flinch; cast0.. a cast.
+    The old single keys (wind, atk0, atk1, atk, settle, hit, idle) stay for any code that names them."""
+    a = {}
+    idle = pick(idle, n_idle) if len(idle) > n_idle else idle
+    for i, f in enumerate(idle): a['idle%d' % i] = f
+    a['idle'] = idle[0]
+    for i, f in enumerate(run): a['walk%d' % i] = f
+    for i, f in enumerate(pick(run, 4)): a['roll%d' % i] = f
+    wind, strike = atk[:impact], atk[impact:]
+    for i, f in enumerate(wind): a['wind%d' % i] = f
+    for i, f in enumerate(strike): a['strike%d' % i] = f
+    a['wind'] = wind[-1] if wind else atk[0]; a['atk0'] = strike[0]; a['atk1'] = strike[min(1, len(strike) - 1)]
+    a['atk'] = a['atk1']; a['settle'] = strike[-1]
+    for i, f in enumerate(hit): a['hit%d' % i] = f
+    a['hit'] = hit[0]; a['down'] = down or (death or idle)[-1]; a['guard'] = guard or idle[0]
+    if cast:
+        for i, f in enumerate(cast): a['cast%d' % i] = f
+    return a
+
+
+hero = lambda key, anims, k=None: build(key, {n: hg(key)(scale(solid(f), k, box=k != 0.5) if k else f) for n, f in anims.items()}, [])
+sets.append(('BW_KIT', hero('bw', hero_full(strip(FK + 'Idle.png', 128), strip(FK + 'Walk.png', 128), strip(FK + 'Attack 2.png', 128), 2,
+                                         strip(FK + 'Hurt.png', 128), strip(FK + 'Dead.png', 128), guard=strip(FK + 'Defend.png', 128)[0]))))
+sets.append(('DB_KIT', hero('db', hero_full(strip(MH + 'Idle.png', 200), strip(MH + 'Run.png', 200), strip(MH + 'Attack1.png', 200), 2,
+                                         strip(MH + 'Take hit.png', 200), strip(MH + 'Death.png', 200)))))
+# Emberwright: the pack's one attack is a fire breath from the first frame, so it is the strike and the cast both.
+_ea = strip(EW + 'Attack.png', 150)
+sets.append(('EW_KIT', hero('ew', hero_full(strip(EW + 'Idle.png', 150), strip(EW + 'Move.png', 150), _ea, 1,
+                                         strip(EW + 'Take Hit.png', 150), strip(EW + 'Death.png', 150), cast=_ea))))
+# Lumen: the Wizard Pack figure is drawn big, so it keeps the 0.62 shrink (native it would stand 1.6x the others).
+# Attack1 (staff swing) is the strike, Attack2 (the light burst) the cast.
+sets.append(('LU_KIT', hero('lu', hero_full(strip(WP + 'Idle.png', 231), strip(WP + 'Run.png', 231), strip(WP + 'Attack1.png', 231), 3,
+                                         strip(WP + 'Hit.png', 231), strip(WP + 'Death.png', 231), cast=strip(WP + 'Attack2.png', 231)), 0.62)))
+# Slagbinder: the musketeer at half size (exact 2x2 average); the shot fires on attack frame 7 of 15.
 _mi, _mr, _ma = frames_dir(MU + 'idle'), frames_dir(MU + 'run'), frames_dir(MU + 'attack')
-sets.append(('SB_KIT', build('sb', {k: hg('sb')(scale(solid(f), 0.5)) for k, f in hero_anims(_mi, _mr, _ma, [_ma[0]], [_mi[0]], down=lying(_mi[0])).items()}, [])))
+sets.append(('SB_KIT', hero('sb', hero_full(_mi, _mr, _ma, 7, [_ma[0]], down=lying(_mi[0])), 0.5)))
 
 # Kiln foes: the clay glaze and full frame sets, at the pack's own pixel size.
 cg = lambda seed, n=2: (lambda f, c=crack_template(seed, n): clay_glaze(f, c))
