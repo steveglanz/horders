@@ -543,7 +543,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     // Melee autos (11 Dec 2026): the Bulwark's shield blow and Cutwick's blade cut each sound their own.
     case 'swing': return { id: ev.blade ? 'bladeSwing' : 'shieldSwing', jitter: 0.15, vol: ev.spin ? 1.4 : 1 };
     // The Emberwright's auto-attack volley leaving the hand (was silent): soft, it fires about every 0.9 s.
-    case 'volley': return { id: 'emberVolley', jitter: 0.12, vol: mine(ev.hero) ? 1 : 0.5 };
+    case 'volley': return { id: 'emberVolley', jitter: 0.12, vol: mine(ev.hero) ? 1 : 0.4 };
     case 'parry': return { id: 'parry' };
     case 'mote': return { id: 'mote', jitter: 0.2 };
     case 'lob': return { id: 'slagLob', jitter: 0.15 };

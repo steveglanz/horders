@@ -57,6 +57,12 @@ describe('hero attack sounds (11 Dec 2026)', () => {
     expect(idOf(ability(3), 'slagbinder')).toBe('clinker');
   });
 
+  it('keeps the new F sounds as quiet as the old zap, so the interrupt sting and warnings keep their margin', () => {
+    // busycheck (Hammerdeep, seed 1): a Shield Toss 5 dB over zap cut the worst 10% of must-hear margins from 7.0 to 5.5 dB.
+    const db = (id: SoundId) => { const x = pcm(id); let e = 0; for (const v of x) e += v * v; return 10 * Math.log10(e / R); };
+    for (const id of ['quench', 'hush', 'shieldToss', 'kick'] as SoundId[]) expect(db(id), id).toBeLessThan(db('zap') + 1);
+  });
+
   it('keeps every new sound unlike each other sound its class plays, on a phone (sfxdistance above 0.22)', () => {
     for (const cls of CLASSES) {
       const all = classSounds(cls);
