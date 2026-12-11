@@ -13,7 +13,7 @@ import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
-import { DUNGEONS, raidCountsTriple } from '../sim/content/dungeon';
+import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
@@ -325,9 +325,9 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
-      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${r.name}!</b> Claim your reward from the main menu.`)
+      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
       : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">Your delve struck <b>${r.name}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
+        + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
   } else if (r.reason === 'too_soon') {

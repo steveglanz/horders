@@ -639,7 +639,7 @@ export class Hud {
     if (p.sanctT > 0) out.push(p.canopy ? '<span class="buff" style="--bc:#a8d0ff">Canopy</span>' : '<span class="buff" style="--bc:#ffd27a">Sanctuary</span>');
     if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Brilliance ${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2">Ward ${Math.ceil(p.ward)}</span>`);
-    if (p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
+    if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
     if ((p.pressedT ?? 0) > 0 && !press) out.push(`<span class="buff" style="--bc:#ff6a5a" title="You took the last Downstroke: stay out of the next one">Pressed ${Math.ceil(p.pressedT ?? 0)}s</span>`);
     // Verb sets: show the timed bonuses while they run.
@@ -1343,7 +1343,7 @@ export class Hud {
     $('endTitle').textContent = LOSS_LINES.title;
     $('endSub').textContent = `"${LOSS_LINES.her}"`;
     $('endCause').hidden = true;
-    $('endMastery').innerHTML = (first ? `<div class="m-home">${LOSS_LINES.forge(up.name, up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
+    $('endMastery').innerHTML = (first ? `<div class="m-home">${LOSS_LINES.forge(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
       + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
     $('againBtn').textContent = first ? LOSS_LINES.take(up.name) : LOSS_LINES.retry;
