@@ -177,12 +177,14 @@ export class Hub {
       if (e.key !== 'Escape') return;
       if (!gen.hidden) gen.hidden = true;
       else if (!sheet.hidden) sheet.hidden = true;
-      else if (this.townOn() && this.tab !== 'town' && $('bag').hidden) this.go('town');
+      else if (this.tab !== this.homeTab() && $('bag').hidden) this.go('town');
     });
   }
 
   /** Opens a hub tab. Bags is the bag overlay; the others are panes of the hub. */
   go(tab: HubTab): void {
+    // Wide screens show the town beside the panes, so "back to the town" is back to the Delve pane (town.md).
+    if (tab === 'town' && this.wide()) tab = 'delve';
     if (tab === 'bags') {
       this.openBag();
       return;
@@ -294,8 +296,13 @@ export class Hub {
 
   // ---- The town of Wick (roadmap "Next batch" step 7, docs/design/town.md) ----
 
-  /** The town shows in tab mode (phones and short screens); wide screens keep the two-column hub. */
-  private townOn(): boolean { return !!this.tabs?.matches; }
+  /**
+   * Wide screens (not tab mode, docs/design/town.md "Wide screens"): the scene sits in the left column at a larger
+   * whole-number scale and the open building's pane fills the right column, the Delve pane by default.
+   */
+  private wide(): boolean { return !this.tabs?.matches; }
+  /** The tab the hub rests on: the town on phones, the Delve pane beside the town on wide screens. */
+  private homeTab(): HubTab { return this.wide() ? 'delve' : 'town'; }
   /** The scene's static layer, redrawn when the lit set or the Hearth's size changes. */
   private townBase: HTMLCanvasElement | null = null;
   private townKey = '';
@@ -326,7 +333,7 @@ export class Hub {
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) {
       window.setInterval(() => {
-        if ($('title').hidden || !this.townOn() || (this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
+        if ($('title').hidden || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
         this.townFrame++;
         this.paintTown();
       }, 1000 / TOWN_FPS);
@@ -350,12 +357,13 @@ export class Hub {
 
   /** Plates, badges, the place pill, the hero chip and the back arrow; then the scene. */
   private renderTown(h: HeroProfile, n: { up: number; fresh: number; pts: number }): void {
-    const on = this.townOn();
     const hub = $('title').querySelector<HTMLElement>('.hub')!;
-    hub.classList.toggle('townmode', on);
-    $('townBack').hidden = !on || this.tab === 'town';
-    $('heroChip').hidden = !on;
-    if (!on) return;
+    hub.classList.add('townmode');
+    hub.classList.toggle('townwide', this.wide());
+    $('townBack').hidden = this.tab === this.homeTab();
+    $('townBack').lastElementChild!.textContent = this.wide() ? 'Delve' : 'Wick';
+    $('townBack').setAttribute('aria-label', this.wide() ? 'Back to the Delve pane' : 'Back to Wick');
+    $('heroChip').hidden = false;
     const home = homeHub(h);
     const st = townState(h);
     // First light: a building lit since the last visit lights its windows and gets a "New" plate, once per browser.
@@ -411,7 +419,7 @@ export class Hub {
 
   /** Whole-number scale for the box the scene has (390x844: x3, 320x568: x2), then paint. */
   private layoutTown(): void {
-    if (!this.townOn() || !this.townSt) return;
+    if (!this.townSt) return;
     const box = $('town');
     const w = box.clientWidth, hh = box.clientHeight;
     if (!w || !hh) return;
@@ -455,6 +463,7 @@ export class Hub {
     // CP3 opening, PR 4: after the opening, until the second delve, the hub is Delve and the Forge only (homeHub).
     const home = homeHub(h);
     if (home && (this.tab === 'hero' || this.tab === 'group')) this.tab = 'town';
+    if (this.tab === 'town' && this.wide()) this.tab = 'delve';
     const hubEl = $('title').querySelector<HTMLElement>('.hub')!;
     hubEl.classList.toggle('home1', home);
     $('tabbar').classList.toggle('home1', home);
