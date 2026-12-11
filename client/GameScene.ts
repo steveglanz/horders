@@ -497,7 +497,7 @@ export class GameScene extends Phaser.Scene {
   private frameTimes: number[] = [];
   private workTimes: number[] = [];
 
-  /** The solo run's input log (pause/resume), or null in co-op, ?stress and the opening. */
+  /** The solo run's input log (pause/resume), or null in co-op and ?stress runs. */
   log: RunLog | null = null;
 
   constructor() {

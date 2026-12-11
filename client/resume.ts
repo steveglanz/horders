@@ -5,8 +5,9 @@
  * next page load, main.ts replays it on a fresh World and opens the delve paused where you left it.
  *
  * Solo only (a bot-filled party counts: the bots are asked again on replay). Not saved: online co-op (the host's World
- * is shared live and nobody else could replay a guest's view), ?stress runs and the opening (it is 2-3 minutes and
- * plays again from the title, opening.md rule 6). A save from another build is thrown away, since a changed sim replays
+ * is shared live and nobody else could replay a guest's view) and ?stress runs. The opening is saved too (top ten
+ * step 7, 11 Dec 2026: a first-time player who switches apps comes back to it, not to the title); only quitting it
+ * from the pause menu sends it back to the title (opening.md rule 6), and that clears the save. A save from another build is thrown away, since a changed sim replays
  * to a different run.
  */
 import type { WorldOptions } from '../sim/world';
