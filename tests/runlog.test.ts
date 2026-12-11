@@ -66,7 +66,7 @@ describe('pause/resume run log', () => {
 
   it('replays a bot-filled party (the bots are asked again, not logged)', () => {
     roundTrip({ seed: 9, tier: 2, halls: true, dungeon: 'kiln', cls: 'duskblade', party: [{ cls: 'lumen' }, { cls: 'bulwark' }], partySize: 3, fillBots: 2 }, 2400, 600);
-  });
+  }, 20000); // a party Kiln delve (her Restless Hounds too): ~2.4 s locally, ~6 s on CI
 
   it('keeps standing still as one op and packs a cast into the flags', () => {
     const log = new RunLog();
