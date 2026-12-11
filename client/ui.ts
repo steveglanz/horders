@@ -820,7 +820,9 @@ export class Hud {
       const change = isChangeSpark(c.id as TalentId);
       // Top ten step 2: a Fusion card looks like a play-changer and says what it fused; a part card says what it fuses with.
       const fused = def.fusion;
-      const fuses = fused ? [] : fusesWith(c.id as TalentId).filter((f) => !w.rank(f.fusion));
+      // Design 11 Dec (playtest): the first delve's cards don't hint at Fusions. It named a card the new player had
+      // never seen, on top of a draft already full of new words. The hint starts with delve 2.
+      const fuses = fused || w.firstDelve ? [] : fusesWith(c.id as TalentId).filter((f) => !w.rank(f.fusion));
       const fuseLine = fused ? `Fusion: ${TALENTS[fused[0]].name} + ${TALENTS[fused[1]].name}` : fuses.length ? `Fuses with ${fuses.map((f) => TALENTS[f.other].name).join(' or ')}` : '';
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
