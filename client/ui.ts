@@ -934,13 +934,27 @@ export class Hud {
     const two = warn ? 'warn2' : 'line2';
     b.classList.remove('warn2', 'line2');
     let px = parseFloat(getComputedStyle(subEl).fontSize) || 12;
-    while (px > 10 && subEl.scrollWidth > subEl.clientWidth + 1) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
-    if (subEl.scrollWidth > subEl.clientWidth + 1) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
+    // Measured to the fraction of a pixel: scrollWidth rounds, and a sub 0.4 px too wide lost its end to the ellipsis
+    // ("then her Fury: Fu..." on a 430 px phone, QA 11 Dec).
+    const over = (): boolean => { const r = document.createRange(); r.selectNodeContents(subEl); return r.getBoundingClientRect().width > subEl.getBoundingClientRect().width + 0.01; };
+    while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+    if (over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
     this.bannerNextAt = 0;
     this.bannerTimer = performance.now() + (full ? 5000 : 3200);
     this.placeDing();
+  }
+
+  /**
+   * Shows this banner now and the one already on screen (with its own follow-ups) right after it: a job room's goal
+   * goes up before the pack banner that woke on the same tick.
+   */
+  bannerFirst(title: string, sub: string): void {
+    const b = $('banner');
+    const shown = b.classList.contains('show') && !b.classList.contains('warn');
+    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined);
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
