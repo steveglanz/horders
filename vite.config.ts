@@ -1,5 +1,6 @@
 import { defineConfig, Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { simHash } from './tools/simhash';
 
 /**
  * viteSingleFile inlines the 2 MB game script into <head>, so the browser has to
@@ -62,6 +63,7 @@ export default defineConfig({
   resolve: { alias: [{ find: /^phaser$/, replacement: new URL('./client/vendor/phaser-lite.js', import.meta.url).pathname }] },
   plugins: [phaserFlags(), viteSingleFile(), scriptLast()],
   // Pause/resume (client/resume.ts): a saved delve only replays on the build that recorded it.
-  define: { __HORDERS_BUILD__: JSON.stringify(Date.now().toString(36)) },
+  // __SIM_HASH__: the Quick Delve server check replays only runs from the same sim (tools/simhash.ts, sim/quickcheck.ts).
+  define: { __HORDERS_BUILD__: JSON.stringify(Date.now().toString(36)), __SIM_HASH__: JSON.stringify(simHash()) },
   test: { root: '.', include: ['tests/**/*.test.ts'] },
 } as any);

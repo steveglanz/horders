@@ -2,6 +2,7 @@
  * A simple autopilot used by tests and balancing scripts: kites away from the
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
+import { datan2, dcos, dhypot, dsin, sq } from './dmath';
 import { YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
@@ -50,7 +51,7 @@ function bladeCast(w: World, skill: number): number | undefined {
   if (attentive && can(w, 1)) {
     for (const t of w.telegraphs) {
       if (!t.alive || t.kind === 'soak' || t.t > t.dur - 0.5) continue;
-      if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < (t.r + 10) ** 2 && t.shape === 'circle') return 1;
+      if (sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 10) && t.shape === 'circle') return 1;
     }
   }
   const t = w.bladeTarget(w.swingReach + 60);
@@ -61,7 +62,7 @@ function bladeCast(w: World, skill: number): number | undefined {
   const far = w.bladeTarget(340);
   if (far >= 0 && can(w, 0)) {
     const e = w.enemies[far];
-    const d = Math.hypot(e.x - p.x, e.y - p.y) - e.def.radius;
+    const d = dhypot(e.x - p.x, e.y - p.y) - e.def.radius;
     if (d > 110 || (e.def.rank === 'normal' && d < 60)) return 0;
   }
   if (can(w, 1) && p.hp < p.maxHp * 0.35) return 1;
@@ -80,7 +81,7 @@ function shieldCast(w: World, skill: number): number | undefined {
   let bigClose = false;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    const d2 = sq(e.x - p.x) + sq(e.y - p.y);
     if (d2 < 160 * 160) {
       if (e.def.rank === 'normal') near++;
       else bigClose = true;
@@ -89,7 +90,7 @@ function shieldCast(w: World, skill: number): number | undefined {
   let underTelegraph = false;
   for (const t of w.telegraphs) {
     if (!t.alive || t.kind === 'soak') continue;
-    if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 < (t.r + 10) ** 2) underTelegraph = true;
+    if (sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 10)) underTelegraph = true;
   }
   // Ondrel: Anvil Skin is for Anvilfall. Raise it on the wind-up when the hit is coming
   // to this hero, and don't spend it on anything else in that fight.
@@ -100,7 +101,7 @@ function shieldCast(w: World, skill: number): number | undefined {
   // Co-op taunt cue: the boss is on someone else, so take it back.
   if (w.tauntCue) {
     const b = w.enemies[w.bossIndex];
-    const d = Math.hypot(b.x - p.x, b.y - p.y) - b.def.radius;
+    const d = dhypot(b.x - p.x, b.y - p.y) - b.def.radius;
     if (can(w, 3) && d < 420) return 3;
     if (can(w, 1) && w.chargeTarget() === w.bossIndex) return 1;
   }
@@ -113,11 +114,11 @@ function shieldCast(w: World, skill: number): number | undefined {
   if (WAKE_STOMP && c >= 0 && can(w, 1) && w.rank('shieldWake') > 0 && (bigClose || near >= 2)) return 1;
   if (c >= 0 && can(w, 1)) {
     const e = w.enemies[c];
-    const d = Math.hypot(e.x - p.x, e.y - p.y) - e.def.radius;
+    const d = dhypot(e.x - p.x, e.y - p.y) - e.def.radius;
     // Don't Charge into red marks: Charge stops at the target's edge, which is where a boss drops them on you.
-    const len = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+    const len = dhypot(e.x - p.x, e.y - p.y) || 1;
     const lx = p.x + ((e.x - p.x) / len) * d, ly = p.y + ((e.y - p.y) / len) * d;
-    const marked = w.telegraphs.some((t) => t.alive && t.kind === 'hit' && t.shape === 'circle' && (t.x - lx) ** 2 + (t.y - ly) ** 2 < (t.r + 14) ** 2);
+    const marked = w.telegraphs.some((t) => t.alive && t.kind === 'hit' && t.shape === 'circle' && sq(t.x - lx) + sq(t.y - ly) < sq(t.r + 14));
     if (d > 140 && (e.def.rank !== 'normal' || near === 0) && !marked) return 1;
   }
   return undefined;
@@ -169,9 +170,9 @@ function lightCast(w: World, skill: number): number | undefined {
   let bossIn = false;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    const d2 = sq(e.x - p.x) + sq(e.y - p.y);
     if (e.def.rank !== 'normal' && d2 < 300 * 300) bigNear = true;
-    if (e.def.rank === 'boss' && d2 < (w.burstRadius + e.def.radius) ** 2) bossIn = true;
+    if (e.def.rank === 'boss' && d2 < sq(w.burstRadius + e.def.radius)) bossIn = true;
     if (d2 < w.burstRadius * w.burstRadius) near++;
     if (d2 < 60 * 60) touching++;
   }
@@ -182,7 +183,7 @@ function lightCast(w: World, skill: number): number | undefined {
   const ward = lumenWard(w);
   if (ward >= 0) {
     const a = w.hero(ward).player;
-    const d = Math.hypot(a.x - p.x, a.y - p.y);
+    const d = dhypot(a.x - p.x, a.y - p.y);
     if (d < w.burstRadius && can(w, 0)) return 0;
     if (d < w.burstRadius && a.hp < a.maxHp * 0.5 && can(w, 2)) return 2;
   }
@@ -216,7 +217,7 @@ function slagCast(w: World, skill: number): number | undefined {
   let bigNear = false;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    const d2 = sq(e.x - p.x) + sq(e.y - p.y);
     if (d2 < 90 * 90) touching++;
     if (e.def.rank !== 'normal' && d2 < 320 * 320) bigNear = true;
   }
@@ -229,7 +230,7 @@ function slagCast(w: World, skill: number): number | undefined {
     for (let k = 0; k < w.heroes.length; k++) {
       if (k === w.acting) continue;
       const a = w.hero(k).player;
-      if (a.hp > 0 && a.hp < a.maxHp * 0.5 && (w.bossTarget === k || w.telegraphs.some((t) => t.alive && (t.x - a.x) ** 2 + (t.y - a.y) ** 2 < (t.r + 20) ** 2))) return 1;
+      if (a.hp > 0 && a.hp < a.maxHp * 0.5 && (w.bossTarget === k || w.telegraphs.some((t) => t.alive && sq(t.x - a.x) + sq(t.y - a.y) < sq(t.r + 20)))) return 1;
     }
   }
   // A big boss blow winding up on me (Anvilfall, Ladle Pour): harden first.
@@ -275,7 +276,7 @@ function altPress(w: World, id: AltId): number | undefined {
   let bigNear = false;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    const d2 = sq(e.x - p.x) + sq(e.y - p.y);
     if (d2 < 90 * 90) touching++;
     if (d2 < 200 * 200 && e.def.rank === 'normal') near++;
     if (e.def.rank !== 'normal' && d2 < 260 * 260) bigNear = true;
@@ -285,12 +286,12 @@ function altPress(w: World, id: AltId): number | undefined {
     w.heroes.some((_, k) => {
       if (k === w.acting) return false;
       const q = w.hero(k).player;
-      return q.hp > 0 && q.hp < q.maxHp * share && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < r * r;
+      return q.hp > 0 && q.hp < q.maxHp * share && sq(q.x - p.x) + sq(q.y - p.y) < r * r;
     });
   if (id === 'wideCut') {
     // Wide Cut: on a pack around you; Execution's job (one big foe) is gone, so also on a big foe in reach.
     let around = 0;
-    for (const e of w.enemies) if (e.alive && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 160 * 160) around++;
+    for (const e of w.enemies) if (e.alive && sq(e.x - p.x) + sq(e.y - p.y) < 160 * 160) around++;
     return around >= 3 || (bigNear && around >= 1) ? a.slot : undefined;
   }
   if (id === 'quicken') {
@@ -308,10 +309,10 @@ function altPress(w: World, id: AltId): number | undefined {
     // Gather: take the boss back on the taunt cue, pull a loose pack in, or brace when a big foe is on you.
     if (w.tauntCue) {
       const b = w.enemies[w.bossIndex];
-      if (b?.alive && Math.hypot(b.x - p.x, b.y - p.y) - b.def.radius < 260) return a.slot;
+      if (b?.alive && dhypot(b.x - p.x, b.y - p.y) - b.def.radius < 260) return a.slot;
     }
     let inReach = 0;
-    for (const e of w.enemies) if (e.alive && e.def.rank === 'normal' && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 260 * 260) inReach++;
+    for (const e of w.enemies) if (e.alive && e.def.rank === 'normal' && sq(e.x - p.x) + sq(e.y - p.y) < 260 * 260) inReach++;
     return inReach >= 3 || (bigNear && hurt > 0.2) ? a.slot : undefined;
   }
   if (id === 'sunlance') {
@@ -324,7 +325,7 @@ function altPress(w: World, id: AltId): number | undefined {
   }
   if (id === 'emberDart') {
     // Ember Dart: on cooldown at anything in reach (it is the Emberwright's Q damage now).
-    return w.enemies.some((e) => e.alive && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 380 * 380) ? a.slot : undefined;
+    return w.enemies.some((e) => e.alive && sq(e.x - p.x) + sq(e.y - p.y) < 380 * 380) ? a.slot : undefined;
   }
   if (id === 'whiteHeat') {
     // White Heat: when a pack is in the burst, or a big foe is in the leap's reach.
@@ -332,7 +333,7 @@ function altPress(w: World, id: AltId): number | undefined {
     let bigInReach = false;
     for (const e of w.enemies) {
       if (!e.alive) continue;
-      const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+      const d2 = sq(e.x - p.x) + sq(e.y - p.y);
       if (d2 < 190 * 190) inBurst++;
       if (e.def.rank !== 'normal' && d2 < 440 * 440) bigInReach = true;
     }
@@ -349,14 +350,14 @@ function altPress(w: World, id: AltId): number | undefined {
     for (let i = 0; i < w.enemies.length; i++) {
       const e = w.enemies[i];
       if (!e.alive) continue;
-      const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+      const d2 = sq(e.x - p.x) + sq(e.y - p.y);
       if (e.def.rank !== 'normal' && d2 < 490 * 490) return a.slot;
       if (d2 < best) { best = d2; target = i; }
     }
     if (target < 0) return undefined;
     const t = w.enemies[target];
     let pack = 0;
-    for (const e of w.enemies) if (e.alive && (e.x - t.x) ** 2 + (e.y - t.y) ** 2 < 110 * 110) pack++;
+    for (const e of w.enemies) if (e.alive && sq(e.x - t.x) + sq(e.y - t.y) < 110 * 110) pack++;
     return pack >= 3 ? a.slot : undefined;
   }
   if (w.cls === 'emberwright') {
@@ -402,7 +403,7 @@ function classCast(w: World, skill: number): number | undefined {
   let bigInReach = false;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    const d2 = sq(e.x - p.x) + sq(e.y - p.y);
     if (e.def.rank !== 'normal' || e.def.stationary) {
       if (d2 < 230 * 230) bigNear = true;
       if (d2 < 440 * 440) bigInReach = true;
@@ -457,7 +458,7 @@ function rescue(w: World): { dx: number; dy: number; d: number } | null {
   for (let k = 0; k < n; k++) {
     const down = w.hero(k).player;
     if (down.hp > 0) continue;
-    if (w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && t.t > t.dur - 0.8 && (t.x - down.x) ** 2 + (t.y - down.y) ** 2 < (t.r + 20) ** 2)) continue;
+    if (w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && t.t > t.dur - 0.8 && sq(t.x - down.x) + sq(t.y - down.y) < sq(t.r + 20))) continue;
     const up: number[] = [];
     for (let j = 0; j < n; j++) if (w.hero(j).player.hp > 0) up.push(j);
     if (!up.length) return null;
@@ -466,14 +467,14 @@ function rescue(w: World): { dx: number; dy: number; d: number } | null {
     let bestD = Infinity;
     for (const j of pool) {
       const q = w.hero(j).player;
-      const d = Math.hypot(q.x - down.x, q.y - down.y);
+      const d = dhypot(q.x - down.x, q.y - down.y);
       if (d < bestD) { bestD = d; best = j; }
     }
     if (best !== w.acting) continue;
     const p = w.player;
     const dx = down.x - p.x;
     const dy = down.y - p.y;
-    return { dx, dy, d: Math.hypot(dx, dy) || 1 };
+    return { dx, dy, d: dhypot(dx, dy) || 1 };
   }
   return null;
 }
@@ -485,7 +486,7 @@ function nearestShade(w: World): { x: number; y: number } | null {
   let bd = Infinity;
   for (const c of w.pillars) {
     if (c.cracked) continue;
-    const d = Math.hypot(c.x, c.y) || 1;
+    const d = dhypot(c.x, c.y) || 1;
     const ux = c.x / d;
     const uy = c.y / d;
     for (const along of [c.r + 24, 70, 110, 160, 220]) {
@@ -493,8 +494,8 @@ function nearestShade(w: World): { x: number; y: number } | null {
         const across = k * (c.r + along * 0.12);
         const x = c.x + ux * along - uy * across;
         const y = c.y + uy * along + ux * across;
-        if (Math.hypot(x, y) > (w.arenaR ?? ARENA) - 20 || !w.shadowed(x, y)) continue;
-        const dd = Math.hypot(x - p.x, y - p.y);
+        if (dhypot(x, y) > (w.arenaR ?? ARENA) - 20 || !w.shadowed(x, y)) continue;
+        const dd = dhypot(x - p.x, y - p.y);
         if (dd < bd) { bd = dd; best = { x, y }; }
       }
     }
@@ -512,10 +513,10 @@ function bloomFeeder(w: World, t: { x: number; y: number; r: number }, p: { x: n
   let best: Enemy | null = null, bd = 400;
   for (const e of w.enemies) {
     if (!e.alive || e.def.rank === 'normal' || e.named >= 0) continue;
-    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const d = dhypot(e.x - p.x, e.y - p.y);
     if (d < bd) { bd = d; best = e; }
   }
-  return best ? { e: best, inside: Math.hypot(best.x - t.x, best.y - t.y) < t.r + best.def.radius + 10 } : null;
+  return best ? { e: best, inside: dhypot(best.x - t.x, best.y - t.y) < t.r + best.def.radius + 10 } : null;
 }
 /** Scatter Embers: how far apart two bots try to stand (twice the burst, plus a margin). */
 const SCATTER_GAP = 2 * 80 + 20;
@@ -538,7 +539,7 @@ function longNightShelter(w: World): { dx: number; dy: number } | null {
     if (q.hp <= 0 || (q.coal ?? 0) < (p.coal ?? 0) + 0.15) continue;
     const dx = q.x - p.x;
     const dy = q.y - p.y;
-    const d = Math.hypot(dx, dy);
+    const d = dhypot(dx, dy);
     const r = (q.coalR ?? w.coalMaxR) - 25;
     // Already inside its light, or too far to get there before the cast lands.
     if (d <= r || d - r > w.moveSpeed * left) continue;
@@ -560,7 +561,7 @@ function nearestAlly(w: World): { dx: number; dy: number; d: number } | null {
     if (q.hp <= 0) continue;
     const dx = q.x - p.x;
     const dy = q.y - p.y;
-    const d = Math.hypot(dx, dy);
+    const d = dhypot(dx, dy);
     if (!best || d < best.d) best = { dx, dy, d };
   }
   return best;
@@ -582,7 +583,7 @@ export function soakFor(w: World): World['telegraphs'][number] | null {
     let bd = Infinity;
     for (let k = 0; k < pos.length; k++) {
       if (pos[k].hp <= 0 || given.has(k)) continue;
-      const d = Math.hypot(pos[k].x - soaks[s].x, pos[k].y - soaks[s].y);
+      const d = dhypot(pos[k].x - soaks[s].x, pos[k].y - soaks[s].y);
       if (d < bd) { bd = d; bk = k; }
     }
     if (bk >= 0) given.set(bk, s);
@@ -592,7 +593,7 @@ export function soakFor(w: World): World['telegraphs'][number] | null {
   let best = soaks[0];
   let bd = Infinity;
   for (const t of soaks) {
-    const d = Math.hypot(w.player.x - t.x, w.player.y - t.y);
+    const d = dhypot(w.player.x - t.x, w.player.y - t.y);
     if (d < bd) { bd = d; best = t; }
   }
   return best;
@@ -610,7 +611,7 @@ export function downstrokeTaker(w: World, t: World['telegraphs'][number]): numbe
       const q = w.heroData(k).player;
       if (q.hp <= 0 || (q.pressedT ?? 0) > 0) continue;
       if (pass === 0 && w.heroes.length > 1 && w.isTank(k)) continue;
-      const d = Math.hypot(q.x - t.x, q.y - t.y);
+      const d = dhypot(q.x - t.x, q.y - t.y);
       if (d < bd) { bd = d; best = k; }
     }
   }
@@ -633,14 +634,14 @@ export function islandStep(w: World): { dx: number; dy: number } | null {
   let bs = Infinity;
   for (const s of w.islands) {
     if (s.t <= BRIM.warn) continue;
-    const d = Math.hypot(s.x - p.x, s.y - p.y);
+    const d = dhypot(s.x - p.x, s.y - p.y);
     // A Lumen picks the island nearest the hero it keeps alive, so its heals still reach.
     const wd = ward >= 0 ? w.heroData(ward).player : null;
-    const score = d + (melee && boss ? Math.hypot(s.x - boss.x, s.y - boss.y) : wd ? Math.hypot(s.x - wd.x, s.y - wd.y) : 0);
+    const score = d + (melee && boss ? dhypot(s.x - boss.x, s.y - boss.y) : wd ? dhypot(s.x - wd.x, s.y - wd.y) : 0);
     if (score < bs) { bs = score; best = s; }
   }
   if (!best) return null;
-  const bd = Math.hypot(best.x - p.x, best.y - p.y) || 1;
+  const bd = dhypot(best.x - p.x, best.y - p.y) || 1;
   if (bd < BRIM.radius * 0.6) return null;
   return { dx: (best.x - p.x) / bd, dy: (best.y - p.y) / bd };
 }
@@ -653,7 +654,7 @@ function ebbRaft(w: World): { dx: number; dy: number; d?: number } | null {
   let bd = Infinity;
   for (const r of w.rafts) {
     if (r.sunkT > 0) continue;
-    const d = Math.hypot(r.x - p.x, r.y - p.y);
+    const d = dhypot(r.x - p.x, r.y - p.y);
     if (d < bd) { bd = d; best = r; }
   }
   if (!best) return null;
@@ -664,7 +665,7 @@ function ebbRaft(w: World): { dx: number; dy: number; d?: number } | null {
     if (!t.alive || t.kind !== 'hit' || t.shape !== 'circle' || t.dmg <= 0 || t.dur - t.t > 0.9) continue;
     const dx = p.x - t.x;
     const dy = p.y - t.y;
-    const dd = Math.hypot(dx, dy) || 1;
+    const dd = dhypot(dx, dy) || 1;
     if (dd < t.r + 12) return { dx: dx / dd, dy: dy / dd };
   }
   const d = bd || 1;
@@ -698,7 +699,7 @@ export function driftGrab(w: World, skill: number): { dx: number; dy: number } |
   let best: { dx: number; dy: number } | null = null;
   let bestD = Infinity;
   for (const m of w.driftEmbers) {
-    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    const d = dhypot(m.x - p.x, m.y - p.y);
     if (d < bestD) { bestD = d; best = { dx: (m.x - p.x) / (d || 1), dy: (m.y - p.y) / (d || 1) }; }
   }
   return best;
@@ -715,13 +716,13 @@ function emberGrab(w: World, skill: number): { dx: number; dy: number } | null {
   let best: { dx: number; dy: number } | null = null;
   let bestD = reach;
   for (const m of w.coalEmbers) {
-    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    const d = dhypot(m.x - p.x, m.y - p.y);
     if (d >= bestD) continue;
     let mine = true;
     for (let k = 0; k < w.heroes.length && mine; k++) {
       if (k === w.acting || w.isTank(k)) continue;
       const q = w.heroes[k].player;
-      if (q.hp > 0 && Math.hypot(m.x - q.x, m.y - q.y) < d) mine = false;
+      if (q.hp > 0 && dhypot(m.x - q.x, m.y - q.y) < d) mine = false;
     }
     if (mine) { bestD = d; best = { dx: (m.x - p.x) / (d || 1), dy: (m.y - p.y) / (d || 1) }; }
   }
@@ -746,7 +747,7 @@ export function decreePass(w: World): { dx: number; dy: number } | null {
     for (let k = 0; k < w.heroes.length; k++) {
       if (k === me || !w.canHoldDecree(k, true)) continue;
       const q = w.hero(k).player;
-      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      const d = dhypot(q.x - p.x, q.y - p.y);
       if (d < bd) { bd = d; best = k; }
     }
     if (best < 0) return null;
@@ -760,14 +761,14 @@ export function decreePass(w: World): { dx: number; dy: number } | null {
     let hy = 0;
     for (const d of w.regentDecree) {
       const h = w.hero(d.hero).player;
-      const dd = Math.hypot(h.x - p.x, h.y - p.y);
+      const dd = dhypot(h.x - p.x, h.y - p.y);
       if (dd < bd) { bd = dd; hx = h.x; hy = h.y; }
     }
     // Only the nearest able ally to that holder goes.
     for (let k = 0; k < w.heroes.length; k++) {
       if (k === me || !w.canHoldDecree(k)) continue;
       const q = w.hero(k).player;
-      if (Math.hypot(hx - q.x, hy - q.y) < bd) return null;
+      if (dhypot(hx - q.x, hy - q.y) < bd) return null;
     }
     if (bd > 20 && bd < 600) return { dx: (hx - p.x) / bd, dy: (hy - p.y) / bd };
   }
@@ -793,7 +794,7 @@ export function anvilHold(w: World): { dx: number; dy: number } | null {
   if (w.bossVariant !== 'shift' && !shiftEcho) return null;
   if (!e?.alive || w.telegraphs.some((t) => t.alive && t.owner === w.bossIndex)) return null;
   const p = w.player;
-  const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+  const d = dhypot(e.x - p.x, e.y - p.y) || 1;
   return d > ANVIL_SHIFT_HOLD ? { dx: (e.x - p.x) / d, dy: (e.y - p.y) / d } : null;
 }
 
@@ -814,49 +815,49 @@ export function colossusFlank(w: World): { dx: number; dy: number } | null {
   const p = w.player;
   // Y3 Millstone: in (or just ahead of) his grinding front, get clear of it (NOMILL=1 turns this off).
   if (w.millT > 0 && process.env.NOMILL !== '1') {
-    const at0 = Math.atan2(p.y - e.y, p.x - e.x);
-    const d0 = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+    const at0 = datan2(p.y - e.y, p.x - e.x);
+    const d0 = dhypot(p.x - e.x, p.y - e.y) || 1;
     const lead = ((at0 - w.colFacing) * w.millDir + Math.PI * 3) % (Math.PI * 2) - Math.PI;
     if (d0 < e.def.radius + MILL.range + 40 && lead > -MILL.arc - 0.2 && lead < MILL.arc + 0.6) {
-      const tx = -Math.sin(at0) * w.millDir, ty = Math.cos(at0) * w.millDir;
+      const tx = -dsin(at0) * w.millDir, ty = dcos(at0) * w.millDir;
       const ox = (p.x - e.x) / d0, oy = (p.y - e.y) / d0;
       // Close in, his front turns slower than a hero walks: keep ahead of it. Further out it turns faster: step out of its reach.
       const far = d0 > e.def.radius + MILL.range * 0.5;
-      const dx = far ? ox : tx + ox * 0.35, dy = far ? oy : ty + oy * 0.35, n = Math.hypot(dx, dy) || 1;
+      const dx = far ? ox : tx + ox * 0.35, dy = far ? oy : ty + oy * 0.35, n = dhypot(dx, dy) || 1;
       return { dx: dx / n, dy: dy / n };
     }
   }
   // In a Slag Sweep: let the usual step-out handle it.
   for (const t of w.telegraphs) {
     if (!t.alive || t.shape !== 'cone' || t.owner !== w.bossIndex) continue;
-    const d0 = Math.hypot(p.x - t.x, p.y - t.y);
-    const off0 = Math.abs(((Math.atan2(p.y - t.y, p.x - t.x) - t.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const d0 = dhypot(p.x - t.x, p.y - t.y);
+    const off0 = Math.abs(((datan2(p.y - t.y, p.x - t.x) - t.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (d0 < t.r + 30 && off0 < t.arc / 2 + 0.3) return null;
   }
   const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
   const r = e.def.radius + (melee ? w.swingReach * 0.6 : 170);
   const back = w.colFacing + w.colPlate + Math.PI;
-  const at = Math.atan2(p.y - e.y, p.x - e.x);
+  const at = datan2(p.y - e.y, p.x - e.x);
   const off = Math.abs(((at - back + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-  const d = Math.hypot(p.x - e.x, p.y - e.y);
+  const d = dhypot(p.x - e.x, p.y - e.y);
   if (off < Math.PI / 4 && Math.abs(d - r) < 60) return null;
   // Circle round: aim a quarter turn closer to his back each step, at a radius clear of the sweep.
   const ring = Math.max(r, d < r ? r : Math.min(d, r + 120));
   const sgn = ((at - back + Math.PI * 3) % (Math.PI * 2)) - Math.PI > 0 ? -1 : 1;
   const next = off < Math.PI / 4 ? back : at + sgn * Math.min(off, Math.PI / 4);
-  const tx = e.x + Math.cos(next) * ring;
-  const ty = e.y + Math.sin(next) * ring;
-  const dd = Math.hypot(tx - p.x, ty - p.y) || 1;
+  const tx = e.x + dcos(next) * ring;
+  const ty = e.y + dsin(next) * ring;
+  const dd = dhypot(tx - p.x, ty - p.y) || 1;
   return { dx: (tx - p.x) / dd, dy: (ty - p.y) / dd };
 }
 
 /** BOSSV2: the point of the safe quarter (centred on angle mid) a hero stands on to break bellows e. */
 function kmStand(e: { x: number; y: number }, mid: number, melee: boolean): { x: number; y: number } {
-  const r = Math.hypot(e.x, e.y), ba = Math.atan2(e.y, e.x);
-  const off = Math.atan2(Math.sin(ba - mid), Math.cos(ba - mid));
+  const r = dhypot(e.x, e.y), ba = datan2(e.y, e.x);
+  const off = datan2(dsin(ba - mid), dcos(ba - mid));
   const a = mid + Math.max(-0.7, Math.min(0.7, off));
-  const rr = Math.max(60, r * Math.cos(ba - a) - (melee ? 30 : 0));
-  return { x: Math.cos(a) * rr, y: Math.sin(a) * rr };
+  const rr = Math.max(60, r * dcos(ba - a) - (melee ? 30 : 0));
+  return { x: dcos(a) * rr, y: dsin(a) * rr };
 }
 
 /** BOSSV2 Kiln Mother: where to walk (stage 1 eggs, stage 2 the safe quarter and its bellows), or null. */
@@ -866,19 +867,19 @@ export const BOT_WAVE_PULL = 0.2;
 function kmStep(w: World): { dx: number; dy: number } | null {
   if (!w.kmStage || process.env.NOKMV2 === '1') return null;
   const p = w.player;
-  const to = (x: number, y: number, stop = 6) => { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); return d < stop ? { dx: 0, dy: 0 } : { dx: dx / d, dy: dy / d }; };
+  const to = (x: number, y: number, stop = 6) => { const dx = x - p.x, dy = y - p.y, d = dhypot(dx, dy); return d < stop ? { dx: 0, dy: 0 } : { dx: dx / d, dy: dy / d }; };
   if (w.kmStage === 1) {
     let best: { x: number; y: number } | null = null, bd = Infinity;
     for (const g of w.kmEggs) {
       if (!g.alive || g.dur - g.t > 4) continue;
-      const d = Math.hypot(g.x - p.x, g.y - p.y);
+      const d = dhypot(g.x - p.x, g.y - p.y);
       if (d < bd) { bd = d; best = g; }
     }
     return best ? to(best.x, best.y, 0) : null;
   }
   if (!w.kmInKiln) return null;
   const safe = w.kmHeat.safe, mid = (safe * Math.PI) / 2;
-  const inSafe = w.kmQuarter(p.x, p.y) === safe && Math.hypot(p.x, p.y) > 40;
+  const inSafe = w.kmQuarter(p.x, p.y) === safe && dhypot(p.x, p.y) > 40;
   // Design (25 Nov): never step onto burning ground for a bellows. A melee hero takes only a bellows standing in the
   // safe quarter; a ranged one shoots any bellows in reach from the point of the safe quarter nearest it (inside its
   // edge by 0.08 rad).
@@ -892,12 +893,12 @@ function kmStep(w: World): { dx: number; dy: number } | null {
     if (melee && q !== safe) continue;
     const st = kmStand(e, mid, melee);
     // Only if it can still get over the leading line before the next step's warning runs out (design, 25 Nov).
-    const lineOff = Math.max(0, mid + Math.PI / 4 - Math.atan2(st.y, st.x) - 2 * Math.PI * Math.round((mid + Math.PI / 4 - Math.atan2(st.y, st.x)) / (2 * Math.PI)));
-    const cross = Math.hypot(st.x, st.y) * Math.sin(Math.min(Math.PI / 2, lineOff));
+    const lineOff = Math.max(0, mid + Math.PI / 4 - datan2(st.y, st.x) - 2 * Math.PI * Math.round((mid + Math.PI / 4 - datan2(st.y, st.x)) / (2 * Math.PI)));
+    const cross = dhypot(st.x, st.y) * dsin(Math.min(Math.PI / 2, lineOff));
     if (cross / w.moveSpeed > clock.next + clock.warn * 0.7) continue;
-    const far = Math.hypot(e.x - st.x, e.y - st.y);
+    const far = dhypot(e.x - st.x, e.y - st.y);
     if (!melee && far > reach) continue;
-    const d = Math.hypot(st.x - p.x, st.y - p.y) + far;
+    const d = dhypot(st.x - p.x, st.y - p.y) + far;
     if (d < bd) { bd = d; best = e; }
   }
   if (best) { const st = kmStand(best, mid, melee); return to(st.x, st.y); }
@@ -906,7 +907,7 @@ function kmStep(w: World): { dx: number; dy: number } | null {
   // Bulwark at 128/s took 3 ticks a step walking from one quarter's middle to the next at radius 260).
   void inSafe;
   const lead = mid + Math.PI / 4 - 0.15;
-  return to(Math.cos(lead) * KM_WAIT_R, Math.sin(lead) * KM_WAIT_R);
+  return to(dcos(lead) * KM_WAIT_R, dsin(lead) * KM_WAIT_R);
 }
 
 /** BOSSV2: how far from the middle a bot waits in the kiln stage. */
@@ -954,7 +955,7 @@ function botVerbs(w: World, inp: Input, skill: number): Input {
   if (w.cls !== 'bulwark' && p.hp < p.maxHp * BOT_VERBS.moteHp && w.lightMotes.length && attentive) {
     let best = BOT_VERBS.moteReach * BOT_VERBS.moteReach, bx = 0, by = 0, found = false;
     for (const m of w.lightMotes) {
-      const d2 = (m.x - p.x) ** 2 + (m.y - p.y) ** 2;
+      const d2 = sq(m.x - p.x) + sq(m.y - p.y);
       if (d2 < best && !w.markedAt(m.x, m.y)) { best = d2; bx = m.x; by = m.y; found = true; }
     }
     if (found && !w.markedAt(p.x, p.y)) {
@@ -972,10 +973,10 @@ export function botInput(w: World, skill = 1): Input {
   const t = w.redLanding(BOT_ROLL.lead);
   if (!t) return inp;
   const p = w.player;
-  if (Math.hypot(inp.x, inp.y) > 0.01) return { ...inp, roll: true };
-  const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy);
+  if (dhypot(inp.x, inp.y) > 0.01) return { ...inp, roll: true };
+  const dx = p.x - t.x, dy = p.y - t.y, d = dhypot(dx, dy);
   // Standing on a cone's tip or a circle's exact middle: roll the way the hero faces.
-  return d > 1 ? { ...inp, x: dx / d, y: dy / d, roll: true } : { ...inp, x: Math.cos(p.facing), y: Math.sin(p.facing), roll: true };
+  return d > 1 ? { ...inp, x: dx / d, y: dy / d, roll: true } : { ...inp, x: dcos(p.facing), y: dsin(p.facing), roll: true };
 }
 
 function botMove(w: World, skill = 1): Input {
@@ -986,7 +987,7 @@ function botMove(w: World, skill = 1): Input {
   }
   // Halls: walk the map between fights, but a telegraph a dead pack left behind still lands, so step out of it first
   // (the arena's intro does the same through the usual dodge below).
-  if (w.hallsOn && w.phase !== 'fight' && !w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && (t.x - p.x) ** 2 + (t.y - p.y) ** 2 < (t.r + 40) ** 2)) return hallsWalk(w);
+  if (w.hallsOn && w.phase !== 'fight' && !w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 40))) return hallsWalk(w);
   // Glarewell: a Glare beats everything else. Get into a pillar's shade and hold still there.
   if (w.pillars.length) {
     let left = Infinity;
@@ -998,7 +999,7 @@ function botMove(w: World, skill = 1): Input {
       if (s) {
         const dx = s.x - p.x;
         const dy = s.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         // Too far to walk there in time: use the class's step (Blink, Glimmer Step, Sidestep) toward it.
         const late = d > w.moveSpeed * left * 0.9 && d > 120;
         const step = late && cast !== 3 && w.cls !== 'bulwark' && w.canCast(1) && !w.isAlt(1) ? 1 : cast;
@@ -1013,14 +1014,14 @@ function botMove(w: World, skill = 1): Input {
   const boss = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
   for (const a of w.slagPatches) {
     if (a.glow !== 0) continue;
-    const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const dx = p.x - a.x, dy = p.y - a.y, d = dhypot(dx, dy) || 1;
     if (d > ONDRELV2.r + 16) continue;
     // A fresh patch lands right under him (d is ~0, so "away from its middle" is no direction): walk away from the boss, or
     // straight on if he's not on him.
     let ux = dx / d, uy = dy / d;
     if (d < 6) {
-      const bx = boss?.alive ? p.x - boss.x : Math.cos(p.facing), by = boss?.alive ? p.y - boss.y : Math.sin(p.facing);
-      const bl = Math.hypot(bx, by) || 1;
+      const bx = boss?.alive ? p.x - boss.x : dcos(p.facing), by = boss?.alive ? p.y - boss.y : dsin(p.facing);
+      const bl = dhypot(bx, by) || 1;
       ux = bx / bl; uy = by / bl;
     }
     const s = w.hallsOn ? hallsSteer(w, ux, uy) : { x: ux, y: uy };
@@ -1028,10 +1029,10 @@ function botMove(w: World, skill = 1): Input {
   }
   // The Flue's Summons: get before the throne (inside SUMMONS.radius) before it lands (NOCOURT=1 turns this off for measuring).
   // Step out of a circle first (the Ash Fall falls with the call), then come in.
-  const inCircle = w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && t.shape === 'circle' && (t.x - p.x) ** 2 + (t.y - p.y) ** 2 < (t.r + 12) ** 2);
+  const inCircle = w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && t.shape === 'circle' && sq(t.x - p.x) + sq(t.y - p.y) < sq(t.r + 12));
   if (w.summonsT > 0 && !inCircle && w.bossIndex >= 0 && process.env.NOCOURT !== '1') {
     const b = w.enemies[w.bossIndex];
-    const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
+    const d = dhypot(b.x - p.x, b.y - p.y) || 1;
     if (d > SUMMONS.radius * 0.75) return { x: (b.x - p.x) / d, y: (b.y - p.y) / d, cast: botCast(w, skill) };
   }
   // The call comes with every Ash Fall, so walk in to the throne before it is due: a ranged hero
@@ -1039,7 +1040,7 @@ function botMove(w: World, skill = 1): Input {
   // Measured on the court seeds of 1-160 at Flue t11: Anvil tank 21/76 -> 47/76, two Emberwrights 31/74 -> 59/74.
   if (!inCircle && w.summonsDue() < BOT_SUMMONS_LEAD && process.env.NOCOURT !== '1') {
     const b = w.enemies[w.bossIndex];
-    const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;
+    const d = dhypot(b.x - p.x, b.y - p.y) || 1;
     if (d > SUMMONS.radius * 0.9) return { x: (b.x - p.x) / d, y: (b.y - p.y) / d, cast: botCast(w, skill) };
   }
   // The Smeltery's Plate Shift: an Anvil tank holds the Colossus close (see anvilHold).
@@ -1051,13 +1052,13 @@ function botMove(w: World, skill = 1): Input {
   // Y3 Inhale: while Vorhulm warns or breathes in, keep back from his mouth and walk out against the pull (NOINHALE=1 turns this off).
   if (w.inhaleStage > 0 && w.bossIndex >= 0 && w.enemies[w.bossIndex].alive && process.env.NOINHALE !== '1') {
     const b = w.enemies[w.bossIndex];
-    const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1;
+    const dx = p.x - b.x, dy = p.y - b.y, d = dhypot(dx, dy) || 1;
     if (d < b.def.radius + INHALE.bite + 90) return { x: (dx / d) * skill, y: (dy / d) * skill, cast: botCast(w, skill) };
   }
   // Y3 the Overflow: when the pit floods in from the rim, get in close to her (NOFLOW=1 turns this off for measuring).
   if (w.flowStage > 0 && w.bossIndex >= 0 && w.enemies[w.bossIndex].alive && process.env.NOFLOW !== '1') {
     const b = w.enemies[w.bossIndex];
-    const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1;
+    const dx = b.x - p.x, dy = b.y - p.y, d = dhypot(dx, dy) || 1;
     if (d > OVERFLOW.safeR - 45) return { x: (dx / d) * skill, y: (dy / d) * skill, cast: botCast(w, skill) };
   }
   // Coldmarrow co-op: under the Long Night, a hero with a dim coal runs into a brighter ally's light.
@@ -1084,7 +1085,7 @@ function botMove(w: World, skill = 1): Input {
   // The Hoard: while an ally is swallowed, a hero out of reach of the Craw closes on it (the boss follows its tank there).
   if (w.craw >= 0 && !((p.swallowT ?? 0) > 0)) {
     const c = w.enemies[w.craw];
-    const d = Math.hypot(c.x - p.x, c.y - p.y) || 1;
+    const d = dhypot(c.x - p.x, c.y - p.y) || 1;
     if (d > 280) return { x: (c.x - p.x) / d, y: (c.y - p.y) / d, cast: botCast(w, skill) };
   }
   // BOSSV2 Kiln Mother: stamp an egg that's close to hatching; in the kiln, keep to the safe quarter and break the
@@ -1102,7 +1103,7 @@ function botMove(w: World, skill = 1): Input {
       const e = w.enemies[t];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       const want = e.def.radius + reach * 0.6;
       if (d > want) {
         fx += (dx / d) * 0.05;
@@ -1122,7 +1123,7 @@ function botMove(w: World, skill = 1): Input {
   // about to land); it comes back out to orb range on its own once the wave is spent.
   if (w.cls === 'emberwright' && !w.isAlt(0) && w.canCast(0) && w.bossIndex >= 0 && !w.redLanding(0.8)) {
     const b = w.enemies[w.bossIndex];
-    const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy) || 1;
+    const dx = b.x - p.x, dy = b.y - p.y, d = dhypot(dx, dy) || 1;
     if (b.alive && b.def.rank === 'boss' && d < 520 && d > 200) {
       fx += (dx / d) * BOT_WAVE_PULL * skill;
       fy += (dy / d) * BOT_WAVE_PULL * skill;
@@ -1135,14 +1136,14 @@ function botMove(w: World, skill = 1): Input {
   if (melee && process.env.NOASHWALL !== '1') {
     for (const e of w.enemies) {
       if (!e.alive || e.kind !== 'ashwall') continue;
-      const at = Math.atan2(p.y - e.y, p.x - e.x);
+      const at = datan2(p.y - e.y, p.x - e.x);
       const off = angleOff(at, e.aux);
-      const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+      const d = dhypot(p.x - e.x, p.y - e.y) || 1;
       if (Math.abs(off) >= ASHWALL.frontArc || d > 420) continue;
       // Keep going round the way we are already off its front.
       const sgn = off >= 0 ? 1 : -1;
-      fx += -Math.sin(at) * sgn * 0.12 * skill;
-      fy += Math.cos(at) * sgn * 0.12 * skill;
+      fx += -dsin(at) * sgn * 0.12 * skill;
+      fy += dcos(at) * sgn * 0.12 * skill;
       break;
     }
   }
@@ -1151,7 +1152,7 @@ function botMove(w: World, skill = 1): Input {
   if (process.env.NOBALLAST !== '1') {
     for (const e of w.enemies) {
       if (!e.alive || e.kind !== 'ballast' || e.aux < BALLAST.plantDelay) continue;
-      const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+      const dx = p.x - e.x, dy = p.y - e.y, d = dhypot(dx, dy) || 1;
       if (d > BALLAST.reach + e.def.radius + 30) continue;
       fx += (dx / d) * 0.2 * skill;
       fy += (dy / d) * 0.2 * skill;
@@ -1168,13 +1169,13 @@ function botMove(w: World, skill = 1): Input {
       let best: { x: number; y: number; r: number } | null = null, bd = Infinity;
       for (const c of w.pillars) {
         if (c.cracked) continue;
-        const dd = Math.hypot(c.x - p.x, c.y - p.y);
+        const dd = dhypot(c.x - p.x, c.y - p.y);
         if (dd < bd) { bd = dd; best = c; }
       }
       if (!best) break;
-      const ux = best.x - e.x, uy = best.y - e.y, ul = Math.hypot(ux, uy) || 1;
+      const ux = best.x - e.x, uy = best.y - e.y, ul = dhypot(ux, uy) || 1;
       const hx = best.x + (ux / ul) * (best.r + 25) - p.x, hy = best.y + (uy / ul) * (best.r + 25) - p.y;
-      const hl = Math.hypot(hx, hy) || 1;
+      const hl = dhypot(hx, hy) || 1;
       fx += (hx / hl) * 0.25 * skill;
       fy += (hy / hl) * 0.25 * skill;
       break;
@@ -1185,7 +1186,7 @@ function botMove(w: World, skill = 1): Input {
   if (process.env.NODIMHORN !== '1' && p.coal !== undefined) {
     for (const e of w.enemies) {
       if (!e.alive || e.kind !== 'dimhorn' || (e.aux < DIMHORN.callAt * 0.4 && e.castId !== 'darkCall')) continue;
-      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+      const dx = e.x - p.x, dy = e.y - p.y, d = dhypot(dx, dy) || 1;
       if (d < (p.coalR ?? COLD.maxR) * 0.6) break;
       fx += (dx / d) * 0.3 * skill;
       fy += (dy / d) * 0.3 * skill;
@@ -1197,7 +1198,7 @@ function botMove(w: World, skill = 1): Input {
   if (!melee) {
     for (const e of w.enemies) {
       if (!e.alive || like(e.kind) !== 'rift' || w.stress) continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+      const d = dhypot(e.x - p.x, e.y - p.y) || 1;
       if (d > 170) { fx += ((e.x - p.x) / d) * 0.12 * skill; fy += ((e.y - p.y) / d) * 0.12 * skill; }
       break;
     }
@@ -1222,12 +1223,12 @@ function botMove(w: World, skill = 1): Input {
     const t = Math.max(0, Math.min(1, ((p.x - c.x1) * ux + (p.y - c.y1) * uy) / L2));
     const ox = p.x - (c.x1 + ux * t);
     const oy = p.y - (c.y1 + uy * t);
-    const d = Math.hypot(ox, oy) || 1;
+    const d = dhypot(ox, oy) || 1;
     if (d >= c.w / 2 + 30) continue;
     // The rest of the bot's pull, across the channel (negative: toward it). A hero pressed
     // hard against the near bank crosses (a quick burn) rather than standing pinned there.
     const across = (fx * ox + fy * oy) / d;
-    const pressed = across < -0.25 * Math.hypot(fx, fy) && Math.hypot(fx, fy) > 0.02;
+    const pressed = across < -0.25 * dhypot(fx, fy) && dhypot(fx, fy) > 0.02;
     const side = pressed ? -1 : 1;
     fx += (ox / d) * 0.3 * side;
     fy += (oy / d) * 0.3 * side;
@@ -1239,8 +1240,8 @@ function botMove(w: World, skill = 1): Input {
       const g = roomGap(rm, p.x, p.y);
       if (g < -HALLS.corridor || g > 90) continue;
       const n = roomInward(rm, p.x, p.y);
-      fx += n.x * 2 * Math.max(0.5, Math.hypot(fx, fy));
-      fy += n.y * 2 * Math.max(0.5, Math.hypot(fx, fy));
+      fx += n.x * 2 * Math.max(0.5, dhypot(fx, fy));
+      fy += n.y * 2 * Math.max(0.5, dhypot(fx, fy));
     }
   }
   // Halls, HALLS_RINGS=1 (measuring only, off by default): in a fight, keep clear of other sleeping packs, as of lava (a
@@ -1249,14 +1250,14 @@ function botMove(w: World, skill = 1): Input {
   if (w.hallsOn && process.env.HALLS_RINGS === '1') {
     for (const pk of w.halls!.packs) {
       if (pk.state !== 'asleep') continue;
-      const dx = p.x - pk.x, dy = p.y - pk.y, d = Math.hypot(dx, dy) || 1;
+      const dx = p.x - pk.x, dy = p.y - pk.y, d = dhypot(dx, dy) || 1;
       const edge = HALLS.ringKeep;
       if (d >= edge) continue;
       // A wall it slides along: drop the part of its move toward the pack, then push out, growing to full 120 inside.
       const ux = dx / d, uy = dy / d;
       const inward = -(fx * ux + fy * uy);
       if (inward > 0) { fx += ux * inward; fy += uy * inward; }
-      const k = Math.min(1, (edge - d) / 120) * Math.max(0.3, Math.hypot(fx, fy));
+      const k = Math.min(1, (edge - d) / 120) * Math.max(0.3, dhypot(fx, fy));
       fx += ux * k;
       fy += uy * k;
     }
@@ -1270,7 +1271,7 @@ function botMove(w: World, skill = 1): Input {
     for (let k = 0; k < w.enemies.length; k++) {
       const e = w.enemies[k];
       if (!e.alive || e.kind !== 'frostWarden') continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      const d = dhypot(e.x - p.x, e.y - p.y);
       if (d < wd) { wd = d; wi = k; }
     }
     if (wi >= 0 && wd < 450) {
@@ -1290,14 +1291,14 @@ function botMove(w: World, skill = 1): Input {
     let oy = 0;
     if (w.bossIndex >= 0 && w.enemies[w.bossIndex].alive) {
       const b = w.enemies[w.bossIndex];
-      const bd = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const bd = dhypot(a.x - b.x, a.y - b.y) || 1;
       const side = Math.sign((p.x - a.x) * -(a.y - b.y) + (p.y - a.y) * (a.x - b.x)) || 1;
       ox = (-(a.y - b.y) / bd) * side * LUMEN_STANDOFF;
       oy = ((a.x - b.x) / bd) * side * LUMEN_STANDOFF;
     }
     const dx = a.x + ox - p.x;
     const dy = a.y + oy - p.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = dhypot(dx, dy) || 1;
     if (d > 30) {
       fx += (dx / d) * 0.08 * skill;
       fy += (dy / d) * 0.08 * skill;
@@ -1305,8 +1306,8 @@ function botMove(w: World, skill = 1): Input {
   }
   // 1.0 CP2 Spark Haven: a Lumen who caught it steps back into its Sanctuary while the ground lasts and a big foe is near
   // (a gentle pull, BOT_VERBS.havenPull, on top of the rest of the steering).
-  if (w.cls === 'lumen' && w.rank('haven') > 0 && p.sanctT > 0.5 && w.enemies.some((e) => e.alive && e.def.rank !== 'normal' && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 500 ** 2)) {
-    const dx = p.sanctX - p.x, dy = p.sanctY - p.y, d = Math.hypot(dx, dy) || 1;
+  if (w.cls === 'lumen' && w.rank('haven') > 0 && p.sanctT > 0.5 && w.enemies.some((e) => e.alive && e.def.rank !== 'normal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(500))) {
+    const dx = p.sanctX - p.x, dy = p.sanctY - p.y, d = dhypot(dx, dy) || 1;
     if (d > w.sanctuaryRadius * 0.7) { fx += (dx / d) * BOT_VERBS.havenPull * skill; fy += (dy / d) * BOT_VERBS.havenPull * skill; }
   }
   // The Ashvents (G3): spread out while Scatter Embers is winding up.
@@ -1320,7 +1321,7 @@ function botMove(w: World, skill = 1): Input {
   const flame = w.ysStage === 2 ? focusFlame(w) : null;
   if (flame) {
     const dx = flame.x - p.x, dy = flame.y - p.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = dhypot(dx, dy) || 1;
     // Melee closes in; a ranged hero holds inside the flare range (YSMERETV2.flareR), and hurries if it has drifted out.
     const want = melee ? flame.def.radius + 30 : YSMERETV2.flareR * 0.7;
     const k = d > YSMERETV2.flareR - 10 ? 0.5 : 0.12;
@@ -1330,12 +1331,12 @@ function botMove(w: World, skill = 1): Input {
   // line (the downstream rim). A Downstroke taker already walks to its plate, which rides the belt. The walk against it
   // is a velocity, added after the steering is normalised (as a force it walked bots across the floor at full pace).
   if (w.osStage >= 2 && process.env.NOBELT !== '1') {
-    const cx = Math.cos(w.osDir), cy = Math.sin(w.osDir);
+    const cx = dcos(w.osDir), cy = dsin(w.osDir);
     const v = (w.osStage === 3 ? OSKELV2.belt3 : OSKELV2.belt) / Math.max(1, w.moveSpeed);
     beltX = -cx * v * skill; beltY = -cy * v * skill;
-    const d = Math.hypot(p.x, p.y) || 1;
-    let off = Math.atan2(p.y, p.x) - w.osDir;
-    off = Math.atan2(Math.sin(off), Math.cos(off));
+    const d = dhypot(p.x, p.y) || 1;
+    let off = datan2(p.y, p.x) - w.osDir;
+    off = datan2(dsin(off), dcos(off));
     if (Math.abs(off) <= OSKELV2.arc / 2 + 0.3 && d > w.arenaR - OSKELV2.depth - OSKEL_CRUSH_GAP) {
       fx += (-p.x / d - cx) * 0.6 * skill; fy += (-p.y / d - cy) * 0.6 * skill;
     }
@@ -1352,7 +1353,7 @@ function botMove(w: World, skill = 1): Input {
     const m = w.heroData(w.loadHero).player;
     if (w.loadHero !== w.acting) {
       const dx = m.x - p.x, dy = m.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > IRONLOAD.radius * 0.5) { fx += (dx / d) * 0.7 * skill; fy += (dy / d) * 0.7 * skill; }
     } else {
       let cx = 0, cy = 0, n = 0;
@@ -1363,7 +1364,7 @@ function botMove(w: World, skill = 1): Input {
       }
       if (n) {
         const dx = cx / n - p.x, dy = cy / n - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         if (d > 40) { fx += (dx / d) * 0.4 * skill; fy += (dy / d) * 0.4 * skill; }
       }
     }
@@ -1387,8 +1388,8 @@ function botMove(w: World, skill = 1): Input {
   const nhevra = w.bossIndex >= 0 && w.enemies[w.bossIndex].alive && w.enemies[w.bossIndex].kind === 'nhevra' ? w.enemies[w.bossIndex] : null;
   for (const c of w.cracks) {
     if (!c.alive) continue;
-    const nx = -Math.sin(c.angle);
-    const ny = Math.cos(c.angle);
+    const nx = -dsin(c.angle);
+    const ny = dcos(c.angle);
     const side = (p.x - c.x) * nx + (p.y - c.y) * ny;
     if (Math.abs(side) < COLD.crackHalfW + 40) {
       const bossSide = nhevra ? (nhevra.x - c.x) * nx + (nhevra.y - c.y) * ny : 0;
@@ -1410,7 +1411,7 @@ function botMove(w: World, skill = 1): Input {
       // The Pressworks: a Downstroke that isn't this hero's turn is a hazard, so step out of it.
       const dx = p.x - t.x;
       const dy = p.y - t.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d < t.r + 30) { fx += (dx / d) * 0.6 * skill; fy += (dy / d) * 0.6 * skill; }
       continue;
     }
@@ -1422,7 +1423,7 @@ function botMove(w: World, skill = 1): Input {
       // Run into the gold circle and hold still in it.
       const dx = t.x - p.x;
       const dy = t.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > t.r * 0.5) {
         fx += (dx / d) * 0.6 * skill;
         fy += (dy / d) * 0.6 * skill;
@@ -1431,7 +1432,7 @@ function botMove(w: World, skill = 1): Input {
     }
     const dx = p.x - t.x;
     const dy = p.y - t.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = dhypot(dx, dy) || 1;
     // A Sluice Crawler's bloom feeds a foe caught in it when it bursts (NODRAG=1 turns this off for measuring).
     // In a party only, and never the Bulwark (it holds the foes, and Smothers when it can): alone, leading a Crawler
     // out cost more than the heal (Foundry t6 arena: Emberwright full 89 -> 44 of 120; leading only one already inside,
@@ -1442,8 +1443,8 @@ function botMove(w: World, skill = 1): Input {
     if (feed && (melee || !feed.inside) && d < t.r + (feed.inside ? BLOOM_DRAG : 40)) {
       // One already in it follows you: walk on until it trails out too. One outside walks after you: leave on its
       // side, so its way to you never crosses the ring.
-      const fx0 = feed.inside ? dx / d : (feed.e.x - t.x) / (Math.hypot(feed.e.x - t.x, feed.e.y - t.y) || 1);
-      const fy0 = feed.inside ? dy / d : (feed.e.y - t.y) / (Math.hypot(feed.e.x - t.x, feed.e.y - t.y) || 1);
+      const fx0 = feed.inside ? dx / d : (feed.e.x - t.x) / (dhypot(feed.e.x - t.x, feed.e.y - t.y) || 1);
+      const fy0 = feed.inside ? dy / d : (feed.e.y - t.y) / (dhypot(feed.e.x - t.x, feed.e.y - t.y) || 1);
       fx += fx0 * 0.6 * skill;
       fy += fy0 * 0.6 * skill;
       continue;
@@ -1452,25 +1453,25 @@ function botMove(w: World, skill = 1): Input {
       const k = melee ? 0.6 : 0.2;
       if (t.shape === 'cone' && t.arc >= Math.PI * 0.9) {
         // Only from inside it (or right on its edge): outside, stay put.
-        if ((dx * Math.cos(t.angle) + dy * Math.sin(t.angle)) / d < -0.1) continue;
+        if ((dx * dcos(t.angle) + dy * dsin(t.angle)) / d < -0.1) continue;
         // A half-floor cut (Die Cut): walk straight back across its edge, everyone at full pace.
-        fx -= Math.cos(t.angle) * 0.8 * skill;
-        fy -= Math.sin(t.angle) * 0.8 * skill;
+        fx -= dcos(t.angle) * 0.8 * skill;
+        fy -= dsin(t.angle) * 0.8 * skill;
       } else if (t.shape === 'cone' && t.r === KILN_TURN.reach && t.owner !== -3) {
         // Phase 15 Y3 Turning Fire: only the cone the hero is in matters, and the way out is back against the turn.
-        const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - t.angle), Math.cos(Math.atan2(dy, dx) - t.angle));
+        const off = datan2(dsin(datan2(dy, dx) - t.angle), dcos(datan2(dy, dx) - t.angle));
         if (Math.abs(off) > t.arc / 2 + 0.1) continue;
-        const a = Math.atan2(dy, dx) - w.turnDir * (Math.PI / 2);
-        fx += Math.cos(a) * 0.8 * skill;
-        fy += Math.sin(a) * 0.8 * skill;
+        const a = datan2(dy, dx) - w.turnDir * (Math.PI / 2);
+        fx += dcos(a) * 0.8 * skill;
+        fy += dsin(a) * 0.8 * skill;
       } else if (t.shape === 'cone') {
         // A long cone can't be outrun: step sideways out of it instead. Once a hero has seen a cone (reactBot models
         // noticing it late), it steps out as hard as a skilled one: scaling the step by skill too left a skill-0.5
         // Emberwright barely moving, and the Kiln Mother's aimed cone was most of its novice t3 losses (skills,
         // 23 Nov). At skill 1 nothing changes.
-        const side = Math.sign(Math.sin(Math.atan2(dy, dx) - t.angle)) || 1;
-        fx += -Math.sin(t.angle) * side * k;
-        fy += Math.cos(t.angle) * side * k;
+        const side = Math.sign(dsin(datan2(dy, dx) - t.angle)) || 1;
+        fx += -dsin(t.angle) * side * k;
+        fy += dcos(t.angle) * side * k;
       } else {
         let ux = dx / d;
         let uy = dy / d;
@@ -1479,13 +1480,13 @@ function botMove(w: World, skill = 1): Input {
           const b = w.enemies[w.bossIndex];
           const bx = b.x - p.x;
           const by = b.y - p.y;
-          const bd = Math.hypot(bx, by) || 1;
+          const bd = dhypot(bx, by) || 1;
           if (bd < 220 && (ux * bx + uy * by) / bd > -0.3) {
             // Go out the side away from the boss instead.
             const side = Math.sign(ux * -by + uy * bx) || 1;
             ux = (-by / bd) * side - (bx / bd) * 0.5;
             uy = (bx / bd) * side - (by / bd) * 0.5;
-            const ul = Math.hypot(ux, uy) || 1;
+            const ul = dhypot(ux, uy) || 1;
             ux /= ul;
             uy /= ul;
           }
@@ -1501,7 +1502,7 @@ function botMove(w: World, skill = 1): Input {
   let gy = 0;
   for (const g of w.gems) {
     if (!g.alive || g.pulled) continue;
-    const d2 = (g.x - p.x) ** 2 + (g.y - p.y) ** 2;
+    const d2 = sq(g.x - p.x) + sq(g.y - p.y);
     if (d2 < best) { best = d2; gx = g.x - p.x; gy = g.y - p.y; }
   }
   if (best < 300 * 300) {
@@ -1515,7 +1516,7 @@ function botMove(w: World, skill = 1): Input {
     if (b.alive && b.def.rank === 'boss') {
       const dx = b.x - p.x;
       const dy = b.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > (melee ? 160 : 340)) {
         fx += (dx / d) * 0.03 * skill;
         fy += (dy / d) * 0.03 * skill;
@@ -1529,29 +1530,29 @@ function botMove(w: World, skill = 1): Input {
     let best = w.vents[0];
     let bd = Infinity;
     for (const v of w.vents) {
-      const d = Math.hypot(v.x - b.x, v.y - b.y) + Math.hypot(v.x - p.x, v.y - p.y);
+      const d = dhypot(v.x - b.x, v.y - b.y) + dhypot(v.x - p.x, v.y - p.y);
       if (d < bd) { bd = d; best = v; }
     }
     // Y3 Sealed Vents: only the open vent works.
     if (w.openVent >= 0 && versionLive(w, 'seal') && w.vents[w.openVent]) best = w.vents[w.openVent];
     const vx = best.x - b.x;
     const vy = best.y - b.y;
-    const vd = Math.hypot(vx, vy) || 1;
+    const vd = dhypot(vx, vy) || 1;
     const tx = best.x + (vx / vd) * (best.r + 50) - p.x;
     const ty = best.y + (vy / vd) * (best.r + 50) - p.y;
-    const td = Math.hypot(tx, ty) || 1;
+    const td = dhypot(tx, ty) || 1;
     fx += (tx / td) * 0.06 * skill;
     fy += (ty / td) * 0.06 * skill;
   }
   // Y3 Creeping Rime: keep out of the frost as it creeps after you.
   if (w.rimeOn) {
-    const dx = p.x - w.rimeX, dy = p.y - w.rimeY, d = Math.hypot(dx, dy) || 1;
+    const dx = p.x - w.rimeX, dy = p.y - w.rimeY, d = dhypot(dx, dy) || 1;
     const reach = CREEPING_RIME.r + 70;
     if (d < reach) { fx += (dx / d) * 0.6 * skill * (1 - d / reach + 0.3); fy += (dy / d) * 0.6 * skill * (1 - d / reach + 0.3); }
     // Held off her body, it slides round her: a hero close in steps on round her, away from it (RIMEROUND=0 to measure without).
     const nh = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
     if (nh?.alive && d < reach && process.env.RIMEROUND !== '0') {
-      const bx = p.x - nh.x, by = p.y - nh.y, bd = Math.hypot(bx, by) || 1;
+      const bx = p.x - nh.x, by = p.y - nh.y, bd = dhypot(bx, by) || 1;
       if (bd < nh.def.radius + 120) {
         const side = Math.sign(bx * (w.rimeY - nh.y) - by * (w.rimeX - nh.x)) || 1;
         const k = Number(process.env.RIMEROUND ?? 0.5) * skill;
@@ -1571,10 +1572,10 @@ function botMove(w: World, skill = 1): Input {
         if (c.cracked) continue;
         // The shade spot lies past the pillar, away from the light (the centre, or the Lensmother's Carried Light).
         const cx = c.x - w.lightX, cy = c.y - w.lightY;
-        const d = Math.hypot(cx, cy) || 1;
+        const d = dhypot(cx, cy) || 1;
         const sx = w.lightX + (cx / d) * (d + c.r + 45);
         const sy = w.lightY + (cy / d) * (d + c.r + 45);
-        const dd = Math.hypot(sx - p.x, sy - p.y);
+        const dd = dhypot(sx - p.x, sy - p.y);
         if (dd < bd) { bd = dd; bx = sx; by = sy; }
       }
       if (bd < Infinity) {
@@ -1588,7 +1589,7 @@ function botMove(w: World, skill = 1): Input {
       const away = (x: number, y: number, r: number) => {
         const dx = p.x - x;
         const dy = p.y - y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         if (d < r) { fx += (dx / d) * k * (1 - d / r); fy += (dy / d) * k * (1 - d / r); }
       };
       for (const c of w.pillars) if (!c.cracked) away(c.x, c.y, 110 + c.r + 50);
@@ -1602,12 +1603,12 @@ function botMove(w: World, skill = 1): Input {
       const t = Math.max(0, Math.min(1, ((p.x - lb.x1) * vx + (p.y - lb.y1) * vy) / len2));
       const dx = p.x - (lb.x1 + vx * t);
       const dy = p.y - (lb.y1 + vy * t);
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d < 90) { fx += (dx / d) * 0.4 * skill; fy += (dy / d) * 0.4 * skill; }
     }
   }
   // Don't get pinned against the arena wall (on a Halls map: the nearest room or corridor wall).
-  const fromCenter = Math.hypot(p.x, p.y);
+  const fromCenter = dhypot(p.x, p.y);
   const edge = w.arenaR ?? ARENA;
   if (w.hallsOn) {
     const wp = wallPush(w.halls!, p.x, p.y, 140);
@@ -1624,7 +1625,7 @@ function botMove(w: World, skill = 1): Input {
   let ny = 0;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const d = dhypot(e.x - p.x, e.y - p.y);
     if (d < nd) { nd = d; nx = e.x - p.x; ny = e.y - p.y; }
   }
   if (nd > 380 && nd < Infinity) {
@@ -1632,19 +1633,19 @@ function botMove(w: World, skill = 1): Input {
     fy += (ny / nd) * 0.01;
   }
   // Objectives: loot on the ground, ember veins and rifts, when it is calm enough.
-  const threat = Math.hypot(fx, fy);
+  const threat = dhypot(fx, fy);
   let onVein = false;
   let ox = 0;
   let oy = 0;
   let od = Infinity;
   const consider = (x: number, y: number, max: number) => {
-    const d = Math.hypot(x - p.x, y - p.y);
+    const d = dhypot(x - p.x, y - p.y);
     if (d < max && d < od) { od = d; ox = x - p.x; oy = y - p.y; }
   };
   for (const d of w.drops) if (d.alive) consider(d.x, d.y, 520);
   for (const v of w.veins) {
     if (!v.alive) continue;
-    if (Math.hypot(v.x - p.x, v.y - p.y) < 30) onVein = true;
+    if (dhypot(v.x - p.x, v.y - p.y) < 30) onVein = true;
     consider(v.x, v.y, 480);
   }
   for (const e of w.enemies) if (e.alive && like(e.kind) === 'rift') consider(e.x, e.y, 520);
@@ -1658,13 +1659,13 @@ function botMove(w: World, skill = 1): Input {
 
   // Drift in a slow circle so the bot doesn't pin itself in one spot.
   const a = w.time * 0.15;
-  fx += Math.cos(a) * 0.002;
-  fy += Math.sin(a) * 0.002;
-  const len = Math.hypot(fx, fy) || 1;
+  fx += dcos(a) * 0.002;
+  fy += dsin(a) * 0.002;
+  const len = dhypot(fx, fy) || 1;
   if (w.hallsOn) { const s = hallsSteer(w, fx / len, fy / len); return { x: s.x, y: s.y, cast }; }
   if (beltX || beltY) {
     // Full pace where the steering points, less the belt's carry; capped at full pace.
-    const ox = fx / len + beltX, oy = fy / len + beltY, ol = Math.max(1, Math.hypot(ox, oy));
+    const ox = fx / len + beltX, oy = fy / len + beltY, ol = Math.max(1, dhypot(ox, oy));
     return { x: ox / ol, y: oy / ol, cast };
   }
   return { x: fx / len, y: fy / len, cast };
@@ -1702,7 +1703,7 @@ function hallsSteer(w: World, fx: number, fy: number): { x: number; y: number } 
   let nx = 0, ny = 0, nd = Infinity, nr = 0;
   for (const e of w.enemies) {
     if (!e.alive) continue;
-    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const d = dhypot(e.x - p.x, e.y - p.y);
     if (d < nd) { nd = d; nr = e.def.radius; nx = (e.x - p.x) / (d || 1); ny = (e.y - p.y) / (d || 1); }
   }
   // A move toward a foe near its wall only looks as far as that foe: a Dimhorn hugging a wall out in the dark (seed 10)
@@ -1712,7 +1713,7 @@ function hallsSteer(w: World, fx: number, fy: number): { x: number; y: number } 
   if (ok(fx, fy)) return { x: fx, y: fy };
   let bx = fx, by = fy, best = -Infinity;
   for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * 2 * Math.PI, dx = Math.cos(a), dy = Math.sin(a);
+    const a = (k / 16) * 2 * Math.PI, dx = dcos(a), dy = dsin(a);
     if (!ok(dx, dy)) continue;
     const score = dx * fx + dy * fy - (nd < 300 ? 0.6 * Math.max(0, dx * nx + dy * ny) : 0);
     if (score > best) { best = score; bx = dx; by = dy; }
@@ -1846,7 +1847,7 @@ export function reactBot(reactS: number, skill = 1, mistakes: BotMistakes = {}):
     // A misjudged step: the move is off by up to stepErr radians, the same error held for STEP_WINDOW s, so the hero
     // drifts the wrong way for a moment and corrects (unlike a delayed input, it never replays an old move).
     const a = stepErr * (2 * hash01(salt, w.acting, Math.floor(w.time / STEP_WINDOW), 7) - 1);
-    const c = Math.cos(a), sn = Math.sin(a);
+    const c = dcos(a), sn = dsin(a);
     return { ...inp, x: inp.x * c - inp.y * sn, y: inp.x * sn + inp.y * c };
   };
 }
@@ -1957,21 +1958,21 @@ function hallsWalk(w: World): Input {
   let bag: { x: number; y: number } | null = null, bd = Infinity;
   for (const d of w.drops) {
     if (!d.alive) continue;
-    const dd = Math.hypot(d.x - p.x, d.y - p.y);
+    const dd = dhypot(d.x - p.x, d.y - p.y);
     if (dd < 520 && dd < bd && clearWalk(m, p.x, p.y, d.x, d.y)) { bd = dd; bag = d; }
   }
   const target = hallsTarget(w);
   const goal = bag ?? (target ? { x: target.x, y: target.y } : m.door);
   const wp = hallsWay(m, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true);
   let fx = wp.x - p.x, fy = wp.y - p.y;
-  const fl = Math.hypot(fx, fy) || 1;
+  const fl = dhypot(fx, fy) || 1;
   fx /= fl; fy /= fl;
-  const gl = Math.hypot(goal.x - p.x, goal.y - p.y) || 1;
+  const gl = dhypot(goal.x - p.x, goal.y - p.y) || 1;
   const gx = (goal.x - p.x) / gl, gy = (goal.y - p.y) / gl;
   // Give other sleeping packs' rings a wide berth (the push grows inside the last 80 units outside the ring).
   for (const pk of m.packs) {
     if (pk.state !== 'asleep' || pk === target) continue;
-    const dx = p.x - pk.x, dy = p.y - pk.y, d = Math.hypot(dx, dy) || 1;
+    const dx = p.x - pk.x, dy = p.y - pk.y, d = dhypot(dx, dy) || 1;
     const edge = HALLS.reach + 80;
     if (d < edge) { const k = 1.5 * (1 - (d - HALLS.reach) / 80); fx += (dx / d) * Math.max(0, k); fy += (dy / d) * Math.max(0, k); }
   }
@@ -2001,6 +2002,6 @@ function hallsWalk(w: World): Input {
   const wall = wallPush(m, p.x, p.y, 40);
   fx += wall.x * wall.k * 0.5;
   fy += wall.y * wall.k * 0.5;
-  const len = Math.hypot(fx, fy) || 1;
+  const len = dhypot(fx, fy) || 1;
   return { x: fx / len, y: fy / len };
 }

@@ -6,6 +6,7 @@
  * This file is pure: the map template, its geometry (where heroes and foes may stand, and how a foe walks round a
  * wall), and the pack plan rolled from a run's route. World (sim/world.ts) owns the state as it plays.
  */
+import { datan2, dcos, dhypot, dsin, sq } from './dmath';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterId, GateKind, rollFork } from './content/dungeon';
 import type { EnemyKind } from './content/enemies';
 import { FIRST_DELVE } from './content/firstdelve';
@@ -266,7 +267,7 @@ export function packFoes(seed: number, k: number, enc: EncounterId, x: number, y
     if (kinds.length === 1) return { kind, x, y };
     const a = turn + (j * 2 * Math.PI) / kinds.length;
     const r = HALLS.spread * (j % 2 ? 1.25 : 1);
-    return { kind, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
+    return { kind, x: x + dcos(a) * r, y: y + dsin(a) * r };
   });
 }
 
@@ -333,7 +334,7 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     // H2c: the corridors end just inside each room's doorway (not at its centre), as on a generated map, so walkers head
     // for the doorway; the alcove end stays at the door.
     corridors = T.corridors.map((c) => {
-      const a = rooms[c.a], b = rooms[c.b], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+      const a = rooms[c.a], b = rooms[c.b], d = dhypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
       const ka = c.a === DOOR_ROOM ? 0 : a.r - 40, kb = c.b === DOOR_ROOM ? 0 : b.r - 40;
       return { ...c, ax: a.x + ux * ka, ay: a.y + uy * ka, bx: b.x - ux * kb, by: b.y - uy * kb };
     });
@@ -406,16 +407,16 @@ export function corridorEnds(m: HallsGeo, c: HallsCorridor): { x1: number; y1: n
 }
 
 function partGap(p: RoomPart, x: number, y: number): number {
-  if ('c' in p) return p.c[2] - Math.hypot(x - p.c[0], y - p.c[1]);
+  if ('c' in p) return p.c[2] - dhypot(x - p.c[0], y - p.c[1]);
   const [cx, cy, hx, hy] = p.b;
   const dx = Math.abs(x - cx) - hx, dy = Math.abs(y - cy) - hy;
-  return -(Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0));
+  return -(dhypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0));
 }
 
 /** How far (x, y) stands inside room `rm`'s floor from its nearest wall or island (negative: outside it, by that much). */
 export function roomGap(rm: HallsRoom, x: number, y: number): number {
   let g: number;
-  if (!rm.parts) g = rm.r - Math.hypot(x - rm.x, y - rm.y);
+  if (!rm.parts) g = rm.r - dhypot(x - rm.x, y - rm.y);
   else {
     g = -Infinity;
     for (const p of rm.parts) g = Math.max(g, partGap(p, x, y));
@@ -427,13 +428,13 @@ export function roomGap(rm: HallsRoom, x: number, y: number): number {
 /** The unit direction from (x, y) that leads most directly further into room `rm`'s floor. */
 export function roomInward(rm: HallsRoom, x: number, y: number): { x: number; y: number } {
   if (!rm.parts && !rm.holes) {
-    const dx = rm.x - x, dy = rm.y - y, d = Math.hypot(dx, dy) || 1;
+    const dx = rm.x - x, dy = rm.y - y, d = dhypot(dx, dy) || 1;
     return { x: dx / d, y: dy / d };
   }
   const gx = roomGap(rm, x + 1, y) - roomGap(rm, x - 1, y), gy = roomGap(rm, x, y + 1) - roomGap(rm, x, y - 1);
-  const d = Math.hypot(gx, gy);
+  const d = dhypot(gx, gy);
   if (d < 1e-6) {
-    const dx = rm.x - x, dy = rm.y - y, e = Math.hypot(dx, dy) || 1;
+    const dx = rm.x - x, dy = rm.y - y, e = dhypot(dx, dy) || 1;
     return { x: dx / e, y: dy / e };
   }
   return { x: gx / d, y: gy / d };
@@ -442,7 +443,7 @@ export function roomInward(rm: HallsRoom, x: number, y: number): { x: number; y:
 /** The nearest point at least `pad` inside room `rm`'s floor to (x, y) (exact for a round room; a few steps otherwise). */
 export function roomClamp(rm: HallsRoom, x: number, y: number, pad: number): { x: number; y: number } {
   if (!rm.parts && !rm.holes) {
-    const dx = x - rm.x, dy = y - rm.y, d = Math.hypot(dx, dy) || 1, max = Math.max(0, rm.r - pad);
+    const dx = x - rm.x, dy = y - rm.y, d = dhypot(dx, dy) || 1, max = Math.max(0, rm.r - pad);
     return d <= max ? { x, y } : { x: rm.x + (dx / d) * max, y: rm.y + (dy / d) * max };
   }
   for (let k = 0; k < 8; k++) {
@@ -459,7 +460,7 @@ export function roomClamp(rm: HallsRoom, x: number, y: number, pad: number): { x
 export function roomAt(m: HallsGeo, x: number, y: number, pad = 0): number {
   for (let i = 0; i < m.rooms.length; i++) {
     const r = m.rooms[i];
-    if ((x - r.x) ** 2 + (y - r.y) ** 2 > (r.r - pad) ** 2) continue;
+    if (sq(x - r.x) + sq(y - r.y) > sq(r.r - pad)) continue;
     if ((!r.parts && !r.holes) || roomGap(r, x, y) >= pad) return i;
   }
   return -1;
@@ -478,7 +479,7 @@ export function clampGrates(m: HallsGeo, o: { x: number; y: number; px?: number;
   for (const rm of m.rooms) {
     if (rm.lock === undefined || rm.lock < HALLS.lockDelay) continue;
     const from = o.px !== undefined && o.py !== undefined;
-    if (!from && (o.x - rm.x) ** 2 + (o.y - rm.y) ** 2 > (rm.r + r) ** 2) continue;
+    if (!from && sq(o.x - rm.x) + sq(o.y - rm.y) > sq(rm.r + r)) continue;
     const g = roomGap(rm, o.x, o.y);
     const wasIn = from ? roomGap(rm, o.px!, o.py!) >= 0 : g >= 0;
     // QA, 25 Nov: each side stays GRATE_SKIN off the grate, so a hero and a foe pressed on its two sides never meet at
@@ -517,7 +518,7 @@ export function corridorAt(m: HallsGeo, x: number, y: number, pad = 0): number {
   for (let i = 0; i < m.corridors.length; i++) {
     const e = corridorEnds(m, m.corridors[i]);
     const q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
-    if ((x - q.x) ** 2 + (y - q.y) ** 2 <= hw * hw) return i;
+    if (sq(x - q.x) + sq(y - q.y) <= hw * hw) return i;
   }
   return -1;
 }
@@ -533,19 +534,19 @@ export function clampHalls(m: HallsGeo, o: { x: number; y: number }, r: number):
   let bx = o.x, by = o.y, bd = Infinity;
   for (const rm of m.rooms) {
     // A far room can't hold the nearest point (its bounding circle is further than the best so far).
-    const far = Math.hypot(o.x - rm.x, o.y - rm.y) - rm.r;
+    const far = dhypot(o.x - rm.x, o.y - rm.y) - rm.r;
     if (far > 0 && far * far > bd) continue;
     const q = roomClamp(rm, o.x, o.y, Math.min(r, rm.r));
-    const dd = (q.x - o.x) ** 2 + (q.y - o.y) ** 2;
+    const dd = sq(q.x - o.x) + sq(q.y - o.y);
     if (dd < bd && roomGap(rm, q.x, q.y) >= Math.min(r, rm.r) - 1) { bd = dd; bx = q.x; by = q.y; }
   }
   const hw = Math.max(0, HALLS.corridor / 2 - r);
   for (const c of m.corridors) {
     const e = corridorEnds(m, c);
     const q = segClosest(o.x, o.y, e.x1, e.y1, e.x2, e.y2);
-    const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1;
+    const dx = o.x - q.x, dy = o.y - q.y, d = dhypot(dx, dy) || 1;
     const x = q.x + (dx / d) * Math.min(d, hw), y = q.y + (dy / d) * Math.min(d, hw);
-    const dd = (x - o.x) ** 2 + (y - o.y) ** 2;
+    const dd = sq(x - o.x) + sq(y - o.y);
     if (dd < bd) { bd = dd; bx = x; by = y; }
   }
   o.x = bx;
@@ -554,7 +555,7 @@ export function clampHalls(m: HallsGeo, o: { x: number; y: number }, r: number):
 
 /** Whether the straight walk from (x1, y1) to (x2, y2) stays inside the map (sampled every 40 units). */
 export function clearWalk(m: HallsGeo, x1: number, y1: number, x2: number, y2: number, pad = 0, step = 40): boolean {
-  const d = Math.hypot(x2 - x1, y2 - y1);
+  const d = dhypot(x2 - x1, y2 - y1);
   // `step`: how far apart the line is sampled. Bots check their own walk every BOT_WALK_STEP (see hallsWay).
   const n = Math.max(1, Math.ceil(d / step));
   for (let k = 1; k < n; k++) {
@@ -617,7 +618,7 @@ function areasAt(m: HallsGeo, x: number, y: number): number[] {
   m.corridors.forEach((c, i) => {
     const e = corridorEnds(m, c);
     const q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
-    if ((x - q.x) ** 2 + (y - q.y) ** 2 <= hw * hw) out.push(100 + i);
+    if (sq(x - q.x) + sq(y - q.y) <= hw * hw) out.push(100 + i);
   });
   return out;
 }
@@ -639,7 +640,7 @@ function navOf(m: HallsGeo): Nav {
       if (!area[i].some((a) => area[j].includes(a))) continue;
       const a = pts[i], b = pts[j];
       if (!clearWalk(m, a.x, a.y, b.x, b.y, NAV_PAD)) continue;
-      const l = Math.hypot(a.x - b.x, a.y - b.y);
+      const l = dhypot(a.x - b.x, a.y - b.y);
       d[i * n + j] = d[j * n + i] = l;
       next[i * n + j] = j;
       next[j * n + i] = i;
@@ -663,12 +664,12 @@ function navOf(m: HallsGeo): Nav {
 /** How far (x, y) stands from the nearest wall of the roomiest room or corridor it is in (negative: off the floor). */
 function floorGap(m: HallsGeo, x: number, y: number): number {
   let g = -Infinity;
-  for (const rm of m.rooms) if ((x - rm.x) ** 2 + (y - rm.y) ** 2 <= rm.r * rm.r) g = Math.max(g, roomGap(rm, x, y));
+  for (const rm of m.rooms) if (sq(x - rm.x) + sq(y - rm.y) <= rm.r * rm.r) g = Math.max(g, roomGap(rm, x, y));
   const hw = HALLS.corridor / 2;
   for (const c of m.corridors) {
     const e = corridorEnds(m, c);
     const q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
-    g = Math.max(g, hw - Math.hypot(x - q.x, y - q.y));
+    g = Math.max(g, hw - dhypot(x - q.x, y - q.y));
   }
   return g;
 }
@@ -681,13 +682,13 @@ function seen(m: HallsGeo, nav: Nav, x: number, y: number): [number, number][] {
   for (const pad of [Math.max(0, Math.min(WAY_PAD, floorGap(m, x, y))), 0]) {
     nav.pts.forEach((p, i) => {
       if (here.length && !nav.area[i].some((a) => here.includes(a))) return;
-      if (clearWalk(m, x, y, p.x, p.y, pad)) out.push([i, Math.hypot(p.x - x, p.y - y)]);
+      if (clearWalk(m, x, y, p.x, p.y, pad)) out.push([i, dhypot(p.x - x, p.y - y)]);
     });
     if (out.length) return out;
   }
   // Off the floor, or nothing in sight: the nearest point.
   let best = 0, bd = Infinity;
-  nav.pts.forEach((p, i) => { const dd = Math.hypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; best = i; } });
+  nav.pts.forEach((p, i) => { const dd = dhypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; best = i; } });
   return [[best, bd]];
 }
 
@@ -713,7 +714,7 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
   // bag), so it turned back to the point, and so on forever. A bot whose nav point sees the target walks straight at it
   // whenever the unpadded line is clear, from both sides of that 30.
   if (bot && bi === bj && clearWalk(m, x, y, tx, ty, 0, step)) return { x: tx, y: ty };
-  if (Math.hypot(p.x - x, p.y - y) < 30) {
+  if (dhypot(p.x - x, p.y - y) < 30) {
     // Already there: on to the next point (or the target, from the last one).
     if (bi === bj) return { x: tx, y: ty };
     const k = nav.next[bi * n + bj];
@@ -752,13 +753,13 @@ export function wallPush(m: HallsGeo, x: number, y: number, within: number): { x
   for (const c of m.corridors) {
     const e = corridorEnds(m, c);
     const q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
-    const g = HALLS.corridor / 2 - Math.hypot(x - q.x, y - q.y);
+    const g = HALLS.corridor / 2 - dhypot(x - q.x, y - q.y);
     if (g > gap) { gap = g; cx = q.x; cy = q.y; room = -1; }
   }
   if (gap >= within) return { x: 0, y: 0, k: 0 };
   const k = Math.min(1, (within - gap) / within);
   if (room >= 0) { const n = roomInward(m.rooms[room], x, y); return { x: n.x, y: n.y, k }; }
-  const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy) || 1;
+  const dx = cx - x, dy = cy - y, d = dhypot(dx, dy) || 1;
   return { x: dx / d, y: dy / d, k };
 }
 
@@ -837,7 +838,7 @@ interface GenRoom {
 
 const loop = (x: number, y: number, r: number, n = 48): number[] => {
   const out: number[] = [];
-  for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI; out.push(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r)); }
+  for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI; out.push(Math.round(x + dcos(a) * r), Math.round(y + dsin(a) * r)); }
   return out;
 };
 
@@ -847,7 +848,7 @@ function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number,
   if (shape === 'hall') {
     const hy = lerp(G.hallLen) / 2, hx = lerp(o.wide ?? G.hallWide) / 2;
     return {
-      room: { id, main, shape, x: 0, y: 0, r: Math.hypot(hx, hy), parts: [{ b: [0, 0, hx, hy] }], edge: [[-hx, -hy, hx, -hy, hx, hy, -hx, hy]], nav: [[0, 0]] },
+      room: { id, main, shape, x: 0, y: 0, r: dhypot(hx, hy), parts: [{ b: [0, 0, hx, hy] }], edge: [[-hx, -hy, hx, -hy, hx, hy, -hx, hy]], nav: [[0, 0]] },
       ax: 0, ay: 0, ext: { n: hy, s: hy, e: hx, w: hx }, spot: [0, 0],
     };
   }
@@ -862,12 +863,12 @@ function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number,
       nav.push([sx * band, sy * band]);
     }
     nav.push([band, 0], [-band, 0], [0, band], [0, -band]);
-    return { room: { id, main, shape, x: 0, y: 0, r: Math.hypot(H, H), parts: [{ b: [0, 0, H, H] }], holes, edge, nav }, ax: 0, ay: 0, ext: { n: H, s: H, e: H, w: H }, spot: [0, 0] };
+    return { room: { id, main, shape, x: 0, y: 0, r: dhypot(H, H), parts: [{ b: [0, 0, H, H] }], holes, edge, nav }, ax: 0, ay: 0, ext: { n: H, s: H, e: H, w: H }, spot: [0, 0] };
   }
   if (shape === 'ring') {
     const R = G.ring, I = G.island, mid = (R + I) / 2;
     const nav: [number, number][] = [];
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * 2 * Math.PI; nav.push([Math.round(Math.cos(a) * mid), Math.round(Math.sin(a) * mid)]); }
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * 2 * Math.PI; nav.push([Math.round(dcos(a) * mid), Math.round(dsin(a) * mid)]); }
     const side = o.spotSide ?? 1;
     return {
       room: { id, main, shape, x: 0, y: 0, r: R, holes: [{ c: [0, 0, I] }], edge: [loop(0, 0, R), loop(0, 0, I, 24)], nav },
@@ -877,10 +878,10 @@ function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number,
   if (shape === 'twin') {
     const r1 = lerp(G.twin), r2 = lerp(G.twin), cs = o.cSide ?? 1, h = G.twinGap / 2;
     const d1 = Math.sqrt(r1 * r1 - h * h), d2 = Math.sqrt(r2 * r2 - h * h), D = d1 + d2;
-    const a = Math.atan2(h, d1), b = Math.atan2(h, d2);
+    const a = datan2(h, d1), b = datan2(h, d2);
     const edge: number[] = [];
-    for (let k = 0; k <= 32; k++) { const t = a + ((2 * Math.PI - 2 * a) * k) / 32; edge.push(Math.round(cs * r1 * Math.cos(t)), Math.round(r1 * Math.sin(t))); }
-    for (let k = 1; k < 32; k++) { const t = -(Math.PI - b) + ((2 * (Math.PI - b)) * k) / 32; edge.push(Math.round(cs * (D + r2 * Math.cos(t))), Math.round(r2 * Math.sin(t))); }
+    for (let k = 0; k <= 32; k++) { const t = a + ((2 * Math.PI - 2 * a) * k) / 32; edge.push(Math.round(cs * r1 * dcos(t)), Math.round(r1 * dsin(t))); }
+    for (let k = 1; k < 32; k++) { const t = -(Math.PI - b) + ((2 * (Math.PI - b)) * k) / 32; edge.push(Math.round(cs * (D + r2 * dcos(t))), Math.round(r2 * dsin(t))); }
     const lo = -r1, hi = D + r2;
     return {
       room: {
@@ -1178,7 +1179,7 @@ function genKilnRun(rnd: () => number): GenMap {
     const g = genRoom(id, true, 'hall', rnd, { wide: K.forkWide });
     // A fork Hall's length: shorter than a plain Hall's, so the walk stays inside the checker's 3,600-5,600.
     const hy = Math.round(len(K.forkLen) / 2), hx = g.ext.e;
-    g.room.parts = [{ b: [0, 0, hx, hy] }]; g.room.edge = [[-hx, -hy, hx, -hy, hx, hy, -hx, hy]]; g.room.r = Math.hypot(hx, hy);
+    g.room.parts = [{ b: [0, 0, hx, hy] }]; g.room.edge = [[-hx, -hy, hx, -hy, hx, hy, -hx, hy]]; g.room.r = dhypot(hx, hy);
     g.ext = { n: hy, s: hy, e: hx, w: hx };
     return g;
   };
@@ -1256,7 +1257,7 @@ export function genHalls(seed: number, dungeon: DungeonId = 'kiln'): GenMap {
 
 /** The highest gap of room `rm`'s floor along the segment (sampled every 20): below 0, the segment stays out of it. */
 function segRoomGap(rm: HallsRoom, x1: number, y1: number, x2: number, y2: number): number {
-  const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 20));
+  const n = Math.max(1, Math.ceil(dhypot(x2 - x1, y2 - y1) / 20));
   let worst = -Infinity;
   for (let k = 0; k <= n; k++) worst = Math.max(worst, roomGap(rm, x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n));
   return worst;
@@ -1268,7 +1269,7 @@ function segSeg(a: { x1: number; y1: number; x2: number; y2: number }, b: { x1: 
   for (let k = 0; k <= n; k++) {
     const x = a.x1 + ((a.x2 - a.x1) * k) / n, y = a.y1 + ((a.y2 - a.y1) * k) / n;
     const q = segClosest(x, y, b.x1, b.y1, b.x2, b.y2);
-    best = Math.min(best, Math.hypot(x - q.x, y - q.y));
+    best = Math.min(best, dhypot(x - q.x, y - q.y));
   }
   return best;
 }
@@ -1315,11 +1316,11 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
     if (c.b !== DR && roomGap(R[c.b], e.x2, e.y2) < 0) out.push(`corridor ${R[c.a].id}-${R[c.b].id} ends off ${R[c.b].id}'s floor`);
     if (c.b === DR || c.a === DR) return;
     // Rim to rim: the part of the centre line outside both its rooms.
-    const n = Math.ceil(Math.hypot(e.x2 - e.x1, e.y2 - e.y1) / 10);
+    const n = Math.ceil(dhypot(e.x2 - e.x1, e.y2 - e.y1) / 10);
     let open = 0;
     for (let k = 0; k < n; k++) {
       const x = e.x1 + ((e.x2 - e.x1) * (k + 0.5)) / n, y = e.y1 + ((e.y2 - e.y1) * (k + 0.5)) / n;
-      if (roomGap(R[c.a], x, y) < 0 && roomGap(R[c.b], x, y) < 0) open += Math.hypot(e.x2 - e.x1, e.y2 - e.y1) / n;
+      if (roomGap(R[c.a], x, y) < 0 && roomGap(R[c.b], x, y) < 0) open += dhypot(e.x2 - e.x1, e.y2 - e.y1) / n;
     }
     const ew = Math.abs(e.x2 - e.x1) > Math.abs(e.y2 - e.y1);
     const max = ew ? 400 : 700;
@@ -1329,13 +1330,13 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
   const start = R[0];
   const line = hallsWalkLine(m, start.x, start.y, m.door.x, m.door.y);
   let walk = 0;
-  for (let k = 1; k < line.length; k++) walk += Math.hypot(line[k].x - line[k - 1].x, line[k].y - line[k - 1].y);
+  for (let k = 1; k < line.length; k++) walk += dhypot(line[k].x - line[k - 1].x, line[k].y - line[k - 1].y);
   const pk = (role: PackRole) => m.packs.find((p) => p.role === role)!;
   // 1.0 CP6: Quick Delve's map (genQuick) has no C; its door guard is B, and its walk is two rooms shorter (QUICK_WALK).
   const C = m.packs.some((p) => p.role === 'C') ? pk('C') : undefined;
   if (walk < (C ? G.walk[0] : QUICK_WALK[0]) || walk > (C ? G.walk[1] : QUICK_WALK[1])) out.push(`the walk is ${Math.round(walk)}`);
   let off = Infinity;
-  if (C) for (let k = 1; k < line.length; k++) { const q = segClosest(C.x, C.y, line[k - 1].x, line[k - 1].y, line[k].x, line[k].y); off = Math.min(off, Math.hypot(C.x - q.x, C.y - q.y)); }
+  if (C) for (let k = 1; k < line.length; k++) { const q = segClosest(C.x, C.y, line[k - 1].x, line[k - 1].y, line[k].x, line[k].y); off = Math.min(off, dhypot(C.x - q.x, C.y - q.y)); }
   // H5: on a raid's map C is the door guard, so it stands on the walk.
   // 1.0 CP2: on the Kiln run's map C is behind one of the fork's doors, and the walk may go through it.
   if (C && !C.guard && !m.packs.some((p) => p.fork) && off < G.cOff) out.push(`C stands ${Math.round(off)} off the walk`);
@@ -1348,7 +1349,7 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
     for (let j = i + 1; j < m.packs.length; j++) {
       const a = m.packs[i], b = m.packs[j];
       if (a.room === b.room) continue;
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const d = dhypot(a.x - b.x, a.y - b.y);
       if (d < G.packApart) out.push(`packs ${a.role} and ${b.role} are ${Math.round(d)} apart`);
     }
   }
@@ -1357,13 +1358,13 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
   const E = m.packs.find((p) => p.guard) ?? pk('E');
   if (dc) {
     const e = corridorEnds(m, dc), rm = R[dc.a === DR ? dc.b : dc.a];
-    const vx = e.x2 - e.x1, vy = e.y2 - e.y1, l = Math.hypot(vx, vy) || 1;
+    const vx = e.x2 - e.x1, vy = e.y2 - e.y1, l = dhypot(vx, vy) || 1;
     // Walk out along the corridor to the room's wall: the doorway.
     let t = 0;
     while (t < l && roomGap(rm, e.x1 + (vx / l) * t, e.y1 + (vy / l) * t) >= 0) t += 2;
     const mx = e.x1 + (vx / l) * t, my = e.y1 + (vy / l) * t, hw = HALLS.corridor / 2;
     for (const s of [-1, 1]) {
-      const d = Math.hypot(mx - (vy / l) * hw * s - E.x, my + (vx / l) * hw * s - E.y);
+      const d = dhypot(mx - (vy / l) * hw * s - E.x, my + (vx / l) * hw * s - E.y);
       if (d > HALLS.reach - 10) out.push(`the door guard can be walked round (${Math.round(d)} to the doorway's edge)`);
     }
   }

@@ -563,7 +563,7 @@ describe('audio', () => {
     // myIsland uses the sim's own rule: BRIM.radius plus half of PLAYER_RADIUS.
     const src = readFileSync('sim/world.ts', 'utf8');
     expect(src).toContain('const PLAYER_RADIUS = 12;');
-    expect(src).toContain('(BRIM.radius + PLAYER_RADIUS * 0.5) ** 2');
+    expect(src).toContain('sq(BRIM.radius + PLAYER_RADIUS * 0.5)');
     expect(ISLAND_SLACK).toBe(6);
     const w = { islands: [{ x: 0, y: 0, t: 5 }, { x: 300, y: 0, t: 5 }], player: { x: 300 + BRIM.radius + 5, y: 0 } };
     expect(myIsland(w)).toBe(1);

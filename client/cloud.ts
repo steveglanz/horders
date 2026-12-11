@@ -14,6 +14,7 @@
  * on its local save and the hub says the world boss is offline.
  */
 import { HeroProfile } from '../sim/hero';
+import type { QuickClaim, QuickReason } from '../sim/quickcheck';
 
 const URL_BASE = 'https://gadnkjsxpnchmvsjgnum.supabase.co';
 const KEY = 'sb_publishable_dNWKvm5ECZJiG90XkAwveA_J_1tdRKB';
@@ -21,6 +22,8 @@ const KEY = 'sb_publishable_dNWKvm5ECZJiG90XkAwveA_J_1tdRKB';
 export const SUPABASE = { url: URL_BASE, key: KEY };
 const SESSION_KEY = 'horders.auth.v1';
 const TIMEOUT_MS = 6000;
+/** The Quick Delve check replays a whole run on the server (well under a second warm, more on a cold start). */
+const CHECK_TIMEOUT_MS = 20000;
 
 interface Session {
   access_token: string;
@@ -78,11 +81,11 @@ function writeSession(s: Session | null): void {
   }
 }
 
-async function request(path: string, init: RequestInit = {}, auth = true): Promise<Response> {
+async function request(path: string, init: RequestInit = {}, auth = true, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const headers: Record<string, string> = { apikey: KEY, 'Content-Type': 'application/json', ...(init.headers as Record<string, string>) };
   if (auth && session) headers.Authorization = `Bearer ${session.access_token}`;
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetch(URL_BASE + path, { ...init, headers, signal: ctl.signal });
     online = true;
@@ -241,6 +244,24 @@ export const cloud = {
     });
   },
 
+  /**
+   * Quick Delve server check (server/quick-delve.ts, migration 0011): posts the won run's options and inputs, and the
+   * server replays them before the time goes on the board. Before that function is live (404) it falls back to the
+   * old unchecked submit_bounty, which migration 0011 then turns off. Null when offline.
+   */
+  async submitQuickDelve(claim: QuickClaim | null, day: number, tier: number, dungeon: string, cls: string, seconds: number, name: string): Promise<BountySubmit | null> {
+    if (!claim) return null;
+    try {
+      if (!(await ensureSession())) return null;
+      const res = await request('/functions/v1/quick-delve', { method: 'POST', body: JSON.stringify(claim) }, true, CHECK_TIMEOUT_MS);
+      if (res.status === 404) return this.submitBounty(day, tier, dungeon, cls, seconds, name);
+      if (!res.ok) return null;
+      return (await res.json()) as BountySubmit;
+    } catch {
+      return null;
+    }
+  },
+
   /** Today's fastest bounty clears at a tier, and your own row once you have one. */
   topBounty(tier: number, limit = 5): Promise<BountyBoard | null> {
     return rpc<BountyBoard>('top_bounty', { p_tier: tier, p_limit: limit }, !!session);
@@ -283,7 +304,8 @@ export const cloud = {
 
 export interface BountyRow { rank: number; name: string; cls: string; seconds: number }
 export interface BountyBoard { day: number; tier: number; top: BountyRow[]; me: BountyRow | null }
-export interface BountySubmit { ok: boolean; reason?: 'too_soon' | 'bad_input' | 'wrong_day'; best?: boolean; seconds?: number; rank?: number }
+/** `reason` is the board's (migration 0006/0011) or the server check's (QuickReason in sim/quickcheck.ts). */
+export interface BountySubmit { ok: boolean; reason?: 'too_soon' | 'bad_input' | 'wrong_day' | 'needs_check' | 'sign_in' | 'board_down' | QuickReason; best?: boolean; seconds?: number; rank?: number; checked?: boolean }
 export interface KeyRow { rank: number; name: string; cls: string; level: number; seconds: number }
 /** `season` (a season id, seasonOf) comes from migration 0005; before it the board is all-time and has none. */
 export interface KeyBoard { dungeon: string; season?: number; top: KeyRow[]; me: KeyRow | null }

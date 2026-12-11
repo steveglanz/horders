@@ -6,6 +6,7 @@
  * Determinism rules: fixed time step, every random number comes from `rng`,
  * no Date/Math.random/performance calls in here.
  */
+import { dacos, datan, datan2, dcos, dexp, dhypot, dpow, dsin, sq } from './dmath';
 import { tierGrowth } from './content/tiergrowth';
 import { kilnTaunt, type KilnSay } from './content/kilnmother';
 import { Rng } from './rng';
@@ -1477,7 +1478,7 @@ export class World {
     const c = this.craw;
     if (c < 0) return -1;
     const e = this.enemies[c];
-    return dist2(this.player.x, this.player.y, e.x, e.y) < (range + e.def.radius) ** 2 ? c : -1;
+    return dist2(this.player.x, this.player.y, e.x, e.y) < sq(range + e.def.radius) ? c : -1;
   }
   /** Embers he has eaten: each heals him and makes him hit harder for the rest of the fight. */
   coalFed = 0;
@@ -1673,7 +1674,9 @@ export class World {
       && !this.easeIn && opts.bounty === undefined && !opts.keyLevel ? opts.heat : '';
     // The opening (opening.md rule 4): no Omens, not even the world boss's.
     const omens = this.firstDelve ? [] : opts.omens ?? (this.stress ? [] : omensFor(this.tier, opts.week ?? 0));
-    const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn ? opts.bossOmen : undefined;
+    // A Quick Delve (bounty) never takes the world boss Omen: it is the same run for everyone that day, and the server
+    // check (sim/quickcheck.ts) replays it without one.
+    const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn && opts.bounty === undefined ? opts.bossOmen : undefined;
     this.bossOmen = bossOmen && !omens.includes(bossOmen) ? bossOmen : undefined;
     this.omens = this.bossOmen ? [...omens, this.bossOmen] : omens;
     // Tier rules go with Omens: none in the opening or a stress run.
@@ -1787,7 +1790,7 @@ export class World {
     const loadout = loadoutFrom(passives, gear);
     const hp = Math.round((classDef.baseHp + loadout.maxHpBonus) * gritMult(this.grit));
     const a = (index / MAX_PARTY) * Math.PI * 2;
-    const player: Player = { ...this.heroes[0].player, cds: [0, 0, 0, 0], hp, maxHp: hp, x: Math.cos(a) * 40, y: Math.sin(a) * 40 };
+    const player: Player = { ...this.heroes[0].player, cds: [0, 0, 0, 0], hp, maxHp: hp, x: dcos(a) * 40, y: dsin(a) * 40 };
     player.stance = cls === 'slagbinder' ? (this.gunner ? 'bellows' : h.stance ?? 'bellows') : undefined;
     player.alts = altsFor(cls, h);
     player.blueprints = blueprintsFor(cls, h.blueprints);
@@ -1967,7 +1970,7 @@ export class World {
     return hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
   }
   get volleyCooldown(): number {
-    return (0.9 / Math.pow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / (1 + TREE.briskHaste * this.tree('brisk'));
+    return (0.9 / dpow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / (1 + TREE.briskHaste * this.tree('brisk'));
   }
   get orbCount(): number {
     return 1 + this.rank('extraOrb');
@@ -2181,7 +2184,7 @@ export class World {
   /** Light motes (LIGHT_MOTE): age them, and a hurt hero who walks over one takes it. */
   private updateLightMotes(dt: number): void {
     const back = this.acting;
-    const r2 = (LIGHT_MOTE.reach + PLAYER_RADIUS) ** 2;
+    const r2 = sq(LIGHT_MOTE.reach + PLAYER_RADIUS);
     this.lightMotes = this.lightMotes.filter((m) => {
       m.t -= dt;
       if (m.t <= 0) return false;
@@ -2391,7 +2394,7 @@ export class World {
     if (this.phase === 'choose') {
       this.phaseT -= dt;
       const p = this.player;
-      const g = this.gates.find((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 <= (q.r + PLAYER_RADIUS) ** 2);
+      const g = this.gates.find((q) => sq(q.x - p.x) + sq(q.y - p.y) <= sq(q.r + PLAYER_RADIUS));
       if (g) this.takeGate(g, false);
       else if (this.phaseT <= 0) this.takeGate(this.gates[0], true);
       return;
@@ -2599,7 +2602,7 @@ export class World {
         const a = (k * 2 * Math.PI) / 3 + 0.5 + cur.turn;
         const ring = WRACK.raftRings[k];
         const dir = CURRENTS[cur.pattern][k];
-        return { a, ring, dir, x: Math.cos(a) * ring, y: Math.sin(a) * ring, sunkT: 0 };
+        return { a, ring, dir, x: dcos(a) * ring, y: dsin(a) * ring, sunkT: 0 };
       });
       this.tideClockT = WRACK.firstTide;
       this.ebbWarnT = 0;
@@ -2612,7 +2615,7 @@ export class World {
     this.pillars = this.dungeonId === 'glarewell'
       ? [0, 1, 2, 3].map((k) => {
         const a = Math.PI / 4 + (k * Math.PI) / 2;
-        return { x: Math.cos(a) * GLARE.pillarRing, y: Math.sin(a) * GLARE.pillarRing, r: GLARE.pillarRadius, cracked: false };
+        return { x: dcos(a) * GLARE.pillarRing, y: dsin(a) * GLARE.pillarRing, r: GLARE.pillarRadius, cracked: false };
       })
       : [];
     // The lens stands in the middle at the start of every fight (H3b: hallsGlare moves it to a woken pack's room).
@@ -2636,7 +2639,7 @@ export class World {
     const rm = this.halls!.rooms[room];
     let f = layoutFrame(rm);
     if (rm.shape === 'twin' && rm.parts) {
-      const near = rm.parts.map((p) => (p as { c: number[] }).c).sort((a, b) => (a[0] - px) ** 2 + (a[1] - py) ** 2 - ((b[0] - px) ** 2 + (b[1] - py) ** 2))[0];
+      const near = rm.parts.map((p) => (p as { c: number[] }).c).sort((a, b) => sq(a[0] - px) + sq(a[1] - py) - (sq(b[0] - px) + sq(b[1] - py)))[0];
       f = { x: near[0], y: near[1], r: near[2] };
     }
     this.wrackX = f.x;
@@ -2645,8 +2648,8 @@ export class World {
     const s = Math.min(1, (f.r - WRACK.raftR - HALLS_WRACK.clear) / Math.max(...WRACK.raftRings));
     for (const r of this.rafts) {
       r.ring *= s;
-      r.x = f.x + Math.cos(r.a) * r.ring;
-      r.y = f.y + Math.sin(r.a) * r.ring;
+      r.x = f.x + dcos(r.a) * r.ring;
+      r.y = f.y + dsin(r.a) * r.ring;
     }
   }
 
@@ -2667,8 +2670,8 @@ export class World {
     const clear = HALLS.corridor / 2 + pr + 40;
     this.pillars = [0, 1, 2, 3].map((k) => {
       const a = Math.PI / 4 + (k * Math.PI) / 2;
-      return { x: f.x + Math.cos(a) * ring, y: f.y + Math.sin(a) * ring, r: pr, cracked: false };
-    }).filter((c) => roomGap(rm, c.x, c.y) >= c.r + 20 && doors.every((d) => Math.hypot(d.x - c.x, d.y - c.y) > clear));
+      return { x: f.x + dcos(a) * ring, y: f.y + dsin(a) * ring, r: pr, cracked: false };
+    }).filter((c) => roomGap(rm, c.x, c.y) >= c.r + 20 && doors.every((d) => dhypot(d.x - c.x, d.y - c.y) > clear));
   }
 
   private startEncounter(): void {
@@ -2679,7 +2682,7 @@ export class World {
     this.rollArenaEvent(def.id);
     this.rollStir(def.id);
     // Enter from the far side of the arena.
-    const base = Math.atan2(-p.y, -p.x) + this.rng.range(-0.6, 0.6);
+    const base = datan2(-p.y, -p.x) + this.rng.range(-0.6, 0.6);
     const all = def.spawns.reduce((a, s) => a + s.n, 0);
     // Phase 15 Y1: how this wave comes in (a hash, so the run rng above is untouched).
     this.waveShape = this.waveShapeAt(this.encounter, def.id);
@@ -2691,12 +2694,12 @@ export class World {
     const n = all - this.reinforceN;
     if (this.waveShape !== 'arc') {
       const r = this.arenaR - 60;
-      this.events.push({ type: 'waveShape', id: this.waveShape, stage: 'start', x: Math.cos(base) * r, y: Math.sin(base) * r });
+      this.events.push({ type: 'waveShape', id: this.waveShape, stage: 'start', x: dcos(base) * r, y: dsin(base) * r });
       if (this.waveShape !== 'reinforce') this.wavesMet |= WAVE_BIT[this.waveShape];
     }
     let at = 0;
     const edge = this.arenaR - 60;
-    const onEdge = (a: number) => ({ x: Math.cos(a) * edge, y: Math.sin(a) * edge });
+    const onEdge = (a: number) => ({ x: dcos(a) * edge, y: dsin(a) * edge });
     const outside = [0, 0];
     const wavePos = (k: number): { x: number; y: number } => {
       if (this.waveShape === 'pincer') {
@@ -2709,12 +2712,12 @@ export class World {
         // ringR from the hero (further round the wall for each one, so they don't stack).
         const a = base + (k * 2 * Math.PI) / n;
         const rr = Math.min(WAVES.ringR, edge);
-        const x = p.x + Math.cos(a) * rr, y = p.y + Math.sin(a) * rr;
-        if (Math.hypot(x, y) <= edge) return { x, y };
-        const d0 = Math.hypot(p.x, p.y), u = Math.atan2(p.y, p.x);
+        const x = p.x + dcos(a) * rr, y = p.y + dsin(a) * rr;
+        if (dhypot(x, y) <= edge) return { x, y };
+        const d0 = dhypot(p.x, p.y), u = datan2(p.y, p.x);
         const c = (edge * edge + d0 * d0 - rr * rr) / (2 * edge * d0);
-        const th = Math.acos(Math.max(-1, Math.min(1, c)));
-        const side = Math.sin(a - u) >= 0 ? 1 : -1;
+        const th = dacos(Math.max(-1, Math.min(1, c)));
+        const side = dsin(a - u) >= 0 ? 1 : -1;
         outside[side > 0 ? 0 : 1]++;
         return onEdge(u + side * (th + 0.3 * (outside[side > 0 ? 0 : 1] - 1)));
       }
@@ -2727,7 +2730,7 @@ export class World {
       for (let j = 0; j < sp.n; j++, k++) {
         if (held[k]) continue;
         const pos = wavePos(at++);
-        const a = Math.atan2(pos.y, pos.x);
+        const a = datan2(pos.y, pos.x);
         const i = this.spawn(sp.kind, pos.x, pos.y);
         if (i < 0) continue;
         const e = this.enemies[i];
@@ -2875,7 +2878,7 @@ export class World {
           this.meltPulses = 0;
           this.colDmg = this.heroes.map(() => 0);
           const t = this.heroPlayer(this.targetOf(i, 0));
-          this.colFacing = Math.atan2(t.y - e.y, t.x - e.x);
+          this.colFacing = datan2(t.y - e.y, t.x - e.x);
           this.colPlate = 0;
           this.millT = 0;
           this.millDir = 1;
@@ -2951,7 +2954,7 @@ export class World {
     if (this.stir === 'elite') {
       // One more of the fight's first elite kind joins from the far side.
       const kind = def.spawns.find((x) => ENEMIES[x.kind].rank === 'elite')!.kind;
-      this.spawn(kind, Math.cos(base) * (this.arenaR - 60), Math.sin(base) * (this.arenaR - 60));
+      this.spawn(kind, dcos(base) * (this.arenaR - 60), dsin(base) * (this.arenaR - 60));
     }
     if (this.stir === 'named') this.namedAt = this.encounter;
     this.rollNamed(firstElite);
@@ -3008,11 +3011,11 @@ export class World {
     // Two gates side by side, a short walk from the player towards the arena's
     // centre, so both are on a phone screen at once.
     const p = this.player;
-    const toward = Math.hypot(p.x, p.y) > 60 ? Math.atan2(-p.y, -p.x) : -Math.PI / 2;
-    const cx = p.x + Math.cos(toward) * 140;
-    const cy = p.y + Math.sin(toward) * 140;
-    const px = -Math.sin(toward) * 85;
-    const py = Math.cos(toward) * 85;
+    const toward = dhypot(p.x, p.y) > 60 ? datan2(-p.y, -p.x) : -Math.PI / 2;
+    const cx = p.x + dcos(toward) * 140;
+    const cy = p.y + dsin(toward) * 140;
+    const px = -dsin(toward) * 85;
+    const py = dcos(toward) * 85;
     this.gates = offer.map((o, k) => ({ kind: o.kind, encounter: o.encounter, x: cx + (k ? px : -px), y: cy + (k ? py : -py), r: GATE_RADIUS }));
     this.phase = 'choose';
     this.phaseT = CHOOSE_TIME;
@@ -3060,18 +3063,18 @@ export class World {
       if (lay === 'pillars') {
         for (let k = 0; k < LAYOUT.stoneCount; k++) {
           const a = turn + (k * 2 * Math.PI) / LAYOUT.stoneCount;
-          const x = f.x + Math.cos(a) * LAYOUT.stoneRing * s, y = f.y + Math.sin(a) * LAYOUT.stoneRing * s;
+          const x = f.x + dcos(a) * LAYOUT.stoneRing * s, y = f.y + dsin(a) * LAYOUT.stoneRing * s;
           if (onFloor(x, y, LAYOUT.stoneRadius)) this.stones.push({ x, y, r: LAYOUT.stoneRadius });
         }
       } else if (lay === 'channel') {
         if (!shaped) {
           const L = rm.r - 40;
-          this.lava.push({ x1: rm.x + Math.cos(turn) * L, y1: rm.y + Math.sin(turn) * L, x2: rm.x - Math.cos(turn) * L, y2: rm.y - Math.sin(turn) * L, w: LAYOUT.lavaWidth, room, heat: 0 });
+          this.lava.push({ x1: rm.x + dcos(turn) * L, y1: rm.y + dsin(turn) * L, x2: rm.x - dcos(turn) * L, y2: rm.y - dsin(turn) * L, w: LAYOUT.lavaWidth, room, heat: 0 });
         } else {
           // Along one of the room's axes (a hall's or a cross's arm), across the whole floor, in runs that keep 40 off
           // every wall and island past its own half width (a ring's channel is two runs either side of its hearth).
           turn = Math.round(turn / (Math.PI / 2)) * (Math.PI / 2);
-          const ux = Math.cos(turn), uy = Math.sin(turn);
+          const ux = dcos(turn), uy = dsin(turn);
           let run: number | null = null;
           for (let t = -rm.r * 2; t <= rm.r * 2 + 10; t += 10) {
             const ok = t <= rm.r * 2 && roomGap(rm, f.x + ux * t, f.y + uy * t) >= 40 + LAYOUT.lavaWidth / 2;
@@ -3086,7 +3089,7 @@ export class World {
       } else if (lay === 'vents') {
         for (let k = 0; k < LAYOUT.ventCount; k++) {
           const a = turn + (k * 2 * Math.PI) / LAYOUT.ventCount;
-          const x = f.x + Math.cos(a) * LAYOUT.ventRing * s, y = f.y + Math.sin(a) * LAYOUT.ventRing * s;
+          const x = f.x + dcos(a) * LAYOUT.ventRing * s, y = f.y + dsin(a) * LAYOUT.ventRing * s;
           if (onFloor(x, y, 30)) m.vents.push({ room, x, y });
         }
       }
@@ -3223,7 +3226,7 @@ export class World {
     let best = -1, bd = Infinity;
     m.packs.forEach((pk, k) => {
       if (pk.state !== 'awake') return;
-      const d = (pk.x - x) ** 2 + (pk.y - y) ** 2;
+      const d = sq(pk.x - x) + sq(pk.y - y);
       if (d < bd) { bd = d; best = k; }
     });
     return best;
@@ -3263,7 +3266,7 @@ export class World {
     if (guard && guard.state !== 'cleared') return;
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
-      if (q.hp > 0 && (q.x - m.door.x) ** 2 + (q.y - m.door.y) ** 2 <= HALLS.door ** 2) { this.hallsEnterBoss(); return; }
+      if (q.hp > 0 && sq(q.x - m.door.x) + sq(q.y - m.door.y) <= sq(HALLS.door)) { this.hallsEnterBoss(); return; }
     }
   }
 
@@ -3273,11 +3276,11 @@ export class World {
     const pk = m.packs[k];
     for (let h = 0; h < this.heroes.length; h++) {
       const q = this.heroPlayer(h);
-      if (q.hp > 0 && (q.x - pk.x) ** 2 + (q.y - pk.y) ** 2 <= HALLS.reach ** 2) return true;
+      if (q.hp > 0 && sq(q.x - pk.x) + sq(q.y - pk.y) <= sq(HALLS.reach)) return true;
       // 1.0 CP2, the Kiln run: stepping into the room is enough.
       if (q.hp > 0 && pk.roomWake && roomAt(m, q.x, q.y) === pk.room) return true;
     }
-    for (const e of this.enemies) if (e.alive && (e.x - pk.x) ** 2 + (e.y - pk.y) ** 2 <= HALLS.pull ** 2) return true;
+    for (const e of this.enemies) if (e.alive && sq(e.x - pk.x) + sq(e.y - pk.y) <= sq(HALLS.pull)) return true;
     return false;
   }
 
@@ -3292,8 +3295,8 @@ export class World {
     const ri = pack >= 0 ? m.packs[pack].room : roomAt(m, e.x, e.y);
     if (ri < 0) return;
     const rm = m.rooms[ri], f = layoutFrame(rm), R = ENEMIES.rimehound.radius;
-    const a = Math.atan2(e.y - f.y, e.x - f.x);
-    const ok = (x: number, y: number) => roomGap(rm, x, y) >= R + 20 && m.packs.every((pk) => pk.state !== 'asleep' || (pk.x - x) ** 2 + (pk.y - y) ** 2 > (HALLS.pull + 40) ** 2);
+    const a = datan2(e.y - f.y, e.x - f.x);
+    const ok = (x: number, y: number) => roomGap(rm, x, y) >= R + 20 && m.packs.every((pk) => pk.state !== 'asleep' || sq(pk.x - x) + sq(pk.y - y) > sq(HALLS.pull + 40));
     const was = this.hallsWaking;
     this.hallsWaking = pack;
     let lx = e.x, ly = e.y;
@@ -3301,7 +3304,7 @@ export class World {
       const b = a + (k - (DIMHORN.calls - 1) / 2) * 0.35;
       // From the room's rim inward to the Dimhorn's own spot.
       let x = e.x, y = e.y;
-      const rx = f.x + Math.cos(b) * f.r, ry = f.y + Math.sin(b) * f.r;
+      const rx = f.x + dcos(b) * f.r, ry = f.y + dsin(b) * f.r;
       for (let t = 1; t >= 0; t -= 0.05) {
         const qx = e.x + (rx - e.x) * t, qy = e.y + (ry - e.y) * t;
         if (ok(qx, qy)) { x = qx; y = qy; break; }
@@ -3353,7 +3356,7 @@ export class World {
       if (firstElite < 0 && e.def.rank === 'elite') firstElite = i;
       // As startEncounter: acolytes circle the pack's first foe, and some foes start their ability clocks offset.
       if (like(f.kind) === 'acolyte') {
-        e.aux = Math.atan2(f.y - pk.y, f.x - pk.x);
+        e.aux = datan2(f.y - pk.y, f.x - pk.x);
         e.aux2 = lead;
       } else if (lead < 0) lead = i;
       if (like(f.kind) === 'rift') this.events.push({ type: 'riftOpen', x: e.x, y: e.y });
@@ -3371,7 +3374,7 @@ export class World {
       for (const r of this.rafts) {
         for (let k = 1; k <= 60 && this.raftOnRift(r.x, r.y); k++) {
           const a = r.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.05;
-          const x = this.wrackX + Math.cos(a) * r.ring, y = this.wrackY + Math.sin(a) * r.ring;
+          const x = this.wrackX + dcos(a) * r.ring, y = this.wrackY + dsin(a) * r.ring;
           if (!this.raftOnRift(x, y)) { r.a = a; r.x = x; r.y = y; }
         }
       }
@@ -3438,7 +3441,7 @@ export class World {
       if (!d.alive || !d.item) continue;
       // The nearest living hero takes it, as walking over it would.
       let best = 0, bd = Infinity;
-      for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); const dd = (q.x - d.x) ** 2 + (q.y - d.y) ** 2; if (q.hp > 0 && dd < bd) { bd = dd; best = h; } }
+      for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); const dd = sq(q.x - d.x) + sq(q.y - d.y); if (q.hp > 0 && dd < bd) { bd = dd; best = h; } }
       this.use(best);
       d.alive = false;
       this.pickUp(d.item);
@@ -3543,14 +3546,14 @@ export class World {
 
   /** Is (x, y) on a cooling island that hasn't sunk? */
   onIsland(x: number, y: number): boolean {
-    return this.islands.some((s) => s.t > 0 && dist2(x, y, s.x, s.y) <= (BRIM.radius + PLAYER_RADIUS * 0.5) ** 2);
+    return this.islands.some((s) => s.t > 0 && dist2(x, y, s.x, s.y) <= sq(BRIM.radius + PLAYER_RADIUS * 0.5));
   }
 
   /** The Brimming: place island `n` round Slag, turning by the golden angle, near and far in turn. */
   private placeIsland(e: { x: number; y: number }, n: number, life: number): { x: number; y: number; t: number } {
     const a = n * 2.39996 + (this.seed & 7) * 0.785;
     const r = n % 2 === 0 ? BRIM.near : BRIM.far;
-    const c = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r };
+    const c = { x: e.x + dcos(a) * r, y: e.y + dsin(a) * r };
     this.clampArena(c, BRIM.radius + 10);
     return { x: c.x, y: c.y, t: life };
   }
@@ -3627,7 +3630,7 @@ export class World {
     const free: number[] = [];
     for (let k = 0; k < n; k++) {
       const v = this.vents[k];
-      if (k !== not && dist2(e.x, e.y, v.x, v.y) > (v.r + e.def.radius) ** 2) free.push(k);
+      if (k !== not && dist2(e.x, e.y, v.x, v.y) > sq(v.r + e.def.radius)) free.push(k);
     }
     if (!free.length) for (let k = 0; k < n; k++) if (k !== not) free.push(k);
     if (MAELRA_SEAL.near) {
@@ -3712,8 +3715,8 @@ export class World {
       const d = Math.sqrt(dist2(p.x, p.y, t.x, t.y));
       let exit = t.r + PLAYER_RADIUS * 0.5 - d;
       if (t.shape === 'cone') {
-        const off = Math.abs(angleDiff(Math.atan2(p.y - t.y, p.x - t.x), t.angle));
-        exit = Math.min(t.r - d, d * Math.sin(Math.max(0, t.arc / 2 - off)));
+        const off = Math.abs(angleDiff(datan2(p.y - t.y, p.x - t.x), t.angle));
+        exit = Math.min(t.r - d, d * dsin(Math.max(0, t.arc / 2 - off)));
       }
       if (exit > this.moveSpeed * Math.max(0, t.dur - t.t)) return t;
     }
@@ -3737,14 +3740,14 @@ export class World {
   /** Back to Stone: the hero is within reach of a layout stone or a standing Glarewell pillar. */
   nearStone(p: Player = this.player): boolean {
     const r = SITE_CARDS.stoneRange + PLAYER_RADIUS;
-    for (const c of this.stones) if (Math.hypot(p.x - c.x, p.y - c.y) - c.r <= r) return true;
-    for (const c of this.pillars) if (!c.cracked && Math.hypot(p.x - c.x, p.y - c.y) - c.r <= r) return true;
+    for (const c of this.stones) if (dhypot(p.x - c.x, p.y - c.y) - c.r <= r) return true;
+    for (const c of this.pillars) if (!c.cracked && dhypot(p.x - c.x, p.y - c.y) - c.r <= r) return true;
     return false;
   }
 
   /** Slag Wade: the hero stands in a lava channel. */
   inLava(p: Player = this.player): boolean {
-    for (const c of this.lava) if ((c.heat ?? 1) >= 1 && segDist2(p.x, p.y, c.x1, c.y1, c.x2, c.y2) <= (c.w / 2) ** 2) return true;
+    for (const c of this.lava) if ((c.heat ?? 1) >= 1 && segDist2(p.x, p.y, c.x1, c.y1, c.x2, c.y2) <= sq(c.w / 2)) return true;
     return false;
   }
 
@@ -3768,15 +3771,15 @@ export class World {
     if (this.layout === 'pillars') {
       for (let k = 0; k < LAYOUT.stoneCount; k++) {
         const a = turn + (k * 2 * Math.PI) / LAYOUT.stoneCount;
-        this.stones.push({ x: Math.cos(a) * LAYOUT.stoneRing, y: Math.sin(a) * LAYOUT.stoneRing, r: LAYOUT.stoneRadius });
+        this.stones.push({ x: dcos(a) * LAYOUT.stoneRing, y: dsin(a) * LAYOUT.stoneRing, r: LAYOUT.stoneRadius });
       }
     } else if (this.layout === 'channel') {
       const L = ARENA - 40;
-      this.lava.push({ x1: Math.cos(turn) * L, y1: Math.sin(turn) * L, x2: -Math.cos(turn) * L, y2: -Math.sin(turn) * L, w: LAYOUT.lavaWidth });
+      this.lava.push({ x1: dcos(turn) * L, y1: dsin(turn) * L, x2: -dcos(turn) * L, y2: -dsin(turn) * L, w: LAYOUT.lavaWidth });
     } else if (this.layout === 'vents') {
       for (let k = 0; k < LAYOUT.ventCount; k++) {
         const a = turn + (k * 2 * Math.PI) / LAYOUT.ventCount;
-        this.flareVents.push({ x: Math.cos(a) * LAYOUT.ventRing, y: Math.sin(a) * LAYOUT.ventRing });
+        this.flareVents.push({ x: dcos(a) * LAYOUT.ventRing, y: dsin(a) * LAYOUT.ventRing });
       }
       this.flareT = LAYOUT.ventFirst;
       this.flareK = 0;
@@ -3863,7 +3866,7 @@ export class World {
   /** Phase 15 Y1: a `reinforce` wave's held pack: warns, then comes in from the far side (at once if the first half is dead). */
   private reinforceClock(dt: number): void {
     const r = this.arenaR - 60;
-    const x = Math.cos(this.reinforceA) * r, y = Math.sin(this.reinforceA) * r;
+    const x = dcos(this.reinforceA) * r, y = dsin(this.reinforceA) * r;
     const early = this.aliveEnemies === 0 && this.reinforceT > WAVES.reinforceWarn;
     const was = early ? Infinity : this.reinforceT;
     this.reinforceT = (early ? WAVES.reinforceWarn : this.reinforceT) - dt;
@@ -3880,7 +3883,7 @@ export class World {
       for (let j = 0; j < sp.n; j++, k++) {
         if (!held[k]) continue;
         const a = this.reinforceA + (at++ - (m - 1) / 2) * 0.35;
-        this.spawn(sp.kind, Math.cos(a) * r, Math.sin(a) * r);
+        this.spawn(sp.kind, dcos(a) * r, dsin(a) * r);
       }
     }
     this.reinforceN = 0;
@@ -3941,7 +3944,7 @@ export class World {
     const out: { x: number; y: number }[] = [];
     for (let k = 0; k < ARENA_EVENTS.caveCount; k++) {
       const a = turn + (k * 2 * Math.PI) / ARENA_EVENTS.caveCount;
-      out.push({ x: Math.cos(a) * ARENA_EVENTS.caveRing, y: Math.sin(a) * ARENA_EVENTS.caveRing });
+      out.push({ x: dcos(a) * ARENA_EVENTS.caveRing, y: dsin(a) * ARENA_EVENTS.caveRing });
     }
     return out;
   }
@@ -3954,7 +3957,7 @@ export class World {
     const out: { x: number; y: number }[] = [];
     for (let k = 0; k < LAYOUT.ventCount; k++) {
       const a = turn + (k * 2 * Math.PI) / LAYOUT.ventCount;
-      out.push({ x: Math.cos(a) * LAYOUT.ventRing, y: Math.sin(a) * LAYOUT.ventRing });
+      out.push({ x: dcos(a) * LAYOUT.ventRing, y: dsin(a) * LAYOUT.ventRing });
     }
     return out;
   }
@@ -4004,7 +4007,7 @@ export class World {
       if ((c.heat ?? 1) < 1) continue; // Halls: cooled crust, or still heating
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
-        if (q.hp <= 0 || segDist2(q.x, q.y, c.x1, c.y1, c.x2, c.y2) > (c.w / 2) ** 2) continue;
+        if (q.hp <= 0 || segDist2(q.x, q.y, c.x1, c.y1, c.x2, c.y2) > sq(c.w / 2)) continue;
         this.use(k);
         this.hurtPlayer(this.player.maxHp * LAYOUT.lavaBurn * (1 - SITE_CARDS.wadeBurn * this.rank('slagWade')) * dt, -1, true, 'lava');
       }
@@ -4024,7 +4027,7 @@ export class World {
           if (q.hp <= 0) continue;
           this.use(k);
           const n = this.rank('ventFed');
-          const d = Math.hypot(q.x - v.x, q.y - v.y);
+          const d = dhypot(q.x - v.x, q.y - v.y);
           if (n > 0 && d <= SITE_CARDS.ventRange && d > LAYOUT.ventRadius + PLAYER_RADIUS) {
             this.addHeat(SITE_CARDS.ventHeat * n);
             q.ventVolley = true;
@@ -4043,7 +4046,7 @@ export class World {
       clampGrates(this.halls!, o, r, this.heroes.length > 1 && this.heroes.some((h) => h.player === o));
     }
     else {
-      const d = Math.hypot(o.x, o.y);
+      const d = dhypot(o.x, o.y);
       const max = this.arenaR - r;
       if (d > max) {
         o.x *= max / d;
@@ -4053,7 +4056,7 @@ export class World {
     for (const c of this.stones) {
       const dx = o.x - c.x;
       const dy = o.y - c.y;
-      const dd = Math.hypot(dx, dy);
+      const dd = dhypot(dx, dy);
       const min = c.r + r;
       if (dd < min) {
         const k = dd > 0.001 ? min / dd : 1;
@@ -4065,7 +4068,7 @@ export class World {
       if (c.cracked) continue;
       const dx = o.x - c.x;
       const dy = o.y - c.y;
-      const dd = Math.hypot(dx, dy);
+      const dd = dhypot(dx, dy);
       const min = c.r + r;
       if (dd < min) {
         const k = dd > 0.001 ? min / dd : 1;
@@ -4082,7 +4085,7 @@ export class World {
     for (const c of this.pillars) {
       if (c.cracked) continue;
       const cx = c.x - this.lightX, cy = c.y - this.lightY;
-      const d = Math.hypot(cx, cy);
+      const d = dhypot(cx, cy);
       if (d < CARRIED_LIGHT.minD) continue;
       const ux = cx / d;
       const uy = cy / d;
@@ -4142,7 +4145,7 @@ export class World {
       const off = this.rng.next() * Math.PI * 2;
       for (let i = 0; i < n; i++) {
         const a = off + (i / n) * Math.PI * 2;
-        this.spawn('ashling', this.player.x + Math.cos(a) * 560, this.player.y + Math.sin(a) * 560);
+        this.spawn('ashling', this.player.x + dcos(a) * 560, this.player.y + dsin(a) * 560);
       }
     }
 
@@ -4163,7 +4166,7 @@ export class World {
 
   private spawnAtRing(kind: EnemyKind, radius: number): number {
     const a = this.rng.next() * Math.PI * 2;
-    return this.spawn(kind, this.player.x + Math.cos(a) * radius, this.player.y + Math.sin(a) * radius);
+    return this.spawn(kind, this.player.x + dcos(a) * radius, this.player.y + dsin(a) * radius);
   }
 
   private spawn(kind: EnemyKind, x: number, y: number): number {
@@ -4204,7 +4207,7 @@ export class World {
     e.interruptible = false;
     e.stunT = 0;
     // Phase 16 U2: an Ashwall comes in with its shield already toward the hero (aux is its facing).
-    e.aux = kind === 'ashwall' ? Math.atan2(this.player.y - y, this.player.x - x) : 0;
+    e.aux = kind === 'ashwall' ? datan2(this.player.y - y, this.player.x - x) : 0;
     e.aux2 = 0;
     // FOE_AI: the first lunge waits a while after it wakes, staggered per foe so a pack doesn't lunge as one.
     e.lungeT = FOE_AI.lungeFirst + foeHash(idx, 3) * FOE_AI.lungeSpread;
@@ -4227,21 +4230,21 @@ export class World {
     const p = this.player;
     p.px = p.x;
     p.py = p.y;
-    const len = Math.hypot(input.x, input.y);
+    const len = dhypot(input.x, input.y);
     if ((p.rollCd ?? 0) > 0) p.rollCd = Math.max(0, (p.rollCd ?? 0) - dt);
     if (input.roll && (p.rollCd ?? 0) <= 0 && (p.rollT ?? 0) <= 0 && p.hp > 0) this.startRoll(input);
     this.updateHold(input, dt);
     if ((p.rollT ?? 0) > 0) {
       // Rolling: the roll carries the hero, whatever the stick says.
       const step = (ROLL.dist / ROLL.time) * Math.min(dt, p.rollT ?? 0);
-      p.x += Math.cos(p.rollAng ?? 0) * step;
-      p.y += Math.sin(p.rollAng ?? 0) * step;
+      p.x += dcos(p.rollAng ?? 0) * step;
+      p.y += dsin(p.rollAng ?? 0) * step;
       p.rollT = Math.max(0, (p.rollT ?? 0) - dt);
     } else if (len > 0.01) {
       const k = Math.min(1, len) / len;
       p.x += input.x * k * this.moveSpeed * dt;
       p.y += input.y * k * this.moveSpeed * dt;
-      p.facing = Math.atan2(input.y, input.x);
+      p.facing = datan2(input.y, input.x);
     }
     this.updateSets(len > 0.01, dt);
     this.clampArena(p, PLAYER_RADIUS);
@@ -4301,7 +4304,7 @@ export class World {
   /** The dodge roll (ROLL): the way the stick points (else the way the hero faces), a short guard against blows. */
   private startRoll(input: Input): void {
     const p = this.player;
-    const ang = Math.hypot(input.x, input.y) > 0.01 ? Math.atan2(input.y, input.x) : p.facing;
+    const ang = dhypot(input.x, input.y) > 0.01 ? datan2(input.y, input.x) : p.facing;
     p.rollAng = ang;
     p.facing = ang;
     p.rollT = ROLL.time;
@@ -4506,7 +4509,7 @@ export class World {
       if (amount <= 0) return;
     }
     // Haven: the Lumen is sheltered inside its own Sanctuary.
-    if (p.sanctT > 0 && this.rank('haven') > 0 && dist2(p.x, p.y, p.sanctX, p.sanctY) <= this.sanctuaryRadius ** 2) amount *= 1 - CAPSTONES_2.havenCut;
+    if (p.sanctT > 0 && this.rank('haven') > 0 && dist2(p.x, p.y, p.sanctX, p.sanctY) <= sq(this.sanctuaryRadius)) amount *= 1 - CAPSTONES_2.havenCut;
     // Grudge: every few hits that land, the Bulwark lashes out at everything around it.
     if (this.rank('grudge') > 0) {
       p.grudge = (p.grudge ?? 0) + 1;
@@ -4518,7 +4521,7 @@ export class World {
         const gr = CAPSTONES_2.grudgeRadius;
         this.forEachNear(p.x, p.y, gr + 40, (i) => {
           const e = this.enemies[i];
-          if (dist2(p.x, p.y, e.x, e.y) > (gr + e.def.radius) ** 2) return;
+          if (dist2(p.x, p.y, e.x, e.y) > sq(gr + e.def.radius)) return;
           this.damageEnemy(i, dmg, true);
           if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, CAPSTONES_2.grudgeStun);
         });
@@ -4634,7 +4637,7 @@ export class World {
     if (p.imageT > 0) p.imageT -= dt;
     if (p.tossT > 0) p.tossT -= dt;
     // Anchored Dawn: Radiant Burst recovers 50% faster inside your own Sanctuary.
-    if (p.sanctT > 0 && p.cds[0] > 0 && this.hasMythic('anchoredDawn') && dist2(p.x, p.y, p.sanctX, p.sanctY) <= this.sanctuaryRadius ** 2) {
+    if (p.sanctT > 0 && p.cds[0] > 0 && this.hasMythic('anchoredDawn') && dist2(p.x, p.y, p.sanctX, p.sanctY) <= sq(this.sanctuaryRadius)) {
       p.cds[0] = Math.max(0, p.cds[0] - 0.5 * dt);
     }
     // Hot Heels rank 2 (Blink) and Shadow Slip (Sidestep): a second charge refills on the cooldown.
@@ -4703,7 +4706,7 @@ export class World {
   private flameWave(): void {
     const p = this.player;
     const t = this.nearestEnemies(p.x, p.y, 1, 400)[0];
-    const ang = t !== undefined ? Math.atan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
+    const ang = t !== undefined ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
     const r = 230;
     const tide = this.rank('cinderTide') > 0;
     const half = tide ? Math.PI : (110 * Math.PI) / 360;
@@ -4713,9 +4716,9 @@ export class World {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > r + e.def.radius) return;
-      if (Math.abs(angleDiff(Math.atan2(dy, dx), ang)) > half + e.def.radius / d) return;
+      if (Math.abs(angleDiff(datan2(dy, dx), ang)) > half + e.def.radius / d) return;
       if (e.def.rank === 'normal' && !e.def.stationary && !this.hasMythic('wanderersWake')) {
         e.x += (dx / d) * 60;
         e.y += (dy / d) * 60;
@@ -4725,7 +4728,7 @@ export class World {
     const inferno = this.rank('rollingInferno');
     if (inferno > 0) {
       for (const k of [70, 140, 210]) {
-        this.addZone(p.x + Math.cos(ang) * k, p.y + Math.sin(ang) * k, 34, 10 * inferno * this.dmgMult, 3);
+        this.addZone(p.x + dcos(ang) * k, p.y + dsin(ang) * k, 34, 10 * inferno * this.dmgMult, 3);
       }
     }
     this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: ang, r });
@@ -4733,12 +4736,12 @@ export class World {
 
   private blink(input: Input): void {
     const p = this.player;
-    const moving = Math.hypot(input.x, input.y) > 0.01;
-    const ang = moving ? Math.atan2(input.y, input.x) : p.facing;
+    const moving = dhypot(input.x, input.y) > 0.01;
+    const ang = moving ? datan2(input.y, input.x) : p.facing;
     const x1 = p.x;
     const y1 = p.y;
-    p.x += Math.cos(ang) * 170;
-    p.y += Math.sin(ang) * 170;
+    p.x += dcos(ang) * 170;
+    p.y += dsin(ang) * 170;
     this.clampArena(p, PLAYER_RADIUS);
     p.px = p.x;
     p.py = p.y;
@@ -4785,7 +4788,7 @@ export class World {
         if (k === this.acting) continue;
         const ally = this.heroes[k].player;
         const long = this.rank('longKindle');
-        if (ally.hp > 0 && dist2(p.x, p.y, ally.x, ally.y) <= (GROUP_TOOLS.kindleRadius + PARTY_CARDS.kindleRadius * long) ** 2) {
+        if (ally.hp > 0 && dist2(p.x, p.y, ally.x, ally.y) <= sq(GROUP_TOOLS.kindleRadius + PARTY_CARDS.kindleRadius * long)) {
           ally.kindleUntil = this.time + GROUP_TOOLS.kindleTime + PARTY_CARDS.kindleTime * long;
         }
       }
@@ -4793,7 +4796,7 @@ export class World {
     const dmg = 240 * this.dmgMult * (1 + 0.2 * this.rank('heatSink') + 0.2 * this.rank('fastFuse'));
     this.forEachNear(x, y, r + 50, (i) => {
       const e = this.enemies[i];
-      if (dist2(x, y, e.x, e.y) > (r + e.def.radius) ** 2) return;
+      if (dist2(x, y, e.x, e.y) > sq(r + e.def.radius)) return;
       this.damageEnemy(i, dmg, true);
       if (e.alive) {
         e.burnDps = Math.max(e.burnDps, 20 * this.dmgMult);
@@ -4907,7 +4910,7 @@ export class World {
     for (let k = 0; k < this.heroes.length; k++) {
       if (k === this.acting) continue;
       const a = this.heroPlayer(k);
-      if (a.hp <= 0 || dist2(p.x, p.y, a.x, a.y) > GROUP_TOOLS.purifyRange ** 2) continue;
+      if (a.hp <= 0 || dist2(p.x, p.y, a.x, a.y) > sq(GROUP_TOOLS.purifyRange)) continue;
       const score = a.slag ?? 0;
       if (score > bestScore) {
         bestScore = score;
@@ -4936,7 +4939,7 @@ export class World {
     if (k < 0 || k === this.acting) return false;
     const e = this.enemies[b];
     const p = this.player;
-    if (dist2(p.x, p.y, e.x, e.y) > (GROUP_TOOLS.callOutRange + e.def.radius) ** 2) return false;
+    if (dist2(p.x, p.y, e.x, e.y) > sq(GROUP_TOOLS.callOutRange + e.def.radius)) return false;
     taunt(this.threat[b], this.heroes[this.acting].id);
     this.events.push({ type: 'ability', slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
     this.kinCover(k, true);
@@ -5021,12 +5024,12 @@ export class World {
       const r = this.orbitR;
       for (let k = 0; k < 3; k++) {
         const a = p.orbitAngle + (k * Math.PI * 2) / 3;
-        const ox = p.x + Math.cos(a) * r;
-        const oy = p.y + Math.sin(a) * r;
+        const ox = p.x + dcos(a) * r;
+        const oy = p.y + dsin(a) * r;
         this.forEachNear(ox, oy, 60, (i) => {
           const e = this.enemies[i];
           if (e.orbitCd > 0) return;
-          if (dist2(ox, oy, e.x, e.y) <= (14 + e.def.radius) ** 2) {
+          if (dist2(ox, oy, e.x, e.y) <= sq(14 + e.def.radius)) {
             e.orbitCd = 0.4;
             this.damageEnemy(i, (choir ? LUMEN_CAPS.choirDamage : DEFENCE_BRANCH.ringDamage) * this.dmgMult, true);
             if (choir) this.healPlayer(1.5);
@@ -5058,7 +5061,7 @@ export class World {
       const r = ALT_KIT.wideCutRadius;
       this.forEachNear(p.x, p.y, r + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(p.x, p.y, e.x, e.y) > (r + e.def.radius) ** 2) return;
+        if (dist2(p.x, p.y, e.x, e.y) > sq(r + e.def.radius)) return;
         this.damageEnemy(i, ALT_KIT.wideCutDamage * this.dmgMult, true);
         if (e.alive) {
           e.burnDps = Math.max(e.burnDps, ALT_KIT.wideCutBleed * this.bleedMult * this.dmgMult);
@@ -5079,7 +5082,7 @@ export class World {
       const t = this.bladeTarget(this.lumenRange);
       if (t < 0) return;
       const e = this.enemies[t];
-      p.facing = Math.atan2(e.y - p.y, e.x - p.x);
+      p.facing = datan2(e.y - p.y, e.x - p.x);
       const lance = this.lances.find((l) => !l.alive);
       if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2: e.x, y2: e.y, life: 0.25 });
       this.damageEnemy(t, ALT_KIT.sunlanceDamage * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult, true);
@@ -5098,7 +5101,7 @@ export class World {
       const t = this.nearestEnemies(p.x, p.y, 1, ALT_KIT.emberDartRange)[0];
       if (t === undefined) return;
       const e = this.enemies[t];
-      p.facing = Math.atan2(e.y - p.y, e.x - p.x);
+      p.facing = datan2(e.y - p.y, e.x - p.x);
       const lance = this.lances.find((l) => !l.alive);
       if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2: e.x, y2: e.y, life: 0.2 });
       this.damageEnemy(t, ALT_KIT.emberDartDamage * (1 + TREE.charWave * this.tree('char')) * this.dmgMult, true);
@@ -5116,7 +5119,7 @@ export class World {
       const r = ALT_KIT.whiteHeatRadius;
       const dmg = ALT_KIT.whiteHeatDamage * (1 + 0.2 * this.rank('heatSink')) * this.dmgMult;
       let big = -1;
-      let bigD = ALT_KIT.whiteHeatLeap ** 2;
+      let bigD = sq(ALT_KIT.whiteHeatLeap);
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (!e.alive || e.def.rank === 'normal') continue;
@@ -5128,7 +5131,7 @@ export class World {
         const e = this.enemies[i];
         const dx = e.x - p.x;
         const dy = e.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         if (d > r + e.def.radius) return;
         if (e.def.rank === 'normal' && !e.def.stationary) {
           e.x += (dx / d) * ALT_KIT.whiteHeatShove;
@@ -5150,7 +5153,7 @@ export class World {
       // Slag Spray: a cone of molten slag at the foe in reach; everything it hits turns Brittle and small foes are
       // shoved back. The splashback plates the gunner thinly, so Coat, Blast and Glaze (tree) still count.
       const t = this.bladeTarget(ALT_KIT.sprayReach + 60);
-      const ang = t >= 0 ? Math.atan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : Math.hypot(input.x, input.y) > 0.01 ? Math.atan2(input.y, input.x) : p.facing;
+      const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : dhypot(input.x, input.y) > 0.01 ? datan2(input.y, input.x) : p.facing;
       p.facing = ang;
       const r = ALT_KIT.sprayReach;
       const half = (ALT_KIT.sprayHalf * Math.PI) / 180;
@@ -5158,9 +5161,9 @@ export class World {
         const e = this.enemies[i];
         const dx = e.x - p.x;
         const dy = e.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         if (d > r + e.def.radius) return;
-        if (Math.abs(angleDiff(Math.atan2(dy, dx), ang)) > half + e.def.radius / d) return;
+        if (Math.abs(angleDiff(datan2(dy, dx), ang)) > half + e.def.radius / d) return;
         this.damageEnemy(i, ALT_KIT.sprayDamage * this.dmgMult, true);
         if (!e.alive) return;
         this.makeBrittle(i);
@@ -5178,7 +5181,7 @@ export class World {
       // Slag Mortar: a heavy shell on the nearest big foe in reach (else the nearest foe); everything where it lands
       // takes the hit and turns Brittle, and small foes are stunned. Cooling Shell's damage answer.
       let t = -1;
-      let best = ALT_KIT.mortarRange ** 2;
+      let best = sq(ALT_KIT.mortarRange);
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (!e.alive || e.def.rank === 'normal') continue;
@@ -5192,7 +5195,7 @@ export class World {
       const r = ALT_KIT.mortarRadius;
       this.forEachNear(x, y, r + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(x, y, e.x, e.y) > (r + e.def.radius) ** 2) return;
+        if (dist2(x, y, e.x, e.y) > sq(r + e.def.radius)) return;
         this.damageEnemy(i, ALT_KIT.mortarDamage * this.dmgMult, true);
         if (!e.alive) return;
         this.makeBrittle(i);
@@ -5206,14 +5209,14 @@ export class World {
       const t = this.bladeTarget(this.sweepReach + 40);
       if (t < 0) return;
       const e = this.enemies[t];
-      p.facing = Math.atan2(e.y - p.y, e.x - p.x);
+      p.facing = datan2(e.y - p.y, e.x - p.x);
       if (this.threat.length) taunt(this.threat[t], this.heroes[this.acting].id);
       // The blow carries into foes pressed against the target (no stun on them); the mend counts everything it dealt.
       let dealt = 0;
       const sr = ALT_KIT.cloutSplashR;
       this.forEachNear(e.x, e.y, sr + 40, (i) => {
         const o = this.enemies[i];
-        if (i !== t && dist2(e.x, e.y, o.x, o.y) > (sr + o.def.radius) ** 2) return;
+        if (i !== t && dist2(e.x, e.y, o.x, o.y) > sq(sr + o.def.radius)) return;
         const hp0 = o.hp;
         this.damageEnemy(i, (i === t ? ALT_KIT.cloutDamage : ALT_KIT.cloutSplash) * this.dmgMult, true);
         dealt += Math.max(0, hp0 - Math.max(0, o.hp));
@@ -5224,7 +5227,7 @@ export class World {
         // Like Rim Smash, the blow shoves the foe back (big foes the most), so it can still steer them out of blooms.
         const dx = e.x - p.x;
         const dy = e.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         const push = e.def.rank === 'normal' ? 50 : e.def.rank === 'boss' ? 70 : 90;
         e.x += (dx / d) * push;
         e.y += (dy / d) * push;
@@ -5242,7 +5245,7 @@ export class World {
         const e = this.enemies[i];
         const dx = e.x - p.x;
         const dy = e.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         if (d > r + e.def.radius) return;
         if (this.threat.length) taunt(this.threat[i], this.heroes[this.acting].id);
         // Big foes are not moved, but are rocked like Charge's target (Foundry 8: 21 -> 23-24 of 40 with it).
@@ -5280,7 +5283,7 @@ export class World {
       const r = ALT_KIT.hamstringRadius;
       this.forEachNear(e.x, e.y, r + 40, (i) => {
         const o = this.enemies[i];
-        if (i !== t && dist2(e.x, e.y, o.x, o.y) > (r + o.def.radius) ** 2) return;
+        if (i !== t && dist2(e.x, e.y, o.x, o.y) > sq(r + o.def.radius)) return;
         this.slow(i, ALT_KIT.slowNormal, ALT_KIT.hamstringTime);
       });
       this.events.push({ type: 'ability', alt: true, hero: this.acting, slot: 0, x: e.x, y: e.y, angle: 0, r });
@@ -5289,7 +5292,7 @@ export class World {
       for (let k = 0; k < this.heroes.length; k++) {
         if (k === this.acting) continue;
         const a = this.heroPlayer(k);
-        if (a.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= ALT_KIT.cryRadius ** 2) a.cryUntil = this.time + ALT_KIT.cryTime;
+        if (a.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ALT_KIT.cryRadius)) a.cryUntil = this.time + ALT_KIT.cryTime;
       }
       this.events.push({ type: 'ability', alt: true, hero: this.acting, slot: 2, x: p.x, y: p.y, angle: 0, r: ALT_KIT.cryRadius });
     } else if (this.cls === 'lumen') {
@@ -5299,9 +5302,9 @@ export class World {
       this.events.push({ type: 'ability', alt: true, hero: this.acting, slot: 1, x: p.x, y: p.y, angle: 0, r: ALT_KIT.wellRadius });
     } else if (this.cls === 'slagbinder') {
       const t = this.bladeTarget(ALT_KIT.pitRange);
-      const ang = Math.hypot(input.x, input.y) > 0.01 ? Math.atan2(input.y, input.x) : p.facing;
-      const x = t >= 0 ? this.enemies[t].x : p.x + Math.cos(ang) * 120;
-      const y = t >= 0 ? this.enemies[t].y : p.y + Math.sin(ang) * 120;
+      const ang = dhypot(input.x, input.y) > 0.01 ? datan2(input.y, input.x) : p.facing;
+      const x = t >= 0 ? this.enemies[t].x : p.x + dcos(ang) * 120;
+      const y = t >= 0 ? this.enemies[t].y : p.y + dsin(ang) * 120;
       p.pitUntil = this.time + ALT_KIT.pitTime;
       p.pitX = x;
       p.pitY = y;
@@ -5352,7 +5355,7 @@ export class World {
       const r = ALT_KIT.pitRadius;
       this.forEachNear(x, y, r + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(x, y, e.x, e.y) <= (r + e.def.radius) ** 2) this.slow(i, ALT_KIT.pitSlowNormal, 0.3);
+        if (dist2(x, y, e.x, e.y) <= sq(r + e.def.radius)) this.slow(i, ALT_KIT.pitSlowNormal, 0.3);
       });
     }
   }
@@ -5414,7 +5417,7 @@ export class World {
       const dmg = SLAG_KIT.plateBurst * (1 + 0.3 * this.rank('searingShell') + 0.1 * this.rank('wideSpatter') + TREE.blastBurst * this.tree('blast')) * this.dmgMult;
       this.forEachNear(q.x, q.y, r + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(q.x, q.y, e.x, e.y) <= (r + e.def.radius) ** 2) this.damageEnemy(i, dmg, true);
+        if (dist2(q.x, q.y, e.x, e.y) <= sq(r + e.def.radius)) this.damageEnemy(i, dmg, true);
       });
       this.events.push({ type: 'explode', x: q.x, y: q.y, r });
     }
@@ -5459,7 +5462,7 @@ export class World {
       let share = 2;
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
-        if (k === first || q.hp <= 0 || dist2(p.x, p.y, q.x, q.y) > SLAG_KIT.plateRange ** 2) continue;
+        if (k === first || q.hp <= 0 || dist2(p.x, p.y, q.x, q.y) > sq(SLAG_KIT.plateRange)) continue;
         if (q.hp / q.maxHp < share) { share = q.hp / q.maxHp; second = k; }
       }
       if (second >= 0 && !(second === this.acting && first !== this.acting && this.hasMythic('moltenCore'))) this.plate(second, amt);
@@ -5477,7 +5480,7 @@ export class World {
       const a = this.heroPlayer(ally);
       const dx = a.x - p.x;
       const dy = a.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       const go = Math.max(0, d - 40);
       p.x += (dx / d) * go;
       p.y += (dy / d) * go;
@@ -5485,13 +5488,13 @@ export class World {
       a.interposeBy = this.acting;
     } else {
       let ang: number;
-      if (Math.hypot(input.x, input.y) > 0.01) ang = Math.atan2(input.y, input.x);
+      if (dhypot(input.x, input.y) > 0.01) ang = datan2(input.y, input.x);
       else {
         const n = this.nearestEnemies(p.x, p.y, 1, 300)[0];
-        ang = n !== undefined ? Math.atan2(p.y - this.enemies[n].y, p.x - this.enemies[n].x) : p.facing + Math.PI;
+        ang = n !== undefined ? datan2(p.y - this.enemies[n].y, p.x - this.enemies[n].x) : p.facing + Math.PI;
       }
-      p.x += Math.cos(ang) * SLAG_KIT.interposeLeap;
-      p.y += Math.sin(ang) * SLAG_KIT.interposeLeap;
+      p.x += dcos(ang) * SLAG_KIT.interposeLeap;
+      p.y += dsin(ang) * SLAG_KIT.interposeLeap;
     }
     this.clampArena(p, PLAYER_RADIUS);
     p.px = p.x;
@@ -5504,7 +5507,7 @@ export class World {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > r + e.def.radius) return;
       if (e.def.rank === 'normal' && !e.def.stationary) {
         e.x += (dx / d) * 60;
@@ -5531,7 +5534,7 @@ export class World {
     if (b < 0 || !this.enemies[b].alive) return false;
     const e = this.enemies[b];
     const p = this.player;
-    if (dist2(p.x, p.y, e.x, e.y) > (this.classDef.interruptRange + e.def.radius) ** 2) return false;
+    if (dist2(p.x, p.y, e.x, e.y) > sq(this.classDef.interruptRange + e.def.radius)) return false;
     this.makeBrittle(b);
     if (p.stance === 'anvil' && this.threat[b]) taunt(this.threat[b], this.heroes[this.acting].id);
     this.damageEnemy(b, 30 * this.dmgMult, true);
@@ -5568,11 +5571,11 @@ export class World {
     }
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
-      if (boss.alive && boss.def.rank === 'boss' && dist2(p.x, p.y, boss.x, boss.y) < (range + boss.def.radius) ** 2) t = this.bossIndex;
+      if (boss.alive && boss.def.rank === 'boss' && dist2(p.x, p.y, boss.x, boss.y) < sq(range + boss.def.radius)) t = this.bossIndex;
       if (this.crawIn(range) >= 0) t = this.crawIn(range);
       // As with Sunmote: an acolyte healing a wounded boss is struck first.
       if (boss.alive && boss.hp < boss.maxHp) {
-        let best = (range + 40) ** 2;
+        let best = sq(range + 40);
         for (let i = 0; i < this.enemies.length; i++) {
           const e = this.enemies[i];
           if (!e.alive || e.kind !== 'acolyte' || e.aux2 !== this.bossIndex) continue;
@@ -5608,11 +5611,11 @@ export class World {
   private cannon(t: number, k = 1, pierce: number = SLAG_KIT.cannonPierce, shatter = false): void {
     const p = this.player;
     const e = this.enemies[t];
-    const ang = Math.atan2(e.y - p.y, e.x - p.x);
+    const ang = datan2(e.y - p.y, e.x - p.x);
     p.facing = ang;
     const hits: number[] = [t];
-    const ux = Math.cos(ang);
-    const uy = Math.sin(ang);
+    const ux = dcos(ang);
+    const uy = dsin(ang);
     const L = SLAG_KIT.cannonRange;
     this.events.push({ type: 'cannon', x1: p.x, y1: p.y, x2: p.x + ux * L, y2: p.y + uy * L });
     const brittle = (e.brittleUntil ?? 0) > this.time;
@@ -5649,7 +5652,7 @@ export class World {
       const sx = o.x, sy = o.y;
       this.forEachNear(sx, sy, CHARGE.shatterR + 60, (m) => {
         const q = this.enemies[m];
-        if (q.alive && dist2(sx, sy, q.x, q.y) <= (CHARGE.shatterR + q.def.radius) ** 2) this.damageEnemy(m, base * CHARGE.shatter, false, true);
+        if (q.alive && dist2(sx, sy, q.x, q.y) <= sq(CHARGE.shatterR + q.def.radius)) this.damageEnemy(m, base * CHARGE.shatter, false, true);
       });
       this.events.push({ type: 'shatter', x: sx, y: sy, hero: this.acting });
     }
@@ -5661,13 +5664,13 @@ export class World {
     let t = this.bladeTarget(SLAG_KIT.cannonRange);
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
-      if (boss.alive && boss.def.rank === 'boss' && dist2(p.x, p.y, boss.x, boss.y) < (SLAG_KIT.cannonRange + boss.def.radius) ** 2) t = this.bossIndex;
+      if (boss.alive && boss.def.rank === 'boss' && dist2(p.x, p.y, boss.x, boss.y) < sq(SLAG_KIT.cannonRange + boss.def.radius)) t = this.bossIndex;
     }
     if (t < 0) return;
     const e = this.enemies[t];
-    const ang = Math.atan2(e.y - p.y, e.x - p.x);
+    const ang = datan2(e.y - p.y, e.x - p.x);
     const L = SLAG_KIT.cannonRange;
-    this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + Math.cos(ang) * L, y2: p.y + Math.sin(ang) * L, c, hero: this.acting });
+    this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + dcos(ang) * L, y2: p.y + dsin(ang) * L, c, hero: this.acting });
     this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1);
     this.addHeat(CHARGE.slag * c);
     // The next plain shot comes a full reload later.
@@ -5677,7 +5680,7 @@ export class World {
   private lob(t: number): void {
     const p = this.player;
     const e = this.enemies[t];
-    p.facing = Math.atan2(e.y - p.y, e.x - p.x);
+    p.facing = datan2(e.y - p.y, e.x - p.x);
     this.events.push({ type: 'lob', x1: p.x, y1: p.y, x2: e.x, y2: e.y });
     const brittle = (e.brittleUntil ?? 0) > this.time;
     const mult = (1 + 0.3 * this.rank('heavyLob')) * (brittle && this.rank('shatterpoint') > 0 ? SLAG_KIT.shatterMult : 1);
@@ -5693,7 +5696,7 @@ export class World {
     this.forEachNear(e.x, e.y, r + 40, (j) => {
       if (j === t) return;
       const o = this.enemies[j];
-      if (dist2(e.x, e.y, o.x, o.y) <= (r + o.def.radius) ** 2) this.damageEnemy(j, splash, false, true);
+      if (dist2(e.x, e.y, o.x, o.y) <= sq(r + o.def.radius)) this.damageEnemy(j, splash, false, true);
     });
   }
 
@@ -5788,7 +5791,7 @@ export class World {
   }
 
   get moteCooldown(): number {
-    return (0.7 * Math.pow(0.88, this.rank('hastedHymn'))) / this.loadout.hasteMult / (1 + TREE.liltHaste * this.tree('lilt'));
+    return (0.7 * dpow(0.88, this.rank('hastedHymn'))) / this.loadout.hasteMult / (1 + TREE.liltHaste * this.tree('lilt'));
   }
   get burstRadius(): number {
     return (140 + 40 * this.rank('sunflare')) * (this.hasMythic('eclipseGlass') ? 1.1 : 1);
@@ -5823,7 +5826,7 @@ export class World {
         const burn = p.canopy ? ALT_KIT.canopyBurn : 1;
         this.forEachNear(p.sanctX, p.sanctY, r + 40, (i) => {
           const e = this.enemies[i];
-          if (dist2(p.sanctX, p.sanctY, e.x, e.y) <= (r + e.def.radius) ** 2) this.damageEnemy(i, 10 * burn * (1 + 0.5 * this.rank('hallowedEmbers')) * (1 + TREE.verseBurn * this.tree('verse')) * this.dmgMult, false, true);
+          if (dist2(p.sanctX, p.sanctY, e.x, e.y) <= sq(r + e.def.radius)) this.damageEnemy(i, 10 * burn * (1 + 0.5 * this.rank('hallowedEmbers')) * (1 + TREE.verseBurn * this.tree('verse')) * this.dmgMult, false, true);
         });
       }
     }
@@ -5893,7 +5896,7 @@ export class World {
       else this.healPlayer(heal);
     };
     const e0 = this.enemies[t];
-    p.facing = Math.atan2(e0.y - p.y, e0.x - p.x);
+    p.facing = datan2(e0.y - p.y, e0.x - p.x);
     hit(t, 1);
     // Light motes: every few Sunmote hits drop a mote of light at the Lumen's side of the foe.
     p.moteHits = (p.moteHits ?? 0) + 1;
@@ -5920,16 +5923,16 @@ export class World {
   private sunbeam(): void {
     const p = this.player;
     const t = this.bladeTarget(this.lumenRange);
-    const ang = t >= 0 ? Math.atan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
-    const x2 = p.x + Math.cos(ang) * 520;
-    const y2 = p.y + Math.sin(ang) * 520;
+    const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
+    const x2 = p.x + dcos(ang) * 520;
+    const y2 = p.y + dsin(ang) * 520;
     const lance = this.lances.find((l) => !l.alive);
     if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2, y2, life: 0.25 });
     const dmg = (LUMEN_CAPS.noonBase + p.brilliance * LUMEN_CAPS.noonPer) * this.dmgMult;
     p.brilliance = 0;
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
-      if (e.alive && segDist2(e.x, e.y, p.x, p.y, x2, y2) <= (14 + e.def.radius) ** 2) this.damageEnemy(i, dmg, true);
+      if (e.alive && segDist2(e.x, e.y, p.x, p.y, x2, y2) <= sq(14 + e.def.radius)) this.damageEnemy(i, dmg, true);
     }
   }
 
@@ -5947,7 +5950,7 @@ export class World {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > r + e.def.radius) return;
       if (e.def.rank === 'normal' && !e.def.stationary) {
         e.x += (dx / d) * 40;
@@ -5962,7 +5965,7 @@ export class World {
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (!e.alive || !SPITTERS.has(e.kind)) continue;
-        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        const d = dhypot(e.x - p.x, e.y - p.y);
         if (d > r + e.def.radius && d <= far + e.def.radius) this.damageEnemy(i, dmg, true);
       }
     }
@@ -5971,12 +5974,12 @@ export class World {
 
   private glimmerStep(input: Input): void {
     const p = this.player;
-    const moving = Math.hypot(input.x, input.y) > 0.01;
-    const ang = moving ? Math.atan2(input.y, input.x) : p.facing;
+    const moving = dhypot(input.x, input.y) > 0.01;
+    const ang = moving ? datan2(input.y, input.x) : p.facing;
     const x1 = p.x;
     const y1 = p.y;
-    p.x += Math.cos(ang) * 160;
-    p.y += Math.sin(ang) * 160;
+    p.x += dcos(ang) * 160;
+    p.y += dsin(ang) * 160;
     this.clampArena(p, PLAYER_RADIUS);
     p.px = p.x;
     p.py = p.y;
@@ -6083,7 +6086,7 @@ export class World {
           // Thornwall: what is turned back hits everything around the Bulwark.
           this.forEachNear(p.x, p.y, 140, (i) => {
             const e = this.enemies[i];
-            if (i === t || dist2(p.x, p.y, e.x, e.y) > (120 + e.def.radius) ** 2) return;
+            if (i === t || dist2(p.x, p.y, e.x, e.y) > sq(120 + e.def.radius)) return;
             this.damageEnemy(i, back, false, true);
           });
         }
@@ -6112,7 +6115,7 @@ export class World {
         const dmg = Math.max(60, p.prevented * 2) * this.dmgMult;
         this.forEachNear(p.x, p.y, 200, (i) => {
           const e = this.enemies[i];
-          if (dist2(p.x, p.y, e.x, e.y) <= (170 + e.def.radius) ** 2) this.damageEnemy(i, dmg, true);
+          if (dist2(p.x, p.y, e.x, e.y) <= sq(170 + e.def.radius)) this.damageEnemy(i, dmg, true);
         });
         this.events.push({ type: 'explode', x: p.x, y: p.y, r: 170 });
       }
@@ -6136,7 +6139,7 @@ export class World {
   private shieldSweep(t: number): void {
     const p = this.player;
     const e0 = this.enemies[t];
-    const ang = Math.atan2(e0.y - p.y, e0.x - p.x);
+    const ang = datan2(e0.y - p.y, e0.x - p.x);
     p.facing = ang;
     p.guardId = t;
     p.guardAng = ang;
@@ -6151,9 +6154,9 @@ export class World {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > r + e.def.radius) return;
-      if (half < Math.PI && Math.abs(angleDiff(Math.atan2(dy, dx), ang)) > half + e.def.radius / d) return;
+      if (half < Math.PI && Math.abs(angleDiff(datan2(dy, dx), ang)) > half + e.def.radius / d) return;
       hits++;
       if (e.def.rank === 'normal' && !e.def.stationary) {
         e.x += (dx / d) * 22;
@@ -6172,7 +6175,7 @@ export class World {
       const wr = 210;
       this.forEachNear(p.x, p.y, wr + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(p.x, p.y, e.x, e.y) <= (wr + e.def.radius) ** 2) this.damageEnemy(i, dmg * 2, true);
+        if (dist2(p.x, p.y, e.x, e.y) <= sq(wr + e.def.radius)) this.damageEnemy(i, dmg * 2, true);
       });
       this.events.push({ type: 'explode', x: p.x, y: p.y, r: wr });
     }
@@ -6188,9 +6191,9 @@ export class World {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > r + e.def.radius) return;
-      if (Math.abs(angleDiff(Math.atan2(dy, dx), ang)) > half + e.def.radius / d) return;
+      if (Math.abs(angleDiff(datan2(dy, dx), ang)) > half + e.def.radius / d) return;
       this.damageEnemy(i, dmg, true);
       if (stun && e.alive && !e.def.stationary) {
         const stoneStun = this.rank('backToStone') > 0 && this.nearStone() ? SITE_CARDS.stoneStun * this.rank('backToStone') : 0;
@@ -6211,7 +6214,7 @@ export class World {
   private shieldSlam(): void {
     const p = this.player;
     const t = this.bladeTarget(260);
-    const ang = t >= 0 ? Math.atan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
+    const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
     p.facing = ang;
     this.slamCone(ang, 1, true);
     const echo = this.rank('shieldEcho');
@@ -6248,11 +6251,11 @@ export class World {
     let len = 200;
     if (t >= 0) {
       const e = this.enemies[t];
-      ang = Math.atan2(e.y - p.y, e.x - p.x);
-      len = Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - e.def.radius - PLAYER_RADIUS - 4);
+      ang = datan2(e.y - p.y, e.x - p.x);
+      len = Math.max(0, dhypot(e.x - p.x, e.y - p.y) - e.def.radius - PLAYER_RADIUS - 4);
     }
-    p.x += Math.cos(ang) * len;
-    p.y += Math.sin(ang) * len;
+    p.x += dcos(ang) * len;
+    p.y += dsin(ang) * len;
     this.clampArena(p, PLAYER_RADIUS);
     p.px = p.x;
     p.py = p.y;
@@ -6265,7 +6268,7 @@ export class World {
       const e = this.enemies[i];
       if (!e.alive) continue;
       const isTarget = i === t;
-      if (!isTarget && (ram === 0 || segDist2(e.x, e.y, x1, y1, p.x, p.y) > (36 + e.def.radius) ** 2)) continue;
+      if (!isTarget && (ram === 0 || segDist2(e.x, e.y, x1, y1, p.x, p.y) > sq(36 + e.def.radius))) continue;
       // Co-op: Charge taunts what it hits onto the Bulwark.
       if (this.threat.length) taunt(this.threat[i], this.heroes[this.acting].id);
       if (i === this.bossIndex) this.broadBack(off);
@@ -6279,7 +6282,7 @@ export class World {
       const wr = CAPSTONES_2.wakeRadius;
       this.forEachNear(p.x, p.y, wr + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(p.x, p.y, e.x, e.y) > (wr + e.def.radius) ** 2) return;
+        if (dist2(p.x, p.y, e.x, e.y) > sq(wr + e.def.radius)) return;
         this.damageEnemy(i, CAPSTONES_2.wakeDamage * (e.def.rank === 'normal' ? 1 : CAPSTONES_2.wakeBig) * this.dmgMult, true);
         if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, CAPSTONES_2.wakeStun);
       });
@@ -6302,7 +6305,7 @@ export class World {
 
   get swingCooldown(): number {
     const rhythm = this.rank('killingRhythm') > 0 ? 1 + CAPSTONES_2.rhythmStep * (this.player.rhythmN ?? 0) : 1;
-    return (0.6 * Math.pow(0.88, this.rank('quickBlades'))) / this.loadout.hasteMult / rhythm / (1 + 0.05 * this.rank('lightGrip')) / (1 + TREE.paceHaste * this.tree('pace')) / ((this.player.quickUntil ?? -1) > this.time ? 1 + ALT_KIT.quickenHaste : 1);
+    return (0.6 * dpow(0.88, this.rank('quickBlades'))) / this.loadout.hasteMult / rhythm / (1 + 0.05 * this.rank('lightGrip')) / (1 + TREE.paceHaste * this.tree('pace')) / ((this.player.quickUntil ?? -1) > this.time ? 1 + ALT_KIT.quickenHaste : 1);
   }
   /** Open Veins: the Duskblade's bleeds hit harder. */
   get bleedMult(): number {
@@ -6348,7 +6351,7 @@ export class World {
   private swing(t: number): void {
     const p = this.player;
     const e0 = this.enemies[t];
-    const ang = Math.atan2(e0.y - p.y, e0.x - p.x);
+    const ang = datan2(e0.y - p.y, e0.x - p.x);
     p.facing = ang;
     p.swings++;
     p.guardId = t;
@@ -6377,9 +6380,9 @@ export class World {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       if (d > r + e.def.radius) return;
-      if (!spin && Math.abs(angleDiff(Math.atan2(dy, dx), ang)) > half + e.def.radius / d) return;
+      if (!spin && Math.abs(angleDiff(datan2(dy, dx), ang)) > half + e.def.radius / d) return;
       hits++;
       e.woundT = OPEN_WOUNDS_TIME;
       // Cast-Cutter: casting foes take more. Worrying Edge: the target takes more each swing in a row.
@@ -6409,11 +6412,11 @@ export class World {
     let len = 200;
     if (t >= 0) {
       const e = this.enemies[t];
-      ang = Math.atan2(e.y - p.y, e.x - p.x);
-      len = Math.max(0, Math.min(300, Math.hypot(e.x - p.x, e.y - p.y) - e.def.radius - 20));
+      ang = datan2(e.y - p.y, e.x - p.x);
+      len = Math.max(0, Math.min(300, dhypot(e.x - p.x, e.y - p.y) - e.def.radius - 20));
     } else t = -1;
-    p.x += Math.cos(ang) * len;
-    p.y += Math.sin(ang) * len;
+    p.x += dcos(ang) * len;
+    p.y += dsin(ang) * len;
     this.clampArena(p, PLAYER_RADIUS);
     p.px = p.x;
     p.py = p.y;
@@ -6425,7 +6428,7 @@ export class World {
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive) continue;
-      if (segDist2(e.x, e.y, x1, y1, p.x, p.y) > (40 + e.def.radius) ** 2) continue;
+      if (segDist2(e.x, e.y, x1, y1, p.x, p.y) > sq(40 + e.def.radius)) continue;
       this.damageEnemy(i, dmg, true);
       if (!e.alive) killed = true;
       if (e.alive) {
@@ -6450,15 +6453,15 @@ export class World {
       p.laneN = SITE_CARDS.laneSwings;
     }
     let ang: number;
-    if (Math.hypot(input.x, input.y) > 0.01) ang = Math.atan2(input.y, input.x);
+    if (dhypot(input.x, input.y) > 0.01) ang = datan2(input.y, input.x);
     else {
       const n = this.nearestEnemies(p.x, p.y, 1, 300)[0];
-      ang = n !== undefined ? Math.atan2(p.y - this.enemies[n].y, p.x - this.enemies[n].x) : p.facing + Math.PI;
+      ang = n !== undefined ? datan2(p.y - this.enemies[n].y, p.x - this.enemies[n].x) : p.facing + Math.PI;
     }
     const x1 = p.x;
     const y1 = p.y;
-    p.x += Math.cos(ang) * 130;
-    p.y += Math.sin(ang) * 130;
+    p.x += dcos(ang) * 130;
+    p.y += dsin(ang) * 130;
     this.clampArena(p, PLAYER_RADIUS);
     p.px = p.x;
     p.py = p.y;
@@ -6483,7 +6486,7 @@ export class World {
       let low = 1;
       for (let j = 0; j < this.heroes.length; j++) {
         const a = this.heroPlayer(j);
-        if (j === this.acting || a.hp <= 0 || dist2(p.x, p.y, a.x, a.y) > PARTY_CARDS.breathRange ** 2) continue;
+        if (j === this.acting || a.hp <= 0 || dist2(p.x, p.y, a.x, a.y) > sq(PARTY_CARDS.breathRange)) continue;
         if (a.hp / a.maxHp < low) { low = a.hp / a.maxHp; k = j; }
       }
       if (k >= 0) this.healAllies(p.x, p.y, PARTY_CARDS.breathRange, this.heroPlayer(k).maxHp * PARTY_CARDS.breathHeal, k);
@@ -6518,7 +6521,7 @@ export class World {
     this.forEachNear(cx, cy, 120, (i) => {
       if (i === t) return;
       const o = this.enemies[i];
-      if (dist2(cx, cy, o.x, o.y) <= (90 + o.def.radius) ** 2) this.damageEnemy(i, 60 * this.dmgMult, true);
+      if (dist2(cx, cy, o.x, o.y) <= sq(90 + o.def.radius)) this.damageEnemy(i, 60 * this.dmgMult, true);
     });
     this.events.push({ type: 'ability', slot: 2, x: cx, y: cy, angle: 0, r: 90 });
   }
@@ -6535,7 +6538,7 @@ export class World {
     const r = this.orbitR;
     return [0, 1, 2].map((k) => {
       const a = p.orbitAngle + (k * Math.PI * 2) / 3;
-      return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+      return { x: p.x + dcos(a) * r, y: p.y + dsin(a) * r };
     });
   }
 
@@ -6558,7 +6561,7 @@ export class World {
       let ang: number;
       if (t >= 0) {
         const e = this.enemies[t];
-        ang = Math.atan2(e.y - p.y, e.x - p.x);
+        ang = datan2(e.y - p.y, e.x - p.x);
       } else {
         ang = p.facing + (k - (n - 1) / 2) * 0.3;
       }
@@ -6566,8 +6569,8 @@ export class World {
       orb.alive = true;
       orb.x = orb.px = p.x;
       orb.y = orb.py = p.y;
-      orb.vx = Math.cos(ang) * 330;
-      orb.vy = Math.sin(ang) * 330;
+      orb.vx = dcos(ang) * 330;
+      orb.vy = dsin(ang) * 330;
       orb.life = 1.6;
       orb.target = t;
       orb.dmg = 12 * this.dmgMult * (k > 0 ? EMBER_SPARKS.extraOrbDmg : 1);
@@ -6585,17 +6588,17 @@ export class World {
   private fireLance(): void {
     const p = this.player;
     const t = this.nearestEnemies(p.x, p.y, 1, 600)[0];
-    const ang = t !== undefined ? Math.atan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
+    const ang = t !== undefined ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
     const len = 520;
-    const x2 = p.x + Math.cos(ang) * len;
-    const y2 = p.y + Math.sin(ang) * len;
+    const x2 = p.x + dcos(ang) * len;
+    const y2 = p.y + dsin(ang) * len;
     const lance = this.lances.find((l) => !l.alive);
     if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2, y2, life: 0.25 });
     const dmg = 75 * this.dmgMult;
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive) continue;
-      if (segDist2(e.x, e.y, p.x, p.y, x2, y2) <= (12 + e.def.radius) ** 2) this.damageEnemy(i, dmg, true);
+      if (segDist2(e.x, e.y, p.x, p.y, x2, y2) <= sq(12 + e.def.radius)) this.damageEnemy(i, dmg, true);
     }
   }
 
@@ -6611,15 +6614,15 @@ export class World {
       if (o.target >= 0) {
         const e = this.enemies[o.target];
         if (e.alive) {
-          const want = Math.atan2(e.y - o.y, e.x - o.x);
-          const cur = Math.atan2(o.vy, o.vx);
+          const want = datan2(e.y - o.y, e.x - o.x);
+          const cur = datan2(o.vy, o.vx);
           let d = want - cur;
           while (d > Math.PI) d -= Math.PI * 2;
           while (d < -Math.PI) d += Math.PI * 2;
           const turn = Math.max(-6 * dt, Math.min(6 * dt, d));
-          const sp = Math.hypot(o.vx, o.vy);
-          o.vx = Math.cos(cur + turn) * sp;
-          o.vy = Math.sin(cur + turn) * sp;
+          const sp = dhypot(o.vx, o.vy);
+          o.vx = dcos(cur + turn) * sp;
+          o.vy = dsin(cur + turn) * sp;
         } else o.target = -1;
       }
       o.x += o.vx * dt;
@@ -6634,7 +6637,7 @@ export class World {
       this.forEachNear(o.x, o.y, 50, (i) => {
         if (hit >= 0) return;
         const e = this.enemies[i];
-        if (i !== o.lastHit && dist2(o.x, o.y, e.x, e.y) <= (6 + e.def.radius) ** 2) hit = i;
+        if (i !== o.lastHit && dist2(o.x, o.y, e.x, e.y) <= sq(6 + e.def.radius)) hit = i;
       });
       if (hit < 0) continue;
       // Piercing Cinders: the orb carries on through the horde, but stops on a big foe.
@@ -6661,7 +6664,7 @@ export class World {
         this.forEachNear(hx, hy, 100, (i) => {
           if (i === hit) return;
           const n = this.enemies[i];
-          if (dist2(hx, hy, n.x, n.y) <= (48 + n.def.radius) ** 2) this.damageEnemy(i, o.dmg * 0.6, false);
+          if (dist2(hx, hy, n.x, n.y) <= sq(48 + n.def.radius)) this.damageEnemy(i, o.dmg * 0.6, false);
         });
       }
     }
@@ -6734,7 +6737,7 @@ export class World {
       if (e.kind === 'shoalLurker' && this.ebbT > 0) speed *= WRACK.lurkerSurge;
       const dx = p.x - e.x;
       const dy = p.y - e.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = dhypot(dx, dy) || 1;
       let mx = (dx / d) * speed;
       let my = (dy / d) * speed;
       // Phase 18 Halls: a foe that can't walk straight at its hero heads round the wall, room to room.
@@ -6742,7 +6745,7 @@ export class World {
       if (this.hallsOn) {
         const wp = hallsWay(this.halls!, e.x, e.y, p.x, p.y);
         if (wp.x !== p.x || wp.y !== p.y) {
-          const wx = wp.x - e.x, wy = wp.y - e.y, wd = Math.hypot(wx, wy) || 1;
+          const wx = wp.x - e.x, wy = wp.y - e.y, wd = dhypot(wx, wy) || 1;
           mx = (wx / wd) * speed;
           my = (wy / wd) * speed;
           roundWall = true;
@@ -6774,16 +6777,16 @@ export class World {
       }
       // Phase 16 U2: the Ashwall turns its shield to the hero (slowly) and plants itself in front of the nearest foe it guards.
       if (e.kind === 'ashwall') {
-        const want = Math.atan2(dy, dx);
+        const want = datan2(dy, dx);
         const step = ASHWALL.turn * dt;
         const diff = angleDiff(want, e.aux);
         e.aux = angleDiff(e.aux + Math.max(-step, Math.min(step, diff)), 0);
         const g = this.ashwallWard(i);
         if (g >= 0) {
           const o = this.enemies[g];
-          const ox = p.x - o.x, oy = p.y - o.y, od = Math.hypot(ox, oy) || 1;
+          const ox = p.x - o.x, oy = p.y - o.y, od = dhypot(ox, oy) || 1;
           const gx = o.x + (ox / od) * ASHWALL.guardGap - e.x, gy = o.y + (oy / od) * ASHWALL.guardGap - e.y;
-          const gd = Math.hypot(gx, gy);
+          const gd = dhypot(gx, gy);
           mx = gd > 8 ? (gx / gd) * speed : 0;
           my = gd > 8 ? (gy / gd) * speed : 0;
         }
@@ -6827,13 +6830,13 @@ export class World {
       // V1: an Ashbuck mid-charge runs straight down its lane, fast, and doesn't steer.
       if (e.kind === 'ashbuck' && e.aux2 > 0) {
         e.aux2 -= dt;
-        mx = Math.cos(e.aux) * VARIETY.chargeSpeed;
-        my = Math.sin(e.aux) * VARIETY.chargeSpeed;
+        mx = dcos(e.aux) * VARIETY.chargeSpeed;
+        my = dsin(e.aux) * VARIETY.chargeSpeed;
       }
 
       // BOSSV2 stage 2: she walks to the kiln mouth and climbs in.
       if (e.kind === 'kilnMother' && this.kmStage === 2) {
-        const sy = this.kmSpotY(), kx = -e.x, ky = sy - e.y, kd = Math.hypot(kx, ky);
+        const sy = this.kmSpotY(), kx = -e.x, ky = sy - e.y, kd = dhypot(kx, ky);
         const run = e.def.speed * KILN_V2.walkIn;
         if (kd > 4) { mx = (kx / kd) * Math.min(run, kd / (dt * this.moveScale)); my = (ky / kd) * Math.min(run, kd / (dt * this.moveScale)); }
         else { mx = 0; my = 0; e.x = 0; e.y = sy; if (!this.kmInKiln) { this.kmInKiln = true; this.kmClock.kiln = 0; if (e.castId) this.cancelCast(i); this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmKiln', name: 'Into the Kiln' }); } }
@@ -6899,8 +6902,8 @@ export class World {
 
   private relocate(e: Enemy): void {
     const a = this.rng.next() * Math.PI * 2;
-    e.x = e.px = this.player.x + Math.cos(a) * SPAWN_RADIUS;
-    e.y = e.py = this.player.y + Math.sin(a) * SPAWN_RADIUS;
+    e.x = e.px = this.player.x + dcos(a) * SPAWN_RADIUS;
+    e.y = e.py = this.player.y + dsin(a) * SPAWN_RADIUS;
   }
 
   /** Rifts spawn ashlings; acolytes channel heals into the boss. */
@@ -6918,7 +6921,7 @@ export class World {
         const n = Math.min(3, this.stress ? 3 : VARIETY.riftCap - out);
         for (let k = 0; k < n; k++) {
           const a = this.rng.next() * Math.PI * 2;
-          this.spawn(swarm, e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 40);
+          this.spawn(swarm, e.x + dcos(a) * 40, e.y + dsin(a) * 40);
         }
         if (n > 0 && !this.stress) this.events.push({ type: 'riftSpawn', index: i, n });
       }
@@ -6931,8 +6934,8 @@ export class World {
         // Acolytes circle their ward and channel Kindle into it, a steady heal.
         // The answer is to kill them (see the ACOLYTE note on why it isn't a cast).
         e.aux += 0.35 * dt;
-        e.x = b.x + Math.cos(e.aux) * ACOLYTE_RING;
-        e.y = b.y + Math.sin(e.aux) * ACOLYTE_RING;
+        e.x = b.x + dcos(e.aux) * ACOLYTE_RING;
+        e.y = b.y + dsin(e.aux) * ACOLYTE_RING;
         // A ward near the wall would swing its acolytes outside it, out of reach (QA, Y8): keep them in.
         this.clampArena(e, e.def.radius);
         b.hp = Math.min(b.maxHp, b.hp + b.maxHp * ACOLYTE.heal * dt * this.healTakenMult(b));
@@ -6956,7 +6959,7 @@ export class World {
       if (e.swingT > 0) return;
       e.swingT = 0;
       e.touchCd = FOE_SWING.every; // the client's attack pose starts on this
-      if (p.hp <= 0 || dx * dx + dy * dy > reach * reach || Math.abs(angleDiff(Math.atan2(dy, dx), e.swingA)) > FOE_SWING.arc / 2) return;
+      if (p.hp <= 0 || dx * dx + dy * dy > reach * reach || Math.abs(angleDiff(datan2(dy, dx), e.swingA)) > FOE_SWING.arc / 2) return;
       const boss = e.def.rank === 'boss';
       const mult = boss && this.bossEnraged ? 2.5 : 1;
       this.hurtPlayer(e.def.damage * (boss ? FOE_SWING.bossHit : FOE_SWING.hit) * mult * this.tierDamage, i);
@@ -6968,7 +6971,7 @@ export class World {
     const start = reach + FOE_SWING.start;
     if (p.hp > 0 && dx * dx + dy * dy < start * start) {
       e.swingT = e.def.rank === 'boss' ? FOE_SWING.bossWind : FOE_SWING.wind;
-      e.swingA = Math.atan2(dy, dx);
+      e.swingA = datan2(dy, dx);
     }
   }
 
@@ -6979,19 +6982,19 @@ export class World {
    */
   private chaseDir(i: number, p: Player, dx: number, dy: number, d: number, speed: number, dt: number): { x: number; y: number } {
     let vx = (p.x - p.px) / dt, vy = (p.y - p.py) / dt;
-    const vs = Math.hypot(vx, vy);
+    const vs = dhypot(vx, vy);
     if (vs > FOE_AI.heroTop) { vx *= FOE_AI.heroTop / vs; vy *= FOE_AI.heroTop / vs; } // a blink isn't a run
     const ahead = Math.min(FOE_AI.lead, d / Math.max(1, speed * this.moveScale));
     let ax = vx * ahead, ay = vy * ahead;
-    const al = Math.hypot(ax, ay);
+    const al = dhypot(ax, ay);
     if (al > FOE_AI.leadMax) { ax *= FOE_AI.leadMax / al; ay *= FOE_AI.leadMax / al; }
-    const tx = dx + ax, ty = dy + ay, td = Math.hypot(tx, ty) || 1;
+    const tx = dx + ax, ty = dy + ay, td = dhypot(tx, ty) || 1;
     const ux = tx / td, uy = ty / td;
     const fade = Math.max(0, Math.min(1, (d - FOE_AI.close) / (FOE_AI.far - FOE_AI.close)));
     const side = foeHash(i, 1) < 0.5 ? -1 : 1;
-    const sway = Math.sin(this.time * Math.PI * 2 * FOE_AI.weaveHz + foeHash(i, 2) * Math.PI * 2);
+    const sway = dsin(this.time * Math.PI * 2 * FOE_AI.weaveHz + foeHash(i, 2) * Math.PI * 2);
     const k = fade * (side * FOE_AI.flank + sway * FOE_AI.weave);
-    const wx = ux - uy * k, wy = uy + ux * k, wl = Math.hypot(wx, wy) || 1;
+    const wx = ux - uy * k, wy = uy + ux * k, wl = dhypot(wx, wy) || 1;
     return { x: wx / wl, y: wy / wl };
   }
 
@@ -7009,7 +7012,7 @@ export class World {
     const e = this.enemies[i];
     if (e.lungeD > 0) {
       e.lungeD -= dt;
-      return { x: Math.cos(e.lungeA) * FOE_AI.lungeSpeed, y: Math.sin(e.lungeA) * FOE_AI.lungeSpeed };
+      return { x: dcos(e.lungeA) * FOE_AI.lungeSpeed, y: dsin(e.lungeA) * FOE_AI.lungeSpeed };
     }
     if (e.lungeW > 0) {
       e.lungeW -= dt;
@@ -7026,7 +7029,7 @@ export class World {
     if (busy >= FOE_AI.lungeCap) { e.lungeT = 0.5; return null; }
     e.lungeT = FOE_AI.lungeEvery * (this.hasRule('restlessPacks') ? TIER_RULE_TUNING.lungeEvery : 1) * (0.75 + 0.5 * foeHash(i, 4 + Math.floor(this.time)));
     e.lungeW = FOE_AI.lungeWind;
-    e.lungeA = Math.atan2(p.y - e.y, p.x - e.x);
+    e.lungeA = datan2(p.y - e.y, p.x - e.x);
     this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
     return { x: 0, y: 0 };
   }
@@ -7044,7 +7047,7 @@ export class World {
     const R = BOSS_RUSH, open = this.kmOpen > 0 && e.kind === 'kilnMother';
     if (e.lungeD > 0) {
       e.lungeD -= dt;
-      return { x: Math.cos(e.lungeA) * R.speed, y: Math.sin(e.lungeA) * R.speed };
+      return { x: dcos(e.lungeA) * R.speed, y: dsin(e.lungeA) * R.speed };
     }
     if (e.lungeW > 0) {
       e.lungeW -= dt;
@@ -7064,15 +7067,15 @@ export class World {
     const wind = this.kmShow(R.wind);
     const v = this.heroRun(p);
     const ax = p.x + v.x * wind * R.lead, ay = p.y + v.y * wind * R.lead;
-    const ad = Math.hypot(ax - e.x, ay - e.y) || 1;
+    const ad = dhypot(ax - e.x, ay - e.y) || 1;
     const len = Math.min(R.maxLen, ad + R.over);
     e.farT = 0;
     e.lungeT = R.every;
     e.lungeW = wind;
-    e.lungeA = Math.atan2(ay - e.y, ax - e.x);
+    e.lungeA = datan2(ay - e.y, ax - e.x);
     e.rushLen = len;
     const dmg = open ? FIRST_DELVE.boss.swipeDamage : e.def.damage * R.hit;
-    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * Math.atan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
   }
@@ -7080,7 +7083,7 @@ export class World {
   /** A hero's run this step in px/s (a roll or a Blink counts as no more than a run). */
   private heroRun(p: Player): { x: number; y: number } {
     let vx = (p.x - p.px) / TICK, vy = (p.y - p.py) / TICK;
-    const v = Math.hypot(vx, vy), top = this.moveSpeed;
+    const v = dhypot(vx, vy), top = this.moveSpeed;
     if (v > top) { vx *= top / v; vy *= top / v; }
     return { x: vx, y: vy };
   }
@@ -7176,12 +7179,12 @@ export class World {
       if (this.warmthAt(e.x, e.y, e.def.radius) > 0) { this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'darkCallLost', name: 'Silenced' }); return; }
       e.aux2++;
       if (this.hallsOn) { this.hallsDarkCall(e); return; }
-      const a = Math.atan2(e.y, e.x), r = this.arenaR - 60;
+      const a = datan2(e.y, e.x), r = this.arenaR - 60;
       for (let k = 0; k < DIMHORN.calls; k++) {
         const b = a + (k - (DIMHORN.calls - 1) / 2) * 0.35;
-        this.spawn('rimehound', Math.cos(b) * r, Math.sin(b) * r);
+        this.spawn('rimehound', dcos(b) * r, dsin(b) * r);
       }
-      this.events.push({ type: 'waveShape', id: 'reinforce', stage: 'land', x: Math.cos(a) * r, y: Math.sin(a) * r });
+      this.events.push({ type: 'waveShape', id: 'reinforce', stage: 'land', x: dcos(a) * r, y: dsin(a) * r });
     } else if (id === 'searingLook') {
       // Phase 16 U2: the Lampeye sears a hero it can still see; a pillar in the way blocks it. Either way its gaze resets.
       const at = this.acting;
@@ -7238,7 +7241,7 @@ export class World {
       if (p.hp > 0) {
         const dx = e.x - p.x;
         const dy = e.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = dhypot(dx, dy) || 1;
         // Anvil Skin anchors the Bulwark: the hook lands but can't move it.
         const pull = this.anchored(p) ? 0 : Math.min(WRACK.haul, Math.max(0, d - e.def.radius - PLAYER_RADIUS - 8));
         p.x += (dx / d) * pull;
@@ -7255,7 +7258,7 @@ export class World {
     } else if (id === 'frostLace') {
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
-        if (q.hp > 0 && dist2(q.x, q.y, e.aux, e.aux2) <= (COLD.laceR + PLAYER_RADIUS * 0.5) ** 2) q.chill = Math.min(COLD.frozenAt, (q.chill ?? 0) + COLD.laceChill);
+        if (q.hp > 0 && dist2(q.x, q.y, e.aux, e.aux2) <= sq(COLD.laceR + PLAYER_RADIUS * 0.5)) q.chill = Math.min(COLD.frozenAt, (q.chill ?? 0) + COLD.laceChill);
       }
     } else if (id === 'snuff') {
       // Snuff: every hero's coal dims.
@@ -7326,7 +7329,7 @@ export class World {
       }
       if (pick >= 0) {
         const q = this.heroPlayer(pick);
-        this.colPlate = angleDiff(Math.atan2(q.y - e.y, q.x - e.x), this.colFacing);
+        this.colPlate = angleDiff(datan2(q.y - e.y, q.x - e.x), this.colFacing);
         this.events.push({ type: 'wheel', hero: pick });
       }
     } else if (id === 'millstone') {
@@ -7346,7 +7349,7 @@ export class World {
       }
       if (pick >= 0) {
         const q = this.heroPlayer(pick);
-        this.colFacing = Math.atan2(q.y - e.y, q.x - e.x);
+        this.colFacing = datan2(q.y - e.y, q.x - e.x);
         this.events.push({ type: 'wheel', hero: pick });
       }
       this.slagSweep(i);
@@ -7473,7 +7476,7 @@ export class World {
     e.abilityT -= dt;
     if (SPITTERS.has(e.kind)) {
       // Ember Lob (the Wrackline's Bilge Pot lobs the same way): a slow fire circle where you stand now. Keep moving, or close in on it.
-      if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < VARIETY.lobRange ** 2) {
+      if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < sq(VARIETY.lobRange)) {
         e.abilityT = VARIETY.lobEvery + this.rng.next() * 0.6;
         this.startCast(i, 'emberLob', 'Lob', VARIETY.lobCast, false);
         this.addTelegraph('circle', p.x, p.y, VARIETY.lobRadius, 0, 0, VARIETY.lobLand, VARIETY.lobDamage, 'hit', i);
@@ -7492,7 +7495,7 @@ export class World {
     }
     if (e.kind === 'ashwall') {
       // Shield Bash: a short cone off the front of its shield. Its front is also where it is hard to hurt, so get round it.
-      if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < (ASHWALL.bashRange + e.def.radius) ** 2) {
+      if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < sq(ASHWALL.bashRange + e.def.radius)) {
         e.abilityT = ASHWALL.bashEvery;
         this.startCast(i, 'shieldBash', 'Shield Bash', ASHWALL.bashCast, false);
         this.addTelegraph('cone', e.x, e.y, ASHWALL.bashRange + e.def.radius, e.aux, ASHWALL.bashArc, ASHWALL.bashCast, ASHWALL.bashDamage, 'hit', i);
@@ -7502,9 +7505,9 @@ export class World {
     if (e.kind === 'ashbuck') {
       // Charge: it lines up on you and runs the lane. Step out of the line, not away.
       const dd = dist2(p.x, p.y, e.x, e.y);
-      if (e.abilityT <= 0 && e.aux2 <= 0 && dd > VARIETY.chargeMin ** 2 && dd < VARIETY.chargeLen ** 2) {
+      if (e.abilityT <= 0 && e.aux2 <= 0 && dd > sq(VARIETY.chargeMin) && dd < sq(VARIETY.chargeLen)) {
         e.abilityT = VARIETY.chargeEvery;
-        e.aux = Math.atan2(p.y - e.y, p.x - e.x);
+        e.aux = datan2(p.y - e.y, p.x - e.x);
         this.startCast(i, 'charge', 'Charge', VARIETY.chargeCast, false);
         this.addTelegraph('cone', e.x, e.y, VARIETY.chargeLen, e.aux, VARIETY.chargeArc, VARIETY.chargeCast, VARIETY.chargeDamage, 'hit', i);
       }
@@ -7521,7 +7524,7 @@ export class World {
     if (like(e.kind) === 'cinderhound') {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 160 * 160) {
         e.abilityT = 3.5 + this.rng.next();
-        const ang = Math.atan2(p.y - e.y, p.x - e.x);
+        const ang = datan2(p.y - e.y, p.x - e.x);
         this.startCast(i, 'snap', 'Snap', 0.6, false);
         this.addTelegraph('cone', e.x, e.y, 95, ang, (70 * Math.PI) / 180, 0.6, 12, 'hit', i);
       }
@@ -7554,7 +7557,7 @@ export class World {
         if (e.aux % 2 === 0 && !this.bossV2 && this.partyStops(e)) {
           this.startCast(i, 'gorge', 'Gorge', 2.2, true);
         } else if (e.aux % 2 === 1 || !this.bossV2) {
-          const ang = Math.atan2(p.y - e.y, p.x - e.x);
+          const ang = datan2(p.y - e.y, p.x - e.x);
           this.startCast(i, 'spit', 'Ash Spit', 1.0, false);
           this.addTelegraph('cone', e.x, e.y, 260, ang, (60 * Math.PI) / 180, 1.0, 22, 'hit', i);
         }
@@ -7588,7 +7591,7 @@ export class World {
         e.abilityT = WRACK.haulEvery;
         e.aux = this.acting;
         this.startCast(i, 'haul', 'Haul', WRACK.haulCast, true);
-        this.addTelegraph('cone', e.x, e.y, WRACK.haulRange, Math.atan2(p.y - e.y, p.x - e.x), (14 * Math.PI) / 180, WRACK.haulCast, 0, 'hit', i);
+        this.addTelegraph('cone', e.x, e.y, WRACK.haulRange, datan2(p.y - e.y, p.x - e.x), (14 * Math.PI) / 180, WRACK.haulCast, 0, 'hit', i);
       }
       return;
     }
@@ -7641,8 +7644,8 @@ export class World {
       this.events.push({ type: 'phase', phase });
       if (phase === 2) {
         for (const side of [-1, 1]) {
-          const a = Math.atan2(p.y - e.y, p.x - e.x) + side * Math.PI / 2;
-          const k = this.spawn('acolyte', e.x + Math.cos(a) * ACOLYTE_RING, e.y + Math.sin(a) * ACOLYTE_RING);
+          const a = datan2(p.y - e.y, p.x - e.x) + side * Math.PI / 2;
+          const k = this.spawn('acolyte', e.x + dcos(a) * ACOLYTE_RING, e.y + dsin(a) * ACOLYTE_RING);
           if (k >= 0) {
             this.enemies[k].aux = a;
             this.enemies[k].aux2 = i;
@@ -7673,7 +7676,7 @@ export class World {
         this.brandT = Math.max(this.brandT, pour + 1);
         // Clockwise or not, in turn, so a player can't learn one way round.
         const dir = (this.turnDir = e.aux2 = e.aux2 > 0 ? -1 : 1);
-        const a0 = Math.atan2(p.y - e.y, p.x - e.x);
+        const a0 = datan2(p.y - e.y, p.x - e.x);
         for (let k = 0; k < KILN_TURN.cones; k++) {
           this.addTelegraph('cone', e.x, e.y, KILN_TURN.reach, a0 + dir * k * KILN_TURN.arc, KILN_TURN.arc, KILN_TURN.first + k * KILN_TURN.step, KILN_TURN.damage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
         }
@@ -7684,7 +7687,7 @@ export class World {
         this.startCast(i, 'kilnDraw', 'Kiln Draw', KILN_DRAW.cast, false);
         // CP3 remake (every boss attack has a melee answer): the fire comes out of her door-mouth, the half of the floor
         // in front of her, facing the hero as she starts. Behind her is safe, in melee reach; the pull keeps you there.
-        if (v2) this.addTelegraph('cone', e.x, e.y, KILN_DRAW.frontReach, Math.atan2(p.y - e.y, p.x - e.x), KILN_DRAW.frontArc, KILN_DRAW.cast, KILN_DRAW.damage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
+        if (v2) this.addTelegraph('cone', e.x, e.y, KILN_DRAW.frontReach, datan2(p.y - e.y, p.x - e.x), KILN_DRAW.frontArc, KILN_DRAW.cast, KILN_DRAW.damage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
         else this.addTelegraph('circle', e.x, e.y, KILN_DRAW.radius, 0, 0, KILN_DRAW.cast, KILN_DRAW.damage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
         return;
       }
@@ -7708,8 +7711,8 @@ export class World {
         this.brandT = 14;
         const a = this.rng.next() * Math.PI * 2;
         // CP3 remake (melee answers): the gold circle lands at her side, so a melee hero can stand in it and keep hitting.
-        if (v2) this.addTelegraph('circle', e.x + Math.cos(a) * KILN_V2.brandOff, e.y + Math.sin(a) * KILN_V2.brandOff, 70, 0, 0, 4, KILN_V2.brandMiss, 'soak', -1);
-        else this.addTelegraph('circle', p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150, 70, 0, 0, 4, 40, 'soak', -1);
+        if (v2) this.addTelegraph('circle', e.x + dcos(a) * KILN_V2.brandOff, e.y + dsin(a) * KILN_V2.brandOff, 70, 0, 0, 4, KILN_V2.brandMiss, 'soak', -1);
+        else this.addTelegraph('circle', p.x + dcos(a) * 150, p.y + dsin(a) * 150, 70, 0, 0, 4, 40, 'soak', -1);
       }
     }
     if (e.abilityT > 0) return;
@@ -7723,11 +7726,11 @@ export class World {
       // CP3 remake: one basic attack, not three. A hero in her reach gets the stage 1 Swipe (stand at her side or
       // behind); a hero out of it gets a Lob, a red circle at their feet (step or roll out). No Ashling rings: her
       // adds come from the eggs in stage 1.
-      const near = Math.hypot(p.x - e.x, p.y - e.y) < KILN_V2.swipeNear;
+      const near = dhypot(p.x - e.x, p.y - e.y) < KILN_V2.swipeNear;
       if (near) {
         const show = this.kmShow(KILN_V2.swipeShow);
         this.startCast(i, 'kmSwipe', 'Swipe', show, false);
-        this.addTelegraph('cone', e.x, e.y, KILN_V2.swipeReach, Math.atan2(p.y - e.y, p.x - e.x), KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult, 'hit', i);
+        this.addTelegraph('cone', e.x, e.y, KILN_V2.swipeReach, datan2(p.y - e.y, p.x - e.x), KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult, 'hit', i);
       } else this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, KILN_V2.lobDamage * mult);
       return;
     }
@@ -7736,16 +7739,16 @@ export class World {
       this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, 35 * mult);
       if (pace === 3) {
         const a = this.rng.next() * Math.PI * 2;
-        this.addTelegraph('circle', p.x + Math.cos(a) * 170, p.y + Math.sin(a) * 170, 120, 0, 0, 1.6, 35 * mult);
+        this.addTelegraph('circle', p.x + dcos(a) * 170, p.y + dsin(a) * 170, 120, 0, 0, 1.6, 35 * mult);
       }
     } else if (roll === 1) {
-      const ang = Math.atan2(p.y - e.y, p.x - e.x);
+      const ang = datan2(p.y - e.y, p.x - e.x);
       this.addTelegraph('cone', e.x, e.y, 320, ang, (70 * Math.PI) / 180, 1.1, 30 * mult);
     } else {
       const n = pace === 3 ? 10 : 7;
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2;
-        this.spawn('ashling', e.x + Math.cos(a) * 260, e.y + Math.sin(a) * 260);
+        this.spawn('ashling', e.x + dcos(a) * 260, e.y + dsin(a) * 260);
       }
     }
   }
@@ -7799,7 +7802,7 @@ export class World {
     // Combat pass step 2: she swipes where the hero is heading (`swipeLead` of their run over the wind-up), so a steady
     // circle round her runs into it; stopping or turning back steps out.
     const v = this.heroRun(p);
-    const a = Math.atan2(p.y + v.y * show * B.swipeLead - e.y, p.x + v.x * show * B.swipeLead - e.x);
+    const a = datan2(p.y + v.y * show * B.swipeLead - e.y, p.x + v.x * show * B.swipeLead - e.x);
     this.startCast(i, 'kmSwipe', 'Swipe', show, false);
     this.addTelegraph('cone', e.x, e.y, B.swipeReach, a, B.swipeArc, show, B.swipeDamage, 'hit', i);
   }
@@ -7853,7 +7856,7 @@ export class World {
       c.swipe -= dt;
       if (c.swipe <= 0) {
         c.swipe = K.swipeEvery;
-        const ang = Math.atan2(p.y - e.y, p.x - e.x);
+        const ang = datan2(p.y - e.y, p.x - e.x);
         const show = this.kmShow(K.swipeShow);
         this.startCast(i, 'kmSwipe', 'Swipe', show, false);
         this.addTelegraph('cone', e.x, e.y, K.swipeReach, ang, K.swipeArc, show, K.swipeDamage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
@@ -7862,13 +7865,13 @@ export class World {
       c.egg -= dt;
       if (c.egg <= 0) {
         c.egg = K.eggEvery;
-        const away = Math.atan2(e.y - p.y, e.x - p.x);
+        const away = datan2(e.y - p.y, e.x - p.x);
         for (let k = 0; k < K.eggN; k++) {
           const g = this.kmEggs.find((q) => !q.alive);
           if (!g) break;
           const a = away + (this.rng.next() - 0.5) * K.eggSpread;
           const d = K.eggMin + (K.eggMax - K.eggMin) * this.rng.next();
-          const o = { x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d };
+          const o = { x: e.x + dcos(a) * d, y: e.y + dsin(a) * d };
           this.clampArena(o, K.eggR);
           Object.assign(g, { x: o.x, y: o.y, t: 0, dur: K.eggHatch, alive: true });
         }
@@ -7916,7 +7919,7 @@ export class World {
     for (const g of this.kmEggs) {
       if (!g.alive) continue;
       let touched = false;
-      this.eachHero(() => { if (dist2(this.player.x, this.player.y, g.x, g.y) < (K.eggR + PLAYER_RADIUS) ** 2) touched = true; });
+      this.eachHero(() => { if (dist2(this.player.x, this.player.y, g.x, g.y) < sq(K.eggR + PLAYER_RADIUS)) touched = true; });
       if (touched || !live) {
         g.alive = false;
         if (touched) { this.events.push({ type: 'castDone', x: g.x, y: g.y, id: 'kmEggStamped', name: '' }); this.kmSay('eggStamp'); }
@@ -7927,7 +7930,7 @@ export class World {
         g.alive = false;
         for (let k = 0; k < K.eggAshlings; k++) {
           const a = (k / K.eggAshlings) * Math.PI * 2;
-          this.spawn('ashling', g.x + Math.cos(a) * 20, g.y + Math.sin(a) * 20);
+          this.spawn('ashling', g.x + dcos(a) * 20, g.y + dsin(a) * 20);
         }
         this.events.push({ type: 'castDone', x: g.x, y: g.y, id: 'kmEggHatch', name: 'Hatched' });
         this.kmSay('eggHatch');
@@ -7945,7 +7948,7 @@ export class World {
         if (c.bellows < K.bellowsN) {
           c.bellows++;
           const a = (h.safe * Math.PI) / 2;
-          this.spawn('kilnBellows', Math.cos(a) * K.bellowsRing, Math.sin(a) * K.bellowsRing);
+          this.spawn('kilnBellows', dcos(a) * K.bellowsRing, dsin(a) * K.bellowsRing);
         }
       }
       if (h.warn > 0) {
@@ -7985,10 +7988,10 @@ export class World {
       this.eachHero((hi) => {
         const p = this.player;
         if (r.hit & (1 << hi) || p.hp <= 0) return;
-        const d = Math.hypot(p.x - r.x, p.y - r.y);
+        const d = dhypot(p.x - r.x, p.y - r.y);
         // The band sweeps from was to r.r this step: a hero it crossed is hit, unless they stand in a gap.
         if (d + PLAYER_RADIUS < was - r.w / 2 || d - PLAYER_RADIUS > r.r + r.w / 2) return;
-        const a = Math.atan2(p.y - r.y, p.x - r.x);
+        const a = datan2(p.y - r.y, p.x - r.x);
         for (let k = 0; k < r.gaps.length; k += 2) if (Math.abs(angleDiff(a, r.gaps[k])) < r.gaps[k + 1] / 2) return;
         r.hit |= 1 << hi;
         this.hurtPlayer(K.ringDamage * (this.bossEnraged ? 1.5 : 1) * this.tierDamage, this.bossIndex, false, 'Kiln Ripple');
@@ -8015,7 +8018,7 @@ export class World {
 
   /** Which heat quarter (0 east, 1 south, 2 west, 3 north; y down) the point is in. */
   kmQuarter(x: number, y: number): number {
-    const a = Math.atan2(y, x);
+    const a = datan2(y, x);
     return ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4;
   }
 
@@ -8025,7 +8028,7 @@ export class World {
     this.eachHero(() => {
       const p = this.player;
       const dx = e.x - p.x, dy = e.y - p.y;
-      const d = Math.hypot(dx, dy);
+      const d = dhypot(dx, dy);
       const room = d - e.def.radius - PLAYER_RADIUS;
       if (room <= 0 || d > KILN_DRAW.reach) return;
       const step = Math.min(room, KILN_DRAW.pull * dt);
@@ -8068,7 +8071,7 @@ export class World {
     // Breach (Slagbinder tree keystone): harder on a Brittle foe.
     if (this.tree('breach') > 0 && (e.brittleUntil ?? 0) > this.time) dmg *= 1 + TREE.breachDmg;
     // Refrain (Lumen tree keystone): harder on a foe standing in the Lumen's Sanctuary.
-    if (this.tree('refrain') > 0 && this.player.sanctT > 0 && dist2(this.player.sanctX, this.player.sanctY, e.x, e.y) <= (this.sanctuaryRadius + e.def.radius) ** 2) dmg *= 1 + TREE.refrainDmg;
+    if (this.tree('refrain') > 0 && this.player.sanctT > 0 && dist2(this.player.sanctX, this.player.sanctY, e.x, e.y) <= sq(this.sanctuaryRadius + e.def.radius)) dmg *= 1 + TREE.refrainDmg;
     // Character tree, Kickback: harder on a foe that hit this hero in the last few seconds.
     if (e.struckBy === this.acting && this.time - (e.struckAt ?? -99) < TREE.kickbackWindow) dmg *= 1 + TREE.kickbackDmg * this.tree('kickback');
     // Turned Back (party card): the boss is busy with someone else.
@@ -8116,7 +8119,7 @@ export class World {
         this.forEachNear(e.x, e.y, br + 40, (j) => {
           if (j === i) return;
           const o = this.enemies[j];
-          if (dist2(e.x, e.y, o.x, o.y) > (br + o.def.radius) ** 2) return;
+          if (dist2(e.x, e.y, o.x, o.y) > sq(br + o.def.radius)) return;
           this.damageEnemy(j, splash, false, true);
         });
         this.events.push({ type: 'explode', x: e.x, y: e.y, r: br });
@@ -8430,7 +8433,7 @@ export class World {
         const kind = BROOD_KIND[this.dungeonId] ?? 'cinderhound';
         for (let k = 0; k < NAMED.broodN; k++) {
           const a = (k / NAMED.broodN) * Math.PI * 2 + 0.6;
-          this.spawn(kind, e.x + Math.cos(a) * 36, e.y + Math.sin(a) * 36);
+          this.spawn(kind, e.x + dcos(a) * 36, e.y + dsin(a) * 36);
         }
       }
       this.namedKills++;
@@ -8471,7 +8474,7 @@ export class World {
       z.tickT = 0.5;
       this.forEachNear(z.x, z.y, z.r + 50, (i) => {
         const e = this.enemies[i];
-        if (dist2(z.x, z.y, e.x, e.y) <= (z.r + e.def.radius) ** 2) this.damageEnemy(i, z.dps * 0.5, false, true);
+        if (dist2(z.x, z.y, e.x, e.y) <= sq(z.r + e.def.radius)) this.damageEnemy(i, z.dps * 0.5, false, true);
       });
     }
   }
@@ -8493,7 +8496,7 @@ export class World {
       this.events.push({ type: 'strike', x: s.x, y: s.y, r: s.r });
       this.forEachNear(s.x, s.y, s.r + 50, (i) => {
         const e = this.enemies[i];
-        if (dist2(s.x, s.y, e.x, e.y) <= (s.r + e.def.radius) ** 2) this.damageEnemy(i, s.dmg, true);
+        if (dist2(s.x, s.y, e.x, e.y) <= sq(s.r + e.def.radius)) this.damageEnemy(i, s.dmg, true);
       });
     }
   }
@@ -8526,9 +8529,9 @@ export class World {
 
   private insideFor(t: Telegraph, p: Player): boolean {
     const dd = dist2(p.x, p.y, t.x, t.y);
-    if (t.shape === 'circle') return dd <= (t.r + PLAYER_RADIUS * 0.5) ** 2;
+    if (t.shape === 'circle') return dd <= sq(t.r + PLAYER_RADIUS * 0.5);
     if (dd > t.r * t.r) return false;
-    let d = Math.atan2(p.y - t.y, p.x - t.x) - t.angle;
+    let d = datan2(p.y - t.y, p.x - t.x) - t.angle;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     return Math.abs(d) <= t.arc / 2;
@@ -8581,12 +8584,12 @@ export class World {
       const ea = this.enemies[a];
       const eb = this.enemies[b];
       // H3b: on a Halls map a wall between them breaks the beam.
-      if (dist2(ea.x, ea.y, eb.x, eb.y) <= GLARE.lampMaxDist ** 2 && !(this.hallsOn && !clearWalk(this.halls!, ea.x, ea.y, eb.x, eb.y))) {
+      if (dist2(ea.x, ea.y, eb.x, eb.y) <= sq(GLARE.lampMaxDist) && !(this.hallsOn && !clearWalk(this.halls!, ea.x, ea.y, eb.x, eb.y))) {
         this.lampBeam = { x1: ea.x, y1: ea.y, x2: eb.x, y2: eb.y };
         this.lampTickT -= dt;
         if (this.lampTickT <= 0) {
           this.lampTickT = 0.5;
-          if (segDist2(p.x, p.y, ea.x, ea.y, eb.x, eb.y) <= (GLARE.lampWidth + PLAYER_RADIUS) ** 2) {
+          if (segDist2(p.x, p.y, ea.x, ea.y, eb.x, eb.y) <= sq(GLARE.lampWidth + PLAYER_RADIUS)) {
             this.hurtPlayer(GLARE.lampDps * 0.5 * this.tierDamage, a);
           }
         }
@@ -8616,18 +8619,18 @@ export class World {
     const r = GLARE.brandRadius;
     if (party) {
       this.eachHero(() => {
-        if (dist2(this.player.x, this.player.y, x, y) <= (r + PLAYER_RADIUS) ** 2) this.hurtPlayer(GLARE.brandDamage * this.tierDamage, -1, false, 'the Brand');
+        if (dist2(this.player.x, this.player.y, x, y) <= sq(r + PLAYER_RADIUS)) this.hurtPlayer(GLARE.brandDamage * this.tierDamage, -1, false, 'the Brand');
       });
     } else this.hurtPlayer(GLARE.brandDamage * this.tierDamage, -1, false, 'the Brand');
     this.pillars.forEach((c, k) => {
-      if (!c.cracked && !c.fixed && dist2(p.x, p.y, c.x, c.y) <= (r + c.r) ** 2) {
+      if (!c.cracked && !c.fixed && dist2(p.x, p.y, c.x, c.y) <= sq(r + c.r)) {
         c.cracked = true;
         this.events.push({ type: 'pillarCrack', index: k });
       }
     });
     // The burst feeds any enemy caught in it.
     for (const o of this.enemies) {
-      if (!o.alive || dist2(p.x, p.y, o.x, o.y) > (r + o.def.radius) ** 2) continue;
+      if (!o.alive || dist2(p.x, p.y, o.x, o.y) > sq(r + o.def.radius)) continue;
       const amount = o.maxHp * GLARE.brandHeal * this.healTakenMult(o);
       o.hp = Math.min(o.maxHp, o.hp + amount);
       this.events.push({ type: 'heal', x: o.x, y: o.y, amount });
@@ -8742,7 +8745,7 @@ export class World {
     }
     if (e.abilityT > 0) return;
     e.abilityT = this.bossEnraged ? GLARE.sweepEveryEnraged : GLARE.sweepEvery;
-    const ang = Math.atan2(p.y - e.y, p.x - e.x);
+    const ang = datan2(p.y - e.y, p.x - e.x);
     this.startCast(i, 'lensSweep', 'Lens Sweep', GLARE.sweepCast, false);
     this.addTelegraph('cone', e.x, e.y, GLARE.sweepRange, ang, (GLARE.sweepArc * Math.PI) / 180, GLARE.sweepCast, GLARE.sweepDamage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
   }
@@ -8762,7 +8765,7 @@ export class World {
     }
     if (e.abilityT > 0 || this.homeStage > 0) return;
     e.abilityT = ONDREL.sweepEvery;
-    const ang = Math.atan2(p.y - e.y, p.x - e.x);
+    const ang = datan2(p.y - e.y, p.x - e.x);
     this.startCast(i, 'hammerSweep', 'Hammer Sweep', ONDREL.sweepCast, false);
     this.addTelegraph('cone', e.x, e.y, ONDREL.sweepRange, ang, (ONDREL.sweepArc * Math.PI) / 180, ONDREL.sweepCast, ONDREL.sweepDamage, 'hit', i); // scaled by tier as it lands
   }
@@ -8784,8 +8787,8 @@ export class World {
   /** Thin Ice: parallel cracks either side of Nhevra, at a random angle, so the floor splits into strips. */
   private crackRiver(x: number, y: number): void {
     const angle = this.rng.next() * Math.PI;
-    const nx = -Math.sin(angle);
-    const ny = Math.cos(angle);
+    const nx = -dsin(angle);
+    const ny = dcos(angle);
     for (let k = 0; k < COLD.crackLanes; k++) {
       const c = this.cracks.find((q) => !q.alive);
       if (!c) return;
@@ -8802,7 +8805,7 @@ export class World {
 
   /** Distance from a point to a crack's centre line. */
   crackDist(c: Crack, x: number, y: number): number {
-    return Math.abs((x - c.x) * -Math.sin(c.angle) + (y - c.y) * Math.cos(c.angle));
+    return Math.abs((x - c.x) * -dsin(c.angle) + (y - c.y) * dcos(c.angle));
   }
 
   /** Is this spot in open water (a crack past its warning)? */
@@ -8848,7 +8851,7 @@ export class World {
         this.hurtPlayer(this.player.maxHp * COLD.frozenBurn * dt, -1, true, 'being Frozen');
         this.use(at);
       }
-      if (this.rimeOn && q.hp > 0 && dist2(q.x, q.y, this.rimeX, this.rimeY) <= CREEPING_RIME.r ** 2) {
+      if (this.rimeOn && q.hp > 0 && dist2(q.x, q.y, this.rimeX, this.rimeY) <= sq(CREEPING_RIME.r)) {
         // Y3 Creeping Rime: it soaks the coal and chills, but doesn't burn.
         q.coal = Math.max(0, q.coal - CREEPING_RIME.drain * dt);
         q.chill = Math.min(COLD.frozenAt, (q.chill ?? 0) + CREEPING_RIME.chill * dt);
@@ -8912,7 +8915,7 @@ export class World {
         this.driftEmbers = [];
         for (let k = 0; k < EMBERDRIFT.n; k++) {
           const a = turn + (k * 2 * Math.PI) / EMBERDRIFT.n;
-          this.driftEmbers.push({ x: Math.cos(a) * EMBERDRIFT.ring, y: Math.sin(a) * EMBERDRIFT.ring });
+          this.driftEmbers.push({ x: dcos(a) * EMBERDRIFT.ring, y: dsin(a) * EMBERDRIFT.ring });
         }
         this.events.push({ type: 'emberDrift', n: EMBERDRIFT.n });
       }
@@ -8933,22 +8936,22 @@ export class World {
         const d = dist2(q.x, q.y, this.rimeX, this.rimeY);
         if (d < best) { best = d; tx = q.x; ty = q.y; }
       }
-      const dx = tx - this.rimeX, dy = ty - this.rimeY, d = Math.hypot(dx, dy);
+      const dx = tx - this.rimeX, dy = ty - this.rimeY, d = dhypot(dx, dy);
       const step = Math.min(d, CREEPING_RIME.speed * dt);
       const min = e.def.radius + CREEPING_RIME.hold;
       const nx = d > 1 ? this.rimeX + (dx / d) * step : this.rimeX, ny = d > 1 ? this.rimeY + (dy / d) * step : this.rimeY;
-      if (CREEPING_RIME.hold > 0 && Math.hypot(nx - e.x, ny - e.y) < min) {
+      if (CREEPING_RIME.hold > 0 && dhypot(nx - e.x, ny - e.y) < min) {
         // Her own body holds the rime off (`hold`, px past her edge): it creeps round her toward the hero, not through her.
         // Just risen under her, it first comes out on the hero's side. If she walks into it later, it is pushed out
         // along its own angle (QA on #550: snapping to the hero's side then made it jump up to 100 degrees round her).
-        const hd = Math.hypot(this.rimeX - e.x, this.rimeY - e.y);
-        const a0 = risen || hd < 1 ? Math.atan2(ty - e.y, tx - e.x) : Math.atan2(this.rimeY - e.y, this.rimeX - e.x);
-        let da = Math.atan2(ty - e.y, tx - e.x) - a0;
+        const hd = dhypot(this.rimeX - e.x, this.rimeY - e.y);
+        const a0 = risen || hd < 1 ? datan2(ty - e.y, tx - e.x) : datan2(this.rimeY - e.y, this.rimeX - e.x);
+        let da = datan2(ty - e.y, tx - e.x) - a0;
         while (da > Math.PI) da -= 2 * Math.PI;
         while (da < -Math.PI) da += 2 * Math.PI;
         const turn = Math.sign(da || 1) * Math.min(Math.abs(da), (CREEPING_RIME.speed * CREEPING_RIME.orbit * dt) / min);
-        this.rimeX = e.x + Math.cos(a0 + turn) * min;
-        this.rimeY = e.y + Math.sin(a0 + turn) * min;
+        this.rimeX = e.x + dcos(a0 + turn) * min;
+        this.rimeY = e.y + dsin(a0 + turn) * min;
       } else {
         this.rimeX = nx;
         this.rimeY = ny;
@@ -8989,12 +8992,12 @@ export class World {
     const passes = this.hallsOn ? 4 : 1;
     for (let k = 0; k < passes; k++) if (!this.keepOffRaftsOnce(e)) return;
     if (!this.hallsOn) return;
-    const on = () => this.rafts.filter((r) => r.sunkT <= 0 && Math.hypot(e.x - r.x, e.y - r.y) < WRACK.raftR + e.def.radius * 0.5);
+    const on = () => this.rafts.filter((r) => r.sunkT <= 0 && dhypot(e.x - r.x, e.y - r.y) < WRACK.raftR + e.def.radius * 0.5);
     let ux = 0, uy = 0;
-    for (const r of on()) { const d = Math.hypot(e.x - r.x, e.y - r.y) || 1; ux += (e.x - r.x) / d; uy += (e.y - r.y) / d; }
-    const ul = Math.hypot(ux, uy);
+    for (const r of on()) { const d = dhypot(e.x - r.x, e.y - r.y) || 1; ux += (e.x - r.x) / d; uy += (e.y - r.y) / d; }
+    const ul = dhypot(ux, uy);
     if (ul < 0.001) { ux = e.x - this.wrackX || 1; uy = e.y - this.wrackY; }
-    const l = Math.hypot(ux, uy) || 1;
+    const l = dhypot(ux, uy) || 1;
     if (!on().length) return;
     for (let n = 0; n < 80 && on().length; n++) { e.x += (ux / l) * 4; e.y += (uy / l) * 4; }
     this.clampArena(e, e.def.radius);
@@ -9005,13 +9008,13 @@ export class World {
     let moved = false;
     for (const r of this.rafts) {
       if (r.sunkT > 0) continue;
-      const d = Math.hypot(e.x - r.x, e.y - r.y);
+      const d = dhypot(e.x - r.x, e.y - r.y);
       const min = WRACK.raftR + e.def.radius * 0.5;
       if (d >= min) continue;
       // Out along the line from the raft's middle; dead centre, out the far side from the drain.
       let ux = d > 0.001 ? (e.x - r.x) / d : r.x;
       let uy = d > 0.001 ? (e.y - r.y) / d : r.y;
-      const ul = Math.hypot(ux, uy) || 1;
+      const ul = dhypot(ux, uy) || 1;
       if (d <= 0.001 && ul === 1 && !r.x && !r.y) ux = 1;
       e.x = r.x + (ux / ul) * min;
       e.y = r.y + (uy / ul) * min;
@@ -9032,7 +9035,7 @@ export class World {
 
   /** H3d: would a raft centred at (x, y) sit on a standing foe (a rift)? */
   private raftOnRift(x: number, y: number): boolean {
-    for (const e of this.enemies) if (e.alive && e.def.stationary && e.def.rank !== 'boss' && (e.x - x) ** 2 + (e.y - y) ** 2 < (WRACK.raftR + e.def.radius) ** 2) return true;
+    for (const e of this.enemies) if (e.alive && e.def.stationary && e.def.rank !== 'boss' && sq(e.x - x) + sq(e.y - y) < sq(WRACK.raftR + e.def.radius)) return true;
     return false;
   }
 
@@ -9061,11 +9064,11 @@ export class World {
       // H3d (design, 25 Nov): on a Halls map a rift blocks a drifting raft like a wall: it turns back the way it came.
       if (this.hallsOn) {
         const na = r.a + (r.dir * drift * dt) / r.ring;
-        if (this.raftOnRift(this.wrackX + Math.cos(na) * r.ring, this.wrackY + Math.sin(na) * r.ring)) r.dir = -r.dir;
+        if (this.raftOnRift(this.wrackX + dcos(na) * r.ring, this.wrackY + dsin(na) * r.ring)) r.dir = -r.dir;
         else r.a = na;
       } else r.a += (r.dir * drift * dt) / r.ring;
-      r.x = this.wrackX + Math.cos(r.a) * r.ring;
-      r.y = this.wrackY + Math.sin(r.a) * r.ring;
+      r.x = this.wrackX + dcos(r.a) * r.ring;
+      r.y = this.wrackY + dsin(r.a) * r.ring;
       if (r.sunkT > 0) r.sunkT = Math.max(0, r.sunkT - dt);
     }
     if (this.ebbT > 0) {
@@ -9079,7 +9082,7 @@ export class World {
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
         if (q.hp <= 0 || this.onRaft(q.x, q.y) || !wet(q.x, q.y)) continue;
-        const d = Math.hypot(q.x - cx, q.y - cy) || 1;
+        const d = dhypot(q.x - cx, q.y - cy) || 1;
         // Anvil Skin anchors the Bulwark: the water still burns, but it can't drag.
         // The pull is a share of the hero's own class speed, so every class walks out of it at the same pace.
         const room = out ? Math.max(0, this.arenaR - PLAYER_RADIUS - d) : d;
@@ -9106,7 +9109,7 @@ export class World {
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (!e.alive || e.def.rank === 'boss' || e.kind === 'shoalLurker' || e.kind === 'conchblower' || e.def.stationary || !wet(e.x, e.y)) continue;
-        const d = Math.hypot(e.x - cx, e.y - cy) || 1;
+        const d = dhypot(e.x - cx, e.y - cy) || 1;
         const step = out ? -Math.min(Math.max(0, this.arenaR - e.def.radius - d), foePull * dt) : Math.min(d, foePull * dt);
         e.x -= ((e.x - cx) / d) * step * (whirl ? WHIRL.inward : 1);
         e.y -= ((e.y - cy) / d) * step * (whirl ? WHIRL.inward : 1);
@@ -9210,7 +9213,7 @@ export class World {
     if (this.twinVentT <= 0 && !ventsOpen && this.rollLeft === 0) {
       this.twinVentT = late ? YSMERET.ventEnraged : YSMERET.ventEvery;
       const tgt = this.heroPlayer(this.targetOf(i, 0));
-      const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
+      const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
       // Phase 16 U1: from `GROUP_ECHO.below` health, every other set of vents is her echo's (the first one is).
       this.ventMove = this.bossVariant;
       if (this.bossEcho && e.hp <= e.maxHp * GROUP_ECHO.below) {
@@ -9225,8 +9228,8 @@ export class World {
         this.rollDir = -this.rollDir;
       }
       for (const s of roll ? [1] : [1, -1]) {
-        const x = e.x + Math.cos(a) * YSMERET.ventDist * s;
-        const y = e.y + Math.sin(a) * YSMERET.ventDist * s;
+        const x = e.x + dcos(a) * YSMERET.ventDist * s;
+        const y = e.y + dsin(a) * YSMERET.ventDist * s;
         const c = { x, y };
         this.clampArena(c, YSMERET.ventRadius + 10);
         // owner -2: a boss mechanic no interrupt removes.
@@ -9237,7 +9240,7 @@ export class World {
       // Rolling Vents: as one closes, the next opens further round her.
       this.rollLeft--;
       this.rollAng += this.rollDir * (ROLLING.step * Math.PI) / 180;
-      const c = { x: e.x + Math.cos(this.rollAng) * YSMERET.ventDist, y: e.y + Math.sin(this.rollAng) * YSMERET.ventDist };
+      const c = { x: e.x + dcos(this.rollAng) * YSMERET.ventDist, y: e.y + dsin(this.rollAng) * YSMERET.ventDist };
       this.clampArena(c, YSMERET.ventRadius + 10);
       this.addTelegraph('circle', c.x, c.y, YSMERET.ventRadius, 0, 0, ROLLING.fuse, YSMERET.ventBlast, 'soak', -2);
       this.events.push({ type: 'ventRoll', x: c.x, y: c.y, left: this.rollLeft });
@@ -9247,8 +9250,8 @@ export class World {
       for (const t of this.telegraphs) {
         if (!t.alive || t.kind !== 'soak' || t.owner !== -2) continue;
         // Always at ventDist from her (not the clamped distance), so a circle pulled in at the rim swings back out.
-        const a = Math.atan2(t.y - e.y, t.x - e.x) + turn;
-        const c = { x: e.x + Math.cos(a) * YSMERET.ventDist, y: e.y + Math.sin(a) * YSMERET.ventDist };
+        const a = datan2(t.y - e.y, t.x - e.x) + turn;
+        const c = { x: e.x + dcos(a) * YSMERET.ventDist, y: e.y + dsin(a) * YSMERET.ventDist };
         this.clampArena(c, YSMERET.ventRadius + 10);
         t.x = c.x; t.y = c.y;
       }
@@ -9278,12 +9281,12 @@ export class World {
     this.rollLeft = 0;
     const pool = e.hp * YSMERETV2.hpMult;
     const tgt = this.heroPlayer(this.targetOf(i, 0));
-    const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
+    const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
     const d = YSMERETV2.apart / 2;
     const cx = e.x, cy = e.y;
-    const j = this.spawn('ysmeret', cx - Math.cos(a) * d, cy - Math.sin(a) * d);
-    e.x = e.px = cx + Math.cos(a) * d;
-    e.y = e.py = cy + Math.sin(a) * d;
+    const j = this.spawn('ysmeret', cx - dcos(a) * d, cy - dsin(a) * d);
+    e.x = e.px = cx + dcos(a) * d;
+    e.y = e.py = cy + dsin(a) * d;
     this.clampArena(e, e.def.radius);
     e.maxHp = e.hp = pool;
     e.abilityT = YSMERETV2.firstScatter;
@@ -9327,7 +9330,7 @@ export class World {
       f.hp = this.ysPool;
       // Leashed: it fights from where it landed.
       const ax = slot ? this.ysAx1 : this.ysAx0, ay = slot ? this.ysAy1 : this.ysAy0;
-      const dx = f.x - ax, dy = f.y - ay, dd = Math.hypot(dx, dy);
+      const dx = f.x - ax, dy = f.y - ay, dd = dhypot(dx, dy);
       if (dd > YSMERETV2.leash) { f.x = ax + (dx / dd) * YSMERETV2.leash; f.y = ay + (dy / dd) * YSMERETV2.leash; }
       let near = false;
       for (let k = 0; k < this.heroes.length; k++) {
@@ -9389,8 +9392,8 @@ export class World {
       this.downT = late ? OSKEL.downEnraged : OSKEL.downEvery;
       // Off to one side of Oskel, away from the tank, so the press is a walk, not a step.
       const tgt = this.heroPlayer(this.targetOf(i, 0));
-      const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.PI * (0.5 + 0.5 * ((this.tick >> 4) % 2));
-      const c = { x: e.x + Math.cos(a) * OSKEL.downDist, y: e.y + Math.sin(a) * OSKEL.downDist };
+      const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI * (0.5 + 0.5 * ((this.tick >> 4) % 2));
+      const c = { x: e.x + dcos(a) * OSKEL.downDist, y: e.y + dsin(a) * OSKEL.downDist };
       this.clampArena(c, OSKEL.downRadius + 10);
       // owner -3: the Downstroke (Pressed heroes don't count).
       this.addTelegraph('circle', c.x, c.y, OSKEL.downRadius, 0, 0, OSKEL.downFuse, OSKEL.downMiss, 'soak', -3);
@@ -9411,7 +9414,7 @@ export class World {
       // otherwise the side turns a quarter each time.
       this.rivetT = DIECUT.every;
       const plate = this.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3);
-      const a = plate ? Math.atan2(plate.y - e.y, plate.x - e.x) + Math.PI : (this.cutCount * Math.PI) / 2 + ((this.seed & 3) * Math.PI) / 2;
+      const a = plate ? datan2(plate.y - e.y, plate.x - e.x) + Math.PI : (this.cutCount * Math.PI) / 2 + ((this.seed & 3) * Math.PI) / 2;
       this.cutCount++;
       this.addTelegraph('cone', e.x, e.y, ARENA * 2, a, Math.PI, DIECUT.fuse, DIECUT.damage, 'hit', i); // scaled by tier as it lands
       this.events.push({ type: 'castStart', index: i, id: 'dieCut', name: 'Die Cut' });
@@ -9421,19 +9424,19 @@ export class World {
       const plate = this.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3);
       let a: number;
       // With a plate open, it sits midway between two rows, so its taker is safe.
-      if (plate) a = Math.atan2(plate.y - e.y, plate.x - e.x) + Math.PI / PUNCH.rows;
+      if (plate) a = datan2(plate.y - e.y, plate.x - e.x) + Math.PI / PUNCH.rows;
       else {
         const up: number[] = [];
         for (let k = 0; k < this.heroes.length; k++) if (this.heroPlayer(k).hp > 0) up.push(k);
         const q = this.heroPlayer(up.length ? up[this.rng.int(up.length)] : 0);
-        a = Math.atan2(q.y - e.y, q.x - e.x);
+        a = datan2(q.y - e.y, q.x - e.x);
       }
       for (let row = 0; row < PUNCH.rows; row++) {
         const s = (row * 2 * Math.PI) / PUNCH.rows;
         for (let n = 0; n < PUNCH.n; n++) {
           const d = PUNCH.gap * (n + 0.5);
-          const x = e.x + Math.cos(a + s) * d, y = e.y + Math.sin(a + s) * d;
-          if (x * x + y * y > (ARENA - PUNCH.r * 0.5) ** 2) break;
+          const x = e.x + dcos(a + s) * d, y = e.y + dsin(a + s) * d;
+          if (x * x + y * y > sq(ARENA - PUNCH.r * 0.5)) break;
           this.addTelegraph('circle', x, y, PUNCH.r + PUNCH.grow * n, 0, 0, PUNCH.first + PUNCH.step * n, PUNCH.damage, 'hit', i); // scaled by tier as it lands
         }
       }
@@ -9479,7 +9482,7 @@ export class World {
       if (this.osFlipT <= 0) { this.osDir = (this.osDir + Math.PI) % (2 * Math.PI); this.osFlipT = -1; }
     }
     const v = (this.osStage === 3 ? OSKELV2.belt3 : OSKELV2.belt) * dt;
-    const cx = Math.cos(this.osDir), cy = Math.sin(this.osDir);
+    const cx = dcos(this.osDir), cy = dsin(this.osDir);
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
       if (q.hp <= 0 || (q.swallowT ?? 0) > 0) continue;
@@ -9519,9 +9522,9 @@ export class World {
   /** OSKELV2: whether a body at (x, y) of radius r touches the crush line (the downstream arc of the rim). */
   onCrushLine(x: number, y: number, r: number): boolean {
     if (this.osStage < 2) return false;
-    if (Math.hypot(x, y) + r < this.arenaR - OSKELV2.depth) return false;
-    let d = Math.atan2(y, x) - this.osDir;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (dhypot(x, y) + r < this.arenaR - OSKELV2.depth) return false;
+    let d = datan2(y, x) - this.osDir;
+    d = datan2(dsin(d), dcos(d));
     return Math.abs(d) <= OSKELV2.arc / 2;
   }
 
@@ -9534,7 +9537,7 @@ export class World {
     const took: number[] = [];
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
-      if (q.hp <= 0 || dist2(q.x, q.y, t.x, t.y) > (t.r + PLAYER_RADIUS) ** 2) continue;
+      if (q.hp <= 0 || dist2(q.x, q.y, t.x, t.y) > sq(t.r + PLAYER_RADIUS)) continue;
       if ((q.pressedT ?? 0) > 0) {
         this.use(k);
         this.hurtPlayer(q.maxHp * OSKEL.crush, -1, true, 'a second Downstroke');
@@ -9554,7 +9557,7 @@ export class World {
     const out: number[] = [];
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
-      if (q.hp > 0 && dist2(q.x, q.y, t.x, t.y) <= (t.r + PLAYER_RADIUS) ** 2) out.push(k);
+      if (q.hp > 0 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) out.push(k);
     }
     return out;
   }
@@ -9647,7 +9650,7 @@ export class World {
           this.flowTickT += OVERFLOW.tick;
           const back = this.acting;
           this.eachHero(() => {
-            if (dist2(this.player.x, this.player.y, e.x, e.y) > OVERFLOW.safeR ** 2) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true);
+            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true);
           });
           this.use(back);
         }
@@ -9695,7 +9698,7 @@ export class World {
         this.addsT = SLAG.addsEvery;
         for (let k = 0; k < SLAG.adds; k++) {
           const a = (k / SLAG.adds) * Math.PI * 2 + this.time;
-          const c = { x: e.x + Math.cos(a) * 260, y: e.y + Math.sin(a) * 260 };
+          const c = { x: e.x + dcos(a) * 260, y: e.y + dsin(a) * 260 };
           this.clampArena(c, 20);
           this.spawn('slagling', c.x, c.y);
         }
@@ -9709,9 +9712,9 @@ export class World {
     if (phase === 3 && this.raidVentT <= 0 && !ventsOpen) {
       this.raidVentT = SLAG.ventEvery;
       const tgt = this.heroPlayer(this.targetOf(i, 0));
-      const a = Math.atan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
+      const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
       for (const sgn of [1, -1]) {
-        const c = { x: e.x + Math.cos(a) * SLAG.ventDist * sgn, y: e.y + Math.sin(a) * SLAG.ventDist * sgn };
+        const c = { x: e.x + dcos(a) * SLAG.ventDist * sgn, y: e.y + dsin(a) * SLAG.ventDist * sgn };
         this.clampArena(c, SLAG.ventRadius + 10);
         this.addTelegraph('circle', c.x, c.y, SLAG.ventRadius, 0, 0, SLAG.ventFuse, SLAG.ventBlast, 'soak', -2);
       }
@@ -9741,7 +9744,7 @@ export class World {
     } else if (phase === 2 && this.pourT <= 0) {
       this.pourT = SLAG.pourEvery;
       const tgt = this.heroPlayer(this.targetOf(i, 0));
-      const base = Math.atan2(tgt.y - e.y, tgt.x - e.x);
+      const base = datan2(tgt.y - e.y, tgt.x - e.x);
       this.startCast(i, 'pour', 'The Pour', SLAG.pourCast, false);
       for (let k = 0; k < SLAG.pourLanes; k++) {
         // One lane at the target, the rest spread round her, turning each pour.
@@ -9814,7 +9817,7 @@ export class World {
         this.summonsT = 0;
         const at = this.acting;
         this.eachHero(() => {
-          if (dist2(this.player.x, this.player.y, e.x, e.y) > (SUMMONS.radius + PLAYER_RADIUS * 0.5) ** 2) this.hurtPlayer(SUMMONS.damage * this.tierDamage, i);
+          if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(SUMMONS.radius + PLAYER_RADIUS * 0.5)) this.hurtPlayer(SUMMONS.damage * this.tierDamage, i);
         });
         this.use(at);
         this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'summons', name: 'Summons' });
@@ -9834,8 +9837,8 @@ export class World {
         if (move === 'tithe') {
           // Phase 15 Y3: he demands a Tithe instead of the ash: a gold circle away from him that needs at least TITHE.need heroes.
           const a = this.rng.next() * Math.PI * 2;
-          let x = e.x + Math.cos(a) * TITHE.dist, y = e.y + Math.sin(a) * TITHE.dist;
-          const lim = ARENA - TITHE.r - 20, m = Math.hypot(x, y);
+          let x = e.x + dcos(a) * TITHE.dist, y = e.y + dsin(a) * TITHE.dist;
+          const lim = ARENA - TITHE.r - 20, m = dhypot(x, y);
           if (m > lim) { x *= lim / m; y *= lim / m; }
           this.addTelegraph('circle', x, y, TITHE.r, 0, 0, TITHE.fuse, 0, 'soak', -5);
           this.events.push({ type: 'castStart', index: i, id: 'tithe', name: 'Tithe' });
@@ -9942,7 +9945,7 @@ export class World {
       this.bossPhase = phase;
       this.events.push({ type: 'phase', phase });
     }
-    const keep = Math.exp(-dt / COLO.wheelWindow);
+    const keep = dexp(-dt / COLO.wheelWindow);
     for (let k = 0; k < this.colDmg.length; k++) this.colDmg[k] *= keep;
     if (phase === 3) {
       this.meltT -= dt;
@@ -9967,9 +9970,9 @@ export class World {
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
           if (q.hp <= 0 || this.isTank(k)) continue;
-          const d = Math.hypot(q.x - e.x, q.y - e.y);
+          const d = dhypot(q.x - e.x, q.y - e.y);
           if (d > e.def.radius + MILL.range + PLAYER_RADIUS) continue;
-          if (Math.abs(angleDiff(Math.atan2(q.y - e.y, q.x - e.x), this.colFacing)) > MILL.arc) continue;
+          if (Math.abs(angleDiff(datan2(q.y - e.y, q.x - e.x), this.colFacing)) > MILL.arc) continue;
           this.use(k);
           this.hurtPlayer(q.maxHp * MILL.damage, i, true);
         }
@@ -9983,7 +9986,7 @@ export class World {
     // He turns toward the hero he is fighting, but slowly, and not while he casts or grinds.
     if (!e.castId && this.millT <= 0) {
       const t = this.heroPlayer(this.targetOf(i, 0));
-      const want = Math.atan2(t.y - e.y, t.x - e.x);
+      const want = datan2(t.y - e.y, t.x - e.x);
       const diff = angleDiff(want, this.colFacing);
       const step = COLO.turnRate * dt;
       this.colFacing = angleDiff(this.colFacing + Math.max(-step, Math.min(step, diff)), 0);
@@ -10031,7 +10034,7 @@ export class World {
   lampeyeSees(e: Enemy, x: number, y: number): boolean {
     const dx = x - e.x, dy = y - e.y, L2 = dx * dx + dy * dy || 1;
     // Too close for it to focus: a hero right under the eye is out of its gaze.
-    if (L2 < (e.def.radius + LAMPEYE.under) ** 2) return false;
+    if (L2 < sq(e.def.radius + LAMPEYE.under)) return false;
     // H3b: on a Halls map walls block its gaze, as pillars do.
     if (this.hallsOn && !clearWalk(this.halls!, e.x, e.y, x, y)) return false;
     for (const c of this.pillars) {
@@ -10050,7 +10053,7 @@ export class World {
   /** The foe Ashwall `i` guards: the nearest living foe that isn't an Ashwall or a boss, within `guardRange`; -1 for none. */
   ashwallWard(i: number): number {
     const a = this.enemies[i];
-    let best = -1, bd = ASHWALL.guardRange ** 2;
+    let best = -1, bd = sq(ASHWALL.guardRange);
     for (let j = 0; j < this.enemies.length; j++) {
       const o = this.enemies[j];
       if (j === i || !o.alive || o.kind === 'ashwall' || o.def.rank === 'boss') continue;
@@ -10072,10 +10075,10 @@ export class World {
     for (let k = 0; k < this.enemies.length; k++) {
       const a = this.enemies[k];
       if (!a.alive || a.kind !== 'ashwall') continue;
-      if (Math.abs(angleDiff(Math.atan2(y - a.y, x - a.x), a.aux)) >= ASHWALL.frontArc) continue;
+      if (Math.abs(angleDiff(datan2(y - a.y, x - a.x), a.aux)) >= ASHWALL.frontArc) continue;
       if (k === i) { m = Math.min(m, ASHWALL.front); continue; }
-      if (dist2(a.x, a.y, e.x, e.y) > ASHWALL.shelterR ** 2) continue;
-      if (Math.abs(angleDiff(Math.atan2(e.y - a.y, e.x - a.x), a.aux + Math.PI)) < ASHWALL.shelterArc) m = Math.min(m, ASHWALL.sheltered);
+      if (dist2(a.x, a.y, e.x, e.y) > sq(ASHWALL.shelterR)) continue;
+      if (Math.abs(angleDiff(datan2(e.y - a.y, e.x - a.x), a.aux + Math.PI)) < ASHWALL.shelterArc) m = Math.min(m, ASHWALL.sheltered);
     }
     return m;
   }
@@ -10083,7 +10086,7 @@ export class World {
   /** Backstab: turn foe `e` toward the way it moved last tick, or toward hero `p` when it stood still. */
   private turnFoe(e: Enemy, p: Player, dt: number): void {
     const mx = e.x - e.px, my = e.y - e.py;
-    const want = mx * mx + my * my > 0.25 ? Math.atan2(my, mx) : Math.atan2(p.y - e.y, p.x - e.x);
+    const want = mx * mx + my * my > 0.25 ? datan2(my, mx) : datan2(p.y - e.y, p.x - e.x);
     if (e.face === undefined) { e.face = want; return; }
     const d = angleDiff(want, e.face);
     const step = (e.def.rank === 'boss' ? BACKSTAB.bossTurn : BACKSTAB.turn) * dt;
@@ -10093,15 +10096,15 @@ export class World {
   /** Backstab: hero `p` stands behind foe `e` (outside its front arc). */
   behindFoe(e: Enemy, p: Player = this.player): boolean {
     if (e.face === undefined || e.def.stationary) return false;
-    return Math.abs(angleDiff(Math.atan2(p.y - e.y, p.x - e.x), e.face)) > BACKSTAB.front;
+    return Math.abs(angleDiff(datan2(p.y - e.y, p.x - e.x), e.face)) > BACKSTAB.front;
   }
 
   behindColossus(e: Enemy, x: number, y: number): boolean {
-    return Math.abs(angleDiff(Math.atan2(y - e.y, x - e.x), this.colFacing + this.colPlate)) >= COLO.backArc;
+    return Math.abs(angleDiff(datan2(y - e.y, x - e.x), this.colFacing + this.colPlate)) >= COLO.backArc;
   }
 
   colossusSide(e: Enemy, x: number, y: number): number {
-    const off = Math.abs(angleDiff(Math.atan2(y - e.y, x - e.x), this.colFacing + this.colPlate));
+    const off = Math.abs(angleDiff(datan2(y - e.y, x - e.x), this.colFacing + this.colPlate));
     return off <= COLO.frontArc ? COLO.frontMult : off >= COLO.backArc ? COLO.backMult : 1;
   }
 
@@ -10145,7 +10148,7 @@ export class World {
       if (taken) {
         this.coalEmbers.splice(k, 1);
         this.events.push({ type: 'emberTaken', x: m.x, y: m.y });
-      } else if (m.t <= 0 || dist2(e.x, e.y, m.x, m.y) <= (e.def.radius + 10) ** 2) {
+      } else if (m.t <= 0 || dist2(e.x, e.y, m.x, m.y) <= sq(e.def.radius + 10)) {
         this.coalEmbers.splice(k, 1);
         this.feedVorhulm(m.x, m.y);
       }
@@ -10172,7 +10175,7 @@ export class World {
             const n = this.bankN++;
             const a = n * 2.39996 + (this.seed & 7) * 0.785;
             const r = n % 2 === 0 ? BANK.near : BANK.far;
-            const c = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r };
+            const c = { x: e.x + dcos(a) * r, y: e.y + dsin(a) * r };
             this.clampArena(c, BANK.radius + 10);
             // owner -4: a Banked Coal (no blast if missed: he eats it instead).
             this.addTelegraph('circle', c.x, c.y, BANK.radius, 0, 0, BANK.fuse, 0, 'soak', -4);
@@ -10182,7 +10185,7 @@ export class World {
           for (let k = 0; k < COAL.spillN; k++) {
             const a = this.rng.range(0, Math.PI * 2);
             const r = this.rng.range(COAL.spillMin, COAL.spillMax);
-            const c = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r };
+            const c = { x: e.x + dcos(a) * r, y: e.y + dsin(a) * r };
             this.clampArena(c, 30);
             this.coalEmbers.push({ x: c.x, y: c.y, t: COAL.emberLife });
           }
@@ -10208,7 +10211,7 @@ export class World {
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
           if (q.hp <= 0 || (q.swallowT ?? 0) > 0) continue;
-          const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy) || 1;
+          const dx = e.x - q.x, dy = e.y - q.y, d = dhypot(dx, dy) || 1;
           if (!this.anchored(q)) {
             const step = Math.min(Math.max(0, d - e.def.radius - PLAYER_RADIUS), INHALE.pull * CLASSES[this.heroes[k].cls].speed * dt);
             q.x += (dx / d) * step;
@@ -10272,8 +10275,8 @@ export class World {
     this.swallowed = pick;
     // The Craw bulges on his far side from the hero he is fighting.
     const tgt = this.heroPlayer(this.targetOf(i, 0));
-    const a = Math.atan2(e.y - tgt.y, e.x - tgt.x);
-    const c = { x: e.x + Math.cos(a) * COAL.crawDist, y: e.y + Math.sin(a) * COAL.crawDist };
+    const a = datan2(e.y - tgt.y, e.x - tgt.x);
+    const c = { x: e.x + dcos(a) * COAL.crawDist, y: e.y + dsin(a) * COAL.crawDist };
     this.clampArena(c, 30);
     this.crawIndex = this.spawn('craw', c.x, c.y);
     this.events.push({ type: 'castStart', index: i, id: 'swallow', name: 'Swallow' });
@@ -10305,9 +10308,9 @@ export class World {
     const craw = this.crawIndex >= 0 ? this.enemies[this.crawIndex] : undefined;
     const out = craw?.alive ? craw : b;
     if (out) {
-      const a = b ? Math.atan2(out.y - b.y, out.x - b.x) : 0;
-      q.x = q.px = out.x + Math.cos(a) * 60;
-      q.y = q.py = out.y + Math.sin(a) * 60;
+      const a = b ? datan2(out.y - b.y, out.x - b.x) : 0;
+      q.x = q.px = out.x + dcos(a) * 60;
+      q.y = q.py = out.y + dsin(a) * 60;
       this.clampArena(q, PLAYER_RADIUS);
     }
     if (craw?.alive && craw.kind === 'craw') this.despawn(this.crawIndex);
@@ -10358,7 +10361,7 @@ export class World {
           for (let k = 0; k < this.heroes.length; k++) {
             this.use(k);
             const p = this.player;
-            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= (ONDRELV2.r + PLAYER_RADIUS * 0.5) ** 2) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true);
+            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true);
           }
         }
       } else if ((a.glow -= dt) <= 0) a.glow = -1;
@@ -10378,7 +10381,7 @@ export class World {
 
   /** ONDRELV2: is (x, y) in a burning slag patch, with `pad` to spare? */
   inSlag(x: number, y: number, pad = 0): boolean {
-    for (const a of this.slagPatches) if (a.glow === 0 && dist2(x, y, a.x, a.y) <= (ONDRELV2.r + pad) ** 2) return true;
+    for (const a of this.slagPatches) if (a.glow === 0 && dist2(x, y, a.x, a.y) <= sq(ONDRELV2.r + pad)) return true;
     return false;
   }
 
@@ -10425,10 +10428,10 @@ export class World {
         const ring = HOMEWARD.ring + ONDREL.choirGrow * (this.choirN - 1);
         if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true));
         this.use(at);
-        const d = Math.max(1, Math.hypot(e.x - this.homeX, e.y - this.homeY));
-        const ang = Math.atan2(e.y - this.homeY, e.x - this.homeX);
+        const d = Math.max(1, dhypot(e.x - this.homeX, e.y - this.homeY));
+        const ang = datan2(e.y - this.homeY, e.x - this.homeX);
         const dmg = HOMEWARD.backDamage * (1 + HOMEWARD.grow * (this.choirN - 1));
-        this.addTelegraph('cone', this.homeX, this.homeY, d, ang, 2 * Math.atan(HOMEWARD.width / d), HOMEWARD.back, dmg, 'hit', i); // scaled by tier as it lands
+        this.addTelegraph('cone', this.homeX, this.homeY, d, ang, 2 * datan(HOMEWARD.width / d), HOMEWARD.back, dmg, 'hit', i); // scaled by tier as it lands
         this.homeStage = 2;
         this.homeT = HOMEWARD.back;
         this.events.push({ type: 'homeward', stage: 'back', x: this.homeX, y: this.homeY });
@@ -10447,7 +10450,7 @@ export class World {
         const near: number[] = [];
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
-          if (q.hp > 0 && dist2(q.x, q.y, m.x, m.y) <= IRONLOAD.radius ** 2) near.push(k);
+          if (q.hp > 0 && dist2(q.x, q.y, m.x, m.y) <= sq(IRONLOAD.radius)) near.push(k);
         }
         const share = (IRONLOAD.share + IRONLOAD.grow * this.choirN) / Math.max(1, near.length);
         this.choirN++;
@@ -10499,7 +10502,7 @@ export class World {
     } else if (e.kind === 'emberTwin') {
       if (dist2(p.x, p.y, e.x, e.y) < 170 * 170) {
         e.abilityT = 3 + this.rng.next();
-        const ang = Math.atan2(p.y - e.y, p.x - e.x);
+        const ang = datan2(p.y - e.y, p.x - e.x);
         this.startCast(i, 'flare', 'Twin Flare', 0.7, false);
         this.addTelegraph('cone', e.x, e.y, 110, ang, (70 * Math.PI) / 180, 0.7, 14, 'hit', i);
       } else e.abilityT = 0.5;
@@ -10528,7 +10531,7 @@ export class World {
     this.ventT = FOUNDRY.ventEvery;
     this.waterT = 0;
     this.vents = [Math.PI / 2, (7 * Math.PI) / 6, (11 * Math.PI) / 6].map((a) => ({
-      x: Math.cos(a) * FOUNDRY.ventRing, y: Math.sin(a) * FOUNDRY.ventRing, r: FOUNDRY.ventRadius,
+      x: dcos(a) * FOUNDRY.ventRing, y: dsin(a) * FOUNDRY.ventRing, r: FOUNDRY.ventRadius,
     }));
   }
 
@@ -10593,7 +10596,7 @@ export class World {
       for (let vi = 0; vi < this.vents.length; vi++) {
         const v = this.vents[vi];
         if (sealed && vi !== this.openVent) continue;
-        if (dist2(e.x, e.y, v.x, v.y) <= (v.r * (sealed ? MAELRA_SEAL.wide : 1) + e.def.radius * 0.5) ** 2) {
+        if (dist2(e.x, e.y, v.x, v.y) <= sq(v.r * (sealed ? MAELRA_SEAL.wide : 1) + e.def.radius * 0.5)) {
           // Boiling her Temper away vents cool water back at the hero: a heal for playing the verb.
           const heal = this.healPlayer(p.maxHp * FOUNDRY.ventHealPerStack * (this.heat === 'thickSteam' ? HEAT_TUNING.steamHeal : 1) * (sealed ? MAELRA_SEAL.healMult : 1) * this.temper);
           if (heal > 0) {
@@ -10618,7 +10621,7 @@ export class World {
         this.tideAngle = this.tideTurns === 1 ? ((h >>> 8) % 360) * (Math.PI / 180) : this.tideAngle + turns[h % turns.length];
         this.events.push({ type: 'tideTurn', angle: this.tideAngle });
       }
-      const ux = Math.cos(this.tideAngle), uy = Math.sin(this.tideAngle);
+      const ux = dcos(this.tideAngle), uy = dsin(this.tideAngle);
       this.eachHero(() => {
         const q = this.player;
         q.x += ux * SLUICETIDE.drift * dt;
@@ -10660,7 +10663,7 @@ export class World {
     if (this.rng.int(2) === 0) {
       this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult, 'hit', -1, e.def.name);
     } else {
-      const ang = Math.atan2(p.y - e.y, p.x - e.x);
+      const ang = datan2(p.y - e.y, p.x - e.x);
       // CP4: the cone is hers (owner i), as the Kiln Mother's Swipe is: a Bulwark can parry it, and a loss names her.
       this.addTelegraph('cone', e.x, e.y, 300, ang, (65 * Math.PI) / 180, 1.1, MAELRA_HITS.cone * mult, 'hit', i);
     }
@@ -10741,7 +10744,7 @@ export class World {
           this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t));
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
-            this.spawn('ashling', t.x + Math.cos(a) * 60, t.y + Math.sin(a) * 60);
+            this.spawn('ashling', t.x + dcos(a) * 60, t.y + dsin(a) * 60);
           }
         }
         continue;
@@ -10750,7 +10753,7 @@ export class World {
       this.twiceFired(t);
       // Smother: a Bulwark standing in a bloom catches the burst on its shield for 25 Resolve, so it feeds no one.
       const smother = t.kind === 'bloom' && this.cls === 'bulwark' && p.heat >= this.smotherCost(this.acting)
-        && dist2(p.x, p.y, t.x, t.y) <= (t.r + PLAYER_RADIUS) ** 2;
+        && dist2(p.x, p.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS);
       if (smother) {
         p.heat -= this.smotherCost(this.acting);
         this.events.push({ type: 'parry', x: p.x, y: p.y });
@@ -10760,7 +10763,7 @@ export class World {
         this.forEachNear(t.x, t.y, t.r + 40, (j) => {
           const o = this.enemies[j];
           // Phase 14 X5: never a named foe (a Swift Sluice Crawler stood in its own Blooms and healed back to full).
-          if (!o.alive || o.def.rank === 'normal' || o.named >= 0 || dist2(o.x, o.y, t.x, t.y) > (t.r + o.def.radius) ** 2) return;
+          if (!o.alive || o.def.rank === 'normal' || o.named >= 0 || dist2(o.x, o.y, t.x, t.y) > sq(t.r + o.def.radius)) return;
           const amount = Math.min(o.maxHp - o.hp, o.maxHp * this.bloomHeal * this.healTakenMult(o));
           if (amount <= 0) return;
           o.hp += amount;
@@ -10802,7 +10805,7 @@ export class World {
         if (ok) {
           this.eachHero(() => {
             const q = this.player;
-            if (this.setCount('ventwalker') >= 3 && dist2(q.x, q.y, t.x, t.y) <= (t.r + PLAYER_RADIUS) ** 2) this.healPlayer(q.maxHp * SET_TUNING.vwHeal);
+            if (this.setCount('ventwalker') >= 3 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) this.healPlayer(q.maxHp * SET_TUNING.vwHeal);
           });
         }
         if (t.owner === -5) {
@@ -10826,7 +10829,7 @@ export class World {
           this.eachHero(() => this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t)));
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
-            this.spawn('ashling', t.x + Math.cos(a) * 60, t.y + Math.sin(a) * 60);
+            this.spawn('ashling', t.x + dcos(a) * 60, t.y + dsin(a) * 60);
           }
         }
         continue;
@@ -10837,7 +10840,7 @@ export class World {
       if (t.kind === 'bloom') {
         for (let i = 0; i < n && smother < 0; i++) {
           const q = this.heroPlayer(i);
-          if (q.hp > 0 && this.heroes[i].cls === 'bulwark' && q.heat >= this.smotherCost(i) && dist2(q.x, q.y, t.x, t.y) <= (t.r + PLAYER_RADIUS) ** 2) smother = i;
+          if (q.hp > 0 && this.heroes[i].cls === 'bulwark' && q.heat >= this.smotherCost(i) && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) smother = i;
         }
         if (smother >= 0) {
           const q = this.heroPlayer(smother);
@@ -10846,7 +10849,7 @@ export class World {
         } else {
           this.forEachNear(t.x, t.y, t.r + 40, (j) => {
             const o = this.enemies[j];
-            if (!o.alive || o.def.rank === 'normal' || o.named >= 0 || dist2(o.x, o.y, t.x, t.y) > (t.r + o.def.radius) ** 2) return;
+            if (!o.alive || o.def.rank === 'normal' || o.named >= 0 || dist2(o.x, o.y, t.x, t.y) > sq(t.r + o.def.radius)) return;
             const amount = Math.min(o.maxHp - o.hp, o.maxHp * this.bloomHeal * this.healTakenMult(o));
             if (amount <= 0) return;
             o.hp += amount;
@@ -10961,7 +10964,7 @@ export class World {
     const v = this.veins.find((q) => !q.alive);
     if (!v) return;
     const a = this.rng.next() * Math.PI * 2;
-    Object.assign(v, { alive: true, x: this.player.x + Math.cos(a) * 260, y: this.player.y + Math.sin(a) * 260, progress: 0 });
+    Object.assign(v, { alive: true, x: this.player.x + dcos(a) * 260, y: this.player.y + dsin(a) * 260, progress: 0 });
   }
 
   /** Gathering: stand on an Ember Vein for a moment. */
@@ -11014,7 +11017,7 @@ export class World {
 
   private updateGems(dt: number): void {
     const p = this.player;
-    const pr2 = this.pickupRadius ** 2;
+    const pr2 = sq(this.pickupRadius);
     for (const g of this.gems) {
       if (!g.alive) continue;
       g.px = g.x;
@@ -11045,7 +11048,7 @@ export class World {
     }
     this.eachHero((h) => {
       const p = this.player;
-      const pr2 = this.pickupRadius ** 2;
+      const pr2 = sq(this.pickupRadius);
       const sp = Math.max(260, this.moveSpeed * 2.2);
       for (const g of this.gems) {
         if (!g.alive) continue;
@@ -11282,7 +11285,7 @@ export class World {
 }
 
 export function xpFor(level: number): number {
-  return Math.round(4 + level * 2 + Math.pow(level, 1.35));
+  return Math.round(4 + level * 2 + dpow(level, 1.35));
 }
 
 export const VEIN_TIME = 1.2;
@@ -12146,7 +12149,7 @@ export const REGENT = {
    * single forgotten circle killed any hero, tank included; with average mistakes Ash Fall and Summons won 31 and 17
    * of 80 against Tithe's 80. At 109 a hit is 73-90% of max health and they win 58 and 48 (skills; docs/design/variety.md).
    */
-  ashEvery: 6, ashCast: 1.5, ashRadius: 70, ashDamage: 35 * Math.pow(1.12, 10),
+  ashEvery: 6, ashCast: 1.5, ashRadius: 70, ashDamage: 35 * dpow(1.12, 10),
   /** Abdication (phase 3): a party-wide burn every `officeEvery` s, growing `officeGrow` a pulse. */
   officeEvery: 3, officeDamage: 0.025, officeGrow: 0.12,
   hardEnrage: 480, lastWordCast: 5,

@@ -1,3 +1,4 @@
+import { dpow } from '../dmath';
 /**
  * How foe health and damage grow with tier (CP5, 29 Nov 2026; docs/design/tier-rules.md, "Number growth halved").
  *
@@ -33,7 +34,7 @@ export function tierGrowth(tier: number, unlockTier: number): { hp: number; dmg:
   const full = Math.max(0, Math.min(tier, e) - 1);
   const half = Math.max(0, tier - e);
   return {
-    hp: Math.pow(TIER_GROWTH.hp, full) * Math.pow(TIER_GROWTH.halfHp, half),
-    dmg: Math.pow(TIER_GROWTH.dmg, full) * Math.pow(TIER_GROWTH.halfDmg, half),
+    hp: dpow(TIER_GROWTH.hp, full) * dpow(TIER_GROWTH.halfHp, half),
+    dmg: dpow(TIER_GROWTH.dmg, full) * dpow(TIER_GROWTH.halfDmg, half),
   };
 }

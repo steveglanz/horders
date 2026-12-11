@@ -18,8 +18,15 @@ Pillars: 1 (pocket dungeon night) and 3 (short, fair, always pays). Plan of reco
 
 ## Leaderboard
 
-- Uses the board already live from migration 0006 (`bounty_bests`, `submit_bounty`, `top_bounty`): one board per UTC day per tier, fastest first, 40-1,800 s accepted, one submit a minute. **No migration needed.**
-- **Not yet replay-checked.** The roadmap asks for the server to replay the run before a time counts. The input log already exists (client/resume.ts RunLog, used by pause/resume), so the client can send opts + inputs. What's needed, all on Steve's list because each needs his yes: (1) a server function that runs the sim (a Netlify Function or Supabase Edge Function; it needs the sim bundled for Node/Deno), (2) a migration so `submit_bounty` only accepts rows written by that function (service role) or a `verified` column, (3) the service-role key stored as a secret. Until then the server checks what it can (today only, sane times, rate limit), as today.
+- One board per UTC day per tier, fastest first, 40-1,800 s, one post a minute (migration 0006's `bounty_bests`).
+- **Server replay check (11 Dec 2026).** A time only goes on the board after the server has played the run again:
+  - The client posts the won run's WorldOptions and its input log (the pause/resume RunLog) plus its sim hash to the Supabase Edge Function `quick-delve` (source `server/quick-delve.ts`, built with the sim by `npx tsx tools/quickfn.ts` into the git-ignored `supabase/functions/quick-delve/index.ts`).
+  - The function signs the player in from their own token, runs `checkQuickDelve` (`sim/quickcheck.ts`): today's (or, in the first 30 min, yesterday's) Quick Delve for that tier, solo, no god mode, no boss Omen, a hero that looks real (item levels and stats inside what drops and the Forge make, talent points at most level - 1, level at most 20), then replays it and needs a win at the same clock to the tick. Only then it calls `submit_bounty_checked` (migration 0011, callable with the project's secret key only). It uses the platform's default secrets; nothing to set by hand.
+  - Migration 0011 adds `bounty_bests.checked`; boards and ranks show checked times only; the old `submit_bounty` answers `needs_check`. Until the function is live the client falls back to the old call (a 404), so the PR can merge before the server steps.
+  - **Same result on every engine.** The spec lets each engine approximate Math.sin/cos/atan2/hypot/exp/pow, and they do differ (checked 11 Dec: Node 22, Deno 2.9 and Bun/JavaScriptCore all give different sin/cos bits; the old sim replayed a Lumen run to 308.7 s on JavaScriptCore and 309.1 s on V8). The sim now uses `sim/dmath.ts` (fdlibm ports using only + - * / and sqrt, and `sq(x)` for `x ** 2`); tests/dmath.test.ts fails on any banned call under sim/. With it, Bun and Node logs of three bot runs are byte-identical and the Deno function passes them.
+  - **Sim hash.** The function replays only runs from its own sim (`tools/simhash.ts`, hash of sim/**/*.ts; the client gets it as `__SIM_HASH__`). So every deploy that changes sim/ must also rebuild and redeploy the function, or posts answer `wrong_build` ("the board is updating"). GET on the function answers its hash.
+  - What it can't prove: that gear and talents were earned (saves live on the device). Faking a time now means actually playing today's run to a win with those inputs.
+  - Checks: tests/quickcheck.test.ts; `npm run build && node tools/quickdelvecheck.cjs <out>` (a real Chromium run, fake backend) then `npx tsx tools/quickdelvecheck-replay.ts <out>/claim.json`. Replay costs about 0.2-0.4 s for a 2-5 min run (the platform allows 2 s CPU).
 
 ## Measured (bots, tools/bounty.ts, which now plays the map; ARENA=1 for the old arena)
 
@@ -35,6 +42,6 @@ So 2-4.5 min for bots; people are slower than bots, so about 3-5 min, inside fig
 
 ## Open
 
-- Server replay check (above). The deed and title "Bountysworn" (banned "-sworn") is renamed **Board Regular** (searched clean on warcraft.wiki.gg + wowpedia; Steve may veto). Saves that earned or wear it are renamed on load (TITLE_RENAMES in sim/hero.ts toTree).
+- Server replay check: built (above); live once migration 0011 is applied and the function deployed. The deed and title "Bountysworn" (banned "-sworn") is renamed **Board Regular** (searched clean on warcraft.wiki.gg + wowpedia; Steve may veto). Saves that earned or wear it are renamed on load (TITLE_RENAMES in sim/hero.ts toTree).
 - The Notice Board as a lit building when the hub becomes the town (visuals: lit and cold states).
 - Event log `cache_pick` field (Weekly Cache follow-up) still open.

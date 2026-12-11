@@ -15,6 +15,9 @@ import type { RunCheck, RunOp } from '../sim/runlog';
 declare const __HORDERS_BUILD__: string | undefined;
 /** Changes with every build (vite.config.ts), so a save only replays on the code that recorded it. */
 export const BUILD_ID = typeof __HORDERS_BUILD__ === 'string' ? __HORDERS_BUILD__ : 'dev';
+declare const __SIM_HASH__: string | undefined;
+/** Names the sim this build plays (tools/simhash.ts); the Quick Delve server check only replays runs from its own. */
+export const SIM_HASH = typeof __SIM_HASH__ === 'string' ? __SIM_HASH__ : 'dev';
 
 const KEY = 'horders.resume.v1';
 
