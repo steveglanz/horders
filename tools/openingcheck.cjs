@@ -103,7 +103,9 @@ const playOut = async (page, said, shot, tag) => {
   const card = await page.evaluate(() => { const q = (s) => document.querySelector(s)?.textContent?.trim() ?? ''; return { home: document.querySelector('#end').classList.contains('home'), loss: document.querySelector('#end').classList.contains('openloss'), title: q('#endTitle'), sub: q('#endSub'), forge: q('#endMastery .m-home'), keeper: q('#endMastery .m-keeper'), btn: q('#againBtn') }; });
   await page.screenshot({ path: `${out}/3-lost.png` });
   console.log('loss card:', JSON.stringify(card));
-  if (!card.loss || !card.home || card.title !== 'She boiled over' || !/better fired/.test(card.sub) || !/Combustion \(R\)/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
+  if (!card.loss || !card.home || card.title !== 'She boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
+  // #1077: phones (this check's touch context) show no key hint.
+  if (/\(R\)/.test(card.forge)) fail('the Forge card shows a key hint on a phone');
   if (lost.runs !== 0 || !lost.fire || lost.losses !== 1) fail('the loss was counted as a run, or Combustion not lit');
   await page.click('#againBtn');
   await page.waitForTimeout(1500);
