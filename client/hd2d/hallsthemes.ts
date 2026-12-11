@@ -15,10 +15,11 @@ import { THEMES, type Theme, type ThemeId } from '../hallsthemes';
 export { THEMES, PROP_SCALE, themeOf, themeSpots, type Theme, type ThemeId } from '../hallsthemes';
 
 /** Paints a theme's floor tiles: the room's brick pattern in its colour, with cracks for the cracked ones. */
-export function themeTileCanvas(th: Theme, paint: (color: string) => HTMLCanvasElement): HTMLCanvasElement {
+export function themeTileCanvas(th: Theme, paint: (color: string, cracked?: boolean) => HTMLCanvasElement): HTMLCanvasElement {
   if (th.water) return waterCanvas(th.tile);
-  const c = paint(th.tile);
-  if (!th.cracked) return c;
+  const c = paint(th.tile, th.cracked);
+  // The Kiln's pixel floors (kilnroom.ts) cut their own pixel cracks; soft lines would break the pixel grid.
+  if (!th.cracked || c.dataset.cracked) return c;
   const k = c.getContext('2d')!;
   let s = 13;
   const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
