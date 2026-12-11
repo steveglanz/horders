@@ -101,7 +101,7 @@ describe('the opening run', () => {
       expect(w.summary().victory).toBe(true);
       expect(w.summary().floorSaves).toBeLessThan(5);
     }
-  });
+  }, 20000); // several opening runs (her Restless Hounds too): ~2.3 s locally, over 5 s on CI
 });
 
 describe("the opening's short Kiln Mother", () => {
