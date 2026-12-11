@@ -59,5 +59,5 @@ describe('epic boss sounds (11 Dec 2026): Crack, Fury steps and Fury moves', () 
         expect(d, `${fight}: ${a} vs ${b} ${d.toFixed(3)}`).toBeGreaterThan(0.22);
       }
     }
-  });
+  }, 20_000); // renders every pair of each fight's sounds: about 2.7 s alone, so the 5 s default timed out on a busy CI runner
 });
