@@ -84,6 +84,8 @@ Rulings made while building it:
 - **A co-op rejoin test in CI**: two headless clients, the guest drops at the boss and comes back.
 - Sign in with Apple and Google, so a save moves to a new phone without a code, waits for the store accounts (Checkpoint 7, Steve).
 
+**Built (step 7, part 1, 11 Dec 2026):** the opening resumes. `client/main.ts` startRun now logs every solo delve's inputs, the opening and its rematch included (their options carry `firstDelve` and `rematch`, so a replay rebuilds the same World). Closing the page or switching apps mid-opening comes back paused where it was. Quitting from the pause menu still sends the opening back to the title (opening.md rule 6) and now clears the save, so a reload can't bring a quit opening back. Checks: `tests/runlog.test.ts` replays opening fight 1 and the rematch exactly; `OPENING=1 node tools/resumecheck.cjs` (fresh save, wake screen, reload while running and in a Spark draft, then Quit + reload lands on the wake screen) passes, and times out on main because the reload opens the title. Left for part 2-3: the boss-kill soak test and the co-op rejoin test in CI.
+
 ## 5. Price
 
 **What we have:** the roadmap recommends free to download plus one **$5.99** unlock ($3.99 launch week), decided at Checkpoint 7. The free part: the opening, Kiln tiers 1-3, two classes, Quick Delve, co-op.

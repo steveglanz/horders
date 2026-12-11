@@ -421,9 +421,11 @@ function startRun(bounty = false, key = false): void {
   if (!stress) opts.halls = true;
   const runOpts = hosting ? coop!.startRun(opts) : opts;
   syncLobby();
-  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op, ?stress or the opening.
+  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op or ?stress.
+  // Top ten step 7 ("never lose a run"): the opening too, so a first-time player who switches apps isn't sent back
+  // to the title (the opening and its rematch are plain solo Worlds; their options carry firstDelve and rematch).
   clearRun();
-  const logged = !hosting && !stress && !opts.firstDelve;
+  const logged = !hosting && !stress;
   runLog = logged ? new RunLog() : null;
   if (!stress) {
     const bots = runOpts.fillBots ?? 0;
@@ -809,7 +811,9 @@ el('quitBtn').addEventListener('click', () => {
   // The opening (opening.md rule 6): quitting it mid-way doesn't count as a run, so it plays again from the title.
   const opening = !!scene?.world?.firstDelve && scene.world.state !== 'ended';
   if (scene?.world && !opening) finishRun(scene.world, true);
-  else if (scene?.world) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
+  // A quit opening is never banked, but its resume save must go, or a reload would bring the quit delve back.
+  if (opening) { runInfo = null; runLog = null; clearRun(); }
+  if (scene?.world && opening) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
   game.scene.stop('game');
   el('pause').hidden = true;
   hud.hideRun();
