@@ -18,7 +18,7 @@ export const POOLS = ['enemies', 'orbs', 'gems', 'zones', 'telegraphs', 'strikes
  * Small arrays of plain data sent whole. A new array on World must go here, in POOLS, or in
  * NOT_SENT (tests/netsync-coverage.test.ts fails otherwise): the Hoard's embers once missed it.
  */
-export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'coalEmbers', 'pillars', 'rafts', 'colDmg', 'regentDecree', 'stones', 'lava', 'flareVents', 'driftEmbers', 'islands', 'kmEggs', 'kmRings', 'slagPatches', 'lightMotes'] as const;
+export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'coalEmbers', 'ghShards', 'pillars', 'rafts', 'colDmg', 'regentDecree', 'stones', 'lava', 'flareVents', 'driftEmbers', 'islands', 'kmEggs', 'kmRings', 'slagPatches', 'lightMotes'] as const;
 /**
  * Plain objects on World a guest draws from, sent whole alongside ARRAYS (QA, 25 Nov: BOSSV2's kmHeat never reached
  * guests, so they saw no burning or safe quarters; CP5, 29 Nov: the Twin Lamps' beam, lampBeam, was missing too, so a
@@ -46,6 +46,11 @@ export const NOT_SENT: Record<string, string> = {
   kmClock: 'BOSSV2 timers only the host steps; guests draw kmHeat, kmEggs and kmRings',
   kmSaid: 'CP3 Kiln Mother taunts: the host decides; guests get each line as a bossSay event',
   kmSayQ: 'CP3 Kiln Mother taunts waiting to be said: host only',
+  bfClock: 'BELLOWS_FURY timers only the host steps',
+  ghClock: 'HEIR_FURY timers only the host steps',
+  bqClock: 'QUEEN_FURY timers only the host steps',
+  bqPend: 'QUEEN_FURY marks still to land, host only (guests see them as telegraphs; the host spawns and chills)',
+  bfGust: 'BELLOWS_FURY: the Gust in flight, host only (guests see its cones as telegraphs and get pushed by the host)',
   kmOpenClock: 'the opening Kiln Mother timers: a first delve is solo only',
   halls: 'H4: the guest builds the same map from the start options; its moving parts ride in Snapshot.halls',
 };

@@ -71,3 +71,18 @@ Smallest grid that answers "did the Glarewell get harder or easier": average ski
 - Twin Jug (Foundry) and Twin Lamp (Glarewell) are both "twin" twists in neighbouring places. Their mechanics differ (break together against keep out of the beam); a later naming pass can revisit one.
 - The Foundry's Kettle still charges in the Wrackline (`quayCharge`); that place drops it in its own pass.
 - Next place: the Coldmarrow (teams/design.md item 7c).
+
+## The Glass Heir: Crack and Fury (epic bosses step 4, 11 Dec 2026)
+
+Same rules as the Kiln Mother's and the Dowager Bellows' (`BOSS_FURY` in sim/world.ts): she walks 96 (was 32), +5% a step (cap 128); at 80/60/40/20% she Cracks (2 s reel, not a stun, x2 damage with the extra capped at 10% of her bar a hit; a Glare or Brand waits until she is back up) and then her Lens Sweep comes 10% sooner a step. Her own moves (`HEIR_FURY`):
+
+| Step | Banner | Move |
+|---|---|---|
+| 80% | Twin Beam | every Lens Sweep fires a second cone beside the first (alternate sides), so stepping just past the beam's edge stops being safe |
+| 60% | Mirror Shards | two shards stand on opposite sides of the room (330 px out, a quarter turn from you); each Sweep also bounces from each shard at you (reach 360, 30 deg, 10 dmg), so ranged heroes see the Sweep too |
+| 40% | Quick Sweep | the Sweep comes twice as often (same 1.1 s warning) |
+| 20% | Glare Lanes | every 9 s three lines of light through her, one along your line to her (narrow cones both ways, 9 deg, reach 700, 1.5 s, 18 dmg): step sideways |
+
+The Doc called the 20% move "Shatter"; it is Glare Lanes here because Shatter is a WoW mage talent. Twin Beam, Mirror Shards, Quick Sweep and Glare Lanes searched on Wowhead: no hit. Her health share x1.2 (`BOSS_FURY.hp.lensmother`). Grid (tools/matrix playRun, average skill, seeds 1-20, matrix hero files) boss medians main -> new: Glarewell 7 (hero-t6) Ember 53/50, Cutwick 45/48, Bulwark 40/39, Lumen 65/73, Slagbinder 67/74; Glarewell 10 (hero-t10) 55/51, 40/39, 38/31, 58/58, 60/74; wins 100/100 everywhere but Ember G7 19/20. Gate CHECK=1 glarewell: pass.
+
+Open: the melee classes already kill her in 30-50 s (under the 60 s floor, true on main too); the Slagbinder's tail reaches 100-120 s at G10. The Mirror Shards have no art yet: only their bounced cones show (ghShards is sent to guests for a visuals pass).

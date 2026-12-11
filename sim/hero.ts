@@ -19,6 +19,7 @@ import { TREE, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
 import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
+import { SEALED_JAR } from './content/sealedjar';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -488,10 +489,12 @@ export function bestKey(s: Pick<RunSummary, 'dungeon' | 'tier' | 'bounty' | 'key
 /** One random item for a drop from `source` (its loot table), at least `minRarity`. */
 export function rollDrop(
   rng: Rng, id: string, ilvl: number, luck: number, minRarity: Rarity = 'common', cls?: ClassId, tier = MYTHIC_FROM_TIER,
-  source: LootSource = 'trash', place?: DungeonId,
+  source: LootSource = 'trash', place?: DungeonId, up = 0,
 ): Item {
   let rarity = rollRarity(rng, luck, tier, source);
   if (RARITIES.indexOf(rarity) < RARITIES.indexOf(minRarity)) rarity = minRarity;
+  // Top ten step 5: a cracked Sealed Jar's boss item rolls `up` rarities higher (no extra roll, capped at Mythic).
+  if (up > 0) rarity = RARITIES[Math.min(RARITIES.length - 1, RARITIES.indexOf(rarity) + up)];
   const slot = SLOTS[rng.int(SLOTS.length)];
   return makeItem(rng, id, slot, rarity, Math.max(1, ilvl + rng.int(3) - 1), cls, place);
 }
@@ -600,14 +603,16 @@ export function rollLoot(
 export const RUN_EMBERS = { perFight: 1, perTier: 0.25, boss: 2 };
 
 /** Embers a finished run carried home (0 for a run that cleared no fight). */
-export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier' | 'relic'>): number {
+export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier' | 'relic' | 'jar'>): number {
   const cleared = Math.max(0, s.fightsCleared ?? 0);
   if (!s.victory && cleared === 0) return 0;
   // Deep Pocket (a Relic, CP4): a win carries half again as many home, a loss carries none.
   if (!s.victory && s.relic === 'deepPocket') return 0;
   const per = Math.round(RUN_EMBERS.perFight + RUN_EMBERS.perTier * (s.tier ?? 1));
   const n = per * (cleared + (s.victory ? RUN_EMBERS.boss : 0));
-  return s.victory && s.relic === 'deepPocket' ? Math.round(n * RELIC.pocketWin) : n;
+  const kept = s.victory && s.relic === 'deepPocket' ? Math.round(n * RELIC.pocketWin) : n;
+  // Top ten step 5: a Sealed Jar that broke into embers doubles what the run carries home, win or loss.
+  return s.jar === 'embers' ? kept * SEALED_JAR.embers : kept;
 }
 
 /**

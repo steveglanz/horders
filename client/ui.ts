@@ -787,13 +787,15 @@ export class Hud {
         btn.className = 'card relic';
         // CP4 step 4: a Relic Blueprint carries the same mark as a Blueprint Spark until it has been picked once.
         const mark = this.bpMark(c.relic!);
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">Relic</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
+        const kept = !!w.player.relicSwap && c.relic === w.player.relic;
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Relic'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' A Blueprint you found: new to your pool.' : ''}</span>`);
         cards.appendChild(btn);
       });
-      $('draftLevel').textContent = 'The door guard falls';
-      $('draftTitle').textContent = 'Pick a Relic';
+      $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
+      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a Relic';
       $('draft').hidden = false;
       return;
     }

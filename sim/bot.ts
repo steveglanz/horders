@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive } from './world';
+import { YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -706,6 +706,22 @@ export function driftGrab(w: World, skill: number): { dx: number; dy: number } |
   return best;
 }
 
+/** QUEEN_FURY Snuffed Out: the way into the nearest gold ring of light, or a stop once in its middle (a less skilled bot sets off later), or null. */
+export function queenRing(w: World, skill: number): { dx: number; dy: number } | null {
+  const p = w.player;
+  let best: { dx: number; dy: number } | null = null;
+  let bestD = Infinity;
+  for (const t of w.telegraphs) {
+    if (!t.alive || t.kind !== 'soak' || t.owner !== QUEEN_FURY.ringOwner || t.t < t.dur * (1 - skill) * 0.5) continue;
+    const d = dhypot(t.x - p.x, t.y - p.y);
+    if (d >= bestD) continue;
+    bestD = d;
+    // In its middle: hold still until it lands.
+    best = d < t.r * 0.5 ? { dx: 0, dy: 0 } : { dx: (t.x - p.x) / (d || 1), dy: (t.y - p.y) / (d || 1) };
+  }
+  return best;
+}
+
 /**
  * The ember this hero should run for, or null: the nearest one no living ally is closer to,
  * within a reach that grows with skill. Tanks stay on the boss.
@@ -1115,6 +1131,9 @@ function botMove(w: World, skill = 1): Input {
   // V8 Emberdrift: a hero whose coal is running low walks to the nearest fallen ember.
   const drift = driftGrab(w, skill);
   if (drift) return { x: drift.dx, y: drift.dy, cast: botCast(w, skill) };
+  // QUEEN_FURY Snuffed Out: her lights are out, so walk into the gold ring of light (it lights the coal again).
+  const ring = queenRing(w, skill);
+  if (ring) return { x: ring.dx, y: ring.dy, cast: botCast(w, skill) };
   // The Hoard: in Ember Feast a non-tank grabs the nearest spilled ember before Old Vorhulm eats it.
   const ember = emberGrab(w, skill);
   if (ember) return { x: ember.dx, y: ember.dy, cast: botCast(w, skill) };
@@ -2007,7 +2026,9 @@ function hallsWalk(w: World): Input {
     if (dd < 520 && dd < bd && clearWalk(m, p.x, p.y, d.x, d.y)) { bd = dd; bag = d; }
   }
   const target = hallsTarget(w);
-  const goal = bag ?? (target ? { x: target.x, y: target.y } : m.door);
+  // Top ten step 5: a bot always breaks the Sealed Jar (stands on its middle) before it walks on to the boss door.
+  const jar = w.jar?.state === 'sealed' ? w.jar : null;
+  const goal = bag ?? jar ?? (target ? { x: target.x, y: target.y } : m.door);
   const wp = hallsWay(m, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true);
   let fx = wp.x - p.x, fy = wp.y - p.y;
   const fl = dhypot(fx, fy) || 1;

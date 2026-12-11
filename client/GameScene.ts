@@ -5,6 +5,7 @@
 import { zoomCap } from './camera';
 import { corridorEnds } from '../sim/halls';
 import { OMENS } from '../sim/content/omens';
+import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { RELICS } from '../sim/content/relics';
 import { CoopSession, SNAP_SECONDS, cleanLooks } from './net/coop';
@@ -311,6 +312,8 @@ export class GameScene extends Phaser.Scene {
   private plates: Phaser.GameObjects.Text[] = [];
   private soakText!: Phaser.GameObjects.Text;
   private reviveText!: Phaser.GameObjects.Text;
+  /** Top ten step 5: the Sealed Jar's sign (what it is, how to break it, its odds). */
+  private jarText!: Phaser.GameObjects.Text;
   /** Labels over the two gates at a fork (game design: placeholder look, visuals can restyle). */
   private gateTexts: Phaser.GameObjects.Text[] = [];
   private gfx!: Phaser.GameObjects.Graphics;
@@ -709,6 +712,7 @@ export class GameScene extends Phaser.Scene {
     for (let k = 0; k < 2; k++) this.gateTexts.push(this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', align: 'center' }).setOrigin(0.5, 1).setVisible(false).setDepth(9.5));
     this.soakText = this.add.text(0, 0, 'Stand here', { ...plateStyle, fontSize: '13px', color: '#ffe08a' }).setOrigin(0.5, 0).setVisible(false).setDepth(9.5);
     this.reviveText = this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', color: '#c8ffd0' }).setOrigin(0.5, 0).setVisible(false).setDepth(9.5);
+    this.jarText = this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', align: 'center', color: '#ffe2a0' }).setOrigin(0.5, 1).setVisible(false).setDepth(9.5);
     this.decreeImgs = [];
     this.spentImgs = [];
     if (w.dungeonId === 'flue') {
@@ -814,6 +818,32 @@ export class GameScene extends Phaser.Scene {
     if (w.firstDelve) this.hud.banner(w.dungeonDef.name, '');
     // Every map since 11 Dec 2026 (Steve: no walking past a room's mobs): every pack has roomWake.
     else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
+  }
+
+  /**
+   * Top ten step 5, the Sealed Jar, grey box on the floor graphics (the floor bridge carries it into 3D): a clay jar with a
+   * wax seal and a stand-here ring that fills while the hero stands on it, its sign over it; shards once broken. style.ts
+   * colours only.
+   */
+  private sealedJarDraw(g: Phaser.GameObjects.Graphics, now: number): void {
+    const j = this.world.jar;
+    const show = !!j && j.state === 'sealed' && !this.world.halls?.done;
+    if (show && j) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+      g.fillStyle(hexNum(MASTER.fire[3]), 0.12 + 0.08 * pulse).fillCircle(j.x, j.y, SEALED_JAR.r + 10);
+      g.lineStyle(2, hexNum(MASTER.fire[4]), 0.6).strokeCircle(j.x, j.y, SEALED_JAR.r);
+      if (j.t > 0) g.lineStyle(5, hexNum(MASTER.fire[4]), 0.95).beginPath().arc(j.x, j.y, SEALED_JAR.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, j.t / SEALED_JAR.breakT)).strokePath();
+      g.fillStyle(hexNum(MASTER.clay[1]), 1).fillEllipse(j.x, j.y, 34, 40);
+      g.fillStyle(hexNum(MASTER.clay[2]), 1).fillEllipse(j.x - 5, j.y - 6, 14, 18);
+      g.fillStyle(hexNum(MASTER.fire[0]), 1).fillCircle(j.x, j.y - 18, 7);
+      const z = this.cameras.main.zoom;
+      const up = Math.max(1, 15 / (13 * this.textK * z));
+      this.jarText.setVisible(true).setText(jarSign()).setPosition(j.x, j.y - 40).setScale(up);
+    } else if (this.jarText.visible) this.jarText.setVisible(false);
+    if (j?.state === 'broken' && !this.world.halls?.done) {
+      g.fillStyle(hexNum(MASTER.clay[1]), 0.9);
+      for (let k = 0; k < 6; k++) g.fillCircle(j.x + Math.cos(k * 1.1) * (14 + 6 * (k % 3)), j.y + Math.sin(k * 1.1) * (10 + 5 * (k % 2)), 4 + (k % 3));
+    }
   }
 
   /** The Kiln run's two fork doors, while both still wait: where each sign stands, its words and colour. */
@@ -935,6 +965,7 @@ export class GameScene extends Phaser.Scene {
     for (const t of this.gateTexts) t.setFontSize(13 * k).setResolution(res);
     this.soakText?.setFontSize(13 * k).setResolution(res);
     this.reviveText?.setFontSize(13 * k).setResolution(res);
+    this.jarText?.setFontSize(13 * k).setResolution(res);
     for (const a of this.allies) {
       a.label.setFontSize(12 * k).setResolution(res);
       a.tag?.setFontSize(10 * k).setResolution(res);
@@ -1744,6 +1775,15 @@ export class GameScene extends Phaser.Scene {
           // A teal ripple and a few motes rising off the hero.
           this.ring(ev.x, ev.y, 70, 0x5fe0c8, 0.4);
           for (let k = 0; k < 6; k++) this.spark(ev.x + (Math.random() - 0.5) * 30, ev.y + 10, (Math.random() - 0.5) * 40, -90 - Math.random() * 60, 0.6, 1.4);
+          break;
+        case 'sealedJar':
+          // Top ten step 5: one line when it shows, one for what came out (the sign over it carries the odds).
+          if (ev.stage === 'ready') this.hud.banner('A Sealed Jar', this.hud.compact ? 'Stand on it to break it, or walk on. Odds on its sign.' : 'Stand on it to break it, or walk on to the boss door. The odds are on its sign: a Spark, a Relic swap, double embers, or Cracked.');
+          else if (ev.result) {
+            this.hud.ding(JAR_TEXT[ev.result].line + (ev.omen ? ` Omen: ${OMENS[ev.omen].name}.` : ''));
+            this.ring(ev.x, ev.y, 90, ev.result === 'cracked' ? 0xc2410c : 0xffc861, 0.6);
+            this.burst(ev.x, ev.y, 18);
+          }
           break;
         case 'relic':
           if (ev.hero !== w.acting) break;
@@ -2823,6 +2863,7 @@ export class GameScene extends Phaser.Scene {
     // 1.0 CP2, the Kiln run's fork (panel 27 Nov: 3 of 4 testers couldn't tell it was a choice): a sign at each fork
     // doorway, over the corridor's start in the room before it, until one door is taken.
     const forkSigns = w.phase === 'choose' ? [] : this.forkSigns(w);
+    this.sealedJarDraw(g, now);
     this.gateTexts.forEach((txt, k) => {
       const sign = forkSigns[k];
       if (sign) {
@@ -4797,6 +4838,7 @@ export class GameScene extends Phaser.Scene {
       ...this.gateTexts.map((t) => ({ t, head: false })),
       { t: this.soakText, head: false },
       { t: this.reviveText, head: false },
+      { t: this.jarText, head: false },
     ];
     const heads: { l: number; r: number; t: number; b: number; text: string }[] = [];
     // Combat numbers already drawn this frame: one hit on a tight pack lands the same number on the same spot (QA

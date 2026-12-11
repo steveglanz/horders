@@ -16,7 +16,7 @@ import type { HallsMap } from '../../sim/halls';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
-import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
 
 /** Floor tiles: the room's 0.62-unit firebrick tiles (renderer.ts buildRoom), drawn into one repeating texture. */
@@ -160,13 +160,15 @@ export interface HallsView {
   theme(i: number): Theme;
 }
 
-export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; kiln?: boolean; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
+export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; kiln?: boolean; place?: string; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
   const { S, floor: FLOOR } = o;
   const group = new THREE.Group();
   // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
-  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked) : tileCanvas(c));
-  const pixel = (t: THREE.Texture) => { if (o.kiln) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
-  const uvAt = (g: THREE.BufferGeometry) => worldUv(g, o.kiln ? FLOOR_REPEAT : 2 * TILE);
+  // Step 6 (11 Dec art direction): the other places get the same pixel floors and textured walls in their own ramps.
+  const look = o.kiln ? undefined : o.place ? PLACE_LOOK[o.place] : undefined, grid = !!o.kiln || !!look;
+  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
+  const pixel = (t: THREE.Texture) => { if (grid) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
+  const uvAt = (g: THREE.BufferGeometry) => worldUv(g, grid ? FLOOR_REPEAT : 2 * TILE);
   const tex = new THREE.CanvasTexture(paint(o.tile));
   tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; pixel(tex);
   const floorMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02 });
@@ -191,6 +193,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // PR4 (11 Dec art direction): the brick is drawn in the clay ramp and the caps are sand-stone coping, so the texture
   // carries the colour; each room's wall colour only tints it a little (kilnTint).
   if (o.kiln) { worldMapped(wallMat, nearestTex(kilnBrickCanvas()), BRICK_REPEAT); worldMapped(capMat, nearestTex(kilnCopingCanvas()), BRICK_REPEAT); capMat.color.set('#dcd2c8'); }
+  if (look) { worldMapped(wallMat, nearestTex(look.wall()), BRICK_REPEAT); worldMapped(capMat, nearestTex(look.cap()), BRICK_REPEAT); capMat.color.set('#d8d8d8'); }
   /** Kiln walls: a theme's wall colour, brought to full brightness and mostly white, tints the clay brick texture. */
   const WHITE = new THREE.Color(1, 1, 1);
   const kilnTint = (c: THREE.Color) => { const m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(WHITE, 0.7).multiplyScalar(0.92); };
@@ -290,7 +293,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     if (best) stairAt.add(best);
   });
   for (const [ch, list] of byChunk) {
-    const wallCol = new THREE.Color(chunkWall.get(ch) ?? CORRIDOR_WALL); if (o.kiln) kilnTint(wallCol);
+    const wallCol = new THREE.Color(chunkWall.get(ch) ?? CORRIDOR_WALL); if (grid) kilnTint(wallCol);
     const n = list.reduce((a, w) => a + (ledgeOf(w.p, w.room) === null ? 1 : stairAt.has(w.p) ? 1 + LEDGE.steps : 2), 0);
     const walls = new THREE.InstancedMesh(box, wallMat, n), caps = new THREE.InstancedMesh(box, capMat, n);
     let nw = 0, nc = 0;

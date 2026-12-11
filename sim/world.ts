@@ -27,6 +27,7 @@ import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, rel
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
+import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
@@ -741,6 +742,8 @@ export interface Player {
   pendingLevels: number;
   /** 1.0 CP2: a Relic pick is waiting (after the door guard), the Relic carried, and whether a Spare Wick has caught them. */
   relicPick?: boolean;
+  /** Top ten step 5: the Relic pick waiting is the Sealed Jar's swap (the held Relic is offered too). */
+  relicSwap?: boolean;
   relic?: RelicId;
   relicSpent?: boolean;
   /** Kiln Wash (a Relic): when it last turned a blow aside. */
@@ -928,6 +931,8 @@ export type SimEvent =
   | { type: 'revive'; hero?: number; /** Co-op: the ally who picked them up (absent for a Phoenix Feather). */ by?: number }
   /** A Relic (1.0 CP2) did its thing: the Spare Wick caught a hero, or one was picked up (`picked`). */
   | { type: 'relic'; id: RelicId; hero: number; x: number; y: number; picked?: boolean }
+  /** Top ten step 5, the Sealed Jar: 'ready' when the door guard's room is clear, 'broken' with what came out. */
+  | { type: 'sealedJar'; stage: 'ready' | 'broken'; x: number; y: number; result?: JarResult; omen?: OmenId }
   | { type: 'ability'; slot: number; x: number; y: number; angle: number; r: number; /** The hero's ability option (ALT_ABILITIES), not the class's own. */ alt?: boolean; /** Who cast the option (World.acting), so a screen draws it as that hero's class and from that hero. */ hero?: number }
   | { type: 'blink'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'dash'; x1: number; y1: number; x2: number; y2: number; dodge: boolean }
@@ -1185,6 +1190,8 @@ export interface RunSummary {
   realHeroes?: number;
   /** The Relic this hero carried (1.0 CP2; Deep Pocket changes the embers carried home). */
   relic?: RelicId;
+  /** Top ten step 5: what this run's Sealed Jar broke into (absent when it had none or it was left sealed). */
+  jar?: JarResult;
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -1330,6 +1337,20 @@ export class World {
   furyStep = 0;
   furyCrackUntil = 0;
   private furyLob = 0;
+  /**
+   * BELLOWS_FURY (epic bosses step 4, the Dowager Bellows): s until her next Gust, Vents Flare and Inhale; flares still
+   * to come in this burst and s to the next; and the Gust in flight (when it lands, and its cones' angles).
+   */
+  private bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
+  private bfGust = { at: 0, x: 0, y: 0, angs: [] as number[] };
+  /** HEIR_FURY (epic bosses step 4, the Glass Heir): s until her next Glare Lanes. */
+  private ghClock = { lanes: 0 };
+  /** HEIR_FURY Mirror Shards (her 60% step on): where the shards stand that bounce her Lens Sweep at you. */
+  ghShards: { x: number; y: number }[] = [];
+  /** QUEEN_FURY (epic bosses step 4, the Banked Queen): s until her next Coal Brood, Cold Floor, Snuffed Out and All Flare; when a Snuffed Out cast puts the lights out (0: none coming). */
+  private bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
+  /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). */
+  private bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -1444,6 +1465,12 @@ export class World {
   private markQueued = 0;
   /** The Twin Lamps' beam between them, or null. */
   lampBeam: { x1: number; y1: number; x2: number; y2: number } | null = null;
+  /**
+   * Top ten step 5, the Sealed Jar (sim/content/sealedjar.ts), or null when this run has none: where it stands (the door
+   * guard's spot), 'hidden' until the guard falls, 'sealed' while it waits, 'broken' once broken; `t` is how long a hero
+   * has stood on it.
+   */
+  jar: { x: number; y: number; pack: number; state: 'hidden' | 'sealed' | 'broken'; t: number; result?: JarResult } | null = null;
   private lampTickT = 0;
   private glareT = 0;
   /** Ondrel of the Hammerdeep (the Hammerdeep's group boss). */
@@ -1830,6 +1857,13 @@ export class World {
         this.easeIn ? EASE_IN_FOES[2 - this.easeIn] : KILNTRASH.foes, this.bounty !== undefined);
       this.hallsLayouts();
       this.phase = 'cleared';
+      // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
+      const done = opts.runsDone ?? 0;
+      const guard = this.halls.packs.findIndex((pk) => pk.guard);
+      if (guard >= 0 && !this.firstDelve && !this.easeIn && done !== 1 && done !== 2 && this.bounty === undefined && this.heroes.length === 1) {
+        const pk = this.halls.packs[guard];
+        this.jar = { x: pk.x, y: pk.y, pack: guard, state: 'hidden', t: 0 };
+      }
     }
   }
 
@@ -2393,6 +2427,12 @@ export class World {
     const p = this.player;
     if (opt.relic) {
       p.relicPick = false;
+      p.relicSwap = false;
+      // The Sealed Jar's swap may keep the Relic already held; a real swap takes the old one's health change back off.
+      if (opt.relic === p.relic) return;
+      if (p.relic === 'spareWick') p.maxHp /= RELIC.wickMaxHp;
+      if (p.relic === 'kilnWash') p.maxHp /= RELIC.washMaxHp;
+      p.hp = Math.min(p.hp, p.maxHp);
       p.relic = opt.relic;
       if (opt.relic === 'spareWick') { p.maxHp *= RELIC.wickMaxHp; p.hp = Math.min(p.hp, p.maxHp); }
       if (opt.relic === 'kilnWash') { p.maxHp *= RELIC.washMaxHp; p.hp = Math.min(p.hp, p.maxHp); }
@@ -2422,7 +2462,14 @@ export class World {
   relicCards(): DraftOption[] {
     const pool = relicPool(this.player.relicBps).filter((id) => (!RELICS[id].soloOnly || this.dungeonDef.style === 'solo') && (!RELICS[id].needsBoil || this.boilAfter(this.dungeonDef.boss as EnemyKind) !== undefined));
     const out: DraftOption[] = [];
-    while (out.length < RELIC_OFFER && pool.length) out.push({ id: 'relic' as TalentId, nextRank: 1, relic: pool.splice(this.rng.int(pool.length), 1)[0] });
+    // The Sealed Jar's swap: the Relic held comes first (keep it), then RELIC_OFFER others.
+    const held = this.player.relicSwap ? this.player.relic : undefined;
+    if (held) {
+      out.push({ id: 'relic' as TalentId, nextRank: 1, relic: held });
+      const at = pool.indexOf(held);
+      if (at >= 0) pool.splice(at, 1);
+    }
+    while (out.length < RELIC_OFFER + (held ? 1 : 0) && pool.length) out.push({ id: 'relic' as TalentId, nextRank: 1, relic: pool.splice(this.rng.int(pool.length), 1)[0] });
     return out;
   }
 
@@ -2546,6 +2593,7 @@ export class World {
       ...(this.halls?.packs.some((p) => p.fork === 'hard' && !p.skipped && p.state === 'cleared') ? { forkHard: true } : {}),
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
       ...(this.player.relic ? { relic: this.player.relic } : {}),
+      ...(this.jar?.result ? { jar: this.jar.result } : {}),
     };
   }
 
@@ -2984,6 +3032,9 @@ export class World {
           this.glareT = 6;
           this.bossBrandT = 4;
           this.crackT = GLARE.crackEvery;
+          this.furyStart();
+          this.ghClock = { lanes: 0 };
+          this.ghShards = [];
           this.bossVariant = this.rollLensVariant();
           this.bossEcho = this.rollEcho(LENS_VARIANTS, this.bossVariant);
           this.echoNext = true; // her first brand-timer cast (or Glare, for a Carried Light echo) in phase 3 is the echo
@@ -3034,6 +3085,9 @@ export class World {
           this.bossEcho = this.rollNhevraEcho();
           this.echoLive = false; this.echoT = 0;
           this.driftEmbers = [];
+          this.furyStart();
+          this.bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
+          this.bqPend = [];
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'grandmotherSlag') {
@@ -3487,12 +3541,49 @@ export class World {
     }
     this.hallsRest(dt);
     if (this.lava.length) this.layoutClock(dt);
+    if (this.jar) this.jarTick(dt);
     const guard = m.packs.find((pk) => pk.guard);
     if (guard && guard.state !== 'cleared') return;
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
       if (q.hp > 0 && sq(q.x - m.door.x) + sq(q.y - m.door.y) <= sq(HALLS.door)) { this.hallsEnterBoss(); return; }
     }
+  }
+
+  /**
+   * Top ten step 5, the Sealed Jar: it shows once the door guard's pack is cleared, and breaks after the hero has stood on
+   * it SEALED_JAR.breakT. The result rolls on its own stream (the run's rng is untouched, so leaving it sealed changes
+   * nothing else). Spark: one more pick. Relic: a swap pick. Embers: doubled at the end (runEmbers). Cracked: an Omen joins
+   * the run (luck is not raised) and the boss's item rolls up a rarity.
+   */
+  private jarTick(dt: number): void {
+    const j = this.jar!;
+    const m = this.halls!;
+    if (j.state === 'hidden') {
+      if (m.packs[j.pack].state !== 'cleared') return;
+      j.state = 'sealed';
+      this.events.push({ type: 'sealedJar', stage: 'ready', x: j.x, y: j.y });
+    }
+    if (j.state !== 'sealed') return;
+    const p = this.player;
+    if (p.hp > 0 && sq(p.x - j.x) + sq(p.y - j.y) <= sq(SEALED_JAR.r)) j.t += dt;
+    else j.t = 0;
+    if (j.t < SEALED_JAR.breakT - 1e-9) return;
+    const r = new Rng((this.seed ^ 0x5ea1ed) >>> 0);
+    let result = jarResult(r.next());
+    if (result === 'relic' && !this.relicsOn) result = 'spark';
+    j.state = 'broken';
+    j.result = result;
+    let omen: OmenId | undefined;
+    if (result === 'spark') p.pendingLevels++;
+    if (result === 'relic') { p.relicPick = true; p.relicSwap = true; }
+    if (result === 'cracked') {
+      const order = [...SEALED_JAR.omens];
+      for (let i = order.length - 1; i > 0; i--) { const k = r.int(i + 1); [order[i], order[k]] = [order[k], order[i]]; }
+      omen = order.find((o) => !this.omens.includes(o));
+      if (omen) this.omens.push(omen);
+    }
+    this.events.push({ type: 'sealedJar', stage: 'broken', x: j.x, y: j.y, result, ...(omen ? { omen } : {}) });
   }
 
   /** Halls: whether sleeping pack `k` wakes this step (a living hero inside its ring, or an awake foe close by). */
@@ -4492,7 +4583,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? FOUNDRY_BOSS_HP[this.tier] ?? 1 : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -5312,7 +5403,7 @@ export class World {
     const e = this.enemies[i];
     if (!e || !e.alive || e.def.rank !== 'boss' || amount <= 0) return;
     e.hp -= amount;
-    if (e.hp > 0 && this.furyOn(e)) this.furyCheck(i);
+    if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
     e.flash = 0.08;
     this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting });
     if (e.hp <= 0) this.killEnemy(i);
@@ -8158,16 +8249,29 @@ export class World {
     }
   }
 
-  /** BOSS_FURY: does this boss run Crack and Fury steps? (PR 1: the Kiln Mother, in the opening and the remade fight.) */
+  /**
+   * BOSS_FURY: does this boss run Crack and Fury steps? PR 1: the Kiln Mother, in the opening and the remade fight.
+   * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY) and the Banked Queen (QUEEN_FURY), not in a stress run.
+   */
   private furyOn(e: Enemy): boolean {
+    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra') return !this.stress;
     return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
+  }
+
+  /** BOSS_FURY: a hit on a Fury boss checks her health steps, with her own check. */
+  private furyHit(i: number): void {
+    const k = this.enemies[i].kind;
+    if (k === 'maelra') this.bellowsFuryCheck(i);
+    else if (k === 'lensmother') this.heirFuryCheck(i);
+    else if (k === 'nhevra') this.queenFuryCheck(i);
+    else this.furyCheck(i);
   }
 
   /** A foe's walk speed: its own, or BOSS_FURY's for a Fury boss (5% faster each step). */
   private foeWalk(e: Enemy): number {
     if (!this.furyOn(e)) return e.def.speed;
     // Her walk in to the kiln keeps its own pace (KILN_V2.walkIn, set from her own speed).
-    if (this.kmStage === 2) return e.def.speed;
+    if (e.kind === 'kilnMother' && this.kmStage === 2) return e.def.speed;
     if (this.time < this.furyCrackUntil) return 0;
     return BOSS_FURY.walk * (1 + BOSS_FURY.walkStep * this.furyStep);
   }
@@ -8675,7 +8779,7 @@ export class World {
     }
     e.hp -= land;
     // BOSS_FURY: a health step is checked as it is crossed (a stun or a cast can't make her skip one).
-    if (e.hp > 0 && this.furyOn(e)) this.furyCheck(i);
+    if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
     // Phase 14 X5: a named foe in the Coldmarrow feeds the hitter's coal for each tenth of its health they take,
     // so one long fight with a 2x elite (and nothing dying) doesn't run the coal dry.
     if (e.named >= 0 && dmg > 0 && this.dungeonId === 'coldmarrow' && this.player.coal !== undefined) {
@@ -8937,7 +9041,7 @@ export class World {
       const min = floors.reduce((a, b) => (RARITIES.indexOf(b) > RARITIES.indexOf(a) ? b : a));
       const group = this.dungeonDef.style === 'group' && this.fillBots === 0;
       const give = () => {
-        this.pickUp(this.withSet(this.makeItem('boss', min)));
+        this.pickUp(this.withSet(this.makeItem('boss', min, this.jar?.result === 'cracked' ? SEALED_JAR.bossUp : 0)));
         if (group) this.pickUp(this.makeItem('boss'));
         if (raid) for (let k = 0; k < RAID_LOOT.extra; k++) this.pickUp(this.makeItem('boss'));
       };
@@ -9226,6 +9330,8 @@ export class World {
   private runLensmother(i: number, dt: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    // HEIR_FURY: her Crack and Fury steps every 20% of her health. While she reels nothing of hers moves on.
+    if (this.furyOn(e) && this.runHeirFury(i, dt)) return;
     this.glareT -= dt;
     if (this.glareT <= 0) {
       this.glareT = (this.bossEnraged ? GLARE.bossGlareEvery * 0.6 : GLARE.bossGlareEvery) * (this.heat === 'highSun' ? HEAT_TUNING.sunGlare : 1);
@@ -9276,10 +9382,78 @@ export class World {
       }
     }
     if (e.abilityT > 0) return;
-    e.abilityT = this.bossEnraged ? GLARE.sweepEveryEnraged : GLARE.sweepEvery;
+    const fury = this.furyOn(e);
+    const step = fury ? this.furyStep : 0;
+    e.abilityT = this.bossEnraged ? GLARE.sweepEveryEnraged : GLARE.sweepEvery * (fury ? this.furyPace() : 1) * (step >= 3 ? HEIR_FURY.quickSweep : 1);
     const ang = datan2(p.y - e.y, p.x - e.x);
-    this.startCast(i, 'lensSweep', 'Lens Sweep', GLARE.sweepCast, false);
-    this.addTelegraph('cone', e.x, e.y, GLARE.sweepRange, ang, (GLARE.sweepArc * Math.PI) / 180, GLARE.sweepCast, GLARE.sweepDamage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
+    const arc = (GLARE.sweepArc * Math.PI) / 180;
+    const dmg = GLARE.sweepDamage * (this.bossEnraged ? 1.5 : 1);
+    this.startCast(i, 'lensSweep', step >= 3 ? 'Quick Sweep' : 'Lens Sweep', GLARE.sweepCast, false);
+    this.addTelegraph('cone', e.x, e.y, GLARE.sweepRange, ang, arc, GLARE.sweepCast, dmg, 'hit', i);
+    // Twin Beam (80%): a second beam beside the first, on alternate sides, so the near side of her is no longer safe.
+    if (step >= 1) {
+      const side = Math.floor(this.time) % 2 ? 1 : -1;
+      this.addTelegraph('cone', e.x, e.y, GLARE.sweepRange, ang + side * arc, arc, GLARE.sweepCast, dmg, 'hit', i);
+    }
+    // Mirror Shards (60%): each shard bounces the beam at you, so the Sweep reaches ranged heroes too.
+    if (step >= 2) {
+      const H = HEIR_FURY;
+      for (const m of this.ghShards) {
+        this.addTelegraph('cone', m.x, m.y, H.shardReach, datan2(p.y - m.y, p.x - m.x), (H.shardArc * Math.PI) / 180, GLARE.sweepCast, H.shardDamage, 'hit', i);
+      }
+    }
+  }
+
+  /**
+   * HEIR_FURY (epic bosses step 4): at each of BOSS_FURY.at the Glass Heir Cracks (reels BOSS_FURY.crack s and takes
+   * double, as the Kiln Mother does) and gets furious: 5% faster, her Lens Sweep 10% sooner, and one new move of her own:
+   * Twin Beam at 80% (a second Sweep cone beside the first), Mirror Shards at 60% (shards that bounce the Sweep at you),
+   * Quick Sweep at 40% (Sweeps come twice as often) and Glare Lanes at 20% (the floor cracks into lanes of light).
+   */
+  private heirFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, H = HEIR_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      // She reels: no walk and no new cast for `crack` s (not a stun), and every hit on her counts double.
+      if (e.castId) this.cancelCast(i);
+      this.furyCrackUntil = this.time + F.crack;
+      e.abilityT = Math.max(e.abilityT, F.crack + H.after);
+      // A Glare or Brand doesn't land on top of her getting up.
+      this.glareT = Math.max(this.glareT, F.crack + H.glareAfter);
+      this.bossBrandT = Math.max(this.bossBrandT, F.crack + H.after);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: H.names[step - 1] });
+      if (step === 2) {
+        // Two shards, on opposite sides of the room, a quarter turn from where you stand.
+        const a = datan2(this.player.y, this.player.x) + Math.PI / 2 + (this.rng.next() - 0.5) * 0.6;
+        this.ghShards = [0, Math.PI].map((o) => ({ x: dcos(a + o) * H.shardRing, y: dsin(a + o) * H.shardRing }));
+        for (const m of this.ghShards) this.events.push({ type: 'slam', x: m.x, y: m.y, r: 40 });
+      }
+      if (step === 4) this.ghClock.lanes = F.crack + H.after;
+    }
+  }
+
+  /** HEIR_FURY, every tick of her fight: Glare Lanes from her 20% step. True while she reels (the rest of her fight waits). */
+  private runHeirFury(i: number, dt: number): boolean {
+    if (this.time < this.furyCrackUntil) return true;
+    if (this.furyStep < 4) return false;
+    const e = this.enemies[i];
+    const H = HEIR_FURY;
+    this.ghClock.lanes -= dt;
+    if (this.ghClock.lanes > 0 || e.castId) return false;
+    this.ghClock.lanes = H.lanesEvery;
+    // Glare Lanes: `lanes` lines of light through her, one along your line to her; step sideways off it.
+    const a = datan2(this.player.y - e.y, this.player.x - e.x);
+    const arc = (H.laneArc * Math.PI) / 180;
+    for (let k = 0; k < H.lanes; k++) {
+      const g = a + (k * Math.PI) / H.lanes;
+      for (const o of [0, Math.PI]) this.addTelegraph('cone', e.x, e.y, H.laneReach, g + o, arc, H.laneShow, H.laneDamage, 'hit', i);
+    }
+    this.startCast(i, 'ghLanes', 'Glare Lanes', H.laneCast, false);
+    e.abilityT = Math.max(e.abilityT, H.laneCast + 0.4);
+    return false;
   }
 
   // ---------------------------------------------------------------- the Hammerdeep
@@ -9497,6 +9671,8 @@ export class World {
         this.crackRiver(e.x, e.y);
       }
     }
+    // QUEEN_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait.
+    if (this.furyOn(e) && this.runQueenFury(i, dt)) return;
     this.snuffT -= dt;
     this.tideT -= dt;
     this.nightT -= dt;
@@ -9510,9 +9686,151 @@ export class World {
       this.nightT = (this.coldPhase >= 2 ? COLD.nightEvery2 : COLD.nightEvery) / (late ? 2 : 1);
       this.startCast(i, 'longNight', 'Long Night', COLD.nightCast, false);
     } else if (this.snuffT <= 0) {
-      this.snuffT = COLD.snuffEvery;
+      this.snuffT = COLD.snuffEvery * (this.furyOn(e) ? this.furyPace() : 1);
       this.startCast(i, 'snuff', 'Snuff', COLD.snuffCast, true);
     }
+  }
+
+  /**
+   * QUEEN_FURY (epic bosses step 4): at each of BOSS_FURY.at the Banked Queen Cracks (reels BOSS_FURY.crack s and takes
+   * double, as the Kiln Mother does) and gets furious: 5% faster, her Snuff 10% sooner, and one new move of her own:
+   * Coal Brood at 80% (banked coals land round you and hatch Snuffers), Cold Floor at 60% (frost patches at your feet
+   * that slow whoever they catch), Snuffed Out at 40% (every coal goes out, and only a gold ring of light near each hero
+   * lights it again) and All Flare at 20% (a ring of her coals flares at once round you; step into a gap).
+   */
+  private queenFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, Q = QUEEN_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      // She reels: no walk and no new cast for `crack` s (not a stun), and every hit on her counts double.
+      if (e.castId) this.cancelCast(i);
+      this.bqClock.darkAt = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      // A Snuff or Long Night doesn't land on top of her getting up.
+      this.snuffT = Math.max(this.snuffT, F.crack + Q.after + 1);
+      this.nightT = Math.max(this.nightT, F.crack + Q.after + 2);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: Q.names[step - 1] });
+      // The new move comes soon after she gets back up, so it reads as the step's.
+      if (step === 1) this.bqClock.brood = F.crack + Q.after;
+      if (step === 2) this.bqClock.floor = F.crack + Q.after;
+      if (step === 3) this.bqClock.dark = F.crack + Q.after;
+      if (step === 4) this.bqClock.flare = F.crack + Q.after;
+    }
+  }
+
+  /** QUEEN_FURY, every tick of her fight: her Fury moves. True while she reels (the rest of her clocks wait). */
+  private runQueenFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const Q = QUEEN_FURY;
+    // Marks of hers that land now: a banked coal hatches a Snuffer where it fell; a Cold Floor patch chills whoever is in it.
+    for (let n = this.bqPend.length - 1; n >= 0; n--) {
+      const m = this.bqPend[n];
+      if (this.time < m.at) continue;
+      this.bqPend.splice(n, 1);
+      if (m.kind === 'hatch') {
+        const brood = this.enemies.filter((o) => o.alive && o.kind === 'snuffer').length;
+        if (brood < Q.broodCap) this.spawn('snuffer', m.x, m.y);
+      } else {
+        this.eachHero(() => {
+          const q = this.player;
+          if (q.hp <= 0 || (q.rollT ?? 0) > 0 || dist2(q.x, q.y, m.x, m.y) > sq(Q.floorR + PLAYER_RADIUS * 0.5)) return;
+          q.chill = Math.min(COLD.frozenAt - 1, (q.chill ?? 0) + Q.floorChill);
+          q.chillT = 0;
+        });
+      }
+    }
+    // Snuffed Out lands: every hero's coal goes out at once; a gold ring of light near each hero lights it again.
+    if (this.bqClock.darkAt > 0 && this.time >= this.bqClock.darkAt) {
+      this.bqClock.darkAt = 0;
+      this.eachHero(() => {
+        const q = this.player;
+        if (q.hp <= 0) return;
+        q.coal = 0;
+        // On her side of you, give or take a sixth of a turn, and kept on the floor, so it is always in reach.
+        const a = datan2(e.y - q.y, e.x - q.x) + (this.rng.next() - 0.5) * 2;
+        const ring = { x: q.x + dcos(a) * Q.ringOff, y: q.y + dsin(a) * Q.ringOff };
+        this.clampArena(ring, Q.ringR);
+        this.addTelegraph('circle', ring.x, ring.y, Q.ringR, 0, 0, Q.ringShow, 0, 'soak', Q.ringOwner);
+      });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'snuff', name: 'Snuffed Out' });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    const step = this.furyStep;
+    if (step < 1 || e.castId || e.stunT > 0) return false;
+    const p = this.player;
+    const pace = this.furyPace();
+    // All Flare (20%): a ring of her coals round you flares at once. The gaps between them are safe.
+    if (step >= 4) {
+      this.bqClock.flare -= dt;
+      if (this.bqClock.flare <= 0) {
+        this.bqClock.flare = Q.flareEvery * pace;
+        const a0 = this.rng.next() * Math.PI * 2;
+        this.eachHero(() => {
+          const q = this.player;
+          if (q.hp <= 0) return;
+          for (let k = 0; k < Q.flareN; k++) {
+            const a = a0 + (k * 2 * Math.PI) / Q.flareN;
+            this.addTelegraph('circle', q.x + dcos(a) * Q.flareRing, q.y + dsin(a) * Q.flareRing, Q.flareR, 0, 0, Q.flareShow, Q.flareDamage, 'hit', i);
+          }
+          // and one under you, so standing still is out
+          this.addTelegraph('circle', q.x, q.y, Q.flareR, 0, 0, Q.flareShow, Q.flareDamage, 'hit', i);
+        });
+        this.startCast(i, 'bqFlare', 'All Flare', Q.castShow, false);
+        return false;
+      }
+    }
+    // Snuffed Out (40%): she puts every light out; the gold ring lights your coal again.
+    if (step >= 3) {
+      this.bqClock.dark -= dt;
+      if (this.bqClock.dark <= 0) {
+        this.bqClock.dark = Q.darkEvery * pace;
+        this.bqClock.darkAt = this.time + Q.darkCast;
+        this.startCast(i, 'bqDark', 'Snuffed Out', Q.darkCast, false);
+        return false;
+      }
+    }
+    // Cold Floor (60%): a frost patch at each hero's feet; caught in it, Chill stacks slow you.
+    if (step >= 2) {
+      this.bqClock.floor -= dt;
+      if (this.bqClock.floor <= 0) {
+        this.bqClock.floor = Q.floorEvery * pace;
+        this.eachHero(() => {
+          const q = this.player;
+          if (q.hp <= 0) return;
+          this.addTelegraph('circle', q.x, q.y, Q.floorR, 0, 0, Q.floorShow, Q.floorDamage, 'hit', i);
+          this.bqPend.push({ at: this.time + Q.floorShow, x: q.x, y: q.y, kind: 'chill' });
+        });
+        this.startCast(i, 'bqFloor', 'Cold Floor', Q.castShow, false);
+        return false;
+      }
+    }
+    // Coal Brood (80%): banked coals land round you and hatch Snuffers where they fall.
+    this.bqClock.brood -= dt;
+    if (this.bqClock.brood <= 0) {
+      this.bqClock.brood = Q.broodEvery * pace;
+      for (let k = 0; k < Q.broodN; k++) {
+        const a = this.rng.next() * Math.PI * 2;
+        const x = p.x + dcos(a) * Q.broodRing, y = p.y + dsin(a) * Q.broodRing;
+        this.addTelegraph('circle', x, y, Q.broodR, 0, 0, Q.broodShow, Q.broodDamage, 'hit', i);
+        this.bqPend.push({ at: this.time + Q.broodShow, x, y, kind: 'hatch' });
+      }
+      this.startCast(i, 'bqBrood', 'Coal Brood', Q.castShow, false);
+    }
+    return false;
+  }
+
+  /** QUEEN_FURY Snuffed Out: a gold ring of light lands; every hero standing in it has a full coal again. */
+  private queenRing(t: Telegraph): void {
+    const took = this.soakers(t);
+    for (const k of took) {
+      const q = this.heroPlayer(k);
+      q.coal = 1;
+      q.chill = 0;
+    }
+    this.events.push({ type: 'soak', ok: took.length > 0, x: t.x, y: t.y, owner: t.owner });
   }
 
   // ---------------------------------------------------------------- the Wrackline
@@ -11057,6 +11375,9 @@ export class World {
   }
 
   private startMaelra(): void {
+    this.furyStart();
+    this.bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
+    this.bfGust.at = 0;
     this.temper = 0;
     this.temperT = this.temperEvery;
     this.undertowT = 10;
@@ -11075,6 +11396,8 @@ export class World {
       this.bossEnraged = true;
       this.events.push({ type: 'bossEnrage' });
     }
+    // BELLOWS_FURY: her Crack and Fury steps every 20% of her health. While she reels nothing of hers moves on.
+    if (this.furyOn(e)) { if (this.runBellowsFury(i, dt)) return; }
     const frac = e.hp / e.maxHp;
     const phase = frac > 0.6 ? 1 : frac > 0.25 ? 2 : 3;
     if (phase > this.bossPhase) {
@@ -11191,7 +11514,7 @@ export class World {
     e.abilityT -= dt;
     if (e.abilityT > 0) return;
     const mult = this.bossEnraged ? 2 : 1;
-    e.abilityT = this.bossEnraged ? 1.6 : phase === 3 ? 2.6 : 3.2;
+    e.abilityT = this.bossEnraged ? 1.6 : (phase === 3 ? 2.6 : 3.2) * (this.furyOn(e) ? this.furyPace() : 1);
     if (this.rng.int(2) === 0) {
       this.addTelegraph('circle', p.x, p.y, 110, 0, 0, 1.3, MAELRA_HITS.circle * mult, 'hit', -1, e.def.name);
     } else {
@@ -11199,6 +11522,115 @@ export class World {
       // CP4: the cone is hers (owner i), as the Kiln Mother's Swipe is: a Bulwark can parry it, and a loss names her.
       this.addTelegraph('cone', e.x, e.y, 300, ang, (65 * Math.PI) / 180, 1.1, MAELRA_HITS.cone * mult, 'hit', i);
     }
+  }
+
+  /**
+   * BELLOWS_FURY (epic bosses step 4): at each of BOSS_FURY.at the Dowager Bellows Cracks (reels BOSS_FURY.crack s and
+   * takes double, as the Kiln Mother does) and gets furious: 5% faster, her basic attacks 10% sooner, and one new move
+   * of her own: Gust at 80% (a cone that blows you back), Vents Flare at 60% (flares at your feet, one after another),
+   * Twin Gust at 40% (her Gust blows front and back), Inhale at 20% (she draws everyone in, then blasts round her).
+   */
+  private bellowsFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, B = BELLOWS_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      // She reels: no walk and no new attack for `crack` s (not a stun), and every hit on her counts double.
+      if (e.castId) this.cancelCast(i);
+      this.bfGust.at = 0;
+      this.bfClock.flareN = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      e.abilityT = Math.max(e.abilityT, F.crack);
+      this.undertowT = Math.max(this.undertowT, F.crack + B.after);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: B.names[step - 1] });
+      // The new move comes soon after she gets back up, so it reads as the step's.
+      if (step === 1) this.bfClock.gust = F.crack + B.after;
+      if (step === 2) this.bfClock.flare = F.crack + B.after;
+      if (step === 3) this.bfClock.gust = Math.min(this.bfClock.gust, F.crack + B.after);
+      if (step === 4) this.bfClock.inhale = F.crack + B.after;
+    }
+  }
+
+  /** BELLOWS_FURY, every tick of her fight: her Fury moves. True while she reels (the rest of her fight waits). */
+  private runBellowsFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const B = BELLOWS_FURY;
+    const step = this.furyStep;
+    // A Gust lands: whoever stands in one of its cones (and isn't mid-roll) is blown back, away from her.
+    if (this.bfGust.at > 0 && this.time >= this.bfGust.at) {
+      const g = this.bfGust;
+      g.at = 0;
+      this.eachHero(() => {
+        const q = this.player;
+        if ((q.rollT ?? 0) > 0) return;
+        const hit = g.angs.some((a) => this.insideFor({ shape: 'cone', x: g.x, y: g.y, r: B.gustReach, angle: a, arc: B.gustArc } as Telegraph, q));
+        if (!hit) return;
+        const d = dhypot(q.x - g.x, q.y - g.y) || 1;
+        q.x += ((q.x - g.x) / d) * B.gustPush;
+        q.y += ((q.y - g.y) / d) * B.gustPush;
+        this.clampArena(q, PLAYER_RADIUS);
+        this.events.push({ type: 'slam', x: q.x, y: q.y, r: 50 });
+      });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    // Vents Flare (60%): flares burst up at each hero's feet, `flareN` of them `flareGap` s apart, so standing still is out.
+    if (step >= 2) {
+      if (this.bfClock.flareN > 0) {
+        this.bfClock.flareGap -= dt;
+        if (this.bfClock.flareGap <= 0) {
+          this.bfClock.flareN--;
+          this.bfClock.flareGap = B.flareGap;
+          this.eachHero(() => this.addTelegraph('circle', this.player.x, this.player.y, B.flareR, 0, 0, B.flareShow, B.flareDamage, 'hit', i));
+        }
+      } else {
+        this.bfClock.flare -= dt;
+        if (this.bfClock.flare <= 0) {
+          this.bfClock.flare = B.flareEvery * this.furyPace();
+          this.bfClock.flareN = B.flareN;
+          this.bfClock.flareGap = 0;
+        }
+      }
+    }
+    // Inhale (20%): while she breathes in, everyone is drawn toward her (walk out against it), then a blast round her.
+    if (e.castId === 'bfInhale') {
+      this.eachHero(() => {
+        const q = this.player;
+        const d = dhypot(e.x - q.x, e.y - q.y);
+        if (d < e.def.radius + PLAYER_RADIUS) return;
+        const pull = Math.min(d - e.def.radius - PLAYER_RADIUS, B.inhalePull * this.moveScale * dt);
+        q.x += ((e.x - q.x) / d) * pull;
+        q.y += ((e.y - q.y) / d) * pull;
+        this.clampArena(q, PLAYER_RADIUS);
+      });
+    }
+    if (e.castId) return false;
+    const p = this.player;
+    if (step >= 4) {
+      this.bfClock.inhale -= dt;
+      if (this.bfClock.inhale <= 0) {
+        this.bfClock.inhale = B.inhaleEvery;
+        this.bfClock.gust = Math.max(this.bfClock.gust, B.inhaleCast + B.after);
+        this.startCast(i, 'bfInhale', 'Inhale', B.inhaleCast, false);
+        this.addTelegraph('circle', e.x, e.y, B.inhaleR, 0, 0, B.inhaleCast, B.inhaleDamage, 'hit', i);
+        return false;
+      }
+    }
+    if (step >= 1) {
+      this.bfClock.gust -= dt;
+      if (this.bfClock.gust <= 0) {
+        this.bfClock.gust = B.gustEvery * this.furyPace();
+        const a = datan2(p.y - e.y, p.x - e.x);
+        // Twin Gust (40%): front and back, so behind her is no longer the safe side (her flanks are).
+        const angs = step >= 3 ? [a, a + Math.PI] : [a];
+        this.startCast(i, 'bfGust', step >= 3 ? 'Twin Gust' : 'Gust', B.gustShow, false);
+        for (const g of angs) this.addTelegraph('cone', e.x, e.y, B.gustReach, g, B.gustArc, B.gustShow, B.gustDamage, 'hit', i);
+        this.bfGust = { at: this.time + B.gustShow, x: e.x, y: e.y, angs };
+        e.abilityT = Math.max(e.abilityT, B.gustShow + 0.4);
+      }
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- omens
@@ -11263,6 +11695,7 @@ export class World {
       t.t += dt;
       if (t.t < t.dur) continue;
       t.alive = false;
+      if (t.kind === 'soak' && t.owner === QUEEN_FURY.ringOwner) { this.queenRing(t); continue; }
       if (t.kind === 'soak') {
         const took = this.soakers(t);
         const ok = took.length > 0;
@@ -11325,6 +11758,7 @@ export class World {
       t.t += dt;
       if (t.t < t.dur) continue;
       t.alive = false;
+      if (t.kind === 'soak' && t.owner === QUEEN_FURY.ringOwner) { this.queenRing(t); continue; }
       if (t.kind === 'soak') {
         const took = this.soakers(t);
         // The Regent's Tithe (owner -5) is only made with TITHE.need heroes in it: one alone gets no Relayer, no Ventwalker heal.
@@ -11406,8 +11840,8 @@ export class World {
   // ---------------------------------------------------------------- loot
 
   /** One item from `source`'s loot table (LOOT), at least `min`. */
-  private makeItem(source: LootSource, min: Rarity = 'common'): Item {
-    return rollDrop(this.rng, `i${this.nextItemId++}`, this.itemLevel, this.luck, min, this.cls, this.tier, source, this.dungeonId);
+  private makeItem(source: LootSource, min: Rarity = 'common', up = 0): Item {
+    return rollDrop(this.rng, `i${this.nextItemId++}`, this.itemLevel, this.luck, min, this.cls, this.tier, source, this.dungeonId, up);
   }
 
   /**
@@ -12096,7 +12530,55 @@ export const BOSS_FURY = {
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
-  hp: { kiln: 1.1, kilnOpen: 1.12 },
+  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2 },
+};
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Gust (80%): a `gustShow` s cone toward the hero every `gustEvery` s that
+ * blows whoever it catches `gustPush` px back. Vents Flare (60%): every `flareEvery` s, `flareN` flares at each hero's
+ * feet `flareGap` s apart. Twin Gust (40%): the Gust also blows behind her. Inhale (20%): every `inhaleEvery` s a
+ * `inhaleCast` s breath that draws heroes in at `inhalePull` px/s, then a blast `inhaleR` round her. A step's move first
+ * comes `after` s past the end of its Crack. Timers shrink with BOSS_FURY.paceStep (not Inhale's). Damage is before tierDamage.
+ */
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Glass Heir's Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Twin Beam (80%): every Lens Sweep fires a second cone beside the first.
+ * Mirror Shards (60%): two shards `shardRing` px from the middle bounce each Sweep at the hero (a `shardArc` cone,
+ * `shardReach` px). Quick Sweep (40%): the Sweep timer x`quickSweep`. Glare Lanes (20%): every `lanesEvery` s, `lanes`
+ * lines of light through her (each a narrow cone both ways), shown `laneShow` s. A step's moves come `after` s past
+ * the end of its Crack (a Glare `glareAfter`). Damage is before tierDamage.
+ */
+export const HEIR_FURY = {
+  names: ['Twin Beam', 'Mirror Shards', 'Quick Sweep', 'Glare Lanes'],
+  after: 1, glareAfter: 3,
+  shardRing: 330, shardReach: 360, shardArc: 30, shardDamage: 10,
+  quickSweep: 0.5,
+  lanesEvery: 9, lanes: 3, laneArc: 9, laneReach: 700, laneShow: 1.5, laneCast: 0.6, laneDamage: 18,
+};
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Banked Queen's Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Coal Brood (80%): every `broodEvery` s, `broodN` coals land `broodRing`
+ * px from the hero (red, `broodShow` s) and each hatches a Snuffer (while fewer than `broodCap` are up). Cold Floor
+ * (60%): every `floorEvery` s a patch at each hero's feet; caught, +`floorChill` Chill (10% slow a stack). Snuffed Out
+ * (40%): every `darkEvery` s a `darkCast` s cast, then every coal is out and a gold ring (`ringR`, `ringOff` px off,
+ * `ringShow` s) by each hero lights it again. All Flare (20%): every `flareEvery` s, `flareN` coals in a ring
+ * `flareRing` px round each hero and one under them flare at once. A step's move first comes `after` s past the end of
+ * its Crack. Timers shrink with BOSS_FURY.paceStep. Damage is before tierDamage.
+ */
+export const QUEEN_FURY = {
+  names: ['Coal Brood', 'Cold Floor', 'Snuffed Out', 'All Flare'],
+  after: 1, castShow: 0.6,
+  broodEvery: 10, broodN: 2, broodRing: 200, broodR: 50, broodShow: 2, broodDamage: 12, broodCap: 4,
+  floorEvery: 7, floorR: 85, floorShow: 1.3, floorDamage: 10, floorChill: 3,
+  darkEvery: 16, darkCast: 1.5, ringOwner: -6, ringR: 70, ringOff: 170, ringShow: 3.5,
+  flareEvery: 9, flareN: 6, flareRing: 110, flareR: 55, flareShow: 1.5, flareDamage: 20,
+};
+export const BELLOWS_FURY = {
+  names: ['Gust', 'Vents Flare', 'Twin Gust', 'Inhale'],
+  after: 1,
+  gustEvery: 7, gustShow: 1.1, gustReach: 320, gustArc: (70 * Math.PI) / 180, gustDamage: 10, gustPush: 170,
+  flareEvery: 6, flareN: 2, flareGap: 0.8, flareR: 80, flareShow: 1.2, flareDamage: 16,
+  inhaleEvery: 11, inhaleCast: 2, inhaleR: 170, inhalePull: 70, inhaleDamage: 30,
 };
 /**
  * CP3 Kiln Mother remake (docs/design/kiln-mother.md): her health share by tier in the remade fight, on top of the usual

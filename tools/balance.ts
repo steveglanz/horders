@@ -91,7 +91,7 @@ for (const seed of seeds) {
   }
   const s = w.summary();
   if (s.victory) { wins++; hpLeft += w.player.hp; }
-  console.log(`seed ${seed}: ${s.victory ? 'WIN ' : 'LOSS'} t=${s.time.toFixed(0)}s lvl=${s.level} hp=${w.player.hp.toFixed(0)} bossFight=${bossAt ? (s.time - bossAt).toFixed(0) + 's' : '-'} fights=${w.encounter}/5 route=${w.route.join(',')}`);
+  console.log(`seed ${seed}: ${s.victory ? 'WIN ' : 'LOSS'} t=${s.time.toFixed(0)}s lvl=${s.level} hp=${w.player.hp.toFixed(0)} bossFight=${bossAt ? (s.time - bossAt).toFixed(0) + 's' : '-'} fights=${w.encounter}/5 route=${w.route.join(',')}${s.jar ? ` jar=${s.jar}` : ""}`);
   console.log('   ', JSON.stringify(c));
   hallsSeed(w, s.victory);
 }

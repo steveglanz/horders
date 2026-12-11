@@ -105,6 +105,17 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - Stake: going in pays half the run's carried embers at once (so closing the page in the room is a fall). Win: the stake back plus the carried embers again (x2 in all) and one Elite-table item at Rare or better. Fall: the half is gone, everything else stays.
 - Check (avg bot, Kiln t3, seeds 1-10): door won Ember 9/9, Bulwark 10/10, Cutwick 9/10, Slagbinder 10/10, Lumen 5/10 (slow kills on the Crock and its Censers; 49-109 s). Foundry t5 Lumen 2/6. Open: whether Lumen needs a later heat; probe /mnt/project-files/horders/design/deeper-door/deeperprobe.ts.
 
+**Built (step 5, the Sealed Jar, 11 Dec 2026).** Rulings made while building (sim/content/sealedjar.ts):
+- **Where:** at the door guard's spot, shown once the guard falls, so a Relic is already held (the swap is a real swap) and the choice is made with the boss in view. One per delve.
+- **How you break it:** stand on it for 1 s; walk on to the boss door to leave it sealed. No new button, and it works the same with touch and keys.
+- **Odds:** Spark 30%, Relic swap 20%, Embers x2 30%, Cracked 20%. They are printed on the jar's sign the whole time it waits, rather than behind a long press (never hidden, and nothing to discover).
+- **Relic swap:** the held Relic is dealt first as "Keep your Relic", plus 2 others; swapping off Spare Wick or Kiln Wash takes their health change back off.
+- **Cracked:** adds one Omen that bites in a boss fight (Volatile Ground, Quickened, Twice Fired or Warded; the first not already on), without the Omen's usual loot luck; the boss's item rolls one rarity higher (capped at Mythic).
+- **Embers x2:** the run's embers carried home double, win or loss (after Deep Pocket).
+- **Not in:** the opening, a save's 2nd and 3rd delve, Quick Delve (same run for everyone, server replay), party runs (who would it be for). The roll uses its own stream, so a jar left sealed changes nothing else.
+- **Bots** always break it. Check, Kiln t3, average skill, seeds 1-40, main -> new: Bulwark 40/40 -> 40/40, Emberwright 35/40 -> 36/40; results Spark 13-14, Embers 9, Relic 9, Cracked 8 (all four seen); CHECK=1 gate pass.
+- Grey box art (a clay jar with a wax seal and a fill ring; shards once broken), new text lines (Steve may veto). Shots: tools/jarshots.cjs.
+
 ## 8. After launch
 
 **What we have:** seasons off at launch; Season 1 about 6 weeks after; "new places and raids after launch may be small paid packs".
