@@ -896,7 +896,7 @@ export interface Player {
 
 export type SimEvent =
   /** `hero`: who landed it (World.acting), so a screen can tell its own hits from an ally's. */
-  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true }
+  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind }
   | { type: 'kill'; x: number; y: number; kind: EnemyKind }
   | { type: 'playerHurt'; amount: number; hero?: number }
   | { type: 'levelUp'; level: number; hero?: number }
@@ -935,6 +935,8 @@ export type SimEvent =
   /** Glarewell: a Glare went off; `hit` is whether it caught the hero in the light. */
   | { type: 'glare'; x: number; y: number; hit: boolean }
   | { type: 'brandBurst'; x: number; y: number; r: number }
+  /** TOGETHER spread: one hero's mark burst. */
+  | { type: 'tgBurst'; x: number; y: number; r: number }
   | { type: 'pillarCrack'; index: number }
   | { type: 'strike'; x: number; y: number; r: number }
   | { type: 'ysFlare'; /** YSMERETV2 stage 2: a flame with no hero near it flared and hit every hero. */ x: number; y: number }
@@ -960,6 +962,8 @@ export type SimEvent =
   /** Y3 Carried Light: the Glarewell's light now comes from here. */
   | { type: 'lightMove'; x: number; y: number }
   | { type: 'homeward'; stage: 'out' | 'back'; x: number; y: number }
+  /** FOE_SWING: a foe starts winding up a melee swing (sound only; `boss` = the long boss wind-up). */
+  | { type: 'foeSwing'; index: number; x: number; y: number; boss: boolean }
   | { type: 'ventRoll'; x: number; y: number; left: number }
   | { type: 'overflow'; stage: 'warn' | 'rise' | 'ebb' }
   | { type: 'inhale'; stage: 'warn' | 'draw' | 'end' }
@@ -976,7 +980,9 @@ export type SimEvent =
   | { type: 'ability'; slot: number; x: number; y: number; angle: number; r: number; /** The hero's ability option (ALT_ABILITIES), not the class's own. */ alt?: boolean; /** Who cast the option (World.acting), so a screen draws it as that hero's class and from that hero. */ hero?: number }
   | { type: 'blink'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'dash'; x1: number; y1: number; x2: number; y2: number; dodge: boolean }
-  | { type: 'swing'; x: number; y: number; angle: number; r: number; arc: number; spin: boolean }
+  | { type: 'swing'; x: number; y: number; angle: number; r: number; arc: number; spin: boolean; /** Cutwick's blades (its own cut sound); absent for the Bulwark's shield. */ blade?: true }
+  /** The Emberwright's auto-attack: a volley of n orbs leaves the hero (its own sound; the orbs land as hits). */
+  | { type: 'volley'; x: number; y: number; n: number; hero: number }
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
@@ -1419,6 +1425,11 @@ export class World {
    * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
    */
   private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
+  /** TOGETHER (top ten steps 9-10): s until the boss's next together-or-apart move. */
+  private tgT = 0;
+  /** TOGETHER spread: s until every hero's mark bursts (0: none on), and the move's name (the HUD line and the loss screen). */
+  tgMarkT = 0;
+  tgName = '';
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
   private csClock = { platen: 0, n: 0 };
   /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). */
@@ -1846,7 +1857,8 @@ export class World {
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
     this.rematch = this.firstDelve ? Math.max(0, Math.floor(opts.rematch ?? 0)) : 0;
-    this.rush = opts.rush && !this.firstDelve && opts.bounty === undefined && !opts.keyLevel && this.partySize === 1 && opts.halls ? opts.rush : undefined;
+    // A Rush is the hero alone, or the hero and Fill with bots stand-ins on a group leg (the Iron Uncle).
+    this.rush = opts.rush && !this.firstDelve && opts.bounty === undefined && !opts.keyLevel && this.partySize === 1 + this.fillBots && opts.halls ? opts.rush : undefined;
     // Relics from the second delve on (unlock-curve.md); the bounty is the same run for everyone.
     this.relicsOn = !this.firstDelve && !this.stress && opts.bounty === undefined;
     const done = opts.runsDone ?? 0;
@@ -1979,7 +1991,7 @@ export class World {
   private placeHp(boss: boolean): number {
     const t = PLACE_HP[this.dungeonId];
     // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? RUSH_RUN.bossHp : 1);
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -2737,6 +2749,7 @@ export class World {
       return;
     }
     if (this.phase === 'fight') this.runOmens(dt);
+    if (this.phase === 'fight' && this.bossSpawned) this.togetherTick(dt);
     if (this.phase === 'fight') this.dungeonClocks(dt);
     if (this.phase === 'fight' && this.layout !== 'open') this.layoutClock(dt);
     if (this.phase === 'fight' && this.arenaEvent) this.arenaEventClock(dt);
@@ -2964,6 +2977,7 @@ export class World {
     if (this.dungeonId === 'glarewell') { this.lightX = 0; this.lightY = 0; }
     this.markT = 0;
     this.markQueued = 0;
+    this.tgMarkT = 0;
     this.lampBeam = null;
   }
 
@@ -4074,6 +4088,17 @@ export class World {
     }
     p.xp = 0;
     p.xpToNext = xpFor(p.level);
+    // A group leg's bots (bossrush.ts rushParty) come in at the hero's level, full health, and draft a Spark per level.
+    for (let k = 0; k < this.heroes.length; k++) {
+      if (k === this.acting) continue;
+      const q = this.heroPlayer(k);
+      const n = Math.max(0, p.level - q.level);
+      q.level += n;
+      q.pendingLevels += n;
+      q.xp = 0;
+      q.xpToNext = xpFor(q.level);
+      q.hp = q.maxHp;
+    }
     this.hallsEnterBoss();
   }
 
@@ -5658,7 +5683,7 @@ export class World {
     e.hp -= amount;
     if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
     e.flash = 0.08;
-    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting });
+    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind });
     if (e.hp <= 0) this.killEnemy(i);
   }
 
@@ -7132,7 +7157,7 @@ export class World {
       const n = this.nearestEnemies(p.imageX, p.imageY, 1, r + 40)[0];
       if (n !== undefined) this.damageEnemy(n, dmg * this.treasureNum('mirrorstep'), true);
     }
-    this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin });
+    this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin, blade: true });
   }
 
   private rendingDash(): void {
@@ -7301,6 +7326,7 @@ export class World {
     }
     if (this.crawIn(480) >= 0) targets.unshift(this.crawIn(480));
     if (!targets.length) return false;
+    this.events.push({ type: 'volley', x: p.x, y: p.y, n, hero: this.acting });
     for (let k = 0; k < n; k++) {
       const orb = this.orbs.find((o) => !o.alive);
       if (!orb) return true;
@@ -7725,6 +7751,7 @@ export class World {
     if (p.hp > 0 && dx * dx + dy * dy < start * start) {
       e.swingT = e.def.rank === 'boss' ? FOE_SWING.bossWind : FOE_SWING.wind;
       e.swingA = datan2(dy, dx);
+      this.events.push({ type: 'foeSwing', index: i, x: e.x, y: e.y, boss: e.def.rank === 'boss' });
     }
   }
 
@@ -8558,6 +8585,8 @@ export class World {
   private furyStart(): void {
     this.furyStep = 0;
     this.furyCrackUntil = 0;
+    this.tgT = TOGETHER.first;
+    this.tgMarkT = 0;
     this.furyLob = BOSS_FURY.lobEvery;
   }
 
@@ -9088,7 +9117,7 @@ export class World {
     if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
     if (!silent && !held) {
       e.flash = 0.08;
-      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
+      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, kind: e.kind, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
     }
     // The stagger: a pressed hit slows the boss a moment (never a stun, so it can't cancel a swing or a cast).
     if (press && e.hp > 0 && !e.def.stationary) this.slow(i, ABILITY_IMPACT.slow, ABILITY_IMPACT.slowTime);
@@ -10110,6 +10139,88 @@ export class World {
       this.startCast(i, 'bqBrood', 'Coal Brood', Q.castShow, false);
     }
     return false;
+  }
+
+  /**
+   * TOGETHER (top ten steps 9-10): the boss's together-or-apart move. Its clock runs from her spawn; the move waits while
+   * she reels or casts, in the Kiln Mother's kiln stage and while any gold circle is up (one job at a time). Never in the
+   * opening fight.
+   */
+  private togetherTick(dt: number): void {
+    if (this.bossIndex < 0 || this.victory) return;
+    const e = this.enemies[this.bossIndex];
+    const move = e ? TOGETHER.moves[e.kind] : undefined;
+    if (!e?.alive || !move || !this.furyOn(e) || this.kmOpen > 0) return;
+    if (this.tgMarkT > 0) {
+      this.tgMarkT -= dt;
+      if (this.tgMarkT <= 0) { this.tgMarkT = 0; this.togetherBurst(); }
+      return;
+    }
+    // The clock keeps running through what holds the move back, so it comes as soon as she is free again.
+    this.tgT -= dt;
+    if (this.tgT > 0 || this.time < this.furyCrackUntil || this.kmStage === 2) return;
+    // Never over a cast of hers (an Undertow or Inhale dragging you off the ring) or a gold circle already up.
+    if (e.castId || this.telegraphs.some((t) => t.alive && t.kind === 'soak')) return;
+    // Aunt Ebb: not while the Ebb warns or pulls, or would before it lands (everyone is running for a raft then).
+    if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
+    this.tgT = TOGETHER.every;
+    this.tgName = move.name;
+    if (move.kind === 'spread') this.tgMarkT = TOGETHER.spread.show;
+    else {
+      // Beside a living hero, square to her (so a pull to her or a push away doesn't carry them off it), kept on the floor.
+      const alive: number[] = [];
+      for (let k = 0; k < this.heroes.length; k++) if (this.heroPlayer(k).hp > 0) alive.push(k);
+      if (!alive.length) return;
+      const q = this.heroPlayer(alive[Math.floor(this.rng.next() * alive.length)]);
+      const a = datan2(q.y - e.y, q.x - e.x) + (this.rng.next() < 0.5 ? -1 : 1) * (Math.PI / 2 + (this.rng.next() - 0.5) * 0.8);
+      const S = TOGETHER.stack;
+      const ring = { x: q.x + dcos(a) * S.off, y: q.y + dsin(a) * S.off };
+      this.clampArena(ring, S.r);
+      this.addTelegraph('circle', ring.x, ring.y, S.r, 0, 0, S.show, 0, 'soak', TOGETHER.ringOwner, move.name);
+    }
+    this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'together', name: move.name });
+  }
+
+  /** TOGETHER stack: the gold ring lands; its cost is split among the heroes inside, or everyone pays if too few came. */
+  private togetherRing(t: Telegraph): void {
+    const S = TOGETHER.stack;
+    const took = this.soakers(t);
+    let alive = 0;
+    for (let k = 0; k < this.heroes.length; k++) if (this.heroPlayer(k).hp > 0) alive++;
+    const ok = took.length > 0 && took.length >= Math.min(S.need, alive);
+    this.soaks++;
+    if (ok) this.soaksMade++;
+    this.events.push({ type: 'soak', ok, x: t.x, y: t.y, owner: t.owner });
+    const name = t.cause || this.tgName;
+    if (ok) {
+      const share = this.heroes.length === 1 ? S.solo : Math.min(TOGETHER.cap, S.share / took.length);
+      for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, -1, true, name); }
+      this.use(0);
+    } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * S.miss, -1, true, name));
+  }
+
+  /** TOGETHER spread: every living hero's mark bursts; each burst hurts every hero in it and feeds the foes it catches (not the boss). */
+  private togetherBurst(): void {
+    const S = TOGETHER.spread;
+    const centres: { x: number; y: number }[] = [];
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push({ x: q.x, y: q.y }); }
+    const each = this.heroes.length === 1 ? S.solo : S.hit;
+    this.eachHero(() => {
+      const q = this.player;
+      let n = 0;
+      for (const c of centres) if (dist2(q.x, q.y, c.x, c.y) <= sq(S.r + PLAYER_RADIUS)) n++;
+      if (n) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, each * n), -1, true, this.tgName);
+    });
+    for (const c of centres) {
+      for (const o of this.enemies) {
+        if (!o.alive || o.def.rank === 'boss' || dist2(c.x, c.y, o.x, o.y) > sq(S.r + o.def.radius)) continue;
+        const amount = Math.min(o.maxHp - o.hp, o.maxHp * S.heal * this.healTakenMult(o));
+        if (amount <= 0) continue;
+        o.hp += amount;
+        this.events.push({ type: 'heal', x: o.x, y: o.y, amount });
+      }
+      this.events.push({ type: 'tgBurst', x: c.x, y: c.y, r: S.r });
+    }
   }
 
   /** QUEEN_FURY Snuffed Out: a gold ring of light lands; every hero standing in it has a full coal again. */
@@ -12374,6 +12485,7 @@ export class World {
       if (t.t < t.dur) continue;
       t.alive = false;
       if (t.kind === 'soak' && t.owner === QUEEN_FURY.ringOwner) { this.queenRing(t); continue; }
+      if (t.kind === 'soak' && t.owner === TOGETHER.ringOwner) { this.togetherRing(t); continue; }
       if (t.kind === 'soak') {
         const took = this.soakers(t);
         const ok = took.length > 0;
@@ -12437,6 +12549,7 @@ export class World {
       if (t.t < t.dur) continue;
       t.alive = false;
       if (t.kind === 'soak' && t.owner === QUEEN_FURY.ringOwner) { this.queenRing(t); continue; }
+      if (t.kind === 'soak' && t.owner === TOGETHER.ringOwner) { this.togetherRing(t); continue; }
       if (t.kind === 'soak') {
         const took = this.soakers(t);
         // The Regent's Tithe (owner -5) is only made with TITHE.need heroes in it: one alone gets no Relayer, no Ventwalker heal.
@@ -12942,9 +13055,13 @@ export const QUENCH_RANGE = 520;
 /**
  * First clear of a tier (the hero's highest unlocked tier): the boss's item is at least this rarity, by tier
  * (Steve, 26 Nov: "depending on the tier it should give a guaranteed, so for tier one maybe a rare").
- * Each row is [from tier, rarity]; the steps line up with the Foundry (4), the Coldmarrow (10) and past the Wrackline (15).
+ * Each row is [from tier, rarity]; the steps line up with the Coldmarrow (10) and past the Wrackline (15).
+ * Top ten step 11 (roadmap row 11, "the free part shows depth"): the Epic step starts at tier 3, not the Foundry's 4, so
+ * the first clear of Kiln tier 3 always drops an Epic, and an Epic from the Kiln is always one of its Treasures (makeItem).
+ * Only the Kiln opens at tier 3 (Quick Delve and Keys never count as a first clear), so every hero holds a Treasure by
+ * the end of Kiln tier 3.
  */
-export const FIRST_CLEAR_LADDER: [number, Rarity][] = [[1, 'rare'], [4, 'epic'], [10, 'legendary'], [15, 'mythic']];
+export const FIRST_CLEAR_LADDER: [number, Rarity][] = [[1, 'rare'], [3, 'epic'], [10, 'legendary'], [15, 'mythic']];
 
 /** The rarity a first clear of `tier` guarantees from the boss. */
 export function firstClearRarity(tier: number): Rarity {
@@ -13210,6 +13327,31 @@ export const BOSS_FURY = {
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
   hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2, hessa: 1.1, ondrel: 4, oskel: 1.8, ysmeret: 1.7 },
+};
+/**
+ * Top ten steps 9-10 (docs/design/top-ten.md idea 2, "Together or apart"): one party-wide move per launch boss, each with
+ * a solo version, on its own clock from her spawn (`first` s, then every `every` s; it waits while she reels or casts,
+ * in the Kiln Mother's kiln stage, and while any gold circle is already up). Damage is a share of each hero's max health, so no one
+ * of these ever takes more than `cap` (the 40% rule) before Boil-over.
+ * - Stack (a gold ring, the "stand here" sign): it lands `stack.show` s after it shows, `stack.off` px from a living hero.
+ *   Its `stack.share` is split among the heroes inside (`stack.solo` alone); fewer than `stack.need` inside (or nobody,
+ *   alone) and every hero takes `stack.miss`.
+ * - Spread (a red mark round each living hero): it bursts `spread.show` s later; each hero takes `spread.hit` (`spread.solo`
+ *   alone) for every burst it stands in, capped at `cap`, and every foe but the boss caught in a burst is healed
+ *   `spread.heal` of its health, so alone the answer is to step away from her adds.
+ */
+export const TOGETHER = {
+  first: 8, every: 21, cap: 0.4, ringOwner: -7,
+  stack: { r: 85, off: 150, show: 4, need: 2, share: 0.6, solo: 0.1, miss: 0.3 },
+  spread: { r: 85, show: 4, hit: 0.12, solo: 0.08, heal: 0.1 },
+  moves: {
+    kilnMother: { kind: 'spread', name: 'Hot Mark' },
+    maelra: { kind: 'stack', name: 'Heavy Draught' },
+    lensmother: { kind: 'stack', name: 'Lens Focus' },
+    nhevra: { kind: 'spread', name: 'Cinder Mark' },
+    hessa: { kind: 'stack', name: 'Spring Tide' },
+    ondrel: { kind: 'spread', name: 'Red Iron' },
+  } as Partial<Record<EnemyKind, { kind: 'stack' | 'spread'; name: string }>>,
 };
 /**
  * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per

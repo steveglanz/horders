@@ -88,14 +88,14 @@ describe('melee answers: the Glass Heir (the Glarewell)', () => {
     // Quickened shortens her cast bar but not the cone, so the cast used to end first and leave the cone unowned.
     for (const omens of [[], ['quickened']]) {
       const w = new World({ seed: 3, dungeon: 'glarewell', tier: 7, omens: omens as never, cls: 'duskblade' });
-      const q = w as unknown as Q & { glareT: number; bossBrandT: number };
+      const q = w as unknown as Q & { glareT: number; bossBrandT: number; tgT: number };
       for (const e of w.enemies) e.alive = false;
       const b = q.spawn('lensmother', 0, 0);
       q.bossIndex = b; q.bossSpawned = true;
       const e = w.enemies[b];
       const by: (string | undefined)[] = [];
       for (let n = 0; n < 30 * 8; n++) {
-        w.player.x = 60; w.player.y = 0; e.x = 0; e.y = 0; q.glareT = 99; q.bossBrandT = 99;
+        w.player.x = 60; w.player.y = 0; e.x = 0; e.y = 0; q.glareT = 99; q.bossBrandT = 99; q.tgT = 99; // her Lens Focus ring (TOGETHER) is its own test
         w.player.hp = w.player.maxHp; w.player.lastHurtBy = undefined;
         for (const o of w.enemies) if (o.alive && o.kind !== 'lensmother') o.alive = false;
         w.step({ x: 0, y: 0 });

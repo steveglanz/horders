@@ -18,7 +18,7 @@ import { ACCENTS, CLOTH, MASTER } from './style';
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
 /** The Court Ward's muted frost (style.ts ACCENTS.coldmarrow: never the Interrupt blue, nothing stops it). */
 const ACCENT_FROST = ACCENTS.coldmarrow[0];
-import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
+import { TOGETHER, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
 import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, worldBossLabel } from '../sim/content/dungeon';
@@ -1817,7 +1817,11 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'castDone':
-          if (ev.id === 'kmCrack') {
+          if (ev.id === 'together') {
+            // TOGETHER (top ten 9-10): her together-or-apart move. Its name over her; the HUD line says what to do.
+            this.ring(ev.x, ev.y, 140, TOGETHER.moves[w.enemies[w.bossIndex]?.kind]?.kind === 'stack' ? SOAK : DANGER, 0.5);
+            this.floatText(ev.x, ev.y - 70, ev.name, '#ffe2b0', 20);
+          } else if (ev.id === 'kmCrack') {
             // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and a pop over her head.
             this.burst(ev.x, ev.y, 22);
             // Clay flies off her as she cracks (the floor splits under her: crackArt; she reels: crackReel).
@@ -2078,6 +2082,12 @@ export class GameScene extends Phaser.Scene {
             this.floatText(ev.x, ev.y - 40, 'Glared!', '#ffe08a', 18);
           } else this.floatText(ev.x, ev.y - 40, 'Hidden', '#a8c8ff', 16);
           break;
+        case 'tgBurst':
+          // TOGETHER spread: a hero's mark bursts (red: it hurts whoever stands in it).
+          this.blast(ev.x, ev.y, ev.r, DANGER);
+          this.ring(ev.x, ev.y, ev.r, DANGER, 0.45);
+          this.shake = Math.max(this.shake, 0.2);
+          break;
         case 'brandBurst':
           this.blast(ev.x, ev.y, ev.r, 0xffc861);
           this.ring(ev.x, ev.y, ev.r, 0xffc861, 0.45);
@@ -2173,7 +2183,7 @@ export class GameScene extends Phaser.Scene {
           // A Banked Coal (owner -4) has its own ember effects, and a missed one blasts nobody.
           if (ev.owner === -4) break;
           this.blast(ev.x, ev.y, 70, ev.ok ? SOAK : DANGER);
-          if (!ev.ok) this.floatText(ev.x, ev.y, ev.owner === -5 ? 'Tithe unpaid!' : 'Brand missed!', '#ff8aa5', 16);
+          if (!ev.ok) this.floatText(ev.x, ev.y, ev.owner === -5 ? 'Tithe unpaid!' : ev.owner === TOGETHER.ringOwner ? (w.heroes.length > 1 ? 'Too few in the ring!' : 'Ring missed!') : 'Brand missed!', '#ff8aa5', 16);
           break;
         case 'eliteSpawn':
           this.hud.banner('A Crock approaches', 'Quench its Ground Pound. Its death grants a bonus Spark');
@@ -3055,6 +3065,20 @@ export class GameScene extends Phaser.Scene {
       const fl = 0.55 + 0.2 * Math.sin(now / 70);
       g.lineStyle(GLARE.lampWidth * 2, 0xffe9a0, 0.25).lineBetween(b.x1, b.y1, b.x2, b.y2);
       g.lineStyle(6, 0xfffbe6, fl).lineBetween(b.x1, b.y1, b.x2, b.y2);
+    }
+    if (w.tgMarkT > 0) {
+      // TOGETHER spread: a red mark round every living hero, the size of its burst, its clock running out round the feet.
+      const f = Math.min(1, w.tgMarkT / TOGETHER.spread.show);
+      const flick = w.tgMarkT < 1.2 ? 0.5 + 0.5 * Math.sin(now / 40) : 1;
+      for (let h = 0; h < w.heroes.length; h++) {
+        const p = h === w.acting ? w.player : w.heroData(h).player;
+        if (p.hp <= 0) continue;
+        g.fillStyle(DANGER, 0.08 + 0.12 * (1 - f)).fillCircle(p.x, p.y, TOGETHER.spread.r);
+        g.lineStyle(3, DANGER, 0.85 * flick).strokeCircle(p.x, p.y, TOGETHER.spread.r);
+        g.lineStyle(4, 0xffd0d8, 0.9).beginPath();
+        g.arc(p.x, p.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false);
+        g.strokePath();
+      }
     }
     if (w.markT > 0) {
       // The Brand: a gold ring the size of the burst, closing in. In co-op every living hero carries one.
