@@ -30,46 +30,151 @@ export function nearestTex(c: HTMLCanvasElement): THREE.CanvasTexture {
   return t;
 }
 
-/** Floor uv scale: one repeat of the flagstone canvas is 8 tiles of 26 texels (0.62 units each). */
+/** The glaze palette's world ramps (tools/kit/glaze.py RAMPS, 11 Dec art direction): stone in sand and ash, brick in clay. */
+export const WORLD_RAMP: Record<'ink' | 'ash' | 'sand' | 'clay', string[]> = {
+  ink: ['#140f12', '#241b1f'],
+  ash: ['#2c2427', '#4a4044', '#6f6467', '#9b8f8c', '#c9bcb2', '#efe5d6'],
+  sand: ['#2f2522', '#4d3d35', '#74604f', '#9c826a', '#c6a98a', '#e9d2b0'],
+  clay: ['#2e1611', '#4f2417', '#7c3b22', '#a95a36', '#cf8253', '#ebb283'],
+};
+/** 4x4 ordered dither: a smooth value becomes a clean pixel pattern between two ramp steps. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+/** Tileable value noise on a `cell`-texel lattice over a `size`-texel square (size a multiple of cell), -0.5..0.5. */
+function noise(size: number, cell: number, seed: number): (x: number, y: number) => number {
+  const n = size / cell, r = rng(seed), g = Array.from({ length: n * n }, () => r() - 0.5);
+  const at = (i: number, j: number) => g[((j % n + n) % n) * n + ((i % n + n) % n)];
+  return (x, y) => {
+    const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+    const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv;
+  };
+}
+/** The world ramp (ash, sand or clay) whose steps sit nearest a colour. */
+function nearestRamp(color: string): string[] {
+  const c = new THREE.Color(color); let best = WORLD_RAMP.sand, bd = 1e9;
+  for (const k of ['ash', 'sand', 'clay'] as const) for (const s of WORLD_RAMP[k]) {
+    const q = new THREE.Color(s), d = (c.r - q.r) ** 2 + (c.g - q.g) ** 2 + (c.b - q.b) ** 2;
+    if (d < bd) { bd = d; best = WORLD_RAMP[k]; }
+  }
+  return best;
+}
+/** Index of the ramp step nearest a colour's brightness. */
+function stepOf(ramp: string[], color: string): number {
+  const L = (h: string) => { const c = new THREE.Color(h); return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; };
+  const l = L(color); let bi = 0;
+  ramp.forEach((s, i) => { if (Math.abs(L(s) - l) < Math.abs(L(ramp[bi]) - l)) bi = i; });
+  return bi;
+}
+/** A pixel buffer that only ever holds ramp colours. */
+function rampPainter(w: number, h: number, ramp: string[]) {
+  const c = mk(w, h), k = c.getContext('2d')!, img = k.createImageData(w, h);
+  const rgb = ramp.map((s) => { const v = parseInt(s.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; });
+  const step = new Int8Array(w * h);
+  const set = (x: number, y: number, s: number) => { x = ((x % w) + w) % w; y = ((y % h) + h) % h; step[y * w + x] = Math.max(0, Math.min(ramp.length - 1, s)); };
+  const get = (x: number, y: number) => step[(((y % h) + h) % h) * w + (((x % w) + w) % w)];
+  const done = () => { for (let i = 0; i < w * h; i++) { const p = rgb[step[i]]; img.data.set([p[0], p[1], p[2], 255], i * 4); } k.putImageData(img, 0, 0); return c; };
+  return { set, get, done };
+}
+/** Smooth value -> ramp step through the ordered dither. */
+const dith = (v: number, x: number, y: number) => Math.floor(v + BAYER[(y & 3) * 4 + (x & 3)]);
+/** A 1 px crack that wanders from (x, y) for `len` texels, with a lit lip on its lower side (it reads as cut, not drawn). */
+function crackWalk(P: ReturnType<typeof rampPainter>, x: number, y: number, len: number, dark: number, r: () => number, horiz: boolean) {
+  for (let s = 0; s < len; s++) {
+    P.set(x, y, dark);
+    if (r() < 0.6) P.set(horiz ? x : x + 1, horiz ? y + 1 : y, P.get(horiz ? x : x + 1, horiz ? y + 1 : y) + 1);
+    if (horiz) { x += 1; y += r() < 0.3 ? -1 : r() < 0.45 ? 1 : 0; } else { y += 1; x += r() < 0.3 ? -1 : r() < 0.45 ? 1 : 0; }
+    if (r() < 0.06) crackWalk(P, x, y, (len - s) >> 2, dark, r, !horiz); // a short branch
+  }
+}
+
+/** Floor uv scale: one repeat of the flagstone canvas is 208 texels (8 rows of about 26). */
 export const FLOOR_REPEAT = 8 * 0.62;
 
-/** Pixel flagstones: 8x8 tiles of 26 px (0.62 units), rows offset half a tile, 3 tones, 1 px mortar, chips and cracks. */
-export function pixelFloorCanvas(color: string): HTMLCanvasElement {
-  const T = 26, N = 8, c = mk(T * N, T * N), k = c.getContext('2d')!, r = rng(11);
-  k.fillStyle = tone(color, 0.32); k.fillRect(0, 0, c.width, c.height);
-  for (let row = 0; row < N; row++) for (let i = -1; i < N + 1; i++) {
-    const x = i * T + (row % 2) * (T / 2), y = row * T, l = 0.78 + r() * 0.3;
-    const mid = tone(color, l), hi = tone(color, l * 1.18), lo = tone(color, l * 0.72);
-    k.fillStyle = mid; k.fillRect(x + 1, y + 1, T - 2, T - 2);
-    k.fillStyle = hi; k.fillRect(x + 1, y + 1, T - 2, 1); k.fillRect(x + 1, y + 1, 1, T - 2);
-    k.fillStyle = lo; k.fillRect(x + 1, y + T - 2, T - 2, 1); k.fillRect(x + T - 2, y + 1, 1, T - 2);
-    // Worn patches: a few lighter and darker 2x1 clusters, and single darker specks.
-    for (let j = 0; j < 5; j++) { k.fillStyle = r() < 0.5 ? lo : hi; k.fillRect(x + 3 + ((r() * (T - 8)) | 0), y + 3 + ((r() * (T - 8)) | 0), 2, r() < 0.5 ? 1 : 2); }
-    for (let j = 0; j < 7; j++) { k.fillStyle = tone(color, l * 0.86); k.fillRect(x + 2 + ((r() * (T - 4)) | 0), y + 2 + ((r() * (T - 4)) | 0), 1, 1); }
-    if (r() < 0.3) { // a crack: a 1 px pixel walk
-      let cx = x + 4 + ((r() * (T - 8)) | 0), cy = y + 3; k.fillStyle = tone(color, 0.38);
-      for (let s = 0; s < 14; s++) { k.fillRect(cx, cy, 1, 1); cy += 1; cx += r() < 0.33 ? -1 : r() < 0.5 ? 1 : 0; if (cy > y + T - 3) break; }
+/**
+ * Kiln flagstones on the heroes' texel (PR4 of the 11 Dec art direction): worn, irregular dressed stone in the glaze
+ * palette's world ramp nearest `color` (ash, sand or clay), every pixel a ramp colour. Rows of different heights, stones
+ * of different widths, 1 px dark mortar, a lit top-left bevel and a shadowed bottom-right edge, ordered-dither wear,
+ * chipped corners, pits, hairline cracks and soot. `cracked` adds long cracks across stones (the Slag channel, the
+ * Cooling yard). Tiles seamlessly (208 px, one FLOOR_REPEAT).
+ */
+export function pixelFloorCanvas(color: string, cracked = false): HTMLCanvasElement {
+  const S = 208, ramp = nearestRamp(color), base = Math.max(2, Math.min(4, stepOf(ramp, color))), r = rng(11);
+  const P = rampPainter(S, S, ramp), wear = noise(S, 26, 3), grit = noise(S, 8, 5), soot = noise(S, 52, 7);
+  const rows = [24, 30, 22, 28, 26, 32, 20, 26];
+  let y0 = 0;
+  for (const rh of rows) {
+    const off = (r() * S) | 0; let x0 = 0;
+    while (x0 < S) {
+      let sw = 18 + ((r() * 28) | 0); if (S - x0 - sw < 16) sw = S - x0;
+      const lv = base + (r() - 0.5) * 0.9, chip = [r() < 0.35, r() < 0.35, r() < 0.35, r() < 0.35];
+      for (let ly = 0; ly < rh; ly++) for (let lx = 0; lx < sw; lx++) {
+        const x = x0 + lx + off, y = y0 + ly;
+        if (lx === 0 || ly === 0) { P.set(x, y, Math.max(0, base - 3)); continue; } // mortar
+        const L = lx === 1 || ly === 1, R = lx === sw - 1 || ly === rh - 1;
+        const cx = lx <= 2 ? 0 : lx >= sw - 2 ? 1 : -1, cy = ly <= 2 ? 0 : ly >= rh - 2 ? 1 : -1;
+        if (cx >= 0 && cy >= 0 && chip[cy * 2 + cx] && (lx === 1 || lx === sw - 1 || ly === 1 || ly === rh - 1)) { P.set(x, y, Math.max(0, base - 3)); continue; }
+        let v = lv + 0.25 + wear(x, y) * 1.1 + grit(x, y) * 0.5 + Math.min(0, soot(x, y) + 0.12) * 2.2;
+        if (L) v += 0.9; if (R) v -= 1.1;
+        P.set(x, y, dith(v, x, y));
+      }
+      // Pits: a dark texel with a lit one below-right.
+      for (let j = 0; j < 3; j++) { const px = x0 + off + 3 + ((r() * (sw - 6)) | 0), py = y0 + 3 + ((r() * (rh - 6)) | 0); P.set(px, py, base - 2); P.set(px + 1, py + 1, base + 1); }
+      if (r() < 0.28) crackWalk(P, x0 + off + 3 + ((r() * (sw - 6)) | 0), y0 + 2, rh - 4, base - 2, r, false);
+      x0 += sw;
     }
-    if (r() < 0.18) { k.fillStyle = 'rgba(40,30,28,0.55)'; for (let s = 0; s < 9; s++) k.fillRect(x + 6 + ((r() * 12) | 0), y + 6 + ((r() * 12) | 0), 2, 1); } // soot
+    y0 += rh;
   }
-  return c;
+  if (cracked) for (let i = 0; i < 6; i++) crackWalk(P, (r() * S) | 0, (r() * S) | 0, 40 + ((r() * 50) | 0), Math.max(0, base - 3), r, r() < 0.5);
+  const c = P.done(); c.dataset.cracked = cracked ? '1' : ''; return c;
 }
 
 /** Brick uv scale: one repeat of the brick canvas is 64 texels. */
 export const BRICK_REPEAT = 64 * TEXEL;
 
-/** Pixel bricks for walls, caps and the beehive kilns: 64 px (1.54 units) square, bricks 12x6 px, 1 px mortar. */
-export function pixelBrickCanvas(color = '#b05a3c'): HTMLCanvasElement {
-  const c = mk(64, 64), k = c.getContext('2d')!, r = rng(5);
-  k.fillStyle = tone(color, 0.3); k.fillRect(0, 0, 64, 64);
-  for (let row = 0; row < 9; row++) for (let i = -1; i < 7; i++) {
-    const x = i * 12 + (row % 2) * 6, y = row * 7, l = 0.75 + r() * 0.35;
-    k.fillStyle = tone(color, l); k.fillRect(x + 1, y + 1, 11, 6);
-    k.fillStyle = tone(color, l * 1.2); k.fillRect(x + 1, y + 1, 11, 1);
-    k.fillStyle = tone(color, l * 0.7); k.fillRect(x + 1, y + 6, 11, 1);
-    if (r() < 0.4) { k.fillStyle = tone(color, l * 0.8); k.fillRect(x + 2 + ((r() * 8) | 0), y + 2 + ((r() * 3) | 0), 2, 1); }
+/** Fired brick: 8 courses of 15x7 px bricks in running bond (64 px square, tiles), shaded through `steps` (6, dark to light). */
+function brickPattern(steps: string[], seed: number): HTMLCanvasElement {
+  const S = 64, P = rampPainter(S, S, steps), r = rng(seed), wear = noise(S, 8, seed + 1);
+  for (let row = 0; row < 8; row++) for (let i = 0; i < 4; i++) {
+    const x0 = i * 16 + (row % 2) * 8, y0 = row * 8, burnt = r() < 0.14, lv = burnt ? 1.4 + r() * 0.5 : 2.4 + r() * 1.4;
+    const chip = r() < 0.3 ? ((r() * 4) | 0) : -1;
+    for (let ly = 0; ly < 8; ly++) for (let lx = 0; lx < 16; lx++) {
+      const x = x0 + lx, y = y0 + ly;
+      if (ly === 7 || lx === 15) { P.set(x, y, ly === 7 && lx > 0 && lx < 15 ? 0 : 1); continue; } // mortar, darkest under the brick's shadow
+      const corner = (lx === 0 ? 0 : lx === 14 ? 1 : -1) + (ly === 0 ? 0 : ly === 6 ? 2 : -9);
+      if (corner === chip) { P.set(x, y, 1); continue; }
+      let v = lv + wear(x, y) * 1.2;
+      if (ly === 0) v += 0.9; else if (ly === 6) v -= 0.9; if (lx === 0) v += 0.4; else if (lx === 14) v -= 0.5;
+      P.set(x, y, dith(v, x, y));
+    }
+    if (!burnt && r() < 0.35) P.set(x0 + 2 + ((r() * 10) | 0), y0, 5); // a glaze glint on the top edge
+    if (r() < 0.3) { const px = x0 + 3 + ((r() * 9) | 0), py = y0 + 2 + ((r() * 3) | 0); P.set(px, py, Math.max(1, P.get(px, py) - 2)); P.set(px + 1, py + 1, P.get(px + 1, py + 1) + 1); }
   }
-  return c;
+  return P.done();
+}
+
+/** Pixel bricks for the beehive kilns (tones of `color`), same bond as the Kiln walls. */
+export function pixelBrickCanvas(color = '#b05a3c'): HTMLCanvasElement {
+  return brickPattern([0.3, 0.5, 0.72, 0.92, 1.12, 1.3].map((k) => tone(color, k)), 5);
+}
+
+/** The Kiln's walls (PR4): fired brick in the clay ramp, every pixel a glaze-palette colour. */
+export function kilnBrickCanvas(): HTMLCanvasElement { return brickPattern(WORLD_RAMP.clay, 5); }
+
+/** The walls' thick caps: dressed sand-stone coping blocks (31x15 px, half-offset rows), 64 px square, tiles. */
+export function kilnCopingCanvas(): HTMLCanvasElement {
+  const S = 64, P = rampPainter(S, S, WORLD_RAMP.sand), r = rng(17), wear = noise(S, 8, 19);
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 2; i++) {
+    const x0 = i * 32 + (row % 2) * 16, y0 = row * 16, lv = 2.6 + r() * 1.1;
+    for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 32; lx++) {
+      const x = x0 + lx, y = y0 + ly;
+      if (ly === 15 || lx === 31) { P.set(x, y, 1); continue; }
+      let v = lv + wear(x, y) * 1.1;
+      if (ly === 0 || lx === 0) v += 0.9; else if (ly === 14 || lx === 30) v -= 1;
+      P.set(x, y, dith(v, x, y));
+    }
+    if (r() < 0.5) crackWalk(P, x0 + 4 + ((r() * 22) | 0), y0 + 1, 12, 1, r, false);
+  }
+  return P.done();
 }
 
 /** Pixel timber for the chunky posts: planks with grain and knots. */
