@@ -1325,8 +1325,8 @@ export class World {
   ghShards: { x: number; y: number }[] = [];
   /** QUEEN_FURY (epic bosses step 4, the Banked Queen): s until her next Coal Brood, Cold Floor, Snuffed Out and All Flare; when a Snuffed Out cast puts the lights out (0: none coming). */
   private bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
-  /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). */
-  private bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
+  /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). The client draws them (GameScene.furyArtDraw); only the sim writes it. */
+  bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
