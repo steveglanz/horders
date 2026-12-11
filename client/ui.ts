@@ -9,7 +9,6 @@ import { AFFIXES } from '../sim/content/named';
 import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
-import { trailLabel } from '../sim/content/season';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -1180,8 +1179,6 @@ export class Hud {
       if (rewards.bountyEmbers) notes.push(`<b>Quick Delve paid: +${rewards.bountyEmbers} embers</b>`);
       // 1.0 CP6 (docs/design/weekly-cache.md): a win that opened a Cache pick says so; the pick waits in Wick.
       if (rewards.cacheOpened) notes.push(`<b>${cacheLine(rewards.cacheWins ?? 0)}</b>`);
-      if (rewards.seasonMarks) notes.push(`<span class="booknote"><span aria-hidden="true">✦</span> Season +${rewards.seasonMarks} marks${rewards.seasonFirstWin ? ' (first win today)' : ''}${rewards.seasonFeatured ? ' (in season)' : ''}${(rewards.seasonTo ?? 0) > (rewards.seasonFrom ?? 0) ? ` · <b>Season level ${rewards.seasonTo}</b>` : ''}</span>`);
-      for (const r of rewards.seasonRewards ?? []) notes.push(`<b>Season reward: ${r.kind === 'glow' ? `${r.glow.name}${/glow$/i.test(r.glow.name) ? '' : ' glow'}` : r.kind === 'trail' ? `${trailLabel(r.trail, r.stage)} trail` : `title ${r.title}`}</b>`);
       // CP6 (docs/design/journal.md): the Collection and Achievements live in the Journal now; the word shows once it is lit.
       const journal = !!hero && journalOpen(hero);
       if (rewards.collectionNew?.length && journal) notes.push(`<span class="booknote"><span aria-hidden="true">❖</span> ${rewards.collectionNew.length} new in your Journal</span>`);
