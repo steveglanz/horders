@@ -2,7 +2,7 @@
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import type { EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
-import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE } from '../sim/world';
+import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
@@ -630,7 +630,9 @@ export class Hud {
       if (mine) out.push(`<span class="buff debuff">Decree ${Math.ceil(mine.t)}s: touch an ally to pass it</span>`);
       else if ((p.spentT ?? 0) > 0) out.push(`<span class="buff">Spent ${Math.ceil(p.spentT ?? 0)}s: you can't take a Decree</span>`);
     }
-    if (soak) out.push(`<span class="buff debuff">${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : 'Kiln Brand: stand in the gold circle!')}</span>`);
+    if (soak) out.push(`<span class="buff debuff">${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
+    // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
+    if (w.tgMarkT > 0) out.push(`<span class="buff debuff">${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from her adds!'}</span>`);
     if (p.shieldT > 0) out.push('<span class="buff" style="--bc:#8fd8ff">Shielded</span>');
     if (p.hasteT > 0) out.push('<span class="buff" style="--bc:#ffb04a">Hot Heels</span>');
     if (p.bastionT > 0) out.push('<span class="buff" style="--bc:#ffd27a">Anvil Skin</span>');

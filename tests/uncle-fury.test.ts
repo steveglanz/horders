@@ -43,7 +43,8 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('IRON_FURY on the Iron Uncle', () => {
-  const r = fight('bulwark', 2);
+  // Seed 3: a full-length fight (seed 2's 35-39 s fight had 0-1 Anvilfall after his first step, so it hung on one roll).
+  const r = fight('bulwark', 3);
   it('four Cracks, each at or just under its step, and his four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(IRON_FURY.names);
