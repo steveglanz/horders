@@ -26,8 +26,9 @@ import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './h
 import { display, mountDisplayOptions, onDisplayChange } from './settings';
 import { cloud, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
-import { checkOf, replayRun, RunLog, sameCheck } from '../sim/runlog';
-import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, storeRun } from './resume';
+import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
+import type { QuickClaim } from '../sim/quickcheck';
+import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
 import { telemetry } from './telemetry';
 import { audio } from './audio';
 import { installSoundControls } from './audio/controls';
@@ -219,6 +220,8 @@ const heroSig = () => ({ cls: hero.cls ?? 'emberwright', runs: savedRuns(hero), 
 
 /** Banks a finished (or abandoned, `quit`) run into the saved hero, once. */
 function finishRun(w: World, quit = false) {
+  // A Quick Delve win goes to the server check with the run's options and inputs (sim/quickcheck.ts).
+  const played = runInfo?.bounty && runLog ? { opts: runInfo.opts, ops: runLog.ops } : null;
   // An ended or abandoned delve can't be picked up again (pause/resume, client/resume.ts).
   runInfo = null;
   runLog = null;
@@ -253,7 +256,7 @@ function finishRun(w: World, quit = false) {
   // P3: a beaten key goes on the dungeon's leaderboard (solo key runs only).
   if (summary.victory && summary.keyLevel && summary.dungeon && !coop) void submitKey(summary.dungeon, summary.keyLevel, summary.time);
   // R7: a won daily bounty goes on that day's board for its tier (solo runs only).
-  if (summary.victory && summary.bounty !== undefined && summary.dungeon && !coop) void submitBounty(summary.bounty, summary.tier ?? 1, summary.dungeon, summary.time);
+  if (summary.victory && summary.bounty !== undefined && summary.dungeon && !coop) void submitBounty(summary.bounty, summary.tier ?? 1, summary.dungeon, summary.time, played);
   const shadow = summary.shadowDamage ?? 0;
   if (raidCountsTriple(summary.dungeon, hub.boss?.name)) {
     void strikeBoss(summary.damageDealt - shadow, summary.time - (summary.shadowTime ?? 0), shadow, summary.shadowTime ?? 0);
@@ -271,13 +274,22 @@ function ordinal(n: number): string {
   return `${n}${suf}`;
 }
 
-/** Records a daily bounty win's time on that day's board (solo runs only). */
-async function submitBounty(day: number, tier: number, dungeon: string, seconds: number): Promise<void> {
-  const r = await cloud.submitBounty(day, tier, dungeon, hero.cls ?? 'emberwright', seconds, myCard().name);
-  if (!r?.ok) return;
+/**
+ * Records a Quick Delve win on that day's board (solo runs only). The server plays the run again from its inputs
+ * first (server/quick-delve.ts), so only a time it saw for itself is posted. A run with no input log can't be checked.
+ */
+async function submitBounty(day: number, tier: number, dungeon: string, seconds: number, played: { opts: WorldOptions; ops: RunOp[] } | null): Promise<void> {
+  const claim: QuickClaim | null = played ? { sim: SIM_HASH, opts: played.opts, ops: played.ops, seconds, name: myCard().name } : null;
+  const r = await cloud.submitQuickDelve(claim, day, tier, dungeon, hero.cls ?? 'emberwright', seconds, myCard().name);
+  const at = document.getElementById('qdRank');
+  if (!r?.ok) {
+    // Say why the time isn't on the board when the check turned it down (not for offline or a rate limit).
+    const why = r?.reason === 'wrong_build' ? 'the board is updating, try again later' : r?.reason && r.reason !== 'too_soon' ? "the board couldn't check this run" : '';
+    if (at && why) at.textContent = ` · not posted: ${why}`;
+    return;
+  }
   hub.bountyBoardStale();
   // The end screen's Quick Delve line gets your place on today's board (your best time's rank, which the reply carries).
-  const at = document.getElementById('qdRank');
   if (at && r.rank) at.textContent = ` · ${ordinal(r.rank)} on today's board`;
 }
 
@@ -351,7 +363,7 @@ function startRun(bounty = false, key = false): void {
     // Same fights, spawns and twist for everyone today; only the tier is the hero's own.
     const b = bountyFor(dayOf(Date.now()), hero.maxTier);
     runSeed = b.seed;
-    Object.assign(opts, { seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day, grit: 0 });
+    Object.assign(opts, { seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], bounty: b.day, grit: 0, bossOmen: undefined });
   }
   // P3: a Delver's Key run, solo only: the key's tier, Omens and level for the picked dungeon.
   key = key && !bounty && !stress && keysOpen(hero) && DUNGEONS[hub.dungeon].style === 'solo' && !(coop && coop.roster.length > 1);

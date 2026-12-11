@@ -1,3 +1,4 @@
+import { dpow } from './dmath';
 import { SEASON, SeasonReward, SeasonState, runMarks, seasonDef, seasonLevel, seasonRewards, seasonState } from './content/season';
 import { ACHIEVEMENTS, Achievement, AchievementView, Deeds, addDeeds } from './content/achievements';
 import { COLLECTION_REWARDS, CollectionReward, EntryKey, entriesOf, rewardProgress } from './content/collections';
@@ -239,7 +240,7 @@ export function newHero(): HeroProfile {
 }
 
 export function heroXpToNext(level: number): number {
-  return Math.round(120 + level * 60 + Math.pow(level, 2) * 8);
+  return Math.round(120 + level * 60 + dpow(level, 2) * 8);
 }
 
 export function heroMaxLevel(): number {

@@ -1,4 +1,5 @@
 /** Gear: slots, rarity tiers, stats and mythic effects. All data. */
+import { dpow } from '../dmath';
 import type { ClassId } from './emberwright';
 import type { SetId } from './sets';
 import type { DungeonId } from './dungeon';
@@ -64,11 +65,11 @@ export const LOOT = {
 
 /** The chance of each rarity (RARITIES order, summing to 1) for one drop from `source` at `tier` with `luck`. */
 export function rarityOdds(source: LootSource, tier: number, luck = 1): number[] {
-  const grow = Math.pow(1 + LOOT.tierStep, Math.max(0, Math.min(tier, LOOT.tierCap) - 1));
+  const grow = dpow(1 + LOOT.tierStep, Math.max(0, Math.min(tier, LOOT.tierCap) - 1));
   const w = LOOT.table[source].map((base, r) => {
     if (RARITIES[r] === 'legendary' && tier < LOOT.legendaryFromTier) return 0;
     if (RARITIES[r] === 'mythic' && tier < LOOT.mythicFromTier) return 0;
-    return r === 0 ? base : base * Math.pow(grow, r) * luck;
+    return r === 0 ? base : base * dpow(grow, r) * luck;
   });
   const total = w.reduce((a, b) => a + b, 0);
   return w.map((x) => x / total);

@@ -45,7 +45,7 @@ export function bountyTier(maxTier: number): number {
  */
 export function bountyFor(day: number, maxTier: number): Bounty {
   const rng = new Rng(((day | 0) * 2246822519) ^ 0x2c1b3c6d);
-  const seed = rng.int(2 ** 31);
+  const seed = rng.int(0x80000000);
   const twist = OMEN_IDS[rng.int(OMEN_IDS.length)];
   // Group dungeons never host the bounty: everyone must be able to run it alone.
   const dayDungeon = BOUNTY_DUNGEON_IDS[rng.int(BOUNTY_DUNGEON_IDS.length)];

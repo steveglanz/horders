@@ -6,3 +6,6 @@ publish
 .netlify
 tools/shots
 tools/audio
+
+# Built by tools/quickfn.ts (Quick Delve server check)
+supabase/functions/quick-delve/
