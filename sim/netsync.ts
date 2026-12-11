@@ -30,6 +30,7 @@ export const SENT_APART = ['heroes', 'strikeOwner', 'threat', 'events'] as const
 /** Arrays on World that a guest never needs, and why. */
 export const NOT_SENT: Record<string, string> = {
   head: 'spatial hash, rebuilt from enemies every step',
+  dares: 'Dares are solo only (a party run has none); the Omens they add go in omens',
   next: 'spatial hash, rebuilt from enemies every step',
   // Per-hero fields of the hero swapped in: sent per hero through Snapshot.heroes (heroData).
   gear: 'per hero, fixed at the start from the start options',

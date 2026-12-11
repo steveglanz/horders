@@ -1,3 +1,4 @@
+import type { OmenId } from './content/omens';
 import { dpow } from './dmath';
 import { SEASON, SeasonReward, SeasonState, runMarks, seasonDef, seasonLevel, seasonRewards, seasonState } from './content/season';
 import { ACHIEVEMENTS, Achievement, AchievementView, Deeds, addDeeds } from './content/achievements';
@@ -129,6 +130,8 @@ export interface HeroProfile {
    */
   openingFire?: boolean;
   openingLosses?: number;
+  /** Top ten step 13: the Omens this account dares on its solo delves (sim/content/dares.ts), shared by every class. */
+  dares?: OmenId[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
 }

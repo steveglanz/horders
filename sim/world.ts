@@ -27,6 +27,7 @@ import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, rel
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
+import { DARE_TUNING, daresFor } from './content/dares';
 import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
@@ -1120,6 +1121,8 @@ export interface WorldOptions {
   rules?: TierRuleId[];
   /** The living world boss's Omen: added to every delve on top of the tier's Omens, for extra luck. */
   bossOmen?: OmenId;
+  /** Top ten step 13: Omens the player dared for this run (sim/content/dares.ts), each for DARE_TUNING.luckEach more luck. Solo delves only. */
+  dares?: OmenId[];
   /** Name of the living world boss; when set, hits on the run's own boss count triple toward it (shadowDamage). */
   worldBoss?: string;
   /** Which dungeon to delve (default the Kiln Depths). */
@@ -1192,6 +1195,8 @@ export interface RunSummary {
   relic?: RelicId;
   /** Top ten step 5: what this run's Sealed Jar broke into (absent when it had none or it was left sealed). */
   jar?: JarResult;
+  /** Top ten step 13: the Omens the player dared this run (also in `omens`). */
+  dares?: OmenId[];
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -1239,6 +1244,8 @@ export class World {
   readonly omens: OmenId[];
   /** The world boss's Omen when it added one the tier didn't already have. */
   readonly bossOmen: OmenId | undefined;
+  /** Top ten step 13: the Omens the player dared (also in `omens`), each paying DARE_TUNING.luckEach more luck. */
+  readonly dares: OmenId[];
   /** CP5 tier rules this run carries (sim/content/tierrules.ts): fixed per tier, from tier 4. */
   readonly rules: TierRuleId[];
   readonly dungeonId: DungeonId;
@@ -1797,11 +1804,16 @@ export class World {
     const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn && opts.bounty === undefined ? opts.bossOmen : undefined;
     this.bossOmen = bossOmen && !omens.includes(bossOmen) ? bossOmen : undefined;
     this.omens = this.bossOmen ? [...omens, this.bossOmen] : omens;
+    // Top ten step 13: Dares, a solo delve's opt-in Omens on top of the tier's (never the opening, ease-in, a Quick
+    // Delve, a key run or a party, and never an Omen the run already carries).
+    this.dares = this.firstDelve || this.stress || this.easeIn || opts.bounty !== undefined || this.keyLevel || this.partySize > 1
+      ? [] : daresFor(opts.dares, this.omens);
+    if (this.dares.length) this.omens = [...this.omens, ...this.dares];
     // Tier rules go with Omens: none in the opening or a stress run.
     this.rules = this.firstDelve || this.stress ? [] : opts.rules ?? tierRules(this.tier);
     // The boss's Omen always pays its bonus, even when the tier already rolled that Omen.
     // Omen luck only: the tier's own lean towards better loot is in the loot tables (LOOT.tierStep).
-    this.luck = (1 + OMEN_TUNING.luckPerOmen * this.omens.length) * (bossOmen ? 1 + OMEN_TUNING.bossOmenLuck : 1)
+    this.luck = (1 + OMEN_TUNING.luckPerOmen * (this.omens.length - this.dares.length) + DARE_TUNING.luckEach * this.dares.length) * (bossOmen ? 1 + OMEN_TUNING.bossOmenLuck : 1)
       * (this.heat === 'richHaul' ? HEAT_TUNING.richHaulLuck : 1); // V4 Rich Haul
     const hp = Math.round((this.classDef.baseHp + this.loadout.maxHpBonus) * gritMult(this.grit));
     this.player = {
@@ -2601,6 +2613,7 @@ export class World {
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
       ...(this.player.relic ? { relic: this.player.relic } : {}),
       ...(this.jar?.result ? { jar: this.jar.result } : {}),
+      ...(this.dares.length ? { dares: [...this.dares] } : {}),
     };
   }
 
