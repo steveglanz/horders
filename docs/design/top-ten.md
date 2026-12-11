@@ -78,6 +78,14 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - Each place picks the job that fits it (the Kiln carries, the Wrackline holds a lantern against the tide, the Glarewell breaks seals) and rolls one of its jobs per delve.
 - Jobs are fights with a twist, so they keep the "every room is a fight" rule. Bots learn each job before it ships (a job a bot can't do fails the gate).
 
+**Built (step 4, 11 Dec 2026): Carry the ember.** Rulings made while building it (numbers in `EMBER_JOB`, sim/world.ts, and `EMBER_SPOTS`, sim/halls.ts):
+- **Four embers, not one.** One ember took 10-15 s, under the 25-45 s budget; four (one by the near door, the rest out to the sides) put the room at 21-31 s on average.
+- **The Hounds keep coming** while an ember is out: one from the rim every 8 s, none while 4 of the room's foes stand. Without them a player clears the pack with full damage and then walks the embers unopposed.
+- **The room clears on the last ember, not on kills.** The brazier flares and every foe left in the room burns away.
+- Walking over an ember picks it up; there is no drop button. A carrier who falls drops it where they stood. In co-op each hero carries one at a time and the room's foes go for the nearest carrier.
+- Bots fight first while 2 or more of the room's foes stand within 320, then carry. Rushing the embers with the pack alive lost 3-4 of 10 Emberwright runs.
+- Check (Kiln t2, easy door, average skill, 20 seeds): the room was done in 20 of 20 runs for every class, averaging 21-31 s (Lumen slowest, max 52 s). Wins matched main (Emberwright 18/20 on both). Probe: /mnt/project-files/horders/design/ember-job/emberprobe.ts.
+
 ## 7. A gamble moment each delve
 
 **What we have:** the fork (a choice with known payouts), one Relic pick of 2 after the door guard. No unknown-result moment and no push-your-luck. Run embers are kept on a loss (#909).
