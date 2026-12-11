@@ -16,6 +16,7 @@ import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, me
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTipFor, setTip, toggleTip } from './tips';
 import { display } from './settings';
+import { audio } from './audio';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
@@ -1326,6 +1327,8 @@ export class Hud {
       : '<div class="rush-pay none"><span>No boss felled, no embers. Each boss you fell pays ' + RUSH_RUN.embersPerBoss + '.</span></div>';
     $('rewards').innerHTML = '';
     $('againBtn').textContent = 'Rush again';
+    // Its embers and a new best time get their chimes after the last leg's sting (client/audio/rewards.ts rushCues).
+    audio.rushRewards(res);
   }
 
   showDeeperEnd(w: World, res: DeeperResult, hero: HeroProfile): void {

@@ -7,7 +7,8 @@
  * localStorage. The game keeps running fine if WebAudio is missing.
  */
 import type { RunRewards } from '../../sim/hero';
-import { lootCues, rewardCues } from './rewards';
+import { lootCues, rewardCues, rushCues } from './rewards';
+import type { RushRewards } from '../../sim/content/bossrush';
 import { render } from './synth';
 import { SOUNDS, SoundId } from './sounds';
 import { MusicPlayer, type RoomBedKind, ThemeId, THEMES } from './music';
@@ -473,6 +474,11 @@ class AudioEngine {
     // The loot cards' flicks follow the end screen's deal-in animation, which reduced motion turns off.
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (const c of lootCues(r, reduced)) setTimeout(() => this.play(c.id, c.id === 'lootDeal' ? 0.8 : 1, 0.05), c.at * 1000);
+  }
+
+  /** Boss Rush's end screen: its embers and a new best time, after the last leg's sting (rushCues). */
+  rushRewards(r: RushRewards): void {
+    for (const c of rushCues(r)) setTimeout(() => this.play(c.id), c.at * 1000);
   }
 
   /** The Coldmarrow's Hearthcoal, 1 (full) to 0 (out): its crackle in the music thins as it dims. */
