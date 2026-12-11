@@ -1992,6 +1992,90 @@ export const SOUNDS = {
   ),
   /** Last Word lands: the furnace door thrown open on everyone. */
   lastWord: join(boom(36, 1.3, 0.7), whoosh(500, 8000, 1.0, 0.32), horn(note(-21), 1.1, 0.28)),
+
+  // ---- Epic bosses (11 Dec 2026): every Fury boss's Crack, its Fury steps and its Fury moves. Before this they all
+  // played the generic castWarn / castDone, so a boss's new move sounded like any other cast.
+  /** Crack: she reels at a health step and every hit counts double for 2 s. A fired pot splitting, a heavy thud under it,
+   *  then a bright two-note "now" so the window reads as good news, not a hit on you. */
+  bossCrack: join(
+    boom(60, 0.45, 0.5),
+    ...[0, 0.035, 0.08, 0.13].map((d, k) => [{ wave: 'noise' as const, f: 0, dur: 0.07, delay: d, vol: 0.42 - k * 0.05, lp: 8000, hp: 1500, curve: 3 }]),
+    [{ wave: 'tri', f: 520, f2: 170, dur: 0.18, vol: 0.22, curve: 2 }],
+    chime(E6, 0.2, 0.16, 0.3), chime(A5 * 2, 0.3, 0.16, 0.4),
+  ),
+  /** A Fury step: the boss rises into a new move. A rising roar (the opposite way from enrage's falling snarl) on a drum hit. */
+  furyStep: join(
+    [{ wave: 'saw', f: 85, f2: 150, dur: 0.8, vol: 0.26, a: 0.08, lp: 900, lp2: 2400, vib: [7, 0.04], curve: 1.3 },
+     { wave: 'square', f: 340, f2: 680, dur: 0.7, vol: 0.14, a: 0.06, lp: 3200, vib: [7, 0.04], curve: 1.4 },
+     { wave: 'noise', f: 0, dur: 0.6, vol: 0.18, a: 0.3, lp: 1500, lp2: 6000, hp: 600, curve: 1.2, trem: [14, 0.5] }],
+    // A struck iron ring on top as the roar peaks: the step is a boss getting stronger, not a phase change or an enrage.
+    clang(note(-2), 0.32, 0.5).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.45 })),
+    clang(note(5), 0.24, 0.45).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.6 })),
+  ),
+  /** The Dowager Bellows' Gust (and Twin Gust): air drawn into the bellows, two leather flaps, then the blast building. */
+  gustWarn: join(
+    [{ wave: 'noise', f: 0, dur: 0.95, vol: 0.4, a: 0.6, lp: 400, lp2: 4200, hp: 250, curve: 0.8, trem: [4, 0.3] },
+     { wave: 'saw', f: 55, f2: 82, dur: 0.95, vol: 0.18, a: 0.4, lp: 700, lp2: 1500, curve: 0.9 }],
+    ...[0.12, 0.34].map((d) => [{ wave: 'noise' as const, f: 0, dur: 0.06, delay: d, vol: 0.3, lp: 2200, hp: 500, curve: 2.5 }]),
+  ),
+  /** The Glass Heir's Glare Lanes: two glassy beams crossing (one rising, one falling) over a humming lens, a ping as they set. */
+  lanesWarn: join(
+    [{ wave: 'sine', f: 1700, f2: 3200, dur: 0.75, vol: 0.13, a: 0.2, curve: 1.2 },
+     { wave: 'sine', f: 3200, f2: 1700, dur: 0.75, vol: 0.11, a: 0.2, curve: 1.2 },
+     { wave: 'tri', f: 660, dur: 0.85, vol: 0.18, a: 0.1, trem: [12, 0.6], curve: 1.1 },
+     { wave: 'noise', f: 0, dur: 0.7, vol: 0.1, a: 0.3, lp: 9000, hp: 3000, curve: 1.2 }],
+    chime(E6, 0.72, 0.16, 0.35),
+  ),
+  /** The Banked Queen's Snuffed Out: every light going out, a falling tone and a darkening hiss with three dimming ticks. */
+  snuffOutWarn: join(
+    [{ wave: 'sine', f: 900, f2: 200, dur: 1.1, vol: 0.2, a: 0.05, curve: 1.1, vib: [5, 0.01] },
+     { wave: 'tri', f: 450, f2: 110, dur: 1.1, vol: 0.18, a: 0.05, curve: 1.2 },
+     { wave: 'noise', f: 0, dur: 1.1, vol: 0.26, a: 0.05, lp: 5000, lp2: 300, curve: 1.1 }],
+    ...[0.2, 0.45, 0.7].map((d, k) => [{ wave: 'noise' as const, f: 0, dur: 0.04, delay: d, vol: 0.26 - k * 0.06, lp: 6000, hp: 1600, curve: 3 }]),
+  ),
+  /** The Banked Queen's All Flare: every coal flares at once. A rising crackle under a climbing flame. */
+  allFlareWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.0, vol: 0.36, a: 0.7, lp: 1500, lp2: 7500, hp: 700, curve: 0.8, trem: [22, 0.5] },
+     { wave: 'saw', f: 110, f2: 330, dur: 1.0, vol: 0.18, a: 0.5, lp: 1200, lp2: 3200, curve: 0.9 },
+     { wave: 'tri', f: 1320, dur: 0.25, delay: 0.8, vol: 0.12, curve: 2 }],
+  ),
+  /** Aunt Ebb's Tide Lane (and Crosstide): a wave rolling in from the rim, surf swelling over a low swell. */
+  tideLaneWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.0, vol: 0.38, a: 0.55, lp: 500, lp2: 2800, hp: 180, curve: 1.0, trem: [2.5, 0.45] },
+     { wave: 'sine', f: 160, f2: 100, dur: 1.0, vol: 0.22, a: 0.3, curve: 1.2 },
+     { wave: 'tri', f: 392, f2: 330, dur: 0.8, vol: 0.12, a: 0.25, curve: 1.3, vib: [3, 0.02] }],
+  ),
+  /** Cousin Stamp's Afterstroke: a ring of rivets springing round the stamp's mark, ticking round fast. */
+  afterstrokeWarn: join(
+    ...[0, 0.07, 0.14, 0.21, 0.28, 0.35].map((d, k) => [
+      { wave: 'sine' as const, f: 1250 + k * 90, dur: 0.12, delay: d, vol: 0.14, curve: 3 },
+      { wave: 'sine' as const, f: (1250 + k * 90) * 1.47, dur: 0.08, delay: d, vol: 0.08, curve: 4 },
+      { wave: 'noise' as const, f: 0, dur: 0.02, delay: d, vol: 0.22, lp: 6000, hp: 1500 },
+    ]),
+    [{ wave: 'saw', f: 140, f2: 110, dur: 0.6, vol: 0.12, lp: 1200, curve: 1.5 }],
+  ),
+  /** Cousin Stamp's Platen Drop: the press's great plate raised, a ratchet climbing under a hydraulic hiss. */
+  platenWarn: join(
+    [{ wave: 'square', f: 70, f2: 120, dur: 1.1, vol: 0.16, a: 0.1, lp: 1400, trem: [14, 0.8], curve: 0.9 },
+     { wave: 'noise', f: 0, dur: 1.1, vol: 0.24, a: 0.6, lp: 3000, lp2: 7000, hp: 1200, curve: 0.8 },
+     { wave: 'saw', f: 220, f2: 330, dur: 1.0, vol: 0.12, a: 0.3, lp: 1800, curve: 1.0 }],
+    clang(note(-14), 0.22, 0.4),
+  ),
+  /** The Kiln Mother's Swipe wind-up: short and frequent, so a quick claw draw-back and a growl, not an alarm. */
+  swipeWarn: [
+    { wave: 'noise', f: 0, dur: 0.32, vol: 0.3, a: 0.22, lp: 1000, lp2: 5000, hp: 300, curve: 1.2 },
+    { wave: 'saw', f: 120, f2: 175, dur: 0.32, vol: 0.18, a: 0.05, lp: 1500, vib: [11, 0.05], curve: 1.4 },
+    { wave: 'square', f: 480, f2: 700, dur: 0.25, vol: 0.07, a: 0.05, lp: 2600, curve: 1.6 },
+  ],
+  /** The Kiln Mother's Kiln Ripple: a ring of heat pulsing outward from her, a wobbling rise over a low rumble. */
+  rippleWarn: join(
+    // Three rings of heat pushing out from her, each a short swell that rises and dies, louder each time.
+    ...[0, 0.3, 0.6].map((d, k) => [
+      { wave: 'sine' as const, f: 240, f2: 520, dur: 0.26, delay: d, vol: 0.2 + k * 0.04, a: 0.1, curve: 2 },
+      { wave: 'noise' as const, f: 0, dur: 0.28, delay: d, vol: 0.2 + k * 0.05, a: 0.12, lp: 500, lp2: 3500, hp: 200, curve: 2 },
+    ]),
+    boom(42, 0.5, 0.3),
+  ),
 } satisfies Record<string, Recipe>;
 
 export type SoundId = keyof typeof SOUNDS;
@@ -2113,6 +2197,10 @@ const PHONE_LIFT: Partial<Record<SoundId, number>> = {
   allyDown: 4.8,
   anvilWarn: 1.2,
   enrage: 1.9,
+  // Epic bosses (11 Dec 2026): the Fury sounds replace castWarn (-22.7 dB on a phone), so each is lifted to about -24 dB,
+  // a little under it, measured with tools/mixcheck phoneDb (before: crack -24.9, fury -25.2, gust -27.0, flare -25.2,
+  // tide -28.9, afterstroke -27.5, platen -26.6, swipe -25.8, ripple -27.0).
+  bossCrack: 1, furyStep: 1.2, gustWarn: 3, allFlareWarn: 1.2, tideLaneWarn: 4.9, afterstrokeWarn: 3.5, platenWarn: 2.6, swipeWarn: 1.8, rippleWarn: 3,
   // Raid 4, the Flue: its must-hear cues, lifted to about 6.5 dB over a t8 party fight (tools/busycheck.ts HEROES=heroes-r2).
   decreeOnMe: 6.3,
   phaseEdict: 4.5,
