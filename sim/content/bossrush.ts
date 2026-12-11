@@ -31,9 +31,11 @@ export const RUSH_RUN = {
   bossHp: 1,
   /**
    * A group leg's boss (the Iron Uncle with a bot party) instead of bossHp: the party meets him at the door with no rooms
-   * behind it (fewer Sparks than a delve) and bots in stand-in gear, so he comes in lighter.
+   * behind it (fewer Sparks than a delve) and bots in stand-in gear, so he comes in lighter. 0.55 since 11 Dec (was 0.65):
+   * his Red Iron spread (#1072, every hero takes at least its own burst every 21 s) came after 0.65 was picked, and the
+   * bot party's tank then died near 60 s (First Seal Uncle losses 10/50 -> 5/50, docs/design/boss-rush.md).
    */
-  partyBossHp: 0.65,
+  partyBossHp: 0.55,
   /** Embers paid per boss felled (a delve's boss pays 2 run embers, run-embers rule). */
   embersPerBoss: 2,
 };

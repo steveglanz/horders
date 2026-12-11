@@ -102,6 +102,8 @@
   #tPhase { margin-left: auto; font-family: var(--sans); font-size: 11px; color: var(--gold); }
   #target .bar { position: relative; height: 12px; margin-top: 4px; border-radius: 6px; background: rgba(0,0,0,0.6); overflow: hidden; }
   #tFill { height: 100%; width: 100%; background: linear-gradient(90deg, #8e1838, var(--danger)); }
+  /* A shield on the target (Warded Omen, a Warded named, a Court Seal's ward): a pale block after its health, like a WoW absorb. */
+  #tWard { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #dfe7f2cc 0 3px, #9fb3c8aa 3px 6px); box-shadow: inset 1px 0 0 #fff; }
   #tPct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   #tCast { position: relative; height: 16px; margin-top: 5px; border-radius: 4px; background: rgba(0,0,0,0.65); overflow: hidden; border: 1px solid rgba(255,200,97,0.4); }
   #tCastFill { height: 100%; width: 0; background: linear-gradient(90deg, #b07a1c, var(--gold)); }
@@ -1722,7 +1724,7 @@
   <div id="quests"></div>
   <div id="target" hidden>
     <div class="tname"><span id="tName"></span><span id="tTitle"></span><span id="tPhase"></span></div>
-    <div class="bar"><div id="tFill"></div><span id="tPct"></span></div>
+    <div class="bar"><div id="tFill"></div><div id="tWard" hidden></div><span id="tPct"></span></div>
     <div id="tCast" hidden><div id="tCastFill"></div><span id="tCastName"></span></div>
   </div>
   <div id="toasts"></div>

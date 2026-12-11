@@ -493,9 +493,10 @@ export class Hub {
     const tiers: string[] = [];
     for (let t = 1; t <= topTier(h.maxTier); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));
+    const nOmens = this.carriedOmens(omens).length;
     $('tiers').innerHTML = `<div class="dungeons">${dungeons}</div>`
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
-      + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${omens.length ? ` · ${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
+      + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
@@ -610,8 +611,10 @@ export class Hub {
     // V4: today's Heat (every solo dungeon since Phase 14 X1) gets a chip too; on phones the full line is folded away.
     const heat = this.heatToday();
     if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="The Court's Mood: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
-    if (omens.length) {
-      chips.push(`<button class="prep-chip" data-prep="omens" data-sfx="open">${omenTile(omens[0], 22)}<span>${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}</span></button>`);
+    // QA 11 Dec design call: the chip counts every Omen the delve carries, the world boss's too.
+    const carried = this.carriedOmens(omens);
+    if (carried.length) {
+      chips.push(`<button class="prep-chip" data-prep="omens" data-sfx="open">${omenTile(carried[0], 22)}<span>${carried.length} ${carried.length === 1 ? 'Omen' : 'Omens'}</span></button>`);
     }
     // Top ten step 13: Dares, the Omens a hero turns on for more loot.
     if (this.dareOpen()) {
@@ -651,7 +654,7 @@ export class Hub {
     const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle(), dares: 'Dares' };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
-      ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
+      ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
       : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
@@ -1179,7 +1182,7 @@ export class Hub {
       const has = carried.includes(id);
       const lit = has || on.includes(id);
       return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
-        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? 'This week' : lit ? 'On' : 'Off'}</span></button>`;
+        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? 'On' : 'Off'}</span></button>`;
     }).join('');
     const head = sheet ? '' : `<div class="sec-h"><span>Dares</span><span class="muted">${on.length ? dareLootLine(on.length) : `+${Math.round(DARE_TUNING.luckEach * 100)}% loot each`}</span></div>`;
     return head + `<div class="omens dares">${rows}</div>`
@@ -1190,6 +1193,20 @@ export class Hub {
   private omenLine(omens: OmenId[]): string {
     if (!omens.length) return this.hero().maxTier >= OMEN_FROM_TIER - 1 ? `<div class="hint">From tier ${OMEN_FROM_TIER}, fights carry Omens that change each week.</div>` : '';
     return `<div class="sec-h"><span>This week's Omens</span><span class="muted">More loot for each</span></div><div class="omens">${omens.map((o) => this.omenRow(o)).join('')}</div>`;
+  }
+
+  /** Every Omen the next delve carries: the week's, then the living world boss's (World drops a repeat). */
+  private carriedOmens(omens: OmenId[]): OmenId[] {
+    const boss = this.bossOmen();
+    return boss && !omens.includes(boss) ? [...omens, boss] : omens;
+  }
+
+  /** The Omens sheet: the week's rows, then the world boss's with a line saying why it's there. */
+  private omenSheet(omens: OmenId[]): string {
+    const boss = this.bossOmen();
+    const extra = boss && !omens.includes(boss) ? boss : undefined;
+    return `<div class="omens">${omens.map((o) => this.omenRow(o)).join('')}${extra ? this.omenRow(extra) : ''}</div>`
+      + `<div class="hint">Each Omen adds loot. They change every week.${extra ? ` ${OMENS[extra].name} comes from the world boss and stays while it lives.` : ''}</div>`;
   }
 
   /** The living boss's Omen, which every delve carries while it lives. */

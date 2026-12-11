@@ -16,6 +16,7 @@ import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, me
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTipFor, setTip, toggleTip } from './tips';
 import { display } from './settings';
+import { audio } from './audio';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
 import { HELP } from '../sim/content/help';
@@ -352,6 +353,8 @@ export class Hud {
     $('killsLabel').textContent = w.stress ? 'kills' : 'slain';
     let next = '';
     if (w.stress) next = 'Stress test';
+    // Boss Rush: a leg's map route said "Fight 5 of 5" (boss-rush.md open item); the Rush counts bosses.
+    else if (w.rush) next = `Boss ${w.rush.leg + 1} of ${w.rush.of}`;
     else if (w.hallsOn && w.phase !== 'fight') {
       // Phase 18 Halls H1: between fights on the map, the goal (the door guard is the one pack that can't be skipped).
       const guard = w.halls!.packs.find((p) => p.guard);
@@ -569,6 +572,16 @@ export class Hud {
       const pct = Math.max(0, e.hp) / e.maxHp;
       $('tFill').style.width = `${100 * pct}%`;
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
+    }
+    // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
+    // after her health (or over its end when it would run past full), so you can see it go down as you hit it.
+    const ward = $('tWard');
+    const share = shadow ? 0 : Math.min(1, Math.max(0, e.ward) / e.maxHp);
+    ward.hidden = share <= 0.002;
+    if (!ward.hidden) {
+      const hp = Math.max(0, e.hp) / e.maxHp;
+      ward.style.left = `${100 * Math.min(hp, 1 - share)}%`;
+      ward.style.width = `${100 * share}%`;
     }
     const cast = $('tCast');
     if (e.castId) {
@@ -810,7 +823,9 @@ export class Hud {
       const change = isChangeSpark(c.id as TalentId);
       // Top ten step 2: a Fusion card looks like a play-changer and says what it fused; a part card says what it fuses with.
       const fused = def.fusion;
-      const fuses = fused ? [] : fusesWith(c.id as TalentId).filter((f) => !w.rank(f.fusion));
+      // Design 11 Dec (playtest): the first delve's cards don't hint at Fusions. It named a card the new player had
+      // never seen, on top of a draft already full of new words. The hint starts with delve 2.
+      const fuses = fused || w.firstDelve ? [] : fusesWith(c.id as TalentId).filter((f) => !w.rank(f.fusion));
       const fuseLine = fused ? `Fusion: ${TALENTS[fused[0]].name} + ${TALENTS[fused[1]].name}` : fuses.length ? `Fuses with ${fuses.map((f) => TALENTS[f.other].name).join(' or ')}` : '';
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
@@ -825,10 +840,10 @@ export class Hud {
       cards.appendChild(btn);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
-    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
-    if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;
   }
 
@@ -934,8 +949,11 @@ export class Hud {
     const two = warn ? 'warn2' : 'line2';
     b.classList.remove('warn2', 'line2', 'stack');
     let px = parseFloat(getComputedStyle(subEl).fontSize) || 12;
-    while (px > 10 && subEl.scrollWidth > subEl.clientWidth + 1) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
-    if (subEl.scrollWidth > subEl.clientWidth + 1) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
+    // Measured to the fraction of a pixel: scrollWidth rounds, and a sub 0.4 px too wide lost its end to the ellipsis
+    // ("then her Fury: Fu..." on a 430 px phone, QA 11 Dec).
+    const over = (): boolean => { const r = document.createRange(); r.selectNodeContents(subEl); return r.getBoundingClientRect().width > subEl.getBoundingClientRect().width + 0.01; };
+    while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+    if (over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
     // Playtest 11 Dec (phone): two lines beside the title still cut a long sub ("Named: Grist,..."). Then the title
     // goes above and the sub takes the banner's whole width, up to four lines.
     if (line && b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
@@ -944,6 +962,17 @@ export class Hud {
     this.bannerNextAt = 0;
     this.bannerTimer = performance.now() + (full ? 5000 : 3200);
     this.placeDing();
+  }
+
+  /**
+   * Shows this banner now and the one already on screen (with its own follow-ups) right after it: a job room's goal
+   * goes up before the pack banner that woke on the same tick.
+   */
+  bannerFirst(title: string, sub: string): void {
+    const b = $('banner');
+    const shown = b.classList.contains('show') && !b.classList.contains('warn');
+    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined);
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
@@ -1300,6 +1329,8 @@ export class Hud {
       : '<div class="rush-pay none"><span>No boss felled, no embers. Each boss you fell pays ' + RUSH_RUN.embersPerBoss + '.</span></div>';
     $('rewards').innerHTML = '';
     $('againBtn').textContent = 'Rush again';
+    // Its embers and a new best time get their chimes after the last leg's sting (client/audio/rewards.ts rushCues).
+    audio.rushRewards(res);
   }
 
   showDeeperEnd(w: World, res: DeeperResult, hero: HeroProfile): void {

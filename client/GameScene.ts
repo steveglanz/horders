@@ -497,7 +497,7 @@ export class GameScene extends Phaser.Scene {
   private frameTimes: number[] = [];
   private workTimes: number[] = [];
 
-  /** The solo run's input log (pause/resume), or null in co-op, ?stress and the opening. */
+  /** The solo run's input log (pause/resume), or null in co-op and ?stress runs. */
   log: RunLog | null = null;
 
   constructor() {
@@ -841,6 +841,8 @@ export class GameScene extends Phaser.Scene {
     // The opening (opening.md rule 5, seven words): just the name; the coach says what to do.
     if (w.firstDelve) this.hud.banner(w.dungeonDef.name, '');
     // The Deeper Door (playtest 11 Dec): its room restarts the scene, so name it here, not with the run's opening line.
+    // Boss Rush (QA 11 Dec): a leg starts at the boss door, so the rooms line ("A room wakes when you walk in") was wrong.
+    else if (w.rush) this.hud.banner('Boss Rush', `Boss ${w.rush.leg + 1} of ${w.rush.of}: ${ENEMIES[w.dungeonDef.boss as keyof typeof ENEMIES]?.name ?? w.dungeonDef.name}`);
     else if (w.deeper) this.hud.banner('The Deeper Door', `Tier ${w.tier + DEEPER.tiers}. The heat rises after ${DEEPER.heat.at} s.`);
     // Every map since 11 Dec 2026 (Steve: no walking past a room's mobs): every pack has roomWake.
     else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
@@ -1629,6 +1631,10 @@ export class GameScene extends Phaser.Scene {
     });
     // A named foe steps out as its fight starts: its banner follows the fight's own (encounterStart), which would replace it.
     const fightStarts = events.some((e) => e.type === 'encounterStart');
+    // A job room's goal (Carry the ember, Hold the hearth, Break the seals) wakes on the same tick as the room's pack, and
+    // the pack's banner used to land on top of it (QA 11 Dec: the seals line was never seen). The job shows first, then
+    // the pack's banner, after the loop.
+    let jobBanner: [string, string] | undefined;
     for (const ev of events) {
       switch (ev.type) {
         case 'hit': {
@@ -1843,7 +1849,7 @@ export class GameScene extends Phaser.Scene {
             this.pulseVignette('crack');
             if (!this.coop) this.stop(FURY_FEEL.crack.stopMs / 1000);
             audio.haptics.buzz(FURY_FEEL.crack.buzz);
-            this.floatText(ev.x, ev.y - 90, 'Cracked: hit her now', '#ffe2b0', 22);
+            this.floatText(ev.x, ev.y - 90, `Cracked: hit ${bossHim(be?.kind)} now`, '#ffe2b0', 22);
             this.crackedAt = w.time;
           } else if (ev.id === 'kmFury') {
             // ...then gets furious: a red ring, a pulse, and the step's name, in the slim warning line (with the Crack's
@@ -1851,8 +1857,12 @@ export class GameScene extends Phaser.Scene {
             this.ring(ev.x, ev.y, 160, 0xff5a3a, 0.6);
             if (this.crackedAt !== w.time) { this.pulseVignette('hurt'); this.shakeBy(FURY_FEEL.fury.shake); audio.haptics.buzz(FURY_FEEL.fury.buzz); }
             this.floatText(ev.x, ev.y - 60, ev.name, '#ff8a6a', 20);
-            if (this.crackedAt === w.time) this.hud.warn('Cracked! Hit her now', `Double damage for ${BOSS_FURY.crack} s, then her Fury: ${ev.name}`);
-            else this.hud.warn(`Fury: ${ev.name}`, 'She is faster and has a new move');
+            // His or hers (the Iron Uncle and Cousin Stamp are men), and the Kiln Mother's plain "Fury" steps aren't named twice.
+            const fk = w.enemies[w.bossIndex]?.kind;
+            const his = bossHim(fk) === 'him' ? 'his' : 'her';
+            const furyName = ev.name === 'Fury' ? 'Fury' : `Fury: ${ev.name}`;
+            if (this.crackedAt === w.time) this.hud.warn(`Cracked! Hit ${bossHim(fk)} now`, `Double damage for ${BOSS_FURY.crack} s, then ${his} ${furyName}`);
+            else this.hud.warn(ev.name === 'Fury' ? 'Fury!' : furyName, `${his === 'his' ? 'He' : 'She'} is faster and has a new move`);
           } else if (ev.name === 'Undertow') {
             // Water rushes from the hero to Maelra.
             this.addShape({ kind: 'line', x: w.player.x, y: w.player.y, x2: ev.x, y2: ev.y, r: 0, angle: 0, color: 0x5ab8ff, life: 0.45 });
@@ -1933,7 +1943,7 @@ export class GameScene extends Phaser.Scene {
           // The opening (opening.md rule 5): no words it hasn't taught.
           else if (ev.name === 'Kiln Ripple' && w.kmOpen) this.hud.warn('Kiln Ripple', `Tap ${w.abilities[3].name}, the blue button, to stop it`);
           else if (ev.name === 'Kiln Ripple') this.hud.warn('Kiln Ripple', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
-          else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Everyone else: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Everyone else: heal them');
+          else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Healers: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Healers: heal them');
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', 'The whole party is hit. Healers: get ready');
           else if (ev.name === 'Twin Vents') this.hud.warn('Twin Vents!', 'Split up: someone in each gold vent');
           else if (ev.name === 'Downstroke') this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : 'One hero who is not Pressed stands under the plate. Take turns');
@@ -2426,14 +2436,14 @@ export class GameScene extends Phaser.Scene {
         }
         case 'emberJob':
           // Carry the ember (EMBER_JOB): one line when the room wakes, a count as each ember goes in, the flare at the end.
-          if (ev.stage === 'start') this.hud.banner('Carry the ember', this.hud.compact ? `Take ${ev.left} embers to the brazier. Hands full: no auto-attack.` : `Carry the ${ev.left} embers to the brazier by the far door. While you hold one you walk slower and can't auto-attack, and the room's foes come for you.`);
+          if (ev.stage === 'start') jobBanner = ['Carry the ember', this.hud.compact ? `Take ${ev.left} embers to the brazier. Hands full: no auto-attack.` : `Carry the ${ev.left} embers to the brazier by the far door. While you hold one you walk slower and can't auto-attack, and the room's foes come for you.`];
           else if (ev.stage === 'set') this.hud.ding(`Ember set · ${ev.left} left`);
           else if (ev.stage === 'lit') this.hud.ding('The brazier roars!');
           else if (ev.stage === 'drop') this.hud.ding('Ember dropped');
           break;
         case 'hearthJob':
           // Hold the hearth (HEARTH_JOB): one line when the room wakes, a ding when a Douser reaches it, it goes out or is relit.
-          if (ev.stage === 'start') this.hud.banner('Hold the hearth', this.hud.compact ? `Keep the brazier lit for ${ev.left} s. Stop the Dousers.` : `Keep the brazier lit for ${ev.left} seconds. Dousers run for it, not for you: catch them before they smother it. Stand by it to bring it back if it goes out.`);
+          if (ev.stage === 'start') jobBanner = ['Hold the hearth', this.hud.compact ? `Keep the brazier lit for ${ev.left} s. Stop the Dousers.` : `Keep the brazier lit for ${ev.left} seconds. Dousers run for it, not for you: catch them before they smother it. Stand by it to bring it back if it goes out.`];
           else if (ev.stage === 'douse') this.hud.ding('A Douser is at the fire!');
           else if (ev.stage === 'out') this.hud.ding('The fire is out! Stand by it');
           else if (ev.stage === 'relit') this.hud.ding(`Relit · ${ev.left} s to go`);
@@ -2441,7 +2451,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'sealJob':
           // Break the seals (SEAL_JOB): one line when the room wakes, a ding per seal, when they're all down or a Ward lands.
-          if (ev.stage === 'start') this.hud.banner('Break the seals', this.hud.compact ? `${ev.left} Court Seals cast a Ward. Break them all first.` : `${ev.left} Court Seals are casting a Ward on this room, and nothing can stop it. Break all of them before one finishes.`);
+          if (ev.stage === 'start') jobBanner = ['Break the seals', this.hud.compact ? `${ev.left} Court Seals cast a Ward. Break them all first.` : `${ev.left} Court Seals are casting a Ward on this room, and nothing can stop it. Break all of them before one finishes.`];
           else if (ev.stage === 'broken') this.hud.ding(`Seal broken · ${ev.left} left`);
           else if (ev.stage === 'free') this.hud.ding('The seals are broken!');
           else if (ev.stage === 'ward') this.hud.ding('A Ward lands: the room is shielded');
@@ -2505,6 +2515,10 @@ export class GameScene extends Phaser.Scene {
           { const w = this.world; window.setTimeout(() => { if (this.world === w && this.sys.isActive()) this.onEnd(w); }, this.bossFell ? 1700 : 700); }
           break;
       }
+    }
+    if (jobBanner) {
+      if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1]);
+      else this.hud.banner(jobBanner[0], jobBanner[1]);
     }
   }
 
@@ -8104,4 +8118,9 @@ export class GameScene extends Phaser.Scene {
     t.vx = (Math.random() - 0.5) * 60;
     t.life = color === '#ffffff' || color === '#ffe08a' ? 0.7 : 1.1;
   }
+}
+
+/** The Fury bosses' pronoun for the Crack call: the Iron Uncle and Cousin Stamp are "him", the rest "her". */
+function bossHim(kind: string | undefined): 'him' | 'her' {
+  return kind === 'ondrel' || kind === 'oskel' ? 'him' : 'her';
 }

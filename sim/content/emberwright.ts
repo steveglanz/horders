@@ -345,7 +345,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   lampglowCare: { id: 'lampglowCare', cls: 'lumen', name: 'Lampglow Care', branch: 'grace', deep: true, maxRank: 3, text: 'All your healing is 10% stronger.' },
   steadyHalo: { id: 'steadyHalo', cls: 'lumen', name: 'Steady Halo', branch: 'grace', deep: true, maxRank: 2, text: 'You take 5% less damage.' },
   martyrsHalo: { id: 'martyrsHalo', cls: 'lumen', name: "Martyr's Halo", branch: 'grace', maxRank: 1, capstone: true, text: 'Once per fight, a killing blow leaves you at 1 health and untouchable for 2s.' },
-  haven: { id: 'haven', cls: 'lumen', name: 'Haven', branch: 'grace', maxRank: 1, capstone: true, text: 'You take 30% less damage while standing in your Sanctuary.' },
+  haven: { id: 'haven', cls: 'lumen', name: 'Haven', branch: 'grace', maxRank: 1, capstone: true, text: 'While you stand in your Sanctuary, you take 30% less damage and hit 25% harder.' },
   lampWalk: { id: 'lampWalk', cls: 'lumen', name: 'Lamp Walk', branch: 'grace', maxRank: 1, fusion: ['aegisOfLight', 'haven'], text: 'Radiant Burst calls your Sanctuary to where you stand.', tip: 'Fusion of Gleam Guard and Haven. While your Sanctuary is up, each Radiant Burst moves it under your feet, so you can keep Haven\'s cut on the move.' },
   // Choir: more light, faster
   hastedHymn: { id: 'hastedHymn', cls: 'lumen', name: 'Hasted Hymn', branch: 'choir', maxRank: 3, text: 'Sunmotes fly 12% more often.' },

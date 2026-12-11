@@ -698,6 +698,9 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'charge': return { id: 'chargeDash', jitter: 0.04 };
     // Combat pass step 2: a boss's rush lane shows with the Ashbuck's charge wind-up; her dash is the charge event above.
     case 'bossRush': return { id: 'chargeWindup' };
+    // Boss Rush: each leg opens on the draft at the boss door with no levelUp event; the level-up sting (the ember motif)
+    // says the picks are here, as every other draft does. The door's own doorSeal plays with it (hallsDoor).
+    case 'rushLeg': return { id: 'levelUp' };
     case 'tideTurn': return { id: 'tideTurn' };
     // Y3 Sealed Vents: a building hiss as the steam is about to move, a burst as it opens at the new vent.
     case 'ventShift': return { id: ev.stage === 'warn' ? 'steamMoveWarn' : 'steamMoveOpen' };
