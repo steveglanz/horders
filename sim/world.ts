@@ -1429,6 +1429,8 @@ export class World {
    */
   private bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
   private bfGust = { at: 0, x: 0, y: 0, angs: [] as number[] };
+  /** RESTLESS: the Dowager Bellows' Bellows Draw: s left of her draw, and its pull in px/s. */
+  private bfDraw = { t: 0, pull: 0 };
   /** HEIR_FURY (epic bosses step 4, the Glass Heir): s until her next Glare Lanes. */
   private ghClock = { lanes: 0 };
   /** HEIR_FURY Mirror Shards (her 60% step on): where the shards stand that bounce her Lens Sweep at you. */
@@ -5283,8 +5285,10 @@ export class World {
     }
     // RESTLESS: a boss that lands a hit calms down (her clock and her count start again).
     const by = src >= 0 ? src : this.tellFrom;
-    if (by >= 0 && this.enemies[by]?.def.rank === 'boss') {
-      const b = this.enemies[by];
+    // A Glass Double's beam is the Glass Heir's own hit.
+    const calm = by >= 0 && this.enemies[by]?.kind === 'glassDouble' ? this.bossIndex : by;
+    if (calm >= 0 && this.enemies[calm]?.def.rank === 'boss') {
+      const b = this.enemies[calm];
       b.restCalm = 0;
       b.restN = 0;
     }
@@ -7731,6 +7735,7 @@ export class World {
     const e = this.enemies[i];
     if (e.kind === 'kilnBellows') return; // BOSSV2: they only stand and wait to be broken
     if (e.kind === 'courtSeal') { this.sealCast(i, dt); return; } // Break the seals (SEAL_JOB)
+    if (e.kind === 'glassDouble') { e.abilityT -= dt; this.runGlassDouble(i, dt); return; } // RESTLESS, the Glass Heir
     if (like(e.kind) === 'rift') {
       e.abilityT -= dt;
       const swarm: EnemyKind = e.kind === 'scrapBin' ? 'filings' : 'ashling';
@@ -7930,9 +7935,54 @@ export class World {
     this.events.push({ type: 'bossRestless', index: i, name: move, stage: 'warn', count: (e.restN ?? 0) + 1 });
   }
 
-  /** RESTLESS: her move, the `n`th since she last landed a hit. The Kiln Mother: Hounds out of the clay round her. */
+  /**
+   * RESTLESS: her move, the `n`th since she last landed a hit. The Kiln Mother: Hounds out of the clay round her. The
+   * Dowager Bellows: Bellows Draw, a fire cone at the hero that lands after `draw.time` s while her bellows pull everyone in.
+   */
   private restlessMove(i: number, n: number): void {
     const e = this.enemies[i];
+    if (e.kind === 'maelra') {
+      const D = RESTLESS.draw, grow = 1 + D.grow * (Math.min(n, D.cap) - 1);
+      const p = this.player;
+      this.bfDraw = { t: D.time, pull: D.pull * grow };
+      const a = datan2(p.y - e.y, p.x - e.x);
+      this.artMark('gust', this.addTelegraph('cone', e.x, e.y, D.reach, a, D.arc, D.time, D.damage * grow, 'hit', i));
+      e.abilityT = Math.max(e.abilityT, D.time + 0.4);
+      return;
+    }
+    if (e.kind === 'lensmother') {
+      // Glass Doubles: small glass copies of her stand up in the hero's path, `ahead` px on along their run (away from
+      // her if they stand still), `gap` px apart across it. Each one beams at the hero; one hit breaks it.
+      const G = RESTLESS.glass, p = this.player;
+      let up = 0;
+      for (const f of this.enemies) if (f.alive && f.kind === 'glassDouble') up++;
+      const count = Math.min(G.cap, G.first + n - 1, G.alive - up);
+      const v = this.heroRun(p);
+      const run = dhypot(v.x, v.y) > G.still ? datan2(v.y, v.x) : datan2(p.y - e.y, p.x - e.x);
+      const nx = -dsin(run), ny = dcos(run);
+      for (let k = 0; k < count; k++) {
+        const off = (k - (count - 1) / 2) * G.gap;
+        const spot = { x: p.x + dcos(run) * G.ahead + nx * off, y: p.y + dsin(run) * G.ahead + ny * off };
+        const r = ENEMIES.glassDouble.radius;
+        // Not inside a pillar (melee couldn't reach it to break it), and on the floor.
+        for (const q of this.pillars) {
+          const d = dhypot(spot.x - q.x, spot.y - q.y), need = q.r + r + 4;
+          if (d < need) { const a = d > 0 ? datan2(spot.y - q.y, spot.x - q.x) : run; spot.x = q.x + dcos(a) * need; spot.y = q.y + dsin(a) * need; }
+        }
+        this.clampArena(spot, r);
+        const j = this.spawn('glassDouble', spot.x, spot.y);
+        if (j < 0) continue;
+        const g = this.enemies[j];
+        g.maxHp = g.hp = 1;
+        g.ward = 0;
+        g.warded = false;
+        g.abilityT = G.firstBeam + k * G.stagger;
+        g.aux = G.life;
+        g.aux2 = 1 + G.grow * (Math.min(n, G.growCap) - 1);
+        this.events.push({ type: 'slam', x: spot.x, y: spot.y, r: 30 });
+      }
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -7949,6 +7999,28 @@ export class World {
       h.lungeT = Math.max(h.lungeT, H.lungeWait);
       h.restHound = true;
     }
+  }
+
+  /**
+   * RESTLESS Glass Doubles (the Glass Heir's move): each Double beams at the hero every `every` s, a slow narrow cone
+   * (`show` s red before it lands) it owns, so breaking it takes its beam away. It shatters by itself after `life` s.
+   * Pillar 2 (#1086): never two answers on screen at once, so a beam doesn't start while she casts a Glare (hide behind
+   * a pillar), while her Glare would go off before the beam lands, while a gold Lens Focus circle is up (stand in it),
+   * or while she reels from a Crack.
+   */
+  private runGlassDouble(i: number, dt: number): void {
+    const e = this.enemies[i];
+    const G = RESTLESS.glass;
+    e.aux -= dt;
+    if (e.aux <= 0) { e.hp = 0; this.killEnemy(i); return; }
+    if (e.abilityT > 0) return;
+    const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
+    const busy = !b || !b.alive || b.castId === 'glare' || this.glareT < G.show + G.glareGap || this.time < this.furyCrackUntil
+      || this.telegraphs.some((t) => t.alive && t.kind === 'soak');
+    if (busy) { e.abilityT = 0.25; return; }
+    e.abilityT = G.every;
+    const p = this.player;
+    this.artMark('beam', this.addTelegraph('cone', e.x, e.y, G.reach, datan2(p.y - e.y, p.x - e.x), (G.arc * Math.PI) / 180, G.show, G.damage * e.aux2, 'hit', i));
   }
 
   /** A hero's run this step in px/s (a roll or a Blink counts as no more than a run). */
@@ -9394,7 +9466,10 @@ export class World {
       this.player.warmth = Math.min(SET_TUNING.hkMax, (this.player.warmth ?? 0) + 1);
       this.player.warmT = 0;
     }
-    this.omensOnKill(e);
+    if (e.kind === 'glassDouble') {
+      // RESTLESS: a broken Glass Double takes its beam with it. Her glass, not a foe: no Omen bursts or spawns from it.
+      for (const t of this.telegraphs) if (t.alive && t.owner === i) t.alive = false;
+    } else this.omensOnKill(e);
     // Spreading Coals: a foe that dies burning passes its fire to its neighbours.
     if (e.burnT > 0 && this.rank('pyroclasm') > 0) {
       const dps = e.burnDps;
@@ -9737,6 +9812,7 @@ export class World {
     const p = this.player;
     // HEIR_FURY: her Crack and Fury steps every 20% of her health. While she reels nothing of hers moves on.
     if (this.furyOn(e) && this.runHeirFury(i, dt)) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     this.glareT -= dt;
     if (this.glareT <= 0) {
       this.glareT = (this.bossEnraged ? GLARE.bossGlareEvery * 0.6 : GLARE.bossGlareEvery) * (this.heat === 'highSun' ? HEAT_TUNING.sunGlare : 1);
@@ -10261,6 +10337,8 @@ export class World {
     if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
     if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
+    // The Glass Heir: not while a Glass Double's beam is up (RESTLESS; one answer on screen at a time, #1086).
+    if (e.kind === 'lensmother' && this.telegraphs.some((t) => t.alive && t.owner >= 0 && this.enemies[t.owner]?.kind === 'glassDouble')) return;
     this.tgT = move.every ?? TOGETHER.every;
     this.tgName = move.name;
     if (move.kind === 'spread') this.tgMarkT = TOGETHER.spread.show;
@@ -12305,6 +12383,7 @@ export class World {
     this.furyStart();
     this.bfClock = { gust: 0, flare: 0, flareN: 0, flareGap: 0, inhale: 0 };
     this.bfGust.at = 0;
+    this.bfDraw = { t: 0, pull: 0 };
     this.temper = 0;
     this.temperT = this.temperEvery;
     this.undertowT = 10;
@@ -12325,6 +12404,20 @@ export class World {
     }
     // BELLOWS_FURY: her Crack and Fury steps every 20% of her health. While she reels nothing of hers moves on.
     if (this.furyOn(e)) { if (this.runBellowsFury(i, dt)) return; }
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
+    // RESTLESS Bellows Draw: while she draws, every hero is pulled toward her (walk out of her fire cone across it).
+    if (this.bfDraw.t > 0) {
+      this.bfDraw.t -= dt;
+      this.eachHero(() => {
+        const q = this.player;
+        const d = dhypot(e.x - q.x, e.y - q.y);
+        if (d < e.def.radius + PLAYER_RADIUS) return;
+        const pull = Math.min(d - e.def.radius - PLAYER_RADIUS, this.bfDraw.pull * this.moveScale * dt);
+        q.x += ((e.x - q.x) / d) * pull;
+        q.y += ((e.y - q.y) / d) * pull;
+        this.clampArena(q, PLAYER_RADIUS);
+      });
+    }
     const frac = e.hp / e.maxHp;
     const phase = frac > 0.6 ? 1 : frac > 0.25 ? 2 : 3;
     if (phase > this.bossPhase) {
@@ -13903,7 +13996,25 @@ export const BOSS_RUSH = {
 export const RESTLESS = {
   after: 10, warn: 1.5, speed: 1.5, pace: 1.6,
   hounds: { first: 2, cap: 4, alive: 6, speed: 1.8, hp: 0.5, hpOpen: 0.35, gap: 30, spread: 0.7, lungeWait: 3 },
-  moves: { kilnMother: 'Wake the Clay' } as Partial<Record<EnemyKind, string>>,
+  /**
+   * The Dowager Bellows (Foundry): Bellows Draw. A fire cone `reach` px, `arc` wide, at the hero lands after `time` s;
+   * meanwhile her bellows pull every hero toward her at `pull` px/s (a run is ~130-150), so a hero far off is drawn into
+   * reach and has to walk out across the cone. Each repeat before she lands a hit pulls and burns `grow` more, `cap` times.
+   */
+  draw: { time: 1.6, pull: 90, reach: 280, arc: (60 * Math.PI) / 180, damage: 20, grow: 0.25, cap: 3 },
+  /**
+   * The Glass Heir (Glarewell): Glass Doubles. `first` Doubles (+1 a repeat, `cap` a call, `alive` up at once) stand up
+   * `ahead` px along the hero's run (away from her if they run slower than `still` px/s), `gap` px apart across it. Each
+   * beams at the hero: a `reach` px, `arc` deg cone, red `show` s, `damage` (x1 + `grow` a repeat, `growCap` times),
+   * first after `firstBeam` s (+`stagger` per Double), then every `every` s. One hit breaks a Double; it shatters by
+   * itself after `life` s. A beam waits while a Glare or gold circle is up, or a Glare would go off within `show` + `glareGap` s.
+   */
+  glass: {
+    first: 2, cap: 4, alive: 4, ahead: 160, gap: 120, still: 30,
+    reach: 340, arc: 14, show: 1.3, damage: 16, grow: 0.25, growCap: 3,
+    firstBeam: 0.8, stagger: 0.4, every: 2.6, life: 9, glareGap: 0.5,
+  },
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */

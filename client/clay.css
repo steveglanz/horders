@@ -406,3 +406,90 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #hallsArrow.sealed::before { border-left-color: #c9bcb2; }
 #hallsSealTag { border-radius: 3px; border-width: 2px; background: #140f12; box-shadow: inset 1px 1px 0 rgba(239, 229, 214, 0.12), 0 2px 0 #0c090b; color: #efe5d6; }
 #hallsSealTag.in { color: #efe5d6; }
+
+/* ---- The town of Wick (roadmap "Next batch" step 7, docs/design/town.md) ----
+   Phones and short screens (tab mode): the hub is one pixel scene (client/town.ts) with name plates over the lit
+   buildings, the Hearthkeeper's bubble, the place pill and Delve. The tab bar is gone (its buttons stay hidden in the
+   page as hooks for the check tools); the buildings are the doors. Wide screens keep the two-column hub. */
+#town, #townBack, #heroChip, #placePill, #townSay { display: none; }
+body.tabs { --tabh: 0px; }
+body.tabs #tabbar { display: none !important; }
+body.tabs #bagBack { display: inline-flex; align-items: center; justify-content: center; }
+body.tabs .hub.townmode .logo { display: none; }
+body.tabs .hub.townmode #heroChip:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 40px; padding: 0 10px 0 6px;
+  color: var(--ash5); font: 700 14px var(--sans); white-space: nowrap;
+}
+body.tabs .hub.townmode .hub-top { grid-template-columns: auto auto 1fr auto; }
+body.tabs .hub.townmode .hub-top .pill.ember { grid-column: 1; }
+body.tabs .hub.townmode #heroChip { grid-column: 2; }
+body.tabs .hub.townmode #setBtn { grid-column: 4; justify-self: end; }
+@media (max-width: 359px) { body.tabs .hub.townmode #heroChip .th-name { display: none; } }
+
+/* The town and the Delve sheet: the hub is one screen tall; the scene takes what the top bar and foot leave. */
+body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { height: 100dvh; min-height: 0; overflow: hidden; }
+body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
+  display: flex; flex: 1 1 auto; min-height: 0; align-items: flex-end; justify-content: center; position: relative; margin-top: 6px;
+}
+body.tabs .hub.townmode[data-tab="town"] .hub-grid { display: none; }
+.town-scene { position: relative; flex: none; }
+#townCanvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: pointer; }
+.town-plates { position: absolute; inset: 0; pointer-events: none; }
+#title .town-plate {
+  position: absolute; transform: translate(-50%, 0); pointer-events: auto; display: inline-flex; align-items: center; gap: 5px;
+  min-height: 30px; padding: 2px 8px; margin: 0; white-space: nowrap; font: 700 13px var(--sans); color: var(--ash5);
+  border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop);
+}
+/* 44 px tap target: the plate plus the building under it. */
+#title .town-plate::before { content: ""; position: absolute; left: -6px; right: -6px; top: -18px; bottom: -8px; }
+#title .town-plate .tb {
+  padding: 0 4px; font: 800 10px/15px var(--sans); color: var(--ink0); background: var(--gold3); border: 1px solid var(--ink0);
+}
+#title .town-plate .tb.new { background: var(--emb3); }
+#title .town-plate .tb.dot { width: 8px; height: 8px; padding: 0; background: var(--gold3); }
+#title .town-plate.fresh { animation: plateDrop 0.42s steps(5) both; }
+@keyframes plateDrop { from { transform: translate(-50%, -10px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #title .town-plate.fresh { animation: none; } }
+
+/* The foot under the scene: the Hearthkeeper's bubble (pointing up at her), the place pill, Delve. */
+body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) .hub-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; background: none; margin-top: 0; }
+body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
+  display: block; position: relative; margin: 0; padding: 7px 10px; color: var(--ink0); font: 600 13px/1.3 var(--sans);
+  background: var(--ash5); border: 2px solid var(--ink0); border-radius: 3px; box-shadow: var(--drop);
+}
+#townSay .kp-who { display: block; font: 800 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--clay2); }
+#townSay::after {
+  content: ""; position: absolute; left: var(--kx, 62%); top: -8px; width: 12px; height: 8px; background: var(--ash5);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); transform: translateX(-50%);
+}
+@media (max-height: 700px) {
+  body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #townSay .kp-who { display: inline; margin-right: 6px; }
+  #townSay.fade { animation: sayFade 0.4s 6s both; }
+}
+@keyframes sayFade { to { opacity: 0; visibility: hidden; } }
+body.tabs .hub.townmode[data-tab="town"] #placePill {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin: 0; padding: 0 10px;
+  color: var(--ash5); font: 600 13px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1);
+  box-shadow: inset 0 2px 0 rgba(12, 9, 11, 0.6);
+}
+#placePill .tp-tier, #placePill .tp-arrow { color: var(--ash3); font-style: normal; }
+#placePill .tp-omens { padding: 0 5px; font-size: 11px; border: 1px solid var(--ink0); background: var(--ash1); }
+#placePill.still { cursor: default; }
+
+/* The Delve sheet: today's Delve pane as a bottom sheet over the town, Delve under it. Tap above it to close. */
+body.tabs .hub.townmode[data-tab="delve"] #town::before { content: ""; position: absolute; inset: 0; background: rgba(12, 9, 11, 0.6); z-index: 1; }
+body.tabs .hub.townmode[data-tab="delve"] .hub-grid { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; max-height: min(78dvh, 640px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px max(14px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: var(--ink1); border-top: 2px solid var(--ink0); box-shadow: 0 -2px 0 var(--k0); }
+body.tabs .hub.townmode[data-tab="delve"] .hub-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; padding: 8px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: var(--ink1); }
+body.tabs .hub.townmode[data-tab="delve"] :is(#heroStrip, #keeperLine) { display: none !important; }
+
+/* Hero (the Trade Hall) and Group (the Long Hall) open full screen with a back arrow to the town. */
+body.tabs .hub.townmode #townBack:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 40px; margin: 8px 0 0; padding: 0 12px;
+  color: var(--ash5); font: 700 14px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop);
+}
+body.tabs .hub.townmode[data-tab="delve"] #townBack:not([hidden]) { position: fixed; z-index: 22; top: max(10px, env(safe-area-inset-top)); left: 14px; margin: 0; }
+body.tabs .hub.townmode:is([data-tab="hero"], [data-tab="group"]) #heroStrip { display: none; }
+body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibility: hidden; }
