@@ -156,3 +156,24 @@ On main aeed845, which includes the skills team's second capstones (#86 and #107
 - Tier 9 boss fights are now inside the target, and tier 10 fights are close.
 - At tier 9, the Lumen's gap to the best class closed from 15 wins to 8.
 - At tier 10, the Lumen is still 13 wins behind the Duskblade. That gap is on the skills team's L7 list.
+
+## Crack and Fury (epic bosses step 4, 11 Dec 2026)
+
+The Banked Queen runs the shared BOSS_FURY steps (walk 96, +5% a step; a 2 s Crack at 80/60/40/20% that takes double,
+not a stun) and her own move per step, QUEEN_FURY in sim/world.ts (Doc "Boss fights that feel epic", Fury table):
+
+| Step | Move | What it does |
+|---|---|---|
+| 80% | Coal Brood | every 10 s, 2 coals land 200 px from you (red, 2 s) and each hatches a Snuffer (cap 4 up) |
+| 60% | Cold Floor | every 7 s a patch at your feet (1.3 s); caught, +3 Chill (30% slow, never Frozen by itself) |
+| 40% | Snuffed Out | every 16 s a 1.5 s cast, then every coal goes out and one gold ring of light lands 170 px from each hero, on her side (3.5 s); stand in it and your coal is full again |
+| 20% | All Flare | every 9 s, 6 coals in a ring 110 px round you and one under you flare at once (1.5 s); step into a gap |
+
+Her Snuff timer shrinks 10% a step; a Crack cancels her cast and pushes Snuff/Long Night back past it. Health share
+BOSS_FURY.hp.nhevra 1.2. Names searched on wowhead/warcraft.wiki.gg (no clash; "Rime" and our own "Banked Coal" for
+Uncle Glut were avoided). Bots walk to the ring (queenRing, sim/bot.ts) but often get pulled off it by a roll or a step.
+
+Grid (20 seeds 1-20, average skill, heroes-r2 gear, boss fight s, median main -> new): C10 hero-t10 Ember 48/60,
+Cutwick 36/40, Bulwark 28/27, Lumen 52/49, Slag 46/51; C13 hero-t13 43/45, 31/32, 31/34, 52/49, 40/42. Wins 20/20 in
+every cell on both. CHECK=1 coldmarrow gate pass. Open: her fights stay 25-60 s at these tiers (under the Doc's 60-90 s,
+as on main); the coals, frost patches and ring are drawn only as telegraphs (art is a visuals item).

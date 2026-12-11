@@ -1323,6 +1323,10 @@ export class World {
   private ghClock = { lanes: 0 };
   /** HEIR_FURY Mirror Shards (her 60% step on): where the shards stand that bounce her Lens Sweep at you. */
   ghShards: { x: number; y: number }[] = [];
+  /** QUEEN_FURY (epic bosses step 4, the Banked Queen): s until her next Coal Brood, Cold Floor, Snuffed Out and All Flare; when a Snuffed Out cast puts the lights out (0: none coming). */
+  private bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
+  /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). */
+  private bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -2965,6 +2969,9 @@ export class World {
           this.bossEcho = this.rollNhevraEcho();
           this.echoLive = false; this.echoT = 0;
           this.driftEmbers = [];
+          this.furyStart();
+          this.bqClock = { brood: 0, floor: 0, dark: 0, darkAt: 0, flare: 0 };
+          this.bqPend = [];
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'grandmotherSlag') {
@@ -4459,7 +4466,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : 1) * this.placeHp(def.rank === 'boss');
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -8126,10 +8133,10 @@ export class World {
 
   /**
    * BOSS_FURY: does this boss run Crack and Fury steps? PR 1: the Kiln Mother, in the opening and the remade fight.
-   * Step 4: the Dowager Bellows (BELLOWS_FURY) and the Glass Heir (HEIR_FURY), not in a stress run.
+   * Step 4: the Dowager Bellows (BELLOWS_FURY), the Glass Heir (HEIR_FURY) and the Banked Queen (QUEEN_FURY), not in a stress run.
    */
   private furyOn(e: Enemy): boolean {
-    if (e.kind === 'maelra' || e.kind === 'lensmother') return !this.stress;
+    if (e.kind === 'maelra' || e.kind === 'lensmother' || e.kind === 'nhevra') return !this.stress;
     return e.kind === 'kilnMother' && (this.kmOpen > 0 || this.kmStage > 0);
   }
 
@@ -8138,6 +8145,7 @@ export class World {
     const k = this.enemies[i].kind;
     if (k === 'maelra') this.bellowsFuryCheck(i);
     else if (k === 'lensmother') this.heirFuryCheck(i);
+    else if (k === 'nhevra') this.queenFuryCheck(i);
     else this.furyCheck(i);
   }
 
@@ -9545,6 +9553,8 @@ export class World {
         this.crackRiver(e.x, e.y);
       }
     }
+    // QUEEN_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait.
+    if (this.furyOn(e) && this.runQueenFury(i, dt)) return;
     this.snuffT -= dt;
     this.tideT -= dt;
     this.nightT -= dt;
@@ -9558,9 +9568,151 @@ export class World {
       this.nightT = (this.coldPhase >= 2 ? COLD.nightEvery2 : COLD.nightEvery) / (late ? 2 : 1);
       this.startCast(i, 'longNight', 'Long Night', COLD.nightCast, false);
     } else if (this.snuffT <= 0) {
-      this.snuffT = COLD.snuffEvery;
+      this.snuffT = COLD.snuffEvery * (this.furyOn(e) ? this.furyPace() : 1);
       this.startCast(i, 'snuff', 'Snuff', COLD.snuffCast, true);
     }
+  }
+
+  /**
+   * QUEEN_FURY (epic bosses step 4): at each of BOSS_FURY.at the Banked Queen Cracks (reels BOSS_FURY.crack s and takes
+   * double, as the Kiln Mother does) and gets furious: 5% faster, her Snuff 10% sooner, and one new move of her own:
+   * Coal Brood at 80% (banked coals land round you and hatch Snuffers), Cold Floor at 60% (frost patches at your feet
+   * that slow whoever they catch), Snuffed Out at 40% (every coal goes out, and only a gold ring of light near each hero
+   * lights it again) and All Flare at 20% (a ring of her coals flares at once round you; step into a gap).
+   */
+  private queenFuryCheck(i: number): void {
+    const e = this.enemies[i];
+    const F = BOSS_FURY, Q = QUEEN_FURY;
+    while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
+      this.furyStep++;
+      const step = this.furyStep;
+      // She reels: no walk and no new cast for `crack` s (not a stun), and every hit on her counts double.
+      if (e.castId) this.cancelCast(i);
+      this.bqClock.darkAt = 0;
+      this.furyCrackUntil = this.time + F.crack;
+      // A Snuff or Long Night doesn't land on top of her getting up.
+      this.snuffT = Math.max(this.snuffT, F.crack + Q.after + 1);
+      this.nightT = Math.max(this.nightT, F.crack + Q.after + 2);
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: Q.names[step - 1] });
+      // The new move comes soon after she gets back up, so it reads as the step's.
+      if (step === 1) this.bqClock.brood = F.crack + Q.after;
+      if (step === 2) this.bqClock.floor = F.crack + Q.after;
+      if (step === 3) this.bqClock.dark = F.crack + Q.after;
+      if (step === 4) this.bqClock.flare = F.crack + Q.after;
+    }
+  }
+
+  /** QUEEN_FURY, every tick of her fight: her Fury moves. True while she reels (the rest of her clocks wait). */
+  private runQueenFury(i: number, dt: number): boolean {
+    const e = this.enemies[i];
+    const Q = QUEEN_FURY;
+    // Marks of hers that land now: a banked coal hatches a Snuffer where it fell; a Cold Floor patch chills whoever is in it.
+    for (let n = this.bqPend.length - 1; n >= 0; n--) {
+      const m = this.bqPend[n];
+      if (this.time < m.at) continue;
+      this.bqPend.splice(n, 1);
+      if (m.kind === 'hatch') {
+        const brood = this.enemies.filter((o) => o.alive && o.kind === 'snuffer').length;
+        if (brood < Q.broodCap) this.spawn('snuffer', m.x, m.y);
+      } else {
+        this.eachHero(() => {
+          const q = this.player;
+          if (q.hp <= 0 || (q.rollT ?? 0) > 0 || dist2(q.x, q.y, m.x, m.y) > sq(Q.floorR + PLAYER_RADIUS * 0.5)) return;
+          q.chill = Math.min(COLD.frozenAt - 1, (q.chill ?? 0) + Q.floorChill);
+          q.chillT = 0;
+        });
+      }
+    }
+    // Snuffed Out lands: every hero's coal goes out at once; a gold ring of light near each hero lights it again.
+    if (this.bqClock.darkAt > 0 && this.time >= this.bqClock.darkAt) {
+      this.bqClock.darkAt = 0;
+      this.eachHero(() => {
+        const q = this.player;
+        if (q.hp <= 0) return;
+        q.coal = 0;
+        // On her side of you, give or take a sixth of a turn, and kept on the floor, so it is always in reach.
+        const a = datan2(e.y - q.y, e.x - q.x) + (this.rng.next() - 0.5) * 2;
+        const ring = { x: q.x + dcos(a) * Q.ringOff, y: q.y + dsin(a) * Q.ringOff };
+        this.clampArena(ring, Q.ringR);
+        this.addTelegraph('circle', ring.x, ring.y, Q.ringR, 0, 0, Q.ringShow, 0, 'soak', Q.ringOwner);
+      });
+      this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'snuff', name: 'Snuffed Out' });
+    }
+    if (this.time < this.furyCrackUntil) return true;
+    const step = this.furyStep;
+    if (step < 1 || e.castId || e.stunT > 0) return false;
+    const p = this.player;
+    const pace = this.furyPace();
+    // All Flare (20%): a ring of her coals round you flares at once. The gaps between them are safe.
+    if (step >= 4) {
+      this.bqClock.flare -= dt;
+      if (this.bqClock.flare <= 0) {
+        this.bqClock.flare = Q.flareEvery * pace;
+        const a0 = this.rng.next() * Math.PI * 2;
+        this.eachHero(() => {
+          const q = this.player;
+          if (q.hp <= 0) return;
+          for (let k = 0; k < Q.flareN; k++) {
+            const a = a0 + (k * 2 * Math.PI) / Q.flareN;
+            this.addTelegraph('circle', q.x + dcos(a) * Q.flareRing, q.y + dsin(a) * Q.flareRing, Q.flareR, 0, 0, Q.flareShow, Q.flareDamage, 'hit', i);
+          }
+          // and one under you, so standing still is out
+          this.addTelegraph('circle', q.x, q.y, Q.flareR, 0, 0, Q.flareShow, Q.flareDamage, 'hit', i);
+        });
+        this.startCast(i, 'bqFlare', 'All Flare', Q.castShow, false);
+        return false;
+      }
+    }
+    // Snuffed Out (40%): she puts every light out; the gold ring lights your coal again.
+    if (step >= 3) {
+      this.bqClock.dark -= dt;
+      if (this.bqClock.dark <= 0) {
+        this.bqClock.dark = Q.darkEvery * pace;
+        this.bqClock.darkAt = this.time + Q.darkCast;
+        this.startCast(i, 'bqDark', 'Snuffed Out', Q.darkCast, false);
+        return false;
+      }
+    }
+    // Cold Floor (60%): a frost patch at each hero's feet; caught in it, Chill stacks slow you.
+    if (step >= 2) {
+      this.bqClock.floor -= dt;
+      if (this.bqClock.floor <= 0) {
+        this.bqClock.floor = Q.floorEvery * pace;
+        this.eachHero(() => {
+          const q = this.player;
+          if (q.hp <= 0) return;
+          this.addTelegraph('circle', q.x, q.y, Q.floorR, 0, 0, Q.floorShow, Q.floorDamage, 'hit', i);
+          this.bqPend.push({ at: this.time + Q.floorShow, x: q.x, y: q.y, kind: 'chill' });
+        });
+        this.startCast(i, 'bqFloor', 'Cold Floor', Q.castShow, false);
+        return false;
+      }
+    }
+    // Coal Brood (80%): banked coals land round you and hatch Snuffers where they fall.
+    this.bqClock.brood -= dt;
+    if (this.bqClock.brood <= 0) {
+      this.bqClock.brood = Q.broodEvery * pace;
+      for (let k = 0; k < Q.broodN; k++) {
+        const a = this.rng.next() * Math.PI * 2;
+        const x = p.x + dcos(a) * Q.broodRing, y = p.y + dsin(a) * Q.broodRing;
+        this.addTelegraph('circle', x, y, Q.broodR, 0, 0, Q.broodShow, Q.broodDamage, 'hit', i);
+        this.bqPend.push({ at: this.time + Q.broodShow, x, y, kind: 'hatch' });
+      }
+      this.startCast(i, 'bqBrood', 'Coal Brood', Q.castShow, false);
+    }
+    return false;
+  }
+
+  /** QUEEN_FURY Snuffed Out: a gold ring of light lands; every hero standing in it has a full coal again. */
+  private queenRing(t: Telegraph): void {
+    const took = this.soakers(t);
+    for (const k of took) {
+      const q = this.heroPlayer(k);
+      q.coal = 1;
+      q.chill = 0;
+    }
+    this.events.push({ type: 'soak', ok: took.length > 0, x: t.x, y: t.y, owner: t.owner });
   }
 
   // ---------------------------------------------------------------- the Wrackline
@@ -11425,6 +11577,7 @@ export class World {
       t.t += dt;
       if (t.t < t.dur) continue;
       t.alive = false;
+      if (t.kind === 'soak' && t.owner === QUEEN_FURY.ringOwner) { this.queenRing(t); continue; }
       if (t.kind === 'soak') {
         const took = this.soakers(t);
         const ok = took.length > 0;
@@ -11487,6 +11640,7 @@ export class World {
       t.t += dt;
       if (t.t < t.dur) continue;
       t.alive = false;
+      if (t.kind === 'soak' && t.owner === QUEEN_FURY.ringOwner) { this.queenRing(t); continue; }
       if (t.kind === 'soak') {
         const took = this.soakers(t);
         // The Regent's Tithe (owner -5) is only made with TITHE.need heroes in it: one alone gets no Relayer, no Ventwalker heal.
@@ -12258,7 +12412,7 @@ export const BOSS_FURY = {
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
   names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
-  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2 },
+  hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2 },
 };
 /**
  * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Dowager Bellows' Fury moves, one per
@@ -12282,6 +12436,24 @@ export const HEIR_FURY = {
   shardRing: 330, shardReach: 360, shardArc: 30, shardDamage: 10,
   quickSweep: 0.5,
   lanesEvery: 9, lanes: 3, laneArc: 9, laneReach: 700, laneShow: 1.5, laneCast: 0.6, laneDamage: 18,
+};
+/**
+ * Epic bosses step 4 (design doc "Boss fights that feel epic", Fury table): the Banked Queen's Fury moves, one per
+ * BOSS_FURY step. `names` are the step banners. Coal Brood (80%): every `broodEvery` s, `broodN` coals land `broodRing`
+ * px from the hero (red, `broodShow` s) and each hatches a Snuffer (while fewer than `broodCap` are up). Cold Floor
+ * (60%): every `floorEvery` s a patch at each hero's feet; caught, +`floorChill` Chill (10% slow a stack). Snuffed Out
+ * (40%): every `darkEvery` s a `darkCast` s cast, then every coal is out and a gold ring (`ringR`, `ringOff` px off,
+ * `ringShow` s) by each hero lights it again. All Flare (20%): every `flareEvery` s, `flareN` coals in a ring
+ * `flareRing` px round each hero and one under them flare at once. A step's move first comes `after` s past the end of
+ * its Crack. Timers shrink with BOSS_FURY.paceStep. Damage is before tierDamage.
+ */
+export const QUEEN_FURY = {
+  names: ['Coal Brood', 'Cold Floor', 'Snuffed Out', 'All Flare'],
+  after: 1, castShow: 0.6,
+  broodEvery: 10, broodN: 2, broodRing: 200, broodR: 50, broodShow: 2, broodDamage: 12, broodCap: 4,
+  floorEvery: 7, floorR: 85, floorShow: 1.3, floorDamage: 10, floorChill: 3,
+  darkEvery: 16, darkCast: 1.5, ringOwner: -6, ringR: 70, ringOff: 170, ringShow: 3.5,
+  flareEvery: 9, flareN: 6, flareRing: 110, flareR: 55, flareShow: 1.5, flareDamage: 20,
 };
 export const BELLOWS_FURY = {
   names: ['Gust', 'Vents Flare', 'Twin Gust', 'Inhale'],
