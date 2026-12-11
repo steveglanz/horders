@@ -16,8 +16,8 @@ which shipping them inside the game does not do.
 | LuizMelo | Martial Hero 2 | https://luizmelo.itch.io/martial-hero-2 | CC0, License.txt in zip | Cutwick |
 | LuizMelo | Evil Wizard | https://luizmelo.itch.io/evil-wizard | CC0, License.txt in zip | Emberwright |
 | LuizMelo | Wizard Pack | https://luizmelo.itch.io/wizard-pack | CC0, stated on the page | Lumen |
-| LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton), Crock (Mushroom), Censer (Flying Eye), Dimhorn (Goblin) |
-| LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat), Sluice Crawler (Slime), Twin Jugs (Mimic), Inkpot (Rat) |
+| LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton), Censer (Flying Eye), Dimhorn (Goblin); the Mushroom was the Crock until 11 Dec 2026 |
+| LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat), Sluice Crawler (Slime), Twin Jugs and Crock (Mimic; licence re-checked on the page 11 Dec 2026), Inkpot (Rat) |
 | LuizMelo | Medieval Warrior Pack 3 | https://luizmelo.itch.io/medieval-warrior-pack-3 | CC0, License.txt in zip | Platter |
 | LuizMelo | Evil Wizard 3 | https://luizmelo.itch.io/evil-wizard-3 | CC0, License.txt in zip | Brandkeeper |
 | LuizMelo | Fire Worm | https://luizmelo.itch.io/fire-worm | CC0, License.txt in zip | Spout |
@@ -43,6 +43,8 @@ which shipping them inside the game does not do.
 | Free Game Assets (CraftPix) | Free RPG Monster Sprites (Medusa) | https://free-game-assets.itch.io/free-monster-sprites-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Cousin Fork |
 
 ## Rebuilding the sprites
+
+Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (pack `monsters-creatures-fantasy-2`) builds the Crock from the Mimic.
 
 Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <packs> client/hd2d/kitbosses.ts sheet.png`, packs `boss-demon-slime`, `boss-frost-guardian`, `free-cthulu`, `boss-minotaur` (chierit), `evil-wizard-2`, `bringer-of-death-free`, `bosses-gollux`, `bosses-frogger` (Admurin), `skeleton-king` (far20106) and `free-monster-sprites-pixel-art` (download each with the full itch.io url; if an ad box blocks the download button, remove `#lightbox_container` before the click). Places' foes and heroes:
 
