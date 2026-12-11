@@ -36,16 +36,15 @@ import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRu
 import { telemetry } from './telemetry';
 import { audio } from './audio';
 import { installSoundControls } from './audio/controls';
-import { hubThemeFor } from './audio/music';
-import { SEASONS, seasonOf } from '../sim/content/season';
 
 const el = (id: string) => document.getElementById(id)!;
 audio.install();
 installSoundControls();
-// The hub plays its own theme whenever the main menu is showing.
+// The hub plays its own theme whenever the main menu is showing. Seasons are off at launch (roadmap "Next batch" step 5),
+// so it is always the plain hub theme; Season 1 brings back hubThemeFor (client/audio/music.ts).
 {
   const title = document.getElementById('title')!;
-  const follow = () => { if (!title.hidden) audio.theme(hubThemeFor(seasonOf(weekOf(Date.now())), SEASONS.length)); };
+  const follow = () => { if (!title.hidden) audio.theme('hub'); };
   new MutationObserver(follow).observe(title, { attributes: true, attributeFilter: ['hidden'] });
   follow();
 }
