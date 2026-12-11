@@ -399,6 +399,15 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
       ...(s.fork === 'easy' && dungeon === 'kiln' && !tutorial ? { job: jobFor({ rooms, corridors }, s.room, jobRoll(seed, dungeon)) } : {}),
     };
   });
+  // Top ten step 11 part 3: every other solo place (JOB_ROLL) has no fork, so its job goes on a main-path trash room:
+  // B's room, or A's when B is the named gate (tier 4+). The far doorway is the one on toward the boss (side rooms left out).
+  if (!run && !tutorial && !quick && JOB_ROLL[dungeon]?.length) {
+    const at = packs.find((p) => p.role === 'B' && p.trash) ?? packs.find((p) => p.role === 'A' && p.trash);
+    if (at) {
+      const side = new Set(packs.filter((p) => !p.main).map((p) => p.room));
+      at.job = jobFor({ rooms, corridors: corridors.filter((c) => !side.has(c.b)) }, at.room, jobRoll(seed, dungeon));
+    }
+  }
   return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
 }
 
@@ -410,15 +419,25 @@ export type HallsJob =
 export type JobKind = HallsJob['kind'];
 
 /**
- * Top ten step 11 (docs/design/top-ten.md idea 6): each place rolls one of its jobs per delve. Only the Kiln run has a job
- * room yet (its fork's easy door); it rolls Carry the ember, Hold the hearth or Break the seals. `force` (tests, probes) picks one.
+ * Top ten step 11 (docs/design/top-ten.md idea 6): each place rolls one of its jobs per delve, from the jobs that fit it.
+ * The Kiln's job room is its fork's easy door (Carry the ember, Hold the hearth or Break the seals). The other solo places
+ * (part 3) put theirs on a main-path trash room: the Foundry carries embers to its forge or keeps it lit, the Glarewell
+ * breaks seals or carries light, the Coldmarrow keeps a coal fire lit or carries embers, the Wrackline holds a lantern
+ * against the tide or breaks seals. A place not listed has no job room. `force` (tests, probes) picks one.
  */
-export const JOB_ROLL: { kiln: JobKind[]; force: JobKind | '' } = { kiln: ['ember', 'hearth', 'seals'], force: '' };
-/** Which job a delve's job room gets: from the map seed's high bits (the fork's door goes by its low bit). */
+export const JOB_ROLL: Partial<Record<DungeonId, JobKind[]>> & { kiln: JobKind[]; force: JobKind | '' } = {
+  kiln: ['ember', 'hearth', 'seals'],
+  foundry: ['ember', 'hearth'],
+  glarewell: ['seals', 'ember'],
+  coldmarrow: ['hearth', 'ember'],
+  wrackline: ['hearth', 'seals'],
+  force: '',
+};
+/** Which job a delve's job room gets: from the map seed's high bits (the Kiln fork's door goes by its low bit). */
 export function jobRoll(seed: number, dungeon: DungeonId): JobKind {
   if (JOB_ROLL.force) return JOB_ROLL.force;
-  if (dungeon !== 'kiln') return 'ember';
-  const list = JOB_ROLL.kiln;
+  const list = JOB_ROLL[dungeon];
+  if (!list?.length) return 'ember';
   return list[(Math.imul(seed | 0, 0x9e3779b1) >>> 20) % list.length];
 }
 /** Room `room`'s job of kind `kind`, with its spots. */

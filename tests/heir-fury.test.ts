@@ -7,7 +7,8 @@ import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 /** Epic bosses step 4 (HEIR_FURY): the Glass Heir Cracks and gets furious at 80/60/40/20% of her health. */
 function fight(cls: 'emberwright' | 'duskblade') {
   const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL(`../tools/heroes/matrix/${cls}/hero-t6.json`, import.meta.url), 'utf8')));
-  const w = new World({ seed: 3, dungeon: 'glarewell', tier: 7, omens: [], cls, halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+  // Seed 6 (was 3): job rooms (part 3) moved seed 3's run, and there she fell before her 20% Glare Lanes came round.
+  const w = new World({ seed: 6, dungeon: 'glarewell', tier: 7, omens: [], cls, halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
   let bossAt = 0, maxWalk = 0;
   const cracks: number[] = [], furies: string[] = [], casts = new Set<string>();
   while (w.state !== 'ended' && w.time < 900) {

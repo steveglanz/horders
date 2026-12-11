@@ -65,6 +65,8 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 
 **Ours, better (design ruling, final call at Checkpoint 7):** the recommendation changes to **$7.99, tested against $9.99**, no ads, never sell power. The free part must show depth: the Kiln Mother (already in it), one guaranteed Treasure drop by the end of Kiln tier 3, and the Foundry's door visible and locked. No engineering until Checkpoint 7, except the guaranteed Treasure, which is a loot rule and goes in step 11.
 
+**Built (step 11, part 4, 11 Dec 2026): the guaranteed Treasure.** The first clear of a tier now floors the boss's item at Epic from tier 3 (was tier 4; `FIRST_CLEAR_LADDER`, sim/world.ts). Only the Kiln opens at tier 3 and every Kiln Epic is a Kiln Treasure, so the tier 3 Kiln Mother always drops one (tests/loot.test.ts checks all 5 classes; the test fails on the old ladder). Rule and reasoning in treasures.md, "Changed 11 Dec 2026".
+
 ## 6. Rooms with a job
 
 **What we have:** every room is a fight. The Kiln run has a fork: a hard door (named fight, extra rare roll) or an easy door (a trash pack, extra Spark) (`sim/halls.ts` 50, 152-154). No escort, defend or carry rooms anywhere.
@@ -103,6 +105,15 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **Bots** walk into reach of the seal whose Ward is furthest along while at most 2 other foes are close, and always once a Ward is past 55%.
 - **Look:** pixel art seal (client/hd2d/seal48.ts, 2D sheet in client/textures.ts) and a rune circle under each seal that grows as its Ward comes (client/propart.ts paWard). The Ward's blue is muted frost (ACCENTS.coldmarrow), never the Interrupt blue, because nothing stops it.
 - Check (Kiln t2, easy door forced to the seals, average skill): seeds 2-11, room done 10/10 every class, avg Bulwark 16 s, Cutwick 15 s, Slagbinder 23 s, Emberwright 25 s, Lumen 35 s; a Ward landed in 0/0/3/2/4 of 10 runs. Seeds 2-21: Emberwright 19/20 wins (seed 9, which the hearth also loses), Lumen 20/20. Probe: /mnt/project-files/horders/design/seal-job/sealprobe.ts (JOB, SJ=key=value tunes SEAL_JOB).
+
+**Built (step 11, part 3, 11 Dec 2026): a job room in every solo place.** The roll is `JOB_ROLL` (sim/halls.ts); the rim runners `JOB_RUNNER` (sim/world.ts).
+- **Each place rolls one of two jobs that fit it:** the Foundry carries embers to its forge or holds it lit; the Glarewell breaks seals or carries light; the Coldmarrow keeps a coal fire lit or carries embers; the Wrackline holds its light against the tide or breaks seals. The Kiln keeps all three on its easy door.
+- **Where:** these places have no fork, so the job goes on a main-path trash room: B's room, or A's when B is the named gate (tier 4 and up, about half the delves). It pays as the trash room it replaces (no extra Spark: there's no easier door to pay for). The brazier's far doorway is the one on toward the boss, never a side room's. Group places (the Hammerdeep and the others), raids, Quick Delve and the opening have none.
+- **Runners are the place's own:** Inkpots in the Glarewell, Rimehounds in the Coldmarrow, Shoal Lurkers in the Wrackline (each place's Brood foe). The Foundry keeps the Hound, as its Brood does: its Kettle (an elite with 520 health) as a Douser cost a t4 Emberwright 8 of 20 hearth rooms.
+- **Outside the Kiln** the hearth sends no Douser while 4 of the room's foes stand (5 in the Kiln: Foundry t4 Emberwright fell in 4-8 of 20 rooms at 5, 0-1 at 4), and a seal has 1x a Wall Crack's health, not 1.5x (Wrackline t13 Lumen took 75 s at 1.5, 45 s at 1).
+- **Fixed on the way:** a job's last burn went through the damage path, so a Glass Warden's Mirror Ward threw 546 damage back at the hero and killed them (now the burned foes just fall); and a Wrackline raft could start on a seal (the seals now stand before the rafts settle, as rifts do).
+- **The fight-budget gate** leaves job rooms out of its trash median (they keep the 25-45 s job budget; a hearth holds 25 s by rule). That left the Glarewell and Wrackline trash medians on fewer, first-room fights (Emberwright 34 s and 31 s on the gate's 6 seeds; on 20 seeds the Glarewell's first room is 28 s, as on main), so their baseline cells were refreshed.
+- Check (average bot, each place at its entry tier with the matrix hero files, seeds 1-20, jobs as rolled): job room done 20/20 for every class in every place, averages 20-38 s (slowest single rooms: Glarewell seals Emberwright 94 s, Wrackline seals Lumen 74 s). Wins 20/20 except Emberwright 19/20 in the Coldmarrow (seed 13: the bot stood at a cross room's corner block after the door guard until the time ran out, not a death) and in the Glarewell (seed 9, a named fight). Probe: /mnt/project-files/horders/design/job-places/jobplaces.ts (PLACE, T, HERO, JOB, TUNE, JR). Shots: tools/jobplacesshots.cjs -> design/job-places/.
 
 ## 7. A gamble moment each delve
 
