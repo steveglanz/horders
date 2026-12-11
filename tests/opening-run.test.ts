@@ -265,7 +265,7 @@ describe('the opening ends at home', () => {
     expect(homeHub(h)).toBe(false);
   });
 
-  it('counts every roll the hero starts (the card says Rolled N)', () => {
+  it('counts every roll the hero starts (the card says Dodge rolls N)', () => {
     const w = opening();
     expect(w.player.rolls ?? 0).toBe(0);
     w.step({ x: 1, y: 0, roll: true } as never);

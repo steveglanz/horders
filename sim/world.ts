@@ -13397,7 +13397,7 @@ export function wavesIn(mask: number): Exclude<WaveShape, 'arc'>[] {
   return (Object.keys(WAVE_BIT) as Exclude<WaveShape, 'arc'>[]).filter((s) => mask & WAVE_BIT[s]);
 }
 export const WAVE_SHAPE_INFO: Record<Exclude<WaveShape, 'arc'>, { name: string; tip: string }> = {
-  pincer: { name: 'Pincer', tip: 'They come from both sides. Pick one side and break it.' },
+  pincer: { name: 'Both Sides', tip: 'They come from both sides. Pick one side and break it.' },
   ring: { name: 'Surrounded', tip: 'They come from every side. Cut a way out.' },
   reinforce: { name: 'More Coming', tip: 'The rest of the pack is on its way from another side.' },
 };

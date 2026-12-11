@@ -35,7 +35,7 @@ describe('Boss Rush sound', () => {
     expect(rushCues({ embers: 0, newBest: false })).toEqual([]);
     expect(rushCues({ embers: 4, newBest: false }).map((c) => c.id)).toEqual(['bountyPaid']);
     const both = rushCues({ embers: 12, newBest: true, best: 300 });
-    expect(both.map((c) => c.id)).toEqual(['bountyPaid', 'keyFast']);
+    expect(both.map((c) => c.id)).toEqual(['bountyPaid', 'newBest']);
     // The victory and defeat stings are about 1.73 s: nothing starts under them.
     expect(both[0].at).toBeGreaterThanOrEqual(1.75);
     expect(both[1].at).toBeGreaterThan(both[0].at);
