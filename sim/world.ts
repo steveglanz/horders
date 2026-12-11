@@ -10182,13 +10182,43 @@ export class World {
       for (let k = 0; k < this.heroes.length; k++) if (this.heroPlayer(k).hp > 0) alive.push(k);
       if (!alive.length) return;
       const q = this.heroPlayer(alive[Math.floor(this.rng.next() * alive.length)]);
-      const a = datan2(q.y - e.y, q.x - e.x) + (this.rng.next() < 0.5 ? -1 : 1) * (Math.PI / 2 + (this.rng.next() - 0.5) * 0.8);
+      const side = this.rng.next() < 0.5 ? -1 : 1;
+      const a = datan2(q.y - e.y, q.x - e.x) + side * (Math.PI / 2 + (this.rng.next() - 0.5) * 0.8);
       const S = TOGETHER.stack;
-      const ring = { x: q.x + dcos(a) * S.off, y: q.y + dsin(a) * S.off };
-      this.clampArena(ring, S.r);
+      // Never on a live red mark (playtest 11 Dec: Aunt Ebb's Spring Tide ring sat on a Sink mark out in the water): the
+      // first spot round the hero that is clear of every red mark up now, this side first, then the other side, then
+      // round toward and away from her. If none is clear (a Flood half or a lane over all of them), try again in 0.5 s.
+      let ring: { x: number; y: number } | undefined;
+      for (const turn of [0, -side * Math.PI, side * 0.6, -side * 0.6, Math.PI - side * 0.6, Math.PI + side * 0.6, Math.PI / 2, -Math.PI / 2]) {
+        const spot = { x: q.x + dcos(a + turn) * S.off, y: q.y + dsin(a + turn) * S.off };
+        this.clampArena(spot, S.r);
+        if (!this.redUnder(spot.x, spot.y, S.r)) { ring = spot; break; }
+      }
+      if (!ring) { this.tgT = 0.5; return; }
       this.addTelegraph('circle', ring.x, ring.y, S.r, 0, 0, S.show, 0, 'soak', TOGETHER.ringOwner, move.name);
+      // The Glass Heir: her next Glare waits until 1 s after the ring lands (playtest 11 Dec: "stand in the gold circle"
+      // and "hide behind a pillar" on screen together). The ring never starts over a Glare cast (castId above).
+      if (e.kind === 'lensmother') this.glareT = Math.max(this.glareT, S.show + 1);
     }
     this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'together', name: move.name });
+  }
+
+  /** Does a live red mark (a 'hit' telegraph) reach into the circle at (x, y) of radius r? Its middle and 16 rim points. */
+  private redUnder(x: number, y: number, r: number): boolean {
+    for (const t of this.telegraphs) {
+      if (!t.alive || t.kind !== 'hit') continue;
+      if (t.shape === 'circle') { if (dist2(x, y, t.x, t.y) < sq(t.r + r)) return true; continue; }
+      for (let k = -1; k < 16; k++) {
+        const px = k < 0 ? x : x + dcos((k * Math.PI) / 8) * r;
+        const py = k < 0 ? y : y + dsin((k * Math.PI) / 8) * r;
+        if (dist2(px, py, t.x, t.y) > t.r * t.r) continue;
+        let d = datan2(py - t.y, px - t.x) - t.angle;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        if (Math.abs(d) <= t.arc / 2) return true;
+      }
+    }
+    return false;
   }
 
   /** TOGETHER stack: the gold ring lands; its cost is split among the heroes inside, or everyone pays if too few came. */
