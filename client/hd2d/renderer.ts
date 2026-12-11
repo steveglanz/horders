@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BRICK_REPEAT, nearestTex as pixelTex, pixelBrickCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -671,6 +671,12 @@ function archCanvas() {
   return c;
 }
 
+/**
+ * The Kiln boss room in the clay glaze (11 Dec 2026, art direction rules 1, 2, 4, 5): the map rooms' pixel flagstones,
+ * clay brick and sand coping (kilnroom.ts) on the walls, kilns, piers, curb and terrace; textures carry the colour, so
+ * the tints are near white. The back light (the great kiln) is a warm pool, the front light cool and dim.
+ */
+const KILN_CLAY = { stone: '#8a7a74', floor: '#d6cec8', wall: '#d8ccc6', kiln: '#e8dcd4', terrace: '#c8bab2', coping: '#d4ccc4', backI: 22, backD: 14, front: '#a4a8c4', frontI: 8 };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
   const glows: THREE.MeshBasicMaterial[] = [];
@@ -705,6 +711,12 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const sea = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.3, 64), new THREE.MeshStandardMaterial({ map: hw, color: '#d8ece6', roughness: th.rough, metalness: 0.05 }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = FLOOR - 0.01; sea.receiveShadow = true; sea.userData.drift = hw; room.add(sea);
     drift.push(hw);
+  } else if (id === 'kiln') {
+    // KILN_CLAY (11 Dec, art direction rules 1-2): the boss room's floor is the map rooms' pixel flagstones (kilnroom.ts,
+    // glaze ramps, nearest filtered, one texel grid with the sprites), one flat disc instead of 700 tinted smooth tiles.
+    tiles.geometry.dispose(); tiles.dispose();
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true)), FLOOR_REPEAT));
+    disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
   } else room.add(tiles);
   const lava = new THREE.Mesh(new THREE.CircleGeometry(7.7, 64), new THREE.MeshBasicMaterial({ map: canvasTex(th.pit === 'water' ? waterCanvas() : th.pit === 'void' ? voidCanvas() : th.pit === 'ice' ? iceCanvas() : lavaCanvas()), color: new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(th.pitGlow) }));
   lava.rotation.x = -Math.PI / 2; lava.position.y = -0.1; room.add(lava);
@@ -723,7 +735,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   if (id !== 'kiln') room.add(curb);
   const brick = brickCanvas();
   // The wall wraps all the way round here (the handoff's fixed camera only ever saw the back half).
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92, side: THREE.BackSide }));
+  /** KILN_CLAY: the Kiln's brick is the map walls' pixel clay brick, sampled in world space (one texel size everywhere). */
+  const clayBrick = (tint: string) => worldMapped(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.92 }), pixelTex(kilnBrickCanvas()), BRICK_REPEAT);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), id === 'kiln' ? clayBrick(KILN_CLAY.wall) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92 }));
+  (wall.material as THREE.MeshStandardMaterial).side = THREE.BackSide;
   wall.position.y = 5.2; wall.receiveShadow = true; room.add(wall);
   // Dimmer than the handoff's (3.2, 1.25, 0.35): at the brighter exposure, colours over about 1.2 tone-map to white.
   const chimMouth = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.42, 0.1) });
@@ -1003,7 +1018,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else {
     // Three beehive kilns against the back wall, where the Flue has its chimneys: brick domes on a plinth, each
     // with an arched mouth of fire and a short stack. They stand outside the floor, so they never hide a fight.
-    const kb = new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [6, 3] }), color: '#d89a80', roughness: 0.9 });
+    const kb = id === 'kiln' ? clayBrick(KILN_CLAY.kiln) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [6, 3] }), color: '#d89a80', roughness: 0.9 });
+    /** KILN_CLAY: the curb, plinths and stair treads are the map walls' sand coping, not smooth basalt. */
+    const coping = id === 'kiln' ? worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.coping, roughness: 0.85 }), pixelTex(kilnCopingCanvas()), BRICK_REPEAT) : null;
     const arch = canvasTex(archCanvas());
     // HD-2D step 5 (Kiln verticality): the kilns stand on a raised firing terrace that runs round the back of the
     // room between the curb and the wall, and two stone stairs climb to it over the lava either side of the great kiln.
@@ -1012,7 +1029,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const ter = id === 'kiln' ? KILN_TERRACE : null, terH = ter ? ter.h : 0;
     const kilnStone: THREE.BufferGeometry[] = [], kilnBrick: THREE.BufferGeometry[] = [];
     // The terrace's walk and the stairs are pale fired stone, lighter than the basalt so the treads read against the lava.
-    if (ter) buildTerrace(room, ter, new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * ter.span * 2 / 1.1), 1] }), color: '#b87c64', roughness: 0.92 }), new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain }));
+    if (ter) buildTerrace(room, ter, coping ? clayBrick(KILN_CLAY.terrace) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * ter.span * 2 / 1.1), 1] }), color: '#b87c64', roughness: 0.92 }), coping ?? new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain }));
     for (const [a, r] of [[Math.PI, 2.3], [Math.PI - 0.8, 1.65], [Math.PI + 0.8, 1.65]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * (9.2 + r * 0.25), terH, Math.cos(a) * (9.2 + r * 0.25)); g.lookAt(0, terH, 0);
       // One mesh per material (26 Nov): the plinth and lip are basalt, the drum, dome and stack brick. Six meshes a
@@ -1031,7 +1048,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== mouth) o.castShadow = o.receiveShadow = true; });
       room.add(g);
     }
-    room.add(bakeStatic(id === 'kiln' ? [curb] : [], kilnStone, basalt), bakeStatic([], kilnBrick, kb));
+    room.add(bakeStatic(id === 'kiln' ? [curb] : [], kilnStone, coping ?? basalt), bakeStatic([], kilnBrick, kb));
   }
   const flames: THREE.Mesh[] = [];
   const flameTex = canvasTex(flameCanvas(th.flame));
@@ -1157,7 +1174,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   }
   // Broken basalt columns round the wall, for a skyline at the edge of view.
   // The Kiln's are square brick piers, the Flue's broken basalt.
-  const cols = new THREE.InstancedMesh(id === 'kiln' ? new THREE.BoxGeometry(0.8, 1, 0.8) : new THREE.CylinderGeometry(0.42, 0.5, 1, 10), id === 'kiln' ? new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [1, 2] }), color: '#c88a70', roughness: 0.9 }) : basalt, 8);
+  const cols = new THREE.InstancedMesh(id === 'kiln' ? new THREE.BoxGeometry(0.8, 1, 0.8) : new THREE.CylinderGeometry(0.42, 0.5, 1, 10), id === 'kiln' ? clayBrick(KILN_CLAY.kiln) : basalt, 8);
   for (let k = 0; k < 8; k++) {
     const a = Math.PI + (k < 4 ? -1 : 1) * (1.05 + (k % 4) * 0.2), h = sr(1.4, 4.2);
     put(cols, k, Math.sin(a) * 10.05, h / 2 - 0.1, Math.cos(a) * 10.05, sr(0, 6), 1, h, 1, sr(-0.04, 0.04), sr(-0.04, 0.04));
@@ -1210,7 +1227,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   const CR = saver ? 4 : 8;
   const cracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: canvasTex(cc), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }), CR);
   for (let k = 0; k < CR; k++) { const a = sr(0, Math.PI * 2), r = sr(1.2, 7.0); put(cracks, k, Math.sin(a) * r, FLOOR + 0.006, Math.cos(a) * r, 0, sr(0.7, 1.3), sr(0.7, 1.3), 1, -Math.PI / 2, sr(0, 6)); }
-  if (id === 'flue' || id === 'kiln' || id === 'ashvents' || id === 'crucible' || id === 'smeltery') room.add(cracks);
+  // KILN_CLAY: the Kiln's cracks are drawn in its pixel flagstones; the soft glowing seams went (rule 4, no glow).
+  if (id === 'flue' || id === 'ashvents' || id === 'crucible' || id === 'smeltery') room.add(cracks);
   // Rubble and coal along the floor's edge and outside it, low enough never to hide a telegraph.
   const RB = saver ? 40 : 90;
   const rubble = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), basalt, RB);
@@ -1220,8 +1238,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   for (let k = 0; k < coal.count; k++) { const a = sr(0, Math.PI * 2), r = sr(6.4, 7.4), sz = sr(0.04, 0.08); put(coal, k, Math.sin(a) * r, FLOOR + sz * 0.4, Math.cos(a) * r, sr(0, 6), sz); }
   rubble.receiveShadow = true; room.add(rubble); if (id !== 'wrackline') room.add(coal);
   // v2's phone budget: two shared warm lights instead of nine (one at the back wall, one at the front braziers).
-  addLight(th.backLight, id === 'kiln' ? 38 : 34, 22, new THREE.Vector3(0, 2.4, -8.2), 1.4);
-  if (!saver) addLight(th.frontLight, 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
+  // KILN_CLAY (rule 5): in the Kiln the back light is the great kiln's mouth, a warm pool, and the front light (no fire
+  // stands there) is cool and dim, like the map's follow light.
+  addLight(th.backLight, id === 'kiln' ? KILN_CLAY.backI : 34, id === 'kiln' ? KILN_CLAY.backD : 22, new THREE.Vector3(0, 2.4, -8.2), 1.4);
+  if (!saver) addLight(id === 'kiln' ? KILN_CLAY.front : th.frontLight, id === 'kiln' ? KILN_CLAY.frontI : 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
   // Life (Steve, 23 Nov: "it's kind of dead. I don't want to make it busy, but I want to have something"): quiet motion
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
   // floor, and per room chains swaying on the walls (forges) or drips falling and ringing on the floor (wet rooms).
