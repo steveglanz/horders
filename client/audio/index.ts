@@ -12,7 +12,7 @@ import { render } from './synth';
 import { SOUNDS, SoundId } from './sounds';
 import { MusicPlayer, type RoomBedKind, ThemeId, THEMES } from './music';
 import { TrackPlayer, trackFor } from './tracks';
-import { BellyState, bellyCues, edgeCue, gazeCues, restCue, roomCues, millCue, islandCues, flameCues, flipCue, kmHeatCues, slagCues, withoutBankedSoaks, BELLY, DRY, Cue, CueContext, cueFor, DUCK, DEEP_DUCK, ebbCue, landCueFor, pressedCue, spentCue, panFor, partyCues, SetFlags, setCues, PRIORITY, ReviveState, reviveCues, targetCue, THROTTLE } from './cues';
+import { BellyState, bellyCues, edgeCue, gazeCues, restCue, roomCues, millCue, islandCues, flameCues, flipCue, kmHeatCues, slagCues, withoutBankedSoaks, BELLY, DRY, Cue, CueContext, cueFor, DUCK, DEEP_DUCK, ebbCue, landCueFor, pressedCue, spentCue, panFor, partyCues, SetFlags, setCues, PRIORITY, ReviveState, reviveCues, targetCue, THROTTLE, throttleKey } from './cues';
 import type { SimEvent } from '../../sim/world';
 import { buzzFor, BUZZ, Haptics } from './haptics';
 import { uiSoundFor } from './ui';
@@ -279,8 +279,9 @@ class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || this.settings.muted || this.settings.sfx <= 0 || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    const gap = THROTTLE[id];
-    if (gap !== undefined && now - (this.last.get(id) ?? -1) < gap) return;
+    const key = throttleKey(id);
+    const gap = THROTTLE[key];
+    if (gap !== undefined && now - (this.last.get(key) ?? -1) < gap) return;
     const priority = PRIORITY.has(id);
     if (this.voices >= MAX_VOICES) {
       // A boss warning or a party moment never loses out to a full mix: it takes the oldest ordinary voice.
@@ -292,7 +293,7 @@ class AudioEngine {
         // Already ended; its onended frees the voice.
       }
     }
-    this.last.set(id, now);
+    this.last.set(key, now);
     const src = ctx.createBufferSource();
     src.buffer = this.buffer(id, this.take(id));
     if (jitter) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter;
