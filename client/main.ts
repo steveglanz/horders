@@ -1,5 +1,6 @@
 import { weekOf } from '../sim/content/omens';
 import { applyFeelParams } from './feel';
+import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatFor } from '../sim/content/heat';
@@ -12,8 +13,8 @@ import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
-import { altsOn, applyRun, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
-import { DUNGEONS, raidCountsTriple } from '../sim/content/dungeon';
+import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
@@ -26,6 +27,9 @@ import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './h
 import { display, mountDisplayOptions, onDisplayChange } from './settings';
 import { cloud, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
+import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
+import { ENEMIES } from '../sim/content/enemies';
+import type { DungeonId } from '../sim/content/dungeon';
 import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
 import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
@@ -269,11 +273,12 @@ function finishRun(w: World, quit = false) {
   // R7: a won daily bounty goes on that day's board for its tier (solo runs only).
   if (summary.victory && summary.bounty !== undefined && summary.dungeon && !coop) void submitBounty(summary.bounty, summary.tier ?? 1, summary.dungeon, summary.time, played);
   const shadow = summary.shadowDamage ?? 0;
-  if (raidCountsTriple(summary.dungeon, hub.boss?.name)) {
+  if (raidCountsTriple(summary.dungeon, hub.boss?.name, w.fillBots)) {
     void strikeBoss(summary.damageDealt - shadow, summary.time - (summary.shadowTime ?? 0), shadow, summary.shadowTime ?? 0);
   } else {
     // W3: this raid's boss isn't the live world boss, so its hits count once, as ordinary delve damage.
-    void strikeBoss(summary.damageDealt, summary.time, 0, 0, DUNGEONS[summary.dungeon!].worldBoss);
+    // Top ten step 12: a bot-filled raid counts once too, even in its boss's week.
+    void strikeBoss(summary.damageDealt, summary.time, 0, 0, w.fillBots ? 'bots' : DUNGEONS[summary.dungeon!].worldBoss);
   }
   return rewards;
 }
@@ -321,10 +326,11 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
-      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${r.name}!</b> Claim your reward from the main menu.`)
+      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
       : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">Your delve struck <b>${r.name}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
-        + (offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
+        + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
+        + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
+          : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
   } else if (r.reason === 'too_soon') {
     out.innerHTML = card('Recovering', 'The world boss is recovering. Your next delve can strike it again.');
   }
@@ -389,6 +395,11 @@ function startRun(bounty = false, key = false): void {
   }
   // V4 / Phase 14 X1: today's Heat in the picked dungeon; the sim keeps it only in a solo dungeon, and never for a bounty or key run.
   if (!bounty && !key) opts.heat = heatFor(dayOf(Date.now()), hub.dungeon);
+  // Top ten step 13: the Dares picked on the delve screen (the sim keeps them only on a solo delve).
+  if (!bounty && !key && !stress) {
+    const dares = hub.daresOn();
+    if (dares.length) opts.dares = dares;
+  }
   lastBounty = bounty;
   lastKey = key;
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;
@@ -410,9 +421,11 @@ function startRun(bounty = false, key = false): void {
   if (!stress) opts.halls = true;
   const runOpts = hosting ? coop!.startRun(opts) : opts;
   syncLobby();
-  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op, ?stress or the opening.
+  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op or ?stress.
+  // Top ten step 7 ("never lose a run"): the opening too, so a first-time player who switches apps isn't sent back
+  // to the title (the opening and its rematch are plain solo Worlds; their options carry firstDelve and rematch).
   clearRun();
-  const logged = !hosting && !stress && !opts.firstDelve;
+  const logged = !hosting && !stress;
   runLog = logged ? new RunLog() : null;
   if (!stress) {
     const bots = runOpts.fillBots ?? 0;
@@ -423,6 +436,7 @@ function startRun(bounty = false, key = false): void {
     });
   }
   runInfo = logged ? { build: BUILD_ID, opts: JSON.parse(JSON.stringify(runOpts)) as WorldOptions, runSeed, bounty, key, hero: heroSig() } : null;
+  liveOpts = runOpts;
   game.scene.start('game', {
     opts: runOpts,
     hud,
@@ -437,8 +451,106 @@ function startRun(bounty = false, key = false): void {
 function runEnded(w: World): void {
   const rewards = finishRun(w);
   hud.showEnd(w, rewards, hero);
+  // finishRun's hub.render labelled the button while #end still had a Boss Rush's class (QA 11 Dec: a delve after a
+  // Rush ended on "Rush again"); showEnd took it off, so label it again.
+  coopButton();
+  // Top ten step 6: a won solo delve may go on through the Deeper Door (World.deeperOpen says which).
+  deeperCarried = rewards?.carriedEmbers ?? 0;
+  hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards);
   offerLowerTier(w);
   audio.rewards(rewards);
+}
+
+/**
+ * Top ten step 14, Boss Rush (sim/content/bossrush.ts, docs/design/boss-rush.md): the open launch places' bosses back to
+ * back, one short World per boss, solo only. A leg never goes through applyRun (no loot, tier, Grit or win); the whole
+ * Rush is banked once at the end (applyRush). Not resumable: a page closed mid-Rush ends it with nothing banked.
+ */
+let rush: { places: DungeonId[]; leg: number; seed: number; carry?: RushCarry; legs: number[] } | null = null;
+
+function startRush(): void {
+  if (coop && coop.roster.length > 1) return;
+  if (!rushOpen(hero.maxTier)) return;
+  if (game.scene.getScene('game')) game.scene.stop('game');
+  rush = { places: rushPlaces(hero.maxTier), leg: 0, seed: seed(), legs: [] };
+  rushLeg();
+}
+
+function rushLeg(): void {
+  const r = rush!;
+  // Legs aren't runs: finishRun never banks them, and there is no input log to resume.
+  runApplied = true;
+  runInfo = null;
+  runLog = null;
+  clearRun();
+  lastBounty = false;
+  lastKey = false;
+  const cls = hero.cls ?? 'emberwright';
+  const opts = rushOptions({
+    seed: r.seed, stress: false, invulnerable: params.has('god'), gear: equippedItems(hero), passives: hero.passives,
+    heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
+    stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
+  }, r.places, r.leg, r.carry, (c) => ({ passives: botTree(c, hero.level - 1), unlockLevel: hero.level }));
+  if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false });
+  liveOpts = opts;
+  game.scene.start('game', { opts, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: rushLegEnded });
+}
+
+/** A Rush boss fell (the next leg starts at its door) or the hero did (the Rush is banked and its end screen shows). */
+function rushLegEnded(w: World): void {
+  const r = rush;
+  if (!r) return;
+  const won = w.summary().victory;
+  r.carry = carryOf(w, r.carry);
+  if (won) r.legs.push(w.time);
+  if (won && r.leg + 1 < r.places.length) {
+    r.leg++;
+    rushLeg();
+    return;
+  }
+  rush = null;
+  const done = { felled: r.legs.length, of: r.places.length, time: r.carry.time, legs: r.legs };
+  const res = applyRush(hero, done);
+  telemetry.endRun(w, { won: done.felled === done.of, fights: done.felled, level: w.player.level, cause: w.player.lastHurtBy, embers: res.embers, opening: false, quit: false });
+  save();
+  hub.render();
+  const names = r.places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
+  hud.showRushEnd(w, done, res, names, hero);
+  el('lowerBtn').hidden = true;
+}
+
+/** The Deeper Door (top ten step 6): the embers the run carried home, and the stake taken going in. */
+let deeperCarried = 0;
+let deeperRun: { carried: number; stake: number } | null = null;
+/** The options the live delve started with (the scene wants them again when the Deeper Door reopens the same World). */
+let liveOpts: WorldOptions | null = null;
+
+el('endDeeper').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.id === 'deeperLeave') { el('endDeeper').hidden = true; return; }
+  if (t.id !== 'deeperGo') return;
+  const scene = game.scene.getScene('game') as GameScene | null;
+  const w = scene?.world;
+  if (!w || !liveOpts || !w.deeperOpen || coop?.role === 'guest') return;
+  // The stake leaves the purse now, so a page closed in the room counts as a fall (hero.ts DEEPER_EMBERS).
+  deeperRun = { carried: deeperCarried, stake: payDeeperStake(hero, deeperCarried) };
+  save();
+  hub.render();
+  if (!w.goDeeper()) { deeperRun = null; return; }
+  el('end').hidden = true;
+  game.scene.start('game', { opts: liveOpts, world: w, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: deeperEnded });
+});
+
+/** The Deeper Door's room is over: pay (or keep) the stake, bank the room's finds on a win, and show the end screen. */
+function deeperEnded(w: World): void {
+  const d = deeperRun;
+  deeperRun = null;
+  if (!d) return;
+  const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom));
+  save();
+  hub.render();
+  hud.showDeeperEnd(w, res, hero);
+  el('lowerBtn').hidden = true;
 }
 
 /** Pause/resume: saves the live solo delve to this device (going to the background, pagehide, every few seconds). */
@@ -491,6 +603,7 @@ function resumeDelve(r: SavedRun): void {
       scene.togglePause(true);
       if (!hd2dWanted() || !hd2dMounted()) screen.hidden = true;
     });
+    liveOpts = r.opts;
     game.scene.start('game', { opts: r.opts, world: w, log: runLog, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: runEnded });
   };
   if (game.isBooted && game.scene.getScene('game')) void go();
@@ -658,6 +771,7 @@ el('deleteAcctBtn').addEventListener('click', async () => {
 el('againBtn').addEventListener('click', () => {
   // A lost opening's Forge card: its one button takes the upgrade (lit with the loss) and goes back to her door.
   if (el('end').classList.contains('openloss')) startRun();
+  else if (el('end').classList.contains('rush')) startRush();
   else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
   else startRun(lastBounty, lastKey);
 });
@@ -671,6 +785,10 @@ hub.onClaimed = () => audio.play('bossClaim');
 hub.onBounty = () => {
   stress = false;
   startRun(true);
+};
+hub.onRush = () => {
+  stress = false;
+  startRush();
 };
 hub.onKey = () => {
   stress = false;
@@ -696,7 +814,9 @@ el('quitBtn').addEventListener('click', () => {
   // The opening (opening.md rule 6): quitting it mid-way doesn't count as a run, so it plays again from the title.
   const opening = !!scene?.world?.firstDelve && scene.world.state !== 'ended';
   if (scene?.world && !opening) finishRun(scene.world, true);
-  else if (scene?.world) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
+  // A quit opening is never banked, but its resume save must go, or a reload would bring the quit delve back.
+  if (opening) { runInfo = null; runLog = null; clearRun(); }
+  if (scene?.world && opening) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
   game.scene.stop('game');
   el('pause').hidden = true;
   hud.hideRun();
@@ -951,6 +1071,7 @@ const coopEvents = {
       onEnd: (w: World) => {
         const rewards = finishRun(w);
         hud.showEnd(w, rewards, hero);
+        coopButton();
         offerLowerTier(w);
         audio.rewards(rewards);
       },
@@ -1058,6 +1179,7 @@ function coopButton(): void {
   const again = el('againBtn') as HTMLButtonElement;
   again.disabled = coop?.role === 'guest';
   if (el('end').classList.contains('openloss')) return;
+  if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
   again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : 'Delve again';
 }
 const hubRender = hub.render.bind(hub);

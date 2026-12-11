@@ -19,7 +19,8 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     await C('[data-cls="emberwright"]'); await C('[data-cls="duskblade"]');
     await C('[data-d="hammerdeep"]');
     await page.waitForTimeout(200);
-    if (process.argv[3] !== 'off') await C('[data-fill]');
+    // Fill with bots is on by default for a solo hero (top ten step 12): 'off' turns it off.
+    if (process.argv[3] === 'off') await C('[data-fill]');
     await page.waitForTimeout(300);
     const pr = page.locator('.partyroles'); await pr.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await pr.screenshot({ path: path.join(out, `${tag}-fill.png`) });

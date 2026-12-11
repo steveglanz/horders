@@ -54,6 +54,8 @@
   #vignette.stir::before { animation: stirPulse 1.4s ease-out; }
   @keyframes stirPulse { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes hurtFlash { from { opacity: 1; } to { opacity: 0; } }
+  #vignette.crack { animation: crackFlash 0.45s ease-out; }
+  @keyframes crackFlash { from { background-color: rgba(255, 226, 176, 0.5); } to { background-color: rgba(255, 226, 176, 0); } }
   /* The Coldmarrow: frost creeping in from the screen edge as Chill builds (opacity set each frame). */
   #frost { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,200,245,0.28) 74%, rgba(215,238,255,0.72) 100%); box-shadow: inset 0 0 70px 10px rgba(200,232,255,0.45); }
   #frost::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(225,245,255,0.8) 100%); }
@@ -100,6 +102,8 @@
   #tPhase { margin-left: auto; font-family: var(--sans); font-size: 11px; color: var(--gold); }
   #target .bar { position: relative; height: 12px; margin-top: 4px; border-radius: 6px; background: rgba(0,0,0,0.6); overflow: hidden; }
   #tFill { height: 100%; width: 100%; background: linear-gradient(90deg, #8e1838, var(--danger)); }
+  /* A shield on the target (Warded Omen, a Warded named, a Court Seal's ward): a pale block after its health, like a WoW absorb. */
+  #tWard { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #dfe7f2cc 0 3px, #9fb3c8aa 3px 6px); box-shadow: inset 1px 0 0 #fff; }
   #tPct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   #tCast { position: relative; height: 16px; margin-top: 5px; border-radius: 4px; background: rgba(0,0,0,0.65); overflow: hidden; border: 1px solid rgba(255,200,97,0.4); }
   #tCastFill { height: 100%; width: 0; background: linear-gradient(90deg, #b07a1c, var(--gold)); }
@@ -242,6 +246,9 @@
   #banner.line #bannerSub { display: block; min-width: 0; margin-top: 0; font-size: clamp(12px, 1.2vw, 15px); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
   #banner.line.line2 { align-items: center; white-space: normal; }
   #banner.line.line2 #bannerSub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12px; line-height: 1.25; text-align: left; white-space: normal; }
+  /* A sub too long for two lines beside the title: the title on top, the sub under it across the whole banner (ui.ts banner). */
+  #banner.line.line2.stack { flex-direction: column; align-items: center; gap: 2px; }
+  #banner.line.line2.stack #bannerSub { -webkit-line-clamp: 4; text-align: center; }
 
   .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,5,4,0.72); padding: 16px; overflow-y: auto; }
   .panel { width: min(100%, 720px); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
@@ -520,6 +527,14 @@
   .omen { display: flex; gap: 12px; align-items: center; padding: 10px 12px; }
   .omen b { font: 600 15px var(--serif); }
   .omen div div { font-size: 12px; color: var(--muted); line-height: 1.35; margin-top: 1px; }
+  /* Top ten step 13: Dares, an Omen as a switch (box.omen as a button). */
+  .omen.dare { width: 100%; font: inherit; color: var(--ink); cursor: pointer; opacity: 0.72; }
+  .omen.dare > div { flex: 1; }
+  .omen.dare.on { opacity: 1; border-color: rgba(255,90,74,0.6); box-shadow: inset 0 0 0 1px rgba(255,90,74,0.25); }
+  .omen.dare:disabled { cursor: default; opacity: 0.55; }
+  .omen.dare .dare-st { flex: none; font: 700 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .omen.dare.on .dare-st { color: #ff7a6a; }
+  .prep-chip.dare-chip .star { color: #ff7a6a; }
   .grit { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,200,97,0.35); color: var(--gold); font-size: 13px; }
   .bounty { margin-top: 12px; border-color: rgba(255,200,97,0.35); }
   .lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
@@ -629,6 +644,16 @@
   /* 1.0 CP2 mastery card (sim/mastery.ts): how you played, one row of tiles, then the blow, the lesson and the best time. */
   #endMastery { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-line); text-align: left; font-size: 13px; line-height: 1.35; }
   #endMastery:empty { display: none; }
+  /* Top ten step 6, the Deeper Door (client/ui.ts deeperCard): one hard room after the boss, chosen with the loot in view. */
+  #endDeeper { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--gold); background: rgba(255,200,97,0.08); text-align: left; font-size: 13px; line-height: 1.4; }
+  #endDeeper .dd-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #endDeeper .dd-top b { font: 600 16px var(--serif); color: #ffe2c2; }
+  #endDeeper .dd-top span { font-size: 12px; color: var(--muted); }
+  #endDeeper ul { margin: 6px 0 0; padding-left: 18px; }
+  #endDeeper .dd-win { color: #9fe3b0; }
+  #endDeeper .dd-lose { color: #ff9b8a; }
+  #endDeeper .dd-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+  #endDeeper .dd-btns button { min-height: 44px; padding: 0 16px; }
   #endMastery .m-tiles { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   #endMastery .m-tiles span { color: var(--muted); white-space: nowrap; }
   #endMastery .m-tiles b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -665,6 +690,35 @@
   #end.home #endMastery .m-home { font-size: 17px; font-weight: 700; color: #ffe2c2; }
   #end.home #endMastery .m-tiles { justify-content: center; margin-top: 6px; }
   #end.home #endMastery .m-keeper { margin-top: 8px; font-style: italic; color: #ffc861; }
+  /* Playtest 11 Dec (phone): short end screens (the Home and lost-opening cards, Boss Rush) sat at the top over a
+     blank screen. Their cards now sit in the middle: the title takes half the free space, the button row the other. */
+  #end:is(.home, .rush) #endTitle { margin-top: auto; }
+  #end:is(.home, .rush) .end-foot { margin-top: auto; }
+  #stats:empty { display: none; }
+  /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
+  #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }
+  #end.openloss #endMastery .ol-left .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  #end.openloss #endMastery .ol-left .top b { font: 600 16px var(--serif); color: #ffd0d6; }
+  #end.openloss #endMastery .ol-left .top span { font-weight: 700; color: var(--danger); }
+  #end.openloss #endMastery .ol-left .meter { height: 10px; }
+  #end.openloss #endMastery .m-tiles { margin: 0 0 10px; }
+  #end.openloss #endMastery .ol-forge { padding-top: 10px; border-top: 1px solid var(--card-line); }
+  /* Boss Rush end: one row per boss and the embers as the big number. */
+  #end.rush #endMastery { padding: 10px 14px; }
+  .rush-rows { list-style: none; margin: 0; padding: 0; }
+  .rush-rows li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 15px; }
+  .rush-rows li + li { border-top: 1px solid var(--card-line); }
+  .rush-rows .rr-k { width: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rush-rows .rr-n { flex: 1; min-width: 0; }
+  .rush-rows b { font-variant-numeric: tabular-nums; }
+  .rush-rows .rr-stopped :is(.rr-n, b) { color: #ff9b8a; }
+  .rush-rows .rr-unseen { color: var(--muted); }
+  .rush-rows .rr-unseen b { font-weight: 400; }
+  #end.rush #endMastery .m-best { margin-top: 8px; font-size: 14px; }
+  .rush-pay { display: flex; align-items: center; gap: 14px; }
+  .rush-pay b { font: 700 40px var(--serif); color: var(--gold); line-height: 1; }
+  .rush-pay span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .rush-pay.none span { font-size: 14px; }
   #stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
   #stats div { padding: 10px 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-line); }
   #stats b { display: block; font: 600 22px var(--serif); font-variant-numeric: tabular-nums; }
@@ -1670,7 +1724,7 @@
   <div id="quests"></div>
   <div id="target" hidden>
     <div class="tname"><span id="tName"></span><span id="tTitle"></span><span id="tPhase"></span></div>
-    <div class="bar"><div id="tFill"></div><span id="tPct"></span></div>
+    <div class="bar"><div id="tFill"></div><div id="tWard" hidden></div><span id="tPct"></span></div>
     <div id="tCast" hidden><div id="tCastFill"></div><span id="tCastName"></span></div>
   </div>
   <div id="toasts"></div>
@@ -1787,6 +1841,7 @@
     <div class="muted" id="endSub"></div>
     <div id="endCause" hidden></div>
     <div id="endMastery" aria-label="How you played"></div>
+    <div id="endDeeper" class="box" hidden></div>
     <div id="stats"></div>
     <div class="end-grid">
       <div class="end-col">

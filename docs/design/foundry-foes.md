@@ -82,3 +82,18 @@ The CI fight-budget gate (`CHECK=1 PLACES=foundry npx tsx tools/matrix.ts`, seed
 - Sound: no change (cues key on ids). The Platter's Shield Bash and glance sounds still describe iron and slag in their comments only.
 - The Kettle still charges in the Glarewell (`shadeCharge`, `lensCharge`) and the Wrackline (`quayCharge`); those places drop it in their own passes.
 - Next place: the Glarewell (teams/design.md item 7).
+
+## The Dowager Bellows: Crack and Fury (epic bosses step 4, 11 Dec 2026)
+
+Same rules as the Kiln Mother's (docs/design/kiln-mother.md, "Crack and Fury"; `BOSS_FURY` in sim/world.ts): she walks 96 (was 36), +5% a step (cap 128); at 80/60/40/20% she Cracks (2 s reel, not a stun, x2 damage with the extra capped at 10% of her bar a hit) and then her basic attacks come 10% sooner. Her own moves (`BELLOWS_FURY`):
+
+| Step | Banner | Move |
+|---|---|---|
+| 80% | Gust | every 7 s a 1.1 s cone toward you (reach 320, 70 deg, 10 dmg) that blows whoever it catches 170 px back (a roll goes through) |
+| 60% | Vents Flare | every 6 s two flares at your feet, 0.8 s apart (r 80, 1.2 s, 16 dmg): keep moving |
+| 40% | Twin Gust | the Gust blows front and back, so behind her stops being safe; her flanks are |
+| 20% | Inhale | every 11 s a 2 s breath draws everyone in at 70 px/s (walk out against it), then a blast r 170 round her (30 dmg) |
+
+A step's move first comes 1 s after its Crack. Her health share x1.2 (`BOSS_FURY.hp.maelra`) pays for the Crack windows and the faster walk. Grid (tools/matrix playRun, average skill, seeds 1-20, matrix hero files) boss medians main -> new: Foundry 4 Ember 69/69, Cutwick 46/51, Bulwark 56/47, Lumen 69/62, Slagbinder 74/80; Foundry 6 60/67, 44/44, 48/39, 69/58, 72/79; wins unchanged (100/100 bar Cutwick F6 19/20 both). Names searched: no WoW hit for Twin Gust or Vents Flare; Gust and Inhale are plain single words.
+
+Open (already true on main, not this step's doing): the two melee classes kill her in 40-55 s at Foundry 4-6, under the 60 s floor of the boss budget, and the Bulwark has a 13-25 s tail.

@@ -53,6 +53,28 @@ const horn = (f: number, dur: number, vol = 0.45): Recipe => [
 
 const join = (...parts: Recipe[]): Recipe => parts.flat();
 
+/**
+ * 1.0 CP3: the ember motif, four notes that tie the stings together (docs/design/vision/vision.md "ember motif"):
+ * root, step, fifth, octave (D, E, A, D from D5). Steve's Suno songs measure on D with A, G and C strong and an
+ * unclear third (chroma of client/public/music/*.m4a, 11 Dec 2026), at about 144 BPM, so the motif stays on D and
+ * leaves the third out: it sits over the song in either mode. `step` is the gap between notes; the last note rings `last` s.
+ */
+const emberMotif = (root: number, step: number, vol: number, last: number): Recipe => join(
+  chime(root, 0, vol, 0.3), chime(root * 2 ** (2 / 12), step, vol, 0.3), chime(root * 2 ** (7 / 12), step * 2, vol, 0.34),
+  chime(root * 2, step * 3, vol * 1.1, last),
+);
+/** The songs' beat (about 144 BPM, measured): a sixteenth and an eighth in seconds. */
+const SIXTEENTH = 60 / 144 / 4, EIGHTH = 60 / 144 / 2;
+/** Embers crackling up: five tiny bright ticks, each a little higher, starting at `at` s. */
+const emberSparks = (at: number, vol: number): Recipe => [0, 0.05, 0.11, 0.16, 0.23].map((d, k) => (
+  { wave: 'noise' as const, f: 0, dur: 0.02, delay: at + d, vol: vol * (1 - k * 0.12), lp: 9000, hp: 2500 + k * 700, curve: 3 }
+));
+
+/** The first `n` notes of the ember motif an octave up (D6, E6, A6, D7) on the songs' sixteenths; the last rings `last` s. */
+const lootMotif = (n: number, vol: number, last: number): Recipe => [0, 2, 7, 12].slice(0, n).flatMap((st, k) => (
+  chime(D5 * 2 * 2 ** (st / 12), k * SIXTEENTH, k === n - 1 ? vol * 1.1 : vol, k === n - 1 ? last : 0.3)
+));
+
 /** A world boss's shadow arrives: a dark, swelling chord, then a deep landing. Each boss's shadow adds its own mark. */
 const phaseShadow = (): Recipe => [
   { wave: 'saw', f: note(-17), dur: 1.4, vol: 0.14, a: 0.9, curve: 0.8, lp: 900 },
@@ -79,6 +101,39 @@ const ASH_VENT_WARN: Recipe = join(
     ...[0.15, 0.32, 0.5, 0.63, 0.76, 0.86, 0.95].map((d) => [{ wave: 'noise' as const, f: 0, dur: 0.025, delay: d, vol: 0.14, lp: 8000, hp: 2500, curve: 3 }]),
   );
 
+// ---- Hits by material (11 Dec 2026, sound brief B4; vision v2's five materials). SOUNDS.hit and .crit are clay, the
+// dull knock most foes make. Each other material keeps about the clay hit's energy (tests/material-hits.test.ts) and
+// shares its throttle clock (THROTTLE_KEY in cues.ts), so a mixed pack is no louder or busier than before.
+/** A hit on iron (the Hammerdeep's iron-fitted foes, the Iron Uncle, Cousin Stamp): a short, bright, uneven ring. */
+const HIT_IRON: Recipe = [
+  ...clang(1150, 0.15, 0.16),
+  { wave: 'noise', f: 0, dur: 0.02, vol: 0.1, lp: 7000, hp: 1500 },
+];
+/** A hit on fire (Hounds, Censers, slag, the fire-keepers): a soft low whump with a spit of sparks. */
+const HIT_FIRE: Recipe = [
+  { wave: 'noise', f: 0, dur: 0.09, vol: 0.26, a: 0.008, lp: 2600, lp2: 700, hp: 250, curve: 2 },
+  { wave: 'sine', f: 260, f2: 140, dur: 0.07, vol: 0.12, curve: 2.5 },
+  ...[0.02, 0.05, 0.075].map((delay) => ({ wave: 'noise' as const, f: 0, dur: 0.014, delay, vol: 0.15, lp: 5000, hp: 1500, curve: 3 })),
+];
+/** A hit on water or steam (the Foundry and the Wrackline): a wet slap, then a short hiss. */
+const HIT_STEAM: Recipe = [
+  { wave: 'sine', f: 330, f2: 180, dur: 0.035, vol: 0.16, curve: 3 },
+  { wave: 'noise', f: 0, dur: 0.025, vol: 0.16, lp: 2200, hp: 400 },
+  { wave: 'noise', f: 0, dur: 0.17, delay: 0.015, vol: 0.14, a: 0.01, lp: 10000, hp: 4000, curve: 1.4 },
+];
+/** A hit on glass or frost (the Glarewell's lenses and lamps, the Coldmarrow's frost foes): a small high, uneven chime. */
+const HIT_GLASS: Recipe = [
+  { wave: 'sine', f: 2350, dur: 0.14, vol: 0.105, curve: 3.5 },
+  { wave: 'sine', f: 3490, dur: 0.1, vol: 0.08, curve: 4 },
+  { wave: 'sine', f: 5130, dur: 0.07, vol: 0.06, curve: 5 },
+  { wave: 'noise', f: 0, dur: 0.015, vol: 0.12, lp: 9000, hp: 3000 },
+];
+/** The clay crit's snap and ping (SOUNDS.crit's square and sine), laid over a material's hit for its crit. */
+const critOf = (hit: Recipe): Recipe => join(hit.map((v) => ({ ...v, vol: (v.vol ?? 0.5) * 1.4 })), [
+  { wave: 'square', f: 880, f2: 560, dur: 0.06, vol: 0.075, lp: 4000, curve: 3 },
+  { wave: 'sine', f: 1760, dur: 0.1, vol: 0.07, curve: 4 },
+]);
+
 export const SOUNDS = {
   // ---- combat, frequent (keep these tiny)
   hit: [
@@ -90,12 +145,33 @@ export const SOUNDS = {
     { wave: 'noise', f: 0, dur: 0.05, vol: 0.25, lp: 5000 },
     { wave: 'sine', f: 1760, dur: 0.12, vol: 0.12, curve: 4 },
   ],
+  // ---- Hits by material (11 Dec 2026, sound brief B4; vision v2's five materials). `hit` and `crit` above are clay,
+  // the dull knock most foes make. Each other material keeps about the clay hit's energy (tests/material-hits.test.ts),
+  // and shares its throttle clock (THROTTLE_KEY in cues.ts), so a mixed pack is no louder or busier than before.
+  hitIron: HIT_IRON, hitFire: HIT_FIRE, hitSteam: HIT_STEAM, hitGlass: HIT_GLASS,
+  /** A crit on each material: its hit a little louder, under the clay crit's bright snap and ping, so "crit" reads the same everywhere. */
+  critIron: critOf(HIT_IRON), critFire: critOf(HIT_FIRE), critSteam: critOf(HIT_STEAM), critGlass: critOf(HIT_GLASS),
   kill: [
     { wave: 'noise', f: 0, dur: 0.1, vol: 0.25, lp: 1600, lp2: 300 },
     { wave: 'sine', f: 240, f2: 90, dur: 0.1, vol: 0.25 },
   ],
   bigKill: join(boom(55, 1.1, 0.8), chime(E5, 0.15, 0.2, 0.8)),
-  swing: whoosh(3200, 1200, 0.09, 0.14),
+  // Melee autos (11 Dec 2026; one shared swing before): a shield blow is low and heavy, a blade cut thin and bright.
+  /** Bulwark's shield sweep: a broad low swoosh and a dull thud as the rim lands. */
+  shieldSwing: join(whoosh(1800, 500, 0.13, 0.15), [
+    { wave: 'tri', f: 180, f2: 95, dur: 0.09, delay: 0.07, vol: 0.09, curve: 2.5 },
+    { wave: 'noise', f: 0, dur: 0.04, delay: 0.07, vol: 0.07, lp: 1800, hp: 300, curve: 3 },
+  ]),
+  /** Cutwick's blades: a quick thin swish with a short steel ring. */
+  bladeSwing: join(whoosh(7000, 2600, 0.07, 0.12), [
+    { wave: 'sine', f: 3300, f2: 3100, dur: 0.1, delay: 0.03, vol: 0.035, curve: 3 },
+    { wave: 'sine', f: 4900, dur: 0.07, delay: 0.03, vol: 0.02, curve: 4 },
+  ]),
+  /** The Emberwright's auto-attack: a soft puff of flame as the orbs leave the hand (about one every 0.9 s, so quiet). */
+  emberVolley: [
+    { wave: 'noise', f: 0, dur: 0.11, vol: 0.08, a: 0.015, lp: 3800, lp2: 1400, hp: 500, curve: 2 },
+    { wave: 'sine', f: 420, f2: 760, dur: 0.07, vol: 0.04, curve: 2.5 },
+  ],
   mote: [{ wave: 'sine', f: 1500, f2: 2100, dur: 0.05, vol: 0.06, curve: 3 }],
   hurt: [
     { wave: 'sine', f: 170, f2: 70, dur: 0.18, vol: 0.35 },
@@ -140,6 +216,28 @@ export const SOUNDS = {
   zap: [
     { wave: 'square', f: 1600, f2: 2400, dur: 0.07, vol: 0.12, lp: 6000 },
     { wave: 'sine', f: 2400, f2: 1800, dur: 0.15, vol: 0.12, curve: 3 },
+  ],
+  // The F button, one per class (11 Dec 2026; all but Clinker shared zap). The interrupt's own sting plays when it lands, so
+  // these stay as quiet and short as zap was (busycheck: a louder Shield Toss cost the must-hear cues 2-3 dB).
+  /** Quench (Emberwright): water thrown on a fire, a sharp steam hiss over a falling drip. */
+  quench: [
+    { wave: 'noise', f: 0, dur: 0.3, vol: 0.22, a: 0.01, lp: 9000, lp2: 4000, hp: 2200, curve: 2.2 },
+    { wave: 'sine', f: 1300, f2: 450, dur: 0.1, vol: 0.12, curve: 2 },
+  ],
+  /** Hush (Lumen): two soft bells stepping down, hushing the cast, over a low breath. */
+  hush: join(chime(G5, 0, 0.09, 0.22), chime(C5, 0.1, 0.09, 0.26), [
+    { wave: 'noise', f: 0, dur: 0.28, vol: 0.045, a: 0.06, lp: 3500, lp2: 1500, hp: 700, curve: 1.6 },
+  ]),
+  /** Shield Toss (Bulwark): the shield whirs through the air and rings off the caster. */
+  shieldToss: join(
+    [{ wave: 'saw', f: 260, f2: 300, dur: 0.14, vol: 0.06, lp: 1600, trem: [24, 0.7] }],
+    clang(620, 0.17, 0.18).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.12 })),
+  ),
+  /** Kick (Cutwick): a quick boot thump with a snap. */
+  kick: [
+    { wave: 'sine', f: 210, f2: 80, dur: 0.09, vol: 0.2, curve: 2 },
+    { wave: 'noise', f: 0, dur: 0.05, vol: 0.18, lp: 3200, hp: 400, curve: 3 },
+    { wave: 'square', f: 900, f2: 500, dur: 0.03, delay: 0.01, vol: 0.04, lp: 4000 },
   ],
   duskDash: join(whoosh(1500, 6000, 0.2, 0.35), [{ wave: 'saw', f: 400, f2: 900, dur: 0.12, vol: 0.06, lp: 3000 }]),
   duskStep: whoosh(5000, 1800, 0.22, 0.22),
@@ -353,18 +451,44 @@ export const SOUNDS = {
   brand: join(boom(80, 0.4, 0.45), [{ wave: 'saw', f: 300, f2: 120, dur: 0.3, vol: 0.12, lp: 1500 }]),
 
   // ---- loot and progress
-  drop: chime(C6, 0, 0.18, 0.25),
-  dropRare: join(chime(E6, 0, 0.2, 0.4), chime(G6, 0.07, 0.16, 0.5)),
-  dropEpic: join(chime(C6, 0, 0.2, 0.5), chime(E6, 0.06, 0.18, 0.5), chime(G6, 0.12, 0.18, 0.7)),
-  dropMythic: join(chime(C5, 0, 0.22, 1.0), chime(G5, 0.06, 0.2, 1.0), chime(C6, 0.12, 0.2, 1.0), chime(E6, 0.18, 0.2, 1.1), chime(G6, 0.24, 0.18, 1.2)),
+  /**
+   * 1.0 CP3 ember motif in the loot sting (vision v2 sound item 2): the rarer the drop, the more of the motif it plays,
+   * an octave above level-up and on the songs' sixteenths (D6, E6, A6, D7). Common rings the root, Uncommon adds the
+   * step, Rare reaches the fifth, Epic lands the octave; Legendary and Mythic play the whole motif and ring on an open
+   * D/A fifth (Mythic climbs it twice, low then high). No third, so it sits over the Suno songs (on D) in either mode.
+   */
+  drop: lootMotif(1, 0.16, 0.25),
+  dropUncommon: lootMotif(2, 0.16, 0.3),
+  dropRare: lootMotif(3, 0.17, 0.42),
+  dropEpic: lootMotif(4, 0.2, 0.6),
+  dropLegendary: join(
+    lootMotif(4, 0.22, 0.9),
+    chime(A5 * 2, SIXTEENTH * 3, 0.14, 0.9),
+    horn(D5 / 2, 0.8, 0.24).map((v) => ({ ...v, delay: (v.delay ?? 0) + SIXTEENTH * 3 })),
+    emberSparks(SIXTEENTH * 3, 0.06),
+  ),
+  dropMythic: join(
+    [D5, E5, A5, D5 * 2].flatMap((f, k) => chime(f, k * SIXTEENTH / 2, 0.2, 0.3)),
+    lootMotif(4, 0.26, 1.2).map((v) => ({ ...v, delay: (v.delay ?? 0) + SIXTEENTH * 2 })),
+    chime(A5 * 2, SIXTEENTH * 5, 0.18, 1.2),
+    [{ wave: 'tri', f: D5 / 2, dur: 1.3, vol: 0.1, a: 0.25, curve: 1.6 }, { wave: 'tri', f: A5 / 2, dur: 1.3, vol: 0.07, a: 0.25, curve: 1.6 }],
+    emberSparks(SIXTEENTH * 5, 0.07),
+  ),
   equip: [
     { wave: 'square', f: 1200, dur: 0.05, vol: 0.08, lp: 4000 },
     { wave: 'square', f: 1800, dur: 0.12, delay: 0.06, vol: 0.08, lp: 4000, curve: 3 },
   ],
-  chest: join(chime(G5, 0, 0.2, 0.4), chime(C6, 0.06, 0.2, 0.4), chime(E6, 0.12, 0.2, 0.5), chime(G6, 0.18, 0.2, 0.7), [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.1, lp: 9000, hp: 4000 }]),
+  /** A chest (or a Sealed Jar) shows: the motif's notes as a quick rolled chord from the fifth below (A, D, E, A) and a glint. */
+  chest: join(chime(A5, 0, 0.2, 0.4), chime(D5 * 2, 0.06, 0.2, 0.4), chime(E6, 0.12, 0.2, 0.5), chime(A5 * 2, 0.18, 0.2, 0.7), [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.1, lp: 9000, hp: 4000 }]),
   gather: [{ wave: 'noise', f: 0, dur: 0.3, vol: 0.2, a: 0.05, lp: 1500, lp2: 5000 }, { wave: 'sine', f: 300, f2: 600, dur: 0.3, vol: 0.12 }],
+  /**
+   * 1.0 CP3 ember motif (vision v2 sound item 2): a level gained. The motif's four notes as quick sixteenths at the
+   * songs' 144 BPM (D, E, A, D: root, step, fifth, octave), a few sparks crackling up, over a soft open fifth.
+   */
   levelUp: join(
-    chime(C5, 0, 0.3, 0.6), chime(E5, 0.08, 0.3, 0.6), chime(G5, 0.16, 0.3, 0.6), chime(C6, 0.24, 0.35, 1.0),
+    emberMotif(D5, SIXTEENTH, 0.34, 0.62),
+    [{ wave: 'tri', f: note(-7), dur: 0.9, vol: 0.09, a: 0.05, curve: 1.8 }, { wave: 'tri', f: note(0), dur: 0.9, vol: 0.07, a: 0.05, curve: 1.8 }],
+    emberSparks(0.02, 0.07),
     [{ wave: 'noise', f: 0, dur: 0.8, vol: 0.08, a: 0.3, lp: 9000, hp: 5000 }],
   ),
   /** An achievement unlocked at the end of a run: a bright four-note rise over a warm horn, with a sparkle. */
@@ -449,16 +573,36 @@ export const SOUNDS = {
     [{ wave: 'noise', f: 0, dur: 0.12, vol: 0.12, a: 0.03, lp: 7000, lp2: 3000, hp: 1200, curve: 2 }],
     chime(D5 * 2, 0.12, 0.2, 0.4), chime(G5 * 2, 0.24, 0.18, 0.4), chime(A5 * 2, 0.4, 0.2, 0.8)),
   quest: join(chime(G5, 0, 0.25, 0.4), chime(D5 * 2, 0.1, 0.25, 0.7)),
+  /**
+   * 1.0 CP3 ember motif: a run won. The same four notes as level-up, but as eighths on a horn over a low D, landing
+   * on an open fifth (D and A, no third) that rings out as the song bows out; sparks rise into it.
+   */
   victory: join(
-    horn(note(-9), 0.5, 0.25), chime(C5, 0, 0.25, 0.4), chime(E5, 0.15, 0.25, 0.4), chime(G5, 0.3, 0.28, 0.4),
-    chime(C6, 0.45, 0.32, 1.4), chime(E6, 0.45, 0.18, 1.4), horn(note(3) / 2, 1.2, 0.2).map((v) => ({ ...v, delay: 0.45 })),
+    horn(note(-19), 0.7, 0.22),
+    emberMotif(D5, EIGHTH, 0.32, 1.1),
+    horn(note(-7), 0.55, 0.12).map((v) => ({ ...v, delay: (v.delay ?? 0) + EIGHTH * 2 })),
+    horn(note(-12), 1.1, 0.2).map((v) => ({ ...v, delay: (v.delay ?? 0) + EIGHTH * 3 })),
+    chime(note(24), EIGHTH * 3, 0.14, 1.1),
+    emberSparks(EIGHTH * 3, 0.06),
   ),
-  defeat: [
-    { wave: 'tri', f: note(0), dur: 0.5, vol: 0.25, a: 0.02, curve: 1.5 },
-    { wave: 'tri', f: note(-4), dur: 0.5, delay: 0.35, vol: 0.25, a: 0.02, curve: 1.5 },
-    { wave: 'tri', f: note(-7), dur: 1.4, delay: 0.7, vol: 0.28, a: 0.02, curve: 1.5, vib: [4, 0.01] },
-    { wave: 'sine', f: note(-19), dur: 2.0, delay: 0.7, vol: 0.3, a: 0.2 },
-  ],
+  /**
+   * 1.0 CP3 ember motif: a run lost. A setback, not a punishment (the opening's first loss is scripted: "She boiled
+   * over", then the Forge and a rematch). The motif starts its climb (D, E) but breaks off, falls a fifth to A and
+   * settles on a low open D/A (no third, so no minor-key dirge) while the embers cool; one last spark on the high D
+   * says the fire is still lit.
+   */
+  defeat: join(
+    chime(D5, 0, 0.3, 0.32), chime(E5, EIGHTH, 0.3, 0.36),
+    chime(note(0), EIGHTH * 2, 0.3, 0.55),
+    [
+      { wave: 'sine', f: note(-19), dur: 1.1, delay: EIGHTH * 3, vol: 0.3, a: 0.04, curve: 1.4, vib: [3.5, 0.008] },
+      { wave: 'sine', f: note(-7), dur: 1.0, delay: EIGHTH * 3, vol: 0.12, a: 0.05, curve: 1.5 },
+      { wave: 'sine', f: note(-12), dur: 1.0, delay: EIGHTH * 3, vol: 0.14, a: 0.05, curve: 1.5 },
+      { wave: 'sine', f: note(-31), dur: 1.1, delay: EIGHTH * 3, vol: 0.22, a: 0.08, curve: 1.4 },
+      { wave: 'noise', f: 0, dur: 0.9, delay: EIGHTH * 2.5, vol: 0.07, a: 0.05, lp: 3500, lp2: 300, hp: 200, curve: 1.8 },
+    ],
+    chime(D5 * 4, EIGHTH * 3 + 0.7, 0.07, 0.36),
+  ),
   /** G6: an ally starts picking a downed hero up: a soft rising pair. */
   reviveStart: join(chime(C5, 0, 0.2, 0.4), chime(G5, 0.1, 0.2, 0.5)),
   /** Each second of a pick-up: a quiet ember pulse (louder as it nears the end). */
@@ -1241,7 +1385,7 @@ export const SOUNDS = {
     boom(65, 0.3, 0.25),
   ),
   /** Carried Light (the Lensmother, phase 2+ on walk runs): she takes the light with her and every shadow swings round.
-   *  Starts 0.45 s in, once the Glare's castWarn (0.4 s) has finished, so it isn't ducked under it: a glassy sweep that rises and falls, with a bright shimmer on top. */
+   *  Starts 0.45 s in, once the Glare's own warning (glareWarn, 0.32 s; castWarn's 0.4 s before) has finished, so it isn't ducked under it: a glassy sweep that rises and falls, with a bright shimmer on top. */
   lightSwing: join(
     [{ wave: 'noise', f: 0, dur: 0.7, delay: 0.45, vol: 0.22, a: 0.3, lp: 1800, lp2: 7000, hp: 900, curve: 1.3 },
      { wave: 'sine', f: 1200, f2: 2400, dur: 0.35, delay: 0.45, vol: 0.08, a: 0.2, curve: 1 },
@@ -1992,6 +2136,207 @@ export const SOUNDS = {
   ),
   /** Last Word lands: the furnace door thrown open on everyone. */
   lastWord: join(boom(36, 1.3, 0.7), whoosh(500, 8000, 1.0, 0.32), horn(note(-21), 1.1, 0.28)),
+
+  // ---- Epic bosses (11 Dec 2026): every Fury boss's Crack, its Fury steps and its Fury moves. Before this they all
+  // played the generic castWarn / castDone, so a boss's new move sounded like any other cast.
+  /** Crack: she reels at a health step and every hit counts double for 2 s. A fired pot splitting, a heavy thud under it,
+   *  then a bright two-note "now" so the window reads as good news, not a hit on you. */
+  bossCrack: join(
+    boom(60, 0.45, 0.5),
+    ...[0, 0.035, 0.08, 0.13].map((d, k) => [{ wave: 'noise' as const, f: 0, dur: 0.07, delay: d, vol: 0.42 - k * 0.05, lp: 8000, hp: 1500, curve: 3 }]),
+    [{ wave: 'tri', f: 520, f2: 170, dur: 0.18, vol: 0.22, curve: 2 }],
+    chime(E6, 0.2, 0.16, 0.3), chime(A5 * 2, 0.3, 0.16, 0.4),
+  ),
+  /** A Fury step: the boss rises into a new move. A rising roar (the opposite way from enrage's falling snarl) on a drum hit. */
+  furyStep: join(
+    [{ wave: 'saw', f: 85, f2: 150, dur: 0.8, vol: 0.26, a: 0.08, lp: 900, lp2: 2400, vib: [7, 0.04], curve: 1.3 },
+     { wave: 'square', f: 340, f2: 680, dur: 0.7, vol: 0.14, a: 0.06, lp: 3200, vib: [7, 0.04], curve: 1.4 },
+     { wave: 'noise', f: 0, dur: 0.6, vol: 0.18, a: 0.3, lp: 1500, lp2: 6000, hp: 600, curve: 1.2, trem: [14, 0.5] }],
+    // A struck iron ring on top as the roar peaks: the step is a boss getting stronger, not a phase change or an enrage.
+    clang(note(-2), 0.32, 0.5).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.45 })),
+    clang(note(5), 0.24, 0.45).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.6 })),
+  ),
+  /** The Dowager Bellows' Gust (and Twin Gust): air drawn into the bellows, two leather flaps, then the blast building. */
+  gustWarn: join(
+    [{ wave: 'noise', f: 0, dur: 0.95, vol: 0.4, a: 0.6, lp: 400, lp2: 4200, hp: 250, curve: 0.8, trem: [4, 0.3] },
+     { wave: 'saw', f: 55, f2: 82, dur: 0.95, vol: 0.18, a: 0.4, lp: 700, lp2: 1500, curve: 0.9 }],
+    ...[0.12, 0.34].map((d) => [{ wave: 'noise' as const, f: 0, dur: 0.06, delay: d, vol: 0.3, lp: 2200, hp: 500, curve: 2.5 }]),
+  ),
+  /** The Glass Heir's Glare Lanes: two glassy beams crossing (one rising, one falling) over a humming lens, a ping as they set. */
+  lanesWarn: join(
+    [{ wave: 'sine', f: 1700, f2: 3200, dur: 0.75, vol: 0.13, a: 0.2, curve: 1.2 },
+     { wave: 'sine', f: 3200, f2: 1700, dur: 0.75, vol: 0.11, a: 0.2, curve: 1.2 },
+     { wave: 'tri', f: 660, dur: 0.85, vol: 0.18, a: 0.1, trem: [12, 0.6], curve: 1.1 },
+     { wave: 'noise', f: 0, dur: 0.7, vol: 0.1, a: 0.3, lp: 9000, hp: 3000, curve: 1.2 }],
+    chime(E6, 0.72, 0.16, 0.35),
+  ),
+  /** The Banked Queen's Snuffed Out: every light going out, a falling tone and a darkening hiss with three dimming ticks. */
+  snuffOutWarn: join(
+    [{ wave: 'sine', f: 900, f2: 200, dur: 1.1, vol: 0.2, a: 0.05, curve: 1.1, vib: [5, 0.01] },
+     { wave: 'tri', f: 450, f2: 110, dur: 1.1, vol: 0.18, a: 0.05, curve: 1.2 },
+     { wave: 'noise', f: 0, dur: 1.1, vol: 0.26, a: 0.05, lp: 5000, lp2: 300, curve: 1.1 }],
+    ...[0.2, 0.45, 0.7].map((d, k) => [{ wave: 'noise' as const, f: 0, dur: 0.04, delay: d, vol: 0.26 - k * 0.06, lp: 6000, hp: 1600, curve: 3 }]),
+  ),
+  /** The Banked Queen's All Flare: every coal flares at once. A rising crackle under a climbing flame. */
+  allFlareWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.0, vol: 0.36, a: 0.7, lp: 1500, lp2: 7500, hp: 700, curve: 0.8, trem: [22, 0.5] },
+     { wave: 'saw', f: 110, f2: 330, dur: 1.0, vol: 0.18, a: 0.5, lp: 1200, lp2: 3200, curve: 0.9 },
+     { wave: 'tri', f: 1320, dur: 0.25, delay: 0.8, vol: 0.12, curve: 2 }],
+  ),
+  /** Aunt Ebb's Tide Lane (and Crosstide): a wave rolling in from the rim, surf swelling over a low swell. */
+  tideLaneWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.0, vol: 0.38, a: 0.55, lp: 500, lp2: 2800, hp: 180, curve: 1.0, trem: [2.5, 0.45] },
+     { wave: 'sine', f: 160, f2: 100, dur: 1.0, vol: 0.22, a: 0.3, curve: 1.2 },
+     { wave: 'tri', f: 392, f2: 330, dur: 0.8, vol: 0.12, a: 0.25, curve: 1.3, vib: [3, 0.02] }],
+  ),
+  /** Cousin Stamp's Afterstroke: a ring of rivets springing round the stamp's mark, ticking round fast. */
+  afterstrokeWarn: join(
+    ...[0, 0.07, 0.14, 0.21, 0.28, 0.35].map((d, k) => [
+      { wave: 'sine' as const, f: 1250 + k * 90, dur: 0.12, delay: d, vol: 0.14, curve: 3 },
+      { wave: 'sine' as const, f: (1250 + k * 90) * 1.47, dur: 0.08, delay: d, vol: 0.08, curve: 4 },
+      { wave: 'noise' as const, f: 0, dur: 0.02, delay: d, vol: 0.22, lp: 6000, hp: 1500 },
+    ]),
+    [{ wave: 'saw', f: 140, f2: 110, dur: 0.6, vol: 0.12, lp: 1200, curve: 1.5 }],
+  ),
+  /** Cousin Stamp's Platen Drop: the press's great plate raised, a ratchet climbing under a hydraulic hiss. */
+  platenWarn: join(
+    [{ wave: 'square', f: 70, f2: 120, dur: 1.1, vol: 0.16, a: 0.1, lp: 1400, trem: [14, 0.8], curve: 0.9 },
+     { wave: 'noise', f: 0, dur: 1.1, vol: 0.24, a: 0.6, lp: 3000, lp2: 7000, hp: 1200, curve: 0.8 },
+     { wave: 'saw', f: 220, f2: 330, dur: 1.0, vol: 0.12, a: 0.3, lp: 1800, curve: 1.0 }],
+    clang(note(-14), 0.22, 0.4),
+  ),
+  /** The Kiln Mother's Swipe wind-up: short and frequent, so a quick claw draw-back and a growl, not an alarm. */
+  swipeWarn: [
+    { wave: 'noise', f: 0, dur: 0.32, vol: 0.3, a: 0.22, lp: 1000, lp2: 5000, hp: 300, curve: 1.2 },
+    { wave: 'saw', f: 120, f2: 175, dur: 0.32, vol: 0.18, a: 0.05, lp: 1500, vib: [11, 0.05], curve: 1.4 },
+    { wave: 'square', f: 480, f2: 700, dur: 0.25, vol: 0.07, a: 0.05, lp: 2600, curve: 1.6 },
+  ],
+  /** The Kiln Mother's Kiln Ripple: a ring of heat pulsing outward from her, a wobbling rise over a low rumble. */
+  rippleWarn: join(
+    // Three rings of heat pushing out from her, each a short swell that rises and dies, louder each time.
+    ...[0, 0.3, 0.6].map((d, k) => [
+      { wave: 'sine' as const, f: 240, f2: 520, dur: 0.26, delay: d, vol: 0.2 + k * 0.04, a: 0.1, curve: 2 },
+      { wave: 'noise' as const, f: 0, dur: 0.28, delay: d, vol: 0.2 + k * 0.05, a: 0.12, lp: 500, lp2: 3500, hp: 200, curve: 2 },
+    ]),
+    boom(42, 0.5, 0.3),
+  ),
+
+  // ---- Foe and boss casts that still played the generic castWarn (11 Dec 2026, sound brief B6). Each says what is coming
+  // in the place it plays in; trash wind-ups are short (many foes cast at once), boss ones longer.
+  /** A Hound's (and an Andiron's) Snap: a quick snarl and a jaw clack as it lunges its 0.6 s cone. */
+  snapWarn: [
+    { wave: 'saw', f: 210, f2: 330, dur: 0.36, vol: 0.2, a: 0.02, lp: 2200, vib: [24, 0.06], curve: 1.2 },
+    { wave: 'noise', f: 0, dur: 0.34, vol: 0.16, a: 0.1, lp: 3000, hp: 700, curve: 1.3 },
+    // A bright rasp on top: the slams and shield blows it lands among sit low, so this is what a phone keeps.
+    { wave: 'square', f: 640, f2: 1000, dur: 0.34, vol: 0.06, a: 0.03, lp: 4200, vib: [24, 0.05], curve: 1.3 },
+    // And a yelp that climbs: a tone cuts through the noisy slams where a growl alone was 2.6 dB over the Hammerdeep mix.
+    { wave: 'tri', f: 1100, f2: 1500, dur: 0.3, delay: 0.04, vol: 0.13, a: 0.03, curve: 1.4 },
+    { wave: 'noise', f: 0, dur: 0.03, delay: 0.36, vol: 0.32, lp: 7000, hp: 2000, curve: 3 },
+    { wave: 'tri', f: 900, f2: 500, dur: 0.05, delay: 0.36, vol: 0.12, curve: 3 },
+  ],
+  /** A Crock's (and an Anvil Guard's) Ground Pound: a heavy pot heaved up, the strain rising, a thud at the top. */
+  poundWarn: join(
+    [{ wave: 'saw', f: 70, f2: 130, dur: 0.75, vol: 0.2, a: 0.3, lp: 900, lp2: 1800, curve: 1.0 },
+     { wave: 'square', f: 260, f2: 390, dur: 0.6, vol: 0.07, a: 0.25, lp: 1600, curve: 1.2, trem: [9, 0.4] }],
+    [{ wave: 'tri', f: 200, f2: 120, dur: 0.12, delay: 0.62, vol: 0.2, curve: 2.5 },
+     { wave: 'noise', f: 0, dur: 0.06, delay: 0.62, vol: 0.22, lp: 2500, hp: 400, curve: 3 }],
+  ),
+  /** A Warden's Slam (Urn Warden, Bollard, Banded Jar) and the Glass Warden's Glass Shatter: two stamping steps
+   *  as it rears up, then a grinding scrape before the ring around it lands. */
+  slamWarn: join(
+    ...[0, 0.2].map((d, k) => [
+      { wave: 'tri' as const, f: 150 - k * 20, f2: 90, dur: 0.11, delay: d, vol: 0.24, curve: 2.5 },
+      { wave: 'noise' as const, f: 0, dur: 0.05, delay: d, vol: 0.24, lp: 2000, hp: 350, curve: 3 },
+    ]),
+    [{ wave: 'noise', f: 0, dur: 0.45, delay: 0.38, vol: 0.2, a: 0.3, lp: 1200, lp2: 4000, hp: 500, curve: 1.2, trem: [30, 0.6] }],
+  ),
+  /** The Glass Warden's Mirror Ward (interrupt it): a glass rim rubbed into a ringing tone that climbs. */
+  mirrorWarn: [
+    { wave: 'sine', f: 1320, f2: 1760, dur: 0.9, vol: 0.14, a: 0.25, curve: 1.1, vib: [6, 0.004] },
+    { wave: 'sine', f: 1320 * 2.76, f2: 1760 * 2.76, dur: 0.8, vol: 0.05, a: 0.3, curve: 1.3 },
+    { wave: 'tri', f: 660, f2: 880, dur: 0.9, vol: 0.1, a: 0.2, curve: 1.2, trem: [7, 0.5] },
+  ],
+  /** A Twin Jug's Twin Flare: flame sucked in through the jug's neck, then a quick whump. */
+  flareWarn: join(
+    [{ wave: 'noise', f: 0, dur: 0.4, vol: 0.28, a: 0.3, lp: 600, lp2: 3800, hp: 300, curve: 1.0 },
+     { wave: 'sine', f: 180, f2: 360, dur: 0.4, vol: 0.14, a: 0.2, curve: 1.2 }],
+    [{ wave: 'noise', f: 0, dur: 0.12, delay: 0.4, vol: 0.26, lp: 3000, lp2: 800, curve: 2.5 }],
+  ),
+  /** A Twin Jug Rekindles its fallen twin (interrupt it): an ember breathed back to life, three warm notes climbing. */
+  rekindleWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.0, vol: 0.16, a: 0.6, lp: 1500, lp2: 5000, hp: 500, curve: 0.9, trem: [18, 0.5] }],
+    ...[0, 0.25, 0.5].map((d, k) => [
+      { wave: 'tri' as const, f: note(-2 + k * 4), dur: 0.3, delay: d, vol: 0.16 + k * 0.03, a: 0.04, curve: 2 },
+      { wave: 'sine' as const, f: note(10 + k * 4), dur: 0.2, delay: d, vol: 0.06, curve: 3 },
+    ]),
+  ),
+  /** The Dowager Bellows' Undertow (interrupt it): water drawn down a drain, a falling gurgle that pulls inward. */
+  undertowWarn: join(
+    [{ wave: 'noise', f: 0, dur: 1.2, vol: 0.34, a: 0.15, lp: 3200, lp2: 500, hp: 200, curve: 1.0, trem: [6, 0.55] },
+     { wave: 'sine', f: 520, f2: 140, dur: 1.2, vol: 0.18, a: 0.1, curve: 1.1, vib: [9, 0.05] }],
+    ...[0.15, 0.4, 0.7].map((d, k) => [{ wave: 'sine' as const, f: 900 - k * 180, f2: 500 - k * 100, dur: 0.07, delay: d, vol: 0.12, curve: 2.5 }]),
+  ),
+  /** The Lensbearer's and the Glass Heir's Glare: a lens shutter snapping open (short: the glare's own sweep follows at 0.45 s). */
+  glareWarn: [
+    { wave: 'noise', f: 0, dur: 0.04, vol: 0.3, lp: 9000, hp: 3000, curve: 3 },
+    { wave: 'sine', f: 2640, dur: 0.3, vol: 0.14, curve: 2.5 },
+    { wave: 'sine', f: 3960, dur: 0.22, delay: 0.1, vol: 0.12, curve: 2.5 },
+    { wave: 'tri', f: 880, dur: 0.32, vol: 0.12, curve: 2 },
+  ],
+  /** A Brand (the Brandkeeper's, and the Glass Heir's Twin Brand): an iron heating in a fire, a sizzle and two hot pings. */
+  brandWarn: join(
+    [{ wave: 'noise', f: 0, dur: 0.9, vol: 0.24, a: 0.5, lp: 4000, lp2: 9000, hp: 2200, curve: 0.9, trem: [25, 0.4] },
+     { wave: 'saw', f: 160, f2: 240, dur: 0.9, vol: 0.12, a: 0.4, lp: 1200, curve: 1.0 }],
+    ...[0.45, 0.7].map((d) => [{ wave: 'square' as const, f: 1050, dur: 0.12, delay: d, vol: 0.08, lp: 3500, curve: 2.5 }]),
+  ),
+  /** The Glass Heir's Lens Sweep: one beam swinging across the room, a glassy tone sliding up and back under a hum. */
+  lensSweepWarn: [
+    { wave: 'sine', f: 900, f2: 2400, dur: 0.5, vol: 0.14, a: 0.1, curve: 1.2 },
+    { wave: 'sine', f: 2400, f2: 1100, dur: 0.5, delay: 0.45, vol: 0.14, curve: 1.4 },
+    { wave: 'noise', f: 0, dur: 0.95, vol: 0.18, a: 0.45, lp: 2000, lp2: 8000, hp: 1200, curve: 1.0 },
+    { wave: 'saw', f: 110, dur: 0.95, vol: 0.08, a: 0.2, lp: 900, trem: [5, 0.5], curve: 1.2 },
+  ],
+  /** The Iron Uncle's Homeward Hammer: chain paid out and spun, the hammer whirring faster before the throw. */
+  homewardWarn: join(
+    ...[0, 0.22, 0.4, 0.54, 0.65, 0.74].map((d, k) => [
+      { wave: 'noise' as const, f: 0, dur: 0.07, delay: d, vol: 0.12 + k * 0.025, lp: 2400 + k * 500, hp: 600, curve: 1.5 },
+      { wave: 'sine' as const, f: 1900 + k * 120, dur: 0.04, delay: d + 0.03, vol: 0.06, curve: 3 },
+    ]),
+    clang(note(-9), 0.2, 0.5),
+  ),
+  /** The Banked Queen's Thin Ice: the floor creaking, then sharp cracks racing out in lanes. */
+  thinIceWarn: join(
+    [{ wave: 'saw', f: 95, f2: 75, dur: 0.6, vol: 0.14, a: 0.1, lp: 1400, vib: [3, 0.08], curve: 1.3 }],
+    ...[0.32, 0.46, 0.55, 0.62, 0.68].map((d, k) => [
+      { wave: 'noise' as const, f: 0, dur: 0.035, delay: d, vol: 0.34 - k * 0.03, lp: 9000, hp: 1800, curve: 3 },
+      { wave: 'sine' as const, f: 3200 - k * 250, f2: 1600, dur: 0.06, delay: d, vol: 0.08, curve: 3 },
+    ]),
+  ),
+  /** The Iron Uncle's Choir of Iron wind-up: hanging irons set humming, a swelling beat between two close tones. */
+  choirWarn: [
+    { wave: 'sine', f: note(-5), dur: 1.2, vol: 0.16, a: 0.7, curve: 0.9 },
+    { wave: 'sine', f: note(-5) * 1.012, dur: 1.2, vol: 0.16, a: 0.7, curve: 0.9 },
+    { wave: 'tri', f: note(2), dur: 1.1, vol: 0.12, a: 0.6, curve: 1.0, vib: [5, 0.01] },
+    { wave: 'sine', f: note(2) * 2.76, dur: 0.9, vol: 0.05, a: 0.5, curve: 1.2 },
+  ],
+  /** A room's seals start their Court Ward (break them before it lands): a low hum with three dull bell tolls. */
+  sealWard: join(
+    [{ wave: 'tri', f: 147, dur: 1.4, vol: 0.08, a: 0.3, curve: 1.2, trem: [3, 0.3] }],
+    ...[0, 0.35, 0.7].map((d) => clang(note(-14), 0.16, 0.5).map((v) => ({ ...v, delay: (v.delay ?? 0) + d }))),
+  ),
+  // ---- Foe swings (FOE_SWING, 11 Dec 2026; were silent, only a landed hit played `hurt`). Ordinary, quiet and short:
+  // a pack can swing at once. The draw-back fills the wind-up; the whoosh falls on the swing itself.
+  /** A trash foe's swing (0.3 s wind-up): a short grunt of a draw-back, then a dull whoosh. */
+  foeSwing: join(
+    [{ wave: 'saw', f: 150, f2: 200, dur: 0.12, vol: 0.06, a: 0.03, lp: 1300, curve: 1.5 }],
+    whoosh(900, 3200, 0.16, 0.13).map((v) => ({ ...v, delay: 0.22 })),
+  ),
+  /** A boss's melee swing at its tank (0.8 s wind-up): a heavy haul back, then a broad low whoosh as it comes round. */
+  bossSwing: join(
+    [{ wave: 'saw', f: 70, f2: 110, dur: 0.6, vol: 0.12, a: 0.35, lp: 900, lp2: 1500, curve: 1.0 },
+     { wave: 'noise', f: 0, dur: 0.5, vol: 0.08, a: 0.35, lp: 800, lp2: 1800, hp: 250, curve: 1.0 }],
+    whoosh(700, 2600, 0.28, 0.2).map((v) => ({ ...v, delay: 0.62 })),
+  ),
 } satisfies Record<string, Recipe>;
 
 export type SoundId = keyof typeof SOUNDS;
@@ -2113,6 +2458,18 @@ const PHONE_LIFT: Partial<Record<SoundId, number>> = {
   allyDown: 4.8,
   anvilWarn: 1.2,
   enrage: 1.9,
+  // Epic bosses (11 Dec 2026): the Fury sounds replace castWarn (-22.7 dB on a phone), so each is lifted to about -24 dB,
+  // a little under it, measured with tools/mixcheck phoneDb (before: crack -24.9, fury -25.2, gust -27.0, flare -25.2,
+  // tide -28.9, afterstroke -27.5, platen -26.6, swipe -25.8, ripple -27.0).
+  bossCrack: 1, furyStep: 1.2, gustWarn: 3, allFlareWarn: 1.2, tideLaneWarn: 4.9, afterstrokeWarn: 3.5, platenWarn: 2.6, swipeWarn: 1.8, rippleWarn: 3,
+  // B6 casts (11 Dec 2026): each replaces castWarn (-22.7 dB), so the boss wind-ups sit about -24 dB like the Fury ones and the
+  // trash wind-ups about -24.5 (tools/mixcheck phoneDb; before: snap -29.8, pound -33.2, slam -35.3, mirror -25.5, flare -28.4,
+  // rekindle -28.5, undertow -26.4, glare -25.8, brand -29.2, lens sweep -25.4, homeward -31.7, thin ice -32.5, choir -26.4).
+  snapWarn: 4.0, poundWarn: 8.7, slamWarn: 10.8, mirrorWarn: 1.0, flareWarn: 3.9, rekindleWarn: 4.0, glareWarn: 1.3, brandWarn: 4.7,
+  undertowWarn: 2.4, lensSweepWarn: 1.4, homewardWarn: 7.7, thinIceWarn: 8.5, choirWarn: 2.4,
+  // Ordinary: the seals' ward about -30 dB (an ordinary room sound); a trash swing about -36 (under hurt's -28, near the heroes'
+  // own swings), a boss swing about -32 (raw -38.7, -40.6, -36.9).
+  sealWard: 8.7, foeSwing: 4.6, bossSwing: 4.9,
   // Raid 4, the Flue: its must-hear cues, lifted to about 6.5 dB over a t8 party fight (tools/busycheck.ts HEROES=heroes-r2).
   decreeOnMe: 6.3,
   phaseEdict: 4.5,

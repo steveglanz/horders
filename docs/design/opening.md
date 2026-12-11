@@ -65,7 +65,7 @@ A cut-down version of the remade fight (the Kiln Mother remake is the next desig
 3. **Emberwright only.** No class picker. Cutwick opens on the first Kiln tier 1 win, the other three at the First Seal (unlock-curve.md).
 4. **Nothing extra.** No world-boss bonus fight, no loot bags from foes, no Relics, no Omens, no Court's Mood, no named elite, no Hollow Rift, no Grit, no tier row. The end card shows embers, the one item and the two things you learned (Rolled N, Quenched N), not the full mastery card.
 5. **Seven words.** The opening uses Wick, the Court, embers, Sparks, Quench, the Kiln Mother and the Forge. That is 7 of the first hour's 10 (world.md, "The first-hour word list"). No other game word appears on any screen in the opening.
-6. **Once per save.** It plays when the save has no runs. A second class's first run is a normal Kiln tier 1 run with that class's coach line for its verb. Quitting mid-opening starts it again from R0 next time (it's short).
+6. **Once per save.** It plays when the save has no runs. A second class's first run is a normal Kiln tier 1 run with that class's coach line for its verb. Quitting mid-opening starts it again from R0 next time (it's short). Closing the page or switching apps is not quitting: the opening resumes paused where it was, like any solo delve (top ten step 7, 11 Dec 2026; `client/resume.ts`).
 7. **Co-op links skip it.** A new player who opens a friend's co-op link joins the friend's run straight away (joining is free and open from the start, unlock-curve.md). Their first solo Play then plays the opening.
 
 ## Lose, get stronger, rematch (epic bosses step 2, 11 Dec 2026)

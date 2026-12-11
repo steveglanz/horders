@@ -3,6 +3,8 @@
 // reload must open the same delve paused at the same tick, hero spot, health, Sparks and foes; unpaused it plays on to the
 // end screen, and the save is gone after. A second pass reloads during a Spark draft.
 // node tools/resumecheck.cjs [outDir]   (after npm run build; HERO=tools/heroes/hero-t4.json by default; LOOK=3d for 3D; END=0 skips playing to the end)
+// OPENING=1 (top ten step 7): a fresh save taps through the wake screen and the same two reloads happen mid-opening;
+// then the pause menu's Quit must clear the save, so the next load opens on the wake screen, not the quit delve.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'docs/art/resume-cp3');
@@ -27,7 +29,8 @@ const sig = () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   // The hero only goes in once: a reload must find the save the game itself wrote.
-  await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
+  const opening = process.env.OPENING === '1';
+  if (!opening) await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => fail('pageerror ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 4).join(' | ')));
   await page.route('https://*.supabase.co/**', async (route) => {
@@ -43,8 +46,10 @@ const sig = () => {
   await page.goto(url);
   await page.waitForFunction(() => !!window.__ember);
   await page.waitForTimeout(800);
-  await page.click('#startBtn');
+  if (opening) for (let k = 0; k < 3; k++) { await page.touchscreen.tap(195, 500); await page.waitForTimeout(500); }
+  else await page.click('#startBtn');
   await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 60000 });
+  if (opening && !(await page.evaluate(() => window.__ember.scene().world.firstDelve))) fail('OPENING=1 but the delve is not the opening');
   const runsBefore = await page.evaluate(() => window.__ember.hero().runs ?? null);
 
   // Pass 1 plays until about 40 s of game time; pass 2 (after the first resume) until the next Spark draft.
@@ -83,6 +88,28 @@ const sig = () => {
       await page.waitForTimeout(700);
       await page.screenshot({ path: `${out}/${pass}-3-playing.jpg`, quality: 70 });
     }
+  }
+  if (opening) {
+    // Quit from the pause menu: the opening isn't banked and starts again from the title (opening.md rule 6).
+    await page.evaluate(() => window.__ember.scene().togglePause(true));
+    await page.waitForTimeout(300);
+    await page.click('#quitBtn');
+    await page.waitForTimeout(800);
+    const gone = await page.evaluate(() => localStorage.getItem('horders.resume.v1'));
+    // The 5 s save timer must not write it back.
+    await page.waitForTimeout(5500);
+    const later = await page.evaluate(() => localStorage.getItem('horders.resume.v1'));
+    await page.reload();
+    await page.waitForTimeout(2000);
+    const q = await page.evaluate(() => ({ wake: !document.querySelector('#wake').hidden, run: !!window.__ember.scene()?.sys?.isActive(), runs: window.__ember.hero().runs ?? 0 }));
+    await page.screenshot({ path: `${out}/quit-reload.jpg`, quality: 70 });
+    console.log(`quit: save ${gone ? 'STILL THERE' : 'cleared'}, 6 s later ${later ? 'BACK' : 'still clear'}, reload wake ${q.wake}, delve running ${q.run}, runs ${q.runs}`);
+    if (gone || later) fail('quitting the opening left a resume save');
+    if (!q.wake || q.run || q.runs) fail('after quitting the opening, the reload did not open on the wake screen');
+    console.log(process.exitCode ? 'SOME FAILED' : 'ALL PASS');
+    await browser.close();
+    files.close();
+    return;
   }
   if (process.env.END === '0') { console.log(process.exitCode ? 'SOME FAILED' : 'ALL PASS (end skipped)'); await browser.close(); files.close(); return; }
   // Play on to the end: the end screen shows, the run is banked once, and the save is gone.

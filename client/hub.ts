@@ -20,7 +20,8 @@ import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
-import { OMENS, OMEN_FROM_TIER, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
+import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
+import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
@@ -29,6 +30,8 @@ import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, jour
 import { keeperBackfill, keeperLine } from '../sim/keeper';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { clock } from '../sim/mastery';
+import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
+import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
@@ -48,7 +51,7 @@ const CACHE_READ_KEY = 'horders.ui.cache';
 const BOARD_READ_KEY = 'horders.ui.board';
 /** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
 const KEEPER_KEY = 'horders.ui.keeper';
-type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season';
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'season' | 'dares';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -97,6 +100,8 @@ export class Hub {
   boss: BossStatus | null = null;
   bossNote = '';
   private claiming = false;
+  /** Set by main: starts a Boss Rush (top ten step 14, sim/content/bossrush.ts). */
+  onRush: () => void = () => {};
   /** Set by main: starts today's Quick Delve (the daily bounty run in the sim). */
   onBounty: () => void = () => {};
   /** A world boss reward was claimed (an Epic): main.ts plays its chime. */
@@ -109,8 +114,13 @@ export class Hub {
   partyClasses: string[] = [];
   /** The online party's Slagbinder stances, in partyClasses order (undefined for other classes). */
   partyStances: (string | undefined)[] = [];
-  /** Fill with bots: a solo hero takes bot allies into a group dungeon (sim/content/botfill). */
-  fillBots = false;
+  /**
+   * Fill with bots: a solo hero takes bot allies into a group dungeon (sim/content/botfill). On by default (top ten
+   * step 12, "your party is always there"): a party place starts with its bot party in one tap; the chip turns it off.
+   */
+  fillBots = true;
+  /** The host of an online party fills with bots only when asked (real guests would lose drops to bots). */
+  hostFill = false;
   /** Set by main: this player hosts an online party of 2 or more (V7: the host may fill with bots). */
   hosting = false;
   /** Gear and talents fold into one summary row on phones; open by default on wide screens. */
@@ -483,15 +493,16 @@ export class Hub {
     const tiers: string[] = [];
     for (let t = 1; t <= topTier(h.maxTier); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));
+    const nOmens = this.carriedOmens(omens).length;
     $('tiers').innerHTML = `<div class="dungeons">${dungeons}</div>`
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
-      + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${omens.length ? ` · ${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
+      + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
-      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
+      + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}${this.seasonLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
@@ -500,7 +511,8 @@ export class Hub {
     this.bindPrep($('tiers'));
     $('tiers').querySelector<HTMLButtonElement>('[data-group]')?.addEventListener('click', () => this.go('group'));
     $('tiers').querySelector<HTMLButtonElement>('[data-fill]')?.addEventListener('click', () => {
-      this.fillBots = !this.fillBots;
+      if (this.partyClasses.length > 1) this.hostFill = !this.hostFill;
+      else this.fillBots = !this.fillBots;
       this.render();
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
@@ -510,33 +522,42 @@ export class Hub {
         this.tier = Number(b.dataset.t);
         this.render();
       }));
-    // A long tier row scrolls: keep the picked tier on screen.
+    // A long tier row scrolls: keep the picked tier on screen. The dungeon carousel (tab mode) redraws at its start:
+    // bring the picked dungeon back into view. Playtest 11 Dec: after Quit run (and Main menu) the hub renders while
+    // still hidden, where nothing has a width, so the carousel came back at the Kiln and the tier chip half off the
+    // edge. It runs again on the next frame, once the hub shows.
     const row = $('tiers').querySelector<HTMLElement>('.tierrow');
-    const on = row?.querySelector<HTMLElement>('button.on');
-    if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
-    // The dungeon carousel (tab mode) redraws at its start: bring the picked dungeon back into view.
     const dgs = $('tiers').querySelector<HTMLElement>('.dungeons');
-    const dgOn = dgs?.querySelector<HTMLElement>('.dg.on');
-    if (dgs && dgOn && dgs.scrollWidth > dgs.clientWidth) dgs.scrollLeft = dgOn.offsetLeft - dgs.offsetLeft - 16;
+    const keepPicked = () => {
+      const on = row?.querySelector<HTMLElement>('button.on');
+      if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+      const dgOn = dgs?.querySelector<HTMLElement>('.dg.on');
+      if (dgs && dgOn && dgs.scrollWidth > dgs.clientWidth) dgs.scrollLeft = dgOn.offsetLeft - dgs.offsetLeft - 16;
+    };
     // Dots under the carousel say there are more delves to swipe to (QA, 23 Nov: at 360 px the next card was just cut
     // off), and which one you're looking at.
-    if (dgs && dgs.scrollWidth > dgs.clientWidth + 4) {
-      const cards = [...dgs.children] as HTMLElement[];
-      const dots = document.createElement('div');
-      dots.className = 'dg-dots';
-      dots.setAttribute('aria-hidden', 'true');
-      dots.innerHTML = cards.map(() => '<i></i>').join('');
-      dgs.after(dots);
-      const mark = () => {
-        const x = dgs.scrollLeft + 24;
-        let at = 0;
-        cards.forEach((c, i) => { if (c.offsetLeft - dgs.offsetLeft <= x) at = i; });
-        if (dgs.scrollLeft + dgs.clientWidth >= dgs.scrollWidth - 4) at = cards.length - 1;
-        dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === at));
-      };
-      mark();
-      dgs.addEventListener('scroll', mark, { passive: true });
-    }
+    const addDots = () => {
+      if (dgs && dgs.scrollWidth > dgs.clientWidth + 4 && !dgs.nextElementSibling?.classList.contains('dg-dots')) {
+        const cards = [...dgs.children] as HTMLElement[];
+        const dots = document.createElement('div');
+        dots.className = 'dg-dots';
+        dots.setAttribute('aria-hidden', 'true');
+        dots.innerHTML = cards.map(() => '<i></i>').join('');
+        dgs.after(dots);
+        const mark = () => {
+          const x = dgs.scrollLeft + 24;
+          let at = 0;
+          cards.forEach((c, i) => { if (c.offsetLeft - dgs.offsetLeft <= x) at = i; });
+          if (dgs.scrollLeft + dgs.clientWidth >= dgs.scrollWidth - 4) at = cards.length - 1;
+          dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === at));
+        };
+        mark();
+        dgs.addEventListener('scroll', mark, { passive: true });
+      }
+    };
+    keepPicked();
+    addDots();
+    if (!dgs?.clientWidth) requestAnimationFrame(() => { if (dgs?.isConnected) { keepPicked(); addDots(); } });
     const blocked = this.partyBlocker();
     const start = $('startBtn') as HTMLButtonElement;
     start.disabled = !!blocked;
@@ -558,7 +579,18 @@ export class Hub {
         this.render();
         if (!$('sheet').hidden && $('sheet').dataset.prep === 'board') this.openPrep('board', []);
       }));
+    root.querySelectorAll<HTMLButtonElement>('[data-dare]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const id = b.dataset.dare as OmenId;
+        const now = h.dares ?? [];
+        h.dares = now.includes(id) ? now.filter((x) => x !== id) : daresFor([...now, id]);
+        if (!h.dares.length) delete h.dares;
+        this.save();
+        this.render();
+        if (!$('sheet').hidden && $('sheet').dataset.prep === 'dares') this.openPrep('dares', omensFor(this.tier, weekOf(Date.now())));
+      }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
+    root.querySelector<HTMLButtonElement>('[data-rush]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onRush(); });
     root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
     root.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -579,8 +611,15 @@ export class Hub {
     // V4: today's Heat (every solo dungeon since Phase 14 X1) gets a chip too; on phones the full line is folded away.
     const heat = this.heatToday();
     if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="The Court's Mood: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
-    if (omens.length) {
-      chips.push(`<button class="prep-chip" data-prep="omens" data-sfx="open">${omenTile(omens[0], 22)}<span>${omens.length} ${omens.length === 1 ? 'Omen' : 'Omens'}</span></button>`);
+    // QA 11 Dec design call: the chip counts every Omen the delve carries, the world boss's too.
+    const carried = this.carriedOmens(omens);
+    if (carried.length) {
+      chips.push(`<button class="prep-chip" data-prep="omens" data-sfx="open">${omenTile(carried[0], 22)}<span>${carried.length} ${carried.length === 1 ? 'Omen' : 'Omens'}</span></button>`);
+    }
+    // Top ten step 13: Dares, the Omens a hero turns on for more loot.
+    if (this.dareOpen()) {
+      const n = this.daresOn(omens).length;
+      chips.push(`<button class="prep-chip dare-chip${n ? ' on' : ''}" data-prep="dares" data-sfx="open" aria-label="Dares: ${n} on"><span class="star" aria-hidden="true">✕</span><span>Dares${n ? ` <b>${n}</b>` : ''}</span></button>`);
     }
     // 1.0 CP6: the Notice Board (docs/design/quick-delve.md) holds Quick Delve and the Weekly Cache, after 3 delves.
     if (boardOpen(h)) {
@@ -612,11 +651,11 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle() };
+    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", season: this.seasonTitle(), dares: 'Dares' };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
       : kind === 'omens'
-      ? `<div class="omens">${(omens.length ? omens : omensFor(this.tier, weekOf(Date.now()))).map((o) => this.omenRow(o)).join('')}</div><div class="hint">Each Omen adds loot. They change every week.</div>`
-      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : this.keyLine();
+      ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
+      : kind === 'board' ? this.boardLine(true) : kind === 'season' ? this.seasonLine() : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
@@ -960,7 +999,24 @@ export class Hub {
     const first = sheet && !readFlag(BOARD_READ_KEY) ? `<div class="hint keeper">${NOTICE_BOARD_FIRST_LINE}</div>` : '';
     // One Hearthkeeper line at a time: the Cache's waits until the board's own has been read.
     const cache = h.cache ? this.cacheLine(sheet && !first) : '<div class="box weekly cache"><div class="lbl">Weekly Cache</div><div class="hint">Win a delve to start it. Your 1st, 3rd and 6th win each week open a pick.</div></div>';
-    return `<div class="board">${sheet ? '' : '<div class="sec-h"><span>Notice Board</span></div>'}${first}${this.quickLine()}${cache}</div>`;
+    return `<div class="board">${sheet ? '' : '<div class="sec-h"><span>Notice Board</span></div>'}${first}${this.quickLine()}${this.rushLine()}${cache}</div>`;
+  }
+
+  /**
+   * Top ten step 14, Boss Rush (docs/design/boss-rush.md): the open places' bosses back to back on the Notice Board, from
+   * the Court's First Seal. Before it, one line on how it opens.
+   */
+  private rushLine(): string {
+    const h = this.hero();
+    if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens at the Court's First Seal: win the Kiln at tier 3.</div></div>`;
+    const places = rushPlaces(h.maxTier);
+    const names = places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
+    const best = h.rushBest?.[rushKey(places.length)];
+    return `<div class="box bounty rush"><div class="lbl">Boss Rush</div>`
+      + `<div class="ttl">${places.length} bosses back to back, tier ${rushTier(places)}</div>`
+      + `<div class="tw"><div>${names.join(', ')}. A Spark and ${Math.round(RUSH_RUN.heal * 100)}% health between bosses, no Omens.${places.some((d) => DUNGEONS[d].style === 'group') ? ' Bots join you for the party boss.' : ''}</div></div>`
+      + `<div class="row2"><span>${best !== undefined ? `Your best <b>${clock(best)}</b>` : 'No best time yet'} · <span class="pay">+${RUSH_RUN.embersPerBoss} embers a boss</span></span>`
+      + `<button class="sbtn gold" data-rush>Boss Rush</button></div></div>`;
   }
 
   /** Quick Delve: today's seeded run, the same fights, map and twist for every player (sim/content/bounty.ts). */
@@ -997,7 +1053,7 @@ export class Hub {
 
   /**
    * Fill with bots is offered to a hero with no online party, or to the host of a party with
-   * room left (V7), in a group dungeon other than the raid.
+   * room left (V7), in a group dungeon or the Strongroom (botFillBlocker).
    */
   canFill(): boolean {
     const n = this.partyClasses.length;
@@ -1006,10 +1062,15 @@ export class Hub {
 
   /** The bot allies' classes for this delve ([] when filling is off or not offered). */
   fillParty(): ClassId[] {
-    if (!this.fillBots || !this.canFill()) return [];
+    if (!this.fillOn() || !this.canFill()) return [];
     const h = this.hero();
     if (this.partyClasses.length > 1) return fillClasses(this.partyClasses.map((cls, i) => ({ cls, stance: i === 0 ? h.stance : this.partyStances[i] })));
     return fillClasses([{ cls: h.cls ?? 'emberwright', stance: h.stance }]);
+  }
+
+  /** Whether the Fill with bots chip is on: by default alone, only when picked as a host. */
+  private fillOn(): boolean {
+    return this.partyClasses.length > 1 ? this.hostFill : this.fillBots;
   }
 
   /** Why the picked dungeon can't start with this party, or ''. */
@@ -1028,8 +1089,9 @@ export class Hub {
     const need = missing.length ? `Needs: ${missing.map((r) => (r === 'tank' ? 'Tank' : 'Healer')).join(' and ')}. ` : '';
     // A full party has nobody left to invite.
     const hint = need + (this.classes().length >= BOT_FILL.partySize ? '' : 'Invite friends with Party, or open it to Quick join.');
+    // Top ten step 12: the bot party comes first, before the invite (link code) option.
     return `<div class="partyroles"><div class="chips"><span class="muted">Party</span>${chip('tank', 'bulwark', 'Tank')}${chip('healer', 'lumen', 'Healer')}</div>`
-      + `${hint ? `<div class="hint">${hint.trim()}</div>` : ''}${this.fillLine()}</div>`;
+      + `${this.fillLine()}${hint ? `<div class="hint">${hint.trim()}</div>` : ''}</div>`;
   }
 
   /** The Fill with bots toggle, and what bots change. */
@@ -1037,8 +1099,10 @@ export class Hub {
     if (this.partyClasses.length > 1 && (!this.hosting || this.partyClasses.length >= BOT_FILL.partySize)) return '';
     const blocked = botFillBlocker(this.dungeon);
     if (blocked) return `<div class="hint">${blocked}: no bots.</div>`;
-    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without Mythics, weapon effects or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.`;
-    return `<button class="prep-chip fillbots${this.fillBots ? ' on' : ''}" data-fill aria-pressed="${this.fillBots}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${this.fillBots ? ' ✓' : ''}</button>`;
+    const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
+    const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without Mythics, weapon effects or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
+    const on = this.fillOn();
+    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? ' ✓' : ''}</button>`;
   }
 
   private gritLine(): string {
@@ -1095,10 +1159,54 @@ export class Hub {
       + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and the Court's moods change from run to run: keep delving to meet them all.</div>`;
   }
 
+  /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
+  private dareOpen(): boolean {
+    return daresOpen(this.hero().maxTier) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillParty().length;
+  }
+
+  /** The Dares the next delve takes (main.ts passes them as WorldOptions.dares): none where the menu is shut. */
+  daresOn(omens: OmenId[] = omensFor(this.tier, weekOf(Date.now()))): OmenId[] {
+    if (!this.dareOpen()) return [];
+    const boss = this.bossOmen();
+    return daresFor(this.hero().dares, boss ? [...omens, boss] : omens);
+  }
+
+  /** The Dares menu: every Omen as a switch; the ones this delve already carries are shown as on and can't be dared. */
+  private dareLine(omens: OmenId[], sheet = false): string {
+    if (!this.dareOpen()) return '';
+    const boss = this.bossOmen();
+    const carried = boss ? [...omens, boss] : omens;
+    const on = this.daresOn(omens);
+    const rows = OMEN_IDS.map((id) => {
+      const o = OMENS[id];
+      const has = carried.includes(id);
+      const lit = has || on.includes(id);
+      return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
+        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? 'On' : 'Off'}</span></button>`;
+    }).join('');
+    const head = sheet ? '' : `<div class="sec-h"><span>Dares</span><span class="muted">${on.length ? dareLootLine(on.length) : `+${Math.round(DARE_TUNING.luckEach * 100)}% loot each`}</span></div>`;
+    return head + `<div class="omens dares">${rows}</div>`
+      + `<div class="hint">Turn on any Omen for your solo delves. Each one you dare adds ${Math.round(DARE_TUNING.luckEach * 100)}% loot. They stay on until you turn them off.</div>`;
+  }
+
   /** This week's Omens for the picked tier, or a hint about when they start. */
   private omenLine(omens: OmenId[]): string {
     if (!omens.length) return this.hero().maxTier >= OMEN_FROM_TIER - 1 ? `<div class="hint">From tier ${OMEN_FROM_TIER}, fights carry Omens that change each week.</div>` : '';
     return `<div class="sec-h"><span>This week's Omens</span><span class="muted">More loot for each</span></div><div class="omens">${omens.map((o) => this.omenRow(o)).join('')}</div>`;
+  }
+
+  /** Every Omen the next delve carries: the week's, then the living world boss's (World drops a repeat). */
+  private carriedOmens(omens: OmenId[]): OmenId[] {
+    const boss = this.bossOmen();
+    return boss && !omens.includes(boss) ? [...omens, boss] : omens;
+  }
+
+  /** The Omens sheet: the week's rows, then the world boss's with a line saying why it's there. */
+  private omenSheet(omens: OmenId[]): string {
+    const boss = this.bossOmen();
+    const extra = boss && !omens.includes(boss) ? boss : undefined;
+    return `<div class="omens">${omens.map((o) => this.omenRow(o)).join('')}${extra ? this.omenRow(extra) : ''}</div>`
+      + `<div class="hint">Each Omen adds loot. They change every week.${extra ? ` ${OMENS[extra].name} comes from the world boss and stays while it lives.` : ''}</div>`;
   }
 
   /** The living boss's Omen, which every delve carries while it lives. */

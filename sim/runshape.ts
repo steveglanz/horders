@@ -9,9 +9,11 @@ import { ENEMIES } from './content/enemies';
 import { HEATS, type HeatId } from './content/heat';
 import { AFFIX_TIP } from './content/named';
 import { RELICS } from './content/relics';
+import { OMENS } from './content/omens';
+import { dareLootLine } from './content/dares';
 import { NEW_FOES, NEW_FOE_BIT, STIR_BIT, STIR_IDS, STIR_INFO, WAVE_SHAPE_INFO, type ArenaEventId, type LayoutId, type WaveShape, type World } from './world';
 
-export type ShapeKind = 'route' | 'door' | 'relic' | 'floor' | 'mark' | 'event' | 'wave' | 'stir' | 'foe' | 'boss' | 'echo' | 'heat';
+export type ShapeKind = 'route' | 'door' | 'relic' | 'floor' | 'mark' | 'event' | 'wave' | 'stir' | 'foe' | 'boss' | 'echo' | 'heat' | 'dare';
 export interface ShapeChip {
   kind: ShapeKind;
   /** Short chip text, such as "Floors: 2 stone, 1 vent". */
@@ -68,6 +70,10 @@ export function runShape(w: World): ShapeChip[] {
   }
   const relic = w.player.relic ? RELICS[w.player.relic] : undefined;
   if (relic) out.push({ kind: 'relic', label: `Relic: ${relic.name}`, tip: relic.text });
+  // Top ten step 13: the Omens the player dared, and what they paid.
+  if (w.dares?.length) {
+    out.push({ kind: 'dare', label: `Dares: ${w.dares.length} (${dareLootLine(w.dares.length)})`, tip: `You dared ${w.dares.map((o) => OMENS[o].name).join(', ')}, for ${dareLootLine(w.dares.length)}` });
+  }
 
   const floors: string[] = [];
   const count: Partial<Record<LayoutId, number>> = {};

@@ -99,6 +99,8 @@ The run_end event could later record which Treasure was found; any new field upd
 
 Unchanged from unlock-curve.md: the word "Treasures" first shows when the first one drops. The first-clear floor makes that the first tier-4 boss for most players (tiers 4 to 9 floor at Epic), in hours 5 to 20 as planned. A lucky Kiln Epic at tiers 1 to 3 shows it earlier; that is fine, since a Treasure explains itself in its tooltip.
 
+**Changed 11 Dec 2026 (top ten step 11, "the free part shows depth"):** the first-clear floor's Epic step now starts at tier 3 (`FIRST_CLEAR_LADDER` in sim/world.ts: Rare t1-2, Epic t3-9, Legendary t10-14, Mythic t15+). Only the Kiln opens at tier 3, and a Kiln Epic is always a Kiln Treasure, so every hero holds one by the time the Kiln Mother falls at tier 3, before the Foundry opens. Losing at tier 3 keeps the floor waiting (a first clear is a win at your highest tier). Quick Delve and Keys never count as a first clear.
+
 ## Searches (29 Nov 2026)
 
 - The six Kiln names, exact phrase on warcraft.wiki.gg's search API: The Taster's Ring, The Kiln Mother's Mitts, The Urn Warden's Lid, The Stoker's Last Tongs, The Wheel Knife, The Peephole Lamp all return 0 hits. Control "Shield Slam" returns 548, so the search worked. Wowpedia's API did not answer the same query today; it was searched for all six on 27 Nov (kiln-items.md, no match).

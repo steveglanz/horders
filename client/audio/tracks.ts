@@ -32,10 +32,29 @@ export const TRACK_VOL = 0.7;
 /** Seconds to fade a song out before the next one starts. */
 export const TRACK_FADE = 0.8;
 
-/** Which song plays for a synth theme: the hub's in the hub (every season), the delve's in every dungeon and raid. */
-export function trackFor(theme: ThemeId | null): TrackId | null {
+/**
+ * A place's own song (Steve, 11 Dec 2026: "different music for different levels and bosses"), keyed by its synth theme
+ * (music.ts themeFor: the Crucible is 'raid'; the hub seasons are 'hub', 'hubBellows', ...). A place not listed plays
+ * the shared song: the hub's in the hub, Shadow Protocol everywhere else. To give a place its song: add the file to
+ * client/public/music, a TRACKS entry (and its id to TrackId), then one line here. Empty until Steve's songs arrive.
+ */
+export const PLACE_SONG: Partial<Record<ThemeId, TrackId>> = {};
+
+/**
+ * A boss's own song, keyed by its EnemyKind (CueContext.boss, as PHASE_STING is). It takes over on bossSpawn and hands
+ * back to the place's song on encounterClear (AudioEngine.events), a TRACK_FADE crossfade each way. A boss not listed
+ * keeps the place's song playing, unbroken. Empty until Steve's songs arrive.
+ */
+export const BOSS_SONG: Partial<Record<string, TrackId>> = {};
+
+/**
+ * Which song plays: the boss's own in its fight, else the place's own, else the shared one (the hub's in the hub, in
+ * every season; Shadow Protocol in every dungeon, raid, Quick Delve and bounty).
+ */
+export function trackFor(theme: ThemeId | null, boss?: string | null): TrackId | null {
   if (!theme) return null;
-  return theme.startsWith('hub') ? 'hub' : 'delve';
+  if (theme.startsWith('hub')) return PLACE_SONG[theme] ?? 'hub';
+  return (boss ? BOSS_SONG[boss] : undefined) ?? PLACE_SONG[theme] ?? 'delve';
 }
 
 /** 0.1 s of silent 8 kHz mono WAV, to unlock the element in the first tap. */
