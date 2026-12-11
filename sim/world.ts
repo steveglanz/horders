@@ -12943,7 +12943,11 @@ export class World {
     // Every class has one branch with a single plain Spark, so the one-card-per-branch rule showed it in nearly every
     // draft. A plain card passed on last draft rests for this one; rested cards only fill places nothing else can.
     // The first delve (and its rematch) keeps the old draw: its lose-then-rematch beat is tuned on it.
-    const passed = new Set((this.firstDelve ? [] : this.player.lastPlain ?? []).filter((o) => this.rank(o.id) < o.nextRank).map((o) => o.id));
+    // Only when another plain card was taken over it: passing for a play-changer or a Fusion doesn't rest it (CI gate,
+    // 11 Dec: resting Heavy Lob after the Slagbinder took a play-changer doubled her boss fights).
+    const last = this.firstDelve ? [] : this.player.lastPlain ?? [];
+    const tookPlain = last.some((o) => this.rank(o.id) >= o.nextRank);
+    const passed = new Set(tookPlain ? last.filter((o) => this.rank(o.id) < o.nextRank).map((o) => o.id) : []);
     const plain = open.filter((id) => !passed.has(id));
     const rested = open.filter((id) => passed.has(id));
     let used: Branch | null = null;

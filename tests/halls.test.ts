@@ -749,7 +749,7 @@ describe('H3b: the Glarewell on the Halls map', () => {
   it('bots walk it and go through the door into the Lensmother\'s arena', () => {
     // All of seeds 1-6 reached her (25 Nov); with the gunner's solo trim (gunnerSoloDmg 0.88, 26 Nov) this no-gear
     // tier-7 gunner reaches her on 4 of them (1 and 5 fall on the map). Two that reach her keep CI fast.
-    // 11 Dec: passed draft cards rest a draft (rollDraft), which reshuffles the picks: 1, 3 and 4 reach her, 2 and 5 fall.
+    // 11 Dec: passed draft cards rest a draft (rollDraft), which reshuffles the picks; seed 2 fell on the map, 3 and 4 reach her.
     for (const seed of [3, 4]) {
       const w = glare(seed, { cls: 'slagbinder' });
       run(w, () => !w.hallsOn || w.state === 'ended', 900);
