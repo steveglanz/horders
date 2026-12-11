@@ -28,6 +28,7 @@ import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/set
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
 import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
+import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
@@ -1108,6 +1109,11 @@ export interface WorldOptions {
    * the opening's first fight (or any other run).
    */
   rematch?: number;
+  /**
+   * Top ten step 14, Boss Rush (content/bossrush.ts): this run is one boss of a Rush. It starts at the boss door with
+   * the Sparks, level and health the last leg carried (plus the heal and this door's picks). No jar, Deeper Door or Relic.
+   */
+  rush?: RushLeg;
   /** Week number for the Omen rotation (the client passes it; the sim never reads the clock). */
   week?: number;
   /** P2 season track: the day number (dayOf in bounty.ts), for the first win of the day. */
@@ -1186,6 +1192,8 @@ export interface RunSummary {
   floorSaves?: number;
   /** The opening's rematch number (WorldOptions.rematch), when this run was one. */
   rematch?: number;
+  /** Boss Rush: which boss of how many this run was. */
+  rush?: { leg: number; of: number };
   /** Real heroes in the party (bots left out), for a party run only. */
   realHeroes?: number;
   /** The Relic this hero carried (1.0 CP2; Deep Pocket changes the embers carried home). */
@@ -1266,6 +1274,10 @@ export class World {
   floorSaves = 0;
   /** The opening's rematch number (WorldOptions.rematch), 0 for its first fight and for every other run. */
   readonly rematch: number;
+  /** Boss Rush (WorldOptions.rush): this leg, or undefined for any other run. Solo only. */
+  readonly rush: RushLeg | undefined;
+  /** Boss Rush: the leg's start (carry, heal, picks) is done. */
+  private rushIn = false;
   /** The Deeper Door (DEEPER): 0 not taken, 1 in its room, 2 won it. A lost room ends with 1 (deeperWon is false). */
   deeper = 0;
   /** runDrops.length when the Deeper Door was taken: the room's own finds come after it. */
@@ -1774,6 +1786,7 @@ export class World {
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
     this.rematch = this.firstDelve ? Math.max(0, Math.floor(opts.rematch ?? 0)) : 0;
+    this.rush = opts.rush && !this.firstDelve && opts.bounty === undefined && !opts.keyLevel && this.partySize === 1 && opts.halls ? opts.rush : undefined;
     // Relics from the second delve on (unlock-curve.md); the bounty is the same run for everyone.
     this.relicsOn = !this.firstDelve && !this.stress && opts.bounty === undefined;
     const done = opts.runsDone ?? 0;
@@ -1867,7 +1880,7 @@ export class World {
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
       const done = opts.runsDone ?? 0;
       const guard = this.halls.packs.findIndex((pk) => pk.guard);
-      if (guard >= 0 && !this.firstDelve && !this.easeIn && done !== 1 && done !== 2 && this.bounty === undefined && this.heroes.length === 1) {
+      if (guard >= 0 && !this.firstDelve && !this.easeIn && !this.rush && done !== 1 && done !== 2 && this.bounty === undefined && this.heroes.length === 1) {
         const pk = this.halls.packs[guard];
         this.jar = { x: pk.x, y: pk.y, pack: guard, state: 'hidden', t: 0 };
       }
@@ -1900,7 +1913,8 @@ export class World {
   /** PLACE_HP: this dungeon's own health share for its foes or its boss (1 off the table, and in a stress run). */
   private placeHp(boss: boolean): number {
     const t = PLACE_HP[this.dungeonId];
-    return !t || this.stress ? 1 : boss ? t.boss : t.foes;
+    // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? RUSH_RUN.bossHp : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -2491,7 +2505,7 @@ export class World {
    */
   get deeperOpen(): boolean {
     return this.state === 'ended' && this.victory && this.deeper === 0 && !!this.halls && !this.stress && !this.firstDelve
-      && !this.easeIn && this.bounty === undefined && !this.keyLevel && this.heroes.length === 1 && this.partySize === 1
+      && !this.easeIn && !this.rush && this.bounty === undefined && !this.keyLevel && this.heroes.length === 1 && this.partySize === 1
       && this.dungeonDef.style === 'solo' && !this.dungeonDef.raid && this.deeperFight() !== undefined;
   }
 
@@ -2596,6 +2610,7 @@ export class World {
       namedKills: this.namedKills,
       ...(this.firstDelve ? { firstDelve: true, floorSaves: this.floorSaves } : {}),
       ...(this.rematch ? { rematch: this.rematch } : {}),
+      ...(this.rush ? { rush: { leg: this.rush.leg, of: this.rush.of } } : {}),
       ...(this.easeIn ? { easeIn: this.easeIn } : {}),
       ...(this.halls?.packs.some((p) => p.fork === 'hard' && !p.skipped && p.state === 'cleared') ? { forkHard: true } : {}),
       ...(this.heroes.length > 1 ? { realHeroes: this.heroes.length - this.fillBots } : {}),
@@ -3522,6 +3537,7 @@ export class World {
       this.hallsEnterBoss();
       return;
     }
+    if (this.rush && !this.rushIn) { this.rushStart(); return; }
     this.hallsLocks(dt);
     for (let k = 0; k < this.heroes.length; k++) {
       const q = this.heroPlayer(k);
@@ -3833,6 +3849,33 @@ export class World {
       this.flareVents = this.flareVents.filter((f) => !mine.some((v) => v.x === f.x && v.y === f.y));
     }
     this.encounter = m.packs.some((q) => q.state === 'awake') ? at : this.hallsMain;
+  }
+
+  /**
+   * Boss Rush (content/bossrush.ts): a leg starts at the boss door. The rooms count as cleared; the Sparks the last legs
+   * took come back at their ranks (applyTalent, so their health and charges apply), then the heal (RUSH_RUN.heal of max
+   * health on what was left), then this door's picks (doorLevels on the first boss, legLevels after).
+   */
+  private rushStart(): void {
+    const m = this.halls!;
+    const r = this.rush!;
+    this.rushIn = true;
+    for (const pk of m.packs) pk.state = 'cleared';
+    const p = this.player;
+    const c = r.carry;
+    if (c) {
+      for (const [id, n] of Object.entries(c.talents) as [TalentId, number][]) for (let k = 0; k < n; k++) this.applyTalent(id);
+      p.level = Math.max(1, c.level);
+      p.hp = Math.max(1, Math.min(p.maxHp, p.maxHp * (Math.max(0, Math.min(1, c.hp)) + RUSH_RUN.heal)));
+    } else p.hp = p.maxHp;
+    const picks = c ? RUSH_RUN.legLevels : RUSH_RUN.doorLevels;
+    for (let k = 0; k < picks; k++) {
+      p.level++;
+      p.pendingLevels++;
+    }
+    p.xp = 0;
+    p.xpToNext = xpFor(p.level);
+    this.hallsEnterBoss();
   }
 
   /**

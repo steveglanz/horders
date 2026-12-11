@@ -94,6 +94,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** 1.0 CP2 mastery card: this character's fastest win, in seconds, per `dungeon:tier` (bestKey). */
   bestClear?: Record<string, number>;
+  /** Top ten step 14: this character's fastest finished Boss Rush, in seconds, per Rush length (content/bossrush.ts rushKey). */
+  rushBest?: Record<string, number>;
   /** Slagbinder stance (Anvil tanks, Bellows fills a damage slot); kept per character. Default Bellows. */
   stance?: 'anvil' | 'bellows';
   /** Old saves: the level-8 ability option was on. Read as `alts` holding that option. */
@@ -145,7 +147,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -479,10 +481,11 @@ export function rollBlueprint(
 
 /**
  * 1.0 CP2 mastery card: the best-time slot a run counts for, `dungeon:tier`, or '' when it sets none. Only a solo
- * delve on the tier ladder counts: the daily bounty, Delver's Key runs, party runs and the tutorial first delve don't.
+ * delve on the tier ladder counts: the daily bounty, Delver's Key runs, Boss Rush legs, party runs and the tutorial first delve don't.
  */
-export function bestKey(s: Pick<RunSummary, 'dungeon' | 'tier' | 'bounty' | 'keyLevel' | 'realHeroes' | 'firstDelve'>): string {
-  if (s.bounty !== undefined || s.keyLevel || s.realHeroes !== undefined || s.firstDelve) return '';
+export function bestKey(s: Pick<RunSummary, 'dungeon' | 'tier' | 'bounty' | 'keyLevel' | 'realHeroes' | 'firstDelve'> & { rush?: unknown }): string {
+  // A Boss Rush leg: the Rush keeps its own best (HeroProfile.rushBest).
+  if (s.bounty !== undefined || s.keyLevel || s.realHeroes !== undefined || s.firstDelve || s.rush) return '';
   return `${s.dungeon ?? 'kiln'}:${s.tier ?? 1}`;
 }
 

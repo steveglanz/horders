@@ -141,3 +141,5 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 **Ours, better:**
 - **Dares:** on the delve screen (from Kiln tier 3 won), turn on any of the 8 Omens for one run; each adds +10% loot luck and is shown on the end screen and the mastery card. Keys stay the ladder; Dares are a menu.
 - **Boss Rush:** after the first seal, the six launch-place bosses back to back, each at its unlock tier, a Spark pick and a 30% heal between, best time on the mastery card. A leaderboard waits for Season 1 (it needs the server replay check, like Quick Delve).
+
+**Built (step 14, Boss Rush, 11 Dec 2026)**, docs/design/boss-rush.md: five solo bosses (the Iron Uncle waits for the bot party), every boss at the Rush's top tier (each at its own unlock tier melted with the gear you have by then), no Omens, best time per Rush length on the end screen.

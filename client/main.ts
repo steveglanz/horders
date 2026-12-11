@@ -26,6 +26,9 @@ import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './h
 import { display, mountDisplayOptions, onDisplayChange } from './settings';
 import { cloud, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
+import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
+import { ENEMIES } from '../sim/content/enemies';
+import type { DungeonId } from '../sim/content/dungeon';
 import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
 import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
@@ -445,6 +448,64 @@ function runEnded(w: World): void {
   audio.rewards(rewards);
 }
 
+/**
+ * Top ten step 14, Boss Rush (sim/content/bossrush.ts, docs/design/boss-rush.md): the open launch places' bosses back to
+ * back, one short World per boss, solo only. A leg never goes through applyRun (no loot, tier, Grit or win); the whole
+ * Rush is banked once at the end (applyRush). Not resumable: a page closed mid-Rush ends it with nothing banked.
+ */
+let rush: { places: DungeonId[]; leg: number; seed: number; carry?: RushCarry; legs: number[] } | null = null;
+
+function startRush(): void {
+  if (coop && coop.roster.length > 1) return;
+  if (!rushOpen(hero.maxTier)) return;
+  if (game.scene.getScene('game')) game.scene.stop('game');
+  rush = { places: rushPlaces(hero.maxTier), leg: 0, seed: seed(), legs: [] };
+  rushLeg();
+}
+
+function rushLeg(): void {
+  const r = rush!;
+  // Legs aren't runs: finishRun never banks them, and there is no input log to resume.
+  runApplied = true;
+  runInfo = null;
+  runLog = null;
+  clearRun();
+  lastBounty = false;
+  lastKey = false;
+  const cls = hero.cls ?? 'emberwright';
+  const opts = rushOptions({
+    seed: r.seed, stress: false, invulnerable: params.has('god'), gear: equippedItems(hero), passives: hero.passives,
+    heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
+    stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
+  }, r.places, r.leg, r.carry);
+  if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false });
+  liveOpts = opts;
+  game.scene.start('game', { opts, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: rushLegEnded });
+}
+
+/** A Rush boss fell (the next leg starts at its door) or the hero did (the Rush is banked and its end screen shows). */
+function rushLegEnded(w: World): void {
+  const r = rush;
+  if (!r) return;
+  const won = w.summary().victory;
+  r.carry = carryOf(w, r.carry);
+  if (won) r.legs.push(w.time);
+  if (won && r.leg + 1 < r.places.length) {
+    r.leg++;
+    rushLeg();
+    return;
+  }
+  rush = null;
+  const done = { felled: r.legs.length, of: r.places.length, time: r.carry.time, legs: r.legs };
+  const res = applyRush(hero, done);
+  telemetry.endRun(w, { won: done.felled === done.of, fights: done.felled, level: w.player.level, cause: w.player.lastHurtBy, embers: res.embers, opening: false, quit: false });
+  save();
+  hub.render();
+  const names = r.places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
+  hud.showRushEnd(w, done, res, names, hero);
+  el('lowerBtn').hidden = true;
+}
+
 /** The Deeper Door (top ten step 6): the embers the run carried home, and the stake taken going in. */
 let deeperCarried = 0;
 let deeperRun: { carried: number; stake: number } | null = null;
@@ -697,6 +758,7 @@ el('deleteAcctBtn').addEventListener('click', async () => {
 el('againBtn').addEventListener('click', () => {
   // A lost opening's Forge card: its one button takes the upgrade (lit with the loss) and goes back to her door.
   if (el('end').classList.contains('openloss')) startRun();
+  else if (el('end').classList.contains('rush')) startRush();
   else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
   else startRun(lastBounty, lastKey);
 });
@@ -710,6 +772,10 @@ hub.onClaimed = () => audio.play('bossClaim');
 hub.onBounty = () => {
   stress = false;
   startRun(true);
+};
+hub.onRush = () => {
+  stress = false;
+  startRush();
 };
 hub.onKey = () => {
   stress = false;
@@ -1097,6 +1163,7 @@ function coopButton(): void {
   const again = el('againBtn') as HTMLButtonElement;
   again.disabled = coop?.role === 'guest';
   if (el('end').classList.contains('openloss')) return;
+  if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
   again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : 'Delve again';
 }
 const hubRender = hub.render.bind(hub);
