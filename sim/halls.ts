@@ -160,6 +160,12 @@ export interface HallsPack {
    * opening, Quick Delve, every place, group dungeon and raid. Every pack hallsPlan builds has it.
    */
   roomWake?: boolean;
+  /**
+   * Top ten step 4 (docs/design/top-ten.md idea 6, "Carry the ember"): the Kiln fork's easy door is a job room. Embers lie
+   * on its floor; carry each to the brazier by the far doorway while the pack hunts the carrier (EMBER_JOB in
+   * sim/world.ts). The room clears when the last ember is set, not when its foes fall.
+   */
+  job?: { kind: 'ember'; embers: { x: number; y: number }[]; brazier: { x: number; y: number } };
   /** Where each foe stands while asleep (spawned there when the pack wakes). */
   foes: { kind: EnemyKind; x: number; y: number }[];
 }
@@ -390,9 +396,40 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
       ...(trash ? { trash } : {}), ...(s.fork ? { fork: s.fork } : {}), roomWake: true,
+      ...(s.fork === 'easy' && dungeon === 'kiln' && !tutorial ? { job: emberJobSpots({ rooms, corridors }, s.room) } : {}),
     };
   });
   return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
+}
+
+/**
+ * Top ten step 4, "Carry the ember": where room `room`'s embers lie and its brazier stands. The brazier is just inside the
+ * far doorway (the corridor on toward the door guard); one ember just inside the near doorway, the others out to either
+ * side of the room's middle, so each carry crosses the room. EMBER_SPOTS sets how many and how far.
+ */
+export const EMBER_SPOTS = { count: 4, doorIn: 90, side: 0.75, pad: 70 };
+export function emberJobSpots(m: HallsGeo, room: number): { kind: 'ember'; embers: { x: number; y: number }[]; brazier: { x: number; y: number } } {
+  const rm = m.rooms[room];
+  // The near doorway is the corridor in from the room before (it ends in this room as its b), the far one the corridor on
+  // (it starts here as its a).
+  const end = (far: boolean) => {
+    const c = m.corridors.find((q) => (far ? q.a : q.b) === room);
+    if (!c) return { x: rm.x, y: rm.y };
+    const e = corridorEnds(m, c);
+    return far ? { x: e.x1, y: e.y1 } : { x: e.x2, y: e.y2 };
+  };
+  const near = end(false), far = end(true);
+  const ax = far.x - near.x, ay = far.y - near.y, al = dhypot(ax, ay) || 1, ux = ax / al, uy = ay / al;
+  const S = EMBER_SPOTS;
+  const at = (x: number, y: number) => { const q = roomClamp(rm, x, y, S.pad); return { x: Math.round(q.x), y: Math.round(q.y) }; };
+  const brazier = at(far.x - ux * S.doorIn, far.y - uy * S.doorIn);
+  const embers = [at(near.x + ux * S.doorIn, near.y + uy * S.doorIn)];
+  const mx = (near.x + far.x) / 2, my = (near.y + far.y) / 2, w = rm.r * S.side;
+  for (let k = 1; k < S.count; k++) {
+    const side = k % 2 ? 1 : -1, back = Math.floor((k - 1) / 2) * 0.15;
+    embers.push(at(mx - uy * w * side - ux * al * back, my + ux * w * side - uy * al * back));
+  }
+  return { kind: 'ember', embers, brazier };
 }
 
 // ---------------------------------------------------------------- geometry

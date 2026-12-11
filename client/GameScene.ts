@@ -13,7 +13,7 @@ import Phaser from 'phaser';
 import { CLOTH, MASTER } from './style';
 /** style.ts hex to a Phaser colour number. */
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
-import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, WAVES, STIR_INFO, versionLive } from '../sim/world';
+import { ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, EMBER_JOB, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
 import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, worldBossLabel } from '../sim/content/dungeon';
@@ -833,7 +833,7 @@ export class GameScene extends Phaser.Scene {
       const hard = p.fork === 'hard';
       out.push({
         x: e.x1, y: e.y1 - 24,
-        label: hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : 'Easy door\nLighter foes · an extra Spark',
+        label: hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? 'Easy door\nCarry the ember · an extra Spark' : 'Easy door\nLighter foes · an extra Spark',
         col: hard ? 0xffc861 : 0xd8cfc4,
       });
     }
@@ -1190,12 +1190,60 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
+   * Top ten step 4, "Carry the ember" (EMBER_JOB), grey box on the floor graphics (the floor bridge carries it into 3D): the
+   * brazier as an iron bowl by the far doorway that fills with fire an ember at a time (and stays lit once the room is done),
+   * each loose ember as a breathing coal with its pick-up ring, a carried one as a fire ring round its carrier's feet with a
+   * faint line to the brazier. style.ts colours only.
+   */
+  private emberJobDraw(g: Phaser.GameObjects.Graphics, now: number): void {
+    const w = this.world;
+    const pk = w.halls?.packs.find((p) => p.job && !p.skipped);
+    if (!pk?.job) return;
+    const job = w.emberJob;
+    if (!job && pk.state !== 'cleared') return;
+    const { x: bx, y: by } = pk.job.brazier;
+    const total = pk.job.embers.length;
+    const lit = job ? job.embers.filter((e) => e.set).length / total : 1;
+    const flick = 0.85 + 0.15 * Math.sin(now / 90);
+    if (lit > 0) g.fillStyle(hexNum(MASTER.fire[3]), 0.18 * lit * flick).fillCircle(bx, by, 60 + 40 * lit);
+    g.fillStyle(hexNum(MASTER.iron[0]), 1).fillCircle(bx, by, 30);
+    g.lineStyle(5, hexNum(MASTER.iron[2]), 1).strokeCircle(bx, by, 30);
+    if (lit > 0) {
+      g.fillStyle(hexNum(MASTER.fire[2]), 0.95).fillCircle(bx, by, 8 + 16 * lit * flick);
+      g.fillStyle(hexNum(MASTER.fire[4]), 0.9).fillCircle(bx, by, 4 + 7 * lit * flick);
+    }
+    if (!job) return;
+    // How far along: one notch per ember round the bowl's rim, lit once set.
+    for (let k = 0; k < total; k++) {
+      const a = -Math.PI / 2 + (k - (total - 1) / 2) * 0.5;
+      g.fillStyle(hexNum(job.embers.filter((e) => e.set).length > k ? MASTER.fire[3] : MASTER.iron[1]), 1).fillCircle(bx + Math.cos(a) * 42, by + Math.sin(a) * 42, 5);
+    }
+    job.embers.forEach((m, k) => {
+      if (m.set) return;
+      const pulse = 0.5 + 0.5 * Math.sin(now / 200 + k * 2.1);
+      if (m.carrier >= 0) {
+        const q = w.heroData(m.carrier).player;
+        g.lineStyle(2, hexNum(MASTER.fire[3]), 0.25).lineBetween(q.x, q.y, bx, by);
+        // On the floor, so the 3D view shows it too: a warm glow and a bright ring round the carrier's feet.
+        g.fillStyle(hexNum(MASTER.fire[2]), 0.2 + 0.12 * pulse).fillCircle(q.x, q.y, 40);
+        g.lineStyle(4, hexNum(MASTER.fire[4]), 0.85).strokeCircle(q.x, q.y, 40 + 3 * pulse);
+        return;
+      }
+      g.fillStyle(hexNum(MASTER.fire[2]), 0.22 + 0.12 * pulse).fillCircle(m.x, m.y, 26);
+      g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, EMBER_JOB.pickR);
+      g.fillStyle(hexNum(MASTER.fire[1]), 1).fillCircle(m.x, m.y, 10);
+      g.fillStyle(hexNum(MASTER.fire[4]), 0.9).fillCircle(m.x, m.y - 2, 5 + pulse);
+    });
+  }
+
+  /**
    * 1.0 CP2 grey box for the hold verbs and light motes, drawn on the floor graphics (so the floor bridge carries them
    * into 3D): motes as small bone-white lights, a raised Bulwark shield as an iron arc ahead of it (white-hot while the
    * parry window is open), and a charging cannon as a line that fills toward full charge. style.ts colours only.
    */
   private verbDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const w = this.world;
+    this.emberJobDraw(g, now);
     for (const m of w.lightMotes) {
       const fade = Math.min(1, m.t / 1.5);
       const bob = Math.sin(now / 220 + m.x) * 2;
@@ -2045,6 +2093,13 @@ export class GameScene extends Phaser.Scene {
           } else this.hud.banner(title, coach ?? (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground + heat + omens, !!coach, namedNext);
           break;
         }
+        case 'emberJob':
+          // Carry the ember (EMBER_JOB): one line when the room wakes, a count as each ember goes in, the flare at the end.
+          if (ev.stage === 'start') this.hud.banner('Carry the ember', this.hud.compact ? `Take ${ev.left} embers to the brazier. Hands full: no auto-attack.` : `Carry the ${ev.left} embers to the brazier by the far door. While you hold one you walk slower and can't auto-attack, and the room's foes come for you.`);
+          else if (ev.stage === 'set') this.hud.ding(`Ember set · ${ev.left} left`);
+          else if (ev.stage === 'lit') this.hud.ding('The brazier roars!');
+          else if (ev.stage === 'drop') this.hud.ding('Ember dropped');
+          break;
         case 'fork':
           this.hud.banner('Choose your path', 'Walk into a gate. The steady fight is taken if you wait.');
           break;
