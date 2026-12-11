@@ -685,8 +685,20 @@ const KILN_CLAY = { stone: '#8a7a74', floor: '#d6cec8', wall: '#d8ccc6', kiln: '
  * a smaller pool; the front light, where nothing burns, goes from warm orange to the map's cool, dim follow light.
  */
 const FOUNDRY_CLAY = { stone: '#4e5a58', floor: '#dcdcdc', wall: '#d4d8d8', face: '#c8cccc', cap: '#d8d8d8', backI: 24, backD: 16, front: '#a8bcc4', frontI: 8 };
+/**
+ * The Glarewell's boss room in the clay glaze (11 Dec 2026, after FOUNDRY_CLAY): the Glarewell map rooms' look
+ * (PLACE_LOOK.glarewell: grey-violet steel flags, pale dressed stone, aged brass coping) on the floor, wall, viewing
+ * gallery, curb and wall piers, so the Glass Heir's door no longer changes art style. `stone` is the Lens gallery's
+ * floor colour (the room that guards the boss door). Light (rule 5): the great lens stays the room's warm lamp, a
+ * smaller pool; the front light, where nothing burns, goes from strong violet to a cool, dim grey-violet.
+ */
+const GLARE_CLAY = { stone: '#6a6684', floor: '#dcdae4', wall: '#d8d6e0', face: '#a8a6b8', walk: '#e4e2ec', cap: '#d8d8d8', backI: 24, backD: 16, front: '#aeaac8', frontI: 8 };
+/** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
+  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY), or none yet. */
+  const pc = PLACE_CLAY[id], look = pc ? PLACE_LOOK[id] : undefined;
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
   let kilnMouth: THREE.MeshBasicMaterial | null = null;
@@ -725,11 +737,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     tiles.geometry.dispose(); tiles.dispose();
     const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true)), FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
-  } else if (id === 'foundry') {
-    // FOUNDRY_CLAY: the map rooms' wet slate flags (PLACE_LOOK.foundry ramps), one disc instead of the smooth tiles.
+  } else if (pc) {
+    // FOUNDRY_CLAY / GLARE_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
-    const fl = PLACE_LOOK.foundry!;
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: FOUNDRY_CLAY.floor, roughness: th.rough, metalness: 0.12 }), pixelTex(pixelFloorCanvas(FOUNDRY_CLAY.stone, false, fl.floor, fl.shift)), FLOOR_REPEAT));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : 0.02 }), pixelTex(pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
   } else room.add(tiles);
   const lava = new THREE.Mesh(new THREE.CircleGeometry(7.7, 64), new THREE.MeshBasicMaterial({ map: canvasTex(th.pit === 'water' ? waterCanvas() : th.pit === 'void' ? voidCanvas() : th.pit === 'ice' ? iceCanvas() : lavaCanvas()), color: new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(th.pitGlow) }));
@@ -745,16 +756,16 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     m4.compose(new THREE.Vector3(Math.sin(a) * 8.62, -0.05 + rnd(-0.04, 0.04), Math.cos(a) * 8.62), q, one); curb.setMatrixAt(i, m4);
   }
   curb.castShadow = curb.receiveShadow = true;
-  /** FOUNDRY_CLAY: the Foundry's slate ashlar (walls, gantry face, piers) and rusted iron plate (curb, gantry treads). */
-  const foundryMat = (tex: () => HTMLCanvasElement, tint: string) => worldMapped(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.6, metalness: 0.08 }), pixelTex(tex()), BRICK_REPEAT);
-  if (id === 'foundry') curb.material = foundryMat(PLACE_LOOK.foundry!.cap, FOUNDRY_CLAY.cap);
+  /** PLACE_CLAY: the map's wall texture (walls, gantry/gallery face, piers) and cap texture (curb, treads). */
+  const placeMat = (tex: () => HTMLCanvasElement, tint: string) => worldMapped(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.6, metalness: 0.08 }), pixelTex(tex()), BRICK_REPEAT);
+  if (pc) curb.material = placeMat(look!.cap, pc.cap);
   // The Kiln bakes its curb into one basalt mesh with its kilns' plinths (below); every other room draws it as a batch.
   if (id !== 'kiln') room.add(curb);
   const brick = brickCanvas();
   // The wall wraps all the way round here (the handoff's fixed camera only ever saw the back half).
   /** KILN_CLAY: the Kiln's brick is the map walls' pixel clay brick, sampled in world space (one texel size everywhere). */
   const clayBrick = (tint: string) => worldMapped(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.92 }), pixelTex(kilnBrickCanvas()), BRICK_REPEAT);
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), id === 'kiln' ? clayBrick(KILN_CLAY.wall) : id === 'foundry' ? foundryMat(PLACE_LOOK.foundry!.wall, FOUNDRY_CLAY.wall) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92 }));
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), id === 'kiln' ? clayBrick(KILN_CLAY.wall) : pc ? placeMat(look!.wall, pc.wall) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92 }));
   (wall.material as THREE.MeshStandardMaterial).side = THREE.BackSide;
   wall.position.y = 5.2; wall.receiveShadow = true; room.add(wall);
   // Dimmer than the handoff's (3.2, 1.25, 0.35): at the brighter exposure, colours over about 1.2 tone-map to white.
@@ -792,9 +803,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // for both telescopes (with shadows): it was 7 meshes and 11 draws, now 3, so the gallery's 2 draws come out ahead.
     const brassG = new THREE.MeshStandardMaterial({ color: '#b8904a', roughness: 0.3, metalness: 0.9 });
     const gal = GLARE_GALLERY, galH = gal.h;
-    buildTerrace(room, gal,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#3a3650', roughness: 0.55, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#7a7494', roughness: 0.5, metalness: 0.08 }));
+    // GLARE_CLAY: the gallery is the map's pale dressed stone, its face a shade darker. Its walk stays stone: a whole
+    // floor of the map's brass coping under the lens shouted gold over the fight (the map keeps brass to thin caps, and
+    // so does this room, on its curb).
+    buildTerrace(room, gal, placeMat(look!.wall, GLARE_CLAY.face), placeMat(look!.wall, GLARE_CLAY.walk));
     const lg = new THREE.Group(); lg.position.set(0, 6.2 + galH, -9.6); lg.rotation.x = 0.35; lg.updateMatrix();
     const lensMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,246,214,1)', 'rgba(220,170,90,0.75)')), transparent: true }); lensMat.userData.base = lensMat.color.clone(); glows.push(lensMat);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), lensMat); lg.add(lens);
@@ -1002,7 +1014,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // (FOUNDRY_GANTRY); each tank runs down past the gantry's lip to the water, so it stands in it like a pier.
     const gan = FOUNDRY_GANTRY, ganH = gan.h;
     // FOUNDRY_CLAY: the gantry's face is the map's slate ashlar, its walk and stairs the map's rusted iron plate.
-    buildTerrace(room, gan, foundryMat(PLACE_LOOK.foundry!.wall, FOUNDRY_CLAY.face), foundryMat(PLACE_LOOK.foundry!.cap, FOUNDRY_CLAY.cap));
+    buildTerrace(room, gan, placeMat(look!.wall, FOUNDRY_CLAY.face), placeMat(look!.cap, FOUNDRY_CLAY.cap));
     // One mesh per material for all three boilers and the pipe runs (30 Nov): a mesh per part (tank, dome, three bands,
     // bezel, stack), each casting a shadow, was about 15 draws a boiler, and the gantry's 3 draws took the boss room's
     // east rim with 4 heroes to 99 of 96. Only the gauges, which glow and flicker one by one, stay a mesh each.
@@ -1190,7 +1202,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   }
   // Broken basalt columns round the wall, for a skyline at the edge of view.
   // The Kiln's are square brick piers, the Flue's broken basalt.
-  const cols = new THREE.InstancedMesh(id === 'kiln' ? new THREE.BoxGeometry(0.8, 1, 0.8) : new THREE.CylinderGeometry(0.42, 0.5, 1, 10), id === 'kiln' ? clayBrick(KILN_CLAY.kiln) : id === 'foundry' ? foundryMat(PLACE_LOOK.foundry!.wall, FOUNDRY_CLAY.face) : basalt, 8);
+  const cols = new THREE.InstancedMesh(id === 'kiln' ? new THREE.BoxGeometry(0.8, 1, 0.8) : new THREE.CylinderGeometry(0.42, 0.5, 1, 10), id === 'kiln' ? clayBrick(KILN_CLAY.kiln) : pc ? placeMat(look!.wall, pc.face) : basalt, 8);
   for (let k = 0; k < 8; k++) {
     const a = Math.PI + (k < 4 ? -1 : 1) * (1.05 + (k % 4) * 0.2), h = sr(1.4, 4.2);
     put(cols, k, Math.sin(a) * 10.05, h / 2 - 0.1, Math.cos(a) * 10.05, sr(0, 6), 1, h, 1, sr(-0.04, 0.04), sr(-0.04, 0.04));
@@ -1256,7 +1268,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // v2's phone budget: two shared warm lights instead of nine (one at the back wall, one at the front braziers).
   // KILN_CLAY (rule 5): in the Kiln the back light is the great kiln's mouth, a warm pool, and the front light (no fire
   // stands there) is cool and dim, like the map's follow light.
-  const clayLight = id === 'kiln' ? KILN_CLAY : id === 'foundry' ? FOUNDRY_CLAY : null;
+  const clayLight = id === 'kiln' ? KILN_CLAY : pc ?? null;
   addLight(th.backLight, clayLight ? clayLight.backI : 34, clayLight ? clayLight.backD : 22, new THREE.Vector3(0, 2.4, -8.2), 1.4);
   if (!saver) addLight(clayLight ? clayLight.front : th.frontLight, clayLight ? clayLight.frontI : 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
   // Life (Steve, 23 Nov: "it's kind of dead. I don't want to make it busy, but I want to have something"): quiet motion
