@@ -22,7 +22,7 @@ import { HELP } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import type { RushDone, RushRewards } from '../sim/content/bossrush';
+import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
 import { HOME_LINES, isHome, isOpeningLoss, LOSS_LINES } from './opening';
@@ -1274,14 +1274,24 @@ export class Hud {
     const best = done
       ? res.newBest ? `New best for ${r.of} bosses: <b>${clock(r.time)}</b>` : res.best !== undefined ? `Your best for ${r.of} bosses: <b>${clock(res.best)}</b>` : ''
       : res.best !== undefined ? `Your best for ${r.of} bosses: <b>${clock(res.best)}</b>` : 'Finish all of them for a best time.';
-    const legs = r.legs.map((t, k) => `<span>${names[k]} <b>${clock(t)}</b></span>`).join('');
+    // Playtest 11 Dec (phone): the Rush end was a run-on line of times and one ember line over a blank screen. Now one
+    // row per boss (felled, the one that stopped you, not reached), the embers as the card's big number, and the
+    // screen's few cards sit in the middle (index.html #end.rush).
+    const rows = names.slice(0, r.of).map((n, k) => {
+      const st = k < r.felled ? 'felled' : k === r.felled ? 'stopped' : 'unseen';
+      const t = st === 'felled' ? clock(r.legs[k] ?? 0) : st === 'stopped' ? 'Fell here' : 'Not reached';
+      return `<li class="rr-${st}"><span class="rr-k">${k + 1}</span><span class="rr-n">${n}</span><b>${t}</b></li>`;
+    }).join('');
     // The last fight's lesson and run stats are about one leg (and its tier ladder), not the Rush.
     $('endMastery').querySelector('.m-lesson')?.remove();
     $('endMastery').querySelector('.m-best')?.remove();
+    $('endMastery').querySelector('.m-tiles')?.remove();
     $('stats').innerHTML = '';
     $('endShape').innerHTML = '';
-    $('endMastery').insertAdjacentHTML('beforeend', `${legs ? `<div class="m-tiles">${legs}</div>` : ''}${best ? `<div class="m-best${res.newBest ? ' new' : ''}">${best}</div>` : ''}`);
-    $('endXp').innerHTML = `<div class="note"><span class="n"><b>${res.embers ? `Boss Rush paid +${res.embers} embers` : 'No boss felled, no embers'}</b></span></div>`;
+    $('endMastery').insertAdjacentHTML('beforeend', `${rows ? `<ol class="rush-rows">${rows}</ol>` : ''}${best ? `<div class="m-best${res.newBest ? ' new' : ''}">${best}</div>` : ''}`);
+    $('endXp').innerHTML = res.embers
+      ? `<div class="rush-pay"><b>+${res.embers}</b><span>embers, ${RUSH_RUN.embersPerBoss} for each boss felled<br>You have ${hero.embers} embers for the Forge</span></div>`
+      : '<div class="rush-pay none"><span>No boss felled, no embers. Each boss you fell pays ' + RUSH_RUN.embersPerBoss + '.</span></div>';
     $('rewards').innerHTML = '';
     $('againBtn').textContent = 'Rush again';
   }
@@ -1343,7 +1353,17 @@ export class Hud {
     $('endTitle').textContent = LOSS_LINES.title;
     $('endSub').textContent = `"${LOSS_LINES.her}"`;
     $('endCause').hidden = true;
-    $('endMastery').innerHTML = (first ? `<div class="m-home">${LOSS_LINES.forge(up.name, up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
+    // Playtest 11 Dec (phone): this card was two lines over ~700 px of black. It now says how close the fight was
+    // (her health left, how long you stood, your rolls and Quenches), and the cards sit in the middle (#end.home).
+    const boss = w.enemies.find((e) => e.def.rank === 'boss');
+    const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
+    const tiles = [`<span>Rolled <b>${w.player.rolls ?? 0}</b></span>`];
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>${w.classDef.abilities[3].name}ed <b>${w.player.interrupts ?? 0}</b></span>`);
+    const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
+      + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
+    $('endMastery').innerHTML = close
+      + `<div class="m-tiles">${tiles.join('')}</div>`
+      + (first ? `<div class="m-home ol-forge">${LOSS_LINES.forge(up.name, up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
       + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
     $('againBtn').textContent = first ? LOSS_LINES.take(up.name) : LOSS_LINES.retry;
