@@ -161,17 +161,30 @@ export function mountDisplayOptions(box: HTMLElement): void {
  * Credits (docs/design/top-ten.md item 9, roadmap top-ten step 8). The music line says up front that the songs
  * are made with Suno; it also shows on the first-load title (#wake). Suno's terms don't require it (help.suno.com
  * 9601665, suno.com/legal/terms, checked 11 Dec 2026): we say it because players punish finding out later.
- * Steve approves the exact wording. The art line is required by chierit's CC BY 4.0 packs (docs/art/credits.md).
+ * Steve approves the exact wording. The art line is required by chierit's CC BY 4.0 packs (docs/art/credits.md):
+ * CC BY 4.0 section 3(a)(1)(C) asks for a link to the licence, so "CC BY 4.0" links to ART_LICENCE_URL.
  */
 export const MUSIC_CREDIT = 'Music by Steve Glanz, made with Suno, an AI music tool.';
 export const ART_CREDIT = 'Character art: chierit (chierit.itch.io, CC BY 4.0), LuizMelo, Clembod, CraftPix, Admurin, Gadgames, Peter Zhang and Atari Boy, recoloured for Horders.';
+const ART_LICENCE = 'CC BY 4.0';
+export const ART_LICENCE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 
 /** Fill a Credits box (Settings sheet and pause menu). */
 export function mountCredits(box: HTMLElement): void {
-  box.replaceChildren(...[MUSIC_CREDIT, ART_CREDIT].map((t) => {
+  const line = (): HTMLParagraphElement => {
     const p = document.createElement('p');
     p.className = 'hint';
-    p.textContent = t;
     return p;
-  }));
+  };
+  const music = line();
+  music.textContent = MUSIC_CREDIT;
+  const art = line();
+  const at = ART_CREDIT.indexOf(ART_LICENCE);
+  const a = document.createElement('a');
+  a.href = ART_LICENCE_URL;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.textContent = ART_LICENCE;
+  art.append(ART_CREDIT.slice(0, at), a, ART_CREDIT.slice(at + ART_LICENCE.length));
+  box.replaceChildren(music, art);
 }
