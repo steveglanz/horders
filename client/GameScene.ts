@@ -841,6 +841,8 @@ export class GameScene extends Phaser.Scene {
     // The opening (opening.md rule 5, seven words): just the name; the coach says what to do.
     if (w.firstDelve) this.hud.banner(w.dungeonDef.name, '');
     // The Deeper Door (playtest 11 Dec): its room restarts the scene, so name it here, not with the run's opening line.
+    // Boss Rush (QA 11 Dec): a leg starts at the boss door, so the rooms line ("A room wakes when you walk in") was wrong.
+    else if (w.rush) this.hud.banner('Boss Rush', `Boss ${w.rush.leg + 1} of ${w.rush.of}: ${ENEMIES[w.dungeonDef.boss as keyof typeof ENEMIES]?.name ?? w.dungeonDef.name}`);
     else if (w.deeper) this.hud.banner('The Deeper Door', `Tier ${w.tier + DEEPER.tiers}. The heat rises after ${DEEPER.heat.at} s.`);
     // Every map since 11 Dec 2026 (Steve: no walking past a room's mobs): every pack has roomWake.
     else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
