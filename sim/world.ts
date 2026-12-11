@@ -14,7 +14,7 @@ import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, like } from './content/enemies';
-import { ABILITIES, AbilityDef, Branch, canMax, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -1944,7 +1944,7 @@ export class World {
     let n = 0;
     for (const id of Object.keys(this.talents) as TalentId[]) {
       const def = TALENTS[id];
-      if (def.branch === branch && !def.capstone) n += this.talents[id]!;
+      if (def.branch === branch && !def.capstone && !def.fusion) n += this.talents[id]!;
     }
     return n;
   }
@@ -4719,6 +4719,7 @@ export class World {
     const half = tide ? Math.PI : (110 * Math.PI) / 360;
     const dmg = 50 * (1 + 0.2 * this.rank('emberCarpet')) * (1 + TREE.charWave * this.tree('char')) * this.dmgMult;
     if (tide) this.addZone(p.x, p.y, CAPSTONES_2.tideZoneR, CAPSTONES_2.tideZoneDps * this.dmgMult, CAPSTONES_2.tideZoneTime);
+    const brush = this.rank('brushFire') > 0;
     this.forEachNear(p.x, p.y, r + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
@@ -4730,7 +4731,9 @@ export class World {
         e.x += (dx / d) * 60;
         e.y += (dy / d) * 60;
       }
+      const wasBurning = e.burnT > 0;
       this.damageEnemy(i, dmg, true, false, this.rank('ignition') > 0);
+      if (brush) this.brushFire(i, wasBurning, dmg);
     });
     const inferno = this.rank('rollingInferno');
     if (inferno > 0) {
@@ -4739,6 +4742,23 @@ export class World {
       }
     }
     this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: ang, r });
+  }
+
+  /** Brush Fire (Fusion): the wave sets its foe burning; one that was already burning bursts onto the foes around it. */
+  private brushFire(i: number, wasBurning: boolean, dmg: number): void {
+    const e = this.enemies[i];
+    if (wasBurning) {
+      const x = e.x, y = e.y, r = FUSION.burstR;
+      this.forEachNear(x, y, r + 40, (j) => {
+        const o = this.enemies[j];
+        if (j !== i && o.alive && dist2(x, y, o.x, o.y) <= sq(r + o.def.radius)) this.damageEnemy(j, dmg * FUSION.burstK, true);
+      });
+      this.events.push({ type: 'explode', x, y, r });
+    }
+    if (!e.alive) return;
+    e.burnDps = Math.max(e.burnDps, FUSION.brushDps * Math.max(1, this.rank('searingBurn')) * this.dmgMult);
+    e.burnT = Math.max(e.burnT, FUSION.burnTime);
+    e.burnBy = this.acting;
   }
 
   private blink(input: Input): void {
@@ -4759,6 +4779,14 @@ export class World {
     // Wanderer's Wake: the whole path burns.
     if (this.hasMythic('wanderersWake')) {
       for (const k of [0.33, 0.67, 1]) this.addZone(x1 + (p.x - x1) * k, y1 + (p.y - y1) * k, 44, 14 * this.dmgMult, 3);
+    }
+    // Poker Step (Fusion): the path is stabbed through, and the Long Poker fires on the next tick from where you land.
+    if (this.rank('pokerStep') > 0) {
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (e.alive && segDist2(e.x, e.y, x1, y1, p.x, p.y) <= sq(30 + e.def.radius)) this.damageEnemy(i, FUSION.pathDmg * this.dmgMult, true);
+      }
+      p.lanceT = 0;
     }
     this.events.push({ type: 'blink', x1, y1, x2: p.x, y2: p.y });
   }
@@ -6446,6 +6474,8 @@ export class World {
     }
     // Flurry Step: a kill brings the dash straight back.
     if (killed && this.rank('flurryStep') > 0) p.cds[0] = 0;
+    // Shear Spin (Fusion): the swing you land with is the fourth one, a Whirling Dusk spin.
+    if (this.rank('shearSpin') > 0) p.swings += 3 - (p.swings % 4);
     // Land swinging.
     p.volleyT = Math.min(p.volleyT, 0.05);
     this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: false });
@@ -6525,6 +6555,19 @@ export class World {
     if (ledger && !e.alive) p.cds[0] = 0;
     const cx = e.x;
     const cy = e.y;
+    // Red Spill (Fusion): the target's bleed spills onto every foe near it, kill or not.
+    if (this.rank('redSpill') > 0) {
+      const bleed = Math.max(e.burnDps, FUSION.spillDps * Math.max(1, this.rank('serratedEdge')) * this.dmgMult * this.bleedMult);
+      const r = FUSION.spillR;
+      this.forEachNear(cx, cy, r + 40, (i) => {
+        const o = this.enemies[i];
+        if (i === t || !o.alive || dist2(cx, cy, o.x, o.y) > sq(r + o.def.radius)) return;
+        o.burnDps = Math.max(o.burnDps, bleed);
+        o.burnT = Math.max(o.burnT, FUSION.spillTime);
+        o.burnBy = this.acting;
+      });
+      this.events.push({ type: 'explode', x: cx, y: cy, r });
+    }
     this.forEachNear(cx, cy, 120, (i) => {
       if (i === t) return;
       const o = this.enemies[i];
@@ -11227,6 +11270,10 @@ export class World {
     const change = changed ? [] : sp.change.filter(ok);
     const plain = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank);
     let used: Branch | null = null;
+    // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
+    // a part, so this only happens once that card's slot is free.
+    const fusion = changed ? FUSIONS[this.cls].find((f) => this.rank(f) === 0 && ok(f) && TALENTS[f].fusion!.every((id) => this.rank(id) > 0)) : undefined;
+    if (fusion) out.push({ id: fusion, nextRank: 1 });
     if (change.length) {
       // Picks made so far (ranks held) turn the wheel; the seed and hero pick where it starts.
       const picks = Object.values(this.talents).reduce((a, r) => a + (r ?? 0), 0);

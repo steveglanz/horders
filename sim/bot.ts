@@ -4,7 +4,7 @@
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
 import { YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive } from './world';
-import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark } from './content/emberwright';
+import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
 import type { RelicId } from './content/relics';
@@ -12,6 +12,7 @@ import { BOT_WALK_STEP, HALLS, HallsPack, PackRole, clearWalk, hallsWay, inside,
 import { like } from './content/enemies';
 
 export const BOT_PRIORITY: TalentId[] = [
+  'brushFire', 'pokerStep', 'redSpill', 'shearSpin',
   'conflagration', 'phoenixLance', 'ringOfAsh', 'cinderTide', 'searingBloom', 'ashenMantle', 'extraOrb', 'quickcast', 'ignition', 'searingBurn', 'heatSink',
   'pyroclasm', 'kindledGround', 'emberRain', 'cinderSkin', 'blazingSpeed', 'rollingInferno', 'searingFocus', 'mend',
   'flicker', 'magnetism', 'ventFed',
@@ -1786,7 +1787,10 @@ export function botChoose(w: World): number {
     const committed = def.branch === 'general' ? 0 : w.branchRanks(def.branch);
     // Forced only until the branch's capstone is in; after that the bot drafts as usual.
     const forced = FORCE_BRANCH.includes(def.branch) && !(Object.keys(TALENTS) as TalentId[]).some((id) => TALENTS[id].branch === def.branch && TALENTS[id].capstone && w.rank(id) > 0) ? 2000 : 0;
-    const s = (def.capstone ? (waitForChange(w, c.id) ? 1000 : -1000) : 0) - (MEASURE_NEW && NEW_CAPS.includes(c.id) ? 500 : 0) - committed * 100 - forced - (FORCE_CAP.includes(c.id) ? 3000 : 0) - (FORCE_SITE && def.where ? 900 : 0) + BOT_PRIORITY.indexOf(c.id);
+    // A Fusion (top ten step 2) is always taken when shown, and a card that completes one (its card says "Fuses with
+    // X" and X is held) comes next, as a player reading the card would.
+    const completes = !def.fusion && fusesWith(c.id).some((f) => w.rank(f.other) > 0 && !w.rank(f.fusion));
+    const s = (def.capstone ? (waitForChange(w, c.id) ? 1000 : -1000) : 0) - (def.fusion ? 2000 : 0) - (completes ? 1500 : 0) - (MEASURE_NEW && NEW_CAPS.includes(c.id) ? 500 : 0) - committed * 100 - forced - (FORCE_CAP.includes(c.id) ? 3000 : 0) - (FORCE_SITE && def.where ? 900 : 0) + BOT_PRIORITY.indexOf(c.id);
     if (s < bestScore) {
       bestScore = s;
       best = i;
