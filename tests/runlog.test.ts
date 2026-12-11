@@ -60,13 +60,14 @@ function roundTrip(opts: WorldOptions, ticks: number, more: number): void {
 }
 
 describe('pause/resume run log', () => {
+  // Both play 2400 sim ticks twice: about 1.6 s alone, 3.5-5.4 s on a busy CI runner, past vitest's 5 s default.
   it('replays a solo Kiln delve to the same tick, hero, foes and summary', () => {
     roundTrip({ seed: 3, tier: 2, halls: true, dungeon: 'kiln', cls: 'emberwright' }, 2400, 1200);
-  });
+  }, 30000);
 
   it('replays a bot-filled party (the bots are asked again, not logged)', () => {
     roundTrip({ seed: 9, tier: 2, halls: true, dungeon: 'kiln', cls: 'duskblade', party: [{ cls: 'lumen' }, { cls: 'bulwark' }], partySize: 3, fillBots: 2 }, 2400, 600);
-  });
+  }, 30000);
 
   it('keeps standing still as one op and packs a cast into the flags', () => {
     const log = new RunLog();
