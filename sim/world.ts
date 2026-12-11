@@ -960,7 +960,9 @@ export type SimEvent =
   | { type: 'ability'; slot: number; x: number; y: number; angle: number; r: number; /** The hero's ability option (ALT_ABILITIES), not the class's own. */ alt?: boolean; /** Who cast the option (World.acting), so a screen draws it as that hero's class and from that hero. */ hero?: number }
   | { type: 'blink'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'dash'; x1: number; y1: number; x2: number; y2: number; dodge: boolean }
-  | { type: 'swing'; x: number; y: number; angle: number; r: number; arc: number; spin: boolean }
+  | { type: 'swing'; x: number; y: number; angle: number; r: number; arc: number; spin: boolean; /** Cutwick's blades (its own cut sound); absent for the Bulwark's shield. */ blade?: true }
+  /** The Emberwright's auto-attack: a volley of n orbs leaves the hero (its own sound; the orbs land as hits). */
+  | { type: 'volley'; x: number; y: number; n: number; hero: number }
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
@@ -7109,7 +7111,7 @@ export class World {
       const n = this.nearestEnemies(p.imageX, p.imageY, 1, r + 40)[0];
       if (n !== undefined) this.damageEnemy(n, dmg * this.treasureNum('mirrorstep'), true);
     }
-    this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin });
+    this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin, blade: true });
   }
 
   private rendingDash(): void {
@@ -7278,6 +7280,7 @@ export class World {
     }
     if (this.crawIn(480) >= 0) targets.unshift(this.crawIn(480));
     if (!targets.length) return false;
+    this.events.push({ type: 'volley', x: p.x, y: p.y, n, hero: this.acting });
     for (let k = 0; k < n; k++) {
       const orb = this.orbs.find((o) => !o.alive);
       if (!orb) return true;
