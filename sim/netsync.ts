@@ -54,6 +54,7 @@ export const NOT_SENT: Record<string, string> = {
   aeClock: 'EBB_FURY timers only the host steps',
   iuClock: 'IRON_FURY timers only the host steps (guests see his Run line, Second Fall and anvils as telegraphs)',
   csClock: 'STAMP_FURY timers only the host steps (guests see Afterstroke, Rivet Cross, Through Stamp and Platen Drop as telegraphs)',
+  cfClock: 'FORK_FURY timers only the host steps (guests see Fork Fire, Flame Bridge and Tine Lash as telegraphs)',
   bfGust: 'BELLOWS_FURY: the Gust in flight, host only (guests see its cones as telegraphs and get pushed by the host)',
   kmOpenClock: 'the opening Kiln Mother timers: a first delve is solo only',
   halls: 'H4: the guest builds the same map from the start options; its moving parts ride in Snapshot.halls',

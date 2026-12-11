@@ -322,7 +322,7 @@ describe('audio', () => {
     expect(cueFor({ type: 'castStart', index: 0, id: 'anvilfall', name: 'Anvilfall' }, c)?.id).toBe('anvilWarn');
     expect(cueFor({ type: 'castDone', x: 0, y: 0, id: 'anvilfall', name: 'Anvilfall' }, c)?.id).toBe('anvilfall');
     expect(cueFor({ type: 'castDone', x: 0, y: 0, id: 'choir', name: 'Choir of Iron' }, c)?.id).toBe('choir');
-    expect(cueFor({ type: 'castStart', index: 0, id: 'cataclysm', name: 'Molten Cataclysm' }, c)?.id).toBe('castWarn');
+    expect(cueFor({ type: 'castStart', index: 0, id: 'cataclysm', name: 'Molten Cataclysm' }, c)?.id).toBe('rippleWarn');
     expect(cueFor({ type: 'slagGrip', x: 0, y: 0, stacks: 5 }, c)).toMatchObject({ id: 'slag', vol: 1.05 });
     expect(cueFor({ type: 'cleanse', x: 0, y: 0 }, c)?.id).toBe('cleanse');
   });
@@ -1298,7 +1298,7 @@ describe('audio', () => {
   it('marks a boss\'s echo with a quiet sting on top of the borrowed move\'s own warning (Phase 16 U1)', () => {
     type B = { spawn(k: string, x: number, y: number): number; bossIndex: number; bossSpawned: boolean; bossPhase: number; runBoss(i: number, dt: number): void; echoNext: boolean };
     const c = { cls: 'emberwright' as const, acting: 0, dungeon: 'kiln' };
-    const expectWarn: Record<string, string> = { turning: 'turnFireWarn', draw: 'kilnDraw', cataclysm: 'castWarn' };
+    const expectWarn: Record<string, string> = { turning: 'turnFireWarn', draw: 'kilnDraw', cataclysm: 'rippleWarn' };
     for (const [own, echo] of [['cataclysm', 'turning'], ['turning', 'draw'], ['draw', 'cataclysm']] as const) {
       const w = new World({ seed: 3, dungeon: 'kiln', tier: 8, omens: [], cls: 'emberwright' });
       const q = w as unknown as B;
@@ -1544,7 +1544,7 @@ describe('audio', () => {
     for (const id of PRIORITY) expect(SOUNDS[id], id).toBeDefined();
     for (const s of Object.values(CAST_SOUNDS)) if (s.start) expect(PRIORITY.has(s.start), s.start).toBe(true);
     for (const id of ['targeted', 'allyDown', 'selfDown', 'bossSpawn', 'revivesSpent'] as SoundId[]) expect(PRIORITY.has(id), id).toBe(true);
-    for (const id of ['hit', 'swing', 'mote', 'crit', 'heal'] as SoundId[]) expect(PRIORITY.has(id), id).toBe(false);
+    for (const id of ['hit', 'shieldSwing', 'bladeSwing', 'emberVolley', 'mote', 'crit', 'heal'] as SoundId[]) expect(PRIORITY.has(id), id).toBe(false);
     expect(DUCK.gain).toBeLessThan(1);
   });
 

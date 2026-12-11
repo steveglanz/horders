@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../sim/rng';
 import { MYTHIC_FROM_TIER, newHero, rollDrop, toTree } from '../sim/hero';
-import { LOOT, RARITIES, rarityOdds } from '../sim/content/items';
+import { LOOT, RARITIES, TREASURES, rarityOdds } from '../sim/content/items';
 import { World, firstClearRarity } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 
@@ -34,12 +34,22 @@ describe('loot rarity', () => {
   });
 
   it('a first clear guarantees a rarity by tier: Rare at tier 1, then Epic, Legendary and Mythic', () => {
-    expect([1, 3, 4, 9, 10, 14, 15, 40].map(firstClearRarity)).toEqual(['rare', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'mythic', 'mythic']);
+    expect([1, 2, 3, 4, 9, 10, 14, 15, 40].map(firstClearRarity)).toEqual(['rare', 'rare', 'epic', 'epic', 'epic', 'legendary', 'legendary', 'mythic', 'mythic']);
     const t1 = win({ seed: 1, tier: 1, omens: [], firstClear: true });
     expect(t1).not.toBeNull();
     const boss = t1!.runDrops[t1!.runDrops.length - 1];
     expect(RARITIES.indexOf(boss.rarity)).toBeGreaterThanOrEqual(RARITIES.indexOf('rare'));
   }, 120000);
+
+  it('the first clear of Kiln tier 3 drops one of the Kiln Treasures, for every class (top ten step 11)', () => {
+    for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
+      const r = win({ seed: 3, tier: 3, omens: [], cls, firstClear: true });
+      expect(r, cls).not.toBeNull();
+      const boss = r!.runDrops[r!.runDrops.length - 1];
+      expect(boss.treasure, cls).toBeDefined();
+      expect(TREASURES[boss.treasure!].place, cls).toBe('kiln');
+    }
+  }, 300000);
 });
 
 describe('loot tables (Steve, 26 Nov)', () => {

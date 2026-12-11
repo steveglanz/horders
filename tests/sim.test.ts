@@ -13,7 +13,8 @@ describe('simulation', () => {
     expect(a.tick).toBe(b.tick);
     const c = runBot(43, 1, 120);
     expect(c.hash()).not.toBe(a.hash());
-  });
+    // Three 120 s Kiln runs: ~4.5 s alone on a dev box, over the 5 s default on a loaded CI runner (#1043, #1066).
+  }, 20_000);
 
   it('never imports rendering or browser code', () => {
     const files = readdirSync('sim', { recursive: true }) as string[];
