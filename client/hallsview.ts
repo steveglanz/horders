@@ -21,6 +21,15 @@ const RIM = 0xff8a3d;
 const DANGER = 0xff4d3d;
 /** The path arrow and the open boss door: gold, the HUD's "next" colour. */
 const GOLD = '#ffc861';
+/**
+ * The corner map's glaze (ramps from tools/kit/glaze.py, the same as client/clay.css): ink sheet, clay rooms with a
+ * lighter lip, dark ash for rooms not seen yet, ash for cleared packs. Signal colours (red, green, gold) are not here.
+ */
+const MAP_GLAZE = {
+  sheet: 'rgba(20, 15, 18, 0.9)', ink: '#140f12',
+  room: '#7c3b22', lip: '#a95a36', dark: '#2c2427', darkLip: '#4a4044', path: '#4f2417',
+  cleared: '#9b8f8c', door: '#cf8253', doorLip: '#ebb283', goldLip: '#f6e19a', me: '#efe5d6',
+};
 
 export interface HallsFrame {
   now: number;
@@ -579,22 +588,35 @@ export class HallsView {
         ctx.closePath();
       }
     };
+    // Clay glaze (art direction "fired clay, one hand", teams/visuals.md item 9): a flat ink sheet, rooms and corridors
+    // as glazed clay with a 1 px ink outline and a lighter lip on the top-left edge, no soft fills. The signal colours
+    // (red packs and seals, green party, gold open door) stay as they were.
+    const px = dpr, ink = MAP_GLAZE.ink;
     ctx.clearRect(0, 0, SW, SH);
-    ctx.fillStyle = 'rgba(12, 8, 6, 0.78)';
+    ctx.fillStyle = MAP_GLAZE.sheet;
     ctx.fillRect(0, 0, SW, SH);
     // Corridors to or between seen rooms (from end to end: H2c's doorways sit off the room centres), then the rooms.
-    ctx.strokeStyle = 'rgba(150, 120, 100, 0.85)';
-    ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(2, HALLS.corridor * sc);
-    for (const c of m.corridors) {
-      if (!m.seen[c.a] && !m.seen[c.b]) continue;
-      const e = corridorEnds(m, c);
-      ctx.beginPath(); ctx.moveTo(X(e.x1), Y(e.y1)); ctx.lineTo(X(e.x2), Y(e.y2)); ctx.stroke();
+    // Each corridor is an ink band with clay inside, so it gets the same outline as the rooms.
+    const cw0 = Math.max(2 * px, HALLS.corridor * sc);
+    const runs = m.corridors.filter((c) => m.seen[c.a] || m.seen[c.b]).map((c) => corridorEnds(m, c));
+    ctx.lineCap = 'butt';
+    for (const [col, w] of [[ink, cw0 + 2 * px], [MAP_GLAZE.path, cw0]] as const) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      for (const e of runs) { ctx.beginPath(); ctx.moveTo(X(e.x1), Y(e.y1)); ctx.lineTo(X(e.x2), Y(e.y2)); ctx.stroke(); }
     }
     m.rooms.forEach((_, i) => {
+      const seen = m.seen[i];
+      // Ink outline (outside the floor), the clay body, then the lip: the body nudged 1 px down-right and cut away,
+      // leaving a light edge on the top left as if the glaze caught the light.
       roomPath(i);
-      ctx.fillStyle = m.seen[i] ? 'rgba(120, 92, 74, 0.95)' : 'rgba(40, 30, 26, 0.9)';
+      ctx.strokeStyle = ink; ctx.lineWidth = 2 * px; ctx.stroke();
+      ctx.fillStyle = seen ? MAP_GLAZE.lip : MAP_GLAZE.darkLip;
       ctx.fill('evenodd');
+      ctx.save(); roomPath(i); ctx.clip('evenodd');
+      ctx.translate(px, px); roomPath(i);
+      ctx.fillStyle = seen ? MAP_GLAZE.room : MAP_GLAZE.dark;
+      ctx.fill('evenodd');
+      ctx.restore();
     });
     // H2b: a sealing or sealed room. Red is bad: its outer wall turns red (pulsing for the 1 s warning, solid once the
     // grates are down) and a red bar closes each of its doorways, so a phone shows at a glance which room you can't walk
@@ -625,26 +647,42 @@ export class HallsView {
         ctx.beginPath(); ctx.moveTo(cx + tx * w, cy + ty * w); ctx.lineTo(cx - tx * w, cy - ty * w); ctx.stroke();
       }
     }
-    // Packs: red dots asleep (in rooms you have seen), grey once cleared, a red ring while the fight is on.
+    // Pixel marks: a square with a 1 px ink outline, snapped to whole pixels so it stays crisp.
+    const mark = (x: number, y: number, half: number, fill: string, ring?: string) => {
+      const h = Math.round(half), l = Math.round(x) - h, t = Math.round(y) - h;
+      ctx.fillStyle = ink; ctx.fillRect(l - px, t - px, 2 * h + 2 * px, 2 * h + 2 * px);
+      ctx.fillStyle = fill; ctx.fillRect(l, t, 2 * h, 2 * h);
+      if (ring) { ctx.strokeStyle = ring; ctx.lineWidth = 2 * px; ctx.strokeRect(l + px, t + px, 2 * h - 2 * px, 2 * h - 2 * px); }
+    };
+    // Packs: red squares asleep (in rooms you have seen), ash once cleared, a hollow red square while the fight is on.
     for (const pk of m.packs) {
       if (!m.seen[pk.room]) continue;
-      ctx.beginPath(); ctx.arc(X(pk.x), Y(pk.y), Math.max(3 * dpr, 60 * sc), 0, Math.PI * 2);
-      if (pk.state === 'cleared') { ctx.fillStyle = 'rgba(150, 150, 150, 0.7)'; ctx.fill(); }
-      else if (pk.state === 'asleep') { ctx.fillStyle = '#ff4d3d'; ctx.fill(); }
-      else { ctx.strokeStyle = '#ff4d3d'; ctx.lineWidth = 2 * dpr; ctx.stroke(); }
+      const half = Math.max(3 * px, 60 * sc);
+      if (pk.state === 'cleared') mark(X(pk.x), Y(pk.y), half * 0.8, MAP_GLAZE.cleared);
+      else if (pk.state === 'asleep') mark(X(pk.x), Y(pk.y), half, '#ff4d3d');
+      else mark(X(pk.x), Y(pk.y), half, MAP_GLAZE.room, '#ff4d3d');
     }
-    // The boss door: always marked (gold once open), so the goal is never a mystery.
+    // The boss door: always marked (gold once open), so the goal is never a mystery. A slab with an ink outline and a
+    // light lip on top.
     const guard = m.packs.find((p) => p.guard);
-    ctx.fillStyle = guard?.state === 'cleared' ? GOLD : 'rgba(255, 138, 61, 0.8)';
-    ctx.fillRect(X(m.door.x) - 9 * dpr, Y(m.door.y) - 4 * dpr, 18 * dpr, 8 * dpr);
-    // Your party: green (good), you a little bigger with a white edge.
+    const dx = Math.round(X(m.door.x) - 9 * px), dy = Math.round(Y(m.door.y) - 4 * px);
+    ctx.fillStyle = ink; ctx.fillRect(dx - px, dy - px, 18 * px + 2 * px, 8 * px + 2 * px);
+    ctx.fillStyle = guard?.state === 'cleared' ? GOLD : MAP_GLAZE.door;
+    ctx.fillRect(dx, dy, 18 * px, 8 * px);
+    ctx.fillStyle = guard?.state === 'cleared' ? MAP_GLAZE.goldLip : MAP_GLAZE.doorLip;
+    ctx.fillRect(dx, dy, 18 * px, px);
+    // Your party: green (good), you a little bigger with a bone-white edge inside the ink.
     for (let i = 0; i < this.world.heroes.length; i++) {
       const q = this.world.heroData(i).player;
       if (q.hp <= 0) continue;
       const me = i === this.world.acting;
-      ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), (me ? 4 : 3) * dpr, 0, Math.PI * 2);
-      ctx.fillStyle = '#5fe07a'; ctx.fill();
-      if (me) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5 * dpr; ctx.stroke(); }
+      if (me) {
+        // You: a bigger green square, its ink outline ringed in bone white so it pops on any floor.
+        const h = Math.round(4 * px), l = Math.round(X(q.x)) - h, t = Math.round(Y(q.y)) - h;
+        ctx.fillStyle = MAP_GLAZE.me; ctx.fillRect(l - 2 * px, t - 2 * px, 2 * h + 4 * px, 2 * h + 4 * px);
+        mark(X(q.x), Y(q.y), 4 * px, '#5fe07a');
+      }
+      else mark(X(q.x), Y(q.y), 3 * px, '#5fe07a');
     }
   }
 
