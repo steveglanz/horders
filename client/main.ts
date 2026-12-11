@@ -484,7 +484,7 @@ function rushLeg(): void {
     seed: r.seed, stress: false, invulnerable: params.has('god'), gear: equippedItems(hero), passives: hero.passives,
     heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
     stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
-  }, r.places, r.leg, r.carry);
+  }, r.places, r.leg, r.carry, (c) => ({ passives: botTree(c, hero.level - 1), unlockLevel: hero.level }));
   if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false });
   liveOpts = opts;
   game.scene.start('game', { opts, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: rushLegEnded });

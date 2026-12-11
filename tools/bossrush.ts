@@ -40,11 +40,19 @@ export function playRush(cls: ClassId, seed: number, maxTier: number, hero?: str
   const out: RushResult = { felled: 0, of: places.length, time: 0, legs: [], hp: [] };
   let carry: RushCarry | undefined;
   for (let leg = 0; leg < places.length; leg++) {
-    const w = new World(rushOptions(base, places, leg, carry));
-    const drive = reactBot(0.3, skill, { forget: 0.2, stepErr: 0.5, salt: seed * 16 + leg });
+    // A group leg (the Iron Uncle) brings Fill with bots stand-ins: their talent trees come from the matrix hero files
+    // of their class at the same gear file, as a hub bot fill gives each bot its own tree.
+    const w = new World(rushOptions(base, places, leg, carry, (c) => ({ passives: heroFile(c, hero)?.passives })));
+    const drive = w.heroes.map((_, i) => reactBot(0.3, skill, { forget: 0.2, stepErr: 0.5, salt: seed * 16 + leg + i * 101 }));
     while (w.state !== 'ended' && w.time < 600) {
-      if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
-      w.step(drive(w));
+      if (w.state === 'draft') {
+        const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0));
+        w.use(h); const pick = botChoose(w); w.use(0);
+        w.choose(pick, h);
+        continue;
+      }
+      if (w.heroes.length === 1) { w.step(drive[0](w)); continue; }
+      w.step(w.heroes.map((_, i) => { w.use(i); const inp = drive[i](w); w.use(0); return inp; }));
     }
     out.legs.push(w.time);
     out.time += w.time;

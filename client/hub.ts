@@ -1002,7 +1002,7 @@ export class Hub {
     const best = h.rushBest?.[rushKey(places.length)];
     return `<div class="box bounty rush"><div class="lbl">Boss Rush</div>`
       + `<div class="ttl">${places.length} bosses back to back, tier ${rushTier(places)}</div>`
-      + `<div class="tw"><div>${names.join(', ')}. A Spark and ${Math.round(RUSH_RUN.heal * 100)}% health between bosses, no Omens.</div></div>`
+      + `<div class="tw"><div>${names.join(', ')}. A Spark and ${Math.round(RUSH_RUN.heal * 100)}% health between bosses, no Omens.${places.some((d) => DUNGEONS[d].style === 'group') ? ' Bots join you for the party boss.' : ''}</div></div>`
       + `<div class="row2"><span>${best !== undefined ? `Your best <b>${clock(best)}</b>` : 'No best time yet'} · <span class="pay">+${RUSH_RUN.embersPerBoss} embers a boss</span></span>`
       + `<button class="sbtn gold" data-rush>Boss Rush</button></div></div>`;
   }
