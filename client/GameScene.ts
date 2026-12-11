@@ -5,7 +5,7 @@
 import { zoomCap } from './camera';
 import { corridorEnds } from '../sim/halls';
 import { OMENS } from '../sim/content/omens';
-import { coachLine, OPENING_LINES } from '../sim/content/firstdelve';
+import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { RELICS } from '../sim/content/relics';
 import { CoopSession, SNAP_SECONDS, cleanLooks } from './net/coop';
 import { applySnapshot } from '../sim/netsync';
@@ -1987,7 +1987,7 @@ export class GameScene extends Phaser.Scene {
             ? ` Omens: ${w.omens.map((o) => `${OMENS[o].name} (${OMENS[o].tip.toLowerCase().replace(/\.$/, '')})`).join(', ')}.`
             : '';
           // L1: the first delve coaches each fight instead of the usual tip. Coach lines get the full-length banner.
-          const coach = w.firstDelve ? coachLine(ev.id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name) : undefined;
+          const coach = w.firstDelve ? coachLine(ev.id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined) : undefined;
           // V4: the first fight also names the Day's Heat.
           const heatDef = ev.index === 0 && w.heat ? HEATS[w.heat] : undefined;
           const heat = heatDef ? ` Today's Heat, ${heatDef.name}: ${heatDef.text}` : '';
