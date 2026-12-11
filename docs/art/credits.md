@@ -18,7 +18,7 @@ which shipping them inside the game does not do.
 | LuizMelo | Wizard Pack | https://luizmelo.itch.io/wizard-pack | CC0, stated on the page | Lumen |
 | LuizMelo | Monsters Creatures Fantasy | https://luizmelo.itch.io/monsters-creatures-fantasy | CC0, stated on the page | Urn Warden (Skeleton) until 11 Dec 2026, Censer (Flying Eye), Dimhorn (Goblin); the Mushroom was the Crock until 11 Dec 2026 |
 | LuizMelo | Monsters Creatures Fantasy 2 | https://luizmelo.itch.io/monsters-creatures-fantasy-2 | CC0, stated on the page | Sherds (Bat), Sluice Crawler (Slime), Twin Jugs and Crock (Mimic; licence re-checked on the page 11 Dec 2026), Inkpot (Rat) |
-| Eddie's Workshop | Old Golem | https://eddies-workshop.itch.io/old-golem | Free; page says "This package can be used freely and commercially", credit not required; no licence file in the zip and nothing said about edits (checked 11 Dec 2026). Used recoloured on 11 Dec so work keeps moving; before store submission, get the author's written OK for the recolour or replace it with our own drawing | Urn Warden (from 11 Dec 2026, was the Skeleton) |
+| Kalponic Studio | Pixel Fantasy Golem Character (Golem v5, the free colour) | https://kalponic-studio.itch.io/pixel-fantasy-golem-character | Free, "License for Everyone" on the page (checked 11 Dec 2026): personal or commercial use; may "edit and modify, cut and change the asset used for commercial purposes" and "sell works created with the assets"; not in a logo/trademark, no resale of the art (original or modified); credit not required | Urn Warden (from 11 Dec 2026; replaced Eddie's Workshop Old Golem the same day, whose page said nothing about edits) |
 | LuizMelo | Medieval Warrior Pack 3 | https://luizmelo.itch.io/medieval-warrior-pack-3 | CC0, License.txt in zip | Platter |
 | LuizMelo | Evil Wizard 3 | https://luizmelo.itch.io/evil-wizard-3 | CC0, License.txt in zip | Brandkeeper |
 | LuizMelo | Fire Worm | https://luizmelo.itch.io/fire-worm | CC0, License.txt in zip | Spout |
@@ -45,7 +45,7 @@ which shipping them inside the game does not do.
 
 ## Rebuilding the sprites
 
-Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `old-golem`) builds the Crock from the Mimic and the Urn Warden from the Old Golem.
+Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `kalponic-golem`, the latter from `node tools/kit/itch.cjs https://kalponic-studio.itch.io/pixel-fantasy-golem-character <packs>/kalponic-golem`, unzipped into `x`) builds the Crock from the Mimic and the Urn Warden from Kalponic Studio's golem.
 
 Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <packs> client/hd2d/kitbosses.ts sheet.png`, packs `boss-demon-slime`, `boss-frost-guardian`, `free-cthulu`, `boss-minotaur` (chierit), `evil-wizard-2`, `bringer-of-death-free`, `bosses-gollux`, `bosses-frogger` (Admurin), `skeleton-king` (far20106) and `free-monster-sprites-pixel-art` (download each with the full itch.io url; if an ad box blocks the download button, remove `#lightbox_container` before the click). Places' foes and heroes:
 

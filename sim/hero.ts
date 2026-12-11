@@ -765,7 +765,8 @@ export function applyRun(
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
   const collection = applyCollection(hero, known);
-  const season = s.week !== undefined ? applySeason(hero, s, cache?.cacheOpened ?? 0) : undefined;
+  // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
+  // applySeason stays for Season 1, which calls it here again.
   const achievements = applyAchievements(hero, s, deedsBefore);
   // 1.0 CP4 step 2: a held Blueprint picked in this run's draft loses its "Blueprint" mark (before this run's find).
   const picked = (hero.blueprints ?? []).filter((id) => ((s.talents?.[id as TalentId] ?? 0) > 0 || s.relic === id) && !hero.bpPicked?.includes(id));
@@ -775,7 +776,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...season, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...achievements };
 }
 
 /**
@@ -790,8 +791,11 @@ export function collectionOf(hero: HeroProfile): Set<EntryKey> {
   return have;
 }
 
-/** P2: adds this run's season marks and grants every reward the track passed. */
-function applySeason(hero: HeroProfile, s: RunSummary, weeklyDone: number): Pick<RunRewards, 'seasonMarks' | 'seasonFrom' | 'seasonTo' | 'seasonRewards' | 'seasonFirstWin' | 'seasonFeatured'> {
+/**
+ * P2: adds this run's season marks and grants every reward the track passed. Not called at launch (seasons off,
+ * roadmap "Next batch" step 5); Season 1 calls it from applyRun again, after the Weekly Cache (weeklyDone = cacheOpened).
+ */
+export function applySeason(hero: HeroProfile, s: RunSummary, weeklyDone: number): Pick<RunRewards, 'seasonMarks' | 'seasonFrom' | 'seasonTo' | 'seasonRewards' | 'seasonFirstWin' | 'seasonFeatured'> {
   const st = { ...seasonState(hero.season, s.week ?? 0) };
   const firstWin = s.victory && s.day !== undefined && st.firstWinDay !== s.day;
   if (firstWin) st.firstWinDay = s.day;

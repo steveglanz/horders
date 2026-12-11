@@ -1,16 +1,22 @@
 /**
- * Recorded music (Steve, 25 Nov 2026: "The music sounds pretty bad ... I used Suno to create an epic song"). Two Suno
- * songs he made take over from the synthesized themes (music.ts): one in the hub, one in every delve. The synth theme
- * only plays when a song can't (it failed to load, or the browser has no audio element).
+ * Recorded music: Steve's Suno songs (25 Nov 2026: "The music sounds pretty bad ... I used Suno to create an epic song";
+ * 11 Dec 2026: "different music for different levels and bosses"). Eighteen songs he made on a paid Suno plan on 11 Dec
+ * (PR #1100): one per place, and one or two per boss. The synth theme (music.ts) only plays when a song can't (it failed
+ * to load, or the browser has no audio element).
  *
  * Phones: one <audio> element, unlocked inside the first tap, plays every song in turn (iOS lets a blessed element
  * change its source and play again later without a tap). It is routed through the music bus, so the music slider,
- * mute and the warning duck work on it as on the synth. Each file is AAC at 96 kb/s, about 2.5 MB, streamed (never
- * decoded whole into memory).
+ * mute and the warning duck work on it as on the synth. Each file is AAC at 96 kb/s, 44.1 kHz, about 2 MB, streamed
+ * (never decoded whole into memory). Suno's downloads are Opus in MP4, which iOS Safari can't be counted on to play,
+ * so each is transcoded to AAC with Suno's own tag (the "made with suno" comment) kept.
  */
 import type { ThemeId } from './music';
 
-export type TrackId = 'hub' | 'delve';
+export type TrackId =
+  | 'lastHearth' | 'intoTheKiln' | 'underTheBellows' | 'lensAndShadow' | 'whereTheFireDied' | 'blackWaterQuay'
+  | 'stolenIron' | 'strongroom'
+  | 'motherOfPots' | 'motherOfPotsII' | 'dowagersTemper' | 'dowagersTemperII' | 'glassHeir' | 'glassHeirII'
+  | 'bankedQueenII' | 'auntEbbII' | 'ironUncleII' | 'uncleGlutII';
 
 export interface Track {
   /** Path next to index.html (client/public/music, copied into dist/music by the build). */
@@ -20,41 +26,88 @@ export interface Track {
 }
 
 export const TRACKS: Record<TrackId, Track> = {
-  hub: { src: 'music/shadow-of-the-digital-dragon.m4a', title: 'Shadow of the Digital Dragon' },
-  delve: { src: 'music/shadow-protocol.m4a', title: 'Shadow Protocol' },
+  lastHearth: { src: 'music/the-last-hearth.m4a', title: 'The Last Hearth' },
+  intoTheKiln: { src: 'music/into-the-kiln.m4a', title: 'Into the Kiln' },
+  underTheBellows: { src: 'music/under-the-bellows.m4a', title: 'Under the Bellows' },
+  lensAndShadow: { src: 'music/lens-and-shadow.m4a', title: 'Lens and Shadow' },
+  whereTheFireDied: { src: 'music/where-the-fire-died.m4a', title: 'Where the Fire Died' },
+  blackWaterQuay: { src: 'music/black-water-quay.m4a', title: 'Black Water Quay' },
+  stolenIron: { src: 'music/stolen-iron.m4a', title: 'Stolen Iron' },
+  strongroom: { src: 'music/the-strongroom.m4a', title: 'The Strongroom' },
+  motherOfPots: { src: 'music/mother-of-pots.m4a', title: 'Mother of Pots' },
+  motherOfPotsII: { src: 'music/mother-of-pots-ii.m4a', title: 'Mother of Pots II' },
+  dowagersTemper: { src: 'music/the-dowagers-temper.m4a', title: "The Dowager's Temper" },
+  dowagersTemperII: { src: 'music/the-dowagers-temper-ii.m4a', title: "The Dowager's Temper II" },
+  glassHeir: { src: 'music/the-glass-heir.m4a', title: 'The Glass Heir' },
+  glassHeirII: { src: 'music/the-glass-heir-ii.m4a', title: 'The Glass Heir II' },
+  bankedQueenII: { src: 'music/the-banked-queen-ii.m4a', title: 'The Banked Queen II' },
+  auntEbbII: { src: 'music/aunt-ebb-pulls-the-drain-ii.m4a', title: 'Aunt Ebb Pulls the Drain II' },
+  ironUncleII: { src: 'music/the-iron-uncle-ii.m4a', title: 'The Iron Uncle II' },
+  uncleGlutII: { src: 'music/uncle-gluts-feast-ii.m4a', title: "Uncle Glut's Feast II" },
 };
 
 /**
- * The songs' level on the music bus, matched by loudness (EBU R128) to the synth themes they replace: the songs measure
- * -15.3 / -15.2 LUFS, the hub and Kiln themes -17.0 / -18.9 LUFS before the bus, so 0.7 (-3.1 dB) sits them between.
+ * The songs' level on the music bus. Every file is loudness-matched (EBU R128) to -15.2 LUFS, where the first two Suno
+ * songs sat (25 Nov); the hub and Kiln synth themes measure -17.0 / -18.9 LUFS before the bus, so 0.7 (-3.1 dB) sits
+ * the songs between.
  */
 export const TRACK_VOL = 0.7;
 /** Seconds to fade a song out before the next one starts. */
 export const TRACK_FADE = 0.8;
 
+/** The shared songs: the hub's in every hub season, and the delve song in any place without its own. */
+export const SHARED_SONG = { hub: 'lastHearth', delve: 'intoTheKiln' } as const satisfies Record<string, TrackId>;
+
 /**
- * A place's own song (Steve, 11 Dec 2026: "different music for different levels and bosses"), keyed by its synth theme
- * (music.ts themeFor: the Crucible is 'raid'; the hub seasons are 'hub', 'hubBellows', ...). A place not listed plays
- * the shared song: the hub's in the hub, Shadow Protocol everywhere else. To give a place its song: add the file to
- * client/public/music, a TRACKS entry (and its id to TrackId), then one line here. Empty until Steve's songs arrive.
+ * A place's own song, keyed by its synth theme (music.ts themeFor: the Crucible is 'raid'; the hub seasons are 'hub',
+ * 'hubBellows', ...). A place not listed plays the shared song (SHARED_SONG). The Ashvents, Pressworks, Crucible,
+ * Smeltery, Flue, Quick Delve and the bounty have no song of their own yet, so they play Into the Kiln.
  */
-export const PLACE_SONG: Partial<Record<ThemeId, TrackId>> = {};
+export const PLACE_SONG: Partial<Record<ThemeId, TrackId>> = {
+  hub: 'lastHearth',
+  kiln: 'intoTheKiln',
+  foundry: 'underTheBellows',
+  glarewell: 'lensAndShadow',
+  coldmarrow: 'whereTheFireDied',
+  wrackline: 'blackWaterQuay',
+  hammerdeep: 'stolenIron',
+  hoard: 'strongroom',
+};
 
 /**
  * A boss's own song, keyed by its EnemyKind (CueContext.boss, as PHASE_STING is). It takes over on bossSpawn and hands
  * back to the place's song on encounterClear (AudioEngine.events), a TRACK_FADE crossfade each way. A boss not listed
- * keeps the place's song playing, unbroken. Empty until Steve's songs arrive.
+ * keeps the place's song playing, unbroken.
  */
-export const BOSS_SONG: Partial<Record<string, TrackId>> = {};
+export const BOSS_SONG: Partial<Record<string, TrackId>> = {
+  kilnMother: 'motherOfPots',
+  maelra: 'dowagersTemper',
+  lensmother: 'glassHeir',
+  nhevra: 'bankedQueenII',
+  hessa: 'auntEbbII',
+  ondrel: 'ironUncleII',
+  vorhulm: 'uncleGlutII',
+};
 
 /**
- * Which song plays: the boss's own in its fight, else the place's own, else the shared one (the hub's in the hub, in
- * every season; Shadow Protocol in every dungeon, raid, Quick Delve and bounty).
+ * A boss's second song, from its first Fury step on (the sim's castDone 'kmFury', which every Fury boss sends): the
+ * first-round song opens the fight, the "II" remake takes it to the end.
  */
-export function trackFor(theme: ThemeId | null, boss?: string | null): TrackId | null {
+export const BOSS_FURY_SONG: Partial<Record<string, TrackId>> = {
+  kilnMother: 'motherOfPotsII',
+  maelra: 'dowagersTemperII',
+  lensmother: 'glassHeirII',
+};
+
+/**
+ * Which song plays: the boss's own in its fight (its Fury song once it has reached a Fury step), else the place's own,
+ * else the shared one (the hub's in the hub, in every season; the delve song everywhere else).
+ */
+export function trackFor(theme: ThemeId | null, boss?: string | null, fury = false): TrackId | null {
   if (!theme) return null;
-  if (theme.startsWith('hub')) return PLACE_SONG[theme] ?? 'hub';
-  return (boss ? BOSS_SONG[boss] : undefined) ?? PLACE_SONG[theme] ?? 'delve';
+  if (theme.startsWith('hub')) return PLACE_SONG[theme] ?? SHARED_SONG.hub;
+  const bossSong = boss ? (fury ? BOSS_FURY_SONG[boss] : undefined) ?? BOSS_SONG[boss] : undefined;
+  return bossSong ?? PLACE_SONG[theme] ?? SHARED_SONG.delve;
 }
 
 /** 0.1 s of silent 8 kHz mono WAV, to unlock the element in the first tap. */
