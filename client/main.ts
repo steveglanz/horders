@@ -25,7 +25,7 @@ import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
-import { cloud, queueCloudSave, SUPABASE } from './cloud';
+import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
 import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
@@ -117,8 +117,8 @@ void (async () => {
   await hub.refreshBoss();
 })();
 let pulling = false;
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || pulling || el('title').hidden) return;
+async function pullCloud(): Promise<void> {
+  if (pulling || el('title').hidden) return;
   pulling = true;
   try {
     const loaded = await cloud.loadHero();
@@ -126,6 +126,18 @@ document.addEventListener('visibilitychange', async () => {
   } finally {
     pulling = false;
   }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void pullCloud();
+});
+// Solo play works with no network (roadmap next batch step 8, tools/offlinecheck.cjs): saves stay local and play events
+// wait in their queue. When the network comes back, send what waited without a reload. At the hub the cloud copy is
+// compared first, as on boot (mergeCloud sends ours when it is newer); in a run only the waiting save goes up.
+window.addEventListener('online', () => {
+  if (stress) return;
+  void telemetry.queue.flush();
+  if (el('title').hidden) cloudBackOnline();
+  else void pullCloud();
 });
 
 // Render at device resolution, capped at 2x for fill-rate; ?lowres=1 opts out and
