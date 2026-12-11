@@ -510,6 +510,89 @@ function skid(): Pix {
   return p;
 }
 
+// ------------------------------------------------------------------ together-or-apart moves (TOGETHER, 11 Dec)
+
+/**
+ * The stack ring's rim (TOGETHER stack, every boss): a gold band stamped into the floor, ink on both edges, with eight
+ * notches where the chevrons come in. Flat; `rad` art px is the ring's radius (34 = 85 world units at PROP_PX).
+ */
+function stackRim(rad: number): Pix {
+  const N = rad * 2 + 2, C = rad + 0.5;
+  const p = new Pix(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x + 0.5 - C, v = y + 0.5 - C, d = Math.hypot(u, v);
+    if (d > rad || d < rad - 6) continue;
+    const a = Math.atan2(v, u), notch = Math.abs(Math.sin(a * 4)) < 0.12;
+    if (d > rad - 1 || d < rad - 5) p.set(x, y, INK);
+    // Light from the upper left: the band is brighter on that side.
+    else p.set(x, y, notch ? R.gold[4] : R.gold[-u - v > 0 ? 3 : 2]);
+  }
+  return p;
+}
+
+/** A gold chevron pointing right (rotated to point into the ring): 0 plain, 1 bright as the ring is about to land. */
+function stackChevron(): Pix[] {
+  return [0, 1].map((f) => {
+    const p = new Pix(12, 13);
+    for (let k = 0; k < 6; k++) for (let t = 0; t < 3; t++) {
+      const col = f ? (t === 0 ? '#ffffff' : R.gold[4]) : (t === 0 ? R.gold[4] : R.gold[3]);
+      p.set(2 + k + t, 1 + k, col);
+      p.set(2 + k + t, 11 - k, col);
+    }
+    p.outline();
+    return p;
+  });
+}
+
+/**
+ * One hero's place in the stack ring: 0 an empty clay socket (an ash ring), 1 a gold hero gem (someone stands in it),
+ * 2 the gem lit white-gold (enough stand in it: the ring is made). Flat.
+ */
+function stackPip(): Pix[] {
+  return [0, 1, 2].map((f) => {
+    const p = new Pix(11, 11);
+    if (f === 0) {
+      for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; p.set(5 + Math.cos(a) * 3.6, 5 + Math.sin(a) * 3.6, R.ash[3]); }
+      p.set(5, 5, R.ash[2]);
+    } else {
+      // Kept mid-gold (the 3D floor's filtering turns a white gem into a blur); the made gem gets one white glint.
+      p.ball(5, 5, 4, 4, f === 2 ? [R.gold[2], R.gold[3], R.gold[4]] : [R.gold[1], R.gold[2], R.gold[3]]);
+      if (f === 2) { p.set(3, 3, '#ffffff'); p.set(4, 3, '#ffffff'); }
+    }
+    p.outline();
+    return p;
+  });
+}
+
+/**
+ * The spread mark's rim (TOGETHER spread): an ember band the size of the burst with twelve clock notches, ink on both
+ * edges. Flat; `rad` art px is the burst radius (34 = 85 world units).
+ */
+function spreadRim(rad: number): Pix {
+  const N = rad * 2 + 2, C = rad + 0.5;
+  const p = new Pix(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x + 0.5 - C, v = y + 0.5 - C, d = Math.hypot(u, v);
+    if (d > rad || d < rad - 5) continue;
+    p.set(x, y, d > rad - 1 || d < rad - 4 ? INK : R.ember[-u - v > 0 ? 3 : 2]);
+  }
+  return p;
+}
+
+/** One clock tick on the spread rim (points out, rotated round the rim): 0 burning, 1 white-hot (the last second), 2 spent. */
+function spreadTick(): Pix[] {
+  return [0, 1, 2].map((f) => {
+    const p = new Pix(9, 6);
+    for (let x = 1; x < 8; x++) for (let y = 1; y < 5; y++) {
+      const edge = x === 1 || x === 7 || y === 1 || y === 4;
+      // Burning ticks stay ember red-orange, never gold (gold is the stand-here colour).
+      p.set(x, y, f === 2 ? (edge ? R.ash[1] : R.ash[2]) : f === 1 ? (edge ? R.ember[3] : '#ffffff') : (edge ? R.ember[1] : R.ember[2]));
+    }
+    p.outline();
+    return p;
+  });
+}
+
 /** Makes every texture here once per game (keys start with 'pa'). */
 export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paJar', 26, 30, sealedJar());
@@ -532,6 +615,11 @@ export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paGlint', 24, 7, glint());
   add(scene, 'paSwell', 40, 40, swell(), () => 0.8);
   add(scene, 'paSkid', 26, 10, [skid()]);
+  add(scene, 'paTgRim', 70, 70, [stackRim(34)]);
+  add(scene, 'paTgChev', 12, 13, stackChevron());
+  add(scene, 'paTgPip', 11, 11, stackPip());
+  add(scene, 'paTgClock', 70, 70, [spreadRim(34)]);
+  add(scene, 'paTgTick', 9, 6, spreadTick());
 }
 
 /** The 3D camera's pitch for a place (renderer.ts CAM_PITCH 55, KILN_PITCH 40 in the Kiln). */

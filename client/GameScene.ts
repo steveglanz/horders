@@ -18,7 +18,7 @@ import { ACCENTS, CLOTH, MASTER } from './style';
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
 /** The Court Ward's muted frost (style.ts ACCENTS.coldmarrow: never the Interrupt blue, nothing stops it). */
 const ACCENT_FROST = ACCENTS.coldmarrow[0];
-import { TOGETHER, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
+import { TOGETHER, PLAYER_RADIUS, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
 import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, worldBossLabel } from '../sim/content/dungeon';
@@ -908,6 +908,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     this.crackArt();
     this.furyMarkArt(now);
+    this.togetherArt(now);
     for (const [k, m] of w.ghShards.entries()) this.prop('paShard', Math.floor(now / 140 + k * 9) % 14 === 0 ? 1 : 0, m.x, m.y + 12, { up: true });
     const pend = w.bqPend;
     if (pend.length || this.frostSeen.size) {
@@ -934,6 +935,63 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+
+  /**
+   * Art for the together-or-apart moves (sim/world.ts TOGETHER, all 12 bosses; client/propart.ts paTg*), on the floor
+   * layer like the Fury art so the 3D view needs no new draw. Stack: a gold rim stamped round the ring, gold chevrons
+   * crawling in from outside it, and one gem per living hero under the middle that lights as each steps in, with that
+   * share of the disc filled gold; once enough stand in it the gems burn white-gold. Spread: round every marked hero
+   * an ember rim the size of the burst with twelve clock ticks that go out one by one as the burst nears, white-hot in
+   * the last second.
+   */
+  private togetherArt(now: number): void {
+    const w = this.world, g = this.gfx;
+    if (this.bossFell) return;
+    const heroes: { x: number; y: number }[] = [];
+    for (let h = 0; h < w.heroes.length; h++) {
+      const p = h === w.acting ? w.player : w.heroData(h).player;
+      if (p.hp > 0) heroes.push(p);
+    }
+    const rimK = (r: number) => r / (34 * PROP_PX);
+    for (const t of w.telegraphs) {
+      if (!t.alive || t.kind !== 'soak' || t.owner !== TOGETHER.ringOwner) continue;
+      const f = Math.min(1, t.t / t.dur), late = f > 0.75;
+      const slots = Math.max(1, Math.min(4, heroes.length));
+      const r2 = (t.r + PLAYER_RADIUS) ** 2;
+      const inside = heroes.filter((p) => (p.x - t.x) ** 2 + (p.y - t.y) ** 2 <= r2).length;
+      const made = inside > 0 && inside >= Math.min(TOGETHER.stack.need, slots);
+      // The disc fills gold a slice per hero inside, from the top, clockwise.
+      const slice = (Math.PI * 2) / slots;
+      for (let k = 0; k < Math.min(inside, slots); k++) {
+        g.fillStyle(SOAK, made ? 0.3 : 0.2).slice(t.x, t.y, t.r - 4, -Math.PI / 2 + k * slice, -Math.PI / 2 + (k + 1) * slice, false).fillPath();
+      }
+      const pulse = late ? 0.75 + 0.25 * Math.sin(now / 45) : 1;
+      this.prop('paTgRim', 0, t.x, t.y, { mid: true, scale: rimK(t.r), alpha: 0.95 * pulse, depth: 2.02 });
+      // Eight chevrons walk in from outside to the rim, pointing at the middle, faster as it comes. They stay
+      // outside the ring, where the 3D view's gold fill doesn't wash them out.
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        const run = (now / (late ? 420 : 800) + (k % 2) * 0.5) % 1, d = t.r + 75 - run * 65;
+        this.prop('paTgChev', late ? 1 : 0, t.x + Math.cos(a) * d, t.y + Math.sin(a) * d,
+          { mid: true, rot: a + Math.PI, scale: 1.8, alpha: Math.min(1, run * 4, (1 - run) * 5), depth: 2.04 });
+      }
+      // One gem per living hero, in a row just past the far rim: lit for each who stands in the ring.
+      const gap = 11 * PROP_PX * 1.7, x0 = t.x - ((slots - 1) * gap) / 2, y = t.y - t.r - 22;
+      for (let k = 0; k < slots; k++) this.prop('paTgPip', k < inside ? (made ? 2 : 1) : 0, x0 + k * gap, y, { mid: true, scale: 1.5, depth: 2.05 });
+    }
+    if (w.tgMarkT > 0) {
+      const f = Math.min(1, w.tgMarkT / TOGETHER.spread.show), last = w.tgMarkT < 1;
+      const lit = Math.ceil(12 * f), R = TOGETHER.spread.r;
+      for (const p of heroes) {
+        this.prop('paTgClock', 0, p.x, p.y, { mid: true, scale: rimK(R), alpha: last ? 0.7 + 0.3 * Math.sin(now / 40) : 0.95, depth: 2.02 });
+        for (let k = 0; k < 12; k++) {
+          // Twelve o'clock first; they go out clockwise as the burst nears.
+          const a = -Math.PI / 2 + (k / 12) * Math.PI * 2, d = R - 4 * PROP_PX;
+          this.prop('paTgTick', k < 12 - lit ? 2 : last ? 1 : 0, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { mid: true, rot: a, depth: 2.04 });
+        }
+      }
+    }
+  }
 
   /**
    * The Crack (BOSS_FURY, every Fury boss): while she reels, the floor under her splits open (client/propart.ts paCrack,
@@ -3111,11 +3169,8 @@ export class GameScene extends Phaser.Scene {
       for (let h = 0; h < w.heroes.length; h++) {
         const p = h === w.acting ? w.player : w.heroData(h).player;
         if (p.hp <= 0) continue;
-        g.fillStyle(DANGER, 0.08 + 0.12 * (1 - f)).fillCircle(p.x, p.y, TOGETHER.spread.r);
-        g.lineStyle(3, DANGER, 0.85 * flick).strokeCircle(p.x, p.y, TOGETHER.spread.r);
-        g.lineStyle(4, 0xffd0d8, 0.9).beginPath();
-        g.arc(p.x, p.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false);
-        g.strokePath();
+        // The fill shows the burst; its ember rim and clock ticks are pixel art (togetherArt).
+        g.fillStyle(DANGER, (0.1 + 0.14 * (1 - f)) * flick).fillCircle(p.x, p.y, TOGETHER.spread.r);
       }
     }
     if (w.markT > 0) {
