@@ -7,7 +7,7 @@ import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 /** RESTLESS (Steve, 11 Dec): Aunt Ebb's Flood Tide. The floor floods in from the walls; a dry ring round her stays clear. */
 describe('RESTLESS Flood Tide on Aunt Ebb', () => {
   const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL('../tools/heroes/matrix/lumen/hero-t13.json', import.meta.url), 'utf8')));
-  const w = new World({ seed: 2, dungeon: 'wrackline', tier: 13, omens: [], cls: 'lumen', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+  const w = new World({ seed: 3, dungeon: 'wrackline', tier: 13, omens: [], cls: 'lumen', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
   const floods: { marks: Telegraph[]; soak: boolean; ebb: boolean; bx: number; by: number }[] = [];
   while (w.state !== 'ended' && w.time < 900) {
     if (w.state === 'draft') { w.choose(botChoose(w)); continue; }

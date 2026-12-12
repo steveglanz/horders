@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { DOOR_ROOM, KILN_PACK_SIZE, KILNTRASH_ONE, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
-import { ENCOUNTERS } from '../sim/content/dungeon';
+import { ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { RELICS, RELIC, RELIC_IDS } from '../sim/content/relics';
 import { applyRun, heroXpToNext, newHero } from '../sim/hero';
@@ -77,7 +77,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const w = kiln(seed);
       const A = pack(w, 'A');
       const want = ENCOUNTERS[A.enc].spawns.reduce((n, sp) => n + (KILNTRASH_ONE.includes(sp.kind) ? sp.n : Math.round(sp.n * a)), 0);
-      expect(A.foes.length, `seed ${seed}`).toBe(want);
+      // Variety V5: a visitor pair may join A (VISITORS).
+      expect(A.foes.length, `seed ${seed}`).toBe(want + (A.visit ? VISITORS[A.visit].n : 0));
     }
     expect(sizes.size).toBe(3);
     // The ease-in (2nd and 3rd delve) keeps its own small packs.
@@ -264,7 +265,7 @@ describe('CP2 Kiln panel (27 Nov): the run leaves a trace of its choices', () =>
     pack(w, 'C').skipped = true;
     w.player.relic = 'fireBrick';
     const shape = runShape(w);
-    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Took: the easy door');
-    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Carried: ${RELICS.fireBrick.name}`);
+    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Easy door: +1 card pick');
+    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Your power: ${RELICS.fireBrick.name}. ${RELICS.fireBrick.text}`);
   });
 });

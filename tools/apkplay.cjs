@@ -25,7 +25,7 @@ async function openPage() {
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const page = await b.newPage({ viewport: { width: 412, height: 915 }, hasTouch: true });
     await page.goto('file://' + path.resolve('dist/index.html') + '?seed=1');
-    return { page, close: () => b.close(), shot: (f) => page.screenshot({ path: f }), tapEl: (sel) => page.tap(sel) };
+    return { page, close: () => b.close(), logcat: async () => '', shot: (f) => page.screenshot({ path: f }), tapEl: (sel) => page.tap(sel) };
   }
   const { _android } = require('playwright-core');
   const [device] = await _android.devices();
@@ -35,12 +35,21 @@ async function openPage() {
     'webview', (await device.shell('dumpsys package com.google.android.webview')).toString().match(/versionName=(\S+)/)?.[1] ?? '?');
   await device.installApk(fs.readFileSync(apk));
   log('installed', apk);
+  await device.shell('logcat -c');
+  // Stream the device log to a file on the host as well: if the emulator itself goes away, logcat -d can't be read.
+  try {
+    const lf = fs.openSync(`${out}/logcat-stream.txt`, 'w');
+    require('child_process').spawn('adb', ['-s', device.serial(), 'logcat', '-v', 'time'], { stdio: ['ignore', lf, lf], detached: true }).unref();
+  } catch (e) { log('no logcat stream:', e.message); }
   await device.shell(`am start -W -n ${PKG}/.MainActivity`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 120000 });
   const page = await webview.page();
   return {
     page,
     close: () => device.close(),
+    // The device log, kept with the shots: it says why the app or its WebView went away (a crash, the renderer
+    // killed for memory, a GPU fault) when the page closes under the script.
+    logcat: async () => (await device.shell('logcat -d -v time')).toString(),
     // CDP mouse and touch input hangs in the emulator's WebView (26 Nov: page.click timed out on
     // "performing click action"), so tap the real screen through adb, the way a finger would.
     // The WebView's bounds on screen come from the Android view tree; the element's box is in CSS px.
@@ -77,21 +86,43 @@ async function openPage() {
   };
 }
 
+let dev = null;
+const errors = [];
+// What the page shows, for the log when a wait fails: which screens are up and whether a run is ticking.
+const pageState = (page) => page.evaluate(() => {
+  const vis = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetParent; };
+  const sc = window.__ember?.scene?.();
+  return { wake: document.querySelector('#wake')?.dataset.step, wakeShown: vis('wake'), title: vis('title'), end: vis('end'),
+    scene: sc ? (sc.constructor?.name ?? 'scene') : null, tick: sc?.world?.tick ?? null, look3d: window.__ember?.look3d?.() ?? null,
+    shown: [...document.querySelectorAll('body > *')].filter((e) => !e.hidden && e.offsetParent).map((e) => e.id || e.className).slice(0, 12) };
+}).catch((x) => 'no state: ' + x.message);
 (async () => {
-  const { page, close, shot, tapEl } = await openPage();
-  const errors = [];
+  dev = await openPage();
+  const { page, close, shot, tapEl } = dev;
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('close', () => log('the page closed'));
   log('url', page.url());
   await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
   const info = await page.evaluate(() => ({ ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio,
     webgl: !!document.createElement('canvas').getContext('webgl2') }));
   log('page', JSON.stringify(info));
-  await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 60000 });
+  // A fresh install has never delved, so it opens on the wake screen (client/opening.ts, since 27 Nov), not the hub:
+  // one tap, then the two Hearthkeeper lines move on by themselves and the opening run starts. A save that has
+  // delved opens on the hub, where Delve starts the run.
+  await page.waitForFunction(() => !document.querySelector('#wake')?.hidden || !!document.querySelector('#startBtn')?.offsetParent,
+    null, { timeout: 60000 });
+  const wake = await page.evaluate(() => !document.querySelector('#wake')?.hidden);
   await page.waitForTimeout(1500);
-  await shot(`${out}/1-hub.png`);
-  await tapEl('#startBtn');
-  await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 120000 });
+  await shot(`${out}/1-${wake ? 'wake' : 'hub'}.png`);
+  await tapEl(wake ? '#wake' : '#startBtn');
+  for (let k = 0; ; k++) {
+    const ok = await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 15000 }).then(() => true, () => false);
+    if (ok) break;
+    log('no run yet', JSON.stringify(await pageState(page)));
+    if (k === 1) await shot(`${out}/1b-waiting.png`);
+    if (k >= 7) throw new Error('the run did not start within 2 minutes of the tap');
+  }
   await page.waitForTimeout(3000);
   await shot(`${out}/2-delve.png`);
   const st = () => page.evaluate(() => { const w = window.__ember.scene().world;
@@ -118,4 +149,23 @@ async function openPage() {
   if (sum.kills <= 0) throw new Error('the delve ended with no kills');
   if (errors.some((e) => e.startsWith('pageerror'))) throw new Error('the page threw during the delve');
   log('OK: played a delve in the app');
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => {
+  console.error(e);
+  if (dev) {
+    log('state at failure', JSON.stringify(await pageState(dev.page)));
+    await dev.shot(`${out}/9-failed.png`).catch(() => {});
+  }
+  if (errors.length) console.error('page errors and console errors:\n' + errors.slice(-40).join('\n'));
+  // Keep the device log for the artifact, and print the lines that say what killed the app or its WebView.
+  const lc = dev ? await dev.logcat().catch((x) => 'logcat failed: ' + x.message) : '';
+  if (lc && lc.split('\n').length < 5 && fs.existsSync(`${out}/logcat-stream.txt`)) {
+    const tail = fs.readFileSync(`${out}/logcat-stream.txt`, 'utf8').split('\n').filter((l) => !/willReadFrequently/.test(l)).slice(-80);
+    console.error('the device is gone; last lines of the streamed logcat:\n' + tail.join('\n'));
+  }
+  if (lc) {
+    fs.writeFileSync(`${out}/logcat.txt`, lc);
+    const hits = lc.split('\n').filter((l) => /FATAL|AndroidRuntime|crash|Crash|SIGSEGV|SIGABRT|signal \d|lowmemorykiller|Low on memory|died|Killing|renderer|Render process|OutOfMemory|tombstone|ActivityManager: (Process|Start)/.test(l));
+    console.error(`logcat (${lc.split('\n').length} lines, ${out}/logcat.txt), lines that matter:\n` + hits.slice(-120).join('\n'));
+  }
+  process.exit(1);
+});

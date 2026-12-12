@@ -63,9 +63,9 @@ export function mastery(m: MasteryInput): Mastery {
   const kicks = m.kick ? p.interrupts ?? 0 : 0;
   const casts = m.kick ? kicks + (p.castsMissed ?? 0) : 0;
   const tiles: MasteryTile[] = [];
-  if (tells > 0) tiles.push({ label: 'Dodged', value: `${dodges} of ${tells}`, clean: dodges === tells });
+  if (tells > 0) tiles.push({ label: 'Red hits dodged', value: `${dodges} of ${tells}`, clean: dodges === tells });
   if (casts > 0) tiles.push({ label: 'Blue casts stopped', value: `${kicks} of ${casts}`, clean: kicks === casts });
-  if (m.soaks > 0) tiles.push({ label: 'Gold circles', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
+  if (m.soaks > 0) tiles.push({ label: 'Gold circles stood in', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
 
   const blow = !m.victory && p.lastHurtBy ? `Felled by ${short(p.lastHurtBy)}` : '';
 
