@@ -711,11 +711,21 @@ const COLD_CLAY = { stone: '#3c4250', floor: '#d4dce8', wall: '#8a96aa', face: '
  * lanterns may be amber), now a cool, dim sea grey. `timber` tints the pixel wood darker and wet.
  */
 const WRACK_CLAY = { stone: '#4a6a62', floor: '#d8d8d8', wall: '#8a9692', face: '#9aa8a4', walk: '#d8d4cc', cap: '#d8d4cc', timber: '#9a8878', backI: 24, backD: 16, front: '#a8bcbc', frontI: 8 };
+/**
+ * The Hammerdeep's boss room in the clay glaze (11 Dec 2026, after WRACK_CLAY): the Hammerdeep map rooms' look
+ * (PLACE_LOOK.hammerdeep: iron flags, blued steel plate walls bleeding rust, whetstone coping) on the floor, wall, wall
+ * piers and curb, so Ondrel's door no longer changes art style. `stone` is the Anvil hall's floor colour (the room that
+ * guards the boss door). The three great anvils stand on whetstone plinths (were smooth basalt) and their iron is a
+ * plain matte dark iron like the map's Anvil hall anvils (`anvil`; the wall's plate texture on them sank them into the
+ * wall), the hammer's haft the map's pixel timber (`haft`). Light (rule 5, nothing glows here but the slag): the back
+ * light stays a cold grey-violet pool, smaller; the front light was warm orange where nothing burns, now a cool, dim steel grey.
+ */
+const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face: '#aaa6b8', cap: '#a4a2ae', anvil: '#3c3a46', haft: '#8a7060', backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
-const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY };
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY, hammerdeep: HAMMER_CLAY };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
-  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY), or none yet. */
+  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY, HAMMER_CLAY), or none yet. */
   const pc = PLACE_CLAY[id], look = pc ? PLACE_LOOK[id] : undefined;
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
@@ -1008,20 +1018,30 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (id === 'hammerdeep') {
     // Three great anvils on stone plinths against the back wall, and a giant hammer resting head-down
     // beside the middle one. Cold iron, a little lit by the slag. Outside the floor.
-    const cold = new THREE.MeshStandardMaterial({ color: '#4a4852', roughness: 0.42, metalness: 0.8 });
-    const haft = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.8, map: grain });
+    // HAMMER_CLAY (11 Dec): the iron is matte dark iron (the map's anvils are plain iron too), the plinths the map's
+    // whetstone coping and the haft its pixel timber. One mesh per material for all three anvils (was a mesh per part, each casting a shadow:
+    // 15 meshes, about 30 draws), baked into room space like the Foundry's boilers.
+    const cold = new THREE.MeshStandardMaterial({ color: HAMMER_CLAY.anvil, roughness: 0.62, metalness: 0.45 });
+    const haft = worldMapped(new THREE.MeshStandardMaterial({ color: HAMMER_CLAY.haft, roughness: 0.8 }), pixelTex(pixelWoodCanvas()), 32 * 0.024);
+    const stoneParts: THREE.BufferGeometry[] = [], ironParts: THREE.BufferGeometry[] = [], haftParts: THREE.BufferGeometry[] = [];
     for (const [a, sc] of [[Math.PI, 1.35], [Math.PI - 0.8, 1], [Math.PI + 0.8, 1]] as const) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0);
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2 * sc, 1.0, 1.6 * sc), basalt); plinth.position.y = 0.3; g.add(plinth);
-      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.9 * sc, 1.0 * sc, 0.8 * sc), cold); waist.position.y = 0.8 + 0.5 * sc; g.add(waist);
-      const face = new THREE.Mesh(new THREE.BoxGeometry(2.4 * sc, 0.55 * sc, 1.0 * sc), cold); face.position.y = 0.8 + 1.27 * sc; g.add(face);
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.42 * sc, 1.4 * sc, 4), cold); horn.rotation.z = Math.PI / 2; horn.rotation.x = Math.PI / 4; horn.position.set(1.9 * sc, 0.8 + 1.3 * sc, 0); g.add(horn);
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0); g.updateMatrix();
+      const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rz = 0, rx = 0) => {
+        const o = new THREE.Object3D(); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.updateMatrix();
+        return geo.applyMatrix4(o.matrix).applyMatrix4(g.matrix);
+      };
+      stoneParts.push(at(new THREE.BoxGeometry(2.2 * sc, 1.0, 1.6 * sc), 0, 0.3, 0));
+      ironParts.push(at(new THREE.BoxGeometry(0.9 * sc, 1.0 * sc, 0.8 * sc), 0, 0.8 + 0.5 * sc, 0), at(new THREE.BoxGeometry(2.4 * sc, 0.55 * sc, 1.0 * sc), 0, 0.8 + 1.27 * sc, 0));
+      // The horn: a four-sided cone laid on its side (rotation x PI/4 then z PI/2, as the old mesh's Euler XYZ).
+      ironParts.push(at(new THREE.ConeGeometry(0.42 * sc, 1.4 * sc, 4), 1.9 * sc, 0.8 + 1.3 * sc, 0, Math.PI / 2, Math.PI / 4));
       if (sc > 1.2) {
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), haft); stick.position.set(-1.76, 3.2, 0.2); stick.rotation.z = -0.28; g.add(stick);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.0), cold); head.position.set(-2.4, 0.5, 0.2); head.rotation.z = -0.28; g.add(head);
+        haftParts.push(at(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), -1.76, 3.2, 0.2, -0.28));
+        ironParts.push(at(new THREE.BoxGeometry(1.5, 1.0, 1.0), -2.4, 0.5, 0.2, -0.28));
       }
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-      room.add(g);
+    }
+    for (const [parts, mat] of [[stoneParts, placeMat(look!.cap, HAMMER_CLAY.cap)], [ironParts, cold], [haftParts, haft]] as const) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => q.index ? q.toNonIndexed() : q)), mat); mesh.castShadow = mesh.receiveShadow = true; room.add(mesh);
+      for (const q of parts) q.dispose();
     }
   } else if (id === 'foundry') {
     // Three brass boilers against the back wall: upright tanks with domed tops, verdigris bands, a sea-glass
