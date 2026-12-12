@@ -23,12 +23,14 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   const A = await ctx.newPage(); const B = await ctx.newPage();
   for (const [n, p] of [['host', A], ['guest', B]]) p.on('pageerror', (e) => errs.push(n + ': ' + e.message));
   await A.goto(url + '&god=1'); await B.goto(url); await A.waitForTimeout(800);
-  await B.click('[data-cls="bulwark"]');
-  await A.click('#hostBtn');
+  // The town hub (#1112) keeps these buttons in panes that start closed, so they're pressed from script, not by sight.
+  const press = (P, sel) => P.evaluate((q) => document.querySelector(q).click(), sel);
+  await press(B, '[data-cls="bulwark"]');
+  await press(A, '#hostBtn');
   const code = (await A.textContent('#partyCode')).trim();
-  await B.fill('#joinCode', code); await B.click('#joinBtn');
+  await B.evaluate((c) => { document.getElementById('joinCode').value = c; }, code); await press(B, '#joinBtn');
   await A.waitForFunction(() => document.querySelectorAll('#coop li').length === 2, null, { timeout: 15000 });
-  await A.click('#startBtn');
+  await press(A, '#startBtn');
   await B.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 15000 });
   await A.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 4; });
   // Play a little: the guest takes the first card whenever a draft is up.
