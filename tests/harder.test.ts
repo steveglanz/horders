@@ -38,9 +38,8 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     }
   });
 
-  it('the opening and group places are untouched, the ease-in takes part of it, the Wrackline half', () => {
+  it('the opening is untouched, the ease-in takes part of it, the Wrackline half', () => {
     expect(inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', firstDelve: true }).w.harderHit).toBe(1);
-    expect(inFight({ seed: 1, dungeon: 'hammerdeep', tier: 4, cls: 'duskblade', party: [{ cls: 'lumen', name: 'b' }] }).w.harderHit).toBe(1);
     const ease = inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', runsDone: 1 }).w;
     expect(ease.easeIn).toBeGreaterThan(0);
     expect(ease.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * HARDER.easeIn);
@@ -60,5 +59,22 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     HARDER.hp.kiln = kiln;
     expect(on[0] / off[0]).toBeCloseTo(kiln.foes);
     expect(on[1]).toBe(off[1]);
+  });
+
+  it('group places: every hero in the party takes HARDER.group outside the boss fight, nothing extra in it', () => {
+    for (const d of ['hammerdeep', 'ashvents', 'pressworks'] as const) {
+      const w = inFight({ seed: 1, dungeon: d, tier: 4, cls: 'duskblade', party: [{ cls: 'lumen', name: 'b' }] }).w;
+      expect(HARDER.group[d]).toBeGreaterThan(1);
+      expect(w.harderHit).toBeCloseTo(HARDER.group[d]!);
+      w.use(1);
+      expect(w.harderHit).toBeCloseTo(HARDER.group[d]!);
+      w.use(0);
+      const q = w as unknown as { encounter: number; route: string[] };
+      q.encounter = q.route.indexOf(w.dungeonDef.boss);
+      expect(q.encounter).toBeGreaterThan(0);
+      expect(w.harderHit).toBe(1);
+    }
+    // Raids keep RAID_BOSS only.
+    expect(inFight({ seed: 1, dungeon: 'crucible', tier: 8, cls: 'duskblade', party: [{ cls: 'lumen', name: 'b' }, { cls: 'bulwark', name: 'c' }, { cls: 'emberwright', name: 'd' }] }).w.harderHit).toBe(1);
   });
 });
