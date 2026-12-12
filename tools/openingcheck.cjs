@@ -3,7 +3,8 @@
 // coach and banner lines as they show, the first draft line, the short Kiln Mother's lines and moves (PR 3), and the end; then a second fresh save quits mid-opening and
 // must land back on the wake screen with no run counted. PR 4 (Home): checks the end card, the hub after it (Delve and the Forge
 // only, reached by the Home card's one button) and that its Delve starts a normal Kiln tier 1 run. Also: no coach line runs off the
-// screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build)
+// screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone)
+// The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'docs/art/opening-cp3/run');
@@ -17,9 +18,35 @@ const files = http.createServer((q, r) => {
   fs.createReadStream(f).pipe(r);
 }).listen(0);
 const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
+const holds = [];
+const checkHold = async (page, hold, tag, list) => {
+  const a = await page.evaluate(() => ({ t: window.__ember.scene().world.time, tick: window.__ember.scene().world.tick }));
+  await page.waitForTimeout(700);
+  const b = await page.evaluate((h) => {
+    const s = window.__ember.scene(); const w = s.world;
+    const btn = h === 'roll' ? document.querySelector('.ab.roll') : document.querySelectorAll('#actionbar .ab')[3];
+    const dim = document.querySelector('#coachDim'); const c = document.querySelector('#coach');
+    const r = btn.getBoundingClientRect();
+    const p = w.player;
+    const red = w.telegraphs.filter((t) => t.alive && t.kind === 'hit' && t.shape === 'circle' && Math.hypot(t.x - p.x, t.y - p.y) < t.r + 12).map((t) => `${t.cause ?? (w.enemies[t.owner]?.kind ?? '?')} r${Math.round(t.r)}`);
+    return { red: red.join(' '), tick: w.tick, dim: !!dim && !dim.hidden, lit: btn.classList.contains('coach'), line: c && !c.hidden ? c.textContent.trim() : '', held: c?.classList.contains('hold'), x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, rollT: w.player.rollT ?? 0, quenches: w.player.interrupts ?? 0 };
+  }, hold);
+  console.log(`  HOLD ${tag}${hold} at t=${a.t.toFixed(1)}s: ${b.line} (button ${Math.round(b.w)} px)${b.red ? ` [in: ${b.red}]` : ''}`);
+  if (b.tick !== a.tick) fail(`${hold} hold: the world kept running (tick ${a.tick} -> ${b.tick})`);
+  if (!b.dim || !b.lit || !b.held) fail(`${hold} hold: no dim / lit button / hold line`);
+  await page.screenshot({ path: `${out}/2-${tag}hold-${hold}.png` });
+  await page.touchscreen.tap(b.x, b.y);
+  await page.waitForTimeout(400);
+  const c = await page.evaluate(() => { const w = window.__ember.scene().world; return { tick: w.tick, hold: window.__ember.scene().hud.coachHold, rollT: w.player.rollT ?? 0, rollCd: w.player.rollCd ?? 0, quenches: w.player.interrupts ?? 0 }; });
+  if (c.hold || c.tick === b.tick) fail(`${hold} hold: tapping the button did not start the game again`);
+  if (hold === 'roll' && !(c.rollT > 0 || c.rollCd > 0)) fail('roll hold: the tap did not roll');
+  if (hold === 'quench' && c.quenches <= b.quenches) fail('quench hold: the tap did not stop the cast');
+  list.push(`${tag}${hold}`);
+};
 const playOut = async (page, said, shot, tag) => {
   // The rematch picks its Sparks as the bot would (autoPick); fight 1 takes the first card, to see the draft line.
-  await page.evaluate((re) => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = re; s.warp = 3; }, tag === 're-');
+  // autoRelease false: this check taps the held button itself, as a player would.
+  await page.evaluate((re) => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = re; s.warp = 3; s.autoRelease = false; }, tag === 're-');
   const t0 = Date.now();
   while (Date.now() - t0 < 240000) {
     const st = await page.evaluate(() => {
@@ -34,6 +61,10 @@ const playOut = async (page, said, shot, tag) => {
     // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
     const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' ? st.kind : st.hounds.length ? 'hounds' : '';
     if (key && !shot.has(key)) { shot.add(key); await page.screenshot({ path: `${out}/2-${tag}${key}.png` }); }
+    // The freeze (Steve 12 Dec): the first red on the hero and the first blue cast in reach stop the game until the lit
+    // button is tapped. Check the world really stands still, the screen dims round the right button, then tap it.
+    const hold = await page.evaluate(() => window.__ember.scene().hud.coachHold);
+    if (hold) await checkHold(page, hold, tag, holds);
     if (st.state === 'draft' && tag !== 're-') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
     if (st.end || st.state === 'ended') break;
     await page.waitForTimeout(150);
@@ -43,7 +74,8 @@ const playOut = async (page, said, shot, tag) => {
 (async () => {
   const browser = await chromium.launch();
   const page0 = async (hero) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
+    const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     if (hero) await ctx.addInitScript((h) => localStorage.setItem('horders.hero.v1', h), JSON.stringify(hero));
     const page = await ctx.newPage();
     page.on('pageerror', (e) => fail('pageerror ' + e.message + ' ' + (e.stack||'').split('\n').slice(0,4).join(' | ')));
@@ -118,6 +150,9 @@ const playOut = async (page, said, shot, tag) => {
   await page.screenshot({ path: `${out}/3-end.png` });
   console.log('end:', JSON.stringify(end));
   if (!end.victory) fail('the rematch was not won');
+  // Each freeze once, in fight 1, and never again in the rematch (stored per browser once answered).
+  console.log('holds:', holds.join(', '));
+  if (holds.join() !== 'roll,quench') fail(`expected one roll then one quench hold in fight 1, got: ${holds.join(', ') || 'none'}`);
   if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
   if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll to get out.')) fail('no roll line');
   if (!said.some((x) => x.k === 'draft' && x.v === 'Pick one. It lasts this delve.')) fail('no draft line');
