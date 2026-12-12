@@ -5,6 +5,9 @@ import { CLASSES } from '../sim/content/classes';
 import { roleOf } from '../sim/content/dungeon';
 import { mythicPool, weaponFxFor, WEAPON_NAMES } from '../sim/content/items';
 import type { ClassId } from '../sim/content/emberwright';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   use(i: number): void;

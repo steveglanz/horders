@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { World, TICK, COLD } from '../sim/world';
 import { NAMED, NAMED_TITLES, AFFIXES, AFFIX_TIP } from '../sim/content/named';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   spawn(kind: string, x: number, y: number): number;
