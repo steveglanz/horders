@@ -325,6 +325,7 @@ export class Hud {
     if (!force && now - this.lastTick < 100) return;
     this.lastTick = now;
     if (this.popUntil >= 0 && w.time >= this.popUntil) this.hidePop();
+    this.kmHeatLine(w);
     const p = w.player;
     $('hpFill').style.width = `${(100 * Math.max(0, p.hp)) / p.maxHp}%`;
     // G6: downed in a party, the health text says how to get back up and how far along it is.
@@ -921,23 +922,58 @@ export class Hud {
    * stopped, held 1.4 s of game time so it lasts as long as the moment does (and a paused game keeps it up).
    */
   interruptPop(w: World, castName: string, staggered: boolean): void {
+    const what = castName ? `${castName} stopped` : 'Cast stopped';
+    this.midPop(w, 'Interrupted!', staggered ? `${what}. Staggered: double damage` : what, 1.4, '');
+  }
+
+  /** A big mid-screen line with a small sub line under it, held `secs` of game time. `tone` '' is the interrupt blue, 'good' green, 'gold' the gold of a choice. */
+  midPop(w: World, title: string, sub: string, secs: number, tone: '' | 'good' | 'gold'): void {
     let el = document.getElementById('ipop');
     if (!el) {
       el = document.createElement('div');
       el.id = 'ipop';
       el.setAttribute('role', 'status');
-      el.innerHTML = '<b>Interrupted!</b><span></span>';
+      el.innerHTML = '<b></b><span></span>';
       document.body.appendChild(el);
     }
-    const what = castName ? `${castName} stopped` : 'Cast stopped';
-    el.querySelector('span')!.textContent = staggered ? `${what}. Staggered: double damage` : what;
-    // Restart the pop-in animation when a second Quench lands while the first still shows.
+    el.className = tone;
+    el.querySelector('span')!.textContent = sub;
+    // Restart the pop-in animation when a second pop lands while the first still shows.
     const b = el.querySelector('b')!;
+    b.textContent = title;
     b.style.animation = 'none';
     void b.offsetWidth;
     b.style.animation = '';
     el.hidden = false;
-    this.popUntil = w.time + 1.4;
+    // Small phones (320x568): a banner can sit at the pop's height. A 'good' or 'gold' pop says where to stand or what to pick, so it wins and the
+    // banner goes; any other pop moves just under the banner.
+    el.style.top = '';
+    const ban = $('banner');
+    if (ban.classList.contains('show')) {
+      const br = ban.getBoundingClientRect(), pr = el.getBoundingClientRect();
+      if (br.height > 0 && pr.top < br.bottom && pr.bottom > br.top) {
+        if (tone) { ban.classList.remove('show'); this.bannerTimer = 1; } // tick() then starts any banner queued after it
+        else el.style.top = `${Math.round(br.bottom + 6)}px`;
+      }
+    }
+    this.popUntil = w.time + secs;
+  }
+
+  /** The Kiln Mother's cool quarter the last time it was announced (-1: none, outside her kiln). */
+  private kmSafeSaid = -1;
+
+  /**
+   * Panel 12 Dec (3 testers): in her stage 2 they saw her health stuck at 60% and died to Kiln Heat without finding the
+   * green quarter. Each time the cool quarter moves (World.kmHeat.safe steps, its warning starts) a big mid-screen line
+   * says where to stand, as the heat warns and before it burns. Client only; guests read the synced kmHeat.
+   */
+  private kmHeatLine(w: World): void {
+    const h = w.kmHeat;
+    if (!w.kmInKiln || !h || !(h.warn > 0 || h.on)) { if (!w.kmInKiln) this.kmSafeSaid = -1; return; }
+    if (h.safe === this.kmSafeSaid) return;
+    const first = this.kmSafeSaid < 0;
+    this.kmSafeSaid = h.safe;
+    this.midPop(w, 'Stand in the green!', first ? 'Only the green quarter is safe from the heat' : 'The heat moved: get to the green quarter', 2.4, 'good');
   }
 
   private hidePop(): void {

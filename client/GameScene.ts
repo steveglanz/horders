@@ -1132,6 +1132,9 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** The World whose fork line has been shown (once a run). */
+  private forkSaidFor: World | null = null;
+
   /** The Kiln run's two fork doors, while both still wait: where each sign stands, its words and colour. */
   private forkSigns(w: World): { x: number; y: number; label: string; col: number }[] {
     const m = w.halls;
@@ -3283,6 +3286,14 @@ export class GameScene extends Phaser.Scene {
     // 1.0 CP2, the Kiln run's fork (panel 27 Nov: 3 of 4 testers couldn't tell it was a choice): a sign at each fork
     // doorway, over the corridor's start in the room before it, until one door is taken.
     const forkSigns = w.phase === 'choose' ? [] : this.forkSigns(w);
+    // Panel 12 Dec (3 testers playing by hand never noticed the fork): the first time the signs come up in a run, a big
+    // mid-screen line says it is a choice and what each door gives, once the hero walks up to a sign (the signs stand
+    // from the start of the run, far off).
+    if (forkSigns.length === 2 && this.forkSaidFor !== w && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
+      this.forkSaidFor = w;
+      const easy = w.halls?.packs.find((p) => p.fork === 'easy');
+      this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');
+    }
     this.propUsed = 0;
     this.sealedJarDraw(g, now);
     this.gateTexts.forEach((txt, k) => {

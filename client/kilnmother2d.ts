@@ -45,6 +45,8 @@ export function drawKm2d(g: Phaser.GameObjects.Graphics, w: KmWorld, arena: numb
   if (h && (h.on || h.warn > 0)) {
     const c = (h.safe * Math.PI) / 2;
     g.fillStyle(GREEN, 0.12 + 0.03 * Math.sin(t * 3)).slice(0, 0, arena, c - Math.PI / 4, c + Math.PI / 4, false).fillPath();
+    // Panel 12 Dec: testers never found the faint green floor, so it gets a bright green outline too.
+    g.lineStyle(4, GREEN, 0.75 + 0.2 * Math.sin(t * 4)).slice(0, 0, arena, c - Math.PI / 4, c + Math.PI / 4, false).strokePath();
     const mine = ((Math.round(Math.atan2(hy, hx) / (Math.PI / 2)) % 4) + 4) % 4;
     if (mine !== h.safe) {
       const tx = Math.cos(c) * arena * 0.55, ty = Math.sin(c) * arena * 0.55, d = Math.atan2(ty - hy, tx - hx);
