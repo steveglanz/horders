@@ -36,6 +36,11 @@ async function openPage() {
   await device.installApk(fs.readFileSync(apk));
   log('installed', apk);
   await device.shell('logcat -c');
+  // Stream the device log to a file on the host as well: if the emulator itself goes away, logcat -d can't be read.
+  try {
+    const lf = fs.openSync(`${out}/logcat-stream.txt`, 'w');
+    require('child_process').spawn('adb', ['-s', device.serial(), 'logcat', '-v', 'time'], { stdio: ['ignore', lf, lf], detached: true }).unref();
+  } catch (e) { log('no logcat stream:', e.message); }
   await device.shell(`am start -W -n ${PKG}/.MainActivity`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 120000 });
   const page = await webview.page();
@@ -153,6 +158,10 @@ const pageState = (page) => page.evaluate(() => {
   if (errors.length) console.error('page errors and console errors:\n' + errors.slice(-40).join('\n'));
   // Keep the device log for the artifact, and print the lines that say what killed the app or its WebView.
   const lc = dev ? await dev.logcat().catch((x) => 'logcat failed: ' + x.message) : '';
+  if (lc && lc.split('\n').length < 5 && fs.existsSync(`${out}/logcat-stream.txt`)) {
+    const tail = fs.readFileSync(`${out}/logcat-stream.txt`, 'utf8').split('\n').filter((l) => !/willReadFrequently/.test(l)).slice(-80);
+    console.error('the device is gone; last lines of the streamed logcat:\n' + tail.join('\n'));
+  }
   if (lc) {
     fs.writeFileSync(`${out}/logcat.txt`, lc);
     const hits = lc.split('\n').filter((l) => /FATAL|AndroidRuntime|crash|Crash|SIGSEGV|SIGABRT|signal \d|lowmemorykiller|Low on memory|died|Killing|renderer|Render process|OutOfMemory|tombstone|ActivityManager: (Process|Start)/.test(l));
