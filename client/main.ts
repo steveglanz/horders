@@ -3,7 +3,7 @@ import { applyFeelParams } from './feel';
 import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
-import { heatFor } from '../sim/content/heat';
+import { heatForRun } from '../sim/content/heat';
 import { startTier, topTier } from '../sim/content/scaling';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
@@ -408,8 +408,9 @@ function startRun(bounty = false, key = false): void {
     const tier = keyTier(hero.maxTier);
     Object.assign(opts, { tier, omens: keyOmens(tier, weekOf(Date.now()), level), keyLevel: level, grit: 0, firstClear: false });
   }
-  // V4 / Phase 14 X1: today's Heat in the picked dungeon; the sim keeps it only in a solo dungeon, and never for a bounty or key run.
-  if (!bounty && !key) opts.heat = heatFor(dayOf(Date.now()), hub.dungeon);
+  // V4 / Phase 14 X1: this delve's Heat in the picked dungeon (variety V4, 12 Dec: per delve, from the hero's delve count, so
+  // the hub shows the same one); the sim keeps it only in a solo dungeon, and never for a bounty or key run.
+  if (!bounty && !key) opts.heat = heatForRun(hero.runs ?? 0, hub.dungeon);
   // Top ten step 13: the Dares picked on the delve screen (the sim keeps them only on a solo delve).
   if (!bounty && !key && !stress) {
     const dares = hub.daresOn();

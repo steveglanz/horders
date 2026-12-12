@@ -22,7 +22,7 @@ import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
-import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
+import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
@@ -1315,18 +1315,18 @@ export class Hub {
     return `<div class="${cls}" title="${o.tip}">${omenTile(id)}<div><b>${o.name}</b><div>${o.text}</div></div></div>`;
   }
 
-  /** Today's Heat when it applies to the picked dungeon and tier; never on a hero's first delve. */
+  /** The next delve's Heat (variety V4: one per delve) when it applies to the picked dungeon and tier; never on a hero's first delve. */
   private heatToday(): (typeof HEATS)[keyof typeof HEATS] | null {
     // A hero's first delve is the fixed tutorial run, which leaves the Heat out (World.firstDelve).
     if (!heatApplies(this.dungeon, this.tier) || (this.hero().runs ?? 0) === 0) return null;
-    return HEATS[heatFor(dayOf(Date.now()), this.dungeon)];
+    return HEATS[heatForRun(this.hero().runs ?? 0, this.dungeon)];
   }
 
   /** V4: today's Heat in the picked solo dungeon (Phase 14 X1: every solo dungeon, every tier). */
   private heatLine(): string {
     const h = this.heatToday();
     if (!h) return '';
-    return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New each day</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
+    return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New every delve</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
   }
 
   /** Phase 15 Y4: what one place can show, met or not yet, by kind (the Journal's Places page since CP6). */
