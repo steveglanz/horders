@@ -1454,7 +1454,7 @@ export class World {
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
   private csClock = { platen: 0, n: 0, restUntil: 0 };
   /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). */
-  private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0 };
+  private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   readonly partySize: number;
@@ -3324,7 +3324,7 @@ export class World {
           this.ysStage = 1;
           this.ysF0 = this.ysF1 = -1;
           this.furyStart();
-          this.cfClock = { fork: 0, bridge: 0, lash: 0, n: 0 };
+          this.cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'oskel') {
@@ -7552,6 +7552,8 @@ export class World {
       if ((e.slowUntil ?? 0) > this.time) speed *= 1 - (e.slowMult ?? 0);
       // Thin Ice: Nhevra holds her ground while the river is cracked, so her strip stays hers.
       if (e.kind === 'nhevra' && this.cracks.some((c) => c.alive)) speed = 0;
+      // RESTLESS Fork Leap: in the air Cousin Fork goes where her leap takes her (World.forkLeapTick), not after a hero.
+      if (e.kind === 'ysmeret' && this.cfClock.leapAt > 0) speed = 0;
       // The Wrackline: Shoal Lurkers ride the Ebb toward you.
       if (e.kind === 'shoalLurker' && this.ebbT > 0) speed *= WRACK.lurkerSurge;
       const dx = p.x - e.x;
@@ -7918,6 +7920,8 @@ export class World {
     const e = this.enemies[i];
     const R = RESTLESS, move = R.moves[e.kind]!;
     if (e.kind === 'kilnMother' && (this.kmStage === 2 || this.kmInKiln)) { e.restCalm = 0; e.restWarn = 0; return; }
+    // Cousin Fork's flames (stage 2) stay on their spots, and a flame left alone already flares: no Fork Leap there.
+    if (e.kind === 'ysmeret' && this.ysStage === 2) { e.restCalm = 0; e.restWarn = 0; return; }
     if ((e.restWarn ?? 0) > 0) {
       e.restWarn = (e.restWarn ?? 0) - dt;
       // The Banked Queen (#1086): her Snuffers don't rise while a gold ring is up or her Snuffed Out is coming.
@@ -7940,6 +7944,12 @@ export class World {
       // Cousin Stamp (#1086): his Stamp Row waits while he casts, the belt is about to flip, a gold ring (Downstroke) or
       // Hot Blanks mark is up, or any mark of his own (Rivets, Die Cut, Punch Line, a Fury stamp) is.
       if (e.restWarn <= 0 && e.kind === 'oskel' && this.stampRowHeld(i)) {
+        e.restWarn = 0.25;
+        return;
+      }
+      // Cousin Fork (#1086): her Fork Leap waits while she casts, her vents are open or rolling, a gold ring or together
+      // mark is up, or any mark of her own (a Fork Fire tine) is.
+      if (e.restWarn <= 0 && e.kind === 'ysmeret' && this.forkLeapHeld(i)) {
         e.restWarn = 0.25;
         return;
       }
@@ -8040,6 +8050,10 @@ export class World {
       this.cousinStampRow(i, n);
       return;
     }
+    if (e.kind === 'ysmeret') {
+      this.cousinForkLeap(i, n);
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -8056,6 +8070,64 @@ export class World {
       h.lungeT = Math.max(h.lungeT, H.lungeWait);
       h.restHound = true;
     }
+  }
+
+  /** RESTLESS Fork Leap: true while something else is already the answer on screen (#1086), so her leap waits. */
+  private forkLeapHeld(i: number): boolean {
+    const e = this.enemies[i];
+    return !!e.castId || this.rollLeft > 0 || this.tgMarkT > 0 || this.cfClock.leapAt > 0
+      || this.telegraphs.some((t) => t.alive && (t.kind === 'soak' || t.owner === i));
+  }
+
+  /**
+   * RESTLESS Fork Leap (Cousin Fork's move): she leaps at the farthest living hero. A red ring `r` px shows where she will
+   * come down: on their spot, led `lead` s along their run (at most `leadMax` px), so a hero who keeps running straight
+   * runs into it. She flies there over `show` s and slams on landing: `damage` to everyone in the ring (x1 + `grow` a
+   * repeat, `growCap` times, before tierDamage). Turn, stop or roll out of the ring and she lands beside you, not on you.
+   * Her vents, Scatter Embers, Bellow Slam and Fork Fire wait until she is down.
+   */
+  private cousinForkLeap(i: number, n: number): void {
+    const e = this.enemies[i];
+    const L = RESTLESS.leap, c = this.cfClock;
+    let far = -1, best = -1;
+    for (let k = 0; k < this.heroes.length; k++) {
+      const q = this.heroPlayer(k);
+      if (q.hp <= 0) continue;
+      const d = dist2(q.x, q.y, e.x, e.y);
+      if (d > best) { best = d; far = k; }
+    }
+    if (far < 0) return;
+    const q = this.heroPlayer(far);
+    const v = this.heroRun(q);
+    const sp = dhypot(v.x, v.y);
+    const lead = sp > L.still ? Math.min(L.leadMax, sp * L.lead) : 0;
+    const spot = { x: q.x + (sp > 0 ? (v.x / sp) * lead : 0), y: q.y + (sp > 0 ? (v.y / sp) * lead : 0) };
+    this.clampArena(spot, e.def.radius);
+    const dmg = L.damage * (1 + L.grow * (Math.min(n, L.growCap) - 1));
+    this.artMark('flame', this.addTelegraph('circle', spot.x, spot.y, L.r, 0, 0, L.show, dmg, 'hit', i)); // scaled by tier as it lands
+    c.leapAt = L.show;
+    c.leapLen = L.show;
+    c.leapFx = e.x; c.leapFy = e.y;
+    c.leapX = spot.x; c.leapY = spot.y;
+    const done = L.show + 0.5;
+    c.restUntil = this.time + done;
+    this.twinVentT = Math.max(this.twinVentT, done);
+    this.scatterT = Math.max(this.scatterT, done);
+    this.bellowT = Math.max(this.bellowT, done);
+    c.fork = Math.max(c.fork, done);
+    this.tgT = Math.max(this.tgT, done + 0.5);
+  }
+
+  /** RESTLESS Fork Leap in the air: she flies from where she leapt to her ring, and lands (a slam) when it does. */
+  private forkLeapTick(i: number, dt: number): void {
+    const c = this.cfClock;
+    if (c.leapAt <= 0) return;
+    const e = this.enemies[i];
+    c.leapAt = Math.max(0, c.leapAt - dt);
+    const f = c.leapLen > 0 ? 1 - c.leapAt / c.leapLen : 1;
+    e.x = c.leapFx + (c.leapX - c.leapFx) * f;
+    e.y = c.leapFy + (c.leapY - c.leapFy) * f;
+    if (c.leapAt <= 0) this.events.push({ type: 'slam', x: e.x, y: e.y, r: RESTLESS.leap.r });
   }
 
   /** RESTLESS Stamp Row: true while something else is already the answer on screen (#1086), so his row waits. */
@@ -10587,6 +10659,8 @@ export class World {
     if (e.kind === 'ondrel' && this.iuClock.hookAt > 0) return;
     // Cousin Stamp: not while his Stamp Row (RESTLESS) is coming down.
     if (e.kind === 'oskel' && this.time < this.csClock.restUntil) return;
+    // Cousin Fork: not while her Fork Leap (RESTLESS) is coming down.
+    if (e.kind === 'ysmeret' && this.time < this.cfClock.restUntil) return;
     // Her Flood covers half the room: no gold ring between its halves or just before one.
     if (e.kind === 'hessa' && this.furyStep >= 4 && (this.aeClock.floodAt > 0 || this.aeClock.flood < TOGETHER.stack.show + 1)) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
@@ -11013,8 +11087,11 @@ export class World {
     // nothing new starts (a lone flame still flares).
     const reel = this.furyOn(e) && this.runForkFury(i, dt);
     if (this.ysStage === 2) { this.flamesClock(dt, reel); return; }
+    // RESTLESS Fork Leap: in the air she flies on (through a Crack too: she was already off the ground).
+    this.forkLeapTick(i, dt);
     if (this.ysStage === 1 && YSMERETV2.split > 0 && e.hp <= e.maxHp * YSMERETV2.split) { this.ysSplit(i); return; }
     if (reel) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     this.twinVentT -= dt;
     this.scatterT -= dt;
     this.bellowT -= dt;
@@ -11189,6 +11266,7 @@ export class World {
     // Her open vents go with her stage 1.
     for (const t of this.telegraphs) if (t.alive && t.kind === 'soak' && t.owner === -2) t.alive = false;
     this.rollLeft = 0;
+    this.cfClock.leapAt = 0; // RESTLESS Fork Leap: she splits where she is (her ring still lands)
     const pool = e.hp * YSMERETV2.hpMult;
     const tgt = this.heroPlayer(this.targetOf(i, 0));
     const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
@@ -14292,9 +14370,17 @@ export const RESTLESS = {
    * way (~140 px/s) meets each one. `damage` a stamp (x1 + `grow` a repeat, `growCap` times, before tierDamage). Waits
    * while he casts, the belt is about to flip, or a gold ring, Hot Blanks or a mark of his own is up (World.stampRowHeld).
    */
+  /**
+   * Cousin Fork (Ashvents): Fork Leap. She leaps at the farthest living hero and comes down `show` s later in a ring `r` px
+   * on their spot, led `lead` s along their run (at most `leadMax` px; none if they run slower than `still` px/s), and
+   * slams: `damage` to everyone in it (x1 + `grow` a repeat, `growCap` times, before tierDamage). Stage 1 only (her
+   * flames stay on their spots). Waits while she casts, her vents are open or rolling, or a gold ring, together mark or a
+   * mark of her own is up (World.forkLeapHeld).
+   */
+  leap: { show: 1.2, r: 90, lead: 0.6, leadMax: 110, still: 30, damage: 30, grow: 0.25, growCap: 3 },
   stamps: { first: 3, cap: 5, ahead: 140, step: 110, still: 30, r: 55, show: 1.0, roll: 0.8, damage: 24, grow: 0.25, growCap: 3 },
   flood: { dry: 170, r: 140, gap: 175, step: 180, edge: 0.7, hallsMin: 420, hallsMax: 600, show: 2.2, roll: 0.8, damage: 12, grow: 0.25, cap: 3 },
-  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook', oskel: 'Stamp Row' } as Partial<Record<EnemyKind, string>>,
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook', oskel: 'Stamp Row', ysmeret: 'Fork Leap' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
