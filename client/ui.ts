@@ -218,11 +218,19 @@ export class Hud {
     const pabs = $('pauseAbilities');
     pabs.style.setProperty('--ac', CLASS_ICON[cls].color);
     const next = [0, 1, 2, 3].filter((i) => !w.unlocked(i)).sort((x, y) => SLOT_UNLOCK[x] - SLOT_UNLOCK[y])[0] ?? -1;
-    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}<b>${a.name}</b></div>`).join('')
-      + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name} (${def.abilities[next].key}) unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
-      + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${def.verb.text}</div>` : '')
-      + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${matchMedia('(pointer: coarse)').matches ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`
-      + `<div class="pabs-hint" style="grid-column:1/-1">${matchMedia('(pointer: coarse)').matches ? 'Hold' : 'Hover'} an ability for what it does.</div>`;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    // Clarity pass 4 (kid + casual panel, 12 Dec): on a phone the pause help named keyboard keys ("Blink (E)"), hid what
+    // each ability does behind a hold, and the class verb ran four lines. Touch gets one row per ability with its first
+    // sentence, no keys, and the verb's short phone line.
+    pabs.classList.toggle('rows', touch);
+    const firstLine = (t: string) => t.split(/(?<=\.)\s/)[0];
+    const holdName = def.abilities[w.holdVerbSlot >= 0 ? w.holdVerbSlot : cls === 'bulwark' ? 1 : 0].name;
+    const verbText = def.verb ? (touch && def.verb.touch ? def.verb.touch.replace('{hold}', `Hold ${holdName}`) : def.verb.text) : '';
+    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
+      + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name}${touch ? '' : ` (${def.abilities[next].key})`} unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
+      + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${verbText}</div>` : '')
+      + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${touch ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`
+      + (touch ? '' : '<div class="pabs-hint" style="grid-column:1/-1">Hover an ability for what it does.</div>');
     pabs.querySelectorAll('.pab').forEach((el, i) => {
       const a = def.abilities[i];
       setTip(el, () => `<b>${a.name}</b><br>${a.text}<br><span class="tip-m">${[a.cost ? `${a.cost} ${def.resource}` : 'Free', `${a.cooldown}s cooldown`, i === INTERRUPT_SLOT ? 'Interrupts casts' : ''].filter(Boolean).join(' · ')}</span>`);
@@ -1320,7 +1328,9 @@ export class Hud {
       return `<span class="shape${isNew(c) ? ' new' : ''}" data-shape="${c.kind}" style="--sc:${c.kind === 'heat' ? heatCol : SHAPE_COLOR[c.kind]}"><i>${isNew(c) ? '<s aria-label="New">★</s>' : ''}${k}:</i> <b>${v.join(': ')}</b></span>`;
     }).join('');
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
-    $('endTalents').innerHTML = (Object.keys(s.talents) as TalentId[])
+    // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
+    const picked = Object.keys(s.talents) as TalentId[];
+    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Sparks you picked:</span>' : '') + picked
       .map((id) => {
         const def = TALENTS[id];
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;

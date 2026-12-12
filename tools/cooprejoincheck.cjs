@@ -70,9 +70,18 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     process.exit(bad ? 1 : 0);
   }
 
+  // Every text the guest's banner is given from here on. A rejoin can land in a few ms and the next banner (a boss
+  // move, the room) then replaces "Reconnecting" before a poll sees it, so the check reads what was put up, not what is
+  // still up (CI flake, 12 Dec: "rejoined in 3 ms", banner never polled). Each textContent write adds a new text node.
+  await B.evaluate(() => {
+    const seen = (window.__bannerTexts = []);
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) seen.push(n.textContent); })
+      .observe(document.getElementById('banner'), { childList: true, subtree: true });
+  });
   // Cut the guest's link (as a phone losing signal would): its data channels close, nobody says goodbye.
   await B.evaluate(() => { for (const l of window.__ember.coop().party.links.values()) { l.rel.close(); l.fast.close(); } });
-  await B.waitForFunction(() => document.getElementById('banner')?.textContent.includes('Reconnecting'), null, { timeout: 5000 }).then(() => ok(true, 'the guest sees "Reconnecting"'), () => ok(false, 'the guest sees "Reconnecting"'));
+  const shown = await B.waitForFunction(() => window.__bannerTexts.some((t) => t.includes('Reconnecting')), null, { timeout: 5000 }).then(() => true, () => false);
+  ok(shown, 'the guest sees "Reconnecting"' + (shown ? '' : ' (banner texts: ' + JSON.stringify(await B.evaluate(() => window.__bannerTexts)) + ')'));
   ok(await B.evaluate(() => document.getElementById('title').hidden), 'the guest stays in the delve while reconnecting');
 
   const t0 = Date.now();

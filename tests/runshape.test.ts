@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World, KILN_VARIANTS, MAELRA_VARIANTS, LENS_VARIANTS, NHEVRA_VARIANTS, HESSA_VARIANTS, ONDREL_VARIANTS, YSMERET_VARIANTS, OSKEL_VARIANTS, SLAG_VARIANTS, VORHULM_VARIANTS, COLOSSUS_VARIANTS, REGENT_VARIANTS } from '../sim/world';
-import { BOSS_VERSION_NAME, runShape } from '../sim/runshape';
+import { AFFIX_SHORT, BOSS_VERSION_NAME, runShape } from '../sim/runshape';
 import { HEATS } from '../sim/content/heat';
 import { applySnapshot, snapshot } from '../sim/netsync';
 import { AFFIX_TIP } from '../sim/content/named';
@@ -32,7 +32,7 @@ describe('Phase 14 X4: this run\'s shape', () => {
     const w = kiln(7);
     expect(runShape(w).some((c) => c.kind === 'boss')).toBe(false);
     w.bossVariant = 'draw';
-    expect(runShape(w).find((c) => c.kind === 'boss')?.label).toBe('Boss: Kiln Draw');
+    expect(runShape(w).find((c) => c.kind === 'boss')?.label).toBe('Boss move: Kiln Draw');
     const all = [KILN_VARIANTS, MAELRA_VARIANTS, LENS_VARIANTS, NHEVRA_VARIANTS, HESSA_VARIANTS, ONDREL_VARIANTS, YSMERET_VARIANTS, OSKEL_VARIANTS, SLAG_VARIANTS, VORHULM_VARIANTS, COLOSSUS_VARIANTS, REGENT_VARIANTS].flat();
     for (const v of all) expect(BOSS_VERSION_NAME[v], v).toBeTruthy();
   });
@@ -71,7 +71,7 @@ describe('Phase 14 X4: this run\'s shape', () => {
       const mark = shape.find((c) => c.kind === 'mark');
       if (plan) {
         marked++;
-        expect(mark?.label).toBe(`Marked: ${plan.affix}`);
+        expect(mark?.label).toBe(`Tough foe: ${plan.affix}, ${AFFIX_SHORT[plan.affix]}`);
         expect(mark?.tip).toContain(AFFIX_TIP[plan.affix]);
         expect(mark?.tip).toContain(ENCOUNTERS[w.route[plan.at]].name.split(',')[0]);
       } else expect(mark).toBeUndefined();
@@ -79,7 +79,7 @@ describe('Phase 14 X4: this run\'s shape', () => {
       const ev = shape.find((c) => c.kind === 'event');
       if (!rolled) { expect(ev).toBeUndefined(); continue; }
       evented++;
-      const n = ev!.label.replace('Events: ', '').split(', ').reduce((a, part) => a + Number(/ x(\d+)$/.exec(part)?.[1] ?? 1), 0);
+      const n = ev!.label.replace('Hazards: ', '').split(', ').reduce((a, part) => a + Number(/ x(\d+)$/.exec(part)?.[1] ?? 1), 0);
       expect(n).toBe(rolled);
     }
     expect(marked).toBeGreaterThan(10);
