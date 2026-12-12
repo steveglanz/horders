@@ -1012,6 +1012,29 @@
     #pause .snd-panel input[type=range] { min-height: 40px; }
     #pause .panel button { min-height: 48px; }
   }
+  /* Portrait phones, 12 Dec (Steve: "the buttons are very small and things are hard to read"): the ability tiles grow
+     with the phone, 72 px at 320 wide up to 92 px on an iPhone 15 Pro Max (430), and every word on them grows with the
+     tile. Names stay on the buttons (never icon-only, 23 Nov); Roll is a wide slab under them with its icon beside it. */
+  @media (max-width: 560px) and (orientation: portrait) {
+    html { --ab: clamp(72px, 21vw, 92px); --abgap: clamp(6px, 2vw, 10px); }
+    #actionbar { gap: 8px; }
+    #heat { width: calc(var(--ab) * 2 + var(--abgap)); height: 12px; }
+    #heatText { font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
+    #heatText b { font-size: calc(var(--ab) * 0.16); }
+    #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
+    .ab { width: var(--ab); height: var(--ab); }
+    .ab svg { top: calc(var(--ab) * 0.1); width: calc(var(--ab) * 0.36); height: calc(var(--ab) * 0.36); }
+    .ab .ftag { top: 3px; left: 3px; right: 3px; font-size: calc(var(--ab) * 0.13); line-height: 1.35; }
+    .ab:has(.ftag) svg { top: calc(var(--ab) * 0.27); width: calc(var(--ab) * 0.3); height: calc(var(--ab) * 0.3); }
+    .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
+    .ab .cd { font-size: calc(var(--ab) * 0.34); }
+    .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
+    .ab.roll { height: calc(var(--ab) * 0.6); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.32); height: calc(var(--ab) * 0.32); }
+    .ab.roll .n { position: static; font-size: calc(var(--ab) * 0.18); }
+    /* The party banner sits on the bar's top edge: HEAT + 2 rows of tiles + Roll. */
+    #hud:not([hidden]):has(#party:not([hidden])) ~ #banner { bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--ab) * 2.6 + 52px); }
+  }
   /* Landscape phones: the action bar moves under the right thumb, the route shows only the current fight. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 561px) {
     #actionbar { left: auto; right: max(14px, env(safe-area-inset-right)); transform: none; align-items: flex-end; }
