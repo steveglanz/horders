@@ -6,7 +6,8 @@
  * glow mask (e) that becomes the emissive map, so the eyes, flames and runes bloom.
  * Kept as the handoff's untyped drawing code on purpose: it is art data, and the spike may be thrown away.
  */
-import { kitAll, KIT_HERO_K } from './kit';
+import { kitAll, KIT_HERO_K, lazy } from './kit';
+export { lazy };
 import { BW_KIT, LU_KIT, EW_KIT, DB_KIT, SB_KIT } from './kitkiln';
 /* ---------- pixel sprite authoring ---------- */
 const OUT = [26, 13, 10];
@@ -322,7 +323,7 @@ export const STRIDE48 = [[4, 0, -4, 0], [2, 0, -2, 2], [0, 0, 1, 3], [-4, 0, 4, 
 const BOB48 = [1, 0, 0, 1, 0, 0];
 function slagbinder48() {
   const S = HERO48, f = {};
-  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); slag48(P, o); return underLamp(finalize(P, false)); };
+  const draw = (o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); slag48(P, o); return underLamp(finalize(P, false)); });
   // Idle: four beats of breath (the helm and gun settle a pixel) while the slag in the window and hopper flickers.
   [[0, 0, 1], [0, 0, 2], [1, 0, 1], [1, 1, 0]].forEach(([by, hy, h], n) => { f['idle' + n] = draw({ by, hy: hy - by, heat: h }); });
   f.idle = f.idle0;
@@ -333,12 +334,12 @@ function slagbinder48() {
   f.atk1 = draw({ gx: -2, heat: 2, fx: 'smoke' });
   f.atk = f.atk0;
   f.settle = draw({ gx: -1, heat: 1, fx: 'puff' });
-  f.hit = hitOf(f.idle0, 27, 57);
+  f.hit = lazy(() => hitOf(f.idle0, 27, 57));
   // Roll: the tuck, a quarter turn a frame, rolling forward (clockwise as drawn facing right).
-  const P = new Pix(S.W, S.H, S.ox, S.oy); slagTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
-  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
+  const tuck = lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); slagTuck(P); return underLamp(finalize(P, false), 34, 57); });
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? lazy(() => quarter(tuck, n, 33.5, 44.5)) : tuck; });
   // Down: the idle frame laid on its back (pixel exact), for a fallen hero.
-  f.down = quarter(f.idle0, 1, 30, 45);
+  f.down = lazy(() => quarter(f.idle0, 1, 30, 45));
   return f;
 }
 
@@ -469,7 +470,7 @@ function bulwTuck(P) {
 function bulwark48() {
   const S = HERO48, f = {};
   // Steel is brighter than the gunner's iron, so it goes darker still under the lamp (the first try read white in the Kiln).
-  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); bulw48(P, o); return underLamp(finalize(P, false), 8, 57, 0.4); };
+  const draw = (o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); bulw48(P, o); return underLamp(finalize(P, false), 8, 57, 0.4); });
   // Idle: the breath (body and helm settle a pixel), the hammer resting on the far shoulder, the diamond pulsing.
   [[0, 0, 1], [0, 0, 2], [1, 0, 1], [1, 1, 0]].forEach(([by, hy, h], n) => { f['idle' + n] = draw({ by, hy: hy - by, heat: h }); });
   f.idle = f.idle0;
@@ -483,10 +484,10 @@ function bulwark48() {
   f.settle = draw({ h: [37, 31, 1.1], front: true, sx: 31 });
   // Parry: shield up and forward over the face, knees bent (shown while the shield is held, sim shieldRaised).
   f.guard = draw({ by: 1, sx: 35, sy: 15, heat: 2 });
-  f.hit = hitOf(f.idle0, 27, 57);
-  const P = new Pix(S.W, S.H, S.ox, S.oy); bulwTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
-  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
-  f.down = quarter(f.idle0, 1, 29, 41);
+  f.hit = lazy(() => hitOf(f.idle0, 27, 57));
+  const tuck = lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); bulwTuck(P); return underLamp(finalize(P, false), 34, 57); });
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? lazy(() => quarter(tuck, n, 33.5, 44.5)) : tuck; });
+  f.down = lazy(() => quarter(f.idle0, 1, 29, 41));
   return f;
 }
 
@@ -603,7 +604,7 @@ function cutTuck(P) {
 }
 function cutwick48() {
   const S = HERO48, f = {};
-  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); cut48(P, o); return underLamp(finalize(P, false), 10, 57, 0.45); };
+  const draw = (o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); cut48(P, o); return underLamp(finalize(P, false), 10, 57, 0.45); });
   // Idle: a low ready breath, the scarf's tail stirring, the shears ticking open and shut.
   [[0, 0, 0, 0.15], [0, 0, 1, 0.3], [1, 0, 2, 0.15], [1, 1, 3, 0.05]].forEach(([by, hy, sc, op], n) => { f['idle' + n] = draw({ by, hy: hy - by, sc, sh: [36, 37, 0.5, op] }); });
   f.idle = f.idle0;
@@ -616,10 +617,10 @@ function cutwick48() {
   f.atk1 = draw({ cr: 1, legs: [-3, 0, 4, 0], sh: [40, 37, 0.35, 0], fh: [18, 33, 2.2], sc: 3 });
   f.atk = f.atk0;
   f.settle = draw({ by: 1, sh: [37, 37, 0.5, 0.3], sc: 0 });
-  f.hit = hitOf(f.idle0, 28, 57);
-  const P = new Pix(S.W, S.H, S.ox, S.oy); cutTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
-  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
-  f.down = quarter(f.idle0, 1, 29, 42);
+  f.hit = lazy(() => hitOf(f.idle0, 28, 57));
+  const tuck = lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); cutTuck(P); return underLamp(finalize(P, false), 34, 57); });
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? lazy(() => quarter(tuck, n, 33.5, 44.5)) : tuck; });
+  f.down = lazy(() => quarter(f.idle0, 1, 29, 42));
   return f;
 }
 
@@ -771,7 +772,7 @@ function emberTuck(P) {
 }
 function emberwright48() {
   const S = HERO48, f = {};
-  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); ember48(P, o); return underLamp(finalize(P, false), 9, 57, 0.42); };
+  const draw = (o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); ember48(P, o); return underLamp(finalize(P, false), 9, 57, 0.42); });
   // Idle: the breath (body and hood settle a pixel), the coal held up in the tongs, the pan's coals flickering.
   [[0, 0, 1], [0, 0, 2], [1, 0, 1], [1, 1, 0]].forEach(([by, hy, h], n) => { f['idle' + n] = draw({ by, hy: hy - by, heat: h, t: [35, 31, 41, 22 + (n === 3 ? 1 : 0)] }); });
   f.idle = f.idle0;
@@ -789,10 +790,10 @@ function emberwright48() {
   f.cast0 = draw({ by: 1, t: [36, 26, 40, 16], pan: [33, 33], heat: 3 });
   f.cast1 = draw({ legs: [-1, 0, 2, 0], t: [37, 25, 42, 15], pan: [35, 30], heat: 3, fx: 'wave' });
   f.cast2 = draw({ t: [36, 29, 41, 20], pan: [34, 35], heat: 2, fx: 'embers' });
-  f.hit = hitOf(f.idle0, 27, 57);
-  const P = new Pix(S.W, S.H, S.ox, S.oy); emberTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
-  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
-  f.down = quarter(f.idle0, 1, 29, 41);
+  f.hit = lazy(() => hitOf(f.idle0, 27, 57));
+  const tuck = lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); emberTuck(P); return underLamp(finalize(P, false), 34, 57); });
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? lazy(() => quarter(tuck, n, 33.5, 44.5)) : tuck; });
+  f.down = lazy(() => quarter(f.idle0, 1, 29, 41));
   return f;
 }
 
@@ -909,7 +910,7 @@ function lumTuck(P) {
 function lumen48() {
   const S = HERO48, f = {};
   // Ivory is the brightest cloth, so it goes as dark under the lamp as the Bulwark's steel (0.5 washed the cowl out in the Kiln).
-  const draw = (o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); lum48(P, o); return underLamp(finalize(P, false), 8, 57, 0.4); };
+  const draw = (o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); lum48(P, o); return underLamp(finalize(P, false), 8, 57, 0.4); });
   // Idle: the breath, the lantern swaying on its hook and pulsing, motes drifting round it.
   [[0, 0, 0, 1], [0, 0, 1, 2], [1, 0, 0, 1], [1, 1, -1, 1]].forEach(([by, hy, sway, glow], n) => { f['idle' + n] = draw({ by, hy: hy - by, sway, glow, m: n }); });
   f.idle = f.idle0;
@@ -927,10 +928,10 @@ function lumen48() {
   f.cast0 = draw({ st: [34, 31, 0], up: true, glow: 2, m: 0 });
   f.cast1 = draw({ st: [34, 28, 0], up: true, glow: 3, fx: 'burst' });
   f.cast2 = draw({ st: [34, 32, 0.05], up: true, glow: 2, m: 3, n: 4, out: 2 });
-  f.hit = hitOf(f.idle0, 27, 57);
-  const P = new Pix(S.W, S.H, S.ox, S.oy); lumTuck(P); const tuck = underLamp(finalize(P, false), 34, 57);
-  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? quarter(tuck, n, 33.5, 44.5) : tuck; });
-  f.down = quarter(f.idle0, 1, 29, 42);
+  f.hit = lazy(() => hitOf(f.idle0, 27, 57));
+  const tuck = lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); lumTuck(P); return underLamp(finalize(P, false), 34, 57); });
+  [0, 1, 2, 3].forEach(n => { f['roll' + n] = n ? lazy(() => quarter(tuck, n, 33.5, 44.5)) : tuck; });
+  f.down = lazy(() => quarter(f.idle0, 1, 29, 42));
   return f;
 }
 

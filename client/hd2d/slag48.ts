@@ -27,7 +27,7 @@
  * Every colour comes from style.ts (MASTER), so this file is palette-only.
  */
 import { MASTER } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line } from './foes48';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
@@ -239,7 +239,7 @@ let _sets = null;
 /** Pixel sets for Grandmother Slag, keyed by her raid texture key (renderer.ts PIX). */
 export function slagSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(GS.W, GS.H, GS.ox, GS.oy); crone(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(GS.W, GS.H, GS.ox, GS.oy); crone(P, o); return finalize(P, false); });
   const m = {};
   // A slow glide: the hem drags one way then the other, the seams pulse, the drips run.
   [0, 1, 2, 3].forEach((k) => {

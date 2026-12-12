@@ -13,7 +13,7 @@
  * holds it) the grooves lit and wisps rising; `atk` the Ward going off, the disc's rim flaring.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, px1 } from './art';
+import { Pix, finalize, lazy, ball, post, px1 } from './art';
 
 const { soot: SO, clay: CL, hearth: HE, iron: IR } = MASTER;
 const FROST = ACCENTS.coldmarrow[0], STEEL = ACCENTS.hammerdeep[0];
@@ -98,7 +98,7 @@ let _seal = null;
 /** The Court Seal's pixel set, frames like foes48.ts's: 0-3 breathing, `wind` (casting), `atk` (the Ward lands). */
 export function sealSet() {
   if (_seal) return _seal;
-  const make = (o) => { const P = new Pix(SEAL48.W, SEAL48.H, 0, 0); seal(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(SEAL48.W, SEAL48.H, 0, 0); seal(P, o); return finalize(P, false); });
   const s = {};
   [0, 1, 2, 3].forEach((n) => { s[n] = make({ pulse: n, lit: 1, wisp: n }); });
   s.wind = make({ pulse: 2, lit: 1, wisp: 1 });

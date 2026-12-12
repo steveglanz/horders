@@ -31,7 +31,7 @@
  * Every colour comes from style.ts (MASTER), so this file is palette-only.
  */
 import { MASTER } from '../style';
-import { Pix, finalize, ball, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { COLOSSUS_KIT, COLOSSUS_MELT_KIT } from './kitbosses';
@@ -292,7 +292,7 @@ let _sets = null;
 /** Pixel sets for the Colossus, keyed by his raid texture keys (renderer.ts PIX): colossusRaid and colossusMelt. */
 export function colossusSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(CO.W, CO.H, CO.ox, CO.oy); giant(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(CO.W, CO.H, CO.ox, CO.oy); giant(P, o); return finalize(P, false); });
   const set = (melt) => {
     const m = {};
     // A heavy stomp: back leg up, down (the body drops), front leg up, down; the arms swing against the legs.

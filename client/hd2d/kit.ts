@@ -4,6 +4,22 @@
 export type KitSet = { w: number; h: number; pal: string[]; frames: Record<string, string>; up?: number };
 export const KIT_CH = '0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
 
+type Frame = { m: HTMLCanvasElement; e: HTMLCanvasElement; w: number; h: number; ox: number; oy: number; s: number };
+/**
+ * A frame drawn only when something first reads it (12 Dec, load time). Most drawn sets in art.ts and the *48.ts files
+ * are swapped for free sprites by kitAll(), which keeps only their frame names, so drawing them all when the 3D view
+ * mounted was thrown away work: ~380 finalize() passes, ~1.7 s of main thread on a desktop and a frozen WebView on the
+ * Android emulator. The same pixels once read; a frame nothing reads is never drawn.
+ */
+export function lazy(build: () => Frame): Frame {
+  let f: Frame | null = null;
+  const get = () => f || (f = build());
+  return {
+    get m() { return get().m; }, get e() { return get().e; }, get w() { return get().w; }, get h() { return get().h; },
+    get ox() { return get().ox; }, get oy() { return get().oy; }, get s() { return get().s; },
+  };
+}
+
 const mkc = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 /** One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow). */
@@ -31,9 +47,10 @@ function frameOf(s: KitSet, px: string, k0: number) {
 /** Swaps every frame of `set` for the kit's frame of the same key (k0 dims the art for the lit scene). */
 export function kitAll<T extends Record<string, unknown>>(set: T, s: KitSet, k0 = 1): T {
   const out = set as Record<string, unknown>;
-  const first = frameOf(s, Object.values(s.frames)[0], k0);
-  for (const k of Object.keys(out)) out[k] = s.frames[k] ? frameOf(s, s.frames[k], k0) : first;
-  for (const k of Object.keys(s.frames)) if (!(k in out)) out[k] = frameOf(s, s.frames[k], k0);
+  // Each frame is decoded the first time it is read (12 Dec, load time: every foe's kit used to decode when 3D mounted).
+  const first = lazy(() => frameOf(s, Object.values(s.frames)[0], k0));
+  for (const k of Object.keys(out)) out[k] = s.frames[k] ? lazy(() => frameOf(s, s.frames[k], k0)) : first;
+  for (const k of Object.keys(s.frames)) if (!(k in out)) out[k] = lazy(() => frameOf(s, s.frames[k], k0));
   return set;
 }
 
