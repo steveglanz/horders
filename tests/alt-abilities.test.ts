@@ -5,6 +5,9 @@ import { TALENTS } from '../sim/content/emberwright';
 import { altsOn, altsPicked, CHARACTER_KEYS } from '../sim/hero';
 import type { ClassId } from '../sim/content/emberwright';
 import { botCast } from '../sim/bot';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   use(i: number): void;

@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { World } from '../sim/world';
 import { runBot, botInput, botChoose } from '../sim/bot';
 import { SPARKS, TALENTS } from '../sim/content/emberwright';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 describe('simulation', () => {
   it('is deterministic: same seed and inputs give the same state', () => {

@@ -4,6 +4,9 @@ import { FIRST_DELVE, OPENING_LINES, coachLine } from '../sim/content/firstdelve
 import { genTutorial, hallsCheck, mainRooms, doorRoom } from '../sim/halls';
 import { botChoose, botInput } from '../sim/bot';
 import { BOSS_FURY, KILN_BOSS_HP } from '../sim/world';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 const inner = (w: World) => w as unknown as { keyHp: number; keyDmg: number };
 

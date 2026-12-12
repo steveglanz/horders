@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { World, HARDER, TICK } from '../sim/world';
+import type { ClassId } from '../sim/content/emberwright';
+
+type Inner = { spawn(kind: string, x: number, y: number): number; hurtPlayer(a: number, src?: number, unblockable?: boolean): void };
+
+/** A hero in the first fight of a run, with nothing else alive. */
+function inFight(opts: ConstructorParameters<typeof World>[0]): { w: World; inner: Inner } {
+  const w = new World({ omens: [], ...opts });
+  for (let n = 0; n < 60 / TICK && w.phase !== 'fight'; n++) {
+    if (w.state === 'draft') { w.choose(0); continue; }
+    w.step({ x: 0, y: 0 });
+  }
+  for (const e of w.enemies) e.alive = false;
+  w.player.shieldT = 0;
+  return { w, inner: w as unknown as Inner };
+}
+
+/** Health a hero loses to one blockable hit of 10 from a foe beside it, and to one unblockable tick of 10. */
+function loss(opts: ConstructorParameters<typeof World>[0]): { hit: number; tick: number; w: World } {
+  const { w, inner } = inFight(opts);
+  const src = inner.spawn('husk', w.player.x + 60, w.player.y);
+  w.player.hp = w.player.maxHp = 10000;
+  inner.hurtPlayer(10, src);
+  const hit = 10000 - w.player.hp;
+  inner.hurtPlayer(10, src, true);
+  return { hit, tick: 10000 - hit - w.player.hp, w };
+}
+
+describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
+  it('foe hits on a solo hero past the ease-in are bigger by class; floor ticks are not', () => {
+    for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as ClassId[]) {
+      const r = loss({ seed: 3, dungeon: 'kiln', tier: 1, cls, runsDone: 5, unlockLevel: 9 });
+      const base = loss({ seed: 3, dungeon: 'kiln', tier: 1, cls, runsDone: 5, unlockLevel: 9, firstDelve: true });
+      expect(r.w.harderHit).toBe(HARDER.hit[cls]);
+      expect(r.tick).toBeCloseTo(base.tick);
+      expect(r.hit / base.hit).toBeCloseTo(HARDER.hit[cls] / base.w.harderHit, 1);
+    }
+  });
+
+  it('the opening and group places are untouched, the ease-in takes part of it, the Wrackline half', () => {
+    expect(inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', firstDelve: true }).w.harderHit).toBe(1);
+    expect(inFight({ seed: 1, dungeon: 'hammerdeep', tier: 4, cls: 'duskblade', party: [{ cls: 'lumen', name: 'b' }] }).w.harderHit).toBe(1);
+    const ease = inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', runsDone: 1 }).w;
+    expect(ease.easeIn).toBeGreaterThan(0);
+    expect(ease.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * HARDER.easeIn);
+    const wrack = inFight({ seed: 1, dungeon: 'wrackline', tier: 13, cls: 'duskblade' }).w;
+    expect(wrack.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * (HARDER.place.wrackline ?? 1));
+  });
+
+  it('Kiln foes have more health past the opening, not in it', () => {
+    const hp = (firstDelve: boolean) => {
+      const { w, inner } = inFight({ seed: 2, dungeon: 'kiln', tier: 1, cls: 'emberwright', runsDone: firstDelve ? 0 : 5, firstDelve });
+      return w.enemies[inner.spawn('husk', w.player.x + 300, w.player.y)].maxHp;
+    };
+    const kiln = HARDER.hp.kiln!;
+    const on = [hp(false), hp(true)];
+    delete HARDER.hp.kiln;
+    const off = [hp(false), hp(true)];
+    HARDER.hp.kiln = kiln;
+    expect(on[0] / off[0]).toBeCloseTo(kiln.foes);
+    expect(on[1]).toBe(off[1]);
+  });
+});
