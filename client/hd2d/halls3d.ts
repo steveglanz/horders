@@ -15,6 +15,8 @@ import * as THREE from 'three';
 import type { HallsMap } from '../../sim/halls';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
+import { heatFloorCanvas } from '../heatlook';
+import type { HeatId } from '../../sim/content/heat';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
 import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
@@ -160,7 +162,7 @@ export interface HallsView {
   theme(i: number): Theme;
 }
 
-export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; kiln?: boolean; place?: string; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
+export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: string; ground: string; corridorWall?: string; lensDais?: boolean; ledge?: boolean; kiln?: boolean; place?: string; heat?: HeatId | ''; saver: boolean; bad: THREE.Color; corridor: number; doorRoom: number }): HallsView {
   const { S, floor: FLOOR } = o;
   const group = new THREE.Group();
   // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
@@ -169,7 +171,8 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
   const pixel = (t: THREE.Texture) => { if (grid) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
   const uvAt = (g: THREE.BufferGeometry) => worldUv(g, grid ? FLOOR_REPEAT : 2 * TILE);
-  const tex = new THREE.CanvasTexture(paint(o.tile));
+  // Variety V4: this delve's Heat marks the floors (client/heatlook.ts), in the textures themselves: no extra draw.
+  const tex = new THREE.CanvasTexture(heatFloorCanvas(paint(o.tile), o.heat));
   tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; pixel(tex);
   const floorMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02 });
   // Walls are white here and coloured per instance: the corridors keep the Kiln's brick, rooms take their theme's.
@@ -182,7 +185,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const floorFor = (th: Theme) => {
     let f = themeFloor.get(th.id);
     if (!f) {
-      const t = new THREE.CanvasTexture(themeTileCanvas(th, paint)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; pixel(t);
+      const t = new THREE.CanvasTexture(heatFloorCanvas(themeTileCanvas(th, paint), o.heat)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; pixel(t);
       f = new THREE.MeshStandardMaterial({ map: t, roughness: th.water ? 0.55 : th.id === 'cooling' ? 0.7 : 0.9, metalness: 0.02 }); themeFloor.set(th.id, f);
       if (th.water) waterTex.push(t);
     }

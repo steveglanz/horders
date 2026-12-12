@@ -14145,8 +14145,14 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * the remade Kiln Mother at the KILN_BOSS_HP tiers, on top of SOLO_BOSS. KILN_BOSS_HP went 1.7/1.6/1.3 -> 2.3/2.0/1.5,
  * which lifts every class into 60-90 s but the Emberwright, which stayed at 39-44 s (tools/matrix.ts setup, seeds 1-20).
  * A class-wide SOLO_BOSS cut for it was tried and pushes the Glass Heir to 107 s, so the cut is hers alone.
+ *
+ * Variety V4 thread (12 Dec 2026): after V3 and HARDER the melee classes still beat her under 60 s at average skill
+ * (tools/kmfight.ts REACT=0.3 FORGET=0.2 STEPERR=0.5, seeds 1-20, won-fight medians t1/t2/t3: Bulwark 43/48/53 s,
+ * Cutwick 55/59/56 s). Bulwark 0.6 and Cutwick 0.8 bring them to 60/61/65 s and 64/66/65 s. Cutwick wins unchanged;
+ * Bulwark boss kills 20/20, 16/19, 14/15 (were 20/20, 18/19, 15/15), 3-4 of 20 fights past 90 s. Her stage 2 (the
+ * bellows) runs ~25-30 s whatever the damage, so the cut lands on stages 1 and 3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6 };
+export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
