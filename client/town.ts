@@ -29,6 +29,10 @@ export const BUILDINGS: readonly Building[] = ['forge', 'trade', 'long', 'board'
 export const BUILDING_NAME: Record<Building, string> = {
   forge: 'Forge', trade: 'Trade Hall', long: 'Long Hall', board: 'Notice Board', journal: 'Journal',
 };
+/** Clarity pass (12 Dec, kid playtest): what each building is for, in two or three plain words under its name. */
+export const BUILDING_DOES: Record<Building, string> = {
+  forge: 'Upgrade gear', trade: 'Classes & talents', long: 'Play with friends', board: 'Daily runs', journal: 'Your records',
+};
 
 /** Hearth size by the hero's top tier (world.md: it burns brighter as embers come home): 1-3, 4-6, 7-9, 10 and up. */
 export type Heat = 1 | 2 | 3 | 4;
