@@ -58,8 +58,8 @@ export function townState(h: HeroProfile): TownState {
 export interface Spot { x: number; y: number; w: number; h: number; px: number; py: number }
 export const TOWN_SPOTS: Record<Building, Spot> = {
   long: { x: 40, y: 30, w: 48, h: 36, px: 64, py: 67 },
-  trade: { x: 0, y: 50, w: 40, h: 32, px: 20, py: 83 },
-  journal: { x: 88, y: 50, w: 40, h: 32, px: 108, py: 83 },
+  trade: { x: 0, y: 50, w: 40, h: 32, px: 20, py: 79 },
+  journal: { x: 88, y: 50, w: 40, h: 32, px: 108, py: 79 },
   forge: { x: 2, y: 90, w: 48, h: 32, px: 24, py: 123 },
   board: { x: 88, y: 98, w: 34, h: 24, px: 105, py: 118 },
 };
