@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { World } from '../sim/world';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { World, FOE_PACE, FOE_SWING } from '../sim/world';
 import { botChoose, botInput, hallsOrder } from '../sim/bot';
 import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, clearWalk, layoutFrame, genRoll, mainRooms, KILN_SCALE, buildHalls, clampGrates, clampHalls, corridorEnds, genHalls, grateCut, hallsCheck, hallsThemes, hallsWay, hallsWalkLine, inside, roomAt, roomGap, roomPath, packFoes } from '../sim/halls';
 import { DUNGEONS, EncounterId } from '../sim/content/dungeon';
@@ -329,6 +329,10 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
   it('a melee bot closes on a Dimhorn hugging a sealed room\'s wall, so its Dark Call never lands (skills, 25 Nov)', async () => {
     // Seed 38, the Coldmarrow at tier 11 with tools/heroes/hero-t8.json: hallsSteer's 120-unit look-ahead held the
     // Duskblade off a Dimhorn 17 from the wall, out in the dark, until its horn called three hounds in on it.
+    // A steering check on the run it was found on: foes walk their own pace (FOE_PACE, 12 Dec, moves this seeded run).
+    const pace = { ...FOE_PACE };
+    FOE_PACE.walk = 1; FOE_PACE.windMove = FOE_SWING.windMove; FOE_PACE.swingHit = 1;
+    onTestFinished(() => { Object.assign(FOE_PACE, pace); });
     const hero = JSON.parse(readFileSync(new URL('../tools/heroes/hero-t8.json', import.meta.url), 'utf8'));
     const w = new World({ seed: 38, halls: true, dungeon: 'coldmarrow', tier: 11, cls: 'duskblade', gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
     // Since the named gate went on the main path (25 Nov) this seed's Dimhorn is in the side room, so put it back as B

@@ -7617,7 +7617,7 @@ export class World {
           this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg);
         }
       }
-      let speed = e.castId ? 0 : this.foeWalk(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
+      let speed = e.castId ? 0 : this.foeWalk(e) * this.foePace(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
       if (e.def.rank === 'boss' && this.bossEnraged) speed = this.furyOn(e) ? Math.min(speed * 1.6, BOSS_FURY.walkCap) : speed * 1.6;
       if (e.def.rank === 'boss' && (e.restN ?? 0) > 0) speed *= RESTLESS.speed;
       if (e.restHound) speed *= e.kind === 'snuffer' ? RESTLESS.snuffers.speed : RESTLESS.hounds.speed;
@@ -7771,7 +7771,7 @@ export class World {
       // Design, 25 Nov (H3a): on a Halls map a Sluice Crawler keeps the arena's speed. At 1.25x it walked its friends into
       // its own Bloom before the burst (inside a Bloom 52% of the time vs 34% in the arena).
       const ms = e.kind === 'sluiceCrawler' ? 1 : this.moveScale;
-      if (e.swingT > 0) { mx *= FOE_SWING.windMove; my *= FOE_SWING.windMove; } // it plants its feet to swing
+      if (e.swingT > 0) { const k = this.paceShare(FOE_PACE.windMove / FOE_SWING.windMove) * FOE_SWING.windMove; mx *= k; my *= k; } // it slows to swing (still stepping in under FOE_PACE)
       e.x += mx * dt * ms;
       e.y += my * dt * ms;
       this.clampArena(e, e.def.radius);
@@ -7862,7 +7862,7 @@ export class World {
       if (p.hp <= 0 || dx * dx + dy * dy > reach * reach || Math.abs(angleDiff(datan2(dy, dx), e.swingA)) > FOE_SWING.arc / 2) return;
       const boss = e.def.rank === 'boss';
       const mult = boss && this.bossEnraged ? 2.5 : 1;
-      this.hurtPlayer(e.def.damage * (boss ? FOE_SWING.bossHit : FOE_SWING.hit) * mult * this.tierDamage, i);
+      this.hurtPlayer(e.def.damage * (boss ? FOE_SWING.bossHit : FOE_SWING.hit * this.paceShare(FOE_PACE.swingHit)) * mult * this.tierDamage, i);
       if (e.kind === 'snuffer' && p.coal !== undefined) p.coal = Math.max(0, p.coal - COLD.snufferDim);
       return;
     }
@@ -9099,6 +9099,22 @@ export class World {
     if (e.kind === 'kilnMother' && this.kmStage === 2) return e.def.speed;
     if (this.time < this.furyCrackUntil) return 0;
     return BOSS_FURY.walk * (1 + BOSS_FURY.walkStep * this.furyStep);
+  }
+
+  /** FOE_PACE: how much faster than its own walk a foe walks here (1 in the opening, part in an ease-in delve). */
+  private foePace(e: Enemy): number {
+    // A Sluice Crawler keeps the arena's speed (design, 25 Nov: faster, it walked its friends into its Bloom).
+    if (e.kind === 'sluiceCrawler') return 1;
+    // Casters, spitters, bombers and menders work from range: walking them in faster only stacks their wards and bursts
+    // on melee (Foundry t4: Cutwick fell to the Glass Warden's Mirror Ward in 53 s on 2 of 3 seeds).
+    if (e.def.rank !== 'boss' && FOE_PACE.ranged.includes(e.def.title ?? '')) return 1;
+    return this.paceShare(e.def.rank === 'boss' ? FOE_PACE.boss : FOE_PACE.walk);
+  }
+
+  /** FOE_PACE's share of `m` here: none in the opening, parties, group places, raids, Boss Rush; part in an ease-in delve. */
+  private paceShare(m: number): number {
+    if (this.firstDelve || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return 1;
+    return 1 + (m - 1) * (this.easeIn ? FOE_PACE.easeIn : 1);
   }
 
   /** BOSS_FURY: her basic-attack timers shrink 10% a step. */
@@ -13767,6 +13783,16 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * Resolve as their touch did (without it a Regent fight ran 294 -> 428 s and wiped, seed 6). Melee behind or beside
  * it is out of the wedge.
  */
+/**
+ * FOE_PACE (Steve's son's playtest, 12 Dec 2026: "very easy to dodge and avoid being hit"). Heroes walk 128-152 and Kiln
+ * trash 40-60, so a hero who stepped back from every swing was hit by 4-5% of them (tools probe, Kiln t1/t3, 4 seeds x 5
+ * classes). In a solo place past the opening (none in the opening, parties, group places, raids, Boss Rush; `easeIn` of
+ * it in the ease-in delves) walking trash and named foes walk `walk` x faster and a landed trash swing hits `swingHit` x,
+ * so more blows land without the run getting much deadlier. Bosses keep their pace (`boss`; RESTLESS/BOSS_RUSH answer
+ * kiting there). Hero speed is untouched (Steve asked for faster movement, 25 Nov). FOE_SWING's longer reach and the
+ * step in during the wind-up (`windMove`) apply everywhere, since the drawn arc shows the reach.
+ */
+export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
 export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
 
 /** The Glarewell's tuning, kept together so balance changes are data changes. */
