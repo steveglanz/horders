@@ -1788,3 +1788,5 @@ Average skill (tools/kmfight.ts, REACT=0.3 FORGET=0.2 STEPERR=0.5, no gear), see
 | Slagbinder | 20/20, 54 s | 20/20, 54 s | 20/20, 52 s | 20/20, 54 s |
 
 Emberwright t1 seeds 21-70: 46/50 both (Turning 21/22 both), median 67 -> 72 s. The fights move by a few seconds at most; **on main the melee classes and Lumen already finish her under 60 s** (Bulwark ~40 s, Cutwick ~48 s), which this step does not fix: the "make it harder" thread's HARDER (Kiln Mother hp x1.15, PR #1144) is the lever for that. `CHECK=1 npx tsx tools/matrix.ts` passes. Shots (390x844, 2D, jpg): docs/design/shots/kiln-versions/; full-size 2D and 3D shots in the probe folder below. Probe: /mnt/project-files/horders/design/variety-12dec/v3/ (kmver.cjs screenshot script, v3.ts cast counter; copy to tools/_p/).
+
+After merging main with HARDER (#1144), Kiln t2 seeds 1-20, main b19cef4 vs this change: Emberwright 13/20, 68 s vs 14/20, 76 s; Slagbinder 17/20, 78 s vs 18/20, 78 s; Bulwark 18/20, 47 s vs 18/20, 48 s; Cutwick 20/20, 59 s; Lumen 20/20, 69 s (new only).
