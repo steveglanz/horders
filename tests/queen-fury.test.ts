@@ -3,6 +3,9 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, QUEEN_FURY, type SimEvent } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 /** Epic bosses step 4 (QUEEN_FURY): the Banked Queen Cracks and gets furious at 80/60/40/20% of her health. */
 function fight(cls: 'emberwright' | 'lumen', seed: number) {

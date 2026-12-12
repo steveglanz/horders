@@ -174,6 +174,25 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  * F cost the Emberwright Kiln t3 at level 3 55 -> 46 of 60 wins at average skill (classes grid, 27 Nov). Only the first
  * character levels get it, so it only reaches the first delve and the first tiers a new character plays.
  */
+/**
+ * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
+ * Measured on main 9f93eae (average skill, Kiln tiers 1-3, no gear, 8 seeds x 5 classes): 120/120 wins, and the hero never
+ * fell under 48-92% health (median lowest point by class); melee cleared a trash room in ~4 s and bosses died in 40-60 s.
+ * - `hit`: every blockable hit a foe lands on a hero (not lava or other floor ticks) is this much bigger, by class, in a
+ *   solo place. Melee and the cannon took ~2x less than the casters (they kill fast and stand in front), so they get more.
+ *   The ease-in delves (2nd and 3rd) take `easeIn` of the extra, the Wrackline `place`. The opening, group places, raids,
+ *   Boss Rush: none.
+ * - `hp`: the Kiln's foes and boss have this much more health past the opening and the ease-in, so a fight lasts long
+ *   enough to hurt (trash rooms ~6-20 s, the Kiln Mother ~50-85 s, inside the 60-90 s budget for most classes).
+ * After (same runs): 117/120 wins, lowest point 35-75%. Probe: /mnt/project-files/horders/classes/harder/hard.ts.
+ */
+export const HARDER = {
+  hit: { emberwright: 1, duskblade: 2.2, bulwark: 2.2, lumen: 1.6, slagbinder: 2 } as Record<ClassId, number>,
+  easeIn: 0.5,
+  /** Share of the extra by place (1 off the table): at the full extra the Wrackline's Cutwick won 2 of 6 and Bulwark 3 of 6 (gate seeds). */
+  place: { wrackline: 0.5 } as Partial<Record<DungeonId, number>>,
+  hp: { kiln: { foes: 1.4, boss: 1.15 } } as Partial<Record<DungeonId, { foes: number; boss: number }>>,
+};
 export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
 /**
  * CP4 item 4, solo boss kills (classes, 27 Nov 2026): a solo hero's damage to a boss is scaled by class so every class's
@@ -2014,7 +2033,8 @@ export class World {
   private placeHp(boss: boolean): number {
     const t = PLACE_HP[this.dungeonId];
     // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    const h = this.firstDelve || this.easeIn || this.stress || this.rush ? undefined : HARDER.hp[this.dungeonId];
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (h ? (boss ? h.boss : h.foes) : 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -2888,6 +2908,15 @@ export class World {
   }
 
   /** Every hit a hero takes now is multiplied by this: Boil-over, times the raid's own share in its boss fight (RAID_BOSS.hit). */
+  /**
+   * HARDER (Steve's playtest, 12 Dec 2026): what every hit on a hero is multiplied by in a solo place, past the opening
+   * and its ease-in delves (1 there, in group places, raids, Boss Rush and stress runs).
+   */
+  get harderHit(): number {
+    if (this.firstDelve || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return 1;
+    return 1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1);
+  }
+
   get bossFightMult(): number {
     const hit = RAID_BOSS.hit[this.dungeonId];
     // Epic bosses step 2: the opening's Kiln Mother hits harder in fight 1 (FIRST_DELVE.lose.hit) than in a rematch.
@@ -5150,7 +5179,7 @@ export class World {
       return;
     }
     // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL); a raid boss's fight hits harder from the start (RAID_BOSS).
-    amount *= this.bossFightMult;
+    amount *= this.bossFightMult * (unblockable ? 1 : this.harderHit);
     // Sand Glass (a Relic): until the boss boils over, its fight hits its carrier harder.
     if (p.relic === 'sandGlass' && this.boilStart < 0 && this.encounterDef.id === this.dungeonDef.boss) amount *= RELIC.sandHit;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
@@ -5165,7 +5194,7 @@ export class World {
         const back = this.acting;
         this.use(k);
         // (Boil-over and the raid share are already in `moved`: the inner call would add them again.)
-        this.hurtPlayer((moved * (1 - SLAG_KIT.interposeCut)) / this.bossFightMult, src);
+        this.hurtPlayer((moved * (1 - SLAG_KIT.interposeCut)) / (this.bossFightMult * this.harderHit), src);
         this.use(back);
       }
     }

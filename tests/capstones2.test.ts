@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { World, CAPSTONES_2, LUMEN_CAPS, DEFENCE_BRANCH } from '../sim/world';
 import { TALENTS, TalentId } from '../sim/content/emberwright';
 import type { ClassId } from '../sim/content/emberwright';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   talents: Partial<Record<TalentId, number>>;

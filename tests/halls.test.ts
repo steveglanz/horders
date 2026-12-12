@@ -5,6 +5,9 @@ import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, 
 import { DUNGEONS, EncounterId } from '../sim/content/dungeon';
 import { readFileSync } from 'node:fs';
 import { equippedItems } from '../sim/hero';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 const idle = { x: 0, y: 0 };
 /** A spec coordinate at the template's scale. */
