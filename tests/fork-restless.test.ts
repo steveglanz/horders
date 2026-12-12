@@ -5,7 +5,7 @@ import { botChoose, botInput } from '../sim/bot';
 /** RESTLESS (Steve, 11 Dec): Cousin Fork's Fork Leap. She leaps at the farthest hero and slams where she lands. */
 describe('RESTLESS Fork Leap on Cousin Fork', () => {
   const start = () => {
-    const w = new World({ seed: 2, dungeon: 'ashvents', tier: 7, omens: [], cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }, { cls: 'emberwright', name: 'e' }] });
+    const w = new World({ seed: 3, dungeon: 'ashvents', tier: 7, omens: [], cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }, { cls: 'emberwright', name: 'e' }] });
     while (w.state !== 'ended' && !(w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive && w.enemies[w.bossIndex].kind === 'ysmeret') && w.time < 900) {
       if (w.state === 'draft') { const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0)); w.use(h); const pick = botChoose(w); w.use(0); w.choose(pick, h); continue; }
       w.step(w.heroes.map((_, i) => { w.use(i); const inp = botInput(w); w.use(0); return inp; }));

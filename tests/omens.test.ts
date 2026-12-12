@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { OMEN_IDS, OMEN_TUNING, omenCount, omensFor } from '../sim/content/omens';
+import { paceOff } from './paceoff';
+
+paceOff();
 
 function play(w: World, until: (w: World) => boolean, max = 600) {
   while (w.state !== 'ended' && w.time < max && !until(w)) {

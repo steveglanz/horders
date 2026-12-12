@@ -4,6 +4,9 @@ import { World, BOSS_FURY, EBB_FURY, RESTLESS, type SimEvent } from '../sim/worl
 import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 import { harderOff } from './harderoff';
+import { paceOff } from './paceoff';
+
+paceOff();
 
 harderOff();
 
