@@ -6,7 +6,7 @@ import {
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
-import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
+import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX } from '../sim/content/items';
@@ -446,7 +446,9 @@ export class Hub {
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
     $('placePill').innerHTML = `<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
-      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>');
+      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>')
+      // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
+      + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
     $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
@@ -576,7 +578,7 @@ export class Hub {
     const spentTree = nodes.reduce((a, n) => a + (h.passives[n.id] ?? 0), 0);
     const passives = branches.map((b) => {
       const inB = branchPoints(h.passives, cls, b);
-      return `<div class="tree-b"><span>${BRANCH_NAMES[b]}</span><em>${inB} ${inB === 1 ? 'point' : 'points'}</em></div>` + nodes.filter((n) => n.branch === b).map((def) => {
+      return `<div class="tree-b"><span>${BRANCH_NAMES[b]} · ${BRANCH_DOES[b]}</span><em>${inB} ${inB === 1 ? 'point' : 'points'}</em></div>` + nodes.filter((n) => n.branch === b).map((def) => {
         const r = h.passives[def.id] ?? 0;
         const can = pts > 0 && canTakeNode(h.passives, cls, def.id);
         const locked = !!def.keystone && inB < TREE_KEYSTONE_POINTS;

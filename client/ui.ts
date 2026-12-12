@@ -6,7 +6,7 @@ import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGE
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
-import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
+import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
@@ -825,13 +825,13 @@ export class Hud {
         const mark = this.bpMark(c.relic!);
         // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Relic'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
-      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a Relic';
+      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a power for this delve';
       $('draft').hidden = false;
       return;
     }
@@ -851,7 +851,7 @@ export class Hud {
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
       const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine;
@@ -1455,7 +1455,7 @@ export class Hud {
     const n = rewards?.embersGained ?? 0;
     const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
@@ -1483,7 +1483,7 @@ export class Hud {
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
     const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close

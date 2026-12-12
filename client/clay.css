@@ -479,13 +479,15 @@ body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
 }
 @keyframes sayFade { to { opacity: 0; visibility: hidden; } }
 body.tabs .hub.townmode[data-tab="town"] #placePill {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin: 0; padding: 0 10px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 40px; margin: 0; padding: 4px 10px;
   color: var(--ash5); font: 600 13px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1);
   box-shadow: inset 0 2px 0 rgba(12, 9, 11, 0.6);
 }
 #placePill .tp-tier, #placePill .tp-arrow { color: var(--ash3); font-style: normal; }
 #placePill .tp-omens { padding: 0 5px; font-size: 11px; border: 1px solid var(--ink0); background: var(--ash1); }
 #placePill.still { cursor: default; }
+#placePill .tp-does { flex-basis: 100%; text-align: center; color: var(--ash3); font: 500 11px/1.3 var(--sans); }
+#placePill .tp-does span { white-space: nowrap; }
 
 /* The Delve sheet: today's Delve pane as a bottom sheet over the town, Delve under it. Tap above it to close. */
 body.tabs .hub.townmode[data-tab="delve"] #town::before { content: ""; position: absolute; inset: 0; background: rgba(12, 9, 11, 0.6); z-index: 1; }

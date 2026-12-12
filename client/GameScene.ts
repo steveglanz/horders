@@ -40,7 +40,7 @@ import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud } from './ui';
-import { BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
+import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput } from '../sim/bot';
 import { quantize, RunLog, stepInputs } from '../sim/runlog';
 import { audio } from './audio';
@@ -1322,7 +1322,8 @@ export class GameScene extends Phaser.Scene {
       this.emit(this.fx, 'spark', undefined, p.x + Math.cos(a) * 26, p.y + Math.sin(a) * 12, 1, { tint: c, vx: Math.cos(a) * 30, vy: -110 - Math.random() * 70, drag: 0.96, sx0: 2.4, sx1: 0.4 });
     }
     // Playtest 11 Dec (new player): "Wildfire runs deeper: 2 deep cards now join your drafts" was three new words at once.
-    this.hud.banner('Stronger cards unlocked', `${n} stronger ${BRANCH_NAMES[branch]} card${n > 1 ? 's' : ''} can now show up when you level up.`);
+    // Clear-phones pass 2 (12 Dec): the branch's plain words (BRANCH_DOES), not its name.
+    this.hud.banner('Stronger cards unlocked', `${n} stronger "${BRANCH_DOES[branch]}" card${n > 1 ? 's' : ''} can now show up when you level up.`);
   }
 
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */

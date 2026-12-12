@@ -430,6 +430,30 @@ export const BRANCH_NAMES: Record<Branch, string> = {
   general: 'General',
 };
 
+/**
+ * Clear-phones pass 2 (12 Dec 2026, Steve's son's playtest: "Ashguard / Wildfire / Kindling" said nothing): what each
+ * branch's cards do, in two or three plain words. Draft cards and the "Stronger cards unlocked" banner show this; the
+ * Trade Hall tree shows the branch name with it. Keep it to one short line a 12-year-old reads at a glance.
+ */
+export const BRANCH_DOES: Record<Branch, string> = {
+  wildfire: 'Burn groups',
+  kindling: 'Hit harder',
+  ashguard: 'Stay alive',
+  bloodletting: 'Make foes bleed',
+  tempo: 'Swing faster',
+  guard: 'Stay alive',
+  bastion: 'Take less damage',
+  retribution: 'Hit back',
+  vanguard: 'Charge and sweep',
+  dawn: 'Hit harder',
+  grace: 'Stay alive',
+  choir: 'More light',
+  forge: 'Shield up',
+  clinker: 'Cannon damage',
+  crust: 'Stay alive',
+  general: 'Any build',
+};
+
 /** The Emberwright action bar. Costs and cooldowns before talents. */
 export interface AbilityDef {
   name: string;
