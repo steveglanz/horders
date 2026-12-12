@@ -1457,6 +1457,8 @@ export class World {
   private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
+  /** RESTLESS Fork Leap, for drawing only: how far through her leap Cousin Fork is (0 at take-off, 1 as she lands), or -1 when she isn't in the air. */
+  get forkLeapF(): number { const c = this.cfClock; return c.leapAt > 0 && c.leapLen > 0 ? 1 - c.leapAt / c.leapLen : -1; }
   readonly partySize: number;
   readonly grit: number;
   /** Current arena radius (Maelra's Rising Water shrinks it). */

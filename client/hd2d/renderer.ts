@@ -160,6 +160,12 @@ const SELF_LIFT = 1.6;
  */
 export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, idleFps: 4, cast: 0.42, bob: 0.05, runLean: 0.07, smearY: 0.42 };
 /** Smear colours: hero blows in their class colour washed toward white-hot (values over 1 bloom); foe blows hot red. */
+/**
+ * Cousin Fork's Fork Leap, drawn as a jump (12 Dec): peak `height` x her sprite height above the floor halfway through,
+ * `stretch` taller going up (and as much squashed coming down), her floor shadow `shadow` smaller at the peak, and
+ * the slam frame after `slam` of the flight. 0.85 high lifted her out of the top of a phone screen (430x932).
+ */
+const LEAP_ART = { height: 0.45, stretch: 0.08, shadow: 0.25, slam: 0.86 };
 const SMEAR_COL = {
   bulwark: new THREE.Color(1.5, 1.45, 1.3),
   duskblade: new THREE.Color(1.6, 0.75, 1.15),
@@ -3107,6 +3113,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
       const rear = e.castId && !hold ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
+      // Cousin Fork's Fork Leap (RESTLESS, sim World.forkLeapF): 0..1 through her flight, -1 on the ground. The sim moves
+      // her in a straight line; the drawing lifts her on an arc over it, so it reads as a jump (12 Dec).
+      const leapF = e.kind === 'ysmeret' ? w.forkLeapF : -1;
       // The Furnace Regent (regent48.ts) draws from his pixel set like every boss now. He keeps his warm light, moved
       // behind him and up (it sat in front of the old flat sprite and washed his dark robe out to bright red).
       if (e.kind === 'regent') { bossOn = true; bossLight.position.set(x, 3.2, z - 0.8); }
@@ -3131,6 +3140,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           else if (wu > 0 || e.castId) fr = ps.wind ? 'wind' + (e.castId && !(wu > 0) ? ps.wind - 1 : Math.min(ps.wind - 1, Math.floor(wu * ps.wind))) : 'wind';
           else if (ps.hit && sinceHit >= 0 && sinceHit < FOE_HIT) fr = 'hit' + Math.min(ps.hit - 1, Math.floor(sinceHit / FOE_HIT * ps.hit));
           else if (!moving && ps.idle && !e.def.stationary) fr = 'idle' + (Math.floor(t * 6 + i * 1.7) % ps.idle);
+          // Fork Leap (RESTLESS): her standing frames through the flight (her wind-up frames lie flat, a dive, and read
+          // as falling over at take-off), the slam frame as she comes down.
+          if (leapF > LEAP_ART.slam) fr = ps.atk ? 'atk0' : 'atk';
         }
         if (batched(key, e.def.rank)) {
           // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
@@ -3159,16 +3171,20 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const walking = !e.def.stationary && e.def.rank !== 'boss' && (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01 && ak === 0 && wu === 0;
       const ph = t * 9 + i * 1.3;
       const hop = walking ? Math.abs(Math.sin(ph)) * 0.035 : 0, rock = walking ? Math.sin(ph) * 0.07 : 0;
-      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu), 1);
+      // In the air: up on a parabola (highest halfway), stretched a little going up and squashed coming down.
+      const arc = leapF >= 0 ? 4 * leapF * (1 - leapF) : 0, air = arc * ht * LEAP_ART.height;
+      const stretch = leapF >= 0 ? LEAP_ART.stretch * (1 - 2 * leapF) : 0;
+      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak - stretch * 0.5), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu + stretch), 1);
       const reach = Math.min(0.35, (e.def.radius * S) * 0.6) * (ak - 0.5 * wu);
-      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR + hop, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
+      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR + hop + air, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
       // Where this foe's head is drawn, for its health and cast bar on the overlay (view.foeHead).
       (foeHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
-      foeHeads[i].x = f.mesh.position.x; foeHeads[i].z = f.mesh.position.z - ht * rise * 0.96 * tiltSin; foeHeads[i].h = FLOOR + ht * rise * 0.96 * tiltCos; foeHeads[i].at = frameNo;
+      foeHeads[i].x = f.mesh.position.x; foeHeads[i].z = f.mesh.position.z - ht * rise * 0.96 * tiltSin; foeHeads[i].h = FLOOR + air + ht * rise * 0.96 * tiltCos; foeHeads[i].at = frameNo;
       if (i === w.bossIndex) { bossX = x; bossZ = z; bossH = ht * rise; bossR = e.def.radius * S; bossMesh = f.mesh; }
       f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock);
       f.mesh.visible = true;
-      addFeet(x, z, e.def.radius * S * 1.25 * rise, e.def.radius * S * rise);
+      // Her shadow stays on the floor under her and shrinks as she rises: the ground mark that says where she is.
+      addFeet(x, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
       if (e.kind === 'ashwall') {
         if (!f.shield) { f.shield = new THREE.Mesh(shieldGeo, shieldMat); f.shield.castShadow = !saver; scene.add(f.shield); }
         const r = e.def.radius * S, fx = Math.cos(e.aux), fz = Math.sin(e.aux);
