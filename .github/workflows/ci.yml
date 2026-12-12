@@ -37,3 +37,36 @@ jobs:
           SUMMARY: ${{ runner.temp }}/summary.md
       - if: always()
         run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+  # Top ten step 7 ("never lose a run", part 2): every launch boss killed in the real 3D build at 390x844, 3 seeds,
+  # through the end screen and save; fails on a page/console error, a long frame or a run that isn't banked.
+  # How it works and the long-frame rule: tools/bosskillsoak.cjs.
+  boss-kill-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Playwright is not a project dependency; installed here only, with its Chromium.
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/bosskillsoak.cjs soak-shots
+        env:
+          PLACES: ${{ matrix.place }}
+          SUMMARY: ${{ runner.temp }}/summary.md
+      - if: always()
+        run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boss-kill-${{ matrix.place }}
+          path: soak-shots
+          retention-days: 7
+          if-no-files-found: ignore
