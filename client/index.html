@@ -1238,6 +1238,9 @@
   body.tabs .prep-full { display: none; }
   /* A prep sheet's title already names the box ("Weekly quests" twice), so the box label steps aside there. */
   #sheet[data-prep] .box > .lbl:first-child { display: none; }
+  /* The Notice Board sheet holds three boxes (Quick Delve, Boss Rush, Weekly Cache): their names stay. */
+  #sheet[data-prep="board"] .box > .lbl:first-child { display: revert; }
+  #sheet[data-prep="board"] :is(.key, .weekly) > .lbl:first-child { display: flex; }
   /* Weekly quest progress ("0/3 · +96") stays on one line; the quest text wraps instead. */
   .weekly .kv > span:last-child { white-space: nowrap; flex: none; }
   .weekly .kv { gap: 10px; }
