@@ -3,7 +3,7 @@
  * into `World.step` at a fixed rate and renders interpolated state.
  */
 import { zoomCap } from './camera';
-import { corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
+import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
@@ -21,7 +21,7 @@ const ACCENT_FROST = ACCENTS.coldmarrow[0];
 import { TOGETHER, PLAYER_RADIUS, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
-import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, KILN_VERSION, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, VISITORS, visitorLine, worldBossLabel } from '../sim/content/dungeon';
+import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, KILN_VERSION, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, visitorBanner, worldBossLabel } from '../sim/content/dungeon';
 import { BOSS_VERSION_NAME } from '../sim/runshape';
 import { HEATS } from '../sim/content/heat';
 import { RARITY } from '../sim/content/items';
@@ -39,7 +39,7 @@ import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
-import { BRANCH_COLOR, Hud } from './ui';
+import { BRANCH_COLOR, Hud, type BannerNext } from './ui';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput } from '../sim/bot';
 import { quantize, RunLog, stepInputs } from '../sim/runlog';
@@ -853,6 +853,21 @@ export class GameScene extends Phaser.Scene {
    * 3D): a glazed clay jar with a wax seal, a stand-here ring that fills while the hero stands on it (it shakes as it
    * fills), its sign over it; the broken base and sherds once broken.
    */
+  /**
+   * Variety V6 part 2: the Kiln run's side-room chest (art: client/propart.ts paChest, on the floor layer like the jar,
+   * so the 3D look needs no extra draw). Shut, it sits in a soft gold ring; walking up to it opens it (sim).
+   */
+  private hallsChestDraw(g: Phaser.GameObjects.Graphics, now: number): void {
+    const c = this.world.halls?.chest;
+    if (!c || this.world.halls?.done) return;
+    if (!c.open) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+      g.fillStyle(hexNum(MASTER.fire[4]), 0.08 + 0.06 * pulse).fillCircle(c.x, c.y, HALLS_CHEST.reach);
+      g.lineStyle(2, hexNum(MASTER.fire[4]), 0.35 + 0.25 * pulse).strokeCircle(c.x, c.y, HALLS_CHEST.reach);
+    }
+    this.prop('paChest', c.open ? 1 : 0, c.x, c.y + 18, { up: true });
+  }
+
   private sealedJarDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const j = this.world.jar;
     const show = !!j && j.state === 'sealed' && !this.world.halls?.done;
@@ -2467,16 +2482,19 @@ export class GameScene extends Phaser.Scene {
           // Phase 15 Y10: a stirred fight says so (a 'wave' reaction's wave line already says how they come).
           const stirTip = w.stir ? (w.stir === 'wave' ? STIR_INFO.wave.tip : STIR_INFO[w.stir].tip) : '';
           const stirLine = w.stir ? ` The Hoard stirs.${w.stir === 'wave' ? '' : ` ${stirTip}`}` : '';
-          // Variety V5: a pair of visitors from a neighbouring place joined this room; its tip shows the first time.
-          const visitDef = ev.visit ? VISITORS[ev.visit] : undefined;
-          let visitLine = '';
-          if (visitDef) {
-            const key = `visit:${visitDef.id}`;
-            const metVisit = this.hud.tipSeen?.(key) ?? false;
-            if (!metVisit) this.hud.markTip?.(key);
-            visitLine = ` ${visitorLine(visitDef.id)}${metVisit ? '' : ` ${visitDef.tip}`}`;
+          // Variety V5: a pair of visitors from a neighbouring place joined this room. They get a short banner of their own
+          // after the fight's (12 Dec: appended to the fight tip they made a 4-line banner over the hero on a 320x568 phone).
+          // Their tip shows the first time, unless this room's own fight tip already teaches the same move (hounds).
+          let visitNext: BannerNext | undefined;
+          if (ev.visit) {
+            const key = `visit:${ev.visit}`;
+            const vb = visitorBanner(ev.visit, ev.id, !(this.hud.tipSeen?.(key) ?? false));
+            if (vb.tipShown) this.hud.markTip?.(key);
+            visitNext = { title: vb.title, sub: vb.sub };
           }
-          const ground = visitLine + floor + stirLine + (shaped ? ` ${WAVE_SHAPE_INFO[shaped].tip}` : '');
+          // Puts the visitors' banner at the end of a banner chain.
+          const withVisit = (n?: BannerNext): BannerNext | undefined => n ? { ...n, next: withVisit(n.next) } : visitNext;
+          const ground = floor + stirLine + (shaped ? ` ${WAVE_SHAPE_INFO[shaped].tip}` : '');
           // V3: this run's Kiln Mother breathes in from phase 2 instead of casting Molten Cataclysm.
           const tip = ev.id === 'kilnMother' && w.bossVariant === 'draw' ? KILN_DRAW_TIP : ev.id === 'kilnMother' && w.bossVariant === 'turning' ? TURNING_FIRE_TIP : ev.id === 'maelra' && w.bossVariant === 'seal' ? SEALED_VENTS_TIP : ev.id === 'maelra' && w.bossVariant === 'tide' ? SLUICETIDE_TIP
             : ev.id === 'lensmother' && w.bossVariant === 'walk' ? CARRIED_LIGHT_TIP : ev.id === 'lensmother' && w.bossVariant === 'glint' ? GLINTFALL_TIP
@@ -2508,7 +2526,7 @@ export class GameScene extends Phaser.Scene {
               ? (this.hud.compact ? `Named: ${named.name} (${named.affix}).` : `${named.name}: ${namedLine(named.affix).replace(/^A named/, 'a named')}`) : '']
               .map((l) => l.trim()).filter(Boolean);
             if (met && ground.trim()) lines.unshift(ground.trim());
-            this.hud.banner(title, lines.join(' '));
+            this.hud.banner(title, lines.join(' '), false, withVisit());
           } else if (this.hud.compact && coach === undefined && (omens || heat)) {
             // Phones: the fight tip and floor line first, then the Omens and Heat on a banner of their own,
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
@@ -2516,15 +2534,15 @@ export class GameScene extends Phaser.Scene {
             const next = omens
               ? { title: w.omens.length === 1 ? 'Omen' : 'Omens', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.${heatDef ? ` The Court's Mood: ${heatDef.name}.` : ''}` }
               : { title: `This delve: ${heatDef!.name}`, sub: heatDef!.text };
-            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, namedNext ?? next);
+            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ?? next));
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
             // Phones: a long fight tip, a floor line and the wave line overflow even 4 lines at 320 wide (the Ashbuck
             // in the Dark: 198 characters), and the wave line is the part cut off. Each gets its own banner right after,
             // the stir first (Y10), then the wave, then a named foe's (if one stepped out).
             const waveNext = shaped ? { title: WAVE_SHAPE_INFO[shaped].name, sub: WAVE_SHAPE_INFO[shaped].tip, next: namedNext } : namedNext;
             const after = w.stir ? { title: 'The Hoard stirs', sub: stirTip, next: waveNext } : waveNext;
-            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + floor, false, after);
-          } else this.hud.banner(title, coach ?? (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground + heat + omens, !!coach, namedNext);
+            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + floor, false, withVisit(after));
+          } else this.hud.banner(title, coach ?? (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground + heat + omens, !!coach, withVisit(namedNext));
           break;
         }
         case 'emberJob':
@@ -2601,6 +2619,11 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'chest':
           this.burst(ev.x, ev.y, 30);
+          break;
+        case 'hallsChest':
+          // Variety V6 part 2: the Kiln run's side-room chest. Its bag's own flourish says what dropped.
+          this.burst(ev.x, ev.y - 20, 36);
+          if (ev.hero === w.acting) this.hud.ding('Chest opened!');
           break;
         case 'end':
           // A fallen boss gets its moment before the end screen covers it. Real time, not the scene clock: Phaser caps
@@ -3314,6 +3337,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.propUsed = 0;
     this.sealedJarDraw(g, now);
+    this.hallsChestDraw(g, now);
     this.gateTexts.forEach((txt, k) => {
       const sign = forkSigns[k];
       if (sign) {

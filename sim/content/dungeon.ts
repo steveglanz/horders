@@ -389,18 +389,30 @@ export function rollFork(
  * Inkpots (they need the Glarewell's shadow) and no Coldmarrow or Wrackline foes (they lean on its coal and water).
  */
 export type VisitorId = 'kettles' | 'twinJugs' | 'andirons' | 'spouts' | 'hounds';
-export interface VisitorDef { id: VisitorId; from: DungeonId; kind: EnemyKind; n: number; name: string; tip: string }
+/** `knows`: foe kinds whose fight tip already teaches this visitor's move. A room with one of them skips the visitor's tip (it said the same). */
+export interface VisitorDef { id: VisitorId; from: DungeonId; kind: EnemyKind; n: number; name: string; tip: string; knows: EnemyKind[] }
 export const VISITORS: Record<VisitorId, VisitorDef> = {
-  kettles: { id: 'kettles', from: 'foundry', kind: 'ashbuck', n: 2, name: 'Kettles', tip: 'A Kettle shows its lane, then charges: step to the side.' },
-  twinJugs: { id: 'twinJugs', from: 'foundry', kind: 'emberTwin', n: 2, name: 'Twin Jugs', tip: 'Break both close together, or Quench the Rekindle.' },
-  andirons: { id: 'andirons', from: 'hammerdeep', kind: 'andiron', n: 2, name: 'Andirons', tip: 'Iron hounds: a red line is a lunge, step to the side.' },
-  spouts: { id: 'spouts', from: 'kiln', kind: 'emberSpitter', n: 2, name: 'Spouts', tip: 'They lob fire from the back: run them down.' },
-  hounds: { id: 'hounds', from: 'kiln', kind: 'cinderhound', n: 2, name: 'Hounds', tip: 'A red line is a hound about to lunge: step to the side.' },
+  kettles: { id: 'kettles', from: 'foundry', kind: 'ashbuck', n: 2, name: 'Kettles', tip: 'A Kettle shows its lane, then charges: step to the side.', knows: ['ashbuck'] },
+  twinJugs: { id: 'twinJugs', from: 'foundry', kind: 'emberTwin', n: 2, name: 'Twin Jugs', tip: 'Break both close together, or Quench the Rekindle.', knows: ['emberTwin'] },
+  andirons: { id: 'andirons', from: 'hammerdeep', kind: 'andiron', n: 2, name: 'Andirons', tip: 'Iron hounds: a red line is a lunge, step to the side.', knows: ['cinderhound', 'andiron'] },
+  spouts: { id: 'spouts', from: 'kiln', kind: 'emberSpitter', n: 2, name: 'Spouts', tip: 'They lob fire from the back: run them down.', knows: ['emberSpitter'] },
+  hounds: { id: 'hounds', from: 'kiln', kind: 'cinderhound', n: 2, name: 'Hounds', tip: 'A red line is a hound about to lunge: step to the side.', knows: ['cinderhound', 'andiron'] },
 };
 /** The banner line for visitor `id`: where they come from and how many. */
 export function visitorLine(id: VisitorId): string {
   const v = VISITORS[id];
   return `Visitors from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}: ${v.n} ${v.name}.`;
+}
+/**
+ * The visitors' own short banner (V5 follow-up, 12 Dec: the visitor line sat at the end of a 4-line fight banner and
+ * repeated the hound tip). Title "Visitors", sub where from and how many, plus the tip only when `tip` is true and the
+ * room's own fight (`encounter`) has no foe whose tip already teaches the same move.
+ */
+export function visitorBanner(id: VisitorId, encounter: EncounterId, tip: boolean): { title: string; sub: string; tipShown: boolean } {
+  const v = VISITORS[id];
+  const taught = ENCOUNTERS[encounter]?.spawns.some((s) => v.knows.includes(s.kind)) ?? false;
+  const tipShown = tip && !taught;
+  return { title: 'Visitors', sub: `${v.n} ${v.name} from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}.${tipShown ? ` ${v.tip}` : ''}`, tipShown };
 }
 /** Which visitors each solo place can get. A place not listed gets none (group dungeons, raids). */
 export const PLACE_VISITORS: Partial<Record<DungeonId, VisitorId[]>> = {

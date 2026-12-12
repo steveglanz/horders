@@ -154,6 +154,35 @@ export class Hud {
 
   private barFor: string | null = null;
 
+  private fitCanvas?: CanvasRenderingContext2D | null;
+
+  /** 12 Dec: phone tiles size their names from the tile (index.html), but one long word ("Combustion") must never be
+   *  cut to "Combusti…": shrink that one name until its longest word fits, never under 9 px. Runs on build and resize. */
+  fitAbNames(): void {
+    if (!this.fitCanvas) {
+      this.fitCanvas = document.createElement('canvas').getContext('2d');
+      addEventListener('resize', () => this.fitAbNames());
+      document.fonts?.ready.then(() => this.fitAbNames());
+    }
+    const g = this.fitCanvas;
+    if (!g) return;
+    for (const n of document.querySelectorAll<HTMLElement>('#abilities .ab:not(.roll) .n')) {
+      n.style.fontSize = '';
+      if (!n.offsetParent) continue;
+      const cs = getComputedStyle(n);
+      const room = n.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+      let px = parseFloat(cs.fontSize);
+      const ls = parseFloat(cs.letterSpacing) || 0;
+      const widest = (size: number) => {
+        g.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+        return Math.max(...(n.textContent ?? '').split(/\s+/).map((w) => g.measureText(w).width + ls * w.length));
+      };
+      if (room <= 0 || widest(px) <= room) continue;
+      while (px > 9 && widest(px) > room) px -= 0.5;
+      n.style.fontSize = `${px}px`;
+    }
+  }
+
   /** Builds the action bar for the class being played. */
   private buildBar(cls: ClassId, w: World): void {
     const alt = (w.player.alts ?? []).join(',');
@@ -214,6 +243,7 @@ export class Hud {
     rb.hidden = matchMedia('(pointer: coarse)').matches && display.dodge === 'flick';
     bar.appendChild(rb);
     this.rollButton = rb;
+    this.fitAbNames();
     // The pause menu lists the same abilities, where a hold can explain them without casting.
     const pabs = $('pauseAbilities');
     pabs.style.setProperty('--ac', CLASS_ICON[cls].color);

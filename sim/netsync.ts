@@ -89,7 +89,7 @@ export interface Snapshot {
    * hashes the seed), so only what changes is sent: each room's lock and lift clocks, each pack's state, the rooms
    * seen, and whether the map is done.
    */
-  halls?: { lock: (number | null)[]; lifted: (number | null)[]; packs: string[]; seen: boolean[]; done: boolean };
+  halls?: { lock: (number | null)[]; lifted: (number | null)[]; packs: string[]; seen: boolean[]; done: boolean; chest?: boolean };
 }
 
 type Bag = Record<string, unknown>;
@@ -167,7 +167,7 @@ export function snapshot(w: World, events: SimEvent[] = [], recent?: Snapshot['r
   const bossThreat = w.bossIndex >= 0 ? w.threat[w.bossIndex] : undefined;
   const m = w.halls;
   const halls = m
-    ? { lock: m.rooms.map((r) => r.lock ?? null), lifted: m.rooms.map((r) => r.lifted ?? null), packs: m.packs.map((p) => p.state), seen: [...m.seen], done: m.done }
+    ? { lock: m.rooms.map((r) => r.lock ?? null), lifted: m.rooms.map((r) => r.lifted ?? null), packs: m.packs.map((p) => p.state), seen: [...m.seen], done: m.done, ...(m.chest ? { chest: m.chest.open } : {}) }
     : undefined;
   return { tick: w.tick, scalars, pools, arrays, heroes, events, ...(recent ? { recent } : {}), strikeOwner: so ? Array.from(so) : undefined, bossThreat, halls };
 }
@@ -218,6 +218,7 @@ export function applySnapshot(w: World, s: Snapshot, me: number): void {
     m.packs.forEach((p, i) => { p.state = s.halls!.packs[i] as typeof p.state; });
     m.seen = s.halls.seen;
     m.done = s.halls.done;
+    if (m.chest && s.halls.chest !== undefined) m.chest.open = s.halls.chest;
   }
   if (s.recent) {
     const from = playedTo.get(w) ?? -1;

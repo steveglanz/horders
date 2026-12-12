@@ -142,6 +142,48 @@ function sealedJar(): Pix[] {
   return [jar, broken];
 }
 
+/**
+ * Variety V6 part 2: the Kiln run's side-room chest. A fired-clay coffer (the kiln's own ware, glazed on top), two iron
+ * bands with rivets, a gold hasp. Frame 0 shut, frame 1 open: the lid tipped back, gold glinting inside.
+ */
+function kilnChest(): Pix[] {
+  const W = 30, H = 28;
+  const body = (p: Pix, top: number) => {
+    // The box: lit from the upper left, so the left face is the light clay and the right the dark.
+    for (let y = top; y <= 23; y++) for (let x = 3; x <= 26; x++) p.set(x, y, R.clay[x < 9 ? 4 : x < 21 ? 3 : 2]);
+    for (let x = 3; x <= 26; x++) { p.set(x, top, R.clay[5]); p.set(x, 23, R.clay[1]); }
+    // Kiln-fired speckle on the face.
+    const r = rng(77);
+    for (let k = 0; k < 14; k++) { const x = 4 + Math.floor(r() * 22), y = top + 2 + Math.floor(r() * (21 - top)); p.set(x, y, R.clay[r() < 0.5 ? 2 : 5]); }
+    // Two iron bands down the front, riveted.
+    for (const bx of [8, 21]) for (let y = top; y <= 23; y++) { p.set(bx, y, R.iron[3]); p.set(bx + 1, y, R.iron[2]); if ((y - top) % 4 === 2) p.set(bx, y, R.iron[5]); }
+  };
+  const shut = new Pix(W, H);
+  body(shut, 13);
+  // The lid: a glazed clay hump, lit on its upper left.
+  shut.ball(14.5, 12, 12, 6, R.clay, 2, 5, (x, y) => y <= 13 && x >= 3 && x <= 26);
+  for (const bx of [8, 21]) for (let y = 6; y <= 13; y++) if (shut.get(bx, y)) { shut.set(bx, y, R.iron[4]); shut.set(bx + 1, y, R.iron[2]); }
+  for (let x = 3; x <= 26; x++) shut.set(x, 14, R.clay[1]);
+  // The gold hasp.
+  for (const [x, y, c] of [[14, 13, 4], [15, 13, 3], [14, 14, 3], [15, 14, 2], [14, 15, 3], [15, 15, 2], [14, 16, 2], [15, 16, 1]] as [number, number, number][]) shut.set(x, y, R.gold[c]);
+  shut.outline();
+  shut.shadow(14.5, 25.2, 13, 1.6);
+
+  const open = new Pix(W, H);
+  // The lid tipped back: a thin dark slab behind the box.
+  for (let y = 2; y <= 9; y++) for (let x = 4; x <= 25; x++) open.set(x, y, R.clay[y < 4 ? 3 : 2]);
+  for (const bx of [8, 21]) for (let y = 2; y <= 9; y++) open.set(bx, y, R.iron[2]);
+  // Inside: dark, heaped with gold catching the light.
+  for (let y = 10; y <= 13; y++) for (let x = 4; x <= 25; x++) open.set(x, y, R.ink[1]);
+  open.ball(12, 12, 6, 2.6, R.gold, 1, 4);
+  open.ball(18.5, 12.4, 5, 2.2, R.gold, 1, 4);
+  open.set(11, 10, R.gold[4]); open.set(18, 11, R.gold[4]); open.set(15, 10, R.ember[4]);
+  body(open, 14);
+  open.outline();
+  open.shadow(14.5, 25.2, 13, 1.6);
+  return [shut, open];
+}
+
 /** The ember room's brazier: an iron bowl on three legs, ash in it. */
 function brazier(): Pix {
   const W = 28, H = 24;
@@ -596,6 +638,7 @@ function spreadTick(): Pix[] {
 /** Makes every texture here once per game (keys start with 'pa'). */
 export function makePropArt(scene: Phaser.Scene): void {
   add(scene, 'paJar', 26, 30, sealedJar());
+  add(scene, 'paChest', 30, 28, kilnChest());
   add(scene, 'paBrazier', 28, 24, [brazier()]);
   add(scene, 'paFlame', 16, 16, flame());
   add(scene, 'paEmber', 12, 10, ember());
