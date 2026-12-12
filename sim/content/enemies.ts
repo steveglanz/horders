@@ -22,7 +22,7 @@ export type EnemyKind =
   | 'rift' | 'acolyte'
   | 'cinderBrute' | 'ashmaw' | 'kilnMother' | 'kilnBellows'
   | 'glassWarden' | 'emberTwin' | 'sluiceCrawler' | 'maelra'
-  | 'lensbearer' | 'shade' | 'brandkeeper' | 'twinLamp' | 'lensmother'
+  | 'lensbearer' | 'shade' | 'brandkeeper' | 'twinLamp' | 'lensmother' | 'glassDouble'
   | 'worldShadow' | 'ondrel' | 'ysmeret' | 'oskel'
   | 'rimehound' | 'snuffer' | 'frostWarden' | 'hoarfrostWeaver' | 'nhevra'
   | 'grandmotherSlag' | 'slagling'
@@ -33,7 +33,8 @@ export type EnemyKind =
   | 'emberSpitter' | 'ashbuck'
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conchblower'
   | 'bilgePot' | 'bollard'
-  | 'andiron' | 'anvilGuard' | 'solderPot' | 'bandedJar' | 'scrapBin' | 'filings';
+  | 'andiron' | 'anvilGuard' | 'solderPot' | 'bandedJar' | 'scrapBin' | 'filings'
+  | 'courtSeal';
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   ashling: { id: 'ashling', name: 'Sherd', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
@@ -66,6 +67,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   brandkeeper: { id: 'brandkeeper', name: 'Brandkeeper', hp: 900, speed: 44, damage: 12, radius: 19, xp: 6, rank: 'elite', title: 'Bomber' },
   twinLamp: { id: 'twinLamp', name: 'Twin Lamp', hp: 760, speed: 30, damage: 10, radius: 17, xp: 5, rank: 'elite', title: 'Stay out of the beam' },
   lensmother: { id: 'lensmother', name: 'The Glass Heir', hp: 6200, speed: 32, damage: 22, radius: 40, xp: 0, rank: 'boss', title: 'Boss' },
+  // RESTLESS: the Glass Heir's Glass Doubles (World.restlessMove): a small glass copy of her that beams at you. One hit breaks it.
+  glassDouble: { id: 'glassDouble', name: 'Glass Double', hp: 1, speed: 0, damage: 0, radius: 18, xp: 0, rank: 'elite', stationary: true, title: 'One hit breaks it', size: 0.45 },
   // A shadow of the shared world boss: it can't be killed, only hurt for 60 seconds.
   worldShadow: { id: 'worldShadow', name: 'Shadow of the World Boss', hp: 1e9, speed: 34, damage: 22, radius: 48, xp: 0, rank: 'boss', title: 'World boss' },
   // The Hammerdeep's group boss: role checks rather than dodge checks.
@@ -106,6 +109,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   hessa: { id: 'hessa', name: 'Aunt Ebb', hp: 3400, speed: 0, damage: 9, radius: 44, xp: 0, rank: 'boss', title: 'Boss' },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', hp: 3800, speed: 30, damage: 25, radius: 42, xp: 0, rank: 'boss', title: 'Boss' },
   /** BOSSV2 (design, 25 Nov): the Kiln Mother's stage 2 bellows. They don't attack; break all 3 and she falls out stunned. */
+  /**
+   * Top ten step 11 (docs/design/top-ten.md idea 6), "Break the seals": a fired-clay Court seal on a plinth. It never moves
+   * or hits; it casts a slow Court Ward that can't be stopped (SEAL_JOB in sim/world.ts). Break all three before one lands.
+   */
+  courtSeal: { id: 'courtSeal', name: 'Court Seal', hp: 420, speed: 0, damage: 0, radius: 20, xp: 6, rank: 'normal', stationary: true, title: 'Break it before it wards' },
   kilnBellows: { id: 'kilnBellows', name: 'Kiln Bellows', hp: 200, speed: 0, damage: 0, radius: 24, xp: 0, rank: 'normal', stationary: true },
 };
 

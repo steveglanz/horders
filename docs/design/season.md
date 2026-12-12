@@ -2,6 +2,10 @@
 
 A 30-level track over a 6-week season, earned by playing, with cosmetic rewards only. Code is in `sim/content/season.ts` and `applySeason` in `sim/hero.ts`. Tests are in `tests/season.test.ts`.
 
+
+## Off at launch (11 Dec 2026, roadmap "Next batch" step 5)
+Seasons are off at launch (decided 27 Nov). Removed, not hidden: `applyRun` no longer calls `applySeason` (no marks, levels or season rewards; an old save's `season` stays as it was), the hub has no Season chip, sheet, box or In season badge, the end screen has no Season marks line, and the hub always plays the plain `hub` theme. The Key leaderboard is titled "Leaderboard" even if the server ranks by season. Kept for Season 1: `sim/content/season.ts`, `applySeason` (exported; tests call it directly), `hubThemeFor`/`HUB_BY_SEASON`, `SEASON_ART`, the season CSS, reward cues, and worn glows/trails/titles (an old save's worn glow still draws; titles are worn from the Journal). The world boss, its Omen and triple credit stay. `tools/seasonoffcheck.cjs` checks a fresh and an old save at 390x844 and 320x568. Season 1 turns it back on by calling `applySeason` in `applyRun` again and restoring the hub pieces from git history (PR for this step).
+
 ## The clock
 - **Seasons:** each lasts 6 weeks. Season 1 starts on week 2968, which is `weekOf(Date.UTC(2026, 10, 21))` and was checked with node. `seasonOf(week)` and `seasonWeeks(id)` give the bounds.
 - **Pure sim:** like the weekly quests, the sim never reads the clock. The client passes `week` (already there for P1) and a new `day` (`dayOf`, from bounty.ts) in `WorldOptions`. Both reach `RunSummary`.

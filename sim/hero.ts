@@ -1,3 +1,4 @@
+import type { OmenId } from './content/omens';
 import { dpow } from './dmath';
 import { SEASON, SeasonReward, SeasonState, runMarks, seasonDef, seasonLevel, seasonRewards, seasonState } from './content/season';
 import { ACHIEVEMENTS, Achievement, AchievementView, Deeds, addDeeds } from './content/achievements';
@@ -19,6 +20,7 @@ import { TREE, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
 import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
+import { SEALED_JAR } from './content/sealedjar';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -93,6 +95,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** 1.0 CP2 mastery card: this character's fastest win, in seconds, per `dungeon:tier` (bestKey). */
   bestClear?: Record<string, number>;
+  /** Top ten step 14: this character's fastest finished Boss Rush, in seconds, per Rush length (content/bossrush.ts rushKey). */
+  rushBest?: Record<string, number>;
   /** Slagbinder stance (Anvil tanks, Bellows fills a damage slot); kept per character. Default Bellows. */
   stance?: 'anvil' | 'bellows';
   /** Old saves: the level-8 ability option was on. Read as `alts` holding that option. */
@@ -121,6 +125,15 @@ export interface HeroProfile {
   bpBosses?: string[];
   /** 1.0 CP4 step 2: held Blueprints already picked in a draft (or, for a Relic, the Relic pick) at least once (the draft marks the rest "Blueprint"). */
   bpPicked?: BlueprintId[];
+  /**
+   * Epic bosses step 2 (docs/design/opening.md, "Lose, get stronger, rematch"): the opening's one Forge upgrade is lit
+   * (Combustion opens before level 3, FIRST_DELVE.upgrade), and how many of the opening's boss fights were lost before
+   * a win (the next opening run is rematch number openingLosses).
+   */
+  openingFire?: boolean;
+  openingLosses?: number;
+  /** Top ten step 13: the Omens this account dares on its solo delves (sim/content/dares.ts), shared by every class. */
+  dares?: OmenId[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
 }
@@ -137,7 +150,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -408,8 +421,9 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
   const relic = !!id && isRelicBlueprint(id);
   const name = !id ? undefined : relic ? RELICS[id as keyof typeof RELICS].name : TALENTS[id as TalentId]?.name;
   if (!name) return '';
-  const kind = relic ? 'Relic' : 'Spark';
-  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${kind} for your pool` : `A new ${kind} for your pool: ${name}`;
+  // Playtest 11 Dec (new player): "a new Spark for your pool" left them asking what a pool is. Say what it does.
+  const where = relic ? 'It can now be offered when a door guard falls.' : 'It can now show up when you level up.';
+  return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${relic ? 'Relic' : 'Spark'}. ${where}` : `New ${relic ? 'Relic' : 'Spark'} unlocked: ${name}. ${where}`;
 }
 
 /** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */
@@ -471,20 +485,23 @@ export function rollBlueprint(
 
 /**
  * 1.0 CP2 mastery card: the best-time slot a run counts for, `dungeon:tier`, or '' when it sets none. Only a solo
- * delve on the tier ladder counts: the daily bounty, Delver's Key runs, party runs and the tutorial first delve don't.
+ * delve on the tier ladder counts: the daily bounty, Delver's Key runs, Boss Rush legs, party runs and the tutorial first delve don't.
  */
-export function bestKey(s: Pick<RunSummary, 'dungeon' | 'tier' | 'bounty' | 'keyLevel' | 'realHeroes' | 'firstDelve'>): string {
-  if (s.bounty !== undefined || s.keyLevel || s.realHeroes !== undefined || s.firstDelve) return '';
+export function bestKey(s: Pick<RunSummary, 'dungeon' | 'tier' | 'bounty' | 'keyLevel' | 'realHeroes' | 'firstDelve'> & { rush?: unknown }): string {
+  // A Boss Rush leg: the Rush keeps its own best (HeroProfile.rushBest).
+  if (s.bounty !== undefined || s.keyLevel || s.realHeroes !== undefined || s.firstDelve || s.rush) return '';
   return `${s.dungeon ?? 'kiln'}:${s.tier ?? 1}`;
 }
 
 /** One random item for a drop from `source` (its loot table), at least `minRarity`. */
 export function rollDrop(
   rng: Rng, id: string, ilvl: number, luck: number, minRarity: Rarity = 'common', cls?: ClassId, tier = MYTHIC_FROM_TIER,
-  source: LootSource = 'trash', place?: DungeonId,
+  source: LootSource = 'trash', place?: DungeonId, up = 0,
 ): Item {
   let rarity = rollRarity(rng, luck, tier, source);
   if (RARITIES.indexOf(rarity) < RARITIES.indexOf(minRarity)) rarity = minRarity;
+  // Top ten step 5: a cracked Sealed Jar's boss item rolls `up` rarities higher (no extra roll, capped at Mythic).
+  if (up > 0) rarity = RARITIES[Math.min(RARITIES.length - 1, RARITIES.indexOf(rarity) + up)];
   const slot = SLOTS[rng.int(SLOTS.length)];
   return makeItem(rng, id, slot, rarity, Math.max(1, ilvl + rng.int(3) - 1), cls, place);
 }
@@ -593,14 +610,62 @@ export function rollLoot(
 export const RUN_EMBERS = { perFight: 1, perTier: 0.25, boss: 2 };
 
 /** Embers a finished run carried home (0 for a run that cleared no fight). */
-export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier' | 'relic'>): number {
+export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier' | 'relic' | 'jar'>): number {
   const cleared = Math.max(0, s.fightsCleared ?? 0);
   if (!s.victory && cleared === 0) return 0;
   // Deep Pocket (a Relic, CP4): a win carries half again as many home, a loss carries none.
   if (!s.victory && s.relic === 'deepPocket') return 0;
   const per = Math.round(RUN_EMBERS.perFight + RUN_EMBERS.perTier * (s.tier ?? 1));
   const n = per * (cleared + (s.victory ? RUN_EMBERS.boss : 0));
-  return s.victory && s.relic === 'deepPocket' ? Math.round(n * RELIC.pocketWin) : n;
+  const kept = s.victory && s.relic === 'deepPocket' ? Math.round(n * RELIC.pocketWin) : n;
+  // Top ten step 5: a Sealed Jar that broke into embers doubles what the run carries home, win or loss.
+  return s.jar === 'embers' ? kept * SEALED_JAR.embers : kept;
+}
+
+/**
+ * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7; the room itself is World.goDeeper, DEEPER in
+ * world.ts). The run's own rewards are already banked when the door opens. Going in puts `lose` of the embers it carried
+ * home at stake, paid at once (so closing the page in the room is a fall): a fall keeps the rest and every item; a win
+ * pays the stake back and the carried embers once more (`win` times in all), and keeps the room's finds.
+ */
+export const DEEPER_EMBERS = { win: 2, lose: 0.5 };
+
+/** Embers the Deeper Door puts at stake for a run that carried `carried` home. */
+export function deeperStake(carried: number): number {
+  return Math.floor(Math.max(0, carried) * DEEPER_EMBERS.lose);
+}
+
+/** Going through the Deeper Door: the stake leaves the purse at once. Returns what was taken. */
+export function payDeeperStake(hero: HeroProfile, carried: number): number {
+  const stake = Math.min(hero.embers, deeperStake(carried));
+  hero.embers -= stake;
+  return stake;
+}
+
+export interface DeeperResult {
+  won: boolean;
+  /** Embers this room paid (0 on a fall: its stake was paid going in). */
+  embers: number;
+  /** Embers lost to the stake on a fall (0 on a win). */
+  lost: number;
+  items: Item[];
+  treasures?: TreasureNote[];
+}
+
+/**
+ * The Deeper Door's room is over. A win pays the stake back plus the run's carried embers again, and banks the room's
+ * finds (`drops`, the World's runDrops after deeperFrom; given this hero's next item ids here, after the run's chest).
+ */
+export function applyDeeper(hero: HeroProfile, won: boolean, carried: number, stake: number, drops: Item[]): DeeperResult {
+  if (!won) return { won, embers: 0, lost: stake, items: [] };
+  const embers = stake + Math.max(0, carried) * (DEEPER_EMBERS.win - 1);
+  hero.embers += embers;
+  const { drops: items } = rekeyDrops(hero, drops, []);
+  hero.inventory.push(...items);
+  hero.nextItemId += items.length;
+  const treasures = rankUpTreasures(hero, items);
+  convertBag(hero);
+  return { won, embers, lost: 0, items: items.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}) };
 }
 
 /**
@@ -700,7 +765,8 @@ export function applyRun(
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
   const collection = applyCollection(hero, known);
-  const season = s.week !== undefined ? applySeason(hero, s, cache?.cacheOpened ?? 0) : undefined;
+  // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
+  // applySeason stays for Season 1, which calls it here again.
   const achievements = applyAchievements(hero, s, deedsBefore);
   // 1.0 CP4 step 2: a held Blueprint picked in this run's draft loses its "Blueprint" mark (before this run's find).
   const picked = (hero.blueprints ?? []).filter((id) => ((s.talents?.[id as TalentId] ?? 0) > 0 || s.relic === id) && !hero.bpPicked?.includes(id));
@@ -710,7 +776,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...season, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...achievements };
 }
 
 /**
@@ -725,8 +791,11 @@ export function collectionOf(hero: HeroProfile): Set<EntryKey> {
   return have;
 }
 
-/** P2: adds this run's season marks and grants every reward the track passed. */
-function applySeason(hero: HeroProfile, s: RunSummary, weeklyDone: number): Pick<RunRewards, 'seasonMarks' | 'seasonFrom' | 'seasonTo' | 'seasonRewards' | 'seasonFirstWin' | 'seasonFeatured'> {
+/**
+ * P2: adds this run's season marks and grants every reward the track passed. Not called at launch (seasons off,
+ * roadmap "Next batch" step 5); Season 1 calls it from applyRun again, after the Weekly Cache (weeklyDone = cacheOpened).
+ */
+export function applySeason(hero: HeroProfile, s: RunSummary, weeklyDone: number): Pick<RunRewards, 'seasonMarks' | 'seasonFrom' | 'seasonTo' | 'seasonRewards' | 'seasonFirstWin' | 'seasonFeatured'> {
   const st = { ...seasonState(hero.season, s.week ?? 0) };
   const firstWin = s.victory && s.day !== undefined && st.firstWinDay !== s.day;
   if (firstWin) st.firstWinDay = s.day;

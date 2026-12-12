@@ -17,6 +17,29 @@ const files = http.createServer((q, r) => {
   fs.createReadStream(f).pipe(r);
 }).listen(0);
 const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
+const playOut = async (page, said, shot, tag) => {
+  // The rematch picks its Sparks as the bot would (autoPick); fight 1 takes the first card, to see the draft line.
+  await page.evaluate((re) => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = re; s.warp = 3; }, tag === 're-');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 240000) {
+    const st = await page.evaluate(() => {
+      const s = window.__ember.scene(); const w = s?.world;
+      const q = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
+      const ban = document.querySelector('#banner');
+      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
+    });
+    for (const [k, v] of [['coach', st.coach], ['banner', st.banner], ['draft', st.draft]]) {
+      if (v && !said.some((x) => x.k === k && x.v === v)) { said.push({ k, v, t: st.t }); console.log(`  t=${st.t}s ${k}: ${v}`); }
+    }
+    // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
+    const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' ? st.kind : st.hounds.length ? 'hounds' : '';
+    if (key && !shot.has(key)) { shot.add(key); await page.screenshot({ path: `${out}/2-${tag}${key}.png` }); }
+    if (st.state === 'draft' && tag !== 're-') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
+    if (st.end || st.state === 'ended') break;
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(800);
+};
 (async () => {
   const browser = await chromium.launch();
   const page0 = async (hero) => {
@@ -66,33 +89,35 @@ const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
     })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   });
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = false; s.warp = 3; });
   const said = [];
   const shot = new Set();
-  const t0 = Date.now();
-  while (Date.now() - t0 < 240000) {
-    const st = await page.evaluate(() => {
-      const s = window.__ember.scene(); const w = s?.world;
-      const q = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
-      const ban = document.querySelector('#banner');
-      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
-    });
-    for (const [k, v] of [['coach', st.coach], ['banner', st.banner], ['draft', st.draft]]) {
-      if (v && !said.some((x) => x.k === k && x.v === v)) { said.push({ k, v, t: st.t }); console.log(`  t=${st.t}s ${k}: ${v}`); }
-    }
-    // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
-    const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' ? st.kind : st.hounds.length ? 'hounds' : '';
-    if (key && !shot.has(key)) { shot.add(key); await page.screenshot({ path: `${out}/2-${key}.png` }); }
-    if (st.state === 'draft') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
-    if (st.end || st.state === 'ended') break;
-    await page.waitForTimeout(150);
-  }
-  await page.waitForTimeout(800);
+  // Epic bosses step 2: fight 1 is lost to her Boil-over; the end card is the Forge card with Combustion, whose one
+  // button goes straight back to her door for the rematch, which the bot wins with Combustion.
+  await playOut(page, said, shot, '');
+  const lost = await page.evaluate(() => { const s = window.__ember.scene().world.summary(); return { victory: s.victory, runs: window.__ember.hero().runs ?? 0, fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }; });
+  console.log('fight 1:', JSON.stringify(lost));
+  if (lost.victory) fail('fight 1 was won (it should be lost)');
+  if (!said.some((x) => /boils over/.test(x.v))) fail('no Boil-over banner in fight 1');
+  await page.waitForFunction(() => !document.querySelector('#end').hidden, null, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const card = await page.evaluate(() => { const q = (s) => document.querySelector(s)?.textContent?.trim() ?? ''; return { home: document.querySelector('#end').classList.contains('home'), loss: document.querySelector('#end').classList.contains('openloss'), title: q('#endTitle'), sub: q('#endSub'), forge: q('#endMastery .m-home'), keeper: q('#endMastery .m-keeper'), btn: q('#againBtn') }; });
+  await page.screenshot({ path: `${out}/3-lost.png` });
+  console.log('loss card:', JSON.stringify(card));
+  if (!card.loss || !card.home || card.title !== 'She boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
+  // #1077: phones (this check's touch context) show no key hint.
+  if (/\(R\)/.test(card.forge)) fail('the Forge card shows a key hint on a phone');
+  if (lost.runs !== 0 || !lost.fire || lost.losses !== 1) fail('the loss was counted as a run, or Combustion not lit');
+  await page.click('#againBtn');
+  await page.waitForTimeout(1500);
+  const re = await page.evaluate(() => { const w = window.__ember.scene().world; return { first: w.firstDelve, rematch: w.rematch, comb: w.unlocked(2), done: !!w.halls?.done, level: w.player.level }; });
+  console.log('rematch:', JSON.stringify(re));
+  if (!re.first || re.rematch !== 1 || !re.comb) fail('Take Combustion did not start the rematch with Combustion');
+  await playOut(page, said, shot, 're-');
   for (const v of await page.evaluate(() => window.__coachSeen)) if (!said.some((x) => x.k === 'coach' && x.v === v)) { said.push({ k: 'coach', v, t: -1 }); console.log(`  (between polls) coach: ${v}`); }
   const end = await page.evaluate(() => { const s = window.__ember.scene().world.summary(); return { victory: s.victory, time: Math.round(s.time), floorSaves: s.floorSaves, firstDelve: s.firstDelve }; });
   await page.screenshot({ path: `${out}/3-end.png` });
   console.log('end:', JSON.stringify(end));
-  if (!end.victory) fail('the opening was not won');
+  if (!end.victory) fail('the rematch was not won');
   if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
   if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll to get out.')) fail('no roll line');
   if (!said.some((x) => x.k === 'draft' && x.v === 'Pick one. It lasts this delve.')) fail('no draft line');
@@ -107,11 +132,11 @@ const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
   if (!quench) fail('no Quench line');
   else if (r5 && quench.t >= 0 && quench.t < r5.t) fail('the Quench line came before the caster room');
   if (said.some((x) => /step out of the ring/.test(x.v))) fail('the no-interrupt caster line showed');
-  // PR 3: the short Kiln Mother's three lines, in her name, and no stage title or Boil-over.
+  // PR 3: the short Kiln Mother's three lines (across fight 1 and the rematch), in her name, and no stage title.
   for (const line of ["A thief from Wick. I thought you'd all gone cold.", 'Mind the pots. I fired every one of them.', 'Take it, then. I can always make more than you can carry.']) {
     if (!said.some((x) => x.k === 'banner' && x.v === `The Kiln Mother | ${line}`)) fail(`her line did not show: ${line}`);
   }
-  if (said.some((x) => /Stage 2|Phase 2|boils over/.test(x.v))) fail('a stage title or Boil-over showed in the short Kiln Mother');
+  if (said.some((x) => /Stage 2|Phase 2/.test(x.v))) fail('a stage title showed in the short Kiln Mother');
   const off = await page.evaluate(() => window.__coachOff);
   if (off.length) fail(`coach lines off the screen: ${[...new Set(off)].join(', ')}`);
   const pops = await page.evaluate(() => window.__pops);
@@ -137,7 +162,7 @@ const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
   console.log('home card:', JSON.stringify(home));
   if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
   if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
-  if (!/Rolled \d+/.test(home.tiles) || !/Quenched \d+/.test(home.tiles)) fail('Rolled / Quenched missing');
+  if (!/Dodge rolls \d+/.test(home.tiles) || !/Casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
   if (home.items !== 1) fail(`the opening gave ${home.items} items, not 1`);
   if (home.buttons.join() !== '#againBtn') fail(`buttons shown: ${home.buttons.join()}`);
@@ -149,26 +174,27 @@ const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
   await page.waitForTimeout(1500);
   const hub = await page.evaluate((shownSrc) => {
     const shown = eval(shownSrc);
-    return { home1: document.querySelector('.hub').classList.contains('home1'), wake: !document.querySelector('#wake').hidden, bag: document.querySelector('#bagBtn').textContent.trim(),
-      shown: ['#startBtn', '#bagBtn', '#classes', '#tiers', '#worldBoss', '#coop', '#heroStrip', '#heroCard'].filter(shown),
-      tabs: [...document.querySelectorAll('#tabbar [data-tab]')].filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.querySelector('span').textContent.trim()) };
+    return { home1: document.querySelector('.hub').classList.contains('home1'), wake: !document.querySelector('#wake').hidden,
+      shown: ['#startBtn', '#placePill', '#townCanvas', '#classes', '#tiers', '#worldBoss', '#coop', '#heroStrip', '#heroCard', '#tabbar'].filter(shown),
+      plates: [...document.querySelectorAll('#townPlates [data-b]')].map((b) => b.dataset.b + ':' + (b.querySelector('.tb')?.textContent ?? '')),
+      pill: document.querySelector('#placePill').textContent.trim(), say: document.querySelector('#townSay').hidden ? '' : document.querySelector('#townSay').textContent };
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/6-hub.png` });
   if (!(await page.evaluate(() => document.querySelector('#end').hidden))) fail('the end screen still shows over the hub');
   console.log('hub after:', JSON.stringify(hub));
-  // Phones show the Forge as a tab (the tab bar replaces the Bags button); wider screens keep the button.
-  const forge = hub.shown.includes('#bagBtn') ? hub.bag.startsWith('Forge') : hub.tabs.join() === 'Delve,Forge';
-  if (!hub.home1 || hub.wake || !forge || hub.shown.filter((s) => s !== '#bagBtn').join() !== '#startBtn') fail('the hub after the opening is not Delve and the Forge only');
-  // Design ruling 30 Nov: a next-goal line under Delve and a first Forge buy (Upgrade her item), whose button opens it.
-  const next = await page.evaluate(() => { const b = document.querySelector('#homeNext'); return { shown: !!b && b.offsetParent !== null, goal: b?.querySelector('.hn-goal')?.textContent, forge: b?.querySelector('.hn-forge')?.textContent, btn: !!b?.querySelector('[data-hnup]') }; });
-  console.log('home next:', JSON.stringify(next));
-  if (!next.shown || !/^Next: delve again\./.test(next.goal || '') || !/Upgrade costs \d+\.$/.test(next.forge || '') || !next.btn) fail('the home hub has no next-goal line or first Forge buy');
-  await page.click('#homeNext [data-hnup]');
+  // The town of Wick (docs/design/town.md): the home hub is the scene with only the Forge lit (its plate says Upgrade),
+  // the Hearthkeeper's line, a place pill naming the Kiln Depths (nothing to choose yet) and Delve. No tab bar.
+  if (!hub.home1 || hub.wake || hub.shown.join() !== '#startBtn,#placePill,#townCanvas') fail('the hub after the opening is not the town with Delve');
+  if (hub.plates.join() !== 'forge:Upgrade') fail(`the home hub should show only the Forge plate with Upgrade, got ${hub.plates.join()}`);
+  if (!/Kiln Depths/.test(hub.pill) || /▾/.test(hub.pill)) fail('the place pill should name the Kiln Depths with no arrow');
+  if (!/One ember, and the Forge woke\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
+  // Design ruling 30 Nov: a first Forge buy (Upgrade her item). The Forge plate opens the bags at that item's card.
+  await page.click('#townPlates [data-b="forge"]');
   await page.waitForTimeout(500);
   const upBtn = await page.evaluate(() => { const b = document.querySelector('#sheet:not([hidden]) [data-u], #bag:not([hidden]) [data-u]'); return b ? { ok: !b.disabled, text: b.textContent.trim() } : null; });
   await page.screenshot({ path: `${out}/6b-forge.png` });
   console.log('forge upgrade:', JSON.stringify(upBtn));
-  if (!upBtn || !upBtn.ok) fail('the Upgrade it button does not open an Upgrade the hero can afford');
+  if (!upBtn || !upBtn.ok) fail('the Forge plate does not open an Upgrade the hero can afford');
   await page.evaluate(() => { document.querySelector('#sheet').hidden = true; document.querySelector('#bag').hidden = true; });
   await page.click('#startBtn');
   await page.waitForTimeout(1500);

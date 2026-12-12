@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BRICK_REPEAT, nearestTex as pixelTex, pixelBrickCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -671,8 +671,62 @@ function archCanvas() {
   return c;
 }
 
+/**
+ * The Kiln boss room in the clay glaze (11 Dec 2026, art direction rules 1, 2, 4, 5): the map rooms' pixel flagstones,
+ * clay brick and sand coping (kilnroom.ts) on the walls, kilns, piers, curb and terrace; textures carry the colour, so
+ * the tints are near white. The back light (the great kiln) is a warm pool, the front light cool and dim.
+ */
+const KILN_CLAY = { stone: '#8a7a74', floor: '#d6cec8', wall: '#d8ccc6', kiln: '#e8dcd4', terrace: '#c8bab2', coping: '#d4ccc4', backI: 22, backD: 14, front: '#a4a8c4', frontI: 8 };
+/**
+ * The Drowned Foundry's boss room in the clay glaze (11 Dec 2026, after KILN_CLAY): the Foundry map rooms' look
+ * (PLACE_LOOK.foundry: wet slate flags, slate ashlar weeping verdigris, rusted iron plate) on the floor, wall, gantry,
+ * curb and wall piers, so the boss door no longer changes art style. Textures carry the colour, so tints sit near
+ * white. `stone` is the map's Cistern floor colour. Light (rule 5): the teal gauges at the back stay the room's lamp,
+ * a smaller pool; the front light, where nothing burns, goes from warm orange to the map's cool, dim follow light.
+ */
+const FOUNDRY_CLAY = { stone: '#4e5a58', floor: '#dcdcdc', wall: '#d4d8d8', face: '#c8cccc', cap: '#d8d8d8', backI: 24, backD: 16, front: '#a8bcc4', frontI: 8 };
+/**
+ * The Glarewell's boss room in the clay glaze (11 Dec 2026, after FOUNDRY_CLAY): the Glarewell map rooms' look
+ * (PLACE_LOOK.glarewell: grey-violet steel flags, pale dressed stone, aged brass coping) on the floor, wall, viewing
+ * gallery, curb and wall piers, so the Glass Heir's door no longer changes art style. `stone` is the Lens gallery's
+ * floor colour (the room that guards the boss door). Light (rule 5): the great lens stays the room's warm lamp, a
+ * smaller pool; the front light, where nothing burns, goes from strong violet to a cool, dim grey-violet.
+ */
+const GLARE_CLAY = { stone: '#6a6684', floor: '#dcdae4', wall: '#d8d6e0', face: '#a8a6b8', walk: '#e4e2ec', cap: '#d8d8d8', backI: 24, backD: 16, front: '#aeaac8', frontI: 8 };
+/**
+ * The Coldmarrow's boss room in the clay glaze (11 Dec 2026, after GLARE_CLAY): the Coldmarrow map rooms' look
+ * (PLACE_LOOK.coldmarrow: frozen slate flags, rime-pale frost stone walls and caps) on the floor, wall, frost shelf,
+ * arches, curb and wall piers, so the Banked Queen's door no longer changes art style. `stone` is the Dead hearth hall's
+ * floor colour (the room that guards the boss door). Light (rule 5, and the place's own rule: no warm colour, the
+ * Hearthcoals bring it): the back light stays a cold pool, smaller; the front light was warm orange where nothing burns,
+ * now a cool, dim frost grey.
+ */
+const COLD_CLAY = { stone: '#3c4250', floor: '#d4dce8', wall: '#8a96aa', face: '#9aa6b8', walk: '#d8e0ec', arch: '#eef4fc', cap: '#d8e0ec', backI: 24, backD: 16, front: '#a8b4c8', frontI: 8 };
+/**
+ * The Wrackline's boss room in the clay glaze (11 Dec 2026, after COLD_CLAY): the Wrackline map rooms' look
+ * (PLACE_LOOK.wrackline: sea-slate harbour ashlar weeping weed, sand coping) on the wall, quay face, wall piers and curb,
+ * the quay's walk and landing steps in the sand coping, and the wreck and mooring piles in the map's pixel timber, so
+ * Aunt Ebb's door no longer changes art style. The floor stays harbour water (no flags: `stone`/`floor` unused). Light:
+ * the back light stays a cold sea-green pool, smaller; the front light was warm orange where nothing burns (only the dock
+ * lanterns may be amber), now a cool, dim sea grey. `timber` tints the pixel wood darker and wet.
+ */
+const WRACK_CLAY = { stone: '#4a6a62', floor: '#d8d8d8', wall: '#8a9692', face: '#9aa8a4', walk: '#d8d4cc', cap: '#d8d4cc', timber: '#9a8878', backI: 24, backD: 16, front: '#a8bcbc', frontI: 8 };
+/**
+ * The Hammerdeep's boss room in the clay glaze (11 Dec 2026, after WRACK_CLAY): the Hammerdeep map rooms' look
+ * (PLACE_LOOK.hammerdeep: iron flags, blued steel plate walls bleeding rust, whetstone coping) on the floor, wall, wall
+ * piers and curb, so Ondrel's door no longer changes art style. `stone` is the Anvil hall's floor colour (the room that
+ * guards the boss door). The three great anvils stand on whetstone plinths (were smooth basalt) and their iron is a
+ * plain matte dark iron like the map's Anvil hall anvils (`anvil`; the wall's plate texture on them sank them into the
+ * wall), the hammer's haft the map's pixel timber (`haft`). Light (rule 5, nothing glows here but the slag): the back
+ * light stays a cold grey-violet pool, smaller; the front light was warm orange where nothing burns, now a cool, dim steel grey.
+ */
+const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face: '#aaa6b8', cap: '#a4a2ae', anvil: '#3c3a46', haft: '#8a7060', backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
+/** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY, hammerdeep: HAMMER_CLAY };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
+  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY, HAMMER_CLAY), or none yet. */
+  const pc = PLACE_CLAY[id], look = pc ? PLACE_LOOK[id] : undefined;
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
   let kilnMouth: THREE.MeshBasicMaterial | null = null;
@@ -705,6 +759,17 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const sea = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.3, 64), new THREE.MeshStandardMaterial({ map: hw, color: '#d8ece6', roughness: th.rough, metalness: 0.05 }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = FLOOR - 0.01; sea.receiveShadow = true; sea.userData.drift = hw; room.add(sea);
     drift.push(hw);
+  } else if (id === 'kiln') {
+    // KILN_CLAY (11 Dec, art direction rules 1-2): the boss room's floor is the map rooms' pixel flagstones (kilnroom.ts,
+    // glaze ramps, nearest filtered, one texel grid with the sprites), one flat disc instead of 700 tinted smooth tiles.
+    tiles.geometry.dispose(); tiles.dispose();
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true)), FLOOR_REPEAT));
+    disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
+  } else if (pc) {
+    // FOUNDRY_CLAY / GLARE_CLAY / COLD_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
+    tiles.geometry.dispose(); tiles.dispose();
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : 0.02 }), pixelTex(pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), FLOOR_REPEAT));
+    disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
   } else room.add(tiles);
   const lava = new THREE.Mesh(new THREE.CircleGeometry(7.7, 64), new THREE.MeshBasicMaterial({ map: canvasTex(th.pit === 'water' ? waterCanvas() : th.pit === 'void' ? voidCanvas() : th.pit === 'ice' ? iceCanvas() : lavaCanvas()), color: new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(th.pitGlow) }));
   lava.rotation.x = -Math.PI / 2; lava.position.y = -0.1; room.add(lava);
@@ -719,11 +784,17 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     m4.compose(new THREE.Vector3(Math.sin(a) * 8.62, -0.05 + rnd(-0.04, 0.04), Math.cos(a) * 8.62), q, one); curb.setMatrixAt(i, m4);
   }
   curb.castShadow = curb.receiveShadow = true;
+  /** PLACE_CLAY: the map's wall texture (walls, gantry/gallery face, piers) and cap texture (curb, treads). */
+  const placeMat = (tex: () => HTMLCanvasElement, tint: string) => worldMapped(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.6, metalness: 0.08 }), pixelTex(tex()), BRICK_REPEAT);
+  if (pc) curb.material = placeMat(look!.cap, pc.cap);
   // The Kiln bakes its curb into one basalt mesh with its kilns' plinths (below); every other room draws it as a batch.
   if (id !== 'kiln') room.add(curb);
   const brick = brickCanvas();
   // The wall wraps all the way round here (the handoff's fixed camera only ever saw the back half).
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92, side: THREE.BackSide }));
+  /** KILN_CLAY: the Kiln's brick is the map walls' pixel clay brick, sampled in world space (one texel size everywhere). */
+  const clayBrick = (tint: string) => worldMapped(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.92 }), pixelTex(kilnBrickCanvas()), BRICK_REPEAT);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 11, 72, 1, true), id === 'kiln' ? clayBrick(KILN_CLAY.wall) : pc ? placeMat(look!.wall, pc.wall) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [28, 5] }), color: th.wall, roughness: 0.92 }));
+  (wall.material as THREE.MeshStandardMaterial).side = THREE.BackSide;
   wall.position.y = 5.2; wall.receiveShadow = true; room.add(wall);
   // Dimmer than the handoff's (3.2, 1.25, 0.35): at the brighter exposure, colours over about 1.2 tone-map to white.
   const chimMouth = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.42, 0.1) });
@@ -760,9 +831,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // for both telescopes (with shadows): it was 7 meshes and 11 draws, now 3, so the gallery's 2 draws come out ahead.
     const brassG = new THREE.MeshStandardMaterial({ color: '#b8904a', roughness: 0.3, metalness: 0.9 });
     const gal = GLARE_GALLERY, galH = gal.h;
-    buildTerrace(room, gal,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#3a3650', roughness: 0.55, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#7a7494', roughness: 0.5, metalness: 0.08 }));
+    // GLARE_CLAY: the gallery is the map's pale dressed stone, its face a shade darker. Its walk stays stone: a whole
+    // floor of the map's brass coping under the lens shouted gold over the fight (the map keeps brass to thin caps, and
+    // so does this room, on its curb).
+    buildTerrace(room, gal, placeMat(look!.wall, GLARE_CLAY.face), placeMat(look!.wall, GLARE_CLAY.walk));
     const lg = new THREE.Group(); lg.position.set(0, 6.2 + galH, -9.6); lg.rotation.x = 0.35; lg.updateMatrix();
     const lensMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,246,214,1)', 'rgba(220,170,90,0.75)')), transparent: true }); lensMat.userData.base = lensMat.color.clone(); glows.push(lensMat);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), lensMat); lg.add(lens);
@@ -839,12 +911,12 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // HD-2D verticality (30 Nov): the arches stand on a frost shelf, a raised walk of rimed slate round the back with
     // two stairs climbing to it out of the frozen pit either side of the great arch (COLD_SHELF). The arches were a mesh
     // per part casting shadows (12 meshes, about 24 draws); now all their stone is one mesh and all their ice caps one.
-    const frostStone = new THREE.MeshStandardMaterial({ color: '#8aa0c0', roughness: 0.35, metalness: 0.1 });
+    // COLD_CLAY: the arches are the map's frost stone ashlar (rime-pale), not smooth blue-grey.
+    const frostStone = placeMat(look!.wall, COLD_CLAY.arch);
     const ice = new THREE.MeshStandardMaterial({ color: '#d8ecff', roughness: 0.1, metalness: 0, transparent: true, opacity: 0.85, emissive: new THREE.Color('#182a44') });
     const shelf = COLD_SHELF, shH = shelf.h;
-    buildTerrace(room, shelf,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#222c40', roughness: 0.4, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#5a6c8a', roughness: 0.35, metalness: 0.05 }));
+    // COLD_CLAY: the shelf's face is the map's frost stone a shade darker, its walk and stairs the map's frost coping.
+    buildTerrace(room, shelf, placeMat(look!.wall, COLD_CLAY.face), placeMat(look!.cap, COLD_CLAY.walk));
     const icicles = new THREE.InstancedMesh(new THREE.ConeGeometry(0.1, 1, 6), ice, 36);
     const stoneParts: THREE.BufferGeometry[] = [], capParts: THREE.BufferGeometry[] = [];
     let ni = 0;
@@ -923,11 +995,11 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // piles along the quay's face, and two flights of landing steps climb to it out of the harbour (WRACK_QUAY). A dock
     // lantern hangs from the broken mast, the place's amber, and lights the sprites' edges (FIRE). The hull was a mesh
     // per part casting shadows (9 meshes, about 18 draws); now all its timber is one mesh.
-    const timber = new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 0.75, map: grain });
+    // WRACK_CLAY: the hull and piles are the map's pixel timber (its jetty posts' planks), wet and darker.
+    const timber = worldMapped(new THREE.MeshStandardMaterial({ color: WRACK_CLAY.timber, roughness: 0.75 }), pixelTex(pixelWoodCanvas()), 32 * 0.024);
     const quay = WRACK_QUAY, quH = quay.h;
-    buildTerrace(room, quay,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#1e2c32', roughness: 0.35, metalness: 0.05 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#55605c', roughness: 0.55, metalness: 0.05 }));
+    // WRACK_CLAY: the quay's face is the map's sea-slate ashlar a shade darker, its walk and landing steps the sand coping.
+    buildTerrace(room, quay, placeMat(look!.wall, WRACK_CLAY.face), placeMat(look!.cap, WRACK_CLAY.walk));
     const wg = new THREE.Group(); wg.position.set(0, quH - 0.2, -9.6); wg.rotation.y = 0.2; wg.updateMatrix();
     const hull: THREE.BufferGeometry[] = [new THREE.BoxGeometry(6.5, 0.4, 0.5).translate(0, 0.2, 0)];
     for (let k = 0; k < 7; k++) hull.push(new THREE.TorusGeometry(1.5 - Math.abs(k - 3) * 0.12, 0.1, 6, 14, Math.PI).rotateY(Math.PI / 2).translate(-2.7 + k * 0.9, 0.2, 0));
@@ -946,20 +1018,30 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (id === 'hammerdeep') {
     // Three great anvils on stone plinths against the back wall, and a giant hammer resting head-down
     // beside the middle one. Cold iron, a little lit by the slag. Outside the floor.
-    const cold = new THREE.MeshStandardMaterial({ color: '#4a4852', roughness: 0.42, metalness: 0.8 });
-    const haft = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.8, map: grain });
+    // HAMMER_CLAY (11 Dec): the iron is matte dark iron (the map's anvils are plain iron too), the plinths the map's
+    // whetstone coping and the haft its pixel timber. One mesh per material for all three anvils (was a mesh per part, each casting a shadow:
+    // 15 meshes, about 30 draws), baked into room space like the Foundry's boilers.
+    const cold = new THREE.MeshStandardMaterial({ color: HAMMER_CLAY.anvil, roughness: 0.62, metalness: 0.45 });
+    const haft = worldMapped(new THREE.MeshStandardMaterial({ color: HAMMER_CLAY.haft, roughness: 0.8 }), pixelTex(pixelWoodCanvas()), 32 * 0.024);
+    const stoneParts: THREE.BufferGeometry[] = [], ironParts: THREE.BufferGeometry[] = [], haftParts: THREE.BufferGeometry[] = [];
     for (const [a, sc] of [[Math.PI, 1.35], [Math.PI - 0.8, 1], [Math.PI + 0.8, 1]] as const) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0);
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2 * sc, 1.0, 1.6 * sc), basalt); plinth.position.y = 0.3; g.add(plinth);
-      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.9 * sc, 1.0 * sc, 0.8 * sc), cold); waist.position.y = 0.8 + 0.5 * sc; g.add(waist);
-      const face = new THREE.Mesh(new THREE.BoxGeometry(2.4 * sc, 0.55 * sc, 1.0 * sc), cold); face.position.y = 0.8 + 1.27 * sc; g.add(face);
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.42 * sc, 1.4 * sc, 4), cold); horn.rotation.z = Math.PI / 2; horn.rotation.x = Math.PI / 4; horn.position.set(1.9 * sc, 0.8 + 1.3 * sc, 0); g.add(horn);
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0); g.updateMatrix();
+      const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rz = 0, rx = 0) => {
+        const o = new THREE.Object3D(); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.updateMatrix();
+        return geo.applyMatrix4(o.matrix).applyMatrix4(g.matrix);
+      };
+      stoneParts.push(at(new THREE.BoxGeometry(2.2 * sc, 1.0, 1.6 * sc), 0, 0.3, 0));
+      ironParts.push(at(new THREE.BoxGeometry(0.9 * sc, 1.0 * sc, 0.8 * sc), 0, 0.8 + 0.5 * sc, 0), at(new THREE.BoxGeometry(2.4 * sc, 0.55 * sc, 1.0 * sc), 0, 0.8 + 1.27 * sc, 0));
+      // The horn: a four-sided cone laid on its side (rotation x PI/4 then z PI/2, as the old mesh's Euler XYZ).
+      ironParts.push(at(new THREE.ConeGeometry(0.42 * sc, 1.4 * sc, 4), 1.9 * sc, 0.8 + 1.3 * sc, 0, Math.PI / 2, Math.PI / 4));
       if (sc > 1.2) {
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), haft); stick.position.set(-1.76, 3.2, 0.2); stick.rotation.z = -0.28; g.add(stick);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.0), cold); head.position.set(-2.4, 0.5, 0.2); head.rotation.z = -0.28; g.add(head);
+        haftParts.push(at(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), -1.76, 3.2, 0.2, -0.28));
+        ironParts.push(at(new THREE.BoxGeometry(1.5, 1.0, 1.0), -2.4, 0.5, 0.2, -0.28));
       }
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-      room.add(g);
+    }
+    for (const [parts, mat] of [[stoneParts, placeMat(look!.cap, HAMMER_CLAY.cap)], [ironParts, cold], [haftParts, haft]] as const) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => q.index ? q.toNonIndexed() : q)), mat); mesh.castShadow = mesh.receiveShadow = true; room.add(mesh);
+      for (const q of parts) q.dispose();
     }
   } else if (id === 'foundry') {
     // Three brass boilers against the back wall: upright tanks with domed tops, verdigris bands, a sea-glass
@@ -969,9 +1051,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // HD-2D verticality (30 Nov): the boilers stand on a raised slate gantry with two stairs up out of the water
     // (FOUNDRY_GANTRY); each tank runs down past the gantry's lip to the water, so it stands in it like a pier.
     const gan = FOUNDRY_GANTRY, ganH = gan.h;
-    buildTerrace(room, gan,
-      new THREE.MeshStandardMaterial({ map: grain, color: '#34463f', roughness: 0.45, metalness: 0.1 }),
-      new THREE.MeshStandardMaterial({ map: grain, color: '#5c736c', roughness: 0.42, metalness: 0.12 }));
+    // FOUNDRY_CLAY: the gantry's face is the map's slate ashlar, its walk and stairs the map's rusted iron plate.
+    buildTerrace(room, gan, placeMat(look!.wall, FOUNDRY_CLAY.face), placeMat(look!.cap, FOUNDRY_CLAY.cap));
     // One mesh per material for all three boilers and the pipe runs (30 Nov): a mesh per part (tank, dome, three bands,
     // bezel, stack), each casting a shadow, was about 15 draws a boiler, and the gantry's 3 draws took the boss room's
     // east rim with 4 heroes to 99 of 96. Only the gauges, which glow and flicker one by one, stay a mesh each.
@@ -1003,7 +1084,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else {
     // Three beehive kilns against the back wall, where the Flue has its chimneys: brick domes on a plinth, each
     // with an arched mouth of fire and a short stack. They stand outside the floor, so they never hide a fight.
-    const kb = new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [6, 3] }), color: '#d89a80', roughness: 0.9 });
+    const kb = id === 'kiln' ? clayBrick(KILN_CLAY.kiln) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [6, 3] }), color: '#d89a80', roughness: 0.9 });
+    /** KILN_CLAY: the curb, plinths and stair treads are the map walls' sand coping, not smooth basalt. */
+    const coping = id === 'kiln' ? worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.coping, roughness: 0.85 }), pixelTex(kilnCopingCanvas()), BRICK_REPEAT) : null;
     const arch = canvasTex(archCanvas());
     // HD-2D step 5 (Kiln verticality): the kilns stand on a raised firing terrace that runs round the back of the
     // room between the curb and the wall, and two stone stairs climb to it over the lava either side of the great kiln.
@@ -1012,7 +1095,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const ter = id === 'kiln' ? KILN_TERRACE : null, terH = ter ? ter.h : 0;
     const kilnStone: THREE.BufferGeometry[] = [], kilnBrick: THREE.BufferGeometry[] = [];
     // The terrace's walk and the stairs are pale fired stone, lighter than the basalt so the treads read against the lava.
-    if (ter) buildTerrace(room, ter, new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * ter.span * 2 / 1.1), 1] }), color: '#b87c64', roughness: 0.92 }), new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain }));
+    if (ter) buildTerrace(room, ter, coping ? clayBrick(KILN_CLAY.terrace) : new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [Math.round(ter.r * ter.span * 2 / 1.1), 1] }), color: '#b87c64', roughness: 0.92 }), coping ?? new THREE.MeshStandardMaterial({ color: '#9a7462', roughness: 0.85, map: grain }));
     for (const [a, r] of [[Math.PI, 2.3], [Math.PI - 0.8, 1.65], [Math.PI + 0.8, 1.65]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * (9.2 + r * 0.25), terH, Math.cos(a) * (9.2 + r * 0.25)); g.lookAt(0, terH, 0);
       // One mesh per material (26 Nov): the plinth and lip are basalt, the drum, dome and stack brick. Six meshes a
@@ -1031,7 +1114,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== mouth) o.castShadow = o.receiveShadow = true; });
       room.add(g);
     }
-    room.add(bakeStatic(id === 'kiln' ? [curb] : [], kilnStone, basalt), bakeStatic([], kilnBrick, kb));
+    room.add(bakeStatic(id === 'kiln' ? [curb] : [], kilnStone, coping ?? basalt), bakeStatic([], kilnBrick, kb));
   }
   const flames: THREE.Mesh[] = [];
   const flameTex = canvasTex(flameCanvas(th.flame));
@@ -1157,7 +1240,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   }
   // Broken basalt columns round the wall, for a skyline at the edge of view.
   // The Kiln's are square brick piers, the Flue's broken basalt.
-  const cols = new THREE.InstancedMesh(id === 'kiln' ? new THREE.BoxGeometry(0.8, 1, 0.8) : new THREE.CylinderGeometry(0.42, 0.5, 1, 10), id === 'kiln' ? new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [1, 2] }), color: '#c88a70', roughness: 0.9 }) : basalt, 8);
+  const cols = new THREE.InstancedMesh(id === 'kiln' ? new THREE.BoxGeometry(0.8, 1, 0.8) : new THREE.CylinderGeometry(0.42, 0.5, 1, 10), id === 'kiln' ? clayBrick(KILN_CLAY.kiln) : pc ? placeMat(look!.wall, pc.face) : basalt, 8);
   for (let k = 0; k < 8; k++) {
     const a = Math.PI + (k < 4 ? -1 : 1) * (1.05 + (k % 4) * 0.2), h = sr(1.4, 4.2);
     put(cols, k, Math.sin(a) * 10.05, h / 2 - 0.1, Math.cos(a) * 10.05, sr(0, 6), 1, h, 1, sr(-0.04, 0.04), sr(-0.04, 0.04));
@@ -1210,7 +1293,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   const CR = saver ? 4 : 8;
   const cracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: canvasTex(cc), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }), CR);
   for (let k = 0; k < CR; k++) { const a = sr(0, Math.PI * 2), r = sr(1.2, 7.0); put(cracks, k, Math.sin(a) * r, FLOOR + 0.006, Math.cos(a) * r, 0, sr(0.7, 1.3), sr(0.7, 1.3), 1, -Math.PI / 2, sr(0, 6)); }
-  if (id === 'flue' || id === 'kiln' || id === 'ashvents' || id === 'crucible' || id === 'smeltery') room.add(cracks);
+  // KILN_CLAY: the Kiln's cracks are drawn in its pixel flagstones; the soft glowing seams went (rule 4, no glow).
+  if (id === 'flue' || id === 'ashvents' || id === 'crucible' || id === 'smeltery') room.add(cracks);
   // Rubble and coal along the floor's edge and outside it, low enough never to hide a telegraph.
   const RB = saver ? 40 : 90;
   const rubble = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), basalt, RB);
@@ -1220,8 +1304,11 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   for (let k = 0; k < coal.count; k++) { const a = sr(0, Math.PI * 2), r = sr(6.4, 7.4), sz = sr(0.04, 0.08); put(coal, k, Math.sin(a) * r, FLOOR + sz * 0.4, Math.cos(a) * r, sr(0, 6), sz); }
   rubble.receiveShadow = true; room.add(rubble); if (id !== 'wrackline') room.add(coal);
   // v2's phone budget: two shared warm lights instead of nine (one at the back wall, one at the front braziers).
-  addLight(th.backLight, id === 'kiln' ? 38 : 34, 22, new THREE.Vector3(0, 2.4, -8.2), 1.4);
-  if (!saver) addLight(th.frontLight, 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
+  // KILN_CLAY (rule 5): in the Kiln the back light is the great kiln's mouth, a warm pool, and the front light (no fire
+  // stands there) is cool and dim, like the map's follow light.
+  const clayLight = id === 'kiln' ? KILN_CLAY : pc ?? null;
+  addLight(th.backLight, clayLight ? clayLight.backI : 34, clayLight ? clayLight.backD : 22, new THREE.Vector3(0, 2.4, -8.2), 1.4);
+  if (!saver) addLight(clayLight ? clayLight.front : th.frontLight, clayLight ? clayLight.frontI : 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
   // Life (Steve, 23 Nov: "it's kind of dead. I don't want to make it busy, but I want to have something"): quiet motion
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
   // floor, and per room chains swaying on the walls (forges) or drips falling and ringing on the floor (wet rooms).
@@ -1642,10 +1729,38 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   /* heroes */
   const F = artFrames(true) as Record<string, Record<string, Frame>>;
   // One standing plane per hero grid (HERO_SPEC: the 48 px sets and the old 36 px ones), so each set's feet sit on the floor.
-  type HeroGrid = { W: number; H: number; pad: number; px: number };
-  const heroGrids: HeroGrid[] = [HERO, ...Object.values(HERO_SPEC as Record<string, HeroGrid>)];
+  // `top`: empty rows above the art in the idle frame (heroPx measures the figure, not its canvas).
+  type HeroGrid = { W: number; H: number; pad: number; px: number; top?: number };
+  // Each set's grid comes from its own frames (11 Dec): the free-pack sets are wider and taller than the 48 px grid
+  // (HERO48, 67x61) they used to be stretched onto, which drew heroes squeezed to about half their width ("a thin flat
+  // sprite", Steve). Now every hero texel is FOE_PX, the same pixel grid as the foes, feet on the frame's lowest row.
+  const gridOfSet = (set: Record<string, Frame>, fallback: HeroGrid): HeroGrid => {
+    const f = set.idle0 ?? set.idle;
+    const c = f?.m;
+    if (!c || !c.getContext) return fallback;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let lo = -1, hi = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 127) { if (hi < 0) hi = y; lo = y; break; }
+    if (lo < 0) return fallback;
+    return { W: c.width, H: c.height, pad: c.height - 1 - lo, px: FOE_PX, top: hi };
+  };
+  const setGrid = new Map<string, HeroGrid>(Object.entries(F).map(([k, set]) => [k, gridOfSet(set, (HERO_SPEC as Record<string, HeroGrid>)[k] ?? HERO)]));
+  const heroGrids: HeroGrid[] = [HERO, ...setGrid.values()];
   const heroGeos = new Map<HeroGrid, THREE.BufferGeometry>(heroGrids.map((g) => [g, standGeo(g.pad / g.H)]));
-  const gridOf = (cls: string): HeroGrid => (HERO_SPEC as Record<string, HeroGrid>)[ART[cls] ?? 'ew'] ?? HERO;
+  const gridOf = (cls: string): HeroGrid => setGrid.get(ART[cls] ?? 'ew') ?? HERO;
+  /** How many numbered frames each pose of a hero's set has (0 = none; walk falls back to 6 or 4). */
+  const heroPoseN = new Map<object, { walk: number; idle: number; wind: number; strike: number; hit: number; cast: number }>();
+  const heroPoses = (h: { mats: Record<string, unknown> }) => {
+    let p = heroPoseN.get(h.mats);
+    if (!p) {
+      const M = h.mats, cnt = (pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
+      p = { walk: cnt('walk') || 4, idle: cnt('idle'), wind: cnt('wind'), strike: cnt('strike'), hit: cnt('hit'), cast: cnt('cast') };
+      heroPoseN.set(h.mats, p);
+    }
+    return p;
+  };
+  /** A hero's hit frames play over this long after a hit lands. */
+  const HERO_HIT = 0.24;
   // Every hero's green ring, its faint disc and its blob shadow are three instanced meshes for the whole party, not three
   // meshes each: a raid party of four cost 21 draws over solo, 7 a hero (design, H5 raid trash, 25 Nov).
   // The colour is GOOD (#5dff8a), declared further down.
@@ -1671,6 +1786,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     walked: number; wx: number; wy: number; sweepDir: number;
     /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
     grid: HeroGrid; selfBob: boolean;
+    /** When the last hit landed and the hurt flash last frame (the hit frames play over HERO_HIT). */
+    hitAt?: number; hurt?: number;
     /** Your own hero only: its pose at the true spot (the shadow is cast from there, since the drawn sprite is lifted). */
     twin?: THREE.Object3D;
     /** The frame drawn this frame, as named in the hero atlas (heroAtlas): its shadow and green outline use it. */
@@ -2349,7 +2466,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (sleepRings) scene.remove(sleepRings);
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, place: rid, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -2681,7 +2798,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (!m || !H) return 0;
     m.updateMatrixWorld();
     heroFoot.set(0, 0, 0); m.localToWorld(heroFoot).project(camera);
-    heroTop.set(0, 1 - h.grid.pad / h.grid.H, 0); m.localToWorld(heroTop).project(camera);
+    heroTop.set(0, 1 - (h.grid.pad + (h.grid.top ?? 0)) / h.grid.H, 0); m.localToWorld(heroTop).project(camera);
     return +(Math.abs(heroTop.y - heroFoot.y) / 2 * H).toFixed(1);
   };
   const times: number[] = [];
@@ -2832,17 +2949,31 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // A Bulwark holding the shield up (Parry, sim World.shieldRaised: holdSlot 1) shows its guard frame.
       // 48 px sets (HD-2D step 3) have 6 walk frames over the same stride length, a 4-beat idle, two shot frames and a
       // settle, a dodge roll and a fallen frame; the 36 px sets fall back to their single frames.
-      const M = h.mats, nWalk = M.walk5 ? 6 : 4;
+      // Full pack sets (kitkiln.ts, 11 Dec) carry every frame: idle0.., walk0.., wind0.. (before the blow lands), strike0..
+      // (the blow on), hit0.., cast0..; heroPoses() counts them. Sets without a pose's numbered frames keep its one frame.
+      const M = h.mats, N = heroPoses(h), nWalk = N.walk;
       const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
       const rollT = p.rollT ?? 0;
-      // Casters' cast frames (cast0-2: the Lumen lifts the lantern, the light bursts, it comes down; the Emberwright heaves
-      // the coal-pan up and a fan of flame leaps out), HERO_ANIM.cast long.
+      // Casters' cast frames (the Lumen's light burst, the Emberwright's fire breath), over HERO_ANIM.cast.
       const castSince = w.time - h.castAt, castNow = !dead && !!M.cast0 && castSince >= 0 && castSince < A_.cast;
-      const strikePose = since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
+      // The strike: strike0 (the blow) holds for HERO_ANIM.strike, the rest play out over the settle.
+      const strikePose = N.strike
+        ? `strike${since < A_.strike ? 0 : Math.min(N.strike - 1, 1 + Math.floor((since - A_.strike) / A_.settle * (N.strike - 1)))}`
+        : since < A_.strike ? (M.atk0 ? 'atk0' : 'atk') : since < A_.strike + A_.settle * 0.45 ? (M.atk1 ? 'atk1' : 'atk') : (M.settle ? 'settle' : 'atk');
+      const windK = winding ? 1 - p.volleyT / period : 0;
+      if (p.hurtFlash > 0 && !(h.hurt! > 0)) h.hitAt = w.time;
+      h.hurt = p.hurtFlash;
+      const hitSince = w.time - (h.hitAt ?? -9);
+      // The idle loop keeps a one-second cycle whatever its length (4 frames at HERO_ANIM.idleFps).
       const pose = dead ? (M.down ? 'down' : 'idle')
         : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
-        : castNow ? `cast${Math.min(2, Math.floor(castSince / A_.cast * 3))}`
-        : swing ? strikePose : winding ? 'wind' : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard' : p.hurtFlash > 0 ? 'hit' : moving ? `walk${strideN}` : M.idle0 ? `idle${Math.floor(t * A_.idleFps + i) % 4}` : 'idle';
+        : castNow ? `cast${Math.min(N.cast - 1, Math.floor(castSince / A_.cast * N.cast))}`
+        : swing ? strikePose
+        : winding ? (N.wind ? `wind${Math.min(N.wind - 1, Math.floor(windK * N.wind))}` : 'wind')
+        : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard'
+        : p.hurtFlash > 0 || (N.hit > 1 && hitSince >= 0 && hitSince < HERO_HIT) ? (N.hit ? `hit${Math.min(N.hit - 1, Math.max(0, Math.floor(hitSince / HERO_HIT * N.hit)))}` : 'hit')
+        : moving ? `walk${strideN}`
+        : N.idle ? `idle${Math.floor(t * A_.idleFps * N.idle / 4 + i) % N.idle}` : 'idle';
       const fr = M[pose] ? pose : 'idle';
       h.mesh.material = M[fr]; h.frame = `${ART[cls] ?? 'ew'}:${fr}`;
       // Up on the passing frames (1 and 3), down on the contacts; the 48 px walk frames bob in their own pixels.
@@ -2891,7 +3022,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           h.name.scale.set(1.7, 0.425, 1); h.name.renderOrder = 10; scene.add(h.name); h.nameText = nm;
         }
         // Over the leaning sprite's head (1.45 straight up sat on the head once the sprite leant back).
-        h.name!.position.set(x, FLOOR + 1.62 * tiltCos, z - 1.62 * tiltSin);
+        // The name floats just over the figure's own head (sets differ in height since the 11 Dec size pass).
+        const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22);
+        h.name!.position.set(x, FLOOR + nameY * tiltCos, z - nameY * tiltSin);
       }
     }
     for (let i = w.heroes.length; i < heroes.length; i++) if (heroes[i]) { dropHero(heroes[i]); delete heroes[i]; }

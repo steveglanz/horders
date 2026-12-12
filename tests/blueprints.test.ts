@@ -103,13 +103,13 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
     expect(r1.blueprintFirst).toBe(true);
     expect(hero.blueprints).toEqual(['cinderTide']);
     expect(hero.bpBosses).toEqual(['kiln']);
-    expect(blueprintLine(r1, hero)).toBe('A new Spark for your pool: Cinder Tide');
+    expect(blueprintLine(r1, hero)).toBe('New Spark unlocked: Cinder Tide. It can now show up when you level up.');
     const r2 = applyRun(hero, 8, win('foundry'), false);
     expect(r2.blueprint).toBe('kilnWash');
-    expect(blueprintLine(r2, hero)).toBe('Blueprint found: Kiln Wash, a new Relic for your pool');
+    expect(blueprintLine(r2, hero)).toBe('Blueprint found: Kiln Wash, a new Relic. It can now be offered when a door guard falls.');
     const r3 = applyRun(hero, 9, win('glarewell'), false);
     expect(r3.blueprint).toBe('emberRain');
-    expect(blueprintLine(r3, hero)).toBe('Blueprint found: Ember Rain, a new Spark for your pool');
+    expect(blueprintLine(r3, hero)).toBe('Blueprint found: Ember Rain, a new Spark. It can now show up when you level up.');
     expect(blueprintLine({}, hero)).toBe('');
   });
 });

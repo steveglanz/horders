@@ -1,0 +1,65 @@
+// Top ten step 4 (docs/design/top-ten.md idea 6): "Carry the ember", the Kiln fork's easy door as a job room.
+import { describe, expect, it } from 'vitest';
+import { EMBER_JOB, World } from '../sim/world';
+import { botChoose, botInput } from '../sim/bot';
+import { EMBER_SPOTS, JOB_ROLL, roomGap } from '../sim/halls';
+
+JOB_ROLL.force = 'ember';
+
+const kiln = (seed: number) => new World({ seed, dungeon: 'kiln', tier: 2, cls: 'bulwark', halls: true, omens: [] });
+
+describe('Carry the ember (top ten step 4)', () => {
+  it('the Kiln fork easy door carries the job: embers and a brazier on its floor, the hard door none', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = kiln(seed).halls!;
+      const easy = m.packs.find((p) => p.fork === 'easy')!;
+      const hard = m.packs.find((p) => p.fork === 'hard')!;
+      expect(hard.job).toBeUndefined();
+      const job = easy.job;
+      if (job?.kind !== 'ember') throw new Error('no ember job');
+      expect(job.embers).toHaveLength(EMBER_SPOTS.count);
+      const rm = m.rooms[easy.room];
+      for (const q of [...job.embers, job.brazier]) expect(roomGap(rm, q.x, q.y)).toBeGreaterThan(40);
+      // Each ember lies well away from the brazier, so every carry crosses the room.
+      for (const e of job.embers) expect(Math.hypot(e.x - job.brazier.x, e.y - job.brazier.y)).toBeGreaterThan(250);
+    }
+  });
+
+  it('other solo places put their job on a main-path trash room (part 3); group places have none', () => {
+    for (const dungeon of ['foundry', 'glarewell', 'coldmarrow', 'wrackline'] as const) {
+      for (const seed of [2, 3]) {
+        const f = new World({ seed, dungeon, tier: 13, cls: 'bulwark', halls: true, omens: [] });
+        const jobs = f.halls!.packs.filter((p) => p.job);
+        expect(jobs, `${dungeon} ${seed}`).toHaveLength(1);
+        expect(jobs[0].main && jobs[0].trash && (jobs[0].role === 'B' || jobs[0].role === 'A')).toBe(true);
+        expect(jobs[0].job!.kind).toBe('ember'); // JOB_ROLL.force above
+      }
+    }
+    const h = new World({ seed: 2, dungeon: 'hammerdeep', tier: 4, cls: 'bulwark', halls: true, omens: [], party: [] });
+    expect(h.halls!.packs.some((p) => p.job)).toBe(false);
+  });
+
+  it('a carrier walks slower and holds no auto-attack', () => {
+    const w = kiln(2);
+    const before = w.moveSpeed;
+    w.emberJob = { pack: 0, bx: 0, by: 0, embers: [{ x: 0, y: 0, carrier: 0, set: false }], huntT: 99 };
+    expect(w.carrying(0)).toBe(true);
+    expect(w.moveSpeed).toBeCloseTo(before * EMBER_JOB.speed, 5);
+  });
+
+  it('bots take the easy door, set every ember and clear the room (even seed = easy door)', () => {
+    for (const seed of [2, 4]) {
+      const w = kiln(seed);
+      let started = false, lit = false;
+      while (w.state !== 'ended' && w.time < 900) {
+        if (w.state === 'draft') { w.choose(botChoose(w), 0); continue; }
+        w.step(botInput(w));
+        for (const ev of w.events) if (ev.type === 'emberJob') { if (ev.stage === 'start') started = true; if (ev.stage === 'lit') lit = true; }
+      }
+      expect(started).toBe(true);
+      expect(lit).toBe(true);
+      expect(w.halls!.packs.find((p) => p.job)!.state).toBe('cleared');
+      expect(w.summary().victory).toBe(true);
+    }
+  }, 60_000);
+});

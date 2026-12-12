@@ -80,8 +80,9 @@ describe('L1: the first delve', () => {
     expect(hallsCheck({ rooms: g.rooms, corridors: g.corridors, door: g.door, packs: g.spots, layoutRooms: g.layoutRooms })).toEqual([]);
   });
 
-  it('a bot clears it and beats the shortened Kiln Mother', () => {
-    const w = new World({ seed: 5, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright', firstDelve: true, halls: true, unlockLevel: 1 });
+  it('a bot clears it and beats the shortened Kiln Mother in a rematch, with Combustion', () => {
+    // Epic bosses step 2: fight 1 is meant to be lost; the rematch (with the Forge's Combustion) is the one to win.
+    const w = new World({ seed: 5, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright', firstDelve: true, halls: true, unlockLevel: 1, rematch: 1, bonusSlots: [2] });
     while (w.state !== 'ended' && w.time < 400) {
       if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
       w.step(botInput(w));
@@ -101,6 +102,12 @@ describe('L1: the first delve', () => {
     expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln);
     // Kiln: full growth to tier 3 (the first rule tier), halved above (tiergrowth.ts).
     expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln);
-    expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp * BOSS_FURY.hp.kilnOpen);
+    const open = 3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp * BOSS_FURY.hp.kilnOpen;
+    expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(open * FIRST_DELVE.lose.hp);
+    // Rematches: her rematch share, less FIRST_DELVE.rematch.retry for each one after the first, never under minHp.
+    const R = FIRST_DELVE.rematch;
+    expect(boss({ tier: 1, firstDelve: true, rematch: 1 })).toBeCloseTo(open * R.hp);
+    expect(boss({ tier: 1, firstDelve: true, rematch: 3 })).toBeCloseTo(open * R.hp * (1 - 2 * R.retry));
+    expect(boss({ tier: 1, firstDelve: true, rematch: 40 })).toBeCloseTo(open * R.hp * R.minHp);
   });
 });

@@ -9,7 +9,7 @@
 //   so bosses reach their later phases (the skills team's heroes-r2).
 import { World } from '../sim/world';
 import { BOT_PARTY, botChoose, botInput } from '../sim/bot';
-import { edgeCue, gazeCues, landCueFor, restCue, roomCues, type RoomSound, millCue, withoutBankedSoaks, islandCues, myIsland, spentCue, behindColossusNow, bellyCues, colossusCue, cueFor, ebbCue, pressedCue, partyCues, reviveCues, setCues, setFlagsOf, THROTTLE, PRIORITY, DUCK, DEEP_DUCK } from '../client/audio/cues';
+import { edgeCue, gazeCues, landCueFor, restCue, roomCues, type RoomSound, millCue, withoutBankedSoaks, islandCues, myIsland, spentCue, behindColossusNow, bellyCues, colossusCue, cueFor, ebbCue, pressedCue, partyCues, reviveCues, setCues, setFlagsOf, THROTTLE, throttleKey, PRIORITY, DUCK, DEEP_DUCK } from '../client/audio/cues';
 import { SOUNDS, SoundId } from '../client/audio/sounds';
 import { recipeLength, render } from '../client/audio/synth';
 import type { ClassId } from '../sim/content/emberwright';
@@ -107,15 +107,16 @@ for (const dungeon of dungeons) {
     let later: { at: number; id: SoundId; vol?: number }[] = [];
     const play = (id: SoundId, t: number, vol = 1) => {
       for (let k = ends.length - 1; k >= 0; k--) if (ends[k].t <= t) ends.splice(k, 1);
-      const gap = THROTTLE[id];
-      if (gap !== undefined && t - (last.get(id) ?? -1) < gap) return;
+      const key = throttleKey(id);
+      const gap = THROTTLE[key];
+      if (gap !== undefined && t - (last.get(key) ?? -1) < gap) return;
       if (ends.length >= VOICES) {
         // Same rule as AudioEngine.play: a priority sound takes the voice of the oldest ordinary one.
         const k = PRIORITY.has(id) ? ends.findIndex((e) => !PRIORITY.has(e.id)) : -1;
         if (k < 0) return void dropped.set(id, (dropped.get(id) ?? 0) + 1);
         ends.splice(k, 1);
       }
-      last.set(id, t);
+      last.set(key, t);
       ends.push({ t: t + lengthOf(id), id });
       played.set(id, (played.get(id) ?? 0) + 1);
       plays.push({ id, t, vol });

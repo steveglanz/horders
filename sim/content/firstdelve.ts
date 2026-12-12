@@ -60,6 +60,27 @@ export const FIRST_DELVE = {
     castTime: 3,
     rippleDamage: 30,
   },
+  /**
+   * Epic bosses step 2 (Steve 11 Dec: "fight first boss, lose because she's way too difficult for your starter character",
+   * then an upgrade, then "a re-match where its still hard but actually beatable"). Fight 1: the boss fight has no 1-hp
+   * floor (the rooms keep it), and her health (`hp`, on top of bossHp) and every hit in her fight (`hit`) are raised.
+   */
+  lose: { hp: 2.6, hit: 1.5 },
+  /**
+   * The rematch (WorldOptions.rematch): straight in at the boss door with `levels` Sparks to pick (the door's level 4),
+   * Combustion in hand (`upgrade`). Her health share `hp` and hits `hit`; each rematch after the first takes `retry` off
+   * her health, down to `minHp` of it.
+   */
+  rematch: { levels: 3, hp: 1.6, hit: 1.5, retry: 0.1, minHp: 0.6 },
+  /**
+   * Her Boil-over in the opening (both fights): at `at` s into her fight every hit lands `step` harder each BOIL.every
+   * s (from its second step, as in the remade fight), and the heat rolls through the whole room every `pulseEvery` s
+   * (a red ring shown `pulseShow` s ahead, `pulseDamage` before the multipliers). It's what fight 1 is lost to: without
+   * Combustion the starter can't bring her down before it, and the countdown on her plate shows it coming.
+   */
+  boil: { at: 80, step: 0.5, pulseEvery: 2.5, pulseShow: 1.2, pulseDamage: 14 },
+  /** The one lit upgrade on the Forge after fight 1 (or after winning it anyway): this action-bar slot opens early. */
+  upgrade: { slot: 2 },
   /** Her lines in the opening (opening.md), in place of the seed's pick from sim/content/kilnmother.ts. */
   says: {
     enter: "A thief from Wick. I thought you'd all gone cold.",
@@ -72,10 +93,12 @@ export const FIRST_DELVE = {
  * The opening's banner line for each room, in place of the fight's usual tip (opening.md coach lines). `q` is the
  * hero's first button (Flame Wave for the Emberwright). `quench` is the interrupt or stun (action slot 4, the blue
  * button): Quench, Kick, Shield Toss, Hush or Clinker. F opens at character level 1 (SLOT_UNLOCK, #898); with `quench`
- * left out the caster's line teaches stepping out of the cast instead.
+ * left out the caster's line teaches stepping out of the cast instead. `rematch`: the Forge upgrade's name in a rematch.
  * R3's red and R5's blue lines show at the moment they're needed (client/coach.ts), so their rooms open on an empty line.
  */
-export function coachLine(encounter: EncounterId, quench?: string, q = 'Flame Wave'): string | undefined {
+export function coachLine(encounter: EncounterId, quench?: string, q = 'Flame Wave', rematch?: string): string | undefined {
+  // Epic bosses step 2: the rematch's one line points at the Forge's new button.
+  if (encounter === 'kilnMother' && rematch) return `${rematch} is lit. Tap it when she cracks.`;
   switch (encounter) {
     case 'pack': return `Your attack fires on its own. Tap ${q} when they bunch up.`;
     case 'wardens': return '';

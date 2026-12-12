@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
+import { raidCountsTriple } from '../sim/content/dungeon';
 import { BOT_FILL, fillLootShare, botFillBlocker, fillClasses, standInGear } from '../sim/content/botfill';
 import type { Item } from '../sim/content/items';
 
@@ -22,11 +23,18 @@ describe('Fill with bots', () => {
     expect(items[0].stats[0].value).toBe(50); // the player's own items are untouched
   });
 
-  it('is offered in group dungeons, never in the raid or a solo dungeon', () => {
+  it('is offered in group dungeons and the Strongroom, never in the other raids or a solo dungeon', () => {
     expect(botFillBlocker('hammerdeep')).toBe('');
     expect(botFillBlocker('ashvents')).toBe('');
-    expect(botFillBlocker('crucible')).toMatch(/four real heroes/);
+    expect(botFillBlocker('hoard')).toBe('');
+    for (const r of ['crucible', 'smeltery', 'flue'] as const) expect(botFillBlocker(r)).toMatch(/Only the Strongroom/);
     expect(botFillBlocker('kiln')).not.toBe('');
+  });
+
+  it('a bot-filled raid never counts triple toward the world boss; a bot-filled group dungeon still does', () => {
+    expect(raidCountsTriple('hoard', 'Old Vorhulm', 0)).toBe(true);
+    expect(raidCountsTriple('hoard', 'Old Vorhulm', 1)).toBe(false);
+    expect(raidCountsTriple('hammerdeep', 'Old Vorhulm', 3)).toBe(true);
   });
 
   it('fills to a party of 4, with a tank and a healer first', () => {

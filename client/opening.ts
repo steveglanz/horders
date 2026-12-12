@@ -9,6 +9,7 @@
 import { equippedItems, HeroProfile, savedRuns } from '../sim/hero';
 import { canUpgrade } from '../sim/forge';
 import { Item } from '../sim/content/items';
+import { FIRST_DELVE } from '../sim/content/firstdelve';
 
 /** The Hearthkeeper's two lines, shown one at a time on the dark scene. */
 export const WAKE_LINES = [
@@ -106,9 +107,38 @@ export const HOME_LINES = {
   keeper: 'Bring more.',
 } as const;
 
-/** True for a won opening: its end screen is the Home card. (It can't be lost; a quit replays it instead.) */
+/** True for a won opening: its end screen is the Home card. (A quit replays it instead.) */
 export function isHome(w: { firstDelve: boolean; victory: boolean }): boolean {
   return w.firstDelve && w.victory;
+}
+
+/**
+ * Epic bosses step 2 (Steve 11 Dec: lose to her, unlock an upgrade, rematch): a lost opening ends on the Forge card
+ * instead (her line, one Hearthkeeper line, one lit upgrade, one button back to her door). Only her fight can be lost:
+ * the rooms keep the 1-hp floor.
+ */
+export function isOpeningLoss(w: { firstDelve: boolean; victory: boolean }): boolean {
+  return w.firstDelve && !w.victory;
+}
+
+/** The lost opening's card (game voice and the Hearthkeeper's; Steve may veto). `first`: the first loss, with the Forge upgrade. */
+export const LOSS_LINES = {
+  title: 'She boiled over',
+  her: "Come back when you're better fired.",
+  forge: (name: string, key: string) => `The Forge lights one thing for you: <b>${name}</b>${key ? ` (${key})` : ''}, a big hit on one target.`,
+  keeper: 'Nobody beats her the first time. Take it and go back.',
+  again: 'She cools a little each time you go back.',
+  keeperAgain: 'Again. She is tired too.',
+  take: (name: string) => `Take ${name}`,
+  retry: 'Back to her door',
+} as const;
+
+/**
+ * The Forge upgrade the opening lights (FIRST_DELVE.upgrade.slot): open whatever the level once the save has it.
+ * The save gets it with the first lost fight, or with a win of fight 1 anyway (the rematch is skipped).
+ */
+export function bonusSlots(h: HeroProfile): number[] | undefined {
+  return h.openingFire ? [FIRST_DELVE.upgrade.slot] : undefined;
 }
 
 /**
@@ -130,6 +160,8 @@ export const HOME_HUB_LINES = {
   forge: (name: string, cost: number) => `Your embers can raise your ${name} one item level at the Forge. Upgrade costs ${cost}.`,
   forgeBtn: 'Upgrade it',
   spent: 'Embers raise item levels at the Forge. Delves bring more.',
+  /** The town of Wick (docs/design/town.md): the Hearthkeeper's line on the home hub, by the Hearth. */
+  town: 'One ember, and the Forge woke. Delve again, and more of Wick wakes.',
 } as const;
 
 /** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */

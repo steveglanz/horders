@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRun, cacheChoices, newHero, nextBlueprint, pickCache, type HeroProfile } from '../sim/hero';
+import { applyRun, applySeason, cacheChoices, newHero, nextBlueprint, pickCache, type HeroProfile } from '../sim/hero';
 import { CACHE, CACHE_FIRST_LINE, cacheEmbers, cacheLine, cacheOpened, cachePlace, cacheState } from '../sim/content/cache';
 import { RARITIES } from '../sim/content/items';
 import { SEASON, seasonOf } from '../sim/content/season';
@@ -122,12 +122,14 @@ describe('the Weekly Cache (CP6, weekly-cache.md)', () => {
     expect(cacheChoices(h).map((c) => c.kind)).toEqual(['embers', 'item']);
   });
 
-  it('season marks count each pick a win opens', () => {
+  it('season marks (Season 1, off at launch) count each pick a win opens', () => {
     const h = lit();
     h.season = { id: seasonOf(W), marks: 0, firstWinDay: W * 7 + 1 };
     const r = applyRun(h, 1, run(true), false);
     expect(r.cacheOpened).toBe(1);
-    expect(r.seasonMarks).toBe(SEASON.win + SEASON.weekly);
+    expect(r.seasonMarks).toBeUndefined();
+    h.season = { id: seasonOf(W), marks: 0, firstWinDay: W * 7 + 1 };
+    expect(applySeason(h, run(true), r.cacheOpened ?? 0).seasonMarks).toBe(SEASON.win + SEASON.weekly);
   });
 
   it('items come from the deepest solo place open; words stay short', () => {

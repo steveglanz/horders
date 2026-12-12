@@ -65,5 +65,15 @@ export default defineConfig({
   // Pause/resume (client/resume.ts): a saved delve only replays on the build that recorded it.
   // __SIM_HASH__: the Quick Delve server check replays only runs from the same sim (tools/simhash.ts, sim/quickcheck.ts).
   define: { __HORDERS_BUILD__: JSON.stringify(Date.now().toString(36)), __SIM_HASH__: JSON.stringify(simHash()) },
-  test: { root: '.', include: ['tests/**/*.test.ts'] },
+  // testTimeout: most tests run whole bot delves, which take 2-6 s alone and 2-3x that on a busy
+  // 4-core CI runner, so the 5 s default failed PRs that changed nothing about them (11 Dec 2026).
+  // It is only a hang guard: no assertion changes. Tests that need longer still set their own.
+  // setupFiles: tests/setup/yield.ts stops the 'Timeout calling "onTaskUpdate"' run failure.
+  test: {
+    root: '.',
+    include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/setup/yield.ts'],
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
+  },
 } as any);

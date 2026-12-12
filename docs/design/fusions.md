@@ -30,5 +30,28 @@ Ring of Ash and Killing Rhythm have no Fusion yet; Fusion Blueprints can add the
 - Gate `CHECK=1 CLASSES=emberwright,duskblade npx tsx tools/matrix.ts`: pass.
 - Shots: tools/fusionshots.cjs (desk + phone draft with a Fusion card and a "Fuses with" line); copies in /mnt/project-files/horders/classes/fusions/.
 
-## Next (step 3)
-Two Fusions each for the Bulwark, Lumen and Slagbinder, same rule and same checks. Add each to FUSIONS, TALENTS (with `fusion`), BOT_PRIORITY, and tests/fusions.test.ts's class list.
+## Step 3: the other three classes (11 Dec 2026)
+| Fusion | Parts | Effect |
+|---|---|---|
+| **Rim Rush** | Momentum + Shield Wake (Vanguard) | Charge brings Rim Smash back at once, and a Rim Smash within 3 s of the Charge deals double damage |
+| **Spike Bloom** | Spiked Shield + Thornwall (Retribution) | Raising Anvil Skin hits every foe within 150 px for 60 + 30 per Spiked Shield rank, double on elites and bosses |
+| **Noon Flash** | Searing Radiance + High Noon (Dawn) | Each Radiant Burst also fires the High Noon sunbeam (it spends Brilliance as ever; the beam's own 4 s timer runs on) |
+| **Lamp Walk** | Gleam Guard + Haven (Grace) | While Sanctuary is up, each Radiant Burst moves it under your feet, so Haven's cut comes along |
+| **Crack Line** | Packed Shot + Breakpoint (Clinker) | A charged shot held at least halfway leaves every foe it went through Brittle (after a full shot shatters them) |
+| **Hot Coat** | Quickset + Twin Coat (Forge) | Putting on Molten Plating fires a full charged shot at your target at once; the cannon keeps its rhythm |
+
+No Fusion yet for Warpath, Choir of Dawn or Slag Tide (Fusion Blueprints can add them). Names searched exact-phrase on warcraft.wiki.gg and wowpedia (11 Dec 2026): no hits for any of the six. "Follow-Through" dropped (a WoW quest, "Faithless Follow-Through"). Steve may veto any name or line.
+
+### Decisions made while building step 3
+1. **Rebound Tide dropped for Hot Coat.** The first Slagbinder pick was Hot Blood + Slag Tide ("each foe the Recoil wave hits takes 1 s off Recoil"). With its effect switched off the probe gave the same seconds to the second, so the bot's Recoil wave almost never hits anything (the gunner leaps away from foes), and the Hot Blood path made those delves slow (192 s against 145 s for Slag Tide runs on main, Kiln t3). Hot Coat uses the Forge branch instead and changes Q, the gunner's main button.
+2. **Every effect is on a pressed ability** (Charge/Rim Smash, Anvil Skin, Radiant Burst, the charged shot, Molten Plating); none adds auto-fire. Warpath, Choir of Dawn and High Noon are auto effects, so only High Noon got a Fusion, and its Fusion ties it to a press.
+
+### Measured (average skill, Halls, rotating Omens; main d9a05ef)
+Probe as above with `CLS=bulwark,lumen,slagbinder`; wins and average delve seconds, new vs main:
+- Kiln t3, seeds 1-30: Bulwark 30/30 both, 133 s vs 138 s; Lumen 30/30 both; Slagbinder 30/30 both, 135 s vs 138 s.
+- Foundry t4 (hero-t4), seeds 1-20/30: Lumen 20/20 both, 230 s vs 226 s; Slagbinder 30/30 both, 153 s vs 151 s. Glarewell t7 (hero-t6) Lumen 20/20 both, 207 s vs 203 s.
+- A Fusion is reached in 60-67% of delves for all three classes (each one about half of that).
+- Watch: Lamp Walk runs are the slowest Lumen runs (222 s vs 206 s with none at Glarewell t7, 6 seeds) and Hot Coat runs at Foundry t4 (170 s vs 137 s for Twin Coat runs on main, 8 seeds; 182 s with its effect off, so the Quickset path is the cost). Both inside the gate; worth a look when event-log pick rates arrive.
+- Gate `CHECK=1 CLASSES=bulwark,lumen,slagbinder npx tsx tools/matrix.ts`: pass. Full test suite passes.
+
+All five classes now have two Fusions (10 in all), so top ten step 3 is done.

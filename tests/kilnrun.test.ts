@@ -117,6 +117,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       for (const e of w.enemies) if (e.alive && e.pack === m.packs.indexOf(mine)) e.hp = 1;
       for (let n = 0; n < 1200 && mine.state !== 'cleared'; n++) {
         for (const e of w.enemies) if (e.alive) e.hp = Math.min(e.hp, 1);
+        // The easy door is "Carry the ember" (top ten step 4): it clears once its embers are set, not on kills alone.
+        if (w.emberJob) for (const e of w.emberJob.embers) e.set = true;
         w.step({ x: 0, y: 0 });
         drops += w.events.filter((e) => e.type === 'drop' || e.type === 'loot').length;
         chests += w.events.filter((e) => e.type === 'chest').length;
@@ -241,7 +243,7 @@ describe('CP2 Kiln panel (27 Nov): the run leaves a trace of its choices', () =>
     pack(w, 'C').skipped = true;
     w.player.relic = 'fireBrick';
     const shape = runShape(w);
-    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Door: Easy');
-    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Relic: ${RELICS.fireBrick.name}`);
+    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Took: the easy door');
+    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Carried: ${RELICS.fireBrick.name}`);
   });
 });

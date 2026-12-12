@@ -160,6 +160,12 @@ export interface HallsPack {
    * opening, Quick Delve, every place, group dungeon and raid. Every pack hallsPlan builds has it.
    */
   roomWake?: boolean;
+  /**
+   * Top ten step 4 (docs/design/top-ten.md idea 6, "Carry the ember"): the Kiln fork's easy door is a job room. Embers lie
+   * on its floor; carry each to the brazier by the far doorway while the pack hunts the carrier (EMBER_JOB in
+   * sim/world.ts). The room clears when the last ember is set, not when its foes fall.
+   */
+  job?: HallsJob;
   /** Where each foe stands while asleep (spawned there when the pack wakes). */
   foes: { kind: EnemyKind; x: number; y: number }[];
 }
@@ -390,9 +396,117 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
       ...(trash ? { trash } : {}), ...(s.fork ? { fork: s.fork } : {}), roomWake: true,
+      ...(s.fork === 'easy' && dungeon === 'kiln' && !tutorial ? { job: jobFor({ rooms, corridors }, s.room, jobRoll(seed, dungeon)) } : {}),
     };
   });
+  // Top ten step 11 part 3: every other solo place (JOB_ROLL) has no fork, so its job goes on a main-path trash room:
+  // B's room, or A's when B is the named gate (tier 4+). The far doorway is the one on toward the boss (side rooms left out).
+  if (!run && !tutorial && !quick && JOB_ROLL[dungeon]?.length) {
+    const at = packs.find((p) => p.role === 'B' && p.trash) ?? packs.find((p) => p.role === 'A' && p.trash);
+    if (at) {
+      const side = new Set(packs.filter((p) => !p.main).map((p) => p.room));
+      at.job = jobFor({ rooms, corridors: corridors.filter((c) => !side.has(c.b)) }, at.room, jobRoll(seed, dungeon));
+    }
+  }
   return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
+}
+
+/** A job room's job (top ten idea 6): Carry the ember (step 4), Hold the hearth or Break the seals (step 11). */
+export type HallsJob =
+  | { kind: 'ember'; embers: { x: number; y: number }[]; brazier: { x: number; y: number } }
+  | { kind: 'hearth'; brazier: { x: number; y: number } }
+  | { kind: 'seals'; seals: { x: number; y: number }[] };
+export type JobKind = HallsJob['kind'];
+
+/**
+ * Top ten step 11 (docs/design/top-ten.md idea 6): each place rolls one of its jobs per delve, from the jobs that fit it.
+ * The Kiln's job room is its fork's easy door (Carry the ember, Hold the hearth or Break the seals). The other solo places
+ * (part 3) put theirs on a main-path trash room: the Foundry carries embers to its forge or keeps it lit, the Glarewell
+ * breaks seals or carries light, the Coldmarrow keeps a coal fire lit or carries embers, the Wrackline holds a lantern
+ * against the tide or breaks seals. A place not listed has no job room. `force` (tests, probes) picks one.
+ */
+export const JOB_ROLL: Partial<Record<DungeonId, JobKind[]>> & { kiln: JobKind[]; force: JobKind | '' } = {
+  kiln: ['ember', 'hearth', 'seals'],
+  foundry: ['ember', 'hearth'],
+  glarewell: ['seals', 'ember'],
+  coldmarrow: ['hearth', 'ember'],
+  wrackline: ['hearth', 'seals'],
+  force: '',
+};
+/** Which job a delve's job room gets: from the map seed's high bits (the Kiln fork's door goes by its low bit). */
+export function jobRoll(seed: number, dungeon: DungeonId): JobKind {
+  if (JOB_ROLL.force) return JOB_ROLL.force;
+  const list = JOB_ROLL[dungeon];
+  if (!list?.length) return 'ember';
+  return list[(Math.imul(seed | 0, 0x9e3779b1) >>> 20) % list.length];
+}
+/** Room `room`'s job of kind `kind`, with its spots. */
+export function jobFor(m: HallsGeo, room: number, kind: JobKind): HallsJob {
+  if (kind === 'hearth') return { kind: 'hearth', brazier: hearthSpot(m, room) };
+  if (kind === 'seals') return { kind: 'seals', seals: sealSpots(m, room) };
+  return emberJobSpots(m, room);
+}
+/**
+ * Break the seals: three Court seals in a wide triangle round the room's middle, one toward the far doorway and two out
+ * to the sides nearer the way in, each `SEAL_SPOTS.out` of the room's radius from the middle, so the hero has to cross
+ * the room between them while the pack follows.
+ */
+export const SEAL_SPOTS = { out: 0.58, pad: 70 };
+export function sealSpots(m: HallsGeo, room: number): { x: number; y: number }[] {
+  const rm = m.rooms[room];
+  const c = m.corridors.find((q) => q.a === room);
+  let a = 0;
+  if (c) { const e = corridorEnds(m, c); a = datan2(e.y1 - rm.y, e.x1 - rm.x); }
+  const out: { x: number; y: number }[] = [];
+  for (let k = 0; k < 3; k++) {
+    const t = a + (k * 2 * Math.PI) / 3;
+    const q = roomClamp(rm, rm.x + dcos(t) * rm.r * SEAL_SPOTS.out, rm.y + dsin(t) * rm.r * SEAL_SPOTS.out, SEAL_SPOTS.pad);
+    out.push({ x: Math.round(q.x), y: Math.round(q.y) });
+  }
+  return out;
+}
+/**
+ * Hold the hearth: the brazier stands in the room's middle (pulled `HEARTH_SPOT.back` of the way back toward the near
+ * doorway, so the hero walks in to it and foes come from every side).
+ */
+export const HEARTH_SPOT = { back: 0.1, pad: 90 };
+export function hearthSpot(m: HallsGeo, room: number): { x: number; y: number } {
+  const rm = m.rooms[room];
+  const c = m.corridors.find((q) => q.b === room);
+  let x = rm.x, y = rm.y;
+  if (c) { const e = corridorEnds(m, c); x += (e.x2 - rm.x) * HEARTH_SPOT.back; y += (e.y2 - rm.y) * HEARTH_SPOT.back; }
+  const q = roomClamp(rm, x, y, HEARTH_SPOT.pad);
+  return { x: Math.round(q.x), y: Math.round(q.y) };
+}
+
+/**
+ * Top ten step 4, "Carry the ember": where room `room`'s embers lie and its brazier stands. The brazier is just inside the
+ * far doorway (the corridor on toward the door guard); one ember just inside the near doorway, the others out to either
+ * side of the room's middle, so each carry crosses the room. EMBER_SPOTS sets how many and how far.
+ */
+export const EMBER_SPOTS = { count: 4, doorIn: 90, side: 0.75, pad: 70 };
+export function emberJobSpots(m: HallsGeo, room: number): Extract<HallsJob, { kind: 'ember' }> {
+  const rm = m.rooms[room];
+  // The near doorway is the corridor in from the room before (it ends in this room as its b), the far one the corridor on
+  // (it starts here as its a).
+  const end = (far: boolean) => {
+    const c = m.corridors.find((q) => (far ? q.a : q.b) === room);
+    if (!c) return { x: rm.x, y: rm.y };
+    const e = corridorEnds(m, c);
+    return far ? { x: e.x1, y: e.y1 } : { x: e.x2, y: e.y2 };
+  };
+  const near = end(false), far = end(true);
+  const ax = far.x - near.x, ay = far.y - near.y, al = dhypot(ax, ay) || 1, ux = ax / al, uy = ay / al;
+  const S = EMBER_SPOTS;
+  const at = (x: number, y: number) => { const q = roomClamp(rm, x, y, S.pad); return { x: Math.round(q.x), y: Math.round(q.y) }; };
+  const brazier = at(far.x - ux * S.doorIn, far.y - uy * S.doorIn);
+  const embers = [at(near.x + ux * S.doorIn, near.y + uy * S.doorIn)];
+  const mx = (near.x + far.x) / 2, my = (near.y + far.y) / 2, w = rm.r * S.side;
+  for (let k = 1; k < S.count; k++) {
+    const side = k % 2 ? 1 : -1, back = Math.floor((k - 1) / 2) * 0.15;
+    embers.push(at(mx - uy * w * side - ux * al * back, my + ux * w * side - uy * al * back));
+  }
+  return { kind: 'ember', embers, brazier };
 }
 
 // ---------------------------------------------------------------- geometry

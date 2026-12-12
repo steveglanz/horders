@@ -146,7 +146,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     try {
       const w = new World({ seed: 6, dungeon: 'kiln', tier: 3, omens: [], cls: 'emberwright' });
       const chip = runShape(w).find((c) => c.kind === 'wave');
-      expect(chip?.label).toMatch(/^Waves: Pincer( x\d)?$/);
+      expect(chip?.label).toMatch(/^Packs: Both Sides( x\d)?$/);
     } finally {
       WAVES.force = '';
     }

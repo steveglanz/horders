@@ -107,3 +107,13 @@ Steve, 11 Dec, after playing: the hero is so much faster that circling her is ea
 - **Lines** (Steve can veto): "You've chipped my glaze. Hounds, fetch me that thief." / "Now I am cross. Up, my little dogs." / "Last firing, dear. Everything in here comes out hard." / "If I go out, I'll go out hot."
 
 Measured with tools/kmfight.ts, 20 seeds, average skill (main d4e67b9, then this change). Opening: 20/20, median 58 s, then 20/20, 59 s (novice 20/20, 56 s). Kiln t1 Emberwright: 19/20, 64 s, then 20/20, 63 s. Kiln t1 Cutwick: 20/20, 54 s, then 20/20, 54 s. The fight-budget gate (CHECK=1 tools/matrix.ts) passes. The tutorial that you lose comes in step 2, so the opening still has its 1-hp floor.
+
+## Hits that land (epic bosses, step 3, 11 Dec 2026)
+
+Every boss, not only the Kiln Mother (`AUTO_BEAT` in sim/world.ts). The Doc asked for autos on bosses to fire 3x less often for 3x the damage. Built a little differently, on purpose: the fire rate stays, and a hero's auto hits on a boss are banked, so every 3rd one lands the whole bank as one hit, with one number and one flash. Slowing the fire rate would also have cut Heat, Resolve, light motes and every per-hit proc on bosses to a third, which moves each class's balance. Banking keeps all of those per hit.
+
+- A bank older than 1 s lands on its own (a hero who stops hitting doesn't lose it), and a bank that would kill lands at once.
+- Pressed abilities, burns and silent splash never bank, and nothing changes on trash, elites or rares.
+- A Crack's double and its cap still apply to each hit before it goes into the bank.
+
+Measured with a small probe (the boss's auto hit numbers as % of its bar, average skill, 10 seeds, no gear; main cb8c856, then this change). Median auto number: opening Ember 0.19% -> 0.56%; Kiln t1 Ember 0.12 -> 0.36, Cutwick 1.04 -> 2.78, Bulwark 1.48 -> 2.96; Foundry t4 Ember 0.05 -> 0.22, Cutwick 0.35 -> 1.08, Bulwark 0.46 -> 0.68. Fight length moved by 0-3 s in every cell, and wins by at most 1 of 10. The fight-budget gate (CHECK=1 tools/matrix.ts) passes.
