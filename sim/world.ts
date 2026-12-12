@@ -180,8 +180,8 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  * fell under 48-92% health (median lowest point by class); melee cleared a trash room in ~4 s and bosses died in 40-60 s.
  * - `hit`: every blockable hit a foe lands on a hero (not lava or other floor ticks) is this much bigger, by class, in a
  *   solo place. Melee and the cannon took ~2x less than the casters (they kill fast and stand in front), so they get more.
- *   The ease-in delves (2nd and 3rd) take `easeIn` of the extra, the Wrackline `place`. The opening, group places, raids,
- *   Boss Rush: none.
+ *   The ease-in delves (2nd and 3rd) take `easeIn` of the extra, the Wrackline `place`. The opening, raids,
+ *   Boss Rush: none. Group places: HARDER.group.
  * - `hp`: the Kiln's foes and boss have this much more health past the opening and the ease-in, so a fight lasts long
  *   enough to hurt (trash rooms ~6-20 s, the Kiln Mother ~50-85 s, inside the 60-90 s budget for most classes).
  * After (same runs): 117/120 wins, lowest point 35-75%. Probe: /mnt/project-files/horders/classes/harder/hard.ts.
@@ -191,7 +191,18 @@ export const HARDER = {
   easeIn: 0.5,
   /** Share of the extra by place (1 off the table): at the full extra the Wrackline's Cutwick won 2 of 6 and Bulwark 3 of 6 (gate seeds). */
   place: { wrackline: 0.5 } as Partial<Record<DungeonId, number>>,
-  hp: { kiln: { foes: 1.4, boss: 1.15 } } as Partial<Record<DungeonId, { foes: number; boss: number }>>,
+  hp: { kiln: { foes: 1.4, boss: 1.15 }, hammerdeep: { foes: 1.4, boss: 1.3 }, ashvents: { foes: 1, boss: 1.2 }, pressworks: { foes: 1, boss: 1.2 } } as Partial<Record<DungeonId, { foes: number; boss: number }>>,
+  /**
+   * Group places (12 Dec 2026, thread "Make group dungeons harder"): every hit a foe lands on any hero in the party
+   * outside the boss fight is this much bigger (trash barely hurt: the party's lowest point in a trash fight was 72-86%).
+   * Raids keep RAID_BOSS. Their foe and boss health is in `hp` above, like the Kiln's.
+   * Measured on a 4-bot average-skill party (as tools/matrix.ts, gear hero-t4/t6/t10), seeds 1-10 x 5 classes, before -> after:
+   *   Hammerdeep t4: wins 49/50 -> 41/50, Iron Uncle median 51 -> 65 s, party's lowest health in trash 86% -> 76%, in the boss 37% -> 27%.
+   *   Ashvents t7: wins 46/50 -> 42/50, Cousin Fork 64 -> 77 s, trash 73% -> 55%, boss 33% -> 20%.
+   *   Pressworks t10: wins 50/50 -> 50/50, Cousin Stamp 65 -> 79 s, trash 72% -> 54%, boss 27% -> 16%.
+   * Probe: /mnt/project-files/horders/classes/harder/grp.ts.
+   */
+  group: { hammerdeep: 1.8, ashvents: 1.6, pressworks: 1.6 } as Partial<Record<DungeonId, number>>,
 };
 export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
 /**
@@ -2917,10 +2928,12 @@ export class World {
   /** Every hit a hero takes now is multiplied by this: Boil-over, times the raid's own share in its boss fight (RAID_BOSS.hit). */
   /**
    * HARDER (Steve's playtest, 12 Dec 2026): what every hit on a hero is multiplied by in a solo place, past the opening
-   * and its ease-in delves (1 there, in group places, raids, Boss Rush and stress runs).
+   * and its ease-in delves (1 there, in raids, Boss Rush and stress runs); a group place uses HARDER.group outside its boss fight.
    */
   get harderHit(): number {
-    if (this.firstDelve || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return 1;
+    if (this.firstDelve || this.stress || this.rush || this.dungeonDef.raid) return 1;
+    if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
+    if (this.heroes.length > 1) return 1;
     return 1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1);
   }
 

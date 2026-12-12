@@ -3,6 +3,9 @@ import { World, PARTY_CARDS, SLAG_KIT } from '../sim/world';
 import { BOT_PRIORITY } from '../sim/bot';
 import { TALENTS, TalentId } from '../sim/content/emberwright';
 import type { ClassId } from '../sim/content/emberwright';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   use(i: number): void;
