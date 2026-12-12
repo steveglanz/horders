@@ -56,6 +56,8 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 - **A co-op rejoin test in CI**: two headless clients, the guest drops at the boss and comes back.
 - Sign in with Apple and Google, so a save moves to a new phone without a code, waits for the store accounts (Checkpoint 7, Steve).
 
+**Built (step 7, 12 Dec 2026):** the opening logs its inputs like any solo delve, so a reload mid-tutorial picks it up paused where it was (quitting from the pause menu still restarts it from the title). CI job `never-lose` runs `tools/bosskillcheck.cjs` (one job per launch place, seeds 1-3), `tools/openingresumecheck.cjs` and `tools/cooprejoincheck.cjs --at-boss`. First local run: all six bosses killed, worst frame in the kill window 183 ms (Wrackline), under the 250 ms limit.
+
 ## 5. Price
 
 **What we have:** the roadmap recommends free to download plus one **$5.99** unlock ($3.99 launch week), decided at Checkpoint 7. The free part: the opening, Kiln tiers 1-3, two classes, Quick Delve, co-op.

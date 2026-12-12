@@ -410,9 +410,10 @@ function startRun(bounty = false, key = false): void {
   if (!stress) opts.halls = true;
   const runOpts = hosting ? coop!.startRun(opts) : opts;
   syncLobby();
-  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op, ?stress or the opening.
+  // Pause/resume: a solo delve logs its inputs so it survives the page closing. Not online co-op or ?stress. The opening
+  // too (top ten step 7, "never lose a run"): a first-time player who switches apps picks the tutorial up where they left it.
   clearRun();
-  const logged = !hosting && !stress && !opts.firstDelve;
+  const logged = !hosting && !stress;
   runLog = logged ? new RunLog() : null;
   if (!stress) {
     const bots = runOpts.fillBots ?? 0;
@@ -735,7 +736,13 @@ el('quitBtn').addEventListener('click', () => {
   // The opening (opening.md rule 6): quitting it mid-way doesn't count as a run, so it plays again from the title.
   const opening = !!scene?.world?.firstDelve && scene.world.state !== 'ended';
   if (scene?.world && !opening) finishRun(scene.world, true);
-  else if (scene?.world) telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
+  else if (scene?.world) {
+    telemetry.endRun(scene.world, { won: false, fights: scene.world.summary().fightsCleared ?? 0, level: scene.world.player.level, embers: 0, opening: true, quit: true });
+    // A quit opening isn't picked up again on the next load (it plays from the title); finishRun does this for a run.
+    runInfo = null;
+    runLog = null;
+    clearRun();
+  }
   game.scene.stop('game');
   el('pause').hidden = true;
   hud.hideRun();
