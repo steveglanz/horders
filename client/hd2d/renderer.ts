@@ -717,8 +717,8 @@ const WRACK_CLAY = { stone: '#4a6a62', floor: '#d8d8d8', wall: '#8a9692', face: 
  * piers and curb, so Ondrel's door no longer changes art style. `stone` is the Anvil hall's floor colour (the room that
  * guards the boss door). The three great anvils stand on whetstone plinths (were smooth basalt) and their iron is a
  * plain matte dark iron like the map's Anvil hall anvils (`anvil`; the wall's plate texture on them sank them into the
- * wall), the hammer's haft the map's pixel timber (`haft`). Light (rule 5, nothing glows here but the slag): the back light stays a cold grey-violet pool, smaller; the
- * front light was warm orange where nothing burns, now a cool, dim steel grey.
+ * wall), the hammer's haft the map's pixel timber (`haft`). Light (rule 5, nothing glows here but the slag): the back
+ * light stays a cold grey-violet pool, smaller; the front light was warm orange where nothing burns, now a cool, dim steel grey.
  */
 const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face: '#aaa6b8', cap: '#a4a2ae', anvil: '#3c3a46', haft: '#8a7060', backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
