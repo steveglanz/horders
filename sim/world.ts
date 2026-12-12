@@ -622,7 +622,7 @@ export interface Telegraph {
   echo?: boolean;
   /**
    * Drawn only: which boss Fury move this mark is, so the client can draw its art inside it (client/propart.ts, GameScene
-   * furyMarkArt): 'lob', 'gust', 'vent', 'inhale', 'beam', 'tide', 'flood', 'anvil', 'run', 'stamp', 'tine', 'flame'.
+   * furyMarkArt): 'lob', 'gust', 'vent', 'inhale', 'beam', 'tide', 'flood', 'anvil', 'run', 'hook', 'stamp', 'tine', 'flame'.
    * '' for every other mark. No rule reads it.
    */
   art?: string;
@@ -1445,7 +1445,7 @@ export class World {
    * IRON_FURY (epic bosses step 5, the Iron Uncle): when the Hammer Sweep's slag lands and where (0: none coming); s until
    * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
    */
-  private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
+  private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0, hookAt: 0, hookA: 0, hookLen: 0, hookX: 0, hookY: 0 };
   /** TOGETHER (top ten steps 9-10): s until the boss's next together-or-apart move. */
   private tgT = 0;
   /** TOGETHER spread: s until every hero's mark bursts (0: none on), and the move's name (the HUD line and the loss screen). */
@@ -3181,7 +3181,7 @@ export class World {
           this.ondrelStage = 1;
           this.slagPatches = [];
           this.furyStart();
-          this.iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
+          this.iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0, hookAt: 0, hookA: 0, hookLen: 0, hookX: 0, hookY: 0 };
           e.maxHp *= ONDRELV2.hpMult; e.hp = e.maxHp;
           e.abilityT = ONDREL.sweepEvery;
           this.events.push({ type: 'bossSpawn' });
@@ -7931,6 +7931,12 @@ export class World {
         e.restWarn = 0.25;
         return;
       }
+      // The Iron Uncle (#1086): his Iron Hook waits while he casts, his Hammer Run or Homeward Hammer is out, an Ironload
+      // or Red Iron mark is up, or a gold ring is.
+      if (e.restWarn <= 0 && e.kind === 'ondrel' && this.uncleHookHeld(e)) {
+        e.restWarn = 0.25;
+        return;
+      }
       if (e.restWarn <= 0) {
         e.restWarn = 0;
         e.restN = (e.restN ?? 0) + 1;
@@ -8020,6 +8026,10 @@ export class World {
       this.ebbFloodTide(i, n);
       return;
     }
+    if (e.kind === 'ondrel') {
+      this.uncleIronHook(i, n);
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -8036,6 +8046,68 @@ export class World {
       h.lungeT = Math.max(h.lungeT, H.lungeWait);
       h.restHound = true;
     }
+  }
+
+  /** RESTLESS Iron Hook: true while something else is already the answer on screen (#1086), so his hook waits. */
+  private uncleHookHeld(e: Enemy): boolean {
+    return !!e.castId || this.homeStage > 0 || this.loadHero >= 0 || this.tgMarkT > 0 || this.iuClock.runAt > 0
+      || this.telegraphs.some((t) => t.alive && t.kind === 'soak');
+  }
+
+  /**
+   * RESTLESS Iron Hook (the Iron Uncle's move): a chain line from him to the farthest living hero, `show` s. Whoever is
+   * still on the line when it lands takes its damage and is dragged in to his side, into his Slag Grip. Step off the line
+   * or roll through it. Each repeat before he lands a hit bites `grow` harder (`cap` times).
+   */
+  private uncleIronHook(i: number, n: number): void {
+    const e = this.enemies[i];
+    const H = RESTLESS.hook, c = this.iuClock;
+    let far = -1, best = -1;
+    for (let k = 0; k < this.heroes.length; k++) {
+      const q = this.heroPlayer(k);
+      if (q.hp <= 0) continue;
+      const d = dist2(q.x, q.y, e.x, e.y);
+      if (d > best) { best = d; far = k; }
+    }
+    if (far < 0) return;
+    const q = this.heroPlayer(far);
+    const d = Math.max(1, dhypot(q.x - e.x, q.y - e.y));
+    const grow = 1 + H.grow * (Math.min(n, H.cap) - 1);
+    c.hookA = datan2(q.y - e.y, q.x - e.x);
+    c.hookLen = d + H.past;
+    c.hookAt = this.time + H.show;
+    c.hookX = e.x;
+    c.hookY = e.y;
+    this.artMark('hook', this.addTelegraph('cone', e.x, e.y, c.hookLen, c.hookA, 2 * datan(H.width / d), H.show, H.damage * grow, 'hit', i));
+    e.abilityT = Math.max(e.abilityT, H.show + 0.4);
+    this.tgT = Math.max(this.tgT, H.show + 1);
+  }
+
+  /** RESTLESS Iron Hook lands: every hero still on the chain line (and not rolling or shielded) is dragged to his side. */
+  private uncleHookLand(i: number): void {
+    const e = this.enemies[i];
+    const H = RESTLESS.hook, c = this.iuClock;
+    c.hookAt = 0;
+    const at = this.acting;
+    this.eachHero(() => {
+      const p = this.player;
+      if (p.hp <= 0 || p.shieldT > 0 || (p.swallowT ?? 0) > 0) return;
+      // On the line as it was shown (out from where he stood then, along hookA, within its width): it catches.
+      const lx = p.x - c.hookX, ly = p.y - c.hookY;
+      const along = lx * dcos(c.hookA) + ly * dsin(c.hookA);
+      const across = Math.abs(-lx * dsin(c.hookA) + ly * dcos(c.hookA));
+      if (along < 0 || along > c.hookLen || across > H.width + PLAYER_RADIUS * 0.5) return;
+      // Dragged in to his side, where he stands now.
+      const dx = p.x - e.x, dy = p.y - e.y;
+      const d = dhypot(dx, dy);
+      const to = e.def.radius + PLAYER_RADIUS + H.near;
+      if (d <= to) return;
+      p.x = e.x + (dx / d) * to;
+      p.y = e.y + (dy / d) * to;
+      this.clampArena(p, PLAYER_RADIUS);
+      this.events.push({ type: 'slam', x: p.x, y: p.y, r: 30 });
+    }, true);
+    this.use(at);
   }
 
   /** RESTLESS Flood Tide: true while something else is already the answer on screen (#1086), so her flood waits. */
@@ -10426,6 +10498,8 @@ export class World {
     if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
     // ... nor while her Flood Tide (RESTLESS) is coming in.
     if (e.kind === 'hessa' && this.time < this.aeClock.restUntil) return;
+    // The Iron Uncle: not while his Iron Hook (RESTLESS) is out.
+    if (e.kind === 'ondrel' && this.iuClock.hookAt > 0) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
     if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
     // The Glass Heir: not while a Glass Double's beam is up (RESTLESS; one answer on screen at a time, #1086).
@@ -12347,6 +12421,9 @@ export class World {
     const fury = this.furyOn(e);
     const reel = fury && this.runUncleFury(i, dt);
     const pace = fury ? this.furyPace() : 1;
+    // RESTLESS Iron Hook: the chain line lands even while he reels (it was shown before).
+    if (this.iuClock.hookAt > 0 && this.time >= this.iuClock.hookAt) this.uncleHookLand(i);
+    if (!reel && RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     if (!reel && !e.castId && e.stunT <= 0) {
       if (this.anvilT <= 0) {
         this.anvilT = (late ? ONDREL.anvilEnraged : ONDREL.anvilEvery) * pace;
@@ -14122,8 +14199,15 @@ export const RESTLESS = {
    * overlap, so a hero often takes two), x1 + `grow` a repeat, `cap` times. Damage is before tierDamage. Waits while the
    * Ebb warns or pulls, a gold ring or together mark is up, or any mark of hers is (World.ebbFloodHeld).
    */
+  /**
+   * The Iron Uncle (Hammerdeep): Iron Hook. A chain line `width` px either side from him to the farthest living hero (and
+   * `past` px beyond), shown `show` s; a hero still on it when it lands takes `damage` (x1 + `grow` a repeat, `cap` times,
+   * before tierDamage) and is dragged in to `near` px off his edge, into his Slag Grip. Rolling or a raised shield slips it.
+   * Waits while he casts, his Run/Homeward Hammer/Ironload/Red Iron is out or a gold ring is up (World.uncleHookHeld).
+   */
+  hook: { show: 1.2, width: 30, past: 50, near: 10, damage: 14, grow: 0.25, cap: 3 },
   flood: { dry: 170, r: 140, gap: 175, step: 180, edge: 0.7, hallsMin: 420, hallsMax: 600, show: 2.2, roll: 0.8, damage: 12, grow: 0.25, cap: 3 },
-  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide' } as Partial<Record<EnemyKind, string>>,
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
