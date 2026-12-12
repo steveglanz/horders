@@ -5,7 +5,7 @@ import { botChoose, botInput } from '../sim/bot';
 import { DUNGEONS, ENCOUNTERS, rollRoute } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
-import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor } from '../sim/content/heat';
+import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
 
 type Inner = {
   spawn(kind: string, x: number, y: number): number;
@@ -1825,4 +1825,22 @@ describe('V3 (12 Dec 2026): the Kiln Mother\'s version shows from stage 1', () =
     }
     expect([...seen].sort()).toEqual(['cataclysm', 'draw', 'turning']);
   }, 60000);
+});
+
+describe('Variety V4 (12 Dec): the Heat rolls per delve', () => {
+  it('never repeats between two delves in a row in one place, and deals every Heat of the pool each round', () => {
+    for (const [dg, pool] of Object.entries(HEAT_POOLS) as [Parameters<typeof heatForRun>[1], string[]][]) {
+      for (let r = 0; r < 200; r++) {
+        expect(pool).toContain(heatForRun(r, dg));
+        if (r > 0) expect(heatForRun(r, dg)).not.toBe(heatForRun(r - 1, dg));
+      }
+      for (let round = 0; round < 20; round++) {
+        const dealt = new Set(pool.map((_, i) => heatForRun(round * pool.length + i, dg)));
+        expect(dealt.size).toBe(pool.length);
+      }
+    }
+  });
+  it('is fixed by the delve count (the hub shows the same Heat the delve gets)', () => {
+    expect(heatForRun(7, 'kiln')).toBe(heatForRun(7, 'kiln'));
+  });
 });

@@ -5,6 +5,7 @@
  * (client/hd2d, visuals) and takes the camera rule through the adapter (focus and zoom); the corner map, arrow and
  * fade are DOM, so they show over either look.
  */
+import { heatMarks2d } from './heatlook';
 import { roomZoom } from './camera';
 import Phaser from 'phaser';
 import type { World } from '../sim/world';
@@ -223,6 +224,8 @@ export class HallsView {
         }
       }
     });
+    // Variety V4: this delve's Heat marks each room's floor (client/heatlook.ts, the same marks the 3D floor paints).
+    if (this.world.heat) loops.forEach((l, i) => { const r = m.rooms[i]; heatMarks2d(g, this.world.heat, r.x, r.y, r.r, i, (x, y) => inRoom(l, x, y)); });
     // Ember rims: each room's outline, and the corridor sides between the rooms they join.
     g.lineStyle(4, RIM, 0.5);
     for (const l of loops) g.strokePoints(poly(l[0]), true, true);
