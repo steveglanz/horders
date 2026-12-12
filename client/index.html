@@ -571,6 +571,31 @@
   .coop .seat .gtile { width: 30px; height: 30px; }
   .coop .seat b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .coop .seat .you { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .coop .seat[role=button] { cursor: pointer; }
+  /* Top ten step 16: end-screen party row and the view-only hero sheet (client/inspect.ts). */
+  #endParty { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #endParty:empty { display: none; }
+  #endParty .ep-h { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  #endParty .ep { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px 4px 4px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); background: rgba(0,0,0,0.22); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; max-width: 46%; }
+  #endParty .ep b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  #endParty .ep .gtile { width: 28px; height: 28px; position: relative; flex: none; }
+  .inspect .gtile { position: relative; }
+  .inspect .pfbot, #endParty .pfbot { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink0); color: var(--text); }
+  .inspect .ins-top { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); }
+  .inspect .ins-top .gtile { width: 40px; height: 40px; }
+  .inspect .ins-who { display: flex; flex-direction: column; min-width: 0; }
+  .inspect .ins-who i, .inspect .ins-gs i { font-style: normal; font-size: 12px; color: var(--muted); }
+  .inspect .ins-gs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; }
+  .inspect .ins-gs b { font-size: 20px; color: var(--gold); }
+  .inspect .ins-gear { display: flex; flex-direction: column; gap: 4px; }
+  .inspect .ins-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,0.22); border-left: 3px solid var(--rc, var(--line)); font-size: 13px; }
+  .inspect .ins-row.empty { opacity: 0.6; }
+  .inspect .ins-slot { width: 58px; flex: none; font-size: 11px; color: var(--muted); }
+  .inspect .ins-nm { color: var(--rc, var(--muted)); min-width: 0; flex: 1; }
+  .inspect .ins-tre { display: block; font-style: normal; font-size: 11px; color: var(--text); opacity: 0.8; }
+  .inspect .ins-il { font-size: 12px; color: var(--muted); }
+  .inspect .ins-sparks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .inspect .ins-note { font-size: 12px; margin: 4px 0; }
   .coop .seat.empty { --gc: rgba(255,240,225,0.18); border-style: dashed; border-left-width: 1px; color: var(--muted); background: transparent; }
   .coop .seat.empty .gtile { color: var(--muted); font-size: 18px; background: rgba(255,240,225,0.05); }
   .coop label.open { display: flex; gap: 8px; align-items: center; }
@@ -669,7 +694,7 @@
   #endMastery .m-best { margin-top: 4px; color: var(--muted); font-size: 12px; }
   #endMastery .m-best.new { color: #ffc861; }
   /* CP3 opening, PR 4: the Home card (client/ui.ts homeCard). Embers, her item, Rolled and Quenched, "Bring more.", one button. */
-  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
+  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #endParty, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
   #end.home .end-grid { grid-template-columns: 1fr; }
   #end.home .end-col { display: none; }
   /* CP3 opening, PR 4: the hub after the opening, until the second delve, is Delve and the Forge only (client/opening.ts homeHub). */
@@ -1873,6 +1898,7 @@
         <div id="endBoss" class="box wbcard"></div>
         <div id="endShape" aria-label="This run's shape"></div>
         <div id="endTalents"></div>
+        <div id="endParty" aria-label="Your party: tap a hero to look"></div>
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
