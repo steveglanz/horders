@@ -2456,9 +2456,9 @@ export class GameScene extends Phaser.Scene {
             : '';
           // L1: the first delve coaches each fight instead of the usual tip. Coach lines get the full-length banner.
           const coach = w.firstDelve ? coachLine(ev.id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined) : undefined;
-          // V4: the first fight also names the Day's Heat.
+          // V4: the first fight also names this delve's Heat (the Court's Mood; per delve since variety V4, 12 Dec).
           const heatDef = ev.index === 0 && w.heat ? HEATS[w.heat] : undefined;
-          const heat = heatDef ? ` Today's Heat, ${heatDef.name}: ${heatDef.text}` : '';
+          const heat = heatDef ? ` This delve, ${heatDef.name}: ${heatDef.text}` : '';
           // V2: name the arena layout too, so the player knows why the floor looks different.
           const floor = w.layout === 'pillars' ? ' Stones block the way.' : w.layout === 'channel' ? ' Lava burns: cross it, don\'t stand in it.' : w.layout === 'vents' ? ' The vents flare in turn.' : '';
           // Phase 15 Y1: a pincer or ring wave says so in the fight banner (a banner of its own would be replaced by this one).
@@ -2505,7 +2505,7 @@ export class GameScene extends Phaser.Scene {
             // The Omens banner names them only (details in pause); a Heat on its own has room for its line.
             const next = omens
               ? { title: w.omens.length === 1 ? 'Omen' : 'Omens', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.${heatDef ? ` The Court's Mood: ${heatDef.name}.` : ''}` }
-              : { title: "Today's Heat", sub: `${heatDef!.name}: ${heatDef!.text}` };
+              : { title: `This delve: ${heatDef!.name}`, sub: heatDef!.text };
             this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, namedNext ?? next);
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
             // Phones: a long fight tip, a floor line and the wave line overflow even 4 lines at 320 wide (the Ashbuck
