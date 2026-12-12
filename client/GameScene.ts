@@ -1842,7 +1842,7 @@ export class GameScene extends Phaser.Scene {
           if (ev.hero !== w.acting) this.floatText(ev.x, ev.y - 34, 'Plated', '#ffc08a', 14);
           break;
         case 'brittle':
-          this.floatText(ev.x, ev.y - 30, 'Brittle', '#d8d0c6', 13);
+          this.floatText(ev.x, ev.y - 30, 'Brittle +15%', '#d8d0c6', 13);
           for (let k = 0; k < 5; k++) this.emit(this.fx, 'spark', undefined, ev.x, ev.y - 6, 0.35, { tint: 0xe8e0d6, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 80, drag: 0.9, sx0: 0.45, sx1: 0.1 });
           break;
         case 'parry':
