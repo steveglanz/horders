@@ -77,6 +77,24 @@ describe('Fusions (top ten step 2)', () => {
     }
   });
 
+  it('panel follow-up 1e: holding the play-changer half, the missing plain half is in every draft, even after a pass', () => {
+    for (const cls of ALL) {
+      for (const f of FUSIONS[cls]) {
+        const [a, b] = TALENTS[f].fusion!;
+        const change = SPARKS[cls].change.includes(a) ? a : b, plain = change === a ? b : a;
+        const { w, inner } = world(cls);
+        inner.talents = { [change]: 1 };
+        for (let i = 0; i < 6; i++) {
+          const ids = w.rollDraft().map((o) => o.id);
+          expect(ids).toContain(plain);
+          // Take another plain card over it (that would rest it on main).
+          const other = ids.find((id) => id !== plain && SPARKS[cls].plain.includes(id));
+          if (other) inner.talents = { ...inner.talents, [other]: (inner.talents[other] ?? 0) + 1 };
+        }
+      }
+    }
+  });
+
   it('Brush Fire: Flame Wave sets a foe burning, and a foe already burning bursts onto its neighbour', () => {
     const { w, inner } = world('emberwright');
     inner.talents = { searingBurn: 1, conflagration: 1, brushFire: 1 };
