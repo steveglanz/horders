@@ -51,10 +51,10 @@ export const LUMEN_ABILITIES: AbilityDef[] = [
 ];
 
 export const SLAGBINDER_ABILITIES: AbilityDef[] = [
-  { name: 'Molten Plating', key: 'Q', cost: 30, cooldown: 6, text: 'Plate yourself in slag: a ward that bursts when it breaks or runs out. In a party, it plates the most hurt hero near you, at half thickness on an ally.' },
+  { name: 'Molten Plating', key: 'Q', cost: 30, cooldown: 6, text: 'Coat yourself in slag: a shield that bursts on foes when it breaks or runs out. In a party, it plates the most hurt hero near you, at half thickness on an ally.' },
   { name: 'Recoil', key: 'E', cost: 0, cooldown: 10, text: 'Leap where you are moving (away from the nearest foe if standing still) and shove small foes aside.' },
-  { name: 'Cooling Shell', key: 'R', cost: 60, cooldown: 24, text: 'For 5s take 35% less damage, and whatever hits you turns Brittle. In a party, heroes beside you take 20% less.' },
-  { name: 'Clinker', key: 'F', cost: 0, cooldown: 10, offGcd: true, text: 'Hurl a clinker to stun a foe that is casting and break its cast. In a party, bosses shrug it off, and with nothing to stun it makes the boss Brittle.' },
+  { name: 'Cooling Shell', key: 'R', cost: 60, cooldown: 24, text: 'For 5s take 35% less damage, and whatever hits you turns Brittle (takes 15% more damage). In a party, heroes beside you take 20% less.' },
+  { name: 'Clinker', key: 'F', cost: 0, cooldown: 10, offGcd: true, text: 'Hurl a clinker to stun a foe that is casting and break its cast. In a party, bosses shrug it off, and with nothing to stun it makes the boss Brittle (takes 15% more damage).' },
 ];
 
 export const CLASSES: Record<ClassId, ClassDef> = {
@@ -76,12 +76,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   lumen: {
     id: 'lumen', name: 'Lumen', role: 'Healer', blurb: 'Light that mends. Overhealing turns into damage.',
     resource: 'Oil', baseHp: 100, speed: 138, interruptRange: 480, kick: false, abilities: LUMEN_ABILITIES,
-    verb: { name: 'Light motes', text: 'Every third Sunmote hit drops a mote of light by the foe. Walk over one when you are hurt to heal; your allies can take them too.' },
+    verb: { name: 'Light motes', text: 'Every third hit of your basic attack drops a mote of light by the foe. Walk over one when you are hurt to heal; your allies can take them too.' },
   },
   slagbinder: {
-    id: 'slagbinder', name: 'Slagbinder', role: 'Ranged gunner', blurb: 'A slow slag cannon that hits hard and pierces. Brittle foes break.',
+    id: 'slagbinder', name: 'Slagbinder', role: 'Ranged gunner', blurb: 'A slow slag cannon that hits hard and pierces. Cracks foes so they take more damage.',
     resource: 'Slag', baseHp: 150, speed: 134, interruptRange: 380, kick: false, abilities: SLAGBINDER_ABILITIES,
-    verb: { name: 'Charged shot', text: 'Hold Q to charge the cannon (it stops firing and you move slower), then let go for one heavy shot that pierces everything in line. Fully charged, it shatters a Brittle foe. A quick tap is still Molten Plating.' },
+    verb: { name: 'Charged shot', text: 'Hold Q to charge the cannon (it stops firing and you move slower), then let go for one heavy shot that pierces everything in line. Fully charged, it shatters a Brittle (cracked) foe. A quick tap is still Molten Plating.' },
   },
 };
 
