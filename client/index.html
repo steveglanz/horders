@@ -383,7 +383,8 @@
   .tal .tn { display: flex; flex-wrap: wrap; column-gap: 6px; row-gap: 0; align-items: baseline; width: 100%; }
   .tal b { font: 600 14px var(--serif); }
   .tal em { font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .tal .te { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* Clarity pass 4 (kid + casual panel, 12 Dec): the line used to cut off with "..." and hid behind a hold; it wraps now. */
+  .tal .te { font-size: 12px; line-height: 1.3; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
   .tal.has .te { color: var(--xp); }
   .tal i { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #2a0f05; background: var(--btn); }
   .tal.can { border-color: var(--gold); }
@@ -788,6 +789,9 @@
   /* Phase 15 Y4: met for the first time. */
   #endShape .shape.new { background: color-mix(in srgb, var(--sc, var(--muted)) 16%, rgba(0,0,0,0.22)); }
   #endShape .shape s { text-decoration: none; margin-right: 3px; }
+  /* Clarity pass 4: the Relic chip says what the power did, so it takes the whole row. */
+  #endShape .shape[data-shape="relic"] { flex-basis: 100%; }
+  #endTalents .lbl { align-self: center; color: var(--muted); font-size: 12px; }
   .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--branch); color: var(--branch); font-size: 12px; }
   .end-foot { display: flex; gap: 10px; justify-content: center; }
   .end-foot button { margin: 0; flex: 1; max-width: 260px; min-height: 52px; }
@@ -1179,6 +1183,13 @@
   .pab svg { color: var(--ac, var(--ember)); }
   .pab b { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .pabs-hint { margin-top: 6px; font-size: 11px; color: var(--muted); }
+  /* Clarity pass 4: on touch each ability is a row that says what it does (no hold needed). */
+  .pabs.rows { grid-template-columns: 1fr; gap: 4px; }
+  .pabs.rows .pab { flex-direction: row; align-items: center; gap: 10px; min-height: 0; padding: 6px 10px; text-align: left; }
+  .pabs.rows .pab svg { flex: none; }
+  .pabs.rows .pt { display: flex; flex-direction: column; min-width: 0; }
+  .pabs.rows .pt b { white-space: normal; }
+  .pabs.rows .pt small { font-size: 11px; line-height: 1.3; color: var(--muted); }
   .psettings { margin-top: 12px; text-align: left; }
   .psettings > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.25); font-weight: 600; cursor: pointer; }
   .psettings > summary::-webkit-details-marker { display: none; }
@@ -1596,6 +1607,12 @@
   @keyframes wakeLine { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
   #wake[data-step="title"] .wake-line { display: none; }
   /* Music credit on the first-load title (top-ten item 9): small, at the foot, only while the title shows. */
+  /* Clarity pass 4: after a lost opening the wake shows a retry card (client/opening.ts retryCard), not the intro. */
+  #wake.retry .wake-title { display: none; }
+  #wake .wake-retry { position: absolute; left: 20px; right: 20px; top: 28%; margin: 0 auto; max-width: 34ch; text-align: center; color: #ede3cf; }
+  #wake .wake-retry .wr-title { margin: 0 0 12px; font: 700 clamp(24px, 7vw, 32px) var(--serif); color: #ffa040; }
+  #wake .wake-retry .wr-line { margin: 0 0 22px; font: 400 16px/1.45 var(--serif); }
+  #wake .wake-retry .wr-btn { display: inline-block; padding: 12px 22px; font: 700 17px var(--serif); color: #2a0f05; background: var(--btn, #e0894a); border: 2px solid #0c090b; border-radius: 3px; box-shadow: 0 3px 0 #0c090b; }
   #wake .wake-credit { position: absolute; left: 16px; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; color: #ede3cf; opacity: 0.6; transition: opacity 0.6s ease; }
   #wake:not([data-step="title"]) .wake-credit { opacity: 0; }
   .credits .hint:first-child { margin-top: 4px; }
@@ -1869,6 +1886,7 @@
   <div class="wake-hearth" aria-hidden="true"><i></i></div>
   <div class="wake-title"><h1>Horders</h1><div class="wake-tap">Tap to wake.</div></div>
   <p class="wake-line" aria-live="polite"></p>
+  <div class="wake-retry" hidden><h2 class="wr-title"></h2><p class="wr-line"></p><span class="wr-btn"></span></div>
   <p class="wake-credit" id="wakeCredit"></p>
 </div>
 <div id="draft" class="overlay" hidden>
