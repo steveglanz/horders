@@ -5,6 +5,9 @@ import { loadoutFrom, makeItem, rollDrop } from '../sim/hero';
 import type { ClassId } from '../sim/content/emberwright';
 import { GROUP_HOARD, ITEM_LINES, Item, PLACE_ITEMS, RARITY_PREFIX, SLOTS, TREASURES, TREASURE_IDS, hoardPool, treasurePool, treasureValue } from '../sim/content/items';
 import { SET_TUNING } from '../sim/content/sets';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 // CP6 Treasures step 4 (docs/design/group-items.md): the Hammerdeep's and the Strongroom's written gear and set Treasures,
 // and half their Epic-or-better drops come from the solo places' Treasures.

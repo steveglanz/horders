@@ -5,6 +5,9 @@ import { botChoose, reactBot } from '../sim/bot';
 import { bestKey, equippedItems, newHero, toTreasures } from '../sim/hero';
 import { RUSH_RUN, applyRush, carryOf, rushOpen, rushOptions, rushPlaces, rushTier, type RushCarry } from '../sim/content/bossrush';
 import { DUNGEONS } from '../sim/content/dungeon';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 describe('Boss Rush (top ten step 14)', () => {
   it('opens at the First Seal and holds every open launch place, at the last one\'s unlock tier', () => {

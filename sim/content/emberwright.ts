@@ -325,7 +325,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   batteringRam: { id: 'batteringRam', ability: 1, cls: 'bulwark', name: 'Plough Through', branch: 'vanguard', maxRank: 2, text: 'Charge hits and stuns everything in its path.', tip: "Charge also hits everything in its path for 25 per rank and stuns them for 0.5s." },
   broadShoulders: { id: 'broadShoulders', cls: 'bulwark', name: 'Broad Shoulders', branch: 'vanguard', deep: true, maxRank: 3, text: 'Your basic attack swings 8% more often.' },
   fullWeight: { id: 'fullWeight', ability: 1, cls: 'bulwark', name: 'Full Weight', branch: 'vanguard', deep: true, maxRank: 2, text: 'Charge hits 50% harder.' },
-  warpath: { id: 'warpath', cls: 'bulwark', name: 'Warpath', branch: 'vanguard', maxRank: 1, capstone: true, text: 'Every 4th basic attack sends out a shockwave for double damage.' },
+  warpath: { id: 'warpath', cls: 'bulwark', name: 'Warpath', branch: 'vanguard', maxRank: 1, capstone: true, text: 'Every 4th basic attack also blasts every foe around you.', tip: 'Every 4th basic attack also sends out a 210 px shockwave that hits every foe around you for double that swing\'s damage.' },
   shieldWake: { id: 'shieldWake', ability: 1, cls: 'bulwark', name: 'Shield Wake', branch: 'vanguard', maxRank: 1, capstone: true, text: 'Charge lands with a shockwave that hits and stuns everything close.', tip: "Where Charge lands, a shockwave hits every foe within 120 px for 80 damage (triple on elites and bosses) and stuns it for 1s. It works up close too: Charge the boss you are already on." },
   rimRush: { id: 'rimRush', cls: 'bulwark', name: 'Rim Rush', branch: 'vanguard', maxRank: 1, fusion: ['momentum', 'shieldWake'], text: 'Charge readies Rim Smash, and the next one hits twice as hard.', tip: 'Fusion of Momentum and Shield Wake. Charge brings Rim Smash back at once, and a Rim Smash within 3s of the Charge deals double damage.' },
 
@@ -335,7 +335,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   sunflare: { id: 'sunflare', ability: 0, cls: 'lumen', name: 'Wide Burst', branch: 'dawn', maxRank: 2, text: 'Radiant Burst reaches 40 farther and hits 50% harder.' },
   daybreakPulse: { id: 'daybreakPulse', ability: 0, cls: 'lumen', name: 'Daybreak Pulse', branch: 'dawn', deep: true, maxRank: 2, text: 'Radiant Burst recovers 0.5s sooner and heals 10% more.' },
   lanternHeart: { id: 'lanternHeart', cls: 'lumen', name: 'Lantern Heart', branch: 'dawn', deep: true, maxRank: 3, text: 'Healing past full health can store 30 more bonus damage, and your basic attack deals 10% more.' },
-  noon: { id: 'noon', cls: 'lumen', name: 'High Noon', branch: 'dawn', maxRank: 1, capstone: true, text: 'Every 4s, a sunbeam pierces your target. Healing past full health makes it stronger.', tip: "Every 4s, a 520 px sunbeam pierces everything in line with your target: 40 damage plus 1.5 per Brilliance, and it spends all your Brilliance." },
+  noon: { id: 'noon', cls: 'lumen', name: 'High Noon', branch: 'dawn', maxRank: 1, capstone: true, text: 'Every 4s, a sunbeam hits every foe in a line.', tip: "Every 4s, a 520 px sunbeam pierces everything in line with your target: 40 damage plus 1.5 per point of stored damage (from healing past full), and it spends all of it." },
   noonFlash: { id: 'noonFlash', cls: 'lumen', name: 'Noon Flash', branch: 'dawn', maxRank: 1, fusion: ['searingRadiance', 'noon'], text: 'Radiant Burst also fires a piercing sunbeam at your target.', tip: 'Fusion of Searing Radiance and High Noon. Each Radiant Burst fires the High Noon sunbeam at your target as well (it spends your Brilliance, as ever). The beam\'s own 4s timer runs on.' },
   noonfire: { id: 'noonfire', cls: 'lumen', name: 'Noonfire', branch: 'dawn', maxRank: 1, capstone: true, text: 'Your basic attack deals 15% more to elites, rares and bosses.' },
   // Grace: shields and staying alive
@@ -345,7 +345,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   lampglowCare: { id: 'lampglowCare', cls: 'lumen', name: 'Lampglow Care', branch: 'grace', deep: true, maxRank: 3, text: 'All your healing is 10% stronger.' },
   steadyHalo: { id: 'steadyHalo', cls: 'lumen', name: 'Steady Halo', branch: 'grace', deep: true, maxRank: 2, text: 'You take 5% less damage.' },
   martyrsHalo: { id: 'martyrsHalo', cls: 'lumen', name: "Martyr's Halo", branch: 'grace', maxRank: 1, capstone: true, text: 'Once per fight, a killing blow leaves you at 1 health and untouchable for 2s.' },
-  haven: { id: 'haven', cls: 'lumen', name: 'Haven', branch: 'grace', maxRank: 1, capstone: true, text: 'While you stand in your Sanctuary, you take 30% less damage and hit 25% harder.' },
+  haven: { id: 'haven', cls: 'lumen', name: 'Haven', branch: 'grace', maxRank: 1, capstone: true, text: 'Stand in your Sanctuary circle to take 30% less damage.', tip: 'While you stand in your Sanctuary you take 30% less damage and also deal 25% more.' },
   lampWalk: { id: 'lampWalk', cls: 'lumen', name: 'Lamp Walk', branch: 'grace', maxRank: 1, fusion: ['aegisOfLight', 'haven'], text: 'Radiant Burst calls your Sanctuary to where you stand.', tip: 'Fusion of Gleam Guard and Haven. While your Sanctuary is up, each Radiant Burst moves it under your feet, so you can keep Haven\'s cut on the move.' },
   // Choir: more light, faster
   hastedHymn: { id: 'hastedHymn', cls: 'lumen', name: 'Hasted Hymn', branch: 'choir', maxRank: 3, text: 'Your basic attack fires 12% more often.' },
@@ -353,7 +353,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   lingeringSanctuary: { id: 'lingeringSanctuary', cls: 'lumen', name: 'Lingering Sanctuary', branch: 'choir', maxRank: 2, text: 'Sanctuary lasts 2s longer and moves with you.' },
   longNote: { id: 'longNote', cls: 'lumen', name: 'Long Note', branch: 'choir', deep: true, maxRank: 2, text: 'Your basic attack reaches 40 farther and deals 10% more damage.' },
   hallowedEmbers: { id: 'hallowedEmbers', ability: 2, cls: 'lumen', name: 'Hallowed Embers', branch: 'choir', deep: true, maxRank: 3, text: 'Sanctuary burns foes 50% harder.' },
-  choirOfDawn: { id: 'choirOfDawn', cls: 'lumen', name: 'Choir of Dawn', branch: 'choir', maxRank: 1, capstone: true, text: 'Three wisps circle wide around you, burning foes and healing you with each hit.', tip: "Three wisps circle you 170 px out and burn each foe they touch for 16, at most once every 0.4s per foe. Each hit heals you 1.5." },
+  choirOfDawn: { id: 'choirOfDawn', cls: 'lumen', name: 'Choir of Dawn', branch: 'choir', maxRank: 1, capstone: true, text: 'Three lights spin around you and burn foes they touch.', tip: "Three lights circle you 170 px out and burn each foe they touch for 16, at most once every 0.4s per foe. Each hit heals you 1.5." },
   chorus: { id: 'chorus', cls: 'lumen', name: 'Chorus', branch: 'choir', maxRank: 1, capstone: true, text: 'Every 8th basic attack hits its target twice.' },
 
   // Slagbinder: Forge (plating), Clinker (damage and Brittle), Crust (self-tank).

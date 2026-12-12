@@ -24,7 +24,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const g = genHalls(seed, 'kiln');
       expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
       expect(genFaults(g), `seed ${seed}`).toEqual([]);
-      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door']);
+      // V6 part 2: the chest room R2 comes after the door alcove when it fits (every seed so far).
+      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door', ...(g.chest ? ['R2'] : [])]);
       expect(g.spots.map((s) => s.role)).toEqual(['A', 'B', 'C', 'F', 'E']);
       expect(g.spots.filter((s) => s.fork).map((s) => s.fork)).toEqual(['hard', 'easy']);
     }
@@ -44,6 +45,27 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       maps.add(g.rooms.map((r) => r.shape ?? 'round').join(','));
     }
     expect(maps.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it('V6 (12 Dec 2026): the entrance rolls Round/Hall/Cross/Twin and each fork room Round/Hall/Twin, 30+ maps in 200 seeds', () => {
+    const maps = new Set<string>(), seen = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = genHalls(seed, 'kiln');
+      expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
+      maps.add(g.rooms.map((r) => r.shape ?? 'round').join(','));
+      seen.add(`R0:${g.rooms[0].shape}`); seen.add(`fork:${g.rooms[3].shape}`); seen.add(`fork:${g.rooms[4].shape}`);
+      // A fork Twin's pack stands in the half on the path, and its second half points away from the other fork room.
+      for (const [i, role] of [[3, 'C'], [4, 'F']] as [number, string][]) {
+        const rm = g.rooms[i];
+        if (rm.shape !== 'twin') continue;
+        const sp = g.spots.find((s) => s.role === role)!;
+        const other = g.rooms[i === 3 ? 4 : 3];
+        expect(roomAt(g, sp.x, sp.y, 30)).toBe(i);
+        expect(Math.sign(rm.x - sp.x)).toBe(Math.sign(sp.x - other.x));
+      }
+    }
+    for (const k of ['R0:round', 'R0:hall', 'R0:cross', 'R0:twin', 'fork:round', 'fork:hall', 'fork:twin']) expect(seen, k).toContain(k);
+    expect(maps.size).toBeGreaterThanOrEqual(30);
   });
 
   it('variety (design, 29 Nov 2026): A and B are one small and one big pack, or two usual ones; F any size; the special foe stays one', () => {
