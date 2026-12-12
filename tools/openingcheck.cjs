@@ -219,6 +219,40 @@ const playOut = async (page, said, shot, tag) => {
   const again = await p2.evaluate(() => { const w = window.__ember.scene().world; return { first: w.firstDelve, route: w.route.join() }; });
   console.log('replayed:', JSON.stringify(again));
   if (!again.first) fail('the replay was not the opening');
+
+  // 3. Clarity pass 4 (kid + casual panel, 12 Dec): after a lost opening, quitting the rematch (or reopening the app)
+  // shows a retry card with one button to her door, not the intro's "Tap to wake" lines.
+  const lostSave = await p2.evaluate(() => { const h = JSON.parse(JSON.stringify(window.__ember.hero())); h.openingLosses = 1; h.openingFire = true; return h; });
+  const { page: p3 } = await page0(lostSave);
+  await p3.waitForTimeout(1200);
+  const rc = await p3.evaluate(() => { const r = document.querySelector('#wake .wake-retry'); return { wake: !document.querySelector('#wake').hidden, shown: !!r && !r.hidden, text: r?.textContent ?? '', intro: getComputedStyle(document.querySelector('#wake .wake-title')).display !== 'none' }; });
+  await p3.screenshot({ path: `${out}/5-retry-card.png` });
+  console.log('lost opening, reopened:', JSON.stringify(rc));
+  if (!rc.wake || !rc.shown || rc.intro || !/Back to her door/.test(rc.text) || !/Combustion/.test(rc.text)) fail('a lost opening did not open on the retry card');
+  await p3.click('#wake .wr-btn');
+  await p3.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 60000 }).catch(() => {});
+  const rm = await p3.evaluate(() => { const w = window.__ember.scene()?.world; return { first: !!w?.firstDelve, rematch: w?.rematch ?? 0 }; });
+  console.log('retry card started:', JSON.stringify(rm));
+  if (!rm.first || !rm.rematch) fail('the retry card did not start the rematch');
+  await p3.waitForTimeout(1500);
+  // The rematch opens on her door's draft: take the first card so the pause button can be reached.
+  for (let k = 0; k < 6; k++) {
+    const st = await p3.evaluate(() => window.__ember.scene().world.state);
+    if (st !== 'draft') break;
+    await p3.evaluate(() => window.__ember.scene().world.choose(0));
+    await p3.waitForTimeout(400);
+  }
+  await p3.click('#pauseBtn');
+  await p3.waitForTimeout(300);
+  const ph = await p3.evaluate(() => document.querySelector('#pauseAbilities').textContent);
+  if (/\([QERF]\)/.test(ph) || /Hold an ability/.test(ph)) fail(`pause help on touch names keys or hides behind a hold: ${ph}`);
+  await p3.screenshot({ path: `${out}/6-pause-touch.png` });
+  await p3.click('#quitBtn');
+  await p3.waitForTimeout(600);
+  const q3 = await p3.evaluate(() => { const r = document.querySelector('#wake .wake-retry'); return { wake: !document.querySelector('#wake').hidden, card: !!r && !r.hidden }; });
+  await p3.screenshot({ path: `${out}/7-quit-rematch.png` });
+  console.log('quit the rematch:', JSON.stringify(q3));
+  if (!q3.wake || !q3.card) fail('quitting the rematch did not land on the retry card');
   await browser.close();
   files.close();
   console.log(process.exitCode ? 'FAILED' : 'ALL PASS');

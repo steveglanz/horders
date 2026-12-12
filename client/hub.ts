@@ -680,7 +680,7 @@ export class Hub {
         const locked = [0, 1, 2, 3].filter((i) => !slotOpen(i, h.level) && !early.includes(i)).sort((a, b) => SLOT_UNLOCK[a] - SLOT_UNLOCK[b]);
         if (locked.length) {
           const nx = CLASSES[cls].abilities[locked[0]];
-          return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name} (${nx.key})</p>`;
+          return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name}${matchMedia('(pointer: coarse)').matches ? '' : ` (${nx.key})`}</p>`; // no keyboard keys on a phone (clarity pass 4)
         }
         const picked = altsPicked(cls, h);
         const open = ALT_OPTIONS[cls].filter((o) => h.level >= o.level).sort((a, b) => a.slot - b.slot);

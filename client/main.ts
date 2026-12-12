@@ -17,13 +17,14 @@ import { botTree } from '../sim/content/trees';
 import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
+import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
 import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
-import { bonusSlots, homeHub, opensOnWake, showWake, Wake } from './opening';
+import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
@@ -660,6 +661,7 @@ el('startBtn').addEventListener('click', delve);
 let wake: Wake | null = null;
 function openWake(): void {
   telemetry.tutorial('wake');
+  const retry = retryCard(hero, CLASSES.emberwright.abilities[FIRST_DELVE.upgrade.slot].name);
   wake = showWake(el('wake'), () => {
     // The opening is the Kiln, tier 1, as the Emberwright (opening.md rule 3; the sim gives a save's first delve the
     // teaching route). A save that has never delved can still have picked another class on the hub: back to the Emberwright.
@@ -667,7 +669,7 @@ function openWake(): void {
     hub.dungeon = 'kiln';
     hub.tier = 1;
     delve();
-  });
+  }, retry);
 }
 const savedDelve = stress ? null : loadRun();
 if (savedDelve && !resumeBlocker(savedDelve, heroSig(), Date.now())) resumeDelve(savedDelve);

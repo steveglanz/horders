@@ -47,9 +47,21 @@ export interface Wake {
  * Shows the wake screen (#wake in index.html) and calls onGo once, when the last line ends.
  * A tap anywhere moves on; so does Enter or Space.
  */
-export function showWake(root: HTMLElement, onGo: () => void): Wake {
+export function showWake(root: HTMLElement, onGo: () => void, retry?: RetryCard): Wake {
   const line = root.querySelector<HTMLElement>('.wake-line')!;
   const hint = root.querySelector<HTMLElement>('.wake-tap')!;
+  const card = root.querySelector<HTMLElement>('.wake-retry');
+  // Clarity pass 4: a save that lost the opening and quit (or closed the app) comes back to a retry card, not the intro.
+  root.classList.toggle('retry', !!retry);
+  root.setAttribute('aria-label', retry ? retry.button : 'Tap to wake');
+  if (card) {
+    card.hidden = !retry;
+    if (retry) {
+      card.querySelector<HTMLElement>('.wr-title')!.textContent = retry.title;
+      card.querySelector<HTMLElement>('.wr-line')!.innerHTML = retry.line;
+      card.querySelector<HTMLElement>('.wr-btn')!.textContent = retry.button;
+    }
+  }
   let at: WakeStep = 'title';
   let timer = 0;
   let live = true;
@@ -74,7 +86,7 @@ export function showWake(root: HTMLElement, onGo: () => void): Wake {
   function advance(): void {
     if (!live) return;
     clearTimeout(timer);
-    at = nextStep(at);
+    at = retry ? 'go' : nextStep(at);
     if (at === 'go') {
       close();
       onGo();
@@ -95,6 +107,22 @@ export function showWake(root: HTMLElement, onGo: () => void): Wake {
   root.addEventListener('pointerup', advance);
   window.addEventListener('keydown', key, true);
   return { step: () => at, advance, close, open: () => live };
+}
+
+/** The wake screen's retry card (a lost opening, then a quit or a closed app): no intro lines, one button to her door. */
+export interface RetryCard { title: string; line: string; button: string }
+
+/**
+ * Clarity pass 4 (kid + casual panel, 12 Dec): quitting the opening's rematch went back to "Tap to wake" and the intro
+ * lines, and both testers read it as stuck. A save with a lost opening gets this card instead. Undefined before a loss.
+ */
+export function retryCard(h: HeroProfile, upgradeName: string): RetryCard | undefined {
+  if (!(h.openingLosses ?? 0)) return undefined;
+  return {
+    title: 'The Kiln Mother waits',
+    line: `You keep <b>${upgradeName}</b>. ${LOSS_LINES.again} Win, and the town of Wick opens.`,
+    button: LOSS_LINES.retry,
+  };
 }
 
 /**

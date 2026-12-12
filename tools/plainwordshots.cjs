@@ -59,7 +59,7 @@ const OLD = /\b(Route|Door|Relic|Waves|Rolled|Quenched):|Pincer|over par|Emberho
       const name = `${tag}-${won ? 'win' : 'loss'}`;
       console.log(name, JSON.stringify(L.chips));
       check(`${name}: no old words`, !OLD.test(L.text));
-      check(`${name}: new words`, ['Rooms:', 'Took:', 'Carried:', 'Packs:'].every((k) => L.chips.some((c) => c.includes(k))));
+      check(`${name}: new words`, ['Rooms:', 'door:', 'Your power:', 'Foes came:'].every((k) => L.chips.some((c) => c.includes(k))));
       if (won) check(`${name}: new best line`, /New best for/.test(L.text));
       check(`${name}: nothing off screen ${L.off.join('|')}`, !L.off.length);
       await page.screenshot({ path: `${out}/${name}.png` });
