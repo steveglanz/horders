@@ -79,6 +79,7 @@ const LONG_SAID_KEY = 'wick.said.long';
  * gone, so she says the buildings are the menus. Steve may veto the wording.
  */
 export const TOWN_TOUR_LINE = 'Wick lit up while you were below. Tap a building to go in. The bar below picks where you delve.';
+const TOWN_TOUR_KEY = 'wick.said.tour';
 /** The same line as HTML: screens under 700 px tall keep her bubble to one line, so they show only the middle. */
 const TOWN_TOUR_HTML = '<span class="tt-x">Wick lit up while you were below. </span>Tap a building to go in.<span class="tt-x"> The bar below picks where you delve.</span>';
 const SEEN_KEY = 'horders.ui.seen';
@@ -425,8 +426,9 @@ export class Hub {
     const st = townState(h);
     // First light: a building lit since the last visit lights its windows and gets a "New" plate, once per browser.
     // Old saves (no town key yet, past the home hub) meet the town for the first time: every lit building lights up with a
-    // "New" plate, and the Hearthkeeper says what they are (TOWN_TOUR_LINE) for this visit.
-    if (!readFlag(litKey('forge')) && !home && savedRuns(h) > 0) this.townTour = savedRuns(h);
+    // "New" plate (the loop below). Once per browser, any save past the home hub also gets the Hearthkeeper's welcome
+    // (TOWN_TOUR_LINE) for this visit, including saves that met the town on 12 Dec before the welcome existed.
+    if (!home && savedRuns(h) > 0 && !readFlag(TOWN_TOUR_KEY)) { this.townTour = savedRuns(h); writeFlag(TOWN_TOUR_KEY); }
     let k = 0;
     for (const b of BUILDINGS) {
       if (!st.lit[b] || readFlag(litKey(b))) continue;
