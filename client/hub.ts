@@ -1356,22 +1356,26 @@ export class Hub {
     return daresFor(this.hero().dares, boss ? [...omens, boss] : omens);
   }
 
-  /** The Dares menu: every Omen as a switch; the ones this delve already carries are shown as on and can't be dared. */
+  /** The Dares menu: every Omen as an add/remove row; the ones this delve already carries are shown as on and can't be dared. */
   private dareLine(omens: OmenId[], sheet = false): string {
     if (!this.dareOpen()) return '';
     const boss = this.bossOmen();
     const carried = boss ? [...omens, boss] : omens;
     const on = this.daresOn(omens);
+    const loot = `+${Math.round(DARE_TUNING.luckEach * 100)}% loot`;
     const rows = OMEN_IDS.map((id) => {
       const o = OMENS[id];
       const has = carried.includes(id);
       const lit = has || on.includes(id);
       return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
-        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? 'On' : 'Off'}</span></button>`;
+        // Clarity (kid tester 12 Dec): a bare On/Off read as a settings switch. The row now says what it is (a harder rule
+        // for more loot), in one line (first sentence of the Omen's text), and the state names the deal: "Add +10% loot" / "Added".
+        + `<div><b>${o.name}</b><div>${firstSentence(o.text)}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? `Added<br>${loot}` : `Add<br>${loot}`}</span></button>`;
     }).join('');
     const head = sheet ? '' : `<div class="sec-h"><span>Dares</span><span class="muted">${on.length ? dareLootLine(on.length) : `+${Math.round(DARE_TUNING.luckEach * 100)}% loot each`}</span></div>`;
-    return head + `<div class="omens dares">${rows}</div>`
-      + `<div class="hint">Turn on any Omen for your solo delves. Each one you dare adds ${Math.round(DARE_TUNING.luckEach * 100)}% loot. They stay on until you turn them off.</div>`;
+    // The one line that says what a Dare is goes first, so a phone sheet shows it before the rows.
+    return head + `<div class="hint">Dares make your solo delves harder for more loot. Tap one to add it, tap again to take it off.</div>`
+      + `<div class="omens dares">${rows}</div>`;
   }
 
   /** This week's Omens for the picked tier, or a hint about when they start. */
@@ -1803,4 +1807,10 @@ export class Hub {
     el.textContent = from.toLocaleString();
     requestAnimationFrame(step);
   }
+}
+
+/** The first sentence of a line (a Dares row shows one line; the rest stays in the Omen's own text). */
+export function firstSentence(t: string): string {
+  const i = t.indexOf('. ');
+  return i < 0 ? t : t.slice(0, i + 1);
 }
