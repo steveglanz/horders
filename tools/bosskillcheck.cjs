@@ -74,8 +74,9 @@ async function one(browser, p, seed) {
       const h = window.__ember.hub(); h.dungeon = place; h.tier = tier; if (bots) h.fillBots = true; h.render();
       return window.__ember.hero().runs;
     }, [p.place, p.tier, !!p.bots]);
-    await page.click('#startBtn');
-    await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && window.__ember.look3d(), null, { timeout: 90000 });
+    // The town hub keeps Delve in a pane that may be closed: press it from script.
+    await page.evaluate(() => document.getElementById('startBtn').click());
+    await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && window.__ember.look3d(), null, { timeout: 240000 });
     const tLoad = Date.now();
     // To the boss: the bot plays at high warp and takes its own Spark picks.
     await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 40; });

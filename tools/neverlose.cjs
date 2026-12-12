@@ -1,9 +1,9 @@
 // "Never lose a run" in CI (top ten step 7, batch step 2), run as npm's postbuild step so no workflow file changes:
 // GitHub's CI workflow already runs `npm run build`, and this runs after it there only (GITHUB_WORKFLOW "CI"), never
 // on Netlify, the app-shell workflow or a local build. NEVER_LOSE=1 runs it anywhere.
-//   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seeds 1-3, three at a time.
+//   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
 //   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
-// Both run side by side; either failing fails the build step (and so CI, and automerge waits).
+// They run one after the other; either failing fails the build step (and so CI, and automerge waits).
 const { spawn, execSync } = require('child_process');
 
 const inCi = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW === 'CI';
@@ -24,9 +24,11 @@ const run = (name, args, env = {}) => new Promise((done) => {
 });
 
 (async () => {
-  const codes = await Promise.all([
-    run('boss-kill', ['tools/bosskillcheck.cjs'], { PAR: process.env.PAR || '3' }),
-    run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']),
-  ]);
+  // One after the other, one browser at a time: the CI runner has no GPU, and its first run (12 Dec) with five browsers
+  // at once drew frames at 400-800 ms and timed out loads. Seeds 1-3 every boss is the local soak (SEEDS=1,2,3 PAR=3).
+  const codes = [
+    await run('boss-kill', ['tools/bosskillcheck.cjs'], { PAR: process.env.PAR || '1', SEEDS: process.env.SEEDS || '1' }),
+    await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']),
+  ];
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 })();

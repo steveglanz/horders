@@ -29,9 +29,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   await press(A, '#hostBtn');
   const code = (await A.textContent('#partyCode')).trim();
   await B.evaluate((c) => { document.getElementById('joinCode').value = c; }, code); await press(B, '#joinBtn');
-  await A.waitForFunction(() => document.querySelectorAll('#coop li').length === 2, null, { timeout: 15000 });
+  await A.waitForFunction(() => document.querySelectorAll('#coop li').length === 2, null, { timeout: 60000 });
   await press(A, '#startBtn');
-  await B.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 15000 });
+  await B.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 120000 });
   await A.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 4; });
   // Play a little: the guest takes the first card whenever a draft is up.
   for (let k = 0; k < 120; k++) {
