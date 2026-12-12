@@ -203,3 +203,7 @@ Rulings made while building it:
 - **Boss Rush:** after the first seal, the six launch-place bosses back to back, each at its unlock tier, a Spark pick and a 30% heal between, best time on the mastery card. A leaderboard waits for Season 1 (it needs the server replay check, like Quick Delve).
 
 **Built (step 14, Boss Rush, 11 Dec 2026)**, docs/design/boss-rush.md: five solo bosses (the Iron Uncle waits for the bot party), every boss at the Rush's top tier (each at its own unlock tier melted with the gear you have by then), no Omens, best time per Rush length on the end screen.
+
+## Added 11 Dec: lessons from Eternal Hero
+
+A teardown of a top-rated WoW-style phone RPG is in [eternal-hero.md](eternal-hero.md). It adds roadmap steps 15 (steady on every phone) and 16 (look at your party) and a no-chores rule; it confirms ideas 4 (never lose a run) and 5 (one fair price).
