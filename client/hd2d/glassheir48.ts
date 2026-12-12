@@ -18,7 +18,7 @@
  * Every colour comes from style.ts (MASTER and the Glarewell's ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { HEIR_KIT } from './kitbosses';
@@ -169,7 +169,7 @@ let _heir = null;
 /** The Glass Heir's pixel set, keyed by her 2D texture key (renderer.ts PIX). */
 export function heirSets() {
   if (_heir) return _heir;
-  const make = (draw, o) => { const P = new Pix(GH.W, GH.H, GH.ox, GH.oy); draw(P, o); return finalize(P, false); };
+  const make = (draw, o) => lazy(() => { const P = new Pix(GH.W, GH.H, GH.ox, GH.oy); draw(P, o); return finalize(P, false); });
   const gh = {};
   // She glides: the hem swings side to side, a slight bob, a different halo lens catching the light each frame.
   [0, 1, 2, 3].forEach((n) => { gh[n] = make(glassHeir, { sway: [0, 2, 0, -2][n], by: [0, 1, 0, 1][n], glint: n }); });

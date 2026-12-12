@@ -25,7 +25,7 @@
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { EBB_KIT } from './kitbosses';
@@ -249,7 +249,7 @@ let _sets = null;
 /** Pixel sets for Aunt Ebb, keyed by her 2D texture key (renderer.ts PIX). */
 export function ebbSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(EB.W, EB.H, EB.ox, EB.oy); ebb(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(EB.W, EB.H, EB.ox, EB.oy); ebb(P, o); return finalize(P, false); });
   const m = {};
   // She never walks (speed 0): these breathe. The drain turns, the lantern swings, the shawl's fringe stirs.
   [0, 1, 2, 3].forEach((k) => {
