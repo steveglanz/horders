@@ -1248,6 +1248,10 @@
   }
   @keyframes chDrag { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(22px, -14px); } 65% { transform: translate(-20px, 12px); } }
   .ab.coach { animation: coachPulse 0.8s ease-in-out infinite alternate; }
+  /* The opening's freeze (Steve 12 Dec): the game stops, the screen dims round the one button to press, the line grows. */
+  #coachDim { position: fixed; inset: 0; z-index: 12; pointer-events: none; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent var(--r, 0px), rgba(8,5,4,0.7) calc(var(--r, 0px) + 10px)); animation: tipIn 0.2s ease-out; }
+  #coach.hold span { font-size: 17px; padding: 11px 16px; border-width: 2px; }
+  #coach.hold span::before { content: 'Paused: '; color: var(--gold); }
   @keyframes coachPulse { from { box-shadow: 0 0 0 0 rgba(255,200,97,0.0); } to { box-shadow: 0 0 0 6px rgba(255,200,97,0.55); } }
   /* Delve tab: dungeons scroll sideways, prep (Omens, potion, bounty) folds into chips that open sheets. */
   .prep { display: none; }

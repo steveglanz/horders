@@ -29,7 +29,7 @@ import { ENEMIES, like } from '../sim/content/enemies';
 import { AFFIXES, AFFIX_TIP, NAMED as NAMED_TUNE } from '../sim/content/named';
 import { SET_TUNING } from '../sim/content/sets';
 import { GLOWS, TRAILS } from '../sim/content/season';
-import { botName, CLASS_ICON, GLOW_MARK, isBotAlly } from './icons';
+import { botName, CLASS_ICON, GLOW_MARK, isBotAlly, INTERRUPT_SLOT } from './icons';
 import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
@@ -261,7 +261,7 @@ export class GameScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private stickVec = { x: 0, y: 0 };
   /** A pressed ability waits briefly for the global cooldown, like an MMO spell queue. */
-  private queued: { slot: number; until: number } | null = null;
+  private queued: { slot: number; until: number; held?: boolean } | null = null;
   /** Test hooks: autopilot plays the run; warp runs extra ticks per frame. */
   autopilot = false;
   /** Ashvents vents with nobody in them this frame (for the edge arrows). */
@@ -1365,6 +1365,34 @@ export class GameScene extends Phaser.Scene {
     this.holding = null;
   }
 
+  /** Tools (tools/openingcheck.cjs) set this false to tap the held button themselves instead of the bot pressing it. */
+  autoRelease = true;
+  private heldFor = 0;
+
+  /**
+   * The opening's freeze (Steve 12 Dec, coach.ts OpeningCoach): the first time the hero stands in red, and the first time a
+   * blue cast is in Quench's reach, the game stops until the player presses Roll / Quench. True while it should stay
+   * frozen. The press itself is queued as usual (cast()), so it fires on the first tick after the freeze lets go.
+   * Solo opening only: co-op never freezes (and the opening never runs in co-op). The bot (autopilot) presses after 0.6 s.
+   */
+  private coachHeld(w: World, deltaMs: number): boolean {
+    const hold = !this.coop && w.firstDelve ? this.hud.coachHold : null;
+    if (!hold) { this.heldFor = 0; return false; }
+    const want = hold === 'roll' ? ROLL_SLOT : INTERRUPT_SLOT;
+    if (this.autopilot && this.autoRelease && (this.heldFor += deltaMs / 1000) > 0.6) this.queued = { slot: want, until: this.time.now + 350 };
+    if (this.queued?.slot === want) {
+      // `held`: the press goes in even under the bot (a tool tapping the lit button drives a bot run).
+      this.queued = { slot: want, until: this.time.now + 350, held: true };
+      this.heldFor = 0;
+      this.hud.coachRelease();
+      return false;
+    }
+    // Any other press while frozen does nothing.
+    this.queued = null;
+    if (this.holding && this.holding.slot !== want) this.dropHold();
+    return true;
+  }
+
   togglePause(force?: boolean): void {
     if (this.world.state === 'ended') return;
     this.paused = force ?? !this.paused;
@@ -1422,12 +1450,21 @@ export class GameScene extends Phaser.Scene {
     if (this.coop?.role === 'guest') this.guestFrame(deltaMs);
     else if (this.hitStop > 0) this.hitStop -= deltaMs / 1000;
     // Co-op never pauses the shared run: the pause menu just floats over it.
-    else if ((!this.paused || this.coop) && w.state === 'running') {
+    else if ((!this.paused || this.coop) && w.state === 'running' && this.coachHeld(w, deltaMs)) {
+      // The opening's freeze: nothing steps until the held button is pressed (coachHeld lets go on that press).
+      this.acc = 0;
+    } else if ((!this.paused || this.coop) && w.state === 'running') {
       this.acc += Math.min(deltaMs / 1000, 0.25) * this.warp;
       while (this.acc >= TICK && w.state === 'running') {
         const input = this.autopilot ? botInput(w) : this.readInput();
+        // A check tapping the opening's freezes itself (autoRelease off): the bot doesn't roll or Quench before the freeze
+        // it still owes, or it answers faster than any player and the freeze never comes.
+        if (this.autopilot && !this.autoRelease && w.firstDelve) {
+          if (input.roll && this.hud.coachOwes('roll')) input.roll = false;
+          if (input.cast === INTERRUPT_SLOT && this.hud.coachOwes('quench')) input.cast = undefined;
+        }
         if (!this.autopilot && this.holding) input.hold = this.holding.slot;
-        if (!this.autopilot && this.queued) {
+        if (this.queued && (!this.autopilot || this.queued.held)) {
           if (this.time.now > this.queued.until) this.queued = null;
           else if (this.queued.slot === ROLL_SLOT) input.roll = true;
           else input.cast = this.queued.slot;
@@ -1443,10 +1480,10 @@ export class GameScene extends Phaser.Scene {
         } else w.step(this.coop ? this.coopInputs(w, input) : w.heroes.length > 1 ? [input, ...this.botAllies(w)] : input);
         this.coop?.afterStep(w);
         if (slot !== undefined && w.player.cds[slot] > cdBefore) {
-          if (!this.autopilot) this.queued = null;
+          if (!this.autopilot || this.queued?.held) this.queued = null;
           this.hud.flashAbility(slot);
         }
-        if (rolled && !w.rollReady && !this.autopilot) this.queued = null;
+        if (rolled && !w.rollReady && (!this.autopilot || this.queued?.held)) this.queued = null;
         this.acc -= TICK;
         this.handleEvents(w.events);
       }

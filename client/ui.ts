@@ -240,6 +240,10 @@ export class Hud {
   private abButtons: HTMLButtonElement[] = [];
   private rollButton: HTMLButtonElement | null = null;
   private coach = new Coach();
+  /** The opening's freeze (coach.ts OpeningCoach.hold): 'roll' or 'quench' while the game waits for that press. */
+  get coachHold(): 'roll' | 'quench' | null { return this.coach.hold; }
+  coachRelease(): void { this.coach.release(); }
+  coachOwes(h: 'roll' | 'quench'): boolean { return this.coach.owes(h); }
   private hpHtml = '';
   private wasDown = false;
   private wasNoRevive = false;

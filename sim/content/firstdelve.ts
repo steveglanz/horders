@@ -112,6 +112,8 @@ export function coachLine(encounter: EncounterId, quench?: string, q = 'Flame Wa
 export const OPENING_LINES = {
   roll: 'Red on the floor is a hit coming. Tap Roll to get out.',
   rollKeys: 'Red on the floor is a hit coming. Press Space to roll out.',
+  /** The Dodge setting on "Flick the stick" (no Roll button on a phone). */
+  rollFlick: 'Red on the floor is a hit coming. Flick the stick fast to roll out.',
   quench: (name: string) => `A blue bar is a cast. Tap ${name}, the blue button, to stop it.`,
   quenchKeys: (name: string, key: string) => `A blue bar is a cast. Press ${key} for ${name}, the blue button, to stop it.`,
   draft: 'Pick one. It lasts this delve.',

@@ -201,9 +201,16 @@ describe('the opening coach', () => {
     const say = c.tick(w, bar, roll);
     expect(say?.text).toBe(OPENING_LINES.roll);
     expect(say?.anchor).toBe(roll);
+    // The red is on the hero with the roll ready: the game freezes on Roll until it's pressed (Steve 12 Dec).
+    expect(say?.hold).toBe('roll');
+    expect(c.hold).toBe('roll');
+    expect(c.tick(w, bar, roll)?.hold).toBe('roll');
+    c.release();
+    expect(c.hold).toBeNull();
     w.player.rollT = 0.3;
     c.tick(w, bar, roll);
     expect(c.step).toBe('quench');
+    expect(c.owes('roll')).toBe(false);
     t.alive = false;
     const x = inner(w);
     const i = x.spawn('cinderBrute', w.player.x + 40, w.player.y);
@@ -211,6 +218,12 @@ describe('the opening coach', () => {
     const q = c.tick(w, bar, roll);
     expect(q?.text).toBe(OPENING_LINES.quench('Quench'));
     expect(q?.anchor).toBe(bar[3]);
+    // Not frozen again straight after the roll's freeze (the Ground Pound is red and blue at once)...
+    expect(q?.hold).toBeUndefined();
+    // ...but a moment later, with the cast in Quench's reach, it freezes on Quench.
+    w.time += 3;
+    expect(c.tick(w, bar, roll)?.hold).toBe('quench');
+    c.release();
     w.player.interrupts = 1;
     c.tick(w, bar, roll);
     expect(c.finished).toBe(true);
