@@ -32,7 +32,7 @@
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { GLUT_KIT } from './kitbosses';
@@ -305,7 +305,7 @@ let _sets = null;
 /** Pixel sets for Uncle Glut and his Craw, keyed by their 2D texture keys (renderer.ts PIX). */
 export function glutSets() {
   if (_sets) return _sets;
-  const make = (S, draw, o) => { const P = new Pix(S.W, S.H, S.ox, S.oy); draw(P, o); return finalize(P, false); };
+  const make = (S, draw, o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox, S.oy); draw(P, o); return finalize(P, false); });
   const m = {};
   // A waddle: the gut bobs, a boot steps under it, the jaw chews, the keys swing.
   [0, 1, 2, 3].forEach((k) => {

@@ -61,7 +61,7 @@ const SAVES = {
       if (name === 'home') {
         // The Forge's Upgrade badge needs a worn item the purse covers: tools/openingcheck.cjs checks it after a real opening.
         check(tag, 'home: pill names the Kiln Depths', /Kiln Depths/.test(st.pill) && !/▾/.test(st.pill));
-        check(tag, 'home: the Hearthkeeper line', /the Forge woke/.test(st.say || ''));
+        check(tag, 'home: the Hearthkeeper line', /woke the Forge/.test(st.say || ''));
       }
       await page.screenshot({ path: `${out}/town-${name}-${tag}.png` });
       if (name === 'full') {

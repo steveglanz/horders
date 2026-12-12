@@ -25,7 +25,7 @@ import { HOUND_KIT, SPOUT_KIT } from './kitkiln';
 import { CROCK_JAR_KIT, URN_GOLEM_KIT, CENSER_POT_KIT, SHERD_CRAB_KIT } from './kitshapes';
 import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
 // Top ten step 11 part 2: the Break-the-seals room's Court Seal has its own file.
 import { sealSet } from './seal48';
 
@@ -1085,7 +1085,7 @@ let _sets = null;
  */
 export function foeSets() {
   if (_sets) return _sets;
-  const make = (S, draw, o) => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); };
+  const make = (S, draw, o) => lazy(() => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); });
   const hd = {}, ur = {}, sp = {};
   TROT.forEach((legs, n) => {
     hd[n] = make(HOUND, hound, { legs: [legs[0] * 1.5, legs[1] * 1.5], by: TROT_BOB[n], jaw: n % 2 });

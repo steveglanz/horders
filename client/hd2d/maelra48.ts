@@ -23,7 +23,7 @@
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { MAELRA_KIT } from './kitbosses';
@@ -222,7 +222,7 @@ let _sets = null;
 /** Pixel sets for Dowager Bellows, keyed by her 2D texture key (renderer.ts PIX). */
 export function maelraSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(MA.W, MA.H, MA.ox, MA.oy); dowager(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(MA.W, MA.H, MA.ox, MA.oy); dowager(P, o); return finalize(P, false); });
   const m = {};
   // Dragging along she pumps herself: the pleats squeeze (yoke drops), puff, open again; the chain swings.
   [0, 1, 2, 3].forEach((k) => {

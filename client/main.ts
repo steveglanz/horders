@@ -3,11 +3,12 @@ import { applyFeelParams } from './feel';
 import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
-import { heatFor } from '../sim/content/heat';
+import { heatForRun } from '../sim/content/heat';
 import { startTier, topTier } from '../sim/content/scaling';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { Hud } from './ui';
+import { openInspect } from './inspect';
 import { installTips } from './tips';
 import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
@@ -406,8 +407,9 @@ function startRun(bounty = false, key = false): void {
     const tier = keyTier(hero.maxTier);
     Object.assign(opts, { tier, omens: keyOmens(tier, weekOf(Date.now()), level), keyLevel: level, grit: 0, firstClear: false });
   }
-  // V4 / Phase 14 X1: today's Heat in the picked dungeon; the sim keeps it only in a solo dungeon, and never for a bounty or key run.
-  if (!bounty && !key) opts.heat = heatFor(dayOf(Date.now()), hub.dungeon);
+  // V4 / Phase 14 X1: this delve's Heat in the picked dungeon (variety V4, 12 Dec: per delve, from the hero's delve count, so
+  // the hub shows the same one); the sim keeps it only in a solo dungeon, and never for a bounty or key run.
+  if (!bounty && !key) opts.heat = heatForRun(hero.runs ?? 0, hub.dungeon);
   // Top ten step 13: the Dares picked on the delve screen (the sim keeps them only on a solo delve).
   if (!bounty && !key && !stress) {
     const dares = hub.daresOn();
@@ -1163,7 +1165,8 @@ function renderCoop(): void {
   const roster = coop.roster;
   const seat = (r: (typeof roster)[number]): string => {
     const ic = CLASS_ICON[r.hero.cls] ?? CLASS_ICON.emberwright;
-    return `<li class="seat" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
+    // Top ten step 16: tap a seat to look at that hero (view-only sheet, client/inspect.ts).
+    return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
   };
   const open = Array.from({ length: Math.max(0, MAX_PARTY - roster.length) }, () => '<div class="seat empty"><span class="gtile">+</span><span>Open seat</span></div>').join('');
   const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul>${open}</div>`;
@@ -1179,6 +1182,12 @@ function renderCoop(): void {
        ${seats}<div class="muted">${linked ? 'The host starts the delve.' : 'Connecting to the host...'}</div>
        ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
        <div class="row2"><button id="leaveBtn" class="sbtn danger">Leave party</button></div>`;
+  box.querySelectorAll<HTMLElement>('.seats li.seat').forEach((li, k) => {
+    const r = roster[k];
+    const look = () => openInspect({ name: r.hero.name, cls: r.hero.cls, level: r.hero.level, gear: r.hero.gear, stance: r.hero.stance, you: r.you });
+    li.addEventListener('click', look);
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(); } });
+  });
   el('leaveBtn').addEventListener('click', () => leaveParty());
   el('openBox')?.addEventListener('change', (e) => {
     coopOpen = (e.target as HTMLInputElement).checked;

@@ -15,7 +15,7 @@
  * Frames: walk 0-3, `wind` (shown while a swing or cast winds up) and `atk` (the blow), like foes48.ts's.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
 import { line } from './foes48';
 import { kitAll, KIT_FOE_K } from './kit';
 import { ANDIRON_KIT, ANVILG_KIT, SOLDER_KIT, BJAR_KIT, FILINGS_KIT } from './kitsprites';
@@ -322,7 +322,7 @@ let _hammer = null;
 /** Pixel sets for Hammerdeep's foes, by 2D texture key, frames like foes48.ts's (walk 0-3, wind, atk). */
 export function hammerSets() {
   if (_hammer) return _hammer;
-  const make = (S, draw, o) => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); };
+  const make = (S, draw, o) => lazy(() => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); });
   const an = {}, ag = {}, sp = {}, bj = {}, sb = {}, fl = {};
   TROT.forEach((legs, n) => {
     an[n] = make(AND, andiron, { legs: [legs[0] * 1.5, legs[1] * 1.5], by: BOB[n], jaw: n % 2 });

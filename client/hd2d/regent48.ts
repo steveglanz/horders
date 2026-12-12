@@ -33,7 +33,7 @@
  * Every colour comes from style.ts (MASTER), so this file is palette-only.
  */
 import { MASTER } from '../style';
-import { Pix, finalize, ball, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { REGENT_KIT, REGENT_ABD_KIT } from './kitbosses';
@@ -375,7 +375,7 @@ let _sets = null;
 /** Pixel sets for the Furnace Regent, keyed by his raid texture keys (renderer.ts PIX): regentRaid and regentAbdicate. */
 export function regentSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(RG.W, RG.H, RG.ox, RG.oy); regent(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(RG.W, RG.H, RG.ox, RG.oy); regent(P, o); return finalize(P, false); });
   const set = (abd) => {
     const m = {};
     // A stately procession: back shoe out, settle, front shoe out, settle; the hem swings and the planted Seal leans with him.

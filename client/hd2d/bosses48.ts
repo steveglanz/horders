@@ -17,7 +17,7 @@
  * Every colour comes from style.ts (MASTER and the Kiln's ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { KM_KIT } from './kitbosses';
@@ -171,7 +171,7 @@ let _bosses = null;
 /** Pixel sets for bosses, keyed by their 2D texture key (renderer.ts PIX). */
 export function bossSets() {
   if (_bosses) return _bosses;
-  const make = (S, draw, o) => { const P = new Pix(S.W, S.H, S.ox ?? 0, S.oy ?? 0); draw(P, o); return finalize(P, false); };
+  const make = (S, draw, o) => lazy(() => { const P = new Pix(S.W, S.H, S.ox ?? 0, S.oy ?? 0); draw(P, o); return finalize(P, false); });
   const km = {};
   // A heavy sway: the kiln rocks a pixel either way, a foot lifts under it, the smoke and the mouth flicker.
   [0, 1, 2, 3].forEach((n) => {

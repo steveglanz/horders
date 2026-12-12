@@ -6,9 +6,9 @@ import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGE
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
-import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
+import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
+import { ENCOUNTERS, KILN_VERSION, worldBossLabel } from '../sim/content/dungeon';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -18,6 +18,7 @@ import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
+import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
@@ -176,7 +177,7 @@ export class Hud {
       b.dataset.tipTouch = 'off';
       b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
-      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stun' : 'Kick'}</span>` : '';
+      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stuns' : 'Stops cast'}</span>` : ''; // plain words (12 Dec): "Kick" meant nothing to a new player
       b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}<span class="n">${a.name}</span><span class="cd"></span>`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -255,7 +256,7 @@ export class Hud {
       setTip(el, () => `<b>${o.name}</b><br>${o.text}<br><span class="tip-g">${o.tip}</span>`);
     });
     const hEl = box.querySelector<HTMLElement>('[data-heat]');
-    if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">The same for everyone today.</span>`);
+    if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">New every delve.</span>`);
   }
 
   /**
@@ -372,7 +373,8 @@ export class Hud {
     $('heatFill').style.width = `${(100 * p.heat) / MAX_HEAT}%`;
     // Overheat (Emberwright): the bar runs white-hot while the fire does double damage.
     $('heat').classList.toggle('over', w.overheated);
-    setHtml($('heatText'), `<span>${w.classDef.resource}</span><b>${Math.floor(p.heat)}</b>`);
+    // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'double damage!' : 'fuels skills'}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -557,7 +559,9 @@ export class Hud {
     box.style.setProperty('--tcolor', RANK_COLOR[e.def.rank]);
     const shadow = e.kind === 'worldShadow';
     $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
-    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
+    // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
+    const kmVer = e.kind === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
+    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
@@ -668,7 +672,7 @@ export class Hud {
     if (p.hasteT > 0) out.push('<span class="buff" style="--bc:#ffb04a">Hot Heels</span>');
     if (p.bastionT > 0) out.push('<span class="buff" style="--bc:#ffd27a">Anvil Skin</span>');
     if (p.sanctT > 0) out.push(p.canopy ? '<span class="buff" style="--bc:#a8d0ff">Canopy</span>' : '<span class="buff" style="--bc:#ffd27a">Sanctuary</span>');
-    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Brilliance ${Math.floor(p.brilliance)}</span>`);
+    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Stored dmg +${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2">Ward ${Math.ceil(p.ward)}</span>`);
     if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
@@ -823,13 +827,13 @@ export class Hud {
         const mark = this.bpMark(c.relic!);
         // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Relic'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
-      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a Relic';
+      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a power for this delve';
       $('draft').hidden = false;
       return;
     }
@@ -848,8 +852,8 @@ export class Hud {
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
-      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
+      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank > 1 && !/Rank \d/.test(def.text) ? " · adds more" : ""}` : "";
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine;
@@ -858,7 +862,8 @@ export class Hud {
       cards.appendChild(btn);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
-    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
+    // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
+    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
@@ -1321,8 +1326,39 @@ export class Hud {
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
       })
       .join('');
+    this.endParty(w);
     this.homeCard(w, rewards);
     $('end').hidden = false;
+  }
+
+  /**
+   * Top ten step 16, "Look at your party": with company (co-op or bots) the end screen lists the other heroes; a tap
+   * opens a view-only sheet with their class, gear score, worn gear (Treasures marked) and this delve's Sparks.
+   */
+  private endParty(w: World): void {
+    const box = $('endParty');
+    box.innerHTML = '';
+    if (w.heroes.length < 2) return;
+    const others = w.heroes.map((_, j) => j).filter((j) => j !== w.acting);
+    const look = (j: number): InspectHero => {
+      const slot = w.heroes[j];
+      const d = w.heroData(j);
+      const bot = isBotAlly(w, j);
+      const sparks: InspectSpark[] = (Object.keys(d.talents) as TalentId[])
+        .filter((id) => (d.talents[id] ?? 0) > 0 && TALENTS[id])
+        .map((id) => ({ name: TALENTS[id].name, n: d.talents[id] ?? 0, maxRank: TALENTS[id].maxRank, color: BRANCH_COLOR[TALENTS[id].branch] }));
+      return { name: bot ? botName(slot.name) : slot.name, cls: slot.cls, level: d.player.level, gear: slot.gear, stance: d.player.stance, bot, sparks };
+    };
+    box.innerHTML = '<span class="ep-h">Party</span>' + others.map((j) => {
+      const ic = CLASS_ICON[w.heroes[j].cls];
+      const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
+      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b></button>`;
+    }).join('');
+    box.querySelectorAll<HTMLButtonElement>('.ep').forEach((b) => {
+      const j = Number(b.dataset.h);
+      b.querySelector('b')!.textContent = isBotAlly(w, j) ? botName(w.heroes[j].name) : w.heroes[j].name;
+      b.addEventListener('click', () => openInspect(look(j)));
+    });
   }
 
   /**
@@ -1421,7 +1457,7 @@ export class Hud {
     const n = rewards?.embersGained ?? 0;
     const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
@@ -1449,7 +1485,7 @@ export class Hud {
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
     const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close

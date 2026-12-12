@@ -207,6 +207,8 @@
   /* 1.0 CP2 grey box, Overheat: style.ts fire[4] white-hot edge while the Emberwright's fire does double. */
   #heat.over { border-color: #ffe2a0; box-shadow: 0 0 10px #ffa040; }
   #heatText { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  /* Clarity pass (12 Dec): what the bar is for, in small plain words after its name. */
+  #heatText i { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; margin-left: 6px; }
   #abilities { display: flex; gap: 8px; }
   .ab { position: relative; width: 60px; height: 60px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--ac, var(--ember)) 35%, transparent); background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--ac, var(--ember)) 26%, transparent), rgba(26,15,12,0.94) 75%); color: var(--ac, var(--ember)); padding: 0; overflow: hidden; touch-action: none; }
   .ab.kick { --ac: var(--interrupt, #8fd8ff); border-color: rgba(143,216,255,0.75); }
@@ -571,6 +573,31 @@
   .coop .seat .gtile { width: 30px; height: 30px; }
   .coop .seat b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .coop .seat .you { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .coop .seat[role=button] { cursor: pointer; }
+  /* Top ten step 16: end-screen party row and the view-only hero sheet (client/inspect.ts). */
+  #endParty { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #endParty:empty { display: none; }
+  #endParty .ep-h { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  #endParty .ep { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px 4px 4px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); background: rgba(0,0,0,0.22); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; max-width: 46%; }
+  #endParty .ep b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  #endParty .ep .gtile { width: 28px; height: 28px; position: relative; flex: none; }
+  .inspect .gtile { position: relative; }
+  .inspect .pfbot, #endParty .pfbot { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink0); color: var(--text); }
+  .inspect .ins-top { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); }
+  .inspect .ins-top .gtile { width: 40px; height: 40px; }
+  .inspect .ins-who { display: flex; flex-direction: column; min-width: 0; }
+  .inspect .ins-who i, .inspect .ins-gs i { font-style: normal; font-size: 12px; color: var(--muted); }
+  .inspect .ins-gs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; }
+  .inspect .ins-gs b { font-size: 20px; color: var(--gold); }
+  .inspect .ins-gear { display: flex; flex-direction: column; gap: 4px; }
+  .inspect .ins-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,0.22); border-left: 3px solid var(--rc, var(--line)); font-size: 13px; }
+  .inspect .ins-row.empty { opacity: 0.6; }
+  .inspect .ins-slot { width: 58px; flex: none; font-size: 11px; color: var(--muted); }
+  .inspect .ins-nm { color: var(--rc, var(--muted)); min-width: 0; flex: 1; }
+  .inspect .ins-tre { display: block; font-style: normal; font-size: 11px; color: var(--text); opacity: 0.8; }
+  .inspect .ins-il { font-size: 12px; color: var(--muted); }
+  .inspect .ins-sparks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .inspect .ins-note { font-size: 12px; margin: 4px 0; }
   .coop .seat.empty { --gc: rgba(255,240,225,0.18); border-style: dashed; border-left-width: 1px; color: var(--muted); background: transparent; }
   .coop .seat.empty .gtile { color: var(--muted); font-size: 18px; background: rgba(255,240,225,0.05); }
   .coop label.open { display: flex; gap: 8px; align-items: center; }
@@ -669,7 +696,7 @@
   #endMastery .m-best { margin-top: 4px; color: var(--muted); font-size: 12px; }
   #endMastery .m-best.new { color: #ffc861; }
   /* CP3 opening, PR 4: the Home card (client/ui.ts homeCard). Embers, her item, Rolled and Quenched, "Bring more.", one button. */
-  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
+  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #endParty, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
   #end.home .end-grid { grid-template-columns: 1fr; }
   #end.home .end-col { display: none; }
   /* CP3 opening, PR 4: the hub after the opening, until the second delve, is Delve and the Forge only (client/opening.ts homeHub). */
@@ -928,6 +955,9 @@
     /* Each button names its ability under a smaller icon (Steve, 23 Nov: icons alone didn't say what they do).
        A two-word name may wrap to a second line; hold an ability in pause for what it does. */
     .ab svg { position: absolute; left: 50%; top: 6px; width: 24px; height: 24px; margin: 0; translate: -50% 0; }
+    /* 12 Dec: the F tag says what it does ("Stops cast"), so it spans the top and the icon sits under it. */
+    .ab .ftag { left: 2px; right: 2px; top: 2px; text-align: center; white-space: nowrap; }
+    .ab:has(.ftag) svg { top: 15px; width: 18px; height: 18px; }
     .ab .n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; bottom: 4px; padding: 0 2px; font-size: 9.5px; font-weight: 600; letter-spacing: -0.2px; line-height: 1.05; }
     /* Fight intro: a compact card in the upper band instead of a paragraph over your hero, below the target frame (up to 152px with a cast bar). */
     #banner { top: max(21%, 164px); width: fit-content; max-width: min(92vw, 520px); margin: 0 auto; padding: 8px 16px 10px; border-radius: 14px; background: rgba(14,8,7,0.62); }
@@ -1213,6 +1243,9 @@
   body.tabs .prep-full { display: none; }
   /* A prep sheet's title already names the box ("Weekly quests" twice), so the box label steps aside there. */
   #sheet[data-prep] .box > .lbl:first-child { display: none; }
+  /* The Notice Board sheet holds three boxes (Quick Delve, Boss Rush, Weekly Cache): their names stay. */
+  #sheet[data-prep="board"] .box > .lbl:first-child { display: revert; }
+  #sheet[data-prep="board"] :is(.key, .weekly) > .lbl:first-child { display: flex; }
   /* Weekly quest progress ("0/3 · +96") stays on one line; the quest text wraps instead. */
   .weekly .kv > span:last-child { white-space: nowrap; flex: none; }
   .weekly .kv { gap: 10px; }
@@ -1873,6 +1906,7 @@
         <div id="endBoss" class="box wbcard"></div>
         <div id="endShape" aria-label="This run's shape"></div>
         <div id="endTalents"></div>
+        <div id="endParty" aria-label="Your party: tap a hero to look"></div>
       </div>
       <div id="rewards" class="box loot"></div>
     </div>

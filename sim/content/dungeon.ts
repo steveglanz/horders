@@ -187,10 +187,19 @@ export const PLATE_SHIFT_TIP = 'His front is plated: the tank holds it, everyone
 export const TITHE_TIP = 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. Later, when he demands a Tithe, at least two of you stand in the gold circle to share it, or everyone pays.';
 export const COURT_TIP = 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. Later, when he calls a Summons, step out of the ash and come close to him before it lands.';
 /** V3: the Kiln Mother's intro when this run's version breathes in (Kiln Draw) from phase 2. */
-export const KILN_DRAW_TIP = 'Stand at her side and stamp her eggs. Later she breathes fire out the front: get behind her.';
+export const KILN_DRAW_TIP = 'Stand at her side. When she breathes in, get behind her: the fire comes out her front.';
 /** Phase 15 Y3: the Kiln Mother's intro when this run's version pours Turning Fire from phase 2. */
 export const SEALED_VENTS_TIP = 'Kite her over the steam vents to boil off her Temper. Later only one vent steams: drag her to it, and watch for the steam to move.';
-export const TURNING_FIRE_TIP = 'Stand at her side and stamp her eggs. Later she pours fire round herself, cone after cone: follow it round.';
+export const TURNING_FIRE_TIP = 'Stand at her side. She pours fire round herself, cone after cone: follow it round.';
+/**
+ * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version, named on her boss frame and her entry banner. The first
+ * word is her version, the rest says what to do (plain words, a kid reads one line).
+ */
+export const KILN_VERSION: Record<string, { name: string; does: string }> = {
+  cataclysm: { name: 'Brooding', does: 'stamp her eggs' },
+  draw: { name: 'Breathing', does: 'get behind her' },
+  turning: { name: 'Turning', does: 'follow the fire round' },
+};
 
 
 export type DungeonId = 'kiln' | 'foundry' | 'glarewell' | 'hammerdeep' | 'ashvents' | 'coldmarrow' | 'crucible' | 'wrackline' | 'pressworks' | 'hoard' | 'smeltery' | 'flue';
@@ -204,6 +213,12 @@ export interface DungeonDef {
   hard: EncounterId[];
   /** Highest tier unlocked (hero.maxTier) needed to enter. */
   unlockTier: number;
+  /**
+   * The tier this place was tuned to open at, when it now opens sooner (variety step 1, 12 Dec 2026: the Foundry opens
+   * at tier 2 but its foes were tuned for tier 4). Tier growth goes full up to here and half above (sim/content/tiergrowth.ts),
+   * so moving the door doesn't soften its later tiers. Absent: the unlock tier.
+   */
+  tunedTier?: number;
   /** Shown in the hub. */
   blurb: string;
   /**
@@ -230,28 +245,32 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     blurb: 'Dodge, interrupt and soak your way to the Kiln Mother.', style: 'solo', minParty: 1,
   },
   foundry: {
-    id: 'foundry', name: 'The Drowned Foundry', boss: 'maelra', unlockTier: 4,
+    id: 'foundry', name: 'The Drowned Foundry', boss: 'maelra', unlockTier: 2, tunedTier: 4,
+    // Variety step 1 (12 Dec 2026, Steve's playtest: "unlock different levels sooner than tier 4"): open after the first
+    // Kiln win, so a second place, boss and foe family come in the first hour. FOUNDRY_BOSS_HP covers tiers 2-3.
     // 1.0 CP5 (docs/design/foundry-foes.md): five jobs and one twist, in packs of two jobs no other place uses. The Kiln's
     // Hounds, Spouts, Crock and Censer left the Foundry.
     openers: ['twinsKettle', 'glassKettle', 'crawlerCharge', 'ashwall', 'ballast'], named: ['glassBallast', 'tidepair', 'platterKettles'], hard: ['twinsGlass', 'tidepair'],
     blurb: 'Mirrors, twins and rising water. Kite Dowager Bellows through the steam.', style: 'solo', minParty: 1,
   },
   glarewell: {
-    id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 7,
+    id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 4, tunedTier: 7,
+    // Variety step 2 (12 Dec 2026, Steve's playtest): the next places open sooner too, Glarewell 7 -> 4, Coldmarrow
+    // 10 -> 6, Wrackline 13 -> 9. tunedTier keeps their numbers at the old door and above; *_EARLY_HP covers the new low tiers.
     // 1.0 CP5 (docs/design/glarewell-foes.md): four jobs and one twist, in packs of two jobs no other place uses. The
     // Kiln's Spouts and Wall Crack and the Foundry's Kettle left the Glarewell; it keeps no charger (its Inkpots lunge).
     openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lampeyeBrand', 'lamps', 'brandShades'], hard: ['lensShades', 'lamps'],
     blurb: 'A sunken observatory. Hide behind pillars from the Glare; burst Brands in the open.', style: 'solo', minParty: 1,
   },
   coldmarrow: {
-    id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 10,
+    id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 6, tunedTier: 10,
     // 1.0 CP5 (docs/design/coldmarrow-foes.md): four jobs and one twist (the Dimhorn), in packs of two jobs no other place
     // uses. The one-job packs (rimepack, frostwardens) left its lists; snuffers is a hard fight only.
     openers: ['snufferPack', 'wardenPack', 'weaverSnuffers', 'dimhorn', 'jarSnuffers'], named: ['weaver', 'wardenPack', 'twoWeavers'], hard: ['weaverWardens', 'snuffers'],
     blurb: 'The deep under the Kiln, where the fires went out. Keep your Hearthcoal alive: it is the only warmth down here.', style: 'solo', minParty: 1,
   },
   wrackline: {
-    id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 13,
+    id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 9, tunedTier: 13,
     // 1.0 CP5 (docs/design/wrackline-foes.md): four jobs and one twist (the Conchblower), in packs of two jobs no other
     // place uses. lurkers (Hounds), quayCharge (Kettles) and shoalRift (Wall Crack) left its lists.
     openers: ['haulers', 'wardenShoal', 'quaySpitters', 'conch', 'bollardPots'], named: ['twoHaulers', 'wardenShoal', 'haulerSpitters'], hard: ['haulerWarden', 'twoHaulers'],

@@ -23,7 +23,7 @@
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line } from './foes48';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
@@ -202,7 +202,7 @@ let _sets = null;
 /** Pixel sets for Cousin Stamp, keyed by his 2D texture key (renderer.ts PIX). */
 export function stampSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(ST.W, ST.H, ST.ox, ST.oy); clerk(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(ST.W, ST.H, ST.ox, ST.oy); clerk(P, o); return finalize(P, false); });
   const m = {};
   // A clipped march: one boot up, the body dips, the stamp swings, the stacks puff in turn.
   [0, 1, 2, 3].forEach((k) => {
