@@ -6,7 +6,7 @@ import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGE
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
-import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
+import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, KILN_VERSION, worldBossLabel } from '../sim/content/dungeon';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
@@ -218,11 +218,19 @@ export class Hud {
     const pabs = $('pauseAbilities');
     pabs.style.setProperty('--ac', CLASS_ICON[cls].color);
     const next = [0, 1, 2, 3].filter((i) => !w.unlocked(i)).sort((x, y) => SLOT_UNLOCK[x] - SLOT_UNLOCK[y])[0] ?? -1;
-    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}<b>${a.name}</b></div>`).join('')
-      + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name} (${def.abilities[next].key}) unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
-      + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${def.verb.text}</div>` : '')
-      + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${matchMedia('(pointer: coarse)').matches ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`
-      + `<div class="pabs-hint" style="grid-column:1/-1">${matchMedia('(pointer: coarse)').matches ? 'Hold' : 'Hover'} an ability for what it does.</div>`;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    // Clarity pass 4 (kid + casual panel, 12 Dec): on a phone the pause help named keyboard keys ("Blink (E)"), hid what
+    // each ability does behind a hold, and the class verb ran four lines. Touch gets one row per ability with its first
+    // sentence, no keys, and the verb's short phone line.
+    pabs.classList.toggle('rows', touch);
+    const firstLine = (t: string) => t.split(/(?<=\.)\s/)[0];
+    const holdName = def.abilities[w.holdVerbSlot >= 0 ? w.holdVerbSlot : cls === 'bulwark' ? 1 : 0].name;
+    const verbText = def.verb ? (touch && def.verb.touch ? def.verb.touch.replace('{hold}', `Hold ${holdName}`) : def.verb.text) : '';
+    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
+      + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name}${touch ? '' : ` (${def.abilities[next].key})`} unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
+      + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${verbText}</div>` : '')
+      + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${touch ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`
+      + (touch ? '' : '<div class="pabs-hint" style="grid-column:1/-1">Hover an ability for what it does.</div>');
     pabs.querySelectorAll('.pab').forEach((el, i) => {
       const a = def.abilities[i];
       setTip(el, () => `<b>${a.name}</b><br>${a.text}<br><span class="tip-m">${[a.cost ? `${a.cost} ${def.resource}` : 'Free', `${a.cooldown}s cooldown`, i === INTERRUPT_SLOT ? 'Interrupts casts' : ''].filter(Boolean).join(' · ')}</span>`);
@@ -256,7 +264,7 @@ export class Hud {
       setTip(el, () => `<b>${o.name}</b><br>${o.text}<br><span class="tip-g">${o.tip}</span>`);
     });
     const hEl = box.querySelector<HTMLElement>('[data-heat]');
-    if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">The same for everyone today.</span>`);
+    if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">New every delve.</span>`);
   }
 
   /**
@@ -672,7 +680,7 @@ export class Hud {
     if (p.hasteT > 0) out.push('<span class="buff" style="--bc:#ffb04a">Hot Heels</span>');
     if (p.bastionT > 0) out.push('<span class="buff" style="--bc:#ffd27a">Anvil Skin</span>');
     if (p.sanctT > 0) out.push(p.canopy ? '<span class="buff" style="--bc:#a8d0ff">Canopy</span>' : '<span class="buff" style="--bc:#ffd27a">Sanctuary</span>');
-    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Brilliance ${Math.floor(p.brilliance)}</span>`);
+    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Stored dmg +${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2">Ward ${Math.ceil(p.ward)}</span>`);
     if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
@@ -827,13 +835,13 @@ export class Hud {
         const mark = this.bpMark(c.relic!);
         // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Relic'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
-      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a Relic';
+      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a power for this delve';
       $('draft').hidden = false;
       return;
     }
@@ -852,8 +860,8 @@ export class Hud {
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
-      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
+      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank > 1 && !/Rank \d/.test(def.text) ? " · adds more" : ""}` : "";
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine;
@@ -1320,7 +1328,9 @@ export class Hud {
       return `<span class="shape${isNew(c) ? ' new' : ''}" data-shape="${c.kind}" style="--sc:${c.kind === 'heat' ? heatCol : SHAPE_COLOR[c.kind]}"><i>${isNew(c) ? '<s aria-label="New">★</s>' : ''}${k}:</i> <b>${v.join(': ')}</b></span>`;
     }).join('');
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
-    $('endTalents').innerHTML = (Object.keys(s.talents) as TalentId[])
+    // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
+    const picked = Object.keys(s.talents) as TalentId[];
+    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Sparks you picked:</span>' : '') + picked
       .map((id) => {
         const def = TALENTS[id];
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
@@ -1457,7 +1467,7 @@ export class Hud {
     const n = rewards?.embersGained ?? 0;
     const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
@@ -1485,7 +1495,7 @@ export class Hud {
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
     const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close

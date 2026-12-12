@@ -6,7 +6,7 @@ import {
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
-import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
+import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX } from '../sim/content/items';
@@ -22,7 +22,7 @@ import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
-import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
+import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
@@ -446,7 +446,9 @@ export class Hub {
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
     $('placePill').innerHTML = `<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
-      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>');
+      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>')
+      // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
+      + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
     $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
@@ -576,7 +578,7 @@ export class Hub {
     const spentTree = nodes.reduce((a, n) => a + (h.passives[n.id] ?? 0), 0);
     const passives = branches.map((b) => {
       const inB = branchPoints(h.passives, cls, b);
-      return `<div class="tree-b"><span>${BRANCH_NAMES[b]}</span><em>${inB} ${inB === 1 ? 'point' : 'points'}</em></div>` + nodes.filter((n) => n.branch === b).map((def) => {
+      return `<div class="tree-b"><span>${BRANCH_NAMES[b]} · ${BRANCH_DOES[b]}</span><em>${inB} ${inB === 1 ? 'point' : 'points'}</em></div>` + nodes.filter((n) => n.branch === b).map((def) => {
         const r = h.passives[def.id] ?? 0;
         const can = pts > 0 && canTakeNode(h.passives, cls, def.id);
         const locked = !!def.keystone && inB < TREE_KEYSTONE_POINTS;
@@ -678,7 +680,7 @@ export class Hub {
         const locked = [0, 1, 2, 3].filter((i) => !slotOpen(i, h.level) && !early.includes(i)).sort((a, b) => SLOT_UNLOCK[a] - SLOT_UNLOCK[b]);
         if (locked.length) {
           const nx = CLASSES[cls].abilities[locked[0]];
-          return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name} (${nx.key})</p>`;
+          return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name}${matchMedia('(pointer: coarse)').matches ? '' : ` (${nx.key})`}</p>`; // no keyboard keys on a phone (clarity pass 4)
         }
         const picked = altsPicked(cls, h);
         const open = ALT_OPTIONS[cls].filter((o) => h.level >= o.level).sort((a, b) => a.slot - b.slot);
@@ -1313,18 +1315,18 @@ export class Hub {
     return `<div class="${cls}" title="${o.tip}">${omenTile(id)}<div><b>${o.name}</b><div>${o.text}</div></div></div>`;
   }
 
-  /** Today's Heat when it applies to the picked dungeon and tier; never on a hero's first delve. */
+  /** The next delve's Heat (variety V4: one per delve) when it applies to the picked dungeon and tier; never on a hero's first delve. */
   private heatToday(): (typeof HEATS)[keyof typeof HEATS] | null {
     // A hero's first delve is the fixed tutorial run, which leaves the Heat out (World.firstDelve).
     if (!heatApplies(this.dungeon, this.tier) || (this.hero().runs ?? 0) === 0) return null;
-    return HEATS[heatFor(dayOf(Date.now()), this.dungeon)];
+    return HEATS[heatForRun(this.hero().runs ?? 0, this.dungeon)];
   }
 
   /** V4: today's Heat in the picked solo dungeon (Phase 14 X1: every solo dungeon, every tier). */
   private heatLine(): string {
     const h = this.heatToday();
     if (!h) return '';
-    return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New each day</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
+    return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New every delve</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
   }
 
   /** Phase 15 Y4: what one place can show, met or not yet, by kind (the Journal's Places page since CP6). */

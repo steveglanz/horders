@@ -33,8 +33,9 @@ describe('the Glarewell', () => {
     }
   });
 
-  it('unlocks after tier 6', () => {
-    expect(DUNGEONS.glarewell.unlockTier).toBe(7);
+  it('unlocks at tier 4, tuned at 7 (variety step 2)', () => {
+    expect(DUNGEONS.glarewell.unlockTier).toBe(4);
+    expect(DUNGEONS.glarewell.tunedTier).toBe(7);
   });
 
   it('raises four pillars, and only in the Glarewell', () => {

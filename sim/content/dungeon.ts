@@ -254,21 +254,23 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     blurb: 'Mirrors, twins and rising water. Kite Dowager Bellows through the steam.', style: 'solo', minParty: 1,
   },
   glarewell: {
-    id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 7,
+    id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 4, tunedTier: 7,
+    // Variety step 2 (12 Dec 2026, Steve's playtest): the next places open sooner too, Glarewell 7 -> 4, Coldmarrow
+    // 10 -> 6, Wrackline 13 -> 9. tunedTier keeps their numbers at the old door and above; *_EARLY_HP covers the new low tiers.
     // 1.0 CP5 (docs/design/glarewell-foes.md): four jobs and one twist, in packs of two jobs no other place uses. The
     // Kiln's Spouts and Wall Crack and the Foundry's Kettle left the Glarewell; it keeps no charger (its Inkpots lunge).
     openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lampeyeBrand', 'lamps', 'brandShades'], hard: ['lensShades', 'lamps'],
     blurb: 'A sunken observatory. Hide behind pillars from the Glare; burst Brands in the open.', style: 'solo', minParty: 1,
   },
   coldmarrow: {
-    id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 10,
+    id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 6, tunedTier: 10,
     // 1.0 CP5 (docs/design/coldmarrow-foes.md): four jobs and one twist (the Dimhorn), in packs of two jobs no other place
     // uses. The one-job packs (rimepack, frostwardens) left its lists; snuffers is a hard fight only.
     openers: ['snufferPack', 'wardenPack', 'weaverSnuffers', 'dimhorn', 'jarSnuffers'], named: ['weaver', 'wardenPack', 'twoWeavers'], hard: ['weaverWardens', 'snuffers'],
     blurb: 'The deep under the Kiln, where the fires went out. Keep your Hearthcoal alive: it is the only warmth down here.', style: 'solo', minParty: 1,
   },
   wrackline: {
-    id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 13,
+    id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 9, tunedTier: 13,
     // 1.0 CP5 (docs/design/wrackline-foes.md): four jobs and one twist (the Conchblower), in packs of two jobs no other
     // place uses. lurkers (Hounds), quayCharge (Kettles) and shoalRift (Wall Crack) left its lists.
     openers: ['haulers', 'wardenShoal', 'quaySpitters', 'conch', 'bollardPots'], named: ['twoHaulers', 'wardenShoal', 'haulerSpitters'], hard: ['haulerWarden', 'twoHaulers'],
@@ -378,6 +380,36 @@ export function rollFork(
   if (!harder.length || chance(0.3)) return [steady, { kind: 'shrine', encounter: 'shrine' }];
   return [steady, { kind: 'named', encounter: harder[pick(harder.length)] }];
 }
+
+/**
+ * Variety step V5, "Visitors" (12 Dec 2026, Steve's son's playtest: "same enemies every time"): each delve one pair of
+ * foes from a neighbouring place walks into one of the run's trash rooms (A or B), so the foes change from run to run
+ * even in a place whose own packs you know. Picked from the map seed (not the run's rng, so every other roll stays the
+ * same). The room's banner names them (visitorLine: "Visitors from the Drowned Foundry: 2 Kettles."). Only foes whose move works in any room visit: no
+ * Inkpots (they need the Glarewell's shadow) and no Coldmarrow or Wrackline foes (they lean on its coal and water).
+ */
+export type VisitorId = 'kettles' | 'twinJugs' | 'andirons' | 'spouts' | 'hounds';
+export interface VisitorDef { id: VisitorId; from: DungeonId; kind: EnemyKind; n: number; name: string; tip: string }
+export const VISITORS: Record<VisitorId, VisitorDef> = {
+  kettles: { id: 'kettles', from: 'foundry', kind: 'ashbuck', n: 2, name: 'Kettles', tip: 'A Kettle shows its lane, then charges: step to the side.' },
+  twinJugs: { id: 'twinJugs', from: 'foundry', kind: 'emberTwin', n: 2, name: 'Twin Jugs', tip: 'Break both close together, or Quench the Rekindle.' },
+  andirons: { id: 'andirons', from: 'hammerdeep', kind: 'andiron', n: 2, name: 'Andirons', tip: 'Iron hounds: a red line is a lunge, step to the side.' },
+  spouts: { id: 'spouts', from: 'kiln', kind: 'emberSpitter', n: 2, name: 'Spouts', tip: 'They lob fire from the back: run them down.' },
+  hounds: { id: 'hounds', from: 'kiln', kind: 'cinderhound', n: 2, name: 'Hounds', tip: 'A red line is a hound about to lunge: step to the side.' },
+};
+/** The banner line for visitor `id`: where they come from and how many. */
+export function visitorLine(id: VisitorId): string {
+  const v = VISITORS[id];
+  return `Visitors from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}: ${v.n} ${v.name}.`;
+}
+/** Which visitors each solo place can get. A place not listed gets none (group dungeons, raids). */
+export const PLACE_VISITORS: Partial<Record<DungeonId, VisitorId[]>> = {
+  kiln: ['kettles', 'twinJugs', 'andirons'],
+  foundry: ['spouts', 'hounds', 'andirons'],
+  glarewell: ['kettles', 'spouts'],
+  coldmarrow: ['hounds', 'spouts'],
+  wrackline: ['kettles', 'spouts'],
+};
 
 /**
  * Rolls a 5-fight route: two openers, a named foe, a hard fight, the boss. No fight comes twice: some fights are in

@@ -79,7 +79,7 @@ describe('1.0 CP2 mastery card: the lines', () => {
 
   it('shows x of y tiles and names the felling blow on a loss', () => {
     const m = mastery({ ...base, player: { tells: 11, dodges: 9, castsMissed: 1, interrupts: 3, lastHurtBy: 'Smolderhusk, the Kiln Mother', hurtBy: { Ashbuck: 30 } }, soaks: 2, soaksMade: 2 });
-    expect(m.tiles.map((t) => `${t.label} ${t.value}`)).toEqual(['Dodged 9 of 11', 'Quench 3 of 4', 'Gold circles 2 of 2']);
+    expect(m.tiles.map((t) => `${t.label} ${t.value}`)).toEqual(['Red hits dodged 9 of 11', 'Blue casts stopped 3 of 4', 'Gold circles stood in 2 of 2']);
     expect(m.blow).toBe('Felled by Smolderhusk');
     expect(m.lesson).toBe('Watch Ashbuck: it took 100% of your health.');
   });

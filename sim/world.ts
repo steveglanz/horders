@@ -25,7 +25,7 @@ import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
-import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
+import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, VisitorId, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
 import { DARE_TUNING, daresFor } from './content/dares';
 import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
@@ -33,7 +33,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { HALLS, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
@@ -1083,7 +1083,7 @@ export type SimEvent =
   | { type: 'soak'; ok: boolean; x: number; y: number; /** The telegraph's owner: -4 is a Banked Coal (a miss feeds Vorhulm, no blast). */ owner?: number }
   | { type: 'drop'; x: number; y: number; rarity: Rarity }
   | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number }
-  | { type: 'encounterStart'; index: number; id: EncounterId }
+  | { type: 'encounterStart'; index: number; id: EncounterId; /** Variety V5: the pack's visitors, named on its banner. */ visit?: VisitorId }
   /** Phase 18 Halls: map pack `pack` woke (World.halls.packs), and the party went through the boss door. */
   | { type: 'hallsWake'; pack: number }
   | { type: 'hallsDoor' }
@@ -2005,6 +2005,9 @@ export class World {
     if (opts.halls && hallsFor(this.dungeonId) && !this.stress) {
       this.halls = buildHalls(this.seed, this.route, this.dungeonId, (n) => this.rng.int(n), (q) => this.rng.chance(q), !!opts.hallsTemplate, this.tier, this.firstDelve,
         this.easeIn ? EASE_IN_FOES[2 - this.easeIn] : KILNTRASH.foes, this.bounty !== undefined);
+      // Variety V5: a pair of visitors from a neighbouring place joins one trash room (not the opening, the ease-in,
+      // Quick Delve or Boss Rush). From the map seed, so it takes nothing from the run's rng.
+      if (!this.firstDelve && !this.easeIn && this.bounty === undefined && !this.rush) addVisitors(this.halls, this.seed, this.dungeonId);
       this.hallsLayouts();
       this.phase = 'cleared';
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
@@ -2044,8 +2047,10 @@ export class World {
   private placeHp(boss: boolean): number {
     const t = PLACE_HP[this.dungeonId];
     // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
+    // Variety step 2: a place opened sooner than it was tuned for gives its boss EARLY_BOSS_HP on those tiers.
+    const early = boss && !this.stress ? EARLY_BOSS_HP[this.dungeonId]?.[this.tier] ?? 1 : 1;
     const h = this.firstDelve || this.easeIn || this.stress || this.rush ? undefined : HARDER.hp[this.dungeonId];
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (h ? (boss ? h.boss : h.foes) : 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * (h ? (boss ? h.boss : h.foes) : 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -3902,7 +3907,7 @@ export class World {
     const vents = m.vents.filter((v) => v.room === pk.room);
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
-    this.events.push({ type: 'encounterStart', index: pk.slot, id: def.id });
+    this.events.push({ type: 'encounterStart', index: pk.slot, id: def.id, ...(pk.visit ? { visit: pk.visit } : {}) });
     if (pk.job?.kind === 'ember') {
       this.emberJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, embers: pk.job.embers.map((e) => ({ x: e.x, y: e.y, carrier: -1, set: false })), huntT: EMBER_JOB.huntFirst };
       this.events.push({ type: 'emberJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: pk.job.embers.length });
@@ -14153,8 +14158,14 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * the remade Kiln Mother at the KILN_BOSS_HP tiers, on top of SOLO_BOSS. KILN_BOSS_HP went 1.7/1.6/1.3 -> 2.3/2.0/1.5,
  * which lifts every class into 60-90 s but the Emberwright, which stayed at 39-44 s (tools/matrix.ts setup, seeds 1-20).
  * A class-wide SOLO_BOSS cut for it was tried and pushes the Glass Heir to 107 s, so the cut is hers alone.
+ *
+ * Variety V4 thread (12 Dec 2026): after V3 and HARDER the melee classes still beat her under 60 s at average skill
+ * (tools/kmfight.ts REACT=0.3 FORGET=0.2 STEPERR=0.5, seeds 1-20, won-fight medians t1/t2/t3: Bulwark 43/48/53 s,
+ * Cutwick 55/59/56 s). Bulwark 0.6 and Cutwick 0.8 bring them to 60/61/65 s and 64/66/65 s. Cutwick wins unchanged;
+ * Bulwark boss kills 20/20, 16/19, 14/15 (were 20/20, 18/19, 15/15), 3-4 of 20 fights past 90 s. Her stage 2 (the
+ * bellows) runs ~25-30 s whatever the damage, so the cut lands on stages 1 and 3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6 };
+export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -14190,6 +14201,18 @@ export const MAELRA_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.85
 export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, number>> } = {
   boilAfter: 90,
   hit: { crucible: 1.7, hoard: 4.5, smeltery: 5.5, flue: 3.5 },
+};
+
+/**
+ * Variety step 2 (12 Dec 2026, Steve's playtest: open places sooner): the Glarewell opens at tier 4 (was 7), the
+ * Coldmarrow at 6 (was 10), the Wrackline at 9 (was 13). Their foes keep tier growth anchored at the old door
+ * (DungeonDef.tunedTier), so at the new low tiers the boss melted in 20-35 s (average skill, gear for the tier); this
+ * health share brings it back toward the 60-90 s boss budget, tapering to 1 at the old door. On top of PLACE_HP.
+ */
+export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> = {
+  glarewell: { 4: 2.2, 5: 1.8, 6: 1.4 },
+  coldmarrow: { 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
+  wrackline: { 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {

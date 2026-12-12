@@ -103,7 +103,7 @@ const playOut = async (page, said, shot, tag) => {
   const card = await page.evaluate(() => { const q = (s) => document.querySelector(s)?.textContent?.trim() ?? ''; return { home: document.querySelector('#end').classList.contains('home'), loss: document.querySelector('#end').classList.contains('openloss'), title: q('#endTitle'), sub: q('#endSub'), forge: q('#endMastery .m-home'), keeper: q('#endMastery .m-keeper'), btn: q('#againBtn') }; });
   await page.screenshot({ path: `${out}/3-lost.png` });
   console.log('loss card:', JSON.stringify(card));
-  if (!card.loss || !card.home || card.title !== 'She boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
+  if (!card.loss || !card.home || card.title !== 'You fell: she boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
   // #1077: phones (this check's touch context) show no key hint.
   if (/\(R\)/.test(card.forge)) fail('the Forge card shows a key hint on a phone');
   if (lost.runs !== 0 || !lost.fire || lost.losses !== 1) fail('the loss was counted as a run, or Combustion not lit');
@@ -162,7 +162,7 @@ const playOut = async (page, said, shot, tag) => {
   console.log('home card:', JSON.stringify(home));
   if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
   if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
-  if (!/Dodge rolls \d+/.test(home.tiles) || !/Casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Casts stopped missing');
+  if (!/Dodge rolls \d+/.test(home.tiles) || !/Blue casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Blue casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
   if (home.items !== 1) fail(`the opening gave ${home.items} items, not 1`);
   if (home.buttons.join() !== '#againBtn') fail(`buttons shown: ${home.buttons.join()}`);
@@ -187,7 +187,7 @@ const playOut = async (page, said, shot, tag) => {
   if (!hub.home1 || hub.wake || hub.shown.join() !== '#startBtn,#placePill,#townCanvas') fail('the hub after the opening is not the town with Delve');
   if (hub.plates.join() !== 'forge:Upgrade') fail(`the home hub should show only the Forge plate with Upgrade, got ${hub.plates.join()}`);
   if (!/Kiln Depths/.test(hub.pill) || /▾/.test(hub.pill)) fail('the place pill should name the Kiln Depths with no arrow');
-  if (!/One ember, and the Forge woke\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
+  if (!/Your first win woke the Forge\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
   // Design ruling 30 Nov: a first Forge buy (Upgrade her item). The Forge plate opens the bags at that item's card.
   await page.click('#townPlates [data-b="forge"]');
   await page.waitForTimeout(500);
@@ -219,6 +219,40 @@ const playOut = async (page, said, shot, tag) => {
   const again = await p2.evaluate(() => { const w = window.__ember.scene().world; return { first: w.firstDelve, route: w.route.join() }; });
   console.log('replayed:', JSON.stringify(again));
   if (!again.first) fail('the replay was not the opening');
+
+  // 3. Clarity pass 4 (kid + casual panel, 12 Dec): after a lost opening, quitting the rematch (or reopening the app)
+  // shows a retry card with one button to her door, not the intro's "Tap to wake" lines.
+  const lostSave = await p2.evaluate(() => { const h = JSON.parse(JSON.stringify(window.__ember.hero())); h.openingLosses = 1; h.openingFire = true; return h; });
+  const { page: p3 } = await page0(lostSave);
+  await p3.waitForTimeout(1200);
+  const rc = await p3.evaluate(() => { const r = document.querySelector('#wake .wake-retry'); return { wake: !document.querySelector('#wake').hidden, shown: !!r && !r.hidden, text: r?.textContent ?? '', intro: getComputedStyle(document.querySelector('#wake .wake-title')).display !== 'none' }; });
+  await p3.screenshot({ path: `${out}/5-retry-card.png` });
+  console.log('lost opening, reopened:', JSON.stringify(rc));
+  if (!rc.wake || !rc.shown || rc.intro || !/Back to her door/.test(rc.text) || !/Combustion/.test(rc.text)) fail('a lost opening did not open on the retry card');
+  await p3.click('#wake .wr-btn');
+  await p3.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 60000 }).catch(() => {});
+  const rm = await p3.evaluate(() => { const w = window.__ember.scene()?.world; return { first: !!w?.firstDelve, rematch: w?.rematch ?? 0 }; });
+  console.log('retry card started:', JSON.stringify(rm));
+  if (!rm.first || !rm.rematch) fail('the retry card did not start the rematch');
+  await p3.waitForTimeout(1500);
+  // The rematch opens on her door's draft: take the first card so the pause button can be reached.
+  for (let k = 0; k < 6; k++) {
+    const st = await p3.evaluate(() => window.__ember.scene().world.state);
+    if (st !== 'draft') break;
+    await p3.evaluate(() => window.__ember.scene().world.choose(0));
+    await p3.waitForTimeout(400);
+  }
+  await p3.click('#pauseBtn');
+  await p3.waitForTimeout(300);
+  const ph = await p3.evaluate(() => document.querySelector('#pauseAbilities').textContent);
+  if (/\([QERF]\)/.test(ph) || /Hold an ability/.test(ph)) fail(`pause help on touch names keys or hides behind a hold: ${ph}`);
+  await p3.screenshot({ path: `${out}/6-pause-touch.png` });
+  await p3.click('#quitBtn');
+  await p3.waitForTimeout(600);
+  const q3 = await p3.evaluate(() => { const r = document.querySelector('#wake .wake-retry'); return { wake: !document.querySelector('#wake').hidden, card: !!r && !r.hidden }; });
+  await p3.screenshot({ path: `${out}/7-quit-rematch.png` });
+  console.log('quit the rematch:', JSON.stringify(q3));
+  if (!q3.wake || !q3.card) fail('quitting the rematch did not land on the retry card');
   await browser.close();
   files.close();
   console.log(process.exitCode ? 'FAILED' : 'ALL PASS');
