@@ -86,6 +86,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          # The profile's default RAM ran the guest out of memory once the 3D opening loaded (12 Dec: the
+          # low-memory killer emptied the background apps, then the emulator itself went away).
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: node tools/apkplay.cjs apk/app-debug.apk apk-shots
