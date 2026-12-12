@@ -33,9 +33,10 @@ function fight(cls: 'emberwright' | 'lumen', seed: number) {
 describe('EBB_FURY on Aunt Ebb', () => {
   // Lumen: the longest of the five fights on the grid, so every move gets a turn. Her Restless Flood Tide is off here
   // (it shortens this fight enough that the Flood step may not get a turn); tests/ebb-restless.test.ts covers it.
+  // Seed 4 (was 2 until the Flood waited for gold rings, panel follow-up 1c: seed 2 now ends between Flood halves).
   const move = RESTLESS.moves.hessa;
   delete RESTLESS.moves.hessa;
-  const r = fight('lumen', 2);
+  const r = fight('lumen', 4);
   RESTLESS.moves.hessa = move;
   it('four Cracks, each at or just under its step, and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);

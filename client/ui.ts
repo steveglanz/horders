@@ -18,6 +18,7 @@ import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
+import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
 import { hurtRecap } from '../sim/hurtrecap';
@@ -574,6 +575,20 @@ export class Hud {
       const pct = Math.max(0, e.hp) / e.maxHp;
       $('tFill').style.width = `${100 * pct}%`;
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
+    }
+    // Panel 12 Dec (follow-up 1b): notches where her next Crack and Fury steps land, and the next one's name.
+    const plan = shadow ? null : furyPlan(w, e);
+    const notchKey = plan ? plan.notches.join(',') : '';
+    const notches = $('tNotches');
+    if (notches.dataset.key !== notchKey) {
+      notches.dataset.key = notchKey;
+      notches.innerHTML = plan ? plan.notches.map((f, k) => `<i${k === 0 ? ' class="next"' : ''} style="left:${(100 * f).toFixed(1)}%"></i>`).join('') : '';
+    }
+    const next = $('tNext');
+    next.hidden = !plan?.next;
+    if (plan?.next) {
+      const html = `Next at ${Math.round(plan.next.at * 100)}%: <b>${plan.next.name}</b>`;
+      if (next.innerHTML !== html) next.innerHTML = html;
     }
     // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
     // after her health (or over its end when it would run past full), so you can see it go down as you hit it.
