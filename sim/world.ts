@@ -1452,7 +1452,7 @@ export class World {
   tgMarkT = 0;
   tgName = '';
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
-  private csClock = { platen: 0, n: 0 };
+  private csClock = { platen: 0, n: 0, restUntil: 0 };
   /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). */
   private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
@@ -3343,7 +3343,7 @@ export class World {
           this.osFlipT = -1;
           if (OSKELV2.hpMult !== 1) { e.maxHp *= OSKELV2.hpMult; e.hp = e.maxHp; }
           this.furyStart();
-          this.csClock = { platen: 0, n: 0 };
+          this.csClock = { platen: 0, n: 0, restUntil: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'lensbearer') e.abilityT = 4 + j * 3;
@@ -7937,6 +7937,12 @@ export class World {
         e.restWarn = 0.25;
         return;
       }
+      // Cousin Stamp (#1086): his Stamp Row waits while he casts, the belt is about to flip, a gold ring (Downstroke) or
+      // Hot Blanks mark is up, or any mark of his own (Rivets, Die Cut, Punch Line, a Fury stamp) is.
+      if (e.restWarn <= 0 && e.kind === 'oskel' && this.stampRowHeld(i)) {
+        e.restWarn = 0.25;
+        return;
+      }
       if (e.restWarn <= 0) {
         e.restWarn = 0;
         e.restN = (e.restN ?? 0) + 1;
@@ -8030,6 +8036,10 @@ export class World {
       this.uncleIronHook(i, n);
       return;
     }
+    if (e.kind === 'oskel') {
+      this.cousinStampRow(i, n);
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -8046,6 +8056,52 @@ export class World {
       h.lungeT = Math.max(h.lungeT, H.lungeWait);
       h.restHound = true;
     }
+  }
+
+  /** RESTLESS Stamp Row: true while something else is already the answer on screen (#1086), so his row waits. */
+  private stampRowHeld(i: number): boolean {
+    const e = this.enemies[i];
+    return !!e.castId || this.osFlipT > 0 || this.tgMarkT > 0
+      || this.telegraphs.some((t) => t.alive && (t.kind === 'soak' || t.owner === i));
+  }
+
+  /**
+   * RESTLESS Stamp Row (Cousin Stamp's move): a row of `first` stamps (+1 a repeat, `cap`) down the farthest living hero's
+   * run, from `ahead` px on, `step` px apart, each landing `roll` s after the one before, timed so a hero who keeps
+   * running the same way walks into every one. Turn, stop or roll and the row stamps empty floor. A hero standing still
+   * gets the row from their own spot out, away from him. Each repeat before he lands a hit hits `grow` harder (`growCap`).
+   * His Rivets, Downstroke and Hot Blanks wait until the row is down.
+   */
+  private cousinStampRow(i: number, n: number): void {
+    const e = this.enemies[i];
+    const S = RESTLESS.stamps;
+    let far = -1, best = -1;
+    for (let k = 0; k < this.heroes.length; k++) {
+      const q = this.heroPlayer(k);
+      if (q.hp <= 0) continue;
+      const d = dist2(q.x, q.y, e.x, e.y);
+      if (d > best) { best = d; far = k; }
+    }
+    if (far < 0) return;
+    const q = this.heroPlayer(far);
+    const v = this.heroRun(q);
+    const moving = dhypot(v.x, v.y) > S.still;
+    const run = moving ? datan2(v.y, v.x) : datan2(q.y - e.y, q.x - e.x);
+    const count = Math.min(S.cap, S.first + n - 1);
+    const dmg = S.damage * (1 + S.grow * (Math.min(n, S.growCap) - 1));
+    let last = 0;
+    for (let k = 0; k < count; k++) {
+      const d = (moving ? S.ahead : 0) + k * S.step;
+      const c = { x: q.x + dcos(run) * d, y: q.y + dsin(run) * d };
+      if (dhypot(c.x, c.y) > this.arenaR - S.r * 0.5) break;
+      last = S.show + k * S.roll;
+      this.artMark('stamp', this.addTelegraph('circle', c.x, c.y, S.r, 0, 0, last, dmg, 'hit', i)); // scaled by tier as it lands
+    }
+    const done = last + 0.5;
+    this.csClock.restUntil = this.time + done;
+    this.rivetT = Math.max(this.rivetT, done);
+    this.downT = Math.max(this.downT, done);
+    this.tgT = Math.max(this.tgT, done + 0.5);
   }
 
   /** RESTLESS Iron Hook: true while something else is already the answer on screen (#1086), so his hook waits. */
@@ -10529,6 +10585,8 @@ export class World {
     if (e.kind === 'hessa' && this.time < this.aeClock.restUntil) return;
     // The Iron Uncle: not while his Iron Hook (RESTLESS) is out.
     if (e.kind === 'ondrel' && this.iuClock.hookAt > 0) return;
+    // Cousin Stamp: not while his Stamp Row (RESTLESS) is coming down.
+    if (e.kind === 'oskel' && this.time < this.csClock.restUntil) return;
     // Her Flood covers half the room: no gold ring between its halves or just before one.
     if (e.kind === 'hessa' && this.furyStep >= 4 && (this.aeClock.floodAt > 0 || this.aeClock.flood < TOGETHER.stack.show + 1)) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
@@ -11242,6 +11300,7 @@ export class World {
     // STAMP_FURY: his Crack and Fury steps every 20% of his health. While he reels his clocks wait (the belt doesn't).
     const fury = this.furyOn(e);
     if (fury && this.runStampFury(i, dt)) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     const pace = fury ? this.furyPace() : 1;
     this.downT -= dt;
     this.rivetT -= dt;
@@ -14226,8 +14285,16 @@ export const RESTLESS = {
    * Waits while he casts, his Run/Homeward Hammer/Ironload/Red Iron is out or a gold ring is up (World.uncleHookHeld).
    */
   hook: { show: 1.2, width: 30, past: 50, near: 10, damage: 14, grow: 0.25, cap: 3 },
+  /**
+   * Cousin Stamp (the Pressworks): Stamp Row. `first` stamps (+1 a repeat, `cap`), `r` px, down the farthest living hero's
+   * run (from their own spot, away from him, if they run slower than `still` px/s): the first `ahead` px on, the rest
+   * `step` px apart; the first lands after `show` s and each next one `roll` s later, so a hero who keeps running the same
+   * way (~140 px/s) meets each one. `damage` a stamp (x1 + `grow` a repeat, `growCap` times, before tierDamage). Waits
+   * while he casts, the belt is about to flip, or a gold ring, Hot Blanks or a mark of his own is up (World.stampRowHeld).
+   */
+  stamps: { first: 3, cap: 5, ahead: 140, step: 110, still: 30, r: 55, show: 1.0, roll: 0.8, damage: 24, grow: 0.25, growCap: 3 },
   flood: { dry: 170, r: 140, gap: 175, step: 180, edge: 0.7, hallsMin: 420, hallsMax: 600, show: 2.2, roll: 0.8, damage: 12, grow: 0.25, cap: 3 },
-  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook' } as Partial<Record<EnemyKind, string>>,
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook', oskel: 'Stamp Row' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
