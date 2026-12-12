@@ -114,3 +114,7 @@ Rules every step keeps: keep it simple (one rule over several), no switches, eve
 **Ours, better:**
 - **Dares:** on the delve screen (from Kiln tier 3 won), turn on any of the 8 Omens for one run; each adds +10% loot luck and is shown on the end screen and the mastery card. Keys stay the ladder; Dares are a menu.
 - **Boss Rush:** after the first seal, the six launch-place bosses back to back, each at its unlock tier, a Spark pick and a 30% heal between, best time on the mastery card. A leaderboard waits for Season 1 (it needs the server replay check, like Quick Delve).
+
+## Added 11 Dec: lessons from Eternal Hero
+
+A teardown of a top-rated WoW-style phone RPG is in [eternal-hero.md](eternal-hero.md). It adds roadmap steps 15 (steady on every phone) and 16 (look at your party) and a no-chores rule; it confirms ideas 4 (never lose a run) and 5 (one fair price).
