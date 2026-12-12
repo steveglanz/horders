@@ -216,6 +216,20 @@ export const FUSION = {
 };
 
 /** The Fusions that need this card as a part, as their other part's id (for the "Fuses with X" line on a draft card). */
+/**
+ * Panel follow-up 1e (12 Dec 2026): the plain half a Fusion still needs, once the hero holds its play-changer half
+ * (undefined if none). Every Fusion is one play-changer + one plain Spark, and a hero holds at most one play-changer.
+ */
+export function fusionHalfNeeded(cls: ClassId, rank: (id: TalentId) => number): TalentId | undefined {
+  for (const f of FUSIONS[cls] ?? []) {
+    if (rank(f) > 0) continue;
+    const parts = TALENTS[f].fusion!;
+    const held = parts.filter((id) => rank(id) > 0);
+    if (held.length === 1 && SPARKS[cls].change.includes(held[0])) return parts.find((id) => rank(id) === 0);
+  }
+  return undefined;
+}
+
 export function fusesWith(id: TalentId): { fusion: TalentId; other: TalentId }[] {
   const out: { fusion: TalentId; other: TalentId }[] = [];
   const c = TALENTS[id]?.cls;

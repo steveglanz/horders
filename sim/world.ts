@@ -14,7 +14,7 @@ import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, like } from './content/enemies';
-import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, fusionHalfNeeded, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -13447,9 +13447,13 @@ export class World {
     // The first delve (and its rematch) keeps the old draw: its lose-then-rematch beat is tuned on it.
     // Only when another plain card was taken over it: passing for a play-changer or a Fusion doesn't rest it (CI gate,
     // 11 Dec: resting Heavy Lob after the Slagbinder took a play-changer doubled her boss fights).
+    // Panel follow-up 1e (12 Dec): once a play-changer is held, the plain half its Fusion still needs takes its branch's
+    // card in every draft until taken (it never rests), so a hand-picking player meets the Fusion. Same rng draw as
+    // before; the first delve keeps the old draw.
+    const half = changed && !fusion && !this.firstDelve ? fusionHalfNeeded(this.cls, (id) => this.rank(id)) : undefined;
     const last = this.firstDelve ? [] : this.player.lastPlain ?? [];
     const tookPlain = last.some((o) => this.rank(o.id) >= o.nextRank);
-    const passed = new Set(tookPlain ? last.filter((o) => this.rank(o.id) < o.nextRank).map((o) => o.id) : []);
+    const passed = new Set(tookPlain ? last.filter((o) => this.rank(o.id) < o.nextRank && o.id !== half).map((o) => o.id) : []);
     const plain = open.filter((id) => !passed.has(id));
     const rested = open.filter((id) => passed.has(id));
     let used: Branch | null = null;
@@ -13465,7 +13469,8 @@ export class World {
     for (const b of this.branches) {
       const ids = plain.filter((id) => TALENTS[id].branch === b);
       if (b !== used && ids.length && out.length < 3) {
-        const id = ids.splice(this.rng.int(ids.length), 1)[0];
+        const k = this.rng.int(ids.length), h = half ? ids.indexOf(half) : -1;
+        const id = ids.splice(h >= 0 ? h : k, 1)[0];
         out.push({ id, nextRank: this.rank(id) + 1 });
       }
       spare.push(...ids);
