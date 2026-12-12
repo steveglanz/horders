@@ -2014,7 +2014,9 @@ export class World {
   private placeHp(boss: boolean): number {
     const t = PLACE_HP[this.dungeonId];
     // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    // Variety step 2: a place opened sooner than it was tuned for gives its boss EARLY_BOSS_HP on those tiers.
+    const early = boss && !this.stress ? EARLY_BOSS_HP[this.dungeonId]?.[this.tier] ?? 1 : 1;
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -14107,6 +14109,18 @@ export const MAELRA_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.85
 export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, number>> } = {
   boilAfter: 90,
   hit: { crucible: 1.7, hoard: 4.5, smeltery: 5.5, flue: 3.5 },
+};
+
+/**
+ * Variety step 2 (12 Dec 2026, Steve's playtest: open places sooner): the Glarewell opens at tier 4 (was 7), the
+ * Coldmarrow at 6 (was 10), the Wrackline at 9 (was 13). Their foes keep tier growth anchored at the old door
+ * (DungeonDef.tunedTier), so at the new low tiers the boss melted in 20-35 s (average skill, gear for the tier); this
+ * health share brings it back toward the 60-90 s boss budget, tapering to 1 at the old door. On top of PLACE_HP.
+ */
+export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> = {
+  glarewell: { 4: 2.2, 5: 1.8, 6: 1.4 },
+  coldmarrow: { 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
+  wrackline: { 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {

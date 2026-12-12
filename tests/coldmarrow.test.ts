@@ -25,9 +25,10 @@ function cold(cls: 'emberwright' | 'bulwark' = 'bulwark'): { w: World; inner: In
 }
 
 describe('the Coldmarrow (C1)', () => {
-  it('is a solo dungeon from tier 10, kept out of the daily bounty', () => {
+  it('is a solo dungeon from tier 6 (tuned at 10, variety step 2), kept out of the daily bounty', () => {
     expect(DUNGEONS.coldmarrow.style).toBe('solo');
-    expect(DUNGEONS.coldmarrow.unlockTier).toBe(10);
+    expect(DUNGEONS.coldmarrow.unlockTier).toBe(6);
+    expect(DUNGEONS.coldmarrow.tunedTier).toBe(10);
     expect(BOUNTY_DUNGEON_IDS).not.toContain('coldmarrow');
   });
 

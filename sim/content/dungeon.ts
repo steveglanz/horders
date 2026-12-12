@@ -245,21 +245,23 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     blurb: 'Mirrors, twins and rising water. Kite Dowager Bellows through the steam.', style: 'solo', minParty: 1,
   },
   glarewell: {
-    id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 7,
+    id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 4, tunedTier: 7,
+    // Variety step 2 (12 Dec 2026, Steve's playtest): the next places open sooner too, Glarewell 7 -> 4, Coldmarrow
+    // 10 -> 6, Wrackline 13 -> 9. tunedTier keeps their numbers at the old door and above; *_EARLY_HP covers the new low tiers.
     // 1.0 CP5 (docs/design/glarewell-foes.md): four jobs and one twist, in packs of two jobs no other place uses. The
     // Kiln's Spouts and Wall Crack and the Foundry's Kettle left the Glarewell; it keeps no charger (its Inkpots lunge).
     openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lampeyeBrand', 'lamps', 'brandShades'], hard: ['lensShades', 'lamps'],
     blurb: 'A sunken observatory. Hide behind pillars from the Glare; burst Brands in the open.', style: 'solo', minParty: 1,
   },
   coldmarrow: {
-    id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 10,
+    id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 6, tunedTier: 10,
     // 1.0 CP5 (docs/design/coldmarrow-foes.md): four jobs and one twist (the Dimhorn), in packs of two jobs no other place
     // uses. The one-job packs (rimepack, frostwardens) left its lists; snuffers is a hard fight only.
     openers: ['snufferPack', 'wardenPack', 'weaverSnuffers', 'dimhorn', 'jarSnuffers'], named: ['weaver', 'wardenPack', 'twoWeavers'], hard: ['weaverWardens', 'snuffers'],
     blurb: 'The deep under the Kiln, where the fires went out. Keep your Hearthcoal alive: it is the only warmth down here.', style: 'solo', minParty: 1,
   },
   wrackline: {
-    id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 13,
+    id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 9, tunedTier: 13,
     // 1.0 CP5 (docs/design/wrackline-foes.md): four jobs and one twist (the Conchblower), in packs of two jobs no other
     // place uses. lurkers (Hounds), quayCharge (Kettles) and shoalRift (Wall Crack) left its lists.
     openers: ['haulers', 'wardenShoal', 'quaySpitters', 'conch', 'bollardPots'], named: ['twoHaulers', 'wardenShoal', 'haulerSpitters'], hard: ['haulerWarden', 'twoHaulers'],
