@@ -1743,7 +1743,7 @@ The plan (one step = one fresh thread = one PR labelled `automerge`, gate `CHECK
 | # | Step | Done when |
 |---|---|---|
 | V1 | **The Drowned Foundry opens at tier 2** (was 4): a second place, boss, foe family, look and song after the first Kiln win. `DungeonDef.tunedTier` keeps its tier growth anchored at 4, so tiers 4+ play exactly as before; `FOUNDRY_BOSS_HP` adds 2: 1.7, 3: 1.3. **Built 12 Dec 2026** (below) | Foundry t2-3 wins and fight times in the same band as the Kiln at t2-3; Foundry t4 unchanged; gate passes |
-| V2 | **The next places open sooner too:** Glarewell at tier 4, Coldmarrow at 6, Wrackline at 9 (tunedTier keeps their numbers; boss health share added for the new low tiers, like V1). The Hammerdeep reveal is unchanged | Each place at its new unlock tier in the same band as the place before it at that tier |
+| V2 | **The next places open sooner too:** Glarewell at tier 4, Coldmarrow at 6, Wrackline at 9 (tunedTier keeps their numbers; boss health share added for the new low tiers, like V1). The Hammerdeep reveal is unchanged. **Built 12 Dec 2026** (below) | Each place at its new unlock tier in the same band as the place before it at that tier |
 | V3 | **The Kiln Mother changes from the start:** **Built 12 Dec 2026** (below). each of her three versions gets its own stage-1 move (not only stage 3), and her version is named on the boss frame as she rises, so two fights in a row look different from the first minute | Each version seen in a 20-seed run; fights still 60-90 s at t1-3 |
 | V4 | **Tonight in the Kiln (per run, not per day):** Today's Heat rolls per delve instead of per day, shown as a one-line banner at the door, and each one changes the look of the place (smoke, flooded floor, dark with lanterns, hot floor), floor layer only | Two delves in a row on one day can differ; draws unchanged |
 | V5 | **Visitors:** each delve, one foe pair from a neighbouring place joins one trash room (Kiln: a Foundry or Hammerdeep pair), named on the room's banner, so the foes change between runs too | Every visitor pack seen in 40 seeds; wins within 3 of main |
@@ -1765,6 +1765,22 @@ Average skill (tools/matrix.ts playCell), no gear (a fresh climber, as the Kiln 
 | Slagbinder | 6/6, 8/10/56 | 10/10, 5/11/83 | 10/10, 6/13/84 |
 
 Before `FOUNDRY_BOSS_HP` t2/t3 the boss died in 25-49 s at t2. The Emberwright's Foundry trash sits over 30 s at every tier, as it already did at t4 (baseline 31). Foundry t4 with hero-t4 is identical to main on seeds 1-6. `CHECK=1 npx tsx tools/matrix.ts` passes (the gate still checks the Foundry at 4; it keys cells by place, so a second Foundry cell needs a key change first). Probe: /mnt/project-files/horders/design/variety-12dec/early.ts (copy to tools/_p/; `CELLS=foundry:2,foundry:3:hero-t4 N=10`).
+
+### Built: V2, the Glarewell at 4, the Coldmarrow at 6, the Wrackline at 9 (12 Dec 2026)
+`sim/content/dungeon.ts`: Glarewell `unlockTier: 4, tunedTier: 7`, Coldmarrow `6, 10`, Wrackline `9, 13`, so their foes grow exactly as before at the old door and above. New `EARLY_BOSS_HP` (sim/world.ts, applied in `placeHp`, on top of PLACE_HP, not in a stress run) gives the boss more health on the new low tiers, tapering to 1 at the old door: Glarewell `{4: 2.2, 5: 1.8, 6: 1.4}`, Coldmarrow `{6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2}`, Wrackline `{9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15}`. Without it the bosses died in 20-35 s at the new doors. Hub lock labels, the Hearthkeeper, Journal, Cache (now the Glarewell from tier 4) and Boss Rush read the unlock tier, so they move on their own. **Boss Rush:** the full Rush now runs at tier 9 (the Wrackline's new door, was 13), and the First Seal Rush (tier 4) now holds the Glass Heir too. `tools/bossrush.ts` seeds 1-4: First Seal Rush hero-t4 18/20 finished (Glass Heir 69-84 s); full Rush hero-t10 20/20, bosses 28-66 s (a time trial, boss-rush.md).
+
+Average skill (tools/matrix.ts playRun), seeds 1-6, wins and medians trash/named/boss s, before -> after EARLY_BOSS_HP:
+
+| Cell | Boss before | After: wins, trash/named/boss |
+|---|---|---|
+| Glarewell t4, hero-t4 | 20-32 s | Ember 10/12 (12 seeds), Dusk 6/6, Bulwark 6/6, Lumen 6/6, Slag 6/6; boss 61-85 (Ember 46-97 on 12 seeds) |
+| Coldmarrow t6, hero-t6 | 20-35 s | Ember 9/12 (12 seeds) 20/19/85, Dusk 6/6 5/11/73, Bulwark 6/6 6/9/43, Lumen 6/6 13/27/77, Slag 6/6 6/11/81 |
+| Wrackline t9, hero-t6 (low gear) | 38-58 s | Ember 4/6 38/34/85, Dusk 6/6 14/22/73, Bulwark 5/6 16/19/63, Lumen 6/6 36/44/75, Slag 6/6 14/17/87 |
+| Wrackline t9, hero-t10 (high gear) | 10-33 s | all 6/6, boss 31-56 |
+
+Between tiers: Glarewell t6 Ember hero-t6 6/6 boss 47-81; Coldmarrow t8 Lumen hero-t6 6/6 boss 70-111 (at 1.5, then 1.4); Wrackline t11 Lumen hero-t10 6/6 boss 41-88. Old doors unchanged (tunedTier, EARLY_BOSS_HP 1), so the CHECK=1 gate cells (Glarewell 7, Coldmarrow 10, Wrackline 13) play as before. No hero files exist for tiers 8-9; hero-t6 and hero-t10 bound the Wrackline's new door. Trash and named fights at the new doors sit under the 15-30/30-45 s budgets, as the Kiln and the Foundry do at tiers 1-3; making early tiers harder is the difficulty thread's work. Probe: /mnt/project-files/horders/design/variety-12dec/one.ts (`C=place:tier:hero:class S0= S1=`).
+
+Recheck after HARDER (#1144, foes hit harder in solo places) merged in, seeds 1-6: Glarewell t4 hero-t4 Ember 5/6, Dusk 5/6, rest 6/6, boss 54-81 s; Coldmarrow t6 hero-t6 Ember 5/6, Dusk 5/6, rest 6/6, boss 49-88 s; Wrackline t9 hero-t6 (low gear) Ember 4/6, Dusk 8/12, Bulwark 4/6, Lumen 6/6, Slag 5/6 (boss 105 s median, one slow seed); with hero-t10 Dusk and Bulwark 6/6. Old door Wrackline t13 hero-t13 Dusk 5/6. EARLY_BOSS_HP unchanged.
 
 ### Built: V3, the Kiln Mother changes from the start (12 Dec 2026)
 Her three versions (rolled from the seed, as before) now differ from the first second of the remade fight, not only in stage 3. The opening fight and its rematch are unchanged (they keep Molten Cataclysm in an open room).
