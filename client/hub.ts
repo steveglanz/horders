@@ -74,6 +74,13 @@ export type HubTab = 'town' | 'delve' | 'hero' | 'bags' | 'group';
 /** The Hearthkeeper's first line for the Long Hall (docs/design/town.md "New names and lines"; Steve may veto). */
 export const LONG_HALL_LINE = 'Folk meet in the Long Hall before they go down together.';
 const LONG_SAID_KEY = 'wick.said.long';
+/**
+ * The Hearthkeeper's welcome for a save that played before the town existed (its first town visit): the old tab bar is
+ * gone, so she says the buildings are the menus. Steve may veto the wording.
+ */
+export const TOWN_TOUR_LINE = 'Wick lit up while you were below. Tap a building to go in. The bar below picks where you delve.';
+/** The same line as HTML: screens under 700 px tall keep her bubble to one line, so they show only the middle. */
+const TOWN_TOUR_HTML = '<span class="tt-x">Wick lit up while you were below. </span>Tap a building to go in.<span class="tt-x"> The bar below picks where you delve.</span>';
 const SEEN_KEY = 'horders.ui.seen';
 /** Item ids each class has already seen in its bags, for the Bags badge. */
 function readSeen(): Record<string, string[]> {
@@ -277,6 +284,14 @@ export class Hub {
       return;
     }
     const at = savedRuns(h);
+    say.classList.toggle('tour', this.townTour === at);
+    if (this.townTour === at) {
+      el.hidden = true;
+      say.hidden = false;
+      say.classList.remove('fade');
+      say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${TOWN_TOUR_HTML}`;
+      return;
+    }
     if (this.keeper?.at !== at) {
       let said: string[] | null = null;
       try { const raw = localStorage.getItem(KEEPER_KEY); said = raw ? JSON.parse(raw) : null; } catch { said = null; }
@@ -316,6 +331,8 @@ export class Hub {
   private townNew = new Set<Building>();
   /** A first light running now: the building stays dark until this time, then its windows come on. */
   private townDarkUntil: Partial<Record<Building, number>> = {};
+  /** Set to the delve count on an old save's first town visit: the Hearthkeeper's welcome shows for that visit. */
+  private townTour: number | null = null;
 
   private bindTown(): void {
     $('townBack').addEventListener('click', () => this.go('town'));
@@ -407,8 +424,9 @@ export class Hub {
     const home = homeHub(h);
     const st = townState(h);
     // First light: a building lit since the last visit lights its windows and gets a "New" plate, once per browser.
-    // Old saves (no town key yet, past the home hub) take every lit building as already seen, silently.
-    if (!readFlag(litKey('forge')) && !home) BUILDINGS.forEach((b) => { if (st.lit[b] && b !== 'forge') writeFlag(litKey(b)); });
+    // Old saves (no town key yet, past the home hub) meet the town for the first time: every lit building lights up with a
+    // "New" plate, and the Hearthkeeper says what they are (TOWN_TOUR_LINE) for this visit.
+    if (!readFlag(litKey('forge')) && !home && savedRuns(h) > 0) this.townTour = savedRuns(h);
     let k = 0;
     for (const b of BUILDINGS) {
       if (!st.lit[b] || readFlag(litKey(b))) continue;

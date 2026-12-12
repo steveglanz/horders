@@ -431,6 +431,8 @@ body.tabs .hub.townmode #setBtn { grid-column: 4; justify-self: end; }
 
 /* The town and the Delve sheet: the hub is one screen tall; the scene takes what the top bar and foot leave. */
 body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { height: 100dvh; min-height: 0; overflow: hidden; }
+/* The town never clips: if a phone shows less than 100dvh (or the text is larger), the screen scrolls to Delve. */
+body.tabs .hub.townmode[data-tab="town"] { overflow: visible; }
 body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
   display: flex; flex: 1 1 auto; min-height: 0; align-items: flex-end; justify-content: center; position: relative; margin-top: 6px;
 }
@@ -468,7 +470,8 @@ body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
 @media (max-height: 700px) {
   body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #townSay .kp-who { display: inline; margin-right: 6px; }
-  #townSay.fade { animation: sayFade 0.4s 6s both; }
+  #townSay .tt-x { display: none; }
+  #townSay.fade:not(.tour) { animation: sayFade 0.4s 6s both; }
 }
 @keyframes sayFade { to { opacity: 0; visibility: hidden; } }
 body.tabs .hub.townmode[data-tab="town"] #placePill {
