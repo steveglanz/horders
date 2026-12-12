@@ -82,10 +82,18 @@ async function openPage() {
 }
 
 let dev = null;
+const errors = [];
+// What the page shows, for the log when a wait fails: which screens are up and whether a run is ticking.
+const pageState = (page) => page.evaluate(() => {
+  const vis = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetParent; };
+  const sc = window.__ember?.scene?.();
+  return { wake: document.querySelector('#wake')?.dataset.step, wakeShown: vis('wake'), title: vis('title'), end: vis('end'),
+    scene: sc ? (sc.constructor?.name ?? 'scene') : null, tick: sc?.world?.tick ?? null, look3d: window.__ember?.look3d?.() ?? null,
+    shown: [...document.querySelectorAll('body > *')].filter((e) => !e.hidden && e.offsetParent).map((e) => e.id || e.className).slice(0, 12) };
+}).catch((x) => 'no state: ' + x.message);
 (async () => {
   dev = await openPage();
   const { page, close, shot, tapEl } = dev;
-  const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('close', () => log('the page closed'));
@@ -103,7 +111,13 @@ let dev = null;
   await page.waitForTimeout(1500);
   await shot(`${out}/1-${wake ? 'wake' : 'hub'}.png`);
   await tapEl(wake ? '#wake' : '#startBtn');
-  await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 120000 });
+  for (let k = 0; ; k++) {
+    const ok = await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 15000 }).then(() => true, () => false);
+    if (ok) break;
+    log('no run yet', JSON.stringify(await pageState(page)));
+    if (k === 1) await shot(`${out}/1b-waiting.png`);
+    if (k >= 7) throw new Error('the run did not start within 2 minutes of the tap');
+  }
   await page.waitForTimeout(3000);
   await shot(`${out}/2-delve.png`);
   const st = () => page.evaluate(() => { const w = window.__ember.scene().world;
@@ -132,6 +146,11 @@ let dev = null;
   log('OK: played a delve in the app');
 })().catch(async (e) => {
   console.error(e);
+  if (dev) {
+    log('state at failure', JSON.stringify(await pageState(dev.page)));
+    await dev.shot(`${out}/9-failed.png`).catch(() => {});
+  }
+  if (errors.length) console.error('page errors and console errors:\n' + errors.slice(-40).join('\n'));
   // Keep the device log for the artifact, and print the lines that say what killed the app or its WebView.
   const lc = dev ? await dev.logcat().catch((x) => 'logcat failed: ' + x.message) : '';
   if (lc) {
