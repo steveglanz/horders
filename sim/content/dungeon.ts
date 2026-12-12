@@ -187,10 +187,19 @@ export const PLATE_SHIFT_TIP = 'His front is plated: the tank holds it, everyone
 export const TITHE_TIP = 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. Later, when he demands a Tithe, at least two of you stand in the gold circle to share it, or everyone pays.';
 export const COURT_TIP = 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. Later, when he calls a Summons, step out of the ash and come close to him before it lands.';
 /** V3: the Kiln Mother's intro when this run's version breathes in (Kiln Draw) from phase 2. */
-export const KILN_DRAW_TIP = 'Stand at her side and stamp her eggs. Later she breathes fire out the front: get behind her.';
+export const KILN_DRAW_TIP = 'Stand at her side. When she breathes in, get behind her: the fire comes out her front.';
 /** Phase 15 Y3: the Kiln Mother's intro when this run's version pours Turning Fire from phase 2. */
 export const SEALED_VENTS_TIP = 'Kite her over the steam vents to boil off her Temper. Later only one vent steams: drag her to it, and watch for the steam to move.';
-export const TURNING_FIRE_TIP = 'Stand at her side and stamp her eggs. Later she pours fire round herself, cone after cone: follow it round.';
+export const TURNING_FIRE_TIP = 'Stand at her side. She pours fire round herself, cone after cone: follow it round.';
+/**
+ * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version, named on her boss frame and her entry banner. The first
+ * word is her version, the rest says what to do (plain words, a kid reads one line).
+ */
+export const KILN_VERSION: Record<string, { name: string; does: string }> = {
+  cataclysm: { name: 'Brooding', does: 'stamp her eggs' },
+  draw: { name: 'Breathing', does: 'get behind her' },
+  turning: { name: 'Turning', does: 'follow the fire round' },
+};
 
 
 export type DungeonId = 'kiln' | 'foundry' | 'glarewell' | 'hammerdeep' | 'ashvents' | 'coldmarrow' | 'crucible' | 'wrackline' | 'pressworks' | 'hoard' | 'smeltery' | 'flue';
