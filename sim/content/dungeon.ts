@@ -204,6 +204,12 @@ export interface DungeonDef {
   hard: EncounterId[];
   /** Highest tier unlocked (hero.maxTier) needed to enter. */
   unlockTier: number;
+  /**
+   * The tier this place was tuned to open at, when it now opens sooner (variety step 1, 12 Dec 2026: the Foundry opens
+   * at tier 2 but its foes were tuned for tier 4). Tier growth goes full up to here and half above (sim/content/tiergrowth.ts),
+   * so moving the door doesn't soften its later tiers. Absent: the unlock tier.
+   */
+  tunedTier?: number;
   /** Shown in the hub. */
   blurb: string;
   /**
@@ -230,7 +236,9 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     blurb: 'Dodge, interrupt and soak your way to the Kiln Mother.', style: 'solo', minParty: 1,
   },
   foundry: {
-    id: 'foundry', name: 'The Drowned Foundry', boss: 'maelra', unlockTier: 4,
+    id: 'foundry', name: 'The Drowned Foundry', boss: 'maelra', unlockTier: 2, tunedTier: 4,
+    // Variety step 1 (12 Dec 2026, Steve's playtest: "unlock different levels sooner than tier 4"): open after the first
+    // Kiln win, so a second place, boss and foe family come in the first hour. FOUNDRY_BOSS_HP covers tiers 2-3.
     // 1.0 CP5 (docs/design/foundry-foes.md): five jobs and one twist, in packs of two jobs no other place uses. The Kiln's
     // Hounds, Spouts, Crock and Censer left the Foundry.
     openers: ['twinsKettle', 'glassKettle', 'crawlerCharge', 'ashwall', 'ballast'], named: ['glassBallast', 'tidepair', 'platterKettles'], hard: ['twinsGlass', 'tidepair'],

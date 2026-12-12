@@ -23,7 +23,7 @@
 | | First Blueprint | First kill of any boss always drops one (the tutorial Kiln Mother's kill counts) | - (shown as "a new Spark/Relic for your pool", the word comes in hour 2) | None | CP4 |
 | | **The Notice Board** (building 2): Quick Delve | After the third finished delve (won or lost) | the Notice Board | Daily bounty chip on the hub, open-arena map | Quick Delve, CP6 |
 | | **The Court's First Seal** (end of the free part) | Reaching the Foundry door: winning Kiln tier 3, which opens tier 4 | - | Foundry opens at tier 4 (sim/content/dungeon.ts:191) | Story moment + purchase, CP7 |
-| **Hours 2-5** | The Drowned Foundry | Tier 4 (after the Seal) | - | Tier 4 | Keep |
+| **Hour 1** | The Drowned Foundry | Tier 2 (first Kiln win) | - | Tier 2 since 12 Dec 2026 (Steve's playtest: runs felt the same; [variety.md](variety.md) V1) | Built |
 | | Bulwark, Lumen, Slagbinder (their trade halls light) | All three at the First Seal | - | Open from the start | CP3 lock, CP7 tie to the unlock |
 | | Talents (the permanent tree, in the trade halls) | Character level 5. Points earned from level 2 are banked, not lost | Talents | Tree open from level 2 (sim/content/trees.ts:3) | Hide until level 5, CP6 |
 | | Ability options (sidegrades at 8, 12, 16) | Character level 8, 12, 16 | - | Same (sim/content/classes.ts:109-131) | Keep, add a "recommended" tag, CP4 |

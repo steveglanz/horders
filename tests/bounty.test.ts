@@ -42,7 +42,7 @@ describe('Quick Delve (the daily bounty)', () => {
   it('falls back to the Kiln when the day dungeon is locked, keeping seed and twist', () => {
     let day = 20400;
     while (bountyFor(day, 9).dungeon !== 'foundry') day++;
-    const low = bountyFor(day, 2), high = bountyFor(day, 9);
+    const low = bountyFor(day, 1), high = bountyFor(day, 9); // the Foundry opens at tier 2 (variety step 1)
     expect(low.dungeon).toBe('kiln');
     expect(low.seed).toBe(high.seed);
     expect(low.twist).toBe(high.twist);
