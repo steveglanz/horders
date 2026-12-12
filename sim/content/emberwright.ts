@@ -262,7 +262,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   searingBloom: { id: 'searingBloom', cls: 'emberwright', name: 'Searing Bloom', branch: 'kindling', maxRank: 1, capstone: true, text: 'Your crits burst onto foes around the target and set the target burning.', tip: "Every crit splashes 60% of the hit onto foes within 90 px of the target, and burns the target for 30 damage per second for 3s." },
   // Ashguard: defense and utility
   cinderSkin: { id: 'cinderSkin', cls: 'emberwright', name: 'Cinder Skin', branch: 'ashguard', maxRank: 3, text: '+25 max health, heal 25, and +6% damage.' },
-  mend: { id: 'mend', cls: 'emberwright', name: 'Mend in Embers', branch: 'ashguard', maxRank: 3, text: 'Regenerate 0.8 health per second, and +6% damage.' },
+  mend: { id: 'mend', cls: 'emberwright', name: 'Mend in Embers', branch: 'ashguard', maxRank: 3, text: 'Heal 0.8 health every second, and +6% damage.' },
   magnetism: { id: 'magnetism', cls: 'emberwright', name: 'Ember Pull', branch: 'ashguard', maxRank: 3, text: '+40% pickup range, +6% move speed.' },
   flicker: { id: 'flicker', ability: 1, cls: 'emberwright', name: 'Flicker', branch: 'ashguard', maxRank: 3, text: 'Blink recharges 1.5s faster and shields you briefly.' },
   blazingSpeed: { id: 'blazingSpeed', ability: 1, cls: 'emberwright', name: 'Hot Heels', branch: 'ashguard', maxRank: 2, text: 'Run 30% faster for 2s after Blink. Rank 2: Blink holds a second charge.' },
@@ -295,7 +295,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   killingRhythm: { id: 'killingRhythm', cls: 'duskblade', name: 'Killing Rhythm', branch: 'tempo', maxRank: 1, capstone: true, text: 'Each swing soon after the last is 4% faster, up to 10 times. A pause resets it.' },
   // Guard: survival
   thickHide: { id: 'thickHide', cls: 'duskblade', name: 'Thick Hide', branch: 'guard', maxRank: 3, text: '+30 max health, and heal 30.' },
-  secondWind: { id: 'secondWind', cls: 'duskblade', name: 'Steady Breath', branch: 'guard', maxRank: 3, text: 'Regenerate 1 health per second.' },
+  secondWind: { id: 'secondWind', cls: 'duskblade', name: 'Steady Breath', branch: 'guard', maxRank: 3, text: 'Heal 1 health every second.' },
   nimble: { id: 'nimble', cls: 'duskblade', name: 'Nimble', branch: 'guard', maxRank: 3, text: '+40% pickup range, +7% move speed.' },
   evasion: { id: 'evasion', cls: 'duskblade', name: 'Evasion', branch: 'guard', maxRank: 3, text: 'Sidestep recharges 1.5s faster; your next swing crits.' },
   counterstep: { id: 'counterstep', cls: 'duskblade', name: 'Counterstep', branch: 'guard', maxRank: 2, text: 'Sidestep cuts the nearest foe for 60 as you land. Rank 2: you dodge for twice as long.' },
@@ -437,7 +437,7 @@ export const BRANCH_NAMES: Record<Branch, string> = {
  */
 export const BRANCH_DOES: Record<Branch, string> = {
   wildfire: 'Burn groups',
-  kindling: 'Hit harder',
+  kindling: 'Hit harder, faster',
   ashguard: 'Stay alive',
   bloodletting: 'Make foes bleed',
   tempo: 'Swing faster',
@@ -447,7 +447,7 @@ export const BRANCH_DOES: Record<Branch, string> = {
   vanguard: 'Charge and sweep',
   dawn: 'Hit harder',
   grace: 'Stay alive',
-  choir: 'More light',
+  choir: 'Attack more',
   forge: 'Shield up',
   clinker: 'Cannon damage',
   crust: 'Stay alive',
