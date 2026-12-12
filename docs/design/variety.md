@@ -1746,7 +1746,7 @@ The plan (one step = one fresh thread = one PR labelled `automerge`, gate `CHECK
 | V2 | **The next places open sooner too:** Glarewell at tier 4, Coldmarrow at 6, Wrackline at 9 (tunedTier keeps their numbers; boss health share added for the new low tiers, like V1). The Hammerdeep reveal is unchanged. **Built 12 Dec 2026** (below) | Each place at its new unlock tier in the same band as the place before it at that tier |
 | V3 | **The Kiln Mother changes from the start:** **Built 12 Dec 2026** (below). each of her three versions gets its own stage-1 move (not only stage 3), and her version is named on the boss frame as she rises, so two fights in a row look different from the first minute | Each version seen in a 20-seed run; fights still 60-90 s at t1-3 |
 | V4 | **Tonight in the Kiln (per run, not per day):** Today's Heat rolls per delve instead of per day, shown as a one-line banner at the door, and each one changes the look of the place (smoke, flooded floor, dark with lanterns, hot floor), floor layer only | Two delves in a row on one day can differ; draws unchanged |
-| V5 | **Visitors:** each delve, one foe pair from a neighbouring place joins one trash room (Kiln: a Foundry or Hammerdeep pair), named on the room's banner, so the foes change between runs too | Every visitor pack seen in 40 seeds; wins within 3 of main |
+| V5 | **Visitors:** **Built 12 Dec 2026** (below). Each delve, one foe pair from a neighbouring place joins one trash room (Kiln: a Foundry or Hammerdeep pair), named on the room's banner, so the foes change between runs too | Every visitor pack seen in 40 seeds; wins within 3 of main |
 | V6 | **More Kiln rooms:** a run rolls 5-7 rooms with the side room shapes the other places already use (twin, cross), and an optional side room with a chest | Kiln room-shape maps 8 -> 30+ in `tools/mapvariety.ts`; walk under the checker's ceiling |
 
 Steps V1-V2 are Steve's own ask; V3-V6 follow his "same boss, same enemies, same rooms". **Design call for CP7 (Steve may veto):** with the Foundry open at tier 2, the free part (roadmap, "the free part shows the Kiln Mother, a Treasure and the Foundry's locked door") becomes the Kiln and the Foundry; the paid door moves to the next place.
@@ -1806,3 +1806,37 @@ Average skill (tools/kmfight.ts, REACT=0.3 FORGET=0.2 STEPERR=0.5, no gear), see
 Emberwright t1 seeds 21-70: 46/50 both (Turning 21/22 both), median 67 -> 72 s. The fights move by a few seconds at most; **on main the melee classes and Lumen already finish her under 60 s** (Bulwark ~40 s, Cutwick ~48 s), which this step does not fix: the "make it harder" thread's HARDER (Kiln Mother hp x1.15, PR #1144) is the lever for that. `CHECK=1 npx tsx tools/matrix.ts` passes. Shots (390x844, 2D, jpg): docs/design/shots/kiln-versions/; full-size 2D and 3D shots in the probe folder below. Probe: /mnt/project-files/horders/design/variety-12dec/v3/ (kmver.cjs screenshot script, v3.ts cast counter; copy to tools/_p/).
 
 After merging main with HARDER (#1144), Kiln t2 seeds 1-20, main b19cef4 vs this change: Emberwright 13/20, 68 s vs 14/20, 76 s; Slagbinder 17/20, 78 s vs 18/20, 78 s; Bulwark 18/20, 47 s vs 18/20, 48 s; Cutwick 20/20, 59 s; Lumen 20/20, 69 s (new only).
+
+### Built: V5, visitors (12 Dec 2026)
+Each full delve in a solo place, one pair of foes from a neighbouring place joins one of the run's main-path trash rooms (A or B), standing round the pack between its own foes, at the trash pack's health share. `VISITORS` and `PLACE_VISITORS` in sim/content/dungeon.ts, `addVisitors` in sim/halls.ts (called from World after buildHalls). Picked from hashes of the map seed, so the run's rng is untouched and the route, packs, fork, job and Relics roll as before; co-op stays in step. Not in the opening, the ease-in, Quick Delve or Boss Rush.
+
+| Place | Visitors (2 each) |
+|---|---|
+| Kiln | Kettles (Foundry), Twin Jugs (Foundry), Andirons (Hammerdeep) |
+| Foundry | Spouts (Kiln), Hounds (Kiln), Andirons (Hammerdeep) |
+| Glarewell | Kettles, Spouts |
+| Coldmarrow | Hounds, Spouts |
+| Wrackline | Kettles, Spouts |
+
+Only foes whose move works in any room visit: no Inkpots (they need the Glarewell's shadow) and no Coldmarrow or Wrackline foes (they lean on its coal and water). The room's banner adds "Visitors from the Drowned Foundry: 2 Kettles." (`visitorLine`), with a one-line tip the first time a hero meets that pair (tip key `visit:<id>`). Words for Steve's veto: "Visitors from ...".
+
+Seen in seeds 1-40 (`SEEN=1`): every place gets every one of its visitors (Kiln: Kettles 12, Twin Jugs 11, Andirons 17), in A or B.
+
+Average skill (tools/matrix.ts playRun), wins and medians trash/boss s, visitors off (main) vs on:
+
+| Cell | Class | Main | With visitors |
+|---|---|---|---|
+| Kiln t2, no gear, seeds 1-10 | Emberwright | 7/10, 21/73 | 9/10, 24/92 |
+| | Cutwick | 9/10, 6/58 | 10/10, 8/61 |
+| | Bulwark | 10/10, 6/55 | 9/10, 6/43 |
+| | Lumen | 10/10, 20/71 | 10/10, 22/71 |
+| | Slagbinder | 8/10, 9/84 | 9/10, 9/63 |
+| Foundry t4, hero-t4, seeds 1-8 | Emberwright | 8/8 | 8/8 |
+| | Cutwick (seeds 1-20) | 17/20 | 14/20 |
+| | Bulwark | 8/8 | 8/8 |
+| | Lumen | 8/8 | 8/8 |
+| | Slagbinder | 7/8 | 7/8 |
+| Glarewell t7, hero-t6, seeds 1-6 | Emberwright / Cutwick | 6/6, 4/6 | 6/6, 4/6 |
+| Wrackline t13, hero-t13, seeds 1-6 | Emberwright / Cutwick | 6/6, 5/6 | 5/6, 5/6 |
+
+All inside 3 of main (Foundry Cutwick is the edge, -3 of 20; the boss median there is unchanged, 38-50 s both). `CHECK=1 npx tsx tools/matrix.ts` passes. Tests: tests/visitors.test.ts; seeds moved in ebb-restless (2 -> 3) and heir-fury (6 -> 7) because the extra foes change those full runs. Probe: /mnt/project-files/horders/design/variety-12dec/v5.ts (copy to tools/_p/; `CELLS=kiln:2 N=10`, `CLS=`, `S0=`, `SEEN=1`). Not screenshot-checked: the banner line (client/GameScene.ts encounterStart) and the 3D art for a visitor in a foreign place (sprites are per kind, loaded for every place).

@@ -7,7 +7,7 @@
  * wall), and the pack plan rolled from a run's route. World (sim/world.ts) owns the state as it plays.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterId, GateKind, rollFork } from './content/dungeon';
+import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterId, GateKind, PLACE_VISITORS, VISITORS, VisitorId, rollFork } from './content/dungeon';
 import type { EnemyKind } from './content/enemies';
 import { FIRST_DELVE } from './content/firstdelve';
 
@@ -146,6 +146,8 @@ export interface HallsPack {
   bags: number;
   /** KILNTRASH (design, 25 Nov): a Kiln opener pack as trash, with more foes at KILNTRASH.hp health and no bag. */
   trash?: boolean;
+  /** Variety V5: a pair of foes from a neighbouring place joined this trash pack (VISITORS, addVisitors). */
+  visit?: VisitorId;
   state: 'asleep' | 'awake' | 'cleared';
   /**
    * 1.0 CP2, the Kiln run's fork (KILN_RUN): 'hard' is the named foe behind one door (pays an extra roll on the rare
@@ -409,6 +411,32 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     }
   }
   return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
+}
+
+/**
+ * Variety V5 (VISITORS in sim/content/dungeon.ts): one of the map's main-path trash packs (A or B) takes a pair of foes
+ * from a neighbouring place, both picked from the map seed, so the run's rng is untouched. They stand round the pack at
+ * VISIT.out of its spread, between its own foes. `World` calls this only on a full delve (not the opening, the ease-in,
+ * Quick Delve, Boss Rush or a stress run). `force` (tests, probes) picks the visitor.
+ */
+export const VISIT = { out: 1.6, force: '' as VisitorId | '' };
+export function addVisitors(m: HallsMap, seed: number, dungeon: DungeonId): VisitorId | undefined {
+  const list = PLACE_VISITORS[dungeon];
+  if (!list?.length) return undefined;
+  const at = m.packs.filter((p) => p.trash && p.main && !p.fork && (p.role === 'A' || p.role === 'B'));
+  if (!at.length) return undefined;
+  const h = hash(seed ^ 0x56697369, 1), h2 = hash(seed ^ 0x56697369, 2);
+  const id = VISIT.force || list[(h >>> 8) % list.length];
+  const pk = at[(h2 >>> 8) % at.length];
+  const v = VISITORS[id];
+  const turn = ((h >>> 4) % 360) * (Math.PI / 180);
+  for (let j = 0; j < v.n; j++) {
+    const a = turn + (j * 2 * Math.PI) / v.n;
+    const r = HALLS.spread * VISIT.out;
+    pk.foes.push({ kind: v.kind, x: pk.x + dcos(a) * r, y: pk.y + dsin(a) * r });
+  }
+  pk.visit = id;
+  return id;
 }
 
 /** A job room's job (top ten idea 6): Carry the ember (step 4), Hold the hearth or Break the seals (step 11). */

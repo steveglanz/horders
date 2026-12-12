@@ -25,7 +25,7 @@ import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
-import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, rollFork, rollRoute } from './content/dungeon';
+import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, VisitorId, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
 import { DARE_TUNING, daresFor } from './content/dares';
 import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
@@ -33,7 +33,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { HALLS, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
@@ -1072,7 +1072,7 @@ export type SimEvent =
   | { type: 'soak'; ok: boolean; x: number; y: number; /** The telegraph's owner: -4 is a Banked Coal (a miss feeds Vorhulm, no blast). */ owner?: number }
   | { type: 'drop'; x: number; y: number; rarity: Rarity }
   | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number }
-  | { type: 'encounterStart'; index: number; id: EncounterId }
+  | { type: 'encounterStart'; index: number; id: EncounterId; /** Variety V5: the pack's visitors, named on its banner. */ visit?: VisitorId }
   /** Phase 18 Halls: map pack `pack` woke (World.halls.packs), and the party went through the boss door. */
   | { type: 'hallsWake'; pack: number }
   | { type: 'hallsDoor' }
@@ -1994,6 +1994,9 @@ export class World {
     if (opts.halls && hallsFor(this.dungeonId) && !this.stress) {
       this.halls = buildHalls(this.seed, this.route, this.dungeonId, (n) => this.rng.int(n), (q) => this.rng.chance(q), !!opts.hallsTemplate, this.tier, this.firstDelve,
         this.easeIn ? EASE_IN_FOES[2 - this.easeIn] : KILNTRASH.foes, this.bounty !== undefined);
+      // Variety V5: a pair of visitors from a neighbouring place joins one trash room (not the opening, the ease-in,
+      // Quick Delve or Boss Rush). From the map seed, so it takes nothing from the run's rng.
+      if (!this.firstDelve && !this.easeIn && this.bounty === undefined && !this.rush) addVisitors(this.halls, this.seed, this.dungeonId);
       this.hallsLayouts();
       this.phase = 'cleared';
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
@@ -3891,7 +3894,7 @@ export class World {
     const vents = m.vents.filter((v) => v.room === pk.room);
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
-    this.events.push({ type: 'encounterStart', index: pk.slot, id: def.id });
+    this.events.push({ type: 'encounterStart', index: pk.slot, id: def.id, ...(pk.visit ? { visit: pk.visit } : {}) });
     if (pk.job?.kind === 'ember') {
       this.emberJob = { pack: k, bx: pk.job.brazier.x, by: pk.job.brazier.y, embers: pk.job.embers.map((e) => ({ x: e.x, y: e.y, carrier: -1, set: false })), huntT: EMBER_JOB.huntFirst };
       this.events.push({ type: 'emberJob', stage: 'start', x: pk.job.brazier.x, y: pk.job.brazier.y, left: pk.job.embers.length });

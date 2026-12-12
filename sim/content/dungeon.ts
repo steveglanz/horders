@@ -382,6 +382,36 @@ export function rollFork(
 }
 
 /**
+ * Variety step V5, "Visitors" (12 Dec 2026, Steve's son's playtest: "same enemies every time"): each delve one pair of
+ * foes from a neighbouring place walks into one of the run's trash rooms (A or B), so the foes change from run to run
+ * even in a place whose own packs you know. Picked from the map seed (not the run's rng, so every other roll stays the
+ * same). The room's banner names them (visitorLine: "Visitors from the Drowned Foundry: 2 Kettles."). Only foes whose move works in any room visit: no
+ * Inkpots (they need the Glarewell's shadow) and no Coldmarrow or Wrackline foes (they lean on its coal and water).
+ */
+export type VisitorId = 'kettles' | 'twinJugs' | 'andirons' | 'spouts' | 'hounds';
+export interface VisitorDef { id: VisitorId; from: DungeonId; kind: EnemyKind; n: number; name: string; tip: string }
+export const VISITORS: Record<VisitorId, VisitorDef> = {
+  kettles: { id: 'kettles', from: 'foundry', kind: 'ashbuck', n: 2, name: 'Kettles', tip: 'A Kettle shows its lane, then charges: step to the side.' },
+  twinJugs: { id: 'twinJugs', from: 'foundry', kind: 'emberTwin', n: 2, name: 'Twin Jugs', tip: 'Break both close together, or Quench the Rekindle.' },
+  andirons: { id: 'andirons', from: 'hammerdeep', kind: 'andiron', n: 2, name: 'Andirons', tip: 'Iron hounds: a red line is a lunge, step to the side.' },
+  spouts: { id: 'spouts', from: 'kiln', kind: 'emberSpitter', n: 2, name: 'Spouts', tip: 'They lob fire from the back: run them down.' },
+  hounds: { id: 'hounds', from: 'kiln', kind: 'cinderhound', n: 2, name: 'Hounds', tip: 'A red line is a hound about to lunge: step to the side.' },
+};
+/** The banner line for visitor `id`: where they come from and how many. */
+export function visitorLine(id: VisitorId): string {
+  const v = VISITORS[id];
+  return `Visitors from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}: ${v.n} ${v.name}.`;
+}
+/** Which visitors each solo place can get. A place not listed gets none (group dungeons, raids). */
+export const PLACE_VISITORS: Partial<Record<DungeonId, VisitorId[]>> = {
+  kiln: ['kettles', 'twinJugs', 'andirons'],
+  foundry: ['spouts', 'hounds', 'andirons'],
+  glarewell: ['kettles', 'spouts'],
+  coldmarrow: ['hounds', 'spouts'],
+  wrackline: ['kettles', 'spouts'],
+};
+
+/**
  * Rolls a 5-fight route: two openers, a named foe, a hard fight, the boss. No fight comes twice: some fights are in
  * more than one list (the Coldmarrow's Jar and Rime Pack is an opener and a named fight), so each pick leaves out the
  * fights already rolled. It still takes one pick per slot, so a route that had no repeat rolls the same as before.
