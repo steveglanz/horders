@@ -91,8 +91,12 @@ async function one(browser, p, seed) {
       const tick = (now) => {
         const w = window.__ember.scene()?.world;
         const b = w && w.bossIndex >= 0 ? w.enemies[w.bossIndex] : null;
-        if (!m.on && w && (w.state === 'ended' || (b && b.hp <= 0.08 * b.maxHp))) { m.on = true; s.warp = 1; last = now; }
-        if (m.on) {
+        if (!m.on && w && (w.state === 'ended' || (b && b.hp <= 0.08 * b.maxHp))) { m.on = true; m.settle = 2; s.warp = 1; last = now; }
+        // The first frames after the drop from warp 6 still run the warped ticks the scene had queued (a 4-hero boss
+        // fight: 350 ms at 6x CPU throttle locally, 850 ms in CI at the Hammerdeep, 12 Dec). No player plays at warp,
+        // so they aren't judged.
+        if (m.on && m.settle > 0) m.settle--;
+        else if (m.on) {
           const d = now - last; m.frames++;
           if (d > m.max) m.max = d;
           m.ds.push(Math.round(d));
