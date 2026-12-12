@@ -725,7 +725,7 @@ export class Hub {
     this.renderHomeNext(h);
     this.renderKeeper(h);
 
-    // Delve setup. The Foundry unlocks once tier 4 is unlocked.
+    // Delve setup. The Foundry unlocks once tier 2 is unlocked (variety step 1, 12 Dec 2026; was tier 4).
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
     const dungeons = DUNGEON_IDS.map((id) => {
       const d = DUNGEONS[id];
@@ -745,7 +745,7 @@ export class Hub {
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
-      + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
+      + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
       + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>

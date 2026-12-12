@@ -1732,3 +1732,36 @@ Built (pillar 3):
 - Grid main vs new, average skill, Kiln t2/t3, fresh hero, 20 seeds: Bulwark, Duskblade, Lumen and Slagbinder 20/20 at both tiers before and after, Emberwright t2 20 -> 18 (both losses at the Kiln Mother), t3 20 -> 19 (one loss in fight 2, on a seed whose packs are the usual size); recheck seeds 21-60: t2 36 -> 40, t3 39 -> 37 of 40, so 60 seeds in all t2 56 -> 58, t3 59 -> 56, inside the ±5 noise of 40 seeds; trash average 7-22 s -> 7-22 s (max 44 -> 50 s for one Emberwright big pack). CHECK=1 PLACES=kiln gate passes.
 
 Open: the other places' pack sizes (after each CP5 roster pass), Kiln Rings (needs a walk-ceiling call or shorter fork corridors), and more Kiln openers (CP5 Kiln roster is done; new packs need names).
+
+## Every run feels different (design, 12 Dec 2026)
+Steve, 12 Dec 2026, after watching his son play: "things didn't change from run to run (same boss, same enemies every time, same rooms etc). People aren't going to want to play the same thing over and over. Maybe we need to unlock different levels sooner than tier 4. Also need to work on dungeon environment randomization and enemy options so each run feels more unique."
+
+What a new player sees in hour 1 on main 9f93eae: every delve is the Kiln at tiers 1-3. Runs differ in numbers (`tools/mapvariety.ts`, Kiln t2, 100 seeds: 100 distinct runs, 8 room-shape maps, 4 layouts), but not in what you notice: the same 6 foe kinds, the same 6 rooms in the same order, the same boss. The Kiln Mother's three versions (Molten Cataclysm, Kiln Draw, Turning Fire) only change her stage 3, so the first two thirds of every boss fight are the same. Today's Heat rolls per day, so every delve on one day gets the same one. Difficulty and phone clarity are other threads' work; this plan is only variety.
+
+The plan (one step = one fresh thread = one PR labelled `automerge`, gate `CHECK=1` passes, new names listed for Steve's veto):
+
+| # | Step | Done when |
+|---|---|---|
+| V1 | **The Drowned Foundry opens at tier 2** (was 4): a second place, boss, foe family, look and song after the first Kiln win. `DungeonDef.tunedTier` keeps its tier growth anchored at 4, so tiers 4+ play exactly as before; `FOUNDRY_BOSS_HP` adds 2: 1.7, 3: 1.3. **Built 12 Dec 2026** (below) | Foundry t2-3 wins and fight times in the same band as the Kiln at t2-3; Foundry t4 unchanged; gate passes |
+| V2 | **The next places open sooner too:** Glarewell at tier 4, Coldmarrow at 6, Wrackline at 9 (tunedTier keeps their numbers; boss health share added for the new low tiers, like V1). The Hammerdeep reveal is unchanged | Each place at its new unlock tier in the same band as the place before it at that tier |
+| V3 | **The Kiln Mother changes from the start:** each of her three versions gets its own stage-1 move (not only stage 3), and her version is named on the boss frame as she rises, so two fights in a row look different from the first minute | Each version seen in a 20-seed run; fights still 60-90 s at t1-3 |
+| V4 | **Tonight in the Kiln (per run, not per day):** Today's Heat rolls per delve instead of per day, shown as a one-line banner at the door, and each one changes the look of the place (smoke, flooded floor, dark with lanterns, hot floor), floor layer only | Two delves in a row on one day can differ; draws unchanged |
+| V5 | **Visitors:** each delve, one foe pair from a neighbouring place joins one trash room (Kiln: a Foundry or Hammerdeep pair), named on the room's banner, so the foes change between runs too | Every visitor pack seen in 40 seeds; wins within 3 of main |
+| V6 | **More Kiln rooms:** a run rolls 5-7 rooms with the side room shapes the other places already use (twin, cross), and an optional side room with a chest | Kiln room-shape maps 8 -> 30+ in `tools/mapvariety.ts`; walk under the checker's ceiling |
+
+Steps V1-V2 are Steve's own ask; V3-V6 follow his "same boss, same enemies, same rooms". **Design call for CP7 (Steve may veto):** with the Foundry open at tier 2, the free part (roadmap, "the free part shows the Kiln Mother, a Treasure and the Foundry's locked door") becomes the Kiln and the Foundry; the paid door moves to the next place.
+
+### Built: V1, the Foundry at tier 2 (12 Dec 2026)
+`sim/content/dungeon.ts`: Foundry `unlockTier: 2, tunedTier: 4`; `World.tierGrowth` reads `tunedTier ?? unlockTier`. `FOUNDRY_BOSS_HP` (sim/world.ts) `{ 2: 1.7, 3: 1.3, 4: 1.4, 5: 1.3, 6: 1.15 }` (MAELRA_SOLO comes with it). Hub hint at tier 1: "Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry." The Hearthkeeper's Foundry line, the Journal, the bounty and the Cache already read the unlock tier, so they come sooner on their own. Boss Rush is unchanged (opens at 4, legs at the highest unlock tier, still 4).
+
+Average skill (tools/matrix.ts playCell), no gear (a fresh climber, as the Kiln t1 cell), seeds 1-10, wins and medians trash/named/boss s:
+
+| Class | Kiln t2 (6 seeds) | Foundry t2 | Foundry t3 |
+|---|---|---|---|
+| Emberwright | 6/6, 17/25/65 | 9/10, 31/28/70 | 9/10, 34/31/69 |
+| Cutwick | 6/6, 4/20/49 | 10/10, 6/17/51 | 10/10, 7/22/48 |
+| Bulwark | 6/6, 4/21/43 | 10/10, 6/12/54 | 10/10, 7/16/45 |
+| Lumen | 6/6, 16/40/64 | 10/10, 19/41/58 | 9/10, 24/48/55 |
+| Slagbinder | 6/6, 8/10/56 | 10/10, 5/11/83 | 10/10, 6/13/84 |
+
+Before `FOUNDRY_BOSS_HP` t2/t3 the boss died in 25-49 s at t2. The Emberwright's Foundry trash sits over 30 s at every tier, as it already did at t4 (baseline 31). Foundry t4 with hero-t4 is identical to main on seeds 1-6. `CHECK=1 npx tsx tools/matrix.ts` passes (the gate still checks the Foundry at 4; it keys cells by place, so a second Foundry cell needs a key change first). Probe: /mnt/project-files/horders/design/variety-12dec/early.ts (copy to tools/_p/; `CELLS=foundry:2,foundry:3:hero-t4 N=10`).

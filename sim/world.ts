@@ -5098,7 +5098,7 @@ export class World {
 
   /** Foe health and damage growth for this tier and place: full up to the place's entry tier, halved above (sim/content/tiergrowth.ts). */
   get tierGrowth(): { hp: number; dmg: number } {
-    const g = tierGrowth(this.tier + (this.deeper ? DEEPER.tiers : 0), this.dungeonDef.unlockTier);
+    const g = tierGrowth(this.tier + (this.deeper ? DEEPER.tiers : 0), this.dungeonDef.tunedTier ?? this.dungeonDef.unlockTier);
     return this.deeper ? { hp: g.hp * DEEPER.hp, dmg: g.dmg * DEEPER.dmg } : g;
   }
 
@@ -14078,7 +14078,7 @@ export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6 };
  * (Emberwright 33-41 s), under the 60-90 s boss budget (docs/design/fight-budgets.md). Her health share by tier, on top of
  * tier scaling: tapers to 1 at tier 7, where she already ran 55-74 s (a flat 1.4 there gave 90-113 s). Not in a stress run.
  */
-export const FOUNDRY_BOSS_HP: Record<number, number> = { 4: 1.4, 5: 1.3, 6: 1.15 };
+export const FOUNDRY_BOSS_HP: Record<number, number> = { 2: 1.7, 3: 1.3, 4: 1.4, 5: 1.3, 6: 1.15 };
 /** Solo hits on the Dowager Bellows at the FOUNDRY_BOSS_HP tiers, on top of SOLO_BOSS (the Emberwright ran ~10 s shorter than the rest). */
 export const MAELRA_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.85 };
 /**
