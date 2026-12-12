@@ -37,7 +37,7 @@ import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
@@ -467,8 +467,9 @@ export class Hub {
       // The home hub's Upgrade pointer outranks the Forge's first-light "New".
       const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${sp.py * s}px">`
-        + `${BUILDING_NAME[b]}${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+        + `<span class="tn">${BUILDING_NAME[b]}<small>${BUILDING_DOES[b]}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('');
+    $('townPlates').classList.toggle('tight', s < 3);
     $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
       el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
     // The bubble points at the Hearthkeeper by the Hearth.
@@ -489,6 +490,7 @@ export class Hub {
     scene.style.height = `${TOWN_H * s}px`;
     if (s !== this.townScaleNow) {
       this.townScaleNow = s;
+      $('townPlates').classList.toggle('tight', s < 3); // x2 (320-375 px wide): no room for the plates' second line
       $('townPlates').querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
         const sp = TOWN_SPOTS[el.dataset.b as Building];
         el.style.left = `${sp.px * s}px`; el.style.top = `${sp.py * s}px`;
