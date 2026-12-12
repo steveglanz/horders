@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { World, FOUNDRY, GRIT_CUT } from '../sim/world';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   spawn(kind: string, x: number, y: number): number;
