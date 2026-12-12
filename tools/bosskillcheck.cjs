@@ -3,14 +3,14 @@
 // Blueprint sting, end screen, save) is where other phone games crash, so the check fails on:
 //   - any page error or console error, from load to 3 s after the end screen;
 //   - a frame over 250 ms from the boss's last 8% of health to 3 s after the end screen (the kill window). Software
-//     WebGL (CI has no GPU) draws every frame in 150-250 ms, so there the limit is 3x the window's median frame: a
-//     hitch, not the slow renderer;
+//     WebGL (CI has no GPU) draws every frame in 150-400 ms, so there the limit is HITCH_X (6) times the window's
+//     median frame: a hitch, not the slow renderer;
 //   - a run that doesn't end in a win, or a hero that isn't banked (runs +1) and saved.
 // The trip to the boss runs at high warp (frames there aren't judged: warp packs many ticks into one frame).
 //
 //   npm run build && node tools/bosskillcheck.cjs              every launch place, seeds 1-3
 //   PLACES=kiln,foundry SEEDS=1 node tools/bosskillcheck.cjs   a slice (CI runs one place per job)
-//   FRAME_MS=250 sets the frame limit; OUT=dir saves a shot of each end screen; PAR=3 runs three delves at once.
+//   FRAME_MS=250 sets the frame limit, HITCH_X=6 the multiple of the median frame; OUT=dir saves a shot of each end screen; PAR=3 runs three delves at once.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 
@@ -27,6 +27,11 @@ const want = (process.env.PLACES || '').split(',').filter(Boolean);
 const places = want.length ? ALL.filter((p) => want.includes(p.place)) : ALL;
 const seeds = (process.env.SEEDS || '1,2,3').split(',').map(Number);
 const FRAME_MS = Number(process.env.FRAME_MS || 250);
+// CI's software WebGL, 12 Dec 2026, 194 kill windows from 33 CI runs on main-based PRs: the worst frame was at most
+// 3.2x the window's median in all but two (3.7x, and 5.1x on Kiln: 1100 ms vs 217 ms), one lone frame each time,
+// on places a PR didn't touch. 3x failed PRs at random; 6x passes all of those and still fails a 2 s freeze at a
+// 250 ms median.
+const HITCH_X = Number(process.env.HITCH_X || 6);
 const out = process.env.OUT ? path.resolve(process.env.OUT) : '';
 if (out) fs.mkdirSync(out, { recursive: true });
 
@@ -85,7 +90,7 @@ async function one(browser, p, seed) {
     // The fight at a lower warp; the frame watch starts once the boss is at 8% (rAF deltas, in the page).
     await page.evaluate(() => {
       const s = window.__ember.scene(); s.warp = 6;
-      const m = { on: false, max: 0, ds: [], frames: 0, ended: 0 };
+      const m = { on: false, max: 0, maxAt: 0, ds: [], frames: 0, ended: 0 };
       window.__killWatch = m;
       let last = performance.now();
       const tick = (now) => {
@@ -98,7 +103,7 @@ async function one(browser, p, seed) {
         if (m.on && m.settle > 0) m.settle--;
         else if (m.on) {
           const d = now - last; m.frames++;
-          if (d > m.max) m.max = d;
+          if (d > m.max) { m.max = d; m.maxAt = now; }
           m.ds.push(Math.round(d));
           if (!m.ended && !document.getElementById('end').hidden) m.ended = now;
         }
@@ -115,12 +120,14 @@ async function one(browser, p, seed) {
     if (out) await page.screenshot({ path: `${out}/${p.place}-s${seed}-end.jpg`, quality: 70 });
     const w = r.watch;
     // Software WebGL (CI, no GPU) draws a phone frame in 150-250 ms, so the 250 ms limit is judged against this run's
-    // own usual frame: a frame fails when it is over FRAME_MS and over 3x the kill window's median (a real hitch).
+    // own usual frame: a frame fails when it is over FRAME_MS and over HITCH_X times the kill window's median (a real
+    // hitch). The worst frame's time from the end screen shows where a hitch sits (negative = before it).
     const sorted = [...w.ds].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)] || 0;
-    const limit = Math.max(FRAME_MS, 3 * median);
+    const limit = Math.max(FRAME_MS, HITCH_X * median);
+    const worstAt = w.ended ? Math.round(w.maxAt - w.ended) : 'n/a';
     w.over = w.ds.filter((d) => d > limit);
-    console.log(`${tag}: ${r.won ? 'won' : 'NOT WON'} in ${r.time} s game, ${Math.round((Date.now() - t0) / 1000)} s wall (load ${Math.round((tLoad - t0) / 1000)}, to boss ${Math.round((tBoss - tLoad) / 1000)}); kill window ${w.frames} frames, median ${median} ms, worst ${Math.round(w.max)} ms (limit ${limit}); runs ${before} -> ${r.runs} (saved ${r.saved})`);
+    console.log(`${tag}: ${r.won ? 'won' : 'NOT WON'} in ${r.time} s game, ${Math.round((Date.now() - t0) / 1000)} s wall (load ${Math.round((tLoad - t0) / 1000)}, to boss ${Math.round((tBoss - tLoad) / 1000)}); kill window ${w.frames} frames, median ${median} ms, worst ${Math.round(w.max)} ms at ${worstAt} ms from the end screen (limit ${limit}); runs ${before} -> ${r.runs} (saved ${r.saved})`);
     if (!r.won) fail(`${tag}: the boss wasn't killed`);
     if (w.over.length) fail(`${tag}: ${w.over.length} frame(s) over ${limit} ms in the kill window: ${w.over.join(', ')}`);
     if (r.runs !== before + 1 || r.saved !== r.runs) fail(`${tag}: the run wasn't banked and saved (runs ${before} -> ${r.runs}, saved ${r.saved})`);
