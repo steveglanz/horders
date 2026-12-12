@@ -8,7 +8,7 @@ import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
 import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
+import { ENCOUNTERS, KILN_VERSION, worldBossLabel } from '../sim/content/dungeon';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -177,7 +177,7 @@ export class Hud {
       b.dataset.tipTouch = 'off';
       b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
-      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stun' : 'Kick'}</span>` : '';
+      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stuns' : 'Stops cast'}</span>` : ''; // plain words (12 Dec): "Kick" meant nothing to a new player
       b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}<span class="n">${a.name}</span><span class="cd"></span>`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -373,7 +373,8 @@ export class Hud {
     $('heatFill').style.width = `${(100 * p.heat) / MAX_HEAT}%`;
     // Overheat (Emberwright): the bar runs white-hot while the fire does double damage.
     $('heat').classList.toggle('over', w.overheated);
-    setHtml($('heatText'), `<span>${w.classDef.resource}</span><b>${Math.floor(p.heat)}</b>`);
+    // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'double damage!' : 'fuels skills'}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -558,7 +559,9 @@ export class Hud {
     box.style.setProperty('--tcolor', RANK_COLOR[e.def.rank]);
     const shadow = e.kind === 'worldShadow';
     $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
-    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
+    // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
+    const kmVer = e.kind === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
+    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
@@ -859,7 +862,8 @@ export class Hud {
       cards.appendChild(btn);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
-    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
+    // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
+    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;

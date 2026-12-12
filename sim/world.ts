@@ -4513,19 +4513,33 @@ export class World {
     this.flareVents = [];
     this.layout = 'open';
     const h = this.layoutHash(this.encounter);
+    // V3 (12 Dec): the remade Kiln Mother's room follows her version (KM_ARENA), so the floor differs from the first second.
+    if (id === 'kilnMother' && this.bossV2 && !this.stress && !this.deeper) {
+      this.layout = KM_ARENA[this.rollKilnVariant()];
+      if (this.layout === 'open') return;
+      this.layBoss(this.layout, ((this.seed * 2654435761) >>> 8) % 360 * (Math.PI / 180));
+      this.events.push({ type: 'layout', id: this.layout });
+      return;
+    }
     // The Deeper Door's fight is in the boss's open room (no floor blocks, events or stirs).
     if (h === undefined || !this.layoutRolls(id) || this.deeper) return;
     this.layout = this.layoutAt(this.encounter, id);
     const turn = ((h >>> 8) % 360) * (Math.PI / 180);
-    if (this.layout === 'pillars') {
+    this.layBoss(this.layout, turn);
+    this.events.push({ type: 'layout', id: this.layout });
+  }
+
+  /** Puts down a layout's stones, lava or vents, turned by `turn`. */
+  private layBoss(layout: LayoutId, turn: number): void {
+    if (layout === 'pillars') {
       for (let k = 0; k < LAYOUT.stoneCount; k++) {
         const a = turn + (k * 2 * Math.PI) / LAYOUT.stoneCount;
         this.stones.push({ x: dcos(a) * LAYOUT.stoneRing, y: dsin(a) * LAYOUT.stoneRing, r: LAYOUT.stoneRadius });
       }
-    } else if (this.layout === 'channel') {
+    } else if (layout === 'channel') {
       const L = ARENA - 40;
       this.lava.push({ x1: dcos(turn) * L, y1: dsin(turn) * L, x2: -dcos(turn) * L, y2: -dsin(turn) * L, w: LAYOUT.lavaWidth });
-    } else if (this.layout === 'vents') {
+    } else if (layout === 'vents') {
       for (let k = 0; k < LAYOUT.ventCount; k++) {
         const a = turn + (k * 2 * Math.PI) / LAYOUT.ventCount;
         this.flareVents.push({ x: dcos(a) * LAYOUT.ventRing, y: dsin(a) * LAYOUT.ventRing });
@@ -4533,7 +4547,6 @@ export class World {
       this.flareT = LAYOUT.ventFirst;
       this.flareK = 0;
     }
-    this.events.push({ type: 'layout', id: this.layout });
   }
 
   /** Phase 15 Y3: which way this Turning Fire turns (1 anticlockwise, -1 clockwise). */
@@ -4762,7 +4775,8 @@ export class World {
       }
     }
     this.use(at);
-    if (this.flareVents.length) {
+    // V3: a Turning Kiln Mother's vents rest while she is in the kiln (the heat quarters are that stage's floor).
+    if (this.flareVents.length && this.kmStage !== 2) {
       this.flareT -= dt;
       if (this.flareT <= 0) {
         this.flareT = LAYOUT.ventEvery;
@@ -8749,7 +8763,7 @@ export class World {
     const e = this.enemies[i];
     const p = this.player;
     if (e.castId) {
-      if (e.castId === 'kilnDraw') this.kilnDrawPull(i, dt);
+      if (e.castId === 'kilnDraw') this.kilnDrawPull(i, dt, this.kmStage === 1 ? KM_OPENERS.draw.pull : KILN_DRAW.pull);
       e.castT += dt;
       if (e.castT >= e.castDur) this.finishCast(i);
       return;
@@ -9218,7 +9232,7 @@ export class World {
     this.kmStage = 1;
     this.furyStart();
     this.kmInKiln = false;
-    this.kmClock = { swipe: KILN_V2.swipeEvery, egg: KILN_V2.eggFirst, kiln: 0, heat: 0, tick: 0, rings: 0, ringNext: 0, vuln: 0, bellows: 0 };
+    this.kmClock = { swipe: KILN_V2.swipeEvery, egg: this.bossVariant === 'draw' || this.bossVariant === 'turning' ? KM_OPENERS.first : KILN_V2.eggFirst, kiln: 0, heat: 0, tick: 0, rings: 0, ringNext: 0, vuln: 0, bellows: 0 };
     this.kmHeat = { safe: 0, warn: 0, on: false };
     for (const g of this.kmEggs) g.alive = false;
     for (const r of this.kmRings) r.alive = false;
@@ -9269,8 +9283,13 @@ export class World {
         this.addTelegraph('cone', e.x, e.y, K.swipeReach, ang, K.swipeArc, show, K.swipeDamage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
         this.furyPair(i, ang, K.swipeReach, K.swipeArc, show, K.swipeDamage * (this.bossEnraged ? 1.5 : 1));
       }
-      // Ember eggs on the far side of her from the nearest hero.
+      // V3 (12 Dec): her version shows from stage 1. Breathing: a short Kiln Draw; Turning: a short Turning Fire.
+      // Only the Brooding version (Molten Cataclysm) lays eggs. The move waits out a Swipe (no cast while she casts).
       c.egg -= dt;
+      if (this.bossVariant === 'draw' || this.bossVariant === 'turning') {
+        if (c.egg <= 0 && !e.castId) { c.egg = KM_OPENERS.every * this.furyPace(); this.kmOpener(i); }
+        return;
+      }
       if (c.egg <= 0) {
         c.egg = K.eggEvery;
         const away = datan2(e.y - p.y, e.x - p.x);
@@ -9317,6 +9336,28 @@ export class World {
         this.kmSay('kilnOut', KILN_V2.sayDelay);
       }
     }
+  }
+
+  /** V3: the Breathing or Turning Kiln Mother's stage 1 move (KM_OPENERS), a smaller form of her stage 3 signature. */
+  private kmOpener(i: number): void {
+    const e = this.enemies[i];
+    const p = this.player;
+    const a0 = datan2(p.y - e.y, p.x - e.x);
+    const mult = this.bossEnraged ? 1.5 : 1;
+    if (this.bossVariant === 'draw') {
+      const D = KM_OPENERS.draw, show = this.kmShow(D.cast);
+      this.startCast(i, 'kilnDraw', 'Short Draw', show, false);
+      this.addTelegraph('cone', e.x, e.y, D.reach, a0, D.arc, show, D.damage * mult, 'hit', i);
+      this.kmClock.swipe = Math.max(this.kmClock.swipe, show + 1);
+      return;
+    }
+    const T = KM_OPENERS.turning, first = this.kmShow(T.first), step = this.kmShow(T.step);
+    this.startCast(i, 'turningFire', 'Half Turn', first, false);
+    const dir = (this.turnDir = e.aux2 = e.aux2 > 0 ? -1 : 1);
+    for (let k = 0; k < T.cones; k++) {
+      this.addTelegraph('cone', e.x, e.y, T.reach, a0 + dir * k * KILN_TURN.arc, KILN_TURN.arc, first + k * step, T.damage * mult, 'hit', i);
+    }
+    this.kmClock.swipe = Math.max(this.kmClock.swipe, first + (T.cones - 1) * step + 1);
   }
 
   /** BOSSV2: eggs, the heated quarters and the eruption rings, once a step for the whole party. */
@@ -9431,7 +9472,7 @@ export class World {
   }
 
   /** Kiln Draw: each living hero slides toward the Kiln Mother while she breathes in, stopping at her edge. */
-  private kilnDrawPull(i: number, dt: number): void {
+  private kilnDrawPull(i: number, dt: number, pull: number): void {
     const e = this.enemies[i];
     this.eachHero(() => {
       const p = this.player;
@@ -9439,7 +9480,7 @@ export class World {
       const d = dhypot(dx, dy);
       const room = d - e.def.radius - PLAYER_RADIUS;
       if (room <= 0 || d > KILN_DRAW.reach) return;
-      const step = Math.min(room, KILN_DRAW.pull * dt);
+      const step = Math.min(room, pull * dt);
       p.x += (dx / d) * step;
       p.y += (dy / d) * step;
     });
@@ -14215,6 +14256,21 @@ export const STOP_ONLY = new Set(['cataclysm', 'gorge', 'coalGorge', 'snuff', 'c
 
 export type KilnVariant = 'cataclysm' | 'draw' | 'turning';
 export const KILN_VARIANTS: KilnVariant[] = ['cataclysm', 'draw', 'turning'];
+/**
+ * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version shows from the start of her fight, not only in stage 3.
+ * Her room: Brooding (Kiln Ripple) open, Breathing (Kiln Draw) standing stones, Turning (Turning Fire) flaring vents.
+ */
+export const KM_ARENA: Record<KilnVariant, LayoutId> = { cataclysm: 'open', draw: 'pillars', turning: 'vents' };
+/**
+ * V3: her stage 1 move in place of the eggs, every `every` s (the first at `first` s). Breathing: a Short Draw, a
+ * `cast` s inhale pulling at `pull` px/s, then fire out of her front half `reach` long (get behind her). Turning: a
+ * Half Turn, `cones` cones of KILN_TURN.arc, `reach` long, the first at `first` s and each next `step` s later.
+ */
+export const KM_OPENERS = {
+  first: 5, every: 9,
+  draw: { cast: 1.8, pull: 55, reach: 280, arc: Math.PI, damage: 30 },
+  turning: { cones: 2, first: 1.8, step: 0.7, reach: 320, damage: 30 },
+};
 /**
  * Phase 15 Y3 Turning Fire: from phase 2, in place of Molten Cataclysm, she pours `cones` cones of fire around herself,
  * each `arc` wide, the first on the hero, each next one a turn further on and landing `step` s after the last (the first

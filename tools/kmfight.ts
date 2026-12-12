@@ -83,7 +83,7 @@ for (const seed of seeds) {
   }
   for (const [k, v] of Object.entries(hits)) total[k] = (total[k] ?? 0) + v;
   const f = (a: number, b: number) => (a && b ? (b - a).toFixed(0) : '-');
-  console.log(`seed ${seed}: ${s.victory ? 'WIN ' : 'LOSS'} fight=${bossAt ? (end - bossAt).toFixed(0) : '-'}s stages ${f(bossAt, s2At)}/${f(s2At, s3At)}/${s3At ? f(s3At, end) : '-'} hp=${w.player.hp.toFixed(0)}${casts ? ` blue casts ${quenched}/${casts} stopped` : ''}${s.floorSaves ? ` floor saves ${s.floorSaves}` : ''}`);
+  console.log(`seed ${seed} ${w.bossVariant || "-"}: ${s.victory ? "WIN " : "LOSS"} fight=${bossAt ? (end - bossAt).toFixed(0) : '-'}s stages ${f(bossAt, s2At)}/${f(s2At, s3At)}/${s3At ? f(s3At, end) : '-'} hp=${w.player.hp.toFixed(0)}${casts ? ` blue casts ${quenched}/${casts} stopped` : ''}${s.floorSaves ? ` floor saves ${s.floorSaves}` : ''}`);
 }
 console.log(`${cls} t${tier}: wins ${all.wins}/${seeds.length}, boss ${all.bossWins}/${all.bossTries}; won-fight median ${med(all.fight).toFixed(0)} s (${Math.min(...all.fight).toFixed(0)}-${Math.max(...all.fight).toFixed(0)}), stages ${med(all.s1).toFixed(0)}/${med(all.s2).toFixed(0)}/${med(all.s3).toFixed(0)} s, past 90 s ${all.boil}`);
 console.log('  boss damage taken, % max hp per run:', Object.entries(total).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((100 * v) / seeds.length).toFixed(0)}`).join(', '));
