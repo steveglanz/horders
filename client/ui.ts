@@ -18,6 +18,7 @@ import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
 import { Coach } from './coach';
+import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
@@ -1321,8 +1322,39 @@ export class Hud {
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
       })
       .join('');
+    this.endParty(w);
     this.homeCard(w, rewards);
     $('end').hidden = false;
+  }
+
+  /**
+   * Top ten step 16, "Look at your party": with company (co-op or bots) the end screen lists the other heroes; a tap
+   * opens a view-only sheet with their class, gear score, worn gear (Treasures marked) and this delve's Sparks.
+   */
+  private endParty(w: World): void {
+    const box = $('endParty');
+    box.innerHTML = '';
+    if (w.heroes.length < 2) return;
+    const others = w.heroes.map((_, j) => j).filter((j) => j !== w.acting);
+    const look = (j: number): InspectHero => {
+      const slot = w.heroes[j];
+      const d = w.heroData(j);
+      const bot = isBotAlly(w, j);
+      const sparks: InspectSpark[] = (Object.keys(d.talents) as TalentId[])
+        .filter((id) => (d.talents[id] ?? 0) > 0 && TALENTS[id])
+        .map((id) => ({ name: TALENTS[id].name, n: d.talents[id] ?? 0, maxRank: TALENTS[id].maxRank, color: BRANCH_COLOR[TALENTS[id].branch] }));
+      return { name: bot ? botName(slot.name) : slot.name, cls: slot.cls, level: d.player.level, gear: slot.gear, stance: d.player.stance, bot, sparks };
+    };
+    box.innerHTML = '<span class="ep-h">Party</span>' + others.map((j) => {
+      const ic = CLASS_ICON[w.heroes[j].cls];
+      const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
+      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b></button>`;
+    }).join('');
+    box.querySelectorAll<HTMLButtonElement>('.ep').forEach((b) => {
+      const j = Number(b.dataset.h);
+      b.querySelector('b')!.textContent = isBotAlly(w, j) ? botName(w.heroes[j].name) : w.heroes[j].name;
+      b.addEventListener('click', () => openInspect(look(j)));
+    });
   }
 
   /**
