@@ -1853,4 +1853,11 @@ All inside 3 of main (Foundry Cutwick is the edge, -3 of 20; the boss median the
 - **Measured** (tools/mapvariety.ts, Kiln t2, seeds 1-200): room-shape maps 8 -> 35 (most common 7% of runs); shapes round 68%, hall 16%, twin 13%, cross 4% (a Cross entrance fails the walk on many rolls, so it is the rarest); whole runs 200 distinct of 200.
 - **Wins** (tools/matrix.ts playRun, Kiln t2, no gear, seeds 1-10, main c4e2dec vs this): Emberwright 7 -> 8, Cutwick 9 -> 9, Bulwark 9 -> 9, Lumen 10 -> 10, Slagbinder 8 -> 9.
 - **Look:** the 3D Kiln kit draws Cross and Twin rooms already (other places use them); shots docs/design/shots/kiln-rooms/ (390x844).
-- **Not built yet (V6 part 2):** the optional side room with a chest. There is no chest object in the sim or art yet: it needs a side room off R0 or R1 (no pack, off the walk), a chest spot that drops one bag on the elite table when a hero reaches it (`dropLoot` at that moment, so no rng draw on runs that skip it), and chest art.
+- **V6 part 2:** built, below.
+
+### Built: V6 part 2, the Kiln chest room (12 Dec 2026)
+- **Map:** `withChestRoom` (sim/halls.ts, end of genKilnRun) adds a small round side room `R2` (radius `KILN_RUN.chestR` 250-290) off R1 (else R0), either side, on a side corridor, no pack, off the walk. Its numbers are drawn after every other roll and it is only added when the map still passes the checker, so each seed's main path, packs and rooms are unchanged (room index 7, after the door alcove). Seeds 1-200: every map has one, all off R1. It takes the Kiln shrine look (warm gold light), the theme every R2 side room has.
+- **Chest:** `HallsMap.chest {room, x, y, open}`. A hero within `HALLS_CHEST.reach` (70) opens it (World.hallsClock): one bag on the elite table (`dropLoot` only then, so a run that skips it draws nothing more from the rng) and a `hallsChest` event (burst, "Chest opened!", the chest sound). `open` rides in the co-op snapshot.
+- **Art:** `paChest` in client/propart.ts, fired-clay coffer with iron bands and a gold hasp, shut and open (gold inside) frames, on the floor layer (no extra 3D draw); a soft gold ring pulses round it while shut.
+- **Balance:** bots never walk into it (they follow mainRooms), so bot runs are identical: Kiln t2 seeds 1-6, Bulwark and Emberwright, same wins and times to the 0.1 s with and without it. A player who takes it gets one extra elite bag per delve.
+- **Shots:** docs/design/shots/kiln-chest/ (430x932 shut/open, 320x568 as it opens; script chestshot.cjs, ROOT = repo with a main + hd2d build).

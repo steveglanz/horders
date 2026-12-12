@@ -3,7 +3,7 @@
  * into `World.step` at a fixed rate and renders interpolated state.
  */
 import { zoomCap } from './camera';
-import { corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
+import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
@@ -853,6 +853,21 @@ export class GameScene extends Phaser.Scene {
    * 3D): a glazed clay jar with a wax seal, a stand-here ring that fills while the hero stands on it (it shakes as it
    * fills), its sign over it; the broken base and sherds once broken.
    */
+  /**
+   * Variety V6 part 2: the Kiln run's side-room chest (art: client/propart.ts paChest, on the floor layer like the jar,
+   * so the 3D look needs no extra draw). Shut, it sits in a soft gold ring; walking up to it opens it (sim).
+   */
+  private hallsChestDraw(g: Phaser.GameObjects.Graphics, now: number): void {
+    const c = this.world.halls?.chest;
+    if (!c || this.world.halls?.done) return;
+    if (!c.open) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+      g.fillStyle(hexNum(MASTER.fire[4]), 0.08 + 0.06 * pulse).fillCircle(c.x, c.y, HALLS_CHEST.reach);
+      g.lineStyle(2, hexNum(MASTER.fire[4]), 0.35 + 0.25 * pulse).strokeCircle(c.x, c.y, HALLS_CHEST.reach);
+    }
+    this.prop('paChest', c.open ? 1 : 0, c.x, c.y + 18, { up: true });
+  }
+
   private sealedJarDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const j = this.world.jar;
     const show = !!j && j.state === 'sealed' && !this.world.halls?.done;
@@ -2605,6 +2620,11 @@ export class GameScene extends Phaser.Scene {
         case 'chest':
           this.burst(ev.x, ev.y, 30);
           break;
+        case 'hallsChest':
+          // Variety V6 part 2: the Kiln run's side-room chest. Its bag's own flourish says what dropped.
+          this.burst(ev.x, ev.y - 20, 36);
+          if (ev.hero === w.acting) this.hud.ding('Chest opened!');
+          break;
         case 'end':
           // A fallen boss gets its moment before the end screen covers it. Real time, not the scene clock: Phaser caps
           // each frame's step, so on a slow frame rate (3.5 fps in QA's software-GPU 3D run) a 1.7 s game-clock wait took 40 s.
@@ -3317,6 +3337,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.propUsed = 0;
     this.sealedJarDraw(g, now);
+    this.hallsChestDraw(g, now);
     this.gateTexts.forEach((txt, k) => {
       const sign = forkSigns[k];
       if (sign) {

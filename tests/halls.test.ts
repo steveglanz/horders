@@ -519,8 +519,8 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
       const m = w.halls!;
       for (const r of m.rooms) expect(['ash', 'bellows', 'slag', 'cooling', 'shrine']).toContain(r.theme);
       for (const c of m.corridors) expect(m.rooms[c.a].theme, `seed ${seed}`).not.toBe(m.rooms[c.b].theme);
-      // The Kiln run (1.0 CP2) has no side room, so no shrine; the other maps keep it in R2 (the kits below).
-      expect(m.rooms.filter((r) => r.theme === 'shrine').length).toBe(0);
+      // The Kiln run (1.0 CP2) has one side room since variety V6 part 2, the chest room R2, and it takes the shrine look.
+      expect(m.rooms.filter((r) => r.theme === 'shrine').map((r) => r.id)).toEqual(m.chest ? ['R2'] : []);
       expect(m.rooms[5].theme).toBe('slag');
       for (const l of w.lava) if (l.room !== 5 && m.rooms[l.room!].theme === 'slag') matched++;
       for (const v of m.vents) if (m.rooms[v.room].theme === 'cooling') matched++;

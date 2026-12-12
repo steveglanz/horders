@@ -33,7 +33,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
@@ -1071,6 +1071,8 @@ export type SimEvent =
   | { type: 'gather'; x: number; y: number }
   | { type: 'soak'; ok: boolean; x: number; y: number; /** The telegraph's owner: -4 is a Banked Coal (a miss feeds Vorhulm, no blast). */ owner?: number }
   | { type: 'drop'; x: number; y: number; rarity: Rarity }
+  /** Variety V6 part 2: hero `hero` opened the Kiln run's side-room chest at x, y. */
+  | { type: 'hallsChest'; x: number; y: number; hero: number }
   | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number }
   | { type: 'encounterStart'; index: number; id: EncounterId; /** Variety V5: the pack's visitors, named on its banner. */ visit?: VisitorId }
   /** Phase 18 Halls: map pack `pack` woke (World.halls.packs), and the party went through the boss door. */
@@ -3693,6 +3695,13 @@ export class World {
       if (q.hp <= 0) continue;
       const r = roomAt(m, q.x, q.y);
       if (r >= 0) m.seen[r] = true;
+      // Variety V6 part 2: the Kiln run's side-room chest opens when a hero walks up to it: one bag on the elite table.
+      // dropLoot is called only then, so a run that skips the room draws nothing more from the rng.
+      if (m.chest && !m.chest.open && dhypot(q.x - m.chest.x, q.y - m.chest.y) <= HALLS_CHEST.reach) {
+        m.chest.open = true;
+        this.dropLoot(m.chest.x, m.chest.y + HALLS_CHEST.bagOut, 'elite');
+        this.events.push({ type: 'hallsChest', x: m.chest.x, y: m.chest.y, hero: k });
+      }
     }
     for (let k = 0; k < m.packs.length; k++) if (m.packs[k].state === 'asleep' && this.hallsStirs(k)) this.hallsWake(k);
     if (this.lava.length) this.hallsLavaHeat(dt);

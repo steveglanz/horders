@@ -188,6 +188,11 @@ export interface HallsMap {
   done: boolean;
   /** Flare vents of the rooms that rolled the vents layout; they flare only while a pack in their room is awake. */
   vents: { room: number; x: number; y: number }[];
+  /**
+   * Variety V6 part 2 (12 Dec 2026): the Kiln run's optional side room holds a chest, off the walk and with no fight.
+   * A hero who walks up to it opens it (World.hallsChestStep): elite loot. `open` rides in the co-op snapshot.
+   */
+  chest?: { room: number; x: number; y: number; open: boolean };
 }
 
 /**
@@ -338,6 +343,7 @@ export const trashFor = (dungeon: DungeonId): boolean => TRASH_ON.includes(dunge
 export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonId, pick: (n: number) => number, chance: (p: number) => boolean, template = false, tier = 4, tutorial = false, trashFoes = KILNTRASH.foes, quick = false): HallsMap {
   let rooms: HallsRoom[], corridors: HallsCorridor[], spots: Spot[], door: { x: number; y: number }, layoutRooms: { room: number; slot: number }[];
   let mirror = false;
+  let chest: HallsMap['chest'];
   if (template) {
     const T = KILN_HALLS_A;
     mirror = (seed & 1) === 1;
@@ -358,7 +364,9 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
   } else if (quick) {
     ({ rooms, corridors, spots, door, layoutRooms } = genQuick());
   } else {
-    ({ rooms, corridors, spots, door, layoutRooms } = genHalls(seed, dungeon));
+    let g: { room: number; x: number; y: number } | undefined;
+    ({ rooms, corridors, spots, door, layoutRooms, chest: g } = genHalls(seed, dungeon));
+    if (g) chest = { ...g, open: false };
   }
   // Quick Delve: two fights and the boss, no side room, so no fork roll (the map takes nothing from the run's rng).
   const fork = quick ? null : rollFork(route, 1, pick, chance, dungeon);
@@ -410,7 +418,7 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
       at.job = jobFor({ rooms, corridors: corridors.filter((c) => !side.has(c.b)) }, at.room, jobRoll(seed, dungeon));
     }
   }
-  return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
+  return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [], ...(chest ? { chest } : {}) };
 }
 
 /**
@@ -419,6 +427,9 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
  * VISIT.out of its spread, between its own foes. `World` calls this only on a full delve (not the opening, the ease-in,
  * Quick Delve, Boss Rush or a stress run). `force` (tests, probes) picks the visitor.
  */
+/** Variety V6 part 2: a hero this close to the side-room chest opens it; its bag lands `bagOut` south of it. */
+export const HALLS_CHEST = { reach: 70, bagOut: 46 };
+
 export const VISIT = { out: 1.6, force: '' as VisitorId | '' };
 export function addVisitors(m: HallsMap, seed: number, dungeon: DungeonId): VisitorId | undefined {
   const list = PLACE_VISITORS[dungeon];
@@ -1069,6 +1080,8 @@ export interface GenMap {
   layoutRooms: { room: number; slot: number }[];
   /** Which roll passed the checker (0 = the first). */
   tries: number;
+  /** V6 part 2, the Kiln run: the optional side room's chest (room index and where it stands). */
+  chest?: { room: number; x: number; y: number };
 }
 
 /** Room index of C's own room on a generated map (design, 25 Nov: one pack per room); H1's template has none. */
@@ -1317,6 +1330,8 @@ export const KILN_RUN = {
   forkWide: [420, 480] as [number, number], forkLen: [700, 820] as [number, number],
   /** A twin's first half (the one on the path) in a fork room: small enough to stay 80 from the other fork room. */
   forkTwin: [360, 390] as [number, number],
+  /** V6 part 2: the chest room, a small round room off R1 or R0 (either side), on a side corridor. */
+  chestR: [250, 290] as [number, number],
 };
 function genKilnRun(rnd: () => number): GenMap {
   const K = KILN_RUN;
@@ -1385,7 +1400,32 @@ function genKilnRun(rnd: () => number): GenMap {
   ];
   for (const sp of spots) { sp.x = Math.round(sp.x); sp.y = Math.round(sp.y); }
   const layoutRooms = [{ room: 1, slot: 0 }, { room: 2, slot: 1 }, { room: 3, slot: 2 }, { room: 4, slot: 2 }, { room: 5, slot: 3 }];
-  return { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms, tries: 0 };
+  const base: GenMap = { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms, tries: 0 };
+  return withChestRoom(base, [[r1, 1], [r0, 0]], rnd);
+}
+
+/**
+ * Variety V6 part 2 (12 Dec 2026): the Kiln run's optional side room with a chest, off R1 (else R0), on whichever side
+ * fits. Its numbers are drawn after every other roll and it is only added when the map still passes the checker, so
+ * each seed's main path, packs and rooms are the same as without it (a roll that fails stays failed; one with no room
+ * for it keeps no chest room). Room index 7 (after the door alcove), id 'R2', not on the main path, no pack.
+ */
+function withChestRoom(base: GenMap, parents: [GenRoom, number][], rnd: () => number): GenMap {
+  if (genFaults(base).length) return base;
+  const side0 = rnd() < 0.5 ? -1 : 1, gap = G.sideCorridor[0] + (G.sideCorridor[1] - G.sideCorridor[0]) * rnd();
+  const r2 = genRoom('R2', false, 'round', rnd, { r: KILN_RUN.chestR });
+  for (const [parent, pi] of parents) {
+    for (const side of [side0, -side0]) {
+      const out = side > 0 ? parent.ext.e : parent.ext.w;
+      shiftRoom(r2, parent.ax + side * (out + gap + r2.ext.w) - r2.ax, parent.ay - r2.ay);
+      const ix = base.rooms.length;
+      const room = { ...r2.room };
+      const c: HallsCorridor = { a: pi, b: ix, ax: port(parent, side > 0 ? 'e' : 'w')[0], ay: port(parent, side > 0 ? 'e' : 'w')[1], bx: port(r2, side > 0 ? 'w' : 'e')[0], by: port(r2, side > 0 ? 'w' : 'e')[1] };
+      const g: GenMap = { ...base, rooms: [...base.rooms, room], corridors: [...base.corridors, c], chest: { room: ix, x: Math.round(r2.ax), y: Math.round(r2.ay) } };
+      if (!genFaults(g).length) return g;
+    }
+  }
+  return base;
 }
 
 /** Roll `t` of seed `seed`'s layout (before the checker). */
