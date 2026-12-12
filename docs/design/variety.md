@@ -1825,7 +1825,7 @@ Each full delve in a solo place, one pair of foes from a neighbouring place join
 | Coldmarrow | Hounds, Spouts |
 | Wrackline | Kettles, Spouts |
 
-Only foes whose move works in any room visit: no Inkpots (they need the Glarewell's shadow) and no Coldmarrow or Wrackline foes (they lean on its coal and water). The room's banner adds "Visitors from the Drowned Foundry: 2 Kettles." (`visitorLine`), with a one-line tip the first time a hero meets that pair (tip key `visit:<id>`). Words for Steve's veto: "Visitors from ...".
+Only foes whose move works in any room visit: no Inkpots (they need the Glarewell's shadow) and no Coldmarrow or Wrackline foes (they lean on its coal and water). The visitors get a short banner of their own right after the room's fight banner (end of its chain): "Visitors · 2 Kettles from the Drowned Foundry." (`visitorBanner`), with a one-line tip the first time a hero meets that pair (tip key `visit:<id>`). The tip is left out (and not marked seen) when the room's own fight already has a foe in the visitor's `knows` list, so Andirons in a hound fight don't repeat the hound tip. (12 Dec follow-up: appended to the fight tip, the line made a 4-line banner that covered the foes above the hero on a 320x568 phone; now the fight banner is 2 lines there.) Words for Steve's veto: "Visitors".
 
 Seen in seeds 1-40 (`SEEN=1`): every place gets every one of its visitors (Kiln: Kettles 12, Twin Jugs 11, Andirons 17), in A or B.
 
