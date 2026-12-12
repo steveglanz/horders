@@ -24,7 +24,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const g = genHalls(seed, 'kiln');
       expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
       expect(genFaults(g), `seed ${seed}`).toEqual([]);
-      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door']);
+      // V6 part 2: the chest room R2 comes after the door alcove when it fits (every seed so far).
+      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door', ...(g.chest ? ['R2'] : [])]);
       expect(g.spots.map((s) => s.role)).toEqual(['A', 'B', 'C', 'F', 'E']);
       expect(g.spots.filter((s) => s.fork).map((s) => s.fork)).toEqual(['hard', 'easy']);
     }
