@@ -40,7 +40,7 @@ describe('defence branches deal damage (Ashguard, Crust)', () => {
     expect(w.dmgMult).toBeCloseTo(base * (1 + DEFENCE_BRANCH.clinkerDmg));
     p.plateUntil = w.time - 1;
     expect(w.dmgMult).toBeCloseTo(base);
-    expect(TALENTS.clinkerHeart.text).toContain(`+${Math.round(DEFENCE_BRANCH.clinkerDmg * 100)}% damage while plated`);
+    expect(TALENTS.clinkerHeart.text).toContain(`+${Math.round(DEFENCE_BRANCH.clinkerDmg * 100)}% damage while shielded`);
   });
 });
 
@@ -55,7 +55,7 @@ describe('more branch coverage (Forge, Grace, Wildfire)', () => {
     expect(w.dmgMult).toBeCloseTo(base * (1 + DEFENCE_BRANCH.twinDmg));
     p.plateUntil = w.time - 1;
     expect(w.dmgMult).toBeCloseTo(base);
-    expect(TALENTS.twinPour.text).toContain(`+${Math.round(DEFENCE_BRANCH.twinDmg * 100)}% damage while plated`);
+    expect(TALENTS.twinPour.text).toContain(`+${Math.round(DEFENCE_BRANCH.twinDmg * 100)}% damage while shielded`);
   });
 
   it('Renewal, Gleam Guard and Kindled Ground add damage per rank, and say so', () => {

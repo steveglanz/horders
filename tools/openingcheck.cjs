@@ -103,7 +103,7 @@ const playOut = async (page, said, shot, tag) => {
   const card = await page.evaluate(() => { const q = (s) => document.querySelector(s)?.textContent?.trim() ?? ''; return { home: document.querySelector('#end').classList.contains('home'), loss: document.querySelector('#end').classList.contains('openloss'), title: q('#endTitle'), sub: q('#endSub'), forge: q('#endMastery .m-home'), keeper: q('#endMastery .m-keeper'), btn: q('#againBtn') }; });
   await page.screenshot({ path: `${out}/3-lost.png` });
   console.log('loss card:', JSON.stringify(card));
-  if (!card.loss || !card.home || card.title !== 'She boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
+  if (!card.loss || !card.home || card.title !== 'You fell: she boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
   // #1077: phones (this check's touch context) show no key hint.
   if (/\(R\)/.test(card.forge)) fail('the Forge card shows a key hint on a phone');
   if (lost.runs !== 0 || !lost.fire || lost.losses !== 1) fail('the loss was counted as a run, or Combustion not lit');
@@ -162,7 +162,7 @@ const playOut = async (page, said, shot, tag) => {
   console.log('home card:', JSON.stringify(home));
   if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
   if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
-  if (!/Dodge rolls \d+/.test(home.tiles) || !/Casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Casts stopped missing');
+  if (!/Dodge rolls \d+/.test(home.tiles) || !/Blue casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Blue casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
   if (home.items !== 1) fail(`the opening gave ${home.items} items, not 1`);
   if (home.buttons.join() !== '#againBtn') fail(`buttons shown: ${home.buttons.join()}`);
@@ -187,7 +187,7 @@ const playOut = async (page, said, shot, tag) => {
   if (!hub.home1 || hub.wake || hub.shown.join() !== '#startBtn,#placePill,#townCanvas') fail('the hub after the opening is not the town with Delve');
   if (hub.plates.join() !== 'forge:Upgrade') fail(`the home hub should show only the Forge plate with Upgrade, got ${hub.plates.join()}`);
   if (!/Kiln Depths/.test(hub.pill) || /▾/.test(hub.pill)) fail('the place pill should name the Kiln Depths with no arrow');
-  if (!/One ember, and the Forge woke\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
+  if (!/Your first win woke the Forge\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
   // Design ruling 30 Nov: a first Forge buy (Upgrade her item). The Forge plate opens the bags at that item's card.
   await page.click('#townPlates [data-b="forge"]');
   await page.waitForTimeout(500);
