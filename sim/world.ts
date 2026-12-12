@@ -622,7 +622,7 @@ export interface Telegraph {
   echo?: boolean;
   /**
    * Drawn only: which boss Fury move this mark is, so the client can draw its art inside it (client/propart.ts, GameScene
-   * furyMarkArt): 'lob', 'gust', 'vent', 'inhale', 'beam', 'tide', 'flood', 'anvil', 'run', 'stamp', 'tine', 'flame'.
+   * furyMarkArt): 'lob', 'gust', 'vent', 'inhale', 'beam', 'tide', 'flood', 'anvil', 'run', 'hook', 'stamp', 'tine', 'flame'.
    * '' for every other mark. No rule reads it.
    */
   art?: string;
@@ -1440,19 +1440,19 @@ export class World {
   /** QUEEN_FURY: marks of hers still to land and what each does then (a coal hatches a Snuffer; a Cold Floor patch chills). The client draws them (GameScene.furyArtDraw); only the sim writes it. */
   bqPend: { at: number; x: number; y: number; kind: 'hatch' | 'chill' }[] = [];
   /** EBB_FURY (epic bosses step 4, Aunt Ebb): s until her next Tide Lane (Crosstide from 40%) and Flood; when the Flood's second half shows, and its angle (0: none coming). */
-  private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
+  private aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0, restUntil: 0 };
   /**
    * IRON_FURY (epic bosses step 5, the Iron Uncle): when the Hammer Sweep's slag lands and where (0: none coming); s until
    * his next Hammer Run and Forge Fury anvil; when the Run lands and where he ends up; which hero the next anvil drops on.
    */
-  private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
+  private iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0, hookAt: 0, hookA: 0, hookLen: 0, hookX: 0, hookY: 0 };
   /** TOGETHER (top ten steps 9-10): s until the boss's next together-or-apart move. */
   private tgT = 0;
   /** TOGETHER spread: s until every hero's mark bursts (0: none on), and the move's name (the HUD line and the loss screen). */
   tgMarkT = 0;
   tgName = '';
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
-  private csClock = { platen: 0, n: 0 };
+  private csClock = { platen: 0, n: 0, restUntil: 0 };
   /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). */
   private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0 };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
@@ -3181,7 +3181,7 @@ export class World {
           this.ondrelStage = 1;
           this.slagPatches = [];
           this.furyStart();
-          this.iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0 };
+          this.iuClock = { slagAt: 0, slagX: 0, slagY: 0, run: 0, runAt: 0, runX: 0, runY: 0, forge: 0, forgeK: 0, hookAt: 0, hookA: 0, hookLen: 0, hookX: 0, hookY: 0 };
           e.maxHp *= ONDRELV2.hpMult; e.hp = e.maxHp;
           e.abilityT = ONDREL.sweepEvery;
           this.events.push({ type: 'bossSpawn' });
@@ -3199,7 +3199,7 @@ export class World {
           this.sinkT = WRACK.firstSink;
           this.shoalT = WRACK.firstShoal;
           this.furyStart();
-          this.aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0 };
+          this.aeClock = { lane: 0, flood: 0, floodAt: 0, floodA: 0, restUntil: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'nhevra') {
@@ -3343,7 +3343,7 @@ export class World {
           this.osFlipT = -1;
           if (OSKELV2.hpMult !== 1) { e.maxHp *= OSKELV2.hpMult; e.hp = e.maxHp; }
           this.furyStart();
-          this.csClock = { platen: 0, n: 0 };
+          this.csClock = { platen: 0, n: 0, restUntil: 0 };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'lensbearer') e.abilityT = 4 + j * 3;
@@ -7925,6 +7925,24 @@ export class World {
         e.restWarn = 0.25;
         return;
       }
+      // Aunt Ebb (#1086): her Flood Tide waits while the Ebb warns or pulls or would before it lands (everyone runs for a
+      // raft then), while a gold ring or a together mark is up, and while any mark of her own (a Tide Lane, her Flood) is.
+      if (e.restWarn <= 0 && e.kind === 'hessa' && this.ebbFloodHeld(i)) {
+        e.restWarn = 0.25;
+        return;
+      }
+      // The Iron Uncle (#1086): his Iron Hook waits while he casts, his Hammer Run or Homeward Hammer is out, an Ironload
+      // or Red Iron mark is up, or a gold ring is.
+      if (e.restWarn <= 0 && e.kind === 'ondrel' && this.uncleHookHeld(e)) {
+        e.restWarn = 0.25;
+        return;
+      }
+      // Cousin Stamp (#1086): his Stamp Row waits while he casts, the belt is about to flip, a gold ring (Downstroke) or
+      // Hot Blanks mark is up, or any mark of his own (Rivets, Die Cut, Punch Line, a Fury stamp) is.
+      if (e.restWarn <= 0 && e.kind === 'oskel' && this.stampRowHeld(i)) {
+        e.restWarn = 0.25;
+        return;
+      }
       if (e.restWarn <= 0) {
         e.restWarn = 0;
         e.restN = (e.restN ?? 0) + 1;
@@ -8010,6 +8028,18 @@ export class World {
       }
       return;
     }
+    if (e.kind === 'hessa') {
+      this.ebbFloodTide(i, n);
+      return;
+    }
+    if (e.kind === 'ondrel') {
+      this.uncleIronHook(i, n);
+      return;
+    }
+    if (e.kind === 'oskel') {
+      this.cousinStampRow(i, n);
+      return;
+    }
     if (e.kind !== 'kilnMother') return;
     const H = RESTLESS.hounds, open = this.kmOpen > 0;
     let called = 0;
@@ -8026,6 +8056,165 @@ export class World {
       h.lungeT = Math.max(h.lungeT, H.lungeWait);
       h.restHound = true;
     }
+  }
+
+  /** RESTLESS Stamp Row: true while something else is already the answer on screen (#1086), so his row waits. */
+  private stampRowHeld(i: number): boolean {
+    const e = this.enemies[i];
+    return !!e.castId || this.osFlipT > 0 || this.tgMarkT > 0
+      || this.telegraphs.some((t) => t.alive && (t.kind === 'soak' || t.owner === i));
+  }
+
+  /**
+   * RESTLESS Stamp Row (Cousin Stamp's move): a row of `first` stamps (+1 a repeat, `cap`) down the farthest living hero's
+   * run, from `ahead` px on, `step` px apart, each landing `roll` s after the one before, timed so a hero who keeps
+   * running the same way walks into every one. Turn, stop or roll and the row stamps empty floor. A hero standing still
+   * gets the row from their own spot out, away from him. Each repeat before he lands a hit hits `grow` harder (`growCap`).
+   * His Rivets, Downstroke and Hot Blanks wait until the row is down.
+   */
+  private cousinStampRow(i: number, n: number): void {
+    const e = this.enemies[i];
+    const S = RESTLESS.stamps;
+    let far = -1, best = -1;
+    for (let k = 0; k < this.heroes.length; k++) {
+      const q = this.heroPlayer(k);
+      if (q.hp <= 0) continue;
+      const d = dist2(q.x, q.y, e.x, e.y);
+      if (d > best) { best = d; far = k; }
+    }
+    if (far < 0) return;
+    const q = this.heroPlayer(far);
+    const v = this.heroRun(q);
+    const moving = dhypot(v.x, v.y) > S.still;
+    const run = moving ? datan2(v.y, v.x) : datan2(q.y - e.y, q.x - e.x);
+    const count = Math.min(S.cap, S.first + n - 1);
+    const dmg = S.damage * (1 + S.grow * (Math.min(n, S.growCap) - 1));
+    let last = 0;
+    for (let k = 0; k < count; k++) {
+      const d = (moving ? S.ahead : 0) + k * S.step;
+      const c = { x: q.x + dcos(run) * d, y: q.y + dsin(run) * d };
+      if (dhypot(c.x, c.y) > this.arenaR - S.r * 0.5) break;
+      last = S.show + k * S.roll;
+      this.artMark('stamp', this.addTelegraph('circle', c.x, c.y, S.r, 0, 0, last, dmg, 'hit', i)); // scaled by tier as it lands
+    }
+    const done = last + 0.5;
+    this.csClock.restUntil = this.time + done;
+    this.rivetT = Math.max(this.rivetT, done);
+    this.downT = Math.max(this.downT, done);
+    this.tgT = Math.max(this.tgT, done + 0.5);
+  }
+
+  /** RESTLESS Iron Hook: true while something else is already the answer on screen (#1086), so his hook waits. */
+  private uncleHookHeld(e: Enemy): boolean {
+    return !!e.castId || this.homeStage > 0 || this.loadHero >= 0 || this.tgMarkT > 0 || this.iuClock.runAt > 0
+      || this.telegraphs.some((t) => t.alive && t.kind === 'soak');
+  }
+
+  /**
+   * RESTLESS Iron Hook (the Iron Uncle's move): a chain line from him to the farthest living hero, `show` s. Whoever is
+   * still on the line when it lands takes its damage and is dragged in to his side, into his Slag Grip. Step off the line
+   * or roll through it. Each repeat before he lands a hit bites `grow` harder (`cap` times).
+   */
+  private uncleIronHook(i: number, n: number): void {
+    const e = this.enemies[i];
+    const H = RESTLESS.hook, c = this.iuClock;
+    let far = -1, best = -1;
+    for (let k = 0; k < this.heroes.length; k++) {
+      const q = this.heroPlayer(k);
+      if (q.hp <= 0) continue;
+      const d = dist2(q.x, q.y, e.x, e.y);
+      if (d > best) { best = d; far = k; }
+    }
+    if (far < 0) return;
+    const q = this.heroPlayer(far);
+    const d = Math.max(1, dhypot(q.x - e.x, q.y - e.y));
+    const grow = 1 + H.grow * (Math.min(n, H.cap) - 1);
+    c.hookA = datan2(q.y - e.y, q.x - e.x);
+    c.hookLen = d + H.past;
+    c.hookAt = this.time + H.show;
+    c.hookX = e.x;
+    c.hookY = e.y;
+    this.artMark('hook', this.addTelegraph('cone', e.x, e.y, c.hookLen, c.hookA, 2 * datan(H.width / d), H.show, H.damage * grow, 'hit', i));
+    e.abilityT = Math.max(e.abilityT, H.show + 0.4);
+    this.tgT = Math.max(this.tgT, H.show + 1);
+  }
+
+  /** RESTLESS Iron Hook lands: every hero still on the chain line (and not rolling or shielded) is dragged to his side. */
+  private uncleHookLand(i: number): void {
+    const e = this.enemies[i];
+    const H = RESTLESS.hook, c = this.iuClock;
+    c.hookAt = 0;
+    const at = this.acting;
+    this.eachHero(() => {
+      const p = this.player;
+      if (p.hp <= 0 || p.shieldT > 0 || (p.swallowT ?? 0) > 0) return;
+      // On the line as it was shown (out from where he stood then, along hookA, within its width): it catches.
+      const lx = p.x - c.hookX, ly = p.y - c.hookY;
+      const along = lx * dcos(c.hookA) + ly * dsin(c.hookA);
+      const across = Math.abs(-lx * dsin(c.hookA) + ly * dcos(c.hookA));
+      if (along < 0 || along > c.hookLen || across > H.width + PLAYER_RADIUS * 0.5) return;
+      // Dragged in to his side, where he stands now.
+      const dx = p.x - e.x, dy = p.y - e.y;
+      const d = dhypot(dx, dy);
+      const to = e.def.radius + PLAYER_RADIUS + H.near;
+      if (d <= to) return;
+      p.x = e.x + (dx / d) * to;
+      p.y = e.y + (dy / d) * to;
+      this.clampArena(p, PLAYER_RADIUS);
+      this.events.push({ type: 'slam', x: p.x, y: p.y, r: 30 });
+    }, true);
+    this.use(at);
+  }
+
+  /** RESTLESS Flood Tide: true while something else is already the answer on screen (#1086), so her flood waits. */
+  private ebbFloodHeld(i: number): boolean {
+    const F = RESTLESS.flood;
+    return this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < F.show + F.roll + 1 || this.tgMarkT > 0
+      || this.aeClock.floodAt > 0 || this.telegraphs.some((t) => t.alive && (t.kind === 'soak' || t.owner === i));
+  }
+
+  /**
+   * RESTLESS Flood Tide (Aunt Ebb's move; she never walks, so the room comes to you): the floor floods in from the walls.
+   * Rings of tide circles round her, the outer ring landing first and each ring further in `roll` s later; only a dry
+   * ring `dry` px round her stays clear. A hero far off has to walk in to her (or roll through the last ring) in time.
+   */
+  private ebbFloodTide(i: number, n: number): void {
+    const e = this.enemies[i];
+    const F = RESTLESS.flood, grow = 1 + F.grow * (Math.min(n, F.cap) - 1);
+    // Out to the arena's wall; on a Halls map out past the farthest hero (circles off the floor are dropped).
+    let far = this.arenaR;
+    if (this.hallsOn) {
+      far = F.hallsMin;
+      for (let k = 0; k < this.heroes.length; k++) {
+        const q = this.heroPlayer(k);
+        if (q.hp > 0) far = Math.max(far, dhypot(q.x - e.x, q.y - e.y) + F.r * 0.5);
+      }
+      far = Math.min(far, F.hallsMax);
+    }
+    const first = F.dry + F.r, last = Math.max(first, far - F.r * F.edge);
+    const rings = Math.max(1, Math.ceil((last - first) / F.step) + 1);
+    for (let k = 0; k < rings; k++) {
+      const d = rings === 1 ? first : first + ((last - first) * k) / (rings - 1);
+      const count = Math.ceil((2 * Math.PI * d) / F.gap);
+      const show = F.show + (rings - 1 - k) * F.roll;
+      const turn = k * 0.5 * ((2 * Math.PI) / count);
+      for (let c = 0; c < count; c++) {
+        const a = turn + (c * 2 * Math.PI) / count;
+        const spot = { x: e.x + dcos(a) * d, y: e.y + dsin(a) * d };
+        if (this.hallsOn) {
+          const x0 = spot.x, y0 = spot.y;
+          this.clampArena(spot, 0);
+          if (dhypot(spot.x - x0, spot.y - y0) > F.r * 0.5) continue;
+        }
+        this.artMark('tide', this.addTelegraph('circle', spot.x, spot.y, F.r, 0, 0, show, F.damage * grow, 'hit', i));
+      }
+    }
+    const done = F.show + (rings - 1) * F.roll;
+    this.aeClock.restUntil = this.time + done;
+    // Her Tide Lanes and Flood wait until the floor is dry again; the Sink too, so it doesn't land on the flood.
+    this.aeClock.lane = Math.max(this.aeClock.lane, done + 1);
+    if (this.furyStep >= 4) this.aeClock.flood = Math.max(this.aeClock.flood, done + 1);
+    this.sinkT = Math.max(this.sinkT, done + 1);
   }
 
   /**
@@ -10392,6 +10581,12 @@ export class World {
     if (e.castId || this.telegraphs.some((t) => t.alive && t.kind === 'soak')) return;
     // Aunt Ebb: not while the Ebb warns or pulls, or would before it lands (everyone is running for a raft then).
     if (e.kind === 'hessa' && (this.ebbWarnT > 0 || this.ebbT > 0 || this.tideClockT < TOGETHER.stack.show + 1)) return;
+    // ... nor while her Flood Tide (RESTLESS) is coming in.
+    if (e.kind === 'hessa' && this.time < this.aeClock.restUntil) return;
+    // The Iron Uncle: not while his Iron Hook (RESTLESS) is out.
+    if (e.kind === 'ondrel' && this.iuClock.hookAt > 0) return;
+    // Cousin Stamp: not while his Stamp Row (RESTLESS) is coming down.
+    if (e.kind === 'oskel' && this.time < this.csClock.restUntil) return;
     // Her Flood covers half the room: no gold ring between its halves or just before one.
     if (e.kind === 'hessa' && this.furyStep >= 4 && (this.aeClock.floodAt > 0 || this.aeClock.flood < TOGETHER.stack.show + 1)) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
@@ -10681,6 +10876,7 @@ export class World {
     }
     // EBB_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait (the water doesn't).
     if (this.furyOn(e) && this.runEbbFury(i, dt)) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     this.sinkT -= dt;
     this.shoalT -= dt;
     if (this.shoalT <= 0) {
@@ -11104,6 +11300,7 @@ export class World {
     // STAMP_FURY: his Crack and Fury steps every 20% of his health. While he reels his clocks wait (the belt doesn't).
     const fury = this.furyOn(e);
     if (fury && this.runStampFury(i, dt)) return;
+    if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     const pace = fury ? this.furyPace() : 1;
     this.downT -= dt;
     this.rivetT -= dt;
@@ -12303,6 +12500,9 @@ export class World {
     const fury = this.furyOn(e);
     const reel = fury && this.runUncleFury(i, dt);
     const pace = fury ? this.furyPace() : 1;
+    // RESTLESS Iron Hook: the chain line lands even while he reels (it was shown before).
+    if (this.iuClock.hookAt > 0 && this.time >= this.iuClock.hookAt) this.uncleHookLand(i);
+    if (!reel && RESTLESS.moves[e.kind]) this.runRestless(i, dt);
     if (!reel && !e.castId && e.stunT <= 0) {
       if (this.anvilT <= 0) {
         this.anvilT = (late ? ONDREL.anvilEnraged : ONDREL.anvilEvery) * pace;
@@ -14070,7 +14270,31 @@ export const RESTLESS = {
    * One answer on screen at a time (#1086): the move waits while a gold ring is up or her Snuffed Out is coming.
    */
   snuffers: { first: 3, cap: 5, alive: 6, ring: 170, speed: 2.2, hp: 0.5, lungeWait: 2 },
-  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt' } as Partial<Record<EnemyKind, string>>,
+  /**
+   * Aunt Ebb (the Wrackline): Flood Tide. She never walks, so the floor floods in from the walls: rings of tide circles
+   * (`r` px) round her, `gap` px apart along a ring, from `dry` + `r` px out to `edge` x `r` short of the wall (on a Halls
+   * map past the farthest hero, `hallsMin` to `hallsMax`), no more than `step` px between rings. The outer ring lands after
+   * `show` s and each ring further in `roll` s later; only `dry` px round her stays clear. `damage` a circle (circles
+   * overlap, so a hero often takes two), x1 + `grow` a repeat, `cap` times. Damage is before tierDamage. Waits while the
+   * Ebb warns or pulls, a gold ring or together mark is up, or any mark of hers is (World.ebbFloodHeld).
+   */
+  /**
+   * The Iron Uncle (Hammerdeep): Iron Hook. A chain line `width` px either side from him to the farthest living hero (and
+   * `past` px beyond), shown `show` s; a hero still on it when it lands takes `damage` (x1 + `grow` a repeat, `cap` times,
+   * before tierDamage) and is dragged in to `near` px off his edge, into his Slag Grip. Rolling or a raised shield slips it.
+   * Waits while he casts, his Run/Homeward Hammer/Ironload/Red Iron is out or a gold ring is up (World.uncleHookHeld).
+   */
+  hook: { show: 1.2, width: 30, past: 50, near: 10, damage: 14, grow: 0.25, cap: 3 },
+  /**
+   * Cousin Stamp (the Pressworks): Stamp Row. `first` stamps (+1 a repeat, `cap`), `r` px, down the farthest living hero's
+   * run (from their own spot, away from him, if they run slower than `still` px/s): the first `ahead` px on, the rest
+   * `step` px apart; the first lands after `show` s and each next one `roll` s later, so a hero who keeps running the same
+   * way (~140 px/s) meets each one. `damage` a stamp (x1 + `grow` a repeat, `growCap` times, before tierDamage). Waits
+   * while he casts, the belt is about to flip, or a gold ring, Hot Blanks or a mark of his own is up (World.stampRowHeld).
+   */
+  stamps: { first: 3, cap: 5, ahead: 140, step: 110, still: 30, r: 55, show: 1.0, roll: 0.8, damage: 24, grow: 0.25, growCap: 3 },
+  flood: { dry: 170, r: 140, gap: 175, step: 180, edge: 0.7, hallsMin: 420, hallsMax: 600, show: 2.2, roll: 0.8, damage: 12, grow: 0.25, cap: 3 },
+  moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook', oskel: 'Stamp Row' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */

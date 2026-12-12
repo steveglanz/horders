@@ -1101,6 +1101,12 @@ export class GameScene extends Phaser.Scene {
           for (let k = 1; k <= n; k++) put('paSkid', 0, t.x + Math.cos(t.angle) * k * 58, t.y + Math.sin(t.angle) * k * 58, { mid: true, rot: t.angle, scale: 0.9, alpha: 0.5 + 0.4 * f, depth: 2.03 });
           break;
         }
+        case 'hook': {
+          // RESTLESS Iron Hook: chain links along the line, laid from the hero's end back toward him as it comes.
+          const n = Math.floor(t.r / 40), shown = Math.ceil(n * Math.min(1, 0.3 + f));
+          for (let k = n; k > n - shown; k--) put('paSkid', 0, t.x + Math.cos(t.angle) * k * 40, t.y + Math.sin(t.angle) * k * 40, { mid: true, rot: t.angle + Math.PI / 2 + (k % 2) * 0.5, scale: 0.6, alpha: 0.55 + 0.4 * f, depth: 2.03 });
+          break;
+        }
         case 'tine': {
           // Flame licks along the tine, growing as it comes.
           for (let d = 50; d < t.r; d += 46) put('paFlame', Math.floor(now / 110 + d) % 3, t.x + Math.cos(t.angle) * d, t.y + Math.sin(t.angle) * d + 6, { up: true, scale: 0.45 + 0.6 * f, alpha: 0.6 + 0.4 * f, depth: 2.11 });
