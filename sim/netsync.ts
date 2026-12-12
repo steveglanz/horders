@@ -24,12 +24,13 @@ export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'co
  * guests, so they saw no burning or safe quarters; CP5, 29 Nov: the Twin Lamps' beam, lampBeam, was missing too, so a
  * guest saw no beam). A new plain object goes here or in NOT_SENT.
  */
-export const OBJECTS = ['kmHeat', 'lampBeam', 'emberJob'] as const;
+export const OBJECTS = ['kmHeat', 'lampBeam', 'emberJob', 'hearthJob', 'sealJob'] as const;
 /** Arrays a snapshot carries in fields of their own (Snapshot.heroes, strikeOwner, bossThreat, events). */
 export const SENT_APART = ['heroes', 'strikeOwner', 'threat', 'events'] as const;
 /** Arrays on World that a guest never needs, and why. */
 export const NOT_SENT: Record<string, string> = {
   head: 'spatial hash, rebuilt from enemies every step',
+  dares: 'Dares are solo only (a party run has none); the Omens they add go in omens',
   next: 'spatial hash, rebuilt from enemies every step',
   // Per-hero fields of the hero swapped in: sent per hero through Snapshot.heroes (heroData).
   gear: 'per hero, fixed at the start from the start options',
@@ -52,7 +53,10 @@ export const NOT_SENT: Record<string, string> = {
   bqPend: 'QUEEN_FURY marks still to land, host only (guests see them as telegraphs; the host spawns and chills)',
   aeClock: 'EBB_FURY timers only the host steps',
   iuClock: 'IRON_FURY timers only the host steps (guests see his Run line, Second Fall and anvils as telegraphs)',
+  csClock: 'STAMP_FURY timers only the host steps (guests see Afterstroke, Rivet Cross, Through Stamp and Platen Drop as telegraphs)',
+  cfClock: 'FORK_FURY timers only the host steps (guests see Fork Fire, Flame Bridge and Tine Lash as telegraphs)',
   bfGust: 'BELLOWS_FURY: the Gust in flight, host only (guests see its cones as telegraphs and get pushed by the host)',
+  bfDraw: 'RESTLESS Bellows Draw: s left and its pull, host only (guests see its cone as a telegraph and get pulled by the host)',
   kmOpenClock: 'the opening Kiln Mother timers: a first delve is solo only',
   halls: 'H4: the guest builds the same map from the start options; its moving parts ride in Snapshot.halls',
 };

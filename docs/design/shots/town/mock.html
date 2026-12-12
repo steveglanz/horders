@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wick mock</title>
+<style>
+:root{--k0:#0c090b;--ink0:#140f12;--ink1:#241b1f;--ash0:#2c2427;--ash1:#4a4044;--ash2:#6f6467;--ash3:#9b8f8c;--ash4:#c9bcb2;--ash5:#efe5d6;
+--clay1:#4f2417;--clay2:#7c3b22;--clay3:#a95a36;--clay4:#cf8253;--clay5:#ebb283;--gold2:#a8792c;--gold3:#ddb255;--gold4:#f6e19a;
+--cel2:#4a8a70;--cel3:#84c2a0;--emb1:#a3221b;--emb2:#e0502a;--emb3:#ff9440;--emb4:#ffd870;
+--bevel:inset 1px 1px 0 rgba(239,229,214,.12),inset -1px -2px 0 rgba(12,9,11,.45);--drop:0 2px 0 var(--k0)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:repeating-conic-gradient(#1a1417 0 25%,#161013 0 50%) 0 0/4px 4px;color:var(--ash5);font:600 14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{position:relative;width:100vw;height:100vh;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;z-index:2}
+.pill{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:2px solid var(--ink0);border-radius:3px;background:var(--ash0);box-shadow:var(--bevel),var(--drop)}
+.coin{width:12px;height:12px;background:var(--emb3);box-shadow:inset -2px -2px 0 var(--emb1),inset 2px 2px 0 var(--emb4);border:1px solid var(--ink0)}
+.hero .g{width:18px;height:18px;background:var(--emb2);border:2px solid var(--ink0);box-shadow:inset 0 0 0 2px var(--emb3)}
+.hero{white-space:nowrap}@media (max-width:360px){.hero .cn{display:none}}.hero small{color:var(--ash3);font-weight:600}
+.sp{flex:1}
+.gear{width:34px;justify-content:center;padding:0;font-size:17px;color:var(--ash4)}
+.scene{position:relative;flex:1;display:flex;justify-content:center;align-items:flex-end;min-height:0;overflow:hidden}
+canvas{image-rendering:pixelated;display:block}
+.plate{position:absolute;transform:translate(-50%,0);white-space:nowrap;padding:3px 8px;font-size:12px;border:2px solid var(--ink0);border-radius:3px;background:var(--ash0);box-shadow:var(--bevel),var(--drop);color:var(--ash5)}
+.plate .b{display:inline-block;margin-left:5px;padding:0 4px;background:var(--gold3);color:var(--ink0);border:1px solid var(--ink0);font-size:10px;line-height:14px;vertical-align:1px}
+.plate .b.n{background:var(--emb3)}
+.bottom{padding:0 14px 16px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.say{position:relative;padding:8px 10px;border:2px solid var(--ink0);border-radius:3px;background:var(--ash5);color:var(--ink0);font-weight:600;font-size:13px;box-shadow:var(--drop)}
+.say b.who{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--clay2)}
+.say:after{content:"";position:absolute;left:50%;top:-8px;width:12px;height:8px;background:var(--ash5);clip-path:polygon(50% 0,100% 100%,0 100%);transform:translateX(-50%)}
+.place{display:flex;align-items:center;justify-content:center;gap:8px;height:38px;border:2px solid var(--ink0);border-radius:3px;background:var(--ink1);box-shadow:inset 0 2px 0 rgba(12,9,11,.6);font-size:13px}
+.place i{font-style:normal;color:var(--ash3)}
+.place .o{padding:0 5px;border:1px solid var(--ink0);background:var(--ash1);font-size:11px}
+.play{height:58px;border:2px solid var(--ink0);border-radius:3px;background:linear-gradient(180deg,var(--clay5) 0 2px,var(--clay4) 2px 72%,var(--clay3) 72%);box-shadow:var(--drop),0 4px 0 var(--k0);color:var(--ink0);font-size:21px;font-weight:800;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 0 var(--clay5)}
+.play small{font-size:13px;font-weight:700;margin-left:8px;color:var(--clay1)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;border-top:2px solid var(--ink0);background:var(--ink1);padding:12px 14px 16px;box-shadow:0 -2px 0 var(--k0)}
+.dim{position:absolute;inset:0;background:rgba(12,9,11,.6);z-index:4}
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sh b{font-size:16px;text-shadow:0 2px 0 var(--ink0)}
+.x{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink0);background:var(--ash0);box-shadow:var(--bevel)}
+.cards{display:flex;gap:8px;overflow:hidden;margin-bottom:10px}
+.dg{flex:0 0 46%;height:84px;padding:8px;border:2px solid var(--ink0);border-radius:3px;background:var(--ash0);box-shadow:var(--drop);font-size:13px}
+.dg span{display:block;color:var(--ash3);font-size:11px;font-weight:500;margin-top:3px}
+.dg.on{box-shadow:inset 0 0 0 2px var(--gold3),var(--drop);background:#3a2a22}
+.lbl{display:flex;justify-content:space-between;color:var(--ash3);font-size:12px;margin:2px 0 6px}
+.tiers{display:flex;gap:4px;padding:4px;border:2px solid var(--ink0);background:var(--ink0);margin-bottom:10px}
+.tiers i{flex:1;height:30px;display:flex;align-items:center;justify-content:center;font-style:normal;background:var(--ash0);border:1px solid var(--ink0)}
+.tiers i.on{box-shadow:inset 0 0 0 2px var(--gold3)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips i{font-style:normal;padding:5px 8px;font-size:12px;border:2px solid var(--ink0);background:var(--ash0);box-shadow:var(--bevel),var(--drop)}
+.mocktag{position:absolute;right:6px;bottom:2px;font-size:9px;color:var(--ash2);z-index:9}
+</style></head><body>
+<div id="app">
+  <div class="top">
+    <div class="pill"><i class="coin"></i><span id="emb">45</span></div>
+    <div class="pill hero"><i class="g"></i><span><span class="cn">Emberwright </span><small id="lv">Lv 3</small></span></div>
+    <div class="sp"></div>
+    <div class="pill gear" aria-label="Settings">⚙</div>
+  </div>
+  <div class="scene" id="scene"><canvas id="c" width="128" height="160"></canvas></div>
+  <div class="bottom" id="bottom"></div>
+</div>
+<div class="mocktag">Layout mock, buildings drawn as placeholders</div>
+<script>
+const Q=new URLSearchParams(location.search);const STATE=Q.get('s')||'full';
+const P={k0:'#0c090b',i0:'#140f12',i1:'#241b1f',a0:'#2c2427',a1:'#4a4044',a2:'#6f6467',a3:'#9b8f8c',a4:'#c9bcb2',a5:'#efe5d6',
+c1:'#4f2417',c2:'#7c3b22',c3:'#a95a36',c4:'#cf8253',c5:'#ebb283',g2:'#a8792c',g3:'#ddb255',g4:'#f6e19a',e1:'#a3221b',e2:'#e0502a',e3:'#ff9440',e4:'#ffd870',cel2:'#4a8a70',cob:'#3c4a6e',cob2:'#5a6c98'};
+const lit=STATE==='home'?{forge:1}:{forge:1,trade:1,board:1,long:1,journal:1};
+const heat=STATE==='home'?1:3;
+const x=document.getElementById('c').getContext('2d');
+const r=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h)};
+const px=(a,b,c)=>r(a,b,1,1,c);
+const dith=(a,b,w,h,c,m=2)=>{for(let j=b;j<b+h;j++)for(let i=a;i<a+w;i++)if((i+j)%m===0)px(i,j,c)};
+const circD=(cx,cy,rx,ry,c,m)=>{for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++){if((i*i)/(rx*rx)+(j*j)/(ry*ry)<=1&&((cx+i+cy+j)%m===0))px(cx+i,cy+j,c)}};
+// sky
+r(0,0,128,160,P.i0);dith(0,0,128,70,P.k0,2);
+[[8,6],[23,14],[40,4],[61,10],[77,3],[96,12],[113,6],[120,20],[5,26],[52,22],[88,24],[30,30]].forEach(([a,b])=>px(a,b,P.a3));
+px(70,16,P.a5);px(104,30,P.a4);
+// far hills + chimneys silhouette
+for(let i=0;i<128;i++){const h=Math.round(40+5*Math.sin(i/9)+3*Math.sin(i/4));r(i,h,1,80-h,P.i1)}
+// ground (hill)
+for(let j=64;j<160;j++)r(0,j,128,1,j<70?P.a0:P.a0);
+dith(0,64,128,96,P.i1,3);
+// path down to the Hoard
+for(let j=116;j<160;j++){const w=10+Math.floor((j-116)/3);r(64-w,j,w*2,1,P.a1)}
+dith(40,118,48,42,P.a0,3);
+// warm pools at lit fires/doors
+const pool=(cx,cy,rx,ry,on)=>{if(!on)return;circD(cx,cy,rx,ry,P.c1,2);circD(cx,cy,Math.floor(rx*.6),Math.floor(ry*.6),P.c2,2)};
+pool(64,106,24-(3-heat)*4,12-(3-heat)*2,1);
+pool(24,124,12,5,lit.forge);pool(104,122,10,4,lit.board);pool(24,84,10,4,lit.trade);pool(104,82,10,4,lit.journal);pool(64,66,14,4,lit.long);
+// building helper: walls, iron roof, windows, door
+function house(a,b,w,h,roofH,on,opt={}){
+  // roof (iron, corrugated)
+  for(let j=0;j<roofH;j++){const inset=Math.round((roofH-j)*(w/2)/roofH*.9);r(a+inset-1,b+j,w-2*inset+2,1,P.i0);r(a+inset,b+j,w-2*inset,1,j%2?P.a1:P.a2)}
+  r(a-2,b+roofH-1,w+4,2,P.i0);r(a-1,b+roofH-1,w+2,1,P.a2);
+  // walls (stone/timber)
+  r(a-1,b+roofH,w+2,h+1,P.i0);r(a,b+roofH+1,w,h-1,on?P.a2:P.a1);dith(a,b+roofH+1,w,h-1,on?P.a1:P.a0,3);
+  // beams
+  r(a,b+roofH+1,w,1,P.i1);
+  // door
+  const dx=a+Math.floor(w/2)-2;r(dx-1,b+roofH+h-7,6,7,P.i0);r(dx,b+roofH+h-6,4,6,on?P.g2:P.i1);if(on){r(dx+1,b+roofH+h-5,2,5,P.g3)}
+  // windows
+  (opt.win||[[3,3],[w-7,3]]).forEach(([wx,wy])=>{r(a+wx-1,b+roofH+wy-1,6,6,P.i0);r(a+wx,b+roofH+wy,4,4,on?P.g3:P.i1);if(on){px(a+wx,b+roofH+wy,P.g4);px(a+wx+1,b+roofH+wy,P.g4);r(a+wx,b+roofH+wy+2,4,1,P.g2)}});
+}
+// Long Hall (top centre)
+house(42,44,44,14,8,lit.long,{win:[[4,4],[13,4],[27,4],[36,4]]});
+if(lit.long){r(60,40,8,4,P.i0);r(61,41,6,2,P.cob2)} // banner
+// Trade Hall (left upper): five little windows = five trades
+house(6,56,32,18,9,lit.trade,{win:[[3,3],[24,3]]});
+if(lit.trade){[[9,0],[13,0],[17,0],[21,0],[25,0]].forEach(([i],k)=>{r(6+i-1,56+9-4,3,3,P.i0);px(6+i,56+9-3,['#e0502a','#5a6c98','#ddb255','#7a5a9c','#8a9a4a'][k])})}
+// Journal = Hearthkeeper's house (right upper), round window, book sign
+house(90,56,30,18,9,lit.journal,{win:[[4,3],[21,3]]});
+if(lit.journal){r(103,59,5,4,P.i0);r(104,60,3,2,P.a5);px(105,60,P.c2)}
+// Forge (left lower): chimney + anvil
+house(6,98,34,16,8,lit.forge,{win:[[4,3]]});
+r(30,90,6,12,P.i0);r(31,91,4,11,P.a2);if(lit.forge){px(32,88,P.e3);px(33,86,P.e2);px(31,84,P.a3)}
+// forge mouth glow
+if(lit.forge){r(28,108,9,6,P.i0);r(29,109,7,5,P.e2);r(30,110,5,3,P.e3);r(31,111,3,1,P.e4)}
+// anvil
+r(40,118,10,2,P.i0);r(41,116,9,2,P.a2);r(39,115,12,2,P.i0);r(40,115,10,1,P.a3);r(43,120,4,4,P.i0);r(41,123,8,2,P.i0);
+// Notice Board (right lower): posts + board + papers
+r(94,104,2,20,P.i0);r(114,104,2,20,P.i0);r(92,102,26,14,P.i0);r(93,103,24,12,lit.board?P.c2:P.a1);
+if(lit.board){[[95,105,5,6],[102,104,6,5],[109,106,5,7],[101,110,5,4]].forEach(([a,b,w,h])=>{r(a,b,w,h,P.a5);r(a+1,b+1,w-2,1,P.a3);px(a+Math.floor(w/2),b,P.e2)})}
+r(91,101,28,2,P.i0);r(92,101,26,1,P.a2);
+// Hearth (centre): stone ring + iron grate + fire by heat
+r(54,104,20,8,P.i0);r(55,104,18,7,P.a2);dith(55,105,18,6,P.a1,2);r(55,104,18,1,P.a3);
+const fh=[0,6,9,13][heat];
+for(let j=0;j<fh;j++){const w=Math.max(1,Math.round((fh-j)/fh*8));const c=j<fh*.3?P.e1:j<fh*.55?P.e2:j<fh*.8?P.e3:P.e4;r(64-w,104-j,w*2,1,c);if(j%3===1)px(64-w,104-j,P.e1)}
+r(56,103,16,1,P.i0);[57,60,63,66,69].forEach(i=>r(i,101,1,3,P.i0));
+// sparks
+if(heat>1)[[60,86],[67,82],[63,78]].forEach(([a,b])=>px(a,b,P.e4));
+// Hearthkeeper (small figure beside the hearth): shawl + cap
+r(77,100,5,11,P.i0);r(78,101,3,4,P.a4);r(78,105,3,5,P.c3);px(79,102,P.i0);r(77,99,5,2,P.i0);r(78,99,3,1,P.a3);r(76,106,1,4,P.i0);
+// Hoard mouth (clay, Court side): arch with ember cracks
+r(46,140,36,20,P.i0);
+for(let j=0;j<20;j++){const w=18-Math.round(Math.max(0,6-j)*1.6);r(64-w,140+j,w*2,1,j<2?P.c4:P.c3)}
+for(let j=4;j<20;j++){const w=11-Math.round(Math.max(0,9-j)*1.1);r(64-w,140+j,w*2,1,P.i0)}
+dith(54,150,20,10,P.e1,3);
+[[50,146],[51,147],[52,149],[76,145],[77,147],[75,150],[49,153]].forEach(([a,b])=>px(a,b,P.e3));
+r(46,143,2,1,P.c2);r(80,144,2,1,P.c2);dith(47,141,34,2,P.c2,3);
+
+// ---- layout: integer scale, plates
+const scene=document.getElementById('scene');const cv=document.getElementById('c');
+const W=innerWidth,H=innerHeight;
+const bottomH=STATE==='home'?150:150, topH=50;
+const s=Math.max(1,Math.floor(Math.min(W/128,(H-topH-bottomH)/160)));
+cv.style.width=128*s+'px';cv.style.height=160*s+'px';
+const ox=(W-128*s)/2;
+const bot=document.getElementById('bottom');
+if(STATE==='home'){document.getElementById('lv').textContent='Lv 2';
+ bot.innerHTML=`<div class="say"><b class="who">Hearthkeeper</b>One ember, and the Forge woke. Delve again, and more of Wick wakes.</div>
+ <div class="place"><b>Kiln Depths</b><i>· Tier 1</i></div>
+ <div class="play">Delve</div>`}
+else{document.getElementById('emb').textContent='1,284';document.getElementById('lv').textContent='Lv 14';
+ bot.innerHTML=`<div class="say"><b class="who">Hearthkeeper</b>There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet.</div>
+ <div class="place"><b>Drowned Foundry</b><i>· Tier 6</i><span class="o">2 Omens</span><i>▾</i></div>
+ <div class="play">Delve<small>Foundry 6</small></div>`}
+if(STATE==='sheet'){const dim=document.createElement('div');dim.className='dim';document.body.appendChild(dim);
+ const sh=document.createElement('div');sh.className='sheet';sh.innerHTML=`<div class="sh"><b>Choose a delve</b><span class="x">×</span></div>
+ <div class="cards"><div class="dg">Kiln Depths<span>Where the Kiln Mother fires her pots</span></div><div class="dg on">Drowned Foundry<span>Steam, standing water, sunk machinery</span></div></div>
+ <div class="lbl"><span>Difficulty</span><span>Tier 6 · 2 Omens</span></div>
+ <div class="tiers">${[1,2,3,4,5,6,7].map(t=>`<i class="${t===6?'on':''}">${t}</i>`).join('')}</div>
+ <div class="chips"><i>Court's Mood</i><i>2 Omens</i><i>Dares 1</i></div>
+ <div class="play">Delve<small>Foundry 6</small></div>`;document.body.appendChild(sh)}
+setTimeout(()=>{const oy=scene.clientHeight-160*s;var plates=[['forge','Forge',23,115,'Upgrade'],['trade','Trade Hall',22,75,'2 pts'],['board','Notice Board',105,117,'New'],['long','Long Hall',64,59,''],['journal','Journal',105,75,'']];
+plates.forEach(([k,t,lx,ly,b])=>{if(!lit[k])return;if(STATE==='home'&&k==='forge')b='Upgrade';else if(STATE!=='home'&&k==='forge')b='';
+ const d=document.createElement('div');d.className='plate';d.style.left=(ox+lx*s)+'px';d.style.top=(oy+ly*s)+'px';d.innerHTML=t+(b?`<span class="b${b==='New'?' n':''}">${b}</span>`:'');scene.appendChild(d)});
+},0);
+</script></body></html>

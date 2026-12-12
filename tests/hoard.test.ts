@@ -39,14 +39,15 @@ function hoard(): { w: World; inner: Inner; b: number } {
 }
 
 describe('raid 2: Old Vorhulm in the Hoard (W2)', () => {
-  it('is a four-hero raid with no bot fill, its own achievement, and triple credit while he is live', () => {
+  it('is a four-hero raid that bots may fill (top ten step 12), its own achievement, and triple credit while he is live', () => {
     const d = DUNGEONS.hoard;
     expect(d.raid).toBe(true);
     expect(d.style).toBe('group');
     expect(partyBlocker('hoard', 3)).not.toBe('');
     expect(partyBlocker('hoard', 4)).toBe('');
-    expect(botFillBlocker('hoard')).not.toBe('');
+    expect(botFillBlocker('hoard')).toBe('');
     expect(raidCountsTriple('hoard', 'Old Vorhulm')).toBe(true);
+    expect(raidCountsTriple('hoard', 'Old Vorhulm', 3)).toBe(false);
     expect(raidCountsTriple('hoard', 'Grandmother Slag')).toBe(false);
     let n = 0;
     expect(rollRoute(() => n++ % 2, 'hoard')[3]).toBe('vorhulm');

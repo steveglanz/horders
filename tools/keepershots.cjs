@@ -30,7 +30,7 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
       Object.assign(h, f);
       localStorage.setItem('horders.hero.v1', JSON.stringify(h));
     }, f);
-    const line = () => page.evaluate(() => { const el = document.getElementById('keeperLine'); return el && !el.hidden && el.offsetParent ? el.textContent : null; });
+    const line = () => page.evaluate(() => { const el = [document.getElementById('keeperLine'), document.getElementById('townSay')].find((e) => e && !e.hidden && e.offsetParent); return el ? el.textContent : null; });
     const said = () => page.evaluate(() => JSON.parse(localStorage.getItem('horders.ui.keeper') || 'null'));
     await page.evaluate(() => localStorage.removeItem('horders.ui.keeper'));
     await setHero({ runs: 8, wins: 8, maxTier: 4, grit: undefined });
@@ -42,8 +42,9 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
     check(tag, `after a loss: "${l1}"`, !!l1 && l1.includes('You came back'));
     await page.evaluate(() => document.querySelector('[data-tab="hero"]')?.click());
     await page.evaluate(() => document.querySelector('[data-tab="delve"]')?.click());
+    await page.evaluate(() => document.getElementById('townBack')?.click()); // phones: back to the town, where her bubble is
     check(tag, 'stays for the visit', (await line()) === l1);
-    await page.evaluate(() => document.getElementById('keeperLine')?.scrollIntoView({ block: 'center' }));
+    await page.evaluate(() => (document.getElementById('townSay')?.offsetParent ? document.getElementById('townSay') : document.getElementById('keeperLine'))?.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: `${out}/keeper-${tag}.png` });
     await page.goto(url); await page.waitForTimeout(800);
     const l2 = await line();

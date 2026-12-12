@@ -155,7 +155,7 @@ export const TREE_NODES: Record<TreeNodeId, TreeNode> = {
   fan: { id: 'fan', cls: 'emberwright', branch: 'wildfire', name: 'Fan', maxRank: 3, text: 'Flame Wave (or Ember Dart) recharges 0.4s faster per point.', tip: 'Flame Wave or Ember Dart comes back 0.4s sooner per point, 1.2s at 3 points.' },
   ablaze: { id: 'ablaze', cls: 'emberwright', branch: 'wildfire', name: 'Ablaze', maxRank: 1, keystone: true, text: 'Burning foes take 8% more damage from you.', tip: 'Keystone. You deal 8% more damage to any foe that is burning.' },
   // Emberwright, Kindling branch: faster orbs and crits.
-  brisk: { id: 'brisk', cls: 'emberwright', branch: 'kindling', name: 'Brisk', maxRank: 3, text: 'Cinder Volley fires 4% faster per point.', tip: 'Cinder Volley fires 4% faster per point, 12% at 3 points.' },
+  brisk: { id: 'brisk', cls: 'emberwright', branch: 'kindling', name: 'Brisk', maxRank: 3, text: 'Your basic attack (Cinder Volley) fires 4% faster per point.', tip: 'Cinder Volley, the orbs you fire on your own, fires 4% faster per point, 12% at 3 points.' },
   spark: { id: 'spark', cls: 'emberwright', branch: 'kindling', name: 'Spark', maxRank: 3, text: '+3% chance to crit per point.', tip: '3% more chance per point to crit for double damage, 9% at 3 points.' },
   primer: { id: 'primer', cls: 'emberwright', branch: 'kindling', name: 'Primer', maxRank: 2, text: 'Combustion (or White Heat) recharges 1.5s faster per point.', tip: 'Combustion or White Heat comes back 1.5s sooner per point, 3s at 2 points.' },
   glint: { id: 'glint', cls: 'emberwright', branch: 'kindling', name: 'Glint', maxRank: 1, keystone: true, text: 'Crits hit for 2.2 times instead of 2.', tip: 'Keystone. Your crits deal 2.2 times the hit instead of 2 times, 10% more on every crit.' },

@@ -313,10 +313,17 @@ export interface KeySubmit { ok: boolean; reason?: 'too_soon' | 'bad_input'; bes
 
 /** Coalesces rapid saves (equip, salvage, talent clicks) into one upload. */
 let pending: ReturnType<typeof setTimeout> | null = null;
+/** The save that could not go up because the backend was out of reach; cloudBackOnline sends it. */
+let resend: (() => HeroProfile) | null = null;
 export function queueCloudSave(hero: () => HeroProfile, delayMs = 1500): void {
   if (pending) clearTimeout(pending);
   pending = setTimeout(() => {
     pending = null;
-    void cloud.saveHero(hero());
+    void cloud.saveHero(hero()).then((ok) => { resend = !ok && online === false ? hero : null; });
   }, delayMs);
+}
+
+/** The network is back (the window's `online` event): send the save that waited, if one did. */
+export function cloudBackOnline(): void {
+  if (resend) queueCloudSave(resend);
 }

@@ -8,6 +8,7 @@
  */
 import Phaser from 'phaser';
 import { BOT_GLYPH } from './icons';
+import { drawPing, PING_ICON, type PingKind } from './botpings';
 import { FLAT, flatMake, flatSheet } from './flatart';
 
 export const SPRITE_RES = 2;
@@ -4431,6 +4432,39 @@ export function buildTextures(scene: Phaser.Scene): void {
     ctx.restore();
   };
   sheet(scene, 'rift', 56, 1, drawRift);
+  // Top ten step 11 part 2, "Break the seals": the Court Seal in the 2D view, the same design as its pixel set
+  // (client/hd2d/seal48.ts) on a 1-unit grid: a terracotta disc stood in a clay plinth, a ring of brass dots, the Court's
+  // crown mark in its face lit a muted frost blue (never the Interrupt blue: its Ward can't be stopped). Frames 0-3 breathe.
+  const drawCourtSeal: FrameDraw = (ctx, s, f) => {
+    const px = (x: number, y: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
+    const cx = s / 2, cy = 19;
+    // Plinth.
+    ctx.fillStyle = '#261d19'; ctx.fillRect(cx - 14, 34, 28, 8);
+    ctx.fillStyle = '#6b4a3a'; ctx.fillRect(cx - 13, 35, 26, 6);
+    ctx.fillStyle = '#8e6248'; ctx.fillRect(cx - 10, 31, 20, 4);
+    ctx.fillStyle = '#b5835e'; ctx.fillRect(cx - 10, 31, 20, 1);
+    // Disc: outline, rim, sunken face, lit from the upper left.
+    for (let y = cy - 16; y <= 31; y++) for (let x = cx - 16; x <= cx + 16; x++) {
+      const u = (x + 0.5 - cx) / 15, v = (y + 0.5 - cy) / 15.5, d = u * u + v * v;
+      if (d > 1.12) continue;
+      if (d > 1) { px(x, y, '#120d0b'); continue; }
+      const lit = -0.6 * u - 0.6 * v;
+      px(x, y, d > 0.62 ? (lit > 0.25 ? '#d9ae82' : lit > -0.2 ? '#b5835e' : '#8e6248') : lit > 0.3 ? '#b5835e' : lit > -0.3 ? '#8e6248' : '#6b4a3a');
+    }
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * 12.8), y = Math.round(cy + Math.sin(a) * 13.2);
+      if (y < 31) px(x, y, k % 5 === 2 ? '#646c76' : '#9c7a3c');
+    }
+    // The crown mark, its grooves lit cold; brighter on frames 1-2.
+    const glow = ['#3e5168', '#a9c8d8', '#ede3cf', '#a9c8d8'][f % 4];
+    const mark: [number, number][] = [[-5, -4], [-5, -3], [-5, -2], [0, -6], [0, -5], [0, -4], [0, -3], [0, -2], [5, -4], [5, -3], [5, -2], [-6, -5], [6, -5], [-1, -7], [1, -7], [0, 3], [-1, 4], [0, 4], [1, 4], [0, 5], [0, 6]];
+    for (let dx = -5; dx <= 5; dx++) { mark.push([dx, -1], [dx, 1]); }
+    mark.push([-5, 0], [5, 0]);
+    for (const [dx, dy] of mark) px(Math.round(cx + dx), cy + dy, glow);
+    // Wisps of the Ward rising off it.
+    for (let k = 0; k < 4; k++) { const y = 2 + ((f + k * 2) % 5); if ((f + k) % 2 === 0) px(Math.round(cx - 9 + k * 6), y, '#a9c8d8'); }
+  };
+  sheet(scene, 'courtSeal', 44, 4, drawCourtSeal);
   // CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep's own foes, Court clay fitted with stolen Wick iron. Each keeps
   // the sheet size of the Kiln foe it fights as. The Scrap Bin has 4 frames (its eyes blink, its scrap jigs).
   sheet(scene, 'andiron', 36, 4, drawAndiron);
@@ -4569,6 +4603,11 @@ export function buildTextures(scene: Phaser.Scene): void {
     ctx.lineWidth = 2.4;
     ctx.stroke(p);
   });
+
+  // Bot pings (client/botpings.ts): one badge per kind, drawn at 2x and shown at half scale over a bot's name.
+  for (const kind of Object.keys(PING_ICON) as PingKind[]) {
+    make(scene, `ping:${kind}`, 56, (ctx, s) => { ctx.translate(s / 2, s / 2); drawPing(ctx, kind, s); });
+  }
 
   // Season trail mote: a small white glow, so the trail's tint shows true (the orange spark would darken a blue trail).
   make(scene, 'trailMote', 16, (ctx, s) => glow(ctx, s, '#ffffff', 'rgba(255,255,255,0.55)', 0.4));

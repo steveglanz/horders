@@ -18,11 +18,11 @@
 | App icon and splash | Composed in code (`tools/kit/appicon.py`) from the game's free pixel sprites (credits in docs/art/credits.md) | docs/art/app-icon/README.md |
 | Sound effects | Synthesized in code at run time | client/audio/ |
 | **Character sprites** (01 Dec 2026) | **Free pixel art by human artists (LuizMelo, Atari Boy, CraftPix, Peter Zhang; CC0 or free for commercial use), recoloured in code**; not generated | docs/art/credits.md |
-| **Music** | **Steve's songs made with Suno, an AI music tool** (paid plan) | client/public/music/ (2 tracks); docs/design/app-stores.md:23 |
+| **Music** | **Steve's songs made with Suno, an AI music tool**: 18 songs made on his paid Suno plan on 11 Dec 2026 (one per place, one or two per boss), transcoded to AAC with Suno's "made with suno" tag kept. The 2 earlier songs (Shadow of the Digital Dragon, Shadow Protocol) were removed on 11 Dec 2026 and do not ship | client/public/music/ (18 tracks, list in client/audio/tracks.ts TRACKS); PR #1100; docs/design/app-stores.md:23 |
 | Names and in-game text | Written by Claude, from the world bible (docs/design/world.md); Steve approves each batch from Checkpoint 1 on | docs/design/world.md, rename-map.md |
 | Voices | None | - |
 
-So today the honest answer **must mention the music**. Whether the music stays is Steve's decision 2 (roadmap, "Decisions for Steve").
+So today the honest answer **must mention the music**. Steve settled decision 2 on 11 Dec 2026: the Suno songs stay, so the music line stays in every answer.
 
 ## The answers
 

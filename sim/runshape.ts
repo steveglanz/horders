@@ -9,9 +9,11 @@ import { ENEMIES } from './content/enemies';
 import { HEATS, type HeatId } from './content/heat';
 import { AFFIX_TIP } from './content/named';
 import { RELICS } from './content/relics';
+import { OMENS } from './content/omens';
+import { dareLootLine } from './content/dares';
 import { NEW_FOES, NEW_FOE_BIT, STIR_BIT, STIR_IDS, STIR_INFO, WAVE_SHAPE_INFO, type ArenaEventId, type LayoutId, type WaveShape, type World } from './world';
 
-export type ShapeKind = 'route' | 'door' | 'relic' | 'floor' | 'mark' | 'event' | 'wave' | 'stir' | 'foe' | 'boss' | 'echo' | 'heat';
+export type ShapeKind = 'route' | 'door' | 'relic' | 'floor' | 'mark' | 'event' | 'wave' | 'stir' | 'foe' | 'boss' | 'echo' | 'heat' | 'dare';
 export interface ShapeChip {
   kind: ShapeKind;
   /** Short chip text, such as "Floors: 2 stone, 1 vent". */
@@ -47,7 +49,6 @@ export const EVENT_NAME: Record<ArenaEventId, string> = {
   caveIn: 'Cave-in', ventSurge: 'Vent surge', coldSnap: 'Cold snap', highWater: 'High water',
 };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function runShape(w: World): ShapeChip[] {
   const out: ShapeChip[] = [];
@@ -56,18 +57,23 @@ export function runShape(w: World): ShapeChip[] {
   const name = (id: EncounterId) => ENCOUNTERS[id]?.name.split(',')[0] ?? id;
 
   if (fights.length) {
-    out.push({ kind: 'route', label: `Route: ${plural(fights.length, 'fight')}`, tip: fights.map((f) => name(f.id)).join(' › ') });
+    // Step 4 of the 11 Dec batch (plain words): "Route" read as jargon to a new player; a delve is rooms.
+    out.push({ kind: 'route', label: `Rooms: ${fights.length}`, tip: `Your rooms this delve: ${fights.map((f) => name(f.id)).join(' › ')}` });
   }
 
   // 1.0 CP2, the Kiln run (panel 27 Nov): the fork door taken and the Relic picked, so the run's two choices leave a trace.
   const door = w.halls?.packs.find((p) => p.fork && !p.skipped && p.state !== 'asleep');
   if (door) {
     out.push(door.fork === 'hard'
-      ? { kind: 'door', label: `Door: Hard (${name(door.enc)})`, tip: `You took the hard door: ${name(door.enc)}, for an extra roll of rare loot` }
-      : { kind: 'door', label: 'Door: Easy', tip: 'You took the easy door: lighter foes, for an extra Spark' });
+      ? { kind: 'door', label: 'Took: the hard door', tip: `You took the hard door: ${name(door.enc)}, for an extra roll of rare loot` }
+      : { kind: 'door', label: 'Took: the easy door', tip: 'You took the easy door: lighter foes, for an extra Spark' });
   }
   const relic = w.player.relic ? RELICS[w.player.relic] : undefined;
-  if (relic) out.push({ kind: 'relic', label: `Relic: ${relic.name}`, tip: relic.text });
+  if (relic) out.push({ kind: 'relic', label: `Carried: ${relic.name}`, tip: `The Relic you carried this delve. ${relic.text}` });
+  // Top ten step 13: the Omens the player dared, and what they paid.
+  if (w.dares?.length) {
+    out.push({ kind: 'dare', label: `Dares: ${w.dares.length} (${dareLootLine(w.dares.length)})`, tip: `You dared ${w.dares.map((o) => OMENS[o].name).join(', ')}, for ${dareLootLine(w.dares.length)}` });
+  }
 
   const floors: string[] = [];
   const count: Partial<Record<LayoutId, number>> = {};
@@ -112,7 +118,7 @@ export function runShape(w: World): ShapeChip[] {
   }
   const wids = Object.keys(wn) as Exclude<WaveShape, 'arc'>[];
   if (wids.length) {
-    out.push({ kind: 'wave', label: `Waves: ${wids.map((v) => `${WAVE_SHAPE_INFO[v].name}${wn[v]! > 1 ? ` x${wn[v]}` : ''}`).join(', ')}`, tip: ws.join('. ') });
+    out.push({ kind: 'wave', label: `Packs: ${wids.map((v) => `${WAVE_SHAPE_INFO[v].name}${wn[v]! > 1 ? ` x${wn[v]}` : ''}`).join(', ')}`, tip: ws.join('. ') });
   }
 
   // Phase 15 Y10: how the dungeon stirred this run, after clean fights (decided as the run goes, so it reads what happened).

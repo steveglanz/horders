@@ -125,7 +125,7 @@ export function isOpeningLoss(w: { firstDelve: boolean; victory: boolean }): boo
 export const LOSS_LINES = {
   title: 'She boiled over',
   her: "Come back when you're better fired.",
-  forge: (name: string, key: string) => `The Forge lights one thing for you: <b>${name}</b> (${key}), a big hit on one target.`,
+  forge: (name: string, key: string) => `The Forge lights one thing for you: <b>${name}</b>${key ? ` (${key})` : ''}, a big hit on one target.`,
   keeper: 'Nobody beats her the first time. Take it and go back.',
   again: 'She cools a little each time you go back.',
   keeperAgain: 'Again. She is tired too.',
@@ -160,6 +160,8 @@ export const HOME_HUB_LINES = {
   forge: (name: string, cost: number) => `Your embers can raise your ${name} one item level at the Forge. Upgrade costs ${cost}.`,
   forgeBtn: 'Upgrade it',
   spent: 'Embers raise item levels at the Forge. Delves bring more.',
+  /** The town of Wick (docs/design/town.md): the Hearthkeeper's line on the home hub, by the Hearth. */
+  town: 'One ember, and the Forge woke. Delve again, and more of Wick wakes.',
 } as const;
 
 /** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */

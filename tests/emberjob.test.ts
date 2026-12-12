@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { EMBER_JOB, World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { EMBER_SPOTS, roomGap } from '../sim/halls';
+import { EMBER_SPOTS, JOB_ROLL, roomGap } from '../sim/halls';
+
+JOB_ROLL.force = 'ember';
 
 const kiln = (seed: number) => new World({ seed, dungeon: 'kiln', tier: 2, cls: 'bulwark', halls: true, omens: [] });
 
@@ -13,18 +15,28 @@ describe('Carry the ember (top ten step 4)', () => {
       const easy = m.packs.find((p) => p.fork === 'easy')!;
       const hard = m.packs.find((p) => p.fork === 'hard')!;
       expect(hard.job).toBeUndefined();
-      expect(easy.job?.kind).toBe('ember');
-      expect(easy.job!.embers).toHaveLength(EMBER_SPOTS.count);
+      const job = easy.job;
+      if (job?.kind !== 'ember') throw new Error('no ember job');
+      expect(job.embers).toHaveLength(EMBER_SPOTS.count);
       const rm = m.rooms[easy.room];
-      for (const q of [...easy.job!.embers, easy.job!.brazier]) expect(roomGap(rm, q.x, q.y)).toBeGreaterThan(40);
+      for (const q of [...job.embers, job.brazier]) expect(roomGap(rm, q.x, q.y)).toBeGreaterThan(40);
       // Each ember lies well away from the brazier, so every carry crosses the room.
-      for (const e of easy.job!.embers) expect(Math.hypot(e.x - easy.job!.brazier.x, e.y - easy.job!.brazier.y)).toBeGreaterThan(250);
+      for (const e of job.embers) expect(Math.hypot(e.x - job.brazier.x, e.y - job.brazier.y)).toBeGreaterThan(250);
     }
   });
 
-  it('no job on other places or the opening', () => {
-    const f = new World({ seed: 2, dungeon: 'foundry', tier: 4, cls: 'bulwark', halls: true, omens: [] });
-    expect(f.halls!.packs.some((p) => p.job)).toBe(false);
+  it('other solo places put their job on a main-path trash room (part 3); group places have none', () => {
+    for (const dungeon of ['foundry', 'glarewell', 'coldmarrow', 'wrackline'] as const) {
+      for (const seed of [2, 3]) {
+        const f = new World({ seed, dungeon, tier: 13, cls: 'bulwark', halls: true, omens: [] });
+        const jobs = f.halls!.packs.filter((p) => p.job);
+        expect(jobs, `${dungeon} ${seed}`).toHaveLength(1);
+        expect(jobs[0].main && jobs[0].trash && (jobs[0].role === 'B' || jobs[0].role === 'A')).toBe(true);
+        expect(jobs[0].job!.kind).toBe('ember'); // JOB_ROLL.force above
+      }
+    }
+    const h = new World({ seed: 2, dungeon: 'hammerdeep', tier: 4, cls: 'bulwark', halls: true, omens: [], party: [] });
+    expect(h.halls!.packs.some((p) => p.job)).toBe(false);
   });
 
   it('a carrier walks slower and holds no auto-attack', () => {
