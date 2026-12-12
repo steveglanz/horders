@@ -330,8 +330,9 @@ export const CAPSTONES_2 = {
   wakeRadius: 120, wakeDamage: 80, wakeStun: 1,
   /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard (3 since CP4: at 2 its Wrackline 13 boss fights ran 99 s against Warpath 72). */
   wakeBig: 3,
-  /** Thornwall: the share of each hit always turned back, and Shield Sweep's damage multiplier while Anvil Skin is up. */
-  thornReflect: 0.15, thornSkin: 3,
+  /** Thornwall: the share of each hit always turned back (it hits every foe around you). One thing per card since 12 Dec:
+   * the old "Shield Sweep x3 while Anvil Skin is up" half went, and the share grew from 0.15 (bot wins Kiln t1/Foundry t4/Glarewell t7 seeds 1-16: 43/48, main 44/48). */
+  thornReflect: 0.5,
   /** Noonfire: Sunmote damage multiplier against elites, rares and bosses. */
   noonfireMult: 1.15,
   /** Haven: damage taken is cut by this share inside your own Sanctuary. */
@@ -348,9 +349,31 @@ export const CAPSTONES_2 = {
  * add damage per rank; Clinker Heart hits harder while the Slagbinder is plated.
  */
 export const DEFENCE_BRANCH = {
-  ringDamage: 45, ringR: 200, skinDmg: 0.06, mendDmg: 0.06, clinkerDmg: 0.5,
-  /** Twin Coat (Forge): damage while plated. Kindled Ground (Wildfire), Renewal and Gleam Guard (Grace): damage per rank. */
-  twinDmg: 0.4, groundDmg: 0.06, graceDmg: 0.08,
+  ringDamage: 45, ringR: 200, clinkerDmg: 0.5,
+  /** Twin Coat (Forge): damage while plated. */
+  twinDmg: 0.4,
+};
+
+/**
+ * One clear thing per Spark card (clarity pass 5, 12 Dec 2026, from Steve's son's playtest: cards with 2-3 effects lose a
+ * kid). The defence cards lost their "+X% damage" riders (and Renewal its max health); each one's own effect grew to
+ * make up for it. Per rank.
+ */
+export const ONE_THING = {
+  /** Mend in Embers and Renewal: health healed every second. */
+  mendRegen: 2, renewalRegen: 2.5,
+  /** Cinder Skin: max health (and healed at once). */
+  skinHp: 40,
+  /** Gleam Guard: Radiant Burst shields you for this share of your max health. */
+  gleamShield: 0.12,
+  /** Kindled Ground: burning ground damage per second. */
+  groundDps: 12,
+  /** Planted Heels: share of each hit taken away (armour). */
+  heelsArmor: 0.07,
+  /** Momentum (Bulwark): seconds off Charge's cooldown. */
+  chargeCd: 3,
+  /** Searing Radiance (Lumen): basic attack damage. Was 0.15: the Lumen lost Renewal's and Gleam Guard's damage riders. */
+  radiance: 0.2,
 };
 
 /** Party cards (Season 2): deep talent cards offered only with 2 or more heroes. Per rank unless noted. */
@@ -2249,7 +2272,7 @@ export class World {
     const kindled = this.time < (p.kindleUntil ?? -1) ? GROUP_TOOLS.kindleMult : 1;
     const plated = (p.plate ?? 0) > 0 && (p.plateUntil ?? -1) > this.time;
     const clinker = (this.rank('clinkerHeart') > 0 && plated ? DEFENCE_BRANCH.clinkerDmg : 0) + (this.rank('twinPour') > 0 && plated ? DEFENCE_BRANCH.twinDmg : 0);
-    const guard = (1 + DEFENCE_BRANCH.skinDmg * this.rank('cinderSkin') + DEFENCE_BRANCH.mendDmg * this.rank('mend') + DEFENCE_BRANCH.groundDmg * this.rank('kindledGround') + DEFENCE_BRANCH.graceDmg * (this.rank('renewal') + this.rank('aegisOfLight'))) * (1 + clinker);
+    const guard = 1 + clinker;
     const party = this.cls !== 'slagbinder' || p.stance === 'anvil' ? 1 : this.heroes.length > 1 ? (this.dungeonId === 'flue' ? SLAG_KIT.fluePartyDmg : SLAG_KIT.partyDmg) : this.gunner ? SLAG_KIT.gunnerSoloDmg : SLAG_KIT.soloDmg;
     const hot = this.cls === 'emberwright' && p.heat >= OVERHEAT.from ? OVERHEAT.mult : 1;
     return hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
@@ -2268,7 +2291,7 @@ export class World {
     return 80 * (1 + 0.4 * (this.rank('magnetism') + this.rank('nimble'))) * this.loadout.pickupMult;
   }
   get moveSpeed(): number {
-    const boost = (this.player.hasteT > 0 ? 1.3 : 1) * (1 + 0.05 * this.rank('momentum'));
+    const boost = this.player.hasteT > 0 ? 1.3 : 1;
     const chill = this.player.chill ? 1 - COLD.chillSlow * this.player.chill : 1;
     // Halls H2a: everything moves HALLS.moveScale faster on a Halls run (its boss fight too). One number, no travel run
     // (design, 25 Nov: Steve's "keep it simple").
@@ -2293,7 +2316,7 @@ export class World {
     const low = this.player.hp < this.player.maxHp * 0.5 ? 4 * this.rank('slowPulse') + 3 * this.rank('bankedFire') + 3 * this.rank('quietMend') : 0;
     // Close Warmth (party card): an Emberwright that took it warms the heroes around it.
     const warm = this.heroes.length > 1 ? PARTY_CARDS.warmRegen * this.allyRank('closeWarmth', this.player, PARTY_CARDS.warmRadius) : 0;
-    return 0.8 * this.rank('mend') + 1 * this.rank('secondWind') + 1 * this.rank('renewal') + low + warm;
+    return ONE_THING.mendRegen * this.rank('mend') + 1 * this.rank('secondWind') + ONE_THING.renewalRegen * this.rank('renewal') + low + warm;
   }
   get abilities(): AbilityDef[] {
     if (!this.player.alts) return this.classDef.abilities;
@@ -2356,7 +2379,7 @@ export class World {
       return base;
     }
     if (this.cls === 'bulwark') {
-      if (slot === 1) return base - 2 * this.rank('momentum') - TREE.ramCd * this.tree('ram');
+      if (slot === 1) return base - ONE_THING.chargeCd * this.rank('momentum') - TREE.ramCd * this.tree('ram');
       if (slot === 2) return base - TREE.bedrockCd * this.tree('bedrock');
       return base;
     }
@@ -6701,7 +6724,7 @@ export class World {
     const p = this.player;
     const bonus = Math.min(p.brilliance, 10);
     p.brilliance -= bonus;
-    const dmg = (22 * (1 + 0.15 * this.rank('searingRadiance') + 0.1 * this.rank('lanternHeart') + 0.1 * this.rank('longNote')) + bonus) * (1 + TREE.shineMote * this.tree('shine')) * this.dmgMult;
+    const dmg = (22 * (1 + ONE_THING.radiance * this.rank('searingRadiance') + 0.1 * this.rank('lanternHeart') + 0.1 * this.rank('longNote')) + bonus) * (1 + TREE.shineMote * this.tree('shine')) * this.dmgMult;
     const hit = (i: number, k: number) => {
       const e = this.enemies[i];
       this.events.push({ type: 'mote', x1: p.x, y1: p.y, x2: e.x, y2: e.y });
@@ -6764,7 +6787,7 @@ export class World {
     this.healPlayer(burstHeal);
     this.healAllies(p.x, p.y, this.burstRadius, burstHeal * (1 + PARTY_CARDS.wideDawn * this.rank('wideDawn')));
     const aegis = this.rank('aegisOfLight');
-    if (aegis > 0) p.ward = Math.max(p.ward, p.maxHp * 0.08 * aegis);
+    if (aegis > 0) p.ward = Math.max(p.ward, p.maxHp * ONE_THING.gleamShield * aegis);
     const r = this.burstRadius;
     const dmg = 40 * (1 + 0.5 * this.rank('sunflare')) * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult * (eclipse ? this.treasureNum('eclipseGlass') : 1);
     this.forEachNear(p.x, p.y, r + 40, (i) => {
@@ -6845,7 +6868,7 @@ export class World {
   }
   get damageTakenMult(): number {
     const p = this.player;
-    const armor = 1 - (BULWARK_ARMOR + 0.04 * this.rank('holdTheLine') + 0.05 * this.rank('rivetedPlates'));
+    const armor = 1 - (BULWARK_ARMOR + ONE_THING.heelsArmor * this.rank('holdTheLine') + 0.05 * this.rank('rivetedPlates'));
     const stone = this.rank('backToStone');
     const guard = stone > 0 && this.nearStone(p) ? 1 - (this.dungeonId === 'glarewell' ? SITE_CARDS.glareStoneDr : SITE_CARDS.stoneDr) * stone : 1;
     const tree = (1 - TREE.braceCut * this.tree('brace')) * ((p.onrushT ?? 0) > 0 ? 1 - TREE.onrushCut : 1);
@@ -6976,7 +6999,7 @@ export class World {
     const r = this.sweepReach;
     const half = this.sweepHalfArc;
     // Thornwall: while Anvil Skin is up, the shield bites far harder.
-    const dmg = 30 * this.dmgMult * (this.rank('thornwall') > 0 && p.bastionT > 0 ? CAPSTONES_2.thornSkin : 1);
+    const dmg = 30 * this.dmgMult;
     let hits = 0;
     let big = false;
     this.forEachNear(p.x, p.y, r + 40, (i) => {
@@ -7520,7 +7543,7 @@ export class World {
         e.burnT = 3;
         e.burnBy = this.acting;
       }
-      if (ground > 0) this.addZone(hx, hy, 26 + 8 * ground, 5 * ground * this.dmgMult, 2);
+      if (ground > 0) this.addZone(hx, hy, 26 + 8 * ground, ONE_THING.groundDps * ground * this.dmgMult, 2);
       if (boom) {
         this.events.push({ type: 'explode', x: hx, y: hy, r: 48 });
         // The blast also scorches the target itself, so the capstone helps against bosses.
@@ -13571,17 +13594,9 @@ export class World {
       p.maxHp += 15;
       p.hp = Math.min(p.maxHp, p.hp + 15);
     }
-    if (id === 'renewal') {
-      p.maxHp += 20;
-      p.hp = Math.min(p.maxHp, p.hp + 20);
-    }
-    if (id === 'holdTheLine') {
-      p.maxHp += 30;
-      p.hp = Math.min(p.maxHp, p.hp + 30);
-    }
     if (id === 'cinderSkin') {
-      p.maxHp += 25;
-      p.hp = Math.min(p.maxHp, p.hp + 25);
+      p.maxHp += ONE_THING.skinHp;
+      p.hp = Math.min(p.maxHp, p.hp + ONE_THING.skinHp);
     }
     if (id === 'thickHide') {
       p.maxHp += 30;

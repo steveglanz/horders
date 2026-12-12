@@ -245,7 +245,7 @@ export function isChangeSpark(id: TalentId): boolean {
 
 export const TALENTS: Record<TalentId, TalentDef> = {
   // Wildfire: area damage
-  kindledGround: { id: 'kindledGround', cls: 'emberwright', name: 'Kindled Ground', branch: 'wildfire', maxRank: 3, text: 'Your basic attack leaves burning ground, and +6% damage.', tip: "Each orb hit leaves burning ground for 2s: 5 damage per second per rank, and the patch grows with each rank. Each rank also gives +6% damage." },
+  kindledGround: { id: 'kindledGround', cls: 'emberwright', name: 'Kindled Ground', branch: 'wildfire', maxRank: 3, text: 'Your basic attack leaves burning ground.', tip: "Each orb hit leaves burning ground for 2s: 12 damage per second per rank, and the patch grows with each rank." },
   emberRain: { id: 'emberRain', cls: 'emberwright', name: 'Ember Rain', branch: 'wildfire', maxRank: 3, text: 'Every 4s, embers fall on nearby enemies.', tip: "Every 4s, 2 embers per rank fall on random foes within 380 px, 28 damage each." },
   searingBurn: { id: 'searingBurn', cls: 'emberwright', name: 'Searing Burn', branch: 'wildfire', maxRank: 3, text: 'Your basic attack sets enemies on fire.', tip: "Orb hits set the target burning for 3s: 10 damage per second per rank." },
   rollingInferno: { id: 'rollingInferno', ability: 0, cls: 'emberwright', name: 'Rolling Inferno', branch: 'wildfire', maxRank: 3, text: 'Flame Wave costs 6 less Heat and leaves fire behind.' },
@@ -261,8 +261,8 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   phoenixLance: { id: 'phoenixLance', cls: 'emberwright', name: 'Long Poker', branch: 'kindling', maxRank: 1, capstone: true, text: 'Every 2.5s, a white-hot poker stabs through a long line of foes. Line them up.', tip: "Every 2.5s, a poker hits everything in a 520 px line for 75 damage." },
   searingBloom: { id: 'searingBloom', cls: 'emberwright', name: 'Searing Bloom', branch: 'kindling', maxRank: 1, capstone: true, text: 'Your crits burst onto foes around the target and set the target burning.', tip: "Every crit splashes 60% of the hit onto foes within 90 px of the target, and burns the target for 30 damage per second for 3s." },
   // Ashguard: defense and utility
-  cinderSkin: { id: 'cinderSkin', cls: 'emberwright', name: 'Cinder Skin', branch: 'ashguard', maxRank: 3, text: '+25 max health, heal 25, and +6% damage.' },
-  mend: { id: 'mend', cls: 'emberwright', name: 'Mend in Embers', branch: 'ashguard', maxRank: 3, text: 'Heal 0.8 health every second, and +6% damage.' },
+  cinderSkin: { id: 'cinderSkin', cls: 'emberwright', name: 'Cinder Skin', branch: 'ashguard', maxRank: 3, text: '+40 max health.' },
+  mend: { id: 'mend', cls: 'emberwright', name: 'Mend in Embers', branch: 'ashguard', maxRank: 3, text: 'Heal 2 health every second.' },
   magnetism: { id: 'magnetism', cls: 'emberwright', name: 'Ember Pull', branch: 'ashguard', maxRank: 3, text: '+40% pickup range, +6% move speed.' },
   flicker: { id: 'flicker', ability: 1, cls: 'emberwright', name: 'Flicker', branch: 'ashguard', maxRank: 3, text: 'Blink recharges 1.5s faster and shields you briefly.' },
   blazingSpeed: { id: 'blazingSpeed', ability: 1, cls: 'emberwright', name: 'Hot Heels', branch: 'ashguard', maxRank: 2, text: 'Run 30% faster for 2s after Blink. Rank 2: Blink holds a second charge.' },
@@ -294,7 +294,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   shearSpin: { id: 'shearSpin', cls: 'duskblade', name: 'Shear Spin', branch: 'tempo', maxRank: 1, fusion: ['quickBlades', 'bladeStorm'], text: 'Rending Dash ends in a full spin that hits all around you for double damage.', tip: "Fusion of Quick Blades and Whirling Dusk. The swing you land with after Rending Dash is always a full spin for double damage. The every-fourth-swing count carries on from there." },
   killingRhythm: { id: 'killingRhythm', cls: 'duskblade', name: 'Killing Rhythm', branch: 'tempo', maxRank: 1, capstone: true, text: 'Each swing soon after the last is 4% faster, up to 10 times. A pause resets it.' },
   // Guard: survival
-  thickHide: { id: 'thickHide', cls: 'duskblade', name: 'Thick Hide', branch: 'guard', maxRank: 3, text: '+30 max health, and heal 30.' },
+  thickHide: { id: 'thickHide', cls: 'duskblade', name: 'Thick Hide', branch: 'guard', maxRank: 3, text: '+30 max health.' },
   secondWind: { id: 'secondWind', cls: 'duskblade', name: 'Steady Breath', branch: 'guard', maxRank: 3, text: 'Heal 1 health every second.' },
   nimble: { id: 'nimble', cls: 'duskblade', name: 'Nimble', branch: 'guard', maxRank: 3, text: '+40% pickup range, +7% move speed.' },
   evasion: { id: 'evasion', cls: 'duskblade', name: 'Evasion', branch: 'guard', maxRank: 3, text: 'Sidestep recharges 1.5s faster; your next swing crits.' },
@@ -303,7 +303,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   shadowSlip: { id: 'shadowSlip', cls: 'duskblade', name: 'Shadow Slip', branch: 'guard', maxRank: 1, capstone: true, text: 'Sidestep holds a second charge.' },
 
   // Bulwark. Anvil Skin: soak and shields
-  holdTheLine: { id: 'holdTheLine', cls: 'bulwark', name: 'Planted Heels', branch: 'bastion', maxRank: 3, text: '+30 max health and 4% less damage taken.' },
+  holdTheLine: { id: 'holdTheLine', cls: 'bulwark', name: 'Planted Heels', branch: 'bastion', maxRank: 3, text: 'Take 7% less damage.' },
   ward: { id: 'ward', cls: 'bulwark', name: 'Ward', branch: 'bastion', maxRank: 3, text: 'Every 8s, gain a shield worth 8% of your max health.' },
   lastStand: { id: 'lastStand', ability: 2, cls: 'bulwark', name: 'Mended Iron', branch: 'bastion', maxRank: 2, text: 'Anvil Skin also heals 12% of your max health.' },
   unbreakable: { id: 'unbreakable', ability: 2, cls: 'bulwark', name: 'Unbreakable', branch: 'bastion', maxRank: 1, capstone: true, text: 'When Anvil Skin ends, it bursts for the damage it stopped.', tip: "When Anvil Skin ends, it bursts for twice the damage it stopped (at least 60) on every foe within 170 px." },
@@ -316,12 +316,12 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   shieldEcho: { id: 'shieldEcho', ability: 0, cls: 'bulwark', name: 'Shield Echo', branch: 'retribution', maxRank: 2, text: 'Rim Smash strikes again 0.4s later for half damage. Rank 2: each slam also builds 10 Resolve (skill fuel).' },
   hardKnocks: { id: 'hardKnocks', ability: 0, cls: 'bulwark', name: 'Hard Knocks', branch: 'retribution', deep: true, maxRank: 3, text: 'Rim Smash deals 20% more damage.' },
   grimTally: { id: 'grimTally', cls: 'bulwark', name: 'Grim Tally', branch: 'retribution', deep: true, maxRank: 2, text: 'Hits you take build 25% more Resolve (skill fuel).' },
-  thornwall: { id: 'thornwall', cls: 'bulwark', name: 'Thornwall', branch: 'retribution', maxRank: 1, capstone: true, text: 'You always turn back 15% of each hit, and damage you turn back hits every enemy around you. While Anvil Skin is up, your basic attack hits three times as hard.', tip: 'Turns back 15% of each hit, before armour. While Anvil Skin (R) is up, Shield Sweep deals 3x damage, so raise it beside the boss, not only when hurt.' },
+  thornwall: { id: 'thornwall', cls: 'bulwark', name: 'Thornwall', branch: 'retribution', maxRank: 1, capstone: true, text: 'When a foe hits you, you hit back every foe around you for half that damage.', tip: 'Half of each hit you take, before armour, hits back at the foe and at every foe within 120 px of you. Anvil Skin adds its own quarter on top.' },
   spikeBloom: { id: 'spikeBloom', cls: 'bulwark', name: 'Spike Bloom', branch: 'retribution', maxRank: 1, fusion: ['spikedShield', 'thornwall'], text: 'Raising Anvil Skin throws out a ring of spikes.', tip: 'Fusion of Spiked Shield and Thornwall. When you raise Anvil Skin, every foe within 150 px takes 60 damage plus 30 per Spiked Shield rank, double on elites and bosses.' },
   grudge: { id: 'grudge', cls: 'bulwark', name: 'Grudge', branch: 'retribution', maxRank: 1, capstone: true, text: 'Every 4th hit you take, you lash out at everything around you with twice the damage those hits did.', tip: "Every 4th hit that lands on you, you strike every foe within 150 px for 30 plus twice the damage those 4 hits did to you, and stagger them for 0.5s." },
   // Vanguard: cleave and charge
   wideSweep: { id: 'wideSweep', cls: 'bulwark', name: 'Wide Sweep', branch: 'vanguard', maxRank: 2, text: 'Your basic attack swings wider and farther. Rank 2: a full circle.', tip: "Shield Sweep reaches 15 farther per rank. Its arc grows from 150 degrees to 250 at rank 1, then a full circle at rank 2." },
-  momentum: { id: 'momentum', cls: 'bulwark', name: 'Momentum', branch: 'vanguard', maxRank: 3, text: '+5% move speed; Charge recharges 2s faster.' },
+  momentum: { id: 'momentum', cls: 'bulwark', name: 'Momentum', branch: 'vanguard', maxRank: 3, text: 'Your Charge comes back 3s sooner.' },
   batteringRam: { id: 'batteringRam', ability: 1, cls: 'bulwark', name: 'Plough Through', branch: 'vanguard', maxRank: 2, text: 'Charge hits and stuns everything in its path.', tip: "Charge also hits everything in its path for 25 per rank and stuns them for 0.5s." },
   broadShoulders: { id: 'broadShoulders', cls: 'bulwark', name: 'Broad Shoulders', branch: 'vanguard', deep: true, maxRank: 3, text: 'Your basic attack swings 8% more often.' },
   fullWeight: { id: 'fullWeight', ability: 1, cls: 'bulwark', name: 'Full Weight', branch: 'vanguard', deep: true, maxRank: 2, text: 'Charge hits 50% harder.' },
@@ -331,7 +331,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
 
   // Lumen. Dawn: healing turned into damage
   kindledLight: { id: 'kindledLight', cls: 'lumen', name: 'Kindled Light', branch: 'dawn', maxRank: 3, text: 'Healing past full health stores 30% more bonus damage for your basic attack.' },
-  searingRadiance: { id: 'searingRadiance', cls: 'lumen', name: 'Searing Radiance', branch: 'dawn', maxRank: 3, text: 'Your basic attack deals 15% more damage.' },
+  searingRadiance: { id: 'searingRadiance', cls: 'lumen', name: 'Searing Radiance', branch: 'dawn', maxRank: 3, text: 'Your basic attack deals 20% more damage.' },
   sunflare: { id: 'sunflare', ability: 0, cls: 'lumen', name: 'Wide Burst', branch: 'dawn', maxRank: 2, text: 'Radiant Burst reaches 40 farther and hits 50% harder.' },
   daybreakPulse: { id: 'daybreakPulse', ability: 0, cls: 'lumen', name: 'Daybreak Pulse', branch: 'dawn', deep: true, maxRank: 2, text: 'Radiant Burst recovers 0.5s sooner and heals 10% more.' },
   lanternHeart: { id: 'lanternHeart', cls: 'lumen', name: 'Lantern Heart', branch: 'dawn', deep: true, maxRank: 3, text: 'Healing past full health can store 30 more bonus damage, and your basic attack deals 10% more.' },
@@ -339,8 +339,8 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   noonFlash: { id: 'noonFlash', cls: 'lumen', name: 'Noon Flash', branch: 'dawn', maxRank: 1, fusion: ['searingRadiance', 'noon'], text: 'Radiant Burst also fires a piercing sunbeam at your target.', tip: 'Fusion of Searing Radiance and High Noon. Each Radiant Burst fires the High Noon sunbeam at your target as well (it spends your Brilliance, as ever). The beam\'s own 4s timer runs on.' },
   noonfire: { id: 'noonfire', cls: 'lumen', name: 'Noonfire', branch: 'dawn', maxRank: 1, capstone: true, text: 'Your basic attack deals 15% more to elites, rares and bosses.' },
   // Grace: shields and staying alive
-  aegisOfLight: { id: 'aegisOfLight', ability: 0, cls: 'lumen', name: 'Gleam Guard', branch: 'grace', maxRank: 3, text: 'Radiant Burst also shields you for 8% of your max health, and +8% damage.' },
-  renewal: { id: 'renewal', cls: 'lumen', name: 'Renewal', branch: 'grace', maxRank: 3, text: '+20 max health, 1 health per second, and +8% damage.' },
+  aegisOfLight: { id: 'aegisOfLight', ability: 0, cls: 'lumen', name: 'Gleam Guard', branch: 'grace', maxRank: 3, text: 'Radiant Burst also gives you a shield.', tip: 'Each Radiant Burst shields you for 12% of your max health per rank.' },
+  renewal: { id: 'renewal', cls: 'lumen', name: 'Renewal', branch: 'grace', maxRank: 3, text: 'Heal 2.5 health every second.' },
   blessedGround: { id: 'blessedGround', ability: 1, cls: 'lumen', name: 'Blessed Ground', branch: 'grace', maxRank: 2, text: 'Glimmer Step leaves a pool that heals 5 per second per rank for 4s.', tip: "Glimmer Step leaves a pool for 4s that heals you and allies in it 5 per second per rank." },
   lampglowCare: { id: 'lampglowCare', cls: 'lumen', name: 'Lampglow Care', branch: 'grace', deep: true, maxRank: 3, text: 'All your healing is 10% stronger.' },
   steadyHalo: { id: 'steadyHalo', cls: 'lumen', name: 'Steady Halo', branch: 'grace', deep: true, maxRank: 2, text: 'You take 5% less damage.' },

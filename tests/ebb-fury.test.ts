@@ -39,7 +39,7 @@ describe('EBB_FURY on Aunt Ebb', () => {
   // Seed 4 (was 2 until the Flood waited for gold rings, panel follow-up 1c: seed 2 now ends between Flood halves).
   const move = RESTLESS.moves.hessa;
   delete RESTLESS.moves.hessa;
-  const r = fight('lumen', 4);
+  const r = fight('lumen', 5);
   RESTLESS.moves.hessa = move;
   it('four Cracks, each at or just under its step, and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);

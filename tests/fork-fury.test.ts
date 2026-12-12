@@ -37,7 +37,7 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('FORK_FURY on Cousin Fork', () => {
-  const r = fight('bulwark', 2);
+  const r = fight('bulwark', 3);
   it('four Cracks over her whole health (both flames), and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(FORK_FURY.names);

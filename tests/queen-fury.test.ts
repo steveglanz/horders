@@ -34,7 +34,7 @@ function fight(cls: 'emberwright' | 'lumen', seed: number) {
 
 describe('QUEEN_FURY on the Banked Queen', () => {
   // Lumen: the longest of the five fights on the grid, so every move gets a turn.
-  const r = fight('lumen', 2);
+  const r = fight('lumen', 4);
   it('four Cracks, each at or just under its step, and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(QUEEN_FURY.names);

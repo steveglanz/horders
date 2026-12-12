@@ -63,15 +63,15 @@
    "wins": 6,
    "median": {
     "trash": 18,
-    "named": 44,
-    "boss": 66
+    "named": 47,
+    "boss": 62
    },
    "n": {
     "trash": 12,
     "named": 9,
     "boss": 6
    },
-   "delve": 217
+   "delve": 209
   },
   {
    "place": "kiln",
