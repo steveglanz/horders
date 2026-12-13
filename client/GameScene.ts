@@ -3500,8 +3500,18 @@ export class GameScene extends Phaser.Scene {
       if (pm.hp > 0 && pAge >= 0 && PLANT.classes.includes(w.cls) && w.state === 'running'
         && w.enemies.some((e) => e.alive && (e.x - pm.x) ** 2 + (e.y - pm.y) ** 2 < 650 * 650)) {
         const pop = Math.max(0, 1 - pAge / 0.22), px = lerp(pm.px, pm.x), py = lerp(pm.py, pm.y), col = PLANT_GLOW[w.cls] ?? 0xffffff;
-        g.fillStyle(col, 0.16 + 0.04 * Math.sin(now / 200) + 0.2 * pop).fillCircle(px, py, 26 + 16 * pop);
-        g.lineStyle(3 * lk, col, 0.8 + 0.2 * pop).strokeCircle(px, py, 22 + 16 * pop);
+        // A soft light with a white-hot core and four turning rays, never an outlined circle: every foe mark, soak and
+        // shield in 2D is a ring, and the panel (13 Dec) read the old thin ring as a hit circle or Molten Plating.
+        const breathe = 0.5 + 0.5 * Math.sin(now / 200), R = 30 + 18 * pop;
+        g.fillStyle(col, 0.12 + 0.2 * pop).fillCircle(px, py, R + 6);
+        g.fillStyle(col, 0.2 + 0.06 * breathe + 0.2 * pop).fillCircle(px, py, R * 0.7);
+        g.fillStyle(0xffffff, 0.18 + 0.1 * breathe + 0.3 * pop).fillCircle(px, py, R * 0.4);
+        const spin = now / 900, ray = R + 10 + 4 * breathe;
+        for (let i = 0; i < 4; i++) {
+          const a = spin + (i * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a), wx = -sa * 4, wy = ca * 4;
+          g.fillStyle(0xffffff, 0.55 + 0.25 * breathe + 0.2 * pop)
+            .fillTriangle(px + ca * 14 + wx, py + sa * 14 + wy, px + ca * 14 - wx, py + sa * 14 - wy, px + ca * ray, py + sa * ray);
+        }
       }
       // Your hero's danger ring (dangerAt, as the 3D view draws it): red, closing in as a hit that lands on you nears.
       const me = w.player;
