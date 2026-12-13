@@ -848,7 +848,12 @@ export class GameScene extends Phaser.Scene {
     else if (w.rush) this.hud.banner('Boss Rush', `Boss ${w.rush.leg + 1} of ${w.rush.of}: ${ENEMIES[w.dungeonDef.boss as keyof typeof ENEMIES]?.name ?? w.dungeonDef.name}`);
     else if (w.deeper) this.hud.banner('The Deeper Door', `Tier ${w.tier + DEEPER.tiers}. The heat rises after ${DEEPER.heat.at} s.`);
     // Every map since 11 Dec 2026 (Steve: no walking past a room's mobs): every pack has roomWake.
-    else if (w.halls) this.hud.banner(w.dungeonDef.name, this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
+    // Kid playtest 13 Dec: the line repeated on every delve; like a fight tip it now shows once per hero, then the name alone.
+    else if (w.halls) {
+      const met = this.hud.tipSeen?.('hallsRooms') ?? false;
+      if (!met) this.hud.markTip?.('hallsRooms');
+      this.hud.banner(w.dungeonDef.name, met ? '' : this.hud.compact ? 'A room wakes when you walk in. The door guard must fall.' : 'Every foe in a room wakes as you walk in, so take each room as one fight. The door guard must fall before the boss door opens.');
+    }
   }
 
   /**
@@ -2555,7 +2560,7 @@ export class GameScene extends Phaser.Scene {
             : ev.id === 'regent' && w.bossVariant === 'court' ? COURT_TIP : ev.id === 'regent' && w.bossVariant === 'tithe' ? TITHE_TIP : def.tip;
           // V3 (variety): the remade Kiln Mother's version is in her banner's title ("The Kiln Mother · Breathing").
           const kmVer = ev.id === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
-          const title = ev.id === 'worldShadow' && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : kmVer ? `${def.name} · ${kmVer.name}` : def.name;
+          const title = ev.id === 'worldShadow' && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : kmVer ? `${def.name} · ${kmVer.name}` : (w.firstDelve ? FIRST_DELVE.names[ev.id] : undefined) ?? def.name;
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).

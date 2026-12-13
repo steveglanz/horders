@@ -16,6 +16,8 @@ export const FIRST_DELVE = {
   route: ['pack', 'wardens', 'brute', 'kilnMother'] as EncounterId[],
   /** Foes per kind in the opening's rooms, in place of the encounter's own counts (no trash doubling either). */
   counts: { cinderhound: 3, husk: 1 } as Partial<Record<EnemyKind, number>>,
+  /** Banner names for rooms whose count above makes the encounter's own name wrong (kid playtest 13 Dec: "Urn Wardens" for one). */
+  names: { wardens: 'The Urn Warden' } as Partial<Record<EncounterId, string>>,
   /** R1's hounds are bigger and slower than the normal pack, and don't lunge (red is taught in R3). */
   hound: { speed: 0.7, size: 1.3 },
   /** R3's slammer slams every this many seconds. */
