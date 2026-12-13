@@ -531,6 +531,8 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const stripMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const stripGeo = new THREE.PlaneGeometry(1, 1); stripGeo.rotateX(-Math.PI / 2);
   const strips = new THREE.InstancedMesh(stripGeo, stripMat, Math.max(1, grates.length));
+  // Colour buffer from the start (three.js adds it on the first setColorAt, a new shader to link mid-run).
+  strips.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, grates.length) * 3).fill(1), 3);
   strips.frustumCulled = false; strips.visible = false; strips.renderOrder = 2; group.add(strips);
   const v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), gq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const red = o.bad.clone();

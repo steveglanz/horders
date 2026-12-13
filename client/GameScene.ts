@@ -3,6 +3,7 @@
  * into `World.step` at a fixed rate and renders interpolated state.
  */
 import { zoomCap } from './camera';
+import { warmPhaserShaders } from './warmshaders';
 import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
@@ -813,6 +814,7 @@ export class GameScene extends Phaser.Scene {
         const t1 = performance.now();
         // The first frame builds and compiles everything while the loading screen is still up.
         this.hd2d.frame(0);
+        warmPhaserShaders(this.game);
         this.hd2dTimes = { mount: Math.round(t1 - t0), firstFrame: Math.round(performance.now() - t1) };
       } catch (err) {
         console.warn('HD-2D view failed, drawing in 2D', err);
