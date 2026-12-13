@@ -5,13 +5,14 @@
  *   3. Interrupt: the first time an enemy starts an interruptible cast, a pulse on the interrupt button.
  * Each step also times out, so the coach never nags. Done is stored per browser.
  * After that, L1's first-time tips: the first red hit circle near the hero and the first gold
- * soak circle each get one line, once per browser (see docs/design/first-delve.md). A party with no
+ * soak circle each get one line, once per browser (see docs/design/first-delve.md). A ranged hero (PLANT) gets one line
+ * the third time it shoots on the move (the opening too, between its own lines): stand still for full power. A party with no
  * true interrupter gets one line the first time a boss starts a cast it can't stop (the interrupt split).
  *
  * The opening (CP3, docs/design/opening.md) has its own steps, every time it plays: move, cast, then the roll on R3's
  * first slam and Quench on R5's first blue cast, each lit on its button (OpeningCoach below).
  */
-import { PLAYER_RADIUS, type World } from '../sim/world';
+import { PLANT, PLAYER_RADIUS, type World } from '../sim/world';
 import { INTERRUPT_SLOT } from './icons';
 import { CLASSES } from '../sim/content/classes';
 import { OPENING_LINES } from '../sim/content/firstdelve';
@@ -24,6 +25,8 @@ const TIPS: Record<string, string> = {
   gold: 'Gold circles want someone inside. Stand in it until it fills, or it blasts you.',
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
+  // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
+  plant: 'Stand still to shoot at full power: your hero glows. Shots on the move are weak.',
 };
 const TIP_TIME = 5;
 
@@ -66,6 +69,8 @@ export class Coach {
       // A quit (or a rematch) mid-hold starts a new World: the hold belonged to the old one.
       if (this.openingWorld !== w) { this.openingWorld = w; this.opening.hold = null; }
       const say = this.opening.tick(w, buttons, roll ?? null);
+      // Plant to shoot: said in the opening's quiet moments; any opening line (and every freeze) comes first.
+      if (!say && this.plantTip(w)) return this.show('tip', TIPS.plant);
       if (!say) return this.hide();
       if (this.opening.finished && this.step !== 'done') this.next('done', w.time, w);
       return this.show(say.kind, say.text, say.anchor, !!say.hold);
@@ -108,12 +113,38 @@ export class Coach {
   private tip = '';
   private tipUntil = 0;
 
+  private movingShots = 0;
+  private lastMovingShot = -1;
+  private plantUntil = 0;
+
+  /**
+   * Plant to shoot: true while the "stand still" line should show. It starts on the third basic attack the hero looses on
+   * the move (World.movingShotAt, the weak PLANT.moving shot), once per browser (TIPS_KEY), and shows TIP_TIME s.
+   */
+  private plantTip(w: World): boolean {
+    if (this.plantUntil > 0) {
+      if (w.time < this.plantUntil) return true;
+      this.plantUntil = 0;
+      return false;
+    }
+    if (this.seenTips.has('plant') || !PLANT.classes.includes(w.cls)) return false;
+    const at = w.movingShotAt[w.acting] ?? -1;
+    if (at < 0 || at === this.lastMovingShot) return false;
+    this.lastMovingShot = at;
+    if (++this.movingShots < 3) return false;
+    this.plantUntil = w.time + TIP_TIME;
+    this.seenTips.add('plant');
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
+    return true;
+  }
+
   /** L1: one line the first time a red hit circle lands near the hero, or a gold soak circle appears. */
   private tickTips(w: World): void {
     if (this.tip && w.time < this.tipUntil) return this.show('tip', TIPS[this.tip]);
     this.tip = '';
     const p = w.player;
-    let found = '';
+    let found = this.plantTip(w) ? 'plant' : '';
+    if (found) return this.show('tip', TIPS.plant);
     for (const t of w.telegraphs) {
       if (!t.alive) continue;
       if (t.kind === 'soak' && !this.seenTips.has('gold')) { found = 'gold'; break; }

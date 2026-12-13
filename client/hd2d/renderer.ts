@@ -1784,6 +1784,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
   const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
   dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
+  // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
+  // that its basic attack is at full power. A soft glow in the class colour with a white-hot core and a bright rim, which
+  // pops in (shrinks onto the hero, flaring) the moment the hero plants and then breathes. Additive and with no hatch or
+  // dashes, so it never reads as a gold soak circle. One mesh, drawn only while planted in a fight.
+  const plantCanvas = (() => {
+    const c = mk(128, 128), k = c.getContext('2d')!;
+    const g = k.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.3, 'rgba(255,255,255,0.6)'); g.addColorStop(0.44, 'rgba(255,255,255,0.4)');
+    g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,255,255,0.9)'); g.addColorStop(0.7, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    k.fillStyle = g; k.fillRect(0, 0, 128, 128); return c;
+  })();
+  const plantMat = new THREE.MeshBasicMaterial({ map: canvasTex(plantCanvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const plantGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), plantMat);
+  plantGlow.renderOrder = 1; plantGlow.frustumCulled = false; plantGlow.visible = false; scene.add(plantGlow);
+  let plantCls = '';
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
@@ -3458,6 +3473,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         dangerRing.position.set(cx, FLOOR + 0.034, cz);
         dangerRing.scale.setScalar(1 + 0.45 * (1 - d));
         dangerMat.opacity = 0.55 + 0.45 * d;
+      }
+    }
+
+    // Planted glow: your ranged hero stands still (PLANT.settle) with a foe within 650 (the orbs' reach), so its shots are at full power.
+    {
+      const me = w.heroData(0)?.player, cls = w.heroes[0]?.cls ?? '';
+      const age = me && me.hp > 0 && SIM.plantClasses.includes(cls) && w.state === 'running' && w.enemies.some((e) => e.alive && (e.x - me.x) ** 2 + (e.y - me.y) ** 2 < 650 * 650)
+        ? (me.standT ?? 0) - SIM.plantSettle : -1;
+      plantGlow.visible = age >= 0;
+      if (age >= 0) {
+        if (plantCls !== cls) { plantCls = cls; plantMat.color.set(RING[cls] ?? '#ffffff').lerp(new THREE.Color('#ffffff'), 0.2).multiplyScalar(2.4); }
+        const pop = Math.max(0, 1 - age / 0.22);
+        plantGlow.position.set(cx, FLOOR + 0.012, cz);
+        plantGlow.scale.setScalar(1 + 0.9 * pop * pop);
+        plantMat.opacity = Math.min(1, 0.85 + 0.15 * Math.sin(t * 5) + 0.3 * pop);
       }
     }
 

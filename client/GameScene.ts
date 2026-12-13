@@ -18,7 +18,7 @@ import { ACCENTS, CLOTH, MASTER } from './style';
 const hexNum = (h: string): number => Number.parseInt(h.slice(1), 16);
 /** The Court Ward's muted frost (style.ts ACCENTS.coldmarrow: never the Interrupt blue, nothing stops it). */
 const ACCENT_FROST = ACCENTS.coldmarrow[0];
-import { TOGETHER, PLAYER_RADIUS, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, versionLive } from '../sim/world';
+import { TOGETHER, PLAYER_RADIUS, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, PLANT, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
 import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, KILN_VERSION, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, visitorBanner, worldBossLabel } from '../sim/content/dungeon';
@@ -58,6 +58,8 @@ const REVIVE = 0x9fe8a8;
 /** The Coldmarrow: ice blue, the Hearthcoal's warm orange, and the frozen floor. */
 const FROST = 0xbfe4ff;
 const COAL = 0xff8a3d;
+/** The planted glow's colour per ranged class (the 3D view's class ring colours, client/hd2d/renderer.ts RING). */
+const PLANT_GLOW: Record<string, number> = { emberwright: 0xff8a3d, lumen: 0xffc861, slagbinder: 0xff9b4a };
 const COLD_FLOOR = 0x7e98c4;
 /** C2 named elites: the Rare blue, from the loot colours. */
 const NAMED = 0x5aa9ff;
@@ -3492,6 +3494,14 @@ export class GameScene extends Phaser.Scene {
         const r = e.def.radius + 12 + FOE_SWING.reach, a0 = e.swingA - FOE_SWING.arc / 2, a1 = e.swingA + FOE_SWING.arc / 2;
         g.fillStyle(DANGER, 0.1 + 0.2 * f).slice(e.x, e.y, r, a0, a1, false).fillPath();
         g.lineStyle(2 * lk, DANGER, 0.5 + 0.4 * f).slice(e.x, e.y, r, a0, a1, false).strokePath();
+      }
+      // Planted glow (PLANT, as the 3D view draws it): your ranged hero stands still with a foe in reach, shots at full power.
+      const pm = w.player, pAge = (pm.standT ?? 0) - PLANT.settle;
+      if (pm.hp > 0 && pAge >= 0 && PLANT.classes.includes(w.cls) && w.state === 'running'
+        && w.enemies.some((e) => e.alive && (e.x - pm.x) ** 2 + (e.y - pm.y) ** 2 < 650 * 650)) {
+        const pop = Math.max(0, 1 - pAge / 0.22), px = lerp(pm.px, pm.x), py = lerp(pm.py, pm.y), col = PLANT_GLOW[w.cls] ?? 0xffffff;
+        g.fillStyle(col, 0.16 + 0.04 * Math.sin(now / 200) + 0.2 * pop).fillCircle(px, py, 26 + 16 * pop);
+        g.lineStyle(3 * lk, col, 0.8 + 0.2 * pop).strokeCircle(px, py, 22 + 16 * pop);
       }
       // Your hero's danger ring (dangerAt, as the 3D view draws it): red, closing in as a hit that lands on you nears.
       const me = w.player;
