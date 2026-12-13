@@ -2221,7 +2221,7 @@ export const SOUNDS = {
     { wave: 'saw', f: 120, f2: 175, dur: 0.32, vol: 0.18, a: 0.05, lp: 1500, vib: [11, 0.05], curve: 1.4 },
     { wave: 'square', f: 480, f2: 700, dur: 0.25, vol: 0.07, a: 0.05, lp: 2600, curve: 1.6 },
   ],
-  /** The Kiln Mother's Kiln Ripple: a ring of heat pulsing outward from her, a wobbling rise over a low rumble. */
+  /** The Kiln Mother's Fire Rings: a ring of heat pulsing outward from her, a wobbling rise over a low rumble. */
   rippleWarn: join(
     // Three rings of heat pushing out from her, each a short swell that rises and dies, louder each time.
     ...[0, 0.3, 0.6].map((d, k) => [

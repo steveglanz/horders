@@ -24,7 +24,7 @@ export interface ShapeChip {
 
 /** Each boss version's name, as its phase banner shows it (client/GameScene.ts). */
 export const BOSS_VERSION_NAME: Record<string, string> = {
-  cataclysm: 'Kiln Ripple', draw: 'Kiln Draw', turning: 'Turning Fire',
+  cataclysm: 'Fire Rings', draw: 'Kiln Draw', turning: 'Turning Fire',
   water: 'Rising Water', tide: 'Sluicetide', seal: 'Sealed Vents',
   brand: 'Twin Brand', glint: 'Glintfall', walk: 'Carried Light',
   ice: 'Thin Ice', drift: 'Emberdrift', rime: 'Creeping Rime',

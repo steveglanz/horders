@@ -60,7 +60,7 @@ for (const seed of seeds) {
     for (const ev of w.events) {
       if (ev.type === 'bossSpawn') { bossAt = w.time; inBoss = true; }
       if (bossAt && ev.type === 'castStart' && ev.id === 'cataclysm') casts++;
-      if (bossAt && ev.type === 'interrupt' && ev.name === 'Kiln Ripple') quenched++;
+      if (bossAt && ev.type === 'interrupt' && ev.name === 'Fire Rings') quenched++;
       if (ev.type === 'phase' && ev.phase === 2 && bossAt && !s2At) s2At = w.time;
       if (ev.type === 'castDone' && (ev.id === 'kmFallen' || ev.id === 'kmOut') && !s3At) s3At = w.time;
       if (ev.type === 'phase' && ev.phase === 3 && bossAt && !s3At) s3At = w.time;

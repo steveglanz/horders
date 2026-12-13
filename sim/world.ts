@@ -9105,11 +9105,11 @@ export class World {
         // melee reach has time to find a gap or roll (vision: 0.8 s or more of warning).
         this.kmClock.rings = KILN_V2.ringN;
         this.kmClock.ringNext = KILN_V2.ringWarn;
-        this.startCast(i, 'kmRipple', 'Kiln Ripple', KILN_V2.ringWarn, false);
-        this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmRings', name: 'Kiln Ripple' });
+        this.startCast(i, 'kmRipple', 'Fire Rings', KILN_V2.ringWarn, false);
+        this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmRings', name: 'Fire Rings' });
         return;
       }
-      this.startCast(i, 'cataclysm', 'Kiln Ripple', 3, true);
+      this.startCast(i, 'cataclysm', 'Fire Rings', 3, true);
       return;
     }
     // Kiln Brand: someone has to stand in the gold circle.
@@ -9336,7 +9336,7 @@ export class World {
     if (e.castId) return;
     if (this.kmOpen === 2 && c.cast <= 0) {
       c.cast = B.castEvery * this.furyPace();
-      if (this.startCast(i, 'cataclysm', 'Kiln Ripple', B.castTime, true)) {
+      if (this.startCast(i, 'cataclysm', 'Fire Rings', B.castTime, true)) {
         c.swipe = Math.max(c.swipe, B.castTime + 1);
         return;
       }
@@ -9571,7 +9571,7 @@ export class World {
         const a = datan2(p.y - r.y, p.x - r.x);
         for (let k = 0; k < r.gaps.length; k += 2) if (Math.abs(angleDiff(a, r.gaps[k])) < r.gaps[k + 1] / 2) return;
         r.hit |= 1 << hi;
-        this.hurtPlayer(K.ringDamage * (this.bossEnraged ? 1.5 : 1) * this.tierDamage, this.bossIndex, false, 'Kiln Ripple');
+        this.hurtPlayer(K.ringDamage * (this.bossEnraged ? 1.5 : 1) * this.tierDamage, this.bossIndex, false, 'Fire Rings');
       }, true);
     }
     this.kmTalk(live, boss);
@@ -14114,7 +14114,7 @@ export const BOSS_FURY = {
   pairOff: 0.9, pairLag: 0.5,
   lobEvery: 3, lobR: 100, lobShow: 1.3, lobDamage: 22,
   sayDelay: 2.5,
-  names: ['Fury', 'Fury', 'Hot Lid', 'Last Firing'],
+  names: ['Fury', 'Fury', 'Double Swipe', 'Last Firing'],
   hp: { kiln: 1.1, kilnOpen: 1.12, maelra: 1.2, lensmother: 1.2, nhevra: 1.2, hessa: 1.1, ondrel: 4, oskel: 1.8, ysmeret: 1.7 },
 };
 /**
@@ -14409,7 +14409,7 @@ export type KilnVariant = 'cataclysm' | 'draw' | 'turning';
 export const KILN_VARIANTS: KilnVariant[] = ['cataclysm', 'draw', 'turning'];
 /**
  * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version shows from the start of her fight, not only in stage 3.
- * Her room: Brooding (Kiln Ripple) open, Breathing (Kiln Draw) standing stones, Turning (Turning Fire) flaring vents.
+ * Her room: Brooding (Fire Rings) open, Breathing (Kiln Draw) standing stones, Turning (Turning Fire) flaring vents.
  */
 export const KM_ARENA: Record<KilnVariant, LayoutId> = { cataclysm: 'open', draw: 'pillars', turning: 'vents' };
 /**
