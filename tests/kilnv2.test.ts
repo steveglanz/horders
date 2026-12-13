@@ -174,16 +174,17 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     expect(w.kmQuarter(KM_MOUTH.x, KM_MOUTH.y)).toBe(3);
   });
 
-  it('heats 3 quarters every 9 s after a 2.5 s warning (design, 25 Nov: a slow melee hero can walk from the middle of a quarter to safety), the safe one stepping clockwise; the safe quarter takes nothing', () => {
+  it('heats 3 quarters every 9 s after a 3.5 s warning (2.5 until playtest 13 Dec) (design, 25 Nov: a slow melee hero can walk from the middle of a quarter to safety), the safe one stepping clockwise; the safe quarter takes nothing', () => {
     const { w, q, b } = mother();
     intoKiln(w, q, b);
     one(w);
     const safes: number[] = [];
-    for (let k = 0; k < 4; k++) {
+    // 3 steps, not 4: with the 3.5 s warning (playtest 13 Dec) a 4th step's burn would start after her kilnMax s in the kiln.
+    for (let k = 0; k < 3; k++) {
       // Wait for the next warning.
       for (let n = 0; n < 30 * (KILN_V2.heatEvery + 1) && !(w.kmHeat.warn > 0 && !w.kmHeat.on); n++) one(w);
       safes.push(w.kmHeat.safe);
-      expect(w.kmHeat.warn).toBeGreaterThan(2.4);
+      expect(w.kmHeat.warn).toBeGreaterThan(KILN_V2.heatWarn - 0.1);
       // Stand in the safe quarter through the warning and the burn.
       const a = (w.kmHeat.safe * Math.PI) / 2;
       const hp = w.player.hp;
@@ -195,11 +196,11 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     for (let n = 0; n < 30 * (KILN_V2.heatEvery + 1) && !(w.kmHeat.warn > 0 && !w.kmHeat.on); n++) one(w);
     const bad = ((w.kmHeat.safe + 2) % 4) * (Math.PI / 2);
     const hp0 = w.player.hp;
-    for (let n = 0; n < 30 * 1.4; n++) { w.player.x = Math.cos(bad) * 250; w.player.y = Math.sin(bad) * 250; one(w); }
+    for (let n = 0; n < 30 * (KILN_V2.heatWarn - 1.1); n++) { w.player.x = Math.cos(bad) * 250; w.player.y = Math.sin(bad) * 250; one(w); }
     expect(w.player.hp).toBeGreaterThanOrEqual(hp0);
     w.player.hp = w.player.maxHp;
     const before = w.player.hp;
-    for (let n = 0; n < 30 * 1.1; n++) { w.player.x = Math.cos(bad) * 250; w.player.y = Math.sin(bad) * 250; one(w); }
+    for (let n = 0; n < 30 * 1.6; n++) { w.player.x = Math.cos(bad) * 250; w.player.y = Math.sin(bad) * 250; one(w); }
     expect(w.player.hp).toBeLessThan(before);
   });
 

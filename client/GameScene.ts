@@ -2652,7 +2652,13 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'boilOver':
           // Boil-over (1.0 CP2): the boss glows, taunts once, and hits harder every BOIL.every s from now.
-          this.hud.banner(`${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} boils over`, w.dungeonDef.boss === 'kilnMother' ? BOIL_TAUNT.kilnMother : BOIL_TAUNT.other);
+          // Full-build playtest 13 Dec: the banner says what it means (a kid read "boils over" as "she explodes"); her
+          // taunt follows. The opening's fight 1 also fills the room with heat (FIRST_DELVE.boil): roll through it.
+          {
+            const name = ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0];
+            if (w.dungeonDef.boss === 'kilnMother') this.hud.banner(`${name} boils over`, w.kmOpen && w.kmLoseFight ? 'Her heat fills the room. Roll through the red!' : 'She hits harder every 10 s. Finish her!', false, { title: 'The Kiln Mother', sub: BOIL_TAUNT.kilnMother });
+            else this.hud.banner(`${name} boils over`, BOIL_TAUNT.other);
+          }
           break;
         case 'revive':
           if (ev.by !== undefined && ev.hero !== undefined) {

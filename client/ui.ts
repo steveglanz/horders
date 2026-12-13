@@ -107,7 +107,22 @@ function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: s
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
   const left = Math.ceil(e.spawnedAt + after - w.time);
-  return left > 0 && left <= BOIL_SHOW ? `Boils over in ${left} s` : phase;
+  // Full-build playtest 13 Dec: a kid read "Boils over in 27 s" as "she will explode"; the plate says what happens.
+  return left > 0 && left <= BOIL_SHOW ? `Hits harder in ${left} s` : phase;
+}
+
+/**
+ * Full-build playtest 13 Dec: nothing taught the Boil-over clock. When a boss's countdown first shows, one banner says
+ * it's a deadline: beat the boss before it, or it hits harder. The words for that banner (BOIL_SHOW s before it).
+ */
+export function boilWarning(kind: EnemyKind): BannerNext {
+  const her = kind === 'kilnMother' || kind === 'maelra' || kind === 'lensmother' || kind === 'nhevra' || kind === 'hessa';
+  return { title: `Beat ${her ? 'her' : 'it'} in ${BOIL_SHOW} s`, sub: `Then ${her ? 'she' : 'it'} boils over and hits much harder.` };
+}
+
+/** Boil-over's state on the boss plate once it began: how many steps harder (one more every BOIL.every s). */
+export function boilState(steps: number): string {
+  return steps > 1 ? `Hits harder ×${steps}` : 'Hits harder';
 }
 
 /**
@@ -420,7 +435,7 @@ export class Hud {
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
     else if (w.phase === 'intro') next = `Fight ${w.encounter + 1} of ${w.route.length} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
-    else if (w.boilSteps > 0) next = 'Boil-over!';
+    else if (w.boilSteps > 0) next = 'Finish the boss!';
     else next = `Fight ${w.encounter + 1} of ${w.route.length}`;
     setText($('next'), next);
 
@@ -624,7 +639,13 @@ export class Hud {
     // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
-    const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? `Boil-over${w.boilSteps > 1 ? ` ×${w.boilSteps}` : ''}` : bossClock(w, e, phases > 1 ? `Phase ${w.bossPhase} of ${phases}` : ''))  : e.stunT > 0 ? 'Stunned' : '';
+    // Full-build playtest 13 Dec: the first second the Boil-over countdown shows, one banner says it's a deadline.
+    if (e.def.rank === 'boss' && w.boilSteps === 0 && this.boilWarned !== e.spawnedAt && bossClock(w, e, '') !== '') {
+      this.boilWarned = e.spawnedAt;
+      const b = boilWarning(e.kind);
+      this.banner(b.title, b.sub);
+    }
+    const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phases > 1 ? `Phase ${w.bossPhase} of ${phases}` : ''))  : e.stunT > 0 ? 'Stunned' : '';
     // Join with a dot ("Enraged · Warded"); Maelra's Temper already brings its own.
     $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
     if (shadow) {
@@ -1046,6 +1067,9 @@ export class Hud {
     if (el) el.hidden = true;
     this.popUntil = -1;
   }
+
+  /** The boss (by its spawn time) whose Boil-over countdown banner has shown (boilWarning). */
+  private boilWarned = -1;
 
   banner(title: string, sub: string, full = false, next?: BannerNext): void {
     const warn = this.warnNext;
