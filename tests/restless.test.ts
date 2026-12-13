@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 import { World, RESTLESS } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** The opening's Kiln Mother, just spawned (bot play up to her). */
 function openingBoss(): World {

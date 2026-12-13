@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { World, BOSS_RUSH } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** The opening's Kiln Mother, just spawned (bot play up to her). */
 function openingBoss(): World {

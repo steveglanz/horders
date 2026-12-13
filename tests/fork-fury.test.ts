@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, FORK_FURY, YSMERETV2, type SimEvent } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** Epic bosses step 5 (FORK_FURY): Cousin Fork Cracks and gets furious at 80/60/40/20% of her whole health (both flames). */
 type Cls = 'bulwark' | 'lumen' | 'emberwright' | 'duskblade';

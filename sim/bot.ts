@@ -1204,6 +1204,8 @@ function botMove(w: World, skill = 1): Input {
   if (km) return { x: km.dx, y: km.dy, cast: botCast(w, skill) };
   let fx = 0;
   let fy = 0;
+  // PLANT: the Emberwright's walk in for Flame Wave, which doesn't stop it planting.
+  let waveX = 0, waveY = 0;
   const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
   const reach = w.cls === 'bulwark' ? w.sweepReach : w.swingReach;
   if (melee) {
@@ -1235,8 +1237,10 @@ function botMove(w: World, skill = 1): Input {
     const b = w.enemies[w.bossIndex];
     const dx = b.x - p.x, dy = b.y - p.y, d = dhypot(dx, dy) || 1;
     if (b.alive && b.def.rank === 'boss' && d < 520 && d > 200) {
-      fx += (dx / d) * BOT_WAVE_PULL * skill;
-      fy += (dy / d) * BOT_WAVE_PULL * skill;
+      waveX = (dx / d) * BOT_WAVE_PULL * skill;
+      waveY = (dy / d) * BOT_WAVE_PULL * skill;
+      fx += waveX;
+      fy += waveY;
     }
   }
   // Phase 16 U2: an Ashwall that faces this hero shelters its foes and its own front, so a melee hero walks round
@@ -1786,6 +1790,9 @@ function botMove(w: World, skill = 1): Input {
   }
   const cast = botCast(w, skill);
   if ((soaking || onVein) && threat < 0.012) return { x: beltX, y: beltY, cast };
+  // PLANT (13 Dec): a ranged hero's basic attack is at full power only while it stands still, so it plants to shoot
+  // whenever nothing pulls it (no mark, no mechanic) and no foe is close, and walks off (kites) when one is.
+  if (!melee && plantHere(w, fx - waveX, fy - waveY)) return { x: beltX, y: beltY, cast };
 
   // Drift in a slow circle so the bot doesn't pin itself in one spot.
   const a = w.time * 0.15;
@@ -1799,6 +1806,54 @@ function botMove(w: World, skill = 1): Input {
     return { x: ox / ol, y: oy / ol, cast };
   }
   return { x: fx / len, y: fy / len, cast };
+}
+
+/**
+ * PLANT bots (13 Dec 2026): when a ranged bot stands still to shoot.
+ * - `pull`: steering stronger than this is a mechanic or a mark to walk out of (kiting off foes is 1/d, ~0.01; marks,
+ *   pillars, lava and the rest are 0.1 and up), so the bot keeps walking.
+ * - `close`/`closeBig`: a trash foe (or an elite or boss) whose edge is nearer than this makes it walk off; once walking,
+ *   it plants again only when the nearest is past `clear` (`clearBig`), so it kites in steps: walk off, plant, shoot.
+ * - `reach`: only plants with a foe inside its basic attack's reach (less this margin), else it walks in.
+ * - `hold`: a fresh plant stays `hold` s (long enough to loose a shot) unless a foe is within `hard`.
+ * - `kite`: walking off that can't open a gap in `kite` s turns and shoots anyway (Hounds run nearly as fast as a hero).
+ * Tuned on Kiln t1-3 average bots: with the rule off this bot wins as the old one did (Emberwright 4/4 t1, seeds 1-4).
+ */
+export const BOT_PLANT = { pull: 0.1, close: 40, closeBig: 40, clear: 120, clearBig: 120, reach: 20, hold: 0.7, hard: 15, kite: 1 };
+/** Per world, per hero: when it planted (plantAt, -1 while it walks) and when it began walking off (kiteAt, -1 while planted). */
+const planting = new WeakMap<World, { plantAt: number; kiteAt: number }[]>();
+
+function plantReach(w: World): number {
+  if (w.cls === 'lumen') return w.lumenRange;
+  if (w.cls === 'slagbinder') return w.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
+  return 480;
+}
+
+function plantHere(w: World, fx: number, fy: number): boolean {
+  const p = w.player;
+  let all = planting.get(w);
+  if (!all) { all = []; planting.set(w, all); }
+  const st = (all[w.acting] ??= { plantAt: -1, kiteAt: -1 });
+  if (dhypot(fx, fy) > BOT_PLANT.pull || (p.rollT ?? 0) > 0) { st.plantAt = -1; st.kiteAt = -1; return false; }
+  const planted = st.plantAt >= 0;
+  // A fresh plant holds `hold` s (long enough to loose a shot) unless a foe is right on it. Walking off that can't open a
+  // gap in `kite` s (Hounds run nearly as fast as a hero) turns and shoots anyway.
+  const holding = planted && w.time - st.plantAt < BOT_PLANT.hold;
+  const turn = !planted && st.kiteAt >= 0 && w.time - st.kiteAt >= BOT_PLANT.kite;
+  let gap = Infinity, inReach = false;
+  const reach = plantReach(w) - BOT_PLANT.reach;
+  for (const e of w.enemies) {
+    if (!e.alive) continue;
+    const d = dhypot(e.x - p.x, e.y - p.y) - e.def.radius;
+    if (d < reach) inReach = true;
+    const big = e.def.rank !== 'normal';
+    const line = holding || turn ? BOT_PLANT.hard : planted ? (big ? BOT_PLANT.closeBig : BOT_PLANT.close) : (big ? BOT_PLANT.clearBig : BOT_PLANT.clear);
+    gap = Math.min(gap, d - line);
+  }
+  const ok = inReach && gap >= 0;
+  if (ok) { if (!planted) st.plantAt = w.time; st.kiteAt = -1; }
+  else { st.plantAt = -1; if (st.kiteAt < 0 && inReach) st.kiteAt = w.time; }
+  return ok;
 }
 
 /**

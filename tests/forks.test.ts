@@ -3,6 +3,10 @@ import { World, CHOOSE_TIME } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { rollFork } from '../sim/content/dungeon';
 import { Rng } from '../sim/rng';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 function toFork(w: World, max = 300) {
   while (w.state !== 'ended' && w.time < max && !(w.phase === 'choose' && w.state === 'running')) {

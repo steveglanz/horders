@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, HEIR_FURY, type SimEvent } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** Epic bosses step 4 (HEIR_FURY): the Glass Heir Cracks and gets furious at 80/60/40/20% of her health. */
 function fight(cls: 'emberwright' | 'duskblade') {

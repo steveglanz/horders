@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { World, RESTLESS } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** RESTLESS (Steve, 11 Dec): Cousin Fork's Fork Leap. She leaps at the farthest hero and slams where she lands. */
 describe('RESTLESS Fork Leap on Cousin Fork', () => {
