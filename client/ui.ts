@@ -154,8 +154,13 @@ export function quickTimeLine(t: number, bestBefore?: number): string {
 }
 
 /** A banner to show after the current one times out; it can carry one of its own (a fight, then its wave, then a named foe). */
-/** `short`/`shortTitle`: a few plain words for a short phone's one-line banner (the full text goes to the pause menu's list). */
-export type BannerNext = { title: string; sub: string; short?: string; shortTitle?: string; next?: BannerNext };
+/**
+ * `short`/`shortTitle`: a few plain words for a short phone's one-line banner (the full text goes to the pause menu's
+ * "Recent messages", unless `unlisted`: the pause menu's Omens box has it already (Omens, the delve's twist), or it is
+ * only flavour (the Kiln Mother's taunts)).
+ */
+export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean };
+export type BannerNext = { title: string; sub: string; next?: BannerNext } & BannerShort;
 
 /** Banner text into the pause menu's HTML. */
 function esc(s: string): string {
@@ -515,7 +520,7 @@ export class Hud {
     if (this.bannerNextAt && now > this.bannerNextAt && this.bannerNext) {
       const next = this.bannerNext;
       this.bannerNextAt = 0;
-      this.banner(next.title, next.sub, false, next.next, next.short, next.shortTitle);
+      this.banner(next.title, next.sub, false, next.next, next);
     }
   }
 
@@ -1128,7 +1133,8 @@ export class Hud {
   /** The boss (by its spawn time) whose Boil-over countdown banner has shown (boilWarning). */
   private boilWarned = -1;
 
-  banner(title: string, sub: string, full = false, next?: BannerNext, short?: string, shortTitle?: string): void {
+  banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
+    const { short, shortTitle, unlisted } = brief;
     const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
@@ -1142,7 +1148,7 @@ export class Hud {
     const subEl = $('bannerSub');
     subEl.textContent = sub;
     subEl.style.fontSize = '';
-    this.bannerCur = { title, sub, short, shortTitle };
+    this.bannerCur = { title, sub, short, shortTitle, unlisted };
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
@@ -1161,8 +1167,8 @@ export class Hud {
     // Small-phone recheck 13 Dec (320x568): a fight's start chains up to four banners (room, Omens, the delve's twist,
     // visitors), and a 2-4 line one sat on the hero. On a short portrait phone every banner but the first delve's coach
     // lines is ONE line: the title and a few plain words (the caller's `short`, else the sub, else its first sentence,
-    // else its first words). What got cut is listed in the pause menu (showBannerLog), unless the caller's `short` was
-    // used (an Omen or the twist: the pause menu's Omens box has those in full).
+    // else its first words). What got cut is listed in the pause menu (showBannerLog), unless the caller says the pause
+    // menu has it already or it's flavour (`unlisted`: Omens, the twist, the Kiln Mother's taunts).
     const one = line && !mustRead && this.shortPhone() && !!sub;
     if (one) {
       const fits = (s: string): boolean => {
@@ -1183,8 +1189,8 @@ export class Hud {
         }
       }
       if (shown === undefined) { subEl.textContent = ''; subEl.style.fontSize = ''; }
-      // A caller's own `short` (Omens, the twist) already has its full text in the pause menu's Omens box.
-      if ((shown ?? '') !== sub && !(short && shown === short)) {
+      // `unlisted`: Omens and the twist (the pause menu's Omens box has them) and her taunts (flavour) aren't listed.
+      if ((shown ?? '') !== sub && !(unlisted && short && shown === short)) {
         this.bannerLog = this.bannerLog.filter((l) => l.title !== title).concat({ title, sub }).slice(-6);
       }
     } else {

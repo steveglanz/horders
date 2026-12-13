@@ -40,7 +40,8 @@ import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
-import { BRANCH_COLOR, Hud, type BannerNext } from './ui';
+import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
+import { SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput } from '../sim/bot';
@@ -2547,7 +2548,7 @@ export class GameScene extends Phaser.Scene {
             const key = `visit:${ev.visit}`;
             const vb = visitorBanner(ev.visit, ev.id, !(this.hud.tipSeen?.(key) ?? false));
             if (vb.tipShown) this.hud.markTip?.(key);
-            visitNext = { title: vb.title, sub: vb.sub };
+            visitNext = { title: vb.title, sub: vb.sub, short: vb.short };
           }
           // Puts the visitors' banner at the end of a banner chain.
           const withVisit = (n?: BannerNext): BannerNext | undefined => n ? { ...n, next: withVisit(n.next) } : visitNext;
@@ -2567,6 +2568,9 @@ export class GameScene extends Phaser.Scene {
           // V3 (variety): the remade Kiln Mother's version is in her banner's title ("The Kiln Mother · Breathing").
           const kmVer = ev.id === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
           const title = ev.id === 'worldShadow' && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : kmVer ? `${def.name} · ${kmVer.name}` : (w.firstDelve ? FIRST_DELVE.names[ev.id] : undefined) ?? def.name;
+          // Short phones (13 Dec): the fight's one-line banner shows the tip in a few words (SHORT_TIP), and a shorter
+          // name where the full one leaves no room. The full tip goes to the pause menu's "Recent messages".
+          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: title === def.name ? SHORT_TITLE[ev.id] : undefined };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).
@@ -2583,28 +2587,28 @@ export class GameScene extends Phaser.Scene {
               ? (this.hud.compact ? `Named: ${named.name} (${named.affix}).` : `${named.name}: ${namedLine(named.affix).replace(/^A named/, 'a named')}`) : '']
               .map((l) => l.trim()).filter(Boolean);
             if (met && ground.trim()) lines.unshift(ground.trim());
-            this.hud.banner(title, lines.join(' '), false, withVisit());
+            this.hud.banner(title, lines.join(' '), false, withVisit(), met ? { shortTitle: brief.shortTitle } : brief);
           } else if (this.hud.compact && coach === undefined && (omens || heat)) {
             // Phones: the fight tip and floor line first, then the Omens and Heat on a banner of their own,
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
             // Kid playtest 13 Dec ("what's Warded? what's an Omen?"): up to two Omens get a banner each saying what they
             // do, then the Heat its own with its line. Three or more (tier 9+, players who know them) are named only.
             // Small-phone recheck 13 Dec: each also carries a few plain words for a short phone's one-line banner.
-            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
+            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, unlisted: true, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
             const next: BannerNext | undefined = !omens ? heatNext
               : w.omens.length <= 2
-                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, short: OMENS[o].tip, next: n }), heatNext)
-                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
+                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, short: OMENS[o].tip, next: n }), heatNext)
+                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', unlisted: true, short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
             // A named foe's line comes first, then the Omens and Heat (they used to be dropped when a named foe stepped out).
-            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ? { ...namedNext, next } : next));
+            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ? { ...namedNext, next } : next), brief);
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
             // Phones: a long fight tip, a floor line and the wave line overflow even 4 lines at 320 wide (the Ashbuck
             // in the Dark: 198 characters), and the wave line is the part cut off. Each gets its own banner right after,
             // the stir first (Y10), then the wave, then a named foe's (if one stepped out).
             const waveNext = shaped ? { title: WAVE_SHAPE_INFO[shaped].name, sub: WAVE_SHAPE_INFO[shaped].tip, next: namedNext } : namedNext;
             const after = w.stir ? { title: 'Extra challenge', sub: stirTip, next: waveNext } : waveNext;
-            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + floor, false, withVisit(after));
-          } else this.hud.banner(title, coach ?? (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground + heat + omens, !!coach, withVisit(namedNext));
+            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + floor, false, withVisit(after), brief);
+          } else this.hud.banner(title, coach ?? (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground + heat + omens, !!coach, withVisit(namedNext), coach === undefined ? brief : {});
           break;
         }
         case 'emberJob':
@@ -2651,7 +2655,7 @@ export class GameScene extends Phaser.Scene {
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
           // Small-phone recheck 13 Dec: a short phone's one-line banner says her first sentence ("Take it, then.").
-          this.hud.banner('The Kiln Mother', ev.line, false, undefined, /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0]);
+          this.hud.banner('The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
           // Top ten step 6: the Deeper Door's room, and its heat (sim DEEPER).
