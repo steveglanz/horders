@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, STAMP_FURY, type SimEvent } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** Epic bosses step 5 (STAMP_FURY): Cousin Stamp Cracks and gets furious at 80/60/40/20% of his health. */
 type Cls = 'bulwark' | 'lumen' | 'emberwright' | 'duskblade';

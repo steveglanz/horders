@@ -5,6 +5,10 @@ import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 import { harderOff } from './harderoff';
 import { paceOff } from './paceoff';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 paceOff();
 

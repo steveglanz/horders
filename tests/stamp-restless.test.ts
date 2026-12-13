@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { World, RESTLESS } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** RESTLESS (Steve, 11 Dec): Cousin Stamp's Stamp Row. Stamps down the farthest hero's run; keep running straight and they land on you. */
 describe('RESTLESS Stamp Row on Cousin Stamp', () => {

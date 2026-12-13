@@ -204,6 +204,27 @@ export const HARDER = {
    */
   group: { hammerdeep: 1.8, ashvents: 1.6, pressworks: 1.6 } as Partial<Record<DungeonId, number>>,
 };
+/**
+ * PLANT, plant to shoot (Steve picked option A, 13 Dec 2026; doc https://claude.ai/artifact/Fzn6uZF2imrYbMRj1aEdNg):
+ * the ranged heroes' basic attack (Emberwright orbs, Lumen Sunmote, Slagbinder lob or cannon) is at full power only once
+ * the hero has stood still `settle` s (no stick, no roll). Abilities and the Sparks that fire on their own work as before
+ * on the move; melee is unchanged. Everywhere:
+ * solo, parties, raids.
+ * - `moving`: on the move the basic attack still fires, at this much damage (0 would hold it). With no shots at all on
+ *   the move the Emberwright won 7-11 of 24 Kiln t1-3 runs whatever its planted damage (Hounds and her blows caught it
+ *   standing); a weak shot on the move keeps it alive while planting stays the way to do damage.
+ * - `dmg`: a planted basic attack (and its splash) hits this much harder, on every foe. The Emberwright needs it: its
+ *   orbs are most of its damage.
+ * Bots plant too (sim/bot.ts BOT_PLANT). Measured (average bot as the gate, Kiln t1-3, seeds 1-8, ranged classes):
+ * before 31/36 on seeds 1-4 (86%); after 56/72 (78%: Emberwright 16/24, Lumen 22/24, Slagbinder 18/24), Kiln Mother
+ * 54-89 s, health taken up. Pausing RESTLESS while a ranged hero stands planted changed nothing, so Restless is as it was. Probe: /mnt/project-files/horders/classes/plant-to-shoot/plant2.ts.
+ */
+export const PLANT = {
+  settle: 0.25,
+  moving: { emberwright: 0.3, lumen: 0.3, slagbinder: 0.3 } as Partial<Record<ClassId, number>>,
+  dmg: { emberwright: 2.2, lumen: 1.25, slagbinder: 1.15 } as Partial<Record<ClassId, number>>,
+  classes: ['emberwright', 'lumen', 'slagbinder'] as ClassId[],
+};
 export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
 /**
  * CP4 item 4, solo boss kills (classes, 27 Nov 2026): a solo hero's damage to a boss is scaled by class so every class's
@@ -873,6 +894,8 @@ export interface Player {
   bondT?: number;
   plantT?: number;
   planted?: boolean;
+  /** PLANT: seconds since this hero last moved or rolled (ranged autos wait for PLANT.settle). */
+  standT?: number;
   /** Co-op, while downed: seconds an ally has stood on this hero (G6 in-fight revive). */
   reviveT?: number;
   volleyT: number;
@@ -1718,6 +1741,10 @@ export class World {
   }
   /** True while a burn or bleed tick lands (see `burnBy`). */
   private burnTick = false;
+  /** PLANT: a ranged hero's basic attack is resolving now (orbs, Sunmote, the lob or cannon), for PLANT.dmg. */
+  private plantShot = false;
+  /** PLANT: what the basic attack resolving now is scaled by (planted: PLANT.dmg, on the move: PLANT.moving). */
+  private plantMul = 1;
   /** Which kind of hit is resolving now: 1 an auto-attack, 2 a pressed ability (ABILITY_IMPACT), 0 anything else. */
   private hitSrc: 0 | 1 | 2 = 0;
   colDmg: number[] = [];
@@ -5051,6 +5078,7 @@ export class World {
       p.facing = datan2(input.y, input.x);
     }
     this.updateSets(len > 0.01, dt);
+    p.standT = len > 0.01 || (p.rollT ?? 0) > 0 ? 0 : (p.standT ?? 0) + dt;
     this.clampArena(p, PLAYER_RADIUS);
     p.hp = Math.min(p.maxHp, p.hp + this.regen * this.panHeal(p) * dt);
     if (p.hurtFlash > 0) p.hurtFlash -= dt;
@@ -5803,6 +5831,7 @@ export class World {
     this.updateAlt(dt);
     this.hitSrc = 1;
     this.weaponsTick(dt);
+    this.plantShot = false;
     this.hitSrc = 0;
     const p = this.player;
     if ((p.beatN ?? 0) > 0 && this.time - (p.beatAt ?? 0) >= AUTO_BEAT.hold) this.landBeat();
@@ -5824,6 +5853,19 @@ export class World {
     e.flash = 0.08;
     this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind });
     if (e.hp <= 0) this.killEnemy(i);
+  }
+
+  /** PLANT: true when the acting hero's basic attack may fire (melee always; ranged once it has stood still PLANT.settle s). */
+  plantedToShoot(k = this.acting): boolean {
+    const cls = k === this.acting ? this.cls : this.heroes[k].cls;
+    if (!PLANT.classes.includes(cls)) return true;
+    return (this.heroPlayer(k).standT ?? 0) >= PLANT.settle - 1e-6;
+  }
+
+  /** PLANT: the acting hero's basic attack's damage scale now (0: it can't fire). Melee: 1. */
+  private shotMul(): number {
+    if (!PLANT.classes.includes(this.cls)) return 1;
+    return this.plantedToShoot() ? PLANT.dmg[this.cls] ?? 1 : PLANT.moving[this.cls] ?? 0;
   }
 
   /** The class's auto-attack (and the Sparks that fire on their own), counted as auto hits for ABILITY_IMPACT. */
@@ -5849,7 +5891,9 @@ export class World {
     }
 
     p.volleyT -= dt;
-    if (p.volleyT <= 0) {
+    // PLANT: on the move the volley waits, ready, and looses the moment the hero plants.
+    if (p.volleyT <= 0 && this.shotMul() <= 0) p.volleyT = 0;
+    else if (p.volleyT <= 0) {
       // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
       if (this.fireVolley()) p.volleyT += this.volleyCooldown;
       else p.volleyT = 0;
@@ -6430,6 +6474,11 @@ export class World {
       return;
     }
     if (p.volleyT > 0) return;
+    // PLANT: the lob (or cannon) waits for the hero to stand still.
+    if (this.shotMul() <= 0) {
+      p.volleyT = 0;
+      return;
+    }
     const range = this.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
     let t = this.bladeTarget(range);
     if (t < 0) {
@@ -6454,6 +6503,9 @@ export class World {
     p.volleyT += (this.gunner ? SLAG_KIT.cannonEvery : SLAG_KIT.lobEvery) / this.loadout.hasteMult / (1 + 0.1 * this.rank('fastLadle')) / (1 + TREE.reloadHaste * this.tree('reload'));
     if (p.volleyT < 0) p.volleyT = 0;
     p.lobs = (p.lobs ?? 0) + 1;
+    // PLANT: from here to the end of the step it is the basic attack (updateWeapons clears it).
+    this.plantShot = true;
+    this.plantMul = this.shotMul();
     if (this.gunner) {
       // The gunner: one heavy Cannon shot. Cinder Hail's every-4th volley adds a splashing lob at the target; Shatterpoint still makes it Brittle.
       this.cannon(t);
@@ -6714,6 +6766,11 @@ export class World {
     this.updateOrbit(dt);
     p.volleyT -= dt;
     if (p.volleyT > 0) return;
+    // PLANT: Sunmote waits for the hero to stand still.
+    if (this.shotMul() <= 0) {
+      p.volleyT = 0;
+      return;
+    }
     let t = this.bladeTarget(this.lumenRange);
     if (t < 0) {
       p.volleyT = 0;
@@ -6741,6 +6798,9 @@ export class World {
     }
     p.volleyT += this.moteCooldown;
     if (p.volleyT < 0) p.volleyT = 0;
+    // PLANT: the basic attack (updateWeapons clears it).
+    this.plantShot = true;
+    this.plantMul = this.shotMul();
     this.sunmote(t);
   }
 
@@ -7485,7 +7545,7 @@ export class World {
       orb.vy = dsin(ang) * 330;
       orb.life = 1.6;
       orb.target = t;
-      orb.dmg = 12 * this.dmgMult * (k > 0 ? EMBER_SPARKS.extraOrbDmg : 1);
+      orb.dmg = 12 * this.dmgMult * (k > 0 ? EMBER_SPARKS.extraOrbDmg : 1) * this.shotMul();
       orb.owner = this.acting;
       orb.pierce = this.hasWeaponFx('piercingCinders') ? this.treasureNum('piercingCinders') : 0;
       orb.lastHit = -1;
@@ -9554,6 +9614,8 @@ export class World {
     if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
     if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
     dmg *= MELEE_DMG[this.cls] ?? 1;
+    // PLANT: a ranged hero's basic attack hits harder, on every foe (it only fires planted).
+    if (this.plantShot) dmg *= this.plantMul;
     // ABILITY_IMPACT: on a boss, pressed abilities hit hard and auto-attacks lighter (a splash a hit sets off counts as neither).
     const press = this.hitSrc === 2 && e.def.rank === 'boss';
     if (e.def.rank === 'boss' && this.hitSrc > 0) dmg *= press ? ABILITY_IMPACT.press[this.cls] : ABILITY_IMPACT.auto[this.cls];

@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { World, RESTLESS, type SimEvent, type Telegraph } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** RESTLESS (Steve, 11 Dec): Aunt Ebb's Flood Tide. The floor floods in from the walls; a dry ring round her stays clear. */
 describe('RESTLESS Flood Tide on Aunt Ebb', () => {
