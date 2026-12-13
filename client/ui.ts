@@ -289,7 +289,7 @@ export class Hud {
     this.showOmenChips(ids, heat);
     box.hidden = !ids.length && !heat;
     if (box.hidden) { box.innerHTML = ''; return; }
-    const head = ids.length ? `${ids.length === 1 ? 'Omen' : 'Omens'}${heat ? " and the Court's Mood" : ' this delve'}` : "The Court's Mood";
+    const head = ids.length ? `${ids.length === 1 ? 'Omen' : 'Omens'}${heat ? " and this delve's twist" : ' this delve'}` : "This delve's twist";
     box.innerHTML = `<div class="po-h">${head}</div>`
       + ids.map((id) => `<div class="po" data-omen="${id}">${omenTile(id, 28)}<span><b>${OMENS[id].name}</b><i>${OMENS[id].tip}</i></span></div>`).join('')
       + (heat ? `<div class="po" data-heat>${heatTile(heat.id, 28)}<span><b>${heat.name}</b><i>${heat.text}</i></span></div>` : '');
@@ -298,7 +298,7 @@ export class Hud {
       setTip(el, () => `<b>${o.name}</b><br>${o.text}<br><span class="tip-g">${o.tip}</span>`);
     });
     const hEl = box.querySelector<HTMLElement>('[data-heat]');
-    if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">New every delve.</span>`);
+    if (hEl && heat) setTip(hEl, () => `<b>This delve: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">A new twist every delve.</span>`);
   }
 
   /**
@@ -312,12 +312,12 @@ export class Hud {
     chips.hidden = !ids.length && !heat;
     chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('')
       // The Court's Mood (today's Heat) gets the same chip after the Omens, so it shows in play too, not only in pause.
-      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="The Court's Mood: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
+      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="This delve: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
     chips.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
       if (el.dataset.omen) {
         const o = OMENS[el.dataset.omen as OmenId];
         setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
-      } else if (heat) setTip(el, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}`);
+      } else if (heat) setTip(el, () => `<b>This delve: ${heat.name}</b><br>${heat.text}`);
       el.addEventListener('click', () => {
         clearTimeout(this.omenTipTimer);
         if (toggleTip(el)) this.omenTipTimer = window.setTimeout(() => hideTipFor(el), 4000);

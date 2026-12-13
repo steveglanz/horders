@@ -46,7 +46,7 @@ export const BOSS_VERSIONS: Record<DungeonId, readonly string[]> = {
 };
 
 /** The section names, in the order the hub lists them. */
-export const SEEN_KIND_NAME: Record<SeenKind, string> = { boss: 'Boss versions', echo: 'Old Tricks', foe: 'New foes', wave: 'Wave shapes', mark: 'Named foe traits', event: 'Arena events', stir: 'The Hoard stirs', heat: "The Court's Moods" };
+export const SEEN_KIND_NAME: Record<SeenKind, string> = { boss: 'Boss versions', echo: 'Late boss moves', foe: 'New foes', wave: 'Wave shapes', mark: 'Named foe traits', event: 'Arena events', stir: 'Extra challenges', heat: 'Delve twists' };
 
 export const seenKey = (dungeon: DungeonId, kind: SeenKind, id: string): SeenKey => `${dungeon}:${kind}:${id}`;
 
