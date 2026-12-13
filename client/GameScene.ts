@@ -2285,7 +2285,7 @@ export class GameScene extends Phaser.Scene {
             if (ev.phase === 2 && w.bossVariant === 'glint') this.hud.banner('Phase 2: Glintfall', 'Light drops on every pillar. Step off your cover until it lands');
             else if (ev.phase === 2 && w.bossVariant === 'walk') this.hud.banner('Phase 2: Carried Light', 'She carries the light now. When a Glare starts, put a pillar between you and her');
             else if (ev.phase === 2) this.hud.banner('Phase 2: Twin Brand', 'Two Brands in a row. Burst them in the open');
-            else if (w.bossEcho) this.hud.banner('Phase 3: The pillars fall', `She cracks a pillar every so often, and falls back on an old trick: ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho}`);
+            else if (w.bossEcho) this.hud.banner('Phase 3: The pillars fall', `She cracks a pillar every so often, and brings back an earlier move: ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho}`);
             else this.hud.banner('Phase 3: The pillars fall', 'She cracks a pillar every so often. Save the rest');
           } else if (w.dungeonId === 'crucible') {
             if (ev.phase === 2 && w.bossVariant === 'brim') this.hud.banner('Phase 2: The Brimming', 'The pit fills. Stand on the cooling islands, and move before they sink');
@@ -2328,7 +2328,7 @@ export class GameScene extends Phaser.Scene {
             const sig = w.bossVariant === 'draw' ? 'Kiln Draw: get behind her' : w.bossVariant === 'turning' ? 'Turning Fire: follow it round her' : 'Kiln Ripple: stand in a gap';
             this.hud.banner('Stage 3: The last fire', `${sig}. Stand in the gold circle at her side`);
           } else if (ev.phase === 2) this.hud.banner('Phase 2: Ember Acolytes', 'Kill the healers, and stand in the gold circles');
-          else if (w.bossEcho) this.hud.banner('Phase 3: The kiln cracks', `She casts faster, and falls back on an old trick: ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho}`);
+          else if (w.bossEcho) this.hud.banner('Phase 3: The kiln cracks', `She casts faster, and brings back an earlier move: ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho}`);
           else this.hud.banner('Phase 3: The kiln cracks', `She casts faster. Keep ${w.abilities[3].name} ready`);
           break;
         case 'soak':
@@ -2518,7 +2518,7 @@ export class GameScene extends Phaser.Scene {
           const shaped = w.waveShape === 'pincer' || w.waveShape === 'ring' ? w.waveShape : undefined;
           // Phase 15 Y10: a stirred fight says so (a 'wave' reaction's wave line already says how they come).
           const stirTip = w.stir ? (w.stir === 'wave' ? STIR_INFO.wave.tip : STIR_INFO[w.stir].tip) : '';
-          const stirLine = w.stir ? ` The Hoard stirs.${w.stir === 'wave' ? '' : ` ${stirTip}`}` : '';
+          const stirLine = w.stir ? ` Extra challenge.${w.stir === 'wave' ? '' : ` ${stirTip}`}` : '';
           // Variety V5: a pair of visitors from a neighbouring place joined this room. They get a short banner of their own
           // after the fight's (12 Dec: appended to the fight tip they made a 4-line banner over the hero on a 320x568 phone).
           // Their tip shows the first time, unless this room's own fight tip already teaches the same move (hounds).
@@ -2569,7 +2569,7 @@ export class GameScene extends Phaser.Scene {
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
             // The Omens banner names them only (details in pause); a Heat on its own has room for its line.
             const next = omens
-              ? { title: w.omens.length === 1 ? 'Omen' : 'Omens', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.${heatDef ? ` The Court's Mood: ${heatDef.name}.` : ''}` }
+              ? { title: w.omens.length === 1 ? 'Omen' : 'Omens', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.${heatDef ? ` This delve: ${heatDef.name}.` : ''}` }
               : { title: `This delve: ${heatDef!.name}`, sub: heatDef!.text };
             this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ?? next));
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
@@ -2577,7 +2577,7 @@ export class GameScene extends Phaser.Scene {
             // in the Dark: 198 characters), and the wave line is the part cut off. Each gets its own banner right after,
             // the stir first (Y10), then the wave, then a named foe's (if one stepped out).
             const waveNext = shaped ? { title: WAVE_SHAPE_INFO[shaped].name, sub: WAVE_SHAPE_INFO[shaped].tip, next: namedNext } : namedNext;
-            const after = w.stir ? { title: 'The Hoard stirs', sub: stirTip, next: waveNext } : waveNext;
+            const after = w.stir ? { title: 'Extra challenge', sub: stirTip, next: waveNext } : waveNext;
             this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + floor, false, withVisit(after));
           } else this.hud.banner(title, coach ?? (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground + heat + omens, !!coach, withVisit(namedNext));
           break;

@@ -858,7 +858,7 @@ export class Hub {
     const chips: string[] = [];
     // V4: today's Heat (every solo dungeon since Phase 14 X1) gets a chip too; on phones the full line is folded away.
     const heat = this.heatToday();
-    if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="The Court's Mood: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
+    if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="Next delve's twist: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
     // QA 11 Dec design call: the chip counts every Omen the delve carries, the world boss's too.
     const carried = this.carriedOmens(omens);
     if (carried.length) {
@@ -894,8 +894,8 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
-    const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
+    const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
+    const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this place for one delve. Each place has its own, and you get a new one every delve.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
       : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
@@ -1326,7 +1326,7 @@ export class Hub {
   private heatLine(): string {
     const h = this.heatToday();
     if (!h) return '';
-    return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New every delve</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
+    return `<div class="sec-h"><span>Next delve's twist</span><span class="muted">New every delve</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
   }
 
   /** Phase 15 Y4: what one place can show, met or not yet, by kind (the Journal's Places page since CP6). */
@@ -1341,7 +1341,7 @@ export class Hub {
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
-      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and the Court's moods change from run to run: keep delving to meet them all.</div>`;
+      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and delve twists change from run to run: keep delving to meet them all.</div>`;
   }
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */

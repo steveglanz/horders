@@ -136,7 +136,7 @@ export function runShape(w: World): ShapeChip[] {
   // Phase 15 Y10: how the dungeon stirred this run, after clean fights (decided as the run goes, so it reads what happened).
   const stirred = STIR_IDS.filter((v) => w.stirsMet & STIR_BIT[v]);
   if (stirred.length) {
-    out.push({ kind: 'stir', label: `Stirred: ${stirred.map((v) => STIR_INFO[v].name).join(', ')}`, tip: `Clean fights stirred the dungeon. ${stirred.map((v) => STIR_INFO[v].tip).join(' ')}` });
+    out.push({ kind: 'stir', label: `Extra challenge: ${stirred.map((v) => STIR_INFO[v].name).join(', ')}`, tip: `You fought clean, so the place pushed back. ${stirred.map((v) => STIR_INFO[v].tip).join(' ')}` });
   }
 
   // Phase 16 U3: the new foes (U2) this run met.
@@ -153,12 +153,12 @@ export function runShape(w: World): ShapeChip[] {
   // Phase 16 U3: the echo shows once it has gone off, so a run that ended before her last phase shows none.
   if (w.echoMet && w.bossEcho) {
     const e = BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho;
-    out.push({ kind: 'echo', label: `Old trick: ${e}`, tip: `${name(w.dungeonDef.boss)} fell back on an old trick late in the fight: ${e}` });
+    out.push({ kind: 'echo', label: `Late boss move: ${e}`, tip: `${name(w.dungeonDef.boss)} brought back an earlier move late in the fight: ${e}` });
   }
 
   if (w.heat) {
     const h = HEATS[w.heat as HeatId];
-    if (h) out.push({ kind: 'heat', label: `The Court's Mood: ${h.name}`, tip: h.text });
+    if (h) out.push({ kind: 'heat', label: `This delve: ${h.name}`, tip: h.text });
   }
   return out;
 }

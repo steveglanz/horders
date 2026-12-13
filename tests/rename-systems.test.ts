@@ -9,10 +9,10 @@ describe('rename map: systems', () => {
     expect(ENCOUNTERS.shrine.id).toBe('shrine');
     expect(ENCOUNTERS.shrine.name).toBe("Delver's Rest");
   });
-  it('names Old Tricks, the Hoard stirring and the Court\'s Mood in the Seen list', () => {
-    expect(SEEN_KIND_NAME.echo).toBe('Old Tricks');
-    expect(SEEN_KIND_NAME.stir).toBe('The Hoard stirs');
-    expect(SEEN_KIND_NAME.heat).toBe("The Court's Moods");
+  it('names late boss moves, extra challenges and delve twists in plain words in the Seen list', () => {
+    expect(SEEN_KIND_NAME.echo).toBe('Late boss moves');
+    expect(SEEN_KIND_NAME.stir).toBe('Extra challenges');
+    expect(SEEN_KIND_NAME.heat).toBe('Delve twists');
   });
   it('calls the in-run cards Sparks and keeps "talent" for the tree', () => {
     expect(HELP.runTalents).toContain('Sparks');
