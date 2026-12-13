@@ -26,7 +26,7 @@ const TIPS: Record<string, string> = {
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
-  plant: 'Stand still to shoot at full power: your hero glows. Shots on the move are weak.',
+  plant: 'Stand still to shoot hard. You glow.',
 };
 const TIP_TIME = 5;
 
