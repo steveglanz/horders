@@ -27,6 +27,12 @@ export const HEAT_FLOOR_NOTE: Partial<Record<HeatId, string>> = {
   brightCoal: 'The coal lumps on the floor are only marks: they never hurt.',
 };
 
+/** HEAT_FLOOR_NOTE in a few words, for a short phone's one-line banner. */
+export const HEAT_FLOOR_SHORT: Partial<Record<HeatId, string>> = {
+  ventFloor: 'Rings are safe.',
+  brightCoal: 'Lumps are safe.',
+};
+
 /** A small seeded rng (one per Heat, so a Heat's floor is the same every time). */
 function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;

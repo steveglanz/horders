@@ -13,18 +13,20 @@ export interface HeatDef {
   name: string;
   /** What it does, shown in the hub and the first fight's banner. */
   text: string;
+  /** A few plain words for a short phone's one-line banner (13 Dec); `text` stays in the pause menu. */
+  short: string;
 }
 
 export const HEATS: Record<HeatId, HeatDef> = {
-  stoneFloor: { id: 'stoneFloor', name: 'Stone Floor', text: 'Every fight but the boss has stones that block the way.' },
-  ventFloor: { id: 'ventFloor', name: 'Vent Floor', text: 'Every fight but the boss has vents that flare in turn.' },
-  quickStudy: { id: 'quickStudy', name: 'Quick Study', text: 'Embers give 25% more experience.' },
-  richHaul: { id: 'richHaul', name: 'Rich Haul', text: 'Better odds of good loot (+20% luck).' },
+  stoneFloor: { id: 'stoneFloor', name: 'Stone Floor', text: 'Every fight but the boss has stones that block the way.', short: 'Stones block the way.' },
+  ventFloor: { id: 'ventFloor', name: 'Vent Floor', text: 'Every fight but the boss has vents that flare in turn.', short: 'Vents flare.' },
+  quickStudy: { id: 'quickStudy', name: 'Quick Study', text: 'Embers give 25% more experience.', short: '+25% experience.' },
+  richHaul: { id: 'richHaul', name: 'Rich Haul', text: 'Better odds of good loot (+20% luck).', short: 'Better loot.' },
   // Phase 14 X1: one Heat of each later solo dungeon's own, a give and a take on its signature mechanic.
-  thickSteam: { id: 'thickSteam', name: 'Thick Steam', text: 'Temper builds faster, and vents heal twice as much per stack.' },
-  highSun: { id: 'highSun', name: 'High Sun', text: 'The Glare comes more often, and shadows reach farther.' },
-  brightCoal: { id: 'brightCoal', name: 'Bright Coal', text: 'Your coal shines wider, and burns down faster.' },
-  slackWater: { id: 'slackWater', name: 'Slack Water', text: 'Rafts drift slower, so they are easier to stay on.' },
+  thickSteam: { id: 'thickSteam', name: 'Thick Steam', text: 'Temper builds faster, and vents heal twice as much per stack.', short: 'Faster Temper, stronger vents.' },
+  highSun: { id: 'highSun', name: 'High Sun', text: 'The Glare comes more often, and shadows reach farther.', short: 'More Glare, longer shade.' },
+  brightCoal: { id: 'brightCoal', name: 'Bright Coal', text: 'Your coal shines wider, and burns down faster.', short: 'Wider light, faster burn.' },
+  slackWater: { id: 'slackWater', name: 'Slack Water', text: 'Rafts drift slower, so they are easier to stay on.', short: 'Rafts drift slower.' },
 };
 
 export const HEAT_IDS = Object.keys(HEATS) as HeatId[];
