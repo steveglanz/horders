@@ -5,6 +5,9 @@
 // only, reached by the Home card's one button) and that its Delve starts a normal Kiln tier 1 run. Also: no coach line runs off the
 // screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone)
 // The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button.
+// Seed (13 Dec): every run here uses ?seed=7 (fight 1 lost, rematch won in 52 s, same tick for tick on every run), so a
+// pass or fail is about the build. With a random seed the bot lost the rematch on about 1 seed in 20 (long ~110 s fights)
+// and every later check failed with it. SEED=<n> tries another seed; SEED=random goes back to a new seed each run.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'docs/art/opening-cp3/run');
@@ -17,6 +20,7 @@ const files = http.createServer((q, r) => {
   r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(r);
 }).listen(0);
+const SEED = process.env.SEED === 'random' ? '' : process.env.SEED || '7';
 const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
 const holds = [];
 const checkHold = async (page, hold, tag, list) => {
@@ -89,7 +93,7 @@ const playOut = async (page, said, shot, tag) => {
       if (u.pathname.endsWith('/world_boss_status')) return json({ id: 1, name: 'Old Vorhulm', title: 'the Glutton', hp: 312000, max_hp: 500000, omen: 'warded', fighters: 41, my_damage: 0, unclaimed: [] });
       return json([], 200);
     });
-    await page.goto(`http://127.0.0.1:${files.address().port}/?hd2d=0`);
+    await page.goto(`http://127.0.0.1:${files.address().port}/?hd2d=0${SEED ? `&seed=${SEED}` : ''}`);
     await page.waitForFunction(() => !!window.__ember);
     await page.waitForTimeout(800);
     return { page, ctx };
@@ -101,7 +105,7 @@ const playOut = async (page, said, shot, tag) => {
   // 1. The opening, played by the game's bot.
   const { page, ctx } = await page0(null);
   await tapIn(page);
-  const w0 = await page.evaluate(() => { const w = window.__ember.scene().world; return { first: w.firstDelve, cls: w.cls, route: w.route, worldBoss: w.worldBoss, omens: w.omens, packs: w.halls.packs.map((p) => p.foes.map((f) => f.kind).join('+')) }; });
+  const w0 = await page.evaluate(() => { const w = window.__ember.scene().world; return { seed: w.seed, first: w.firstDelve, cls: w.cls, route: w.route, worldBoss: w.worldBoss, omens: w.omens, packs: w.halls.packs.map((p) => p.foes.map((f) => f.kind).join('+')) }; });
   console.log('start:', JSON.stringify(w0));
   if (!w0.first || w0.cls !== 'emberwright' || w0.route.join() !== 'pack,wardens,brute,kilnMother' || w0.worldBoss || w0.omens.length) fail('not the opening route');
   await page.waitForTimeout(600);
@@ -141,7 +145,7 @@ const playOut = async (page, said, shot, tag) => {
   if (lost.runs !== 0 || !lost.fire || lost.losses !== 1) fail('the loss was counted as a run, or Combustion not lit');
   await page.click('#againBtn');
   await page.waitForTimeout(1500);
-  const re = await page.evaluate(() => { const w = window.__ember.scene().world; return { first: w.firstDelve, rematch: w.rematch, comb: w.unlocked(2), done: !!w.halls?.done, level: w.player.level }; });
+  const re = await page.evaluate(() => { const w = window.__ember.scene().world; return { seed: w.seed, first: w.firstDelve, rematch: w.rematch, comb: w.unlocked(2), done: !!w.halls?.done, level: w.player.level }; });
   console.log('rematch:', JSON.stringify(re));
   if (!re.first || re.rematch !== 1 || !re.comb) fail('Take Combustion did not start the rematch with Combustion');
   await playOut(page, said, shot, 're-');
