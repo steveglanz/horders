@@ -2969,6 +2969,11 @@ export class World {
     return e.named >= 0 ? `${NAMED_TITLES[e.named]}, ${e.def.name}` : e.def.name;
   }
 
+  /** The opening's fight 1 (meant to be lost): a first delve that isn't a rematch. */
+  get kmLoseFight(): boolean {
+    return this.firstDelve && !this.rematch;
+  }
+
   /** Boil-over's steps so far: 0 before the boss boils over, then 1, 2, 3... one more every BOIL.every s. */
   get boilSteps(): number {
     return this.boilStart < 0 ? 0 : 1 + Math.floor((this.time - this.boilStart) / BOIL.every + 1e-9);
@@ -2977,7 +2982,7 @@ export class World {
   /** Boil-over's share on every hit a hero takes now (1 until the second step). */
   get boilMult(): number {
     const n = this.boilSteps;
-    return n > 1 ? 1 + (this.firstDelve ? FIRST_DELVE.boil.step : BOIL.step) * (n - 1) : 1;
+    return n > 1 ? 1 + (this.firstDelve ? (this.kmLoseFight ? FIRST_DELVE.lose.boilStep : FIRST_DELVE.boil.step) : BOIL.step) * (n - 1) : 1;
   }
 
   /** Every hit a hero takes now is multiplied by this: Boil-over, times the raid's own share in its boss fight (RAID_BOSS.hit). */
@@ -3010,7 +3015,7 @@ export class World {
       grandmotherSlag: RAID_BOSS.boilAfter, vorhulm: RAID_BOSS.boilAfter, colossus: RAID_BOSS.boilAfter, regent: RAID_BOSS.boilAfter,
     };
     // The opening: her own Boil-over (FIRST_DELVE.boil, epic bosses step 2), sooner and steeper; nothing else moves it.
-    if (this.firstDelve) return kind === 'kilnMother' ? FIRST_DELVE.boil.at : undefined;
+    if (this.firstDelve) return kind === 'kilnMother' ? (this.kmLoseFight ? FIRST_DELVE.lose.boilAt : FIRST_DELVE.boil.at) : undefined;
     const t = at[kind];
     if (t === undefined) return t;
     // Loose Lid (a Relic): the boss boils over sooner. Sand Glass: later (whoever in the party carries them).
@@ -9288,7 +9293,7 @@ export class World {
     const c = this.kmOpenClock, P = FIRST_DELVE.boil, e = this.enemies[this.bossIndex];
     c.pulse = (c.pulse ?? 0) - dt;
     if (c.pulse > 0) return;
-    c.pulse = P.pulseEvery;
+    c.pulse = this.kmLoseFight ? FIRST_DELVE.lose.pulseEvery : P.pulseEvery;
     this.addTelegraph('circle', e.x, e.y, ARENA * 2.2, 0, 0, P.pulseShow, P.pulseDamage, 'hit', this.bossIndex, 'the boiling kiln');
   }
 
@@ -9529,9 +9534,11 @@ export class World {
         c.tick -= dt;
         if (c.tick <= 0) {
           c.tick += K.heatTick;
+          // Full-build playtest 13 Dec: HARDER (x2.2 for Cutwick/Bulwark) made the heat, a share of max health, burn a
+          // melee hero from full in ~5 s at tier 2. The heat is the room's rule, the same for every class: it skips HARDER.
           this.eachHero(() => {
             const p = this.player;
-            if (p.hp > 0 && this.kmQuarter(p.x, p.y) !== h.safe) this.hurtPlayer(p.maxHp * K.heatShare, -1, false, 'Kiln Heat');
+            if (p.hp > 0 && this.kmQuarter(p.x, p.y) !== h.safe) this.hurtPlayer((p.maxHp * K.heatShare) / this.harderHit, -1, false, 'Kiln Heat');
           });
         }
       }
@@ -14368,7 +14375,8 @@ export const KILN_V2 = {
   walkIn: 4,
   /** She stands this far inside the north wall (y = -480 in the 560 arena). */
   mouthIn: 80,
-  heatEvery: 9, heatWarn: 2.5, heatTick: 0.5, heatShare: 0.04,
+  /** heatWarn 2.5 -> 3.5 (full-build playtest 13 Dec): a melee hero at her kiln needs the time to reach the green quarter. */
+  heatEvery: 9, heatWarn: 3.5, heatTick: 0.5, heatShare: 0.04,
   /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool. */
   bellowsRing: 380, bellowsN: 3,
   kilnMax: 40, stun: 8, stunTaken: 2,

@@ -66,8 +66,11 @@ export const FIRST_DELVE = {
    * Epic bosses step 2 (Steve 11 Dec: "fight first boss, lose because she's way too difficult for your starter character",
    * then an upgrade, then "a re-match where its still hard but actually beatable"). Fight 1: the boss fight has no 1-hp
    * floor (the rooms keep it), and her health (`hp`, on top of bossHp) and every hit in her fight (`hit`) are raised.
+   * Full-build playtest 13 Dec: the kid's fight 1 ran ~2 min (bots 109-129 s, 30-50 s of it after the Boil-over), so
+   * fight 1 boils over at `boilAt` s (not boil.at), steps `boilStep` per BOIL.every and pulses every `pulseEvery` s:
+   * lost inside the 60-90 s fight budget. The rematch keeps boil's numbers.
    */
-  lose: { hp: 2.6, hit: 1.5 },
+  lose: { hp: 2.6, hit: 1.5, boilAt: 60, boilStep: 1, pulseEvery: 1.5 },
   /**
    * The rematch (WorldOptions.rematch): straight in at the boss door with `levels` Sparks to pick (the door's level 4),
    * Combustion in hand (`upgrade`). Her health share `hp` and hits `hit`; each rematch after the first takes `retry` off
