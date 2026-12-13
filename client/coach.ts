@@ -26,7 +26,7 @@ const TIPS: Record<string, string> = {
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
-  plant: 'Stand still to shoot at full power: your hero glows. Shots on the move are weak.',
+  plant: 'Stand still to shoot hard. You glow.',
 };
 const TIP_TIME = 5;
 
@@ -89,7 +89,7 @@ export class Coach {
       const used = (p.cds[0] ?? 0) > 0;
       if (used || now - this.stepAt > 40) return this.next('kick', now, w);
       if (b && !b.classList.contains('nores')) return this.show('cast', this.touch ? 'Tap to cast' : `Press ${b.querySelector('.k')?.textContent ?? 'Q'} to cast`, b);
-      return this.hide();
+      return this.quiet(w);
     }
     if (this.step === 'kick') {
       const b = buttons[INTERRUPT_SLOT];
@@ -104,8 +104,17 @@ export class Coach {
         return this.show('kick', this.touch ? `Tap to ${verb}!` : `${verb[0].toUpperCase()}${verb.slice(1)}!`, b);
       }
       if (this.kickSince) return this.next('done', now, w);
-      return this.hide();
+      return this.quiet(w);
     }
+  }
+
+  /**
+   * A basic-coach step with nothing to say (the kick step can wait up to 120 s for a hot interrupt): the plant-to-shoot
+   * line may show meanwhile, so a hero from a save on a new browser isn't kept from it until the coach is done.
+   */
+  private quiet(w: World): void {
+    if (this.plantTip(w)) return this.show('tip', TIPS.plant);
+    this.hide();
   }
 
   private kickSince = 0;
