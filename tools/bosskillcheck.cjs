@@ -6,11 +6,14 @@
 //     WebGL (CI has no GPU) draws every frame in 150-400 ms, so there the limit is HITCH_X (6) times the window's
 //     median frame: a hitch, not the slow renderer;
 //   - a run that doesn't end in a win, or a hero that isn't banked (runs +1) and saved.
-// The trip to the boss runs at high warp (frames there aren't judged: warp packs many ticks into one frame).
+// Steady on every phone (top ten step 15): first, STEADY_S (60) seconds of real-speed play from the moment the run
+// is drawn, the bot walking the first rooms and fighting them as a player would; a frame there fails on the same rule
+// as the kill window (over FRAME_MS and over HITCH_X times that window's median).
+// The rest of the trip to the boss runs at high warp (frames there aren't judged: warp packs many ticks into one frame).
 //
 //   npm run build && node tools/bosskillcheck.cjs              every launch place, seeds 1-3
 //   PLACES=kiln,foundry SEEDS=1 node tools/bosskillcheck.cjs   a slice (CI runs one place per job)
-//   FRAME_MS=250 sets the frame limit, HITCH_X=6 the multiple of the median frame; OUT=dir saves a shot of each end screen; PAR=3 runs three delves at once.
+//   STEADY_S=60 sets the real-speed window (0 skips it); FRAME_MS=250 sets the frame limit, HITCH_X=6 the multiple of the median frame; OUT=dir saves a shot of each end screen; PAR=3 runs three delves at once.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 
@@ -32,6 +35,14 @@ const FRAME_MS = Number(process.env.FRAME_MS || 250);
 // on places a PR didn't touch. 3x failed PRs at random; 6x passes all of those and still fails a 2 s freeze at a
 // 250 ms median.
 const HITCH_X = Number(process.env.HITCH_X || 6);
+const STEADY_S = Number(process.env.STEADY_S ?? 60);
+/** A run's frames judged as above: the median, the limit, and the frames over it. */
+const judge = (ds) => {
+  const sorted = [...ds].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] || 0;
+  const limit = Math.max(FRAME_MS, HITCH_X * median);
+  return { median, limit, over: ds.filter((d) => d > limit), worst: sorted[sorted.length - 1] || 0 };
+};
 const out = process.env.OUT ? path.resolve(process.env.OUT) : '';
 if (out) fs.mkdirSync(out, { recursive: true });
 
@@ -83,6 +94,25 @@ async function one(browser, p, seed) {
     await page.evaluate(() => document.getElementById('startBtn').click());
     await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && window.__ember.look3d(), null, { timeout: 240000 });
     const tLoad = Date.now();
+    // Steady window: the bot plays at warp 1 for STEADY_S seconds of wall time, rAF deltas kept in the page. The first
+    // frames after the run is first drawn are the load itself (the loading card), so 3 settle frames aren't judged.
+    let steady = null;
+    if (STEADY_S > 0) {
+      steady = await page.evaluate((secs) => new Promise((done) => {
+        const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 1;
+        const m = { ds: [], settle: 3, t0: 0, game0: s.world.time };
+        let last = performance.now();
+        const tick = (now) => {
+          if (m.settle > 0) { m.settle--; if (!m.settle) m.t0 = now; }
+          else m.ds.push(Math.round(now - last));
+          last = now;
+          const w = window.__ember.scene().world;
+          if ((m.t0 && now - m.t0 >= secs * 1000) || w.state === 'ended' || w.bossSpawned) done({ ds: m.ds, game: Math.round(w.time - m.game0) });
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }), STEADY_S);
+    }
     // To the boss: the bot plays at high warp and takes its own Spark picks.
     await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 40; });
     await page.waitForFunction(() => { const w = window.__ember.scene().world; return w.bossSpawned || w.state === 'ended'; }, null, { timeout: 600000, polling: 250 });
@@ -127,6 +157,12 @@ async function one(browser, p, seed) {
     const limit = Math.max(FRAME_MS, HITCH_X * median);
     const worstAt = w.ended ? Math.round(w.maxAt - w.ended) : 'n/a';
     w.over = w.ds.filter((d) => d > limit);
+    if (steady) {
+      const j = judge(steady.ds);
+      console.log(`${tag}: steady ${steady.ds.length} frames in ${STEADY_S} s real time (${steady.game} s game), median ${j.median} ms, worst ${j.worst} ms (limit ${j.limit})`);
+      if (j.over.length) fail(`${tag}: ${j.over.length} frame(s) over ${j.limit} ms in the steady window: ${j.over.join(', ')}`);
+      if (steady.ds.length < 10) fail(`${tag}: only ${steady.ds.length} frames drawn in the steady window`);
+    }
     console.log(`${tag}: ${r.won ? 'won' : 'NOT WON'} in ${r.time} s game, ${Math.round((Date.now() - t0) / 1000)} s wall (load ${Math.round((tLoad - t0) / 1000)}, to boss ${Math.round((tBoss - tLoad) / 1000)}); kill window ${w.frames} frames, median ${median} ms, worst ${Math.round(w.max)} ms at ${worstAt} ms from the end screen (limit ${limit}); runs ${before} -> ${r.runs} (saved ${r.saved})`);
     if (!r.won) fail(`${tag}: the boss wasn't killed`);
     if (w.over.length) fail(`${tag}: ${w.over.length} frame(s) over ${limit} ms in the kill window: ${w.over.join(', ')}`);

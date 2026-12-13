@@ -3,6 +3,8 @@
 // on Netlify, the app-shell workflow or a local build. NEVER_LOSE=1 runs it anywhere.
 //   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
 //   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
+// Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
+// tools/buildsize.cjs prints the build's download size at the top of the log.
 // They run one after the other; either failing fails the build step (and so CI, and automerge waits).
 const { spawn, execSync } = require('child_process');
 
@@ -26,6 +28,7 @@ const run = (name, args, env = {}) => new Promise((done) => {
 (async () => {
   // One after the other, one browser at a time: the CI runner has no GPU, and its first run (12 Dec) with five browsers
   // at once drew frames at 400-800 ms and timed out loads. Seeds 1-3 every boss is the local soak (SEEDS=1,2,3 PAR=3).
+  await run('build-size', ['tools/buildsize.cjs']);
   const codes = [
     await run('boss-kill', ['tools/bosskillcheck.cjs'], { PAR: process.env.PAR || '1', SEEDS: process.env.SEEDS || '1' }),
     await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']),
