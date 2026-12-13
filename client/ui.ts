@@ -110,6 +110,19 @@ function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: s
   return left > 0 && left <= BOIL_SHOW ? `Boils over in ${left} s` : phase;
 }
 
+/**
+ * The opening's two answer tiles (Rolled N, Quenched N) for its Home and lost cards. Kid playtest 13 Dec: a "0" tile read
+ * as "you did it wrong", so a tile shows only once its count is above 0 (no tiles, no row).
+ */
+function answerTiles(w: World): string[] {
+  const tiles: string[] = [];
+  const rolls = w.player.rolls ?? 0;
+  const stops = w.player.interrupts ?? 0;
+  if (rolls > 0) tiles.push(`<span>Dodge rolls <b>${rolls}</b></span>`);
+  if (stops > 0 && slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${stops}</b></span>`);
+  return tiles;
+}
+
 const RANK_COLOR: Record<string, string> = { boss: '#ff3b6b', rare: '#9fd0ff', elite: '#ffc861', normal: '#c77dff' };
 
 function fmt(t: number): string {
@@ -1504,16 +1517,15 @@ export class Hud {
     // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
     $('againBtn').textContent = 'Home to the Forge';
     const n = rewards?.embersGained ?? 0;
-    const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    const tiles = answerTiles(w);
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
     const bp = rewards ? blueprintLine(rewards) : '';
     $('endMastery').innerHTML = `<div class="m-home">${HOME_LINES.embers(n)}</div>`
       + (bp ? `<div class="m-home">${bp}</div>` : '')
-      + `<div class="m-tiles">${tiles.join('')}</div>`
+      + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
   }
@@ -1533,12 +1545,11 @@ export class Hud {
     // (her health left, your rolls and Quenches), and the cards sit in the middle (#end.home).
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
-    const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    const tiles = answerTiles(w);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close
-      + `<div class="m-tiles">${tiles.join('')}</div>`
+      + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
       + (first ? `<div class="m-home ol-forge">${LOSS_LINES.forge(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
       + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
