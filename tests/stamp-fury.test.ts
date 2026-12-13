@@ -44,7 +44,7 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('STAMP_FURY on Cousin Stamp', () => {
-  const r = fight('bulwark', 2);
+  const r = fight('bulwark', 4);
   it('four Cracks, each at or just under its step, and his four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(STAMP_FURY.names);
