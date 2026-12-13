@@ -69,6 +69,16 @@ describe('PLANT: ranged heroes plant to shoot (Steve, 13 Dec 2026)', () => {
     });
   }
 
+  for (const cls of PLANT.classes) {
+    it(`${cls}: movingShotAt (the coach's "stand still" line) marks shots on the move only`, () => {
+      const { w, foe } = range(cls);
+      for (let t = 0; t < 90; t++) { w.step({ x: 0, y: 0 }); w.enemies[foe].x = 200; w.enemies[foe].y = 0; }
+      expect(w.movingShotAt[0]).toBeUndefined();
+      for (let t = 0; t < 90; t++) { w.step({ x: 0, y: Math.floor(t / 15) % 2 ? -1 : 1 }); w.enemies[foe].x = 200; w.enemies[foe].y = 0; }
+      expect(w.movingShotAt[0]).toBeGreaterThan(w.time - 2);
+    });
+  }
+
   it('bots stand still to shoot: an average-skill Lumen is planted a good part of a Kiln run', () => {
     const w = new World({ seed: 2, dungeon: 'kiln', tier: 2, cls: 'lumen', halls: true, unlockLevel: 4, runsDone: 5, omens: [] });
     const drive = reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: 32 });

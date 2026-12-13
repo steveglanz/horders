@@ -1745,6 +1745,11 @@ export class World {
   private plantShot = false;
   /** PLANT: what the basic attack resolving now is scaled by (planted: PLANT.dmg, on the move: PLANT.moving). */
   private plantMul = 1;
+  /**
+   * PLANT, for the client only (the first-time "stand still" coach line): when each hero (by index) last loosed a basic
+   * attack on the move, at PLANT.moving power. Nothing in the sim reads it.
+   */
+  movingShotAt: number[] = [];
   /** Which kind of hit is resolving now: 1 an auto-attack, 2 a pressed ability (ABILITY_IMPACT), 0 anything else. */
   private hitSrc: 0 | 1 | 2 = 0;
   colDmg: number[] = [];
@@ -5831,6 +5836,7 @@ export class World {
     this.updateAlt(dt);
     this.hitSrc = 1;
     this.weaponsTick(dt);
+    if (this.plantShot && !this.plantedToShoot()) this.movingShotAt[this.acting] = this.time;
     this.plantShot = false;
     this.hitSrc = 0;
     const p = this.player;
@@ -5895,8 +5901,10 @@ export class World {
     if (p.volleyT <= 0 && this.shotMul() <= 0) p.volleyT = 0;
     else if (p.volleyT <= 0) {
       // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
-      if (this.fireVolley()) p.volleyT += this.volleyCooldown;
-      else p.volleyT = 0;
+      if (this.fireVolley()) {
+        p.volleyT += this.volleyCooldown;
+        if (!this.plantedToShoot()) this.movingShotAt[this.acting] = this.time;
+      } else p.volleyT = 0;
     }
 
     const rain = this.rank('emberRain');
