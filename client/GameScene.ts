@@ -40,6 +40,7 @@ import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud, type BannerNext } from './ui';
+import { HEAT_FLOOR_NOTE } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput } from '../sim/bot';
 import { quantize, RunLog, stepInputs } from '../sim/runlog';
@@ -1169,7 +1170,11 @@ export class GameScene extends Phaser.Scene {
       const hard = p.fork === 'hard';
       out.push({
         x: e.x1, y: e.y1 - 24,
-        label: hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? `Easy door\n${JOB_NAME[p.job.kind]} · an extra Spark` : 'Easy door\nLighter foes · an extra Spark',
+        // Phones (kid playtest 13 Dec): the long signs were wider than the screen together and ran off its edges, so a
+        // phone sign says only what the door gives; the "Two doors" line still names the job.
+        label: this.hud.compact
+          ? (hard ? 'Hard door\nRare loot' : 'Easy door\nAn extra Spark')
+          : hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? `Easy door\n${JOB_NAME[p.job.kind]} · an extra Spark` : 'Easy door\nLighter foes · an extra Spark',
         col: hard ? 0xffc861 : 0xd8cfc4,
       });
     }
@@ -2513,7 +2518,9 @@ export class GameScene extends Phaser.Scene {
           const coach = w.firstDelve ? coachLine(ev.id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined) : undefined;
           // V4: the first fight also names this delve's Heat (the Court's Mood; per delve since variety V4, 12 Dec).
           const heatDef = ev.index === 0 && w.heat ? HEATS[w.heat] : undefined;
-          const heat = heatDef ? ` This delve, ${heatDef.name}: ${heatDef.text}` : '';
+          // Kid playtest 13 Dec: a twist's floor marks (Vent Floor's soot rings) read as traps; the banner says they're only marks.
+          const heatText = heatDef ? `${heatDef.text}${HEAT_FLOOR_NOTE[heatDef.id] ? ` ${HEAT_FLOOR_NOTE[heatDef.id]}` : ''}` : '';
+          const heat = heatDef ? ` This delve, ${heatDef.name}: ${heatText}` : '';
           // V2: name the arena layout too, so the player knows why the floor looks different.
           const floor = w.layout === 'pillars' ? ' Stones block the way.' : w.layout === 'channel' ? ' Lava burns: cross it, don\'t stand in it.' : w.layout === 'vents' ? ' The vents flare in turn.' : '';
           // Phase 15 Y1: a pincer or ring wave says so in the fight banner (a banner of its own would be replaced by this one).
@@ -2569,11 +2576,15 @@ export class GameScene extends Phaser.Scene {
           } else if (this.hud.compact && coach === undefined && (omens || heat)) {
             // Phones: the fight tip and floor line first, then the Omens and Heat on a banner of their own,
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
-            // The Omens banner names them only (details in pause); a Heat on its own has room for its line.
-            const next = omens
-              ? { title: w.omens.length === 1 ? 'Omen' : 'Omens', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.${heatDef ? ` This delve: ${heatDef.name}.` : ''}` }
-              : { title: `This delve: ${heatDef!.name}`, sub: heatDef!.text };
-            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ?? next));
+            // Kid playtest 13 Dec ("what's Warded? what's an Omen?"): up to two Omens get a banner each saying what they
+            // do, then the Heat its own with its line. Three or more (tier 9+, players who know them) are named only.
+            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText } : undefined;
+            const next: BannerNext | undefined = !omens ? heatNext
+              : w.omens.length <= 2
+                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, next: n }), heatNext)
+                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, next: heatNext };
+            // A named foe's line comes first, then the Omens and Heat (they used to be dropped when a named foe stepped out).
+            this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ? { ...namedNext, next } : next));
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
             // Phones: a long fight tip, a floor line and the wave line overflow even 4 lines at 320 wide (the Ashbuck
             // in the Dark: 198 characters), and the wave line is the part cut off. Each gets its own banner right after,
@@ -3385,6 +3396,13 @@ export class GameScene extends Phaser.Scene {
         const z = this.cameras.main.zoom;
         const up = Math.max(1, 15 / (13 * this.textK * z));
         setColorIf(txt.setVisible(true).setText(sign.label), '#' + sign.col.toString(16).padStart(6, '0')).setPosition(sign.x, sign.y).setScale(up);
+        // Kid playtest 13 Dec (phone): a door at the room's edge ran its sign off the screen ("Easy door / eals · an
+        // extra Spark"). In 2D the sign slides back in, as the Sealed Jar's does (3D clamps it in drawLabels3d).
+        if (!this.bridge) {
+          const v = this.cameras.main.worldView;
+          const half = (txt.width * up) / 2 + 6 / z;
+          if (v.width > 2 * half) txt.x = Math.min(Math.max(sign.x, v.x + half), v.right - half);
+        }
         return;
       }
       if (txt.scale !== 1) txt.setScale(1);
@@ -5415,7 +5433,7 @@ export class GameScene extends Phaser.Scene {
       const lines = t.text.split('\n');
       const lh = size * 1.15;
       // A sign (the Sealed Jar's) stays whole on screen: slid in from the edge it would run off (playtest 11 Dec).
-      if (t === this.jarText) {
+      if (t === this.jarText || this.gateTexts.includes(t)) {
         const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 6;
         if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
       }
