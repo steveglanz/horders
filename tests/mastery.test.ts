@@ -87,7 +87,10 @@ describe('1.0 CP2 mastery card: the lines', () => {
   it('picks one lesson, most useful first', () => {
     expect(mastery({ ...base, soaks: 3, soaksMade: 2, player: { tells: 10, dodges: 2 } }).lesson).toMatch(/gold circles/);
     expect(mastery({ ...base, player: { tells: 10, dodges: 5, castsMissed: 5, interrupts: 0 } }).lesson).toMatch(/^Red ground/);
-    expect(mastery({ ...base, player: { tells: 10, dodges: 9, castsMissed: 4, interrupts: 1 } }).lesson).toBe('Stop blue casts with Quench (F) before the bar fills.');
+    expect(mastery({ ...base, player: { tells: 10, dodges: 9, castsMissed: 4, interrupts: 1 } }).lesson).toBe('Stop blue casts with Quench, the blue button, before the bar fills.');
+    // Felled by Kiln Heat: its own answer, even with missed casts (13 Dec panel: was told to stop blue casts).
+    expect(mastery({ ...base, player: { tells: 10, dodges: 9, castsMissed: 4, interrupts: 1, lastHurtBy: 'Kiln Heat', hurtBy: { 'Kiln Heat': 75 } } }).lesson)
+      .toBe('Kiln Heat: get into the green quarter before the heat comes.');
     expect(mastery({ ...base, victory: true, player: { tells: 4, dodges: 4 } }).lesson).toBe('Clean run. Try the next tier.');
   });
 
