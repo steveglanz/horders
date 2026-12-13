@@ -173,7 +173,10 @@ const playOut = async (page, said, shot, tag) => {
   if (said.some((x) => /step out of the ring/.test(x.v))) fail('the no-interrupt caster line showed');
   // PR 3: the short Kiln Mother's three lines (across fight 1 and the rematch), in her name, and no stage title.
   for (const line of ["A thief from Wick. I thought you'd all gone cold.", 'Mind the pots. I fired every one of them.', 'Take it, then. I can always make more than you can carry.']) {
-    if (!said.some((x) => x.k === 'banner' && x.v === `The Kiln Mother | ${line}`)) fail(`her line did not show: ${line}`);
+    // A short portrait phone (height <= 700) shows one-line banners: her first sentence (small-phone recheck 13 Dec).
+    const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
+    const want = vw <= 560 && vh <= 700 && vh > vw ? line.replace(/^(.*?[.!?])\s.*$/, '$1') : line;
+    if (!said.some((x) => x.k === 'banner' && x.v === `The Kiln Mother | ${want}`)) fail(`her line did not show: ${want}`);
   }
   if (said.some((x) => /Stage 2|Phase 2/.test(x.v))) fail('a stage title showed in the short Kiln Mother');
   const off = await page.evaluate(() => window.__coachOff);

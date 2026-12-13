@@ -41,7 +41,7 @@ import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud, type BannerNext } from './ui';
-import { HEAT_FLOOR_NOTE } from './heatlook';
+import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput } from '../sim/bot';
 import { quantize, RunLog, stepInputs } from '../sim/runlog';
@@ -2589,11 +2589,12 @@ export class GameScene extends Phaser.Scene {
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
             // Kid playtest 13 Dec ("what's Warded? what's an Omen?"): up to two Omens get a banner each saying what they
             // do, then the Heat its own with its line. Three or more (tier 9+, players who know them) are named only.
-            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText } : undefined;
+            // Small-phone recheck 13 Dec: each also carries a few plain words for a short phone's one-line banner.
+            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
             const next: BannerNext | undefined = !omens ? heatNext
               : w.omens.length <= 2
-                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, next: n }), heatNext)
-                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, next: heatNext };
+                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, short: OMENS[o].tip, next: n }), heatNext)
+                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
             // A named foe's line comes first, then the Omens and Heat (they used to be dropped when a named foe stepped out).
             this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ? { ...namedNext, next } : next));
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
@@ -2649,7 +2650,8 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
-          this.hud.banner('The Kiln Mother', ev.line);
+          // Small-phone recheck 13 Dec: a short phone's one-line banner says her first sentence ("Take it, then.").
+          this.hud.banner('The Kiln Mother', ev.line, false, undefined, /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0]);
           break;
         case 'deeper':
           // Top ten step 6: the Deeper Door's room, and its heat (sim DEEPER).

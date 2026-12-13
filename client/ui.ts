@@ -2,6 +2,7 @@
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import type { EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
+import { HEAT_FLOOR_NOTE } from './heatlook';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
@@ -153,7 +154,19 @@ export function quickTimeLine(t: number, bestBefore?: number): string {
 }
 
 /** A banner to show after the current one times out; it can carry one of its own (a fight, then its wave, then a named foe). */
-export type BannerNext = { title: string; sub: string; next?: BannerNext };
+/** `short`/`shortTitle`: a few plain words for a short phone's one-line banner (the full text goes to the pause menu's list). */
+export type BannerNext = { title: string; sub: string; short?: string; shortTitle?: string; next?: BannerNext };
+
+/** Banner text into the pause menu's HTML. */
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
+}
+
+/** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
+function firstSentence(s: string): string {
+  const m = /^.*?[.!?](?=\s|$)/.exec(s.trim());
+  return m ? m[0] : s.trim();
+}
 
 /** The flick roll (Dodge setting "Flick the stick"): the stick goes from under `from` of its reach to the edge within `ms`. */
 const FLICK = { from: 0.35, ms: 110 };
@@ -166,6 +179,10 @@ export class Hud {
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
   private bannerBriefAt = 0;
   private bannerNext: BannerNext | undefined;
+  /** The banner on screen, with its full sub (a short phone shows a shorter one). */
+  private bannerCur: BannerNext | undefined;
+  /** Short phones: banners shown shortened this delve, full text, newest last; the pause menu lists them. */
+  private bannerLog: { title: string; sub: string }[] = [];
   private bannerNextAt = 0;
   showPerf = false;
   /** Saves the hero after the end screen's "Equip upgrade" changed what it wears (set by main.ts). */
@@ -322,7 +339,7 @@ export class Hud {
     const head = ids.length ? `${ids.length === 1 ? 'Omen' : 'Omens'}${heat ? " and this delve's twist" : ' this delve'}` : "This delve's twist";
     box.innerHTML = `<div class="po-h">${head}</div>`
       + ids.map((id) => `<div class="po" data-omen="${id}">${omenTile(id, 28)}<span><b>${OMENS[id].name}</b><i>${OMENS[id].tip}</i></span></div>`).join('')
-      + (heat ? `<div class="po" data-heat>${heatTile(heat.id, 28)}<span><b>${heat.name}</b><i>${heat.text}</i></span></div>` : '');
+      + (heat ? `<div class="po" data-heat>${heatTile(heat.id, 28)}<span><b>${heat.name}</b><i>${heat.text}${HEAT_FLOOR_NOTE[heat.id] ? ` ${HEAT_FLOOR_NOTE[heat.id]}` : ''}</i></span></div>` : '');
     box.querySelectorAll<HTMLElement>('[data-omen]').forEach((el) => {
       const o = OMENS[el.dataset.omen as OmenId];
       setTip(el, () => `<b>${o.name}</b><br>${o.text}<br><span class="tip-g">${o.tip}</span>`);
@@ -384,6 +401,8 @@ export class Hud {
     this.bannerBriefAt = 0;
     this.bannerNext = undefined;
     this.bannerNextAt = 0;
+    this.bannerCur = undefined;
+    this.bannerLog = [];
     $('perf').hidden = !this.showPerf;
     this.buildBar(w.cls, w);
     this.showOmens(w);
@@ -496,7 +515,7 @@ export class Hud {
     if (this.bannerNextAt && now > this.bannerNextAt && this.bannerNext) {
       const next = this.bannerNext;
       this.bannerNextAt = 0;
-      this.banner(next.title, next.sub, false, next.next);
+      this.banner(next.title, next.sub, false, next.next, next.short, next.shortTitle);
     }
   }
 
@@ -971,10 +990,19 @@ export class Hud {
 
   setPaused(p: boolean, w?: World): void {
     if (p && w) this.showRunPicks(w);
+    if (p) this.showBannerLog();
     // Panel 12 Dec (bug hunter): quitting in the Deeper Door's room cost its stake with no word. Its room is a fall if
     // you leave, so the button says so.
     if (p && w) $('quitBtn').textContent = w.deeper === 1 && w.state !== 'ended' ? 'Quit run (counts as a fall)' : 'Quit run';
     $('pause').hidden = !p;
+  }
+
+  /** Short phones (13 Dec): the banners this delve showed shortened, in full, newest first. */
+  private showBannerLog(): void {
+    const box = $('pauseLog');
+    box.hidden = !this.bannerLog.length;
+    box.innerHTML = box.hidden ? '' : '<div class="po-h">Recent messages</div>'
+      + this.bannerLog.slice().reverse().map((l) => `<div class="po"><span><b>${esc(l.title)}</b><i>${esc(l.sub)}</i></span></div>`).join('');
   }
 
   /** CP2 Kiln panel (27 Nov): the pause menu names this delve's Relic and the Sparks caught so far. */
@@ -1019,7 +1047,7 @@ export class Hud {
   warnFirst(title: string, sub: string, keep: (title: string) => boolean): void {
     const b = $('banner');
     const shown = b.classList.contains('show') && !b.classList.contains('warn') && !this.lastWarn && keep($('bannerTitle').textContent ?? '');
-    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
     this.warn(title, sub, cur && cur.title !== title ? cur : undefined);
   }
 
@@ -1100,7 +1128,7 @@ export class Hud {
   /** The boss (by its spawn time) whose Boil-over countdown banner has shown (boilWarning). */
   private boilWarned = -1;
 
-  banner(title: string, sub: string, full = false, next?: BannerNext): void {
+  banner(title: string, sub: string, full = false, next?: BannerNext, short?: string, shortTitle?: string): void {
     const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
@@ -1114,6 +1142,7 @@ export class Hud {
     const subEl = $('bannerSub');
     subEl.textContent = sub;
     subEl.style.fontSize = '';
+    this.bannerCur = { title, sub, short, shortTitle };
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
@@ -1129,19 +1158,51 @@ export class Hud {
     // Measured to the fraction of a pixel: scrollWidth rounds, and a sub 0.4 px too wide lost its end to the ellipsis
     // ("then her Fury: Fu..." on a 430 px phone, QA 11 Dec).
     const over = (): boolean => { const r = document.createRange(); r.selectNodeContents(subEl); return r.getBoundingClientRect().width > subEl.getBoundingClientRect().width + 0.01; };
-    while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
-    if (over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
+    // Small-phone recheck 13 Dec (320x568): a fight's start chains up to four banners (room, Omens, the delve's twist,
+    // visitors), and a 2-4 line one sat on the hero. On a short portrait phone every banner but the first delve's coach
+    // lines is ONE line: the title and a few plain words (the caller's `short`, else the sub, else its first sentence,
+    // else its first words). What got cut is listed in the pause menu (showBannerLog), unless the caller's `short` was
+    // used (an Omen or the twist: the pause menu's Omens box has those in full).
+    const one = line && !mustRead && this.shortPhone() && !!sub;
+    if (one) {
+      const fits = (s: string): boolean => {
+        subEl.textContent = s;
+        subEl.style.fontSize = '';
+        px = parseFloat(getComputedStyle(subEl).fontSize) || 12;
+        while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+        return !over();
+      };
+      if (shortTitle) $('bannerTitle').textContent = shortTitle;
+      let shown = [short, short && firstSentence(short), sub, firstSentence(sub)].find((s): s is string => !!s && fits(s));
+      if (shown === undefined) {
+        const words = firstSentence(short || sub).replace(/[.!?]$/, '').split(' ');
+        while (words.length > 1 && shown === undefined) {
+          words.pop();
+          const s = `${words.join(' ').replace(/[,:;]$/, '')}…`;
+          if (fits(s)) shown = s;
+        }
+      }
+      if (shown === undefined) { subEl.textContent = ''; subEl.style.fontSize = ''; }
+      // A caller's own `short` (Omens, the twist) already has its full text in the pause menu's Omens box.
+      if ((shown ?? '') !== sub && !(short && shown === short)) {
+        this.bannerLog = this.bannerLog.filter((l) => l.title !== title).concat({ title, sub }).slice(-6);
+      }
+    } else {
+      while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+    }
+    if (!one && over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
     // Playtest 11 Dec (phone): two lines beside the title still cut a long sub ("Named: Grist,..."). Then the title
     // goes above and the sub takes the banner's whole width, up to four lines.
     if (line && b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
     this.bannerNextAt = 0;
-    this.bannerTimer = performance.now() + (full ? 5000 : 3200);
+    this.bannerTimer = performance.now() + (full ? 5000 : one ? 3000 : 3200);
     // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
     // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
     // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
-    this.bannerBriefAt = this.shortPhone() && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
+    // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
+    this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
     this.placeDing();
   }
 
@@ -1152,7 +1213,7 @@ export class Hud {
   bannerFirst(title: string, sub: string): void {
     const b = $('banner');
     const shown = b.classList.contains('show') && !b.classList.contains('warn');
-    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
     this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined);
   }
 
