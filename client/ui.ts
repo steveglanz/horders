@@ -973,10 +973,27 @@ export class Hud {
    */
   warn(title: string, sub: string, next?: BannerNext): void {
     this.warnNext = this.compact;
+    this.warnFrom = true;
     this.banner(title, sub, false, next);
   }
 
+  /**
+   * A warning that shows now and puts the banner it cuts off back up right after it, if that one isn't a warning and
+   * `keep` takes its title. The opening's Kiln Ripple reminder comes every cast: it used to wipe "The Kiln Mother boils
+   * over" (or one of her lines) when the two landed within a second of each other, so the player never read it.
+   * (Not a timed call like "Cracked! Hit her now": 3 s later it would be wrong.)
+   */
+  warnFirst(title: string, sub: string, keep: (title: string) => boolean): void {
+    const b = $('banner');
+    const shown = b.classList.contains('show') && !b.classList.contains('warn') && !this.lastWarn && keep($('bannerTitle').textContent ?? '');
+    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    this.warn(title, sub, cur && cur.title !== title ? cur : undefined);
+  }
+
   private warnNext = false;
+  /** The banner on screen came from warn() (on a big screen a warning has no .warn class to tell it by). */
+  private lastWarn = false;
+  private warnFrom = false;
 
   /** When the Quench pop goes away, in game seconds (w.time), or -1 while none shows. */
   private popUntil = -1;
@@ -1049,7 +1066,9 @@ export class Hud {
 
   banner(title: string, sub: string, full = false, next?: BannerNext): void {
     const warn = this.warnNext;
+    this.lastWarn = this.warnFrom;
     this.warnNext = false;
+    this.warnFrom = false;
     // Vision v2 (CP2): every banner that isn't a phone warning is one line above the action bar (placeBanner), so the
     // intro and fight banners no longer sit over the fight. Title and sub side by side, the sub shrunk to fit.
     const line = !warn;
