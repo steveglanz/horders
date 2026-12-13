@@ -18,6 +18,15 @@ const EMBER = ['#5c1010', '#a3221b', '#e0502a', '#ff9440', '#ffd870'];
 const FROST = ['#1c2830', '#33495a', '#577587', '#7f9fb2', '#a9c8d8', '#dcebf2'];
 const INK = '#140f12';
 
+/**
+ * Kid playtest 13 Dec: Vent Floor's soot rings (and Bright Coal's lumps) read as traps, and a 12-year-old walked round
+ * them. The Heat's banner adds this line, and the vent marks lost their orange mouth (orange reads as hot).
+ */
+export const HEAT_FLOOR_NOTE: Partial<Record<HeatId, string>> = {
+  ventFloor: 'The soot rings on the floor are only marks: they never hurt.',
+  brightCoal: 'The coal lumps on the floor are only marks: they never hurt.',
+};
+
 /** A small seeded rng (one per Heat, so a Heat's floor is the same every time). */
 function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;
@@ -70,8 +79,8 @@ export function heatFloorCanvas(c: HTMLCanvasElement, heat: HeatId | '' | undefi
         const x = r() * M, y = r() * N, R = 4 + Math.floor(r() * 2);
         for (let t = 0; t < 28; t++) { const a = (t / 28) * Math.PI * 2; px(x + Math.cos(a) * R, y + Math.sin(a) * R, INK, 0.7, 1, 2); }
         patch(x, y, 2, 3, INK, 0.9);
-        px(x - 1, y, EMBER[2], 1, 2, 1);
-        px(x, y, EMBER[3], 1);
+        px(x - 1, y, ASH[1], 1, 2, 1);
+        px(x, y, ASH[2], 1);
       }
       break;
     case 'quickStudy':
@@ -149,7 +158,7 @@ export function heatMarks2d(g: HeatMarks2d, heat: HeatId | '' | undefined, cx: n
   };
   switch (heat) {
     case 'stoneFloor': spots(14, (x, y) => { const s = 5 + r() * 5; g.fillStyle(hex(INK), 0.5).fillCircle(x + 2, y + 2, s); g.fillStyle(hex(ASH[2]), 1).fillCircle(x, y, s); g.fillStyle(hex(ASH[4]), 1).fillCircle(x - s * 0.35, y - s * 0.35, s * 0.3); }); break;
-    case 'ventFloor': spots(4, (x, y) => { g.lineStyle(5, hex(INK), 0.45).strokeCircle(x, y, 26); g.fillStyle(hex(INK), 0.8).fillCircle(x, y, 9); g.fillStyle(hex(EMBER[3]), 1).fillCircle(x, y, 3); }); break;
+    case 'ventFloor': spots(4, (x, y) => { g.lineStyle(5, hex(INK), 0.45).strokeCircle(x, y, 26); g.fillStyle(hex(INK), 0.8).fillCircle(x, y, 9); g.fillStyle(hex(ASH[2]), 1).fillCircle(x, y, 3); }); break;
     case 'quickStudy': spots(5, (x, y) => { g.lineStyle(2, hex(ASH[5]), 0.55); for (let j = 0; j < 4; j++) g.lineBetween(x + j * 7, y, x + j * 7, y + 20); g.lineBetween(x - 3, y + 18, x + 25, y + 2); }); break;
     case 'richHaul': spots(9, (x, y) => { for (let j = 0; j < 3; j++) { g.fillStyle(hex(GOLD[1]), 1).fillCircle(x + j * 7, y + 2 + (j % 2) * 3, 4.5); g.fillStyle(hex(GOLD[3]), 1).fillCircle(x + j * 7, y + (j % 2) * 3, 4.5); g.fillStyle(hex(GOLD[4]), 1).fillCircle(x + j * 7 - 1.5, y - 1.5 + (j % 2) * 3, 1.5); } }); break;
     case 'thickSteam': spots(5, (x, y) => { g.fillStyle(0x0a1418, 0.22).fillCircle(x, y, 36 + r() * 20); }); spots(24, (x, y) => { g.fillStyle(hex(FROST[5]), 0.6).fillCircle(x, y, 2); }); break;
