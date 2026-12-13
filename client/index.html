@@ -737,7 +737,13 @@
      their layouts. */
   #endMore { display: none; }
   @media (max-width: 560px), (max-height: 520px) {
-    #end:not(.home, .rush, .openloss) #endMore { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 18px; font-size: 14px; }
+    /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
+       button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
+       it shows without a scroll; main.ts scrolls the opened rows into view. */
+    #end:not(.home, .rush, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 40px; padding: 0 18px; font-size: 14px; }
+    #end:not(.home, .rush, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
+    #end .end-foot button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+    @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
     #end:not(.home, .rush, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles, #endMastery .m-best) { display: none !important; }
   }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
@@ -1970,8 +1976,7 @@
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
-    <button class="ghost" id="endMore" aria-expanded="false">More about this delve</button>
-    <div class="end-foot"><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
+    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false">More about this delve</button><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
   </div>
 </div>
 

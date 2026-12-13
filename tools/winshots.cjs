@@ -4,6 +4,7 @@
 //  - the "More about this delve" button shows them, "Show less" hides them again;
 //  - nothing runs off the screen, no page errors.
 // Wide screens: everything shows and there is no button.
+//  - the button shows on the first screen, without a scroll (13 Dec), and opening scrolls to the new rows.
 // Usage: npm run build && node tools/winshots.cjs <outDir>      (VPS=430x932,320x568,1280x800 SEED=4)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -29,7 +30,11 @@ const look = (page) => page.evaluate((rows) => {
   return {
     title: document.querySelector('#endTitle').textContent, xp: shown('#endXp'), loot: shown('#rewards'),
     rows: Object.fromEntries(rows.map((s) => [s, shown(s)])), filled: Object.fromEntries(rows.map((s) => [s, !!document.querySelector(s)?.innerHTML.trim()])),
-    more: shown('#endMore') ? more.textContent : '', off, scrollH: document.querySelector('#end').scrollHeight, h: innerHeight,
+    more: shown('#endMore') ? more.textContent : '', off,
+    // 13 Dec: the button must show without a scroll (it sits in the sticky button row) and nothing may cover it.
+    moreInView: (() => { const r = more.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && more.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })(),
+    endTop: document.querySelector('#end').scrollTop,
+    firstOpened: (() => { const e = [...document.querySelectorAll('#stats, #endBoss, #endShape, #endTalents')].find((x) => x.offsetHeight); if (!e) return null; const r = e.getBoundingClientRect(); return { id: e.id, top: Math.round(r.top) }; })(), scrollH: document.querySelector('#end').scrollHeight, h: innerHeight,
   };
 }, ROWS);
 (async () => {
@@ -72,6 +77,7 @@ const look = (page) => page.evaluate((rows) => {
     if (phone) {
       check(`${tag} short screen hides ${ROWS.join(', ')}`, Object.values(A.rows).every((v) => !v));
       check(`${tag} More button shows`, A.more === 'More about this delve');
+      check(`${tag} More button on screen without a scroll`, A.endTop === 0 && A.moreInView);
     } else {
       check(`${tag} wide screen shows every row`, Object.values(A.rows).every(Boolean));
       check(`${tag} no More button`, !A.more);
@@ -80,8 +86,10 @@ const look = (page) => page.evaluate((rows) => {
     await page.screenshot({ path: `${out}/win-${tag}${phone ? '-short' : ''}.png` });
     if (phone) {
       await page.evaluate(() => document.getElementById('endMore').click());
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(900);
       const B = await look(page);
+      check(`${tag} More scrolls the opened rows into view (${JSON.stringify(B.firstOpened)})`, !!B.firstOpened && B.firstOpened.top >= -2 && B.firstOpened.top < B.h / 2);
+      check(`${tag} Show less stays on screen`, B.moreInView);
       check(`${tag} More shows every row`, Object.values(B.rows).every(Boolean) && B.more === 'Show less');
       check(`${tag} nothing off screen (more)`, !B.off.length);
       await page.screenshot({ path: `${out}/win-${tag}-more.png`, fullPage: false });
