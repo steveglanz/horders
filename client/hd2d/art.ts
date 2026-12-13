@@ -16,7 +16,11 @@ export class Pix {
   constructor(w, h, ox, oy, s = 1) {
     this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.s = s;
     this.m = mk(w, h); this.em = mk(w, h);
-    this.cs = [this.m.getContext('2d'), this.em.getContext('2d')];
+    // willReadFrequently: finalize() and underLamp() read every frame back with getImageData. On a GPU-backed canvas
+    // that waits for the GPU to finish all queued work, and a frame drawn mid-run (lazy, the first time it is shown)
+    // froze CI's whole frame for 2-3 s (13 Dec, never-lose steady window). A CPU canvas reads back at once; the
+    // pixels are the same (checked: 0 of 4087 differ on ellipses, lines, polys, rects).
+    this.cs = [this.m.getContext('2d', { willReadFrequently: true }), this.em.getContext('2d', { willReadFrequently: true })];
     this.cs.forEach(c => { c.translate(ox, oy); c.scale(s, s); });
   }
   _d(f, col, g) { const [m, e] = this.cs; m.fillStyle = m.strokeStyle = col; f(m); e.fillStyle = e.strokeStyle = g ? col : '#000'; f(e); }

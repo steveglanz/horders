@@ -3,6 +3,8 @@
 // on Netlify, the app-shell workflow or a local build. NEVER_LOSE=1 runs it anywhere.
 //   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
 //   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
+// Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
+// tools/buildsize.cjs prints the build's download size at the top of the log.
 // They run one after the other; either failing fails the build step (and so CI, and automerge waits).
 // CI time (13 Dec): run one after the other in the `test` job these took ~9 of its ~13 minutes, so ci.yml now runs
 // each as its own `never-lose` job side by side, picked with NEVER_LOSE_PART: a launch place (that place's boss kill
@@ -14,6 +16,8 @@ const inCi = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLO
 if (!inCi && process.env.NEVER_LOSE !== '1') process.exit(0);
 
 const part = process.env.NEVER_LOSE_PART || '';
+// The download size (step 15) prints once: in the `test` job (part none), or in a local run of everything.
+if (part === 'none' || !part) execSync(`"${process.execPath}" tools/buildsize.cjs`, { stdio: 'inherit' });
 if (part === 'none') process.exit(0);
 
 if (inCi) {

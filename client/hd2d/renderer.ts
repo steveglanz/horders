@@ -1989,6 +1989,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const shardMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
   const shardMesh = new THREE.InstancedMesh(shardGeo, shardMat, SHARD_CAP);
   shardMesh.count = 0; shardMesh.frustumCulled = false; shardMesh.castShadow = false; shardMesh.receiveShadow = !saver;
+  // Its colour buffer from the start: three.js adds it on the first setColorAt, and that changes the shader (a new
+  // program to link mid-run, the first time a foe breaks).
+  shardMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SHARD_CAP * 3).fill(1), 3);
   scene.add(shardMesh);
   // Light biscuit and fired clay (the two pale clay steps), so shards read on dark iron floors and the Kiln's brick alike.
   const clayCols = [MASTER.clay[3], MASTER.clay[2], MASTER.clay[3], MASTER.hearth[1]].map((c) => new THREE.Color(c));
@@ -2830,6 +2833,48 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const drawHook = { hooked: new WeakSet<THREE.Object3D>(), counts: new Map<string, number>(), from: 0 };
   let t = 0;
   const place = (im: THREE.InstancedMesh, n: number, x: number, y: number, z: number, s: number) => { v3.set(x, y, z); sc.set(s, s, s); m4.compose(v3, q0, sc); im.setMatrixAt(n, m4); };
+
+  /**
+   * Shader warm-up (13 Dec): three.js builds a shader program the first time it draws a material variant, and a phone
+   * (or CI's software WebGL) stalls the whole frame while it links: 0.3-2.7 s frames mid-run, the first time a hidden
+   * room part, a new foe kind or a shadow variant came on screen. So on the run's first frame (behind the loading
+   * screen) and again when a new map is built, one draw of the whole scene with everything shown, nothing culled and
+   * one of each part made only when first needed (warmKit) builds every program the run will use; then all is put back.
+   */
+  let warmFor: HallsMap | null | undefined;
+  function warm(): void {
+    warmKit();
+    // An empty batch (count 0) still gets its program when drawn, so nothing needs filling in.
+    const saved: [THREE.Object3D, boolean, boolean][] = [];
+    scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    // compile() sets up the scene's lights first: the shadow pass runs before a frame's own light setup, so on the very
+    // first frame it would build the shadow programs for no lights (part of their key), and every later frame wants
+    // them for the room's lights. It also builds every material in the scene, shown or not.
+    renderer.compile(scene, camera);
+    renderer.shadowMap.needsUpdate = true;
+    if (composer) composer.render(); else renderer.render(scene, camera);
+    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
+    // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
+    renderer.info.reset();
+  }
+  /** One of each part the view makes only when first needed (foe props, foe and telegraph batches), so warm() builds their programs too. */
+  function warmKit(): void {
+    if (warmed) return;
+    warmed = true;
+    // Each foe prop maker adds its parts to the scene; they stay there hidden (and are freed with the run).
+    const before = new Set(scene.children);
+    const kept: THREE.Object3D[] = [];
+    const sh = new THREE.Mesh(shieldGeo, shieldMat); sh.castShadow = !saver; scene.add(sh);
+    makeAnchor(); makeEye(); makeHorn(); makeConch();
+    const bel = makeKmBellows(); bel.g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !saver; }); scene.add(bel.g);
+    flat(gorgeGeo, gorgeMat, 0.034);
+    // A foe batch (one atlas stands for all: they share one program) and the first telegraph batch.
+    makeBatch(heroAtlas, 1);
+    telBatch(0);
+    for (const o of scene.children) if (!before.has(o) && o !== telBatches[0]?.m) kept.push(o);
+    for (const o of kept) o.visible = false;
+  }
+  let warmed = false;
 
   const frame = (dtIn: number) => {
     // Counted over the whole frame (bloom and tilt-shift passes too), so stats() reports real draw calls.
@@ -3674,6 +3719,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     telFlush();
     batchesEnd();
     drawSmears(w.time);
+    if (warmFor !== hallsOf) { warmFor = hallsOf; warm(); }
     const t0 = performance.now();
     if (composer) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();
