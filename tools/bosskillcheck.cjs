@@ -76,6 +76,21 @@ async function one(browser, p, seed) {
   const hero = fs.readFileSync(path.resolve(`tools/heroes/matrix/${p.hero}.json`), 'utf8');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
+  // Where a slow frame came from (printed for the steady window's worst frame): each shader program link, and any
+  // WebGL upload or 2D canvas draw over 30 ms with the function that made it. Cheap: a timestamp per call.
+  await ctx.addInitScript(() => {
+    const log = window.__slow = [];
+    const wrap = (P, names) => { if (!P) return; for (const k of names) {
+      const o = P.prototype[k]; if (!o) continue;
+      P.prototype[k] = function (...a) {
+        const t = performance.now(), r = o.apply(this, a), d = performance.now() - t;
+        if (k === 'linkProgram' || d > 30) log.push([k, t, Math.round(d), d > 30 ? (new Error().stack.split('\n')[2] || '').trim().replace(/\(.*/, '').slice(3, 40).trim() : '']);
+        return r;
+      };
+    } };
+    for (const G of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) wrap(G, ['linkProgram', 'texImage2D', 'texSubImage2D', 'bufferData']);
+    wrap(window.CanvasRenderingContext2D, ['drawImage', 'getImageData', 'putImageData']);
+  });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' | ')));
@@ -100,14 +115,23 @@ async function one(browser, p, seed) {
     if (STEADY_S > 0) {
       steady = await page.evaluate((secs) => new Promise((done) => {
         const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 1;
-        const m = { ds: [], settle: 3, t0: 0, game0: s.world.time };
+        const m = { ds: [], ts: [], gt: [], settle: 3, t0: 0, game0: s.world.time };
         let last = performance.now();
         const tick = (now) => {
           if (m.settle > 0) { m.settle--; if (!m.settle) m.t0 = now; }
-          else m.ds.push(Math.round(now - last));
+          else { m.ds.push(Math.round(now - last)); m.ts.push(now); m.gt.push(window.__ember.scene().world.time); }
           last = now;
           const w = window.__ember.scene().world;
-          if ((m.t0 && now - m.t0 >= secs * 1000) || w.state === 'ended' || w.bossSpawned) done({ ds: m.ds, game: Math.round(w.time - m.game0) });
+          if ((m.t0 && now - m.t0 >= secs * 1000) || w.state === 'ended' || w.bossSpawned) {
+            // The worst frame: when it came, and the program links and slow calls inside it.
+            let i = 0; m.ds.forEach((d, j) => { if (d > m.ds[i]) i = j; });
+            const end = m.ts[i] ?? now, start = end - (m.ds[i] ?? 0);
+            const inIt = (window.__slow || []).filter((e) => e[1] >= start && e[1] <= end);
+            const links = (window.__slow || []).filter((e) => e[0] === 'linkProgram' && e[1] >= m.t0).length;
+            const worst = `at ${((start - m.t0) / 1000).toFixed(1)} s (game ${((m.gt[i] ?? 0) - m.game0).toFixed(1)} s): ${inIt.filter((e) => e[0] === 'linkProgram').length} program link(s)` +
+              inIt.filter((e) => e[0] !== 'linkProgram').map((e) => `, ${e[0]} ${e[2]} ms in ${e[3] || '?'}`).join('') + `; ${links} link(s) in the window`;
+            done({ ds: m.ds, game: Math.round(w.time - m.game0), worst });
+          }
           else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -159,7 +183,7 @@ async function one(browser, p, seed) {
     w.over = w.ds.filter((d) => d > limit);
     if (steady) {
       const j = judge(steady.ds);
-      console.log(`${tag}: steady ${steady.ds.length} frames in ${STEADY_S} s real time (${steady.game} s game), median ${j.median} ms, worst ${j.worst} ms (limit ${j.limit})`);
+      console.log(`${tag}: steady ${steady.ds.length} frames in ${STEADY_S} s real time (${steady.game} s game), median ${j.median} ms, worst ${j.worst} ms (limit ${j.limit}) ${steady.worst}`);
       if (j.over.length) fail(`${tag}: ${j.over.length} frame(s) over ${j.limit} ms in the steady window: ${j.over.join(', ')}`);
       if (steady.ds.length < 10) fail(`${tag}: only ${steady.ds.length} frames drawn in the steady window`);
     }
