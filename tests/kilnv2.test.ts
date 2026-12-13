@@ -274,7 +274,7 @@ describe('BOSSV2 stage 3: the last fire', () => {
     return m;
   }
 
-  it('Kiln Ripple (was Molten Cataclysm): a 1 s wind-up, then rings a second apart, not an interrupt; a gap keeps a hero safe, else 30 a ring', () => {
+  it('Fire Rings (was Molten Cataclysm): a 1 s wind-up, then rings a second apart, not an interrupt; a gap keeps a hero safe, else 30 a ring', () => {
     expect(KILN_V2.ringDamage).toBe(30);
     for (const inGap of [true, false]) {
       const { w, q, b } = stage3('cataclysm');

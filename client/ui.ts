@@ -163,6 +163,8 @@ export class Hud {
   private lastTick = 0;
   private draftShownFor = -1;
   private bannerTimer = 0;
+  /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
+  private bannerBriefAt = 0;
   private bannerNext: BannerNext | undefined;
   private bannerNextAt = 0;
   showPerf = false;
@@ -379,6 +381,7 @@ export class Hud {
     // The last run's banner ("Smolderhusk falls" lasts 3.2 s, the end screen comes 1.7 s after) must not carry into this one.
     $('banner').classList.remove('show');
     this.bannerTimer = 0;
+    this.bannerBriefAt = 0;
     this.bannerNext = undefined;
     this.bannerNextAt = 0;
     $('perf').hidden = !this.showPerf;
@@ -404,7 +407,7 @@ export class Hud {
     // G6 boss rule: once the party has used its pick-ups for this boss, nobody can revive you.
     const noRevive = rev >= 0 && w.revivesLeft <= 0;
     // Numbers only, so innerHTML is safe; the max sits in its own span so a narrow phone can drop it.
-    const hpHtml = rev < 0 ? `<span>${Math.ceil(Math.max(0, p.hp))}<span class="hpmax"> / ${p.maxHp}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
+    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
     // Phones show just "Down" / "45%" in the bar, so the how-to goes in a banner the moment you fall.
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
@@ -477,9 +480,16 @@ export class Hud {
     if (this.showPerf) {
       $('perf').textContent = `${fps.avg.toFixed(0)} fps · p95 ${fps.p95ms.toFixed(1)} ms · ${w.aliveEnemies} enemies`;
     }
+    if (this.bannerBriefAt && now > this.bannerBriefAt) {
+      this.bannerBriefAt = 0;
+      $('banner').classList.add('brief');
+      this.bannerTop = '';
+      this.placeBanner();
+    }
     if (this.bannerTimer && now > this.bannerTimer) {
       $('banner').classList.remove('show');
       this.bannerTimer = 0;
+      this.bannerBriefAt = 0;
       // Let the old banner fade out before the follow-up comes in.
       if (this.bannerNext) this.bannerNextAt = now + 450;
     }
@@ -494,6 +504,8 @@ export class Hud {
   private phone = matchMedia('(max-width: 560px), (max-height: 520px)');
   /** Phone-sized screen: shorter banners, icon-only HUD. */
   get compact(): boolean { return this.phone.matches; }
+  /** A short portrait phone (320x568, 375x667): little room between the top HUD and the action bar. */
+  private shortPhone(): boolean { return this.narrow.matches && window.innerHeight <= 700 && window.innerHeight > window.innerWidth; }
   private stacked = '';
   /**
    * L2: stackTop reads layout (getBoundingClientRect, offsetHeight), which forced a
@@ -1000,7 +1012,7 @@ export class Hud {
 
   /**
    * A warning that shows now and puts the banner it cuts off back up right after it, if that one isn't a warning and
-   * `keep` takes its title. The opening's Kiln Ripple reminder comes every cast: it used to wipe "The Kiln Mother boils
+   * `keep` takes its title. The opening's Fire Rings reminder comes every cast: it used to wipe "The Kiln Mother boils
    * over" (or one of her lines) when the two landed within a second of each other, so the player never read it.
    * (Not a timed call like "Cracked! Hit her now": 3 s later it would be wrong.)
    */
@@ -1089,6 +1101,7 @@ export class Hud {
   private boilWarned = -1;
 
   banner(title: string, sub: string, full = false, next?: BannerNext): void {
+    const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
     this.warnNext = false;
@@ -1104,7 +1117,7 @@ export class Hud {
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
-    b.classList.remove('full');
+    b.classList.remove('full', 'brief');
     // Placed now, not on the next tick, so it doesn't flash at the stylesheet's spot first.
     this.bannerTop = '';
     this.placeBanner();
@@ -1125,6 +1138,10 @@ export class Hud {
     this.bannerNext = next;
     this.bannerNextAt = 0;
     this.bannerTimer = performance.now() + (full ? 5000 : 3200);
+    // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
+    // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
+    // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
+    this.bannerBriefAt = this.shortPhone() && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
     this.placeDing();
   }
 

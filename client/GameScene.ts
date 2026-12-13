@@ -255,6 +255,9 @@ function namedLine(affix: keyof typeof AFFIX_TIP): string {
   return `A named foe (${affix}). ${AFFIX_TIP[affix]} It carries its own loot.`;
 }
 
+/** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero ~85 px tall). */
+const HERO_BAND = 48;
+
 export class GameScene extends Phaser.Scene {
   world!: World;
   hud!: Hud;
@@ -804,7 +807,7 @@ export class GameScene extends Phaser.Scene {
           kindTex: (kind) => this.enemyTex({ kind } as Enemy, 0),
           echoAt: () => this.echoAt,
           // The shake moves the 3D camera too (it never did before CP2's feel kit).
-          focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.shakeY }),
+          focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
           hitFx: (i) => this.hitFx(i),
           zoom: () => this.halls?.zoomK ?? 1,
         }, { fx: hd2dFx(), saver: display.graphics === 'saver' });
@@ -1350,7 +1353,8 @@ export class GameScene extends Phaser.Scene {
     }
     // Playtest 11 Dec (new player): "Wildfire runs deeper: 2 deep cards now join your drafts" was three new words at once.
     // Clear-phones pass 2 (12 Dec): the branch's plain words (BRANCH_DOES), not its name.
-    this.hud.banner('Stronger cards unlocked', `${n} stronger "${BRANCH_DOES[branch]}" card${n > 1 ? 's' : ''} can now show up when you level up.`);
+    // Full-build panel 13 Dec (kid, 320 px): the two-line "N stronger ... can now show up when you level up" was too long.
+    this.hud.banner('Stronger cards', `More "${BRANCH_DOES[branch]}" cards to pick from`);
   }
 
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */
@@ -2076,10 +2080,10 @@ export class GameScene extends Phaser.Scene {
         case 'castStart':
           if (ev.name === 'Glare') this.hud.warn('Glare!', `Hide behind a pillar${w.dungeonId === 'glarewell' && w.enemies.some((o) => o.alive && o.castId === 'glare' && o.kind === 'lensbearer') ? `, or ${w.abilities[3].name} it` : ''}`);
           else if (ev.name === 'Brand' || ev.name === 'Twin Brand') this.hud.warn(ev.name === 'Twin Brand' ? 'Twin Brand!' : 'Branded!', 'Get clear of pillars and enemies before it bursts');
-          else if (ev.name === 'Kiln Ripple' && ev.id === 'kmRipple') this.hud.warn('Kiln Ripple', 'Rings of fire roll out. Stand in a gap, or roll through');
+          else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
           // The opening (opening.md rule 5): no words it hasn't taught.
-          else if (ev.name === 'Kiln Ripple' && w.kmOpen) this.hud.warnFirst('Kiln Ripple', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother'));
-          else if (ev.name === 'Kiln Ripple') this.hud.warn('Kiln Ripple', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
+          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother'));
+          else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
           else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Healers: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Healers: heal them');
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', 'The whole party is hit. Healers: get ready');
           else if (ev.name === 'Twin Vents') this.hud.warn('Twin Vents!', 'Split up: someone in each gold vent');
@@ -2337,7 +2341,7 @@ export class GameScene extends Phaser.Scene {
             // CP3 Kiln Mother remake (docs/design/kiln-mother.md): one line per stage. The old fight's Acolytes are gone.
             this.hud.banner('Stage 2: Into the kiln', 'Stand in the cool quarter. Break each bellows as it appears');
           } else if (w.kmStage) {
-            const sig = w.bossVariant === 'draw' ? 'Kiln Draw: get behind her' : w.bossVariant === 'turning' ? 'Turning Fire: follow it round her' : 'Kiln Ripple: stand in a gap';
+            const sig = w.bossVariant === 'draw' ? 'Kiln Draw: get behind her' : w.bossVariant === 'turning' ? 'Turning Fire: follow it round her' : 'Fire Rings: stand in a gap';
             this.hud.banner('Stage 3: The last fire', `${sig}. Stand in the gold circle at her side`);
           } else if (ev.phase === 2) this.hud.banner('Phase 2: Ember Acolytes', 'Kill the healers, and stand in the gold circles');
           else if (w.bossEcho) this.hud.banner('Phase 3: The kiln cracks', `She casts faster, and brings back an earlier move: ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho}`);
@@ -2770,7 +2774,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.shakeX = sx; this.shakeY = sy;
     this.bossInView(dt, px, py);
-    cam.centerOn(px + this.focusX + (this.halls?.leadX ?? 0) + sx, py + this.focusY + (this.halls?.leadY ?? 0) + sy);
+    this.heroBand(dt, px, py);
+    cam.centerOn(px + this.focusX + (this.halls?.leadX ?? 0) + sx, py + this.focusY + (this.halls?.leadY ?? 0) + this.bandY + sy);
     // HD-2D hides this camera, and Phaser skips a hidden camera's preRender, which is what keeps worldView current.
     // Name plates, bars and edge marks all cull against worldView, so keep it current by hand.
     if (!cam.visible) {
@@ -5921,6 +5926,49 @@ export class GameScene extends Phaser.Scene {
   }
   private pxPerUnit = 1;
   private pxPerUnitX = 1;
+
+  /** The camera's extra vertical offset (world units) that keeps your hero in the clear band on a phone (heroBand). */
+  private bandY = 0;
+
+  /**
+   * Full-build panel 13 Dec (320x568): the hero walked under the resource bar and the action buttons, and the corridor
+   * lead (HALLS.lead, which looks ahead along your way) pushed them lower still when walking up. On phones the camera
+   * now keeps your hero between the top HUD (top row, target frame, a banner) and the action bar's top edge, with
+   * `HERO_BAND` px to spare above and below. A banner only counts while the band left under it still fits the hero.
+   * Measured from where the hero is drawn (2D camera or the 3D view), so both views get it. Boss fights keep
+   * bossInView's own band.
+   */
+  private heroBand(dt: number, px: number, py: number): void {
+    let want = 0;
+    const boss = this.hud.compact && this.world.phase === 'fight' && this.world.enemies.some((e) => e.alive && e.def.rank === 'boss');
+    if (this.hud.compact && !boss) {
+      this.clearView();
+      const rect = this.game.canvas.getBoundingClientRect();
+      const view = this.hd2d;
+      const zc = this.cameras.main.zoom * ((rect.width || 1) / this.game.canvas.width);
+      let hy: number | null = null;
+      let k = zc;
+      const off = this.focusY + (this.halls?.leadY ?? 0) + this.bandY;
+      if (view) {
+        const a = view.project(px, py), b = view.project(px, py + 40);
+        if (a && b && b.y - a.y > 1) { k = (b.y - a.y) / 40; hy = a.y; }
+      } else hy = rect.height / 2 - off * zc;
+      const bar = (this.hudCover.bar || rect.bottom) - rect.top;
+      const top0 = Math.max(this.hudCover.px, this.hudCover.row) - rect.top;
+      const bn = this.hudCover.banner;
+      const withBanner = bn && bn.bottom - rect.top < bar - 2 * HERO_BAND - 60 ? Math.max(top0, bn.bottom - rect.top) : top0;
+      const lo = withBanner + HERO_BAND, hi = bar - HERO_BAND;
+      if (hy !== null && hi - lo > 20) {
+        want = this.bandY;
+        if (hy > hi) want += (hy - hi) / k;
+        else if (hy < lo) want -= (lo - hy) / k;
+        // Back toward no offset while that keeps the hero inside.
+        else if (want !== 0) want -= Math.sign(want) * Math.min(Math.abs(want), Math.max(0, want > 0 ? hi - hy : hy - lo) / k);
+      } else if (hy !== null && hy > hi) want = this.bandY + (hy - hi) / k;
+    }
+    this.bandY += (want - this.bandY) * Math.min(1, dt * 6);
+    if (Math.abs(this.bandY) < 0.05 && want === 0) this.bandY = 0;
+  }
 
   private clearView(): { x: number; y: number; right: number; bottom: number; width: number; height: number; centerX: number; centerY: number } {
     const v = this.cameras.main.worldView;

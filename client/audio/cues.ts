@@ -279,7 +279,7 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   // Reused where an old sound means the same thing in a fight it can't meet: the Hoard's Inhale and Banked Coals, the
   // Crucible's Overflow, the trash Charge, the Coldmarrow arena's Cold Snap, and Ondrel's own anvil for its Second Fall.
   kmSwipe: { start: 'swipeWarn' }, // Swipe
-  kmRipple: { start: 'rippleWarn' }, cataclysm: { start: 'rippleWarn' }, // Kiln Ripple (its two versions)
+  kmRipple: { start: 'rippleWarn' }, cataclysm: { start: 'rippleWarn' }, // Fire Rings (its two versions)
   bfGust: { start: 'gustWarn' }, // Gust / Twin Gust (BELLOWS_FURY)
   bfInhale: { start: 'inhaleWarn' }, // Inhale (BELLOWS_FURY)
   ghLanes: { start: 'lanesWarn' }, // Glare Lanes (HEIR_FURY)
