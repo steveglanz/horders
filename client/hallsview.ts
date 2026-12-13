@@ -264,9 +264,12 @@ export class HallsView {
       g.fillStyle(0x4a302a, 1).fillCircle(x, y, 26).fillCircle(x + tx * 26, y + ty * 26, 15);
       g.fillStyle(0x7a5a48, 1).fillCircle(x, y, 8).fillCircle(x + tx * 26, y + ty * 26, 4);
     } else if (id === 'cooling') {
-      g.fillStyle(0x5c666c, 1).fillCircle(x, y, 17);
-      g.lineStyle(3, 0x8a989e, 1).lineBetween(x - 12, y, x + 12, y).lineBetween(x, y - 12, x, y + 12);
-      g.fillStyle(0xe8f2ff, 0.12).fillCircle(x - nx * 6, y - ny * 6 - 18, 20);
+      // A steam post seen from above: an iron drum, its dark vent mouth and three slats along the wall. Not a cross:
+      // a grey "+" in a soft glow read as a health pickup to a new player (kid playtest, 12 Dec), so no halo either.
+      g.fillStyle(0x4c555a, 1).fillCircle(x, y, 17);
+      g.fillStyle(0x23282b, 1).fillCircle(x, y, 12);
+      g.lineStyle(2, 0x66727a, 1);
+      for (const o of [-5, 0, 5]) g.lineBetween(x + nx * o - tx * 10, y + ny * o - ty * 10, x + nx * o + tx * 10, y + ny * o + ty * 10);
     } else if (id === 'boiler') {
       g.fillStyle(0xb08a4a, 1).fillCircle(x, y, 22);
       g.lineStyle(3, 0x3a3430, 1).strokeCircle(x, y, 22);
@@ -711,7 +714,7 @@ export class HallsView {
     const wp = hallsWay(m, f.px, f.py, goal.x, goal.y);
     const at = f.project(wp.x, wp.y);
     const W = f.rect.width, H = f.rect.height;
-    const inset = 40;
+    const inset = 52; // the arrow is 44 px long and nudges 4 px forward: keep all of it on screen
     // Phones: the action bar holds the bottom (right) of the screen. A tag or arrow under it can't be read (phone pass,
     // Smeltery Halls, 25 Nov: "Walk in" sat behind Anvil Skin), so a point there counts as off screen and the arrow
     // and tag stop just above it.
@@ -746,12 +749,20 @@ export class HallsView {
     const r = Math.min(hw / Math.abs(Math.cos(a) || 1e-6), hh / Math.abs(Math.sin(a) || 1e-6));
     let ex = W / 2 + Math.cos(a) * r, ey = H / 2 + 15 + Math.sin(a) * r;
     // Beside the bar when there's room on its left (keeps the tag off your party in the middle), else just above it.
-    if (bar && underBar(ex, ey, 14, 14)) { if (bar.l - 16 > 24) ex = bar.l - 16; else ey = bar.t - 16; }
+    if (bar && underBar(ex, ey, 26, 26)) { if (bar.l - 28 > 30) ex = bar.l - 28; else ey = bar.t - 28; }
+    // Below the buff chips and the Map button, so the arrow never hides a Relic's name (they end ~92 px down on phones).
+    for (const id of ['buffs', 'hallsMapBtn']) {
+      const e = document.getElementById(id);
+      const q = e && !e.hidden ? e.getBoundingClientRect() : null;
+      if (!q || !q.height) continue;
+      const qb = q.bottom - f.rect.top, ql = q.left - f.rect.left, qr = q.right - f.rect.left;
+      if (ey - 26 < qb && ex + 26 > ql && ex - 26 < qr) ey = qb + 26;
+    }
     this.arrow.hidden = false;
     this.arrow.style.transform = `translate(${f.rect.left + ex}px, ${f.rect.top + ey}px) rotate(${a}rad)`;
     if (shut) {
       // The tag sits just inside the arrow, toward the screen's middle, kept on screen.
-      let tx = Math.max(34, Math.min(W - 34, ex - Math.cos(a) * 34)), ty = Math.max(14, Math.min(H - 14, ey - Math.sin(a) * 26));
+      let tx = Math.max(34, Math.min(W - 34, ex - Math.cos(a) * 46)), ty = Math.max(14, Math.min(H - 14, ey - Math.sin(a) * 34));
       if (bar && underBar(tx, ty, 36, 14)) { if (bar.l - 40 >= 34) tx = bar.l - 40; else ty = Math.min(ey, bar.t) - 30; }
       this.tag.hidden = false;
       this.tag.style.transform = `translate(${f.rect.left + tx}px, ${f.rect.top + ty}px) translate(-50%, -50%)`;

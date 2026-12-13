@@ -185,11 +185,19 @@ export class Coach {
       anchor.classList.add('coach');
       const r = anchor.getBoundingClientRect();
       const b = el.getBoundingClientRect();
-      el.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2)))}px`;
       // Above the whole action bar, not just this button: over a bottom-row button it covered the names of the
       // two buttons above it (QA, 23 Nov). The button itself is lit (.coach), so it still points the way.
       const bar = anchor.closest('#actionbar');
-      const edge = bar ? Math.min(r.top, bar.getBoundingClientRect().top) : r.top;
+      let edge = bar ? Math.min(r.top, bar.getBoundingClientRect().top) : r.top;
+      // A room's banner on phones sits right over the action bar too: there "Tap to cast" covered half its tip (kid
+      // playtest, 12 Dec), so while one shows the line goes above it instead.
+      const left = Math.max(8, Math.min(window.innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2));
+      el.style.left = `${Math.round(left)}px`;
+      const bn = document.getElementById('banner');
+      if (bn && bn.classList.contains('show')) {
+        const q = bn.getBoundingClientRect();
+        if (q.height && q.bottom > edge - b.height - 8 && q.top < edge && q.right > left && q.left < left + b.width) edge = Math.min(edge, q.top);
+      }
       el.style.top = `${Math.round(edge - b.height - 8)}px`;
       el.style.bottom = '';
     } else {
