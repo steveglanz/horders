@@ -1167,7 +1167,11 @@ export class GameScene extends Phaser.Scene {
       const hard = p.fork === 'hard';
       out.push({
         x: e.x1, y: e.y1 - 24,
-        label: hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? `Easy door\n${JOB_NAME[p.job.kind]} · an extra Spark` : 'Easy door\nLighter foes · an extra Spark',
+        // Phones (kid playtest 13 Dec): the long signs were wider than the screen together and ran off its edges, so a
+        // phone sign says only what the door gives; the "Two doors" line still names the job.
+        label: this.hud.compact
+          ? (hard ? 'Hard door\nRare loot' : 'Easy door\nAn extra Spark')
+          : hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? `Easy door\n${JOB_NAME[p.job.kind]} · an extra Spark` : 'Easy door\nLighter foes · an extra Spark',
         col: hard ? 0xffc861 : 0xd8cfc4,
       });
     }
@@ -3383,6 +3387,13 @@ export class GameScene extends Phaser.Scene {
         const z = this.cameras.main.zoom;
         const up = Math.max(1, 15 / (13 * this.textK * z));
         setColorIf(txt.setVisible(true).setText(sign.label), '#' + sign.col.toString(16).padStart(6, '0')).setPosition(sign.x, sign.y).setScale(up);
+        // Kid playtest 13 Dec (phone): a door at the room's edge ran its sign off the screen ("Easy door / eals · an
+        // extra Spark"). In 2D the sign slides back in, as the Sealed Jar's does (3D clamps it in drawLabels3d).
+        if (!this.bridge) {
+          const v = this.cameras.main.worldView;
+          const half = (txt.width * up) / 2 + 6 / z;
+          if (v.width > 2 * half) txt.x = Math.min(Math.max(sign.x, v.x + half), v.right - half);
+        }
         return;
       }
       if (txt.scale !== 1) txt.setScale(1);
@@ -5405,7 +5416,7 @@ export class GameScene extends Phaser.Scene {
       const lines = t.text.split('\n');
       const lh = size * 1.15;
       // A sign (the Sealed Jar's) stays whole on screen: slid in from the edge it would run off (playtest 11 Dec).
-      if (t === this.jarText) {
+      if (t === this.jarText || this.gateTexts.includes(t)) {
         const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 6;
         if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
       }
