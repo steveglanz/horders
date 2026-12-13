@@ -14,7 +14,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Typecheck + build; the browser checks run in never-lose below, side by side.
       - run: npm run build
+        env:
+          NEVER_LOSE_PART: none
+  # Never lose a run (tools/neverlose.cjs, run by npm's postbuild): each launch boss killed in the 3D build, and the
+  # co-op rejoin at the boss. One job per part so they run side by side instead of one after the other in the test job
+  # (13 Dec: ~9 of its ~13 minutes). Same checks and seed, still one browser per runner.
+  never-lose:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline, coop-rejoin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEVER_LOSE_PART: ${{ matrix.part }}
   # Vision v2 Checkpoint 1 (pillar 3): the fight-budget and 60%-floor gate on the bot matrix, fast subset
   # (seeds 1-6, one job per launch place). Rules and how to update the baseline: docs/design/fight-budgets.md.
   fight-budget:
