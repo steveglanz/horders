@@ -830,6 +830,8 @@ el('endMore').addEventListener('click', () => {
   const more = el('end').classList.toggle('more');
   el('endMore').setAttribute('aria-expanded', String(more));
   el('endMore').textContent = more ? 'Show less' : 'More about this delve';
+  // The button sits in the sticky button row, so bring the first row it opened into view.
+  if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
 el('quitBtn').addEventListener('click', () => {
   if (coop?.role === 'host') coop.endRun();
