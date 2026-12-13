@@ -731,6 +731,15 @@
   #end:is(.home, .rush) #endTitle { margin-top: auto; }
   #end:is(.home, .rush) .end-foot { margin-top: auto; }
   #stats:empty { display: none; }
+  /* Kid playtest 13 Dec (issue 5): on a phone the win/loss screen was a wall of rows (Red hits dodged, Gold circles, world
+     boss, run chips, Sparks). Phones show the headline, the lesson, Hero XP and the loot; the rest waits behind
+     #endMore. Wide screens show everything and no button. The opening's own cards (.home/.openloss) and Boss Rush keep
+     their layouts. */
+  #endMore { display: none; }
+  @media (max-width: 560px), (max-height: 520px) {
+    #end:not(.home, .rush, .openloss) #endMore { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 18px; font-size: 14px; }
+    #end:not(.home, .rush, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles, #endMastery .m-best) { display: none !important; }
+  }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
   #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }
   #end.openloss #endMastery .ol-left .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
@@ -1957,6 +1966,7 @@
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
+    <button class="ghost" id="endMore" aria-expanded="false">More about this delve</button>
     <div class="end-foot"><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
   </div>
 </div>

@@ -1251,6 +1251,10 @@ export class Hud {
     const s = w.summary();
     this.coach.hide();
     $('end').classList.remove('rush');
+    // Kid playtest 13 Dec: phones open on the short screen each time; #endMore shows the rest (index.html #endMore).
+    $('end').classList.remove('more');
+    $('endMore').setAttribute('aria-expanded', 'false');
+    $('endMore').textContent = 'More about this delve';
     // The Deeper Door's card shows only when main.ts asks for it (deeperCard), after this.
     $('endDeeper').hidden = true;
     $('draft').hidden = true;

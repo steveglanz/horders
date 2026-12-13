@@ -825,6 +825,12 @@ function toHub(): void {
   reloadForLook();
 }
 el('menuBtn').addEventListener('click', toHub);
+// Kid playtest 13 Dec: on a phone the end screen opens short; this shows (or hides again) the stats, world boss, run chips and Sparks.
+el('endMore').addEventListener('click', () => {
+  const more = el('end').classList.toggle('more');
+  el('endMore').setAttribute('aria-expanded', String(more));
+  el('endMore').textContent = more ? 'Show less' : 'More about this delve';
+});
 el('quitBtn').addEventListener('click', () => {
   if (coop?.role === 'host') coop.endRun();
   syncLobby();
