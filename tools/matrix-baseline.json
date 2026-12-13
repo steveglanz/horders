@@ -204,18 +204,18 @@
    "tier": 4,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
     "trash": 18,
-    "named": 41,
-    "boss": 62
+    "named": 47,
+    "boss": 73
    },
    "n": {
     "trash": 8,
     "named": 16,
-    "boss": 4
+    "boss": 5
    },
-   "delve": 212
+   "delve": 233
   },
   {
    "place": "hammerdeep",

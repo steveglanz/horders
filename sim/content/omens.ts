@@ -16,15 +16,17 @@ export interface OmenDef {
   tip: string;
 }
 
+// 13 Dec 2026 clarity pass 7 (kid playtest): no RPG words on screen. Elites and named foes are 'tough foes (gold or blue
+// bar)': client NAME_COLOR elite gold, rare/named blue; the Omens check rank !== 'normal'; Volatile Ground -> Bursting Floor, Close Ranks -> Guarded Pack (ids unchanged).
 export const OMENS: Record<OmenId, OmenDef> = {
-  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Elites burst into a fire circle where they die.', tip: 'Step away after a kill.' },
-  sharedPain: { id: 'sharedPain', name: 'Shared Pain', text: 'When an elite dies, the other elites in the fight heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
-  quickened: { id: 'quickened', name: 'Quickened', text: 'Enemy casts are 30% faster.', tip: 'Quench sooner.' },
-  warded: { id: 'warded', name: 'Warded', text: 'Enemies other than bosses gain a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
-  volatileGround: { id: 'volatileGround', name: 'Volatile Ground', text: 'Every 15 seconds the ground erupts under you.', tip: 'Keep moving.' },
+  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Tough foes (gold or blue health bar) leave a fire circle where they die.', tip: 'Step away after a kill.' },
+  sharedPain: { id: 'sharedPain', name: 'Shared Pain', text: 'When a tough foe (gold or blue bar) dies, the other tough foes heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
+  quickened: { id: 'quickened', name: 'Quickened', text: 'Foe casts are 30% faster.', tip: 'Quench sooner.' },
+  warded: { id: 'warded', name: 'Warded', text: 'Foes (not bosses) get a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
+  volatileGround: { id: 'volatileGround', name: 'Bursting Floor', text: 'Every 15 seconds the floor bursts under you.', tip: 'Keep moving.' },
   // CP5 (29 Nov 2026, docs/design/omens.md): three more, each asking for a reaction the first five don't.
   twiceFired: { id: 'twiceFired', name: 'Twice Fired', text: 'Every red circle a foe casts bursts again a second later.', tip: "Don't step back in." },
-  closeRanks: { id: 'closeRanks', name: 'Close Ranks', text: 'While an elite lives, the plain foes with it take half damage. Bosses are not shielded.', tip: 'Break the elite first.' },
+  closeRanks: { id: 'closeRanks', name: 'Guarded Pack', text: 'While a tough foe (gold or blue bar) lives, the plain foes with it take half damage.', tip: 'Kill the tough foe first.' },
   offTheLeash: { id: 'offTheLeash', name: 'Off the Leash', text: 'Every foe that chases you can lunge down a red lane.', tip: 'Roll off the red lane.' },
 };
 

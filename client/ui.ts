@@ -890,7 +890,12 @@ export class Hud {
       // Design 11 Dec (playtest): the first delve's cards don't hint at Fusions. It named a card the new player had
       // never seen, on top of a draft already full of new words. The hint starts with delve 2.
       const fuses = fused || w.firstDelve ? [] : fusesWith(c.id as TalentId).filter((f) => !w.rank(f.fusion));
-      const fuseLine = fused ? `Fusion: ${TALENTS[fused[0]].name} + ${TALENTS[fused[1]].name}` : fuses.length ? `Fuses with ${fuses.map((f) => TALENTS[f.other].name).join(' or ')}` : '';
+      // 13 Dec clarity pass 7 (kid playtest): "Fuses with X" on every part card was a line he skipped. The card line now
+      // shows only when it matters this pick: you already hold the other half, so taking this card brings a stronger
+      // card. A part whose other half you don't hold says "Fuses with X" in its hold tip only.
+      const ready = fuses.filter((f) => w.rank(f.other) > 0);
+      const fuseLine = fused ? `Joins ${TALENTS[fused[0]].name} + ${TALENTS[fused[1]].name}` : ready.length ? `With your ${ready.map((f) => TALENTS[f.other].name).join(' or ')}: brings a stronger card` : '';
+      const fuseTip = fuses.length && !ready.length ? `Fuses with ${fuses.map((f) => TALENTS[f.other].name).join(' or ')}: hold both and a stronger card comes.` : '';
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
@@ -898,7 +903,7 @@ export class Hud {
       btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
-      const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine;
+      const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
       const found = mark ? 'Unlocked by a Blueprint you found.' : '';
       setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);

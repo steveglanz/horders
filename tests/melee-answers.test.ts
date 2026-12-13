@@ -433,6 +433,6 @@ describe('loss screen names every mark (no more "red marks on the floor")', () =
     q.volatileT = 999;
     q.runOmens(0.01);
     const t = w.telegraphs.find((x) => x.alive)!;
-    expect(q.telegraphCause(t)).toBe('Volatile Ground');
+    expect(q.telegraphCause(t)).toBe('Bursting Floor');
   });
 });
