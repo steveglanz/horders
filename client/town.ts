@@ -67,6 +67,15 @@ export const TOWN_SPOTS: Record<Building, Spot> = {
   forge: { x: 2, y: 90, w: 48, h: 32, px: 24, py: 123 },
   board: { x: 88, y: 98, w: 34, h: 24, px: 105, py: 120 },
 };
+/**
+ * At x2 (320-375 px phones) a plate is 30 px tall but the Long Hall's plate sits only 24 px above the Trade Hall's and
+ * the Journal's, so they overlapped (14 Dec phone panel, 320x568). Lift it this many logical px at x2 only.
+ */
+export const TIGHT_LIFT: Partial<Record<Building, number>> = { long: 5 };
+/** Top of a building's plate in CSS px at scale s. */
+export function plateTop(b: Building, s: number): number {
+  return (TOWN_SPOTS[b].py - (s < 3 ? TIGHT_LIFT[b] ?? 0 : 0)) * s;
+}
 /** The Hearthkeeper's head, for the speech bubble's pointer, and the Hearth's centre. */
 export const KEEPER_AT = { x: 80, y: 99 };
 export const HEARTH_AT = { x: 64, y: 106 };

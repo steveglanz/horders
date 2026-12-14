@@ -3,7 +3,7 @@
 // each move/hold/cast command runs the game for the time it names, then freezes it again.
 //
 //   npm ci && npm run build                       (once; rebuild after every git pull)
-//   node tools/playdriver.cjs start [--view phone|se|p320|land|tablet|desk] [--fresh|--hero tools/heroes/hero-t6.json]
+//   node tools/playdriver.cjs start [--view phone|p390|se|p320|land|tablet|desk] [--fresh|--hero tools/heroes/hero-t6.json]
 //                                   [--out <dir>] [--port 7811] [--2d|--flat] [--live] [--query "localparty=1&seed=5"]
 //   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
@@ -14,7 +14,8 @@
 //   node tools/playdriver.cjs cast <1-4> [ms]     press an ability key, then run ms (default 300)
 //   node tools/playdriver.cjs key <Key> [ms]      press any key (Enter, Escape, p, 1...)
 //   node tools/playdriver.cjs wait <ms>           run the game with no input
-//   node tools/playdriver.cjs auto <seconds> [warp]  the game's own bot plays (to skip ahead); say so in reports
+//   node tools/playdriver.cjs auto <seconds> [warp] [boss]  the game's own bot plays (to skip ahead); say so in reports;
+//                                                   `boss` stops it the moment a boss is up
 //   node tools/playdriver.cjs state               JSON state only (no screenshot)
 //   node tools/playdriver.cjs scroll <css-selector|page> <dy>
 //   node tools/playdriver.cjs eval "<js>"         bug hunters only: run JS in the page, prints the result
@@ -29,6 +30,7 @@ const { spawn } = require('child_process');
 
 const VIEWS = {
   phone: { width: 430, height: 932, mobile: true },   // iPhone 15 Pro Max (Steve's test phone)
+  p390: { width: 390, height: 844, mobile: true },    // iPhone 12-16 size: store and cold-tester shots
   se: { width: 375, height: 667, mobile: true },
   p320: { width: 320, height: 568, mobile: true },
   land: { width: 932, height: 430, mobile: true },
@@ -236,13 +238,19 @@ async function server() {
     cast: async ([n, ms]) => { await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return { ok: true, run: (await state()).run }; },
     key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return { ok: true }; },
     wait: async ([ms]) => { await run(ms || 1000); await log(`wait ${ms || 1000}ms`); return { ok: true, run: (await state()).run }; },
-    auto: async ([sec, warp]) => {
-      const s = Math.min(+sec || 10, 300); const wp = Math.min(+warp || 1, 8);
+    auto: async ([sec, warp, until]) => {
+      // `auto 60 4 boss`: hand the controls back the moment a boss is up, so a tester plays the boss fight by hand
+      // (14 Dec panel: three testers' autos ran straight through the boss room).
+      const s = Math.min(+sec || 10, 300); const wp = Math.min(+warp || 1, 8); const atBoss = until === 'boss';
       await page.evaluate((wp) => { const sc = window.__ember.scene(); if (sc && sc.sys?.isActive()) { sc.autopilot = true; sc.autoPick = true; sc.warp = wp; } }, wp);
-      await page.waitForTimeout(s * 1000);
+      let stopped = '';
+      for (const end = Date.now() + s * 1000; Date.now() < end;) {
+        await page.waitForTimeout(Math.min(150, end - Date.now()));
+        if (atBoss && await page.evaluate(() => { const w = window.__ember.scene()?.world; return !!w && w.state !== 'ended' && w.bossUp; })) { stopped = ' (stopped: boss up)'; break; }
+      }
       await page.evaluate(() => { const sc = window.__ember.scene(); if (sc) { sc.autopilot = false; } });
       if (!live) await freeze(true);
-      await log(`auto ${s}s warp ${wp} (game bot played)`); return { ok: true, run: (await state()).run };
+      await log(`auto ${s}s warp ${wp}${stopped} (game bot played)`); return { ok: true, stopped: stopped || undefined, run: (await state()).run };
     },
     scroll: async ([sel, dy]) => { await page.evaluate(([sel, dy]) => { const el = sel === 'page' ? document.scrollingElement : document.querySelector(sel); if (el) el.scrollBy(0, +dy); else [...document.querySelectorAll('.overlay.screen:not([hidden]), .sheet:not([hidden]) .sheet-body, #sheetBody')].forEach((e) => e.scrollBy(0, +dy)); }, [sel, dy || 400]); await log(`scroll ${sel} ${dy}`); return { ok: true }; },
     eval: async (rest) => { const js = rest.join(' '); const v = await page.evaluate((js) => { try { return JSON.stringify((0, eval)(js))?.slice(0, 4000); } catch (e) { return 'error: ' + e.message; } }, js); await log(`eval ${js.slice(0, 120)}`); return { result: v }; },

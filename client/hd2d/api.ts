@@ -48,7 +48,7 @@ export interface Hd2dAdapter {
   hitFx?(i: number): { x: number; y: number; flash: number } | null;
 }
 
-export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
+export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
 
 export interface Hd2dView {
   /** Draws one frame from the world as it is now. `dt` is seconds since the last frame. */
@@ -76,9 +76,15 @@ export interface Hd2dView {
   heroPx?(): number;
   /** CP2 feel kit: a kill at world (x, y) breaks into n clay shards that fly out and stay on the floor (r: the foe's radius). */
   shatter?(x: number, y: number, n: number, r: number): void;
+  /**
+   * Graphics: Light from now on (batch 3 step 7; Auto's drop, or Light picked mid-run): no bloom, tilt-shift or rim
+   * light, shadows stop, fewer particles, 1x render scale. One way: the run stays Light; the next mounts with saver.
+   */
+  lighten?(): void;
 }
 
 export interface Hd2dModule {
+  /** `saver`: Graphics: Light (client/gfxauto.ts lightNow; the name is from its Battery saver days). */
   mount(host: HTMLElement, a: Hd2dAdapter, opts: { fx: boolean; saver: boolean }): Hd2dView;
 }
 

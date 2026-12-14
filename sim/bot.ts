@@ -1515,6 +1515,9 @@ function botMove(w: World, skill = 1): Input {
   }
   const vent = soakFor(w);
   let soaking = false;
+  // Outside the boss's TOGETHER ring: walk to it, never stop to plant on the way (14 Dec: a solo Slagbinder planted
+  // through the steady pull toward the Glass Heir's Lens Focus ring and took the miss).
+  let toRing = false;
   // A Bulwark with Resolve to spare stands in blooms and smothers them.
   const smother = w.cls === 'bulwark' && p.heat >= 10;
   for (const t of w.telegraphs) {
@@ -1541,6 +1544,7 @@ function botMove(w: World, skill = 1): Input {
       // TOGETHER's ring (the boss's together move) pulls harder: missing it costs every hero TOGETHER.stack.miss.
       const pull = t.owner === TOGETHER.ringOwner ? 1 : 0.6;
       if (d > t.r * 0.5) {
+        if (t.owner === TOGETHER.ringOwner) toRing = true;
         fx += (dx / d) * pull * skill;
         fy += (dy / d) * pull * skill;
       } else soaking = true;
@@ -1792,7 +1796,7 @@ function botMove(w: World, skill = 1): Input {
   if ((soaking || onVein) && threat < 0.012) return { x: beltX, y: beltY, cast };
   // PLANT (13 Dec): a ranged hero's basic attack is at full power only while it stands still, so it plants to shoot
   // whenever nothing pulls it (no mark, no mechanic) and no foe is close, and walks off (kites) when one is.
-  if (!melee && plantHere(w, fx - waveX, fy - waveY)) return { x: beltX, y: beltY, cast };
+  if (!melee && !toRing && plantHere(w, fx - waveX, fy - waveY)) return { x: beltX, y: beltY, cast };
 
   // Drift in a slow circle so the bot doesn't pin itself in one spot.
   const a = w.time * 0.15;

@@ -3,6 +3,7 @@
 // on Netlify, the app-shell workflow or a local build. NEVER_LOSE=1 runs it anywhere.
 //   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
 //   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
+//   3. tools/lightcheck.cjs (Kiln job): Graphics: Light's frames at most 70% of Full's, Auto's drop to Light.
 // Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
 // tools/buildsize.cjs prints the build's download size at the top of the log.
 // They run one after the other; either failing fails the build step (and so CI, and automerge waits).
@@ -43,6 +44,9 @@ const run = (name, args, env = {}) => new Promise((done) => {
     if (part) env.PLACES = part;
     codes.push(await run('boss-kill', ['tools/bosskillcheck.cjs'], env));
   }
+  // Batch 3 step 7: Graphics: Light draws a frame in at most 70% of Full's time, and Auto drops to it on slow frames
+  // (tools/lightcheck.cjs, about 2 minutes), in the Kiln job.
+  if (!part || part === 'kiln') codes.push(await run('light', ['tools/lightcheck.cjs']));
   if (!part || part === 'coop-rejoin') codes.push(await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']));
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 })();

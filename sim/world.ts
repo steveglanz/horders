@@ -192,7 +192,13 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  * After (same runs): 117/120 wins, lowest point 35-75%. Probe: /mnt/project-files/horders/classes/harder/hard.ts.
  */
 export const HARDER = {
-  hit: { emberwright: 1, duskblade: 2.2, bulwark: 2.2, lumen: 1.6, slagbinder: 2 } as Record<ClassId, number>,
+  /**
+   * 14 Dec 2026 (strict PLANT, playtest panel "ready for strangers"): Emberwright 1 -> 0.8, Slagbinder 2 -> 1.8. With no
+   * shots on the move the two stalled one or two tiers into the places past the Kiln (average bot, hero-t4, seeds 1-8,
+   * Foundry t2-4 / Glarewell t3-5: Emberwright 21/24 and 19/24, lowest health 10-32%; Slagbinder 19/24 and 16/24, the
+   * panel's Slagbinder lost Foundry fight 4 at tiers 1-3). Lumen unchanged (it found those places easy).
+   */
+  hit: { emberwright: 0.8, duskblade: 2.2, bulwark: 2.2, lumen: 1.6, slagbinder: 1.8 } as Record<ClassId, number>,
   easeIn: 0.5,
   /** Share of the extra by place (1 off the table): at the full extra the Wrackline's Cutwick won 2 of 6 and Bulwark 3 of 6 (gate seeds). */
   place: { wrackline: 0.5 } as Partial<Record<DungeonId, number>>,
@@ -265,8 +271,11 @@ export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
  * x0.55: the cannon killed bosses under the 60 s floor (39/29/47/30/30 -> 52/56/82/50/51); a lower cut pushes the Glass
  * Heir over 90 s (x0.5 gave Glarewell 97 s on seeds 1-20, x0.55 88 s). Trash and named fights keep full damage.
  * Solo only: group bosses are tuned for the party.
+ * 14 Dec 2026: Slagbinder 0.55 -> 0.85. Strict PLANT (no cannon on the move) made its solo boss fights the longest of any
+ * class (Foundry/Glarewell t3-5: 73-98 s vs 15-47 s for the other ranged) and it lost 11 of 48 runs there in the boss fight;
+ * at 0.85 (with HARDER.hit 1.8) those fights run 31-54 s and it lost none there (seeds 1-8).
  */
-export const SOLO_BOSS: Partial<Record<ClassId, number>> = { duskblade: 1.6, bulwark: 1.7, lumen: 1.75, slagbinder: 0.55 };
+export const SOLO_BOSS: Partial<Record<ClassId, number>> = { duskblade: 1.6, bulwark: 1.7, lumen: 1.75, slagbinder: 0.85 };
 /**
  * Combat pass step 3 (Steve 5 Dec 2026, teams/classes.md "Auto-attack rethink"): melee heroes hit harder than ranged ones,
  * the reward for standing in reach of the foe. Every hit a Duskblade or Bulwark lands on any foe (trash, named or boss,
@@ -1783,6 +1792,8 @@ export class World {
   private plantShot = false;
   /** PLANT: what the basic attack resolving now is scaled by (planted: PLANT.dmg, on the move: PLANT.moving). */
   private plantMul = 1;
+  /** Mirror Ward: the PLANT boost an Emberwright orb hit carries in its damage (orb.dmg has it baked in), divided back out of the reflection. */
+  private orbPlant = 1;
   /**
    * PLANT, for the client only (the first-time "stand still" coach line): when each hero (by index) last had a basic
    * attack ready with a foe in reach but held it (or, with PLANT.moving above 0, weakened it) because it was moving.
@@ -7690,7 +7701,9 @@ export class World {
       const e = this.enemies[hit];
       const hx = e.x;
       const hy = e.y;
+      this.orbPlant = PLANT.dmg[this.cls] ?? 1;
       this.damageEnemy(hit, o.dmg, true);
+      this.orbPlant = 1;
       // Overheat: an orb that hits while the fire runs hot feeds no Heat, so only holding it (the slow drift) scorches.
       if (this.player.heat < OVERHEAT.from) this.addHeat(4 * (1 + 0.35 * this.rank('heatSink')));
       if (burn > 0 && e.alive) {
@@ -7702,12 +7715,14 @@ export class World {
       if (boom) {
         this.events.push({ type: 'explode', x: hx, y: hy, r: 48 });
         // The blast also scorches the target itself, so the capstone helps against bosses.
+        this.orbPlant = PLANT.dmg[this.cls] ?? 1;
         this.damageEnemy(hit, o.dmg * 0.5, false, true);
         this.forEachNear(hx, hy, 100, (i) => {
           if (i === hit) return;
           const n = this.enemies[i];
           if (dist2(hx, hy, n.x, n.y) <= sq(48 + n.def.radius)) this.damageEnemy(i, o.dmg * 0.6, false);
         });
+        this.orbPlant = 1;
       }
     }
   }
@@ -9788,8 +9803,11 @@ export class World {
     if (e.kind === 'shade' && this.shadowed(e.x, e.y)) dmg *= GLARE.shadeShadowTaken;
     if (e.kind === 'frostWarden') dmg *= this.warmthAt(e.x, e.y, e.def.radius) > 0 ? COLD.wardenWarm : COLD.wardenCold;
     if (e.kind === 'glassWarden' && e.aux2 > 0 && !this.invulnerable) {
-      // Mirror Ward: part of the damage comes back at the attacker.
-      this.hurtPlayer(dmg * FOUNDRY.mirrorReflect, -1, false, 'its Mirror Ward');
+      // Mirror Ward: part of the damage comes back at the attacker. Not the PLANT boost (14 Dec 2026): strict plant
+      // made a planted shot hit x1.35-3.5, and the reflection grew with it, so the Warden's own ward killed ranged heroes
+      // (Foundry t2-4 seeds 1-8: Slagbinder 3 and Emberwright 1 of their 8 losses).
+      const plantBoost = Math.max(1, (this.plantShot ? this.plantMul : 1) * this.orbPlant);
+      this.hurtPlayer((dmg / plantBoost) * FOUNDRY.mirrorReflect, -1, false, 'its Mirror Ward');
     }
     // BOSS_FURY: a Cracked boss takes double for BOSS_FURY.crack s, but the extra never adds more than crackCap of her bar
     // in one hit (a Cutwick's Execution crit already takes 13-38% of the Kiln Mother's bar; doubled it took 75%).

@@ -60,8 +60,7 @@ const SAVES = {
       check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(st.scale) && st.scale === st.scaleH && st.scale >= 2);
       check(tag, `${name}: place pill, Delve, no tab bar`, !!st.pill && st.start && !st.tabbar);
       // Steve 14 Dec: nothing said the middle of the town could be tapped. The Hearth has its own plate (not on the home
-      // hub, where it does nothing) and touches no other plate. (At 320 px the Trade Hall, Long Hall and Journal plates
-      // already touched before this; not checked here.)
+      // hub, where it does nothing) and touches no other plate.
       const hp = await page.evaluate(() => {
         const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
         const h = document.querySelector('#townPlates [data-spot="hearth"]');
@@ -73,6 +72,17 @@ const SAVES = {
         return { hearth: !!h && h.offsetParent !== null, text: h?.textContent ?? '', overlaps: hit };
       });
       check(tag, `${name}: Hearth plate ${JSON.stringify(hp)}`, hp.hearth === (name !== 'home') && hp.overlaps === 0);
+      // 14 Dec phone panel: at 320 px the Long Hall plate sat on the Trade Hall's and the Journal's (town.ts TIGHT_LIFT).
+      const pairs = await page.evaluate(() => {
+        const els = [...document.querySelectorAll('#townPlates .town-plate')].map((el) => { const r = el.getBoundingClientRect(); return { n: el.dataset.b || 'hearth', l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+        const out = [];
+        for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+          const a = els[i], c = els[j];
+          if (a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1) out.push(`${a.n}/${c.n}`);
+        }
+        return out;
+      });
+      check(tag, `${name}: no plates overlap ${pairs.join(' ')}`, pairs.length === 0);
       if (name === 'home') {
         // The Forge's Upgrade badge needs a worn item the purse covers: tools/openingcheck.cjs checks it after a real opening.
         check(tag, 'home: pill names the Kiln Depths', /Kiln Depths/.test(st.pill) && !/▾/.test(st.pill));
