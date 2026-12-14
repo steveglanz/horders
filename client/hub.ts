@@ -37,7 +37,7 @@ import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
@@ -468,7 +468,7 @@ export class Hub {
       const sp = TOWN_SPOTS[b];
       // The home hub's Upgrade pointer outranks the Forge's first-light "New".
       const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
-      return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${sp.py * s}px">`
+      return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
         + `<span class="tn">${BUILDING_NAME[b]}<small>${BUILDING_DOES[b]}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
       + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
@@ -497,7 +497,7 @@ export class Hub {
       $('townPlates').classList.toggle('tight', s < 3); // x2 (320-375 px wide): no room for the plates' second line
       $('townPlates').querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
         const sp = TOWN_SPOTS[el.dataset.b as Building];
-        el.style.left = `${sp.px * s}px`; el.style.top = `${sp.py * s}px`;
+        el.style.left = `${sp.px * s}px`; el.style.top = `${plateTop(el.dataset.b as Building, s)}px`;
       });
       const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
       if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }
