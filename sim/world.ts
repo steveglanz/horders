@@ -1093,6 +1093,8 @@ export type SimEvent =
   | { type: 'interrupt'; x: number; y: number; name: string }
   /** The opening: a Quenched caster is staggered for `time` s (FIRST_DELVE.stagger). */
   | { type: 'staggered'; x: number; y: number; time: number }
+  /** The opening's fight 1: an action-bar slot lit mid-fight (FIRST_DELVE.midFire: Combustion at half her health). */
+  | { type: 'slotLit'; slot: number }
   | { type: 'dodge'; x: number; y: number; healed: number }
   /** 1.0 CP2 Backstab: a Cutwick hit foe (x, y) from behind (a sure crit). */
   | { type: 'backstab'; x: number; y: number; hero: number }
@@ -1480,6 +1482,11 @@ export class World {
   kmStage = 0;
   /** The opening's short Kiln Mother (opening.md, FIRST_DELVE.boss): her stage, 1 or 2, or 0 when she isn't that fight. */
   kmOpen = 0;
+  /**
+   * The opening's fight 1 (FIRST_DELVE.midFire, Steve 14 Dec): when the Forge's one upgrade (Combustion) lit mid-fight,
+   * in s of world time, or -1 while it hasn't.
+   */
+  midFireAt = -1;
   /** The opening's short Kiln Mother: s until her next Swipe and her next blue cast. Host only. */
   private kmOpenClock: { swipe: number; cast: number; pulse?: number } = { swipe: 0, cast: 0 };
   /** BOSSV2: she's inside the kiln (stage 2; she can't be hit all through stage 2, the walk in too). */
@@ -9323,6 +9330,19 @@ export class World {
     const e = this.enemies[i];
     const p = this.player;
     const B = FIRST_DELVE.boss, c = this.kmOpenClock;
+    // Fight 1 (Steve 14 Dec: replaying her after a sure loss felt bad): at half her health the Forge's one upgrade
+    // (Combustion) lights in the hero's hand, so the fight can be won; the client freezes on it (OpeningCoach 'fire').
+    const slot = FIRST_DELVE.upgrade.slot;
+    if (this.kmLoseFight && this.midFireAt < 0 && e.hp <= e.maxHp * FIRST_DELVE.midFire.at) {
+      this.midFireAt = this.time;
+      if (!this.unlocked(slot)) {
+        p.bonusSlots = [...(p.bonusSlots ?? []), slot];
+        p.cds[slot] = 0;
+        // Ready to press the moment it lights: at least its cost in Heat (not full: full Heat is an Overheat).
+        p.heat = Math.max(p.heat, this.abilityCost(slot));
+      }
+      this.events.push({ type: 'slotLit', slot });
+    }
     if (this.kmOpen === 1 && e.hp <= e.maxHp * B.stage2At) {
       this.kmOpen = 2;
       this.bossPhase = 2;

@@ -5,7 +5,10 @@
 // only, reached by the Home card's one button) and that its Delve starts a normal Kiln tier 1 run. Also: no coach line runs off the
 // screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone)
 // The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button.
-// Seed (13 Dec): every run here uses ?seed=7 (fight 1 lost, rematch won in 52 s, same tick for tick on every run), so a
+// Fight 1's turn (Steve 14 Dec, FIRST_DELVE.midFire): Combustion lights at half her health, the game freezes on it once
+// (hold 'fire'), and the bot wins fight 1 straight to the Home card. The lost-opening path is checked from a save that
+// lost once (part 3: retry card, rematch with Combustion).
+// Seed (13 Dec): every run here uses ?seed=7 (14 Dec: fight 1 won, Combustion lit ~30 s into her fight; same tick for tick on every run), so a
 // pass or fail is about the build. With a random seed the bot lost the rematch on about 1 seed in 20 (long ~110 s fights)
 // and every later check failed with it. SEED=<n> tries another seed; SEED=random goes back to a new seed each run.
 const { chromium } = require('playwright');
@@ -28,7 +31,7 @@ const checkHold = async (page, hold, tag, list) => {
   await page.waitForTimeout(700);
   const b = await page.evaluate((h) => {
     const s = window.__ember.scene(); const w = s.world;
-    const btn = h === 'roll' ? document.querySelector('.ab.roll') : document.querySelectorAll('#actionbar .ab')[3];
+    const btn = h === 'roll' ? document.querySelector('.ab.roll') : document.querySelectorAll('#actionbar .ab')[h === 'fire' ? 2 : 3];
     const dim = document.querySelector('#coachDim'); const c = document.querySelector('#coach');
     const r = btn.getBoundingClientRect();
     const p = w.player;
@@ -41,10 +44,11 @@ const checkHold = async (page, hold, tag, list) => {
   await page.screenshot({ path: `${out}/2-${tag}hold-${hold}.png` });
   await page.touchscreen.tap(b.x, b.y);
   await page.waitForTimeout(400);
-  const c = await page.evaluate(() => { const w = window.__ember.scene().world; return { tick: w.tick, hold: window.__ember.scene().hud.coachHold, rollT: w.player.rollT ?? 0, rollCd: w.player.rollCd ?? 0, quenches: w.player.interrupts ?? 0 }; });
+  const c = await page.evaluate(() => { const w = window.__ember.scene().world; return { tick: w.tick, hold: window.__ember.scene().hud.coachHold, rollT: w.player.rollT ?? 0, rollCd: w.player.rollCd ?? 0, quenches: w.player.interrupts ?? 0, fireCd: w.player.cds[2] ?? 0 }; });
   if (c.hold || c.tick === b.tick) fail(`${hold} hold: tapping the button did not start the game again`);
   if (hold === 'roll' && !(c.rollT > 0 || c.rollCd > 0)) fail('roll hold: the tap did not roll');
   if (hold === 'quench' && c.quenches <= b.quenches) fail('quench hold: the tap did not stop the cast');
+  if (hold === 'fire' && !(c.fireCd > 0)) fail('fire hold: the tap did not cast Combustion');
   list.push(`${tag}${hold}`);
 };
 const playOut = async (page, said, shot, tag) => {
@@ -63,7 +67,7 @@ const playOut = async (page, said, shot, tag) => {
       if (v && !said.some((x) => x.k === k && x.v === v)) { said.push({ k, v, t: st.t }); console.log(`  t=${st.t}s ${k}: ${v}`); }
     }
     // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
-    const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' ? st.kind : st.hounds.length ? 'hounds' : '';
+    const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' || st.kind === 'fire' ? st.kind : st.hounds.length ? 'hounds' : '';
     if (key && !shot.has(key)) { shot.add(key); await page.screenshot({ path: `${out}/2-${tag}${key}.png` }); }
     // The freeze (Steve 12 Dec): the first red on the hero and the first blue cast in reach stop the game until the lit
     // button is tapped. Check the world really stands still, the screen dims round the right button, then tap it.
@@ -127,36 +131,20 @@ const playOut = async (page, said, shot, tag) => {
   });
   const said = [];
   const shot = new Set();
-  // Epic bosses step 2: fight 1 is lost to her Boil-over; the end card is the Forge card with Combustion, whose one
-  // button goes straight back to her door for the rematch, which the bot wins with Combustion.
+  // Fight 1's turn (14 Dec): Combustion lights at half her health (with its freeze), and the bot wins fight 1.
   await playOut(page, said, shot, '');
-  const lost = await page.evaluate(() => { const s = window.__ember.scene().world.summary(); return { victory: s.victory, runs: window.__ember.hero().runs ?? 0, fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }; });
-  console.log('fight 1:', JSON.stringify(lost));
-  if (lost.victory) fail('fight 1 was won (it should be lost)');
-  if (!said.some((x) => /boils over/.test(x.v))) fail('no Boil-over banner in fight 1');
-  await page.waitForFunction(() => !document.querySelector('#end').hidden, null, { timeout: 20000 });
-  await page.waitForTimeout(1500);
-  const card = await page.evaluate(() => { const q = (s) => document.querySelector(s)?.textContent?.trim() ?? ''; return { home: document.querySelector('#end').classList.contains('home'), loss: document.querySelector('#end').classList.contains('openloss'), title: q('#endTitle'), sub: q('#endSub'), forge: q('#endMastery .m-home'), keeper: q('#endMastery .m-keeper'), btn: q('#againBtn') }; });
-  await page.screenshot({ path: `${out}/3-lost.png` });
-  console.log('loss card:', JSON.stringify(card));
-  if (!card.loss || !card.home || card.title !== 'You fell: she boiled over' || !/better fired/.test(card.sub) || !/Combustion, a big hit/.test(card.forge) || card.btn !== 'Take Combustion') fail('the lost opening did not end on the Forge card');
-  // #1077: phones (this check's touch context) show no key hint.
-  if (/\(R\)/.test(card.forge)) fail('the Forge card shows a key hint on a phone');
-  if (lost.runs !== 0 || !lost.fire || lost.losses !== 1) fail('the loss was counted as a run, or Combustion not lit');
-  await page.click('#againBtn');
-  await page.waitForTimeout(1500);
-  const re = await page.evaluate(() => { const w = window.__ember.scene().world; return { seed: w.seed, first: w.firstDelve, rematch: w.rematch, comb: w.unlocked(2), done: !!w.halls?.done, level: w.player.level }; });
-  console.log('rematch:', JSON.stringify(re));
-  if (!re.first || re.rematch !== 1 || !re.comb) fail('Take Combustion did not start the rematch with Combustion');
-  await playOut(page, said, shot, 're-');
+  const lit = await page.evaluate(() => { const w = window.__ember.scene().world; return { at: Math.round(w.midFireAt), comb: w.unlocked(2), fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }; });
+  console.log('fight 1 turn:', JSON.stringify(lit));
+  if (lit.at < 0 || !lit.comb) fail('Combustion did not light mid-fight');
+  if (!said.some((x) => x.k === 'banner' && /^Combustion is lit!/.test(x.v))) fail('no "Combustion is lit!" banner');
   for (const v of await page.evaluate(() => window.__coachSeen)) if (!said.some((x) => x.k === 'coach' && x.v === v)) { said.push({ k: 'coach', v, t: -1 }); console.log(`  (between polls) coach: ${v}`); }
   const end = await page.evaluate(() => { const s = window.__ember.scene().world.summary(); return { victory: s.victory, time: Math.round(s.time), floorSaves: s.floorSaves, firstDelve: s.firstDelve }; });
   await page.screenshot({ path: `${out}/3-end.png` });
   console.log('end:', JSON.stringify(end));
-  if (!end.victory) fail('the rematch was not won');
-  // Each freeze once, in fight 1, and never again in the rematch (stored per browser once answered).
+  if (!end.victory) fail('fight 1 was not won');
+  // Each freeze once, in fight 1 (stored per browser once answered).
   console.log('holds:', holds.join(', '));
-  if (holds.join() !== 'roll,quench') fail(`expected one roll then one quench hold in fight 1, got: ${holds.join(', ') || 'none'}`);
+  if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
   if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
   if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll to get out.')) fail('no roll line');
   if (!said.some((x) => x.k === 'draft' && x.v === 'Pick one. It lasts this delve.')) fail('no draft line');
@@ -171,7 +159,7 @@ const playOut = async (page, said, shot, tag) => {
   if (!quench) fail('no Quench line');
   else if (r5 && quench.t >= 0 && quench.t < r5.t) fail('the Quench line came before the caster room');
   if (said.some((x) => /step out of the ring/.test(x.v))) fail('the no-interrupt caster line showed');
-  // PR 3: the short Kiln Mother's three lines (across fight 1 and the rematch), in her name, and no stage title.
+  // PR 3: the short Kiln Mother's three lines, in her name, and no stage title.
   for (const line of ["A thief from Wick. I thought you'd all gone cold.", 'Mind the pots. I fired every one of them.', 'Take it, then. I can always make more than you can carry.']) {
     // A short portrait phone (height <= 700) shows one-line banners: her first sentence (small-phone recheck 13 Dec).
     const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
@@ -203,6 +191,8 @@ const playOut = async (page, said, shot, tag) => {
   await page.screenshot({ path: `${out}/5-home.png` });
   console.log('home card:', JSON.stringify(home));
   if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
+  const kept = await page.evaluate(() => ({ fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }));
+  if (!kept.fire || kept.losses) fail(`the won fight 1 did not keep Combustion, or counted a loss: ${JSON.stringify(kept)}`);
   if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
   if (!/Dodge rolls \d+/.test(home.tiles) || !/Blue casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Blue casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
