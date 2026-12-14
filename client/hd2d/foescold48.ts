@@ -14,7 +14,7 @@
  * bone, never the Interrupt blue. Frames: walk 0-3, `wind` (shown while a swing or cast winds up) and `atk` (the blow).
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
 import { kitAll, KIT_FOE_K } from './kit';
 import { RHOUND_KIT, SNUFF_KIT, FJAR_KIT, WEAVER_KIT, DIMHORN_KIT } from './kitsprites';
@@ -245,7 +245,7 @@ let _cold = null;
 /** Pixel sets for the Coldmarrow's foes, by 2D texture key, frames like foes48.ts's (walk 0-3, wind, atk). */
 export function coldSets() {
   if (_cold) return _cold;
-  const make = (S, draw, o) => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); };
+  const make = (S, draw, o) => lazy(() => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); });
   const rh = {}, sn = {}, fj = {}, hw = {}, dh = {};
   TROT.forEach((legs, n) => {
     rh[n] = make(RHOUND, rimehound, { legs: [legs[0] * 1.5, legs[1] * 1.5], by: BOB[n], jaw: n % 2, tail: n % 2 });

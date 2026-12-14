@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
-import { World, BOSS_FURY, EBB_FURY, type SimEvent } from '../sim/world';
+import { World, BOSS_FURY, EBB_FURY, RESTLESS, type SimEvent } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { harderOff } from './harderoff';
+import { paceOff } from './paceoff';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
+
+paceOff();
+
+harderOff();
 
 /** Epic bosses step 4 (EBB_FURY): Aunt Ebb Cracks and gets furious at 80/60/40/20% of her health. */
 function fight(cls: 'emberwright' | 'lumen', seed: number) {
@@ -31,8 +41,14 @@ function fight(cls: 'emberwright' | 'lumen', seed: number) {
 }
 
 describe('EBB_FURY on Aunt Ebb', () => {
-  // Lumen: the longest of the five fights on the grid, so every move gets a turn.
-  const r = fight('lumen', 2);
+  // Lumen: the longest of the five fights on the grid, so every move gets a turn. Her Restless Flood Tide is off here
+  // (it shortens this fight enough that the Flood step may not get a turn); tests/ebb-restless.test.ts covers it.
+  // Seed 4 (was 2 until the Flood waited for gold rings, panel follow-up 1c: seed 2 now ends between Flood halves).
+  // Clarity pass 5 moved it to 5; with FOE_PACE (#1159) on main too, seed 4 again (5-7 end with one Flood).
+  const move = RESTLESS.moves.hessa;
+  delete RESTLESS.moves.hessa;
+  const r = fight('lumen', 4);
+  RESTLESS.moves.hessa = move;
   it('four Cracks, each at or just under its step, and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(EBB_FURY.names);

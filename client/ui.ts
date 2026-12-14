@@ -2,13 +2,14 @@
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import type { EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
+import { HEAT_FLOOR_NOTE } from './heatlook';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
-import { BRANCH_NAMES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
+import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ENCOUNTERS, worldBossLabel } from '../sim/content/dungeon';
+import { ENCOUNTERS, KILN_VERSION, worldBossLabel } from '../sim/content/dungeon';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -17,7 +18,8 @@ import { hideTipFor, setTip, toggleTip } from './tips';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
-import { Coach } from './coach';
+import { Coach, type CoachHold } from './coach';
+import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
@@ -106,7 +108,35 @@ function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: s
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
   const left = Math.ceil(e.spawnedAt + after - w.time);
-  return left > 0 && left <= BOIL_SHOW ? `Boils over in ${left} s` : phase;
+  // Full-build playtest 13 Dec: a kid read "Boils over in 27 s" as "she will explode"; the plate says what happens.
+  return left > 0 && left <= BOIL_SHOW ? `Hits harder in ${left} s` : phase;
+}
+
+/**
+ * Full-build playtest 13 Dec: nothing taught the Boil-over clock. When a boss's countdown first shows, one banner says
+ * it's a deadline: beat the boss before it, or it hits harder. The words for that banner (BOIL_SHOW s before it).
+ */
+export function boilWarning(kind: EnemyKind): BannerNext {
+  const her = kind === 'kilnMother' || kind === 'maelra' || kind === 'lensmother' || kind === 'nhevra' || kind === 'hessa';
+  return { title: `Beat ${her ? 'her' : 'it'} in ${BOIL_SHOW} s`, sub: `Then ${her ? 'she' : 'it'} boils over and hits much harder.` };
+}
+
+/** Boil-over's state on the boss plate once it began: how many steps harder (one more every BOIL.every s). */
+export function boilState(steps: number): string {
+  return steps > 1 ? `Hits harder ×${steps}` : 'Hits harder';
+}
+
+/**
+ * The opening's two answer tiles (Rolled N, Quenched N) for its Home and lost cards. Kid playtest 13 Dec: a "0" tile read
+ * as "you did it wrong", so a tile shows only once its count is above 0 (no tiles, no row).
+ */
+function answerTiles(w: World): string[] {
+  const tiles: string[] = [];
+  const rolls = w.player.rolls ?? 0;
+  const stops = w.player.interrupts ?? 0;
+  if (rolls > 0) tiles.push(`<span>Dodge rolls <b>${rolls}</b></span>`);
+  if (stops > 0 && slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Blue casts stopped <b>${stops}</b></span>`);
+  return tiles;
 }
 
 const RANK_COLOR: Record<string, string> = { boss: '#ff3b6b', rare: '#9fd0ff', elite: '#ffc861', normal: '#c77dff' };
@@ -124,7 +154,19 @@ export function quickTimeLine(t: number, bestBefore?: number): string {
 }
 
 /** A banner to show after the current one times out; it can carry one of its own (a fight, then its wave, then a named foe). */
-export type BannerNext = { title: string; sub: string; next?: BannerNext };
+/** `short`/`shortTitle`: a few plain words for a short phone's one-line banner (the full text goes to the pause menu's list). */
+export type BannerNext = { title: string; sub: string; short?: string; shortTitle?: string; next?: BannerNext };
+
+/** Banner text into the pause menu's HTML. */
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
+}
+
+/** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
+function firstSentence(s: string): string {
+  const m = /^.*?[.!?](?=\s|$)/.exec(s.trim());
+  return m ? m[0] : s.trim();
+}
 
 /** The flick roll (Dodge setting "Flick the stick"): the stick goes from under `from` of its reach to the edge within `ms`. */
 const FLICK = { from: 0.35, ms: 110 };
@@ -134,7 +176,13 @@ export class Hud {
   private lastTick = 0;
   private draftShownFor = -1;
   private bannerTimer = 0;
+  /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
+  private bannerBriefAt = 0;
   private bannerNext: BannerNext | undefined;
+  /** The banner on screen, with its full sub (a short phone shows a shorter one). */
+  private bannerCur: BannerNext | undefined;
+  /** Short phones: banners shown shortened this delve, full text, newest last; the pause menu lists them. */
+  private bannerLog: { title: string; sub: string }[] = [];
   private bannerNextAt = 0;
   showPerf = false;
   /** Saves the hero after the end screen's "Equip upgrade" changed what it wears (set by main.ts). */
@@ -152,6 +200,35 @@ export class Hud {
   }
 
   private barFor: string | null = null;
+
+  private fitCanvas?: CanvasRenderingContext2D | null;
+
+  /** 12 Dec: phone tiles size their names from the tile (index.html), but one long word ("Combustion") must never be
+   *  cut to "Combusti…": shrink that one name until its longest word fits, never under 9 px. Runs on build and resize. */
+  fitAbNames(): void {
+    if (!this.fitCanvas) {
+      this.fitCanvas = document.createElement('canvas').getContext('2d');
+      addEventListener('resize', () => this.fitAbNames());
+      document.fonts?.ready.then(() => this.fitAbNames());
+    }
+    const g = this.fitCanvas;
+    if (!g) return;
+    for (const n of document.querySelectorAll<HTMLElement>('#abilities .ab:not(.roll) .n')) {
+      n.style.fontSize = '';
+      if (!n.offsetParent) continue;
+      const cs = getComputedStyle(n);
+      const room = n.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1;
+      let px = parseFloat(cs.fontSize);
+      const ls = parseFloat(cs.letterSpacing) || 0;
+      const widest = (size: number) => {
+        g.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+        return Math.max(...(n.textContent ?? '').split(/\s+/).map((w) => g.measureText(w).width + ls * w.length));
+      };
+      if (room <= 0 || widest(px) <= room) continue;
+      while (px > 9 && widest(px) > room) px -= 0.5;
+      n.style.fontSize = `${px}px`;
+    }
+  }
 
   /** Builds the action bar for the class being played. */
   private buildBar(cls: ClassId, w: World): void {
@@ -176,7 +253,7 @@ export class Hud {
       b.dataset.tipTouch = 'off';
       b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
-      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stun' : 'Kick'}</span>` : '';
+      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stuns' : 'Stops cast'}</span>` : ''; // plain words (12 Dec): "Kick" meant nothing to a new player
       b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}<span class="n">${a.name}</span><span class="cd"></span>`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -213,15 +290,24 @@ export class Hud {
     rb.hidden = matchMedia('(pointer: coarse)').matches && display.dodge === 'flick';
     bar.appendChild(rb);
     this.rollButton = rb;
+    this.fitAbNames();
     // The pause menu lists the same abilities, where a hold can explain them without casting.
     const pabs = $('pauseAbilities');
     pabs.style.setProperty('--ac', CLASS_ICON[cls].color);
     const next = [0, 1, 2, 3].filter((i) => !w.unlocked(i)).sort((x, y) => SLOT_UNLOCK[x] - SLOT_UNLOCK[y])[0] ?? -1;
-    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}<b>${a.name}</b></div>`).join('')
-      + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name} (${def.abilities[next].key}) unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
-      + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${def.verb.text}</div>` : '')
-      + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${matchMedia('(pointer: coarse)').matches ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`
-      + `<div class="pabs-hint" style="grid-column:1/-1">${matchMedia('(pointer: coarse)').matches ? 'Hold' : 'Hover'} an ability for what it does.</div>`;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    // Clarity pass 4 (kid + casual panel, 12 Dec): on a phone the pause help named keyboard keys ("Blink (E)"), hid what
+    // each ability does behind a hold, and the class verb ran four lines. Touch gets one row per ability with its first
+    // sentence, no keys, and the verb's short phone line.
+    pabs.classList.toggle('rows', touch);
+    const firstLine = (t: string) => t.split(/(?<=\.)\s/)[0];
+    const holdName = def.abilities[w.holdVerbSlot >= 0 ? w.holdVerbSlot : cls === 'bulwark' ? 1 : 0].name;
+    const verbText = def.verb ? (touch && def.verb.touch ? def.verb.touch.replace('{hold}', `Hold ${holdName}`) : def.verb.text) : '';
+    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
+      + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name}${touch ? '' : ` (${def.abilities[next].key})`} unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
+      + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${verbText}</div>` : '')
+      + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${touch ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`
+      + (touch ? '' : '<div class="pabs-hint" style="grid-column:1/-1">Hover an ability for what it does.</div>');
     pabs.querySelectorAll('.pab').forEach((el, i) => {
       const a = def.abilities[i];
       setTip(el, () => `<b>${a.name}</b><br>${a.text}<br><span class="tip-m">${[a.cost ? `${a.cost} ${def.resource}` : 'Free', `${a.cooldown}s cooldown`, i === INTERRUPT_SLOT ? 'Interrupts casts' : ''].filter(Boolean).join(' · ')}</span>`);
@@ -231,6 +317,10 @@ export class Hud {
   private abButtons: HTMLButtonElement[] = [];
   private rollButton: HTMLButtonElement | null = null;
   private coach = new Coach();
+  /** The opening's freeze (coach.ts OpeningCoach.hold): 'roll' or 'quench' while the game waits for that press. */
+  get coachHold(): CoachHold | null { return this.coach.hold; }
+  coachRelease(): void { this.coach.release(); }
+  coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   private hpHtml = '';
   private wasDown = false;
   private wasNoRevive = false;
@@ -246,16 +336,16 @@ export class Hud {
     this.showOmenChips(ids, heat);
     box.hidden = !ids.length && !heat;
     if (box.hidden) { box.innerHTML = ''; return; }
-    const head = ids.length ? `${ids.length === 1 ? 'Omen' : 'Omens'}${heat ? " and the Court's Mood" : ' this delve'}` : "The Court's Mood";
+    const head = ids.length ? `${ids.length === 1 ? 'Omen' : 'Omens'}${heat ? " and this delve's twist" : ' this delve'}` : "This delve's twist";
     box.innerHTML = `<div class="po-h">${head}</div>`
       + ids.map((id) => `<div class="po" data-omen="${id}">${omenTile(id, 28)}<span><b>${OMENS[id].name}</b><i>${OMENS[id].tip}</i></span></div>`).join('')
-      + (heat ? `<div class="po" data-heat>${heatTile(heat.id, 28)}<span><b>${heat.name}</b><i>${heat.text}</i></span></div>` : '');
+      + (heat ? `<div class="po" data-heat>${heatTile(heat.id, 28)}<span><b>${heat.name}</b><i>${heat.text}${HEAT_FLOOR_NOTE[heat.id] ? ` ${HEAT_FLOOR_NOTE[heat.id]}` : ''}</i></span></div>` : '');
     box.querySelectorAll<HTMLElement>('[data-omen]').forEach((el) => {
       const o = OMENS[el.dataset.omen as OmenId];
       setTip(el, () => `<b>${o.name}</b><br>${o.text}<br><span class="tip-g">${o.tip}</span>`);
     });
     const hEl = box.querySelector<HTMLElement>('[data-heat]');
-    if (hEl && heat) setTip(hEl, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">The same for everyone today.</span>`);
+    if (hEl && heat) setTip(hEl, () => `<b>This delve: ${heat.name}</b><br>${heat.text}<br><span class="tip-g">A new twist every delve.</span>`);
   }
 
   /**
@@ -269,12 +359,12 @@ export class Hud {
     chips.hidden = !ids.length && !heat;
     chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('')
       // The Court's Mood (today's Heat) gets the same chip after the Omens, so it shows in play too, not only in pause.
-      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="The Court's Mood: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
+      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="This delve: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
     chips.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
       if (el.dataset.omen) {
         const o = OMENS[el.dataset.omen as OmenId];
         setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
-      } else if (heat) setTip(el, () => `<b>The Court's Mood: ${heat.name}</b><br>${heat.text}`);
+      } else if (heat) setTip(el, () => `<b>This delve: ${heat.name}</b><br>${heat.text}`);
       el.addEventListener('click', () => {
         clearTimeout(this.omenTipTimer);
         if (toggleTip(el)) this.omenTipTimer = window.setTimeout(() => hideTipFor(el), 4000);
@@ -308,8 +398,11 @@ export class Hud {
     // The last run's banner ("Smolderhusk falls" lasts 3.2 s, the end screen comes 1.7 s after) must not carry into this one.
     $('banner').classList.remove('show');
     this.bannerTimer = 0;
+    this.bannerBriefAt = 0;
     this.bannerNext = undefined;
     this.bannerNextAt = 0;
+    this.bannerCur = undefined;
+    this.bannerLog = [];
     $('perf').hidden = !this.showPerf;
     this.buildBar(w.cls, w);
     this.showOmens(w);
@@ -325,6 +418,7 @@ export class Hud {
     if (!force && now - this.lastTick < 100) return;
     this.lastTick = now;
     if (this.popUntil >= 0 && w.time >= this.popUntil) this.hidePop();
+    this.kmHeatLine(w);
     const p = w.player;
     $('hpFill').style.width = `${(100 * Math.max(0, p.hp)) / p.maxHp}%`;
     // G6: downed in a party, the health text says how to get back up and how far along it is.
@@ -332,7 +426,7 @@ export class Hud {
     // G6 boss rule: once the party has used its pick-ups for this boss, nobody can revive you.
     const noRevive = rev >= 0 && w.revivesLeft <= 0;
     // Numbers only, so innerHTML is safe; the max sits in its own span so a narrow phone can drop it.
-    const hpHtml = rev < 0 ? `<span>${Math.ceil(Math.max(0, p.hp))}<span class="hpmax"> / ${p.maxHp}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
+    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
     // Phones show just "Down" / "45%" in the bar, so the how-to goes in a banner the moment you fall.
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
@@ -363,15 +457,18 @@ export class Hud {
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
     else if (w.phase === 'intro') next = `Fight ${w.encounter + 1} of ${w.route.length} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
-    else if (w.boilSteps > 0) next = 'Boil-over!';
+    else if (w.boilSteps > 0) next = 'Finish the boss!';
     else next = `Fight ${w.encounter + 1} of ${w.route.length}`;
     setText($('next'), next);
 
-    // Heat and action bar.
+    // Heat and action bar. A slot that opens mid-run (the opening's Combustion at half her health, FIRST_DELVE.midFire)
+    // rebuilds the bar; buildBar does nothing while the class, options and open slots are unchanged.
+    this.buildBar(w.cls, w);
     $('heatFill').style.width = `${(100 * p.heat) / MAX_HEAT}%`;
     // Overheat (Emberwright): the bar runs white-hot while the fire does double damage.
     $('heat').classList.toggle('over', w.overheated);
-    setHtml($('heatText'), `<span>${w.classDef.resource}</span><b>${Math.floor(p.heat)}</b>`);
+    // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'double damage!' : 'fuels skills'}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -404,16 +501,23 @@ export class Hud {
     if (this.showPerf) {
       $('perf').textContent = `${fps.avg.toFixed(0)} fps · p95 ${fps.p95ms.toFixed(1)} ms · ${w.aliveEnemies} enemies`;
     }
+    if (this.bannerBriefAt && now > this.bannerBriefAt) {
+      this.bannerBriefAt = 0;
+      $('banner').classList.add('brief');
+      this.bannerTop = '';
+      this.placeBanner();
+    }
     if (this.bannerTimer && now > this.bannerTimer) {
       $('banner').classList.remove('show');
       this.bannerTimer = 0;
+      this.bannerBriefAt = 0;
       // Let the old banner fade out before the follow-up comes in.
       if (this.bannerNext) this.bannerNextAt = now + 450;
     }
     if (this.bannerNextAt && now > this.bannerNextAt && this.bannerNext) {
       const next = this.bannerNext;
       this.bannerNextAt = 0;
-      this.banner(next.title, next.sub, false, next.next);
+      this.banner(next.title, next.sub, false, next.next, next.short, next.shortTitle);
     }
   }
 
@@ -421,6 +525,8 @@ export class Hud {
   private phone = matchMedia('(max-width: 560px), (max-height: 520px)');
   /** Phone-sized screen: shorter banners, icon-only HUD. */
   get compact(): boolean { return this.phone.matches; }
+  /** A short portrait phone (320x568, 375x667): little room between the top HUD and the action bar. */
+  private shortPhone(): boolean { return this.narrow.matches && window.innerHeight <= 700 && window.innerHeight > window.innerWidth; }
   private stacked = '';
   /**
    * L2: stackTop reads layout (getBoundingClientRect, offsetHeight), which forced a
@@ -556,7 +662,9 @@ export class Hud {
     box.style.setProperty('--tcolor', RANK_COLOR[e.def.rank]);
     const shadow = e.kind === 'worldShadow';
     $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
-    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
+    // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
+    const kmVer = e.kind === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
+    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
@@ -564,7 +672,13 @@ export class Hud {
     // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
-    const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? `Boil-over${w.boilSteps > 1 ? ` ×${w.boilSteps}` : ''}` : bossClock(w, e, phases > 1 ? `Phase ${w.bossPhase} of ${phases}` : ''))  : e.stunT > 0 ? 'Stunned' : '';
+    // Full-build playtest 13 Dec: the first second the Boil-over countdown shows, one banner says it's a deadline.
+    if (e.def.rank === 'boss' && w.boilSteps === 0 && this.boilWarned !== e.spawnedAt && bossClock(w, e, '') !== '') {
+      this.boilWarned = e.spawnedAt;
+      const b = boilWarning(e.kind);
+      this.banner(b.title, b.sub);
+    }
+    const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phases > 1 ? `Phase ${w.bossPhase} of ${phases}` : ''))  : e.stunT > 0 ? 'Stunned' : '';
     // Join with a dot ("Enraged · Warded"); Maelra's Temper already brings its own.
     $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
     if (shadow) {
@@ -667,7 +781,7 @@ export class Hud {
     if (p.hasteT > 0) out.push('<span class="buff" style="--bc:#ffb04a">Hot Heels</span>');
     if (p.bastionT > 0) out.push('<span class="buff" style="--bc:#ffd27a">Anvil Skin</span>');
     if (p.sanctT > 0) out.push(p.canopy ? '<span class="buff" style="--bc:#a8d0ff">Canopy</span>' : '<span class="buff" style="--bc:#ffd27a">Sanctuary</span>');
-    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Brilliance ${Math.floor(p.brilliance)}</span>`);
+    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Stored dmg +${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2">Ward ${Math.ceil(p.ward)}</span>`);
     if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
@@ -822,13 +936,13 @@ export class Hud {
         const mark = this.bpMark(c.relic!);
         // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Relic'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
-      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a Relic';
+      $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a power for this delve';
       $('draft').hidden = false;
       return;
     }
@@ -843,21 +957,27 @@ export class Hud {
       // Design 11 Dec (playtest): the first delve's cards don't hint at Fusions. It named a card the new player had
       // never seen, on top of a draft already full of new words. The hint starts with delve 2.
       const fuses = fused || w.firstDelve ? [] : fusesWith(c.id as TalentId).filter((f) => !w.rank(f.fusion));
-      const fuseLine = fused ? `Fusion: ${TALENTS[fused[0]].name} + ${TALENTS[fused[1]].name}` : fuses.length ? `Fuses with ${fuses.map((f) => TALENTS[f.other].name).join(' or ')}` : '';
+      // 13 Dec clarity pass 7 (kid playtest): "Fuses with X" on every part card was a line he skipped. The card line now
+      // shows only when it matters this pick: you already hold the other half, so taking this card brings a stronger
+      // card. A part whose other half you don't hold says "Fuses with X" in its hold tip only.
+      const ready = fuses.filter((f) => w.rank(f.other) > 0);
+      const fuseLine = fused ? `Joins ${TALENTS[fused[0]].name} + ${TALENTS[fused[1]].name}` : ready.length ? `With your ${ready.map((f) => TALENTS[f.other].name).join(' or ')}: brings a stronger card` : '';
+      const fuseTip = fuses.length && !ready.length ? `Fuses with ${fuses.map((f) => TALENTS[f.other].name).join(' or ')}: hold both and a stronger card comes.` : '';
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
-      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_NAMES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
+      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank > 1 && !/Rank \d/.test(def.text) ? " · adds more" : ""}` : "";
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
-      const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine;
+      const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
       const found = mark ? 'Unlocked by a Blueprint you found.' : '';
       setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
-    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
+    // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
+    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
@@ -872,10 +992,19 @@ export class Hud {
 
   setPaused(p: boolean, w?: World): void {
     if (p && w) this.showRunPicks(w);
+    if (p) this.showBannerLog();
     // Panel 12 Dec (bug hunter): quitting in the Deeper Door's room cost its stake with no word. Its room is a fall if
     // you leave, so the button says so.
     if (p && w) $('quitBtn').textContent = w.deeper === 1 && w.state !== 'ended' ? 'Quit run (counts as a fall)' : 'Quit run';
     $('pause').hidden = !p;
+  }
+
+  /** Short phones (13 Dec): the banners this delve showed shortened, in full, newest first. */
+  private showBannerLog(): void {
+    const box = $('pauseLog');
+    box.hidden = !this.bannerLog.length;
+    box.innerHTML = box.hidden ? '' : '<div class="po-h">Recent messages</div>'
+      + this.bannerLog.slice().reverse().map((l) => `<div class="po"><span><b>${esc(l.title)}</b><i>${esc(l.sub)}</i></span></div>`).join('');
   }
 
   /** CP2 Kiln panel (27 Nov): the pause menu names this delve's Relic and the Sparks caught so far. */
@@ -907,10 +1036,27 @@ export class Hud {
    */
   warn(title: string, sub: string, next?: BannerNext): void {
     this.warnNext = this.compact;
+    this.warnFrom = true;
     this.banner(title, sub, false, next);
   }
 
+  /**
+   * A warning that shows now and puts the banner it cuts off back up right after it, if that one isn't a warning and
+   * `keep` takes its title. The opening's Fire Rings reminder comes every cast: it used to wipe "The Kiln Mother boils
+   * over" (or one of her lines) when the two landed within a second of each other, so the player never read it.
+   * (Not a timed call like "Cracked! Hit her now": 3 s later it would be wrong.)
+   */
+  warnFirst(title: string, sub: string, keep: (title: string) => boolean): void {
+    const b = $('banner');
+    const shown = b.classList.contains('show') && !b.classList.contains('warn') && !this.lastWarn && keep($('bannerTitle').textContent ?? '');
+    const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
+    this.warn(title, sub, cur && cur.title !== title ? cur : undefined);
+  }
+
   private warnNext = false;
+  /** The banner on screen came from warn() (on a big screen a warning has no .warn class to tell it by). */
+  private lastWarn = false;
+  private warnFrom = false;
 
   /** When the Quench pop goes away, in game seconds (w.time), or -1 while none shows. */
   private popUntil = -1;
@@ -921,23 +1067,58 @@ export class Hud {
    * stopped, held 1.4 s of game time so it lasts as long as the moment does (and a paused game keeps it up).
    */
   interruptPop(w: World, castName: string, staggered: boolean): void {
+    const what = castName ? `${castName} stopped` : 'Cast stopped';
+    this.midPop(w, 'Interrupted!', staggered ? `${what}. Staggered: double damage` : what, 1.4, '');
+  }
+
+  /** A big mid-screen line with a small sub line under it, held `secs` of game time. `tone` '' is the interrupt blue, 'good' green, 'gold' the gold of a choice. */
+  midPop(w: World, title: string, sub: string, secs: number, tone: '' | 'good' | 'gold'): void {
     let el = document.getElementById('ipop');
     if (!el) {
       el = document.createElement('div');
       el.id = 'ipop';
       el.setAttribute('role', 'status');
-      el.innerHTML = '<b>Interrupted!</b><span></span>';
+      el.innerHTML = '<b></b><span></span>';
       document.body.appendChild(el);
     }
-    const what = castName ? `${castName} stopped` : 'Cast stopped';
-    el.querySelector('span')!.textContent = staggered ? `${what}. Staggered: double damage` : what;
-    // Restart the pop-in animation when a second Quench lands while the first still shows.
+    el.className = tone;
+    el.querySelector('span')!.textContent = sub;
+    // Restart the pop-in animation when a second pop lands while the first still shows.
     const b = el.querySelector('b')!;
+    b.textContent = title;
     b.style.animation = 'none';
     void b.offsetWidth;
     b.style.animation = '';
     el.hidden = false;
-    this.popUntil = w.time + 1.4;
+    // Small phones (320x568): a banner can sit at the pop's height. A 'good' or 'gold' pop says where to stand or what to pick, so it wins and the
+    // banner goes; any other pop moves just under the banner.
+    el.style.top = '';
+    const ban = $('banner');
+    if (ban.classList.contains('show')) {
+      const br = ban.getBoundingClientRect(), pr = el.getBoundingClientRect();
+      if (br.height > 0 && pr.top < br.bottom && pr.bottom > br.top) {
+        if (tone) { ban.classList.remove('show'); this.bannerTimer = 1; } // tick() then starts any banner queued after it
+        else el.style.top = `${Math.round(br.bottom + 6)}px`;
+      }
+    }
+    this.popUntil = w.time + secs;
+  }
+
+  /** The Kiln Mother's cool quarter the last time it was announced (-1: none, outside her kiln). */
+  private kmSafeSaid = -1;
+
+  /**
+   * Panel 12 Dec (3 testers): in her stage 2 they saw her health stuck at 60% and died to Kiln Heat without finding the
+   * green quarter. Each time the cool quarter moves (World.kmHeat.safe steps, its warning starts) a big mid-screen line
+   * says where to stand, as the heat warns and before it burns. Client only; guests read the synced kmHeat.
+   */
+  private kmHeatLine(w: World): void {
+    const h = w.kmHeat;
+    if (!w.kmInKiln || !h || !(h.warn > 0 || h.on)) { if (!w.kmInKiln) this.kmSafeSaid = -1; return; }
+    if (h.safe === this.kmSafeSaid) return;
+    const first = this.kmSafeSaid < 0;
+    this.kmSafeSaid = h.safe;
+    this.midPop(w, 'Stand in the green!', first ? 'Only the green quarter is safe from the heat' : 'The heat moved: get to the green quarter', 2.4, 'good');
   }
 
   private hidePop(): void {
@@ -946,9 +1127,15 @@ export class Hud {
     this.popUntil = -1;
   }
 
-  banner(title: string, sub: string, full = false, next?: BannerNext): void {
+  /** The boss (by its spawn time) whose Boil-over countdown banner has shown (boilWarning). */
+  private boilWarned = -1;
+
+  banner(title: string, sub: string, full = false, next?: BannerNext, short?: string, shortTitle?: string): void {
+    const mustRead = full;
     const warn = this.warnNext;
+    this.lastWarn = this.warnFrom;
     this.warnNext = false;
+    this.warnFrom = false;
     // Vision v2 (CP2): every banner that isn't a phone warning is one line above the action bar (placeBanner), so the
     // intro and fight banners no longer sit over the fight. Title and sub side by side, the sub shrunk to fit.
     const line = !warn;
@@ -957,10 +1144,11 @@ export class Hud {
     const subEl = $('bannerSub');
     subEl.textContent = sub;
     subEl.style.fontSize = '';
+    this.bannerCur = { title, sub, short, shortTitle };
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
-    b.classList.remove('full');
+    b.classList.remove('full', 'brief');
     // Placed now, not on the next tick, so it doesn't flash at the stylesheet's spot first.
     this.bannerTop = '';
     this.placeBanner();
@@ -972,15 +1160,51 @@ export class Hud {
     // Measured to the fraction of a pixel: scrollWidth rounds, and a sub 0.4 px too wide lost its end to the ellipsis
     // ("then her Fury: Fu..." on a 430 px phone, QA 11 Dec).
     const over = (): boolean => { const r = document.createRange(); r.selectNodeContents(subEl); return r.getBoundingClientRect().width > subEl.getBoundingClientRect().width + 0.01; };
-    while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
-    if (over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
+    // Small-phone recheck 13 Dec (320x568): a fight's start chains up to four banners (room, Omens, the delve's twist,
+    // visitors), and a 2-4 line one sat on the hero. On a short portrait phone every banner but the first delve's coach
+    // lines is ONE line: the title and a few plain words (the caller's `short`, else the sub, else its first sentence,
+    // else its first words). What got cut is listed in the pause menu (showBannerLog), unless the caller's `short` was
+    // used (an Omen or the twist: the pause menu's Omens box has those in full).
+    const one = line && !mustRead && this.shortPhone() && !!sub;
+    if (one) {
+      const fits = (s: string): boolean => {
+        subEl.textContent = s;
+        subEl.style.fontSize = '';
+        px = parseFloat(getComputedStyle(subEl).fontSize) || 12;
+        while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+        return !over();
+      };
+      if (shortTitle) $('bannerTitle').textContent = shortTitle;
+      let shown = [short, short && firstSentence(short), sub, firstSentence(sub)].find((s): s is string => !!s && fits(s));
+      if (shown === undefined) {
+        const words = firstSentence(short || sub).replace(/[.!?]$/, '').split(' ');
+        while (words.length > 1 && shown === undefined) {
+          words.pop();
+          const s = `${words.join(' ').replace(/[,:;]$/, '')}…`;
+          if (fits(s)) shown = s;
+        }
+      }
+      if (shown === undefined) { subEl.textContent = ''; subEl.style.fontSize = ''; }
+      // A caller's own `short` (Omens, the twist) already has its full text in the pause menu's Omens box.
+      if ((shown ?? '') !== sub && !(short && shown === short)) {
+        this.bannerLog = this.bannerLog.filter((l) => l.title !== title).concat({ title, sub }).slice(-6);
+      }
+    } else {
+      while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+    }
+    if (!one && over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
     // Playtest 11 Dec (phone): two lines beside the title still cut a long sub ("Named: Grist,..."). Then the title
     // goes above and the sub takes the banner's whole width, up to four lines.
     if (line && b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
     this.bannerNextAt = 0;
-    this.bannerTimer = performance.now() + (full ? 5000 : 3200);
+    this.bannerTimer = performance.now() + (full ? 5000 : one ? 3000 : 3200);
+    // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
+    // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
+    // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
+    // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
+    this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
     this.placeDing();
   }
 
@@ -991,7 +1215,7 @@ export class Hud {
   bannerFirst(title: string, sub: string): void {
     const b = $('banner');
     const shown = b.classList.contains('show') && !b.classList.contains('warn');
-    const cur: BannerNext | undefined = shown ? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '', next: this.bannerNext } : this.bannerNext;
+    const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
     this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined);
   }
 
@@ -1163,6 +1387,10 @@ export class Hud {
     const s = w.summary();
     this.coach.hide();
     $('end').classList.remove('rush');
+    // Kid playtest 13 Dec: phones open on the short screen each time; #endMore shows the rest (index.html #endMore).
+    $('end').classList.remove('more');
+    $('endMore').setAttribute('aria-expanded', 'false');
+    $('endMore').textContent = 'More about this delve';
     // The Deeper Door's card shows only when main.ts asks for it (deeperCard), after this.
     $('endDeeper').hidden = true;
     $('draft').hidden = true;
@@ -1279,14 +1507,47 @@ export class Hud {
       return `<span class="shape${isNew(c) ? ' new' : ''}" data-shape="${c.kind}" style="--sc:${c.kind === 'heat' ? heatCol : SHAPE_COLOR[c.kind]}"><i>${isNew(c) ? '<s aria-label="New">★</s>' : ''}${k}:</i> <b>${v.join(': ')}</b></span>`;
     }).join('');
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
-    $('endTalents').innerHTML = (Object.keys(s.talents) as TalentId[])
+    // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
+    const picked = Object.keys(s.talents) as TalentId[];
+    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Sparks you picked:</span>' : '') + picked
       .map((id) => {
         const def = TALENTS[id];
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
       })
       .join('');
+    this.endParty(w);
     this.homeCard(w, rewards);
     $('end').hidden = false;
+  }
+
+  /**
+   * Top ten step 16, "Look at your party": with company (co-op or bots) the end screen lists the other heroes; a tap
+   * opens a view-only sheet with their class, gear score, worn gear (Treasures marked) and this delve's Sparks.
+   */
+  private endParty(w: World): void {
+    const box = $('endParty');
+    box.innerHTML = '';
+    if (w.heroes.length < 2) return;
+    const others = w.heroes.map((_, j) => j).filter((j) => j !== w.acting);
+    const look = (j: number): InspectHero => {
+      const slot = w.heroes[j];
+      const d = w.heroData(j);
+      const bot = isBotAlly(w, j);
+      const sparks: InspectSpark[] = (Object.keys(d.talents) as TalentId[])
+        .filter((id) => (d.talents[id] ?? 0) > 0 && TALENTS[id])
+        .map((id) => ({ name: TALENTS[id].name, n: d.talents[id] ?? 0, maxRank: TALENTS[id].maxRank, color: BRANCH_COLOR[TALENTS[id].branch] }));
+      return { name: bot ? botName(slot.name) : slot.name, cls: slot.cls, level: d.player.level, gear: slot.gear, stance: d.player.stance, bot, sparks };
+    };
+    box.innerHTML = '<span class="ep-h">Party</span>' + others.map((j) => {
+      const ic = CLASS_ICON[w.heroes[j].cls];
+      const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
+      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b></button>`;
+    }).join('');
+    box.querySelectorAll<HTMLButtonElement>('.ep').forEach((b) => {
+      const j = Number(b.dataset.h);
+      b.querySelector('b')!.textContent = isBotAlly(w, j) ? botName(w.heroes[j].name) : w.heroes[j].name;
+      b.addEventListener('click', () => openInspect(look(j)));
+    });
   }
 
   /**
@@ -1383,16 +1644,15 @@ export class Hud {
     // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
     $('againBtn').textContent = 'Home to the Forge';
     const n = rewards?.embersGained ?? 0;
-    const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    const tiles = answerTiles(w);
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
     const bp = rewards ? blueprintLine(rewards) : '';
     $('endMastery').innerHTML = `<div class="m-home">${HOME_LINES.embers(n)}</div>`
       + (bp ? `<div class="m-home">${bp}</div>` : '')
-      + `<div class="m-tiles">${tiles.join('')}</div>`
+      + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
   }
@@ -1405,20 +1665,19 @@ export class Hud {
   private openingLossCard(w: World): void {
     const up = w.classDef.abilities[FIRST_DELVE.upgrade.slot];
     const first = w.rematch === 0;
-    $('endTitle').textContent = LOSS_LINES.title;
+    $('endTitle').textContent = w.boilStart >= 0 ? LOSS_LINES.title : LOSS_LINES.titleEarly;
     $('endSub').textContent = `"${LOSS_LINES.her}"`;
     $('endCause').hidden = true;
     // Playtest 11 Dec (phone): this card was two lines over ~700 px of black. It now says how close the fight was
     // (her health left, your rolls and Quenches), and the cards sit in the middle (#end.home).
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
     const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
-    const tiles = [`<span>Dodge rolls <b>${w.player.rolls ?? 0}</b></span>`];
-    if (slotOpen(3, w.player.unlockLevel)) tiles.push(`<span>Casts stopped <b>${w.player.interrupts ?? 0}</b></span>`);
+    const tiles = answerTiles(w);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close
-      + `<div class="m-tiles">${tiles.join('')}</div>`
-      + (first ? `<div class="m-home ol-forge">${LOSS_LINES.forge(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
+      + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
+      + (first ? `<div class="m-home ol-forge">${(w.midFireAt >= 0 ? LOSS_LINES.kept : LOSS_LINES.forge)(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
       + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
     $('againBtn').textContent = first ? LOSS_LINES.take(up.name) : LOSS_LINES.retry;

@@ -342,11 +342,11 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     for (let k = 0; k < 5; k++) parts.push(part(box, '#7a5c3e', -0.18, 0.15 + k * 0.24, -0.12, 0.24, 0.04, 0.04));
     for (const xx of [0.2, 0.36]) { parts.push(part(box, '#6a5038', xx, 0.6, -0.1, 0.03, 1.1, 0.03), part(ball, '#2e2a28', xx, 1.18, -0.1, 0.22, 0.22, 0.22)); }
   } else if (id === 'cooling') {
-    // A steam post: a squat iron drum with a grille top.
+    // A steam post: a squat iron drum with a slatted vent top. Three bars one way, not a cross: a grey "+" on a round
+    // drum read as a health pickup to a new player (kid playtest, 12 Dec).
     parts.push(part(cyl, '#5c666c', 0, 0.22, 0, 0.5, 0.44, 0.5));
     parts.push(part(cyl, '#2c3236', 0, 0.46, 0, 0.42, 0.04, 0.42));
-    parts.push(part(box, '#8a989e', 0, 0.48, 0, 0.44, 0.03, 0.06));
-    parts.push(part(box, '#8a989e', 0, 0.48, 0, 0.06, 0.03, 0.44));
+    for (const z of [-0.12, 0, 0.12]) parts.push(part(box, '#6e7a80', 0, 0.48, z, 0.38, 0.03, 0.05));
   } else {
     // A carved niche against the wall, and three candles before it (cream wax, near-white flames).
     parts.push(part(box, '#8a6a4a', 0, 0.55, -0.12, 0.8, 1.1, 0.24));

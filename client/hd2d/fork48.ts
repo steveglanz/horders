@@ -25,7 +25,7 @@
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { FORK_KIT } from './kitbosses';
@@ -223,7 +223,7 @@ let _sets = null;
 /** Pixel sets for Cousin Fork, keyed by her 2D texture key (renderer.ts PIX). Both halves after her split use it. */
 export function forkSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(FK.W, FK.H, FK.ox, FK.oy); cousin(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(FK.W, FK.H, FK.ox, FK.oy); cousin(P, o); return finalize(P, false); });
   const m = {};
   // A glide: the hem ripples, the flames lick, the two faces bicker (mouths take turns).
   [0, 1, 2, 3].forEach((k) => {

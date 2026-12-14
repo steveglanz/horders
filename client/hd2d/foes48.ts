@@ -20,12 +20,12 @@
  * Conchblower (twist; body only, 3D carries its conch).
  */
 import { kitAll, KIT_FOE_K } from './kit';
-import { HOUND_KIT, SPOUT_KIT, CENSER_KIT, SHERD_KIT } from './kitkiln';
+import { HOUND_KIT, SPOUT_KIT } from './kitkiln';
 // Step 5 of the 11 Dec art direction: the Crock is the toothed clay jar (MCF 2 Mimic), not the mushroom (tools/kit/kitshapes.py).
-import { CROCK_JAR_KIT, URN_GOLEM_KIT } from './kitshapes';
+import { CROCK_JAR_KIT, URN_GOLEM_KIT, CENSER_POT_KIT, SHERD_CRAB_KIT } from './kitshapes';
 import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, pipe, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
 // Top ten step 11 part 2: the Break-the-seals room's Court Seal has its own file.
 import { sealSet } from './seal48';
 
@@ -1085,7 +1085,7 @@ let _sets = null;
  */
 export function foeSets() {
   if (_sets) return _sets;
-  const make = (S, draw, o) => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); };
+  const make = (S, draw, o) => lazy(() => { const P = new Pix(S.W, S.H, 0, 0); draw(P, o); return finalize(P, false); });
   const hd = {}, ur = {}, sp = {};
   TROT.forEach((legs, n) => {
     hd[n] = make(HOUND, hound, { legs: [legs[0] * 1.5, legs[1] * 1.5], by: TROT_BOB[n], jaw: n % 2 });
@@ -1198,7 +1198,7 @@ export function foeSets() {
   bo.wind = make(BOLL, bollard, { arms: 'up', eyes: 2, by: -1 });
   bo.atk = make(BOLL, bollard, { arms: 'slam', eyes: 1, by: 1 });
   kitAll(hd, HOUND_KIT, KIT_FOE_K); kitAll(ur, URN_GOLEM_KIT, KIT_FOE_K); kitAll(cr, CROCK_JAR_KIT, KIT_FOE_K);
-  kitAll(sp, SPOUT_KIT, KIT_FOE_K); kitAll(ce, CENSER_KIT, KIT_FOE_K); kitAll(sh, SHERD_KIT, KIT_FOE_K);
+  kitAll(sp, SPOUT_KIT, KIT_FOE_K); kitAll(ce, CENSER_POT_KIT, KIT_FOE_K); kitAll(sh, SHERD_CRAB_KIT, KIT_FOE_K);
   // The Foundry and the Glarewell use free sprites too (01 Dec). Twin Lamp keeps its drawn set (no free floating lamp
   // found) and the Lampeye is a 3D eye.
   kitAll(kt, KETTLE_KIT, KIT_FOE_K); kitAll(bl, BALLAST_KIT, KIT_FOE_K); kitAll(pl, PLATTER_KIT, KIT_FOE_K);

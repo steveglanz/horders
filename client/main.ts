@@ -3,11 +3,12 @@ import { applyFeelParams } from './feel';
 import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
-import { heatFor } from '../sim/content/heat';
+import { heatForRun } from '../sim/content/heat';
 import { startTier, topTier } from '../sim/content/scaling';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { Hud } from './ui';
+import { openInspect } from './inspect';
 import { installTips } from './tips';
 import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
@@ -16,13 +17,14 @@ import { botTree } from '../sim/content/trees';
 import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
+import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
 import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
-import { bonusSlots, homeHub, opensOnWake, showWake, Wake } from './opening';
+import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
@@ -406,8 +408,9 @@ function startRun(bounty = false, key = false): void {
     const tier = keyTier(hero.maxTier);
     Object.assign(opts, { tier, omens: keyOmens(tier, weekOf(Date.now()), level), keyLevel: level, grit: 0, firstClear: false });
   }
-  // V4 / Phase 14 X1: today's Heat in the picked dungeon; the sim keeps it only in a solo dungeon, and never for a bounty or key run.
-  if (!bounty && !key) opts.heat = heatFor(dayOf(Date.now()), hub.dungeon);
+  // V4 / Phase 14 X1: this delve's Heat in the picked dungeon (variety V4, 12 Dec: per delve, from the hero's delve count, so
+  // the hub shows the same one); the sim keeps it only in a solo dungeon, and never for a bounty or key run.
+  if (!bounty && !key) opts.heat = heatForRun(hero.runs ?? 0, hub.dungeon);
   // Top ten step 13: the Dares picked on the delve screen (the sim keeps them only on a solo delve).
   if (!bounty && !key && !stress) {
     const dares = hub.daresOn();
@@ -658,6 +661,7 @@ el('startBtn').addEventListener('click', delve);
 let wake: Wake | null = null;
 function openWake(): void {
   telemetry.tutorial('wake');
+  const retry = retryCard(hero, CLASSES.emberwright.abilities[FIRST_DELVE.upgrade.slot].name);
   wake = showWake(el('wake'), () => {
     // The opening is the Kiln, tier 1, as the Emberwright (opening.md rule 3; the sim gives a save's first delve the
     // teaching route). A save that has never delved can still have picked another class on the hub: back to the Emberwright.
@@ -665,7 +669,7 @@ function openWake(): void {
     hub.dungeon = 'kiln';
     hub.tier = 1;
     delve();
-  });
+  }, retry);
 }
 const savedDelve = stress ? null : loadRun();
 if (savedDelve && !resumeBlocker(savedDelve, heroSig(), Date.now())) resumeDelve(savedDelve);
@@ -821,6 +825,14 @@ function toHub(): void {
   reloadForLook();
 }
 el('menuBtn').addEventListener('click', toHub);
+// Kid playtest 13 Dec: on a phone the end screen opens short; this shows (or hides again) the stats, world boss, run chips and Sparks.
+el('endMore').addEventListener('click', () => {
+  const more = el('end').classList.toggle('more');
+  el('endMore').setAttribute('aria-expanded', String(more));
+  el('endMore').textContent = more ? 'Show less' : 'More about this delve';
+  // The button sits in the sticky button row, so bring the first row it opened into view.
+  if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
 el('quitBtn').addEventListener('click', () => {
   if (coop?.role === 'host') coop.endRun();
   syncLobby();
@@ -1163,7 +1175,8 @@ function renderCoop(): void {
   const roster = coop.roster;
   const seat = (r: (typeof roster)[number]): string => {
     const ic = CLASS_ICON[r.hero.cls] ?? CLASS_ICON.emberwright;
-    return `<li class="seat" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
+    // Top ten step 16: tap a seat to look at that hero (view-only sheet, client/inspect.ts).
+    return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
   };
   const open = Array.from({ length: Math.max(0, MAX_PARTY - roster.length) }, () => '<div class="seat empty"><span class="gtile">+</span><span>Open seat</span></div>').join('');
   const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul>${open}</div>`;
@@ -1179,6 +1192,12 @@ function renderCoop(): void {
        ${seats}<div class="muted">${linked ? 'The host starts the delve.' : 'Connecting to the host...'}</div>
        ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
        <div class="row2"><button id="leaveBtn" class="sbtn danger">Leave party</button></div>`;
+  box.querySelectorAll<HTMLElement>('.seats li.seat').forEach((li, k) => {
+    const r = roster[k];
+    const look = () => openInspect({ name: r.hero.name, cls: r.hero.cls, level: r.hero.level, gear: r.hero.gear, stance: r.hero.stance, you: r.you });
+    li.addEventListener('click', look);
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(); } });
+  });
   el('leaveBtn').addEventListener('click', () => leaveParty());
   el('openBox')?.addEventListener('change', (e) => {
     coopOpen = (e.target as HTMLInputElement).checked;

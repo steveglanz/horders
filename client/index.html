@@ -83,8 +83,10 @@
   #hallsMap.big { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 12; }
   #hallsMapBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 54px); pointer-events: auto; height: 34px; padding: 0 12px; border-radius: 17px; background: var(--panel); border: 1px solid var(--line); color: var(--gold); font-size: 13px; font-weight: 700; z-index: 13; }
   #hallsArrow { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
-  #hallsArrow::before { content: ''; position: absolute; left: -12px; top: -11px; border-left: 24px solid #ffc861; border-top: 11px solid transparent; border-bottom: 11px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 1.1s ease-in-out infinite; }
-  @keyframes hallsArrow { from { opacity: 0.65; } 50% { opacity: 1; } to { opacity: 0.65; } }
+  /* The way-on arrow: 44 px long and nudging forward, so it reads as "go this way" (kid playtest 12 Dec: the old 24 px
+     triangle was missed, "I expected a big arrow"). The parent is rotated to the way, so translateX nudges along it. */
+  #hallsArrow::before { content: ''; position: absolute; left: -26px; top: -20px; border-left: 44px solid #ffc861; border-top: 20px solid transparent; border-bottom: 20px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 0.9s ease-in-out infinite; }
+  @keyframes hallsArrow { from { opacity: 0.75; transform: translateX(-4px); } 50% { opacity: 1; transform: translateX(4px); } to { opacity: 0.75; transform: translateX(-4px); } }
   #hallsFade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 30; }
   #hallsArrow.sealed::before { border-left-color: #cfc6bd; animation: none; opacity: 0.9; }
   #hallsSealTag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 9; padding: 2px 7px; border-radius: 9px; background: rgba(20, 14, 12, 0.85); border: 1px solid #ff4d3d; color: #ffd9d4; font-size: 11px; font-weight: 700; line-height: 14px; white-space: nowrap; }
@@ -207,6 +209,8 @@
   /* 1.0 CP2 grey box, Overheat: style.ts fire[4] white-hot edge while the Emberwright's fire does double. */
   #heat.over { border-color: #ffe2a0; box-shadow: 0 0 10px #ffa040; }
   #heatText { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  /* Clarity pass (12 Dec): what the bar is for, in small plain words after its name. */
+  #heatText i { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; margin-left: 6px; }
   #abilities { display: flex; gap: 8px; }
   .ab { position: relative; width: 60px; height: 60px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--ac, var(--ember)) 35%, transparent); background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--ac, var(--ember)) 26%, transparent), rgba(26,15,12,0.94) 75%); color: var(--ac, var(--ember)); padding: 0; overflow: hidden; touch-action: none; }
   .ab.kick { --ac: var(--interrupt, #8fd8ff); border-color: rgba(143,216,255,0.75); }
@@ -381,7 +385,8 @@
   .tal .tn { display: flex; flex-wrap: wrap; column-gap: 6px; row-gap: 0; align-items: baseline; width: 100%; }
   .tal b { font: 600 14px var(--serif); }
   .tal em { font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .tal .te { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* Clarity pass 4 (kid + casual panel, 12 Dec): the line used to cut off with "..." and hid behind a hold; it wraps now. */
+  .tal .te { font-size: 12px; line-height: 1.3; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
   .tal.has .te { color: var(--xp); }
   .tal i { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #2a0f05; background: var(--btn); }
   .tal.can { border-color: var(--gold); }
@@ -538,7 +543,7 @@
   .omen.dare > div { flex: 1; }
   .omen.dare.on { opacity: 1; border-color: rgba(255,90,74,0.6); box-shadow: inset 0 0 0 1px rgba(255,90,74,0.25); }
   .omen.dare:disabled { cursor: default; opacity: 0.55; }
-  .omen.dare .dare-st { flex: none; font: 700 11px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .omen.dare .dare-st { flex: none; font: 700 11px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); text-align: right; line-height: 1.3; }
   .omen.dare.on .dare-st { color: #ff7a6a; }
   .prep-chip.dare-chip .star { color: #ff7a6a; }
   .grit { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,200,97,0.35); color: var(--gold); font-size: 13px; }
@@ -571,6 +576,31 @@
   .coop .seat .gtile { width: 30px; height: 30px; }
   .coop .seat b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .coop .seat .you { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .coop .seat[role=button] { cursor: pointer; }
+  /* Top ten step 16: end-screen party row and the view-only hero sheet (client/inspect.ts). */
+  #endParty { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #endParty:empty { display: none; }
+  #endParty .ep-h { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  #endParty .ep { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px 4px 4px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); background: rgba(0,0,0,0.22); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; max-width: 46%; }
+  #endParty .ep b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  #endParty .ep .gtile { width: 28px; height: 28px; position: relative; flex: none; }
+  .inspect .gtile { position: relative; }
+  .inspect .pfbot, #endParty .pfbot { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink0); color: var(--text); }
+  .inspect .ins-top { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); }
+  .inspect .ins-top .gtile { width: 40px; height: 40px; }
+  .inspect .ins-who { display: flex; flex-direction: column; min-width: 0; }
+  .inspect .ins-who i, .inspect .ins-gs i { font-style: normal; font-size: 12px; color: var(--muted); }
+  .inspect .ins-gs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; }
+  .inspect .ins-gs b { font-size: 20px; color: var(--gold); }
+  .inspect .ins-gear { display: flex; flex-direction: column; gap: 4px; }
+  .inspect .ins-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,0.22); border-left: 3px solid var(--rc, var(--line)); font-size: 13px; }
+  .inspect .ins-row.empty { opacity: 0.6; }
+  .inspect .ins-slot { width: 58px; flex: none; font-size: 11px; color: var(--muted); }
+  .inspect .ins-nm { color: var(--rc, var(--muted)); min-width: 0; flex: 1; }
+  .inspect .ins-tre { display: block; font-style: normal; font-size: 11px; color: var(--text); opacity: 0.8; }
+  .inspect .ins-il { font-size: 12px; color: var(--muted); }
+  .inspect .ins-sparks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .inspect .ins-note { font-size: 12px; margin: 4px 0; }
   .coop .seat.empty { --gc: rgba(255,240,225,0.18); border-style: dashed; border-left-width: 1px; color: var(--muted); background: transparent; }
   .coop .seat.empty .gtile { color: var(--muted); font-size: 18px; background: rgba(255,240,225,0.05); }
   .coop label.open { display: flex; gap: 8px; align-items: center; }
@@ -669,7 +699,7 @@
   #endMastery .m-best { margin-top: 4px; color: var(--muted); font-size: 12px; }
   #endMastery .m-best.new { color: #ffc861; }
   /* CP3 opening, PR 4: the Home card (client/ui.ts homeCard). Embers, her item, Rolled and Quenched, "Bring more.", one button. */
-  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
+  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #endParty, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
   #end.home .end-grid { grid-template-columns: 1fr; }
   #end.home .end-col { display: none; }
   /* CP3 opening, PR 4: the hub after the opening, until the second delve, is Delve and the Forge only (client/opening.ts homeHub). */
@@ -701,6 +731,21 @@
   #end:is(.home, .rush) #endTitle { margin-top: auto; }
   #end:is(.home, .rush) .end-foot { margin-top: auto; }
   #stats:empty { display: none; }
+  /* Kid playtest 13 Dec (issue 5): on a phone the win/loss screen was a wall of rows (Red hits dodged, Gold circles, world
+     boss, run chips, Sparks). Phones show the headline, the lesson, Hero XP and the loot; the rest waits behind
+     #endMore. Wide screens show everything and no button. The opening's own cards (.home/.openloss) and Boss Rush keep
+     their layouts. */
+  #endMore { display: none; }
+  @media (max-width: 560px), (max-height: 520px) {
+    /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
+       button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
+       it shows without a scroll; main.ts scrolls the opened rows into view. */
+    #end:not(.home, .rush, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 40px; padding: 0 18px; font-size: 14px; }
+    #end:not(.home, .rush, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
+    #end .end-foot button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+    @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
+    #end:not(.home, .rush, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles, #endMastery .m-best) { display: none !important; }
+  }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
   #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }
   #end.openloss #endMastery .ol-left .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
@@ -761,6 +806,9 @@
   /* Phase 15 Y4: met for the first time. */
   #endShape .shape.new { background: color-mix(in srgb, var(--sc, var(--muted)) 16%, rgba(0,0,0,0.22)); }
   #endShape .shape s { text-decoration: none; margin-right: 3px; }
+  /* Clarity pass 4: the Relic chip says what the power did, so it takes the whole row. */
+  #endShape .shape[data-shape="relic"] { flex-basis: 100%; }
+  #endTalents .lbl { align-self: center; color: var(--muted); font-size: 12px; }
   .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--branch); color: var(--branch); font-size: 12px; }
   .end-foot { display: flex; gap: 10px; justify-content: center; }
   .end-foot button { margin: 0; flex: 1; max-width: 260px; min-height: 52px; }
@@ -928,6 +976,9 @@
     /* Each button names its ability under a smaller icon (Steve, 23 Nov: icons alone didn't say what they do).
        A two-word name may wrap to a second line; hold an ability in pause for what it does. */
     .ab svg { position: absolute; left: 50%; top: 6px; width: 24px; height: 24px; margin: 0; translate: -50% 0; }
+    /* 12 Dec: the F tag says what it does ("Stops cast"), so it spans the top and the icon sits under it. */
+    .ab .ftag { left: 2px; right: 2px; top: 2px; text-align: center; white-space: nowrap; }
+    .ab:has(.ftag) svg { top: 15px; width: 18px; height: 18px; }
     .ab .n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; bottom: 4px; padding: 0 2px; font-size: 9.5px; font-weight: 600; letter-spacing: -0.2px; line-height: 1.05; }
     /* Fight intro: a compact card in the upper band instead of a paragraph over your hero, below the target frame (up to 152px with a cast bar). */
     #banner { top: max(21%, 164px); width: fit-content; max-width: min(92vw, 520px); margin: 0 auto; padding: 8px 16px 10px; border-radius: 14px; background: rgba(14,8,7,0.62); }
@@ -945,6 +996,10 @@
     #bannerTitle { font-size: 22px; }
     #bannerSub { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     #banner.full #bannerSub { -webkit-line-clamp: 4; }
+    /* Short portrait phones: after 2 s a banner keeps only its title (UI.banner, bannerBriefAt). */
+    #banner.brief #bannerSub { display: none; }
+    #banner.brief { padding-top: 3px; padding-bottom: 4px; }
+    #banner.brief #bannerTitle { font-size: 16px; }
     /* A warning (a cast, wave or arena event about to land) is one slim line under the top row, so it never covers the
        fight while it runs (design, 25 Nov). UI.banner shrinks the sub to fit, down to 10px. */
     #banner.warn { display: flex; align-items: baseline; gap: 8px; max-width: calc(100vw - 16px); padding: 3px 12px 4px; border-radius: 10px; background: rgba(14,8,7,0.82); white-space: nowrap; }
@@ -977,6 +1032,29 @@
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
     #pause .snd-panel input[type=range] { min-height: 40px; }
     #pause .panel button { min-height: 48px; }
+  }
+  /* Portrait phones, 12 Dec (Steve: "the buttons are very small and things are hard to read"): the ability tiles grow
+     with the phone, 72 px at 320 wide up to 92 px on an iPhone 15 Pro Max (430), and every word on them grows with the
+     tile. Names stay on the buttons (never icon-only, 23 Nov); Roll is a wide slab under them with its icon beside it. */
+  @media (max-width: 560px) and (orientation: portrait) {
+    html { --ab: clamp(72px, 21vw, 92px); --abgap: clamp(6px, 2vw, 10px); }
+    #actionbar { gap: 8px; }
+    #heat { width: calc(var(--ab) * 2 + var(--abgap)); height: 12px; }
+    #heatText { font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
+    #heatText b { font-size: calc(var(--ab) * 0.16); }
+    #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
+    .ab { width: var(--ab); height: var(--ab); }
+    .ab svg { top: calc(var(--ab) * 0.1); width: calc(var(--ab) * 0.36); height: calc(var(--ab) * 0.36); }
+    .ab .ftag { top: 3px; left: 3px; right: 3px; font-size: calc(var(--ab) * 0.13); line-height: 1.35; }
+    .ab:has(.ftag) svg { top: calc(var(--ab) * 0.27); width: calc(var(--ab) * 0.3); height: calc(var(--ab) * 0.3); }
+    .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
+    .ab .cd { font-size: calc(var(--ab) * 0.34); }
+    .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
+    .ab.roll { height: calc(var(--ab) * 0.6); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.32); height: calc(var(--ab) * 0.32); }
+    .ab.roll .n { position: static; font-size: calc(var(--ab) * 0.18); }
+    /* The party banner sits on the bar's top edge: HEAT + 2 rows of tiles + Roll. */
+    #hud:not([hidden]):has(#party:not([hidden])) ~ #banner { bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--ab) * 2.6 + 52px); }
   }
   /* Landscape phones: the action bar moves under the right thumb, the route shows only the current fight. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 561px) {
@@ -1149,6 +1227,13 @@
   .pab svg { color: var(--ac, var(--ember)); }
   .pab b { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .pabs-hint { margin-top: 6px; font-size: 11px; color: var(--muted); }
+  /* Clarity pass 4: on touch each ability is a row that says what it does (no hold needed). */
+  .pabs.rows { grid-template-columns: 1fr; gap: 4px; }
+  .pabs.rows .pab { flex-direction: row; align-items: center; gap: 10px; min-height: 0; padding: 6px 10px; text-align: left; }
+  .pabs.rows .pab svg { flex: none; }
+  .pabs.rows .pt { display: flex; flex-direction: column; min-width: 0; }
+  .pabs.rows .pt b { white-space: normal; }
+  .pabs.rows .pt small { font-size: 11px; line-height: 1.3; color: var(--muted); }
   .psettings { margin-top: 12px; text-align: left; }
   .psettings > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.25); font-weight: 600; cursor: pointer; }
   .psettings > summary::-webkit-details-marker { display: none; }
@@ -1182,13 +1267,16 @@
   #coach { position: fixed; z-index: 13; left: 50%; bottom: 20%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: min(300px, calc(100vw - 32px)); pointer-events: none; text-align: center; animation: tipIn 0.2s ease-out; }
   #coach span { padding: 8px 14px; border-radius: 12px; background: rgba(20,12,10,0.9); border: 1px solid var(--gold); color: var(--ink); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
   /* Every kind Coach.show anchors to a button (cast, kick, and the opening's roll and quench) gets an explicit left, so it drops the centring shift (CP3 panel: the Roll and Quench lines ran half off the left edge). */
-  #coach[data-kind="cast"], #coach[data-kind="kick"], #coach[data-kind="roll"], #coach[data-kind="quench"] { transform: none; bottom: auto; }
+  #coach[data-kind="cast"], #coach[data-kind="kick"], #coach[data-kind="roll"], #coach[data-kind="quench"], #coach[data-kind="fire"] { transform: none; bottom: auto; }
   #coach[data-kind="kick"] span { border-color: var(--interrupt); }
   #coach[data-kind="quench"] span { border-color: var(--interrupt); }
+  #coach[data-kind="fire"] span { border-color: #ff8a3d; }
   /* The Quench payoff (CP3 panel: "no interrupted moment"): a big pop mid-screen, on game time (ui.ts interruptPop). */
   #ipop { position: fixed; left: 0; right: 0; top: 34%; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center; }
   #ipop b { font-size: clamp(26px, 7vw, 40px); font-weight: 800; letter-spacing: 0.02em; color: var(--interrupt); text-shadow: 0 0 14px rgba(143,216,255,0.7), 0 2px 4px rgba(0,0,0,0.9); animation: ipopIn 0.28s ease-out; }
   #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; }
+  #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
+  #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }
@@ -1205,12 +1293,19 @@
   }
   @keyframes chDrag { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(22px, -14px); } 65% { transform: translate(-20px, 12px); } }
   .ab.coach { animation: coachPulse 0.8s ease-in-out infinite alternate; }
+  /* The opening's freeze (Steve 12 Dec): the game stops, the screen dims round the one button to press, the line grows. */
+  #coachDim { position: fixed; inset: 0; z-index: 12; pointer-events: none; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent var(--r, 0px), rgba(8,5,4,0.7) calc(var(--r, 0px) + 10px)); animation: tipIn 0.2s ease-out; }
+  #coach.hold span { font-size: 17px; padding: 11px 16px; border-width: 2px; }
+  #coach.hold span::before { content: 'Paused: '; color: var(--gold); }
   @keyframes coachPulse { from { box-shadow: 0 0 0 0 rgba(255,200,97,0.0); } to { box-shadow: 0 0 0 6px rgba(255,200,97,0.55); } }
   /* Delve tab: dungeons scroll sideways, prep (Omens, potion, bounty) folds into chips that open sheets. */
   .prep { display: none; }
   body.tabs .prep-full { display: none; }
   /* A prep sheet's title already names the box ("Weekly quests" twice), so the box label steps aside there. */
   #sheet[data-prep] .box > .lbl:first-child { display: none; }
+  /* The Notice Board sheet holds three boxes (Quick Delve, Boss Rush, Weekly Cache): their names stay. */
+  #sheet[data-prep="board"] .box > .lbl:first-child { display: revert; }
+  #sheet[data-prep="board"] :is(.key, .weekly) > .lbl:first-child { display: flex; }
   /* Weekly quest progress ("0/3 · +96") stays on one line; the quest text wraps instead. */
   .weekly .kv > span:last-child { white-space: nowrap; flex: none; }
   .weekly .kv { gap: 10px; }
@@ -1561,6 +1656,12 @@
   @keyframes wakeLine { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
   #wake[data-step="title"] .wake-line { display: none; }
   /* Music credit on the first-load title (top-ten item 9): small, at the foot, only while the title shows. */
+  /* Clarity pass 4: after a lost opening the wake shows a retry card (client/opening.ts retryCard), not the intro. */
+  #wake.retry .wake-title { display: none; }
+  #wake .wake-retry { position: absolute; left: 20px; right: 20px; top: 28%; margin: 0 auto; max-width: 34ch; text-align: center; color: #ede3cf; }
+  #wake .wake-retry .wr-title { margin: 0 0 12px; font: 700 clamp(24px, 7vw, 32px) var(--serif); color: #ffa040; }
+  #wake .wake-retry .wr-line { margin: 0 0 22px; font: 400 16px/1.45 var(--serif); }
+  #wake .wake-retry .wr-btn { display: inline-block; padding: 12px 22px; font: 700 17px var(--serif); color: #2a0f05; background: var(--btn, #e0894a); border: 2px solid #0c090b; border-radius: 3px; box-shadow: 0 3px 0 #0c090b; }
   #wake .wake-credit { position: absolute; left: 16px; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; color: #ede3cf; opacity: 0.6; transition: opacity 0.6s ease; }
   #wake:not([data-step="title"]) .wake-credit { opacity: 0; }
   .credits .hint:first-child { margin-top: 4px; }
@@ -1834,6 +1935,7 @@
   <div class="wake-hearth" aria-hidden="true"><i></i></div>
   <div class="wake-title"><h1>Horders</h1><div class="wake-tap">Tap to wake.</div></div>
   <p class="wake-line" aria-live="polite"></p>
+  <div class="wake-retry" hidden><h2 class="wr-title"></h2><p class="wr-line"></p><span class="wr-btn"></span></div>
   <p class="wake-credit" id="wakeCredit"></p>
 </div>
 <div id="draft" class="overlay" hidden>
@@ -1851,6 +1953,7 @@
     <div id="pauseAbilities" class="pabs" aria-label="Your abilities"></div>
     <div id="pauseRun" class="pomens prun" hidden></div>
     <div id="pauseOmens" class="pomens" hidden></div>
+    <div id="pauseLog" class="pomens prun" hidden></div>
     <details class="psettings"><summary>Settings</summary><div id="pauseSettings"><div class="opts" id="pauseOpts"></div><div class="credits" id="pauseCredits"></div></div></details>
     <button class="primary" id="resumeBtn">Resume</button>
     <button class="ghost" id="quitBtn">Quit run</button>
@@ -1871,10 +1974,11 @@
         <div id="endBoss" class="box wbcard"></div>
         <div id="endShape" aria-label="This run's shape"></div>
         <div id="endTalents"></div>
+        <div id="endParty" aria-label="Your party: tap a hero to look"></div>
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
-    <div class="end-foot"><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
+    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false">More about this delve</button><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
   </div>
 </div>
 

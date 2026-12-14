@@ -29,6 +29,10 @@ export const BUILDINGS: readonly Building[] = ['forge', 'trade', 'long', 'board'
 export const BUILDING_NAME: Record<Building, string> = {
   forge: 'Forge', trade: 'Trade Hall', long: 'Long Hall', board: 'Notice Board', journal: 'Journal',
 };
+/** Clarity pass (12 Dec, kid playtest): what each building is for, in two or three plain words under its name. */
+export const BUILDING_DOES: Record<Building, string> = {
+  forge: 'Upgrade gear', trade: 'Classes & talents', long: 'Play with friends', board: 'Daily runs', journal: 'Your records',
+};
 
 /** Hearth size by the hero's top tier (world.md: it burns brighter as embers come home): 1-3, 4-6, 7-9, 10 and up. */
 export type Heat = 1 | 2 | 3 | 4;
@@ -58,14 +62,21 @@ export function townState(h: HeroProfile): TownState {
 export interface Spot { x: number; y: number; w: number; h: number; px: number; py: number }
 export const TOWN_SPOTS: Record<Building, Spot> = {
   long: { x: 40, y: 30, w: 48, h: 36, px: 64, py: 67 },
-  trade: { x: 0, y: 50, w: 40, h: 32, px: 20, py: 83 },
-  journal: { x: 88, y: 50, w: 40, h: 32, px: 108, py: 83 },
+  trade: { x: 0, y: 50, w: 40, h: 32, px: 20, py: 79 },
+  journal: { x: 88, y: 50, w: 40, h: 32, px: 108, py: 79 },
   forge: { x: 2, y: 90, w: 48, h: 32, px: 24, py: 123 },
-  board: { x: 88, y: 98, w: 34, h: 24, px: 105, py: 118 },
+  board: { x: 88, y: 98, w: 34, h: 24, px: 105, py: 120 },
 };
 /** The Hearthkeeper's head, for the speech bubble's pointer, and the Hearth's centre. */
 export const KEEPER_AT = { x: 80, y: 99 };
 export const HEARTH_AT = { x: 64, y: 106 };
+/**
+ * The Hearth's own plate (Steve 14 Dec on his iPhone: "There's no way of knowing you can tap the middle of the town").
+ * Tapping the Hearth opens the Delve sheet, but only the buildings had plates. Same plate look as a building, on the
+ * Hearth's stone ring under the flames; the Notice Board's plate sits 2 px lower (py 120) so the two never touch at x2. Not on the home hub, where the Hearth
+ * does nothing yet (the Delve button is the one way down).
+ */
+export const HEARTH_PLATE = { px: 62, py: 104, name: 'Hearth', does: 'Pick a delve' };
 
 /** The whole-number scale that fits the scene in a box (town.md: 390x844 gives x3, 320x568 gives x2). */
 export function townScale(boxW: number, boxH: number): number {

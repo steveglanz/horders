@@ -155,7 +155,7 @@ export const TREE_NODES: Record<TreeNodeId, TreeNode> = {
   fan: { id: 'fan', cls: 'emberwright', branch: 'wildfire', name: 'Fan', maxRank: 3, text: 'Flame Wave (or Ember Dart) recharges 0.4s faster per point.', tip: 'Flame Wave or Ember Dart comes back 0.4s sooner per point, 1.2s at 3 points.' },
   ablaze: { id: 'ablaze', cls: 'emberwright', branch: 'wildfire', name: 'Ablaze', maxRank: 1, keystone: true, text: 'Burning foes take 8% more damage from you.', tip: 'Keystone. You deal 8% more damage to any foe that is burning.' },
   // Emberwright, Kindling branch: faster orbs and crits.
-  brisk: { id: 'brisk', cls: 'emberwright', branch: 'kindling', name: 'Brisk', maxRank: 3, text: 'Your basic attack (Cinder Volley) fires 4% faster per point.', tip: 'Cinder Volley, the orbs you fire on your own, fires 4% faster per point, 12% at 3 points.' },
+  brisk: { id: 'brisk', cls: 'emberwright', branch: 'kindling', name: 'Brisk', maxRank: 3, text: 'Your basic attack fires 4% faster per point.', tip: 'Cinder Volley, the orbs you fire on your own, fires 4% faster per point, 12% at 3 points.' },
   spark: { id: 'spark', cls: 'emberwright', branch: 'kindling', name: 'Spark', maxRank: 3, text: '+3% chance to crit per point.', tip: '3% more chance per point to crit for double damage, 9% at 3 points.' },
   primer: { id: 'primer', cls: 'emberwright', branch: 'kindling', name: 'Primer', maxRank: 2, text: 'Combustion (or White Heat) recharges 1.5s faster per point.', tip: 'Combustion or White Heat comes back 1.5s sooner per point, 3s at 2 points.' },
   glint: { id: 'glint', cls: 'emberwright', branch: 'kindling', name: 'Glint', maxRank: 1, keystone: true, text: 'Crits hit for 2.2 times instead of 2.', tip: 'Keystone. Your crits deal 2.2 times the hit instead of 2 times, 10% more on every crit.' },
@@ -165,7 +165,7 @@ export const TREE_NODES: Record<TreeNodeId, TreeNode> = {
   skip: { id: 'skip', cls: 'emberwright', branch: 'ashguard', name: 'Skip', maxRank: 2, text: 'Blink recharges 1s faster per point.', tip: 'Blink comes back 1s sooner per point, 2s at 2 points.' },
   glow: { id: 'glow', cls: 'emberwright', branch: 'ashguard', name: 'Glow', maxRank: 1, keystone: true, text: 'Above half health, deal 10% more damage.', tip: 'Keystone. While you are at half your health or more, you deal 10% more damage. The rest of Ashguard helps you stay there.' },
   // Lumen, Dawn branch: Sunmotes, Radiant Burst and crits.
-  shine: { id: 'shine', cls: 'lumen', branch: 'dawn', name: 'Shine', maxRank: 3, text: 'Sunmotes hit 6% harder per point.', tip: 'Sunmotes deal 6% more damage per point, 18% at 3 points.' },
+  shine: { id: 'shine', cls: 'lumen', branch: 'dawn', name: 'Shine', maxRank: 3, text: 'Your basic attack hits 6% harder per point.', tip: 'Sunmotes deal 6% more damage per point, 18% at 3 points.' },
   pulse: { id: 'pulse', cls: 'lumen', branch: 'dawn', name: 'Pulse', maxRank: 2, text: 'Radiant Burst (or Sunlance) hits 15% harder per point.', tip: 'Radiant Burst or Sunlance deals 15% more damage per point, 30% at 2 points. Its heal stays the same.' },
   dazzle: { id: 'dazzle', cls: 'lumen', branch: 'dawn', name: 'Dazzle', maxRank: 3, text: '+2% chance to crit per point.', tip: '2% more chance per point to crit for double damage, 6% at 3 points.' },
   noonday: { id: 'noonday', cls: 'lumen', branch: 'dawn', name: 'Noonday', maxRank: 1, keystone: true, text: 'Crits hit for 2.2 times instead of 2.', tip: 'Keystone. Your crits deal 2.2 times the hit instead of 2 times, 10% more on every crit.' },
@@ -175,19 +175,19 @@ export const TREE_NODES: Record<TreeNodeId, TreeNode> = {
   drift: { id: 'drift', cls: 'lumen', branch: 'grace', name: 'Drift', maxRank: 2, text: 'Glimmer Step recharges 1s faster per point.', tip: 'Glimmer Step comes back 1s sooner per point, 2s at 2 points.' },
   serene: { id: 'serene', cls: 'lumen', branch: 'grace', name: 'Serene', maxRank: 1, keystone: true, text: 'Above half health, deal 10% more damage.', tip: 'Keystone. While you are at half your health or more, you deal 10% more damage. The rest of Grace helps you stay there.' },
   // Lumen, Choir branch: faster Sunmotes and a stronger Sanctuary.
-  lilt: { id: 'lilt', cls: 'lumen', branch: 'choir', name: 'Lilt', maxRank: 3, text: 'Sunmotes fly 4% more often per point.', tip: 'Sunmotes come 4% faster per point, 12% at 3 points.' },
+  lilt: { id: 'lilt', cls: 'lumen', branch: 'choir', name: 'Lilt', maxRank: 3, text: 'Your basic attack fires 4% more often per point.', tip: 'Sunmotes come 4% faster per point, 12% at 3 points.' },
   chime: { id: 'chime', cls: 'lumen', branch: 'choir', name: 'Chime', maxRank: 2, text: 'Sanctuary (or Canopy) recharges 2s faster per point.', tip: 'Sanctuary or Canopy comes back 2s sooner per point, 4s at 2 points.' },
   verse: { id: 'verse', cls: 'lumen', branch: 'choir', name: 'Verse', maxRank: 3, text: 'Sanctuary (or Canopy) burns 15% harder per point.', tip: 'Sanctuary or Canopy burns foes for 15% more per point, 45% at 3 points.' },
   refrain: { id: 'refrain', cls: 'lumen', branch: 'choir', name: 'Refrain', maxRank: 1, keystone: true, text: 'Foes in your Sanctuary or Canopy take 8% more damage from you.', tip: 'Keystone. You deal 8% more damage to any foe standing in your Sanctuary or Canopy.' },
   // Slagbinder, Forge branch: Molten Plating.
-  coat: { id: 'coat', cls: 'slagbinder', branch: 'forge', name: 'Coat', maxRank: 3, text: 'Molten Plating holds 10% more per point.', tip: 'Molten Plating holds 10% more per point, 30% at 3 points.' },
-  blast: { id: 'blast', cls: 'slagbinder', branch: 'forge', name: 'Blast', maxRank: 2, text: 'Plating bursts 15% harder per point.', tip: 'When plating breaks or runs out, its burst deals 15% more per point, 30% at 2 points.' },
+  coat: { id: 'coat', cls: 'slagbinder', branch: 'forge', name: 'Coat', maxRank: 3, text: 'Your Molten Plating shield soaks 10% more per point.', tip: 'Molten Plating holds 10% more per point, 30% at 3 points.' },
+  blast: { id: 'blast', cls: 'slagbinder', branch: 'forge', name: 'Blast', maxRank: 2, text: 'Your shield bursts 15% harder per point.', tip: 'When plating breaks or runs out, its burst deals 15% more per point, 30% at 2 points.' },
   ladle: { id: 'ladle', cls: 'slagbinder', branch: 'forge', name: 'Ladle', maxRank: 3, text: 'Molten Plating recharges 0.5s faster per point.', tip: 'Molten Plating comes back 0.5s sooner per point, 1.5s at 3 points.' },
-  glaze: { id: 'glaze', cls: 'slagbinder', branch: 'forge', name: 'Glaze', maxRank: 1, keystone: true, text: 'While plated, deal 10% more damage.', tip: 'Keystone. While your own Molten Plating holds, you deal 10% more damage.' },
+  glaze: { id: 'glaze', cls: 'slagbinder', branch: 'forge', name: 'Glaze', maxRank: 1, keystone: true, text: 'While your shield holds, deal 10% more damage.', tip: 'Keystone. While your own Molten Plating holds, you deal 10% more damage.' },
   // Slagbinder, Clinker branch: the Cannon and Brittle.
   bore: { id: 'bore', cls: 'slagbinder', branch: 'clinker', name: 'Bore', maxRank: 3, text: 'Cannon shots hit 8% harder per point.', tip: 'Your Cannon deals 8% more damage per point, 24% at 3 points, the pierce too.' },
   reload: { id: 'reload', cls: 'slagbinder', branch: 'clinker', name: 'Reload', maxRank: 3, text: 'Cannon fires 4% faster per point.', tip: 'Your Cannon fires 4% faster per point, 12% at 3 points.' },
-  flaw: { id: 'flaw', cls: 'slagbinder', branch: 'clinker', name: 'Flaw', maxRank: 2, text: 'Brittle lasts 1s longer per point.', tip: 'Foes you make Brittle stay Brittle 1s longer per point, 2s at 2 points.' },
+  flaw: { id: 'flaw', cls: 'slagbinder', branch: 'clinker', name: 'Flaw', maxRank: 2, text: 'Brittle (takes more damage) lasts 1s longer per point.', tip: 'Foes you make Brittle stay Brittle 1s longer per point, 2s at 2 points.' },
   breach: { id: 'breach', cls: 'slagbinder', branch: 'clinker', name: 'Breach', maxRank: 1, keystone: true, text: 'Brittle foes take 10% more damage from you.', tip: 'Keystone. You deal 10% more damage to any foe that is Brittle.' },
   // Slagbinder, Crust branch: lasting through the fight.
   heft: { id: 'heft', cls: 'slagbinder', branch: 'crust', name: 'Heft', maxRank: 3, text: '+15 max health per point.', tip: 'More health. +15 max health per point, +45 at 3 points.' },

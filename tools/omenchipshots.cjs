@@ -45,7 +45,7 @@ const CTX = {
   else await page.tap('#omenChips [data-heat]');
   await page.waitForTimeout(300);
   const tip2 = await page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
-  if (!tip2.includes("The Court's Mood")) errs.push(`mood tip: "${tip2}"`);
+  if (!tip2.includes('This delve:')) errs.push(`mood tip: "${tip2}"`);
   await page.screenshot({ path: path.join(out, `${size}-3-mood.png`) });
   console.log(size, 'tip:', tip, '| mood:', tip2, errs.length ? errs.join('\n') : 'no errors');
   await b.close(); srv.close();

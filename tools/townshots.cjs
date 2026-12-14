@@ -2,7 +2,8 @@
 // phone. Saves: the home hub (Forge only, Upgrade badge), the second delve (Trade Hall + Long Hall light), every
 // building lit. Checks: the plates match the lit set, whole-number scale, the place pill and Delve show, the place pill
 // opens the Delve sheet with Delve under it, the Trade Hall opens the Hero pane and the back arrow returns, the Forge
-// opens the bags, no sideways scroll, no page errors.
+// opens the bags, the Hearth has its own plate (not on the home hub) that opens the Delve sheet, it touches no other plate,
+// no sideways scroll, no page errors.
 // Wide screens (1440x900, 1024x700): the town in the left column, the panes in the right.
 // Usage: npm run build && node tools/townshots.cjs <outDir>
 const { chromium, devices } = require('playwright');
@@ -58,10 +59,24 @@ const SAVES = {
       check(tag, `${name}: plates ${st.plates.join()}`, st.plates.join() === sv.want.join());
       check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(st.scale) && st.scale === st.scaleH && st.scale >= 2);
       check(tag, `${name}: place pill, Delve, no tab bar`, !!st.pill && st.start && !st.tabbar);
+      // Steve 14 Dec: nothing said the middle of the town could be tapped. The Hearth has its own plate (not on the home
+      // hub, where it does nothing) and touches no other plate. (At 320 px the Trade Hall, Long Hall and Journal plates
+      // already touched before this; not checked here.)
+      const hp = await page.evaluate(() => {
+        const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+        const h = document.querySelector('#townPlates [data-spot="hearth"]');
+        const a = h ? box(h) : null;
+        let hit = 0;
+        if (a) for (const c of [...document.querySelectorAll('#townPlates [data-b]')].map(box)) {
+          if (a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1) hit++;
+        }
+        return { hearth: !!h && h.offsetParent !== null, text: h?.textContent ?? '', overlaps: hit };
+      });
+      check(tag, `${name}: Hearth plate ${JSON.stringify(hp)}`, hp.hearth === (name !== 'home') && hp.overlaps === 0);
       if (name === 'home') {
         // The Forge's Upgrade badge needs a worn item the purse covers: tools/openingcheck.cjs checks it after a real opening.
         check(tag, 'home: pill names the Kiln Depths', /Kiln Depths/.test(st.pill) && !/▾/.test(st.pill));
-        check(tag, 'home: the Hearthkeeper line', /the Forge woke/.test(st.say || ''));
+        check(tag, 'home: the Hearthkeeper line', /woke the Forge/.test(st.say || ''));
       }
       await page.screenshot({ path: `${out}/town-${name}-${tag}.png` });
       if (name === 'full') {
@@ -72,6 +87,9 @@ const SAVES = {
         });
         check(tag, `Delve sheet opens ${JSON.stringify(sheet)}`, sheet.tab === 'delve' && sheet.fixed === 'fixed' && sheet.cards > 0 && sheet.startIn);
         await page.screenshot({ path: `${out}/town-sheet-${tag}.png` });
+        await page.click('#townBack'); await page.waitForTimeout(300);
+        await page.click('#townPlates [data-spot="hearth"]'); await page.waitForTimeout(400);
+        check(tag, 'the Hearth plate opens the Delve sheet', await page.evaluate(() => document.querySelector('.hub').dataset.tab === 'delve'));
         await page.click('#townBack'); await page.waitForTimeout(300);
         await page.click('#townPlates [data-b="trade"]'); await page.waitForTimeout(400);
         const hero = await page.evaluate(() => ({ tab: document.querySelector('.hub').dataset.tab, card: document.getElementById('heroCard').offsetParent !== null, back: !document.getElementById('townBack').hidden }));

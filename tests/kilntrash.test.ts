@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { KILNTRASH, KILNTRASH_ONE, TRASH_ON, kilnPackSize, packFoes } from '../sim/halls';
-import { DUNGEONS, ENCOUNTERS } from '../sim/content/dungeon';
+import { DUNGEONS, ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 
 // KILNTRASH (design 25 Nov, /mnt/project-files/horders/design/halls/kiln-trash-plan.md): the Kiln map's opener packs are
 // trash: twice the foes (the Rift and the Ashwall stay at one), each at 30% health, and no bag. The level stays.
@@ -147,7 +147,13 @@ describe('Trash rollout: the Drowned Foundry', () => {
         const share = on.halls!.packs[k].trash ? KILNTRASH.hp : KILNTRASH.named;
         const hp = (w: World) => { (w as unknown as Q).hallsWake(k); return w.enemies.filter((e) => e.alive && e.pack === k).map((e) => [e.kind, e.maxHp] as const); };
         const a = hp(on), b = hp(off);
-        for (const [kind, m] of a) expect(m, `seed ${seed} ${kind}`).toBeCloseTo(b.find((x) => x[0] === kind)![1] * share, 3);
+        // Variety V5: a visitor pair joins trash packs only, so it has no match in the trash-off run (tests/visitors.test.ts).
+        const visit = on.halls!.packs[k].visit ? VISITORS[on.halls!.packs[k].visit!].kind : undefined;
+        for (const [kind, m] of a) {
+          const o = b.find((x) => x[0] === kind);
+          if (!o && kind === visit) continue;
+          expect(m, `seed ${seed} ${kind}`).toBeCloseTo(o![1] * share, 3);
+        }
         for (const w of [on, off]) for (const e of w.enemies) e.alive = false;
       }
       const k = on.halls!.packs.findIndex((p) => p.trash);

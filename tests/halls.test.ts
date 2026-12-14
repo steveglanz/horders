@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { World } from '../sim/world';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { World, FOE_PACE, FOE_SWING } from '../sim/world';
 import { botChoose, botInput, hallsOrder } from '../sim/bot';
 import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, clearWalk, layoutFrame, genRoll, mainRooms, KILN_SCALE, buildHalls, clampGrates, clampHalls, corridorEnds, genHalls, grateCut, hallsCheck, hallsThemes, hallsWay, hallsWalkLine, inside, roomAt, roomGap, roomPath, packFoes } from '../sim/halls';
 import { DUNGEONS, EncounterId } from '../sim/content/dungeon';
 import { readFileSync } from 'node:fs';
 import { equippedItems } from '../sim/hero';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 const idle = { x: 0, y: 0 };
 /** A spec coordinate at the template's scale. */
@@ -326,6 +329,10 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
   it('a melee bot closes on a Dimhorn hugging a sealed room\'s wall, so its Dark Call never lands (skills, 25 Nov)', async () => {
     // Seed 38, the Coldmarrow at tier 11 with tools/heroes/hero-t8.json: hallsSteer's 120-unit look-ahead held the
     // Duskblade off a Dimhorn 17 from the wall, out in the dark, until its horn called three hounds in on it.
+    // A steering check on the run it was found on: foes walk their own pace (FOE_PACE, 12 Dec, moves this seeded run).
+    const pace = { ...FOE_PACE };
+    FOE_PACE.walk = 1; FOE_PACE.windMove = FOE_SWING.windMove; FOE_PACE.swingHit = 1;
+    onTestFinished(() => { Object.assign(FOE_PACE, pace); });
     const hero = JSON.parse(readFileSync(new URL('../tools/heroes/hero-t8.json', import.meta.url), 'utf8'));
     const w = new World({ seed: 38, halls: true, dungeon: 'coldmarrow', tier: 11, cls: 'duskblade', gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
     // Since the named gate went on the main path (25 Nov) this seed's Dimhorn is in the side room, so put it back as B
@@ -516,8 +523,8 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
       const m = w.halls!;
       for (const r of m.rooms) expect(['ash', 'bellows', 'slag', 'cooling', 'shrine']).toContain(r.theme);
       for (const c of m.corridors) expect(m.rooms[c.a].theme, `seed ${seed}`).not.toBe(m.rooms[c.b].theme);
-      // The Kiln run (1.0 CP2) has no side room, so no shrine; the other maps keep it in R2 (the kits below).
-      expect(m.rooms.filter((r) => r.theme === 'shrine').length).toBe(0);
+      // The Kiln run (1.0 CP2) has one side room since variety V6 part 2, the chest room R2, and it takes the shrine look.
+      expect(m.rooms.filter((r) => r.theme === 'shrine').map((r) => r.id)).toEqual(m.chest ? ['R2'] : []);
       expect(m.rooms[5].theme).toBe('slag');
       for (const l of w.lava) if (l.room !== 5 && m.rooms[l.room!].theme === 'slag') matched++;
       for (const v of m.vents) if (m.rooms[v.room].theme === 'cooling') matched++;

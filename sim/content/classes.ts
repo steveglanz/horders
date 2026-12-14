@@ -26,7 +26,8 @@ export interface ClassDef {
    * 1.0 CP2 grey box: the class's signature verb (vision.md section 6 item 7), shown in the pause menu's ability list
    * and the run's tips. Built: Overheat (OVERHEAT), Snip (id backstab, BACKSTAB; renamed from Backstab, a WoW Rogue ability), Parry (PARRY), Light motes (LIGHT_MOTE) and Charged shot (CHARGE) in sim/world.ts.
    */
-  verb?: { name: string; text: string };
+  /** `touch`: one short line for phones (pause menu), no keyboard keys; `{hold}` becomes "Hold <the hold button's name>". */
+  verb?: { name: string; text: string; touch?: string };
 }
 
 export const DUSKBLADE_ABILITIES: AbilityDef[] = [
@@ -51,37 +52,37 @@ export const LUMEN_ABILITIES: AbilityDef[] = [
 ];
 
 export const SLAGBINDER_ABILITIES: AbilityDef[] = [
-  { name: 'Molten Plating', key: 'Q', cost: 30, cooldown: 6, text: 'Plate yourself in slag: a ward that bursts when it breaks or runs out. In a party, it plates the most hurt hero near you, at half thickness on an ally.' },
+  { name: 'Molten Plating', key: 'Q', cost: 30, cooldown: 6, text: 'Coat yourself in slag: a shield that bursts on foes when it breaks or runs out. In a party, it plates the most hurt hero near you, at half thickness on an ally.' },
   { name: 'Recoil', key: 'E', cost: 0, cooldown: 10, text: 'Leap where you are moving (away from the nearest foe if standing still) and shove small foes aside.' },
-  { name: 'Cooling Shell', key: 'R', cost: 60, cooldown: 24, text: 'For 5s take 35% less damage, and whatever hits you turns Brittle. In a party, heroes beside you take 20% less.' },
-  { name: 'Clinker', key: 'F', cost: 0, cooldown: 10, offGcd: true, text: 'Hurl a clinker to stun a foe that is casting and break its cast. In a party, bosses shrug it off, and with nothing to stun it makes the boss Brittle.' },
+  { name: 'Cooling Shell', key: 'R', cost: 60, cooldown: 24, text: 'For 5s take 35% less damage, and whatever hits you turns Brittle (takes 15% more damage). In a party, heroes beside you take 20% less.' },
+  { name: 'Clinker', key: 'F', cost: 0, cooldown: 10, offGcd: true, text: 'Hurl a clinker to stun a foe that is casting and break its cast. In a party, bosses shrug it off, and with nothing to stun it makes the boss Brittle (takes 15% more damage).' },
 ];
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   emberwright: {
     id: 'emberwright', name: 'Emberwright', role: 'Ranged caster', blurb: 'Fire orbs, burning ground.',
     resource: 'Heat', baseHp: 120, speed: 140, interruptRange: 520, kick: true, abilities: ABILITIES,
-    verb: { name: 'Overheat', text: 'At 80 Heat or more your fire does double damage and your orbs stop building Heat. Hold it until 100 in a fight and it scorches you and vents.' },
+    verb: { name: 'Overheat', text: 'At 80 Heat or more your fire does double damage and your orbs stop building Heat. Hold it until 100 in a fight and it scorches you and vents.', touch: 'Above 80 Heat your fire hits twice as hard. Let Heat reach 100 and it burns you.' },
   },
   duskblade: {
     id: 'duskblade', name: 'Cutwick', role: 'Melee striker', blurb: 'Twin blades, bleeds, dashes.',
     resource: 'Momentum', baseHp: 190, speed: 152, interruptRange: 210, kick: true, abilities: DUSKBLADE_ABILITIES,
-    verb: { name: 'Snip', text: 'Your hits from behind always crit, and a kill from behind readies Rending Dash. Dash through a pack to get behind it.' },
+    verb: { name: 'Snip', text: 'Your hits from behind always crit, and a kill from behind readies Rending Dash. Dash through a pack to get behind it.', touch: 'Hit foes from behind: those hits always crit.' },
   },
   bulwark: {
     id: 'bulwark', name: 'Bulwark', role: 'Tank', blurb: 'Shield and armor. Soak the hits, hit back.',
     resource: 'Resolve', baseHp: 160, speed: 128, interruptRange: 420, kick: true, abilities: BULWARK_ABILITIES,
-    verb: { name: 'Parry', text: 'Hold E to raise your shield: you move slower and blows land lighter. Raise it just as a red mark lands or a big foe strikes and you parry: no damage, the attacker staggers and your Resolve fills. A quick tap is still Charge.' },
+    verb: { name: 'Parry', text: 'Hold E to raise your shield: you move slower and blows land lighter. Raise it just as a red mark lands or a big foe strikes and you parry: no damage, the attacker staggers and your Resolve fills. A quick tap is still Charge.', touch: '{hold} to raise your shield. Raise it just as a hit lands: no damage.' },
   },
   lumen: {
     id: 'lumen', name: 'Lumen', role: 'Healer', blurb: 'Light that mends. Overhealing turns into damage.',
     resource: 'Oil', baseHp: 100, speed: 138, interruptRange: 480, kick: false, abilities: LUMEN_ABILITIES,
-    verb: { name: 'Light motes', text: 'Every third Sunmote hit drops a mote of light by the foe. Walk over one when you are hurt to heal; your allies can take them too.' },
+    verb: { name: 'Light motes', text: 'Every third hit of your basic attack drops a mote of light by the foe. Walk over one when you are hurt to heal; your allies can take them too.', touch: 'Your attacks drop motes of light. Walk over one to heal.' },
   },
   slagbinder: {
-    id: 'slagbinder', name: 'Slagbinder', role: 'Ranged gunner', blurb: 'A slow slag cannon that hits hard and pierces. Brittle foes break.',
+    id: 'slagbinder', name: 'Slagbinder', role: 'Ranged gunner', blurb: 'A slow slag cannon that hits hard and pierces. Cracks foes so they take more damage.',
     resource: 'Slag', baseHp: 150, speed: 134, interruptRange: 380, kick: false, abilities: SLAGBINDER_ABILITIES,
-    verb: { name: 'Charged shot', text: 'Hold Q to charge the cannon (it stops firing and you move slower), then let go for one heavy shot that pierces everything in line. Fully charged, it shatters a Brittle foe. A quick tap is still Molten Plating.' },
+    verb: { name: 'Charged shot', text: 'Hold Q to charge the cannon (it stops firing and you move slower), then let go for one heavy shot that pierces everything in line. Fully charged, it shatters a Brittle (cracked) foe. A quick tap is still Molten Plating.', touch: '{hold} to charge one big shot that goes through every foe in a line.' },
   },
 };
 

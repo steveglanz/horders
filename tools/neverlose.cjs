@@ -1,0 +1,48 @@
+// "Never lose a run" in CI (top ten step 7, batch step 2), run as npm's postbuild step so no workflow file changes:
+// GitHub's CI workflow already runs `npm run build`, and this runs after it there only (GITHUB_WORKFLOW "CI"), never
+// on Netlify, the app-shell workflow or a local build. NEVER_LOSE=1 runs it anywhere.
+//   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
+//   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
+// Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
+// tools/buildsize.cjs prints the build's download size at the top of the log.
+// They run one after the other; either failing fails the build step (and so CI, and automerge waits).
+// CI time (13 Dec): run one after the other in the `test` job these took ~9 of its ~13 minutes, so ci.yml now runs
+// each as its own `never-lose` job side by side, picked with NEVER_LOSE_PART: a launch place (that place's boss kill
+// only) or coop-rejoin. NEVER_LOSE_PART=none (the `test` job) skips the browser checks. Unset runs everything as
+// before (local: NEVER_LOSE=1 npm run build).
+const { spawn, execSync } = require('child_process');
+
+const inCi = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_WORKFLOW === 'CI';
+if (!inCi && process.env.NEVER_LOSE !== '1') process.exit(0);
+
+const part = process.env.NEVER_LOSE_PART || '';
+// The download size (step 15) prints once: in the `test` job (part none), or in a local run of everything.
+if (part === 'none' || !part) execSync(`"${process.execPath}" tools/buildsize.cjs`, { stdio: 'inherit' });
+if (part === 'none') process.exit(0);
+
+if (inCi) {
+  // The runner has no Playwright browser yet: Chromium (the version package.json pins) and its system libraries.
+  execSync('npx playwright install --with-deps chromium', { stdio: 'inherit' });
+}
+
+const run = (name, args, env = {}) => new Promise((done) => {
+  const t0 = Date.now();
+  const p = spawn(process.execPath, args, { env: { ...process.env, ...env } });
+  const say = (d) => process.stdout.write(String(d).split('\n').filter(Boolean).map((l) => `[${name}] ${l}\n`).join(''));
+  p.stdout.on('data', say);
+  p.stderr.on('data', say);
+  p.on('close', (code) => { console.log(`[${name}] exit ${code} after ${Math.round((Date.now() - t0) / 1000)} s`); done(code); });
+});
+
+(async () => {
+  // One after the other, one browser at a time: the CI runner has no GPU, and its first run (12 Dec) with five browsers
+  // at once drew frames at 400-800 ms and timed out loads. Seeds 1-3 every boss is the local soak (SEEDS=1,2,3 PAR=3).
+  const codes = [];
+  if (part !== 'coop-rejoin') {
+    const env = { PAR: process.env.PAR || '1', SEEDS: process.env.SEEDS || '1' };
+    if (part) env.PLACES = part;
+    codes.push(await run('boss-kill', ['tools/bosskillcheck.cjs'], env));
+  }
+  if (!part || part === 'coop-rejoin') codes.push(await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']));
+  process.exit(codes.some((c) => c !== 0) ? 1 : 0);
+})();

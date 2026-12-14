@@ -5,6 +5,9 @@ import { CLASSES } from '../sim/content/classes';
 import { roleOf } from '../sim/content/dungeon';
 import { mythicPool, weaponFxFor, WEAPON_NAMES } from '../sim/content/items';
 import type { ClassId } from '../sim/content/emberwright';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   use(i: number): void;
@@ -182,6 +185,8 @@ describe('Slagbinder gunner (Steve 25 Nov: a slow cannon that hits hard)', () =>
     inner.rebuildHash();
     for (const i of [a, b, c]) w.enemies[i].hp = w.enemies[i].maxHp = 10000;
     w.player.volleyT = 0;
+    // Planted (PLANT): a full-power shot.
+    w.player.standT = 1;
     inner.updateSlag(0.01);
     const lost = (i: number) => 10000 - w.enemies[i].hp;
     expect(lost(a)).toBeGreaterThan(SLAG_KIT.cannonDamage * SLAG_KIT.gunnerSoloDmg * 0.9);

@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, STAMP_FURY, type SimEvent } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** Epic bosses step 5 (STAMP_FURY): Cousin Stamp Cracks and gets furious at 80/60/40/20% of his health. */
 type Cls = 'bulwark' | 'lumen' | 'emberwright' | 'duskblade';
@@ -44,7 +48,7 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('STAMP_FURY on Cousin Stamp', () => {
-  const r = fight('bulwark', 2);
+  const r = fight('bulwark', 4);
   it('four Cracks, each at or just under its step, and his four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(STAMP_FURY.names);

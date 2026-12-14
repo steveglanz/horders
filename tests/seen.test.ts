@@ -146,7 +146,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     try {
       const w = new World({ seed: 6, dungeon: 'kiln', tier: 3, omens: [], cls: 'emberwright' });
       const chip = runShape(w).find((c) => c.kind === 'wave');
-      expect(chip?.label).toMatch(/^Packs: Both Sides( x\d)?$/);
+      expect(chip?.label).toMatch(/^Foes came: from both sides( x\d)?$/);
     } finally {
       WAVES.force = '';
     }
@@ -179,7 +179,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     const w = new World({ seed: 4, dungeon: 'kiln', tier: 6, omens: [], cls: 'emberwright' });
     w.stirsMet = STIR_BIT.elite | STIR_BIT.wave;
     expect(metIn(w)).toEqual(expect.arrayContaining(['kiln:stir:elite', 'kiln:stir:wave']));
-    expect(runShape(w).find((c) => c.kind === 'stir')?.label).toBe('Stirred: Another joins, They close in');
+    expect(runShape(w).find((c) => c.kind === 'stir')?.label).toBe('Extra challenge: Another joins, They close in');
   });
 
   it('echoes (Phase 16 U3): count once the echo has gone off, not when it is only rolled; the run shape shows it', () => {
@@ -195,7 +195,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     q.noteEcho();
     expect(w.echoMet).toBe(true);
     expect(metIn(w)).toContain('kiln:echo:draw');
-    expect(runShape(w).find((c) => c.kind === 'echo')?.label).toBe(`Old trick: ${BOSS_VERSION_NAME.draw}`);
+    expect(runShape(w).find((c) => c.kind === 'echo')?.label).toBe(`Late boss move: ${BOSS_VERSION_NAME.draw}`);
     // A co-op guest meets it through the snapshot.
     const g = new World({ seed: 99, dungeon: 'kiln', tier: 8, omens: [], cls: 'lumen', party: [{ cls: 'emberwright', name: 'Emberwright' }] });
     applySnapshot(g, JSON.parse(JSON.stringify(snapshot(w))), 1);

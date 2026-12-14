@@ -21,7 +21,7 @@
  * every set (the renderer flips it). Every colour comes from style.ts, so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { QUEEN_KIT } from './kitbosses';
@@ -207,7 +207,7 @@ let _queen = null;
 /** The Banked Queen's pixel set, keyed by her 2D texture key (renderer.ts PIX). */
 export function queenSets() {
   if (_queen) return _queen;
-  const make = (o) => { const P = new Pix(BQ.W, BQ.H, BQ.ox, BQ.oy); bankedQueen(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(BQ.W, BQ.H, BQ.ox, BQ.oy); bankedQueen(P, o); return finalize(P, false); });
   const s = {};
   // A slow glide: she barely bobs, the hem ripples and her banked coals flicker.
   [0, 1, 2, 3].forEach((n) => { s[n] = make({ sx: [0, 1, 0, -1][n], by: [0, 0, 1, 0][n], hem: n, heart: n === 2 ? 1 : 0 }); });

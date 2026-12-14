@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, TICK, PARRY, LIGHT_MOTE, CHARGE, HOLD, SLAG_KIT } from '../sim/world';
+import { World, TICK, PARRY, LIGHT_MOTE, CHARGE, HOLD, SLAG_KIT, PLANT } from '../sim/world';
 import { CLASSES as CLASS_DEFS } from '../sim/content/classes';
 import { MAX_HEAT } from '../sim/content/emberwright';
 import { botInput } from '../sim/bot';
@@ -145,7 +145,8 @@ describe('Slagbinder charged shot (1.0 CP2, hold Q)', () => {
     expect(c.w.chargeLevel).toBe(1);
     c.w.step({ x: 0, y: 0 });
     expect(c.w.events.some((x) => x.type === 'chargedShot')).toBe(true);
-    expect((c.e.maxHp - c.e.hp) / one).toBeCloseTo(CHARGE.mult, 1);
+    // The plain shot was planted (PLANT.dmg); the charged shot is an ability, so it isn't.
+    expect((c.e.maxHp - c.e.hp) / (one / (PLANT.dmg.slagbinder ?? 1))).toBeCloseTo(CHARGE.mult, 1);
   });
 
   it('a tap (shorter than CHARGE.min) fires nothing extra, and HOLD.tap fits inside it', () => {

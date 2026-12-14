@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS } from '../sim/world';
+import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS } from '../sim/world';
 import { applySnapshot, snapshot } from '../sim/netsync';
-import { botInput } from '../sim/bot';
+import { botChoose, botInput } from '../sim/bot';
 import { DUNGEONS, ENCOUNTERS, rollRoute } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
-import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor } from '../sim/content/heat';
+import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
 
 type Inner = {
   spawn(kind: string, x: number, y: number): number;
@@ -90,8 +94,8 @@ describe('V1 variety: the Kiln\'s new foes', () => {
 describe('V2 variety: arena layouts', () => {
   type L = { rollLayout(id: string): void; layoutClock(dt: number): void; clampArena(o: { x: number; y: number }, r: number): void; encounter: number };
 
-  it('Kiln fights roll layouts from the seed alone; the boss fight and the first delve stay open', () => {
-    const seen = new Set<string>();
+  it('Kiln fights roll layouts from the seed alone; the Kiln Mother\'s room follows her version; the first delve stays open', () => {
+    const seen = new Set<string>(), bossRooms = new Set<string>();
     for (let seed = 1; seed <= 30; seed++) {
       const w = new World({ seed, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright' });
       const q = w as unknown as L;
@@ -103,9 +107,15 @@ describe('V2 variety: arena layouts', () => {
       (again as unknown as L).rollLayout('pack');
       expect(again.layout).toBe(w.layout);
       q.rollLayout('kilnMother');
-      expect(w.layout).toBe('open');
+      expect(w.layout).toBe(KM_ARENA[(w as unknown as { rollKilnVariant(): KilnVariant }).rollKilnVariant()]);
+      bossRooms.add(w.layout);
     }
     expect([...seen].sort()).toEqual([...new Set(LAYOUTS.kiln)].sort());
+    // V3 (12 Dec): all three of her rooms show up in 30 seeds.
+    expect([...bossRooms].sort()).toEqual(['open', 'pillars', 'vents']);
+    const firstBoss = new World({ seed: 4, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright', firstDelve: true });
+    (firstBoss as unknown as L).rollLayout('kilnMother');
+    expect(firstBoss.layout).toBe('open');
     const first = new World({ seed: 4, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright', firstDelve: true });
     (first as unknown as L).rollLayout('pack');
     expect(first.layout).toBe('open');
@@ -332,7 +342,7 @@ describe('V4 variety: the Day\'s Heat', () => {
     expect(new World({ ...base, dungeon: 'foundry', tier: 4, heat: 'quickStudy' }).temperEvery).toBe(new World({ ...base, dungeon: 'foundry', tier: 4 }).temperEvery);
   });
 
-  it('a floor Heat fixes every non-boss layout; the boss stays open', () => {
+  it('a floor Heat fixes every non-boss layout; the Kiln Mother\'s room follows her version (V3, 12 Dec)', () => {
     for (const [heat, layout] of [['stoneFloor', 'pillars'], ['ventFloor', 'vents']] as const) {
       for (let seed = 1; seed <= 6; seed++) {
         const w = new World({ ...opts, seed, heat });
@@ -341,7 +351,7 @@ describe('V4 variety: the Day\'s Heat', () => {
         q.rollLayout('pack');
         expect(w.layout).toBe(layout);
         q.rollLayout('kilnMother');
-        expect(w.layout).toBe('open');
+        expect(w.layout).toBe(KM_ARENA[(w as unknown as { rollKilnVariant(): KilnVariant }).rollKilnVariant()]);
       }
     }
   });
@@ -1790,5 +1800,51 @@ describe('routes never repeat a fight (playtest must-fix, 23 Nov)', () => {
   it('the Wrackline seed 11 route the playtest caught no longer has the Warden Shoal twice', () => {
     const w = new World({ seed: 11, dungeon: 'wrackline', tier: 10, omens: [], cls: 'emberwright' });
     expect(new Set(w.route).size).toBe(w.route.length);
+  });
+});
+
+describe('V3 (12 Dec 2026): the Kiln Mother\'s version shows from stage 1', () => {
+  type K = { bossVariant: string; enemies: { castName: string; kind: string; alive: boolean }[]; kmEggs: { alive: boolean }[] };
+  /** Plays a Kiln t2 run with the bot until her stage 2 starts; returns the stage 1 casts and whether any egg was laid. */
+  const stage1 = (seed: number) => {
+    const w = new World({ seed, dungeon: 'kiln', tier: 2, omens: [], cls: 'lumen', halls: true });
+    const casts = new Set<string>();
+    let eggs = false;
+    while (w.state !== 'ended' && w.time < 600 && !(w.kmStage >= 2)) {
+      if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
+      w.step(botInput(w, 1));
+      for (const ev of w.events) if (ev.type === 'castStart' && w.kmStage === 1) casts.add(ev.name);
+      if ((w as unknown as K).kmEggs.some((g) => g.alive)) eggs = true;
+    }
+    return { v: (w as unknown as K).bossVariant, casts, eggs, layout: w.layout };
+  };
+  it('Brooding lays eggs; Breathing casts a Short Draw among stones; Turning a Half Turn among vents; no eggs in those', () => {
+    const seen = new Set<string>();
+    for (const seed of [1, 2, 3]) {
+      const r = stage1(seed);
+      seen.add(r.v);
+      if (r.v === 'cataclysm') { expect(r.eggs).toBe(true); expect(r.layout).toBe('open'); }
+      if (r.v === 'draw') { expect(r.casts.has('Short Draw')).toBe(true); expect(r.eggs).toBe(false); expect(r.layout).toBe('pillars'); }
+      if (r.v === 'turning') { expect(r.casts.has('Half Turn')).toBe(true); expect(r.eggs).toBe(false); expect(r.layout).toBe('vents'); }
+    }
+    expect([...seen].sort()).toEqual(['cataclysm', 'draw', 'turning']);
+  }, 60000);
+});
+
+describe('Variety V4 (12 Dec): the Heat rolls per delve', () => {
+  it('never repeats between two delves in a row in one place, and deals every Heat of the pool each round', () => {
+    for (const [dg, pool] of Object.entries(HEAT_POOLS) as [Parameters<typeof heatForRun>[1], string[]][]) {
+      for (let r = 0; r < 200; r++) {
+        expect(pool).toContain(heatForRun(r, dg));
+        if (r > 0) expect(heatForRun(r, dg)).not.toBe(heatForRun(r - 1, dg));
+      }
+      for (let round = 0; round < 20; round++) {
+        const dealt = new Set(pool.map((_, i) => heatForRun(round * pool.length + i, dg)));
+        expect(dealt.size).toBe(pool.length);
+      }
+    }
+  });
+  it('is fixed by the delve count (the hub shows the same Heat the delve gets)', () => {
+    expect(heatForRun(7, 'kiln')).toBe(heatForRun(7, 'kiln'));
   });
 });

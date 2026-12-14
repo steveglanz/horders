@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { DOOR_ROOM, KILN_PACK_SIZE, KILNTRASH_ONE, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
-import { ENCOUNTERS } from '../sim/content/dungeon';
+import { ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { RELICS, RELIC, RELIC_IDS } from '../sim/content/relics';
 import { applyRun, heroXpToNext, newHero } from '../sim/hero';
@@ -24,7 +24,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const g = genHalls(seed, 'kiln');
       expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
       expect(genFaults(g), `seed ${seed}`).toEqual([]);
-      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door']);
+      // V6 part 2: the chest room R2 comes after the door alcove when it fits (every seed so far).
+      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door', ...(g.chest ? ['R2'] : [])]);
       expect(g.spots.map((s) => s.role)).toEqual(['A', 'B', 'C', 'F', 'E']);
       expect(g.spots.filter((s) => s.fork).map((s) => s.fork)).toEqual(['hard', 'easy']);
     }
@@ -46,6 +47,27 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
     expect(maps.size).toBeGreaterThanOrEqual(6);
   });
 
+  it('V6 (12 Dec 2026): the entrance rolls Round/Hall/Cross/Twin and each fork room Round/Hall/Twin, 30+ maps in 200 seeds', () => {
+    const maps = new Set<string>(), seen = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = genHalls(seed, 'kiln');
+      expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
+      maps.add(g.rooms.map((r) => r.shape ?? 'round').join(','));
+      seen.add(`R0:${g.rooms[0].shape}`); seen.add(`fork:${g.rooms[3].shape}`); seen.add(`fork:${g.rooms[4].shape}`);
+      // A fork Twin's pack stands in the half on the path, and its second half points away from the other fork room.
+      for (const [i, role] of [[3, 'C'], [4, 'F']] as [number, string][]) {
+        const rm = g.rooms[i];
+        if (rm.shape !== 'twin') continue;
+        const sp = g.spots.find((s) => s.role === role)!;
+        const other = g.rooms[i === 3 ? 4 : 3];
+        expect(roomAt(g, sp.x, sp.y, 30)).toBe(i);
+        expect(Math.sign(rm.x - sp.x)).toBe(Math.sign(sp.x - other.x));
+      }
+    }
+    for (const k of ['R0:round', 'R0:hall', 'R0:cross', 'R0:twin', 'fork:round', 'fork:hall', 'fork:twin']) expect(seen, k).toContain(k);
+    expect(maps.size).toBeGreaterThanOrEqual(30);
+  });
+
   it('variety (design, 29 Nov 2026): A and B are one small and one big pack, or two usual ones; F any size; the special foe stays one', () => {
     const sizes = new Set<string>();
     for (let seed = 1; seed <= 60; seed++) {
@@ -56,7 +78,8 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const w = kiln(seed);
       const A = pack(w, 'A');
       const want = ENCOUNTERS[A.enc].spawns.reduce((n, sp) => n + (KILNTRASH_ONE.includes(sp.kind) ? sp.n : Math.round(sp.n * a)), 0);
-      expect(A.foes.length, `seed ${seed}`).toBe(want);
+      // Variety V5: a visitor pair may join A (VISITORS).
+      expect(A.foes.length, `seed ${seed}`).toBe(want + (A.visit ? VISITORS[A.visit].n : 0));
     }
     expect(sizes.size).toBe(3);
     // The ease-in (2nd and 3rd delve) keeps its own small packs.
@@ -243,7 +266,7 @@ describe('CP2 Kiln panel (27 Nov): the run leaves a trace of its choices', () =>
     pack(w, 'C').skipped = true;
     w.player.relic = 'fireBrick';
     const shape = runShape(w);
-    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Took: the easy door');
-    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Carried: ${RELICS.fireBrick.name}`);
+    expect(shape.find((c) => c.kind === 'door')?.label).toBe('Easy door: +1 card pick');
+    expect(shape.find((c) => c.kind === 'relic')?.label).toBe(`Your power: ${RELICS.fireBrick.name}. ${RELICS.fireBrick.text}`);
   });
 });

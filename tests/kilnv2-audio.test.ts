@@ -59,13 +59,13 @@ describe('BOSSV2 Kiln Mother sound: reused cues only', () => {
     const st = { warn: false, on: false };
     const got: { id: string; at: number }[] = [];
     // CP3 remake: steps every KILN_V2.heatEvery s; three steps' worth.
-    for (let n = 0; n < 30 * (KILN_V2.heatEvery * 2 + 3); n++) {
+    for (let n = 0; n < 30 * (KILN_V2.heatEvery * 2 + KILN_V2.heatWarn + 0.5); n++) {
       w.player.hp = w.player.maxHp;
       one(w);
       for (const c of kmHeatCues(st, w.kmHeat)) got.push({ id: c.id, at: w.time + (c.after ?? 0) });
     }
     const warns = got.filter((c) => c.id === 'kilnVentWarn'), flares = got.filter((c) => c.id === 'lavaFlare');
-    // One warning and one flare per step of the heat (2 steps and 3 s in the kiln: three).
+    // One warning and one flare per step of the heat (2 steps and a warning in the kiln: three).
     expect(warns.length).toBe(3);
     expect(flares.length).toBe(warns.length);
     // Each warning, delayed, ends as its quarters start to burn (within a step).

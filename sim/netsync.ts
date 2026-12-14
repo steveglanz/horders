@@ -18,7 +18,7 @@ export const POOLS = ['enemies', 'orbs', 'gems', 'zones', 'telegraphs', 'strikes
  * Small arrays of plain data sent whole. A new array on World must go here, in POOLS, or in
  * NOT_SENT (tests/netsync-coverage.test.ts fails otherwise): the Hoard's embers once missed it.
  */
-export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'coalEmbers', 'ghShards', 'pillars', 'rafts', 'colDmg', 'regentDecree', 'stones', 'lava', 'flareVents', 'driftEmbers', 'islands', 'kmEggs', 'kmRings', 'slagPatches', 'lightMotes'] as const;
+export const ARRAYS = ['omens', 'rules', 'vents', 'gates', 'paths', 'route', 'coalEmbers', 'ghShards', 'pillars', 'rafts', 'colDmg', 'regentDecree', 'stones', 'lava', 'flareVents', 'driftEmbers', 'islands', 'kmEggs', 'kmRings', 'slagPatches', 'lightMotes', 'movingShotAt'] as const;
 /**
  * Plain objects on World a guest draws from, sent whole alongside ARRAYS (QA, 25 Nov: BOSSV2's kmHeat never reached
  * guests, so they saw no burning or safe quarters; CP5, 29 Nov: the Twin Lamps' beam, lampBeam, was missing too, so a
@@ -89,7 +89,7 @@ export interface Snapshot {
    * hashes the seed), so only what changes is sent: each room's lock and lift clocks, each pack's state, the rooms
    * seen, and whether the map is done.
    */
-  halls?: { lock: (number | null)[]; lifted: (number | null)[]; packs: string[]; seen: boolean[]; done: boolean };
+  halls?: { lock: (number | null)[]; lifted: (number | null)[]; packs: string[]; seen: boolean[]; done: boolean; chest?: boolean };
 }
 
 type Bag = Record<string, unknown>;
@@ -167,7 +167,7 @@ export function snapshot(w: World, events: SimEvent[] = [], recent?: Snapshot['r
   const bossThreat = w.bossIndex >= 0 ? w.threat[w.bossIndex] : undefined;
   const m = w.halls;
   const halls = m
-    ? { lock: m.rooms.map((r) => r.lock ?? null), lifted: m.rooms.map((r) => r.lifted ?? null), packs: m.packs.map((p) => p.state), seen: [...m.seen], done: m.done }
+    ? { lock: m.rooms.map((r) => r.lock ?? null), lifted: m.rooms.map((r) => r.lifted ?? null), packs: m.packs.map((p) => p.state), seen: [...m.seen], done: m.done, ...(m.chest ? { chest: m.chest.open } : {}) }
     : undefined;
   return { tick: w.tick, scalars, pools, arrays, heroes, events, ...(recent ? { recent } : {}), strikeOwner: so ? Array.from(so) : undefined, bossThreat, halls };
 }
@@ -218,6 +218,7 @@ export function applySnapshot(w: World, s: Snapshot, me: number): void {
     m.packs.forEach((p, i) => { p.state = s.halls!.packs[i] as typeof p.state; });
     m.seen = s.halls.seen;
     m.done = s.halls.done;
+    if (m.chest && s.halls.chest !== undefined) m.chest.open = s.halls.chest;
   }
   if (s.recent) {
     const from = playedTo.get(w) ?? -1;

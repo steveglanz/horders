@@ -134,8 +134,10 @@ describe('the Weekly Cache (CP6, weekly-cache.md)', () => {
 
   it('items come from the deepest solo place open; words stay short', () => {
     expect(cachePlace(1)).toBe('kiln');
-    expect(cachePlace(4)).toBe('foundry');
-    expect(cachePlace(13)).toBe('wrackline');
+    expect(cachePlace(2)).toBe('foundry');
+    expect(cachePlace(3)).toBe('glarewell');
+    expect(cachePlace(4)).toBe('coldmarrow');
+    expect(cachePlace(5)).toBe('wrackline');
     expect(CACHE_FIRST_LINE.split(' ').length).toBeLessThanOrEqual(15);
     expect(cacheLine(1)).toContain('Next at 3 wins');
     expect(cacheLine(6)).not.toContain('Next');

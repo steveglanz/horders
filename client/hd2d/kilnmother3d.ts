@@ -72,7 +72,19 @@ export function buildKm3d(o: { S: number; floor: number; arena: number; bad: THR
 
   // The safe quarter (QA, 25 Nov: at phone zoom the screen was all red stripes): a faint green floor (green is good),
   // and a green arrow at your hero's feet pointing to it whenever you stand outside it during the heat.
-  const safeMats = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ color: o.good, transparent: true, opacity: 0, depthWrite: false }));
+  // Panel 12 Dec: testers never found the faint green floor, so it gets a bright green outline (same mesh, same draw).
+  const safeMats = [0, 1, 2, 3].map((q) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false,
+    uniforms: { col: { value: o.good.clone() }, op: { value: 0 }, a0: { value: q * Math.PI / 2 - Math.PI / 4 }, R: { value: o.arena * S } },
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 col; uniform float op; uniform float a0; uniform float R; varying vec2 vP;
+      void main() {
+        vec2 d1 = vec2(cos(a0), sin(a0)), d2 = vec2(cos(a0 + 1.5707963), sin(a0 + 1.5707963));
+        float e = min(min(abs(d1.x * vP.y - d1.y * vP.x), abs(d2.x * vP.y - d2.y * vP.x)), R - length(vP));
+        float edge = 1.0 - smoothstep(0.08, 0.16, e);
+        gl_FragColor = vec4(col * (1.0 + 0.5 * edge), op + edge * min(1.0, op * 5.0));
+      }`,
+  }));
   const safe = [0, 1, 2, 3].map((q) => {
     const g = new THREE.CircleGeometry(o.arena * S, 24, -(q * Math.PI / 2 + Math.PI / 4), Math.PI / 2); g.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(g, safeMats[q]); mesh.position.y = FLOOR + 0.011; mesh.renderOrder = 1; mesh.visible = false; group.add(mesh);
@@ -152,7 +164,7 @@ export function buildKm3d(o: { S: number; floor: number; arena: number; bad: THR
       // The warning's length is the sim's (it grew from 1.5 s), so the pulse follows the longest warning seen this cycle.
       warnMax = h && h.warn > 0 ? Math.max(warnMax, h.warn) : 0;
       const heat = !!h && (h.on || h.warn > 0);
-      safe.forEach((mesh, qi) => { const on = heat && qi === h!.safe; mesh.visible = on; safeMats[qi].opacity = on ? 0.16 + 0.04 * Math.sin(t * 3) : 0; });
+      safe.forEach((mesh, qi) => { const on = heat && qi === h!.safe; mesh.visible = on; safeMats[qi].uniforms.op.value = on ? 0.16 + 0.04 * Math.sin(t * 3) : 0; });
       // Your hero's quarter (q*90 deg +-45, 0 = east, y down), and the arrow to the safe one if it isn't it.
       const mine = ((Math.round(Math.atan2(hy, hx) / (Math.PI / 2)) % 4) + 4) % 4;
       arrow.visible = heat && mine !== h!.safe;

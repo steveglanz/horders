@@ -279,7 +279,7 @@ export const CAST_SOUNDS: Record<string, { start?: SoundId; done?: SoundId }> = 
   // Reused where an old sound means the same thing in a fight it can't meet: the Hoard's Inhale and Banked Coals, the
   // Crucible's Overflow, the trash Charge, the Coldmarrow arena's Cold Snap, and Ondrel's own anvil for its Second Fall.
   kmSwipe: { start: 'swipeWarn' }, // Swipe
-  kmRipple: { start: 'rippleWarn' }, cataclysm: { start: 'rippleWarn' }, // Kiln Ripple (its two versions)
+  kmRipple: { start: 'rippleWarn' }, cataclysm: { start: 'rippleWarn' }, // Fire Rings (its two versions)
   bfGust: { start: 'gustWarn' }, // Gust / Twin Gust (BELLOWS_FURY)
   bfInhale: { start: 'inhaleWarn' }, // Inhale (BELLOWS_FURY)
   ghLanes: { start: 'lanesWarn' }, // Glare Lanes (HEIR_FURY)
@@ -580,6 +580,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'tgBurst': return { id: 'brand' };
     case 'pillarCrack': return { id: 'crack' };
     case 'chest': return { id: 'chest' };
+    case 'hallsChest': return { id: 'chest' };
     case 'revive': return mine(ev.hero) ? { id: 'revive' } : { id: 'revive', vol: 0.5 };
     // Top ten step 5: the Sealed Jar shows (a chest's ding), then breaks (a pot's shatter, a crack if it came out bad).
     case 'sealedJar': return ev.stage === 'ready' ? { id: 'chest' } : { id: ev.result === 'cracked' ? 'crack' : 'shatter', jitter: 0.1 };
@@ -635,6 +636,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'interrupt': return { id: 'interrupt' };
     // The opening's stagger rides on the interrupt's own sound.
     case 'staggered': return null;
+    // The opening's fight 1: Combustion lights at half her health. The level-up chime says "new power".
+    case 'slotLit': return { id: 'levelUp' };
     // The Hoard: Swallow is the fight's main alarm for everyone (break the Craw); getting out or digesting is news for all.
     case 'swallowed': return { id: 'swallowed' };
     case 'spatOut': return mine(ev.hero) ? { id: 'spatOut' } : { id: 'spatOut', vol: 0.7 };

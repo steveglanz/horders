@@ -86,6 +86,8 @@ Rulings made while building it:
 
 **Built (step 7, part 1, 11 Dec 2026):** the opening resumes. `client/main.ts` startRun now logs every solo delve's inputs, the opening and its rematch included (their options carry `firstDelve` and `rematch`, so a replay rebuilds the same World). Closing the page or switching apps mid-opening comes back paused where it was. Quitting from the pause menu still sends the opening back to the title (opening.md rule 6) and now clears the save, so a reload can't bring a quit opening back. Checks: `tests/runlog.test.ts` replays opening fight 1 and the rematch exactly; `OPENING=1 node tools/resumecheck.cjs` (fresh save, wake screen, reload while running and in a Spark draft, then Quit + reload lands on the wake screen) passes, and times out on main because the reload opens the title. Left for part 2-3: the boss-kill soak test and the co-op rejoin test in CI.
 
+**Built (step 7, parts 2-3, 12 Dec 2026; batch step 2):** both checks run in CI from npm's `postbuild` step (`tools/neverlose.cjs`; only in the GitHub workflow named CI, so no file under .github changed; Playwright 1.63.0 is a devDependency). `tools/bosskillcheck.cjs` kills every launch boss in the 3D build at 390x844, seeds 1-3, three at a time, and fails on a page or console error, a run not won, banked and saved, a leftover resume save, or a frame in the kill window (boss at 8% to 3 s after the end screen) over 250 ms and over 3x the window's median frame (CI has no GPU: software WebGL draws every phone frame in about 150 ms, so a flat 250 ms would fail ordinary frames). `tools/cooprejoincheck.cjs --at-boss` cuts the guest's link during the Kiln Mother fight; the guest rejoins as its own hero and both screens end on the kill. Local run: 18 of 18 kills, median frame 150 ms, worst 250 ms (limit 450), rejoin in 468 ms; both side by side in 5 min 14 s.
+
 ## 5. Price
 
 **What we have:** the roadmap recommends free to download plus one **$5.99** unlock ($3.99 launch week), decided at Checkpoint 7. The free part: the opening, Kiln tiers 1-3, two classes, Quick Delve, co-op.
@@ -203,3 +205,7 @@ Rulings made while building it:
 - **Boss Rush:** after the first seal, the six launch-place bosses back to back, each at its unlock tier, a Spark pick and a 30% heal between, best time on the mastery card. A leaderboard waits for Season 1 (it needs the server replay check, like Quick Delve).
 
 **Built (step 14, Boss Rush, 11 Dec 2026)**, docs/design/boss-rush.md: five solo bosses (the Iron Uncle waits for the bot party), every boss at the Rush's top tier (each at its own unlock tier melted with the gear you have by then), no Omens, best time per Rush length on the end screen.
+
+## Added 11 Dec: lessons from Eternal Hero
+
+A teardown of a top-rated WoW-style phone RPG is in [eternal-hero.md](eternal-hero.md). It adds roadmap steps 15 (steady on every phone) and 16 (look at your party) and a no-chores rule; it confirms ideas 4 (never lose a run) and 5 (one fair price).

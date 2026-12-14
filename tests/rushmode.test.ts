@@ -5,16 +5,20 @@ import { botChoose, reactBot } from '../sim/bot';
 import { bestKey, equippedItems, newHero, toTreasures } from '../sim/hero';
 import { RUSH_RUN, applyRush, carryOf, rushOpen, rushOptions, rushPlaces, rushTier, type RushCarry } from '../sim/content/bossrush';
 import { DUNGEONS } from '../sim/content/dungeon';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 describe('Boss Rush (top ten step 14)', () => {
   it('opens at the First Seal and holds every open launch place, at the last one\'s unlock tier', () => {
     expect(rushOpen(3)).toBe(false);
     expect(rushOpen(4)).toBe(true);
-    expect(rushPlaces(4)).toEqual(['kiln', 'foundry', 'hammerdeep']);
-    expect(rushPlaces(9)).toEqual(['kiln', 'foundry', 'glarewell', 'hammerdeep']);
+    // Unlock sooner (14 Dec 2026): the Glarewell opens at 3, the Coldmarrow at 4, the Wrackline at 5.
+    expect(rushPlaces(4)).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'hammerdeep']);
+    expect(rushPlaces(5)).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep']);
     expect(rushPlaces(15)).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep']);
     expect(rushTier(rushPlaces(4))).toBe(4);
-    expect(rushTier(rushPlaces(15))).toBe(13);
+    expect(rushTier(rushPlaces(15))).toBe(5);
     // Every leg is a solo place but the last, the Iron Uncle's, which brings a bot party (top ten step 12).
     expect(RUSH_RUN.places.map((d) => DUNGEONS[d].style)).toEqual(['solo', 'solo', 'solo', 'solo', 'solo', 'group']);
   });

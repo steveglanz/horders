@@ -27,9 +27,10 @@ function wrack(): { w: World; inner: Inner } {
 }
 
 describe('the Wrackline (fifth solo dungeon)', () => {
-  it('is a solo dungeon from tier 13, kept out of the bounty', () => {
+  it('is a solo dungeon from tier 9 (tuned at 13, variety step 2), kept out of the bounty', () => {
     expect(DUNGEONS.wrackline.style).toBe('solo');
-    expect(DUNGEONS.wrackline.unlockTier).toBe(13);
+    expect(DUNGEONS.wrackline.unlockTier).toBe(5);
+    expect(DUNGEONS.wrackline.tunedTier).toBe(13);
     expect(SOLO_DUNGEON_IDS).toContain('wrackline');
     expect(BOUNTY_DUNGEON_IDS).not.toContain('wrackline');
     expect(WEEKLY_DUNGEON_IDS).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow']);

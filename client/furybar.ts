@@ -9,7 +9,7 @@ import { BELLOWS_FURY, BOSS_FURY, EBB_FURY, FORK_FURY, HEIR_FURY, IRON_FURY, QUE
  */
 
 /** The Kiln Mother's table says plain "Fury" for steps 1 and 2; the frame names what they bring. */
-const KILN_NAMES = (open: boolean) => ['Hounds', open ? 'Kiln Ripple' : 'Into the kiln', BOSS_FURY.names[2], BOSS_FURY.names[3]];
+const KILN_NAMES = (open: boolean) => ['Hounds', open ? 'Fire Rings' : 'Into the kiln', BOSS_FURY.names[2], BOSS_FURY.names[3]];
 
 const NAMES: Partial<Record<string, readonly string[]>> = {
   maelra: BELLOWS_FURY.names,

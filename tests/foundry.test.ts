@@ -3,6 +3,10 @@ import { World, FOUNDRY, ARENA } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { DUNGEONS, rollRoute } from '../sim/content/dungeon';
 import { Rng } from '../sim/rng';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
 
 function play(w: World, until: (w: World) => boolean, max = 600) {
   while (w.state !== 'ended' && w.time < max && !until(w)) {

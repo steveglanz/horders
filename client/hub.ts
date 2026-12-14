@@ -6,7 +6,7 @@ import {
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
-import { BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
+import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX } from '../sim/content/items';
@@ -22,7 +22,7 @@ import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
-import { HEATS, heatApplies, heatFor } from '../sim/content/heat';
+import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
@@ -37,7 +37,7 @@ import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
@@ -74,6 +74,14 @@ export type HubTab = 'town' | 'delve' | 'hero' | 'bags' | 'group';
 /** The Hearthkeeper's first line for the Long Hall (docs/design/town.md "New names and lines"; Steve may veto). */
 export const LONG_HALL_LINE = 'Folk meet in the Long Hall before they go down together.';
 const LONG_SAID_KEY = 'wick.said.long';
+/**
+ * The Hearthkeeper's welcome for a save that played before the town existed (its first town visit): the old tab bar is
+ * gone, so she says the buildings are the menus. Steve may veto the wording.
+ */
+export const TOWN_TOUR_LINE = 'Wick lit up while you were below. Tap a name to go in. The bar below picks where you delve.';
+const TOWN_TOUR_KEY = 'wick.said.tour';
+/** The same line as HTML: screens under 700 px tall keep her bubble to one line, so they show only the middle. */
+const TOWN_TOUR_HTML = '<span class="tt-x">Wick lit up while you were below. </span>Tap a name to go in.<span class="tt-x"> The bar below picks where you delve.</span>';
 const SEEN_KEY = 'horders.ui.seen';
 /** Item ids each class has already seen in its bags, for the Bags badge. */
 function readSeen(): Record<string, string[]> {
@@ -277,6 +285,14 @@ export class Hub {
       return;
     }
     const at = savedRuns(h);
+    say.classList.toggle('tour', this.townTour === at);
+    if (this.townTour === at) {
+      el.hidden = true;
+      say.hidden = false;
+      say.classList.remove('fade');
+      say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${TOWN_TOUR_HTML}`;
+      return;
+    }
     if (this.keeper?.at !== at) {
       let said: string[] | null = null;
       try { const raw = localStorage.getItem(KEEPER_KEY); said = raw ? JSON.parse(raw) : null; } catch { said = null; }
@@ -316,6 +332,8 @@ export class Hub {
   private townNew = new Set<Building>();
   /** A first light running now: the building stays dark until this time, then its windows come on. */
   private townDarkUntil: Partial<Record<Building, number>> = {};
+  /** Set to the delve count on an old save's first town visit: the Hearthkeeper's welcome shows for that visit. */
+  private townTour: number | null = null;
 
   private bindTown(): void {
     $('townBack').addEventListener('click', () => this.go('town'));
@@ -407,8 +425,10 @@ export class Hub {
     const home = homeHub(h);
     const st = townState(h);
     // First light: a building lit since the last visit lights its windows and gets a "New" plate, once per browser.
-    // Old saves (no town key yet, past the home hub) take every lit building as already seen, silently.
-    if (!readFlag(litKey('forge')) && !home) BUILDINGS.forEach((b) => { if (st.lit[b] && b !== 'forge') writeFlag(litKey(b)); });
+    // Old saves (no town key yet, past the home hub) meet the town for the first time: every lit building lights up with a
+    // "New" plate (the loop below). Once per browser, any save past the home hub also gets the Hearthkeeper's welcome
+    // (TOWN_TOUR_LINE) for this visit, including saves that met the town on 12 Dec before the welcome existed.
+    if (!home && savedRuns(h) > 0 && !readFlag(TOWN_TOUR_KEY)) { this.townTour = savedRuns(h); writeFlag(TOWN_TOUR_KEY); }
     let k = 0;
     for (const b of BUILDINGS) {
       if (!st.lit[b] || readFlag(litKey(b))) continue;
@@ -426,7 +446,9 @@ export class Hub {
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
     $('placePill').innerHTML = `<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
-      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>');
+      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>')
+      // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
+      + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
     $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
@@ -447,10 +469,13 @@ export class Hub {
       // The home hub's Upgrade pointer outranks the Forge's first-light "New".
       const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${sp.py * s}px">`
-        + `${BUILDING_NAME[b]}${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
-    }).join('');
+        + `<span class="tn">${BUILDING_NAME[b]}<small>${BUILDING_DOES[b]}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+    }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
+      + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
+    $('townPlates').classList.toggle('tight', s < 3);
     $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
       el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
+    $('townPlates').querySelector<HTMLButtonElement>('[data-spot="hearth"]')?.addEventListener('click', () => this.go('delve'));
     // The bubble points at the Hearthkeeper by the Hearth.
     $('townSay').style.setProperty('--kx', `${KEEPER_AT.x / TOWN_W * 100}%`);
     this.townSt = st;
@@ -469,10 +494,13 @@ export class Hub {
     scene.style.height = `${TOWN_H * s}px`;
     if (s !== this.townScaleNow) {
       this.townScaleNow = s;
+      $('townPlates').classList.toggle('tight', s < 3); // x2 (320-375 px wide): no room for the plates' second line
       $('townPlates').querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
         const sp = TOWN_SPOTS[el.dataset.b as Building];
         el.style.left = `${sp.px * s}px`; el.style.top = `${sp.py * s}px`;
       });
+      const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
+      if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }
     }
     this.paintTown(true);
   }
@@ -554,7 +582,7 @@ export class Hub {
     const spentTree = nodes.reduce((a, n) => a + (h.passives[n.id] ?? 0), 0);
     const passives = branches.map((b) => {
       const inB = branchPoints(h.passives, cls, b);
-      return `<div class="tree-b"><span>${BRANCH_NAMES[b]}</span><em>${inB} ${inB === 1 ? 'point' : 'points'}</em></div>` + nodes.filter((n) => n.branch === b).map((def) => {
+      return `<div class="tree-b"><span>${BRANCH_NAMES[b]} · ${BRANCH_DOES[b]}</span><em>${inB} ${inB === 1 ? 'point' : 'points'}</em></div>` + nodes.filter((n) => n.branch === b).map((def) => {
         const r = h.passives[def.id] ?? 0;
         const can = pts > 0 && canTakeNode(h.passives, cls, def.id);
         const locked = !!def.keystone && inB < TREE_KEYSTONE_POINTS;
@@ -656,7 +684,7 @@ export class Hub {
         const locked = [0, 1, 2, 3].filter((i) => !slotOpen(i, h.level) && !early.includes(i)).sort((a, b) => SLOT_UNLOCK[a] - SLOT_UNLOCK[b]);
         if (locked.length) {
           const nx = CLASSES[cls].abilities[locked[0]];
-          return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name} (${nx.key})</p>`;
+          return `<p class="altlock" title="${nx.name}: ${nx.text}"><b>Level ${SLOT_UNLOCK[locked[0]]}:</b> unlock ${nx.name}${matchMedia('(pointer: coarse)').matches ? '' : ` (${nx.key})`}</p>`; // no keyboard keys on a phone (clarity pass 4)
         }
         const picked = altsPicked(cls, h);
         const open = ALT_OPTIONS[cls].filter((o) => h.level >= o.level).sort((a, b) => a.slot - b.slot);
@@ -705,7 +733,7 @@ export class Hub {
     this.renderHomeNext(h);
     this.renderKeeper(h);
 
-    // Delve setup. The Foundry unlocks once tier 4 is unlocked.
+    // Delve setup. The Foundry unlocks once tier 2 is unlocked (variety step 1, 12 Dec 2026; was tier 4).
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
     const dungeons = DUNGEON_IDS.map((id) => {
       const d = DUNGEONS[id];
@@ -725,7 +753,7 @@ export class Hub {
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
-      + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2.</div>' : '')
+      + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>' : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
       + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
@@ -834,7 +862,7 @@ export class Hub {
     const chips: string[] = [];
     // V4: today's Heat (every solo dungeon since Phase 14 X1) gets a chip too; on phones the full line is folded away.
     const heat = this.heatToday();
-    if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="The Court's Mood: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
+    if (heat) chips.push(`<button class="prep-chip" data-prep="heat" data-sfx="open" aria-label="Next delve's twist: ${heat.name}">${heatTile(heat.id, 22)}<span>${heat.name}</span></button>`);
     // QA 11 Dec design call: the chip counts every Omen the delve carries, the world boss's too.
     const carried = this.carriedOmens(omens);
     if (carried.length) {
@@ -870,8 +898,8 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "The Court's Mood", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
-    const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this dungeon, the same for everyone. Each solo dungeon has its own, and it changes every day.</div>'
+    const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
+    const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this place for one delve. Each place has its own, and you get a new one every delve.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
       : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
@@ -1291,18 +1319,18 @@ export class Hub {
     return `<div class="${cls}" title="${o.tip}">${omenTile(id)}<div><b>${o.name}</b><div>${o.text}</div></div></div>`;
   }
 
-  /** Today's Heat when it applies to the picked dungeon and tier; never on a hero's first delve. */
+  /** The next delve's Heat (variety V4: one per delve) when it applies to the picked dungeon and tier; never on a hero's first delve. */
   private heatToday(): (typeof HEATS)[keyof typeof HEATS] | null {
     // A hero's first delve is the fixed tutorial run, which leaves the Heat out (World.firstDelve).
     if (!heatApplies(this.dungeon, this.tier) || (this.hero().runs ?? 0) === 0) return null;
-    return HEATS[heatFor(dayOf(Date.now()), this.dungeon)];
+    return HEATS[heatForRun(this.hero().runs ?? 0, this.dungeon)];
   }
 
   /** V4: today's Heat in the picked solo dungeon (Phase 14 X1: every solo dungeon, every tier). */
   private heatLine(): string {
     const h = this.heatToday();
     if (!h) return '';
-    return `<div class="sec-h"><span>The Court's Mood</span><span class="muted">New each day</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
+    return `<div class="sec-h"><span>Next delve's twist</span><span class="muted">New every delve</span></div><div class="box omen">${heatTile(h.id)}<div><b>${h.name}</b><div>${h.text}</div></div></div>`;
   }
 
   /** Phase 15 Y4: what one place can show, met or not yet, by kind (the Journal's Places page since CP6). */
@@ -1317,7 +1345,7 @@ export class Hub {
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
-      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and the Court's moods change from run to run: keep delving to meet them all.</div>`;
+      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and delve twists change from run to run: keep delving to meet them all.</div>`;
   }
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
@@ -1332,22 +1360,26 @@ export class Hub {
     return daresFor(this.hero().dares, boss ? [...omens, boss] : omens);
   }
 
-  /** The Dares menu: every Omen as a switch; the ones this delve already carries are shown as on and can't be dared. */
+  /** The Dares menu: every Omen as an add/remove row; the ones this delve already carries are shown as on and can't be dared. */
   private dareLine(omens: OmenId[], sheet = false): string {
     if (!this.dareOpen()) return '';
     const boss = this.bossOmen();
     const carried = boss ? [...omens, boss] : omens;
     const on = this.daresOn(omens);
+    const loot = `+${Math.round(DARE_TUNING.luckEach * 100)}% loot`;
     const rows = OMEN_IDS.map((id) => {
       const o = OMENS[id];
       const has = carried.includes(id);
       const lit = has || on.includes(id);
       return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
-        + `<div><b>${o.name}</b><div>${o.text}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? 'On' : 'Off'}</span></button>`;
+        // Clarity (kid tester 12 Dec): a bare On/Off read as a settings switch. The row now says what it is (a harder rule
+        // for more loot), in one line (first sentence of the Omen's text), and the state names the deal: "Add +10% loot" / "Added".
+        + `<div><b>${o.name}</b><div>${firstSentence(o.text)}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? `Added<br>${loot}` : `Add<br>${loot}`}</span></button>`;
     }).join('');
     const head = sheet ? '' : `<div class="sec-h"><span>Dares</span><span class="muted">${on.length ? dareLootLine(on.length) : `+${Math.round(DARE_TUNING.luckEach * 100)}% loot each`}</span></div>`;
-    return head + `<div class="omens dares">${rows}</div>`
-      + `<div class="hint">Turn on any Omen for your solo delves. Each one you dare adds ${Math.round(DARE_TUNING.luckEach * 100)}% loot. They stay on until you turn them off.</div>`;
+    // The one line that says what a Dare is goes first, so a phone sheet shows it before the rows.
+    return head + `<div class="hint">Dares make your solo delves harder for more loot. Tap one to add it, tap again to take it off.</div>`
+      + `<div class="omens dares">${rows}</div>`;
   }
 
   /** This week's Omens for the picked tier, or a hint about when they start. */
@@ -1779,4 +1811,10 @@ export class Hub {
     el.textContent = from.toLocaleString();
     requestAnimationFrame(step);
   }
+}
+
+/** The first sentence of a line (a Dares row shows one line; the rest stays in the Omen's own text). */
+export function firstSentence(t: string): string {
+  const i = t.indexOf('. ');
+  return i < 0 ? t : t.slice(0, i + 1);
 }

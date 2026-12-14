@@ -57,7 +57,7 @@
 
 /* ---- Frames: every card, tile, chip and pill is a glazed tile with an ink outline. ---- */
 :is(#title, #bag, .sheet) :is(.box, .cls, .dg, .pot, .slot, .tal, .tierrow, .pill, .round, .setbtn, .item, .tree-reset,
-  .stance button, .seg, .seat, .itile, .sheet-item, .wboss, .coop, .bounty, .board, .setb, .snd-toggle, .prep-chip) {
+  .stance button, .seg, .seat, .itile, .sheet-item, .wboss, .coop, .bounty, .setb, .snd-toggle, .prep-chip) {
   border-width: 2px; border-style: solid; border-radius: var(--radius); backdrop-filter: none;
 }
 :is(#title, #bag, .sheet) :is(.box, .cls, .pot, .tal, .pill, .round, .setbtn, .snd-toggle, .prep-chip, .item, .tree-reset, .stance button, .seat) {
@@ -431,6 +431,8 @@ body.tabs .hub.townmode #setBtn { grid-column: 4; justify-self: end; }
 
 /* The town and the Delve sheet: the hub is one screen tall; the scene takes what the top bar and foot leave. */
 body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { height: 100dvh; min-height: 0; overflow: hidden; }
+/* The town never clips: if a phone shows less than 100dvh (or the text is larger), the screen scrolls to Delve. */
+body.tabs .hub.townmode[data-tab="town"] { overflow: visible; }
 body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
   display: flex; flex: 1 1 auto; min-height: 0; align-items: flex-end; justify-content: center; position: relative; margin-top: 6px;
 }
@@ -444,6 +446,10 @@ body.tabs .hub.townmode[data-tab="town"] .hub-grid { display: none; }
   border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop);
 }
 /* 44 px tap target: the plate plus the building under it. */
+/* Clarity pass (12 Dec): name over a small plain line saying what the building is for. */
+#title .town-plate .tn { display: flex; flex-direction: column; align-items: center; line-height: 14px; }
+#title .town-plate .tn small { font: 600 10px/12px var(--sans); color: var(--ash4); }
+#title .town-plates.tight .town-plate .tn small { display: none; }
 #title .town-plate::before { content: ""; position: absolute; left: -6px; right: -6px; top: -18px; bottom: -8px; }
 #title .town-plate .tb {
   padding: 0 4px; font: 800 10px/15px var(--sans); color: var(--ink0); background: var(--gold3); border: 1px solid var(--ink0);
@@ -468,17 +474,20 @@ body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
 @media (max-height: 700px) {
   body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #townSay .kp-who { display: inline; margin-right: 6px; }
-  #townSay.fade { animation: sayFade 0.4s 6s both; }
+  #townSay .tt-x { display: none; }
+  #townSay.fade:not(.tour) { animation: sayFade 0.4s 6s both; }
 }
 @keyframes sayFade { to { opacity: 0; visibility: hidden; } }
 body.tabs .hub.townmode[data-tab="town"] #placePill {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin: 0; padding: 0 10px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 40px; margin: 0; padding: 4px 10px;
   color: var(--ash5); font: 600 13px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1);
   box-shadow: inset 0 2px 0 rgba(12, 9, 11, 0.6);
 }
 #placePill .tp-tier, #placePill .tp-arrow { color: var(--ash3); font-style: normal; }
 #placePill .tp-omens { padding: 0 5px; font-size: 11px; border: 1px solid var(--ink0); background: var(--ash1); }
 #placePill.still { cursor: default; }
+#placePill .tp-does { flex-basis: 100%; text-align: center; color: var(--ash3); font: 500 11px/1.3 var(--sans); }
+#placePill .tp-does span { white-space: nowrap; }
 
 /* The Delve sheet: today's Delve pane as a bottom sheet over the town, Delve under it. Tap above it to close. */
 body.tabs .hub.townmode[data-tab="delve"] #town::before { content: ""; position: absolute; inset: 0; background: rgba(12, 9, 11, 0.6); z-index: 1; }

@@ -5,16 +5,17 @@
  *   3. Interrupt: the first time an enemy starts an interruptible cast, a pulse on the interrupt button.
  * Each step also times out, so the coach never nags. Done is stored per browser.
  * After that, L1's first-time tips: the first red hit circle near the hero and the first gold
- * soak circle each get one line, once per browser (see docs/design/first-delve.md). A party with no
+ * soak circle each get one line, once per browser (see docs/design/first-delve.md). A ranged hero (PLANT) gets one line
+ * the third time it shoots on the move (the opening too, between its own lines): stand still for full power. A party with no
  * true interrupter gets one line the first time a boss starts a cast it can't stop (the interrupt split).
  *
  * The opening (CP3, docs/design/opening.md) has its own steps, every time it plays: move, cast, then the roll on R3's
  * first slam and Quench on R5's first blue cast, each lit on its button (OpeningCoach below).
  */
-import type { World } from '../sim/world';
+import { PLANT, PLAYER_RADIUS, type World } from '../sim/world';
 import { INTERRUPT_SLOT } from './icons';
 import { CLASSES } from '../sim/content/classes';
-import { OPENING_LINES } from '../sim/content/firstdelve';
+import { FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 
 const KEY = 'horders.coach.v1';
 const TIPS_KEY = 'horders.tips.v1';
@@ -24,6 +25,8 @@ const TIPS: Record<string, string> = {
   gold: 'Gold circles want someone inside. Stand in it until it fills, or it blasts you.',
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
+  // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
+  plant: 'Stand still to shoot. You glow.',
 };
 const TIP_TIME = 5;
 
@@ -49,16 +52,28 @@ export class Coach {
   private touch = matchMedia('(pointer: coarse)').matches;
 
   private opening: OpeningCoach | null = null;
+  private openingWorld: World | null = null;
+
+  /** The opening's freeze (OpeningCoach.hold): GameScene doesn't step the world while this is set. */
+  get hold(): CoachHold | null { return this.opening?.hold ?? null; }
+  /** The opening still owes this freeze (a bot driven by a check holds back from answering it early). */
+  owes(h: CoachHold): boolean { return !!this.opening?.owes(h); }
+  /** The held button was pressed. */
+  release(): void { this.opening?.release(); }
 
   /** Call once per HUD tick. `buttons` are the action bar buttons, in slot order; `roll` the Roll button. */
   tick(w: World, buttons: HTMLElement[], roll?: HTMLElement | null): void {
     if (w.stress) return this.hide();
     if (w.firstDelve) {
       if (!this.opening) this.opening = new OpeningCoach(this.touch);
+      // A quit (or a rematch) mid-hold starts a new World: the hold belonged to the old one.
+      if (this.openingWorld !== w) { this.openingWorld = w; this.opening.hold = null; }
       const say = this.opening.tick(w, buttons, roll ?? null);
+      // Plant to shoot: said in the opening's quiet moments; any opening line (and every freeze) comes first.
+      if (!say && this.plantTip(w)) return this.show('tip', TIPS.plant);
       if (!say) return this.hide();
       if (this.opening.finished && this.step !== 'done') this.next('done', w.time, w);
-      return this.show(say.kind, say.text, say.anchor);
+      return this.show(say.kind, say.text, say.anchor, !!say.hold);
     }
     if (this.step === 'done') return this.tickTips(w);
     const p = w.player;
@@ -74,7 +89,7 @@ export class Coach {
       const used = (p.cds[0] ?? 0) > 0;
       if (used || now - this.stepAt > 40) return this.next('kick', now, w);
       if (b && !b.classList.contains('nores')) return this.show('cast', this.touch ? 'Tap to cast' : `Press ${b.querySelector('.k')?.textContent ?? 'Q'} to cast`, b);
-      return this.hide();
+      return this.quiet(w);
     }
     if (this.step === 'kick') {
       const b = buttons[INTERRUPT_SLOT];
@@ -89,8 +104,17 @@ export class Coach {
         return this.show('kick', this.touch ? `Tap to ${verb}!` : `${verb[0].toUpperCase()}${verb.slice(1)}!`, b);
       }
       if (this.kickSince) return this.next('done', now, w);
-      return this.hide();
+      return this.quiet(w);
     }
+  }
+
+  /**
+   * A basic-coach step with nothing to say (the kick step can wait up to 120 s for a hot interrupt): the plant-to-shoot
+   * line may show meanwhile, so a hero from a save on a new browser isn't kept from it until the coach is done.
+   */
+  private quiet(w: World): void {
+    if (this.plantTip(w)) return this.show('tip', TIPS.plant);
+    this.hide();
   }
 
   private kickSince = 0;
@@ -98,12 +122,40 @@ export class Coach {
   private tip = '';
   private tipUntil = 0;
 
+  private heldSince = -1;
+  private lastMovingShot = -1;
+  private plantUntil = 0;
+
+  /**
+   * Plant to shoot: true while the "stand still" line should show. It starts once the hero has kept moving for a second
+   * with its basic attack ready and a foe in reach (World.movingShotAt: the shot is held on the move), once per browser
+   * (TIPS_KEY), and shows TIP_TIME s.
+   */
+  private plantTip(w: World): boolean {
+    if (this.plantUntil > 0) {
+      if (w.time < this.plantUntil) return true;
+      this.plantUntil = 0;
+      return false;
+    }
+    if (this.seenTips.has('plant') || !PLANT.classes.includes(w.cls)) return false;
+    const at = w.movingShotAt[w.acting] ?? -1;
+    if (at < 0 || at === this.lastMovingShot) return false;
+    if (this.heldSince < 0 || at - this.lastMovingShot > 0.25) this.heldSince = at;
+    this.lastMovingShot = at;
+    if (at - this.heldSince < 1) return false;
+    this.plantUntil = w.time + TIP_TIME;
+    this.seenTips.add('plant');
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
+    return true;
+  }
+
   /** L1: one line the first time a red hit circle lands near the hero, or a gold soak circle appears. */
   private tickTips(w: World): void {
     if (this.tip && w.time < this.tipUntil) return this.show('tip', TIPS[this.tip]);
     this.tip = '';
     const p = w.player;
-    let found = '';
+    let found = this.plantTip(w) ? 'plant' : '';
+    if (found) return this.show('tip', TIPS.plant);
     for (const t of w.telegraphs) {
       if (!t.alive) continue;
       if (t.kind === 'soak' && !this.seenTips.has('gold')) { found = 'gold'; break; }
@@ -129,7 +181,31 @@ export class Coach {
     }
   }
 
-  private show(kind: string, text: string, anchor?: HTMLElement): void {
+  private dim: HTMLDivElement | null = null;
+
+  /**
+   * The freeze's dim: the whole screen darkens except a lit hole round the held button. pointer-events none, so the tap
+   * goes straight through to the button. Above the action bar (z 11), under the coach line (z 13).
+   */
+  private showDim(anchor?: HTMLElement): void {
+    if (!this.dim) {
+      this.dim = document.createElement('div');
+      this.dim.id = 'coachDim';
+      this.dim.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(this.dim);
+    }
+    const d = this.dim;
+    if (anchor) {
+      const r = anchor.getBoundingClientRect();
+      const rad = Math.round(Math.max(r.width, r.height) * 0.5 + 14);
+      d.style.setProperty('--x', `${Math.round(r.left + r.width / 2)}px`);
+      d.style.setProperty('--y', `${Math.round(r.top + r.height / 2)}px`);
+      d.style.setProperty('--r', `${rad}px`);
+    } else d.style.setProperty('--r', '0px');
+    d.hidden = false;
+  }
+
+  private show(kind: string, text: string, anchor?: HTMLElement, hold = false): void {
     if (!this.el) {
       this.el = document.createElement('div');
       this.el.id = 'coach';
@@ -143,16 +219,27 @@ export class Coach {
       el.querySelector('span')!.textContent = text;
     }
     el.hidden = false;
+    el.classList.toggle('hold', hold);
+    if (hold) this.showDim(anchor);
+    else if (this.dim) this.dim.hidden = true;
     document.querySelectorAll('.ab.coach').forEach((b) => { if (b !== anchor) b.classList.remove('coach'); });
     if (anchor) {
       anchor.classList.add('coach');
       const r = anchor.getBoundingClientRect();
       const b = el.getBoundingClientRect();
-      el.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2)))}px`;
       // Above the whole action bar, not just this button: over a bottom-row button it covered the names of the
       // two buttons above it (QA, 23 Nov). The button itself is lit (.coach), so it still points the way.
       const bar = anchor.closest('#actionbar');
-      const edge = bar ? Math.min(r.top, bar.getBoundingClientRect().top) : r.top;
+      let edge = bar ? Math.min(r.top, bar.getBoundingClientRect().top) : r.top;
+      // A room's banner on phones sits right over the action bar too: there "Tap to cast" covered half its tip (kid
+      // playtest, 12 Dec), so while one shows the line goes above it instead.
+      const left = Math.max(8, Math.min(window.innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2));
+      el.style.left = `${Math.round(left)}px`;
+      const bn = document.getElementById('banner');
+      if (bn && bn.classList.contains('show')) {
+        const q = bn.getBoundingClientRect();
+        if (q.height && q.bottom > edge - b.height - 8 && q.top < edge && q.right > left && q.left < left + b.width) edge = Math.min(edge, q.top);
+      }
       el.style.top = `${Math.round(edge - b.height - 8)}px`;
       el.style.bottom = '';
     } else {
@@ -163,21 +250,40 @@ export class Coach {
 
   hide(): void {
     if (this.el) this.el.hidden = true;
+    if (this.dim) this.dim.hidden = true;
     document.querySelectorAll('.ab.coach').forEach((b) => b.classList.remove('coach'));
   }
 }
 
 type OpeningStep = 'move' | 'cast' | 'roll' | 'quench' | 'done';
-interface Say { kind: string; text: string; anchor?: HTMLElement }
+/**
+ * `hold`: the game waits (frozen) until this button is pressed: the opening's first dodge and first Quench (Steve, 12 Dec),
+ * and Combustion the moment it lights at half the Kiln Mother's health in fight 1 (FIRST_DELVE.midFire, Steve 14 Dec).
+ */
+export type CoachHold = 'roll' | 'quench' | 'fire';
+interface Say { kind: string; text: string; anchor?: HTMLElement; hold?: CoachHold }
+
+/** Once a hold has been answered on this browser it never freezes the game again (a quit or a reload replays the opening). */
+const HOLD_KEY = 'horders.coach.hold.v1';
+function loadHeld(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(HOLD_KEY) ?? '[]') as string[]); } catch { return new Set(); }
+}
 
 /**
  * The opening's coach (opening.md, beat by beat): one answer per room, each said at the moment it's needed.
  *   move: "Drag anywhere to move." until the hero has walked a bit (R0).
  *   cast: "Tap to cast" on the first button once it's ready (R1; the room's banner says when).
- *   roll: on the first red circle on the floor (R3's slammer): the line, with the Roll button lit, until the
- *         hero rolls or the red has landed twice.
- *   quench: on the first blue (stoppable) cast once F is open: the line, with F lit, until it's stopped or 8 s pass.
- * It plays every time the opening plays (quitting it plays it again), whatever the normal coach has stored.
+ *   roll: on the first red circle on the floor (R3's slammer): the line, with the Roll button lit. The first time the red
+ *         covers the hero (and the roll is ready) the game FREEZES (hold 'roll'): the screen dims around the Roll button
+ *         and nothing moves until the player rolls. Moves on once the hero rolls, or 8 s after the first red if the hero
+ *         was never in it (then the freeze still comes the first time red covers the hero, later in the opening).
+ *   quench: on the first blue (stoppable) cast once F is open: the line, with F lit. The first time a blue cast is in
+ *         Quench's reach the game freezes the same way (hold 'quench') until the player presses F. Done once it's stopped
+ *         or 8 s pass (and the freeze, if it never came, waits for the next blue cast in reach).
+ *   fire:  fight 1 only, whatever the step: the moment Combustion lights at half her health (World.midFireAt), the game
+ *         freezes on its button (hold 'fire') until the player presses it.
+ * The game (GameScene) reads `hold` and stops stepping; the press that answers it starts the game again on that tick.
+ * Solo only: the opening never runs in co-op (World.firstDelve needs a party of one), and a co-op game never freezes.
  */
 export class OpeningCoach {
   step: OpeningStep = 'move';
@@ -186,15 +292,87 @@ export class OpeningCoach {
   /** When this step's moment came (the first red, the first blue cast), or -1 while it waits. */
   private seen = -1;
   private quenchesAt = 0;
+  /** Holds still owed: answered ones leave (and are stored), so each freezes once. */
+  private owed = new Set<CoachHold>((['roll', 'quench', 'fire'] as CoachHold[]).filter((h) => !loadHeld().has(h)));
+  /**
+   * No second freeze within 2.5 s of the last one: the Crock's Ground Pound is red AND blue, so after the roll freeze the
+   * Quench freeze waits for its next cast instead of stopping the game again mid-roll.
+   */
+  private gapUntil = 0;
+  private justLet = false;
+  /** The hold the game is frozen on right now, if any. */
+  hold: CoachHold | null = null;
   constructor(private touch: boolean) {}
 
   get finished(): boolean { return this.step === 'done'; }
 
+  /** True while this hold hasn't been answered yet (on this browser). */
+  owes(h: CoachHold): boolean { return this.owed.has(h); }
+
+  /** The player pressed the held button: the game runs again and this hold never comes back. */
+  release(): void {
+    if (!this.hold) return;
+    this.owed.delete(this.hold);
+    this.justLet = true;
+    try { const s = loadHeld(); s.add(this.hold); localStorage.setItem(HOLD_KEY, JSON.stringify([...s])); } catch { /* storage blocked: may freeze again next visit */ }
+    this.hold = null;
+  }
+
+  private rollLine(roll: HTMLElement | null): Say {
+    const flick = !roll || roll.hidden;
+    const text = flick ? OPENING_LINES.rollFlick : this.touch ? OPENING_LINES.roll : OPENING_LINES.rollKeys;
+    return { kind: 'roll', text, anchor: flick ? undefined : roll };
+  }
+
+  private quenchLine(w: World, b: HTMLElement | undefined): Say {
+    const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
+    const key = b?.querySelector('.k')?.textContent ?? 'F';
+    return { kind: 'quench', text: this.touch ? OPENING_LINES.quench(name) : OPENING_LINES.quenchKeys(name, key), anchor: b };
+  }
+
+  private fireLine(w: World, b: HTMLElement | undefined): Say {
+    const name = w.abilities[FIRST_DELVE.upgrade.slot]?.name ?? 'Combustion';
+    const key = b?.querySelector('.k')?.textContent ?? 'R';
+    return { kind: 'fire', text: this.touch ? OPENING_LINES.fire(name) : OPENING_LINES.fireKeys(name, key), anchor: b };
+  }
+
+  /** Red circle on the hero, roll ready: the moment a dodge is needed. */
+  private inRed(w: World): boolean {
+    const p = w.player;
+    if (!w.rollReady) return false;
+    return w.telegraphs.some((t) => t.alive && t.kind === 'hit' && t.shape === 'circle' && Math.hypot(t.x - p.x, t.y - p.y) < t.r + PLAYER_RADIUS);
+  }
+
+  /** A blue cast Quench would stop right now (in reach), with F ready. */
+  private quenchable(w: World): boolean {
+    return w.unlocked(INTERRUPT_SLOT) && (w.player.cds[INTERRUPT_SLOT] ?? 0) <= 0 && w.interruptTarget() >= 0;
+  }
+
   tick(w: World, buttons: HTMLElement[], roll: HTMLElement | null): Say | null {
     const p = w.player;
     const now = w.time;
+    // Frozen: the same line, lit, until the press comes (GameScene calls release()).
+    if (this.hold === 'roll') return { ...this.rollLine(roll), hold: 'roll' };
+    if (this.hold === 'quench') return { ...this.quenchLine(w, buttons[INTERRUPT_SLOT]), hold: 'quench' };
+    if (this.hold === 'fire') return { ...this.fireLine(w, buttons[FIRST_DELVE.upgrade.slot]), hold: 'fire' };
     if (!this.start) { this.start = { x: p.x, y: p.y }; this.at = now; }
+    if (this.justLet) { this.justLet = false; this.gapUntil = now + 2.5; }
     const go = (s: OpeningStep) => { this.step = s; this.at = now; this.seen = -1; };
+    const running = w.state === 'running' && w.phase === 'fight' && now >= this.gapUntil;
+    // Fight 1's turn (FIRST_DELVE.midFire): Combustion just lit. Freezes once per browser, ahead of any other line.
+    if (running && w.midFireAt >= 0 && this.owed.has('fire') && w.unlocked(FIRST_DELVE.upgrade.slot)) {
+      this.hold = 'fire';
+      return { ...this.fireLine(w, buttons[FIRST_DELVE.upgrade.slot]), hold: 'fire' };
+    }
+    // A hold still owed after its step moved on comes the first time it's needed, whatever step the coach is on.
+    if (running && this.step !== 'move' && this.step !== 'cast' && this.step !== 'roll' && this.owed.has('roll') && this.inRed(w)) {
+      this.hold = 'roll';
+      return { ...this.rollLine(roll), hold: 'roll' };
+    }
+    if (running && this.step !== 'move' && this.step !== 'cast' && this.step !== 'roll' && this.step !== 'quench' && this.owed.has('quench') && this.quenchable(w)) {
+      this.hold = 'quench';
+      return { ...this.quenchLine(w, buttons[INTERRUPT_SLOT]), hold: 'quench' };
+    }
     if (this.step === 'move') {
       if (Math.hypot(p.x - this.start.x, p.y - this.start.y) > 90 || now - this.at > 20) go('cast');
       else return { kind: 'move', text: this.touch ? 'Drag anywhere to move.' : 'WASD to move.' };
@@ -212,24 +390,23 @@ export class OpeningCoach {
       if (this.seen < 0 && red) this.seen = now;
       if (this.seen >= 0) {
         const rolled = (p.rollT ?? 0) > 0;
-        if (rolled || now - this.seen > 8) go('quench');
-        else {
-          const lit = roll && !roll.hidden ? roll : undefined;
-          return { kind: 'roll', text: this.touch ? OPENING_LINES.roll : OPENING_LINES.rollKeys, anchor: lit };
-        }
+        if (rolled) { this.owed.delete('roll'); go('quench'); }
+        else if (running && this.owed.has('roll') && this.inRed(w)) { this.hold = 'roll'; return { ...this.rollLine(roll), hold: 'roll' }; }
+        else if (now - this.seen > 8) go('quench');
+        else return this.rollLine(roll);
       } else return null;
     }
     if (this.step === 'quench') {
       // Without F (it opens at level 1 with opening PR 5) there's nothing to teach yet: R5's banner says step out instead.
-      if (!w.unlocked(INTERRUPT_SLOT)) { go('done'); return null; }
+      if (!w.unlocked(INTERRUPT_SLOT)) { this.owed.delete('quench'); go('done'); return null; }
       const b = buttons[INTERRUPT_SLOT];
       const blue = w.enemies.some((e) => e.alive && e.castId && e.interruptible);
       if (this.seen < 0 && blue) { this.seen = now; this.quenchesAt = p.interrupts ?? 0; }
       if (this.seen >= 0) {
-        if ((p.interrupts ?? 0) > this.quenchesAt || now - this.seen > 8) { go('done'); return null; }
-        const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
-        const key = b?.querySelector('.k')?.textContent ?? 'F';
-        return { kind: 'quench', text: this.touch ? OPENING_LINES.quench(name) : OPENING_LINES.quenchKeys(name, key), anchor: b };
+        if ((p.interrupts ?? 0) > this.quenchesAt) { this.owed.delete('quench'); go('done'); return null; }
+        if (running && this.owed.has('quench') && this.quenchable(w)) { this.hold = 'quench'; return { ...this.quenchLine(w, b), hold: 'quench' }; }
+        if (now - this.seen > 8) { go('done'); return null; }
+        return this.quenchLine(w, b);
       }
       return null;
     }

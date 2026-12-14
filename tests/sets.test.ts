@@ -3,6 +3,9 @@ import { COLD, COLD_FED_BY, REGENT, World } from '../sim/world';
 import { loadoutFrom } from '../sim/hero';
 import { Item } from '../sim/content/items';
 import { SETS, SET_TUNING, SetId, setForDungeon } from '../sim/content/sets';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 const piece = (slot: Item['slot'], set?: SetId): Item => ({
   id: `t-${slot}`, slot, rarity: 'rare', ilvl: 10, name: `Test ${slot}`, stats: [{ stat: 'vitality', value: 10 }], set,

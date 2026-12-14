@@ -3,6 +3,16 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, QUEEN_FURY, type SimEvent } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { harderOff } from './harderoff';
+import { paceOff } from './paceoff';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
+
+paceOff();
+
+harderOff();
 
 /** Epic bosses step 4 (QUEEN_FURY): the Banked Queen Cracks and gets furious at 80/60/40/20% of her health. */
 function fight(cls: 'emberwright' | 'lumen', seed: number) {
@@ -31,7 +41,7 @@ function fight(cls: 'emberwright' | 'lumen', seed: number) {
 
 describe('QUEEN_FURY on the Banked Queen', () => {
   // Lumen: the longest of the five fights on the grid, so every move gets a turn.
-  const r = fight('lumen', 2);
+  const r = fight('lumen', 4);
   it('four Cracks, each at or just under its step, and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(QUEEN_FURY.names);

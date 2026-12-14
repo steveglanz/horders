@@ -1,4 +1,5 @@
-// Top ten step 2 (Fusions): a draft holding a Fusion card and a part card ("Fuses with X"), desk + phone.
+// Top ten step 2 (Fusions): a draft holding a Fusion card and a part card whose other half
+// you hold ("With your X: brings a stronger card"; 13 Dec clarity pass 7: a part whose half you lack shows no line), desk + phone.
 // Usage: npm run build && node tools/fusionshots.cjs <outDir>
 const { chromium, devices } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -30,7 +31,7 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     await page.evaluate(() => {
       const s = window.__ember.scene(); const w = s.world;
       s.paused = true;
-      w.talents = { searingBurn: 1, conflagration: 1, phoenixLance: 0 };
+      w.talents = { searingBurn: 1, conflagration: 1, phoenixLance: 1 };
       w.state = 'draft';
       w.choices = [{ id: 'brushFire', nextRank: 1 }, { id: 'quickcast', nextRank: 1 }, { id: 'kindledGround', nextRank: 1 }];
       s.hud.draftShownFor = -1;
@@ -38,7 +39,7 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     });
     await page.waitForTimeout(700);
     const lines = await page.evaluate(() => [...document.querySelectorAll('#cards .card')].map((c) => c.querySelector('.fuse')?.textContent ?? ''));
-    const want = ['Fusion: Searing Burn + Conflagration', 'Fuses with Long Poker', ''];
+    const want = ['Joins Searing Burn + Conflagration', 'With your Long Poker: brings a stronger card', ''];
     if (JSON.stringify(lines) !== JSON.stringify(want)) errs.push(`fuse lines ${JSON.stringify(lines)}`);
     await page.screenshot({ path: path.join(out, `${tag}-draft-fusion.png`) });
     console.log(tag, errs.length ? errs.join('\n') : 'no errors');

@@ -25,7 +25,7 @@
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
-import { Pix, finalize, ball, post, px1, tone } from './art';
+import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
 import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { UNCLE_KIT } from './kitbosses';
@@ -250,7 +250,7 @@ let _sets = null;
 /** Pixel sets for the Iron Uncle, keyed by his 2D texture key (renderer.ts PIX). */
 export function uncleSets() {
   if (_sets) return _sets;
-  const make = (o) => { const P = new Pix(UN.W, UN.H, UN.ox, UN.oy); uncle(P, o); return finalize(P, false); };
+  const make = (o) => lazy(() => { const P = new Pix(UN.W, UN.H, UN.ox, UN.oy); uncle(P, o); return finalize(P, false); });
   const m = {};
   // A heavy stomp: one boot up, the body dips onto it, the trophies swing.
   [0, 1, 2, 3].forEach((k) => {

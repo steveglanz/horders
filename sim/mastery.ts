@@ -47,6 +47,12 @@ export interface Mastery {
 const LESSON_SHARE = 0.7;
 const LESSON_MIN = 2;
 
+/** A hazard with its own answer: when it dealt the last blow of a lost run, its line beats the general lessons
+ *  (a Cutwick felled by Kiln Heat was told to stop blue casts, 13 Dec panel). Keyed by the hurtPlayer source name. */
+const FELLED_LESSON: Record<string, string> = {
+  'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
+};
+
 export function clock(t: number): string {
   const s = Math.max(0, Math.floor(t));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -63,20 +69,22 @@ export function mastery(m: MasteryInput): Mastery {
   const kicks = m.kick ? p.interrupts ?? 0 : 0;
   const casts = m.kick ? kicks + (p.castsMissed ?? 0) : 0;
   const tiles: MasteryTile[] = [];
-  if (tells > 0) tiles.push({ label: 'Dodged', value: `${dodges} of ${tells}`, clean: dodges === tells });
-  if (casts > 0) tiles.push({ label: m.fName, value: `${kicks} of ${casts}`, clean: kicks === casts });
-  if (m.soaks > 0) tiles.push({ label: 'Gold circles', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
+  if (tells > 0) tiles.push({ label: 'Red hits dodged', value: `${dodges} of ${tells}`, clean: dodges === tells });
+  if (casts > 0) tiles.push({ label: 'Blue casts stopped', value: `${kicks} of ${casts}`, clean: kicks === casts });
+  if (m.soaks > 0) tiles.push({ label: 'Gold circles stood in', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
 
   const blow = !m.victory && p.lastHurtBy ? `Felled by ${short(p.lastHurtBy)}` : '';
 
-  // One lesson, the most useful first: a missed gold circle, then red blows, then casts, then what took the most health.
+  // One lesson, the most useful first: a hazard that felled you, a missed gold circle, then red blows, then casts, then what took the most health.
   const missedSoaks = m.soaks - m.soaksMade;
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] : undefined;
+  if (felled) lesson = felled;
+  else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';
-  else if (missedKicks >= LESSON_MIN && kicks / casts < LESSON_SHARE) lesson = `Stop blue casts with ${m.fName} (F) before the bar fills.`;
+  else if (missedKicks >= LESSON_MIN && kicks / casts < LESSON_SHARE) lesson = `Stop blue casts with ${m.fName}, the blue button, before the bar fills.`;
   else if (!m.victory) {
     const by = Object.entries(p.hurtBy ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const total = by.reduce((s, [, v]) => s + v, 0);

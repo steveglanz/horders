@@ -3,6 +3,10 @@ import { readFileSync } from 'fs';
 import { World, BOSS_FURY, FORK_FURY, YSMERETV2, type SimEvent } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
+import { plantOff } from './plantoff';
+
+// Seeded bot fights from before plant to shoot.
+plantOff();
 
 /** Epic bosses step 5 (FORK_FURY): Cousin Fork Cracks and gets furious at 80/60/40/20% of her whole health (both flames). */
 type Cls = 'bulwark' | 'lumen' | 'emberwright' | 'duskblade';
@@ -37,7 +41,7 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('FORK_FURY on Cousin Fork', () => {
-  const r = fight('bulwark', 2);
+  const r = fight('bulwark', 3);
   it('four Cracks over her whole health (both flames), and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(FORK_FURY.names);

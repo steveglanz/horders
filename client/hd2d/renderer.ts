@@ -160,6 +160,12 @@ const SELF_LIFT = 1.6;
  */
 export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, idleFps: 4, cast: 0.42, bob: 0.05, runLean: 0.07, smearY: 0.42 };
 /** Smear colours: hero blows in their class colour washed toward white-hot (values over 1 bloom); foe blows hot red. */
+/**
+ * Cousin Fork's Fork Leap, drawn as a jump (12 Dec): peak `height` x her sprite height above the floor halfway through,
+ * `stretch` taller going up (and as much squashed coming down), her floor shadow `shadow` smaller at the peak, and
+ * the slam frame after `slam` of the flight. 0.85 high lifted her out of the top of a phone screen (430x932).
+ */
+const LEAP_ART = { height: 0.45, stretch: 0.08, shadow: 0.25, slam: 0.86 };
 const SMEAR_COL = {
   bulwark: new THREE.Color(1.5, 1.45, 1.3),
   duskblade: new THREE.Color(1.6, 0.75, 1.15),
@@ -711,11 +717,21 @@ const COLD_CLAY = { stone: '#3c4250', floor: '#d4dce8', wall: '#8a96aa', face: '
  * lanterns may be amber), now a cool, dim sea grey. `timber` tints the pixel wood darker and wet.
  */
 const WRACK_CLAY = { stone: '#4a6a62', floor: '#d8d8d8', wall: '#8a9692', face: '#9aa8a4', walk: '#d8d4cc', cap: '#d8d4cc', timber: '#9a8878', backI: 24, backD: 16, front: '#a8bcbc', frontI: 8 };
+/**
+ * The Hammerdeep's boss room in the clay glaze (11 Dec 2026, after WRACK_CLAY): the Hammerdeep map rooms' look
+ * (PLACE_LOOK.hammerdeep: iron flags, blued steel plate walls bleeding rust, whetstone coping) on the floor, wall, wall
+ * piers and curb, so Ondrel's door no longer changes art style. `stone` is the Anvil hall's floor colour (the room that
+ * guards the boss door). The three great anvils stand on whetstone plinths (were smooth basalt) and their iron is a
+ * plain matte dark iron like the map's Anvil hall anvils (`anvil`; the wall's plate texture on them sank them into the
+ * wall), the hammer's haft the map's pixel timber (`haft`). Light (rule 5, nothing glows here but the slag): the back
+ * light stays a cold grey-violet pool, smaller; the front light was warm orange where nothing burns, now a cool, dim steel grey.
+ */
+const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face: '#aaa6b8', cap: '#a4a2ae', anvil: '#3c3a46', haft: '#8a7060', backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
-const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY };
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY, hammerdeep: HAMMER_CLAY };
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
-  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY), or none yet. */
+  /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY, HAMMER_CLAY), or none yet. */
   const pc = PLACE_CLAY[id], look = pc ? PLACE_LOOK[id] : undefined;
   const glows: THREE.MeshBasicMaterial[] = [];
   /** The Kiln's centre kiln mouth, which flares while the three-stage Kiln Mother is inside it. */
@@ -1008,20 +1024,30 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (id === 'hammerdeep') {
     // Three great anvils on stone plinths against the back wall, and a giant hammer resting head-down
     // beside the middle one. Cold iron, a little lit by the slag. Outside the floor.
-    const cold = new THREE.MeshStandardMaterial({ color: '#4a4852', roughness: 0.42, metalness: 0.8 });
-    const haft = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.8, map: grain });
+    // HAMMER_CLAY (11 Dec): the iron is matte dark iron (the map's anvils are plain iron too), the plinths the map's
+    // whetstone coping and the haft its pixel timber. One mesh per material for all three anvils (was a mesh per part, each casting a shadow:
+    // 15 meshes, about 30 draws), baked into room space like the Foundry's boilers.
+    const cold = new THREE.MeshStandardMaterial({ color: HAMMER_CLAY.anvil, roughness: 0.62, metalness: 0.45 });
+    const haft = worldMapped(new THREE.MeshStandardMaterial({ color: HAMMER_CLAY.haft, roughness: 0.8 }), pixelTex(pixelWoodCanvas()), 32 * 0.024);
+    const stoneParts: THREE.BufferGeometry[] = [], ironParts: THREE.BufferGeometry[] = [], haftParts: THREE.BufferGeometry[] = [];
     for (const [a, sc] of [[Math.PI, 1.35], [Math.PI - 0.8, 1], [Math.PI + 0.8, 1]] as const) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0);
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2 * sc, 1.0, 1.6 * sc), basalt); plinth.position.y = 0.3; g.add(plinth);
-      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.9 * sc, 1.0 * sc, 0.8 * sc), cold); waist.position.y = 0.8 + 0.5 * sc; g.add(waist);
-      const face = new THREE.Mesh(new THREE.BoxGeometry(2.4 * sc, 0.55 * sc, 1.0 * sc), cold); face.position.y = 0.8 + 1.27 * sc; g.add(face);
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.42 * sc, 1.4 * sc, 4), cold); horn.rotation.z = Math.PI / 2; horn.rotation.x = Math.PI / 4; horn.position.set(1.9 * sc, 0.8 + 1.3 * sc, 0); g.add(horn);
+      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0); g.updateMatrix();
+      const at = (geo: THREE.BufferGeometry, x: number, y: number, z: number, rz = 0, rx = 0) => {
+        const o = new THREE.Object3D(); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.updateMatrix();
+        return geo.applyMatrix4(o.matrix).applyMatrix4(g.matrix);
+      };
+      stoneParts.push(at(new THREE.BoxGeometry(2.2 * sc, 1.0, 1.6 * sc), 0, 0.3, 0));
+      ironParts.push(at(new THREE.BoxGeometry(0.9 * sc, 1.0 * sc, 0.8 * sc), 0, 0.8 + 0.5 * sc, 0), at(new THREE.BoxGeometry(2.4 * sc, 0.55 * sc, 1.0 * sc), 0, 0.8 + 1.27 * sc, 0));
+      // The horn: a four-sided cone laid on its side (rotation x PI/4 then z PI/2, as the old mesh's Euler XYZ).
+      ironParts.push(at(new THREE.ConeGeometry(0.42 * sc, 1.4 * sc, 4), 1.9 * sc, 0.8 + 1.3 * sc, 0, Math.PI / 2, Math.PI / 4));
       if (sc > 1.2) {
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), haft); stick.position.set(-1.76, 3.2, 0.2); stick.rotation.z = -0.28; g.add(stick);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 1.0), cold); head.position.set(-2.4, 0.5, 0.2); head.rotation.z = -0.28; g.add(head);
+        haftParts.push(at(new THREE.CylinderGeometry(0.14, 0.16, 4.6, 8), -1.76, 3.2, 0.2, -0.28));
+        ironParts.push(at(new THREE.BoxGeometry(1.5, 1.0, 1.0), -2.4, 0.5, 0.2, -0.28));
       }
-      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
-      room.add(g);
+    }
+    for (const [parts, mat] of [[stoneParts, placeMat(look!.cap, HAMMER_CLAY.cap)], [ironParts, cold], [haftParts, haft]] as const) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts.map((q) => q.index ? q.toNonIndexed() : q)), mat); mesh.castShadow = mesh.receiveShadow = true; room.add(mesh);
+      for (const q of parts) q.dispose();
     }
   } else if (id === 'foundry') {
     // Three brass boilers against the back wall: upright tanks with domed tops, verdigris bands, a sea-glass
@@ -1758,6 +1784,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
   const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
   dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
+  // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
+  // that its basic attack is at full power. A soft glow in the class colour with a white-hot core and a bright rim, which
+  // pops in (shrinks onto the hero, flaring) the moment the hero plants and then breathes. Additive and with no hatch or
+  // dashes, so it never reads as a gold soak circle. One mesh, drawn only while planted in a fight.
+  const plantCanvas = (() => {
+    const c = mk(128, 128), k = c.getContext('2d')!;
+    const g = k.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.3, 'rgba(255,255,255,0.6)'); g.addColorStop(0.44, 'rgba(255,255,255,0.4)');
+    g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,255,255,0.9)'); g.addColorStop(0.7, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    k.fillStyle = g; k.fillRect(0, 0, 128, 128); return c;
+  })();
+  const plantMat = new THREE.MeshBasicMaterial({ map: canvasTex(plantCanvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const plantGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), plantMat);
+  plantGlow.renderOrder = 1; plantGlow.frustumCulled = false; plantGlow.visible = false; scene.add(plantGlow);
+  let plantCls = '';
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
@@ -1774,7 +1815,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     frame: string };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
-  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number; hitAt?: number; hf?: number } | undefined)[] = [];
+  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number; hitAt?: number; hf?: number; rw0?: number; ra?: number; dashing?: boolean; rx0?: number; rz0?: number; skidAt?: number; dustAt?: number } | undefined)[] = [];
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
@@ -1948,6 +1989,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const shardMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
   const shardMesh = new THREE.InstancedMesh(shardGeo, shardMat, SHARD_CAP);
   shardMesh.count = 0; shardMesh.frustumCulled = false; shardMesh.castShadow = false; shardMesh.receiveShadow = !saver;
+  // Its colour buffer from the start: three.js adds it on the first setColorAt, and that changes the shader (a new
+  // program to link mid-run, the first time a foe breaks).
+  shardMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SHARD_CAP * 3).fill(1), 3);
   scene.add(shardMesh);
   // Light biscuit and fired clay (the two pale clay steps), so shards read on dark iron floors and the Kiln's brick alike.
   const clayCols = [MASTER.clay[3], MASTER.clay[2], MASTER.clay[3], MASTER.hearth[1]].map((c) => new THREE.Color(c));
@@ -2446,7 +2490,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (sleepRings) scene.remove(sleepRings);
     // Corridors take the dungeon's own floor and a darker shade of its wall (the Kiln keeps its brick).
     const hr = ROOMS[rid];
-    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, place: rid, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
+    halls = buildHalls3d(m, { S, floor: FLOOR, tile: rid === 'wrackline' ? '#6a5a48' /* dry timber jetties between the quays */ : hr.tile, ground: hr.ground, lensDais: rid === 'glarewell', ledge: rid === 'kiln' || rid === 'foundry' || rid === 'glarewell' || rid === 'coldmarrow' || rid === 'wrackline', kiln: kilnLook, place: rid, heat: A.world().heat, corridorWall: rid === 'kiln' ? undefined : '#' + new THREE.Color(hr.wall).multiplyScalar(0.66).getHexString(), saver, bad: BAD, corridor: SIM.hallsCorridor, doorRoom: hallsDoorOf(m) });
     scene.add(halls.group);
     hallsOf = m;
     m.packs.forEach((p, k) => p.foes.forEach((f, j) => {
@@ -2488,6 +2532,70 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const ghost = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(foeGeo, ghostMat); ghost.visible = false; ghost.renderOrder = 3; scene.add(ghost);
   const ghostRing = flat(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.9, 1.5), transparent: true, depthWrite: false }), 0.04);
   ghostRing.visible = false;
+  /**
+   * A boss rush (BOSS_RUSH, sim World.runBossRush) drawn as a charge (Steve, 14 Dec: "Boss should have more of a charge
+   * animation instead of its feet just moving really fast"). The sim plants her for the red lane's wind-up (lungeW),
+   * then runs her down it at 900/s (lungeD); she used to show her walk cycle the whole way. Display only:
+   *  - brace (the wind-up): her crouched pose (`brace` frame), squashing lower `squash` and leaning back `leanBack` rad
+   *    away from the lane as it fills, trembling up to `shake`, pawing dust back off her feet every `pawEvery` s;
+   *  - dash: one held lunge frame (`dash`), leaning `lean` rad into the run and stretched `stretch` along it, `ghosts`
+   *    ember afterimages `ghostGap` apart behind her, and a dust trail off her feet every `trailEvery` s;
+   *  - skid: `skid` s of her braking frame (`stop`) when the run ends, squashed `skidSquash`, with a burst of `burst` puffs.
+   * `sets`: the bosses drawn this way and the frames of their pixel set each beat uses (the Kiln Mother first; any boss in
+   * BOSS_RUSH.names can join with a line). Puffs: one instanced mesh (one draw, only while any are up); afterimages: one
+   * mesh each, only during the dash.
+   */
+  const RUSH_ART = {
+    sets: { kilnMother: { brace: 'wind1', dash: 'atk1', stop: 'atk2' } } as Partial<Record<string, { brace: string; dash: string; stop: string }>>,
+    squash: 0.12, leanBack: 0.1, shake: 0.05, pawEvery: 0.16,
+    lean: 0.2, stretch: 0.1, ghosts: 3, ghostGap: 0.55, ghostA: 0.5, trailEvery: 0.035,
+    skid: 0.32, skidSquash: 0.1, burst: 9,
+  };
+  const rushGhostMats = Array.from({ length: RUSH_ART.ghosts }, () => {
+    const m = ghostMat.clone(); m.uniforms.tint.value = new THREE.Color(1.7, 0.62, 0.22); return m;
+  });
+  const rushGhosts = rushGhostMats.map((m) => { const g = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(foeGeo, m); g.visible = false; g.renderOrder = 3; scene.add(g); return g; });
+  /** The rushing boss this frame (set in the foe loop): its mesh, run angle and how far it has come (world units). */
+  let rushNow: { mesh: THREE.Mesh; a: number; went: number } | null = null;
+  // Dust: chunky pixel puffs in pale fired clay (soot sank into the Kiln's brick floor), kicked off her feet. They grow, drift and shrink away (no fade: pixel art).
+  const DUST_CAP = 64;
+  const dustTex = (() => {
+    const c = mk(16, 16), k = c.getContext('2d')!;
+    const blob = (x: number, y: number, r: number, col: string) => { k.fillStyle = col; for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (xx * xx + yy * yy <= r * r + r * 0.6) k.fillRect(x + xx, y + yy, 1, 1); };
+    blob(7, 9, 5, MASTER.soot[4]); blob(6, 8, 4, MASTER.clay[1]); blob(10, 7, 3, MASTER.clay[2]); blob(6, 6, 2, MASTER.clay[3]);
+    return pixelTex(c);
+  })();
+  const dustMat = new THREE.MeshBasicMaterial({ map: dustTex, transparent: true, alphaTest: 0.5, depthWrite: false });
+  const dustMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), dustMat, DUST_CAP);
+  dustMesh.count = DUST_CAP; dustMesh.frustumCulled = false; dustMesh.visible = false; dustMesh.renderOrder = 2;
+  dustMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DUST_CAP * 3).fill(1), 3);
+  for (let k = 0; k < DUST_CAP; k++) dustMesh.setColorAt(k, new THREE.Color().setScalar(k % 3 === 0 ? 1.25 : k % 3 === 1 ? 1 : 0.8));
+  scene.add(dustMesh);
+  type Puff = { x: number; z: number; vx: number; vz: number; at: number; life: number; s: number };
+  const puffs: (Puff | undefined)[] = [];
+  let puffNext = 0;
+  const dustM = new THREE.Matrix4(), dustQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-SPRITE_TILT, 0, 0)), dustP = new THREE.Vector3(), dustS = new THREE.Vector3();
+  /** A puff at (x, z) (world units) drifting (vx, vz) per s, `s` across. */
+  const puff = (x: number, z: number, vx: number, vz: number, s: number) => {
+    if (saver && puffNext % 2) { puffNext++; return; } // battery saver: half the dust
+    puffs[puffNext % DUST_CAP] = { x, z, vx, vz, at: t, life: 0.42 + Math.random() * 0.3, s };
+    puffNext++;
+  };
+  const dustUpdate = () => {
+    let any = false;
+    for (let k = 0; k < DUST_CAP; k++) {
+      const p = puffs[k];
+      const u = p ? (t - p.at) / p.life : 1;
+      if (!p || u >= 1 || u < 0) { if (p) puffs[k] = undefined; dustMesh.setMatrixAt(k, dustM.makeScale(0, 0, 0)); continue; }
+      any = true;
+      const sz = p.s * (u < 0.25 ? 0.5 + 2 * u : 1 - (u - 0.25) / 0.75 * 0.95);
+      const go = 1 - (1 - u) * (1 - u);
+      dustP.set(p.x + p.vx * p.life * go, FLOOR + sz * 0.45 + u * 0.25, p.z + p.vz * p.life * go);
+      dustMesh.setMatrixAt(k, dustM.compose(dustP, dustQ, dustS.set(sz, sz, sz)));
+    }
+    dustMesh.visible = any;
+    if (any) dustMesh.instanceMatrix.needsUpdate = true;
+  };
   // Grandmother Slag's Overflow (the Crucible raid, phase 2, Y3 #558): molten slag floods in over the floor from the
   // rim and leaves only a dry ring round her (OVERFLOW.safeR). While it warns, the slag creeps in from the arena edge and
   // her safe ring pulses gold; once risen it is a churning, glowing sheet everywhere outside the ring, with a bright
@@ -2790,6 +2898,48 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   let t = 0;
   const place = (im: THREE.InstancedMesh, n: number, x: number, y: number, z: number, s: number) => { v3.set(x, y, z); sc.set(s, s, s); m4.compose(v3, q0, sc); im.setMatrixAt(n, m4); };
 
+  /**
+   * Shader warm-up (13 Dec): three.js builds a shader program the first time it draws a material variant, and a phone
+   * (or CI's software WebGL) stalls the whole frame while it links: 0.3-2.7 s frames mid-run, the first time a hidden
+   * room part, a new foe kind or a shadow variant came on screen. So on the run's first frame (behind the loading
+   * screen) and again when a new map is built, one draw of the whole scene with everything shown, nothing culled and
+   * one of each part made only when first needed (warmKit) builds every program the run will use; then all is put back.
+   */
+  let warmFor: HallsMap | null | undefined;
+  function warm(): void {
+    warmKit();
+    // An empty batch (count 0) still gets its program when drawn, so nothing needs filling in.
+    const saved: [THREE.Object3D, boolean, boolean][] = [];
+    scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    // compile() sets up the scene's lights first: the shadow pass runs before a frame's own light setup, so on the very
+    // first frame it would build the shadow programs for no lights (part of their key), and every later frame wants
+    // them for the room's lights. It also builds every material in the scene, shown or not.
+    renderer.compile(scene, camera);
+    renderer.shadowMap.needsUpdate = true;
+    if (composer) composer.render(); else renderer.render(scene, camera);
+    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
+    // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
+    renderer.info.reset();
+  }
+  /** One of each part the view makes only when first needed (foe props, foe and telegraph batches), so warm() builds their programs too. */
+  function warmKit(): void {
+    if (warmed) return;
+    warmed = true;
+    // Each foe prop maker adds its parts to the scene; they stay there hidden (and are freed with the run).
+    const before = new Set(scene.children);
+    const kept: THREE.Object3D[] = [];
+    const sh = new THREE.Mesh(shieldGeo, shieldMat); sh.castShadow = !saver; scene.add(sh);
+    makeAnchor(); makeEye(); makeHorn(); makeConch();
+    const bel = makeKmBellows(); bel.g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !saver; }); scene.add(bel.g);
+    flat(gorgeGeo, gorgeMat, 0.034);
+    // A foe batch (one atlas stands for all: they share one program) and the first telegraph batch.
+    makeBatch(heroAtlas, 1);
+    telBatch(0);
+    for (const o of scene.children) if (!before.has(o) && o !== telBatches[0]?.m) kept.push(o);
+    for (const o of kept) o.visible = false;
+  }
+  let warmed = false;
+
   const frame = (dtIn: number) => {
     // Counted over the whole frame (bloom and tilt-shift passes too), so stats() reports real draw calls.
     renderer.info.reset();
@@ -3031,6 +3181,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const partyView = w.heroes.length >= 3;
     for (let j = 0; j < w.heroes.length; j++) { const q = w.heroData(j).player; if (q.hp > 0) heroPts.push({ x: q.x, y: q.y }); }
     let bossMesh: THREE.Mesh | null = null;
+    rushNow = null;
     frameNo++;
     for (let i = 0; i < w.enemies.length; i++) {
       const e = w.enemies[i];
@@ -3074,6 +3225,41 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       }
       fa.touch = e.touchCd; fa.abil = e.abilityT; fa.cast = !!e.castId;
       fa.castId = e.castId; fa.castT = e.castT;
+      // A boss rush drawn as a charge (RUSH_ART): brace through the red lane's wind-up, the dash, then a skid.
+      const ra = e.def.rank === 'boss' ? RUSH_ART.sets[e.kind] : undefined;
+      const brace = !!ra && e.lungeW > 0, dash = !!ra && e.lungeD > 0;
+      let braceK = 0, skidK = 0;
+      if (ra) {
+        if (brace || dash) fa.ra = e.lungeA;
+        const ca = Math.cos(fa.ra ?? 0), sa = Math.sin(fa.ra ?? 0), fr0 = e.def.radius * S;
+        if (brace) {
+          if (!(fa.rw0! > 0)) fa.rw0 = e.lungeW; // the wind-up's length (Halls-scaled), for its progress
+          braceK = Math.min(1, Math.max(0, 1 - e.lungeW / fa.rw0!));
+          // Pawing the ground: dust kicked back off her feet, away from the lane.
+          if (t - (fa.dustAt ?? -9) > RUSH_ART.pawEvery) {
+            fa.dustAt = t; const side = (Math.random() - 0.5) * fr0;
+            puff(e.x * S - ca * fr0 * 0.5 - sa * side, e.y * S - sa * fr0 * 0.5 + ca * side, -ca * (1.2 + braceK * 1.5), -sa * (1.2 + braceK * 1.5), 0.4 + 0.25 * braceK);
+          }
+        } else fa.rw0 = 0;
+        if (dash) {
+          if (!fa.dashing) { fa.dashing = true; fa.rx0 = e.x; fa.rz0 = e.y; }
+          if (t - (fa.dustAt ?? -9) > RUSH_ART.trailEvery) {
+            fa.dustAt = t; const side = (Math.random() - 0.5) * fr0 * 1.2;
+            puff(e.x * S - ca * fr0 * 0.3 - sa * side, e.y * S - sa * fr0 * 0.3 + ca * side, -ca * 0.6 - sa * side * 1.5, -sa * 0.6 + ca * side * 1.5, 0.38 + Math.random() * 0.22);
+          }
+        } else if (fa.dashing) {
+          // The run ends (lane done, a wall or a stun): she skids to a stop in a burst of dust thrown ahead of her.
+          fa.dashing = false; fa.skidAt = w.time;
+          for (let k = 0; k < RUSH_ART.burst; k++) {
+            const a = (fa.ra ?? 0) + (k / (RUSH_ART.burst - 1) - 0.5) * 2.4, sp = 1.4 + Math.random() * 1.2;
+            puff(e.x * S + ca * fr0 * 0.6, e.y * S + sa * fr0 * 0.6, Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + Math.random() * 0.25);
+          }
+        }
+        const since = w.time - (fa.skidAt ?? -9);
+        skidK = !brace && !dash && since >= 0 && since < RUSH_ART.skid ? 1 - since / RUSH_ART.skid : 0;
+        if (dash && rushNow === null) rushNow = { mesh: f.mesh, a: fa.ra ?? 0, went: Math.hypot(e.x - (fa.rx0 ?? e.x), e.y - (fa.rz0 ?? e.y)) * S };
+      }
+      const charging = brace || dash || skidK > 0;
       const sinceAtk = w.time - fa.at;
       // The blow frame holds for STRIKE_HOLD s even when the next move winds up at once (Ladle Pour into Grandmother
       // Slag's tank swing, Gorge into Chomp): the next wind-up's frame used to win on the very next frame, so the first
@@ -3087,6 +3273,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
       const rear = e.castId && !hold ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
+      // Cousin Fork's Fork Leap (RESTLESS, sim World.forkLeapF): 0..1 through her flight, -1 on the ground. The sim moves
+      // her in a straight line; the drawing lifts her on an arc over it, so it reads as a jump (12 Dec).
+      const leapF = e.kind === 'ysmeret' ? w.forkLeapF : -1;
       // The Furnace Regent (regent48.ts) draws from his pixel set like every boss now. He keeps his warm light, moved
       // behind him and up (it sat in front of the old flat sprite and washed his dark robe out to bright red).
       if (e.kind === 'regent') { bossOn = true; bossLight.position.set(x, 3.2, z - 0.8); }
@@ -3111,6 +3300,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           else if (wu > 0 || e.castId) fr = ps.wind ? 'wind' + (e.castId && !(wu > 0) ? ps.wind - 1 : Math.min(ps.wind - 1, Math.floor(wu * ps.wind))) : 'wind';
           else if (ps.hit && sinceHit >= 0 && sinceHit < FOE_HIT) fr = 'hit' + Math.min(ps.hit - 1, Math.floor(sinceHit / FOE_HIT * ps.hit));
           else if (!moving && ps.idle && !e.def.stationary) fr = 'idle' + (Math.floor(t * 6 + i * 1.7) % ps.idle);
+          // Fork Leap (RESTLESS): her standing frames through the flight (her wind-up frames lie flat, a dive, and read
+          // as falling over at take-off), the slam frame as she comes down.
+          if (leapF > LEAP_ART.slam) fr = ps.atk ? 'atk0' : 'atk';
+          // A rush (RUSH_ART): the crouch through the wind-up, one held lunge down the lane (no running feet), the brake.
+          if (ra && charging) {
+            const want = brace ? ra.brace : dash ? ra.dash : ra.stop;
+            if (PIX[key][want] && (brace || dash || !(strike || e.castId))) fr = want;
+          }
         }
         if (batched(key, e.def.rank)) {
           // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
@@ -3134,21 +3331,35 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         }
       }
       // The Colossus faces where the sim turns him (colFacing), as the 2D view does: his plate is his front, his hatch his back.
-      const flip = e.kind === 'colossus' ? (Math.cos(w.colFacing) < 0 ? -1 : 1) : !e.def.stationary && x > cx ? -1 : 1;
+      // A charging boss faces down her lane.
+      const flip = e.kind === 'colossus' ? (Math.cos(w.colFacing) < 0 ? -1 : 1) : charging ? (Math.cos(fa.ra ?? 0) < 0 ? -1 : 1) : !e.def.stationary && x > cx ? -1 : 1;
       // Walking foes waddle (30 Nov): a small hop on each step and a rock side to side, so a pack coming in reads alive.
       const walking = !e.def.stationary && e.def.rank !== 'boss' && (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01 && ak === 0 && wu === 0;
       const ph = t * 9 + i * 1.3;
       const hop = walking ? Math.abs(Math.sin(ph)) * 0.035 : 0, rock = walking ? Math.sin(ph) * 0.07 : 0;
-      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu), 1);
+      // In the air: up on a parabola (highest halfway), stretched a little going up and squashed coming down.
+      const arc = leapF >= 0 ? 4 * leapF * (1 - leapF) : 0, air = arc * ht * LEAP_ART.height;
+      const stretch = leapF >= 0 ? LEAP_ART.stretch * (1 - 2 * leapF) : 0;
+      // The rush: squat lower as the brace fills (eased in), stretched along the dash, squashed in the skid.
+      const bk = braceK * braceK * (3 - 2 * braceK);
+      const sq = RUSH_ART.squash * bk + RUSH_ART.skidSquash * skidK, longer = dash ? RUSH_ART.stretch : 0;
+      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak - stretch * 0.5 + sq * 0.5 + longer), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu + stretch - sq - longer * 0.4), 1);
       const reach = Math.min(0.35, (e.def.radius * S) * 0.6) * (ak - 0.5 * wu);
-      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR + hop, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
+      // Her brace trembles harder as the lane fills, rocked back a little off it.
+      const shake = brace ? Math.sin(t * 57 + i) * RUSH_ART.shake * bk : 0;
+      const back = brace ? -0.08 * bk : 0, rca = Math.cos(fa.ra ?? 0), rsa = Math.sin(fa.ra ?? 0);
+      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0) + shake + rca * back, FLOOR + hop + air, z + fa.dz * reach + (hfx ? hfx.y * S : 0) + rsa * back);
       // Where this foe's head is drawn, for its health and cast bar on the overlay (view.foeHead).
       (foeHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
-      foeHeads[i].x = f.mesh.position.x; foeHeads[i].z = f.mesh.position.z - ht * rise * 0.96 * tiltSin; foeHeads[i].h = FLOOR + ht * rise * 0.96 * tiltCos; foeHeads[i].at = frameNo;
+      foeHeads[i].x = f.mesh.position.x; foeHeads[i].z = f.mesh.position.z - ht * rise * 0.96 * tiltSin; foeHeads[i].h = FLOOR + air + ht * rise * 0.96 * tiltCos; foeHeads[i].at = frameNo;
       if (i === w.bossIndex) { bossX = x; bossZ = z; bossH = ht * rise; bossR = e.def.radius * S; bossMesh = f.mesh; }
-      f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock);
+      // Leaning: back off the lane in the brace and the skid, into it on the dash (less when the lane runs up or down the screen).
+      const side = Math.max(0.4, Math.abs(rca));
+      const rushLean = !charging ? 0 : flip * side * (brace ? RUSH_ART.leanBack * bk : dash ? -RUSH_ART.lean : RUSH_ART.leanBack * skidK);
+      f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock + rushLean);
       f.mesh.visible = true;
-      addFeet(x, z, e.def.radius * S * 1.25 * rise, e.def.radius * S * rise);
+      // Her shadow stays on the floor under her and shrinks as she rises: the ground mark that says where she is.
+      addFeet(x, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
       if (e.kind === 'ashwall') {
         if (!f.shield) { f.shield = new THREE.Mesh(shieldGeo, shieldMat); f.shield.castShadow = !saver; scene.add(f.shield); }
         const r = e.def.radius * S, fx = Math.cos(e.aux), fz = Math.sin(e.aux);
@@ -3309,6 +3520,19 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       ghostRing.position.set(bossX, FLOOR + 0.04, bossZ); ghostRing.scale.setScalar(bossR * (1.1 + 0.9 * k));
       (ghostRing.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
     }
+    // The rush's afterimages: ember silhouettes of her held lunge frame, spaced back along the lane she has run.
+    for (let k = 0; k < rushGhosts.length; k++) {
+      const g = rushGhosts[k], gap = RUSH_ART.ghostGap * (k + 1);
+      g.visible = !!rushNow && !saver && rushNow.went > gap;
+      if (!g.visible || !rushNow) continue;
+      const bm = rushNow.mesh;
+      rushGhostMats[k].uniforms.map.value = (bm.material as THREE.MeshStandardMaterial).map;
+      g.geometry = bm.geometry;
+      g.position.copy(bm.position).add(v3.set(-Math.cos(rushNow.a) * gap, 0, -Math.sin(rushNow.a) * gap)).addScaledVector(camDir, -0.02 * (k + 1));
+      g.scale.copy(bm.scale); g.rotation.copy(bm.rotation);
+      rushGhostMats[k].uniforms.opacity.value = RUSH_ART.ghostA * (1 - k / rushGhosts.length);
+    }
+    dustUpdate();
     const milling = w.millT > 0 && bossH > 0;
     mill.visible = milling;
     if (milling) {
@@ -3422,6 +3646,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         dangerRing.position.set(cx, FLOOR + 0.034, cz);
         dangerRing.scale.setScalar(1 + 0.45 * (1 - d));
         dangerMat.opacity = 0.55 + 0.45 * d;
+      }
+    }
+
+    // Planted glow: your ranged hero stands still (PLANT.settle) with a foe within 650 (the orbs' reach), so its shots are at full power.
+    {
+      const me = w.heroData(0)?.player, cls = w.heroes[0]?.cls ?? '';
+      const age = me && me.hp > 0 && SIM.plantClasses.includes(cls) && w.state === 'running' && w.enemies.some((e) => e.alive && (e.x - me.x) ** 2 + (e.y - me.y) ** 2 < 650 * 650)
+        ? (me.standT ?? 0) - SIM.plantSettle : -1;
+      plantGlow.visible = age >= 0;
+      if (age >= 0) {
+        if (plantCls !== cls) { plantCls = cls; plantMat.color.set(RING[cls] ?? '#ffffff').lerp(new THREE.Color('#ffffff'), 0.2).multiplyScalar(2.4); }
+        const pop = Math.max(0, 1 - age / 0.22);
+        plantGlow.position.set(cx, FLOOR + 0.012, cz);
+        plantGlow.scale.setScalar(1 + 0.9 * pop * pop);
+        plantMat.opacity = Math.min(1, 0.85 + 0.15 * Math.sin(t * 5) + 0.3 * pop);
       }
     }
 
@@ -3608,6 +3847,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     telFlush();
     batchesEnd();
     drawSmears(w.time);
+    if (warmFor !== hallsOf) { warmFor = hallsOf; warm(); }
     const t0 = performance.now();
     if (composer) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();

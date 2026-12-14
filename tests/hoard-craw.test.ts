@@ -40,6 +40,8 @@ describe('the Hoard: ranged attacks hit the Craw first', () => {
       const { w, inner, boss, craw } = hoard(cls);
       const b0 = w.enemies[boss].hp;
       const c0 = w.enemies[craw].hp;
+      // PLANT: the hero stands still, so its basic attack fires.
+      w.player.standT = 1;
       for (let k = 0; k < 90; k++) fire(inner);
       expect(w.enemies[craw].hp).toBeLessThan(c0);
       expect(w.enemies[boss].hp).toBe(b0);

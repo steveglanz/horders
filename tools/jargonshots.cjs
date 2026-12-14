@@ -43,7 +43,7 @@ const check = (what, ok) => { console.log(what, ok ? 'ok' : 'FAIL'); if (!ok) ba
   await page.waitForTimeout(300);
   const ban = await page.evaluate(() => { const s = document.querySelector('#bannerSub'); return { t: document.querySelector('#bannerTitle').textContent + ' | ' + s.textContent, cut: s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1 }; });
   console.log(JSON.stringify(ban));
-  check('unlock banner plain and whole', /^Stronger cards unlocked/.test(ban.t) && !ban.cut);
+  check('unlock banner plain and whole', /^Stronger cards/.test(ban.t) && !ban.cut);
   await page.screenshot({ path: `${out}/pro-stronger-cards.png` });
   check(`page errors ${errs.join('; ')}`, !errs.length);
   await b.close(); srv.close();

@@ -7,7 +7,7 @@
  * wall), and the pack plan rolled from a run's route. World (sim/world.ts) owns the state as it plays.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterId, GateKind, rollFork } from './content/dungeon';
+import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterId, GateKind, PLACE_VISITORS, VISITORS, VisitorId, rollFork } from './content/dungeon';
 import type { EnemyKind } from './content/enemies';
 import { FIRST_DELVE } from './content/firstdelve';
 
@@ -146,6 +146,8 @@ export interface HallsPack {
   bags: number;
   /** KILNTRASH (design, 25 Nov): a Kiln opener pack as trash, with more foes at KILNTRASH.hp health and no bag. */
   trash?: boolean;
+  /** Variety V5: a pair of foes from a neighbouring place joined this trash pack (VISITORS, addVisitors). */
+  visit?: VisitorId;
   state: 'asleep' | 'awake' | 'cleared';
   /**
    * 1.0 CP2, the Kiln run's fork (KILN_RUN): 'hard' is the named foe behind one door (pays an extra roll on the rare
@@ -186,6 +188,11 @@ export interface HallsMap {
   done: boolean;
   /** Flare vents of the rooms that rolled the vents layout; they flare only while a pack in their room is awake. */
   vents: { room: number; x: number; y: number }[];
+  /**
+   * Variety V6 part 2 (12 Dec 2026): the Kiln run's optional side room holds a chest, off the walk and with no fight.
+   * A hero who walks up to it opens it (World.hallsChestStep): elite loot. `open` rides in the co-op snapshot.
+   */
+  chest?: { room: number; x: number; y: number; open: boolean };
 }
 
 /**
@@ -336,6 +343,7 @@ export const trashFor = (dungeon: DungeonId): boolean => TRASH_ON.includes(dunge
 export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonId, pick: (n: number) => number, chance: (p: number) => boolean, template = false, tier = 4, tutorial = false, trashFoes = KILNTRASH.foes, quick = false): HallsMap {
   let rooms: HallsRoom[], corridors: HallsCorridor[], spots: Spot[], door: { x: number; y: number }, layoutRooms: { room: number; slot: number }[];
   let mirror = false;
+  let chest: HallsMap['chest'];
   if (template) {
     const T = KILN_HALLS_A;
     mirror = (seed & 1) === 1;
@@ -356,7 +364,9 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
   } else if (quick) {
     ({ rooms, corridors, spots, door, layoutRooms } = genQuick());
   } else {
-    ({ rooms, corridors, spots, door, layoutRooms } = genHalls(seed, dungeon));
+    let g: { room: number; x: number; y: number } | undefined;
+    ({ rooms, corridors, spots, door, layoutRooms, chest: g } = genHalls(seed, dungeon));
+    if (g) chest = { ...g, open: false };
   }
   // Quick Delve: two fights and the boss, no side room, so no fork roll (the map takes nothing from the run's rng).
   const fork = quick ? null : rollFork(route, 1, pick, chance, dungeon);
@@ -408,7 +418,36 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
       at.job = jobFor({ rooms, corridors: corridors.filter((c) => !side.has(c.b)) }, at.room, jobRoll(seed, dungeon));
     }
   }
-  return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [] };
+  return { rooms, corridors, packs, door, mirror, layoutRooms, seen: rooms.map((_, i) => i === 0), done: false, vents: [], ...(chest ? { chest } : {}) };
+}
+
+/**
+ * Variety V5 (VISITORS in sim/content/dungeon.ts): one of the map's main-path trash packs (A or B) takes a pair of foes
+ * from a neighbouring place, both picked from the map seed, so the run's rng is untouched. They stand round the pack at
+ * VISIT.out of its spread, between its own foes. `World` calls this only on a full delve (not the opening, the ease-in,
+ * Quick Delve, Boss Rush or a stress run). `force` (tests, probes) picks the visitor.
+ */
+/** Variety V6 part 2: a hero this close to the side-room chest opens it; its bag lands `bagOut` south of it. */
+export const HALLS_CHEST = { reach: 70, bagOut: 46 };
+
+export const VISIT = { out: 1.6, force: '' as VisitorId | '' };
+export function addVisitors(m: HallsMap, seed: number, dungeon: DungeonId): VisitorId | undefined {
+  const list = PLACE_VISITORS[dungeon];
+  if (!list?.length) return undefined;
+  const at = m.packs.filter((p) => p.trash && p.main && !p.fork && (p.role === 'A' || p.role === 'B'));
+  if (!at.length) return undefined;
+  const h = hash(seed ^ 0x56697369, 1), h2 = hash(seed ^ 0x56697369, 2);
+  const id = VISIT.force || list[(h >>> 8) % list.length];
+  const pk = at[(h2 >>> 8) % at.length];
+  const v = VISITORS[id];
+  const turn = ((h >>> 4) % 360) * (Math.PI / 180);
+  for (let j = 0; j < v.n; j++) {
+    const a = turn + (j * 2 * Math.PI) / v.n;
+    const r = HALLS.spread * VISIT.out;
+    pk.foes.push({ kind: v.kind, x: pk.x + dcos(a) * r, y: pk.y + dsin(a) * r });
+  }
+  pk.visit = id;
+  return id;
 }
 
 /** A job room's job (top ten idea 6): Carry the ember (step 4), Hold the hearth or Break the seals (step 11). */
@@ -961,7 +1000,7 @@ const loop = (x: number, y: number, r: number, n = 48): number[] => {
 };
 
 /** Builds room `shape` with its path axis at (0, 0); shiftRoom moves it into place. */
-function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number, o: { r?: [number, number]; wide?: [number, number]; cSide?: number; spotSide?: number } = {}): GenRoom {
+function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number, o: { r?: [number, number]; wide?: [number, number]; cSide?: number; spotSide?: number; twinR?: [number, number] } = {}): GenRoom {
   const lerp = (lh: [number, number]) => Math.round(lh[0] + (lh[1] - lh[0]) * rnd());
   if (shape === 'hall') {
     const hy = lerp(G.hallLen) / 2, hx = lerp(o.wide ?? G.hallWide) / 2;
@@ -994,7 +1033,7 @@ function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number,
     };
   }
   if (shape === 'twin') {
-    const r1 = lerp(G.twin), r2 = lerp(G.twin), cs = o.cSide ?? 1, h = G.twinGap / 2;
+    const r1 = lerp(o.twinR ?? G.twin), r2 = lerp(G.twin), cs = o.cSide ?? 1, h = G.twinGap / 2;
     const d1 = Math.sqrt(r1 * r1 - h * h), d2 = Math.sqrt(r2 * r2 - h * h), D = d1 + d2;
     const a = datan2(h, d1), b = datan2(h, d2);
     const edge: number[] = [];
@@ -1041,6 +1080,8 @@ export interface GenMap {
   layoutRooms: { room: number; slot: number }[];
   /** Which roll passed the checker (0 = the first). */
   tries: number;
+  /** V6 part 2, the Kiln run: the optional side room's chest (room index and where it stands). */
+  chest?: { room: number; x: number; y: number };
 }
 
 /** Room index of C's own room on a generated map (design, 25 Nov: one pack per room); H1's template has none. */
@@ -1277,22 +1318,36 @@ export function genQuick(): GenMap {
  * (`fork`; `forkWide` wide, so the two fork rooms stay apart). R3 and R5 stay Round, since each has two doorways in one
  * curved wall (`rimDoor`). A's room stays Round: a Ring (the checker's other choice for A) walks round its island and puts
  * the walk over the checker's 5,600 on nearly every roll (measured 29 Nov: 3 of 60 rolls passed).
+ *
+ * V6 (12 Dec 2026, Steve: "same rooms every run"): the entrance also rolls a Cross or a Twin, and each fork room a Twin
+ * (its second half pointing away from the other fork room; the pack stands in the half on the path). R1/R3/R5 are a
+ * little smaller (round 380-430, was 400-450) so a Cross entrance still fits under the 5,600 walk. Room-shape maps in
+ * 200 seeds (tools/mapvariety.ts): 8 -> 35.
  */
 export const KILN_RUN = {
-  forkR: [380, 410] as [number, number], forkX: 460, door: 220, forkCorridor: [540, 580] as [number, number], round: [400, 450] as [number, number], corridor: [300, 340] as [number, number],
-  entrance: ['round', 'hall'] as RoomShape[], fork: ['round', 'hall'] as RoomShape[],
+  forkR: [380, 410] as [number, number], forkX: 460, door: 220, forkCorridor: [540, 580] as [number, number], round: [380, 430] as [number, number], corridor: [300, 340] as [number, number],
+  entrance: ['round', 'hall', 'cross', 'twin'] as RoomShape[], fork: ['round', 'hall', 'twin'] as RoomShape[],
   forkWide: [420, 480] as [number, number], forkLen: [700, 820] as [number, number],
+  /** A twin's first half (the one on the path) in a fork room: small enough to stay 80 from the other fork room. */
+  forkTwin: [360, 390] as [number, number],
+  /** V6 part 2: the chest room, a small round room off R1 or R0 (either side), on a side corridor. */
+  chestR: [250, 290] as [number, number],
 };
 function genKilnRun(rnd: () => number): GenMap {
   const K = KILN_RUN;
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
-  const r0 = genRoom('R0', true, pick(K.entrance), rnd, { r: [360, 400] });
+  const sgn = () => (rnd() < 0.5 ? -1 : 1);
+  // V6 (12 Dec 2026): the entrance may be a Cross or a Twin too (its second half off to one side, off the walk).
+  const r0 = genRoom('R0', true, pick(K.entrance), rnd, { r: [360, 400], cSide: sgn() });
   const r1 = genRoom('R1', true, 'round', rnd, { r: K.round });
   const r3 = genRoom('R3', true, 'round', rnd, { r: K.round });
   const r5 = genRoom('R5', true, 'round', rnd, { r: K.round });
-  const forkRoom = (id: string) => {
+  const hardSide = sgn();
+  const forkRoom = (id: string, side: number) => {
     const shape = pick(K.fork);
+    // V6: a fork Twin's second half points away from the other fork room, so the pack stands in the half on the path.
+    if (shape === 'twin') return genRoom(id, true, 'twin', rnd, { twinR: K.forkTwin, cSide: side });
     if (shape !== 'hall') return genRoom(id, true, shape, rnd, { r: K.forkR });
     const g = genRoom(id, true, 'hall', rnd, { wide: K.forkWide });
     // A fork Hall's length: shorter than a plain Hall's, so the walk stays inside the checker's 3,600-5,600.
@@ -1301,8 +1356,8 @@ function genKilnRun(rnd: () => number): GenMap {
     g.ext = { n: hy, s: hy, e: hx, w: hx };
     return g;
   };
-  const rh = forkRoom('R6');
-  const re = forkRoom('R4');
+  const rh = forkRoom('R6', hardSide);
+  const re = forkRoom('R4', -hardSide);
   const chain = [r0, r1, r3];
   for (let k = 1; k < chain.length; k++) {
     const a = chain[k - 1], b = chain[k];
@@ -1315,7 +1370,6 @@ function genKilnRun(rnd: () => number): GenMap {
     const r = g.room.r - G.port;
     return [g.ax + dx, g.ay + (north ? -1 : 1) * Math.sqrt(r * r - dx * dx)];
   };
-  const hardSide = rnd() < 0.5 ? -1 : 1;
   const out3 = rimDoor(r3, 0, true)[1];
   const runA = len(K.forkCorridor);
   for (const [g, side] of [[rh, hardSide], [re, -hardSide]] as [GenRoom, number][]) shiftRoom(g, r3.ax + side * K.forkX, out3 - runA - (g.ext.s - G.port));
@@ -1346,7 +1400,32 @@ function genKilnRun(rnd: () => number): GenMap {
   ];
   for (const sp of spots) { sp.x = Math.round(sp.x); sp.y = Math.round(sp.y); }
   const layoutRooms = [{ room: 1, slot: 0 }, { room: 2, slot: 1 }, { room: 3, slot: 2 }, { room: 4, slot: 2 }, { room: 5, slot: 3 }];
-  return { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms, tries: 0 };
+  const base: GenMap = { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms, tries: 0 };
+  return withChestRoom(base, [[r1, 1], [r0, 0]], rnd);
+}
+
+/**
+ * Variety V6 part 2 (12 Dec 2026): the Kiln run's optional side room with a chest, off R1 (else R0), on whichever side
+ * fits. Its numbers are drawn after every other roll and it is only added when the map still passes the checker, so
+ * each seed's main path, packs and rooms are the same as without it (a roll that fails stays failed; one with no room
+ * for it keeps no chest room). Room index 7 (after the door alcove), id 'R2', not on the main path, no pack.
+ */
+function withChestRoom(base: GenMap, parents: [GenRoom, number][], rnd: () => number): GenMap {
+  if (genFaults(base).length) return base;
+  const side0 = rnd() < 0.5 ? -1 : 1, gap = G.sideCorridor[0] + (G.sideCorridor[1] - G.sideCorridor[0]) * rnd();
+  const r2 = genRoom('R2', false, 'round', rnd, { r: KILN_RUN.chestR });
+  for (const [parent, pi] of parents) {
+    for (const side of [side0, -side0]) {
+      const out = side > 0 ? parent.ext.e : parent.ext.w;
+      shiftRoom(r2, parent.ax + side * (out + gap + r2.ext.w) - r2.ax, parent.ay - r2.ay);
+      const ix = base.rooms.length;
+      const room = { ...r2.room };
+      const c: HallsCorridor = { a: pi, b: ix, ax: port(parent, side > 0 ? 'e' : 'w')[0], ay: port(parent, side > 0 ? 'e' : 'w')[1], bx: port(r2, side > 0 ? 'w' : 'e')[0], by: port(r2, side > 0 ? 'w' : 'e')[1] };
+      const g: GenMap = { ...base, rooms: [...base.rooms, room], corridors: [...base.corridors, c], chest: { room: ix, x: Math.round(r2.ax), y: Math.round(r2.ay) } };
+      if (!genFaults(g).length) return g;
+    }
+  }
+  return base;
 }
 
 /** Roll `t` of seed `seed`'s layout (before the checker). */

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { World, CAPSTONES_2, LUMEN_CAPS, DEFENCE_BRANCH } from '../sim/world';
 import { TALENTS, TalentId } from '../sim/content/emberwright';
 import type { ClassId } from '../sim/content/emberwright';
+import { harderOff } from './harderoff';
+
+harderOff();
 
 type Inner = {
   talents: Partial<Record<TalentId, number>>;
@@ -179,7 +182,7 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     expect(near.stunT).toBeGreaterThanOrEqual(CAPSTONES_2.wakeStun);
   });
 
-  it('Thornwall: Shield Sweep hits three times as hard while Anvil Skin is up', () => {
+  it('Thornwall: Shield Sweep hits the same with or without Anvil Skin (one thing per card)', () => {
     const sweep = (skin: boolean) => {
       const { w, inner } = w2('bulwark');
       inner.talents.thornwall = 1;
@@ -193,7 +196,9 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     };
     const off = sweep(false);
     expect(off).toBeGreaterThan(0);
-    expect(sweep(true)).toBeCloseTo(off * CAPSTONES_2.thornSkin);
+    expect(sweep(true)).toBeCloseTo(off);
+    expect(TALENTS.thornwall.text).toContain('half');
+    expect(CAPSTONES_2.thornReflect).toBe(0.5);
   });
 
   it('Shield Wake: the shockwave hits big foes twice as hard, even when Charge starts up close', () => {
