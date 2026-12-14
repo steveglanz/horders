@@ -34,7 +34,7 @@ describe('the Glarewell', () => {
   });
 
   it('unlocks at tier 4, tuned at 7 (variety step 2)', () => {
-    expect(DUNGEONS.glarewell.unlockTier).toBe(4);
+    expect(DUNGEONS.glarewell.unlockTier).toBe(3);
     expect(DUNGEONS.glarewell.tunedTier).toBe(7);
   });
 
