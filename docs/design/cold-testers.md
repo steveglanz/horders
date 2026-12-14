@@ -76,6 +76,18 @@ Q1 is the fantasy check that feeds the name decision (roadmap decision 3: Steve 
 - **One build for all five.** If a fix ships mid-test, note the date on the sheet; testers either side of it are scored separately.
 - **Privacy.** Recordings stay with Steve and the design threads, are never posted, and are deleted once scored. Nothing personal goes in the sheet beyond a first name or "Tester 3".
 
+## Checkpoint 3 round (batch 3 step 9, 14 Dec 2026)
+
+The kit for the next round is ready in project files at **playtesters/cold/cp3/** (README.md with Steve's six steps, messages.md, scoring.md, page-text.md, four 390x844 shots). Nothing was sent or published. What changed from the Checkpoint 2 messages above, and why:
+
+- **Deploy first.** On 14 Dec horders.netlify.app still served the 12 Dec build (deploy 6b1dd13c = main 51d16ab, from Netlify's public API), which lacks today's opening (Combustion opens at half the Kiln Mother's health, fight 1 is winnable), the town's "Hearth / Pick a delve" plate and plant to shoot. Deploys are on Steve's word only (project memory), so the kit's step 1 is "say deploy", and the messages name horders.netlify.app.
+- **About 10 minutes, on a phone if they can** (Checkpoint 3 is the opening and the first 15 minutes).
+- **The recording how-to is a 60-second block** with a 5-second sound test. iPhone and Android steps re-read 14 Dec 2026: [Apple Support 102653](https://support.apple.com/en-mk/102653) (hold Record, Microphone on, 3-second countdown; stop from the red button at the top), [Android Help 9075928](https://support.google.com/android/answer/9075928?hl=en) (Screen record in Quick Settings, audio on before Start; stop from the notification; on Pixel some steps need Android 11+). Mac and Windows steps unchanged from 27 Nov.
+- **Message 2 is 5 questions**, one per Checkpoint 3 rule: Q1 one-sentence pitch (name decision), Q2 who and why (pass needs both), Q3 best and worst moment, Q4 cheap or unfair (the "AI-made" rule is scored from their own words; asking about AI would prompt it), Q5 again tomorrow + a fair price (vision section 8). The Dodge flick question is gone: the Checkpoint 2 round that owned it was never sent.
+- **Scoring** keeps the rule "every cell cites a time or a quote" and adds "finished the opening unaided".
+- **Page text** for a web or itch.io page, with what itch.io's [HTML5 help](https://itch.io/docs/creators/html5) asks of an upload (ZIP with index.html, at most 1,000 files, 500 MB) and a note that itch.io asks about generative AI ([Engadget, Nov 2024](https://www.engadget.com/ai/itchio-marketplace-now-requires-asset-creators-to-disclose-their-use-of-generative-ai-130031999.html)); the title screen already credits Suno. No price, no title change.
+- **Shots** were taken on main 5452342 with `node tools/playdriver.cjs start --view p390 --fresh` (new 390x844 view), 3D, 0 page errors.
+
 ## Later checkpoints
 
 Reuse Message 1 unchanged (raise "15 minutes" if the checkpoint needs it: Checkpoint 3 asks testers to play about 10 minutes). Swap Message 2's questions for the checkpoint's pass rules, for example Checkpoint 3 adds "What would be a fair price for this?" (vision section 8: most name $4.99 or more) and Checkpoint 4 asks testers to name their class's special move.
