@@ -1782,6 +1782,23 @@ Between tiers: Glarewell t6 Ember hero-t6 6/6 boss 47-81; Coldmarrow t8 Lumen he
 
 Recheck after HARDER (#1144, foes hit harder in solo places) merged in, seeds 1-6: Glarewell t4 hero-t4 Ember 5/6, Dusk 5/6, rest 6/6, boss 54-81 s; Coldmarrow t6 hero-t6 Ember 5/6, Dusk 5/6, rest 6/6, boss 49-88 s; Wrackline t9 hero-t6 (low gear) Ember 4/6, Dusk 8/12, Bulwark 4/6, Lumen 6/6, Slag 5/6 (boss 105 s median, one slow seed); with hero-t10 Dusk and Bulwark 6/6. Old door Wrackline t13 hero-t13 Dusk 5/6. EARLY_BOSS_HP unchanged.
 
+### Built: unlock sooner, one new place per tier won (14 Dec 2026)
+Steve, 14 Dec, after playing the live build: "Levels should unlock faster" (his son asked the same on 12 Dec). Doors moved again: the Glarewell opens at tier 3 (was 4), the Coldmarrow at 4 (was 6), the Wrackline at 5 (was 9). With the Foundry at 2, every win from the first Kiln win to tier 5 opens a new place, so all five solo places are open after five wins. `tunedTier` (7/10/13) is unchanged, so every tier at and above the old doors plays as before. `EARLY_BOSS_HP` gains the new low tiers: Glarewell `3: 1.6`, Coldmarrow `4: 2.4, 5: 2.3`, Wrackline `5: 2.6, 6: 2.4, 7: 2.2, 8: 1.9` (old entries unchanged).
+
+Boss health does not scale boss time linearly at these tiers: Glarewell 3 at x2.6 took the no-gear Emberwright from 5/6 wins to 0/6 and the no-gear Bulwark to 3/6; Coldmarrow 4 at x4.5 had bosses at 80-225 s. So the shares are small and some bosses at the new doors run under 60 s for melee with gear.
+
+Average skill (tools/matrix.ts playRun), seeds 1-6, wins and boss seconds (median-ish), at x1 (no share) -> with the share:
+
+| Cell | x1 boss | With share: wins, boss |
+|---|---|---|
+| Glarewell 3, hero-t4 | Ember 16-32, Bulwark 8-33 | Ember 6/6 30-44 (12/12 at x1.5), Bulwark 6/6 8-53, Dusk 6/6 21-35, Lumen 6/6 13-58, Slag 6/6 33-77 |
+| Glarewell 3, no gear | Ember 5/6 16-32, Slag 6/6 30-85 | Ember 5/6 46-68, Bulwark 6/6 12-83, Dusk 5/6, Slag 2/6 (main's Kiln 3 no-gear Slag is 4/6 and Ember 4/12; Glarewell 4 no-gear Ember on main 2/12) |
+| Coldmarrow 4, hero-t4 | 5-35 | Ember 8/12 38-80 (losses incl. a 33 s trash death that also happens at x1), Bulwark 6/6 8-68, Dusk 6/6 30-77, Lumen 6/6 26-103, Slag 5/6 42-87 (seed 1 timed out at 1500 s once) |
+| Wrackline 5, hero-t4 | 4-42 | Ember 6/6 44-66, Bulwark 6/6 10-100, Dusk 6/6 36-75, Lumen 6/6 28-130, Slag 6/6 46-115 |
+| Wrackline 5, hero-t6 | Ember 16-29 | Ember 5/6 46-69, Bulwark 6/6 13-66 |
+
+No hero file exists for tiers 2-3; no gear and hero-t4 bound the Glarewell's door. Boss Rush follows the doors (`rushTier`): the First Seal Rush at tier 4 now holds Kiln, Foundry, Glarewell, Coldmarrow and the Iron Uncle; the full Rush runs at tier 5. `tools/bossrush.ts` hero-t4 seeds 1-4: tier 4 Dusk/Bulwark/Lumen/Slag 4/4, Emberwright 1/4 (lost at the Glarewell 2, Coldmarrow 1); tier 5 the same four 4/4 (Rush 338-418 s), Emberwright 0/4. The Emberwright in the Rush is the weak spot to watch (the Rush is optional and nobody loses progress).
+
 ### Built: V3, the Kiln Mother changes from the start (12 Dec 2026)
 Her three versions (rolled from the seed, as before) now differ from the first second of the remade fight, not only in stage 3. The opening fight and its rematch are unchanged (they keep Molten Cataclysm in an open room).
 

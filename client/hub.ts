@@ -37,7 +37,7 @@ import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { HELP } from '../sim/content/help';
@@ -78,10 +78,10 @@ const LONG_SAID_KEY = 'wick.said.long';
  * The Hearthkeeper's welcome for a save that played before the town existed (its first town visit): the old tab bar is
  * gone, so she says the buildings are the menus. Steve may veto the wording.
  */
-export const TOWN_TOUR_LINE = 'Wick lit up while you were below. Tap a building to go in. The bar below picks where you delve.';
+export const TOWN_TOUR_LINE = 'Wick lit up while you were below. Tap a name to go in. The bar below picks where you delve.';
 const TOWN_TOUR_KEY = 'wick.said.tour';
 /** The same line as HTML: screens under 700 px tall keep her bubble to one line, so they show only the middle. */
-const TOWN_TOUR_HTML = '<span class="tt-x">Wick lit up while you were below. </span>Tap a building to go in.<span class="tt-x"> The bar below picks where you delve.</span>';
+const TOWN_TOUR_HTML = '<span class="tt-x">Wick lit up while you were below. </span>Tap a name to go in.<span class="tt-x"> The bar below picks where you delve.</span>';
 const SEEN_KEY = 'horders.ui.seen';
 /** Item ids each class has already seen in its bags, for the Bags badge. */
 function readSeen(): Record<string, string[]> {
@@ -470,10 +470,12 @@ export class Hub {
       const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${sp.py * s}px">`
         + `<span class="tn">${BUILDING_NAME[b]}<small>${BUILDING_DOES[b]}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
-    }).join('');
+    }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
+      + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
     $('townPlates').classList.toggle('tight', s < 3);
     $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
       el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
+    $('townPlates').querySelector<HTMLButtonElement>('[data-spot="hearth"]')?.addEventListener('click', () => this.go('delve'));
     // The bubble points at the Hearthkeeper by the Hearth.
     $('townSay').style.setProperty('--kx', `${KEEPER_AT.x / TOWN_W * 100}%`);
     this.townSt = st;
@@ -497,6 +499,8 @@ export class Hub {
         const sp = TOWN_SPOTS[el.dataset.b as Building];
         el.style.left = `${sp.px * s}px`; el.style.top = `${sp.py * s}px`;
       });
+      const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
+      if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }
     }
     this.paintTown(true);
   }
