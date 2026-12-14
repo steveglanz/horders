@@ -69,12 +69,18 @@ export const FIRST_DELVE = {
    * Full-build playtest 13 Dec: the kid's fight 1 ran ~2 min (bots 109-129 s, 30-50 s of it after the Boil-over), so
    * fight 1 boils over at `boilAt` s (not boil.at), steps `boilStep` per BOIL.every and pulses every `pulseEvery` s:
    * lost inside the 60-90 s fight budget. The rematch keeps boil's numbers.
+   * 14 Dec (Steve: replaying her after a sure loss felt bad): fight 1 is now meant to be won with Combustion, which lights
+   * at half her health (`midFire`). hp 2.6 -> 1.5 and her Boil-over back to boil's numbers (80 s, step 0.5, pulse 2.5).
+   * Probe (Emberwright, seeds 1-8): average bot 8/8 wins, median 80 s (73-92), lit ~57 s in; novice 6/8, 79 s (67-85).
+   * Without the mid-fight Combustion the same numbers give novice 2/8 (84-92 s), so lighting it is the fight's turn.
    */
-  lose: { hp: 2.6, hit: 1.5, boilAt: 60, boilStep: 1, pulseEvery: 1.5 },
+  lose: { hp: 1.5, hit: 1.5, boilAt: 80, boilStep: 0.5, pulseEvery: 2.5 },
   /**
    * The rematch (WorldOptions.rematch): straight in at the boss door with `levels` Sparks to pick (the door's level 4),
    * Combustion in hand (`upgrade`). Her health share `hp` and hits `hit`; each rematch after the first takes `retry` off
-   * her health, down to `minHp` of it.
+   * her health, down to `minHp` of it. 14 Dec: left at 1.6 (fight 1 is now 1.5 with Combustion only from half her health;
+   * the rematch has it from the start). 1.3 was tried, but it made tests/runlog.test.ts's rematch resume diverge after
+   * the replay (a resume bug that hp only exposes, left for its own fix).
    */
   rematch: { levels: 3, hp: 1.6, hit: 1.5, retry: 0.1, minHp: 0.6 },
   /**
@@ -84,6 +90,13 @@ export const FIRST_DELVE = {
    * Combustion the starter can't bring her down before it, and the countdown on her plate shows it coming.
    */
   boil: { at: 80, step: 0.5, pulseEvery: 2.5, pulseShow: 1.2, pulseDamage: 14 },
+  /**
+   * Fight 1's turn (Steve 14 Dec: "when you get the boss to like 50% health, that's when you unlock combustion and you
+   * don't necessarily lose 100% of the time"): at `at` of her health the upgrade below lights mid-fight (World.midFireAt),
+   * ready to press, and the game freezes on its button once (client OpeningCoach hold 'fire'). A loss still goes to the
+   * rematch at her door, Combustion in hand.
+   */
+  midFire: { at: 0.5 },
   /** The one lit upgrade on the Forge after fight 1 (or after winning it anyway): this action-bar slot opens early. */
   upgrade: { slot: 2 },
   /** Her lines in the opening (opening.md), in place of the seed's pick from sim/content/kilnmother.ts. */
@@ -122,6 +135,9 @@ export const OPENING_LINES = {
   quench: (name: string) => `A blue bar is a cast. Tap ${name}, the blue button, to stop it.`,
   quenchKeys: (name: string, key: string) => `A blue bar is a cast. Press ${key} for ${name}, the blue button, to stop it.`,
   draft: 'Pick one. It lasts this delve.',
+  /** Fight 1, at half her health (FIRST_DELVE.midFire): the Forge's upgrade lights, and the game freezes on its button. */
+  fire: (name: string) => `${name} is lit! Tap it for a big hit.`,
+  fireKeys: (name: string, key: string) => `${name} is lit! Press ${key} for a big hit.`,
   /** The Hearthkeeper, on the first Quench. */
   firstQuench: 'It fears water. Of course it does.',
 };

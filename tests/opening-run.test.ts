@@ -92,20 +92,47 @@ describe('the opening run', () => {
     expect(n.enemies[j].staggerT ?? 0).toBe(0);
   });
 
-  it('a bot always reaches her door, never needs the floor more than a few times, and loses fight 1 to her Boil-over', () => {
-    // Epic bosses step 2 (Steve 11 Dec): fight 1 is meant to be lost. FIRST_DELVE.lose and FIRST_DELVE.boil.
+  it('a bot always reaches her door, never needs the floor more than a few times, and wins fight 1 once Combustion lights', () => {
+    // Steve 14 Dec: fight 1 isn't a sure loss any more. At half her health (FIRST_DELVE.midFire) the Forge's upgrade
+    // lights mid-fight, ready to press, and the bot wins with it.
+    const slot = FIRST_DELVE.upgrade.slot;
     for (const seed of [1, 2, 3]) {
       const w = new World({ seed, dungeon: 'kiln', tier: 1, cls: 'emberwright', firstDelve: true, halls: true, unlockLevel: 1 });
-      let boil = false;
+      let litAt = -1, hpAtLit = 1, unlockedBefore = true;
       while (w.state !== 'ended' && w.time < 400) {
         if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
+        const before = w.unlocked(slot);
         w.step(botInput(w));
-        if (w.events.some((e) => e.type === 'boilOver')) boil = true;
+        if (w.events.some((e) => e.type === 'slotLit' && e.slot === slot)) {
+          litAt = w.time;
+          unlockedBefore = before;
+          const b = w.enemies.find((e) => e.def.rank === 'boss')!;
+          hpAtLit = b.hp / b.maxHp;
+          expect(w.canCast(slot) || w.player.gcd > 0).toBe(true);
+        }
       }
       expect(w.halls!.done).toBe(true);
       expect(w.summary().floorSaves).toBeLessThan(5);
-      expect(w.summary().victory).toBe(false);
-      expect(boil).toBe(true);
+      expect(litAt).toBeGreaterThan(0);
+      expect(w.midFireAt).toBeCloseTo(litAt);
+      expect(unlockedBefore).toBe(false);
+      expect(hpAtLit).toBeLessThanOrEqual(FIRST_DELVE.midFire.at);
+      expect(hpAtLit).toBeGreaterThan(FIRST_DELVE.midFire.at - 0.05);
+      expect(w.summary().victory).toBe(true);
+    }
+  }, 20000);
+
+  it('Combustion never lights mid-fight in a rematch (it has it from the start) or outside the opening', () => {
+    const r = opening({ seed: 2, rematch: 1, bonusSlots: [FIRST_DELVE.upgrade.slot] });
+    expect(r.kmLoseFight).toBe(false);
+    const n = new World({ seed: 2, dungeon: 'kiln', tier: 1, cls: 'emberwright', halls: true });
+    for (const w of [r, n]) {
+      while (w.state !== 'ended' && w.time < 300) {
+        if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
+        w.step(botInput(w));
+        expect(w.events.some((e) => e.type === 'slotLit')).toBe(false);
+      }
+      expect(w.midFireAt).toBe(-1);
     }
   }, 20000);
 

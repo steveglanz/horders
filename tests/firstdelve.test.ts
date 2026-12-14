@@ -84,7 +84,7 @@ describe('L1: the first delve', () => {
   });
 
   it('a bot clears it and beats the shortened Kiln Mother in a rematch, with Combustion', () => {
-    // Epic bosses step 2: fight 1 is meant to be lost; the rematch (with the Forge's Combustion) is the one to win.
+    // Epic bosses step 2: a lost fight 1 leads to the rematch (with the Forge's Combustion from the start), which the bot wins.
     const w = new World({ seed: 5, dungeon: 'kiln', tier: 1, omens: [], cls: 'emberwright', firstDelve: true, halls: true, unlockLevel: 1, rematch: 1, bonusSlots: [2] });
     while (w.state !== 'ended' && w.time < 400) {
       if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
