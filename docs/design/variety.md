@@ -1793,7 +1793,7 @@ Average skill (tools/matrix.ts playRun), seeds 1-6, wins and boss seconds (media
 |---|---|---|
 | Glarewell 3, hero-t4 | Ember 16-32, Bulwark 8-33 | Ember 6/6 30-44 (12/12 at x1.5), Bulwark 6/6 8-53, Dusk 6/6 21-35, Lumen 6/6 13-58, Slag 6/6 33-77 |
 | Glarewell 3, no gear | Ember 5/6 16-32, Slag 6/6 30-85 | Ember 5/6 46-68, Bulwark 6/6 12-83, Dusk 5/6, Slag 2/6 (main's Kiln 3 no-gear Slag is 4/6 and Ember 4/12; Glarewell 4 no-gear Ember on main 2/12) |
-| Coldmarrow 4, hero-t4 | 5-35 | Ember 8/12 38-80 (losses incl. a 33 s trash death that also happens at x1), Bulwark 6/6 8-65, Dusk 6/6 34-60, Lumen 5/6 33-120, Slag 5/6 42-87 (seed 1 timed out at 1500 s once) |
+| Coldmarrow 4, hero-t4 | 5-35 | Ember 8/12 38-80 (losses incl. a 33 s trash death that also happens at x1), Bulwark 6/6 8-68, Dusk 6/6 30-77, Lumen 6/6 26-103, Slag 5/6 42-87 (seed 1 timed out at 1500 s once) |
 | Wrackline 5, hero-t4 | 4-42 | Ember 6/6 44-66, Bulwark 6/6 10-100, Dusk 6/6 36-75, Lumen 6/6 28-130, Slag 6/6 46-115 |
 | Wrackline 5, hero-t6 | Ember 16-29 | Ember 5/6 46-69, Bulwark 6/6 13-66 |
 
