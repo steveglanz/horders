@@ -116,9 +116,10 @@ export class EventQueue {
     if (!on) this.clear();
   }
 
-  push(event: PlayEventName, data: Record<string, unknown> = {}): void {
+  /** `as` sends the event for an earlier page's session and build (a late session_end, batch 3 step 6). */
+  push(event: PlayEventName, data: Record<string, unknown> = {}, as?: { session: string; build: string }): void {
     if (!this.enabled) return;
-    this.items.push({ event, session: this.session, build: this.build.slice(0, 16), platform: this.platform, data });
+    this.items.push({ event, session: as?.session ?? this.session, build: (as?.build ?? this.build).slice(0, 16), platform: this.platform, data });
     if (this.items.length > MAX_QUEUE) this.items.splice(0, this.items.length - MAX_QUEUE);
     this.persist();
   }
@@ -291,6 +292,57 @@ export interface RunStart {
 }
 
 /**
+ * Crash and error counts (roadmap batch 3 step 6; Checkpoint 7 needs 99.5%+ crash-free sessions). Counted per session and
+ * sent inside session_end's `data` (event names are fixed by migration 0010; `data` is free, so no migration):
+ * - `error`: an uncaught error (window 'error'); `rejection`: an unhandled promise rejection;
+ * - `glLost`: a WebGL context lost (the 3D view goes black); `stall`: a frame over STALL_MS while the page is in front.
+ * The first ERROR_SAMPLES different ones keep a trimmed message (`m`, web addresses cut to the file name), the place
+ * (`p`: the delve's dungeon, or 'hub') and for errors the file and line (`f`). Counts go out with each session_end and
+ * start again from zero, so a session's total is the sum over its session_end rows.
+ * The state is kept in localStorage too: a page that dies without being hidden (a hard crash, the phone killing it) has
+ * its counts sent at the next open as a late session_end for that session and build, with `gone: true`.
+ */
+export const ERROR_KINDS = ['error', 'rejection', 'glLost', 'stall'] as const;
+export type ErrorKind = (typeof ERROR_KINDS)[number];
+/** A frame longer than this, with the page in front, is a stall. */
+export const STALL_MS = 2000;
+export const ERROR_SAMPLES = 3;
+export const ERROR_MSG = 80;
+const ERRORS_KEY = 'horders.errors.v1';
+
+export interface ErrorSample { k: ErrorKind; m: string; p: string; f?: string }
+export type ErrorLog = Partial<Record<ErrorKind, number>> & { first: ErrorSample[] };
+/** What localStorage keeps for the live page: its session and build, whether it is in front, and its unsent counts. */
+interface ErrorState { s: string; b: string; open: boolean; e?: ErrorLog }
+
+/** An error's message for the log: one line, web addresses cut to their file name, at most ERROR_MSG characters. */
+export function trimMessage(m: unknown): string {
+  let s: string;
+  try {
+    s = m instanceof Error ? `${m.name}: ${m.message}` : typeof m === 'string' ? m : JSON.stringify(m) ?? String(m);
+  } catch {
+    s = String(m);
+  }
+  return s
+    .replace(/\b(?:https?|blob|file|capacitor):\/\/[^\s)'"]*/g, (u) => u.split(/[?#]/)[0].split('/').pop() || 'url')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, ERROR_MSG);
+}
+
+/** A script position for the log: file name (no path or query), line and column. */
+export function whereOf(file: string | undefined, line?: number, col?: number): string | undefined {
+  if (!file) return undefined;
+  const f = file.split(/[?#]/)[0].split('/').pop() || file;
+  return `${f.slice(0, 40)}${line ? `:${line}` : ''}${col ? `:${col}` : ''}`;
+}
+
+/** Benign browser noise that isn't the game failing. */
+export function ignoredError(message: string): boolean {
+  return /^ResizeObserver loop/.test(message);
+}
+
+/**
  * The game's one telemetry object: the queue, the session, and the live run. main.ts wires it to the page
  * (install), GameScene feeds it sim events (watch, pick), the hub its ability options.
  */
@@ -305,6 +357,10 @@ export class Telemetry {
   private starting: Record<string, unknown> | null = null;
   /** run_end of a won delve whose Deeper Door card is up: sent once the choice is known, or the page goes away. */
   private held: { data: Record<string, unknown>; at: number } | null = null;
+  /** Batch 3 step 6: this session's errors since its last session_end, and the live delve's place. */
+  errors: ErrorLog = { first: [] };
+  private runPlace: string | null = null;
+  private front = true;
 
   constructor(send: Sender, private store: Store | null = storage(), build = 'dev', platform: QueuedEvent['platform'] = 'web', private now = () => Date.now()) {
     this.queue = new EventQueue(send, store, build, platform);
@@ -312,7 +368,20 @@ export class Telemetry {
   }
 
   get enabled(): boolean { return this.queue.enabled; }
-  set enabled(on: boolean) { this.queue.enabled = on; }
+  set enabled(on: boolean) {
+    this.queue.enabled = on;
+    if (!on) this.forgetErrors();
+  }
+
+  /** Off, or Delete my account: the error counts kept on this device go too. */
+  forgetErrors(): void {
+    this.errors = { first: [] };
+    try {
+      this.store?.removeItem(ERRORS_KEY);
+    } catch {
+      // Nothing stored.
+    }
+  }
 
   /** The live run's id, or null between runs. */
   get runId(): string | null { return this.run?.run ?? null; }
@@ -333,6 +402,7 @@ export class Telemetry {
   }
 
   appOpen(view: 'portrait' | 'landscape', renderer: '3d' | '2d'): void {
+    this.recover();
     let first = false;
     try {
       if (!this.store?.getItem(FIRST_KEY)) { first = true; this.store?.setItem(FIRST_KEY, String(this.now())); }
@@ -340,6 +410,59 @@ export class Telemetry {
       // Blocked storage: every open looks like a first one, which the session id makes plain.
     }
     this.track('app_open', { first, view, renderer });
+    this.front = true;
+    this.keepErrors();
+  }
+
+  /** Where an error happened: the live delve's dungeon, or 'hub' between delves. */
+  get place(): string {
+    return this.runPlace ?? 'hub';
+  }
+
+  /** Counts one error (batch 3 step 6). `message` is trimmed here; `where` is a script position (whereOf). */
+  error(kind: ErrorKind, message: unknown, where?: string): void {
+    const m = trimMessage(message);
+    if (ignoredError(m)) return;
+    const e = this.errors;
+    e[kind] = (e[kind] ?? 0) + 1;
+    if (e.first.length < ERROR_SAMPLES && !e.first.some((x) => x.k === kind && x.m === m)) {
+      e.first.push({ k: kind, m, p: this.place, ...(where ? { f: where } : {}) });
+    }
+    this.keepErrors();
+  }
+
+  /** The counts for session_end's `data`, or none when nothing went wrong. */
+  private errorData(e: ErrorLog = this.errors): Record<string, unknown> {
+    return ERROR_KINDS.some((k) => e[k]) ? { errors: e } : {};
+  }
+
+  private keepErrors(): void {
+    if (!this.enabled) return;
+    const st: ErrorState = { s: this.queue.session, b: this.queue.build, open: this.front, ...(this.errorData().errors ? { e: this.errors } : {}) };
+    try {
+      this.store?.setItem(ERRORS_KEY, JSON.stringify(st));
+    } catch {
+      // Blocked storage: the counts still go out with this page's session_end.
+    }
+  }
+
+  /** At app open: an earlier page that never sent its last session_end (it died in front, or had unsent counts). */
+  private recover(): void {
+    let st: ErrorState | null = null;
+    try {
+      st = JSON.parse(this.store?.getItem(ERRORS_KEY) ?? 'null') as ErrorState | null;
+    } catch {
+      st = null;
+    }
+    if (!st || typeof st.s !== 'string' || st.s === this.queue.session) return;
+    if (st.open || st.e) {
+      this.queue.push('session_end', { late: true, ...(st.open ? { gone: true } : {}), ...(st.e ? this.errorData(st.e) : {}) }, { session: st.s, build: String(st.b ?? '') || 'dev' });
+    }
+    try {
+      this.store?.removeItem(ERRORS_KEY);
+    } catch {
+      // Nothing stored.
+    }
   }
 
   tutorial(step: string): void {
@@ -351,6 +474,7 @@ export class Telemetry {
     const run = randomUuid();
     this.run = new RunWatch(run, (e, d) => this.track(e, d));
     this.runs++;
+    this.runPlace = r.dungeon;
     if (r.opening) this.tutorial('opening_start');
     this.starting = { run, dungeon: r.dungeon, tier: r.tier, cls: r.cls, party: { heroes: r.heroes, bots: r.bots }, mode: r.mode, omens: r.omens };
   }
@@ -377,6 +501,7 @@ export class Telemetry {
     const run = this.run;
     if (!run) return;
     this.run = null;
+    this.runPlace = null;
     if (r.quit) this.track('quit_mid_run', { run: run.run, secs: Math.round(w.time), fight: run.fights });
     else run.end(w, r.won);
     const jar = jarOf(w.jar);
@@ -429,7 +554,10 @@ export class Telemetry {
   hidden(liveSecs?: number): void {
     this.release();
     this.hiddenAt = this.now();
-    this.track('session_end', { secs: Math.round((this.now() - this.sessionAt) / 1000), runs: this.runs });
+    this.track('session_end', { secs: Math.round((this.now() - this.sessionAt) / 1000), runs: this.runs, ...this.errorData() });
+    this.errors = { first: [] };
+    this.front = false;
+    this.keepErrors();
     // A delve left in the background: kept aside, sent as a quit only if the page stays away a minute.
     if (this.run && liveSecs !== undefined) this.pendingQuit = { run: this.run.run, secs: Math.round(liveSecs), fight: this.run.fights };
     void this.queue.flush(true);
@@ -442,6 +570,7 @@ export class Telemetry {
     if (!this.hiddenAt) return;
     const away = this.now() - this.hiddenAt;
     this.hiddenAt = 0;
+    this.front = true;
     if (this.pendingQuit && away >= QUIT_AFTER_MS) this.track('quit_mid_run', this.pendingQuit);
     this.pendingQuit = null;
     if (away >= NEW_SESSION_MS) {
@@ -450,6 +579,7 @@ export class Telemetry {
       this.runs = 0;
       this.appOpen(view, renderer);
     }
+    this.keepErrors();
   }
 
   /** The page is closing (pagehide): a live delve counts as quit now. */
@@ -466,6 +596,39 @@ export class Telemetry {
     if (this.timer) return;
     this.timer = setInterval(() => void this.queue.flush(), SEND_MS);
   }
+}
+
+/** The page as watchErrors sees it (a fake in tests). */
+export interface ErrorPage {
+  addEventListener(type: string, fn: (e: never) => void, capture?: boolean): void;
+  requestAnimationFrame(fn: (t: number) => void): unknown;
+  /** True while the page is in front. */
+  visible(): boolean;
+}
+
+/**
+ * Wires the page's error events and a frame watch to tel.error (batch 3 step 6). A gap between two frames over
+ * STALL_MS counts as a stall only when the page stayed in front the whole time (a hidden tab stops its frames).
+ */
+export function watchErrors(tel: Telemetry, page: ErrorPage): void {
+  page.addEventListener('error', (e: ErrorEvent) => {
+    // Only script errors: a failed image or sound load fires 'error' on its element, which has no message.
+    if (!(e && typeof e.message === 'string' && e.message)) return;
+    tel.error('error', e.error instanceof Error ? e.error : e.message, whereOf(e.filename, e.lineno, e.colno));
+  });
+  page.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => tel.error('rejection', e?.reason));
+  // webglcontextlost doesn't bubble; a capture listener on the window still sees it on any canvas in the page.
+  page.addEventListener('webglcontextlost', () => tel.error('glLost', 'WebGL context lost'), true);
+  let last = -1;
+  let flipped = false;
+  page.addEventListener('visibilitychange', () => { flipped = true; });
+  const frame = (t: number) => {
+    if (last >= 0 && !flipped && page.visible() && t - last > STALL_MS) tel.error('stall', `frame ${Math.round(t - last)} ms`);
+    last = t;
+    flipped = false;
+    page.requestAnimationFrame(frame);
+  };
+  page.requestAnimationFrame(frame);
 }
 
 // The game's instance: sends through the anonymous cloud account (client/cloud.ts).

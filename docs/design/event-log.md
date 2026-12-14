@@ -35,7 +35,7 @@ Every row also has: `user_id` (anonymous auth id), `session` (random id per app 
 | 9 | `quit_mid_run` | Page hidden for over 60 s, or app closed, mid-run | `run`, `secs`, `fight` (current fight index) | Where runs are abandoned |
 | 10 | `offer_viewed` | The unlock offer shown (Checkpoint 7) | `where` ('end screen', 'hub', 'locked place') | Does the offer reach people |
 | 11 | `purchase` | Unlock bought or restored (Checkpoint 7) | `kind` ('buy' or 'restore'), `ok` (bool) | Conversion, restore problems |
-| 12 | `session_end` | Page hidden, or app to background | `secs` (session length), `runs` (started this session) | Session length, runs per session |
+| 12 | `session_end` | Page hidden, or app to background | `secs` (session length), `runs` (started this session); `errors` counts and `late`/`gone` (14 Dec, see "crash and error counts" below) | Session length, runs per session |
 
 No event carries a price, a store receipt or a payment id: the stores report money. Events 10 and 11 only start in Checkpoint 7.
 
@@ -117,3 +117,49 @@ there only when the run had the system. The privacy page's Delves line names the
   player never answered the card (started another delve, or the page was hidden). Waiting run_ends go out when the page
   is hidden, so a choice made after coming back is not logged.
 - A run_end with every field is about 400 bytes of JSON, under the table's 1 KB check.
+
+## As built: crash and error counts (14 Dec 2026, roadmap batch 3 step 6)
+Checkpoint 7 needs 99.5%+ crash-free sessions. The counts ride inside `session_end`'s `data` (migration 0010 fixes the
+event names, `data` is free), so there is no migration. Code: `Telemetry.error` and `watchErrors` in client/telemetry.ts,
+wired in client/main.ts (not in ?stress runs).
+- **`errors`** (only when something went wrong): `error` (uncaught script errors, window `error`; failed image or sound
+  loads have no message and are skipped), `rejection` (unhandled promise rejections), `glLost` (a WebGL context lost, the
+  3D view goes black), `stall` (a frame over 2 s while the page stayed in front), each a count, plus `first`: up to 3
+  different samples `{ k, m, p, f? }`: the kind, the message cut to 80 characters with web addresses cut to their file
+  name, the place (the live delve's dungeon, or `hub`) and, for script errors, file:line:col in the build's bundle.
+  "ResizeObserver loop" messages are browser noise and not counted.
+- Counts go out with each `session_end` and start again from zero, so a session's total is the **sum** over its rows.
+  The build is the row's `build` column (BUILD_ID).
+- **Late rows:** the live page's session, build, whether it is in front and its unsent counts are kept in localStorage
+  (`horders.errors.v1`). At the next open, a page that never sent its last `session_end` gets one for its own session
+  and build with `late: true`, its counts, and `gone: true` when it died in front (a renderer crash, or the phone killing
+  the app in front). A reload or a tab closed in front is a clean exit in Chromium (it hides the page first; checked by
+  tools/errorcheck.cjs); not yet checked on iOS Safari.
+- Play stats Off and Delete my account clear the kept counts too. Checked by tests/telemetry.test.ts and
+  `node tools/errorcheck.cjs` after `npm run build` (forced error and rejection reach the queued `session_end`; a
+  reload leaves no late row; a crashed renderer sends `gone: true` next open).
+
+**Saved query: crash-free sessions by build** (dashboard SQL editor). A session crashed when it had any uncaught error,
+unhandled rejection or lost WebGL context, or died in front (`gone`). Stalls are shown apart, as stall-free.
+```sql
+with s as (
+  select build, session, min(at) as first_at,
+    bool_or(coalesce((data->'errors'->>'error')::int, 0) + coalesce((data->'errors'->>'rejection')::int, 0)
+            + coalesce((data->'errors'->>'glLost')::int, 0) > 0
+            or coalesce((data->>'gone')::boolean, false)) as crashed,
+    bool_or(coalesce((data->'errors'->>'stall')::int, 0) > 0) as stalled
+  from public.play_events
+  where event = 'session_end' and at > now() - interval '30 days'
+  group by build, session
+)
+select build, min(first_at)::date as first_seen, count(*) as sessions,
+  count(*) filter (where crashed) as crashed,
+  round(100.0 * count(*) filter (where not crashed) / count(*), 2) as crash_free_pct,
+  round(100.0 * count(*) filter (where not stalled) / count(*), 2) as stall_free_pct
+from s
+group by build
+order by first_seen desc;
+```
+Top errors of one build: `select e->>'k' as kind, e->>'m' as message, e->>'p' as place, e->>'f' as at, count(*) from
+public.play_events, jsonb_array_elements(data->'errors'->'first') as e where event = 'session_end' and build = '<id>'
+group by 1, 2, 3, 4 order by 5 desc limit 20;`
