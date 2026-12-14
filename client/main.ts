@@ -27,6 +27,7 @@ import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
+import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
 import { World, WorldOptions } from '../sim/world';
 import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
@@ -150,10 +151,11 @@ window.addEventListener('online', () => {
 
 // Render at device resolution, capped at 2x for fill-rate; ?lowres=1 opts out and
 // ?hires=1 lifts the cap to 3x (store screenshots, tools/storeshots.cjs).
-// The Battery saver graphics setting also renders at 1x. On Auto, a phone that still runs
+// The Light graphics setting also renders at 1x (it no longer caps at 30 fps as Battery saver did: older phones want
+// every frame they can draw). On Auto, a phone that still runs
 // slow with the light effects steps the render scale down (autoScale, see lowerRes below).
 let autoScale = 1;
-const fullDpr = () => (params.has('lowres') || display.graphics === 'saver' ? 1
+const fullDpr = () => (params.has('lowres') || lightNow(display.graphics) ? 1
   : Math.max(1, Math.min(params.has('hires') ? 3 : 2, Math.max(1, window.devicePixelRatio || 1)) * (display.graphics === 'auto' ? autoScale : 1)));
 let DPR = fullDpr();
 document.documentElement.style.setProperty('--dpr', String(DPR));
@@ -167,7 +169,7 @@ const game = new Phaser.Game({
   transparent: hd2dWanted(),
   scale: { mode: Phaser.Scale.NONE, width: window.innerWidth * DPR, height: window.innerHeight * DPR, zoom: 1 / DPR },
   render: { antialias: true, powerPreference: 'high-performance' },
-  fps: { target: 60, limit: display.graphics === 'saver' ? 30 : 0 },
+  fps: { target: 60 },
   banner: false,
 });
 // NONE scale mode: follow the window ourselves so the backing store stays at device resolution.
@@ -177,7 +179,7 @@ window.visualViewport?.addEventListener('resize', fit);
 // Display settings that live outside the scene: render scale, frame cap and button side.
 const applyDisplay = () => {
   document.body.classList.toggle('lefty', display.hand === 'left');
-  document.body.classList.toggle('saver', display.graphics === 'saver');
+  document.body.classList.toggle('saver', lightNow(display.graphics));
   document.body.classList.toggle('text-large', display.text === 'large');
   const next = fullDpr();
   if (next !== DPR) {
@@ -186,11 +188,11 @@ const applyDisplay = () => {
     game.scale.setZoom(1 / DPR);
     fit();
   }
-  const limit = display.graphics === 'saver' ? 30 : 0;
-  if (game.loop.fpsLimit !== limit) game.loop.setFPSLimit(limit);
 };
 applyDisplay();
 onDisplayChange(applyDisplay);
+// Graphics on Auto dropped to Light mid-run (client/gfxauto.ts): the game canvas renders at 1x too.
+game.registry.set('gfxLight', applyDisplay);
 /**
  * The Look setting (3D or 2D) is fixed for a page load (hd2dWanted), so a new choice reloads the page, but only on the
  * main menu and outside a party (a reload would leave it). Picked mid-run or in a party, it applies on the next load.

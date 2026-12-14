@@ -11,8 +11,12 @@ export type ShakeSetting = 'full' | 'reduced' | 'off';
 export type PaletteSetting = 'standard' | 'colorblind';
 /** Which side of the screen the ability buttons sit on (touch screens). */
 export type HandSetting = 'right' | 'left';
-/** Auto drops effects when frames dip; Saver also caps at 30 fps and renders at 1x for battery. */
-export type GraphicsSetting = 'auto' | 'saver' | 'full';
+/**
+ * Graphics (batch 3 step 7): Full is the whole look; Light keeps the same look with fewer costs (no tilt-shift, bloom
+ * or rim light, no moving shadows, fewer particles, 1x render scale); Auto starts Full and drops to Light for the
+ * session when frames stay slow (client/gfxauto.ts). 'saver' (Battery saver, before 14 Dec 2026) loads as Light.
+ */
+export type GraphicsSetting = 'auto' | 'light' | 'full';
 /** Text size (L3): Large grows combat text, the fight HUD's words and the menus' small print. */
 export type TextSetting = 'normal' | 'large';
 /** The 3D look (the default) or the 2D look, which saves battery (client/hd2d/api.ts hd2dWanted). */
@@ -47,7 +51,7 @@ function load(): DisplaySettings {
       shake: v.shake === 'full' || v.shake === 'reduced' || v.shake === 'off' ? v.shake : base.shake,
       palette: v.palette === 'colorblind' ? 'colorblind' : 'standard',
       hand: v.hand === 'left' ? 'left' : 'right',
-      graphics: v.graphics === 'saver' || v.graphics === 'full' ? v.graphics : 'auto',
+      graphics: (v.graphics as string) === 'saver' || v.graphics === 'light' ? 'light' : v.graphics === 'full' ? 'full' : 'auto',
       text: v.text === 'large' ? 'large' : 'normal',
       look: v.look === '2d' ? '2d' : '3d',
       dodge: v.dodge === 'flick' ? 'flick' : 'button',
@@ -125,8 +129,8 @@ function segmented<T extends string>(label: string, value: () => T, options: [T,
 export function mountDisplayOptions(box: HTMLElement): void {
   const shake = segmented<ShakeSetting>('Screen shake', () => display.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => { display.shake = v; });
   const pal = segmented<PaletteSetting>('Danger colours', () => display.palette, [['standard', 'Standard'], ['colorblind', 'Colour-blind']], (v) => { display.palette = v; });
-  const gfx = segmented<GraphicsSetting>('Graphics', () => display.graphics, [['auto', 'Auto'], ['saver', 'Battery saver'], ['full', 'Full']], (v) => { display.graphics = v; });
-  gfx.el.setAttribute('data-tip', 'Auto trims effects when the frame rate dips. Battery saver always does, caps at 30 fps and renders at 1x. Full never trims.');
+  const gfx = segmented<GraphicsSetting>('Graphics', () => display.graphics, [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']], (v) => { display.graphics = v; });
+  gfx.el.setAttribute('data-tip', 'Light draws the same game with fewer effects, for older phones. Auto starts on Full and switches to Light if the game runs slow. Full never switches.');
   const text = segmented<TextSetting>('Text size', () => display.text, [['normal', 'Normal'], ['large', 'Large']], (v) => { display.text = v; });
   text.el.setAttribute('data-tip', 'Large grows nameplates, damage numbers, the fight HUD and the small print in menus.');
   // Without WebGL the 3D look can't run (client/hd2d/api.ts lookWanted), so the row shows 2D and 3D is greyed out.

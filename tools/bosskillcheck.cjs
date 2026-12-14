@@ -75,7 +75,9 @@ async function one(browser, p, seed) {
   const tag = `${p.place} t${p.tier} seed ${seed}`;
   const hero = fs.readFileSync(path.resolve(`tools/heroes/matrix/${p.hero}.json`), 'utf8');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-  await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
+  // Graphics: Full, so CI's slow software WebGL keeps checking the full look (on Auto it would drop to Light within
+  // seconds, client/gfxauto.ts; tools/lightcheck.cjs checks Light and the drop). GRAPHICS=auto|light overrides.
+  await ctx.addInitScript(([h, g]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); localStorage.setItem('horders.display.v1', JSON.stringify({ graphics: g })); sessionStorage.setItem('seeded', '1'); } }, [hero, process.env.GRAPHICS || 'full']);
   // Where a slow frame came from (printed for the steady window's worst frame): each shader program link, and any
   // WebGL upload or 2D canvas draw over 30 ms with the function that made it. Cheap: a timestamp per call.
   await ctx.addInitScript(() => {

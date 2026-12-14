@@ -35,6 +35,7 @@ import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
 import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
+import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
 import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
 import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
@@ -85,6 +86,8 @@ function applyPalette(): void {
 }
 applyPalette();
 onDisplayChange(applyPalette);
+/** ?slowframe=<ms> (debug): every 3D frame is made this much slower, to see Graphics: Auto drop to Light (GameScene.watchFrames). */
+const SLOW_FRAME_MS = Math.min(200, Number(new URLSearchParams(location.search).get('slowframe')) || 0);
 const NAME_COLOR: Record<string, string> = { boss: '#ff8aa5', rare: '#9fd0ff', elite: '#ffc861', normal: '#d6a8ff' };
 const hex = (css: string) => Number.parseInt(css.slice(1), 16);
 /**
@@ -310,6 +313,10 @@ export class GameScene extends Phaser.Scene {
   /** The floor bridge (3D look): a second camera drawing the floor layer top-down into the canvas's corner, copied each frame. */
   private bridge: { cam: Phaser.Cameras.Scene2D.Camera; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; n: number; span: number; stamp: number; blank: boolean; cx: number; cy: number } | null = null;
   private hd2dDt = 0;
+  /** Graphics on Auto (client/gfxauto.ts): watches the 3D view's frames and drops it to Light once a session. */
+  private slowWatch = new SlowWatch();
+  /** Whether this run's 3D view draws Light (from the mount, or switched mid-run). */
+  private hd2dLight = false;
   /** How long the 3D view took to build and to draw its first frame, in ms (tools/hd2dload.cjs). */
   hd2dTimes: { mount: number; firstFrame: number } | null = null;
   private player!: Phaser.GameObjects.Image;
@@ -812,7 +819,8 @@ export class GameScene extends Phaser.Scene {
           focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
           hitFx: (i) => this.hitFx(i),
           zoom: () => this.halls?.zoomK ?? 1,
-        }, { fx: hd2dFx(), saver: display.graphics === 'saver' });
+        }, { fx: hd2dFx(), saver: (this.hd2dLight = lightNow(display.graphics)) });
+        this.slowWatch.reset(performance.now());
         this.cameras.main.setVisible(false);
         this.bridgeStart();
         const t1 = performance.now();
@@ -1237,6 +1245,29 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** After Phaser has drawn the bridge camera's corner: copy it out, then draw the 3D frame over it. */
+  /**
+   * Graphics (batch 3 step 7): on Auto, a run whose 3D frames stay slow (gfxauto.ts SLOW) drops to Light for the rest of
+   * the session; picking Light in Settings mid-run does the same at once. Warped test runs aren't watched (many ticks a
+   * frame). ?slowframe=<ms> makes every 3D frame that much slower, to see the drop on a fast machine.
+   */
+  private watchFrames(): void {
+    if (!this.hd2d) return;
+    if (SLOW_FRAME_MS > 0) { const until = performance.now() + SLOW_FRAME_MS; while (performance.now() < until) { /* forced slow frame */ } }
+    if (this.hd2dLight) return;
+    const now = performance.now();
+    if (lightNow(display.graphics)) { this.goLight(); return; }
+    if (display.graphics !== 'auto' || this.warp !== 1) { this.slowWatch.reset(now); return; }
+    if (this.slowWatch.frame(now)) { dropToLight(); this.goLight(); }
+  }
+
+  /** Switches this run's 3D view to Light (and the game canvas to 1x, main.ts). */
+  private goLight(): void {
+    this.hd2dLight = true;
+    this.hd2d?.lighten?.();
+    this.lowFx = true;
+    (this.registry.get('gfxLight') as (() => void) | undefined)?.();
+  }
+
   private bridgeCopy(): void {
     const b = this.bridge;
     if (!b || !this.hd2d) return;
@@ -1541,6 +1572,7 @@ export class GameScene extends Phaser.Scene {
     if (this.hd2d) {
       this.hd2dAlpha = alpha;
       this.hd2dDt += deltaMs / 1000;
+      this.watchFrames();
       this.bridgeFilter();
       // Phase 18 Halls: a map is too big for one fixed bridge (2.5 world units a pixel over today's arena would be about 7
       // over the Kiln map), so on the map it follows your hero at today's span, snapped to whole bridge pixels so the floor
@@ -2907,7 +2939,7 @@ export class GameScene extends Phaser.Scene {
       else if (fps > 56) this.lowFx = false;
     }
     // The Graphics setting overrides the automatic choice.
-    if (display.graphics !== 'auto') this.lowFx = display.graphics === 'saver';
+    if (display.graphics !== 'auto' || autoDropped()) this.lowFx = lightNow(display.graphics);
     const cheap = this.lowFx;
     // Slots past the last live enemy only need hiding once (shownEnd), then are skipped.
     const eEnd = liveEnd(w.enemies);
