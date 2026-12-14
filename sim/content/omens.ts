@@ -59,6 +59,15 @@ export const OMEN_TUNING = {
 export const OMEN_FROM_TIER = 3;
 
 /**
+ * Whether a delve at this tier takes the world boss's Omen. From the first Omen tier only (first hour, batch 3 step 8,
+ * 14 Dec 2026): the Delve sheet says "From tier 3, fights carry Omens", and at tier 2 the boss's Omen chip came with the
+ * Foundry, the tier row and the Heat on the same first visit (tools/firsthour.cjs: one screen, too many new things).
+ */
+export function bossOmenAt(tier: number): boolean {
+  return tier >= OMEN_FROM_TIER;
+}
+
+/**
  * How many Omens a tier carries: one more at tiers 3, 6, 9, 12 and 15 (CP5 tier rules, docs/design/tier-rules.md).
  * The tiers in between add a fixed rule instead (sim/content/tierrules.ts).
  */

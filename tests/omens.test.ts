@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { OMEN_IDS, OMEN_TUNING, omenCount, omensFor } from '../sim/content/omens';
+import { OMEN_FROM_TIER, OMEN_IDS, OMEN_TUNING, bossOmenAt, omenCount, omensFor } from '../sim/content/omens';
 import { paceOff } from './paceoff';
 import { plantOff } from './plantoff';
 
@@ -146,13 +146,21 @@ describe('omens', () => {
 });
 
 describe('world boss omen', () => {
-  it('adds the boss Omen to every tier, without duplicates, and raises luck', () => {
-    const base = new World({ seed: 1, tier: 1, week: 100 });
-    const w = new World({ seed: 1, tier: 1, week: 100, bossOmen: 'kindledDead' });
-    expect(base.omens).toEqual([]);
-    expect(w.omens).toEqual(['kindledDead']);
-    expect(w.bossOmen).toBe('kindledDead');
-    expect(w.luck).toBeCloseTo(base.luck * (1 + OMEN_TUNING.luckPerOmen) * (1 + OMEN_TUNING.bossOmenLuck));
+  it('adds the boss Omen from the first Omen tier, without duplicates, and raises luck', () => {
+    const week = omensFor(3, 100);
+    const boss = OMEN_IDS.find((o) => !week.includes(o))!;
+    const base = new World({ seed: 1, tier: 3, week: 100 });
+    const w = new World({ seed: 1, tier: 3, week: 100, bossOmen: boss });
+    expect(w.omens).toEqual([...week, boss]);
+    expect(w.bossOmen).toBe(boss);
+    const l = OMEN_TUNING.luckPerOmen * week.length;
+    expect(w.luck).toBeCloseTo(base.luck / (1 + l) * (1 + l + OMEN_TUNING.luckPerOmen) * (1 + OMEN_TUNING.bossOmenLuck));
+    // First hour (batch 3 step 8): tiers 1-2 carry no Omen, the world boss's included (bossOmenAt).
+    const t2 = new World({ seed: 1, tier: 2, week: 100, bossOmen: 'kindledDead' });
+    expect(t2.omens).toEqual([]);
+    expect(t2.bossOmen).toBeUndefined();
+    expect(bossOmenAt(2)).toBe(false);
+    expect(bossOmenAt(OMEN_FROM_TIER)).toBe(true);
 
     // When the tier already rolled the boss's Omen it is not added twice, but the boss bonus still applies.
     const weekly = omensFor(3, 100);

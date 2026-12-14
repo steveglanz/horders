@@ -18,6 +18,13 @@ describe('embers carried home, kept on a loss', () => {
     expect(runEmbers(run(false, 2, 9))).toBeGreaterThan(runEmbers(run(false, 2, 1)));
   });
 
+  it('a fall before the first fight is cleared still carries one fight home; a quit carries nothing (first hour, 14 Dec)', () => {
+    const per = (t: number) => Math.round(RUN_EMBERS.perFight + RUN_EMBERS.perTier * t);
+    expect(runEmbers({ ...run(false, 0, 9), fell: true })).toBe(per(9) * RUN_EMBERS.fellEarly);
+    expect(runEmbers(run(false, 0, 9))).toBe(0);
+    expect(runEmbers({ ...run(false, 0, 9), fell: true, relic: 'deepPocket' })).toBe(0);
+  });
+
   it('a loss keeps every ember it carried: the same pay a fight as a win, only the fights it never cleared are missing', () => {
     const h = fresh();
     const before = h.embers;

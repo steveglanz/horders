@@ -26,7 +26,7 @@ import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, VisitorId, rollFork, rollRoute } from './content/dungeon';
-import { OMENS, OMEN_TUNING, OmenId, omensFor } from './content/omens';
+import { OMENS, OMEN_TUNING, OmenId, bossOmenAt, omensFor } from './content/omens';
 import { DARE_TUNING, daresFor } from './content/dares';
 import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
 import { RUSH_RUN, type RushLeg } from './content/bossrush';
@@ -56,6 +56,11 @@ export const INTRO_TIME = 2.5;
  */
 export const DEEPER = {
   tiers: 1, hp: 1, dmg: 1, adds: 0, source: 'elite' as const, min: 'rare' as const,
+  /**
+   * First hour (batch 3 step 8, 14 Dec 2026): the door is offered from this tier. At tier 2 the first Foundry win's end
+   * screen showed it beside the first Treasure, the first Deed and the Journal (tools/firsthour.cjs).
+   */
+  fromTier: 3,
   /**
    * The room's heat (bots dodge nearly every red mark, so only a clock makes the stake real): from `at` s into the
    * fight a red ring rolls through the whole room every `every` s (shown `show` s ahead; a roll gets through one),
@@ -1339,6 +1344,8 @@ export interface WorldOptions {
 
 export interface RunSummary {
   victory: boolean;
+  /** The run ended with the hero fallen (a loss played out), not quit or abandoned mid-run (runEmbers pays a fall). */
+  fell?: boolean;
   tier?: number;
   time: number;
   kills: number;
@@ -2031,8 +2038,8 @@ export class World {
     // The opening (opening.md rule 4): no Omens, not even the world boss's.
     const omens = this.firstDelve ? [] : opts.omens ?? (this.stress ? [] : omensFor(this.tier, opts.week ?? 0));
     // A Quick Delve (bounty) never takes the world boss Omen: it is the same run for everyone that day, and the server
-    // check (sim/quickcheck.ts) replays it without one.
-    const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn && opts.bounty === undefined ? opts.bossOmen : undefined;
+    // check (sim/quickcheck.ts) replays it without one. Tiers 1-2 carry no Omen at all, the boss's included (bossOmenAt).
+    const bossOmen = opts.bossOmen && OMENS[opts.bossOmen] && !this.stress && !this.firstDelve && !this.easeIn && opts.bounty === undefined && bossOmenAt(this.tier) ? opts.bossOmen : undefined;
     this.bossOmen = bossOmen && !omens.includes(bossOmen) ? bossOmen : undefined;
     this.omens = this.bossOmen ? [...omens, this.bossOmen] : omens;
     // Top ten step 13: Dares, a solo delve's opt-in Omens on top of the tier's (never the opening, ease-in, a Quick
@@ -2738,12 +2745,12 @@ export class World {
 
   /**
    * The Deeper Door (DEEPER): whether this ended run may go on to it. A won solo delve of a solo place, played on the map,
-   * not the opening, the ease-in, a Quick Delve, a key run, a party or a stress run, and not taken yet.
+   * from tier DEEPER.fromTier, not the opening, the ease-in, a Quick Delve, a key run, a party or a stress run, and not taken yet.
    */
   get deeperOpen(): boolean {
     return this.state === 'ended' && this.victory && this.deeper === 0 && !!this.halls && !this.stress && !this.firstDelve
       && !this.easeIn && !this.rush && this.bounty === undefined && !this.keyLevel && this.heroes.length === 1 && this.partySize === 1
-      && this.dungeonDef.style === 'solo' && !this.dungeonDef.raid && this.deeperFight() !== undefined;
+      && this.dungeonDef.style === 'solo' && !this.dungeonDef.raid && this.tier >= DEEPER.fromTier && this.deeperFight() !== undefined;
   }
 
   /**
@@ -2825,6 +2832,7 @@ export class World {
   summary(): RunSummary {
     return {
       victory: this.victory,
+      ...(this.state === 'ended' && !this.victory ? { fell: true } : {}),
       tier: this.tier,
       omens: [...this.omens],
       paths: [...this.paths],
