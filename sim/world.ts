@@ -14335,11 +14335,14 @@ export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, numb
  * Coldmarrow at 6 (was 10), the Wrackline at 9 (was 13). Their foes keep tier growth anchored at the old door
  * (DungeonDef.tunedTier), so at the new low tiers the boss melted in 20-35 s (average skill, gear for the tier); this
  * health share brings it back toward the 60-90 s boss budget, tapering to 1 at the old door. On top of PLACE_HP.
+ * 14 Dec 2026 (unlock sooner): the doors moved again, Glarewell 3, Coldmarrow 4, Wrackline 5; the new low tiers got
+ * shares from an average-skill grid (docs/design/variety.md "Built: unlock sooner"). Bosses don't scale linearly here:
+ * x2.6 at Glarewell 3 took the no-gear Emberwright from 5/6 wins to 0/6, so the shares stay small.
  */
 export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> = {
-  glarewell: { 4: 2.2, 5: 1.8, 6: 1.4 },
-  coldmarrow: { 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
-  wrackline: { 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
+  glarewell: { 3: 1.6, 4: 2.2, 5: 1.8, 6: 1.4 },
+  coldmarrow: { 4: 2.4, 5: 2.3, 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
+  wrackline: { 5: 2.6, 6: 2.4, 7: 2.2, 8: 1.9, 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
