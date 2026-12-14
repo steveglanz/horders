@@ -9,7 +9,7 @@ import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
 import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ENCOUNTERS, KILN_VERSION, worldBossLabel } from '../sim/content/dungeon';
+import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -668,7 +668,8 @@ export class Hud {
     const shadow = e.kind === 'worldShadow';
     $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
-    const kmVer = e.kind === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
+    // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
+    const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
     $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.

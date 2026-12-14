@@ -151,10 +151,10 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
 export const CREEPING_RIME_TIP = 'Quench her Snuff and kill the Snuffers. Later a patch of rime creeps after you and smothers your coal: keep moving and lead it away.';
 export const EMBERDRIFT_TIP = 'Quench her Snuff and kill the Snuffers. Later the cold eats your coal fast, but embers fall: walk over them to keep your coal bright for the Long Night.';
 /** V8: the Lensmother's intro when this run's version brings Glintfall from phase 2. */
-export const CARRIED_LIGHT_TIP = 'Hide from her Glare behind a pillar. Later she carries the light herself: when a Glare starts, put a pillar between you and her.';
-export const GLINTFALL_TIP = 'Hide from her Glare behind a pillar. Later her Glintfall drops light on every pillar: step off your cover until it lands.';
+export const CARRIED_LIGHT_TIP = 'She carries the light herself: when a Glare starts, put a pillar between you and her.';
+export const GLINTFALL_TIP = 'Hide from her Glare behind a pillar. Her Glintfall drops light on every pillar: step off your cover until it lands.';
 /** V8: Maelra's intro when this run's version brings the Sluicetide from phase 2. */
-export const SLUICETIDE_TIP = 'Kite her over the steam vents to boil off her Temper. Later the Sluicetide runs across the room and pushes you: lean into it, and watch for it to turn.';
+export const SLUICETIDE_TIP = 'Kite her over the steam vents to boil off her Temper. The water runs across the room and pushes you: lean into it, and watch for it to turn.';
 /** Phase 12 W2: Ysmeret's intro when this run's Twin Vents wander. */
 /** Phase 15 Y3: Ysmeret's intro when this run's version rolls her vents round her one at a time. */
 export const ROLLING_TIP = 'Her vents open one at a time, three in a row, each further round her than the last: spread round her so someone is always near the next. Never stand together when the Embers mark you.';
@@ -189,7 +189,7 @@ export const COURT_TIP = 'Its Decree burns whoever holds it: walk it to an ally 
 /** V3: the Kiln Mother's intro when this run's version breathes in (Kiln Draw) from phase 2. */
 export const KILN_DRAW_TIP = 'Stand at her side. When she breathes in, get behind her: the fire comes out her front.';
 /** Phase 15 Y3: the Kiln Mother's intro when this run's version pours Turning Fire from phase 2. */
-export const SEALED_VENTS_TIP = 'Kite her over the steam vents to boil off her Temper. Later only one vent steams: drag her to it, and watch for the steam to move.';
+export const SEALED_VENTS_TIP = 'Only one vent steams: drag her over it to boil off her Temper, and watch for the steam to move.';
 export const TURNING_FIRE_TIP = 'Stand at her side. She pours fire round herself, cone after cone: follow it round.';
 /**
  * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version, named on her boss frame and her entry banner. The first
@@ -200,6 +200,33 @@ export const KILN_VERSION: Record<string, { name: string; does: string }> = {
   draw: { name: 'Breathing', does: 'get behind her' },
   turning: { name: 'Turning', does: 'follow the fire round' },
 };
+/**
+ * Batch 3 step 4 (variety, 14 Dec 2026): every version-rolling boss of the first three places, named on the boss frame
+ * and the entry banner the same way. The Dowager Bellows' and the Glass Heir's versions show from phase 1
+ * (STAGE1_VERSIONS in sim/world.ts). `base` is the version whose tip is the boss's own tip.
+ */
+export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { name: string; does: string }> }> = {
+  kilnMother: { base: 'cataclysm', v: KILN_VERSION },
+  maelra: {
+    base: 'water',
+    v: {
+      water: { name: 'Rising', does: 'kite her over the vents' },
+      tide: { name: 'Flowing', does: 'lean into the tide' },
+      seal: { name: 'Sealed', does: 'drag her to the steam' },
+    },
+  },
+  lensmother: {
+    base: 'brand',
+    v: {
+      brand: { name: 'Branding', does: 'burst in the open' },
+      glint: { name: 'Glinting', does: 'step off your pillar' },
+      walk: { name: 'Carrying', does: 'hide from her light' },
+    },
+  },
+};
+/** This boss's named version, or undefined (the Kiln Mother's only in her remade fight, `kmStage` > 0). */
+export const bossVersion = (kind: string, variant: string, kmStage: number): { name: string; does: string } | undefined =>
+  kind === 'kilnMother' && !kmStage ? undefined : BOSS_VERSION[kind]?.v[variant];
 
 
 export type DungeonId = 'kiln' | 'foundry' | 'glarewell' | 'hammerdeep' | 'ashvents' | 'coldmarrow' | 'crucible' | 'wrackline' | 'pressworks' | 'hoard' | 'smeltery' | 'flue';

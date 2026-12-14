@@ -982,10 +982,10 @@ describe('audio', () => {
     expect(PRIORITY.has('lightSwing')).toBe(false);
     // She is to the right of the hero, so the swing is too.
     expect(panFor(move!, c)).toBeGreaterThan(0);
-    // Phase 1 keeps the light in the centre: no swing.
+    // Batch 3 step 4: a Carrying run carries the light from phase 1 too, so it swings there as well.
     w.events.length = 0; q.bossPhase = 1; q.glareT = 0; w.enemies[b].castId = '';
     q.runLensmother(b, 0.01);
-    expect(w.events.some((e) => e.type === 'lightMove')).toBe(false);
+    expect(w.events.some((e) => e.type === 'lightMove')).toBe(true);
   });
 
   it('swells as Nhevra\'s Creeping Rime rises, after her phase sting, and crackles while you stand in it (Phase 15 Y3)', () => {
