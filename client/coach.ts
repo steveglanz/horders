@@ -26,7 +26,7 @@ const TIPS: Record<string, string> = {
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
-  plant: 'Stand still to shoot hard. You glow.',
+  plant: 'Stand still to shoot. You glow.',
 };
 const TIP_TIME = 5;
 
@@ -122,13 +122,14 @@ export class Coach {
   private tip = '';
   private tipUntil = 0;
 
-  private movingShots = 0;
+  private heldSince = -1;
   private lastMovingShot = -1;
   private plantUntil = 0;
 
   /**
-   * Plant to shoot: true while the "stand still" line should show. It starts on the third basic attack the hero looses on
-   * the move (World.movingShotAt, the weak PLANT.moving shot), once per browser (TIPS_KEY), and shows TIP_TIME s.
+   * Plant to shoot: true while the "stand still" line should show. It starts once the hero has kept moving for a second
+   * with its basic attack ready and a foe in reach (World.movingShotAt: the shot is held on the move), once per browser
+   * (TIPS_KEY), and shows TIP_TIME s.
    */
   private plantTip(w: World): boolean {
     if (this.plantUntil > 0) {
@@ -139,8 +140,9 @@ export class Coach {
     if (this.seenTips.has('plant') || !PLANT.classes.includes(w.cls)) return false;
     const at = w.movingShotAt[w.acting] ?? -1;
     if (at < 0 || at === this.lastMovingShot) return false;
+    if (this.heldSince < 0 || at - this.lastMovingShot > 0.25) this.heldSince = at;
     this.lastMovingShot = at;
-    if (++this.movingShots < 3) return false;
+    if (at - this.heldSince < 1) return false;
     this.plantUntil = w.time + TIP_TIME;
     this.seenTips.add('plant');
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }

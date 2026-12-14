@@ -4,6 +4,11 @@ import { checkOf, quantize, replayRun, RunLog, sameCheck, stepInputs } from '../
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { World, type WorldOptions } from '../sim/world';
 import { BUILD_ID, resumeBlocker, RESUME_MAX_AGE, type SavedRun } from '../client/resume';
+import { plantOff } from './plantoff';
+
+// The test thumb jitters the bot's stick, so the hero never stands still and (with PLANT) a ranged hero never shoots;
+// the bots' plant timing also lives outside the World, so a replayed World would steer differently. Replay is what this checks.
+plantOff();
 
 /** Plays `ticks` ticks as GameScene does with a log on: bot-steered, jittered stick, picks logged. */
 function play(w: World, log: RunLog, ticks: number, rnd: () => number): void {

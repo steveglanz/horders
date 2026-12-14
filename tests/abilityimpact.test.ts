@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { World, ABILITY_IMPACT, AUTO_BEAT } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
 
 type Peek = { damageEnemy(i: number, a: number, c: boolean): void; hitSrc: 0 | 1 | 2; orbs: { alive: boolean }[] };
 

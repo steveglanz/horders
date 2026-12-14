@@ -38,8 +38,10 @@ function play(DAY: number, maxTier = 2, cls: WorldOptions['cls'] = 'emberwright'
  * instead of breaking it. Each candidate is still a real, fully replayed win.
  */
 const DAY = (() => {
-  for (let d = 20430; d < 20440; d++) if (play(d).w.victory) return d;
-  throw new Error('the test bot lost every Quick Delve from day 20430 to 20439');
+  // The day must also have a tier whose Quick Delve is in another place (the "another place" check below needs one).
+  const far = (d: number) => [14, 10, 7, 4].some((t) => bountyFor(d, t + 1).dungeon !== bountyFor(d, 2).dungeon);
+  for (let d = 20430; d < 20470; d++) if (far(d) && play(d).w.victory) return d;
+  throw new Error('the test bot lost every Quick Delve from day 20430 to 20469');
 })();
 
 describe('Quick Delve server check', () => {

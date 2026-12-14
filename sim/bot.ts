@@ -1819,7 +1819,7 @@ function botMove(w: World, skill = 1): Input {
  * - `kite`: walking off that can't open a gap in `kite` s turns and shoots anyway (Hounds run nearly as fast as a hero).
  * Tuned on Kiln t1-3 average bots: with the rule off this bot wins as the old one did (Emberwright 4/4 t1, seeds 1-4).
  */
-export const BOT_PLANT = { pull: 0.1, close: 40, closeBig: 40, clear: 120, clearBig: 120, reach: 20, hold: 0.7, hard: 15, kite: 1 };
+export const BOT_PLANT = { pull: 0.1, pullBoss: 0.6, close: 40, closeBig: 40, clear: 80, clearBig: 90, reach: 20, hold: 1, hard: 15, kite: 0.6 };
 /** Per world, per hero: when it planted (plantAt, -1 while it walks) and when it began walking off (kiteAt, -1 while planted). */
 const planting = new WeakMap<World, { plantAt: number; kiteAt: number }[]>();
 
@@ -1834,7 +1834,10 @@ function plantHere(w: World, fx: number, fy: number): boolean {
   let all = planting.get(w);
   if (!all) { all = []; planting.set(w, all); }
   const st = (all[w.acting] ??= { plantAt: -1, kiteAt: -1 });
-  if (dhypot(fx, fy) > BOT_PLANT.pull || (p.rollT ?? 0) > 0) { st.plantAt = -1; st.kiteAt = -1; return false; }
+  // Strict PLANT (14 Dec): a solo ranged hero facing a boss has to plant through her steady pull, or it never shoots.
+  // Solo only: in a party the same pull carries the group mechanics (rings, flames, a wounded ally to reach).
+  const boss = w.heroes.length === 1 && w.bossIndex >= 0 && w.enemies[w.bossIndex].alive && w.enemies[w.bossIndex].def.rank === 'boss';
+  if (BOT_PLANT.pull < 0 || dhypot(fx, fy) > (boss ? BOT_PLANT.pullBoss : BOT_PLANT.pull) || (p.rollT ?? 0) > 0) { st.plantAt = -1; st.kiteAt = -1; return false; }
   const planted = st.plantAt >= 0;
   // A fresh plant holds `hold` s (long enough to loose a shot) unless a foe is right on it. Walking off that can't open a
   // gap in `kite` s (Hounds run nearly as fast as a hero) turns and shoots anyway.
