@@ -48,10 +48,12 @@ describe('V5 variety: visitors', () => {
 
   it('visitors get a short banner of their own, and skip a tip the fight already gave', () => {
     // Andirons lunge like hounds: in a hound fight their tip would repeat the fight's.
-    expect(visitorBanner('andirons', 'houndSpout', true)).toEqual({ title: 'Visitors', sub: '2 Andirons from the Hammerdeep.', tipShown: false });
+    expect(visitorBanner('andirons', 'houndSpout', true)).toEqual({ title: 'Visitors', sub: '2 Andirons from the Hammerdeep.', short: '2 Andirons from the Hammerdeep.', tipShown: false });
     const fresh = visitorBanner('andirons', 'wardens', true);
     expect(fresh.tipShown).toBe(true);
     expect(fresh.sub).toBe(`2 Andirons from the Hammerdeep. ${VISITORS.andirons.tip}`);
+    // A short phone's one-line banner keeps the tip in a few words.
+    expect(fresh.short).toBe('2 Andirons: step aside on a red line.');
     expect(visitorBanner('kettles', 'wardens', false).sub).toBe('2 Kettles from the Drowned Foundry.');
     for (const v of Object.values(VISITORS)) for (const k of v.knows) expect(ENEMIES[k]).toBeTruthy();
   });
