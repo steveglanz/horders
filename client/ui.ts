@@ -31,6 +31,10 @@ import { cacheLine } from '../sim/content/cache';
 import { HOME_LINES, isHome, isOpeningLoss, LOSS_LINES } from './opening';
 
 /** X6: the run-shape chips' accents: the stone of the floors, the named Rare blue, the ember of an event, the boss's gold. */
+/** The Journal has been opened in this browser (the same key as hub.ts JOURNAL_READ_KEY). */
+function journalRead(): boolean {
+  try { return localStorage.getItem('horders.ui.journal') === '1'; } catch { return false; }
+}
 const SHAPE_COLOR: Record<ShapeKind, string> = { route: '#b9a596', door: '#ffc861', relic: '#5fe0c8', floor: '#c8b8a8', mark: '#5aa9ff', event: '#ff8a3d', wave: '#e06a5a', stir: '#c98bff', foe: '#ff6b8a', boss: '#ffc861', echo: '#ffe29a', heat: '#ff8a3d', dare: '#ff5a4a' };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -1436,7 +1440,9 @@ export class Hud {
       // 1.0 CP6 (docs/design/weekly-cache.md): a win that opened a Cache pick says so; the pick waits in Wick.
       if (rewards.cacheOpened) notes.push(`<b>${cacheLine(rewards.cacheWins ?? 0)}</b>`);
       // CP6 (docs/design/journal.md): the Collection and Achievements live in the Journal now; the word shows once it is lit.
-      const journal = !!hero && journalOpen(hero);
+      // First hour (batch 3 step 8, 14 Dec): only once the Journal has been opened. The run that lights it already gets a
+      // "New" Journal in Wick, and its end screen held the first Treasure, a Deed and more (tools/firsthour.cjs).
+      const journal = !!hero && journalOpen(hero) && journalRead();
       if (rewards.collectionNew?.length && journal) notes.push(`<span class="booknote"><span aria-hidden="true">❖</span> ${rewards.collectionNew.length} new in your Journal</span>`);
       for (const r of rewards.collectionRewards ?? []) notes.push(`<b>${r.name} found +${r.embers} embers${r.title ? `, title ${r.title}` : ''}</b>`);
       for (const a of rewards.achievements ?? []) notes.push(`<span class="deednote">${medalTile(a.id, true, 26)}<span><b>Deed done: ${a.name}</b> +${a.embers} embers, title <i>${a.title}</i></span></span>`);

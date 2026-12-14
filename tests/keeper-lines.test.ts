@@ -38,9 +38,20 @@ describe('the Hearthkeeper\'s lines', () => {
     const first = keeperLine(h, said)!;
     expect(first.id).toBe('loss1');
     said.add(first.id);
+    // First hour (14 Dec): a door that just opened comes before the tier lines, while it is news.
+    expect(keeperLine(h, said)!.id).toBe('openFoundry');
+    said.add('openFoundry');
     expect(keeperLine(h, said)!.id).toBe('classes');
     said.add('classes');
     expect(keeperLine(h, said)!.id).toBe('tier2');
+  });
+
+  it('a door line is dropped once that place has been delved (first hour, 14 Dec)', () => {
+    const h = hero({ runs: 3, wins: 3, maxTier: 3, seen: ['foundry:boss:maelra'] as HeroProfile['seen'] });
+    expect(keeperLine(h, new Set())!.id).toBe('openGlarewell');
+    // The Hammerdeep's door waits for its place on the Delve sheet (showTier 7), not its unlock tier 4.
+    expect(KEEPER_LINES.find((l) => l.id === 'openHammerdeep')!.when(hero({ maxTier: 6 }))).toBe(false);
+    expect(KEEPER_LINES.find((l) => l.id === 'openHammerdeep')!.when(hero({ maxTier: 7 }))).toBe(true);
   });
 
   it('three losses in a row get their own line; a win clears the loss lines', () => {
@@ -52,8 +63,7 @@ describe('the Hearthkeeper\'s lines', () => {
 
   it('places: a door when any class reaches its tier, and a line when its boss falls', () => {
     const h = hero({ runs: 9, wins: 9, maxTier: 4 });
-    const said = new Set(['classes', 'tier2', 'tier3']);
-    expect(keeperLine(h, said)!.id).toBe('openFoundry');
+    expect(keeperLine(h, new Set())!.id).toBe('openFoundry');
     const alt = hero({ runs: 9, wins: 9, maxTier: 1, roster: { bulwark: { ...newHero(), maxTier: 7 } } as HeroProfile['roster'] });
     expect(KEEPER_LINES.find((l) => l.id === 'openGlarewell')!.when(alt)).toBe(true);
     const felled = hero({ runs: 9, wins: 9, deeds: { bosses: { kiln: 3, foundry: 1 } } });

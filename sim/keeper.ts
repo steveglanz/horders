@@ -12,7 +12,7 @@
  * Pure: reads the save, never writes it. Which lines were said is a client list (localStorage), not save data.
  */
 import { DUNGEONS, type DungeonId } from './content/dungeon';
-import { bossesFelled } from './journal';
+import { bossesFelled, journalPlaces } from './journal';
 import { heroMaxLevel, savedRuns, type Character, type HeroProfile } from './hero';
 
 export interface KeeperLine {
@@ -20,6 +20,8 @@ export interface KeeperLine {
   text: string;
   /** True once the moment for this line has come. */
   when(h: HeroProfile): boolean;
+  /** True once the line would come too late to mean anything; it is then never said. */
+  stale?(h: HeroProfile): boolean;
 }
 
 /** Every character of the save: the one in play and the roster (their runs, wins, levels, keys and Grit). */
@@ -42,7 +44,14 @@ const felled = (d: DungeonId) => (h: HeroProfile) => bossesFelled(h).includes(d)
 function topTier(h: HeroProfile): number {
   return Math.max(...characters(h).map((c) => c.maxTier ?? 1));
 }
-const opened = (d: DungeonId) => (h: HeroProfile) => topTier(h) >= DUNGEONS[d].unlockTier;
+/** A place's door is open and drawn on the Delve sheet (a showTier holds the Hammerdeep back to tier 7). */
+const opened = (d: DungeonId) => (h: HeroProfile) => topTier(h) >= Math.max(DUNGEONS[d].unlockTier, DUNGEONS[d].showTier ?? 0);
+/**
+ * First hour (batch 3 step 8, 14 Dec 2026): places now open a tier apart (#1186) and one line is said per visit, so
+ * tools/firsthour.cjs heard "There's a flooded foundry under the Kiln" five delves after the Foundry's first win. A
+ * door line is dropped once the player has been through that door (the Journal's Places list).
+ */
+const been = (d: DungeonId) => (h: HeroProfile) => journalPlaces(h).includes(d);
 
 /** In the order they win when several are due at once. */
 export const KEEPER_LINES: readonly KeeperLine[] = [
@@ -51,14 +60,15 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'loss3', text: "That's three in a row. A tier lower is no shame. Nobody here counts.", when: (h) => (h.grit?.stacks ?? 0) >= 3 },
   { id: 'loss2', text: 'Everyone falls down there. The ones I like get up again.', when: (h) => justLost(h) && losses(h) >= 2 },
   // Doors that opened: something new to do.
+  // A new place's door first, while it is news (first hour, 14 Dec: behind the tier lines it came delves late).
+  { id: 'openFoundry', text: "There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet.", when: opened('foundry'), stale: been('foundry') },
+  { id: 'openHammerdeep', text: 'The Hammerdeep needs more than one of you. Bring a shield and a healer.', when: opened('hammerdeep'), stale: been('hammerdeep') },
+  { id: 'openGlarewell', text: "The Glarewell is open. Whatever she shows you down there, don't stare.", when: opened('glarewell'), stale: been('glarewell') },
+  { id: 'openColdmarrow', text: "The Coldmarrow is open. Keep your coal close. It's all the warm you'll get.", when: opened('coldmarrow'), stale: been('coldmarrow') },
+  { id: 'openWrackline', text: 'The Wrackline is open. Everything that floats ends up there. Try not to.', when: opened('wrackline'), stale: been('wrackline') },
   { id: 'classes', text: 'Others in Wick want to go down too. Pick one and lend them the coal.', when: (h) => savedRuns(h) >= 2 },
   { id: 'tier2', text: "She'll be hotter next time. That's how you know she noticed.", when: (h) => topTier(h) >= 2 },
   { id: 'tier3', text: 'From here down the Court bends its own rules. Read the Omens first.', when: (h) => topTier(h) >= 3 },
-  { id: 'openFoundry', text: "There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet.", when: opened('foundry') },
-  { id: 'openHammerdeep', text: 'The Hammerdeep needs more than one of you. Bring a shield and a healer.', when: opened('hammerdeep') },
-  { id: 'openGlarewell', text: "The Glarewell is open. Whatever she shows you down there, don't stare.", when: opened('glarewell') },
-  { id: 'openColdmarrow', text: "The Coldmarrow is open. Keep your coal close. It's all the warm you'll get.", when: opened('coldmarrow') },
-  { id: 'openWrackline', text: 'The Wrackline is open. Everything that floats ends up there. Try not to.', when: opened('wrackline') },
   { id: 'tier15', text: "Tier fifteen. That's as deep as the Court digs. Mind the bottom step.", when: (h) => topTier(h) >= 15 },
   // Bosses that fell (the Kiln Mother's is the opening's "Bring more.").
   { id: 'downFoundry', text: 'Dowager Bellows has gone quiet. The pipes in Wick have stopped knocking.', when: felled('foundry') },
@@ -90,7 +100,7 @@ function heldTreasureRank(h: HeroProfile): number {
 
 /** The line to say now: the first one whose moment has come and that hasn't been said. */
 export function keeperLine(h: HeroProfile, said: ReadonlySet<string>): KeeperLine | undefined {
-  return KEEPER_LINES.find((l) => !said.has(l.id) && l.when(h));
+  return KEEPER_LINES.find((l) => !said.has(l.id) && l.when(h) && !l.stale?.(h));
 }
 
 /**

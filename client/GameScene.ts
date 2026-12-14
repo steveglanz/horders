@@ -44,7 +44,7 @@ import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
-import { botChoose, botInput } from '../sim/bot';
+import { botChoose, botInput, reactBot } from '../sim/bot';
 import { quantize, RunLog, stepInputs } from '../sim/runlog';
 import { audio } from './audio';
 import { type CueContext, behindColossusNow, colossusCue, inLavaNow, inRimeNow, myIsland, pickCue, roomBedFor, setFlagsOf } from './audio/cues';
@@ -302,6 +302,12 @@ export class GameScene extends Phaser.Scene {
   }[] = [];
   autoPick = true;
   warp = 1;
+  /**
+   * Test hook (tools/firsthour.cjs): the autopilot plays as the average-skill bot (reactBot 0.3 s, forgets 20%, steps off
+   * by up to 0.5 rad), the same reference the balance grids use, instead of the perfect bot. One bot per World.
+   */
+  autoAverage = false;
+  private avgDrive: { w: World; drive: (w: World) => Input } | null = null;
 
   private ground!: Phaser.GameObjects.TileSprite;
   /** HD-2D look test (?hd2d=1): the 3D view drawn over this scene, when its module has loaded (client/hd2d/api.ts). */
@@ -1409,6 +1415,13 @@ export class GameScene extends Phaser.Scene {
    * frozen. The press itself is queued as usual (cast()), so it fires on the first tick after the freeze lets go.
    * Solo opening only: co-op never freezes (and the opening never runs in co-op). The bot (autopilot) presses after 0.6 s.
    */
+  /** The autopilot's input: the perfect bot, or the average-skill bot when autoAverage is set. */
+  private autoInput(w: World): Input {
+    if (!this.autoAverage) return botInput(w);
+    if (this.avgDrive?.w !== w) this.avgDrive = { w, drive: reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: w.seed }) };
+    return this.avgDrive.drive(w);
+  }
+
   private coachHeld(w: World, deltaMs: number): boolean {
     const hold = !this.coop && w.firstDelve ? this.hud.coachHold : null;
     if (!hold) { this.heldFor = 0; return false; }
@@ -1490,7 +1503,7 @@ export class GameScene extends Phaser.Scene {
     } else if ((!this.paused || this.coop) && w.state === 'running') {
       this.acc += Math.min(deltaMs / 1000, 0.25) * this.warp;
       while (this.acc >= TICK && w.state === 'running') {
-        const input = this.autopilot ? botInput(w) : this.readInput();
+        const input = this.autopilot ? this.autoInput(w) : this.readInput();
         // A check tapping the opening's freezes itself (autoRelease off): the bot doesn't roll or Quench before the freeze
         // it still owes, or it answers faster than any player and the freeze never comes.
         if (this.autopilot && !this.autoRelease && w.firstDelve) {

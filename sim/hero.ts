@@ -608,16 +608,18 @@ export function rollLoot(
  * home, win or lose: `perFight` plus `perTier` a tier (rounded), and the boss counts as `boss` fights. A loss keeps every
  * ember it carried; it only misses the fights it never cleared. A run quit before clearing a fight carries nothing, like
  * the end chest (rollLoot), so quitting at once can't be farmed. Kept small next to salvage (economy.md, "Run embers").
+ * First hour (batch 3 step 8, 14 Dec 2026): a hero who FELL before clearing a fight still brings `fellEarly` fights' worth
+ * home (tools/firsthour.cjs: a fight-1 fall at tier 9 sent the hero home with nothing). A quit still carries nothing.
  */
-export const RUN_EMBERS = { perFight: 1, perTier: 0.25, boss: 2 };
+export const RUN_EMBERS = { perFight: 1, perTier: 0.25, boss: 2, fellEarly: 1 };
 
-/** Embers a finished run carried home (0 for a run that cleared no fight). */
-export function runEmbers(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'tier' | 'relic' | 'jar'>): number {
+/** Embers a finished run carried home (0 for a run quit before it cleared a fight). */
+export function runEmbers(s: Pick<RunSummary, 'victory' | 'fell' | 'fightsCleared' | 'tier' | 'relic' | 'jar'>): number {
   const cleared = Math.max(0, s.fightsCleared ?? 0);
-  if (!s.victory && cleared === 0) return 0;
   // Deep Pocket (a Relic, CP4): a win carries half again as many home, a loss carries none.
   if (!s.victory && s.relic === 'deepPocket') return 0;
   const per = Math.round(RUN_EMBERS.perFight + RUN_EMBERS.perTier * (s.tier ?? 1));
+  if (!s.victory && cleared === 0) return s.fell ? per * RUN_EMBERS.fellEarly : 0;
   const n = per * (cleared + (s.victory ? RUN_EMBERS.boss : 0));
   const kept = s.victory && s.relic === 'deepPocket' ? Math.round(n * RELIC.pocketWin) : n;
   // Top ten step 5: a Sealed Jar that broke into embers doubles what the run carries home, win or loss.

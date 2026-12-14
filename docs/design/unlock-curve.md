@@ -27,13 +27,17 @@
 | | Bulwark, Lumen, Slagbinder (their trade halls light) | All three at the First Seal | - | Open from the start | CP3 lock, CP7 tie to the unlock |
 | | Talents (the permanent tree, in the trade halls) | Character level 5. Points earned from level 2 are banked, not lost | Talents | Tree open from level 2 (sim/content/trees.ts:3) | Hide until level 5, CP6 |
 | | Ability options (sidegrades at 8, 12, 16) | Character level 8, 12, 16 | - | Same (sim/content/classes.ts:109-131) | Keep, add a "recommended" tag, CP4 |
-| | Omens | Tier 3 and up (1 Omen from t3, 2 from t6, 3 from t10) | Omens | Same (sim/content/omens.ts:51 `omenCount`) | Keep; tiers add rules from t3, CP5 |
+| | Omens | Tier 3 and up (1 Omen from t3, 2 from t6, 3 from t10) | Omens | Same (sim/content/omens.ts:51 `omenCount`). **14 Dec 2026:** the world boss's Omen also waits for tier 3 (`bossOmenAt`); at tier 2 its chip came with the Foundry and the Heat | Keep; tiers add rules from t3, CP5 |
 | | Blueprints (the word and the pool view) | Second Blueprint found | Blueprints | None | CP4 |
+| | The Heat (one twist per delve, a chip on the Delve sheet) | Every delve after the opening and the ease-in; first seen on the first Delve sheet visit (the 3rd delve), beside the Foundry | - | Same (sim/content/heat.ts) | Keep (tools/firsthour.cjs: 2 new things on that sheet) |
+| | Deeds (end-screen lines, kept in the Journal) | First deed done after the opening (the opening's Home card lists none); in the scripted hour, the first Foundry win | Deeds | Same | Keep |
+| | The Deeper Door (one more hard room after a win) | A won solo delve from tier 3 (`DEEPER.fromTier`) | - | **14 Dec 2026:** from tier 3; at tier 2 it shared the first Foundry win's screen with the first Treasure and Deed | Done |
+| | Dares (opt-in Omens for loot) | Tier 4 (`DARE_TUNING.openTier`), with the Coldmarrow | Dares | Same | Keep |
 | | The Glarewell | Tier 3 | - | Tier 3 since 14 Dec 2026 (was 7, then 4; [variety.md](variety.md) V2 and "unlock sooner") | Built |
 | | The Weekly Cache (on the Notice Board) | First win after the Notice Board lit (3 finished delves before it, `CACHE.boardRuns`) | the Weekly Cache | **Built 29 Nov** ([weekly-cache.md](weekly-cache.md)): a hub chip until the Notice Board exists; replaces the weekly quests | CP6 |
 | | **The Journal** (kept by the Hearthkeeper) | First kill of a second boss (the Foundry's) | the Journal | **Built 29 Nov** ([journal.md](journal.md)): `journalOpen` in sim/journal.ts; Collection, Achievements and Seen merged into its pages | CP6 (Hearthkeeper building waits for the Wick hub) |
 | **Hours 5-20** | The Coldmarrow, the Wrackline | Tier 4, tier 5 | - | Since 14 Dec 2026 (were 10 and 13, then 6 and 9; [variety.md](variety.md) V2 and "unlock sooner") | Built |
-| | The Hammerdeep (bots or friends) | Shown from tier 7 | - | Opens at tier 4 (dungeon.ts:211) | Move the reveal to tier 7, CP6 |
+| | The Hammerdeep (bots or friends) | Shown from tier 7 | - | **Built 14 Dec 2026** (batch 3 step 8): `showTier: 7` in sim/content/dungeon.ts hides its card on the Delve sheet and holds its Hearthkeeper line until then; it still opens at tier 4 for a party | Done |
 | | Treasures (the named Epic-and-up chase) | The first Treasure drops | Treasures | Mythics, weapon effects, verb sets | CP6 |
 | | Tiers up to 15 | Same win-to-open rule | - | Cap 15 (#863) | Keep (Steve's call) |
 | | Grit | Shown the first time it applies (losses in a row) | Grit | A hub pill | CP6 |
@@ -45,7 +49,7 @@
 ## Checks for any PR that touches the hub or a new system
 
 - [ ] The system has a row above, and its trigger is what the code checks.
-- [ ] A fresh save (event log or `tools/playdriver.cjs`) never shows more than Play plus 2 new things at once.
+- [ ] A fresh save never shows more than Play plus 2 new things at once: run `tools/firsthour.cjs` (batch 3 step 8, 14 Dec 2026), which plays the first hour with the average bot and fails on a crowded screen or a delve that earns nothing.
 - [ ] Its word is in world.md, and it arrives with one line from the Hearthkeeper and one reward.
 - [ ] Nothing locked is drawn on the hub.
 

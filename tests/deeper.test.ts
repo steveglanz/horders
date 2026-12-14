@@ -22,7 +22,8 @@ describe('The Deeper Door (top ten step 6)', () => {
     expect(w.deeperOpen).toBe(true);
     expect(DUNGEONS.kiln.hard).toContain(w.deeperFight());
     // Closed for the opening, the ease-in, a Quick Delve, a key run and a party.
-    for (const o of [{ firstDelve: true, tier: 1 }, { runsDone: 1, tier: 1 }, { bounty: 5 }, { keyLevel: 2 }, { party: [{ cls: 'lumen' as const }], partySize: 2 }]) {
+    // ...and below DEEPER.fromTier (first hour, batch 3 step 8: the first Foundry win, tier 2, had too much on its screen).
+    for (const o of [{ firstDelve: true, tier: 1 }, { runsDone: 1, tier: 1 }, { bounty: 5 }, { keyLevel: 2 }, { party: [{ cls: 'lumen' as const }], partySize: 2 }, { tier: DEEPER.fromTier - 1 }]) {
       const x = new World({ seed: 3, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [], ...o });
       x.state = 'ended';
       x.victory = true;

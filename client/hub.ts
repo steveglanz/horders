@@ -20,7 +20,7 @@ import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLa
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
-import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, omenCount, omensFor, weekOf } from '../sim/content/omens';
+import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, omenCount, omensFor, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
@@ -735,7 +735,8 @@ export class Hub {
 
     // Delve setup. The Foundry unlocks once tier 2 is unlocked (variety step 1, 12 Dec 2026; was tier 4).
     if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
-    const dungeons = DUNGEON_IDS.map((id) => {
+    // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
+    const dungeons = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0)).map((id) => {
       const d = DUNGEONS[id];
       const locked = h.maxTier < d.unlockTier;
       const { label } = partyLabel(id, this.members());
@@ -1405,7 +1406,8 @@ export class Hub {
   /** The living boss's Omen, which every delve carries while it lives. */
   bossOmen(): OmenId | undefined {
     const o = this.boss?.omen;
-    return cloud.online && o && o in OMENS ? (o as OmenId) : undefined;
+    // Same rule as the sim (World): no Omen below tier 3, the world boss's included.
+    return cloud.online && o && o in OMENS && bossOmenAt(this.tier) ? (o as OmenId) : undefined;
   }
 
   private bossOmenLine(b: BossStatus): string {
