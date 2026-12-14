@@ -1782,6 +1782,45 @@ Between tiers: Glarewell t6 Ember hero-t6 6/6 boss 47-81; Coldmarrow t8 Lumen he
 
 Recheck after HARDER (#1144, foes hit harder in solo places) merged in, seeds 1-6: Glarewell t4 hero-t4 Ember 5/6, Dusk 5/6, rest 6/6, boss 54-81 s; Coldmarrow t6 hero-t6 Ember 5/6, Dusk 5/6, rest 6/6, boss 49-88 s; Wrackline t9 hero-t6 (low gear) Ember 4/6, Dusk 8/12, Bulwark 4/6, Lumen 6/6, Slag 5/6 (boss 105 s median, one slow seed); with hero-t10 Dusk and Bulwark 6/6. Old door Wrackline t13 hero-t13 Dusk 5/6. EARLY_BOSS_HP unchanged.
 
+### Built: hard enough past the Kiln (14 Dec 2026, roadmap batch 3 step 3)
+The band, for every solo place at its entry tier and the two after it: average-skill bot wins 85-95%, novice bot 50-80%, the hero's lowest health in a delve median 30-70%. Read per place and tier over all five classes (8 seeds x 5 classes = 40 runs, so 85-95% is 34-38 wins); per class 8 seeds can only read 7/8 inside 85-95%, so class rows are shown, not banded.
+
+**What was already there.** HARDER's hits by class (`HARDER.hit`, the Wrackline at half) and FOE_PACE already reach every solo place, not only the Kiln; only foe health (`HARDER.hp`) was Kiln-only. The measured gap was the entry tier: since #1186 the doors sit at 2/3/4/5 while foe growth stays anchored at the old door (`tunedTier`), so each place was easiest at its entry tier and much harder two tiers on. With a tier-4 hero (`tools/heroes/matrix/*/hero-t4`, 3 runs, 3 wins: what a player has after the opening, the ease-in and a Kiln win or two) the Foundry at tiers 2-3 was 40/40 wins.
+
+**Change.** `HARDER.early` (sim/world.ts): on the listed tiers only, trash and named foes get `foes` more health and every blockable hit on the hero is `hit` bigger on top of HARDER.hit. Not the boss (EARLY_BOSS_HP has it), not the opening, ease-in, parties, Boss Rush or stress runs.
+
+| Place | Tier | foes | hit |
+|---|---|---|---|
+| Foundry | 2 | 1.3 | 1.4 |
+| Foundry | 3 | 1.2 | 1.3 |
+| Glarewell | 3 | 1.3 | 1.5 |
+| Coldmarrow | 4 | 1.15 | 1.3 |
+| Wrackline | 5 | 1.1 | 1.25 |
+
+**Grid.** Probe /mnt/project-files/horders/classes/harder-places/band.ts (copy into tools/ to run; EARLY=<json> overrides the table; playRun's setup: Halls, Omens and rules as tools/matrix.ts). Average = reactBot(0.3, 1, forget 0.2, stepErr 0.5); novice = reactBot(0.3, 0.5), the balance.md novice reference. Gear: hero-t4 at tiers 2-5, hero-t6 at 6-7. After, 8 seeds; before = main, 4 seeds (same seeds 1-4), wins % / lowest health median:
+
+| Place, tier | Avg before | Avg after | Novice after |
+|---|---|---|---|
+| Foundry 2 | 100% / 54% | **90% / 47%** | 88% / 53% |
+| Foundry 3 | 100% / 52% | **90% / 41%** | 93% / 46% |
+| Foundry 4 | 85% / 37% | 83% / 36% (unchanged tier) | 93% / 51% |
+| Glarewell 3 | 90% / 65% | **93% / 58%** | 98% / 65% |
+| Glarewell 4 | 85% / 40% | 90% / 47% (unchanged) | 78% / 35% |
+| Glarewell 5 | 90% / 38% | 83% / 37% (unchanged) | 75% / 37% |
+| Coldmarrow 4 | 95% / 73% | **93% / 57%** | 80% / 57% |
+| Coldmarrow 5 | 90% / 61% | 83% / 61% (unchanged) | 73% / 49% |
+| Coldmarrow 6 | 75% / 26% | 78% / 42% (unchanged) | 75% / 42% |
+| Wrackline 5 | 95% / 51% | **93% / 60%** | 93% / 55% |
+| Wrackline 6 | 90% / 53% | 95% / 63% (unchanged) | 95% / 65% |
+| Wrackline 7 | 85% / 37% | 90% / 54% (unchanged) | 85% / 55% |
+
+Unchanged tiers differ between columns only by seeds 5-8. Lowest health is inside 30-70% in every cell.
+
+**Exceptions, named.**
+- Novice over 80% in 8 of 12 cells (most of all where the average bot is in its band): the novice reference wins about as often as the average bot, because it has no forget or step mistakes (balance.md, "The novice reference after reactBot": reactBot can't be tuned into a novice band). Tuning places down to it would push the average bot under 85%. The novice row stays a comparison until real player data exists.
+- Average under 85% at Foundry 4 (33/40), Glarewell 5 (33/40), Coldmarrow 5 (33/40) and 6 (31/40): the losses are the casters, not the place. Emberwright dies to Rimehounds in Coldmarrow trash and to Heavy Draught/Dowager Bellows; Lumen to the Banked Queen's Snuffer; Slagbinder to the Glass Heir. Melee is 7-8/8 in each. A class fix (Emberwright trash survival, Lumen vs Snuffer, Slagbinder vs the Glass Heir), not more place health, is the next lever.
+- Boss Rush: untouched (HARDER.early is off in the Rush). Top-ten step 14's bar (every class 10+/20) still fails for the Emberwright (0-1/4 at t4-5 after #1186); left as its own step.
+
 ### Built: unlock sooner, one new place per tier won (14 Dec 2026)
 Steve, 14 Dec, after playing the live build: "Levels should unlock faster" (his son asked the same on 12 Dec). Doors moved again: the Glarewell opens at tier 3 (was 4), the Coldmarrow at 4 (was 6), the Wrackline at 5 (was 9). With the Foundry at 2, every win from the first Kiln win to tier 5 opens a new place, so all five solo places are open after five wins. `tunedTier` (7/10/13) is unchanged, so every tier at and above the old doors plays as before. `EARLY_BOSS_HP` gains the new low tiers: Glarewell `3: 1.6`, Coldmarrow `4: 2.4, 5: 2.3`, Wrackline `5: 2.6, 6: 2.4, 7: 2.2, 8: 1.9` (old entries unchanged).
 
