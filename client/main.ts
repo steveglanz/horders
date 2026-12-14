@@ -35,7 +35,7 @@ import type { DungeonId } from '../sim/content/dungeon';
 import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
 import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
-import { telemetry } from './telemetry';
+import { telemetry, watchErrors } from './telemetry';
 import { audio } from './audio';
 import { installSoundControls } from './audio/controls';
 
@@ -79,6 +79,12 @@ const rendererNow = (): '3d' | '2d' => (hd2dWanted() ? '3d' : '2d');
 if (!stress) {
   telemetry.appOpen(viewNow(), rendererNow());
   telemetry.startTimer();
+  // Batch 3 step 6: uncaught errors, unhandled rejections, a lost WebGL context and frames over 2 s, sent with session_end.
+  watchErrors(telemetry, {
+    addEventListener: (t, fn, capture) => window.addEventListener(t, fn as EventListener, capture),
+    requestAnimationFrame: (fn) => window.requestAnimationFrame(fn),
+    visible: () => document.visibilityState === 'visible',
+  });
 }
 /** The live delve's sim seconds, while a logged run is going (the quit event's `secs`). */
 function liveRunSecs(): number | undefined {
@@ -775,6 +781,7 @@ el('deleteAcctBtn').addEventListener('click', async () => {
   hero = resetHero();
   // Play stats still waiting on this device go too (the server's rows went with the account).
   telemetry.queue.clear();
+  telemetry.forgetErrors();
   try {
     localStorage.removeItem('horders.coach.v1');
     localStorage.removeItem('horders.tips.v1');

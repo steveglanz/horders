@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { JOB_ROLL } from '../sim/halls';
-import { BATCH, EVENT_NAMES, EventQueue, MAX_QUEUE, NEW_SESSION_MS, QUIT_AFTER_MS, QueuedEvent, RunWatch, Sender, Telemetry, WatchedWorld, platformOf } from '../client/telemetry';
+import { BATCH, ERROR_MSG, EVENT_NAMES, ErrorLog, EventQueue, MAX_QUEUE, NEW_SESSION_MS, QUIT_AFTER_MS, QueuedEvent, RunWatch, STALL_MS, Sender, Telemetry, WatchedWorld, platformOf, trimMessage, watchErrors } from '../client/telemetry';
 
 function memStore() {
   const m = new Map<string, string>();
@@ -354,5 +354,125 @@ describe('the event log sees the new systems', () => {
     expect(page).toMatch(/job room/);
     expect(page).toMatch(/Fusions/);
     expect(page).toMatch(/Boss Rush/);
+  });
+});
+
+describe('crash and error counts (roadmap batch 3 step 6)', () => {
+  function setup(store = memStore(), build = 'b1') {
+    const tel = new Telemetry(async () => ({ ok: true, offline: false }), store, build, 'web');
+    const ends = () => tel.queue.items.filter((i) => i.event === 'session_end');
+    return { tel, store, ends };
+  }
+  const run = { dungeon: 'glarewell', tier: 3, cls: 'lumen', heroes: 1, bots: 0, mode: 'delve' as const, omens: [], opening: false };
+  /** A fake page: listeners by type, frames run by hand. */
+  function page() {
+    const on: Record<string, ((e: unknown) => void)[]> = {};
+    let next: ((t: number) => void) | null = null;
+    let visible = true;
+    return {
+      p: {
+        addEventListener: (t: string, fn: (e: never) => void) => { (on[t] ??= []).push(fn as (e: unknown) => void); },
+        requestAnimationFrame: (fn: (t: number) => void) => { next = fn; },
+        visible: () => visible,
+      },
+      fire: (t: string, e: unknown = {}) => (on[t] ?? []).forEach((f) => f(e)),
+      frame: (t: number) => next?.(t),
+      setVisible: (v: boolean) => { visible = v; },
+    };
+  }
+
+  it('reads the counts from a forced error into session_end, then starts again from zero', () => {
+    const { tel, ends } = setup();
+    tel.appOpen('portrait', '3d');
+    try {
+      throw new TypeError('forced: hero is undefined');
+    } catch (e) {
+      tel.error('error', e, 'index-abc.js:1:2345');
+    }
+    tel.startRun(run);
+    tel.error('rejection', new Error('boom'));
+    tel.error('rejection', new Error('boom'));
+    tel.hidden();
+    const errors = ends()[0].data.errors as ErrorLog;
+    expect(errors).toEqual({
+      error: 1, rejection: 2,
+      first: [
+        { k: 'error', m: 'TypeError: forced: hero is undefined', p: 'hub', f: 'index-abc.js:1:2345' },
+        { k: 'rejection', m: 'Error: boom', p: 'glarewell' },
+      ],
+    });
+    tel.shown('portrait', '3d');
+    tel.hidden();
+    expect('errors' in ends()[1].data).toBe(false);
+    // Small enough for the table's 1 KB check on `data`, even with every kind and three long samples.
+    for (let i = 0; i < 9; i++) tel.error((['error', 'rejection', 'glLost', 'stall'] as const)[i % 4], 'x'.repeat(200) + i, 'a'.repeat(60) + '.js:99999:99999');
+    tel.hidden();
+    expect((ends()[2].data.errors as ErrorLog).first).toHaveLength(3);
+    expect(JSON.stringify(ends()[2].data).length).toBeLessThan(700);
+  });
+
+  it('trims messages to one line, cuts web addresses to the file name, and skips ResizeObserver noise', () => {
+    expect(trimMessage('Failed to fetch https://abc.supabase.co/rest/v1/rpc/log_events?x=1\n  at foo')).toBe('Failed to fetch log_events at foo');
+    expect(trimMessage('y'.repeat(300))).toHaveLength(ERROR_MSG);
+    expect(trimMessage({ code: 7 })).toBe('{"code":7}');
+    const { tel } = setup();
+    tel.error('error', 'ResizeObserver loop completed with undelivered notifications.');
+    expect(tel.errors.error).toBeUndefined();
+  });
+
+  it('page events: script errors, rejections, a lost WebGL context and a frame over 2 s in front', () => {
+    const { tel } = setup();
+    const pg = page();
+    watchErrors(tel, pg.p);
+    pg.fire('error', { message: 'Uncaught Error: forced', error: new Error('forced'), filename: 'https://horders.app/assets/index-9f.js?v=1', lineno: 3, colno: 40 });
+    pg.fire('error', { target: 'an <img> that failed to load' });
+    pg.fire('unhandledrejection', { reason: 'nope' });
+    pg.fire('webglcontextlost');
+    pg.frame(1000);
+    pg.frame(1016);
+    pg.frame(1016 + STALL_MS + 500);
+    // Hidden, then back: the long gap is the tab in the background, not a stall.
+    pg.setVisible(false);
+    pg.fire('visibilitychange');
+    pg.setVisible(true);
+    pg.frame(60_000);
+    pg.frame(60_016);
+    expect(tel.errors).toMatchObject({ error: 1, rejection: 1, glLost: 1, stall: 1 });
+    expect(tel.errors.first[0]).toEqual({ k: 'error', m: 'Error: forced', p: 'hub', f: 'index-9f.js:3:40' });
+  });
+
+  it('a page that died in front sends a late session_end for its own session and build at the next open', () => {
+    const store = memStore();
+    const a = setup(store, 'old');
+    a.tel.appOpen('portrait', '3d');
+    a.tel.error('glLost', 'WebGL context lost');
+    const oldSession = a.tel.queue.session;
+    // No hidden(): the page was killed. Next open, on a new build:
+    const b = setup(store, 'new');
+    b.tel.appOpen('portrait', '3d');
+    const late = b.ends();
+    expect(late).toHaveLength(1);
+    expect(late[0]).toMatchObject({ session: oldSession, build: 'old', data: { late: true, gone: true, errors: { glLost: 1 } } });
+    // A clean exit (hidden) leaves nothing late.
+    b.tel.hidden();
+    const c = setup(store, 'new');
+    c.tel.appOpen('portrait', '3d');
+    expect(c.ends().filter((e) => e.data.late)).toHaveLength(1); // only b's earlier late row, kept in the stored queue
+  });
+
+  it('Play stats Off forgets the counts kept on the device', () => {
+    const { tel, store } = setup();
+    tel.appOpen('portrait', '3d');
+    tel.error('error', 'x');
+    expect(store.m.has('horders.errors.v1')).toBe(true);
+    tel.enabled = false;
+    expect(store.m.has('horders.errors.v1')).toBe(false);
+    tel.error('error', 'y');
+    expect(store.m.has('horders.errors.v1')).toBe(false);
+  });
+
+  it('the privacy page says errors are counted', () => {
+    const page = readFileSync('client/public/privacy.html', 'utf8');
+    expect(page).toMatch(/errors and crashes/i);
   });
 });
