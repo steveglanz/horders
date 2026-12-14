@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS } from '../sim/world';
+import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS, STAGE1_VERSIONS, ARENA, FOUNDRY } from '../sim/world';
 import { applySnapshot, snapshot } from '../sim/netsync';
 import { botChoose, botInput } from '../sim/bot';
-import { DUNGEONS, ENCOUNTERS, rollRoute } from '../sim/content/dungeon';
+import { DUNGEONS, ENCOUNTERS, rollRoute, bossVersion } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
 import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
@@ -504,12 +504,45 @@ describe('V8 variety: Maelra\'s Sluicetide', () => {
     }
   });
 
-  it('phase 1 has no tide', () => {
+  it('batch 3 step 4: phase 1 already has a gentler tide', () => {
     const { w, q, b } = maelra('tide');
     w.enemies[b].hp = w.enemies[b].maxHp;
+    q.runMaelra(b, 0.01);
+    expect(w.events.filter((e) => e.type === 'tideTurn')).toHaveLength(1);
+    const a0 = w.tideAngle;
+    w.player.x = 0; w.player.y = 0;
     q.runMaelra(b, 1);
-    expect(w.events.some((e) => e.type === 'tideTurn')).toBe(false);
-    expect(w.player.x).toBe(0);
+    expect(q.bossPhase).toBe(1);
+    expect(w.player.x).toBeCloseTo(Math.cos(a0) * SLUICETIDE.drift * STAGE1_VERSIONS.tideDrift, 5);
+    expect(w.player.y).toBeCloseTo(Math.sin(a0) * SLUICETIDE.drift * STAGE1_VERSIONS.tideDrift, 5);
+  });
+
+  it('batch 3 step 4: phase 1 of a Rising run creeps part way in and stops; a Sealed run has one open vent', () => {
+    const water = maelra('water');
+    water.w.enemies[water.b].hp = water.w.enemies[water.b].maxHp;
+    water.q.runMaelra(water.b, 60);
+    const part = ARENA - (ARENA - FOUNDRY.waterMin) * STAGE1_VERSIONS.waterShare;
+    expect(water.w.arenaR).toBeCloseTo(part, 5);
+    water.q.runMaelra(water.b, 10);
+    expect(water.w.arenaR).toBeCloseTo(part, 5);
+    // Phase 2 goes on from there to the full rise.
+    water.w.enemies[water.b].hp = water.w.enemies[water.b].maxHp * 0.5;
+    water.q.runMaelra(water.b, FOUNDRY.waterTime);
+    expect(water.w.arenaR).toBeCloseTo(FOUNDRY.waterMin, 5);
+    const seal = maelra('seal');
+    seal.w.enemies[seal.b].hp = seal.w.enemies[seal.b].maxHp;
+    seal.q.runMaelra(seal.b, 0.01);
+    expect(seal.w.openVent).toBeGreaterThanOrEqual(0);
+    expect(seal.w.arenaR).toBe(ARENA);
+    // Off (stress runs, or measuring): phase 1 as before.
+    STAGE1_VERSIONS.off = true;
+    try {
+      const t = maelra('tide');
+      t.w.enemies[t.b].hp = t.w.enemies[t.b].maxHp;
+      t.q.runMaelra(t.b, 1);
+      expect(t.w.events.some((e) => e.type === 'tideTurn')).toBe(false);
+      expect(t.w.player.x).toBe(0);
+    } finally { STAGE1_VERSIONS.off = false; }
   });
 
   it('online co-op: a guest sees the same version and current', () => {
@@ -603,12 +636,31 @@ describe('V8 variety: the Lensmother\'s Glintfall', () => {
     expect(w.events.some((e) => e.type === 'lightMove')).toBe(true);
     expect(w.shadowed(140, 0)).toBe(true);
     expect(w.shadowed(260, 0)).toBe(false);
-    // Phase 1 keeps the centre lens.
+    // Batch 3 step 4: phase 1 carries the light too (the Carrying version shows from the start).
     const one = lens('walk');
     one.q.bossPhase = 1; one.q.glareT = 0;
     one.w.enemies[one.b].x = 400;
     one.q.runLensmother(one.b, 0.01);
-    expect(one.w.lightX).toBe(0);
+    expect(one.w.lightX).toBe(400);
+  });
+
+  it('batch 3 step 4: in phase 1 Branding casts one Brand and Glinting drops its light', () => {
+    const brand = lens('brand');
+    brand.q.bossPhase = 1;
+    brand.q.runLensmother(brand.b, 0.01);
+    expect(brand.w.enemies[brand.b].castId).toBe('brand');
+    const glint = lens('glint');
+    glint.q.bossPhase = 1;
+    glint.w.pillars = [{ x: 200, y: 0, r: 26, cracked: false }];
+    glint.q.runLensmother(glint.b, 0.01);
+    expect(glint.w.enemies[glint.b].castId).toBe('glintfall');
+  });
+
+  it('batch 3 step 4: each version of the first three bosses has a name and a line for her frame', () => {
+    for (const v of LENS_VARIANTS) expect(bossVersion('lensmother', v, 0)?.name).toBeTruthy();
+    for (const v of MAELRA_VARIANTS) expect(bossVersion('maelra', v, 0)?.name).toBeTruthy();
+    expect(bossVersion('kilnMother', 'draw', 0)).toBeUndefined();
+    expect(bossVersion('kilnMother', 'draw', 1)?.name).toBe('Breathing');
   });
 
   it('online co-op: a guest sees the same version', () => {

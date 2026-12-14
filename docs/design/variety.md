@@ -1878,3 +1878,43 @@ All inside 3 of main (Foundry Cutwick is the edge, -3 of 20; the boss median the
 - **Art:** `paChest` in client/propart.ts, fired-clay coffer with iron bands and a gold hasp, shut and open (gold inside) frames, on the floor layer (no extra 3D draw); a soft gold ring pulses round it while shut.
 - **Balance:** bots never walk into it (they follow mainRooms), so bot runs are identical: Kiln t2 seeds 1-6, Bulwark and Emberwright, same wins and times to the 0.1 s with and without it. A player who takes it gets one extra elite bag per delve.
 - **Shots:** docs/design/shots/kiln-chest/ (430x932 shut/open, 320x568 as it opens; script chestshot.cjs, ROOT = repo with a main + hd2d build).
+
+### Built: batch 3 step 4, every run different past the Kiln (14 Dec 2026)
+Roadmap "Ready for strangers" step 4: V3 and V6 for the Foundry and the Glarewell.
+
+**Room shapes (V6) were already there.** Those two places use the general Halls roll (`genOnce` in sim/halls.ts), which rolls round, hall, cross, ring and twin rooms since H2c; only the Kiln run had its own fixed plan (fixed by V6 part 1). `tools/mapvariety.ts` seeds 1-200: Foundry 172 room-shape maps (most common 2% of runs), Glarewell 174 (2%); `genHalls` fell back to the template on 0 of 200 seeds in each (most re-rolls 15 and 25). No code change. The Kiln's chest room is not copied: these places already have two optional side rooms with packs (S and D).
+
+**Boss versions (V3).** Both bosses already rolled three versions from the seed, but each only showed from phase 2. Now each shows from the first seconds of the fight, as a gentler form of her phase-2 signature (`STAGE1_VERSIONS` in sim/world.ts; not in stress runs), and the boss frame and entry banner name it (`BOSS_VERSION` / `bossVersion` in sim/content/dungeon.ts, which also holds the Kiln Mother's). Names and lines for Steve's veto:
+
+| Boss | Version (frame) | Phase 1 now | Phase 2 (as before) |
+|---|---|---|---|
+| Dowager Bellows | Rising · kite her over the vents | the water creeps 25% of its rise in, then stops | rises the rest of the way |
+| | Flowing · lean into the tide | the Sluicetide pushes at 40% strength | full push |
+| | Sealed · drag her to the steam | one vent steams at a time | the same, and the water rises |
+| The Glass Heir | Branding · burst in the open | one Brand on her brand timer | Twin Brand |
+| | Glinting · step off your pillar | Glintfall on her brand timer | the same |
+| | Carrying · hide from her light | she carries the light on every Glare | the same |
+
+Phase 2 banners now say what is new ("The tide pushes harder now", Sealed's phase 2 is "Rising Water"), the tide streaks show from the start, and each version's tip shows the first time you meet that version (tip key `maelra:tide` etc). Tips lost their "Later": SLUICETIDE_TIP, SEALED_VENTS_TIP, GLINTFALL_TIP, CARRIED_LIGHT_TIP.
+
+**Each version in 20 seeds:** Foundry water 4 / tide 7 / seal 9; Glarewell brand 8 / glint 6 / walk 6 (seed hash; probes ver.ts, slag.ts, cnt.ts, casts.ts, fb.ts (fallback count) in the project folder horders/design/batch3-step4/, copy to tools/_p/).
+
+**Measured** (tools/matrix.ts playRun at average skill, no gear, the place's entry tier; wins, and median boss fight of won runs), main 1b45817 vs this change:
+
+| Cell | Class | Main | New |
+|---|---|---|---|
+| Foundry t2, seeds 1-8 | Emberwright | 3/8, 37 s | 4/8, 66 s |
+| | Cutwick | 8/8, 43 s | 8/8, 48 s |
+| | Bulwark | 7/8, 53 s | 8/8, 62 s |
+| | Lumen | 7/8, 65 s | 7/8, 65 s |
+| | Slagbinder | 4/8, 111 s | 5/8, 111 s |
+| Glarewell t3, seeds 1-8 (brand, walk) | Emberwright | 6/8, 34 s | 6/8, 34 s |
+| | Cutwick | 7/8, 46 s | 8/8, 45 s |
+| | Bulwark | 8/8, 54 s | 6/8, 54 s |
+| | Lumen | 7/8, 35 s | 7/8, 35 s |
+| | Slagbinder | 1/8, 49 s | 2/8, 82 s |
+| Glarewell t3, glint seeds 11-15, 20 | all five | 26/30 | 25/30 |
+
+Wins are within 3 of main in every cell. **Boss fights are not 60-90 s, on main or with this change:** at these new low entry tiers (#1141, #1186) most classes finish both bosses in 35-55 s and the Slagbinder runs long. That is a health and difficulty question, which is batch 3 step 3's (running in its own thread at the same time), so this step leaves health alone. **Gate:** the first cut (water 40%, tide 60%) made `CHECK=1 npx tsx tools/matrix.ts` fail on the Slagbinder's boss (Foundry t4 95 -> 120 s, Glarewell t7 79 -> 94 s, seeds 1-6). Softened to 25% / 40%; over seeds 1-20 the Slagbinder then wins the same (Foundry t4 15/20 both, median 91 -> 97 s; Glarewell t7 15/20 -> 16/20, median 58 -> 69 s), but the 6-seed Glarewell cell still read 94 s (one seed flips a win to a loss), so only those two Slagbinder cells were rebaselined (tools/matrix-baseline.json; the rest of that file is stale since plant to shoot #1189 and was left alone, step 3 owns it). Gate passes.
+
+Tests: tests/variety.test.ts (phase 1 for every version, names); heir-fury's seed moved 7 -> 8 (the earlier Brands changed that run).

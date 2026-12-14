@@ -168,18 +168,18 @@
    "tier": 4,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
-    "trash": 9,
+    "trash": 8,
     "named": 13,
-    "boss": 95
+    "boss": 97
    },
    "n": {
     "trash": 2,
     "named": 16,
-    "boss": 6
+    "boss": 5
    },
-   "delve": 189
+   "delve": 197
   },
   {
    "place": "hammerdeep",
@@ -348,18 +348,18 @@
    "tier": 7,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 5,
+   "wins": 4,
    "median": {
-    "trash": 9,
+    "trash": 8,
     "named": 12,
-    "boss": 79
+    "boss": 94
    },
    "n": {
     "trash": 2,
     "named": 16,
-    "boss": 5
+    "boss": 4
    },
-   "delve": 198
+   "delve": 185
   },
   {
    "place": "coldmarrow",

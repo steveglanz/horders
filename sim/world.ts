@@ -4482,6 +4482,11 @@ export class World {
     return free[h % free.length];
   }
 
+  /** Batch 3 step 4: the Dowager Bellows and the Glass Heir use their version from phase 1 (not in stress runs). */
+  private stage1On(): boolean {
+    return !this.stress && !STAGE1_VERSIONS.off;
+  }
+
   private rollMaelraVariant(): MaelraVariant {
     if (this.stress) return 'water';
     let h = Math.imul(this.seed ^ 0x1b873593, 0x7feb352d) >>> 0;
@@ -10388,7 +10393,8 @@ export class World {
       this.glareT = (this.bossEnraged ? GLARE.bossGlareEvery * 0.6 : GLARE.bossGlareEvery) * (this.heat === 'highSun' ? HEAT_TUNING.sunGlare : 1);
       this.startCast(i, 'glare', 'Glare', GLARE.glareWarn, false);
       // Y3 Carried Light: from phase 2 she carries the light; the shadows swing as the warning starts.
-      let carry = this.bossPhase >= 2 && this.bossVariant === 'walk';
+      // Batch 3 step 4: a Carrying run carries it from the start.
+      let carry = (this.bossPhase >= 2 || this.stage1On()) && this.bossVariant === 'walk';
       // Phase 16 U1: a Carried Light echo carries every other Glare in her last phase; the others come from the middle again.
       if (this.bossPhase >= 3 && this.bossEcho === 'walk') {
         carry = this.echoNext;
@@ -10408,7 +10414,8 @@ export class World {
     }
     // Phase 16 U1: a Twin Brand or Glintfall echo takes every other turn of this timer in her last phase.
     const brandEcho = this.bossPhase >= 3 && (this.bossEcho === 'brand' || this.bossEcho === 'glint');
-    if (this.bossPhase >= 2 && this.markT <= 0 && (this.bossVariant !== 'walk' || brandEcho)) {
+    // Batch 3 step 4: Branding and Glinting runs use this timer from phase 1 (one Brand, not two, until phase 2).
+    if ((this.bossPhase >= 2 || this.stage1On()) && this.markT <= 0 && (this.bossVariant !== 'walk' || brandEcho)) {
       this.bossBrandT -= dt;
       if (this.bossBrandT <= 0) {
         this.bossBrandT = GLARE.bossBrandEvery;
@@ -10425,6 +10432,9 @@ export class World {
           for (const q of this.pillars) {
             if (!q.cracked) this.addTelegraph('circle', q.x, q.y, GLINTFALL.radius, 0, 0, GLINTFALL.cast, GLINTFALL.damage * (this.bossEnraged ? 1.5 : 1), 'hit', i);
           }
+          return;
+        } else if (this.bossPhase < 2) {
+          this.startCast(i, 'brand', 'Brand', GLARE.brandCast, false);
           return;
         } else {
           this.startCast(i, 'twinBrand', 'Twin Brand', GLARE.brandCast, false);
@@ -13019,15 +13029,17 @@ export class World {
       }
     }
     const has = (v: MaelraVariant) => versionLive(this, v);
+    // Batch 3 step 4: her version shows from phase 1 (STAGE1_VERSIONS), a gentler form of her phase-2 signature.
+    const early = phase >= 2 || this.stage1On();
     // Temper builds over time; dragging her through a vent boils it away.
-    // Y3 Sealed Vents: with one vent open, her Temper builds `temperSlow` times slower from phase 2.
-    this.temperT -= dt / (phase >= 2 && has('seal') ? MAELRA_SEAL.temperSlow : 1);
+    // Y3 Sealed Vents: with one vent open, her Temper builds `temperSlow` times slower.
+    this.temperT -= dt / (early && has('seal') ? MAELRA_SEAL.temperSlow : 1);
     if (this.temperT <= 0) {
       this.temperT = this.temperEvery;
       if (this.temper < FOUNDRY.temperMax) this.temper++;
     }
     // Y3 Sealed Vents: one vent open at a time, the steam moving round.
-    const sealed = phase >= 2 && has('seal') && this.vents.length > 1;
+    const sealed = early && has('seal') && this.vents.length > 1;
     if (sealed) {
       if (this.openVent < 0) {
         this.openVent = this.pickVent(-1, e);
@@ -13064,7 +13076,7 @@ export class World {
       }
     }
     // V8 Sluicetide (some runs): instead of rising, the water runs across the room and turns now and then.
-    if (phase >= 2 && has('tide')) {
+    if (early && has('tide')) {
       this.sluiceT -= dt;
       if (this.sluiceT <= 0) {
         this.sluiceT = SLUICETIDE.turnEvery;
@@ -13076,16 +13088,18 @@ export class World {
         this.events.push({ type: 'tideTurn', angle: this.tideAngle });
       }
       const ux = dcos(this.tideAngle), uy = dsin(this.tideAngle);
+      const drift = SLUICETIDE.drift * (phase >= 2 ? 1 : STAGE1_VERSIONS.tideDrift);
       this.eachHero(() => {
         const q = this.player;
-        q.x += ux * SLUICETIDE.drift * dt;
-        q.y += uy * SLUICETIDE.drift * dt;
+        q.x += ux * drift * dt;
+        q.y += uy * drift * dt;
         this.clampArena(q, PLAYER_RADIUS);
       });
     }
-    // Phase 2: the water rises and the arena shrinks.
-    if (phase >= 2 && this.bossVariant !== 'tide' && this.arenaR > FOUNDRY.waterMin) {
-      this.waterT += dt;
+    // Phase 2: the water rises and the arena shrinks. Batch 3 step 4: a Rising run's water creeps part of the way in during phase 1.
+    const creep = phase === 1 && this.bossVariant === 'water' && this.stage1On() && this.waterT < STAGE1_VERSIONS.waterShare * FOUNDRY.waterTime;
+    if ((phase >= 2 || creep) && this.bossVariant !== 'tide' && this.arenaR > FOUNDRY.waterMin) {
+      this.waterT = phase >= 2 ? this.waterT + dt : Math.min(STAGE1_VERSIONS.waterShare * FOUNDRY.waterTime, this.waterT + dt);
       this.arenaR = Math.max(FOUNDRY.waterMin, ARENA - (ARENA - FOUNDRY.waterMin) * Math.min(1, this.waterT / FOUNDRY.waterTime));
       this.clampArena(p, PLAYER_RADIUS);
     }
@@ -14505,6 +14519,14 @@ export const GLINTFALL = { cast: 1.8, radius: 80, damage: 24 };
  */
 export const CARRIED_LIGHT = { minD: 40 };
 
+/**
+ * Batch 3 step 4 (variety, 14 Dec 2026): the Dowager Bellows' and the Glass Heir's versions show from the start of the
+ * fight, not only from phase 2, as the Kiln Mother's do (V3). Dowager: Rising (the water already creeps `waterShare` of
+ * its phase-2 rise in), Flowing (the Sluicetide pushes at `tideDrift` of its phase-2 push), Sealed (one vent steams from
+ * the start). Glass Heir: Branding (one Brand on her brand timer, Twin Brand from phase 2), Glinting (Glintfall), Carrying
+ * (she carries the light). Not in stress runs. `off` is for measuring.
+ */
+export const STAGE1_VERSIONS = { waterShare: 0.25, tideDrift: 0.4, off: false };
 /** V8: Maelra's phase-2 signature this run: Rising Water (the arena shrinks) or the Sluicetide. */
 export type MaelraVariant = 'water' | 'tide' | 'seal';
 export const MAELRA_VARIANTS: MaelraVariant[] = ['water', 'tide', 'seal'];

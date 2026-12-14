@@ -22,7 +22,7 @@ const ACCENT_FROST = ACCENTS.coldmarrow[0];
 import { TOGETHER, PLAYER_RADIUS, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, PLANT, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
-import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, KILN_VERSION, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, visitorBanner, worldBossLabel } from '../sim/content/dungeon';
+import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, BOSS_VERSION, bossVersion, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, visitorBanner, worldBossLabel } from '../sim/content/dungeon';
 import { BOSS_VERSION_NAME } from '../sim/runshape';
 import { HEATS } from '../sim/content/heat';
 import { RARITY } from '../sim/content/items';
@@ -2307,8 +2307,9 @@ export class GameScene extends Phaser.Scene {
             else this.hud.warn('Stage 3: The slag bursts', 'Get clear of it, then burn him');
           } else if (w.dungeonId === 'glarewell') {
             // Phase 2 names this run's version (it was always Twin Brand, even when she has none).
-            if (ev.phase === 2 && w.bossVariant === 'glint') this.hud.banner('Phase 2: Glintfall', 'Light drops on every pillar. Step off your cover until it lands');
-            else if (ev.phase === 2 && w.bossVariant === 'walk') this.hud.banner('Phase 2: Carried Light', 'She carries the light now. When a Glare starts, put a pillar between you and her');
+            // Batch 3 step 4: Glintfall and the carried light start in phase 1, so phase 2 names what is new.
+            if (ev.phase === 2 && w.bossVariant === 'glint') this.hud.banner('Phase 2: Glintfall', 'More light falls on the pillars. Step off your cover until it lands');
+            else if (ev.phase === 2 && w.bossVariant === 'walk') this.hud.banner('Phase 2: Carried Light', 'She keeps the light with her. When a Glare starts, put a pillar between you and her');
             else if (ev.phase === 2) this.hud.banner('Phase 2: Twin Brand', 'Two Brands in a row. Burst them in the open');
             else if (w.bossEcho) this.hud.banner('Phase 3: The pillars fall', `She cracks a pillar every so often, and brings back an earlier move: ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho}`);
             else this.hud.banner('Phase 3: The pillars fall', 'She cracks a pillar every so often. Save the rest');
@@ -2318,8 +2319,9 @@ export class GameScene extends Phaser.Scene {
             else if (ev.phase === 2) this.hud.banner('Phase 2: The Pour', 'Molten lanes and rising slag. Keep moving, healers keep everyone up');
             else this.hud.banner('Phase 3: Last Ember', 'Split up to fill both vents, then spread for the Cinder Marks');
           } else if (w.dungeonId === 'foundry') {
-            if (ev.phase === 2 && w.bossVariant === 'tide') this.hud.banner('Phase 2: Sluicetide', 'The water runs across the room and pushes you. Lean into it, and watch for it to turn');
-            else if (ev.phase === 2 && w.bossVariant === 'seal') this.hud.banner('Phase 2: Sealed Vents', 'Only one vent steams now. Drag her to it, and watch for the steam to move');
+            // Batch 3 step 4: the tide and the one open vent start in phase 1; phase 2 is where they get stronger.
+            if (ev.phase === 2 && w.bossVariant === 'tide') this.hud.banner('Phase 2: Sluicetide', 'The tide pushes harder now. Lean into it, and watch for it to turn');
+            else if (ev.phase === 2 && w.bossVariant === 'seal') this.hud.banner('Phase 2: Rising Water', 'The water rises. Keep dragging her to the one steaming vent');
             else if (ev.phase === 2) this.hud.banner('Phase 2: Rising Water', `The arena shrinks. ${w.abilities[3].name} her Undertow`);
             else if (w.bossEcho) this.hud.banner('Phase 3: Overpressure', `The vents erupt on their own, and ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho} comes and goes`);
             else this.hud.banner('Phase 3: Overpressure', 'The vents erupt on their own. Time your kiting');
@@ -2572,7 +2574,8 @@ export class GameScene extends Phaser.Scene {
             : ev.id === 'colossus' && w.bossVariant === 'shift' ? PLATE_SHIFT_TIP : ev.id === 'colossus' && w.bossVariant === 'mill' ? MILLSTONE_TIP
             : ev.id === 'regent' && w.bossVariant === 'court' ? COURT_TIP : ev.id === 'regent' && w.bossVariant === 'tithe' ? TITHE_TIP : def.tip;
           // V3 (variety): the remade Kiln Mother's version is in her banner's title ("The Kiln Mother · Breathing").
-          const kmVer = ev.id === 'kilnMother' && w.kmStage ? KILN_VERSION[w.bossVariant] : undefined;
+          // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs the same way ("Dowager Bellows · Flowing").
+          const kmVer = bossVersion(ev.id, w.bossVariant, w.kmStage);
           const title = ev.id === 'worldShadow' && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : kmVer ? `${def.name} · ${kmVer.name}` : (w.firstDelve ? FIRST_DELVE.names[ev.id] : undefined) ?? def.name;
           // Short phones (13 Dec): the fight's one-line banner shows the tip in a few words (SHORT_TIP), and a shorter
           // name where the full one leaves no room. The full tip goes to the pause menu's "Recent messages".
@@ -2584,7 +2587,7 @@ export class GameScene extends Phaser.Scene {
             // Halls (keep it simple, design 25 Nov, every screen): a pack's tip shows only the first time this hero meets
             // that encounter, then just its name. A named foe folds into the same banner instead of a second one.
             // V3: each Kiln Mother version's tip shows the first time you meet that version, not only her first fight.
-            const tipKey = kmVer && w.bossVariant !== 'cataclysm' ? `${ev.id}:${w.bossVariant}` : ev.id;
+            const tipKey = kmVer && w.bossVariant !== BOSS_VERSION[ev.id]?.base ? `${ev.id}:${w.bossVariant}` : ev.id;
             const met = this.hud.tipSeen?.(tipKey) ?? false;
             if (!met) this.hud.markTip?.(tipKey);
             const lines = [met ? '' : (this.hud.compact ? PHONE_TIP[tip] ?? tip : tip) + ground, named?.type === 'namedSpawn'
@@ -4342,7 +4345,8 @@ export class GameScene extends Phaser.Scene {
   private tideDraw(now: number): void {
     const w = this.world;
     const m = versionLive(w, 'tide') ? w.enemies.find((e) => e.alive && e.kind === 'maelra') : undefined;
-    if (!m || m.hp > m.maxHp * 0.6) { this.tideGfx?.clear(); this.tideOn = false; return; }
+    // Batch 3 step 4: a Flowing run's tide runs from the start of the fight (phase 1 gentler), so it shows from the start.
+    if (!m) { this.tideGfx?.clear(); this.tideOn = false; return; }
     if (!this.tideGfx) this.tideGfx = this.add.graphics().setDepth(1.3);
     const g = this.tideGfx;
     g.clear();
