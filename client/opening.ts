@@ -152,9 +152,14 @@ export function isOpeningLoss(w: { firstDelve: boolean; victory: boolean }): boo
 /** The lost opening's card (game voice and the Hearthkeeper's; Steve may veto). `first`: the first loss, with the Forge upgrade. */
 export const LOSS_LINES = {
   title: 'You fell: she boiled over',
+  /** Fight 1 lost before her Boil-over (14 Dec: fight 1 can be won, so her plain hits can end it too). */
+  titleEarly: 'You fell',
   her: "Come back when you're better fired.",
   forge: (name: string, key: string) => `New skill unlocked: <b>${name}</b>${key ? ` (${key})` : ''}, a big hit on one target.`,
-  keeper: 'Nobody beats her the first time. Take it and go back.',
+  /** 14 Dec: fight 1 can be won now (Combustion lights at half her health), so no "nobody beats her the first time". */
+  keeper: 'Take it in from the start this time.',
+  /** Fight 1 lost after Combustion lit mid-fight: it's not new, the hero keeps it. */
+  kept: (name: string, key: string) => `You keep <b>${name}</b>${key ? ` (${key})` : ''}, lit from the start next time.`,
   again: 'She cools a little each time you go back.',
   keeperAgain: 'Again. She is tired too.',
   take: (name: string) => `Take ${name}`,

@@ -6,6 +6,10 @@ import { DUNGEONS, ENCOUNTERS, rollRoute } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
 import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
 
 type Inner = {
   spawn(kind: string, x: number, y: number): number;

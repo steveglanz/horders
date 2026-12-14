@@ -1267,9 +1267,10 @@
   #coach { position: fixed; z-index: 13; left: 50%; bottom: 20%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: min(300px, calc(100vw - 32px)); pointer-events: none; text-align: center; animation: tipIn 0.2s ease-out; }
   #coach span { padding: 8px 14px; border-radius: 12px; background: rgba(20,12,10,0.9); border: 1px solid var(--gold); color: var(--ink); font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
   /* Every kind Coach.show anchors to a button (cast, kick, and the opening's roll and quench) gets an explicit left, so it drops the centring shift (CP3 panel: the Roll and Quench lines ran half off the left edge). */
-  #coach[data-kind="cast"], #coach[data-kind="kick"], #coach[data-kind="roll"], #coach[data-kind="quench"] { transform: none; bottom: auto; }
+  #coach[data-kind="cast"], #coach[data-kind="kick"], #coach[data-kind="roll"], #coach[data-kind="quench"], #coach[data-kind="fire"] { transform: none; bottom: auto; }
   #coach[data-kind="kick"] span { border-color: var(--interrupt); }
   #coach[data-kind="quench"] span { border-color: var(--interrupt); }
+  #coach[data-kind="fire"] span { border-color: #ff8a3d; }
   /* The Quench payoff (CP3 panel: "no interrupted moment"): a big pop mid-screen, on game time (ui.ts interruptPop). */
   #ipop { position: fixed; left: 0; right: 0; top: 34%; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center; }
   #ipop b { font-size: clamp(26px, 7vw, 40px); font-weight: 800; letter-spacing: 0.02em; color: var(--interrupt); text-shadow: 0 0 14px rgba(143,216,255,0.7), 0 2px 4px rgba(0,0,0,0.9); animation: ipopIn 0.28s ease-out; }

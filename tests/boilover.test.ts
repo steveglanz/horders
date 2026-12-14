@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { World, BOIL, STALL, TICK } from '../sim/world';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
 
 /** Steps an idle hero until `until` holds, or for at most `cap` seconds. */
 function idleUntil(w: World, until: () => boolean, cap: number): void {

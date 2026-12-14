@@ -218,11 +218,21 @@ export const HARDER = {
  * Bots plant too (sim/bot.ts BOT_PLANT). Measured (average bot as the gate, Kiln t1-3, seeds 1-8, ranged classes):
  * before 31/36 on seeds 1-4 (86%); after 56/72 (78%: Emberwright 16/24, Lumen 22/24, Slagbinder 18/24), Kiln Mother
  * 54-89 s, health taken up. Pausing RESTLESS while a ranged hero stands planted changed nothing, so Restless is as it was. Probe: /mnt/project-files/horders/classes/plant-to-shoot/plant2.ts.
+ * STRICT (Steve 14 Dec 2026, "auto attacking still happening on ranged even while moving"): no basic attack at all on
+ * the move (moving 0). What keeps the ranged heroes alive is a shorter settle (0.25 -> 0.08 s), bots that plant sooner
+ * (BOT_PLANT clear 120 -> 80, hold 0.7 -> 1, kite 1 -> 0.6, and pullBoss 0.6: a solo hero with a boss up plants through
+ * her steady pull), harder planted shots (Ember 2.2 -> 3.5, Lumen 1.25 -> 2.2, Slag 1.15 -> 1.35) and `boss` (autos on a
+ * boss: Ember x1.8, Slag x1.4). Kiln t1-3, seeds 1-16, average bot: 0.3 trickle 102/144 (Ember 28/48, Lumen 44/48,
+ * Slag 30/48); strict 124/144 (Ember 41/48, Lumen 43/48, Slag 40/48), Kiln Mother median 44-69 s. The opening rematch
+ * (seeds 1-10): Ember skilled bot 10/10 (was 10/10), average bot 9/10 (was 8/10); Lumen and Slag 10/10. Fight-budget
+ * gate passes in all six places. Strict at the old numbers: Ember 0/24 on seeds 1-8.
  */
 export const PLANT = {
-  settle: 0.25,
-  moving: { emberwright: 0.3, lumen: 0.3, slagbinder: 0.3 } as Partial<Record<ClassId, number>>,
-  dmg: { emberwright: 2.2, lumen: 1.25, slagbinder: 1.15 } as Partial<Record<ClassId, number>>,
+  settle: 0.08,
+  moving: { emberwright: 0, lumen: 0, slagbinder: 0 } as Partial<Record<ClassId, number>>,
+  dmg: { emberwright: 3.5, lumen: 2.2, slagbinder: 1.35 } as Partial<Record<ClassId, number>>,
+  /** Strict PLANT: on a boss the auto hits (orbs, the lob or cannon, and the Sparks that fire on their own) hit this much harder too. */
+  boss: { emberwright: 1.8, slagbinder: 1.4 } as Partial<Record<ClassId, number>>,
   classes: ['emberwright', 'lumen', 'slagbinder'] as ClassId[],
 };
 export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
@@ -1093,6 +1103,8 @@ export type SimEvent =
   | { type: 'interrupt'; x: number; y: number; name: string }
   /** The opening: a Quenched caster is staggered for `time` s (FIRST_DELVE.stagger). */
   | { type: 'staggered'; x: number; y: number; time: number }
+  /** The opening's fight 1: an action-bar slot lit mid-fight (FIRST_DELVE.midFire: Combustion at half her health). */
+  | { type: 'slotLit'; slot: number }
   | { type: 'dodge'; x: number; y: number; healed: number }
   /** 1.0 CP2 Backstab: a Cutwick hit foe (x, y) from behind (a sure crit). */
   | { type: 'backstab'; x: number; y: number; hero: number }
@@ -1480,6 +1492,11 @@ export class World {
   kmStage = 0;
   /** The opening's short Kiln Mother (opening.md, FIRST_DELVE.boss): her stage, 1 or 2, or 0 when she isn't that fight. */
   kmOpen = 0;
+  /**
+   * The opening's fight 1 (FIRST_DELVE.midFire, Steve 14 Dec): when the Forge's one upgrade (Combustion) lit mid-fight,
+   * in s of world time, or -1 while it hasn't.
+   */
+  midFireAt = -1;
   /** The opening's short Kiln Mother: s until her next Swipe and her next blue cast. Host only. */
   private kmOpenClock: { swipe: number; cast: number; pulse?: number } = { swipe: 0, cast: 0 };
   /** BOSSV2: she's inside the kiln (stage 2; she can't be hit all through stage 2, the walk in too). */
@@ -1746,8 +1763,9 @@ export class World {
   /** PLANT: what the basic attack resolving now is scaled by (planted: PLANT.dmg, on the move: PLANT.moving). */
   private plantMul = 1;
   /**
-   * PLANT, for the client only (the first-time "stand still" coach line): when each hero (by index) last loosed a basic
-   * attack on the move, at PLANT.moving power. Nothing in the sim reads it.
+   * PLANT, for the client only (the first-time "stand still" coach line): when each hero (by index) last had a basic
+   * attack ready with a foe in reach but held it (or, with PLANT.moving above 0, weakened it) because it was moving.
+   * Nothing in the sim reads it.
    */
   movingShotAt: number[] = [];
   /** Which kind of hit is resolving now: 1 an auto-attack, 2 a pressed ability (ABILITY_IMPACT), 0 anything else. */
@@ -5903,7 +5921,10 @@ export class World {
 
     p.volleyT -= dt;
     // PLANT: on the move the volley waits, ready, and looses the moment the hero plants.
-    if (p.volleyT <= 0 && this.shotMul() <= 0) p.volleyT = 0;
+    if (p.volleyT <= 0 && this.shotMul() <= 0) {
+      p.volleyT = 0;
+      if (this.nearestEnemies(p.x, p.y, 1, 650).length) this.movingShotAt[this.acting] = this.time;
+    }
     else if (p.volleyT <= 0) {
       // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
       if (this.fireVolley()) {
@@ -6487,15 +6508,16 @@ export class World {
       return;
     }
     if (p.volleyT > 0) return;
-    // PLANT: the lob (or cannon) waits for the hero to stand still.
-    if (this.shotMul() <= 0) {
-      p.volleyT = 0;
-      return;
-    }
     const range = this.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
     let t = this.bladeTarget(range);
     if (t < 0) {
       p.volleyT = 0;
+      return;
+    }
+    // PLANT: the lob (or cannon) waits for the hero to stand still.
+    if (this.shotMul() <= 0) {
+      p.volleyT = 0;
+      this.movingShotAt[this.acting] = this.time;
       return;
     }
     if (this.bossIndex >= 0) {
@@ -6779,14 +6801,15 @@ export class World {
     this.updateOrbit(dt);
     p.volleyT -= dt;
     if (p.volleyT > 0) return;
-    // PLANT: Sunmote waits for the hero to stand still.
-    if (this.shotMul() <= 0) {
-      p.volleyT = 0;
-      return;
-    }
     let t = this.bladeTarget(this.lumenRange);
     if (t < 0) {
       p.volleyT = 0;
+      return;
+    }
+    // PLANT: Sunmote waits for the hero to stand still.
+    if (this.shotMul() <= 0) {
+      p.volleyT = 0;
+      this.movingShotAt[this.acting] = this.time;
       return;
     }
     // Bosses pull focus, as they do for the Emberwright's orbs.
@@ -9323,6 +9346,19 @@ export class World {
     const e = this.enemies[i];
     const p = this.player;
     const B = FIRST_DELVE.boss, c = this.kmOpenClock;
+    // Fight 1 (Steve 14 Dec: replaying her after a sure loss felt bad): at half her health the Forge's one upgrade
+    // (Combustion) lights in the hero's hand, so the fight can be won; the client freezes on it (OpeningCoach 'fire').
+    const slot = FIRST_DELVE.upgrade.slot;
+    if (this.kmLoseFight && this.midFireAt < 0 && e.hp <= e.maxHp * FIRST_DELVE.midFire.at) {
+      this.midFireAt = this.time;
+      if (!this.unlocked(slot)) {
+        p.bonusSlots = [...(p.bonusSlots ?? []), slot];
+        p.cds[slot] = 0;
+        // Ready to press the moment it lights: at least its cost in Heat (not full: full Heat is an Overheat).
+        p.heat = Math.max(p.heat, this.abilityCost(slot));
+      }
+      this.events.push({ type: 'slotLit', slot });
+    }
     if (this.kmOpen === 1 && e.hp <= e.maxHp * B.stage2At) {
       this.kmOpen = 2;
       this.bossPhase = 2;
@@ -9634,6 +9670,8 @@ export class World {
     // ABILITY_IMPACT: on a boss, pressed abilities hit hard and auto-attacks lighter (a splash a hit sets off counts as neither).
     const press = this.hitSrc === 2 && e.def.rank === 'boss';
     if (e.def.rank === 'boss' && this.hitSrc > 0) dmg *= press ? ABILITY_IMPACT.press[this.cls] : ABILITY_IMPACT.auto[this.cls];
+    // PLANT (strict): the boss share a ranged hero's autos lost to standing still comes back here.
+    if (e.def.rank === 'boss' && this.hitSrc === 1 && PLANT.classes.includes(this.cls)) dmg *= PLANT.boss[this.cls] ?? 1;
     const src = this.hitSrc;
     this.hitSrc = 0;
     if (e.burnT > 0) dmg *= 1 + 0.1 * this.rank('hemorrhage') + TREE.torrentDmg * this.tree('torrent') + TREE.ablazeDmg * this.tree('ablaze');
@@ -14335,11 +14373,14 @@ export const RAID_BOSS: { boilAfter: number; hit: Partial<Record<DungeonId, numb
  * Coldmarrow at 6 (was 10), the Wrackline at 9 (was 13). Their foes keep tier growth anchored at the old door
  * (DungeonDef.tunedTier), so at the new low tiers the boss melted in 20-35 s (average skill, gear for the tier); this
  * health share brings it back toward the 60-90 s boss budget, tapering to 1 at the old door. On top of PLACE_HP.
+ * 14 Dec 2026 (unlock sooner): the doors moved again, Glarewell 3, Coldmarrow 4, Wrackline 5; the new low tiers got
+ * shares from an average-skill grid (docs/design/variety.md "Built: unlock sooner"). Bosses don't scale linearly here:
+ * x2.6 at Glarewell 3 took the no-gear Emberwright from 5/6 wins to 0/6, so the shares stay small.
  */
 export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> = {
-  glarewell: { 4: 2.2, 5: 1.8, 6: 1.4 },
-  coldmarrow: { 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
-  wrackline: { 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
+  glarewell: { 3: 1.6, 4: 2.2, 5: 1.8, 6: 1.4 },
+  coldmarrow: { 4: 2.4, 5: 2.3, 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
+  wrackline: { 5: 2.6, 6: 2.4, 7: 2.2, 8: 1.9, 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {

@@ -23,6 +23,8 @@ function world(cls: ClassId, fx?: WeaponFxId): { w: World; inner: Inner } {
   const gear = [it];
   const w = new World({ seed: 5, cls, tier: 4, omens: [], gear });
   for (const e of w.enemies) e.alive = false;
+  // PLANT: the hero stands still, so its basic attack fires at full power.
+  w.player.standT = 1;
   return { w, inner: w as unknown as Inner };
 }
 

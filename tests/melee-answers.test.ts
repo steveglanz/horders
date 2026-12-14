@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { World, MAELRA_HITS, FOE_SWING } from '../sim/world';
 import { ENEMIES } from '../sim/content/enemies';
+import { plantOff } from './plantoff';
+
+// Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
+plantOff();
 
 const GLASS_HEIR = ENEMIES.lensmother.name;
 

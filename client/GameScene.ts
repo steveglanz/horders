@@ -1412,7 +1412,7 @@ export class GameScene extends Phaser.Scene {
   private coachHeld(w: World, deltaMs: number): boolean {
     const hold = !this.coop && w.firstDelve ? this.hud.coachHold : null;
     if (!hold) { this.heldFor = 0; return false; }
-    const want = hold === 'roll' ? ROLL_SLOT : INTERRUPT_SLOT;
+    const want = hold === 'roll' ? ROLL_SLOT : hold === 'fire' ? FIRST_DELVE.upgrade.slot : INTERRUPT_SLOT;
     if (this.autopilot && this.autoRelease && (this.heldFor += deltaMs / 1000) > 0.6) this.queued = { slot: want, until: this.time.now + 350 };
     if (this.queued?.slot === want) {
       // `held`: the press goes in even under the bot (a tool tapping the lit button drives a bot run).
@@ -1496,6 +1496,7 @@ export class GameScene extends Phaser.Scene {
         if (this.autopilot && !this.autoRelease && w.firstDelve) {
           if (input.roll && this.hud.coachOwes('roll')) input.roll = false;
           if (input.cast === INTERRUPT_SLOT && this.hud.coachOwes('quench')) input.cast = undefined;
+          if (input.cast === FIRST_DELVE.upgrade.slot && w.kmLoseFight && this.hud.coachOwes('fire')) input.cast = undefined;
         }
         if (!this.autopilot && this.holding) input.hold = this.holding.slot;
         if (this.queued && (!this.autopilot || this.queued.held)) {
@@ -2152,6 +2153,11 @@ export class GameScene extends Phaser.Scene {
         }
         case 'staggered':
           this.floatText(ev.x, ev.y - 60, 'Staggered', '#8fd8ff', 16);
+          break;
+        case 'slotLit':
+          // The opening's fight 1 (FIRST_DELVE.midFire, Steve 14 Dec): Combustion lights at half her health. The coach
+          // freezes on its button the first time; the banner says it every time.
+          this.hud.banner(`${w.abilities[ev.slot]?.name ?? 'Combustion'} is lit!`, 'The Forge answers. A big hit on one target.', false, undefined, { short: 'A big hit. Use it!' });
           break;
         case 'cleanse':
           // Hammerdeep: an ally's heal broke Slag Grip.

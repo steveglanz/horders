@@ -636,6 +636,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'interrupt': return { id: 'interrupt' };
     // The opening's stagger rides on the interrupt's own sound.
     case 'staggered': return null;
+    // The opening's fight 1: Combustion lights at half her health. The level-up chime says "new power".
+    case 'slotLit': return { id: 'levelUp' };
     // The Hoard: Swallow is the fight's main alarm for everyone (break the Craw); getting out or digesting is news for all.
     case 'swallowed': return { id: 'swallowed' };
     case 'spatOut': return mine(ev.hero) ? { id: 'spatOut' } : { id: 'spatOut', vol: 0.7 };

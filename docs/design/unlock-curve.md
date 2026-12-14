@@ -29,10 +29,10 @@
 | | Ability options (sidegrades at 8, 12, 16) | Character level 8, 12, 16 | - | Same (sim/content/classes.ts:109-131) | Keep, add a "recommended" tag, CP4 |
 | | Omens | Tier 3 and up (1 Omen from t3, 2 from t6, 3 from t10) | Omens | Same (sim/content/omens.ts:51 `omenCount`) | Keep; tiers add rules from t3, CP5 |
 | | Blueprints (the word and the pool view) | Second Blueprint found | Blueprints | None | CP4 |
-| | The Glarewell | Tier 4 | - | Tier 4 since 12 Dec 2026 (was 7; [variety.md](variety.md) V2) | Built |
+| | The Glarewell | Tier 3 | - | Tier 3 since 14 Dec 2026 (was 7, then 4; [variety.md](variety.md) V2 and "unlock sooner") | Built |
 | | The Weekly Cache (on the Notice Board) | First win after the Notice Board lit (3 finished delves before it, `CACHE.boardRuns`) | the Weekly Cache | **Built 29 Nov** ([weekly-cache.md](weekly-cache.md)): a hub chip until the Notice Board exists; replaces the weekly quests | CP6 |
 | | **The Journal** (kept by the Hearthkeeper) | First kill of a second boss (the Foundry's) | the Journal | **Built 29 Nov** ([journal.md](journal.md)): `journalOpen` in sim/journal.ts; Collection, Achievements and Seen merged into its pages | CP6 (Hearthkeeper building waits for the Wick hub) |
-| **Hours 5-20** | The Coldmarrow, the Wrackline | Tier 6, tier 9 | - | Since 12 Dec 2026 (were 10 and 13; [variety.md](variety.md) V2) | Built |
+| **Hours 5-20** | The Coldmarrow, the Wrackline | Tier 4, tier 5 | - | Since 14 Dec 2026 (were 10 and 13, then 6 and 9; [variety.md](variety.md) V2 and "unlock sooner") | Built |
 | | The Hammerdeep (bots or friends) | Shown from tier 7 | - | Opens at tier 4 (dungeon.ts:211) | Move the reveal to tier 7, CP6 |
 | | Treasures (the named Epic-and-up chase) | The first Treasure drops | Treasures | Mythics, weapon effects, verb sets | CP6 |
 | | Tiers up to 15 | Same win-to-open rule | - | Cap 15 (#863) | Keep (Steve's call) |

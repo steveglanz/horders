@@ -18,7 +18,7 @@ import { hideTipFor, setTip, toggleTip } from './tips';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
-import { Coach } from './coach';
+import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
@@ -323,9 +323,9 @@ export class Hud {
   private rollButton: HTMLButtonElement | null = null;
   private coach = new Coach();
   /** The opening's freeze (coach.ts OpeningCoach.hold): 'roll' or 'quench' while the game waits for that press. */
-  get coachHold(): 'roll' | 'quench' | null { return this.coach.hold; }
+  get coachHold(): CoachHold | null { return this.coach.hold; }
   coachRelease(): void { this.coach.release(); }
-  coachOwes(h: 'roll' | 'quench'): boolean { return this.coach.owes(h); }
+  coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   private hpHtml = '';
   private wasDown = false;
   private wasNoRevive = false;
@@ -466,7 +466,9 @@ export class Hud {
     else next = `Fight ${w.encounter + 1} of ${w.route.length}`;
     setText($('next'), next);
 
-    // Heat and action bar.
+    // Heat and action bar. A slot that opens mid-run (the opening's Combustion at half her health, FIRST_DELVE.midFire)
+    // rebuilds the bar; buildBar does nothing while the class, options and open slots are unchanged.
+    this.buildBar(w.cls, w);
     $('heatFill').style.width = `${(100 * p.heat) / MAX_HEAT}%`;
     // Overheat (Emberwright): the bar runs white-hot while the fire does double damage.
     $('heat').classList.toggle('over', w.overheated);
@@ -1669,7 +1671,7 @@ export class Hud {
   private openingLossCard(w: World): void {
     const up = w.classDef.abilities[FIRST_DELVE.upgrade.slot];
     const first = w.rematch === 0;
-    $('endTitle').textContent = LOSS_LINES.title;
+    $('endTitle').textContent = w.boilStart >= 0 ? LOSS_LINES.title : LOSS_LINES.titleEarly;
     $('endSub').textContent = `"${LOSS_LINES.her}"`;
     $('endCause').hidden = true;
     // Playtest 11 Dec (phone): this card was two lines over ~700 px of black. It now says how close the fight was
@@ -1681,7 +1683,7 @@ export class Hud {
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
     $('endMastery').innerHTML = close
       + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
-      + (first ? `<div class="m-home ol-forge">${LOSS_LINES.forge(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
+      + (first ? `<div class="m-home ol-forge">${(w.midFireAt >= 0 ? LOSS_LINES.kept : LOSS_LINES.forge)(up.name, matchMedia('(pointer: coarse)').matches ? '' : up.key)}</div>` : `<div class="m-home">${LOSS_LINES.again}</div>`)
       + `<div class="m-keeper">${first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
     $('againBtn').textContent = first ? LOSS_LINES.take(up.name) : LOSS_LINES.retry;
