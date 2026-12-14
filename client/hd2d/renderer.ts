@@ -1471,6 +1471,8 @@ const KILN_LIGHT = {
  */
 const KILN_RING = { heroIn: 0.455, heroOut: 0.5, foeIn: 0.87 };
 const RIM_LIGHT = { col: new THREE.Color('#ede3cf'), top: 1.7, side: 0.8, hue: 0.6 };
+/** The hero rim light's strength, shared by every hero material so Graphics: Light can turn it off mid-run (lighten). */
+const rimU = { rimK: { value: new THREE.Vector2(RIM_LIGHT.top, RIM_LIGHT.side) } };
 /**
  * Fire light on sprites (HD-2D step 2b, 30 Nov; docs/art/hd2d-direction.md part C; the Kiln, and the Foundry's teal lamps since 30 Nov). The sprites are
  * flat cards facing the camera, so the Kiln's fires behind them (the beehive kiln mouths, the braziers, the warm light
@@ -1571,7 +1573,7 @@ function spriteMat(f: Frame, glow: number, rim = false, fire = false): THREE.Mes
   m.onBeforeCompile = (sh) => {
     sh.uniforms.rimCol = { value: RIM_LIGHT.col.clone().convertSRGBToLinear() };
     sh.uniforms.rimTx = { value: tx };
-    sh.uniforms.rimK = { value: new THREE.Vector2(RIM_LIGHT.top, RIM_LIGHT.side) };
+    sh.uniforms.rimK = rimU.rimK;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
         uniform vec3 rimCol; uniform vec2 rimTx; uniform vec2 rimK;
@@ -1597,16 +1599,25 @@ const standGeo = (pad: number) => { const g = new THREE.PlaneGeometry(1, 1); g.t
 let shared: THREE.WebGLRenderer | null = null;
 
 export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; saver: boolean }): Hd2dView {
-  const saver = opts.saver;
+  /**
+   * Graphics: Light (batch 3 step 7, `opts.saver`; Battery saver before 14 Dec): the same look with fewer costs. From
+   * the mount: no post (bloom, tilt-shift, vignette, foreground strip), no shadows, no lamp or fire light on sprites,
+   * no hero rim light, half the embers and dust, 1x render scale. lighten() switches a running view to it: `saver`
+   * turns true, so everything that reads it from then on (shadow casters made later, dust, rush afterimages) follows.
+   */
+  let saver = opts.saver;
   const fx = opts.fx && !saver;
   // One renderer for every run: three.js keeps its compiled shaders per renderer, so the second Delve on doesn't
   // compile them again (the first is most of the wait after the loading screen on a slow phone).
   const renderer = shared ?? (shared = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
   // Phones: at most 1.5x (2x tripled the bloom's cost for little gain at this pixel-art scale); saver 1x.
-  const pr = saver ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+  let pr = saver ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(pr);
   renderer.info.autoReset = false;
   renderer.shadowMap.enabled = !saver; renderer.shadowMap.type = THREE.PCFShadowMap;
+  // The renderer is shared by every run, and a run switched to Light (lighten) stops its shadow updates.
+  renderer.shadowMap.autoUpdate = true;
+  rimU.rimK.value.set(saver ? 0 : RIM_LIGHT.top, saver ? 0 : RIM_LIGHT.side);
   renderer.toneMapping = THREE.NeutralToneMapping;
   // A touch over the handoff's 1.0. Steve, 23 Nov: 0.78 read "very dark".
   renderer.toneMappingExposure = 1.65; // 1.05 read murky on Steve's phone (23 Nov)
@@ -2824,12 +2835,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const UP_Y = new THREE.Vector3(0, 1, 0);
 
   /* embers */
-  const N = saver ? 60 : 120, pos = new Float32Array(N * 3), vel = new Float32Array(N);
+  const N = 120, pos = new Float32Array(N * 3), vel = new Float32Array(N);
   const spawn = (i: number, cx: number, cz: number, anywhere: boolean) => { const a = rnd(0, Math.PI * 2), r = rnd(0, 7); pos[i * 3] = cx + Math.sin(a) * r; pos[i * 3 + 1] = anywhere ? rnd(0, 6) : rnd(0, 0.4); pos[i * 3 + 2] = cz + Math.cos(a) * r; vel[i] = rnd(0.35, 1.1); };
   for (let i = 0; i < N; i++) spawn(i, 0, 0, true);
   const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const embers = new THREE.Points(pgeo, new THREE.PointsMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,1)', 'rgba(255,255,255,0)')), color: new THREE.Color(...th0.mote), size: 0.11, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   embers.frustumCulled = false; scene.add(embers);
+  /** Light draws half the embers. */
+  if (saver) pgeo.setDrawRange(0, N / 2);
 
   /* post */
   let composer: EffectComposer | null = null;
@@ -2915,8 +2928,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     // first frame it would build the shadow programs for no lights (part of their key), and every later frame wants
     // them for the room's lights. It also builds every material in the scene, shown or not.
     renderer.compile(scene, camera);
+    // Light switched mid-run (lighten): a part made since may cast; this update must leave the shadow map empty.
+    if (saver && !renderer.shadowMap.autoUpdate) scene.traverse((o) => { o.castShadow = false; });
     renderer.shadowMap.needsUpdate = true;
-    if (composer) composer.render(); else renderer.render(scene, camera);
+    if (composer && !saver) composer.render(); else renderer.render(scene, camera);
     for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
     // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
     renderer.info.reset();
@@ -3817,7 +3832,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     }
     key.position.set(cx - 7, 14, cz - 3); key.target.position.set(cx, 0, cz);
     lamp.position.set(cx, 2.4, cz + 0.6);
-    if (fireOn) {
+    if (fireOn && !saver) {
       // On the map the room's warm back light is its fire; in the boss room, the nearest kiln mouths and braziers.
       // The Coldmarrow, map and boss room alike: only the heroes' coals, each as warm as it still is.
       if (rid === 'coldmarrow') {
@@ -3849,7 +3864,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     drawSmears(w.time);
     if (warmFor !== hallsOf) { warmFor = hallsOf; warm(); }
     const t0 = performance.now();
-    if (composer) composer.render(); else renderer.render(scene, camera);
+    if (composer && !saver) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();
   };
 
@@ -3916,9 +3931,27 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       drawHook.counts.clear(); drawHook.from = frameNo;
       return { calls: renderer.info.render.calls, list };
     },
+    lighten() {
+      if (saver) return;
+      saver = true;
+      rimU.rimK.value.set(0, 0);
+      lamp.intensity = 0;
+      setFires([]);
+      occ.visible = false;
+      pgeo.setDrawRange(0, N / 2);
+      // Shadows stop without a shader rebuild (turning shadowMap.enabled or the key light's castShadow off would link
+      // every lit material again mid-run): nothing casts, one last update clears the map, and it isn't drawn again.
+      scene.traverse((o) => { o.castShadow = false; });
+      renderer.shadowMap.needsUpdate = true;
+      renderer.shadowMap.autoUpdate = false;
+      pr = 1;
+      renderer.setPixelRatio(pr);
+      W = 0; resize();
+      times.length = 0;
+    },
     stats() {
       const ms = times.length ? times.reduce((x, y) => x + y, 0) / times.length : 0;
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
     },
   };
 }
