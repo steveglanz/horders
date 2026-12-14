@@ -2,6 +2,9 @@
 //
 //   npm run build && node tools/firsthour.cjs [outDir]      MINUTES=60 DELVES=40 SEED=7 VP=390x844 WARP=20 BOT=average|perfect
 //
+// SEED is the opening's seed; each later delve adds one (?seedstep=1), as a player's delves each roll their own. One
+// seed for every delve rolled the same play-changer wheel each time (no Fusion in the hour, 14 Dec).
+//
 // A fresh save in the real build (2D, phone, fake backend) taps through the wake screen and the opening, then plays
 // delves until the player's clock passes MINUTES (or DELVES more delves) with the game's autopilot as the AVERAGE-SKILL bot (GameScene.autoAverage: reactBot 0.3 s,
 // forgets 20%, steps off by up to 0.5 rad, the balance grids' reference). Between delves it goes home to Wick, as a
@@ -18,7 +21,7 @@
 //
 // FAILS (exit 1) when one screen shows more than 2 new things at once (the Play/Delve button is not counted), when a
 // delve sends you home with nothing earned (no embers, item, level, Blueprint or Treasure), on a page error, or when the
-// hour doesn't reach the Foundry. Writes report.json + report.md (per delve: place, tier, result, minutes, what it
+// hour doesn't reach the Foundry, or no Fusion is offered by 45 minutes. Writes report.json + report.md (per delve: place, tier, result, minutes, what it
 // earned, what each screen showed new) and a shot of every screen with something new into outDir.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -70,7 +73,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     page.on('console', (m) => console.log('  [page]', m.text()));
     await page.addInitScript(() => { const b = history.back.bind(history); history.back = () => { console.log('history.back ' + new Error().stack.split('\n').slice(2, 6).join(' | ')); b(); }; });
   }
-  await page.goto(`http://127.0.0.1:${files.address().port}/?hd2d=0&seed=${SEED}`);
+  await page.goto(`http://127.0.0.1:${files.address().port}/?hd2d=0&seed=${SEED}&seedstep=1`);
   await page.waitForFunction(() => !!window.__ember);
   await page.waitForTimeout(800);
 
@@ -293,6 +296,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     i++;
   }
   if (report.firsts['foundry open'] === undefined) fail('the hour never opened the Foundry');
+  // Hour-one target (roadmap.md batch 3): the first Fusion offered by 45 minutes (only judged when the run got there).
+  const fus = report.firsts['first Fusion offered'];
+  if (clock >= 45 * 60 && !(fus <= 45)) fail(`first Fusion offered at ${fus ?? 'never'} min, target 45`);
   report.minutes = Math.round(clock / 6) / 10;
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   const md = [`# First hour, scripted (seed ${SEED}, ${BOT} bot, ${VW}x${VH})`, '',

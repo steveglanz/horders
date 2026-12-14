@@ -227,9 +227,16 @@ game.registry.set('lowerRes', (): boolean => {
   game.events.once('poststep', follow);
 }
 
+/**
+ * A run's seed: random, or ?seed=N for checks. With ?seedstep=1 the Nth run started on this page gets N + (runs before
+ * it), so a check that plays many delves (tools/firsthour.cjs) stays repeatable without every delve rolling the same
+ * draft wheel, rooms and Omens, which no player sees.
+ */
+let seedRuns = 0;
 function seed(): number {
   const s = params.get('seed');
-  return s ? Number(s) >>> 0 : (Math.random() * 2 ** 32) >>> 0;
+  const step = params.get('seedstep') ? seedRuns++ : 0;
+  return s ? (Number(s) + step) >>> 0 : (Math.random() * 2 ** 32) >>> 0;
 }
 
 let runSeed = 0;
