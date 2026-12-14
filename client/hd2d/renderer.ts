@@ -1815,7 +1815,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     frame: string };
   const heroes: HeroS[] = [];
   /** Per enemy slot: its attack timers last frame, when its last attack began, and which way it lunged. */
-  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number; hitAt?: number; hf?: number } | undefined)[] = [];
+  const foeAtk: ({ born: number; touch: number; abil: number; at: number; dx: number; dz: number; sd?: number; walked?: number; cast?: boolean; castId?: string; castT?: number; hitAt?: number; hf?: number; rw0?: number; ra?: number; dashing?: boolean; rx0?: number; rz0?: number; skidAt?: number; dustAt?: number } | undefined)[] = [];
   const heroSprite = (i: number, cls: string): HeroS => {
     const set = F[ART[cls] ?? 'ew'];
     const mats: Record<string, THREE.MeshStandardMaterial> = {};
@@ -2532,6 +2532,70 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const ghost = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(foeGeo, ghostMat); ghost.visible = false; ghost.renderOrder = 3; scene.add(ghost);
   const ghostRing = flat(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.9, 1.5), transparent: true, depthWrite: false }), 0.04);
   ghostRing.visible = false;
+  /**
+   * A boss rush (BOSS_RUSH, sim World.runBossRush) drawn as a charge (Steve, 14 Dec: "Boss should have more of a charge
+   * animation instead of its feet just moving really fast"). The sim plants her for the red lane's wind-up (lungeW),
+   * then runs her down it at 900/s (lungeD); she used to show her walk cycle the whole way. Display only:
+   *  - brace (the wind-up): her crouched pose (`brace` frame), squashing lower `squash` and leaning back `leanBack` rad
+   *    away from the lane as it fills, trembling up to `shake`, pawing dust back off her feet every `pawEvery` s;
+   *  - dash: one held lunge frame (`dash`), leaning `lean` rad into the run and stretched `stretch` along it, `ghosts`
+   *    ember afterimages `ghostGap` apart behind her, and a dust trail off her feet every `trailEvery` s;
+   *  - skid: `skid` s of her braking frame (`stop`) when the run ends, squashed `skidSquash`, with a burst of `burst` puffs.
+   * `sets`: the bosses drawn this way and the frames of their pixel set each beat uses (the Kiln Mother first; any boss in
+   * BOSS_RUSH.names can join with a line). Puffs: one instanced mesh (one draw, only while any are up); afterimages: one
+   * mesh each, only during the dash.
+   */
+  const RUSH_ART = {
+    sets: { kilnMother: { brace: 'wind1', dash: 'atk1', stop: 'atk2' } } as Partial<Record<string, { brace: string; dash: string; stop: string }>>,
+    squash: 0.12, leanBack: 0.1, shake: 0.05, pawEvery: 0.16,
+    lean: 0.2, stretch: 0.1, ghosts: 3, ghostGap: 0.55, ghostA: 0.5, trailEvery: 0.035,
+    skid: 0.32, skidSquash: 0.1, burst: 9,
+  };
+  const rushGhostMats = Array.from({ length: RUSH_ART.ghosts }, () => {
+    const m = ghostMat.clone(); m.uniforms.tint.value = new THREE.Color(1.7, 0.62, 0.22); return m;
+  });
+  const rushGhosts = rushGhostMats.map((m) => { const g = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(foeGeo, m); g.visible = false; g.renderOrder = 3; scene.add(g); return g; });
+  /** The rushing boss this frame (set in the foe loop): its mesh, run angle and how far it has come (world units). */
+  let rushNow: { mesh: THREE.Mesh; a: number; went: number } | null = null;
+  // Dust: chunky pixel puffs in pale fired clay (soot sank into the Kiln's brick floor), kicked off her feet. They grow, drift and shrink away (no fade: pixel art).
+  const DUST_CAP = 64;
+  const dustTex = (() => {
+    const c = mk(16, 16), k = c.getContext('2d')!;
+    const blob = (x: number, y: number, r: number, col: string) => { k.fillStyle = col; for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (xx * xx + yy * yy <= r * r + r * 0.6) k.fillRect(x + xx, y + yy, 1, 1); };
+    blob(7, 9, 5, MASTER.soot[4]); blob(6, 8, 4, MASTER.clay[1]); blob(10, 7, 3, MASTER.clay[2]); blob(6, 6, 2, MASTER.clay[3]);
+    return pixelTex(c);
+  })();
+  const dustMat = new THREE.MeshBasicMaterial({ map: dustTex, transparent: true, alphaTest: 0.5, depthWrite: false });
+  const dustMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), dustMat, DUST_CAP);
+  dustMesh.count = DUST_CAP; dustMesh.frustumCulled = false; dustMesh.visible = false; dustMesh.renderOrder = 2;
+  dustMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DUST_CAP * 3).fill(1), 3);
+  for (let k = 0; k < DUST_CAP; k++) dustMesh.setColorAt(k, new THREE.Color().setScalar(k % 3 === 0 ? 1.25 : k % 3 === 1 ? 1 : 0.8));
+  scene.add(dustMesh);
+  type Puff = { x: number; z: number; vx: number; vz: number; at: number; life: number; s: number };
+  const puffs: (Puff | undefined)[] = [];
+  let puffNext = 0;
+  const dustM = new THREE.Matrix4(), dustQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-SPRITE_TILT, 0, 0)), dustP = new THREE.Vector3(), dustS = new THREE.Vector3();
+  /** A puff at (x, z) (world units) drifting (vx, vz) per s, `s` across. */
+  const puff = (x: number, z: number, vx: number, vz: number, s: number) => {
+    if (saver && puffNext % 2) { puffNext++; return; } // battery saver: half the dust
+    puffs[puffNext % DUST_CAP] = { x, z, vx, vz, at: t, life: 0.42 + Math.random() * 0.3, s };
+    puffNext++;
+  };
+  const dustUpdate = () => {
+    let any = false;
+    for (let k = 0; k < DUST_CAP; k++) {
+      const p = puffs[k];
+      const u = p ? (t - p.at) / p.life : 1;
+      if (!p || u >= 1 || u < 0) { if (p) puffs[k] = undefined; dustMesh.setMatrixAt(k, dustM.makeScale(0, 0, 0)); continue; }
+      any = true;
+      const sz = p.s * (u < 0.25 ? 0.5 + 2 * u : 1 - (u - 0.25) / 0.75 * 0.95);
+      const go = 1 - (1 - u) * (1 - u);
+      dustP.set(p.x + p.vx * p.life * go, FLOOR + sz * 0.45 + u * 0.25, p.z + p.vz * p.life * go);
+      dustMesh.setMatrixAt(k, dustM.compose(dustP, dustQ, dustS.set(sz, sz, sz)));
+    }
+    dustMesh.visible = any;
+    if (any) dustMesh.instanceMatrix.needsUpdate = true;
+  };
   // Grandmother Slag's Overflow (the Crucible raid, phase 2, Y3 #558): molten slag floods in over the floor from the
   // rim and leaves only a dry ring round her (OVERFLOW.safeR). While it warns, the slag creeps in from the arena edge and
   // her safe ring pulses gold; once risen it is a churning, glowing sheet everywhere outside the ring, with a bright
@@ -3117,6 +3181,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const partyView = w.heroes.length >= 3;
     for (let j = 0; j < w.heroes.length; j++) { const q = w.heroData(j).player; if (q.hp > 0) heroPts.push({ x: q.x, y: q.y }); }
     let bossMesh: THREE.Mesh | null = null;
+    rushNow = null;
     frameNo++;
     for (let i = 0; i < w.enemies.length; i++) {
       const e = w.enemies[i];
@@ -3160,6 +3225,41 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       }
       fa.touch = e.touchCd; fa.abil = e.abilityT; fa.cast = !!e.castId;
       fa.castId = e.castId; fa.castT = e.castT;
+      // A boss rush drawn as a charge (RUSH_ART): brace through the red lane's wind-up, the dash, then a skid.
+      const ra = e.def.rank === 'boss' ? RUSH_ART.sets[e.kind] : undefined;
+      const brace = !!ra && e.lungeW > 0, dash = !!ra && e.lungeD > 0;
+      let braceK = 0, skidK = 0;
+      if (ra) {
+        if (brace || dash) fa.ra = e.lungeA;
+        const ca = Math.cos(fa.ra ?? 0), sa = Math.sin(fa.ra ?? 0), fr0 = e.def.radius * S;
+        if (brace) {
+          if (!(fa.rw0! > 0)) fa.rw0 = e.lungeW; // the wind-up's length (Halls-scaled), for its progress
+          braceK = Math.min(1, Math.max(0, 1 - e.lungeW / fa.rw0!));
+          // Pawing the ground: dust kicked back off her feet, away from the lane.
+          if (t - (fa.dustAt ?? -9) > RUSH_ART.pawEvery) {
+            fa.dustAt = t; const side = (Math.random() - 0.5) * fr0;
+            puff(e.x * S - ca * fr0 * 0.5 - sa * side, e.y * S - sa * fr0 * 0.5 + ca * side, -ca * (1.2 + braceK * 1.5), -sa * (1.2 + braceK * 1.5), 0.4 + 0.25 * braceK);
+          }
+        } else fa.rw0 = 0;
+        if (dash) {
+          if (!fa.dashing) { fa.dashing = true; fa.rx0 = e.x; fa.rz0 = e.y; }
+          if (t - (fa.dustAt ?? -9) > RUSH_ART.trailEvery) {
+            fa.dustAt = t; const side = (Math.random() - 0.5) * fr0 * 1.2;
+            puff(e.x * S - ca * fr0 * 0.3 - sa * side, e.y * S - sa * fr0 * 0.3 + ca * side, -ca * 0.6 - sa * side * 1.5, -sa * 0.6 + ca * side * 1.5, 0.38 + Math.random() * 0.22);
+          }
+        } else if (fa.dashing) {
+          // The run ends (lane done, a wall or a stun): she skids to a stop in a burst of dust thrown ahead of her.
+          fa.dashing = false; fa.skidAt = w.time;
+          for (let k = 0; k < RUSH_ART.burst; k++) {
+            const a = (fa.ra ?? 0) + (k / (RUSH_ART.burst - 1) - 0.5) * 2.4, sp = 1.4 + Math.random() * 1.2;
+            puff(e.x * S + ca * fr0 * 0.6, e.y * S + sa * fr0 * 0.6, Math.cos(a) * sp, Math.sin(a) * sp, 0.4 + Math.random() * 0.25);
+          }
+        }
+        const since = w.time - (fa.skidAt ?? -9);
+        skidK = !brace && !dash && since >= 0 && since < RUSH_ART.skid ? 1 - since / RUSH_ART.skid : 0;
+        if (dash && rushNow === null) rushNow = { mesh: f.mesh, a: fa.ra ?? 0, went: Math.hypot(e.x - (fa.rx0 ?? e.x), e.y - (fa.rz0 ?? e.y)) * S };
+      }
+      const charging = brace || dash || skidK > 0;
       const sinceAtk = w.time - fa.at;
       // The blow frame holds for STRIKE_HOLD s even when the next move winds up at once (Ladle Pour into Grandmother
       // Slag's tank swing, Gorge into Chomp): the next wind-up's frame used to win on the very next frame, so the first
@@ -3203,6 +3303,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           // Fork Leap (RESTLESS): her standing frames through the flight (her wind-up frames lie flat, a dive, and read
           // as falling over at take-off), the slam frame as she comes down.
           if (leapF > LEAP_ART.slam) fr = ps.atk ? 'atk0' : 'atk';
+          // A rush (RUSH_ART): the crouch through the wind-up, one held lunge down the lane (no running feet), the brake.
+          if (ra && charging) {
+            const want = brace ? ra.brace : dash ? ra.dash : ra.stop;
+            if (PIX[key][want] && (brace || dash || !(strike || e.castId))) fr = want;
+          }
         }
         if (batched(key, e.def.rank)) {
           // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
@@ -3226,7 +3331,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         }
       }
       // The Colossus faces where the sim turns him (colFacing), as the 2D view does: his plate is his front, his hatch his back.
-      const flip = e.kind === 'colossus' ? (Math.cos(w.colFacing) < 0 ? -1 : 1) : !e.def.stationary && x > cx ? -1 : 1;
+      // A charging boss faces down her lane.
+      const flip = e.kind === 'colossus' ? (Math.cos(w.colFacing) < 0 ? -1 : 1) : charging ? (Math.cos(fa.ra ?? 0) < 0 ? -1 : 1) : !e.def.stationary && x > cx ? -1 : 1;
       // Walking foes waddle (30 Nov): a small hop on each step and a rock side to side, so a pack coming in reads alive.
       const walking = !e.def.stationary && e.def.rank !== 'boss' && (e.x - e.px) ** 2 + (e.y - e.py) ** 2 > 0.01 && ak === 0 && wu === 0;
       const ph = t * 9 + i * 1.3;
@@ -3234,14 +3340,23 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // In the air: up on a parabola (highest halfway), stretched a little going up and squashed coming down.
       const arc = leapF >= 0 ? 4 * leapF * (1 - leapF) : 0, air = arc * ht * LEAP_ART.height;
       const stretch = leapF >= 0 ? LEAP_ART.stretch * (1 - 2 * leapF) : 0;
-      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak - stretch * 0.5), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu + stretch), 1);
+      // The rush: squat lower as the brace fills (eased in), stretched along the dash, squashed in the skid.
+      const bk = braceK * braceK * (3 - 2 * braceK);
+      const sq = RUSH_ART.squash * bk + RUSH_ART.skidSquash * skidK, longer = dash ? RUSH_ART.stretch : 0;
+      f.mesh.scale.set(flip * wd * rise * (1 + hit + 0.06 * ak - stretch * 0.5 + sq * 0.5 + longer), ht * rise * (1 - hit - 0.05 * ak + rear + 0.05 * wu + stretch - sq - longer * 0.4), 1);
       const reach = Math.min(0.35, (e.def.radius * S) * 0.6) * (ak - 0.5 * wu);
-      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0), FLOOR + hop + air, z + fa.dz * reach + (hfx ? hfx.y * S : 0));
+      // Her brace trembles harder as the lane fills, rocked back a little off it.
+      const shake = brace ? Math.sin(t * 57 + i) * RUSH_ART.shake * bk : 0;
+      const back = brace ? -0.08 * bk : 0, rca = Math.cos(fa.ra ?? 0), rsa = Math.sin(fa.ra ?? 0);
+      f.mesh.position.set(x + fa.dx * reach + (hfx ? hfx.x * S : 0) + shake + rca * back, FLOOR + hop + air, z + fa.dz * reach + (hfx ? hfx.y * S : 0) + rsa * back);
       // Where this foe's head is drawn, for its health and cast bar on the overlay (view.foeHead).
       (foeHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
       foeHeads[i].x = f.mesh.position.x; foeHeads[i].z = f.mesh.position.z - ht * rise * 0.96 * tiltSin; foeHeads[i].h = FLOOR + air + ht * rise * 0.96 * tiltCos; foeHeads[i].at = frameNo;
       if (i === w.bossIndex) { bossX = x; bossZ = z; bossH = ht * rise; bossR = e.def.radius * S; bossMesh = f.mesh; }
-      f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock);
+      // Leaning: back off the lane in the brace and the skid, into it on the dash (less when the lane runs up or down the screen).
+      const side = Math.max(0.4, Math.abs(rca));
+      const rushLean = !charging ? 0 : flip * side * (brace ? RUSH_ART.leanBack * bk : dash ? -RUSH_ART.lean : RUSH_ART.leanBack * skidK);
+      f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock + rushLean);
       f.mesh.visible = true;
       // Her shadow stays on the floor under her and shrinks as she rises: the ground mark that says where she is.
       addFeet(x, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
@@ -3405,6 +3520,19 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       ghostRing.position.set(bossX, FLOOR + 0.04, bossZ); ghostRing.scale.setScalar(bossR * (1.1 + 0.9 * k));
       (ghostRing.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
     }
+    // The rush's afterimages: ember silhouettes of her held lunge frame, spaced back along the lane she has run.
+    for (let k = 0; k < rushGhosts.length; k++) {
+      const g = rushGhosts[k], gap = RUSH_ART.ghostGap * (k + 1);
+      g.visible = !!rushNow && !saver && rushNow.went > gap;
+      if (!g.visible || !rushNow) continue;
+      const bm = rushNow.mesh;
+      rushGhostMats[k].uniforms.map.value = (bm.material as THREE.MeshStandardMaterial).map;
+      g.geometry = bm.geometry;
+      g.position.copy(bm.position).add(v3.set(-Math.cos(rushNow.a) * gap, 0, -Math.sin(rushNow.a) * gap)).addScaledVector(camDir, -0.02 * (k + 1));
+      g.scale.copy(bm.scale); g.rotation.copy(bm.rotation);
+      rushGhostMats[k].uniforms.opacity.value = RUSH_ART.ghostA * (1 - k / rushGhosts.length);
+    }
+    dustUpdate();
     const milling = w.millT > 0 && bossH > 0;
     mill.visible = milling;
     if (milling) {
