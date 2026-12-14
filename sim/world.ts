@@ -203,6 +203,20 @@ export const HARDER = {
    * Probe: /mnt/project-files/horders/classes/harder/grp.ts.
    */
   group: { hammerdeep: 1.8, ashvents: 1.6, pressworks: 1.6 } as Partial<Record<DungeonId, number>>,
+  /**
+   * Places past the Kiln at the tiers a new hero meets them (roadmap batch 3 step 3, 14 Dec 2026: "hard enough for a kid
+   * past the Kiln"). `hit` and FOE_PACE already reach every solo place; this adds, on the tiers listed only, `foes` (trash
+   * and named health, not the boss: EARLY_BOSS_HP has it) and `hit` (on top of HARDER.hit). The doors moved down to tiers
+   * 2-5 (#1186) while the foes keep their growth anchored at the old door, so the entry tier was the easiest tier of each
+   * place and the next two much harder; this flattens that toward one band (average-skill wins 85-95%, the hero's lowest
+   * health in a delve 30-70%). Grid and reasons: docs/design/variety.md "Built: hard enough past the Kiln".
+   */
+  early: {
+    foundry: { 2: { foes: 1.3, hit: 1.4 }, 3: { foes: 1.2, hit: 1.3 } },
+    glarewell: { 3: { foes: 1.3, hit: 1.5 } },
+    coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
+    wrackline: { 5: { foes: 1.1, hit: 1.25 } },
+  } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number }>>>,
 };
 /**
  * PLANT, plant to shoot (Steve picked option A, 13 Dec 2026; doc https://claude.ai/artifact/Fzn6uZF2imrYbMRj1aEdNg):
@@ -2125,7 +2139,8 @@ export class World {
     // Variety step 2: a place opened sooner than it was tuned for gives its boss EARLY_BOSS_HP on those tiers.
     const early = boss && !this.stress ? EARLY_BOSS_HP[this.dungeonId]?.[this.tier] ?? 1 : 1;
     const h = this.firstDelve || this.easeIn || this.stress || this.rush ? undefined : HARDER.hp[this.dungeonId];
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * (h ? (boss ? h.boss : h.foes) : 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    const e = boss ? undefined : this.harderEarly;
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -3012,7 +3027,13 @@ export class World {
     if (this.firstDelve || this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
-    return 1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1);
+    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1);
+  }
+
+  /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */
+  get harderEarly(): { foes: number; hit: number } | undefined {
+    if (this.firstDelve || this.easeIn || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return undefined;
+    return HARDER.early[this.dungeonId]?.[this.tier];
   }
 
   get bossFightMult(): number {

@@ -77,4 +77,23 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     // Raids keep RAID_BOSS only.
     expect(inFight({ seed: 1, dungeon: 'crucible', tier: 8, cls: 'duskblade', party: [{ cls: 'lumen', name: 'b' }, { cls: 'bulwark', name: 'c' }, { cls: 'emberwright', name: 'd' }] }).w.harderHit).toBe(1);
   });
+  it('places past the Kiln: HARDER.early adds trash health and hits on the tiers it lists only, not on the boss', () => {
+    const hp = (dungeon: 'foundry' | 'coldmarrow', tier: number) => {
+      const { w, inner } = inFight({ seed: 2, dungeon, tier, cls: 'bulwark', runsDone: 5 });
+      return { w, foe: w.enemies[inner.spawn('husk', w.player.x + 300, w.player.y)].maxHp };
+    };
+    const table = HARDER.early.foundry!;
+    const e = table[2];
+    const on = hp('foundry', 2);
+    expect(on.w.harderHit).toBeCloseTo(HARDER.hit.bulwark * e.hit);
+    delete HARDER.early.foundry;
+    const off = hp('foundry', 2);
+    expect(off.w.harderHit).toBe(HARDER.hit.bulwark);
+    HARDER.early.foundry = table;
+    expect(on.foe / off.foe).toBeCloseTo(e.foes);
+    // A tier not in the table, the ease-in and a party take none of it.
+    expect(table[4]).toBeUndefined();
+    expect(hp('foundry', 4).w.harderHit).toBe(HARDER.hit.bulwark);
+    expect(inFight({ seed: 1, dungeon: 'coldmarrow', tier: 4, cls: 'bulwark', party: [{ cls: 'lumen', name: 'b' }] }).w.harderEarly).toBeUndefined();
+  });
 });
