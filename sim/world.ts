@@ -228,6 +228,19 @@ export const HARDER = {
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
   } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number }>>>,
+  /**
+   * One class in one solo place: every hit on that hero there is multiplied by this too (after `hit`, `place`, `early`).
+   * 14 Dec 2026 (follow-up to #1197): after the strict plant the Emberwright still lost trash rooms one or two tiers into
+   * Coldmarrow and the Wrackline (average bot, hero-t4/t6, seeds 1-8, Coldmarrow t4-6 + Wrackline t5-7: 38/48 wins,
+   * lowest health 15-24% at Coldmarrow t5-6, 5/8 at Wrackline t7), while the Slagbinder found the Wrackline easy (24/24,
+   * lowest health 71-74%). After: Emberwright 44/48, lowest 24-69%; Slagbinder Wrackline 24/24, lowest 63-68%.
+   * The Slagbinder keeps 1 at Coldmarrow: at 1.15-1.3 Rimehound packs killed it in the first room on 2 of 8 seeds at t6
+   * while its median lowest point barely moved (77 -> 73%). Probe: /mnt/project-files/horders/classes/caster-stall/ptband.ts (BC=).
+   */
+  byClass: {
+    coldmarrow: { emberwright: 0.6 },
+    wrackline: { emberwright: 0.6, slagbinder: 1.3 },
+  } as Partial<Record<DungeonId, Partial<Record<ClassId, number>>>>,
 };
 /**
  * PLANT, plant to shoot (Steve picked option A, 13 Dec 2026; doc https://claude.ai/artifact/Fzn6uZF2imrYbMRj1aEdNg):
@@ -3046,7 +3059,7 @@ export class World {
     if (this.firstDelve || this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
-    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1);
+    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
   }
 
   /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */

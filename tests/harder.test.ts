@@ -47,6 +47,15 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     expect(wrack.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * (HARDER.place.wrackline ?? 1));
   });
 
+  it('byClass: one class in one place takes its own share on top (Emberwright lighter at Coldmarrow, Slagbinder heavier at the Wrackline)', () => {
+    const w = (dungeon: 'coldmarrow' | 'wrackline' | 'foundry', cls: ClassId, tier: number) => inFight({ seed: 1, dungeon, tier, cls }).w;
+    expect(w('coldmarrow', 'emberwright', 8).harderHit).toBeCloseTo(HARDER.hit.emberwright * (HARDER.byClass.coldmarrow?.emberwright ?? 1));
+    expect(HARDER.byClass.coldmarrow?.emberwright).toBeLessThan(1);
+    const slag = w('wrackline', 'slagbinder', 13);
+    expect(slag.harderHit).toBeCloseTo((1 + (HARDER.hit.slagbinder - 1) * (HARDER.place.wrackline ?? 1)) * (HARDER.byClass.wrackline?.slagbinder ?? 1));
+    expect(w('foundry', 'emberwright', 6).harderHit).toBe(HARDER.hit.emberwright);
+  });
+
   it('Kiln foes have more health past the opening, not in it', () => {
     const hp = (firstDelve: boolean) => {
       const { w, inner } = inFight({ seed: 2, dungeon: 'kiln', tier: 1, cls: 'emberwright', runsDone: firstDelve ? 0 : 5, firstDelve });
