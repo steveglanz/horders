@@ -3,7 +3,7 @@
 // each move/hold/cast command runs the game for the time it names, then freezes it again.
 //
 //   npm ci && npm run build                       (once; rebuild after every git pull)
-//   node tools/playdriver.cjs start [--view phone|se|p320|land|tablet|desk] [--fresh|--hero tools/heroes/hero-t6.json]
+//   node tools/playdriver.cjs start [--view phone|p390|se|p320|land|tablet|desk] [--fresh|--hero tools/heroes/hero-t6.json]
 //                                   [--out <dir>] [--port 7811] [--2d|--flat] [--live] [--query "localparty=1&seed=5"]
 //   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
@@ -30,6 +30,7 @@ const { spawn } = require('child_process');
 
 const VIEWS = {
   phone: { width: 430, height: 932, mobile: true },   // iPhone 15 Pro Max (Steve's test phone)
+  p390: { width: 390, height: 844, mobile: true },    // iPhone 12-16 size: store and cold-tester shots
   se: { width: 375, height: 667, mobile: true },
   p320: { width: 320, height: 568, mobile: true },
   land: { width: 932, height: 430, mobile: true },
