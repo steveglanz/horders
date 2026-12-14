@@ -25,8 +25,11 @@ export const FIRST_DELVE = {
   /**
    * Health per kind on top of `hp`, so each room lasts about as long as the spec asks: the slammer through about 4 slams,
    * the caster through about 3 casts (opening.md).
+   * cinderBrute 0.8 -> 2.4 (14 Dec 2026): with plant-to-shoot (#1189) every class killed the Crock after ONE Ground
+   * Pound (bot, seeds 1-12: 1.0-1.5 casts), and that cast goes to the roll freeze, so the Quench freeze slipped to the
+   * Kiln Mother's Fire Rings after Combustion. At 2.4: Ember 2.5, Cutwick 2.5, Slag 2.7, Lumen 3.0, Bulwark 4.1 casts.
    */
-  kindHp: { cinderhound: 1, husk: 1.5, cinderBrute: 0.8 } as Partial<Record<EnemyKind, number>>,
+  kindHp: { cinderhound: 1, husk: 1.5, cinderBrute: 2.4 } as Partial<Record<EnemyKind, number>>,
   /** A Quenched cast staggers the caster: it takes `taken` times the damage for `time` seconds (R5, opening.md). */
   stagger: { time: 3, taken: 2 },
   /** Foe health and damage multipliers for the opening. */
