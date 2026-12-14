@@ -218,11 +218,21 @@ export const HARDER = {
  * Bots plant too (sim/bot.ts BOT_PLANT). Measured (average bot as the gate, Kiln t1-3, seeds 1-8, ranged classes):
  * before 31/36 on seeds 1-4 (86%); after 56/72 (78%: Emberwright 16/24, Lumen 22/24, Slagbinder 18/24), Kiln Mother
  * 54-89 s, health taken up. Pausing RESTLESS while a ranged hero stands planted changed nothing, so Restless is as it was. Probe: /mnt/project-files/horders/classes/plant-to-shoot/plant2.ts.
+ * STRICT (Steve 14 Dec 2026, "auto attacking still happening on ranged even while moving"): no basic attack at all on
+ * the move (moving 0). What keeps the ranged heroes alive is a shorter settle (0.25 -> 0.08 s), bots that plant sooner
+ * (BOT_PLANT clear 120 -> 80, hold 0.7 -> 1, kite 1 -> 0.6, and pullBoss 0.6: a solo hero with a boss up plants through
+ * her steady pull), harder planted shots (Ember 2.2 -> 3.5, Lumen 1.25 -> 2.2, Slag 1.15 -> 1.35) and `boss` (autos on a
+ * boss: Ember x1.8, Slag x1.4). Kiln t1-3, seeds 1-16, average bot: 0.3 trickle 102/144 (Ember 28/48, Lumen 44/48,
+ * Slag 30/48); strict 124/144 (Ember 41/48, Lumen 43/48, Slag 40/48), Kiln Mother median 44-69 s. The opening rematch
+ * (seeds 1-10): Ember skilled bot 10/10 (was 10/10), average bot 9/10 (was 8/10); Lumen and Slag 10/10. Fight-budget
+ * gate passes in all six places. Strict at the old numbers: Ember 0/24 on seeds 1-8.
  */
 export const PLANT = {
-  settle: 0.25,
-  moving: { emberwright: 0.3, lumen: 0.3, slagbinder: 0.3 } as Partial<Record<ClassId, number>>,
-  dmg: { emberwright: 2.2, lumen: 1.25, slagbinder: 1.15 } as Partial<Record<ClassId, number>>,
+  settle: 0.08,
+  moving: { emberwright: 0, lumen: 0, slagbinder: 0 } as Partial<Record<ClassId, number>>,
+  dmg: { emberwright: 3.5, lumen: 2.2, slagbinder: 1.35 } as Partial<Record<ClassId, number>>,
+  /** Strict PLANT: on a boss the auto hits (orbs, the lob or cannon, and the Sparks that fire on their own) hit this much harder too. */
+  boss: { emberwright: 1.8, slagbinder: 1.4 } as Partial<Record<ClassId, number>>,
   classes: ['emberwright', 'lumen', 'slagbinder'] as ClassId[],
 };
 export const UNLOCK_AID = { dmg: 0.1, cut: 0.1, until: 4 };
@@ -1746,8 +1756,9 @@ export class World {
   /** PLANT: what the basic attack resolving now is scaled by (planted: PLANT.dmg, on the move: PLANT.moving). */
   private plantMul = 1;
   /**
-   * PLANT, for the client only (the first-time "stand still" coach line): when each hero (by index) last loosed a basic
-   * attack on the move, at PLANT.moving power. Nothing in the sim reads it.
+   * PLANT, for the client only (the first-time "stand still" coach line): when each hero (by index) last had a basic
+   * attack ready with a foe in reach but held it (or, with PLANT.moving above 0, weakened it) because it was moving.
+   * Nothing in the sim reads it.
    */
   movingShotAt: number[] = [];
   /** Which kind of hit is resolving now: 1 an auto-attack, 2 a pressed ability (ABILITY_IMPACT), 0 anything else. */
@@ -5903,7 +5914,10 @@ export class World {
 
     p.volleyT -= dt;
     // PLANT: on the move the volley waits, ready, and looses the moment the hero plants.
-    if (p.volleyT <= 0 && this.shotMul() <= 0) p.volleyT = 0;
+    if (p.volleyT <= 0 && this.shotMul() <= 0) {
+      p.volleyT = 0;
+      if (this.nearestEnemies(p.x, p.y, 1, 650).length) this.movingShotAt[this.acting] = this.time;
+    }
     else if (p.volleyT <= 0) {
       // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
       if (this.fireVolley()) {
@@ -6487,15 +6501,16 @@ export class World {
       return;
     }
     if (p.volleyT > 0) return;
-    // PLANT: the lob (or cannon) waits for the hero to stand still.
-    if (this.shotMul() <= 0) {
-      p.volleyT = 0;
-      return;
-    }
     const range = this.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
     let t = this.bladeTarget(range);
     if (t < 0) {
       p.volleyT = 0;
+      return;
+    }
+    // PLANT: the lob (or cannon) waits for the hero to stand still.
+    if (this.shotMul() <= 0) {
+      p.volleyT = 0;
+      this.movingShotAt[this.acting] = this.time;
       return;
     }
     if (this.bossIndex >= 0) {
@@ -6779,14 +6794,15 @@ export class World {
     this.updateOrbit(dt);
     p.volleyT -= dt;
     if (p.volleyT > 0) return;
-    // PLANT: Sunmote waits for the hero to stand still.
-    if (this.shotMul() <= 0) {
-      p.volleyT = 0;
-      return;
-    }
     let t = this.bladeTarget(this.lumenRange);
     if (t < 0) {
       p.volleyT = 0;
+      return;
+    }
+    // PLANT: Sunmote waits for the hero to stand still.
+    if (this.shotMul() <= 0) {
+      p.volleyT = 0;
+      this.movingShotAt[this.acting] = this.time;
       return;
     }
     // Bosses pull focus, as they do for the Emberwright's orbs.
@@ -9634,6 +9650,8 @@ export class World {
     // ABILITY_IMPACT: on a boss, pressed abilities hit hard and auto-attacks lighter (a splash a hit sets off counts as neither).
     const press = this.hitSrc === 2 && e.def.rank === 'boss';
     if (e.def.rank === 'boss' && this.hitSrc > 0) dmg *= press ? ABILITY_IMPACT.press[this.cls] : ABILITY_IMPACT.auto[this.cls];
+    // PLANT (strict): the boss share a ranged hero's autos lost to standing still comes back here.
+    if (e.def.rank === 'boss' && this.hitSrc === 1 && PLANT.classes.includes(this.cls)) dmg *= PLANT.boss[this.cls] ?? 1;
     const src = this.hitSrc;
     this.hitSrc = 0;
     if (e.burnT > 0) dmg *= 1 + 0.1 * this.rank('hemorrhage') + TREE.torrentDmg * this.tree('torrent') + TREE.ablazeDmg * this.tree('ablaze');

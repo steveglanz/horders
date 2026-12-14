@@ -58,19 +58,17 @@ describe('PLANT: ranged heroes plant to shoot (Steve, 13 Dec 2026)', () => {
   });
 
   for (const cls of PLANT.classes) {
-    it(`${cls}: its basic attack does much more standing still than on the move`, () => {
+    it(`${cls}: its basic attack fires standing still and not at all on the move (strict, Steve 14 Dec)`, () => {
+      expect(PLANT.moving[cls] ?? 0).toBe(0);
       const still = dealt(cls, 6, 0, 0);
       const moving = dealt(cls, 6, 0, 1);
       expect(still).toBeGreaterThan(0);
-      expect(moving).toBeGreaterThan(0); // a weak shot on the move (PLANT.moving)
-      const ratio = (PLANT.dmg[cls] ?? 1) / (PLANT.moving[cls] ?? 1);
-      // Same shots, scaled: allow for crits and Heat rolling differently.
-      expect(still / moving).toBeGreaterThan(ratio * 0.6);
+      expect(moving).toBe(0);
     });
   }
 
   for (const cls of PLANT.classes) {
-    it(`${cls}: movingShotAt (the coach's "stand still" line) marks shots on the move only`, () => {
+    it(`${cls}: movingShotAt (the coach's "stand still" line) marks shots held on the move only`, () => {
       const { w, foe } = range(cls);
       for (let t = 0; t < 90; t++) { w.step({ x: 0, y: 0 }); w.enemies[foe].x = 200; w.enemies[foe].y = 0; }
       expect(w.movingShotAt[0]).toBeUndefined();

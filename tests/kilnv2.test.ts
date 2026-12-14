@@ -175,7 +175,8 @@ describe('BOSSV2 stage 2: into the kiln', () => {
   });
 
   it('heats 3 quarters every 9 s after a 3.5 s warning (2.5 until playtest 13 Dec) (design, 25 Nov: a slow melee hero can walk from the middle of a quarter to safety), the safe one stepping clockwise; the safe quarter takes nothing', () => {
-    const { w, q, b } = mother();
+    // A Bulwark: it stands as still as the test needs and has no ranged shot (a planted Emberwright's orbs would end her stay in the kiln).
+    const { w, q, b } = mother({ cls: 'bulwark' });
     intoKiln(w, q, b);
     one(w);
     const safes: number[] = [];

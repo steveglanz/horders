@@ -43,7 +43,7 @@ export const SIM = {
   /** FOE_SWING.bossWind: a raid boss's swing wind-up. */
   swingBossWind: 0.8,
   /** PLANT.settle: seconds a ranged hero stands still before its basic attack is at full power (the planted glow). */
-  plantSettle: 0.25,
+  plantSettle: 0.08,
   /** PLANT.classes: the heroes that plant to shoot. */
   plantClasses: ['emberwright', 'lumen', 'slagbinder'] as readonly string[],
 } as const;
