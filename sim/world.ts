@@ -586,6 +586,19 @@ function altsFor(cls: ClassId, o: { alt?: boolean; alts?: AltId[] }): AltId[] | 
 export type Stance = 'anvil' | 'bellows';
 
 /** High Noon and Choir of Dawn, reworked in L7 because both added almost nothing (see docs/skills.md). */
+/**
+ * Lumen vs Snuffers (15 Dec 2026, follow-up to PR #1211): every hit a Lumen lands on a Snuffer is multiplied by `dmg`
+ * (damageEnemy): its light burns the thieves of light. The Sunmote is one bolt with no splash, so in the Banked Queen's
+ * fight the Lumen could not keep up with her three Snuffer sources (Snuffer Hunt, Snuffer Tide, Coal Brood): they
+ * lunged in, each touch dimmed the coal, it froze and burned down. Avg bot, 16 seeds a cell, before -> after (seeds
+ * 1-16 / 17-32): Coldmarrow t4 (hero-t4) 10/6 -> 12/14, t5 (hero-t4) 8/8 -> 13/14, t6 (hero-t6, with ENTRY_BOSS
+ * coldmarrow 6 cls lumen 1.2 so her fight stays ~74 s, it ran 50 s at x3 alone) 6/3 -> 12/10. Tried and dropped: a
+ * Sunmote that shoots a foe beside the hero before the boss (wins unchanged, slower), Radiant Burst relighting the coal
+ * (no more Frozen, wins unchanged: the Snuffers' hits were the killer), less damage taken (HARDER.byClass, wins flat),
+ * a lighter boss alone (wins up only with fights under 60 s). Probe: horders/classes/lumen-snuffers/cmlose.ts.
+ */
+export const LUMEN_SNUFF = { dmg: 3 };
+
 export const LUMEN_CAPS = {
   noonEvery: 4, noonBase: 40, noonPer: 1.5,
   choirR: 170, choirDamage: 16,
@@ -9758,6 +9771,8 @@ export class World {
     if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
     if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
     dmg *= MELEE_DMG[this.cls] ?? 1;
+    // LUMEN_SNUFF: the Lumen's light burns a Snuffer (a thief of light) harder.
+    if (e.kind === 'snuffer' && this.cls === 'lumen') dmg *= LUMEN_SNUFF.dmg;
     // PLANT: a ranged hero's basic attack hits harder, on every foe (it only fires planted).
     if (this.plantShot) dmg *= this.plantMul;
     // ABILITY_IMPACT: on a boss, pressed abilities hit hard and auto-attacks lighter (a splash a hit sets off counts as neither).
@@ -14505,7 +14520,7 @@ export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> =
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>> = {
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8 } } },
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 } },
-  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25 } } },
+  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2 } } },
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } } },
   hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
 };
