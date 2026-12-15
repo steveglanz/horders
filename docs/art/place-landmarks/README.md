@@ -27,6 +27,23 @@ the room's middle (`roomGap`). One instanced mesh for the whole map.
 Shots: `before-after.jpg` (Ashvents, Crucible, Smeltery: before, after each), `smeltery-rooms.jpg` (other room shapes:
 round, hall, door alcove). Re-make with `npm run build && docs/art/place-landmarks/run.sh dist /tmp/lm after`.
 
-**Not done here (next):** the Flue (soot fall + light shaft), the Strongroom (coal piles + coffers) and the Hammerdeep
-(anvils, chains): add a painter to `LANDMARK` in landmarks.ts. Then 7b (boss rooms) and 7c (Kiln cracks), then re-run
-the panel with a new shuffle and "places may repeat".
+## Part 2: the Flue, the Strongroom, the Hammerdeep
+
+- **Flue:** a soot fall heaped over a sweep's iron hatch, with a pale shaft of day across it from the stack (no glow:
+  daylight, not fire). Soft drift rings so the heap reads as a heap, not a hole.
+- **Strongroom** (`hoard`): an open clay coffer with brass bands, gold heaped inside and spilled in a fan, between two
+  heaps of banked coal.
+- **Hammerdeep:** a great anvil (horn, face, hardy hole) on an iron-banded stump, a hammer laid by, a heavy chain
+  coiled round the lot.
+
+| Place (4 heroes, map room 1) | 390x844 before / after | 320x568 before / after |
+|---|---|---|
+| Hammerdeep t5 | 72 / 73 | 69 / 70 |
+| Strongroom t10 | 63 / 64 | 62 / 63 |
+| Flue t15 | 63 / 64 | 62 / 63 |
+
++1 draw, max 73, under the 96 bar. Shots: `before-after-2.jpg` (Flue, Strongroom, Hammerdeep: before, after each).
+Re-make with `docs/art/place-landmarks/run.sh dist /tmp/lm after "hammerdeep:ondrel:5 hoard:vorhulm:10 flue:regent:15"`.
+
+**Next:** 7b (boss rooms show their place) and 7c (Kiln floor cracks), then re-run the panel with a new shuffle and
+"places may repeat".
