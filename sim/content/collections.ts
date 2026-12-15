@@ -21,7 +21,8 @@ export interface CollectionReward {
   title?: string;
 }
 
-export const MYTHIC_IDS = Object.keys(MYTHICS) as MythicId[];
+// The later places' rules (MYTHICS court: true) are Treasures only, so the old Mythic book and its rewards keep their 14.
+export const MYTHIC_IDS = (Object.keys(MYTHICS) as MythicId[]).filter((m) => !MYTHICS[m].court);
 export const WEAPON_FX_IDS = Object.keys(WEAPON_FX) as WeaponFxId[];
 
 export function setEntries(set: SetId): EntryKey[] {

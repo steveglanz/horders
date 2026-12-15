@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyRun, collectionOf, newHero, switchClass } from '../sim/hero';
-import { BOOK, COLLECTION_REWARDS, COLLECTION_TUNING, entriesOf } from '../sim/content/collections';
+import { BOOK, COLLECTION_REWARDS, COLLECTION_TUNING, MYTHIC_IDS, entriesOf } from '../sim/content/collections';
 import { MYTHICS, WEAPON_FX, Item } from '../sim/content/items';
 import { SET_IDS } from '../sim/content/sets';
 import type { RunSummary } from '../sim/world';
@@ -12,7 +12,9 @@ const item = (id: string, over: Partial<Item>): Item => ({ id, slot: 'head', rar
 describe('collections (P4)', () => {
   it('the book lists every set slot, Mythic and weapon effect once', () => {
     expect(BOOK.sets.map((s) => s.id)).toEqual(SET_IDS);
-    expect(BOOK.mythics).toHaveLength(Object.keys(MYTHICS).length);
+    // The later places' rules (court: true, batch 7) are Treasures only and stay out of the old Mythic book.
+    expect(BOOK.mythics).toHaveLength(Object.keys(MYTHICS).filter((m) => !MYTHICS[m as keyof typeof MYTHICS].court).length);
+    expect(BOOK.mythics).toHaveLength(14);
     expect(BOOK.weaponFx).toHaveLength(Object.keys(WEAPON_FX).length);
     expect(new Set(COLLECTION_REWARDS.map((r) => r.id)).size).toBe(COLLECTION_REWARDS.length);
     expect(entriesOf(item('a', { slot: 'weapon', rarity: 'mythic', mythic: 'giantsBane', weaponFx: 'bankedFlame' }))).toEqual(['mythic:giantsBane', 'fx:bankedFlame']);
@@ -21,20 +23,17 @@ describe('collections (P4)', () => {
   });
 
   it('a run records new finds, and a finished set pays its embers and title once', () => {
-    // The Ventwalker (the held Ashvents): a place without Treasures still drops pieces (the Kiln's set is one Treasure, CP6).
+    // Every set is one Treasure since batch 7 (the Ventwalker is Cousin Fork's Hood): it fills its whole page at once.
     const h = newHero();
-    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'ventwalker' }), item('s2', { slot: 'hands', set: 'ventwalker' })]);
-    expect(r1.collectionNew).toEqual(['set:ventwalker:hands', 'set:ventwalker:head']);
-    expect(r1.collectionRewards).toBeUndefined();
     const embers = h.embers;
-    const r2 = applyRun(h, 2, loss(), false, [item('s3', { slot: 'trinket', set: 'ventwalker' })]);
-    expect(r2.collectionNew).toEqual(['set:ventwalker:trinket']);
-    expect(r2.collectionRewards?.map((r) => r.id)).toEqual(['set:ventwalker']);
+    const r1 = applyRun(h, 1, loss(), false, [item('s1', { slot: 'head', set: 'ventwalker', treasure: 'forksHood', rank: 1 })]);
+    expect(r1.collectionNew).toEqual(['set:ventwalker:hands', 'set:ventwalker:head', 'set:ventwalker:trinket']);
+    expect(r1.collectionRewards?.map((r) => r.id)).toEqual(['set:ventwalker']);
     expect(h.embers - embers).toBe(COLLECTION_TUNING.setEmbers);
     expect(h.titles).toContain('the Ventwalker');
     // A second copy is not new, and the reward never pays twice.
     const e2 = h.embers;
-    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'trinket', set: 'ventwalker' })]);
+    const r3 = applyRun(h, 3, loss(), false, [item('s4', { slot: 'head', set: 'ventwalker', treasure: 'forksHood', rank: 1 })]);
     expect(r3.collectionNew).toBeUndefined();
     expect(r3.collectionRewards).toBeUndefined();
     expect(h.embers).toBe(e2);
@@ -63,7 +62,7 @@ describe('collections (P4)', () => {
 
   it('half the Mythics pays, and all of them pays again with a title', () => {
     const h = newHero();
-    const ids = Object.keys(MYTHICS) as (keyof typeof MYTHICS)[];
+    const ids = MYTHIC_IDS;
     const half = Math.ceil(ids.length / 2);
     const r1 = applyRun(h, 1, loss(), false, ids.slice(0, half).map((m, k) => item(`m${k}`, { slot: 'ring', rarity: 'mythic', mythic: m })));
     expect(r1.collectionRewards?.map((r) => r.id)).toEqual(['mythics:half']);
