@@ -1,0 +1,62 @@
+// Batch 6 step 3 (15 Dec 2026): the end screen's few lines on a phone. The 15 Dec kid called the win screen "a wall of
+// orange text" and read none of it; the casual couldn't parse "Delver's Key +1 → +1" after a loss. On a phone the short
+// end screen (before "More about this delve") now shows the headline and at most two of these lines, the most important
+// first; everything else waits behind More. Pure (no DOM), so tests/end-brief.test.ts checks it.
+
+/** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
+export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
+  const d = to - from;
+  if (d > 0) return { short: `Key up to +${to}`, full: `Delver's Key up to +${to}${d > 1 ? ' (fast clear!)' : ''}` };
+  if (d < 0) return { short: `Key down to +${to}`, full: `Delver's Key down to +${to}` };
+  // A win that didn't climb, or a loss at the bottom (+1 is as low as it goes).
+  const why = victory ? ' (win faster to climb)' : to <= 1 ? ' (it never drops lower)' : '';
+  return { short: `Key kept at +${to}`, full: `Delver's Key kept at +${to}${why}` };
+}
+
+export interface EndBriefInput {
+  victory: boolean;
+  /** "Felled by the Kiln Mother" (sim/mastery.ts blow), a loss only. */
+  blow?: string;
+  /** The new level, and the ability it opened. */
+  level?: { level: number; skill?: string };
+  /** "New best time: 1:52" or "Closest try yet". */
+  best?: string;
+  /** A new Spark or Relic for the pool (its name). */
+  blueprint?: { name: string; relic: boolean };
+  /** Treasure copies: "Your Kilnstopper is now rank 2". */
+  treasures?: string[];
+  deeds?: string[];
+  key?: { from: number; to: number };
+  carried?: number;
+  grit?: number;
+  /** Journal finds paid this run (their names). */
+  finds?: string[];
+  cache?: boolean;
+  quickTime?: string;
+  noLoot?: boolean;
+}
+
+/** How many lines the short phone screen shows under its headline (the headline makes three). */
+export const END_BRIEF_LINES = 2;
+
+/**
+ * The short end screen's lines, most important first, at most END_BRIEF_LINES. A loss leads with what felled you;
+ * then a level, a best, a new Spark, a Treasure, a Deed, the Key, the embers. Each a few words, one line at 320 px.
+ */
+export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
+  const out: string[] = [];
+  if (!r.victory && r.blow) out.push(r.blow);
+  if (r.level) out.push(`Level ${r.level.level}!${r.level.skill ? ` New skill: ${r.level.skill}` : ''}`);
+  if (r.best) out.push(r.best);
+  if (r.blueprint) out.push(`New ${r.blueprint.relic ? 'Relic' : 'Spark'}: ${r.blueprint.name}`);
+  for (const t of r.treasures ?? []) out.push(t);
+  for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
+  if (r.key) out.push(keyLine(r.key.from, r.key.to, r.victory).short);
+  if (r.carried) out.push(r.victory ? `+${r.carried} embers home` : `Kept your ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'}`);
+  if (r.grit) out.push(`Grit ×${r.grit}: stronger next try`);
+  for (const f of r.finds ?? []) out.push(`${f} found`);
+  if (r.quickTime) out.push(`Quick Delve: ${r.quickTime}`);
+  if (r.cache) out.push('Weekly Cache: pick yours in Wick');
+  if (r.noLoot) out.push('No loot this time');
+  return out.slice(0, max);
+}
