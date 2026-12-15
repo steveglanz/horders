@@ -196,6 +196,8 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 
 **Built: step 2 (15 Dec 2026).** The Crucible (Dross, Skim Pot, Stirrer, twist Spill Pan and Drips), the Strongroom (Coal Scuttle, Tally Jar, Strong Jar, twist Tithe Pot), the Smeltery (Billet, Tap Pot, Platehand, twist Flywheel and Swarf) and the Flue (Soot Brush, Crier, Beadle, twist Damper) have their own packs ([raid-foes.md](raid-foes.md)); a unit test fails if any two of the 12 places share a pack or a foe. Bot party t15, 8 seeds: wins 8/8, 8/8, 4/8, 6/8 (before 8/8, 8/8, 5/8, 6/8); opener room medians 21/29/28/32 s (before 21/23/25/30 s). Flue at 32 s is just over the 15-30 s budget, as main was close to it, from its twin Dampers.
 
+**Built: step 7 (15 Dec 2026).** The iOS target is iPhone only (`TARGETED_DEVICE_FAMILY = 1`) and docs/store/screenshots.md drops the iPad row (#1226). App shell iOS job green on main 9119708, which has `PrivacyInfo.xcprivacy` (run 49631576429, workflow_dispatch), and on #1226 with the iPhone-only target (run 49631714294). android-play failed on #1226 because the emulator never came up (adb: connection refused on port 5554); the PR has no Android change.
+
 **Order:** steps 1 and 2 first (step 4 dresses their foes, step 3 is measured on them). Step 3 after step 2. Steps 5, 6 and 7 any time. The panel (8) goes last. Batch 4's step 6d report gives the tier each level brings, which steps 1 and 3 test at.
 
 **Design calls in this batch (Steve may veto):**
