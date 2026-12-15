@@ -728,8 +728,24 @@ const WRACK_CLAY = { stone: '#4a6a62', floor: '#d8d8d8', wall: '#8a9692', face: 
  * light stays a cold grey-violet pool, smaller; the front light was warm orange where nothing burns, now a cool, dim steel grey.
  */
 const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face: '#aaa6b8', cap: '#a4a2ae', anvil: '#3c3a46', haft: '#8a7060', backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
+/**
+ * Batch 5 step 4 (15 Dec 2026): the six later places' boss rooms in the clay glaze, the same way as the launch places
+ * (items 15-21 in the visuals brief): floor disc, wall, wall piers and curb in their map rooms' PLACE_LOOK textures; the
+ * back light a smaller warm pool at the room's own fire (vents, ladle, furnace, chimneys), the front light cool and dim.
+ * The Flue's chimneys and the Smeltery's furnace wear the wall texture too. Their other props are unchanged.
+ */
+const LATER_LIGHT = { backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
+const ASHVENTS_CLAY = { stone: '#6f6467', floor: '#dcdcdc', wall: '#c4bab6', face: '#b4aaa6', cap: '#d8d8d8', ...LATER_LIGHT };
+const PRESS_CLAY = { stone: '#646c76', floor: '#dcdcdc', wall: '#c8c0b0', face: '#b8b0a0', cap: '#c8c8c8', ...LATER_LIGHT };
+const CRUCIBLE_CLAY = { stone: '#7c3b22', floor: '#dcd4d0', wall: '#c8b4ac', face: '#b8a49c', cap: '#d0d0d0', ...LATER_LIGHT };
+const HOARD_CLAY = { stone: '#9c826a', floor: '#dcdcdc', wall: '#c8b8b0', face: '#b8a8a0', cap: '#c8c8c8', ...LATER_LIGHT };
+const SMELT_CLAY = { stone: '#464c55', floor: '#dcdcdc', wall: '#b8bcc4', face: '#a8acb4', cap: '#c8ccd4', ...LATER_LIGHT };
+const FLUE_CLAY = { stone: '#4a4044', floor: '#dcdcdc', wall: '#b8a8a8', face: '#a89898', cap: '#d4ccc4', ...LATER_LIGHT };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
-const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = { foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY, hammerdeep: HAMMER_CLAY };
+const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = {
+  foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY, hammerdeep: HAMMER_CLAY,
+  ashvents: ASHVENTS_CLAY, pressworks: PRESS_CLAY, crucible: CRUCIBLE_CLAY, hoard: HOARD_CLAY, smeltery: SMELT_CLAY, flue: FLUE_CLAY,
+};
 function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: number, d: number, p: THREE.Vector3, s?: number) => void, id: RoomId = 'flue') {
   const th = ROOMS[id];
   /** The boss room's clay look from its place's map rooms (FOUNDRY_CLAY, GLARE_CLAY, COLD_CLAY, WRACK_CLAY, HAMMER_CLAY), or none yet. */
@@ -809,11 +825,13 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   const iron = new THREE.MeshStandardMaterial({ color: '#2b2526', roughness: 0.5, metalness: 0.6 });
   const brass = new THREE.MeshStandardMaterial({ color: '#c99a3e', roughness: 0.35, metalness: 0.85 });
   if (id === 'flue') {
+    // FLUE_CLAY: the chimneys are the map's ash firebrick, their caps its sand coping.
+    const chimBrick = placeMat(look!.wall, FLUE_CLAY.face), chimCap = placeMat(look!.cap, FLUE_CLAY.cap);
     for (const [a, w] of [[Math.PI, 3.4], [Math.PI - 0.78, 2.2], [Math.PI + 0.78, 2.2]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.7, 0, Math.cos(a) * 9.7); g.lookAt(0, 0, 0);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, 13, 1.9), new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [w / 1.5, 7] }), roughness: 0.9 }));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, 13, 1.9), chimBrick);
       body.position.y = 6.2; body.castShadow = body.receiveShadow = true; g.add(body);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, 2.2), basalt); cap.position.set(0, 2.4, 0.1); g.add(cap);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, 2.2), chimCap); cap.position.set(0, 2.4, 0.1); g.add(cap);
       const mouth = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, 1.7), chimMouth); mouth.position.set(0, 1.1, 0.96); g.add(mouth);
       const inner = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.36, 0.9), chimInner); inner.position.set(0, 0.8, 0.97); g.add(inner);
       room.add(g);
@@ -973,7 +991,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // A great furnace in the back wall, its mouth glowing, and ore carts on a curved rail either side (smeltCart).
     const castI = new THREE.MeshStandardMaterial({ color: '#3a3e48', roughness: 0.55, metalness: 0.7 });
     const fg = new THREE.Group(); fg.position.set(0, 0, -9.7);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.5, 1.8), new THREE.MeshStandardMaterial({ map: canvasTex(brick, { repeat: [3, 4] }), color: '#8a8e9c', roughness: 0.9 })); body.position.y = 3.25; fg.add(body);
+    // SMELT_CLAY: the furnace is the map's iron ashlar.
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.5, 1.8), placeMat(look!.wall, SMELT_CLAY.face)); body.position.y = 3.25; fg.add(body);
     const mm = new THREE.MeshBasicMaterial({ map: canvasTex(archCanvas()), transparent: true, color: new THREE.Color(1, 1, 1) }); mm.userData.base = mm.color.clone(); glows.push(mm);
     const mouth = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.6), mm); mouth.position.set(0, 1.35, 0.92); fg.add(mouth);
     const hood = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 2.2), castI); hood.position.y = 6.6; fg.add(hood);
