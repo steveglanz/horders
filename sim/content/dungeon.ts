@@ -29,7 +29,8 @@ export type EncounterId =
   | 'screenClinkers' | 'smokerClinkers' | 'chimneyClinkers' | 'screenChimneys' | 'splitClinkers' | 'smokerChimneys'
   | 'twoSmokers' | 'twoFireboxes' | 'fireboxChimneys' | 'fireboxScreen' | 'splitScreen'
   | 'weightMallet' | 'twoWeights' | 'mouldMallet' | 'mouldWeight' | 'greaseWeight' | 'malletsGrease'
-  | 'twoPresses' | 'pressAndWeight' | 'pressMallet' | 'pressGrease';
+  | 'twoPresses' | 'pressAndWeight' | 'pressMallet' | 'pressGrease'
+  | 'skimDross' | 'skimsDross' | 'spillDross' | 'spillSkim' | 'twoStirrers' | 'stirrerSkim' | 'stirrerDross' | 'scuttleTally' | 'scuttlesTally' | 'titheScuttle' | 'titheTally' | 'twoStrongJars' | 'strongTallies' | 'strongScuttle' | 'tapBillet' | 'billetsTap' | 'flywheelBillet' | 'flywheelTaps' | 'twoPlatehands' | 'platehandTaps' | 'platehandBillet' | 'crierBrushes' | 'brushesCrier' | 'dampersBrush' | 'dampersBrushes' | 'twoBeadles' | 'beadleCrier' | 'beadleBrushes';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -153,6 +154,38 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   pressAndWeight: { id: 'pressAndWeight', name: 'Hand Press and Weight', tip: 'Quench the Hand Press\'s Ground Pound, and stay out of the Weight\'s slam.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'pressWeight', n: 1 }] },
   pressMallet: { id: 'pressMallet', name: 'Hand Press and Mallet', tip: 'Quench the Ground Pound, and step aside when the Mallet shows its lane.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'mallet', n: 1 }] },
   pressGrease: { id: 'pressGrease', name: 'The Hand Press and its Grease Pots', tip: 'Two Grease Pots mend the Hand Press. Break the Pots first.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'greasePot', n: 2 }] },
+  // Batch 5 step 2 (docs/design/raid-foes.md): the Crucible's (Grandmother Slag's pot: Dross charger, Skim Pot bomber, Stirrer caster, the Spill Pan and its Drips twist) own packs. Nothing else uses them.
+  skimDross: { id: 'skimDross', name: 'Skim Pot and Dross', tip: 'The Skim Pot leaves a blue ring that mends what stands in it. Drag the ring away from the Dross before it bursts.', spawns: [{ kind: 'skimPot', n: 1 }, { kind: 'dross', n: 2 }] },
+  skimsDross: { id: 'skimsDross', name: 'Two Skim Pots', tip: 'Two Skim Pots and their blue rings. Drag each ring away from the Dross before it bursts.', spawns: [{ kind: 'skimPot', n: 2 }, { kind: 'dross', n: 1 }] },
+  spillDross: { id: 'spillDross', name: 'The Spill Pan', tip: 'The Spill Pan spills Drips until it breaks. Break the Pan first.', spawns: [{ kind: 'spillPan', n: 1 }, { kind: 'dross', n: 2 }] },
+  spillSkim: { id: 'spillSkim', name: 'Spill Pan and Skim Pot', tip: 'Break the Spill Pan first, and drag the Skim Pot\'s blue ring away from the Drips.', spawns: [{ kind: 'spillPan', n: 1 }, { kind: 'skimPot', n: 1 }] },
+  twoStirrers: { id: 'twoStirrers', name: 'Two Stirrers', tip: 'Two Stirrers at once: one hero holds both while the rest Quench their Ground Pound.', spawns: [{ kind: 'stirrer', n: 2 }] },
+  stirrerSkim: { id: 'stirrerSkim', name: 'Stirrer and Skim Pot', tip: 'Quench the Stirrer\'s Ground Pound, and drag the Skim Pot\'s blue ring away from it.', spawns: [{ kind: 'stirrer', n: 1 }, { kind: 'skimPot', n: 1 }] },
+  stirrerDross: { id: 'stirrerDross', name: 'The Stirrer and its Dross', tip: 'Quench the Ground Pound, and step aside when the Dross lunges.', spawns: [{ kind: 'stirrer', n: 1 }, { kind: 'dross', n: 2 }] },
+  // Batch 5 step 2 (docs/design/raid-foes.md): the Strongroom's (Uncle Glut's vault: Coal Scuttle brute, Tally Jar mender, Strong Jar caster, the Tithe Pots twist) own packs. Nothing else uses them.
+  scuttleTally: { id: 'scuttleTally', name: 'The Tally Jar', tip: 'A Tally Jar mends the Coal Scuttle. Break the Jar first, and stay out of the Scuttle\'s slam.', spawns: [{ kind: 'coalScuttle', n: 1 }, { kind: 'tallyJar', n: 1 }] },
+  scuttlesTally: { id: 'scuttlesTally', name: 'Two Scuttles and a Tally Jar', tip: 'The Tally Jar mends the lead Scuttle. Break the Jar first, and stay out of the slams.', spawns: [{ kind: 'coalScuttle', n: 2 }, { kind: 'tallyJar', n: 1 }] },
+  titheScuttle: { id: 'titheScuttle', name: 'Tithe Pots and a Scuttle', tip: 'Two halves of one pot: break the Tithe Pots close together, or Quench the Rekindle. Stay out of the Scuttle\'s slam.', spawns: [{ kind: 'tithePot', n: 2 }, { kind: 'coalScuttle', n: 1 }] },
+  titheTally: { id: 'titheTally', name: 'Tithe Pots and a Tally Jar', tip: 'The Tally Jar mends a Tithe Pot. Break the Jar, then both Pots close together.', spawns: [{ kind: 'tithePot', n: 2 }, { kind: 'tallyJar', n: 1 }] },
+  twoStrongJars: { id: 'twoStrongJars', name: 'Two Strong Jars', tip: 'Two Strong Jars at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'strongJar', n: 2 }] },
+  strongTallies: { id: 'strongTallies', name: 'The Strong Jar and its Tallies', tip: 'Two Tally Jars mend the Strong Jar. Break the Tally Jars first.', spawns: [{ kind: 'strongJar', n: 1 }, { kind: 'tallyJar', n: 2 }] },
+  strongScuttle: { id: 'strongScuttle', name: 'Strong Jar and Coal Scuttle', tip: 'Quench the Strong Jar\'s Ground Pound, and stay out of the Scuttle\'s slam.', spawns: [{ kind: 'strongJar', n: 1 }, { kind: 'coalScuttle', n: 1 }] },
+  // Batch 5 step 2 (docs/design/raid-foes.md): the Smeltery's (where the Colossus was fired: Billet charger, Tap Pot spitter, Platehand caster, the Flywheel and its Swarf twist) own packs. Nothing else uses them.
+  tapBillet: { id: 'tapBillet', name: 'Tap Pots and a Billet', tip: 'Tap Pots lob fire where you stand: run them down. A red line is the Billet about to charge: step to the side.', spawns: [{ kind: 'tapPot', n: 2 }, { kind: 'billet', n: 1 }] },
+  billetsTap: { id: 'billetsTap', name: 'Two Billets', tip: 'Two Billets charge down red lanes: step to the side, then run the Tap Pot down.', spawns: [{ kind: 'billet', n: 2 }, { kind: 'tapPot', n: 1 }] },
+  flywheelBillet: { id: 'flywheelBillet', name: 'The Flywheel', tip: 'The Flywheel throws off Swarf until it breaks. Break it first, and step out of the Billet\'s lane.', spawns: [{ kind: 'flywheel', n: 1 }, { kind: 'billet', n: 1 }] },
+  flywheelTaps: { id: 'flywheelTaps', name: 'Flywheel and Tap Pots', tip: 'Break the Flywheel first, and keep moving through the Tap Pots\' lobs.', spawns: [{ kind: 'flywheel', n: 1 }, { kind: 'tapPot', n: 2 }] },
+  twoPlatehands: { id: 'twoPlatehands', name: 'Two Platehands', tip: 'Two Platehands at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'platehand', n: 2 }] },
+  platehandTaps: { id: 'platehandTaps', name: 'The Platehand and its Tap Pots', tip: 'Quench the Ground Pound, and keep moving through the lobs.', spawns: [{ kind: 'platehand', n: 1 }, { kind: 'tapPot', n: 2 }] },
+  platehandBillet: { id: 'platehandBillet', name: 'Platehand and Billet', tip: 'Quench the Ground Pound, and step aside when the Billet shows its lane.', spawns: [{ kind: 'platehand', n: 1 }, { kind: 'billet', n: 1 }] },
+  // Batch 5 step 2 (docs/design/raid-foes.md): the Flue's (the Furnace Regent's chimney: Soot Brush charger, Crier and Beadle casters, the Dampers twist) own packs. Nothing else uses them.
+  crierBrushes: { id: 'crierBrushes', name: 'Crier and Soot Brushes', tip: 'Quench the Crier\'s Mirror Ward, or your damage comes back at you. Step aside when a Brush lunges.', spawns: [{ kind: 'crier', n: 1 }, { kind: 'sootBrush', n: 2 }] },
+  brushesCrier: { id: 'brushesCrier', name: 'The Crier\'s Brushes', tip: 'Three Soot Brushes lunge down red lines while the Crier calls Mirror Ward. Step aside, then Quench the Ward.', spawns: [{ kind: 'crier', n: 1 }, { kind: 'sootBrush', n: 3 }] },
+  dampersBrush: { id: 'dampersBrush', name: 'The Dampers', tip: 'Two halves of one damper: break them close together, or Quench the Rekindle. Step aside when the Brush lunges.', spawns: [{ kind: 'damper', n: 2 }, { kind: 'sootBrush', n: 1 }] },
+  dampersBrushes: { id: 'dampersBrushes', name: 'Dampers and Brushes', tip: 'Thin the Brushes, then break both Dampers close together, or Quench the Rekindle.', spawns: [{ kind: 'damper', n: 2 }, { kind: 'sootBrush', n: 2 }] },
+  twoBeadles: { id: 'twoBeadles', name: 'Two Beadles', tip: 'Two Beadles at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'beadle', n: 2 }] },
+  beadleCrier: { id: 'beadleCrier', name: 'Beadle and Crier', tip: 'A Crier guards a Beadle. Choose which cast to Quench.', spawns: [{ kind: 'beadle', n: 1 }, { kind: 'crier', n: 1 }] },
+  beadleBrushes: { id: 'beadleBrushes', name: 'The Beadle and its Brushes', tip: 'Quench the Ground Pound, and step aside when the Brushes lunge.', spawns: [{ kind: 'beadle', n: 1 }, { kind: 'sootBrush', n: 2 }] },
   anvilguard: { id: 'anvilguard', name: 'The Anvil Guard', tip: 'Two Crocks at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'cinderBrute', n: 2 }] },
   ondrel: { id: 'ondrel', name: 'The Iron Uncle', tip: 'Tank holds Anvilfall, everyone else stays behind it, healer clears Slag Grip.', spawns: [{ kind: 'ondrel', n: 1 }] },
   ysmeret: { id: 'ysmeret', name: 'Cousin Fork', tip: 'Someone in each gold vent, spread out when Embers mark you, tank takes Bellow Slam.', spawns: [{ kind: 'ysmeret', n: 1 }] },
@@ -397,25 +430,29 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
   },
   crucible: {
     id: 'crucible', name: 'The Crucible', boss: 'grandmotherSlag', unlockTier: 8, openLevel: 15,
-    openers: ['warpack', 'glass', 'crawlers', 'riftfall', 'glassSpitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: [],
+    // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
+    openers: ['skimDross', 'skimsDross', 'spillDross', 'spillSkim'], named: ['twoStirrers', 'stirrerSkim', 'stirrerDross'], hard: [],
     blurb: 'The raid. Four heroes face Grandmother Slag herself, and while she is the live world boss, every hit on her counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'Grandmother Slag',
   },
   hoard: {
     id: 'hoard', name: 'The Strongroom', boss: 'vorhulm', unlockTier: 9, openLevel: 16,
-    openers: ['warpack', 'glass', 'crawlers', 'wardens', 'spitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: [],
+    // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
+    openers: ['scuttleTally', 'scuttlesTally', 'titheScuttle', 'titheTally'], named: ['twoStrongJars', 'strongTallies', 'strongScuttle'], hard: [],
     blurb: 'The second raid. Four heroes face Uncle Glut in his Strongroom. When he swallows one of you, the rest break the Craw to get them out. While he is the live world boss, every hit on him counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'Old Vorhulm',
   },
   smeltery: {
     id: 'smeltery', name: 'The Smeltery', boss: 'colossus', unlockTier: 10, openLevel: 17,
-    openers: ['warpack', 'glass', 'crawlers', 'wardens'], named: ['anvilguard', 'bellwarden'], hard: [],
+    // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
+    openers: ['tapBillet', 'billetsTap', 'flywheelBillet', 'flywheelTaps'], named: ['twoPlatehands', 'platehandTaps', 'platehandBillet'], hard: [],
     blurb: 'The third raid. Four heroes face the Colossus. His front is plated, so the tank holds it and the rest work his back. While he is the live world boss, every hit on him counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'The Cinder Colossus',
   },
   flue: {
     id: 'flue', name: 'The Flue', boss: 'regent', unlockTier: 11, openLevel: 18,
-    openers: ['warpack', 'glass', 'crawlers', 'wardens'], named: ['anvilguard', 'bellwarden'], hard: [],
+    // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
+    openers: ['crierBrushes', 'brushesCrier', 'dampersBrush', 'dampersBrushes'], named: ['twoBeadles', 'beadleCrier', 'beadleBrushes'], hard: [],
     blurb: 'The fourth raid. Four heroes face the Furnace Regent. Its Decree burns whoever holds it, so pass it on before it bursts. While it is the live world boss, every hit on it counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'The Furnace Regent',
   },

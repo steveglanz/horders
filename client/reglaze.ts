@@ -7,7 +7,8 @@
 import type { EnemyKind } from '../sim/content/enemies';
 
 /** Ashvents: sulphur from the vents. Pressworks: the Court's seal-wax red. */
-export const GLAZE = { ashvents: '#b0a040', pressworks: '#a0394a' } as const;
+export const GLAZE = { ashvents: '#b0a040', pressworks: '#a0394a', crucible: '#c87a5a', hoard: '#d8b040', smeltery: '#6a7a8c', flue: '#5a4a6a' } as const;
+// Batch 5 step 2 (raid-foes.md): Crucible rose copper, Strongroom ember gold, Smeltery cooled-iron blue grey, Flue soot violet.
 
 /** New kind -> the texture key it re-glazes and its glaze. `splitPotB` is the second Split Pot (as emberTwinB). */
 export const REGLAZE: Record<string, { from: string; glaze: string }> = {
@@ -24,6 +25,27 @@ export const REGLAZE: Record<string, { from: string; glaze: string }> = {
   pressWeight: { from: 'husk', glaze: GLAZE.pressworks },
   mould: { from: 'rift', glaze: GLAZE.pressworks },
   blank: { from: 'ashling', glaze: GLAZE.pressworks },
+  // Batch 5 step 2: the four raids.
+  dross: { from: 'cinderhound', glaze: GLAZE.crucible },
+  skimPot: { from: 'sluiceCrawler', glaze: GLAZE.crucible },
+  stirrer: { from: 'cinderBrute', glaze: GLAZE.crucible },
+  spillPan: { from: 'rift', glaze: GLAZE.crucible },
+  drip: { from: 'ashling', glaze: GLAZE.crucible },
+  coalScuttle: { from: 'husk', glaze: GLAZE.hoard },
+  tallyJar: { from: 'acolyte', glaze: GLAZE.hoard },
+  strongJar: { from: 'cinderBrute', glaze: GLAZE.hoard },
+  tithePot: { from: 'emberTwin', glaze: GLAZE.hoard },
+  tithePotB: { from: 'emberTwinB', glaze: GLAZE.hoard },
+  billet: { from: 'ashbuck', glaze: GLAZE.smeltery },
+  tapPot: { from: 'emberSpitter', glaze: GLAZE.smeltery },
+  platehand: { from: 'cinderBrute', glaze: GLAZE.smeltery },
+  flywheel: { from: 'rift', glaze: GLAZE.smeltery },
+  swarf: { from: 'ashling', glaze: GLAZE.smeltery },
+  sootBrush: { from: 'cinderhound', glaze: GLAZE.flue },
+  crier: { from: 'glassWarden', glaze: GLAZE.flue },
+  beadle: { from: 'cinderBrute', glaze: GLAZE.flue },
+  damper: { from: 'emberTwin', glaze: GLAZE.flue },
+  damperB: { from: 'emberTwinB', glaze: GLAZE.flue },
 } satisfies Record<string, { from: string; glaze: string }> & Partial<Record<EnemyKind, unknown>>;
 
 /** How much of the glaze's colour each pixel takes (1 = all of it, as the old wrackGlaze). */
