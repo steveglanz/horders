@@ -7,6 +7,7 @@
 import { Rng } from './rng';
 import { HeroProfile } from './hero';
 import { Item, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
+import { keyIlvl } from './content/keys';
 
 /**
  * Forge cap: the best item level the hero can currently find (hero level plus
@@ -28,14 +29,22 @@ export function temperCost(it: Item): number {
 }
 
 export function maxForgeLevel(h: HeroProfile): number {
-  return h.level + Math.max(0, h.maxTier - 1) + FORGE_LEVEL_LEAD;
+  return h.level + Math.max(0, h.maxTier - 1) + FORGE_LEVEL_LEAD + keyForgeLead(h);
+}
+
+/**
+ * Batch 6 fix step 6a: the best Delver's Key this hero has won (any place) raises the Forge cap by as many item levels
+ * as a key run of that level adds to its loot, so the Forge keeps pace with Key drops past the level and tier caps.
+ */
+export function keyForgeLead(h: Pick<HeroProfile, 'keyBest'>): number {
+  return keyIlvl(Math.max(0, ...Object.values(h.keyBest ?? {}).map((n) => n ?? 0)));
 }
 
 export type ForgeCheck = { ok: true; cost: number } | { ok: false; cost: number; reason: string };
 
 export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
   const cost = upgradeCost(it);
-  if (it.ilvl >= maxForgeLevel(h)) return { ok: false, cost, reason: `Item level is capped at ${maxForgeLevel(h)}. Level up or unlock a higher tier to raise it` };
+  if (it.ilvl >= maxForgeLevel(h)) return { ok: false, cost, reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or win a higher Delver's Key to raise it` };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };
   return { ok: true, cost };
 }

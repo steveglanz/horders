@@ -9,7 +9,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
  * Everything here is pure functions over plain data so it can run on the
  * server later (loot must be rolled server-side once cloud saves exist).
  */
-import { KEYS, keyEmbers, keyStep } from './content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyStep } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { GRIT, MAX_TIER } from './content/scaling';
@@ -381,6 +381,8 @@ export interface RunRewards {
   keyFrom?: number;
   keyTo?: number;
   keyEmbers?: number;
+  /** Batch 6 fix step 6a: item levels this key win added to the Forge cap (a new best Key across every place). */
+  keyCapUp?: number;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
   treasures?: TreasureNote[];
   /** P4: book entries this run added for the first time, and the collection rewards it completed. */
@@ -615,7 +617,7 @@ export function rollLoot(
   // The opening (opening.md beat 3:50): a won opening gives one item, hers, and no end chest on top.
   const count = s.firstDelve ? 0 : runDrops.length ? (s.victory ? 1 : 0) : Math.min(7, 1 + Math.floor(s.time / 150) + (eliteKilled ? 1 : 0) + (s.victory ? 2 : 0));
   const tier = s.tier ?? 1;
-  const baseIlvl = hero.level + (s.victory ? 2 : 0) + (tier - 1);
+  const baseIlvl = hero.level + (s.victory ? 2 : 0) + (tier - 1) + keyIlvl(s.keyLevel ?? 0);
   // A won run's chest rolls on the elite table, a lost one on the trash table (tier is in the tables).
   const source: LootSource = s.victory ? 'elite' : 'trash';
   const items: Item[] = [];
@@ -745,7 +747,7 @@ export function applyRun(
   hero.embers += carried;
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
-  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers'> = {};
+  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> = {};
   let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
@@ -972,15 +974,19 @@ export function firstWinPlaces(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'be
 }
 
 /** P3: moves the key for a key run's dungeon and pays a win. */
-function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers'> {
+function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
   const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time)));
   hero.keys = { ...(hero.keys ?? {}), [d]: to };
+  // Batch 6 fix step 6a: the best Key won anywhere sets the Forge cap's Key lead (keyForgeLead in sim/forge.ts).
+  const topKey = () => Math.max(0, ...Object.values(hero.keyBest ?? {}).map((n) => n ?? 0));
+  const capBefore = keyIlvl(topKey());
   if (s.victory) hero.keyBest = { ...(hero.keyBest ?? {}), [d]: Math.max(hero.keyBest?.[d] ?? 0, from) };
+  const capUp = keyIlvl(topKey()) - capBefore;
   const embers = keyEmbers(from, s.victory);
   hero.embers += embers;
-  return { keyFrom: from, keyTo: to, keyEmbers: embers };
+  return { keyFrom: from, keyTo: to, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}) };
 }
 
 /**
