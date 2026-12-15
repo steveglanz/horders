@@ -42,8 +42,8 @@ describe('Kiln item names (CP3, docs/design/kiln-items.md)', () => {
     }
   });
 
-  it('other places keep prefix + slot until their own pass', () => {
-    const it = makeItem(new Rng(4), 'f', 'head', 'common', 5, 'bulwark', 'ashvents');
+  it('a drop with no place (every place has its own names since batch 7) keeps prefix + slot', () => {
+    const it = makeItem(new Rng(4), 'f', 'head', 'common', 5, 'bulwark');
     expect(RARITY_PREFIX.common).toContain(it.name.split(' ')[0]);
   });
 

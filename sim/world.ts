@@ -5558,12 +5558,17 @@ export class World {
     // Platewalker: behind the Cinder Colossus, his blows land glancing.
     if (this.setCount('platewalker') >= 2 && this.bossIndex >= 0) {
       const b = this.enemies[this.bossIndex];
-      if (b.alive && b.kind === 'colossus' && this.behindColossus(b, p.x, p.y)) amount *= 1 - SET_TUNING.pwCut;
+      if (b.alive && b.kind === 'colossus' && this.behindColossus(b, p.x, p.y)) amount *= 1 - SET_TUNING.pwCut * this.treasureNum('platewalker');
+    }
+    // The Pourer's Visor (batch 7): anywhere but behind the Colossus, his blows land lighter.
+    if (this.hasMythic('frontGuard') && this.bossIndex >= 0) {
+      const b = this.enemies[this.bossIndex];
+      if (b.alive && b.kind === 'colossus' && !this.behindColossus(b, p.x, p.y)) amount *= 1 - this.treasureNum('frontGuard');
     }
     // Deepguard: stay close. Less damage with an ally near (2), and a wearer of 3 guards the allies near it.
     if (this.heroes.length > 1) amount *= this.deepguardMult();
     // Kinbound: an ally's heal leaves you Covered.
-    if ((p.coverT ?? 0) > 0) amount *= 1 - SET_TUNING.knCovered;
+    if ((p.coverT ?? 0) > 0) amount *= 1 - SET_TUNING.knCovered * this.treasureNum('kinbound');
     // Blade Guard: the Duskblade turns part of each hit from the foe it is cutting.
     if (this.cls === 'duskblade' && src >= 0 && src === p.guardId) amount *= 1 - (this.noviceAid > 0 ? BLADE_GUARD * this.noviceAid : this.gritGuard);
     // Grit Cut: every other class shrugs off part of each hit after losses in a row from tier 4 (0 for the Duskblade).
@@ -8810,7 +8815,9 @@ export class World {
       const p = this.player;
       if (p.hp > 0) {
         const sundered = (p.sunderT ?? 0) > 0;
-        this.hurtPlayer(ONDREL.anvil * (sundered ? ONDREL.sunderMult : 1) * this.tierDamage, i, true);
+        // The Anvil-Struck Helm (batch 7): an Anvilfall on its wearer hits less.
+        const helm = this.hasMythic('anvilBrace') ? 1 - this.treasureNum('anvilBrace') : 1;
+        this.hurtPlayer(ONDREL.anvil * (sundered ? ONDREL.sunderMult : 1) * helm * this.tierDamage, i, true);
         p.sunderT = ONDREL.sunderTime;
         this.events.push({ type: 'slam', x: p.x, y: p.y, r: 70 });
         // ONDRELV2 stage 2: it leaves burning slag where it landed, on the tank's spot.
@@ -10069,14 +10076,14 @@ export class World {
     if ((p.gwT ?? 0) > 0) m *= 1 + SET_TUNING.gwDamage * this.treasureNum('glarewarden');
     if ((p.warmth ?? 0) > 0) m *= 1 + SET_TUNING.hkDamage * this.treasureNum('hearthkeeper') * (p.warmth ?? 0);
     if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage * this.treasureNum('wrackrider');
-    if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond;
-    if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage;
+    if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond * this.treasureNum('kinbound');
+    if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage * this.treasureNum('relay');
     // A rank-3 Uncle Glut's Toothpick raises both Crawsplitter numbers by x1.25 (the hitter's rank, as for Kilnstopper).
     if ((p.freedT ?? 0) > 0) m *= 1 + SET_TUNING.csFreed * this.treasureNum('crawsplitter');
     if (e.kind === 'craw' && this.setCount('crawsplitter') >= 2) m *= 1 + SET_TUNING.csCraw * this.treasureNum('crawsplitter');
-    if (e.kind === 'colossus' && this.setCount('platewalker') >= 3 && this.behindColossus(e, p.x, p.y)) m *= 1 + SET_TUNING.pwDamage;
-    if ((p.spentT ?? 0) > 0 && this.setCount('handover') >= 3) m *= 1 + SET_TUNING.hoDamage;
-    if (this.heroes.length > 1 && this.setCount('ventwalker') >= 2 && this.splitFromAllies()) m *= 1 + SET_TUNING.vwDamage;
+    if (e.kind === 'colossus' && this.setCount('platewalker') >= 3 && this.behindColossus(e, p.x, p.y)) m *= 1 + SET_TUNING.pwDamage * this.treasureNum('platewalker');
+    if ((p.spentT ?? 0) > 0 && this.setCount('handover') >= 3) m *= 1 + SET_TUNING.hoDamage * this.treasureNum('handover');
+    if (this.heroes.length > 1 && this.setCount('ventwalker') >= 2 && this.splitFromAllies()) m *= 1 + SET_TUNING.vwDamage * this.treasureNum('ventwalker');
     if (p.surge && !silent) {
       p.surge = false;
       p.moveT = 0;
@@ -12114,6 +12121,9 @@ export class World {
         this.events.push({ type: 'slam', x: q.x, y: q.y, r: 50, source: 'crush' });
       } else {
         took.push(k);
+        // The Pressman's Apron (batch 7): taking a Downstroke heals its wearer.
+        this.use(k);
+        if (this.hasMythic('pressTurn')) this.healPlayer(q.maxHp * this.treasureNum('pressTurn'));
         q.pressedT = OSKEL.pressed;
         q.downTookAt = this.time;
         q.turnOwed = false;
@@ -12171,6 +12181,11 @@ export class World {
     const at = this.acting;
     for (const k of took) {
       this.use(k);
+      // The Vent-Keeper's Ring (batch 7): filling a gold circle shields its wearer.
+      if (this.hasMythic('ventWard')) {
+        const w = this.player;
+        w.ward = Math.min(w.maxHp * 0.2, w.ward + w.maxHp * this.treasureNum('ventWard'));
+      }
       const n = this.setCount('relay');
       if (n < 2) continue;
       const q = this.player;
@@ -12275,7 +12290,9 @@ export class World {
       for (let k = 0; k < this.heroes.length; k++) {
         this.use(k);
         const p = this.player;
-        if ((p.slag ?? 0) > 0 && p.hp > 0) this.hurtPlayer(p.maxHp * SLAG.burnTick * (p.slag ?? 0), -1, true, 'Ladle Burn');
+        // The Ladle Rag (batch 7): Ladle Burn burns its wearer less.
+        const rag = this.hasMythic('ladleCool') ? 1 - this.treasureNum('ladleCool') : 1;
+        if ((p.slag ?? 0) > 0 && p.hp > 0) this.hurtPlayer(p.maxHp * SLAG.burnTick * (p.slag ?? 0) * rag, -1, true, 'Ladle Burn');
       }
       this.use(at);
     }
@@ -12501,7 +12518,7 @@ export class World {
       }
       // The seal burns its holder, and anyone standing close (Handover 2: less on the holder's seal).
       this.use(d.hero);
-      const burn = this.setCount('handover') >= 2 ? 1 - SET_TUNING.hoCut : 1;
+      const burn = this.setCount('handover') >= 2 ? 1 - SET_TUNING.hoCut * this.treasureNum('handover') : 1;
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
         if (q.hp <= 0) continue;
@@ -12523,6 +12540,11 @@ export class World {
       if (to < 0) continue;
       const from = d.hero;
       h.spentT = REGENT.spentTime;
+      // The Sweep's Ring (batch 7): passing a Decree on heals its wearer.
+      const was = this.acting;
+      this.use(from);
+      if (this.hasMythic('decreeRelief')) this.healPlayer(h.maxHp * this.treasureNum('decreeRelief'));
+      this.use(was);
       d.passes++;
       // In Edict (two at once) each Decree fades after one pass, so two can keep moving among three non-tanks.
       const done = d.passes >= (this.bossPhase === 2 ? REGENT.edictPasses : REGENT.decreePasses);
@@ -12926,6 +12948,11 @@ export class World {
     } else {
       q.hp = Math.max(1, q.hp);
       q.shieldT = Math.max(q.shieldT, COAL.spitShield);
+      // Uncle Glut's Swallowed Ring (batch 7): spat out, its wearer heals.
+      const was = this.acting;
+      this.use(k);
+      if (this.hasMythic('crawExit')) this.healPlayer(q.maxHp * this.treasureNum('crawExit'));
+      this.use(was);
       this.events.push({ type: 'spatOut', hero: k });
     }
   }
@@ -13580,7 +13607,7 @@ export class World {
         this.relaySoak(took);
         this.events.push({ type: 'soak', ok, x: t.x, y: t.y, owner: t.owner });
         // Ventwalker (3): standing in the gold circle heals.
-        if (ok && this.setCount('ventwalker') >= 3) this.healPlayer(p.maxHp * SET_TUNING.vwHeal);
+        if (ok && this.setCount('ventwalker') >= 3) this.healPlayer(p.maxHp * SET_TUNING.vwHeal * this.treasureNum('ventwalker'));
         if (!ok) {
           this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t));
           for (let k = 0; k < 6; k++) {
@@ -13648,7 +13675,7 @@ export class World {
         if (ok) {
           this.eachHero(() => {
             const q = this.player;
-            if (this.setCount('ventwalker') >= 3 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) this.healPlayer(q.maxHp * SET_TUNING.vwHeal);
+            if (this.setCount('ventwalker') >= 3 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) this.healPlayer(q.maxHp * SET_TUNING.vwHeal * this.treasureNum('ventwalker'));
           });
         }
         if (t.owner === -5) {

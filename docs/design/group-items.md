@@ -22,7 +22,7 @@ What it does:
 - A Treasure keeps its home place (the Journal shows that place). treasures.md's line "It drops only there" now reads "It drops there, and in the two group places."
 - Group play gets a loot reason of its own without new rules: a Bulwark who is missing the Sled Board can find it in a Hammerdeep run with friends.
 
-When the ~9 new Treasures come (step 5), the group places get their own first and the split can move from half to a smaller share.
+When the ~9 new Treasures come (step 5), the group places get their own first and the split can move from half to a smaller share. *Batch 7 step 1 (15 Dec 2026): every group place and raid now has two of its own and the same half split ([later-places-items.md](later-places-items.md)).*
 
 ## The Treasures
 

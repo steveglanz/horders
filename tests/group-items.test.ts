@@ -34,15 +34,17 @@ describe('group places items and Treasures (CP6 Treasures step 4)', () => {
     }
   });
 
-  it('the 31 launch Treasures are built; each group place has its set Treasure with a line', () => {
-    expect(TREASURE_IDS).toHaveLength(31);
+  it('the Treasures are built; each group place has its set Treasure with a line', () => {
+    expect(TREASURE_IDS).toHaveLength(43);
     expect(TREASURES.ironUnclesMail).toMatchObject({ place: 'hammerdeep', slot: 'chest', rule: { set: 'deepguard' } });
     expect(TREASURES.glutsToothpick).toMatchObject({ place: 'hoard', slot: 'trinket', rule: { set: 'crawsplitter' } });
     for (const id of ['ironUnclesMail', 'glutsToothpick'] as const) {
       expect(ITEM_LINES[TREASURES[id].name]).toBeTruthy();
       expect(TREASURES[id].cls).toBeUndefined();
     }
-    expect(GROUP_HOARD).toEqual([...GROUP]);
+    // Batch 7 step 1: every group place and raid holds the Hoard the same way.
+    for (const p of GROUP) expect(GROUP_HOARD).toContain(p);
+    expect(GROUP_HOARD).toHaveLength(7);
     // Rank 1 is today's set bonus (no multiplier); rank 3 raises both numbers by x1.25.
     expect(treasureValue('deepguard', 1)).toBe(1);
     expect(treasureValue('crawsplitter', 3)).toBe(1.25);
@@ -53,14 +55,14 @@ describe('group places items and Treasures (CP6 Treasures step 4)', () => {
       for (const cls of CLASSES) {
         const own = treasurePool(p, cls).map((t) => t.id);
         const hoard = hoardPool(cls).map((t) => t.id);
-        expect(own).toHaveLength(1);
+        expect(own).toHaveLength(2); // its set Treasure and, since batch 7, one more
         expect(hoard.length).toBeGreaterThanOrEqual(13);
         const seen = new Set<string>();
         for (let k = 0; k < 80; k++) {
           const a = new Rng(k + 3);
           const b = new Rng(k + 3);
           const it = rollDrop(a, `i${k}`, 12, 1, 'epic', cls, 5, 'boss', p);
-          const plain = rollDrop(b, `i${k}`, 12, 1, 'epic', cls, 5, 'boss', 'ashvents');
+          const plain = rollDrop(b, `i${k}`, 12, 1, 'epic', cls, 5, 'boss');
           expect(a.next()).toBe(b.next());
           expect(it.rarity).toBe(plain.rarity);
           const t = TREASURES[it.treasure!];

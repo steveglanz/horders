@@ -90,7 +90,7 @@ let bad = 0;
       // Kiln + Foundry met, and the Coldmarrow too since Giant's Bane (its Ice-Saw Mitts) is in the Collection: 18 rows.
       // 5 found (Taster's Ring, Cork Ring, Ice-Saw Mitts, Stoker's Last Tongs, Wheel Knife), 2 held (rank 2 + rank 1 = 3 lit
       // pips); every row a 44px tap.
-      if (tr.rows !== 18 || tr.short || tr.pips !== 3 || tr.places.join() !== 'kiln,foundry,coldmarrow' || !/^5 of 31/.test(tr.head ?? '')) bad++;
+      if (tr.rows !== 18 || tr.short || tr.pips !== 3 || tr.places.join() !== 'kiln,foundry,coldmarrow' || !/^5 of 43/.test(tr.head ?? '')) bad++;
       await page.evaluate(() => document.querySelector('#sheetBody details.tr-row summary')?.click()); await page.waitForTimeout(250);
       await page.evaluate(() => document.querySelector('#sheetBody details.tr-row[open]')?.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: path.join(out, `${tag}-journal-treasures-open.png`) });

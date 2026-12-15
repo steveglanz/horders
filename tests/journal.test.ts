@@ -35,9 +35,9 @@ describe('journal', () => {
   it('lists reached places only, with found and the best rank any class holds', () => {
     const none = journalTreasures({}, new Set());
     expect(none.total).toBe(TREASURE_IDS.length);
-    expect(none.total).toBe(31);
+    expect(none.total).toBe(43);
     expect(none.places).toEqual([]);
-    expect(none.unseen).toBe(31);
+    expect(none.unseen).toBe(43);
     const ring = (rank: number): Item => ({ id: `r${rank}`, slot: 'ring', rarity: 'epic', ilvl: 5, name: "The Taster's Ring", stats: [], mythic: 'gluttonsGem', treasure: 'tastersRing', rank });
     const book = journalTreasures(
       { seen: ['kiln:boss:draw'], deeds: { bosses: { foundry: 1 } }, inventory: [ring(1)], roster: { lumen: { inventory: [ring(3)] } as never } },
@@ -52,10 +52,10 @@ describe('journal', () => {
     // A set Treasure needs its whole set page (one old plain piece is not it).
     expect(kiln.find((r) => r.def.id === 'kilnMothersMitts')?.found).toBe(false);
     expect(book.found).toBe(2);
-    expect(book.unseen).toBe(31 - 12);
+    expect(book.unseen).toBe(43 - 12);
   });
   it('marks the group places as holding the whole Hoard', () => {
     const book = journalTreasures({ seen: ['hammerdeep:boss:draw', 'hoard:boss:draw'] }, new Set());
-    expect(book.places.map((p) => [p.place, p.hoard, p.treasures.length])).toEqual([['hammerdeep', true, 1], ['hoard', true, 1]]);
+    expect(book.places.map((p) => [p.place, p.hoard, p.treasures.length])).toEqual([['hammerdeep', true, 2], ['hoard', true, 2]]);
   });
 });

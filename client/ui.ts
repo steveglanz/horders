@@ -91,7 +91,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const c = RARITY[it.rarity].color;
   // Each stat in its own span so the Forge can light the one it changed.
   const stats = it.stats.map((s) => `<span class="sv">${STATS[s.stat].format(s.value)}</span>`).join(' · ');
-  const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].name}: ${MYTHICS[it.mythic].text}</div>` : '';
+  // A later place's rule (court: true) is named by its Treasure, so only its text shows.
+  const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].court ? '' : `${MYTHICS[it.mythic].name}: `}${MYTHICS[it.mythic].text}</div>` : '';
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
   const set = it.set ? SETS[it.set] : undefined;
   // A set Treasure (CP6) lights its bonuses by rank, worn or not: rank 1 the 2-piece, rank 2 and up both.
@@ -839,6 +840,8 @@ export class Hud {
     }
     for (const m of w.loadout.mythics) {
       if (m === 'phoenixFeather' && w.revived) continue;
+      // The later places' rules only act at one boss's move: no standing buff chip.
+      if (MYTHICS[m].court) continue;
       out.push(`<span class="buff" style="--bc:#ff9a3d">${MYTHICS[m].name}</span>`);
     }
     const html = out.join('');

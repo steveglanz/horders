@@ -51,7 +51,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
 
   it('every class can find something in the Kiln; the Slagbinder only the shared two', () => {
     for (const cls of CLASSES) expect(treasurePool('kiln', cls).length).toBe(cls === 'slagbinder' ? 2 : 3);
-    expect(treasurePool('ashvents', 'lumen')).toHaveLength(0);
+    expect(treasurePool('ashvents', 'lumen').map((t) => t.id)).toEqual(['forksHood', 'ventKeepersRing']);
   });
 
   it('rule 1: an Epic-or-better Kiln drop is a Treasure for that class, and the random stream is unchanged', () => {
@@ -61,7 +61,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
           const a = new Rng(k + 7);
           const b = new Rng(k + 7);
           const kiln = rollDrop(a, `i${k}`, 12, 1, rarity, cls, 5, 'boss', 'kiln');
-          const elsewhere = rollDrop(b, `i${k}`, 12, 1, rarity, cls, 5, 'boss', 'ashvents');
+          const elsewhere = rollDrop(b, `i${k}`, 12, 1, rarity, cls, 5, 'boss');
           // The next roll is the same either way: no new random call.
           expect(a.next()).toBe(b.next());
           expect(kiln.rarity).toBe(elsewhere.rarity);
@@ -197,7 +197,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
       const g2 = makeItem(new Rng(2), 'i2', 'hands', 'mythic', 14);
       g2.mythic = 'gluttonsGem';
       const s = (['head', 'hands', 'trinket'] as const).map((slot, k) => ({ ...makeItem(new Rng(9 + k), `s${k}`, slot, 'rare', 8), set: 'kilnbreaker' as const }));
-      // Every Mythic has a Treasure since CP6 step 3; the held Ashvents' set does not yet.
+      // Every Mythic has a Treasure since CP6 step 3, and every set since batch 7 (the Ventwalker is Cousin Fork's Hood).
       const pf = { ...makeItem(new Rng(3), 'i3', 'trinket', 'rare', 10), set: 'ventwalker' as const };
       h.inventory.push(g1, g2, ...s, pf);
       h.equipped.ring = g1.id;
@@ -213,8 +213,9 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
       expect(s[1].treasure).toBe('kilnMothersMitts');
       expect(s[1].rank).toBe(2);
       expect(s.filter((p) => p.set)).toHaveLength(1);
-      // A rule whose place has no Treasures yet is left alone.
-      expect(pf.treasure).toBeUndefined();
+      // One lone piece becomes its set's Treasure at rank 1.
+      expect(pf.treasure).toBe('forksHood');
+      expect(pf.rank).toBe(1);
       expect(pf.set).toBe('ventwalker');
       // Safe on every load.
       const again = JSON.stringify(h.inventory);
