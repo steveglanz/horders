@@ -769,8 +769,9 @@ export function applyRun(
   } else {
     const key = gritKey(s.dungeon ?? 'kiln', s.tier ?? 1);
     // Grit is for a real attempt: a run quit before clearing a fight or lasting
-    // GRIT.minTime seconds leaves it as it was.
-    const attempt = s.victory || (s.fightsCleared ?? 1) > 0 || s.time >= GRIT.minTime;
+    // GRIT.minTime seconds leaves it as it was. Batch 6 fix step 6b: a hero who fell played the run out, so a fall counts
+    // however short (a first-fight death at the wall was the commonest loss that showed only embers).
+    const attempt = s.victory || !!s.fell || (s.fightsCleared ?? 1) > 0 || s.time >= GRIT.minTime;
     if (s.victory) hero.grit = undefined;
     else if (attempt) hero.grit = { key, stacks: Math.min(GRIT.maxStacks, (hero.grit?.key === key ? hero.grit.stacks : 0) + 1) };
     // Batch 4 step 6b: a real attempt on a tier this character hasn't beaten keeps its closest try; a win there clears it.
