@@ -21,6 +21,14 @@ Why this cost: it is the smallest change that makes the Pressworks' "take turns"
 | Cutwick, skips every Downstroke | 4/8 | 1/8 | |
 | Cutwick, idle at the boss | | 0/8 | 5.3 s |
 
-Raids at their entry tier (Crucible t8, Strongroom t9) end in 14-28 s on main, too short for an idle lead to fall (batch 6 step 1 lengthens them). With step 1-like boss rows as a stand-in (`ENTRY_BOSS` crucible 8 hp 3 hit 0.55, hoard 9 hp 3 hit 0.6): Crucible idle Lumen down 13.0 s -> 7.2 s, average lead 8/8 both; Strongroom 8/8 both, one fall.
+**Raids, measured on top of batch 6 step 1 (PR #1243 merged into this branch locally; hero-t13 files, as step 1 used):**
+| Raid | Lead | #1243 alone | #1243 + this PR |
+|---|---|---|---|
+| Crucible t8 | Lumen average | 6/8 | 6/8 |
+| Crucible t8 | Lumen idle, down median | 22.7 s | 5.4 s |
+| Strongroom t9 | Lumen average | 8/8 | 8/8 |
+| Strongroom t9 | Lumen idle, down median | 24.1 s | 8.3 s |
+
+On main alone the entry-tier raid bosses die in 14-28 s, so an idle lead never falls there; that is step 1's fix.
 
 Gate: one cell moved. Hammerdeep t4 Emberwright seed 3 lost on main and now wins at 128 s after a pick-up, so the cell goes 5/6 -> 6/6 and its boss median 86 -> 95 s; baseline updated for that cell (the other five seeds are unchanged). Probe and outputs: project files horders/design/batch6-step5/.
