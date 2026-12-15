@@ -9,6 +9,7 @@
 import { dacos, datan, datan2, dcos, dexp, dhypot, dpow, dsin, sq } from './dmath';
 import { tierGrowth } from './content/tiergrowth';
 import { kilnTaunt, type KilnSay } from './content/kilnmother';
+import { courtSpeaks, courtTaunt, type CourtSay } from './content/court';
 import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
@@ -1074,11 +1075,12 @@ export type SimEvent =
   | { type: 'namedSpawn'; index: number; name: string; affix: Affix }
   | { type: 'bossEnrage' }
   /** Boil-over (1.0 CP2): the boss glows and taunts, and from now on hits harder every BOIL.every s. */
-  | { type: 'boilOver' }
+  /** `line`: the boss's own Boil-over taunt (batch 5 step 5, sim/content/court.ts); none for the Kiln Mother (BOIL_TAUNT.kilnMother) or a boss without lines. */
+  | { type: 'boilOver'; line?: string }
   /** The Deeper Door (DEEPER): its fight starts, and later its heat starts rolling through the room. */
   | { type: 'deeper'; stage: 'start' | 'heat' }
   /** CP3 Kiln Mother remake: one of her taunts (sim/content/kilnmother.ts), once per moment per fight. */
-  | { type: 'bossSay'; say: KilnSay; line: string }
+  | { type: 'bossSay'; say: KilnSay | CourtSay; line: string; who?: string }
   /** C7: a fight has gone on too long (`warn`: 30 s left; otherwise the fire now takes everything). */
   | { type: 'emberTaken'; x: number; y: number }
   | { type: 'emberEaten'; x: number; y: number; fed: number }
@@ -1579,6 +1581,10 @@ export class World {
   /** CP3 remake: which taunts she has said this fight, and the ones waiting to be said (at World.time). */
   private kmSaid = new Set<KilnSay>();
   private kmSayQ: { say: KilnSay; at: number }[] = [];
+  /** Batch 5 step 5: the other bosses' taunts (sim/content/court.ts). Which fight (encounter and boss kind) they are for, what was said, what waits. */
+  private courtFor = '';
+  private courtSaid = new Set<CourtSay>();
+  private courtSayQ: { say: CourtSay; at: number }[] = [];
   /** BOSSV2 stage 1: ember eggs (hatch at t >= dur unless a hero touches one). */
   kmEggs: { x: number; y: number; t: number; dur: number; alive: boolean }[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0, t: 0, dur: 0, alive: false }));
   /** BOSSV2 stage 2: the heated quarters. Quarter q is the angle q*90 deg +-45 round the arena's centre (0 = east, y down). */
@@ -2605,6 +2611,7 @@ export class World {
       if (this.lightMotes.length) this.updateLightMotes(dt);
       if (this.hallsOn && this.ebbT > 0) this.raftsClear();
       this.noteEcho();
+      this.courtTalk();
       this.checkEnd();
       return;
     }
@@ -2634,6 +2641,7 @@ export class World {
     this.updateRevives(dt);
     if (this.hallsOn && this.ebbT > 0) this.raftsClear();
     this.noteEcho();
+    this.courtTalk();
     this.checkEnd();
   }
 
@@ -3172,7 +3180,7 @@ export class World {
       const after = b?.alive ? this.boilAfter(b.kind) : undefined;
       if (this.bossEnraged || (b?.alive && after !== undefined && this.time - b.spawnedAt >= after)) {
         this.boilStart = this.time;
-        this.events.push({ type: 'boilOver' });
+        this.events.push({ type: 'boilOver', line: b && courtSpeaks(b.kind) ? courtTaunt(b.kind, 'boil', this.seed) : undefined });
       }
       return;
     }
@@ -9746,6 +9754,51 @@ export class World {
     this.kmTalk(live, boss);
   }
 
+  /**
+   * Batch 5 step 5: the other eleven bosses' taunts (sim/content/court.ts), on the Kiln Mother's moments. Each moment
+   * speaks once a fight; queued lines keep COURT_SAY.gap s apart so two never replace each other's banner. The fight's
+   * end (the boss or the party falls) clears the queue and speaks at once, before checkEnd ends the run.
+   */
+  private courtTalk(): void {
+    const boss = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
+    if (!boss || boss.def.rank !== 'boss' || !courtSpeaks(boss.kind) || this.encounterDef.id === 'worldShadow') return;
+    const key = `${this.encounter}:${boss.kind}`;
+    if (key !== this.courtFor) {
+      if (!boss.alive) return;
+      this.courtFor = key;
+      this.courtSaid.clear();
+      this.courtSayQ = [];
+      this.courtSay('enter', KILN_V2.sayDelay);
+    }
+    let up = false, low = false;
+    this.eachHero(() => { if (this.player.hp > 0) { up = true; if (this.player.hp < this.player.maxHp * 0.3) low = true; } });
+    const C = COURT_SAY;
+    if (!boss.alive) { this.courtSayQ = []; this.courtSay('falls'); }
+    else if (!up) { this.courtSayQ = []; this.courtSay('heroFalls'); }
+    else {
+      // A Fury boss speaks on her own steps (they count Cousin Fork's whole health across her split); the rest on health.
+      const fury = this.furyOn(boss), frac = boss.hp / boss.maxHp;
+      if (fury ? this.furyStep >= 1 : frac <= C.furyAt) this.courtSay('fury', BOSS_FURY.sayDelay);
+      if (fury ? this.furyStep >= 4 : frac <= C.lastAt) this.courtSay('last', BOSS_FURY.sayDelay);
+      if (low) this.courtSay('heroLow');
+    }
+    for (let k = 0; k < this.courtSayQ.length; k++) {
+      const q = this.courtSayQ[k];
+      if (q.at > this.time) continue;
+      this.events.push({ type: 'bossSay', say: q.say, line: courtTaunt(boss.kind, q.say, this.seed), who: boss.def.name });
+      this.courtSayQ.splice(k--, 1);
+    }
+  }
+
+  /** Batch 5 step 5: queue one of a Court boss's lines, `delay` s from now and COURT_SAY.gap s after the last queued one, once per fight. */
+  private courtSay(say: CourtSay, delay = 0): void {
+    if (this.courtSaid.has(say)) return;
+    this.courtSaid.add(say);
+    const end = say === 'falls' || say === 'heroFalls';
+    const last = this.courtSayQ.length ? this.courtSayQ[this.courtSayQ.length - 1].at : -Infinity;
+    this.courtSayQ.push({ say, at: end ? this.time : Math.max(this.time + delay, last + COURT_SAY.gap) });
+  }
+
   /** CP3 remake: her taunts for the hero's state and the fight's end, then any queued line that is due. */
   private kmTalk(live: boolean, boss: Enemy | undefined): void {
     if (boss?.kind !== 'kilnMother') return;
@@ -14297,6 +14350,8 @@ export const KILN_T1 = { bossHp: 0.65 };
  * Each Fury step cuts her basic-attack timers by `paceStep`. Step 1 brings 2 clay Hounds (`houndHp` of a normal one), step 3 pairs her Swipes, step 4 adds a lob every `lobEvery` s. `hp` pays for the Crack windows so her fights
  * stay 60-90 s (tools/kmfight.ts, 20 seeds, average skill).
  */
+/** Batch 5 step 5: when a boss without Fury steps says its Fury and last lines (share of health), and the least time between two queued lines (s). */
+export const COURT_SAY = { furyAt: 0.75, lastAt: 0.2, gap: 3.5 };
 export const BOSS_FURY = {
   at: [0.8, 0.6, 0.4, 0.2],
   crack: 2, crackTaken: 2, crackCap: 0.1,

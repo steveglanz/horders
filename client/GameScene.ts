@@ -2711,7 +2711,8 @@ export class GameScene extends Phaser.Scene {
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
           // Small-phone recheck 13 Dec: a short phone's one-line banner says her first sentence ("Take it, then.").
-          this.hud.banner('The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
+          // Batch 5 step 5: the other bosses speak the same way, in their own name (ev.who).
+          this.hud.banner(ev.who ?? 'The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
           // Top ten step 6: the Deeper Door's room, and its heat (sim DEEPER).
@@ -2725,7 +2726,8 @@ export class GameScene extends Phaser.Scene {
           {
             const name = ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0];
             if (w.dungeonDef.boss === 'kilnMother') this.hud.banner(`${name} boils over`, w.kmOpen && w.kmLoseFight ? 'Her heat fills the room. Roll through the red!' : 'She hits harder every 10 s. Finish her!', false, { title: 'The Kiln Mother', sub: BOIL_TAUNT.kilnMother });
-            else this.hud.banner(`${name} boils over`, BOIL_TAUNT.other);
+            // Batch 5 step 5: every other boss says its own Boil-over line after the plain one (sim/content/court.ts).
+            else this.hud.banner(`${name} boils over`, BOIL_TAUNT.other, false, ev.line ? { title: name, sub: ev.line, unlisted: true } : undefined);
           }
           break;
         case 'revive':
