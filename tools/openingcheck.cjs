@@ -4,7 +4,8 @@
 // must land back on the wake screen with no run counted. PR 4 (Home): checks the end card, the hub after it (Delve and the Forge
 // only, reached by the Home card's one button) and that its Delve starts a normal Kiln tier 1 run. Also: no coach line runs off the
 // screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone)
-// The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button.
+// The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button
+// (the roll freeze is answered by a push of the stick instead, batch 4 step 4).
 // Fight 1's turn (Steve 14 Dec, FIRST_DELVE.midFire): Combustion lights at half her health, the game freezes on it once
 // (hold 'fire'), and the bot wins fight 1 straight to the Home card. The lost-opening path is checked from a save that
 // lost once (part 3: retry card, rematch with Combustion).
@@ -42,11 +43,21 @@ const checkHold = async (page, hold, tag, list) => {
   if (b.tick !== a.tick) fail(`${hold} hold: the world kept running (tick ${a.tick} -> ${b.tick})`);
   if (!b.dim || !b.lit || !b.held) fail(`${hold} hold: no dim / lit button / hold line`);
   await page.screenshot({ path: `${out}/2-${tag}hold-${hold}.png` });
-  await page.touchscreen.tap(b.x, b.y);
+  if (hold === 'roll') {
+    // Batch 4 step 4 (14 Dec panel issue 5): the roll freeze also takes a push of the stick, as a kid would try.
+    const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
+    const sx = Math.round(vw * 0.3), sy = Math.round(vh * 0.45);
+    const on = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id ?? '', [sx, sy]);
+    if (on !== 'touch') fail(`roll hold: the stick's spot is covered by #${on}`);
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    await page.mouse.move(sx + 50, sy, { steps: 4 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+  } else await page.touchscreen.tap(b.x, b.y);
   await page.waitForTimeout(400);
   const c = await page.evaluate(() => { const w = window.__ember.scene().world; return { tick: w.tick, hold: window.__ember.scene().hud.coachHold, rollT: w.player.rollT ?? 0, rollCd: w.player.rollCd ?? 0, quenches: w.player.interrupts ?? 0, fireCd: w.player.cds[2] ?? 0 }; });
   if (c.hold || c.tick === b.tick) fail(`${hold} hold: tapping the button did not start the game again`);
-  if (hold === 'roll' && !(c.rollT > 0 || c.rollCd > 0)) fail('roll hold: the tap did not roll');
+  if (hold === 'roll' && !(c.rollT > 0 || c.rollCd > 0)) fail('roll hold: the stick push did not roll');
   if (hold === 'quench' && c.quenches <= b.quenches) fail('quench hold: the tap did not stop the cast');
   if (hold === 'fire' && !(c.fireCd > 0)) fail('fire hold: the tap did not cast Combustion');
   list.push(`${tag}${hold}`);
@@ -61,9 +72,9 @@ const playOut = async (page, said, shot, tag) => {
       const s = window.__ember.scene(); const w = s?.world;
       const q = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
       const ban = document.querySelector('#banner');
-      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
+      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', hint: q('#draft') && document.querySelector('#draftHint').classList.contains('lit') ? q('#draftHint') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
     });
-    for (const [k, v] of [['coach', st.coach], ['banner', st.banner], ['draft', st.draft]]) {
+    for (const [k, v] of [['coach', st.coach], ['banner', st.banner], ['draft', st.draft], ['hint', st.hint]]) {
       if (v && !said.some((x) => x.k === k && x.v === v)) { said.push({ k, v, t: st.t }); console.log(`  t=${st.t}s ${k}: ${v}`); }
     }
     // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
@@ -72,7 +83,13 @@ const playOut = async (page, said, shot, tag) => {
     // The freeze (Steve 12 Dec): the first red on the hero and the first blue cast in reach stop the game until the lit
     // button is tapped. Check the world really stands still, the screen dims round the right button, then tap it.
     const hold = await page.evaluate(() => window.__ember.scene().hud.coachHold);
-    if (hold) await checkHold(page, hold, tag, holds);
+    if (hold) {
+      // The banner that came on the freeze's own tick ("Combustion is lit!") is up all through it; poll it here, or a
+      // hold that lands right after a poll (as one did at 320x568, 15 Dec) hides it from the list.
+      const ban = await page.evaluate(() => { const b = document.querySelector('#banner'); const q = (s) => document.querySelector(s)?.textContent?.trim() ?? ''; return b?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : ''; });
+      if (ban && !said.some((x) => x.k === 'banner' && x.v === ban)) { said.push({ k: 'banner', v: ban, t: st.t }); console.log(`  t=${st.t}s banner (on the freeze): ${ban}`); }
+      await checkHold(page, hold, tag, holds);
+    }
     if (st.state === 'draft' && tag !== 're-') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
     if (st.end || st.state === 'ended') break;
     await page.waitForTimeout(150);
@@ -146,16 +163,19 @@ const playOut = async (page, said, shot, tag) => {
   console.log('holds:', holds.join(', '));
   if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
   if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
-  if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll to get out.')) fail('no roll line');
-  if (!said.some((x) => x.k === 'draft' && x.v === 'Pick one. It lasts this delve.')) fail('no draft line');
+  if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll or flick the stick to get out.')) fail('no roll line');
+  if (!said.some((x) => x.k === 'draft' && x.v === 'Sparks are power-ups for this delve. Pick one.')) fail('no draft line');
+  // Batch 4 step 4: the first draft says to hold a card (lit). (The first cast line, which says what Heat is for, is gone
+  // before a poll sees it: the bot casts on the tick it can. tests/opening-run.test.ts checks its words.)
+  if (!said.some((x) => x.k === 'hint' && x.v === 'Hold a card to read more about it.')) fail('no lit "hold a card" line on the first draft');
   if (said.some((x) => /Old Vorhulm|World boss|Omen/.test(x.v))) fail('a world-boss or Omen line showed');
-  const roll = said.find((x) => x.v === 'Red on the floor is a hit coming. Tap Roll to get out.');
+  const roll = said.find((x) => x.v === 'Red on the floor is a hit coming. Tap Roll or flick the stick to get out.');
   const r3 = said.find((x) => x.v.startsWith('Hollow Wardens'));
   const r5 = said.find((x) => x.v.startsWith('Cinder Brute'));
   if (roll && r3 && r5 && !(roll.t >= r3.t && roll.t <= r5.t)) fail('the roll line did not come in the slammer room');
   if (said.some((x) => /door guard|Pick your fights|hulking/.test(x.v))) fail('an old tip showed in the opening');
   // F opens at level 1 (#898): room 5 opens on its name, then the Quench line comes on the caster's first cast.
-  const quench = said.find((x) => x.v === 'A blue bar is a cast. Tap Quench, the blue button, to stop it.');
+  const quench = said.find((x) => x.v === 'A blue bar is a cast. Tap Quench, the blue button, to splash water and stop it.');
   if (!quench) fail('no Quench line');
   else if (r5 && quench.t >= 0 && quench.t < r5.t) fail('the Quench line came before the caster room');
   if (said.some((x) => /step out of the ring/.test(x.v))) fail('the no-interrupt caster line showed');

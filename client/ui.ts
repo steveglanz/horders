@@ -177,8 +177,11 @@ function firstSentence(s: string): string {
   return m ? m[0] : s.trim();
 }
 
-/** The flick roll (Dodge setting "Flick the stick"): the stick goes from under `from` of its reach to the edge within `ms`. */
-const FLICK = { from: 0.35, ms: 110 };
+/**
+ * The flick roll (Dodge setting "Flick the stick"): the stick goes from under `from` of its reach to the edge within `ms`.
+ * While the opening is frozen on its roll, a push past `held` of the reach is enough, at any speed (any Dodge setting).
+ */
+const FLICK = { from: 0.35, ms: 110, held: 0.6 };
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -204,7 +207,6 @@ export class Hud {
     $('pauseBtn').addEventListener('click', () => this.handlers?.onPause());
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();
-    if (matchMedia('(pointer: coarse)').matches) $('draftHint').textContent = 'Tap a card to pick it. Hold it for details.';
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
   }
 
@@ -928,6 +930,9 @@ export class Hud {
     this.draftShownFor = key;
     const cards = $('cards');
     cards.innerHTML = '';
+    const touch = matchMedia('(pointer: coarse)').matches;
+    $('draftHint').textContent = touch ? 'Tap a card to pick it. Hold it for details.' : 'Tap a card, or press 1, 2 or 3';
+    $('draftHint').classList.remove('lit');
     if (!w.choices.length) {
       // Co-op: you've picked; the run resumes when the rest of the party has.
       cards.innerHTML = '<div class="muted" style="padding:24px;text-align:center">Waiting for the rest of your party to catch their Sparks.</div>';
@@ -987,7 +992,13 @@ export class Hud {
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
-    $('draftLevel').textContent = w.firstDelve && w.player.level <= 2 ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    const firstPick = w.firstDelve && w.player.level <= 2;
+    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
+    if (firstPick) {
+      $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
+      $('draftHint').classList.add('lit');
+    }
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
@@ -1703,6 +1714,8 @@ export class Hud {
     let id: number | null = null;
     /** When the stick was last near its middle (ms), for the flick roll. */
     let flickAt = 0;
+    /** The roll freeze: the stick has been near its middle (or freshly touched) since, so a push now is a roll. */
+    let holdArmed = false;
     let ox = 0;
     let oy = 0;
     const R = 56;
@@ -1728,6 +1741,7 @@ export class Hud {
       if (id !== null) return;
       id = e.pointerId;
       flickAt = performance.now();
+      holdArmed = this.coach.hold === 'roll';
       ox = e.clientX;
       oy = e.clientY;
       base.style.left = `${ox}px`;
@@ -1750,8 +1764,17 @@ export class Hud {
       const mag = Math.min(1, d / R);
       // 1.0 CP2 Dodge "Flick the stick": from near the middle to the edge within FLICK.ms rolls that way.
       const now = performance.now();
-      if (mag < FLICK.from) flickAt = now;
-      else if (display.dodge === 'flick' && mag >= 1 && flickAt > 0 && now - flickAt <= FLICK.ms) {
+      // Batch 4 step 4 (14 Dec panel issue 5: a kid kept moving the stick and the roll freeze looked stuck): while the
+      // opening is frozen on the roll, a push of the stick from near its middle (or a new touch) rolls that way, at any
+      // speed. A finger already held at the edge when the freeze came has to come back first, so the line gets read.
+      const frozen = this.coach.hold === 'roll';
+      if (!frozen) holdArmed = false;
+      if (mag < FLICK.from) { flickAt = now; if (frozen) holdArmed = true; }
+      else if (frozen && holdArmed && mag >= FLICK.held) {
+        holdArmed = false;
+        this.handlers?.onStick(dx / R / mag, dy / R / mag);
+        this.handlers?.onCast(ROLL_SLOT);
+      } else if (display.dodge === 'flick' && mag >= 1 && flickAt > 0 && now - flickAt <= FLICK.ms) {
         flickAt = 0;
         this.handlers?.onStick(dx / R, dy / R);
         this.handlers?.onCast(ROLL_SLOT);

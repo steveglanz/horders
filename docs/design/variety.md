@@ -1958,6 +1958,45 @@ Wins are within 3 of main in every cell. **Boss fights are not 60-90 s, on main 
 
 Tests: tests/variety.test.ts (phase 1 for every version, names); heir-fury's seed moved 7 -> 8 (the earlier Brands changed that run).
 
+### Built: boss fights 60-90 s at the entry tiers (15 Dec 2026, roadmap batch 4 step 2)
+At each solo place's entry tier and the two after it the bosses died in 15-55 s, and the Iron Uncle in 21-45 s at Hammerdeep 4-6. More health alone (first try, x1.25-2.4) put the fights in budget but took average-skill wins from 93-100% to 60-75% (the Emberwright and the Lumen worst): a longer fight is more of her hits. So each row of `ENTRY_BOSS` (sim/world.ts) has two numbers: `hp`, her health share, and `hit`, every hit in her fight (her blows, adds, marks), about `hp` to the power -1.2 (Hammerdeep -1), so the longer fight costs the hero about the same health. `cls` is a solo class's own health share where one class ran far off the rest (the Emberwright melts the Glass Heir and Aunt Ebb and was slow on the Dowager Bellows; the Slagbinder is quick on the Banked Queen; the Lumen at Coldmarrow 4, below). Not the opening, Boss Rush (its own bar, top-ten step 14; `EARLY_BOSS_HP` still reaches it as before) or a stress run. The Foundry gets its row here on top of `FOUNDRY_BOSS_HP`.
+
+| Place | Tier | hp | hit | cls |
+|---|---|---|---|---|
+| Foundry | 2 / 3 / 4 | 2.0 / 2.1 / 1.6 | 0.44 / 0.41 / 0.57 | Emberwright 0.71 / 0.8 / 0.8, Slagbinder 0.9 (t2), 0.8 (t4) |
+| Glarewell | 3 / 4 / 5 | 2.4 / 1.4 / 1.45 | 0.35 / 0.67 / 0.5 | Emberwright 1.25 (t3), 1.15 (t4) |
+| Coldmarrow | 4 / 5 / 6 | 1.45 / 1.4 / 1.25 | 0.64 / 0.67 / 0.77 | Slagbinder 1.35 / 1.3 / 1.25, Lumen 0.75 (t4) |
+| Wrackline | 5 / 6 / 7 | 1.5 / 1.45 / 1.25 | 0.61 / 0.64 / 0.77 | Emberwright 1.3 / 1.2 / 1.5, Bulwark 0.85 (t5) |
+| Hammerdeep (party) | 4 / 5 / 6 | 2.0 / 1.8 / 1.75 | 0.5 / 0.56 / 0.57 | none |
+
+**Grid.** Batch 3 step 3's band probe (classes/caster-stall/ptband.ts; this step's copy with `EB=<json>` for ENTRY_BOSS is in the project folder horders/design/batch4-step2/band.ts, Hammerdeep hd.ts on tools/matrix.ts playRun with the standard party). Average skill, gear hero-t4 at tiers 2-5 and hero-t6 at 6-7, seeds 1-8; median boss fight of won runs, s; wins per place and tier of 40. Main c4cca9b's sim (the same as a28502d for these fights) -> this change:
+
+| Place, tier | Ember | Cutwick | Bulwark | Lumen | Slag | Wins |
+|---|---|---|---|---|---|---|
+| Foundry 2 | 31 -> 63 | 38 -> 75 | 36 -> 83 | 25 -> 68 | 42 -> 80 | 39 -> 39 |
+| Foundry 3 | 38 -> 89 | 34 -> 73 | 31 -> 83 | 21 -> 66 | 36 -> 86 | 39 -> 38 |
+| Foundry 4 | 44 -> 78 | 39 -> 69 | 51 -> 80 | 39 -> 59 | 54 -> 80 | 37 -> 37 |
+| Glarewell 3 | 15 -> 66 | 30 -> 82 | 33 -> 87 | 18 -> 72 | 31 -> 86 | 39 -> 37 |
+| Glarewell 4 | 44 -> 70 | 51 -> 73 | 58 -> 89 | 34 -> 67 | 52 -> 78 | 39 -> 38 |
+| Glarewell 5 | 33 -> 64 | 53 -> 79 | 55 -> 85 | 35 -> 57 | 52 -> 81 | 37 -> 37 |
+| Coldmarrow 4 | 36 -> 71 | 43 -> 84 | 47 -> 73 | 42 -> 46 | 29 -> 61 | 40 -> 38 |
+| Coldmarrow 5 | 44 -> 84 | 47 -> 75 | 48 -> 75 | 35 -> 70 | 36 -> 70 | 36 -> 35 |
+| Coldmarrow 6 | 52 -> 72 | 63 -> 80 | 52 -> 65 | 42 -> 54 | 43 -> 71 | 33 -> 32 |
+| Wrackline 5 | 28 -> 72 | 47 -> 72 | 55 -> 76 | 52 -> 64 | 39 -> 59 | 39 -> 39 |
+| Wrackline 6 | 39 -> 64 | 49 -> 74 | 55 -> 86 | 54 -> 81 | 39 -> 60 | 40 -> 40 |
+| Wrackline 7 | 39 -> 77 | 67 -> 77 | 62 -> 78 | 57 -> 80 | 50 -> 63 | 38 -> 38 |
+| Hammerdeep 4 (party) | 31 -> 57 | 24 -> 66 | 31 -> 79 | 35 -> 76 | 31 -> 72 | 37 -> 36 |
+| Hammerdeep 5 | 27 -> 72 | 21 -> 39 | 45 -> 92 | 38 -> 66 | 35 -> 66 | 33 -> 33 |
+| Hammerdeep 6 | 35 -> 64 | 32 -> 58 | 36 -> 80 | 39 -> 54 | 35 -> 70 | 35 -> 35 |
+
+Glarewell 5 is seeds 1-8 at hit 0.5 (the final number); seeds 9-16 read 36 -> 37 wins. Hammerdeep was first tried at hp 2.2/2.0/2.0 (Bulwark 86-101 s), then cut to the table's 2.0/1.8/1.75. The novice bot (reactBot 0.3, 0.5) wins about as often and runs 5-20 s longer; it stays a comparison (batch 3 step 3).
+
+**Exceptions, named.**
+- **Lumen at Coldmarrow 4 (46 s) and 6 (54 s):** the Banked Queen's Snuffers and Long Night kill the Lumen as the fight runs on (main already 3/8 at Coldmarrow 6). At the place's share the Lumen went 8/8 -> 4/8 at tier 4, so it keeps about main's health there (`cls` 0.75) and stays short; a Lumen fix against the Snuffers (batch 3 step 3's named class fix) is the lever, not her health.
+- **Hammerdeep (party) 54-58 s in three cells, Cutwick 39 s at tier 5, Bulwark 92 s at tier 5:** a party fight swings 10-20 s with one bot death; the table's middle sits at 66-76 s. Cutwick's party wins 5/8 on main and here; its won fights end fast.
+- **Slagbinder at Wrackline 5-6 (59-60 s):** on the line.
+Wins are within 2 of main in every cell. Coldmarrow 6 (32/40) and Glarewell 3 (37/40) sit where main left them relative to the 85-95% band (main 33/40 and 39/40); Coldmarrow 6's losses are the casters, as batch 3 step 3 named. **Gate:** foundry and hammerdeep boss cells got slower on purpose (Foundry 4 Lumen 32 -> 59 s, Hammerdeep 4 Cutwick 26 -> 89 s); `UPDATE=1 npx tsx tools/matrix.ts` rewrote tools/matrix-baseline.json (only those 10 cells' boss and delve times and two Hammerdeep win counts moved, Emberwright 6 -> 4 of 6, Cutwick 4 -> 5). The gate still plays the old unlock tiers (Glarewell 7, Coldmarrow 10, Wrackline 13), which this change doesn't touch.
+
 ### Built: batch 4 step 3, every run different in the last three places (15 Dec 2026)
 The Banked Queen (Coldmarrow) and Aunt Ebb (Wrackline) now show their version from the first seconds of the fight, a gentler form of their phase-2 signature (`STAGE1_VERSIONS` in sim/world.ts). The Iron Uncle (Hammerdeep) already did: his version's move is his first Choir, about 9 s in. All three are named on the boss frame and the entry banner (`BOSS_VERSION`), and every version boss's entry banner now says "version" outright (`versionTitle`: "Aunt Ebb · Surging version"; a short phone shows "Surging version" plus the short tip, since the frame names her). Names are for Steve's veto.
 
