@@ -1,6 +1,9 @@
 # Horders store listing draft (1.0, M9)
 
-Draft only, written 27 Nov 2026. No store account exists yet (M10, Steve). Everything here is
+Draft only, written 27 Nov 2026, refreshed 15 Dec 2026 (roadmap batch 4 step 7: the store kit). The kit
+is this file (name, text, AI disclosure), [privacy-answers.md](privacy-answers.md) (Apple App Privacy,
+Google Data safety, the iOS privacy manifest), [age-rating.md](age-rating.md) and
+[screenshots.md](screenshots.md). Nothing has been uploaded or entered anywhere. No store account exists yet (M10, Steve). Everything here is
 pasted into App Store Connect and the Play Console when the accounts are opened. Facts about what
 the game stores come from `client/cloud.ts`, `client/net/party.ts` and the privacy page
 (`client/public/privacy.html`, PR #866).
@@ -64,123 +67,36 @@ order-entry app with nothing to tell them apart.
 > Five solo dungeons, three group dungeons and four raids. Play with friends in co-op, or fill an empty seat with a bot that plays its role. Tanks hold, healers heal, everyone else stays out of the fire.
 >
 > LOOT AND PROGRESS
-> Gear drops from Common to Mythic, and the rare ones really are rare. Climb fifteen difficulty tiers, then push the Delver's Keys as far as you can. Weekly Omens change the rules, a daily bounty sets a new challenge, and the whole player base fights a shared world boss.
+> Gear drops from Common to Mythic, and the rare ones really are rare. Climb fifteen difficulty tiers, then push the Delver's Keys as far as you can. From tier 3, Omens twist the rules, a daily Quick Delve on the Notice Board races the clock, and the whole player base fights a shared world boss.
 >
 > MADE FOR PHONES
 > Drag anywhere to move. Your hero attacks on their own, and you choose when to use your abilities. The screen stays clear, and a run fits in a short break.
 >
 > FAIR AND PRIVATE
-> Free, with no ads and no purchases. No sign-up: the game never asks for your name or email. Your hero is saved to the cloud under an anonymous id so a new phone doesn't lose it, and you can delete it any time from Settings.
+> Free, with no ads and no purchases. No sign-up: the game never asks for your name or email. Your hero is saved to the cloud under an anonymous id so a new phone doesn't lose it, anonymous play stats help us tune the game (turn them off in Settings), and you can delete everything any time from Settings.
 >
 > CREDITS
 > Music by Steve Glanz, made with Suno, an AI music tool.
 
-About 1,800 characters. The CREDITS line is the in-game music credit (`client/settings.ts` MUSIC_CREDIT, top-ten step 8); it changes only with Steve's yes and must match the game. On Apple's and Google's AI-content questions, if asked, answer: the music was made with Suno, an AI music tool; in-game text and code were drafted with an AI assistant and reviewed by a person (docs/design/made-with-ai.md). Facts checked against the game: classes `sim/content/classes.ts`; 5 solo,
+About 1,900 characters (counted 15 Dec 2026). The CREDITS line is the in-game music credit (`client/settings.ts` MUSIC_CREDIT, top-ten step 8); it changes only with Steve's yes and must match the game. On Apple's and Google's AI-content questions, if asked, answer: the music was made with Suno, an AI music tool; in-game text and code were drafted with an AI assistant and reviewed by a person (docs/design/made-with-ai.md). Facts checked against the game: classes `sim/content/classes.ts`; 5 solo,
 3 group (minParty 2) and 4 raids (minParty 4) in `sim/content/dungeon.ts` DUNGEONS; tier cap 15
 (#863); rarities Common to Mythic (#860, #862); world boss, Omens, daily bounty, Delver's Keys
 and bots are in the game today. **Re-check the "Free, no ads, no purchases" line if Steve adds a
 price, IAP or ads** (memory: he may at launch); then the privacy answers below change too.
 
-## 5. Age rating answers
+## 5. AI disclosure (15 Dec 2026)
 
-### Apple (App Store Connect age rating questions)
+Not checked: whether either console asks about AI content (that shows only inside an account). The
+music credit is already in the description and in Settings. If a reviewer, form or player asks, the answer is the short one in `docs/design/made-with-ai.md`: the music is Steve's
+songs made with Suno, an AI music tool (18 songs, `client/audio/tracks.ts`); code and in-game text were
+written with Claude, an AI assistant, and approved by Steve; character sprites are free pixel art by
+human artists, recoloured in code (`client/settings.ts` ART_CREDIT, docs/art/credits.md); no image,
+3D or voice generator made anything in the game. Never say "hand-made".
 
-Categories as listed on Apple's [age ratings values and definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) page (read 27 Nov 2026; the page was only partly readable, so check each answer against the live widget):
+## 6. Age rating, privacy and screenshots
 
-| Question | Answer | Why |
-| --- | --- | --- |
-| Parental controls / age assurance | No / No | None in the game |
-| Unrestricted web access | No | The only links open our own privacy and delete pages |
-| User-generated content | No | Players type nothing that others see (leaderboards show class and level only) |
-| Social media | No | |
-| Messaging and chat | No | Co-op has no chat (no chat code in `client/`) |
-| Shared location | No | |
-| Advertising | No | No ads |
-| Profanity or crude humor | None | |
-| Horror/fear themes | Infrequent | Foes are drawn to look menacing (dark creatures, fangs, glowing eyes), not gory |
-| Alcohol, tobacco, drugs | None | Potions are magic health potions, not alcohol |
-| Dating, medical, wellness, sexual content, nudity | None | |
-| Cartoon or fantasy violence | **Frequent** | Combat is the whole game: stylized heroes fight fantasy creatures, no blood or gore |
-| Realistic violence, graphic violence | None | |
-| Guns or other weapons | Infrequent | The Slagbinder carries a fantasy slag cannon; the rest use blades, shields, fire and light. Answer "None" if Apple's definition means real-world guns only |
-| Gambling, simulated gambling, contests | No / None | |
-| Loot boxes | No | Loot drops from foes in play; nothing is bought, and there is no paid random reward |
-
-**Expected rating: 13+**, set by frequent cartoon/fantasy violence (Apple's table, as read, puts
-frequent cartoon violence at 13+ and infrequent at 9+). The widget computes the real rating.
-
-### Google Play (IARC questionnaire)
-
-Category: Game. Answers in the same spirit: fantasy violence against non-human creatures, no
-blood, no realistic violence, no sex or nudity, no bad language, no drugs, no gambling, no
-purchases, no user-to-user chat or content sharing, no location sharing. IARC gives each region's
-rating from these answers; we don't guess the numbers here.
-
-## 6. Apple App Privacy (nutrition label)
-
-Based on Apple's [App privacy details](https://developer.apple.com/app-store/app-privacy-details/) (read 27 Nov 2026).
-
-**Does this app collect data? Yes.**
-
-| Data type | Collected | Linked to the user | Used for tracking | Purpose |
-| --- | --- | --- | --- | --- |
-| Identifiers > User ID | Yes: the random anonymous account id (Supabase anonymous sign-in) | Yes (it is the account) | No | App Functionality |
-| User Content > Gameplay Content | Yes: cloud save of the hero, leaderboard times (class, level, time), world boss damage, link codes | Yes | No | App Functionality |
-
-Everything else: **not collected** (no contact info, location, contacts, photos, purchases,
-browsing or search history, diagnostics, device ID, usage analytics).
-
-**To recheck before submitting (29 Nov 2026):** the play event log (supabase/migrations/0010, client/telemetry.ts,
-docs/design/event-log.md) adds anonymous gameplay events tied to the same random account id. That is likely
-Usage Data > Product Interaction (purpose Analytics, not used for tracking) on Apple's label and App activity >
-App interactions (Analytics) on Google's form. Whether it counts as "linked to the user" has to be read against
-both stores' current definitions at Checkpoint 7; the answers above predate it.
-
-Notes behind the answers:
-- Apple: "Your app includes game saves, multiplayer matching, or gameplay logic, Declare Gameplay
-  Content on your label." That covers the cloud save and leaderboards.
-- Tracking means linking our data with third-party data for ads or sharing it with a data broker.
-  We do neither: **"Data used to track you": none.**
-- IP addresses: Apple says an IP address "sent on a server call and not retained" needs no
-  disclosure. We don't store IPs. Supabase and Netlify may keep request logs to run their
-  services (the privacy page says so); if Apple's reviewer asks, that's the answer.
-- Co-op moves go device to device (WebRTC) and are not stored, so they aren't collected.
-
-## 7. Google Play Data safety form
-
-Based on [Provide information for Google Play's Data safety section](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en) (read 27 Nov 2026).
-
-**Does your app collect or share any of the required user data types? Yes (collect). Share: No.**
-
-| Data type | Collected | Shared | Required or optional | Processed ephemerally | Purposes |
-| --- | --- | --- | --- | --- | --- |
-| Personal info > User IDs | Yes (anonymous account id) | No | Required (made automatically at first launch) | No | App functionality, Account management |
-| App activity > Other actions ("such as gameplay") | Yes (cloud save, leaderboard times, world boss damage) | No | Required | No | App functionality |
-
-All other types: not collected. Notes:
-- **Sharing: No.** Supabase (game server), Netlify (site host) and Google's STUN server act for
-  us, and Google exempts "service providers" that process data "on behalf of the developer".
-- **Encrypted in transit: Yes.** The game server is reached only over https
-  (`client/cloud.ts` `URL_BASE`), and WebRTC co-op is always DTLS-encrypted.
-- **Way to request deletion: Yes.** In the app: Settings > Delete my account (PR #853). On the
-  web: https://horders.netlify.app/delete-account.html (PR #866). Put that URL in the
-  "delete account URL" field.
-- **Privacy policy URL:** https://horders.netlify.app/privacy.html (both stores). Both pages
-  still need the Horders contact email (Steve to-do), and both need to be on the live site.
-- Not a "Designed for Families" app; target audience 13+.
-- If Steve adds ads or IAP, revisit: ads SDKs collect device IDs, and IAP adds purchase history.
-
-## 8. Screenshots and icons
-
-Made by `node tools/storeshots.cjs <out>` after `npm run build` (see README.md). 27 Nov 2026 set,
-from main with the 3D look on by default: full size in the project files at
-`horders/visuals/store/v4/`; previews in `docs/art/store/`.
-
-| Store | What to upload | We have |
-| --- | --- | --- |
-| App Store, iPhone large display (6.9"/6.7") | 1290 x 2796 is an accepted size, up to 10, no alpha ([screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)) | `phone-1..7` at 1290 x 2796 |
-| Google Play phone | 2 to 8 screenshots, each side 320-3,840 px, long side at most 2.3x the short, JPEG or 24-bit PNG with no alpha; for games, at least three 1080 x 1920+ portrait or 1920 x 1080+ landscape ([preview assets](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)) | the same `phone-*` (2796/1290 = 2.17) or `landscape-*` |
-| Google Play icon | 512 x 512 PNG, up to 1024 KB | `icon-512.png` (Bulwark vs the Iron Uncle, from `assets/icon-only.png`) |
-| App Store icon | Comes from the app build (the Capacitor AppIcon set, same art) | `icon-1024.png` matches |
-| Google Play feature graphic | 1024 x 500, JPEG or 24-bit PNG, no alpha | **Not made yet** (next visuals task) |
-| Google Play preview video | Highly recommended for games (YouTube) | `trailer` target records 30 s; needs a cut on a machine with a GPU |
+Moved to their own files on 15 Dec 2026 and checked against the stores' pages that day:
+- Age rating: [age-rating.md](age-rating.md) (Apple 13+ expected; IARC answers).
+- App Privacy, Data safety and the iOS privacy manifest: [privacy-answers.md](privacy-answers.md). The
+  27 Nov answers here predated the play event log (migration 0010) and are replaced.
+- Screenshots, icons and the feature graphic: [screenshots.md](screenshots.md).
