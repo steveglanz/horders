@@ -1,0 +1,10 @@
+# Name the place from one picture (batch 6 step 7, 15 Dec 2026)
+
+Checkpoint 5's last gate: "a cold tester names each place from one screenshot", tried first with the AI panel.
+Report: project files `horders/playtesters/reports/2026-12-15-places/` (SUMMARY.md, the four tester reports, QUESTION.md, KEY.md, shots/).
+
+- `sheet-trash.jpg`, `sheet-boss.jpg`: the 24 shots (390x844, 3D, HUD hidden). Order Kiln, Foundry, Glarewell, Coldmarrow, Wrackline, Hammerdeep / Ashvents, Pressworks, Crucible, Strongroom, Smeltery, Flue.
+- Result: 9 of 12 places named by 3 of 4 testers on both shots; the Ashvents, Crucible and Smeltery miss. Fix steps 7a-7c in docs/design/roadmap.md (batch 6).
+- Draws (`hd2d.stats().calls`, 390x844): trash rooms 62-76, boss rooms 61-80 (4 heroes in group places and raids). No game code changed.
+
+Re-make: `npm run build && OUT=/tmp/pn/raw bash docs/art/place-names/run.sh` (about 3 minutes, 3 browsers at once), then shuffle the 24 PNGs into P01-P24 and keep the key away from the testers.
