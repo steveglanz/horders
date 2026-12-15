@@ -1411,6 +1411,13 @@ export interface RunSummary {
   jar?: JarResult;
   /** Top ten step 13: the Omens the player dared this run (also in `omens`). */
   dares?: OmenId[];
+  /**
+   * Batch 4 step 6b: a lost run that reached its boss, the boss's health left (0-1, all of its boss-rank units together,
+   * so both Ember Twins count), and the run's fights (route length, world boss shadow left out). The loss screen's
+   * best try (hero.ts tryMark) reads them.
+   */
+  bossLeft?: number;
+  fights?: number;
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -2883,7 +2890,21 @@ export class World {
       ...(this.player.relic ? { relic: this.player.relic } : {}),
       ...(this.jar?.result ? { jar: this.jar.result } : {}),
       ...(this.dares.length ? { dares: [...this.dares] } : {}),
+      fights: this.route.filter((r) => r !== 'worldShadow').length,
+      ...(!this.victory && this.bossSpawned ? { bossLeft: this.bossLeft() } : {}),
     };
+  }
+
+  /** Batch 4 step 6b: the boss's health left now (0-1), every boss-rank foe of the fight together. */
+  private bossLeft(): number {
+    let hp = 0, max = 0;
+    for (const e of this.enemies) {
+      if (e.def.rank !== 'boss' || e.kind === 'worldShadow' || e.maxHp <= 0) continue;
+      if (!e.alive && e.hp > 0) continue; // a pooled slot, not a felled boss
+      max += e.maxHp;
+      hp += e.alive ? Math.max(0, e.hp) : 0;
+    }
+    return max > 0 ? Math.round((100 * hp) / max) / 100 : 1;
   }
 
   /** Cheap state fingerprint for determinism tests and future server checks. */

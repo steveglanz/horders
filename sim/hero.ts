@@ -95,6 +95,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** 1.0 CP2 mastery card: this character's fastest win, in seconds, per `dungeon:tier` (bestKey). */
   bestClear?: Record<string, number>;
+  /** Batch 4 step 6b: this character's closest lost try per unbeaten `dungeon:tier` (bestKey); cleared by a win there. */
+  bestTry?: Record<string, TryMark>;
   /** Top ten step 14: this character's fastest finished Boss Rush, in seconds, per Rush length (content/bossrush.ts rushKey). */
   rushBest?: Record<string, number>;
   /** Slagbinder stance (Anvil tanks, Bellows fills a damage slot); kept per character. Default Bellows. */
@@ -150,7 +152,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -402,6 +404,36 @@ export interface RunRewards {
   /** 1.0 CP4: the Blueprint this run found (a Spark or, from step 4, a Relic now in the pool), and whether it was the boss's first-kill one. */
   blueprint?: BlueprintId;
   blueprintFirst?: boolean;
+  /** Batch 4 step 6b: a loss on an unbeaten tier: how close it came, the closest try before it, and whether it beat it. */
+  tryNow?: TryMark;
+  tryBefore?: TryMark;
+  newTry?: boolean;
+}
+
+/**
+ * Batch 4 step 6b (roadmap "A top-tier loss still shows progress"; hours 1-5 run, 15 Dec: losses at the wall paid 3-5
+ * embers and nothing visible, 8 stretches of 3 delves with no upgrade). How close a lost run came: `p` 0-1 (fights
+ * cleared, plus the boss's health taken, over the run's fights), the fight it fell in (1-based) of how many, and the
+ * boss's health left in whole percent when it fell to the boss. The loss screen shows it against the closest try before.
+ */
+export interface TryMark {
+  p: number;
+  fight: number;
+  of: number;
+  boss?: number;
+}
+
+/** A new best try must come this much closer (a hundredth of the delve), so a hair's difference isn't news. */
+export const BEST_TRY = { step: 0.01 };
+
+/** How close a lost run came (see TryMark), or undefined for a win or a run with no fights. */
+export function tryMark(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'fights' | 'bossLeft'>): TryMark | undefined {
+  const of = s.fights ?? 0;
+  if (s.victory || of <= 0) return undefined;
+  const cleared = Math.max(0, Math.min(of, s.fightsCleared ?? 0));
+  const boss = s.bossLeft !== undefined ? Math.max(0, Math.min(1, s.bossLeft)) : undefined;
+  const p = (cleared + (boss !== undefined && cleared >= of - 1 ? 1 - boss : 0)) / of;
+  return { p: Math.round(p * 1000) / 1000, fight: Math.min(of, cleared + 1), of, ...(boss !== undefined && cleared >= of - 1 ? { boss: Math.round(boss * 100) } : {}) };
 }
 
 /**
@@ -714,6 +746,7 @@ export function applyRun(
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
   let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers'> = {};
+  let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
     if (s.victory) hero.wins++;
@@ -740,6 +773,20 @@ export function applyRun(
     const attempt = s.victory || (s.fightsCleared ?? 1) > 0 || s.time >= GRIT.minTime;
     if (s.victory) hero.grit = undefined;
     else if (attempt) hero.grit = { key, stacks: Math.min(GRIT.maxStacks, (hero.grit?.key === key ? hero.grit.stacks : 0) + 1) };
+    // Batch 4 step 6b: a real attempt on a tier this character hasn't beaten keeps its closest try; a win there clears it.
+    const bk = bestKey(s);
+    if (bk && s.victory && hero.bestTry?.[bk]) {
+      const { [bk]: _, ...rest } = hero.bestTry;
+      hero.bestTry = Object.keys(rest).length ? rest : undefined;
+    } else if (bk && attempt && hero.bestClear?.[bk] === undefined) {
+      const now = tryMark(s);
+      if (now) {
+        const before = hero.bestTry?.[bk];
+        const better = !before || now.p >= before.p + BEST_TRY.step;
+        tries = { tryNow: now, ...(before ? { tryBefore: before } : {}), ...(better ? { newTry: true } : {}) };
+        if (better) hero.bestTry = { ...(hero.bestTry ?? {}), [bk]: now };
+      }
+    }
     if (s.victory) {
       hero.wins++;
       if ((s.tier ?? 1) >= hero.maxTier) hero.maxTier = Math.min(MAX_TIER + 1, (s.tier ?? 1) + 1);
@@ -780,7 +827,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...tries, ...collection, ...achievements };
 }
 
 /**
