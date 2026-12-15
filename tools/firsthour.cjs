@@ -165,7 +165,10 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       eqUp: shown(document.querySelector('#end .eqUp')) ? document.querySelector('#end .eqUp').textContent.trim() : '',
       // Batch 4 step 6b: the best line (a win's time, a loss's best try) as the short screen shows it, and whether it is new.
       best: shown(document.querySelector('#endMastery .m-best')) ? document.querySelector('#endMastery .m-best').textContent.trim() : '',
-      bestNew: shown(document.querySelector('#endMastery .m-best.new')) };
+      bestNew: shown(document.querySelector('#endMastery .m-best.new')),
+      // Batch 6 step 3 moved phones to a short screen (#endBrief: headline + 2 lines); the notes and the best line above
+      // wait behind "More" there, so the short lines are what a phone player sees.
+      brief: shown(document.querySelector('#endBrief')) ? [...document.querySelectorAll('#endBrief div')].map((d) => d.textContent.trim()) : [] };
   });
   const endNew = (e, before, after) => {
     const n = [];
@@ -357,10 +360,14 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (after.tRanks > before.tRanks) ups.push('Treasure');
     if (after.blueprints > before.blueprints) ups.push('Blueprint');
     // Batch 4 step 6b (roadmap: "no 3-delve stretch without a visible upgrade or a new best"): a new best time or best try.
-    if (e.bestNew) ups.push(run.victory ? 'new best time' : 'new best try');
+    const briefNew = e.brief.some((l) => /^(New best time|Your closest try here yet)/.test(l));
+    if (e.bestNew || briefNew) ups.push(run.victory ? 'new best time' : 'new best try');
+    if (e.brief.some((l) => /New skill:/.test(l)) && !ups.includes('ability')) ups.push('ability');
     // ...and a loss screen never shows only embers: something past "Fights cleared", the embers and "No loot".
     if (!run.victory && !run.first && !e.openloss) {
-      const more = e.notes.filter((n) => !/^(Fights cleared|You fell, but kept|No loot)/.test(n.t));
+      // Batch 6 fix step 6b: on a phone that is the short screen's lines; "Felled by X" says what hit you, not what you got.
+      const more = e.notes.filter((n) => !/^(Fights cleared|You fell, but kept|No loot)/.test(n.t))
+        .concat(e.brief.filter((l) => !/^(Felled by |Kept your \d+ embers?$|No loot)/.test(l)).map((t) => ({ t })));
       if (!more.length && !e.best && !e.loot) fail(`delve ${i} (${run.dungeon} t${run.tier}) lost and showed only embers`);
     }
     hourRow.delves++; if (run.victory) hourRow.wins++; else hourRow.losses++;
@@ -382,7 +389,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
     if (run.victory && firstWinRun && run.dungeon === firstWinRun && (!lastMode || lastMode.startsWith('dare:'))) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
-      earned, ups, endTitle: e.title, best: e.best, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
+      earned, ups, endTitle: e.title, best: e.best, brief: e.brief, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
     console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
     console.log(`  end screen new (${eNew.length}): ${eNew.join('; ') || '-'}`);
     await screen('end', eNew, i);
