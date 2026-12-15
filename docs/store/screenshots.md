@@ -22,6 +22,16 @@ the day of upload; the script makes every size above, so a change is one command
 
 Every file is RGB (no alpha), checked with Pillow when made.
 
+**iPad looks weak.** At 1032 x 1376 the game uses its desktop layout: the HUD and ability bar are small
+and the fight fills the middle. That is how the game really looks on an iPad today, so the shots are
+honest, but they sell it poorly. Either the iPad layout gets a pass before upload, or the app ships
+iPhone-only (`TARGETED_DEVICE_FAMILY = "1"`) and needs no iPad shots; that is part of the iPad on/off
+decision already on the CP7 list.
+
+Under load some fights missed their freeze condition within the script's time limit (the log says
+`timeout <scene>`) and were shot at that moment instead of mid-wind-up; every frame was looked at and
+shows the boss and the party in a fight.
+
 ## The shots, in store order
 
 1. `1-hub`: the Town of Wick at night with the Hearth, Forge, Trade Hall, Long Hall and Notice Board.
