@@ -65,4 +65,4 @@ export const KIT_FOE_K = 0.85;
 export const KIT_NO_RIM = new Set(['hero', 'cinderhound', 'husk', 'cinderBrute', 'emberSpitter', 'acolyte', 'ashling',
   'ashbuck', 'ballast', 'ashwall', 'glassWarden', 'sluiceCrawler', 'emberTwin', 'emberTwinB', 'shade', 'lensbearer', 'brandkeeper',
   'rimehound', 'snuffer', 'frostWarden', 'hoarfrostWeaver', 'dimhorn', 'shoalLurker', 'bargeHauler', 'bilgePot', 'bollard', 'conchblower',
-  'andiron', 'anvilGuard', 'solderPot', 'bandedJar', 'filings']);
+  'andiron', 'anvilGuard', 'solderPot', 'bandedJar', 'filings', 'clinkerClay', 'smokerClay']);
