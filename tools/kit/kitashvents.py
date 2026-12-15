@@ -1,0 +1,94 @@
+# Builds client/hd2d/kitashvents.ts: the Ashvents' own clay shapes (batch 5, teams/visuals.md item 25), free sprites
+# whose shape already reads as fired clay, in place of the Kiln/Foundry bodies they were re-glazed from (client/reglaze.ts).
+# Same clay glaze, ink outline and full frame sets as tools/kit/kitshapes.py (kitkiln.py's helpers are reused by running
+# everything above its `sets = []` line). The 3D view then gives them the Ashvents' sulphur glaze like the other Ashvents
+# foes (REGLAZE `pix` in client/reglaze.ts), so the place still reads as one set.
+# usage: python3 -I tools/kit/kitashvents.py <packs dir> client/hd2d/kitashvents.ts <contact-sheet.png>
+# Packs (download with tools/kit/itch.cjs <url> <packs>/<slug>, unzip into <packs>/<slug>/x):
+#   lava-golem: aimmaga's "Lava Golem" (https://aimmaga.itch.io/lava-golem, "Fire golem Asset.zip"; free for commercial and
+#     non-commercial projects, may be modified, no resale; credit appreciated, not required).
+#   kamikaze-bomber: Segnah's "Kamikaze Bomber" free version (https://segnah.itch.io/kamikaze-bomber-asset-pack,
+#     "FREE_VERSION_Bomb.zip"; commercial use and modification allowed, no reselling or sharing the files; credit
+#     "Segnah" requested, not required; tagged no generative AI).
+import sys, os, json
+_here = os.path.dirname(os.path.abspath(__file__))
+_src = open(os.path.join(_here, 'kitkiln.py')).read()
+exec(_src[:_src.index('\nsets = []')])
+from PIL import Image
+
+cg = lambda seed, n=2: (lambda f, c=crack_template(seed, n): clay_glaze(f, c))
+sets = []
+
+
+def cells(path, c, row, n):
+    """Frames `0..n-1` of one row of a grid sheet with square `c` px cells, empty cells dropped."""
+    im = Image.open(P + '/' + path).convert('RGBA')
+    fr = [im.crop((i * c, row * c, i * c + c, row * c + c)) for i in range(n)]
+    return [f for f in fr if f.getbbox()]
+
+
+# Clinker: aimmaga's Lava Golem, a small slag figure with molten veins: a clinker (the fused lump a firebox leaves) got up
+# and running. One 512 px sheet of 64 px cells, facing right: row 0 idle (4), row 1 move (8), row 4 attack 1 (a long
+# punch: the arm draws back on 1-2 and lands on frame 3 of 8, the rest recovers), row 5 the stagger (2), used as hit.
+# Its brown body takes the Kiln clay and its veins stay ember (clay_glaze keeps hot pixels hot), so no unfire() here.
+_lg = 'lava-golem/x/Fire golem(64x64).png'
+sets.append(('CLINKER_KIT', glazed('clinkerClay', foe_full(cells(_lg, 64, 1, 8), cells(_lg, 64, 4, 8), 3,
+                                                          idle=cells(_lg, 64, 0, 4), hit=cells(_lg, 64, 5, 2)), cg(31, 1))))
+
+
+# Smoker: Segnah's walking Bomb, a round pot on two legs with a burning wick: in clay it is a smoke pot about to burst.
+# unfire() (as kitshapes.py's Censer) greys the yellow body by lightness so the glaze maps it onto clay, and paints only
+# the eyes and the wick's sparks ember; the painted grin goes to clay, so the pot keeps a slit, not a smile. Two 8-frame
+# strips of 40 px cells: Bomb_Walk (its stride) and Bomb_Idle (it stands, the wick spits); no attack or hit frames in the
+# free version, so the wind-up is the idle's first half and the burst its second (the 3D view draws the blue ring and the
+# burst; the renderer flashes hits).
+def _hotpx(c):
+    r, g, b = c
+    return r > 180 and g < 170 and b < 90  # the pack's orange/red: eyes, grin, sparks (the body is yellow, g > 190)
+
+
+def _body(p, w, h):
+    """The pot's own rows: 4+ yellow pixels across (the yellow sparks above it never make a row that wide)."""
+    ys = [y for y in range(h) if sum(1 for x in range(w) if p[x, y][3] and p[x, y][0] > 170 and p[x, y][1] > 190) >= 4]
+    return (min(ys), max(ys)) if ys else (0, h)
+
+
+def unfire(f, k):
+    """Greys every body pixel by its lightness times k, then paints the eyes and the wick's sparks ember (read off the
+    original pixels, so the painting never feeds back)."""
+    f = solid(f.copy()); p = f.load(); w, h = f.size; top, bot = _body(p, w, h); out = {}
+    for y in range(h):
+        for x in range(w):
+            c = p[x, y][:3]
+            if not p[x, y][3]: continue
+            if y < top: out[x, y] = RG['ember'][4] if lum(c) > 0.55 else INK          # sparks; the wick stub is ink
+            elif _hotpx(c) and y < top + (bot - top) * 0.55: out[x, y] = RG['ember'][3]  # the eyes
+            else:
+                if _hotpx(c) and y <= bot: c = (227, 197, 0)  # the painted grin (and the cheek dots) go to plain body clay
+                l = min(255, int(lum(c) * 255 * k)); out[x, y] = (l, l, l)
+    for xy, c in out.items(): p[xy] = c + (255,)
+    return f
+
+
+_bm = 'kamikaze-bomber/x/FREE_VERSION_Bomb/Bomb/'
+_bw = cells(_bm + 'Bomb_Walk.png', 40, 0, 8); _bi = cells(_bm + 'Bomb_Idle.png', 40, 0, 8)
+_sg = lambda seed, n: (lambda f, c=crack_template(seed, n): clay_glaze(unfire(f, 0.62), c))
+sets.append(('SMOKER_KIT', glazed('smokerClay', foe_full(_bw, _bi, 4, idle=_bi), _sg(32, 0))))
+
+ts = ['// Generated by tools/kit/kitashvents.py, do not edit. Free sprites by aimmaga and Segnah (docs/art/credits.md),',
+      '// in the glaze palette (tools/kit/glaze.py). Two chars a pixel (palette index in KIT_CH), "~" + two chars = a run of transparent pixels.',
+      "import type { KitSet } from './kit';"]
+sheet = []
+for var, (name, W, H, pal, out) in sets:
+    ts.append('export const %s: KitSet = %s;' % (var, json.dumps({'w': W, 'h': H, 'pal': pal, 'frames': {k: v[0] for k, v in out.items()}})))
+    sheet.append((var, out)); print(var, W, H, len(pal), len(out))
+open(sys.argv[2], 'w').write('\n'.join(ts) + '\n')
+S = 4; rows = [[c for _, (_, c) in out.items()] for _, out in sheet]
+Wc = max(sum(c.width * S + 6 for c in r) for r in rows) + 10; Hc = sum(max(c.height for c in r) * S + 10 for r in rows) + 10
+cv = Image.new('RGB', (Wc, Hc), (74, 60, 50)); y = 10
+for r in rows:
+    x = 10
+    for c in r:
+        c2 = c.resize((c.width * S, c.height * S), Image.NEAREST); cv.paste(c2, (x, y), c2); x += c2.width + 6
+    y += max(c.height for c in r) * S + 10
+cv.save(sys.argv[3])
