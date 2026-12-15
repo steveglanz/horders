@@ -749,15 +749,19 @@ export class Hub {
     const firstWin = firstWinPlaces(h);
     const firstWinRarity = RARITY[firstClearRarity(firstWin.tier)].name;
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
+    const been = journalPlaces(h);
     const dungeons = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0)).map((id) => {
       const d = DUNGEONS[id];
       const locked = !placeOpen(h, id);
       // Batch 4 fix step 6c: the later group places open by hero level once their tier is reached.
       const lock = h.maxTier < d.unlockTier ? `Tier ${d.unlockTier}` : `Level ${d.openLevel}`;
       const fw = !locked && this.tier === firstWin.tier && firstWin.places.includes(id);
+      // Batch 5 step 8 panel (15 Dec 2026): a level-9 kid never found the Ashvents, card 7 of 12 with nothing saying it
+      // had opened. An open place the hero has never been in (the Journal's Places list) wears a "New" tag.
+      const fresh = !locked && !fw && id !== 'kiln' && !been.includes(id);
       const { label } = partyLabel(id, this.members());
       return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''} ${label}.">`
-        + `${locked ? `<span class="lock">${lock} to unlock</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
+        + `${locked ? `<span class="lock">${lock} to unlock</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fresh ? '<span class="lock firstwin">New</span>' : ''}<b>${d.name}</b><span>${d.blurb}</span>`
         + `<span class="style ${d.style}">${d.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></button>`;
     }).join('');
     const tiers: string[] = [];
