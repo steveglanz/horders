@@ -10,7 +10,8 @@
 // tier, takes the loss screen's "Try tier N" (one tier down) for one delve. Group places (Hammerdeep and up) are logged
 // as opened but not played: this is the solo path. It FAILS too when 3 delves in a row show no visible upgrade (roadmap
 // Track F3: "an upgrade at least every 2-3 runs"): a level, a worn piece that raised gear score, a new ability, a new or
-// ranked-up Treasure, or a Blueprint. Embers and a new tier alone don't count.
+// ranked-up Treasure, a Blueprint, or (batch 4 step 6b) a new best time or best try. Embers and a new tier alone don't
+// count. A loss screen showing only embers (no Grit, best try or other line) fails too.
 //
 // SEED is the opening's seed; each later delve adds one (?seedstep=1), as a player's delves each roll their own. One
 // seed for every delve rolled the same play-changer wheel each time (no Fusion in the hour, 14 Dec).
@@ -155,7 +156,10 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     return { title: document.querySelector('#endTitle').textContent.trim(), notes, star: [...document.querySelectorAll('#endShape .shape.new')].filter(shown).length,
       deeper: shown(document.querySelector('#endDeeper')), home: document.querySelector('#end').classList.contains('home'), openloss: document.querySelector('#end').classList.contains('openloss'),
       again: document.querySelector('#againBtn').textContent.trim(), loot: document.querySelectorAll('#rewards .item').length,
-      eqUp: shown(document.querySelector('#end .eqUp')) ? document.querySelector('#end .eqUp').textContent.trim() : '' };
+      eqUp: shown(document.querySelector('#end .eqUp')) ? document.querySelector('#end .eqUp').textContent.trim() : '',
+      // Batch 4 step 6b: the best line (a win's time, a loss's best try) as the short screen shows it, and whether it is new.
+      best: shown(document.querySelector('#endMastery .m-best')) ? document.querySelector('#endMastery .m-best').textContent.trim() : '',
+      bestNew: shown(document.querySelector('#endMastery .m-best.new')) };
   });
   const endNew = (e, before, after) => {
     const n = [];
@@ -309,6 +313,13 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (e.notes.some((n) => /New ability/.test(n.t))) ups.push('ability');
     if (after.tRanks > before.tRanks) ups.push('Treasure');
     if (after.blueprints > before.blueprints) ups.push('Blueprint');
+    // Batch 4 step 6b (roadmap: "no 3-delve stretch without a visible upgrade or a new best"): a new best time or best try.
+    if (e.bestNew) ups.push(run.victory ? 'new best time' : 'new best try');
+    // ...and a loss screen never shows only embers: something past "Fights cleared", the embers and "No loot".
+    if (!run.victory && !run.first && !e.openloss) {
+      const more = e.notes.filter((n) => !/^(Fights cleared|You fell, but kept|No loot)/.test(n.t));
+      if (!more.length && !e.best && !e.loot) fail(`delve ${i} (${run.dungeon} t${run.tier}) lost and showed only embers`);
+    }
     hourRow.delves++; if (run.victory) hourRow.wins++; else hourRow.losses++;
     hourRow.places.add(`${run.dungeon}${run.rush ? '' : ` t${run.tier}`}`);
     hourRow.maxNew = Math.max(hourRow.maxNew, eNew.length);
@@ -324,7 +335,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
     if (run.victory && firstWinRun && run.dungeon === firstWinRun && !lastMode) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
-      earned, ups, endTitle: e.title, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
+      earned, ups, endTitle: e.title, best: e.best, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
     console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
     console.log(`  end screen new (${eNew.length}): ${eNew.join('; ') || '-'}`);
     await screen('end', eNew, i);
