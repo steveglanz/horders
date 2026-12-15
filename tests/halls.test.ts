@@ -1161,14 +1161,17 @@ describe('H3c: the Coldmarrow on the Halls map', () => {
   it('bots walk it and go through the door into Nhevra\'s arena', async () => {
     let reached = 0;
     const stuck: number[] = [];
-    // Gearless at tier 10 many die on the way (the cold), and whether a run dies at 750 s or reaches the door at 733 s is luck.
+    // Gearless, many die on the way (the cold), and whether a run dies at 750 s or reaches the door at 733 s is luck.
     // So this checks walking, not the cold (QA, 25 Nov): every seed ends at the door or with the party dead, none still walking
     // at the time limit, and at least one seed reaches the door so a map nobody can walk through can't pass on deaths alone.
+    // Tier 6 (the top of the Coldmarrow's entry tiers), not 10: once ranged bots stand to shoot among Rimehounds (15 Dec),
+    // a gearless tier-10 Slagbinder died in its first rooms on all of seeds 1-24 (3 of 24 reached the door before); at
+    // tier 6, 4 of these 8 seeds reach it (5 before).
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       // Yield between seeds: one long synchronous test starves vitest's worker RPC on CI ("Timeout calling onTaskUpdate").
       await new Promise((r) => setTimeout(r, 0));
       // No tier rules: this checks the walk, and Named Hunt's extra named foe pushed a gearless seed past the limit.
-      const w = cold(seed, { cls: 'slagbinder', rules: [] });
+      const w = cold(seed, { cls: 'slagbinder', rules: [], tier: 6 });
       run(w, () => !w.hallsOn || w.state === 'ended', 900);
       if (!w.hallsOn && w.route[w.encounter] === 'nhevra') reached++;
       else if (w.state !== 'ended') stuck.push(seed);

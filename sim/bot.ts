@@ -1302,6 +1302,9 @@ function botMove(w: World, skill = 1): Input {
       if (!e.alive || e.kind !== 'dimhorn' || (e.aux < DIMHORN.callAt * 0.4 && e.castId !== 'darkCall')) continue;
       const dx = e.x - p.x, dy = e.y - p.y, d = dhypot(dx, dy) || 1;
       if (d < (p.coalR ?? COLD.maxR) * 0.6) break;
+      // A ranged hero doesn't walk through a pack after it (15 Dec): it backs off inside the light, so the chase never
+      // ends, the hero never stands to shoot, and the hounds bit it down (Emberwright Coldmarrow t4, 3 of 32 runs).
+      if (!melee && w.enemies.some((f) => f.alive && f !== e && dhypot(f.x - p.x, f.y - p.y) - f.def.radius < BOT_PLANT.dimhornPack)) break;
       fx += (dx / d) * 0.3 * skill;
       fy += (dy / d) * 0.3 * skill;
       break;
@@ -1317,6 +1320,8 @@ function botMove(w: World, skill = 1): Input {
       break;
     }
   }
+  // Backing off foes (kiteX/Y) is footwork, not a mechanic: plantHere doesn't count it as a pull outside a boss fight.
+  let kiteX = 0, kiteY = 0;
   for (const e of w.enemies) {
     if (!e.alive || melee) continue;
     const dx = p.x - e.x;
@@ -1326,9 +1331,11 @@ function botMove(w: World, skill = 1): Input {
     // Stay in orb range of bosses: only back off when they get close.
     if (e.def.rank !== 'normal' && d2 > 200 * 200) continue;
     const wgt = (e.def.rank === 'normal' ? 1 : 6) / Math.max(d2, 100);
-    fx += dx * wgt;
-    fy += dy * wgt;
+    kiteX += dx * wgt;
+    kiteY += dy * wgt;
   }
+  fx += kiteX;
+  fy += kiteY;
   // V2: stay out of a lava channel; cross it straight across, never along it.
   for (const c of w.lava) {
     const ux = c.x2 - c.x1;
@@ -1394,6 +1401,8 @@ function botMove(w: World, skill = 1): Input {
       const k = wd > want ? 0.12 : wd < e.def.radius + 40 ? -0.12 : 0;
       fx += ((e.x - p.x) / (wd || 1)) * k * skill;
       fy += ((e.y - p.y) / (wd || 1)) * k * skill;
+      kiteX += ((e.x - p.x) / (wd || 1)) * k * skill;
+      kiteY += ((e.y - p.y) / (wd || 1)) * k * skill;
     }
   }
   // Co-op Lumen: keep the hero who most needs healing inside Radiant Burst and Sanctuary
@@ -1796,7 +1805,7 @@ function botMove(w: World, skill = 1): Input {
   if ((soaking || onVein) && threat < 0.012) return { x: beltX, y: beltY, cast };
   // PLANT (13 Dec): a ranged hero's basic attack is at full power only while it stands still, so it plants to shoot
   // whenever nothing pulls it (no mark, no mechanic) and no foe is close, and walks off (kites) when one is.
-  if (!melee && !toRing && plantHere(w, fx - waveX, fy - waveY)) return { x: beltX, y: beltY, cast };
+  if (!melee && !toRing && plantHere(w, fx - waveX, fy - waveY, kiteX, kiteY)) return { x: beltX, y: beltY, cast };
 
   // Drift in a slow circle so the bot doesn't pin itself in one spot.
   const a = w.time * 0.15;
@@ -1821,9 +1830,13 @@ function botMove(w: World, skill = 1): Input {
  * - `reach`: only plants with a foe inside its basic attack's reach (less this margin), else it walks in.
  * - `hold`: a fresh plant stays `hold` s (long enough to loose a shot) unless a foe is within `hard`.
  * - `kite`: walking off that can't open a gap in `kite` s turns and shoots anyway (Hounds run nearly as fast as a hero).
+ * - `hardRoom` (15 Dec): `hard` outside a boss fight at the Coldmarrow. Rimehounds sit inside 15 px of a hero, so at `hard` it never turned
+ *   and never shot; at 0 it plants unless one overlaps it. With the footwork and Dimhorn rules: Emberwright Coldmarrow
+ *   t4+t6, seeds 1-64, room deaths 16 -> 5 of 128.
+ * - `dimhornPack`: a ranged hero doesn't chase a Dimhorn into its light while another foe is this near (edge to centre).
  * Tuned on Kiln t1-3 average bots: with the rule off this bot wins as the old one did (Emberwright 4/4 t1, seeds 1-4).
  */
-export const BOT_PLANT = { pull: 0.1, pullBoss: 0.6, close: 40, closeBig: 40, clear: 80, clearBig: 90, reach: 20, hold: 1, hard: 15, kite: 0.6 };
+export const BOT_PLANT = { pull: 0.1, pullBoss: 0.6, close: 40, closeBig: 40, clear: 80, clearBig: 90, reach: 20, hold: 1, hard: 15, hardRoom: 0, kite: 0.6, dimhornPack: 120 };
 /** Per world, per hero: when it planted (plantAt, -1 while it walks) and when it began walking off (kiteAt, -1 while planted). */
 const planting = new WeakMap<World, { plantAt: number; kiteAt: number }[]>();
 
@@ -1843,7 +1856,7 @@ function plantReach(w: World): number {
   return 480;
 }
 
-function plantHere(w: World, fx: number, fy: number): boolean {
+function plantHere(w: World, fx: number, fy: number, kx = 0, ky = 0): boolean {
   const p = w.player;
   let all = planting.get(w);
   if (!all) { all = []; planting.set(w, all); }
@@ -1851,6 +1864,13 @@ function plantHere(w: World, fx: number, fy: number): boolean {
   // Strict PLANT (14 Dec): a solo ranged hero facing a boss has to plant through her steady pull, or it never shoots.
   // Solo only: in a party the same pull carries the group mechanics (rings, flames, a wounded ally to reach).
   const boss = w.heroes.length === 1 && w.bossIndex >= 0 && w.enemies[w.bossIndex].alive && w.enemies[w.bossIndex].def.rank === 'boss';
+  // Outside a boss fight, backing off foes (and keeping a Frost Warden at the light's edge) is footwork, not a pull: with
+  // Rimehounds on it that alone passed `pull`, so the bot never stood to shoot and was bitten down (15 Dec, Coldmarrow).
+  // Coldmarrow only: elsewhere the same rule made the Lumen's Foundry t4 boss slower (63 -> 85 s median, seeds 1-20) with
+  // nothing in the boss fight itself changed, so it stays where the packs are made of lungers held at the light's edge.
+  const bossUp = w.bossIndex >= 0 && w.enemies[w.bossIndex].alive && w.enemies[w.bossIndex].def.rank === 'boss';
+  const footwork = !bossUp && w.dungeonId === 'coldmarrow';
+  if (footwork) { fx -= kx; fy -= ky; }
   if (BOT_PLANT.pull < 0 || dhypot(fx, fy) > (boss ? BOT_PLANT.pullBoss : BOT_PLANT.pull) || (p.rollT ?? 0) > 0) { st.plantAt = -1; st.kiteAt = -1; return false; }
   const planted = st.plantAt >= 0;
   // A fresh plant holds `hold` s (long enough to loose a shot) unless a foe is right on it. Walking off that can't open a
@@ -1864,7 +1884,7 @@ function plantHere(w: World, fx: number, fy: number): boolean {
     const d = dhypot(e.x - p.x, e.y - p.y) - e.def.radius;
     if (d < reach) inReach = true;
     const big = e.def.rank !== 'normal';
-    const line = holding || turn ? BOT_PLANT.hard : planted ? (big ? BOT_PLANT.closeBig : BOT_PLANT.close) : (big ? BOT_PLANT.clearBig : BOT_PLANT.clear);
+    const line = holding || turn ? (footwork ? BOT_PLANT.hardRoom : BOT_PLANT.hard) : planted ? (big ? BOT_PLANT.closeBig : BOT_PLANT.close) : (big ? BOT_PLANT.clearBig : BOT_PLANT.clear);
     gap = Math.min(gap, d - line);
   }
   const ok = inReach && gap >= 0;
