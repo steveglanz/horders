@@ -12,17 +12,17 @@ export const GLAZE = { ashvents: '#b0a040', pressworks: '#a0394a', crucible: '#c
 
 /**
  * New kind -> the texture key it re-glazes and its glaze. `splitPotB` is the second Split Pot (as emberTwinB). `pix`, when
- * set, is the 3D pixel set to glaze instead of `from`'s: the foe's own clay shape (client/hd2d/kitashvents.ts, teams/visuals.md
+ * set, is the 3D pixel set to glaze instead of `from`'s: the foe's own clay shape (client/hd2d/kitashvents.ts and ashventsdrawn.ts, teams/visuals.md
  * item 25), glazed in its place's colour like the rest of its place. The 2D view still re-glazes `from`.
  */
 export const REGLAZE: Record<string, { from: string; glaze: string; pix?: string }> = {
   clinker: { from: 'cinderhound', glaze: GLAZE.ashvents, pix: 'clinkerClay' },
-  chimneyPot: { from: 'emberSpitter', glaze: GLAZE.ashvents },
-  fireScreen: { from: 'glassWarden', glaze: GLAZE.ashvents },
-  firebox: { from: 'cinderBrute', glaze: GLAZE.ashvents },
+  chimneyPot: { from: 'emberSpitter', glaze: GLAZE.ashvents, pix: 'chimneyClay' },
+  fireScreen: { from: 'glassWarden', glaze: GLAZE.ashvents, pix: 'screenClay' },
+  firebox: { from: 'cinderBrute', glaze: GLAZE.ashvents, pix: 'fireboxClay' },
   smoker: { from: 'sluiceCrawler', glaze: GLAZE.ashvents, pix: 'smokerClay' },
-  splitPot: { from: 'emberTwin', glaze: GLAZE.ashvents },
-  splitPotB: { from: 'emberTwinB', glaze: GLAZE.ashvents },
+  splitPot: { from: 'emberTwin', glaze: GLAZE.ashvents, pix: 'splitClay' },
+  splitPotB: { from: 'emberTwinB', glaze: GLAZE.ashvents, pix: 'splitClayB' },
   mallet: { from: 'ashbuck', glaze: GLAZE.pressworks },
   handPress: { from: 'cinderBrute', glaze: GLAZE.pressworks },
   greasePot: { from: 'acolyte', glaze: GLAZE.pressworks },
