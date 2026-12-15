@@ -19,10 +19,11 @@ iOS Home Screen icon (`client/public/apple-touch-icon.png`) come from the same s
 
 The screenshots are too large to keep in the repo (about 2 MB each), so they are
 regenerated on demand. Previews of the current set are in `docs/art/store/`; the
-full-size set was last made on 27 Nov 2026 from main (3D look on by default), and
-is in the project files under `horders/visuals/store/v4/`.
+full-size set was last made on 15 Dec 2026 from main (3D look on by default), and
+is in the project files under `horders/visuals/store/v5/`. Sizes and what each store requires:
+[screenshots.md](screenshots.md).
 
-The listing text, name check, age rating and privacy answers are in `listing.md`.
+The listing text and name check are in `listing.md`; age rating in `age-rating.md`; App Privacy, Data safety and the iOS privacy manifest in `privacy-answers.md`.
 
 `node tools/storeshots.cjs <outDir>` (after `npm run build`) writes:
 
@@ -35,7 +36,7 @@ The listing text, name check, age rating and privacy answers are in `listing.md`
 | `landscape-*.png` | 2796 × 1290 | phone landscape |
 | `desktop-*.png` | 1920 × 1080 | web / desktop listing |
 
-The seven shots, in store order:
+The shots, in store order (the full list, with the Kiln Mother second, is in `screenshots.md`):
 
 1. **Hub**: the delve cards, difficulty tiers and this week's Omens.
 2. **The Banked Queen**: the Coldmarrow boss winding up the Long Night, the floor going dark around the hero's Hearthcoal.
@@ -46,7 +47,7 @@ The seven shots, in store order:
 6. **Grandmother Slag**: the raid, a party of four, a Ladle Pour tipping over the tank.
 7. **Cousin Fork**: the Ashvents group boss opening her Twin Vents, with a Slagbinder (the fifth class) leading a party of four, a Cinder Sump under the boss and Bellow Slam winding up.
 
-Name a target to make only that set (and `ONLY=2-nhevra,6-raid` to remake only those fights): `icons`, `phone`, `landscape`, `desktop`.
+Name a target to make only that set (and `ONLY=2-nhevra,6-raid` to remake only those fights): `icons`, `phone`, `phonemid`, `ipad`, `landscape`, `desktop`, `feature`.
 The game loads with `?hires=1` so the canvas renders at the full 3× of the phone sizes.
 
 ## Trailer capture

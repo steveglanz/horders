@@ -1,7 +1,7 @@
 // Store page assets (roadmap L5): app icons from assets/icon-only.png (tools/kit/appicon.py), store screenshots
 // at the sizes the stores ask for, and an optional 30 s trailer capture.
 //
-//   npm run build && node tools/storeshots.cjs <outDir> [icons] [phone] [landscape] [desktop] [trailer]
+//   npm run build && node tools/storeshots.cjs <outDir> [icons] [phone] [phonemid] [ipad] [landscape] [desktop] [feature] [trailer]
 //
 // With no target names it makes everything except the trailer. Screenshots load the game with
 // ?hires=1 so the canvas renders at the full 3x of the store size, and ?god=1 so the hero lives.
@@ -16,15 +16,23 @@ const all = want.size === 0;
 fs.mkdirSync(out, { recursive: true });
 const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
-// Apple 6.9"/6.7" (1290x2796), Google Play and the web take the same shots.
+// Sizes checked against the stores' pages on 15 Dec 2026 (docs/store/screenshots.md):
+// phone 1290x2796 = Apple iPhone "Dynamic Island (large display)" and Google Play phone;
+// phonemid 1206x2622 = Apple iPhone "Dynamic Island (medium display)", the one iPhone size Apple requires;
+// ipad 2064x2752 = Apple iPad 13" (required while the app runs on iPad, TARGETED_DEVICE_FAMILY "1,2");
+// feature 1024x500 = Google Play feature graphic (no HUD).
 const SIZES = {
   phone: { viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+  phonemid: { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+  ipad: { viewport: { width: 1032, height: 1376 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  feature: { viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 },
   landscape: { viewport: { width: 932, height: 430 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   desktop: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
 };
 
 // The fights, in the order a store page shows them.
 const SCENES = [
+  { name: '1b-kilnmother', opts: { cls: 'emberwright', dungeon: 'kiln', route: ['kilnMother'], tier: 3 }, boss: 'kilnMother', cast: 'any', at: 0.5 },
   { name: '2-nhevra', opts: { cls: 'bulwark', dungeon: 'coldmarrow', route: ['nhevra'], tier: 10 }, boss: 'nhevra', cast: 'longNight', at: 0.55 },
   { name: '3-ondrel-party', opts: { cls: 'bulwark', dungeon: 'hammerdeep', route: ['ondrel'], tier: 4, heroName: 'Bulwark 4', party: [{ cls: 'lumen', name: 'Lumen 4' }, { cls: 'emberwright', name: 'Emberwright 4' }, { cls: 'duskblade', name: 'Duskblade 4' }] }, boss: 'ondrel', cast: 'anvilfall', at: 0.6 },
   { name: '4-lensmother', opts: { cls: 'duskblade', dungeon: 'glarewell', route: ['lensmother'], tier: 7 }, boss: 'lensmother', cast: 'lensSweep', at: 0.45 },
@@ -33,9 +41,17 @@ const SCENES = [
   { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Duskblade 8' }] }, boss: 'ysmeret', cast: null, tele: 'soak', at: 0 },
 ];
 
+// Serves dist/ as files: the 3D look loads dist/hd2d.js and music from dist/music/ (serving index.html for
+// every path, as this did before, left the 3D view without its script).
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 function serve() {
-  const html = fs.readFileSync(path.resolve('dist/index.html'));
-  return http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(html); }).listen(0);
+  const root = path.resolve('dist');
+  return http.createServer((q, r) => {
+    let f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, 'index.html');
+    r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+    r.end(fs.readFileSync(f));
+  }).listen(0);
 }
 
 async function icons(browser) {
@@ -89,7 +105,17 @@ async function shots(browser, tag) {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=7&god=1&hires=1`);
+  const url = `http://127.0.0.1:${srv.address().port}/?seed=7&god=1&hires=1`;
+  await page.goto(url);
+  await page.waitForFunction(() => !!window.__ember, null, { timeout: 60000 });
+  // A save that has delved, so the game opens on the town, not the first-time "Tap to wake" title (as tools/jobplacesshots.cjs).
+  await page.evaluate(() => {
+    const h = window.__ember.hero();
+    h.runs = Math.max(h.runs, 5); h.wins = Math.max(h.wins ?? 0, 3);
+    localStorage.setItem('horders.hero.v1', JSON.stringify(h));
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => !!window.__ember && !document.getElementById('startBtn').disabled, null, { timeout: 60000 });
   await page.waitForTimeout(900);
   // A hero with some history, so the hub isn't a fresh level-1 card: tier 7, level 14, and a
   // full set of gear (two Kilnstopper pieces and an Epic weapon). Items are plain records in
@@ -119,11 +145,13 @@ async function shots(browser, tag) {
   // Scroll the hub so the delve cards lead (a new hero's gear card is empty).
   await page.evaluate(() => { const h = document.querySelector('.hub-delve'); if (h && innerWidth < 900) h.scrollIntoView({ block: 'start' }); });
   await page.waitForTimeout(200);
-  await page.screenshot({ path: path.join(out, `${tag}-1-hub.png`) });
+  if (tag !== 'feature') await page.screenshot({ path: path.join(out, `${tag}-1-hub.png`) });
   await page.evaluate(() => document.getElementById('startBtn').click());
   await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 20000 });
+  // The feature graphic is the Kiln Mother fight with every panel hidden: only the game's canvases show.
+  if (tag === 'feature') await page.addStyleTag({ content: 'body *:not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }' });
   // ONLY=2-nhevra,6-raid remakes just those fights.
-  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+  const only = tag === 'feature' ? ['1b-kilnmother'] : process.env.ONLY ? process.env.ONLY.split(',') : null;
   for (const sc of SCENES) if (!only || only.includes(sc.name)) await fight(page, sc, tag, errs);
   console.log(tag, errs.length ? errs.join('\n') : 'no errors');
   await ctx.close(); srv.close();
@@ -157,7 +185,7 @@ async function trailer(browser) {
 (async () => {
   const browser = await chromium.launch({ args: GL });
   if (all || want.has('icons')) await icons(browser);
-  for (const tag of ['phone', 'landscape', 'desktop']) if (all || want.has(tag)) await shots(browser, tag);
+  for (const tag of ['phone', 'phonemid', 'ipad', 'landscape', 'desktop', 'feature']) if (all || want.has(tag)) await shots(browser, tag);
   if (want.has('trailer')) await trailer(browser);
   await browser.close();
 })();
