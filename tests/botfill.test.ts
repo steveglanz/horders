@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
-import { raidCountsTriple } from '../sim/content/dungeon';
+import { DUNGEONS, DUNGEON_IDS, raidCountsTriple } from '../sim/content/dungeon';
 import { BOT_FILL, fillLootShare, botFillBlocker, fillClasses, standInGear } from '../sim/content/botfill';
 import type { Item } from '../sim/content/items';
 
@@ -23,17 +23,22 @@ describe('Fill with bots', () => {
     expect(items[0].stats[0].value).toBe(50); // the player's own items are untouched
   });
 
-  it('is offered in group dungeons and the Strongroom, never in the other raids or a solo dungeon', () => {
-    expect(botFillBlocker('hammerdeep')).toBe('');
-    expect(botFillBlocker('ashvents')).toBe('');
-    expect(botFillBlocker('hoard')).toBe('');
-    for (const r of ['crucible', 'smeltery', 'flue'] as const) expect(botFillBlocker(r)).toMatch(/Only the Strongroom/);
-    expect(botFillBlocker('kiln')).not.toBe('');
+  it('is offered in every group dungeon and every raid (batch 5 step 3), never in a solo dungeon', () => {
+    for (const id of DUNGEON_IDS) {
+      if (DUNGEONS[id].style === 'group') expect(botFillBlocker(id), id).toBe('');
+      else expect(botFillBlocker(id), id).not.toBe('');
+    }
+    expect(botFillBlocker('pressworks')).toBe('');
+    for (const r of ['crucible', 'hoard', 'smeltery', 'flue'] as const) expect(botFillBlocker(r)).toBe('');
   });
 
   it('a bot-filled raid never counts triple toward the world boss; a bot-filled group dungeon still does', () => {
     expect(raidCountsTriple('hoard', 'Old Vorhulm', 0)).toBe(true);
     expect(raidCountsTriple('hoard', 'Old Vorhulm', 1)).toBe(false);
+    for (const id of DUNGEON_IDS) {
+      const wb = DUNGEONS[id].worldBoss;
+      if (DUNGEONS[id].raid && wb) expect(raidCountsTriple(id, wb, 3), id).toBe(false);
+    }
     expect(raidCountsTriple('hammerdeep', 'Old Vorhulm', 3)).toBe(true);
   });
 

@@ -1260,7 +1260,7 @@ export class Hub {
 
   /**
    * Fill with bots is offered to a hero with no online party, or to the host of a party with
-   * room left (V7), in a group dungeon or the Strongroom (botFillBlocker).
+   * room left (V7), in a group dungeon or a raid (botFillBlocker).
    */
   canFill(): boolean {
     const n = this.partyClasses.length;

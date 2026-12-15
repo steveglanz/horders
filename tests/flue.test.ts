@@ -39,12 +39,12 @@ function flue(): { w: World; inner: Inner; b: number } {
 }
 
 describe('raid 4: the Furnace Regent in the Flue (B1)', () => {
-  it('is a four-hero raid with no bot fill, its own achievement, and triple credit while he is live', () => {
+  it('is a four-hero raid that bots may fill (batch 5 step 3), its own achievement, and triple credit while he is live', () => {
     const d = DUNGEONS.flue;
     expect(d.raid).toBe(true);
     expect(d.minParty).toBe(4);
     expect(partyBlocker('flue', 3)).not.toBe('');
-    expect(botFillBlocker('flue')).not.toBe('');
+    expect(botFillBlocker('flue')).toBe('');
     expect(raidCountsTriple('flue', 'The Furnace Regent')).toBe(true);
     expect(raidCountsTriple('flue', 'Old Vorhulm')).toBe(false);
     let n = 0;
