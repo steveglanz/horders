@@ -13,7 +13,7 @@ import { courtSpeaks, courtTaunt, type CourtSay } from './content/court';
 import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
-import { keyScale } from './content/keys';
+import { keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
@@ -2078,7 +2078,8 @@ export class World {
     this.gear = [...(opts.gear ?? [])];
     this.loadout = loadoutFrom(this.passives, this.gear);
     this.nextItemId = opts.nextItemId ?? 1;
-    this.itemLevel = Math.max(1, (opts.heroLevel ?? 1) + (this.tier - 1));
+    // Batch 6 fix step 6a: a key run's drops roll keyIlvl item levels higher (the ladder past the caps).
+    this.itemLevel = Math.max(1, (opts.heroLevel ?? 1) + (this.tier - 1)) + keyIlvl(opts.keyLevel ?? 0);
     this.dungeonId = opts.dungeon ?? 'kiln';
     this.bounty = opts.bounty;
     this.keyLevel = opts.keyLevel ?? 0;

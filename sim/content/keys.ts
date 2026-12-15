@@ -23,8 +23,26 @@ export const KEYS = {
   levelsPerOmen: 2,
   /** Embers for a key win: per key level. */
   emberPerLevel: 8,
-  maxLevel: 30,
+  /**
+   * Batch 6 fix step 6a: 99 (was 30), the leaderboard's own check (migration 0004). At 30 a capped hero topped the
+   * ladder in about 20 key runs and was dry again; keys.md says the ladder never ends, and with Key loot at half an
+   * item level a level the climb slows by itself (see ilvlPerLevel).
+   */
+  maxLevel: 99,
+  /**
+   * Batch 6 fix step 6a (15 Dec 2026): something to earn past the level and Forge caps. A key run's loot rolls this
+   * many item levels higher per key level (rounded down), and a new best Key win raises the Forge cap the same way
+   * (`keyForgeLead` in sim/forge.ts). So past level 20 and tier 15 the Key ladder is the one way up, paid in play
+   * (no-chores rule). 0.5, not 1: at 1 the climb fed itself (tools/pastcaps.ts: a perfect bot +70 and gear 36 -> 100 in
+   * 45 runs); at 0.5 it reaches about +40-50 and gear about 54, and slows there with 2 runs at most between upgrades.
+   */
+  ilvlPerLevel: 0.5,
 };
+
+/** Extra item levels on a key run's loot. */
+export function keyIlvl(level: number): number {
+  return Math.floor(Math.max(0, Math.floor(level)) * KEYS.ilvlPerLevel);
+}
 
 /** The tier a key run is played at: the hero's best beaten tier. */
 export function keyTier(maxTier: number): number {
