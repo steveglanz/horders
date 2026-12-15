@@ -1957,3 +1957,21 @@ Phase 2 banners now say what is new ("The tide pushes harder now", Sealed's phas
 Wins are within 3 of main in every cell. **Boss fights are not 60-90 s, on main or with this change:** at these new low entry tiers (#1141, #1186) most classes finish both bosses in 35-55 s and the Slagbinder runs long. That is a health and difficulty question, which is batch 3 step 3's (running in its own thread at the same time), so this step leaves health alone. **Gate:** the first cut (water 40%, tide 60%) made `CHECK=1 npx tsx tools/matrix.ts` fail on the Slagbinder's boss (Foundry t4 95 -> 120 s, Glarewell t7 79 -> 94 s, seeds 1-6). Softened to 25% / 40%; over seeds 1-20 the Slagbinder then wins the same (Foundry t4 15/20 both, median 91 -> 97 s; Glarewell t7 15/20 -> 16/20, median 58 -> 69 s), but the 6-seed Glarewell cell still read 94 s (one seed flips a win to a loss), so only those two Slagbinder cells were rebaselined (tools/matrix-baseline.json; the rest of that file is stale since plant to shoot #1189 and was left alone, step 3 owns it). Gate passes.
 
 Tests: tests/variety.test.ts (phase 1 for every version, names); heir-fury's seed moved 7 -> 8 (the earlier Brands changed that run).
+
+### Built: batch 4 step 3, every run different in the last three places (15 Dec 2026)
+The Banked Queen (Coldmarrow) and Aunt Ebb (Wrackline) now show their version from the first seconds of the fight, a gentler form of their phase-2 signature (`STAGE1_VERSIONS` in sim/world.ts). The Iron Uncle (Hammerdeep) already did: his version's move is his first Choir, about 9 s in. All three are named on the boss frame and the entry banner (`BOSS_VERSION`), and every version boss's entry banner now says "version" outright (`versionTitle`: "Aunt Ebb · Surging version"; a short phone shows "Surging version" plus the short tip, since the frame names her). Names are for Steve's veto.
+
+| Boss | Version (frame) | Phase 1 now | Phase 2 (as before) |
+|---|---|---|---|
+| The Banked Queen | Cracking · keep off the open water | one strip of open water (not two), the first 8 s in, then on her crack timer; it hurts and exposes her | two strips |
+| | Drifting · grab the falling embers | embers fall from the start; coals drain x1.5 (not x2.5) | x2.5 |
+| | Creeping · keep ahead of the frost | the rime rises at once and creeps at 60% speed | full speed |
+| Aunt Ebb | Racing · keep up with the rafts | rafts and pull 40% of the way to their Riptide speed | full Riptide |
+| | Surging · stay off the edge | every Ebb is an Outsurge, the rim burning half as hard | full burn |
+| | Whirling · walk out of the swirl | every Ebb is a Whirl, spinning at half speed | full spin |
+| The Iron Uncle | Ringing · heal through the ring / Heavy · stand with the marked one / Homeward · step off its way back | unchanged (his first Choir-timer move, ~9 s) | unchanged |
+
+- **Seen in 20 seeds** (duskblade, hero-t4): Coldmarrow t4 every run shows its version 0-8 s in (ice 8 s, drift and rime 0 s); Wrackline t5 at 8-11 s (the first Ebb) or from 0 s (Racing rafts); Hammerdeep t4 at ~9-11 s, except 7 of 20 seeds where the party kills him in ~17 s while he casts nothing at all (stunned or reeling): that's boss length, step 2's work. Moving his first Choir to 4 s made his t4 fights 8-10 s longer and failed the fight-budget gate (Duskblade 26 -> 34 s, Bulwark 31 -> 41 s), so it was dropped.
+- **Room shapes:** Coldmarrow and Hammerdeep already roll 172 room-shape maps of 200. The Wrackline rolled only 4 (its quays were Round, with Twin only for B and C). Its entrance and two side rooms can now be Twin quays too: 29 maps of 200, `genHalls` fell back on 0 of 200 (most re-rolls 11). Twin fight rooms on the walk (A, E) were tried first and made the gate's Wrackline t13 Emberwright trash 43 s (budget 38), so the walk's fight rooms keep their shapes.
+- **Wins** (8 seeds, average-skill bot, hero-t4): Coldmarrow t4 38/40 (main 40), Wrackline t5 37/40 (main 39), Hammerdeep t4 37/40 (main 37). Boss fight medians are unchanged within a few seconds; they are still 25-66 s at these tiers (step 2).
+- **Checks:** `CHECK=1 npx tsx tools/matrix.ts` pass (no baseline change); vitest 1577 pass (ebb-fury seed 4 -> 5, ebb-restless seed 3 -> 4); openingcheck 320x568 ALL PASS. Probes and shots in project files horders/design/batch4-step3/.

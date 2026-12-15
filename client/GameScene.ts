@@ -22,7 +22,7 @@ const ACCENT_FROST = ACCENTS.coldmarrow[0];
 import { TOGETHER, PLAYER_RADIUS, ROLL, ROLL_SLOT, HOLD, FOE_SWING, CHARGE, PARRY, ASHWALL, BALLAST, DIMHORN, LAMPEYE, SUMMONS, BANK, BRIM, ARENA_EVENTS, TICK, World, Input, SimEvent, type Enemy, WorldOptions, VEIN_TIME, ARENA, GLARE, CARRIED_LIGHT, CREEPING_RIME, OVERFLOW, INHALE, MILL, MAELRA_SEAL, REVIVE_RADIUS, YSMERET, COLD, SLAG_KIT, ALT_KIT, WRACK, OSKEL, COAL as VORHULM, COLO, REGENT, LAYOUT, KILN_DRAW, EMBERDRIFT, IRONLOAD, ONDRELV2, YSMERETV2, OSKELV2, OUTSURGE, ARENA_EVENT_INFO, WAVE_SHAPE_INFO, BOIL_TAUNT, DEEPER, EMBER_JOB, HEARTH_JOB, QUEEN_FURY, BOSS_FURY, WAVES, STIR_INFO, PLANT, versionLive } from '../sim/world';
 import { HallsView } from './hallsview';
 import { inLoop, roomLoops } from './hallsshape';
-import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, BOSS_VERSION, bossVersion, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, visitorBanner, worldBossLabel } from '../sim/content/dungeon';
+import { BANKED_TIP, INHALE_TIP, BRIMMING_TIP, OVERFLOW_TIP, COURT_TIP, TITHE_TIP, PLATE_SHIFT_TIP, MILLSTONE_TIP, EMBERDRIFT_TIP, CREEPING_RIME_TIP, DIECUT_TIP, PUNCH_TIP, ENCOUNTERS, GLINTFALL_TIP, CARRIED_LIGHT_TIP, IRONLOAD_TIP, HOMEWARD_TIP, ROLLING_TIP, KILN_DRAW_TIP, TURNING_FIRE_TIP, BOSS_VERSION, bossVersion, versionTitle, SEALED_VENTS_TIP, OUTSURGE_TIP, WHIRL_TIP, SLUICETIDE_TIP, WANDER_TIP, visitorBanner, worldBossLabel } from '../sim/content/dungeon';
 import { BOSS_VERSION_NAME } from '../sim/runshape';
 import { HEATS } from '../sim/content/heat';
 import { RARITY } from '../sim/content/items';
@@ -108,7 +108,7 @@ const PHONE_TIP: Record<string, string> = {
   [MILLSTONE_TIP]: 'His front is plated: the tank holds it, everyone else hits his back. Step out of the Slag Sweep. When he grinds round, walk round with him.',
   [TITHE_TIP]: 'Its Decree burns whoever holds it: walk it to an ally before it bursts. On a Tithe, two or more of you share the gold circle.',
   [OVERFLOW_TIP]: 'Heal the Ladle burn off the tank. When the pit overflows, gather close to her until it ebbs. Then fill the vents and spread for the Cinder Marks.',
-  [WHIRL_TIP]: 'Hit her between pulls and keep a raft afloat. Later the water swirls and carries you, turning the other way each time: wade across it to a raft.',
+  [WHIRL_TIP]: 'Hit her between pulls and keep a raft afloat. The water swirls and carries you, turning the other way each time: wade across it to a raft.',
   [ROLLING_TIP]: 'Her vents open one at a time, each further round her: spread so someone is near the next. Never stand together when the Embers mark you.',
   // Phase 16 U8: the new elites. Their full tips run 4 lines at 320 wide, which holds the banner over the middle of the
   // fight for 5 s, right as their first tell lands (the Ballast's slam, the Ashwall's bash). Same answer, about half the words.
@@ -2620,11 +2620,13 @@ export class GameScene extends Phaser.Scene {
             : ev.id === 'regent' && w.bossVariant === 'court' ? COURT_TIP : ev.id === 'regent' && w.bossVariant === 'tithe' ? TITHE_TIP : def.tip;
           // V3 (variety): the remade Kiln Mother's version is in her banner's title ("The Kiln Mother · Breathing").
           // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs the same way ("Dowager Bellows · Flowing").
+          // Batch 4 step 3: every version boss, and the word "version" outright ("Aunt Ebb · Surging version").
           const kmVer = bossVersion(ev.id, w.bossVariant, w.kmStage);
-          const title = ev.id === 'worldShadow' && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : kmVer ? `${def.name} · ${kmVer.name}` : (w.firstDelve ? FIRST_DELVE.names[ev.id] : undefined) ?? def.name;
+          const title = ev.id === 'worldShadow' && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : kmVer ? versionTitle(def.name, kmVer) : (w.firstDelve ? FIRST_DELVE.names[ev.id] : undefined) ?? def.name;
           // Short phones (13 Dec): the fight's one-line banner shows the tip in a few words (SHORT_TIP), and a shorter
           // name where the full one leaves no room. The full tip goes to the pause menu's "Recent messages".
-          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: title === def.name ? SHORT_TITLE[ev.id] : undefined };
+          // Batch 4 step 3: a version boss's short title is just "Creeping version" (her frame names her), so the tip still fits.
+          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? `${kmVer.name} version` : title === def.name ? SHORT_TITLE[ev.id] : undefined };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).

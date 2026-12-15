@@ -3349,7 +3349,7 @@ export class World {
           this.bossSpawned = true;
           this.bossIndex = i;
           this.anvilT = ONDREL.firstAnvil;
-          this.choirT = ONDREL.firstChoir;
+          this.choirT = ONDREL.firstChoir; // batch 4 step 3: his version's move, about 9 s in (STAGE1_VERSIONS note)
           this.choirN = 0;
           this.loadHero = -1;
           this.loadT = 0;
@@ -3392,6 +3392,7 @@ export class World {
           this.nightT = COLD.firstNight;
           this.bossVariant = this.rollNhevraVariant();
           this.bossEcho = this.rollNhevraEcho();
+          this.iceT = STAGE1_VERSIONS.firstCrack; // batch 4 step 3: a Cracking run's first crack in phase 1
           this.echoLive = false; this.echoT = 0;
           this.driftEmbers = [];
           this.furyStart();
@@ -4488,14 +4489,14 @@ export class World {
     return this.ebbEcho && this.bossEcho ? this.bossEcho : this.bossVariant;
   }
 
-  /** Phase 12 W1: is the Ebb running backwards right now (Hessa's Outsurge, from phase 2)? */
+  /** Phase 12 W1: is the Ebb running backwards right now (Hessa's Outsurge, from phase 2; batch 4 step 3, from the start)? */
   /** Phase 15 Y3: Hessa's Whirl version, in phase 2 while she lives. */
   get whirl(): boolean {
-    return this.hessaEbb() === 'whirl' && this.wrackPhase >= 2 && this.bossIndex >= 0 && !!this.enemies[this.bossIndex]?.alive && this.enemies[this.bossIndex].kind === 'hessa';
+    return this.hessaEbb() === 'whirl' && (this.wrackPhase >= 2 || this.stage1On()) && this.bossIndex >= 0 && !!this.enemies[this.bossIndex]?.alive && this.enemies[this.bossIndex].kind === 'hessa';
   }
 
   get outsurge(): boolean {
-    return this.hessaEbb() === 'outsurge' && this.wrackPhase >= 2 && this.bossIndex >= 0 && !!this.enemies[this.bossIndex]?.alive && this.enemies[this.bossIndex].kind === 'hessa';
+    return this.hessaEbb() === 'outsurge' && (this.wrackPhase >= 2 || this.stage1On()) && this.bossIndex >= 0 && !!this.enemies[this.bossIndex]?.alive && this.enemies[this.bossIndex].kind === 'hessa';
   }
 
   /** V8: Nhevra's phase-2 signature this run, hashed from the seed (no run-rng draws). */
@@ -4535,9 +4536,20 @@ export class World {
     return free[h % free.length];
   }
 
-  /** Batch 3 step 4: the Dowager Bellows and the Glass Heir use their version from phase 1 (not in stress runs). */
+  /** Batch 3 step 4: the Dowager Bellows and the Glass Heir use their version from phase 1 (not in stress runs). Batch 4 step 3: the Banked Queen and Aunt Ebb too. */
   private stage1On(): boolean {
     return !this.stress && !STAGE1_VERSIONS.off;
+  }
+
+  /**
+   * The Banked Queen's version `v` is in effect now: in phase 2 as before (rolled, or a live echo), and batch 4 step 3,
+   * in phase 1 too while she lives (her own version only; echoes stay a phase-2 thing).
+   */
+  private nhevraLive(v: NhevraVariant): boolean {
+    if (this.coldPhase >= 2) return versionLive(this, v);
+    if (!this.stage1On() || this.bossVariant !== v || this.bossIndex < 0) return false;
+    const e = this.enemies[this.bossIndex];
+    return !!e && e.alive && e.kind === 'nhevra';
   }
 
   private rollMaelraVariant(): MaelraVariant {
@@ -9769,7 +9781,7 @@ export class World {
       this.makeBrittle(i);
     }
     // Thin Ice: while the river is open, Nhevra's own footing is broken and she takes more.
-    if (e.kind === 'nhevra' && this.coldPhase >= 2 && this.riverOpen()) dmg *= 1 + COLD.thinIceExposed;
+    if (e.kind === 'nhevra' && (this.coldPhase >= 2 || this.nhevraLive('ice')) && this.riverOpen()) dmg *= 1 + COLD.thinIceExposed;
     // The Cinder Colossus: plated in front, open behind, until Meltdown cracks the plate.
     if (e.kind === 'colossus' && this.bossPhase < 3) {
       // A burn or bleed ticks while the boss's target is swapped in, so judge it from whoever lit it.
@@ -10622,14 +10634,14 @@ export class World {
   }
 
   /** Thin Ice: parallel cracks either side of Nhevra, at a random angle, so the floor splits into strips. */
-  private crackRiver(x: number, y: number): void {
+  private crackRiver(x: number, y: number, lanes = COLD.crackLanes): void {
     const angle = this.rng.next() * Math.PI;
     const nx = -dsin(angle);
     const ny = dcos(angle);
-    for (let k = 0; k < COLD.crackLanes; k++) {
+    for (let k = 0; k < lanes; k++) {
       const c = this.cracks.find((q) => !q.alive);
       if (!c) return;
-      const off = (k - (COLD.crackLanes - 1) / 2) * COLD.crackGap;
+      const off = (k - (lanes - 1) / 2) * COLD.crackGap;
       Object.assign(c, { alive: true, x: x + nx * off, y: y + ny * off, angle, t: 0 });
     }
     this.events.push({ type: 'castStart', index: this.bossIndex, id: 'thinIce', name: 'Thin Ice' });
@@ -10658,8 +10670,9 @@ export class World {
       if (q.hp <= 0) continue;
       if (q.coal === undefined) { q.coal = 1; q.chill = 0; q.chillT = 0; }
       // V8 Emberdrift: in phase 2 the cold eats coals faster, and fallen embers refill them.
-      const drift = this.coldPhase >= 2 && versionLive(this, 'drift');
-      q.coal = Math.max(0, q.coal - COLD.drain * (drift ? EMBERDRIFT.drainMult : 1) * (this.heat === 'brightCoal' ? HEAT_TUNING.coalDrain : 1) * dt);
+      // Batch 4 step 3: a Drifting run does it from phase 1, the cold eating coals a little less fast (STAGE1_VERSIONS.driftDrain).
+      const drift = this.nhevraLive('drift');
+      q.coal = Math.max(0, q.coal - COLD.drain * (drift ? (this.coldPhase >= 2 ? EMBERDRIFT.drainMult : STAGE1_VERSIONS.driftDrain) : 1) * (this.heat === 'brightCoal' ? HEAT_TUNING.coalDrain : 1) * dt);
       if (drift) {
         for (let n = this.driftEmbers.length - 1; n >= 0; n--) {
           const m = this.driftEmbers[n];
@@ -10693,7 +10706,7 @@ export class World {
         q.coal = Math.max(0, q.coal - CREEPING_RIME.drain * dt);
         q.chill = Math.min(COLD.frozenAt, (q.chill ?? 0) + CREEPING_RIME.chill * dt);
       }
-      if (this.coldPhase >= 2 && q.hp > 0 && this.inWater(q.x, q.y)) {
+      if ((this.coldPhase >= 2 || this.nhevraLive('ice')) && q.hp > 0 && this.inWater(q.x, q.y)) {
         // Thin Ice: open water soaks the coal, chills fast, and hurts.
         q.coal = Math.max(0, q.coal - COLD.waterDrain * dt);
         q.chill = Math.min(COLD.frozenAt, (q.chill ?? 0) + COLD.waterChill * dt);
@@ -10740,7 +10753,7 @@ export class World {
         }
       }
     }
-    const has = (v: NhevraVariant) => this.coldPhase >= 2 && versionLive(this, v);
+    const has = (v: NhevraVariant) => this.nhevraLive(v);
     if (has('drift')) {
       // V8 Emberdrift: embers fall in a ring; the old ones gutter out.
       this.driftT -= dt;
@@ -10774,7 +10787,7 @@ export class World {
         if (d < best) { best = d; tx = q.x; ty = q.y; }
       }
       const dx = tx - this.rimeX, dy = ty - this.rimeY, d = dhypot(dx, dy);
-      const step = Math.min(d, CREEPING_RIME.speed * dt);
+      const step = Math.min(d, CREEPING_RIME.speed * (this.coldPhase >= 2 ? 1 : STAGE1_VERSIONS.rimeSpeed) * dt);
       const min = e.def.radius + CREEPING_RIME.hold;
       const nx = d > 1 ? this.rimeX + (dx / d) * step : this.rimeX, ny = d > 1 ? this.rimeY + (dy / d) * step : this.rimeY;
       if (CREEPING_RIME.hold > 0 && dhypot(nx - e.x, ny - e.y) < min) {
@@ -10799,7 +10812,8 @@ export class World {
       this.iceT -= dt;
       if (this.iceT <= 0) {
         this.iceT = COLD.crackEvery;
-        this.crackRiver(e.x, e.y);
+        // Batch 4 step 3: phase 1 of a Cracking run opens one strip, not two.
+        this.crackRiver(e.x, e.y, this.coldPhase >= 2 ? COLD.crackLanes : STAGE1_VERSIONS.crackLanes);
       }
     }
     // QUEEN_FURY: her Crack and Fury steps every 20% of her health. While she reels her own clocks wait.
@@ -11165,7 +11179,12 @@ export class World {
     const out = this.outsurge;
     const whirl = this.whirl;
     const riptide = this.wrackPhase >= 2 && !out && !whirl;
-    const drift = WRACK.drift * (riptide ? WRACK.riptideDrift : 1) * (this.heat === 'slackWater' ? HEAT_TUNING.slackDrift : 1);
+    // Batch 4 step 3: Aunt Ebb's version shows from phase 1 (STAGE1_VERSIONS): a Racing run's rafts and pull already run
+    // part of the way faster, an Outsurge's rim burns less, a Whirl carries you round slower. Full strength from phase 2.
+    const early = !!boss && this.wrackPhase < 2 && this.stage1On();
+    const race = early && this.hessaEbb() === 'riptide' ? STAGE1_VERSIONS.riptide : 0;
+    const soft = early ? STAGE1_VERSIONS.hessaShare : 1;
+    const drift = WRACK.drift * (riptide ? WRACK.riptideDrift : 1 + (WRACK.riptideDrift - 1) * race) * (this.heat === 'slackWater' ? HEAT_TUNING.slackDrift : 1);
     for (const r of this.rafts) {
       // H3d (design, 25 Nov): on a Halls map a rift blocks a drifting raft like a wall: it turns back the way it came.
       if (this.hallsOn) {
@@ -11179,8 +11198,8 @@ export class World {
     }
     if (this.ebbT > 0) {
       this.ebbT = Math.max(0, this.ebbT - dt);
-      const pull = WRACK.drag * (riptide ? WRACK.riptideDrag : 1);
-      const foePull = WRACK.foeDrag * (riptide ? WRACK.riptideDrag : 1);
+      const pull = WRACK.drag * (riptide ? WRACK.riptideDrag : 1 + (WRACK.riptideDrag - 1) * race);
+      const foePull = WRACK.foeDrag * (riptide ? WRACK.riptideDrag : 1 + (WRACK.riptideDrag - 1) * race);
       const rim = this.arenaR - OUTSURGE.rimR;
       const slip = !!boss && this.furyOn(boss) && this.furyStep >= 2;
       // H3d: on a Halls map the Ebb drains the woken quay room only (the drain is its middle; corridors are dry jetties).
@@ -11210,13 +11229,13 @@ export class World {
         if (this.hallsOn) this.clampArena(q, PLAYER_RADIUS);
         if (whirl && !this.anchored(q)) {
           // Y3 the Whirl: carried round the drain, the way it turns this Ebb.
-          const s = WHIRL.spin * speed * dt * this.whirlDir;
+          const s = WHIRL.spin * soft * speed * dt * this.whirlDir;
           const qx = q.x;
           q.x += (-q.y / d) * s;
           q.y += (qx / d) * s;
           this.clampArena(q, PLAYER_RADIUS);
         }
-        const share = WRACK.tideBurn + (out ? (d >= rim ? OUTSURGE.rimBurn : 0) : d <= WRACK.drainR ? WRACK.drainBurn : 0);
+        const share = WRACK.tideBurn + (out ? (d >= rim ? OUTSURGE.rimBurn * soft : 0) : d <= WRACK.drainR ? WRACK.drainBurn : 0);
         const at = this.acting;
         this.use(k);
         this.hurtPlayer(this.player.maxHp * share * dt, -1, true, 'the Tide');
@@ -14586,7 +14605,20 @@ export const CARRIED_LIGHT = { minD: 40 };
  * the start). Glass Heir: Branding (one Brand on her brand timer, Twin Brand from phase 2), Glinting (Glintfall), Carrying
  * (she carries the light). Not in stress runs. `off` is for measuring.
  */
-export const STAGE1_VERSIONS = { waterShare: 0.25, tideDrift: 0.4, off: false };
+export const STAGE1_VERSIONS = {
+  waterShare: 0.25, tideDrift: 0.4,
+  /**
+   * Batch 4 step 3 (design, 15 Dec 2026): the Banked Queen's and Aunt Ebb's versions show from phase 1 too. Banked Queen:
+   * Cracking (Thin Ice: `crackLanes` strip of open water, the first `firstCrack` s in, then on her crack timer), Drifting
+   * (Emberdrift: embers fall, coals drain `driftDrain` times as fast, not 2.5), Creeping (the rime creeps at `rimeSpeed`
+   * of its pace). Aunt Ebb: Racing (Riptide: rafts and pull `riptide` of the way to their phase-2 speed), Surging (every
+   * Ebb is an Outsurge, its rim burning `hessaShare` as hard), Whirling (every Ebb a Whirl, carrying you round at
+   * `hessaShare` of the spin). The Iron Uncle needs no change: his version's move is his first Choir, about 9 s in
+   * (moving it to 4 s made his Hammerdeep t4 fights 8-10 s longer and failed the fight-budget gate).
+   */
+  crackLanes: 1, firstCrack: 8, driftDrain: 1.5, rimeSpeed: 0.6, riptide: 0.4, hessaShare: 0.5,
+  off: false,
+};
 /** V8: Maelra's phase-2 signature this run: Rising Water (the arena shrinks) or the Sluicetide. */
 export type MaelraVariant = 'water' | 'tide' | 'seal';
 export const MAELRA_VARIANTS: MaelraVariant[] = ['water', 'tide', 'seal'];

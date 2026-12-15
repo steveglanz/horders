@@ -1117,7 +1117,9 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
   const anyShape: RoomShape[] = ANY_SHAPES[dungeon] ?? ['round', 'hall', 'cross', 'ring'];
   const quay = QUAY_DUNGEONS.includes(dungeon);
-  const r0 = genRoom('R0', true, pick<RoomShape>(quay ? ['round'] : ['round', 'round', 'hall']), rnd, { r: [390, 450] });
+  // Batch 4 step 3: a quay map's entrance and side rooms can be Twin quays too (the Wrackline rolled only 4 room-shape maps).
+  // The fight rooms on the walk keep their shapes, so the Wrackline's fight budgets don't move.
+  const r0 = genRoom('R0', true, pick<RoomShape>(quay ? ['round', 'twin'] : ['round', 'round', 'hall']), rnd, { r: [390, 450] });
   // Design, 25 Nov: A's room is Round or Ring, so the first sealed fight is in a simple room.
   const r1 = genRoom('R1', true, pick<RoomShape>(quay ? ['round'] : ['round', 'ring']), rnd, { spotSide: sgn() });
   // B's room: any shape; a twin keeps both halves, with B in the half on the walk.
@@ -1128,8 +1130,9 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
   const r6 = genRoom('R6', true, pick<RoomShape>(['round', 'twin']), rnd, { r: [470, 510], cSide: cs });
   const r5 = genRoom('R5', true, pick(anyShape), rnd, { spotSide: sgn() });
   const sSide = sgn();
-  const r2 = genRoom('R2', false, pick(anyShape), rnd, { r: [390, 500], spotSide: sSide });
-  const r4 = genRoom('R4', false, pick(anyShape), rnd, { r: [390, 500], spotSide: -bs });
+  const sideShape: RoomShape[] = quay ? ['round', 'twin'] : anyShape;
+  const r2 = genRoom('R2', false, pick(sideShape), rnd, { r: [390, 500], spotSide: sSide });
+  const r4 = genRoom('R4', false, pick(sideShape), rnd, { r: [390, 500], spotSide: -bs });
   // The main path, south to north (north is -y), each room's axis drifting a little from the last.
   const chain = [r0, r1, r3, r6, r5];
   for (let k = 1; k < chain.length; k++) {
