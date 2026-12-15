@@ -188,9 +188,12 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const n = [];
     for (const p of t.plates) {
       // A building and its Delve-sheet chip (the Notice Board) are one new thing: the key is the thing, not the screen.
-      if (p.fresh && firstTime(`thing:${p.b}`)) n.push(`${p.b} lit`);
+      // A badge on a just-lit plate is part of that one new thing (the home hub's Forge lights saying "Upgrade"), so the
+      // same word on that plate later is not new again.
+      const bkey = `town:badge:${p.b}:${p.badge.replace(/\d+/g, 'N')}`;
+      if (p.fresh && firstTime(`thing:${p.b}`)) { n.push(`${p.b} lit`); if (p.badge && p.badge !== 'New') firstTime(bkey); }
       else if (p.badge === 'New' && firstTime(`town:new:${p.b}`)) n.push(`${p.b} "New"`);
-      else if (p.badge && !/^\+?\d/.test(p.badge) && p.badge !== 'New' && firstTime(`town:badge:${p.b}:${p.badge.replace(/\d+/g, 'N')}`)) n.push(`${p.b} "${p.badge}"`);
+      else if (p.badge && !/^\+?\d/.test(p.badge) && p.badge !== 'New' && firstTime(bkey)) n.push(`${p.b} "${p.badge}"`);
     }
     if (t.next && firstTime('town:next')) n.push('next-step box');
     if (t.sheet && firstTime(`town:sheet:${t.sheet.slice(0, 20)}`)) n.push(`sheet open: ${t.sheet.slice(0, 40)}`);
@@ -274,7 +277,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   };
   // Hours 1-5: visible upgrades (Track F3), the player's own choices past the first hour, and an hour-by-hour table.
   let lastMode = '';
-  let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {};
+  let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {}, firstWinRun = '';
   const hours = [];
   let hourRow = null;
   const newHour = (st) => { hourRow = { hour: hours.length + 1, delves: 0, wins: 0, losses: 0, upgrades: 0, dry: 0, firsts: [], places: new Set(), maxNew: 0, start: st }; hours.push(hourRow); };
@@ -329,6 +332,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (after.treasures.length) mark('first Treasure');
     if (after.blueprints) mark('first Blueprint');
     if (run.victory) mark(`first win ${run.first ? '(opening)' : ''}`.trim());
+    // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
+    if (run.victory && firstWinRun && run.dungeon === firstWinRun && !lastMode) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
       earned, ups, endTitle: e.title, best: e.best, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
     console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
@@ -392,6 +397,44 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       console.log(`  Equip best (Forge "${fb}"): gear score ${g0}->${g1}`);
       if (g1 > g0) row.ups.push('Equip best');
     }
+    // Batch 4 step 6a: the Forge's "Upgrade" (embers can raise a worn piece). A player taps the plate, which opens the
+    // cheapest such piece's card, taps Upgrade while it lights (up to 5), closes it, and looks at the plate again.
+    let forgeTaps = 0, forgeSpent = 0;
+    const ilvls0 = await page.evaluate(() => { const h = window.__ember.hero(); return Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)?.ilvl ?? 0).reduce((a, b) => a + b, 0); });
+    const forgeG0 = (await heroState()).gear;
+    for (let visit = 0; visit < 6; visit++) {
+      const fb2 = (await townSnap()).plates.find((p) => p.b === 'forge')?.badge ?? '';
+      if (fb2 !== 'Upgrade') break;
+      const r = await page.evaluate(() => {
+        const e0 = window.__ember.hero().embers;
+        document.querySelector('#townPlates [data-b="forge"]')?.click();
+        let n = 0;
+        for (let k = 0; k < 5; k++) {
+          const b = document.querySelector('#sheet:not([hidden]) #sheetBody [data-u]');
+          if (!b || b.disabled) break;
+          b.click(); n++;
+        }
+        if (!document.getElementById('sheet').hidden) document.querySelector('#sheet .sheet-x')?.click();
+        document.getElementById('bagClose')?.click();
+        return { n, spent: e0 - window.__ember.hero().embers };
+      });
+      await page.waitForTimeout(300);
+      for (let k = 0; k < 3 && !(await page.evaluate(() => window.__ember.hub().tab === 'town' && document.getElementById('bag').hidden)); k++) {
+        await page.evaluate(() => { if (!document.getElementById('sheet').hidden) document.querySelector('#sheet .sheet-x')?.click(); else if (!document.getElementById('bag').hidden) document.getElementById('bagClose').click(); else document.getElementById('townBack')?.click(); });
+        await page.waitForTimeout(300);
+      }
+      clock += 5 + 2 * r.n;
+      forgeTaps += r.n; forgeSpent += r.spent;
+      if (!r.n) break;
+    }
+    if (forgeTaps) {
+      const ilvls1 = await page.evaluate(() => { const h = window.__ember.hero(); return Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)?.ilvl ?? 0).reduce((a, b) => a + b, 0); });
+      const forgeG1 = (await heroState()).gear;
+      row.forge = `${forgeTaps} Upgrade${forgeTaps > 1 ? 's' : ''}, ${forgeSpent} embers, worn item levels +${ilvls1 - ilvls0}, gear score ${forgeG0}->${forgeG1}`;
+      console.log(`  Forge "Upgrade": ${row.forge}`);
+      // The item level lights on the card the player is looking at: a visible upgrade (Track F3).
+      if (ilvls1 > ilvls0) row.ups.push('Forge upgrade');
+    }
     row.embersHeld = (await heroState()).embers;
     if (row.ups.length) { dry = 0; hourRow.upgrades++; } else if (!run.first) {
       if (!dry) dryFrom = i;
@@ -426,6 +469,14 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       if (board && hs.maxTier >= RUSH_OPEN && !tried.rush) { tried.rush = true; nextMode = 'rush'; }
       else if (board && !tried.bounty) { tried.bounty = true; nextMode = 'bounty'; }
       else if (lossStreak >= 2 && tier > 1) { tier--; lossStreak = 0; row.next = `try tier ${tier}`; }
+      // Batch 4 fix step 6c: an older solo place that still pays a first win at this tier says so on its door ("First
+      // win: Legendary", data-firstwin): the curious player takes the newest of those over the place it keeps losing in.
+      firstWinRun = '';
+      if (!nextMode) {
+        const tagged = await page.evaluate((t) => { const h = window.__ember.hub(); h.tier = t; h.render(); return [...document.querySelectorAll('#tiers [data-d][data-firstwin]')].map((b) => b.dataset.d); }, tier);
+        const pick = [...PLACES].reverse().find((p) => tagged.includes(p));
+        if (pick) { place = pick; firstWinRun = pick; row.next = `${row.next ? `${row.next}, ` : ''}first win offered in ${pick} t${tier}`; }
+      }
       row.hubPick = await page.evaluate(() => `${window.__ember.hub().dungeon} t${window.__ember.hub().tier}`);
     }
     report.delves.push(row);

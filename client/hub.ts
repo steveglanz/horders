@@ -1,9 +1,11 @@
 /** Title-screen hero hub: level, gear, passive points, tier select and bags. */
 import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
+import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
+  firstWinPlaces, placeOpen,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -398,14 +400,18 @@ export class Hub {
     }
   }
 
+  /** What the Forge plate's badge says now ("Upgrade" opens the item it points at). */
+  private forgeBadge = '';
+
   /** Opens what a building stands for: the same doors the old tabs and chips were. */
   private openBuilding(b: Building): void {
     const h = this.hero();
     this.townNew.delete(b);
     if (b === 'forge') {
-      const buy = homeHub(h) ? homeForgeBuy(h) : undefined;
+      // The plate's Upgrade pointer (home hub, design ruling 30 Nov; in Wick too since batch 4 step 6a): open that item's
+      // card with its Upgrade button. A "+N" (better gear to wear) opens the bags on Equip best instead.
+      const buy = this.forgeBadge === 'Upgrade' ? homeForgeBuy(h) : undefined;
       this.openBag();
-      // The home hub's Upgrade pointer (design ruling 30 Nov): on phones open that item's card with its Upgrade button.
       if (buy) this.openItem(buy.item.id);
     } else if (b === 'trade') this.go('hero');
     else if (b === 'long') this.go('group');
@@ -453,8 +459,12 @@ export class Hub {
     $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
     const badge: Partial<Record<Building, string>> = {};
-    const buy = home ? homeForgeBuy(h) : undefined;
-    badge.forge = buy ? 'Upgrade' : n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '';
+    // Batch 4 step 6a (hours 1-5 run, 15 Dec: embers piled up 740 -> 2848 because only the home hub pointed at the Forge):
+    // the Forge says "Upgrade" whenever embers can raise a worn piece. Better gear to wear ("+N") comes first in Wick.
+    const buy = homeForgeBuy(h);
+    const wear = n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : '';
+    badge.forge = home && buy ? 'Upgrade' : wear || (buy ? 'Upgrade' : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
+    this.forgeBadge = badge.forge;
     badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
     badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
     if (st.lit.board) {
@@ -734,14 +744,20 @@ export class Hub {
     this.renderKeeper(h);
 
     // Delve setup. The Foundry unlocks once tier 2 is unlocked (variety step 1, 12 Dec 2026; was tier 4).
-    if (h.maxTier < DUNGEONS[this.dungeon].unlockTier) this.dungeon = 'kiln';
+    if (!placeOpen(h, this.dungeon)) this.dungeon = 'kiln';
+    // Batch 4 fix step 6c: older solo places still pay a first win at the best beaten tier (firstClearHere).
+    const firstWin = firstWinPlaces(h);
+    const firstWinRarity = RARITY[firstClearRarity(firstWin.tier)].name;
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
     const dungeons = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0)).map((id) => {
       const d = DUNGEONS[id];
-      const locked = h.maxTier < d.unlockTier;
+      const locked = !placeOpen(h, id);
+      // Batch 4 fix step 6c: the later group places open by hero level once their tier is reached.
+      const lock = h.maxTier < d.unlockTier ? `Tier ${d.unlockTier}` : `Level ${d.openLevel}`;
+      const fw = !locked && this.tier === firstWin.tier && firstWin.places.includes(id);
       const { label } = partyLabel(id, this.members());
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at tier ${d.unlockTier}.` : ''} ${label}.">`
-        + `${locked ? `<span class="lock">Tier ${d.unlockTier} to unlock</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''} ${label}.">`
+        + `${locked ? `<span class="lock">${lock} to unlock</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : ''}<b>${d.name}</b><span>${d.blurb}</span>`
         + `<span class="style ${d.style}">${d.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></button>`;
     }).join('');
     const tiers: string[] = [];
@@ -752,6 +768,7 @@ export class Hub {
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
       + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
+      + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? '<div class="hint">Higher tiers: tougher foes, better loot. Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>' : '')

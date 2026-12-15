@@ -3,7 +3,7 @@ import { dpow } from './dmath';
 import { SEASON, SeasonReward, SeasonState, runMarks, seasonDef, seasonLevel, seasonRewards, seasonState } from './content/season';
 import { ACHIEVEMENTS, Achievement, AchievementView, Deeds, addDeeds } from './content/achievements';
 import { COLLECTION_REWARDS, CollectionReward, EntryKey, entriesOf, rewardProgress } from './content/collections';
-import type { DungeonId } from './content/dungeon';
+import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 /**
  * The persistent hero: levels, permanent talent points, inventory and gear.
  * Everything here is pure functions over plain data so it can run on the
@@ -940,7 +940,34 @@ export function keyLevelOf(hero: HeroProfile, d: DungeonId): number {
 
 /** Whether this hero can run Delver's Keys yet. */
 export function keysOpen(hero: HeroProfile): boolean {
-  return hero.maxTier >= KEYS.unlockTier;
+  return hero.maxTier >= KEYS.unlockTier && hero.level >= KEYS.openLevel;
+}
+
+/** Whether this hero can enter a place: its unlock tier, and its hero level if it has one (batch 4 fix step 6c). */
+export function placeOpen(hero: Pick<HeroProfile, 'maxTier' | 'level'>, d: DungeonId): boolean {
+  const def = DUNGEONS[d];
+  return hero.maxTier >= def.unlockTier && hero.level >= (def.openLevel ?? 0);
+}
+
+/**
+ * Batch 4 fix step 6c (15 Dec 2026): every solo place pays its own first win. Before, only the hero's unbeaten top tier
+ * did, so once one place beat it the older places at that tier paid like any run, and the newest place was always the
+ * only "next". Now a solo place not yet won at the hero's best beaten tier (one below the top, or tier 15 once it is
+ * beaten) still pays the first-clear item there (FIRST_CLEAR_LADDER: a sure Legendary from tier 10, Mythic at 15).
+ * Two tiers at most per place at a time, so a hero can't walk tier 1 to 15 in every place for one each. From tier
+ * FIRST_WIN_FROM only (the Legendary rung, about an hour in): hour one has enough new things.
+ */
+export const FIRST_WIN_FROM = 10;
+export function firstClearHere(hero: Pick<HeroProfile, 'maxTier' | 'bestClear'>, d: DungeonId, tier: number): boolean {
+  if (tier >= hero.maxTier) return true;
+  return DUNGEONS[d].style === 'solo' && tier === hero.maxTier - 1 && tier >= FIRST_WIN_FROM && hero.bestClear?.[`${d}:${tier}`] === undefined;
+}
+
+/** The solo places (open) that still pay a first win at the hero's best beaten tier, oldest first. */
+export function firstWinPlaces(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'bestClear'>): { tier: number; places: DungeonId[] } {
+  const tier = hero.maxTier - 1;
+  const places = tier < FIRST_WIN_FROM ? [] : SOLO_DUNGEON_IDS.filter((d) => placeOpen(hero, d) && firstClearHere(hero, d, tier));
+  return { tier, places };
 }
 
 /** P3: moves the key for a key run's dungeon and pays a win. */

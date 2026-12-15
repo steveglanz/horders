@@ -138,10 +138,30 @@ Every batch 3 step is merged (#1191-#1199, #1201, #1202; checked on GitHub 15 De
 
 | # | Step | Owner | Done when |
 |---|---|---|---|
-| 6a | **Point at the Forge when embers can upgrade.** The town's Forge plate shows "Upgrade" whenever embers can raise a worn piece (what `homeForgeBuy` does on the home hub only), and the driver follows it | design + engineering | 5-hour run: embers held at hour 5 under 500; F3 dry stretches fewer than today's 8 |
+| 6a | **Built 15 Dec 2026** (5-hour re-run: embers held at hour 5 = 46, was 2848; F3 dry stretches 1, was 8, counting a Forge Upgrade that raises a worn item's level; 8 if only a change in the rounded gear score counts; report horders/design/hours-1-5/step6a/). **Point at the Forge when embers can upgrade.** The town's Forge plate shows "Upgrade" whenever embers can raise a worn piece (what `homeForgeBuy` does on the home hub only), and the driver follows it | design + engineering | 5-hour run: embers held at hour 5 under 500; F3 dry stretches fewer than today's 8 |
 | 6b | **Built 15 Dec 2026** (design call: a best try, plus Grit said on the loss screen; no extra loot). A loss on a tier the character hasn't won banks its closest try per place and tier (`HeroProfile.bestTry`, `tryMark` in sim/hero.ts: the fight it fell in, or the boss's health left), shown where a win shows its best time: "New best try in Wrackline tier 14: Aunt Ebb at 22% health (was fight 4 of 5)", gold when new, on the phone's short screen too. The loss notes also say the Grit it built ("Grit ×2: +10% damage and health on your next try here"). `tools/firsthour.cjs` counts a new best time or best try as progress for Track F3 and fails a loss screen that shows only embers. **A top-tier loss still shows progress.** Losses at the wall pay 3-5 embers and nothing visible. Design call: for example a loss that cleared half the rooms keeps one item, or shows how close the boss came ("Boss at 22%") and banks it as a best | design | 5-hour run: no 3-delve stretch without a visible upgrade or a new best; loss screen never shows only embers |
-| 6c | **Give hours 2-5 something new.** Nothing new shows after minute 64 and the top tier caps at hour 3. Pace the later firsts (Keys, Dares, group places, Boss Rush bests, Treasures per place) so each hour 2-5 has at least 2, and make an older place worth a visit (one tier is shared by every place, so the newest place is always "next") | design | 5-hour run: 2+ firsts in each of hours 2-5; at least 3 places played in hours 2-5 |
+| 6c | **Built 15 Dec 2026** (see "Built: something new in hours 2-5" below). **Give hours 2-5 something new.** Nothing new shows after minute 64 and the top tier caps at hour 3. Pace the later firsts (Keys, Dares, group places, Boss Rush bests, Treasures per place) so each hour 2-5 has at least 2, and make an older place worth a visit (one tier is shared by every place, so the newest place is always "next") | design | 5-hour run: 2+ firsts in each of hours 2-5; at least 3 places played in hours 2-5 |
 | 6d | **The driver plays the rest of the game.** Teach `tools/firsthour.cjs` the paths a curious player takes after hour 1: a group place with bots once, a Delver's Key at the tier cap, a Dare once, Boss Rush again when its best can improve; then re-run 5 hours | QA | Re-run report in horders/design/hours-1-5/ with those rows; 6a-6c judged on it |
+
+**Built: something new in hours 2-5 (step 6c, 15 Dec 2026).** Design calls, all open to Steve's veto:
+- *The later group places open by hero level*, on top of their old unlock tier (which still tunes them): tier runs out at about hour 3, level keeps going. `DungeonDef.openLevel`; the door says "Level N to unlock". Hammerdeep stays at tier 7 (hour 1's one group place).
+- *Keys at level 10 and Dares at tier 15 open*, both were hour-one chips (Keys tier 6, Dares tier 4) among a dozen other firsts.
+- *Every solo place pays its own first win* at the hero's best beaten tier (`firstClearHere`, sim/hero.ts): one tier below the top, or tier 15 once it is beaten, from tier 10 (the Legendary rung). Before, only the unbeaten top tier paid, so the newest place was always the one "next". The Delve sheet says it twice: a hint under the tier row ("Tier 12: a sure Legendary for your first win in 3 older places") and "First win: Legendary" on each such door at that tier. Group places keep the old rule.
+
+| What | Opens | Minute that level or tier came in the 6c bot run (seed 7, avg bot) | Hour |
+|---|---|---|---|
+| Older places' first win (Legendary) | tier 11 open | 66 | 2 |
+| The Ashvents | level 9 | 71 | 2 |
+| Delver's Keys | level 10 | 95 | 2 |
+| Dares | tier 15 open | 95 | 2 |
+| The Pressworks | level 12 | 129 | 3 |
+| Older places' first win (Mythic, tier 15) | tier 15 beaten | 121 | 3 |
+| The Crucible (first raid) | level 15 | 190 | 4 |
+| The Strongroom | level 16 | 219 | 4 |
+| The Smeltery | level 17 | 248 | 5 |
+| The Flue | level 18 | 283 | 5 |
+
+The driver (tools/firsthour.cjs) now takes the newest door that says "First win" at the tier it picked. Step 6d judges this on its 5-hour re-run.
 
 **Order:** step 1 first, because steps 2 and 3 are judged by the gate. Then steps 2-5 in any order (step 3 after step 2 where both touch the same boss). Steps 6 and 7 can run any time. The panel (8) goes after steps 2-5 land so it judges them.
 

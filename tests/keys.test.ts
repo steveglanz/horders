@@ -35,6 +35,8 @@ describe("Delver's Keys (P3)", () => {
     expect(keyStep(false, 10)).toBe(-1);
     const h = newHero();
     h.maxTier = 8;
+    expect(keysOpen(h)).toBe(false);
+    h.level = KEYS.openLevel;
     expect(keysOpen(h)).toBe(true);
     expect(keyTier(h.maxTier)).toBe(7);
     expect(keyLevelOf(h, 'kiln')).toBe(1);
