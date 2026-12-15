@@ -30,6 +30,15 @@ describe('group and adaptive scaling', () => {
     expect(gritFor(h, 'kiln', 3)).toBe(0);
   });
 
+  it('a quick fall builds grit, a quick quit does not (batch 6 fix step 6b)', () => {
+    const h = newHero();
+    const quick = { victory: false, tier: 2, dungeon: 'kiln' as const, time: 12, kills: 1, level: 2, damageDealt: 50, talents: {}, fightsCleared: 0 };
+    applyRun(h, 1, quick, false);
+    expect(gritFor(h, 'kiln', 2)).toBe(0);
+    applyRun(h, 2, { ...quick, fell: true }, false);
+    expect(gritFor(h, 'kiln', 2)).toBe(1);
+  });
+
   it('grit raises hero health and damage', () => {
     const a = new World({ seed: 1, omens: [] });
     const b = new World({ seed: 1, omens: [], grit: 2 });

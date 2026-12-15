@@ -3,6 +3,8 @@
 // end screen (before "More about this delve") now shows the headline and at most two of these lines, the most important
 // first; everything else waits behind More. Pure (no DOM), so tests/end-brief.test.ts checks it.
 
+import { GRIT } from '../sim/content/scaling';
+
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
   const d = to - from;
@@ -38,6 +40,11 @@ export interface EndBriefInput {
   noLoot?: boolean;
 }
 
+/** The short screen's Grit line: "Grit ×2: +10% on your next try" (one line at 320 px). */
+export function gritShort(stacks: number): string {
+  return `Grit ×${stacks}: +${Math.round(stacks * GRIT.perStack * 100)}% on your next try`;
+}
+
 /** How many lines the short phone screen shows under its headline (the headline makes three). */
 export const END_BRIEF_LINES = 2;
 
@@ -55,8 +62,10 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
   if (r.key) out.push(keyLine(r.key.from, r.key.to, r.victory).short);
   if (r.fire) out.push(`Built-up fire: +${r.fire} embers`);
+  // Batch 6 fix step 6b: on a loss the Grit it built comes before the embers, so a short loss (a first-fight death, a
+  // loss on a tier already won) shows what it bought for the next try, not only "Kept your 5 embers".
+  if (r.grit) out.push(gritShort(r.grit));
   if (r.carried) out.push(r.victory ? `+${r.carried} embers home` : `Kept your ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'}`);
-  if (r.grit) out.push(`Grit ×${r.grit}: stronger next try`);
   for (const f of r.finds ?? []) out.push(`${f} found`);
   if (r.quickTime) out.push(`Quick Delve: ${r.quickTime}`);
   if (r.cache) out.push('Weekly Cache: pick yours in Wick');
