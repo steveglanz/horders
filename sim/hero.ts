@@ -9,7 +9,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
  * Everything here is pure functions over plain data so it can run on the
  * server later (loot must be rolled server-side once cloud saves exist).
  */
-import { KEYS, keyEmbers, keyIlvl, keyStep } from './content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { GRIT, MAX_TIER } from './content/scaling';
@@ -93,6 +93,8 @@ export interface HeroProfile {
   /** P3: Delver's Key level per solo dungeon, and the best key level beaten in each (for leaderboards). */
   keys?: Partial<Record<DungeonId, number>>;
   keyBest?: Partial<Record<DungeonId, number>>;
+  /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
+  fireTaken?: Partial<Record<DungeonId, number>>;
   /** 1.0 CP2 mastery card: this character's fastest win, in seconds, per `dungeon:tier` (bestKey). */
   bestClear?: Record<string, number>;
   /** Batch 4 step 6b: this character's closest lost try per unbeaten `dungeon:tier` (bestKey); cleared by a win there. */
@@ -152,7 +154,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -381,6 +383,8 @@ export interface RunRewards {
   keyFrom?: number;
   keyTo?: number;
   keyEmbers?: number;
+  /** Batch 6 fix step 6c: embers this win took from built-up fire (grownPlace), on top of the run's own. */
+  fireEmbers?: number;
   /** Batch 6 fix step 6a: item levels this key win added to the Forge cap (a new best Key across every place). */
   keyCapUp?: number;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
@@ -742,6 +746,8 @@ export function applyRun(
   for (const id of runEquipped) equip(hero, id);
   hero.nextItemId += runDrops.length;
   const runsBefore = savedRuns(hero);
+  // Batch 6 fix step 6c: read before this run moves the tier, the Key or the place's own mark.
+  const fire = fireFor(hero, s);
   hero.runs++;
   const carried = runEmbers(s);
   hero.embers += carried;
@@ -794,6 +800,8 @@ export function applyRun(
       if ((s.tier ?? 1) >= hero.maxTier) hero.maxTier = Math.min(MAX_TIER + 1, (s.tier ?? 1) + 1);
     }
   }
+  if (fire.takes) hero.fireTaken = { ...(hero.fireTaken ?? {}), [s.dungeon!]: hero.runs };
+  if (fire.embers) hero.embers += fire.embers;
   const cache = s.week !== undefined ? applyCache(hero, s, runsBefore) : undefined;
   hero.bestTime = Math.max(hero.bestTime, s.time);
   const bk = bestKey(s);
@@ -829,7 +837,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
@@ -972,6 +980,53 @@ export function firstWinPlaces(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'be
   return { tier, places };
 }
 
+/**
+ * Batch 6 fix step 6c (15 Dec 2026): a reason to go back to the other places. The 10-hour run (hours-5-10) delved only
+ * the Wrackline from hour 7: every older place had paid its first win and nothing named one worth a visit. Now the
+ * fire builds up again in a solo place you leave alone. Once tier 15 is beaten and no first win is left to take, the
+ * open solo place won longest ago (at least GROWN.after delves back) is named on the Delve sheet ("Fire built up" on its
+ * door, one hint line). A win there at the best beaten tier, or with a Delver's Key there, takes the fire: it pays what a
+ * win at your best Key pays (keyEmbers, at least GROWN.minEmbers) on top of the run's own embers. Past the caps embers
+ * are what the Forge needs (6a raised its cap with the Key ladder), so the pointer pays in the thing that turns into a
+ * visible upgrade. One place at a time; it moves on as soon as that place is won, so it never asks for more than one
+ * detour. Design call, open to Steve's veto.
+ */
+export const GROWN = { after: 6, minEmbers: 50 };
+
+/** The best Delver's Key this character has won in any place (0 if none). */
+export function topKeyWon(hero: Pick<HeroProfile, 'keyBest'>): number {
+  return Math.max(0, ...Object.values(hero.keyBest ?? {}).map((n) => n ?? 0));
+}
+
+/** The one solo place whose fire has built up, if any (see GROWN). */
+export function grownPlace(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'bestClear' | 'runs' | 'fireTaken'>): DungeonId | undefined {
+  if (hero.maxTier <= MAX_TIER || firstWinPlaces(hero).places.length) return undefined;
+  let pick: DungeonId | undefined;
+  let gap = GROWN.after - 1;
+  for (const d of SOLO_DUNGEON_IDS) {
+    if (!placeOpen(hero, d)) continue;
+    const g = hero.runs - (hero.fireTaken?.[d] ?? 0);
+    if (g > gap) { pick = d; gap = g; }
+  }
+  return pick;
+}
+
+/** What built-up fire pays for a win there: what a win at the best Key pays, at least GROWN.minEmbers. */
+export function grownEmbers(hero: Pick<HeroProfile, 'keyBest'>): number {
+  return Math.max(GROWN.minEmbers, keyEmbers(topKeyWon(hero), true));
+}
+
+/**
+ * Whether this run takes a solo place's fire (a win there at the best beaten tier or a Key run there; a Quick Delve or
+ * Boss Rush never does), and what it pays if the place's fire had built up. Read before applyRun changes the hero.
+ */
+function fireFor(hero: HeroProfile, s: RunSummary): { takes: boolean; embers: number } {
+  const d = s.dungeon;
+  const takes = !!d && s.victory && DUNGEONS[d]?.style === 'solo' && s.bounty === undefined && !s.rush
+    && (!!s.keyLevel || (s.tier ?? 1) >= keyTier(hero.maxTier));
+  return { takes, embers: takes && grownPlace(hero) === d ? grownEmbers(hero) : 0 };
+}
+
 /** P3: moves the key for a key run's dungeon and pays a win. */
 function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> {
   const d = s.dungeon ?? 'kiln';
@@ -979,10 +1034,9 @@ function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' 
   const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time)));
   hero.keys = { ...(hero.keys ?? {}), [d]: to };
   // Batch 6 fix step 6a: the best Key won anywhere sets the Forge cap's Key lead (keyForgeLead in sim/forge.ts).
-  const topKey = () => Math.max(0, ...Object.values(hero.keyBest ?? {}).map((n) => n ?? 0));
-  const capBefore = keyIlvl(topKey());
+  const capBefore = keyIlvl(topKeyWon(hero));
   if (s.victory) hero.keyBest = { ...(hero.keyBest ?? {}), [d]: Math.max(hero.keyBest?.[d] ?? 0, from) };
-  const capUp = keyIlvl(topKey()) - capBefore;
+  const capUp = keyIlvl(topKeyWon(hero)) - capBefore;
   const embers = keyEmbers(from, s.victory);
   hero.embers += embers;
   return { keyFrom: from, keyTo: to, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}) };

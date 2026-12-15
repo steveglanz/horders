@@ -176,6 +176,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       else if (/Weekly Cache opened/.test(t) && firstTime('end:cache')) n.push('Weekly Cache');
       else if (/deednote/.test(cls) && firstTime('end:deed')) n.push('first Deed');
       else if (/keynote/.test(cls) && firstTime('end:key')) n.push("Delver's Key");
+      // Batch 6 fix step 6c: the first time a place's built-up fire is taken.
+      else if (/built-up fire/.test(t) && firstTime('end:fire')) n.push('built-up fire taken');
     }
     if (after.treasures.length > before.treasures.length && firstTime('end:treasure')) n.push('first Treasure');
     if (e.star && firstTime('end:star')) n.push('new-in-run star');
@@ -546,6 +548,12 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
         const tagged = await page.evaluate((t) => { const h = window.__ember.hub(); h.tier = t; h.render(); return [...document.querySelectorAll('#tiers [data-d][data-firstwin]')].map((b) => b.dataset.d); }, tier);
         const pick = [...PLACES].reverse().find((p) => tagged.includes(p));
         if (pick) { place = pick; firstWinRun = pick; row.next = `${row.next ? `${row.next}, ` : ''}first win offered in ${pick} t${tier}`; }
+      }
+      // Batch 6 fix step 6c: past tier 15, the one solo place whose fire has built up says so on its door ("Fire built
+      // up", data-grown) and in a hint line: the player goes there, for a plain delve or for the Key it was about to use.
+      if (!firstWinRun && (!nextMode || nextMode === 'dare' || nextMode === 'key')) {
+        const grown = await page.evaluate((t) => { const h = window.__ember.hub(); h.tier = t; h.render(); return document.querySelector('#tiers [data-d][data-grown]')?.dataset.d ?? ''; }, tier);
+        if (grown) { place = grown; mark('built-up fire offered'); row.next = `${row.next ? `${row.next}, ` : ''}built-up fire in ${grown} t${tier}`; }
       }
       row.hubPick = await page.evaluate(() => `${window.__ember.hub().dungeon} t${window.__ember.hub().tier}`);
     }

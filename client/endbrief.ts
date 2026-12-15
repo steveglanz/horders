@@ -27,6 +27,8 @@ export interface EndBriefInput {
   treasures?: string[];
   deeds?: string[];
   key?: { from: number; to: number };
+  /** Batch 6 fix step 6c: embers from a place's built-up fire. */
+  fire?: number;
   carried?: number;
   grit?: number;
   /** Journal finds paid this run (their names). */
@@ -52,6 +54,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   for (const t of r.treasures ?? []) out.push(t);
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
   if (r.key) out.push(keyLine(r.key.from, r.key.to, r.victory).short);
+  if (r.fire) out.push(`Built-up fire: +${r.fire} embers`);
   if (r.carried) out.push(r.victory ? `+${r.carried} embers home` : `Kept your ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'}`);
   if (r.grit) out.push(`Grit ×${r.grit}: stronger next try`);
   for (const f of r.finds ?? []) out.push(`${f} found`);
