@@ -1,6 +1,16 @@
-// The first hour, scripted (roadmap batch 3 step 8, Checkpoint 6's check run early).
+// The first hour, scripted (roadmap batch 3 step 8, Checkpoint 6's check run early), and hours 1-5 (batch 4 step 6,
+// Checkpoint 6's gate: "a fresh save reaches hour 5 with never more than Play plus 2 new things shown").
 //
 //   npm run build && node tools/firsthour.cjs [outDir]      MINUTES=60 DELVES=40 SEED=7 VP=390x844 WARP=20 BOT=average|perfect
+//   npm run build && MINUTES=300 DELVES=200 WARP=60 node tools/firsthour.cjs [outDir]   (five player-hours, ~20-30 min)
+//
+// Past the first hour a player stops only pushing the top tier (batch 4 step 6). This driver also: taps the end screen's
+// "Equip upgrade" when it shows (the green button under the loot; a player who never opens Bags still sees it); tries
+// Boss Rush and Quick Delve once each, the first time the Notice Board offers them; after two losses in a row on its top
+// tier, takes the loss screen's "Try tier N" (one tier down) for one delve. Group places (Hammerdeep and up) are logged
+// as opened but not played: this is the solo path. It FAILS too when 3 delves in a row show no visible upgrade (roadmap
+// Track F3: "an upgrade at least every 2-3 runs"): a level, a worn piece that raised gear score, a new ability, a new or
+// ranked-up Treasure, or a Blueprint. Embers and a new tier alone don't count.
 //
 // SEED is the opening's seed; each later delve adds one (?seedstep=1), as a player's delves each roll their own. One
 // seed for every delve rolled the same play-changer wheel each time (no Fusion in the hour, 14 Dec).
@@ -41,6 +51,9 @@ const PLACES = ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'];
 // Fusion ids, read from the content file so this script doesn't need the TS build.
 const FUSIONS = [...fs.readFileSync(path.resolve('sim/content/emberwright.ts'), 'utf8').match(/export const FUSIONS[^}]*}/)[0].matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
 
+// Boss Rush's door (RUSH_RUN.openTier), read the same way.
+const RUSH_OPEN = Number(fs.readFileSync(path.resolve('sim/content/bossrush.ts'), 'utf8').match(/openTier:\s*(\d+)/)[1]);
+
 const dist = path.resolve('dist');
 const files = http.createServer((q, r) => {
   const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
@@ -79,38 +92,56 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
 
   const heroState = () => page.evaluate(() => {
     const h = window.__ember.hero();
+    const worn = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
     return { level: h.level, embers: h.embers, items: h.inventory.length, nextItemId: h.nextItemId, blueprints: (h.blueprints ?? []).length,
-      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), maxTier: h.maxTier, runs: h.runs };
+      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0),
+      gear: worn.length ? Math.round(worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) : 0,
+      rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}) };
   });
 
   // ---- one delve, from a started World to its end screen
   const playRun = async () => {
     await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 60000 });
-    await page.evaluate(([warp, avg, fus]) => {
-      const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = warp; s.autoAverage = avg;
+    // Every World the run starts gets the autopilot (a Boss Rush starts one World per boss).
+    const arm = () => page.evaluate(([warp, avg, fus]) => {
+      const s = window.__ember.scene(); const w = s?.world;
+      if (!w || w.__armed) return; w.__armed = true;
+      s.autopilot = true; s.autoPick = true; s.warp = warp; s.autoAverage = avg;
       // Record every draft shown (picks are the bot's), to see the first Fusion offered.
-      const w = s.world; const orig = w.choose.bind(w);
-      window.__run = { drafts: 0, fusionOffered: '', banners: [] };
+      const orig = w.choose.bind(w);
+      if (!window.__run) window.__run = { drafts: 0, fusionOffered: '', banners: [], worlds: 0, legTime: 0, last: null };
+      if (!window.__obs) {
+        window.__obs = new MutationObserver(() => {
+          const b = document.querySelector('#banner');
+          const t = b?.classList.contains('show') ? document.querySelector('#bannerTitle')?.textContent?.trim() : '';
+          if (t && window.__run && !window.__run.banners.includes(t)) window.__run.banners.push(t);
+        });
+        window.__obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+      }
+      window.__run.worlds++;
+      if (window.__run.last) window.__run.legTime += window.__run.last.time;
+      window.__run.last = w;
       w.choose = (c, i) => {
         if (!i) { window.__run.drafts++; const f = w.choices.find((o) => fus.includes(o.id)); if (f && !window.__run.fusionOffered) window.__run.fusionOffered = f.id; }
         return orig(c, i);
       };
-      new MutationObserver(() => {
-        const b = document.querySelector('#banner');
-        const t = b?.classList.contains('show') ? document.querySelector('#bannerTitle')?.textContent?.trim() : '';
-        if (t && !window.__run.banners.includes(t)) window.__run.banners.push(t);
-      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     }, [WARP, BOT === 'average', FUSIONS]);
+    await page.evaluate(() => { window.__run = undefined; });
+    await arm();
     const t0 = Date.now();
-    while (Date.now() - t0 < 600000) {
+    while (Date.now() - t0 < 900000) {
       const st = await page.evaluate(() => ({ end: !document.querySelector('#end').hidden, state: window.__ember.scene()?.world?.state }));
       if (st.end) break;
+      if (st.state === 'running') await arm();
       await page.waitForTimeout(250);
     }
     await page.waitForTimeout(900);
     return page.evaluate((fus) => {
       const w = window.__ember.scene().world; const s = w.summary();
-      return { victory: s.victory, time: Math.round(s.time), dungeon: w.dungeonId, tier: w.tier, first: !!w.firstDelve, drafts: window.__run.drafts,
+      const rush = document.querySelector('#end').classList.contains('rush');
+      // A Rush's clock is every leg's, and it "wins" when every boss fell.
+      return { victory: rush ? document.querySelector('#end').classList.contains('win') : s.victory, time: Math.round(window.__run.legTime + s.time), rush, worlds: window.__run.worlds,
+        dungeon: rush ? 'boss rush' : w.dungeonId, tier: w.tier, first: !!w.firstDelve, drafts: window.__run.drafts,
         fusionOffered: window.__run.fusionOffered, fusionTaken: Object.keys(w.talents).find((id) => fus.includes(id) && w.talents[id] > 0) || '',
         banners: window.__run.banners };
     }, FUSIONS);
@@ -123,7 +154,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const notes = [...document.querySelectorAll('#endXp .note .n, #endMastery .m-home')].filter(shown).map((e) => ({ t: e.textContent.trim(), cls: e.firstElementChild?.className ?? '' }));
     return { title: document.querySelector('#endTitle').textContent.trim(), notes, star: [...document.querySelectorAll('#endShape .shape.new')].filter(shown).length,
       deeper: shown(document.querySelector('#endDeeper')), home: document.querySelector('#end').classList.contains('home'), openloss: document.querySelector('#end').classList.contains('openloss'),
-      again: document.querySelector('#againBtn').textContent.trim(), loot: document.querySelectorAll('#rewards .item').length };
+      again: document.querySelector('#againBtn').textContent.trim(), loot: document.querySelectorAll('#rewards .item').length,
+      eqUp: shown(document.querySelector('#end .eqUp')) ? document.querySelector('#end .eqUp').textContent.trim() : '' };
   });
   const endNew = (e, before, after) => {
     const n = [];
@@ -222,9 +254,26 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   for (let k = 0; k < 3; k++) { await page.touchscreen.tap(VW / 2, VH * 0.6); await page.waitForTimeout(500); }
   clock += TIME.wake;
   let i = 0;
-  const go = async (place, tier) => {
+  const go = async (place, tier, mode) => {
+    // Boss Rush and Quick Delve start from their Notice Board buttons (the board chip on the Delve sheet opens it).
+    if (mode) {
+      const ok = await page.evaluate((m) => {
+        document.querySelector('#tiers [data-prep="board"]')?.click();
+        const b = document.querySelector(m === 'rush' ? '#sheet [data-rush]' : '#sheet [data-bounty]');
+        if (!b) return false; b.click(); return true;
+      }, mode);
+      if (ok) return mode;
+      await page.evaluate(() => { const x = document.querySelector('#sheet .sheet-x'); if (x && !document.getElementById('sheet').hidden) x.click(); });
+    }
     await page.evaluate(([p, t]) => { const h = window.__ember.hub(); if (p) { h.dungeon = p; h.tier = t; h.render(); } document.getElementById('startBtn').click(); }, [place, tier]);
+    return '';
   };
+  // Hours 1-5: visible upgrades (Track F3), the player's own choices past the first hour, and an hour-by-hour table.
+  let lastMode = '';
+  let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {};
+  const hours = [];
+  let hourRow = null;
+  const newHour = (st) => { hourRow = { hour: hours.length + 1, delves: 0, wins: 0, losses: 0, upgrades: 0, dry: 0, firsts: [], places: new Set(), maxNew: 0, start: st }; hours.push(hourRow); };
   while (i <= DELVES && clock < MINUTES * 60) {
     const before = await heroState();
     const run = await playRun();
@@ -240,14 +289,38 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (after.blueprints > before.blueprints) earned.push('Blueprint');
     if (after.treasures.length > before.treasures.length) earned.push('Treasure');
     if (after.maxTier > before.maxTier) earned.push(`tier ${after.maxTier} open`);
+    // The green "Equip upgrade" under the loot: one tap, as a player would.
+    let worn = 0;
+    if (e.eqUp) {
+      await page.evaluate(() => document.querySelector('#end .eqUp')?.click());
+      await page.waitForTimeout(300);
+      worn = (await heroState()).gear - after.gear;
+      earned.push(`${e.eqUp.replace(/^Equip /, 'wore ')}${worn > 0 ? ` (gear score ${after.gear}->${after.gear + worn})` : ''}`);
+    }
+    for (const r of after.rarities) if (!before.rarities.includes(r)) mark(`first ${r}`);
+    if (!hourRow) newHour(before);
+    // Track F3: something visibly better (not embers or a tier alone).
+    const ups = [];
+    if (after.level > before.level) ups.push('level');
+    if (e.eqUp) ups.push('gear');
+    if (e.notes.some((n) => /New ability/.test(n.t))) ups.push('ability');
+    if (after.tRanks > before.tRanks) ups.push('Treasure');
+    if (after.blueprints > before.blueprints) ups.push('Blueprint');
+    hourRow.delves++; if (run.victory) hourRow.wins++; else hourRow.losses++;
+    hourRow.places.add(`${run.dungeon}${run.rush ? '' : ` t${run.tier}`}`);
+    hourRow.maxNew = Math.max(hourRow.maxNew, eNew.length);
+    if (run.rush) mark('first Boss Rush played');
+    if (lastMode === 'bounty') mark('first Quick Delve played');
+    // Two losses in a row on the top tier: the loss screen's "Try tier N", once.
+    if (!lastMode) lossStreak = run.victory ? 0 : lossStreak + 1;
     if (run.fusionOffered) mark('first Fusion offered');
     if (run.fusionTaken) mark('first Fusion taken');
     if (after.treasures.length) mark('first Treasure');
     if (after.blueprints) mark('first Blueprint');
     if (run.victory) mark(`first win ${run.first ? '(opening)' : ''}`.trim());
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
-      earned, endTitle: e.title, newEnd: eNew, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
-    console.log(`delve ${i}${run.first ? ' (opening)' : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
+      earned, ups, endTitle: e.title, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
+    console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
     console.log(`  end screen new (${eNew.length}): ${eNew.join('; ') || '-'}`);
     await screen('end', eNew, i);
     if (!earned.length) fail(`delve ${i} (${run.dungeon} t${run.tier}, ${run.victory ? 'won' : 'lost'}) sent you home with nothing earned`);
@@ -268,8 +341,53 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     await screen('town', tNew, i);
     for (const p of t.plates) if (p.fresh) mark(`${p.b} lit`);
     row.newTown = tNew;
+    hourRow.maxNew = Math.max(hourRow.maxNew, tNew.length);
     if (process.env.DEBUG) fs.writeFileSync(path.join(out, `hero-${i}.json`), await page.evaluate(() => localStorage.getItem('horders.hero.v1')));
     row.read = await readNew(t);
+    // Badges that point at power: the Trade Hall's "N pts" (talent points: the player taps talents in the order shown
+    // until none is left) and the Forge's "+N" (better gear in the bag: Bags' "Equip best").
+    const tb = t.plates.find((p) => p.b === 'trade')?.badge ?? '';
+    if (/pt/.test(tb)) {
+      const n = await page.evaluate(() => {
+        let n = 0;
+        for (let guard = 0; guard < 60; guard++) {
+          const pts = () => document.querySelector('#heroStrip .hs-pts')?.textContent ?? '';
+          const was = pts(); if (!was) break;
+          let did = false;
+          for (const b of document.querySelectorAll('#heroCard [data-p]')) { b.click(); if (pts() !== was) { did = true; n++; break; } }
+          if (!did) break;
+        }
+        return n;
+      });
+      clock += TIME.read;
+      if (n) { row.talents = n; console.log(`  spent ${n} talent point${n > 1 ? 's' : ''} (Trade Hall "${tb}")`); }
+    }
+    const fb = t.plates.find((p) => p.b === 'forge')?.badge ?? '';
+    if (/^\+\d/.test(fb)) {
+      const g0 = (await heroState()).gear;
+      await page.evaluate(() => {
+        document.querySelector('#townPlates [data-b="forge"]')?.click();
+        document.querySelector('#bag [data-ebest]')?.click();
+        document.getElementById('bagClose')?.click();
+      });
+      await page.waitForTimeout(400);
+      for (let k = 0; k < 3 && !(await page.evaluate(() => window.__ember.hub().tab === 'town' && document.getElementById('bag').hidden)); k++) {
+        await page.evaluate(() => { if (!document.getElementById('bag').hidden) document.getElementById('bagClose').click(); else document.getElementById('townBack')?.click(); });
+        await page.waitForTimeout(300);
+      }
+      clock += TIME.read;
+      const g1 = (await heroState()).gear;
+      row.equipBest = `${fb}: gear score ${g0}->${g1}`;
+      console.log(`  Equip best (Forge "${fb}"): gear score ${g0}->${g1}`);
+      if (g1 > g0) row.ups.push('Equip best');
+    }
+    row.embersHeld = (await heroState()).embers;
+    if (row.ups.length) { dry = 0; hourRow.upgrades++; } else if (!run.first) {
+      if (!dry) dryFrom = i;
+      dry++; hourRow.dry++;
+      if (dry === 3) fail(`delves ${dryFrom}-${i} (to ${Math.round(clock / 6) / 10} min): 3 in a row with no visible upgrade (Track F3)`);
+    }
+
     if (row.read.length) console.log(`  read: ${row.read.join('; ')}`);
     if (i === DELVES || clock >= MINUTES * 60) { report.delves.push(row); break; }
     // The home hub (right after the opening) has one way down, the Delve button: no Hearth, no Delve sheet.
@@ -285,14 +403,25 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       console.log(`  Delve sheet new (${dNew.length}): ${dNew.join('; ') || '-'}${row.text.length ? `  | text: ${row.text.join(' / ')}` : ''}`);
       await screen('delve', dNew, i);
       row.newDelve = dNew;
+      hourRow.maxNew = Math.max(hourRow.maxNew, dNew.length);
+      const hs = await heroState();
+      if (hs.maxTier >= RUSH_OPEN) mark('Boss Rush open');
       // The curious player: the newest open launch place, at the top tier (the sheet's line: "Win your top tier to open
       // the next"). The hub's own pick is logged: after the opening it stays on tier 1.
       place = [...PLACES].reverse().find((p) => d.open.includes(p)) || 'kiln';
       tier = d.tiers;
+      // The curious player tries what the Notice Board offers, once each, the first time it is there.
+      const board = d.chips.includes('board');
+      if (board && hs.maxTier >= RUSH_OPEN && !tried.rush) { tried.rush = true; nextMode = 'rush'; }
+      else if (board && !tried.bounty) { tried.bounty = true; nextMode = 'bounty'; }
+      else if (lossStreak >= 2 && tier > 1) { tier--; lossStreak = 0; row.next = `try tier ${tier}`; }
       row.hubPick = await page.evaluate(() => `${window.__ember.hub().dungeon} t${window.__ember.hub().tier}`);
     }
     report.delves.push(row);
-    await go(place, tier);
+    lastMode = await go(place, tier, nextMode);
+    nextMode = '';
+    // The hour-by-hour table: a new row each time the player's clock passes a whole hour.
+    if (clock >= (hours.length) * 3600) newHour(await heroState());
     i++;
   }
   if (report.firsts['foundry open'] === undefined) fail('the hour never opened the Foundry');
@@ -300,11 +429,20 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   const fus = report.firsts['first Fusion offered'];
   if (clock >= 45 * 60 && !(fus <= 45)) fail(`first Fusion offered at ${fus ?? 'never'} min, target 45`);
   report.minutes = Math.round(clock / 6) / 10;
+  const endState = await heroState();
+  report.hours = hours.map((h, k) => {
+    const end = hours[k + 1]?.start ?? endState;
+    return { hour: h.hour, delves: h.delves, wins: h.wins, losses: h.losses, withUpgrade: h.upgrades, dry: h.dry, maxNewOnOneScreen: h.maxNew,
+      level: `${h.start.level}->${end.level}`, gear: `${h.start.gear}->${end.gear}`, topTier: `${h.start.maxTier}->${end.maxTier}`, embersHeld: end.embers, played: [...h.places].join(', '),
+      firsts: Object.entries(report.firsts).filter(([, m]) => m > (k ? k * 60 : -1) && m <= (k + 1) * 60).map(([f]) => f) };
+  });
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
-  const md = [`# First hour, scripted (seed ${SEED}, ${BOT} bot, ${VW}x${VH})`, '',
+  const md = [`# ${MINUTES > 60 ? `First ${Math.round(MINUTES / 60)} hours` : 'First hour'}, scripted (seed ${SEED}, ${BOT} bot, ${VW}x${VH})`, '',
     `Player clock = fight time + ${TIME.draft} s per Spark pick + ${TIME.end} s end screen + ${TIME.town} s in Wick + ${TIME.delveSheet} s on the Delve sheet (wake ${TIME.wake} s).`, '',
-    '| # | Place | Tier | Result | Fight s | Clock min | Earned | New on end screen | New in Wick | New on Delve sheet |', '|---|---|---|---|---|---|---|---|---|---|',
-    ...report.delves.map((r) => `| ${r.i}${r.opening ? ' (opening)' : ''} | ${r.place} | ${r.tier} | ${r.won ? 'win' : 'loss'} | ${r.fight} | ${r.minutes} | ${r.earned.join(', ')} | ${r.newEnd.join('; ') || '-'} | ${(r.newTown ?? []).join('; ') || '-'} | ${(r.newDelve ?? []).join('; ') || '-'} |`),
+    '| # | Place | Tier | Result | Fight s | Clock min | Earned | Upgrade | New on end screen | New in Wick | New on Delve sheet |', '|---|---|---|---|---|---|---|---|---|---|---|',
+    ...report.delves.map((r) => `| ${r.i}${r.opening ? ' (opening)' : ''}${r.mode ? ` (${r.mode === 'bounty' ? 'Quick Delve' : 'Boss Rush'})` : ''}${r.next ? ` -> ${r.next}` : ''} | ${r.place} | ${r.tier} | ${r.won ? 'win' : 'loss'} | ${r.fight} | ${r.minutes} | ${r.earned.join(', ')} | ${(r.ups ?? []).join(', ') || '-'} | ${r.newEnd.join('; ') || '-'} | ${(r.newTown ?? []).join('; ') || '-'} | ${(r.newDelve ?? []).join('; ') || '-'} |`),
+    '', '## Hour by hour', '', '| Hour | Delves | Won | Lost | With a visible upgrade | Without | Most new on one screen | Level | Gear score | Top tier | Embers held at the end | Played | Firsts this hour |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...report.hours.map((h) => `| ${h.hour} | ${h.delves} | ${h.wins} | ${h.losses} | ${h.withUpgrade} | ${h.dry} | ${h.maxNewOnOneScreen} | ${h.level} | ${h.gear} | ${h.topTier} | ${h.embersHeld} | ${h.played} | ${h.firsts.join('; ') || '-'} |`),
     '', '## Minutes to each first', '', ...Object.entries(report.firsts).map(([k, v]) => `- ${k}: ${v} min`),
     '', '## Hearthkeeper lines heard', '', ...said.map((s) => `- ${s}`),
     '', `## Result: ${fails.length ? 'FAIL' : 'PASS'}`, '', ...fails.map((f) => `- ${f}`)].join('\n');
