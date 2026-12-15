@@ -47,6 +47,8 @@ export const NOT_SENT: Record<string, string> = {
   kmClock: 'BOSSV2 timers only the host steps; guests draw kmHeat, kmEggs and kmRings',
   kmSaid: 'CP3 Kiln Mother taunts: the host decides; guests get each line as a bossSay event',
   kmSayQ: 'CP3 Kiln Mother taunts waiting to be said: host only',
+  courtSaid: 'batch 5 Court taunts: the host decides; guests get each line as a bossSay event',
+  courtSayQ: 'batch 5 Court taunts waiting to be said: host only',
   bfClock: 'BELLOWS_FURY timers only the host steps',
   ghClock: 'HEIR_FURY timers only the host steps',
   bqClock: 'QUEEN_FURY timers only the host steps',

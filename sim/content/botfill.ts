@@ -18,10 +18,11 @@ export const BOT_FILL = {
    */
   lootShare: 0.4,
   /**
-   * The raids bots may fill (top ten step 12, docs/design/top-ten.md idea 3): only the launch raid, the Strongroom.
-   * A bot-filled raid keeps the same guardrails and never counts triple toward the world boss (raidCountsTriple).
+   * The raids bots may fill: every raid (batch 5 step 3, docs/design/roadmap.md; the Strongroom alone from top ten
+   * step 12), so a solo hero can walk through every door that opens. A bot-filled raid keeps the same guardrails and
+   * never counts triple toward the world boss (raidCountsTriple).
    */
-  raids: ['hoard'] as DungeonId[],
+  raids: ['crucible', 'hoard', 'smeltery', 'flue'] as DungeonId[],
 };
 
 /**
@@ -50,9 +51,9 @@ export function fillLootShare(bots: number): number {
 export function botFillBlocker(d: DungeonId): string {
   const def = DUNGEONS[d];
   if (def.style !== 'group') return 'Solo dungeon: no bots needed';
-  if (def.raid && !BOT_FILL.raids.includes(d)) return 'Only the Strongroom takes bots';
-  // Taking turns is the whole fight, and bots never miss a turn: a bot fill won as often as a real party.
-  if (d === 'pressworks') return 'Taking turns needs real heroes';
+  if (def.raid && !BOT_FILL.raids.includes(d)) return 'This raid needs four real heroes';
+  // The Pressworks takes bots too (batch 5 step 3): its door opens at level 12, and a solo hero must be able to walk
+  // through it. Bots never miss a Downstroke turn, so the loot guardrails (lootShare, no group item) carry it.
   return '';
 }
 

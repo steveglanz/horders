@@ -126,9 +126,13 @@ Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from
 | Ashvents | **Split Pot** (the Ashvents' twist) | One pot split in two, like Cousin Fork: break both halves together. |
 | Pressworks | **Mallet** (charger), **Hand Press** (caster), **Grease Pot** (mender), **Press Weight** (brute) | The clay tools of Cousin Stamp's presses (batch 5, pressworks-foes.md). |
 | Pressworks | **Mould**, **Blank** (the Pressworks' twist) | A mould that stamps out blanks until it breaks. |
+| Crucible | **Dross** (charger), **Skim Pot** (bomber), **Stirrer** (caster), **Spill Pan** and its **Drips** (twist) | Grandmother Slag's pot: molten dross, a pot that skims, the great stirrer, a pan that spills (batch 5, raid-foes.md). |
+| Strongroom | **Coal Scuttle** (brute), **Tally Jar** (mender), **Strong Jar** (caster), **Tithe Pot** (twist) | Uncle Glut's vault: the coal he hoards, the jars that count and keep it, and a tithe pot in two halves. |
+| Smeltery | **Billet** (charger), **Tap Pot** (spitter), **Platehand** (caster), **Flywheel** and its **Swarf** (twist) | Where the Colossus was fired: hot billets that run their lane, tapping pots, a plated hand, a wheel that throws off swarf. |
+| Flue | **Soot Brush** (charger), **Crier** and **Beadle** (casters), **Damper** (twist) | The Regent's chimney and its clay officials: brushes from the sweeps' gallery, a crier and a beadle "by order of", a damper in two halves. |
 | Raids | Craw, Slagling | Parts of Uncle Glut and Grandmother Slag's fights. |
 
-Today 7 of 12 places share the Kiln and Foundry packs (sim/content/dungeon.ts:211-249). The lines above are for the place each foe belongs to; the job pass gives every place its own list.
+Since batch 5 step 2 (15 Dec 2026) every one of the 12 places has its own list; tests/variety.test.ts fails if two share a pack or a foe.
 
 ### Systems, in the world
 

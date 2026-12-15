@@ -2711,7 +2711,8 @@ export class GameScene extends Phaser.Scene {
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
           // Small-phone recheck 13 Dec: a short phone's one-line banner says her first sentence ("Take it, then.").
-          this.hud.banner('The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
+          // Batch 5 step 5: the other bosses speak the same way, in their own name (ev.who).
+          this.hud.banner(ev.who ?? 'The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
           // Top ten step 6: the Deeper Door's room, and its heat (sim DEEPER).
@@ -2725,7 +2726,8 @@ export class GameScene extends Phaser.Scene {
           {
             const name = ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0];
             if (w.dungeonDef.boss === 'kilnMother') this.hud.banner(`${name} boils over`, w.kmOpen && w.kmLoseFight ? 'Her heat fills the room. Roll through the red!' : 'She hits harder every 10 s. Finish her!', false, { title: 'The Kiln Mother', sub: BOIL_TAUNT.kilnMother });
-            else this.hud.banner(`${name} boils over`, BOIL_TAUNT.other);
+            // Batch 5 step 5: every other boss says its own Boil-over line after the plain one (sim/content/court.ts).
+            else this.hud.banner(`${name} boils over`, BOIL_TAUNT.other, false, ev.line ? { title: name, sub: ev.line, unlisted: true } : undefined);
           }
           break;
         case 'revive':
@@ -2771,7 +2773,7 @@ export class GameScene extends Phaser.Scene {
   private enemyTex(e: Enemy, i: number): string {
     const w = this.world;
     return e.kind === 'worldShadow' ? shadowSheet(w.worldBoss).key : e.kind === 'grandmotherSlag' ? (this.textures.exists('slagCroneRaid') ? 'slagCroneRaid' : 'slagCrone')
-      : e.kind === 'slagling' && !this.textures.exists('slagling') ? 'ashling' : e.kind === 'emberTwin' && i % 2 ? 'emberTwinB' : e.kind === 'splitPot' && i % 2 ? 'splitPotB' : e.kind === 'ondrel' && !this.textures.exists('ondrel') ? 'kilnMother'
+      : e.kind === 'slagling' && !this.textures.exists('slagling') ? 'ashling' : e.kind === 'emberTwin' && i % 2 ? 'emberTwinB' : e.kind === 'splitPot' && i % 2 ? 'splitPotB' : e.kind === 'tithePot' && i % 2 ? 'tithePotB' : e.kind === 'damper' && i % 2 ? 'damperB' : e.kind === 'ondrel' && !this.textures.exists('ondrel') ? 'kilnMother'
       // Old Vorhulm and his Craw borrow the Vorhulm rare's and the rift's sheets until their own land.
       // The Cinder Colossus in person (raid 3) wears the 192 raid sheet, cracked in Meltdown; 'colossus' is his shadow's.
       : e.kind === 'colossus' ? (w.bossPhase >= 3 ? 'colossusMelt' : 'colossusRaid')
@@ -3014,7 +3016,7 @@ export class GameScene extends Phaser.Scene {
       s.setVisible(true).setPosition(x, y - arc * e.def.radius * 1.6).setFlipX(e.kind === 'colossus' ? Math.cos(w.colFacing) < 0 : !e.def.stationary && x > px).setScale(BASE * k * (1 + hit) * (e.kind === 'worldShadow' ? shadowScale : 1), BASE * k * (1 - hit) * (e.kind === 'worldShadow' ? shadowScale : 1));
       const r = e.def.radius;
       if (cheap && e.def.rank === 'normal') { if (sh.visible) sh.setVisible(false); } else sh.setVisible(true).setPosition(x, y + r * 0.85).setScale((r * 2.5 * k * (1 - 0.25 * arc)) / 32, (r * 0.9 * k * (1 - 0.25 * arc)) / 32);
-      if (like(e.kind) === 'rift' && e.kind !== 'scrapBin' && e.kind !== 'mould') s.setRotation(now / 900); // the Scrap Bin is a tub: it stands still
+      if (like(e.kind) === 'rift' && e.kind !== 'scrapBin' && e.kind !== 'mould' && e.kind !== 'spillPan') s.setRotation(now / 900); // the Scrap Bin is a tub: it stands still (so do the Mould and the Spill Pan; the Flywheel turns)
       else s.setRotation(e.stunT > 0 ? Math.sin(now / 60) * 0.15 : 0);
       if (!cheap && e.burnT > 0 && Math.random() < 0.03) this.spark(x + (Math.random() - 0.5) * r, y - r * 0.5, 0, -50, 0.5, 1.4);
       // Hit flash: small foes blink solid white; bosses and rares brighten instead, so a
@@ -6171,7 +6173,7 @@ export class GameScene extends Phaser.Scene {
    * embers spray out the far side, so a kill lands with some weight instead of just vanishing.
    */
   private death(kind: string, x: number, y: number): void {
-    const big = kind === 'kilnMother' || kind === 'cinderBrute' || kind === 'ashmaw' || kind === 'husk' || kind === 'bollard' || kind === 'anvilGuard' || kind === 'bandedJar' || kind === 'handPress' || kind === 'pressWeight' || kind === 'firebox';
+    const big = kind === 'kilnMother' || kind === 'cinderBrute' || kind === 'ashmaw' || kind === 'husk' || kind === 'bollard' || kind === 'anvilGuard' || kind === 'bandedJar' || kind === 'handPress' || kind === 'pressWeight' || kind === 'firebox' || kind === 'stirrer' || kind === 'strongJar' || kind === 'platehand' || kind === 'beadle' || kind === 'coalScuttle';
     const p = this.world.player;
     const d = Math.hypot(x - p.x, y - p.y) || 1;
     const ux = (x - p.x) / d, uy = (y - p.y) / d;

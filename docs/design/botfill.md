@@ -63,7 +63,7 @@ Bots made the raid as easy as 37 of 40 (93%), above the 70% ceiling, and how eas
 **The 80% gear scale.** At 100%, bot fills in the Hammerdeep at tier 8 won 18 (Bulwark) and 30 (Emberwright) of 40, against the real party's 21.5. At 80%, they won 16 and 16, below it in every class.
 
 ## The Strongroom takes bots (top ten step 12, 11 Dec 2026)
-The launch raid, the Strongroom, now takes bots (`BOT_FILL.raids`, `botFillBlocker`); the Crucible, the Smeltery and the Flue still need four real heroes ("Only the Strongroom takes bots"), and so does the Pressworks. Same guardrails as the group dungeons (80% stand-in gear, 40% of in-run drops, no extra group boss item), plus one more: **a bot-filled raid counts once toward the world boss, never triple**, even in its boss's week (`raidCountsTriple(dungeon, boss, bots)`; the end card says why). A bot-filled Hammerdeep or Ashvents still counts triple, as before.
+The launch raid, the Strongroom, now takes bots (`BOT_FILL.raids`, `botFillBlocker`); the Crucible, the Smeltery and the Flue still needed four real heroes, and so did the Pressworks (all of them take bots since batch 5 step 3, below). Same guardrails as the group dungeons (80% stand-in gear, 40% of in-run drops, no extra group boss item), plus one more: **a bot-filled raid counts once toward the world boss, never triple**, even in its boss's week (`raidCountsTriple(dungeon, boss, bots)`; the end card says why). A bot-filled Hammerdeep or Ashvents still counts triple, as before.
 
 **One tap.** Fill with bots is on by default for a hero alone (the hub's `fillBots`), so a party place starts with its bot party when you press Start; the chip turns it off. It sits above the invite line. The host of an online party still opts in (`hostFill`), so real guests don't lose drops to bots they didn't ask for.
 
@@ -79,6 +79,28 @@ Best solo place at tier 9, hero-t10, same probe: the Kiln Bulwark 4.15 / 1.40, L
 - At the raid's reference gear the bot fills win 35-75% (average 56%) against the real party's 55%, about the 40-70% band. The Bulwark (35%) and the Slagbinder (75%) sit one noise step outside it; as on 21 Nov, the player's class moves it most.
 - With tier-10 gear everyone wins every run, the real party too: that is the raid's own tuning at that gear, not the bots.
 - Loot per minute: every bot-filled cell is under the best solo place in items and in Rare or better (at most 57% of the Kiln's items for the Bulwark), so the raid with bots is not a farm.
+
+## Bots fill every raid and the Pressworks (batch 5 step 3, 15 Dec 2026)
+Batch 4 step 6c opened the Pressworks (level 12) and the raids (levels 15-18) by hero level, so a solo hero met doors they couldn't walk through. Now every group place takes bots: `BOT_FILL.raids` lists all four raids, and the Pressworks' "Taking turns needs real heroes" is gone. The guardrails are the same as the Strongroom's: 80% stand-in gear, 40% of in-run drops, no extra group boss item, and a bot-filled raid counts once toward the world boss, never triple (`raidCountsTriple`). The 21 Nov reason for leaving the Pressworks out ("a bot fill wins as often as a real party") was a win-rate guardrail; the loot guardrails above now carry it, as they do in the Strongroom.
+
+The bots already knew each place's must-do (sim/bot.ts): the Crucible's cooling islands, the Craw in the Strongroom, the Colossus's open back, passing the Regent's Decree, and Downstroke turns in the Pressworks. No new bot code.
+
+**Tier 15.** A hero holds tier 15 when these doors open (step 6d's 5-hour run). There the raid bosses died in 16-46 s and the Strongroom won 39 of 40, while the Pressworks' Cousin Stamp wiped the bot party (7 of 40). Each gets a tier-15 `ENTRY_BOSS` share (sim/world.ts): more boss health with softer hits for the raids, less of both for the Pressworks.
+
+Measured with an average-skill lead (`reactBot` like tools/matrix.ts) plus the client's bot party (`fillClasses`, `standInGear`, `botTree`), tools/heroes/matrix hero-t13, rotating Omens, seeds 1-8. Wins of 8 by lead class, then the boss fight's length in won runs:
+
+| Tier 15 | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | Total, before | Boss s, before -> after |
+|---|---|---|---|---|---|---|---|
+| Crucible | 3 | 6 | 7 | 5 | 2 | 23/40 (31) | 20-46 -> 48-84 |
+| Strongroom | 4 | 6 | 7 | 7 | 4 | 28/40 (39) | 16-46 -> 50-101 |
+| Smeltery | 3 | 5 | 6 | 3 | 3 | 20/40 (19) | 30-60 -> 55-80 |
+| Flue | 3 | 5 | 6 | 5 | 3 | 22/40 (28) | 23-63 -> 55-154 |
+| Pressworks | 4 | 7 | 7 | 5 | 6 | 29/40 (7) | 78-177 -> 41-220 |
+
+- Every place sits at 50-73% overall. The Bulwark and Slagbinder leads sit lower (2-4 of 8): their hero-t13 files are the weakest (gear score 22 and 24, levels 13 and 14, against 27-28 and 16-19 for the others), and the bots copy the lead's gear and level. The 5-hour hero had gear score 30-32 at levels 16-18, so those cells are a low bound. 8 seeds swing about 1-2 wins a cell.
+- Loot per minute stays under the best solo place: the best bot-filled cell paid 1.15 items and 0.75 Rare or better a minute (Crucible, Cutwick), against the Kiln at tier 15 (same probe, solo) 1.97-2.59 and 1.03-1.48.
+- Boss length: the 60-90 s boss budget (fight-budgets.md) and the whole raid run 2.5-5 min. The Pressworks boss runs long on some seeds (its Downstroke turns).
+- Only tier 15 is tuned. At tiers 13-14 the bosses are still short; a hero meets these doors at 15.
 
 ## Real parties pay more (21 Nov 2026)
 - **The party quest** (weekly-quests.md) pays 1.5 times a normal weekly quest for 2 group wins with another real hero. Bot fills don't count toward it, so a real party now pays more than bots in two ways: the group boss item and this quest.

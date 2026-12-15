@@ -264,6 +264,19 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   wrackline: { floor: [W.sand, R.slate], wall: () => ashlarPattern(R.slate, R.verdigris, 47), cap: () => blockPattern(W.sand, 32, 16, 53) },
   // The Hammerdeep, a dwarf-scale armoury: iron flags, blued steel plate walls bleeding rust, whetstone coping.
   hammerdeep: { floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
+  // Batch 5 step 4 (15 Dec 2026): the six later places, all Court-made, so clay, ash and sand first and one accent each.
+  // The Ashvents, Cousin Fork's vents: ash flags, ash ashlar with sulphur weeping from the joints, sand coping.
+  ashvents: { floor: [W.ash, W.sand], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
+  // The Pressworks, Cousin Stamp's presses: iron flags, sand ashlar with rust weeping from the presses, riveted iron plate.
+  pressworks: { floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
+  // The Crucible, Grandmother Slag's own pot: clay flags, burnt rust brick, ash coping.
+  crucible: { floor: [W.clay, W.ash], shift: -1, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89) },
+  // The Strongroom, Uncle Glut's vault: sand flags, fired clay ashlar, aged brass coping (the vault's only gold but the hoard).
+  hoard: { floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
+  // The Smeltery, where the Colossus was fired: cooled iron flags, iron ashlar bleeding rust, blued steel plate.
+  smeltery: { floor: [R.iron, R.steel], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109) },
+  // The Flue, the great chimney: sooted ash flags, ash firebrick, sand coping.
+  flue: { floor: [W.ash, W.clay], shift: -1, wall: () => brickPattern(W.ash, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
 };
 
 /** Pixel timber for the chunky posts: planks with grain and knots. */

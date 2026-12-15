@@ -42,7 +42,7 @@ describe('the Kiln Mother\'s taunts (CP3 remake)', () => {
         for (const t of w.telegraphs) t.alive = false;
         w.player.hp = w.player.maxHp;
         w.step({ x: 0, y: 0 });
-        for (const ev of w.events as SimEvent[]) if (ev.type === 'bossSay') { says.push({ say: ev.say, at: w.time }); expect(KILN_TAUNTS[ev.say]).toContain(ev.line); }
+        for (const ev of w.events as SimEvent[]) if (ev.type === 'bossSay') { says.push({ say: ev.say, at: w.time }); expect(KILN_TAUNTS[ev.say as KilnSay]).toContain(ev.line); }
       }
     };
     run(KILN_V2.sayDelay + 1);
