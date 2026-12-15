@@ -273,7 +273,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   };
   // Hours 1-5: visible upgrades (Track F3), the player's own choices past the first hour, and an hour-by-hour table.
   let lastMode = '';
-  let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {};
+  let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {}, firstWinRun = '';
   const hours = [];
   let hourRow = null;
   const newHour = (st) => { hourRow = { hour: hours.length + 1, delves: 0, wins: 0, losses: 0, upgrades: 0, dry: 0, firsts: [], places: new Set(), maxNew: 0, start: st }; hours.push(hourRow); };
@@ -321,6 +321,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (after.treasures.length) mark('first Treasure');
     if (after.blueprints) mark('first Blueprint');
     if (run.victory) mark(`first win ${run.first ? '(opening)' : ''}`.trim());
+    // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
+    if (run.victory && firstWinRun && run.dungeon === firstWinRun && !lastMode) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
       earned, ups, endTitle: e.title, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
     console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
@@ -456,6 +458,14 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       if (board && hs.maxTier >= RUSH_OPEN && !tried.rush) { tried.rush = true; nextMode = 'rush'; }
       else if (board && !tried.bounty) { tried.bounty = true; nextMode = 'bounty'; }
       else if (lossStreak >= 2 && tier > 1) { tier--; lossStreak = 0; row.next = `try tier ${tier}`; }
+      // Batch 4 fix step 6c: an older solo place that still pays a first win at this tier says so on its door ("First
+      // win: Legendary", data-firstwin): the curious player takes the newest of those over the place it keeps losing in.
+      firstWinRun = '';
+      if (!nextMode) {
+        const tagged = await page.evaluate((t) => { const h = window.__ember.hub(); h.tier = t; h.render(); return [...document.querySelectorAll('#tiers [data-d][data-firstwin]')].map((b) => b.dataset.d); }, tier);
+        const pick = [...PLACES].reverse().find((p) => tagged.includes(p));
+        if (pick) { place = pick; firstWinRun = pick; row.next = `${row.next ? `${row.next}, ` : ''}first win offered in ${pick} t${tier}`; }
+      }
       row.hubPick = await page.evaluate(() => `${window.__ember.hub().dungeon} t${window.__ember.hub().tier}`);
     }
     report.delves.push(row);

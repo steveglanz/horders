@@ -6,9 +6,9 @@ import { mastery } from '../sim/mastery';
 import { runShape } from '../sim/runshape';
 
 describe('Dares (top ten step 13)', () => {
-  it('opens once Kiln tier 3 is won', () => {
-    expect(daresOpen(3)).toBe(false);
-    expect(daresOpen(4)).toBe(true);
+  it('opens once tier 15 is open (batch 4 fix step 6c; was Kiln tier 3 won)', () => {
+    expect(daresOpen(14)).toBe(false);
+    expect(daresOpen(15)).toBe(true);
   });
 
   it('keeps known Omens once each, leaving out the ones the run carries', () => {
