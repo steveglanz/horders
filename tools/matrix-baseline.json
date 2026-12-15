@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "c1bded8 + uncommitted changes",
+  "commit": "1b6ca71 + uncommitted changes",
   "date": "2026-12-15",
-  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=hammerdeep npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -191,18 +191,18 @@
    "tier": 4,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
     "trash": 17,
     "named": 40,
-    "boss": 86
+    "boss": 95
    },
    "n": {
     "trash": 8,
     "named": 16,
-    "boss": 5
+    "boss": 6
    },
-   "delve": 225
+   "delve": 226
   },
   {
    "place": "hammerdeep",

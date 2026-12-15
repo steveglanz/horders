@@ -148,7 +148,16 @@ export const REVIVE_HEALTH = 0.3;
  * G6 pick-up timing. Outside a boss fight a pick-up takes `seconds`, with no limit. While a boss
  * is up it takes `bossSeconds`, and the party gets `bossCap` pick-ups for the whole boss fight.
  */
-export const REVIVE_RULES = { seconds: 3, bossSeconds: 9, bossCap: 1 };
+export const REVIVE_RULES = { seconds: 3, bossSeconds: 4, bossCap: 3 };
+/**
+ * Batch 6 step 5 (design, 15 Dec 2026): a fall in a group fight costs something. The Pressworks' Downstroke goes round in
+ * turns: each plate is one hero's turn (the non-tank hero, down or up, who took one longest ago; never taken first, then
+ * the nearest), fixed when it appears (Telegraph.turn). Bots never take another hero's turn, so an idle or fallen hero's
+ * turn is a missed plate. With `owed` the next plate is that hero's turn again ("Final notice"), and each miss in a row
+ * by them doubles (`owedMult`, at most 4 times) what that plate does to everyone if it is missed again. `downed` 0
+ * skips a downed hero when the turn is handed out; `on` 0 is the old nearest-hero rule (both for measuring only).
+ */
+export const DOWN_TURNS = { on: 1, downed: 1, owed: 1, owedMult: 2 };
 /** Share of every hit the Bulwark's armor stops. */
 const BULWARK_ARMOR = 0.2;
 /** Shield Block: share of each hit stopped from the foe the Bulwark is sweeping. */
@@ -781,6 +790,11 @@ export interface Telegraph {
   wasIn?: boolean;
   /** Co-op: bit i set if hero i was inside when it appeared. */
   inMask?: number;
+  /**
+   * The Pressworks' Downstroke (DOWN_TURNS): the hero whose turn it is to stand under this plate, fixed when it appears.
+   * Bots leave another hero's turn to them, so a turn nobody takes is missed. -1 on every other mark.
+   */
+  turn?: number;
 }
 
 export interface Drop {
@@ -882,6 +896,12 @@ export interface Player {
   spentT?: number;
   /** The Pressworks: seconds left Pressed after taking a Downstroke (a Pressed hero can't take the next one). */
   pressedT?: number;
+  /** The Pressworks: the run time this hero last had a Downstroke turn or took one (DOWN_TURNS: the next turn goes to who waited longest). */
+  downTookAt?: number;
+  /** The Pressworks (DOWN_TURNS.owed): this hero let a Downstroke turn go by, so the next plate is theirs again. */
+  turnOwed?: boolean;
+  /** The Pressworks: Downstroke turns this hero has let go by in a row (DOWN_TURNS.owedMult). */
+  turnMissN?: number;
   /** Co-op: the run time until which an Emberwright's Kindling lifts this hero's damage. */
   kindleUntil?: number;
   /** Ashen Mantle: the run time until which this hero takes less damage. */
@@ -10360,7 +10380,7 @@ export class World {
     // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
     // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
     if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false, art: '' });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false, art: '', turn: -1 });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -11848,7 +11868,17 @@ export class World {
       const c = { x: e.x + dcos(a) * OSKEL.downDist, y: e.y + dsin(a) * OSKEL.downDist };
       this.clampArena(c, OSKEL.downRadius + 10);
       // owner -3: the Downstroke (Pressed heroes don't count).
-      this.addTelegraph('circle', c.x, c.y, OSKEL.downRadius, 0, 0, OSKEL.downFuse, OSKEL.downMiss, 'soak', -3);
+      const plate = this.addTelegraph('circle', c.x, c.y, OSKEL.downRadius, 0, 0, OSKEL.downFuse, OSKEL.downMiss, 'soak', -3);
+      if (plate && DOWN_TURNS.on) {
+        plate.turn = this.downstrokeTurn(plate.x, plate.y);
+        // A turn handed out counts as had, taken or missed, so the next one goes round.
+        if (plate.turn >= 0) {
+          const q = this.heroPlayer(plate.turn);
+          q.downTookAt = this.time;
+          // "Final notice": a plate that is a hero's turn again after they let one go by lands harder if missed again.
+          for (let n = Math.min(4, q.turnMissN ?? 0); n > 0; n--) plate.dmg *= DOWN_TURNS.owedMult;
+        }
+      }
       this.events.push({ type: 'castStart', index: i, id: 'downstroke', name: 'Downstroke' });
       // OSKELV2 stage 2: every Downstroke flips the belt, after a warning arrow on the floor.
       if (this.osStage === 2) this.osFlipT = OSKELV2.flipWarn;
@@ -12064,10 +12094,14 @@ export class World {
     const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
     if (b && b.alive && b.kind === 'oskel' && this.furyOn(b) && this.furyStep >= 1) {
       const S = STAMP_FURY;
+      // The plate has just gone out (alive false): hold its pool slot while the rings are placed, or the first ring
+      // reuses it and the plate's own miss and soak event read the ring's numbers (found in batch 6 step 5).
+      t.alive = true;
       for (let n = 0; n < S.afterN; n++) {
         const a = (n * 2 * Math.PI) / S.afterN;
         this.artMark('stamp', this.addTelegraph('circle', t.x + dcos(a) * S.afterD, t.y + dsin(a) * S.afterD, S.afterR, 0, 0, S.afterShow, S.afterDamage, 'hit', this.bossIndex));
       }
+      t.alive = false;
       this.events.push({ type: 'castStart', index: this.bossIndex, id: 'csAfter', name: 'Afterstroke' });
     }
     for (let k = 0; k < this.heroes.length; k++) {
@@ -12080,10 +12114,44 @@ export class World {
       } else {
         took.push(k);
         q.pressedT = OSKEL.pressed;
+        q.downTookAt = this.time;
+        q.turnOwed = false;
+        q.turnMissN = 0;
       }
+    }
+    // DOWN_TURNS: nobody took it, so the next plate is that hero's turn again, and harder if missed (DOWN_TURNS.owedMult).
+    const turn = t.turn ?? -1;
+    if (!took.length && turn >= 0 && turn < this.heroes.length) {
+      const q = this.heroPlayer(turn);
+      q.turnOwed = true;
+      q.turnMissN = (q.turnMissN ?? 0) + 1;
     }
     this.use(at);
     return took;
+  }
+
+  /**
+   * DOWN_TURNS: whose turn this Downstroke is. The hero who took one longest ago (never first, then the nearest to the
+   * plate), from the heroes who aren't Pressed, leaving the tank on Oskel unless nobody else can go. A downed hero keeps
+   * their turn (DOWN_TURNS.downed): bots run to pick them up, and the plate is missed if they don't make it. -1 if nobody can.
+   */
+  downstrokeTurn(x: number, y: number): number {
+    let best = -1;
+    let bt = Infinity;
+    let bd = Infinity;
+    for (let pass = 0; pass < 2 && best < 0; pass++) {
+      for (let k = 0; k < this.heroes.length; k++) {
+        const q = this.heroPlayer(k);
+        if ((q.pressedT ?? 0) > 0) continue;
+        if (q.hp <= 0 && (!DOWN_TURNS.downed || this.revivesLeft <= 0)) continue;
+        if (pass === 0 && this.heroes.length > 1 && this.isTank(k)) continue;
+        // A hero who let their last turn go by is called again first.
+        const at = q.turnOwed && DOWN_TURNS.owed ? -2e9 : q.downTookAt ?? -1e9;
+        const d = dist2(q.x, q.y, x, y);
+        if (at < bt || (at === bt && d < bd)) { bt = at; bd = d; best = k; }
+      }
+    }
+    return best;
   }
 
   /** The heroes standing in a gold circle as it lands (the Downstroke has its own rule). */
