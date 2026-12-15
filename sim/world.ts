@@ -14550,6 +14550,15 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } } },
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } } },
   hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
+  // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
+  // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
+  // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's.
+  // After (seeds 1-16, bulwark/lumen/duskblade/emberwright, tools/group.ts, hero-t10 at t10, hero-t13 at t13/t15): Ashvents
+  // t10 12/16, t13 12/16; Pressworks t10 12/16, t13 12/16, t15 11/16. There are no t15 heroes, so t15 was measured two
+  // tiers under-geared: a real t15 party may find it easier. Gear moves these more than the rows (Ashvents t12: 1/8 on
+  // hero-t10, 8/8 on hero-t13). Logs: /mnt/project-files/horders/classes/group-bosses-1b/.
+  ashvents: { 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
+  pressworks: { 10: { hp: 0.7, hit: 1 }, 11: { hp: 0.75, hit: 1 }, 12: { hp: 0.8, hit: 1 }, 13: { hp: 0.85, hit: 1 }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.65, hit: 0.85 }, 16: { hp: 0.65, hit: 0.85 } },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {

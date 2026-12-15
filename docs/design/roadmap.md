@@ -194,6 +194,8 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 
 **Built: step 1 (15 Dec 2026).** The Ashvents (Clinker, Chimney Pot, Fire Screen, Firebox, Smoker, twist Split Pot) and the Pressworks (Mallet, Hand Press, Grease Pot, Press Weight, twist Mould and Blanks) have their own packs ([ashvents-foes.md](ashvents-foes.md), [pressworks-foes.md](pressworks-foes.md)); a test fails if two of the 8 places from the Kiln to the Pressworks share a pack. Art is a re-glaze of the foe each fights as until step 4. Wins match main (bot party, 8 seeds): Ashvents t13 8/8 (main 8/8), t7 6/8 (5/8); Pressworks t15 1/8 (main 2/8). The 55-80% band is not met on main or here, and the trash isn't why. **Fix step 1b:** tune the Ashvents at t13 (too easy, 8/8) and Cousin Stamp at t15 (every loss is in his fight) into the band, with gear past t13 if the skills team's heroes allow.
 
+**Built: step 1b (15 Dec 2026).** Boss shares by tier for the two group places (ENTRY_BOSS rows t10-16 in sim/world.ts: Cousin Fork's health x1.2-1.35 and hits x1.03-1.15; Cousin Stamp's health x0.65-0.85, hits x0.85-1). Bot party, seeds 1-16: Ashvents t10 12/16 (was 8/8 on 8 seeds), t13 12/16 (was 8/8); Pressworks t10 12/16 (was 2/8), t13 12/16 (5/8), t15 11/16 (1/8). Caveat: no t15 hero files exist, so t15 was measured on t13 gear.
+
 **Order:** steps 1 and 2 first (step 4 dresses their foes, step 3 is measured on them). Step 3 after step 2. Steps 5, 6 and 7 any time. The panel (8) goes last. Batch 4's step 6d report gives the tier each level brings, which steps 1 and 3 test at.
 
 **Design calls in this batch (Steve may veto):**
