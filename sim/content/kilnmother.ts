@@ -43,7 +43,7 @@ export const KILN_TAUNTS: Record<KilnSay, string[]> = {
   /** Stage 3: her first signature move. */
   stage3: [
     "Enough. I'll fire you myself.",
-    "Now you've made me hot under the lid.",
+    "You've done it. I'm hot under the lid.",
     'All right. The last of my fire, then.',
   ],
   /** The hero first drops under 30% health in the fight. */
@@ -58,8 +58,8 @@ export const KILN_TAUNTS: Record<KilnSay, string[]> = {
   /** The hero (or the whole party) falls. */
   heroFalls: [
     'Into the kiln with you. Everything comes out harder.',
-    'Leave the embers by the door, dear.',
-    "Come back when you're better fired.",
+    'Leave the embers, dear. By the door.',
+    'Come back better fired, dear.',
   ],
   /** She falls. */
   sheFalls: [
