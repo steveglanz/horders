@@ -184,9 +184,12 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const n = [];
     for (const p of t.plates) {
       // A building and its Delve-sheet chip (the Notice Board) are one new thing: the key is the thing, not the screen.
-      if (p.fresh && firstTime(`thing:${p.b}`)) n.push(`${p.b} lit`);
+      // A badge on a just-lit plate is part of that one new thing (the home hub's Forge lights saying "Upgrade"), so the
+      // same word on that plate later is not new again.
+      const bkey = `town:badge:${p.b}:${p.badge.replace(/\d+/g, 'N')}`;
+      if (p.fresh && firstTime(`thing:${p.b}`)) { n.push(`${p.b} lit`); if (p.badge && p.badge !== 'New') firstTime(bkey); }
       else if (p.badge === 'New' && firstTime(`town:new:${p.b}`)) n.push(`${p.b} "New"`);
-      else if (p.badge && !/^\+?\d/.test(p.badge) && p.badge !== 'New' && firstTime(`town:badge:${p.b}:${p.badge.replace(/\d+/g, 'N')}`)) n.push(`${p.b} "${p.badge}"`);
+      else if (p.badge && !/^\+?\d/.test(p.badge) && p.badge !== 'New' && firstTime(bkey)) n.push(`${p.b} "${p.badge}"`);
     }
     if (t.next && firstTime('town:next')) n.push('next-step box');
     if (t.sheet && firstTime(`town:sheet:${t.sheet.slice(0, 20)}`)) n.push(`sheet open: ${t.sheet.slice(0, 40)}`);
@@ -380,6 +383,44 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       row.equipBest = `${fb}: gear score ${g0}->${g1}`;
       console.log(`  Equip best (Forge "${fb}"): gear score ${g0}->${g1}`);
       if (g1 > g0) row.ups.push('Equip best');
+    }
+    // Batch 4 step 6a: the Forge's "Upgrade" (embers can raise a worn piece). A player taps the plate, which opens the
+    // cheapest such piece's card, taps Upgrade while it lights (up to 5), closes it, and looks at the plate again.
+    let forgeTaps = 0, forgeSpent = 0;
+    const ilvls0 = await page.evaluate(() => { const h = window.__ember.hero(); return Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)?.ilvl ?? 0).reduce((a, b) => a + b, 0); });
+    const forgeG0 = (await heroState()).gear;
+    for (let visit = 0; visit < 6; visit++) {
+      const fb2 = (await townSnap()).plates.find((p) => p.b === 'forge')?.badge ?? '';
+      if (fb2 !== 'Upgrade') break;
+      const r = await page.evaluate(() => {
+        const e0 = window.__ember.hero().embers;
+        document.querySelector('#townPlates [data-b="forge"]')?.click();
+        let n = 0;
+        for (let k = 0; k < 5; k++) {
+          const b = document.querySelector('#sheet:not([hidden]) #sheetBody [data-u]');
+          if (!b || b.disabled) break;
+          b.click(); n++;
+        }
+        if (!document.getElementById('sheet').hidden) document.querySelector('#sheet .sheet-x')?.click();
+        document.getElementById('bagClose')?.click();
+        return { n, spent: e0 - window.__ember.hero().embers };
+      });
+      await page.waitForTimeout(300);
+      for (let k = 0; k < 3 && !(await page.evaluate(() => window.__ember.hub().tab === 'town' && document.getElementById('bag').hidden)); k++) {
+        await page.evaluate(() => { if (!document.getElementById('sheet').hidden) document.querySelector('#sheet .sheet-x')?.click(); else if (!document.getElementById('bag').hidden) document.getElementById('bagClose').click(); else document.getElementById('townBack')?.click(); });
+        await page.waitForTimeout(300);
+      }
+      clock += 5 + 2 * r.n;
+      forgeTaps += r.n; forgeSpent += r.spent;
+      if (!r.n) break;
+    }
+    if (forgeTaps) {
+      const ilvls1 = await page.evaluate(() => { const h = window.__ember.hero(); return Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)?.ilvl ?? 0).reduce((a, b) => a + b, 0); });
+      const forgeG1 = (await heroState()).gear;
+      row.forge = `${forgeTaps} Upgrade${forgeTaps > 1 ? 's' : ''}, ${forgeSpent} embers, worn item levels +${ilvls1 - ilvls0}, gear score ${forgeG0}->${forgeG1}`;
+      console.log(`  Forge "Upgrade": ${row.forge}`);
+      // The item level lights on the card the player is looking at: a visible upgrade (Track F3).
+      if (ilvls1 > ilvls0) row.ups.push('Forge upgrade');
     }
     row.embersHeld = (await heroState()).embers;
     if (row.ups.length) { dry = 0; hourRow.upgrades++; } else if (!run.first) {

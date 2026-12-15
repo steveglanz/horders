@@ -398,14 +398,18 @@ export class Hub {
     }
   }
 
+  /** What the Forge plate's badge says now ("Upgrade" opens the item it points at). */
+  private forgeBadge = '';
+
   /** Opens what a building stands for: the same doors the old tabs and chips were. */
   private openBuilding(b: Building): void {
     const h = this.hero();
     this.townNew.delete(b);
     if (b === 'forge') {
-      const buy = homeHub(h) ? homeForgeBuy(h) : undefined;
+      // The plate's Upgrade pointer (home hub, design ruling 30 Nov; in Wick too since batch 4 step 6a): open that item's
+      // card with its Upgrade button. A "+N" (better gear to wear) opens the bags on Equip best instead.
+      const buy = this.forgeBadge === 'Upgrade' ? homeForgeBuy(h) : undefined;
       this.openBag();
-      // The home hub's Upgrade pointer (design ruling 30 Nov): on phones open that item's card with its Upgrade button.
       if (buy) this.openItem(buy.item.id);
     } else if (b === 'trade') this.go('hero');
     else if (b === 'long') this.go('group');
@@ -453,8 +457,12 @@ export class Hub {
     $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
     const badge: Partial<Record<Building, string>> = {};
-    const buy = home ? homeForgeBuy(h) : undefined;
-    badge.forge = buy ? 'Upgrade' : n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '';
+    // Batch 4 step 6a (hours 1-5 run, 15 Dec: embers piled up 740 -> 2848 because only the home hub pointed at the Forge):
+    // the Forge says "Upgrade" whenever embers can raise a worn piece. Better gear to wear ("+N") comes first in Wick.
+    const buy = homeForgeBuy(h);
+    const wear = n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : '';
+    badge.forge = home && buy ? 'Upgrade' : wear || (buy ? 'Upgrade' : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
+    this.forgeBadge = badge.forge;
     badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
     badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
     if (st.lit.board) {
