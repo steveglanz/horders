@@ -45,10 +45,10 @@ In sim/content/kilnmother.ts. Each moment says one line, once a fight, picked fr
 | First egg stamped | Those were my eggs, little thief. / Clumsy. I'll fire another dozen tonight. |
 | All bellows broken | My bellows. Do you know how old those were? / Put me back. Put me back this instant. |
 | Out on her own | Done hiding? So am I. |
-| Stage 3 (first signature) | Enough. I'll fire you myself. / Now you've made me hot under the lid. / All right. The last of my fire, then. |
+| Stage 3 (first signature) | Enough. I'll fire you myself. / You've done it. I'm hot under the lid. / All right. The last of my fire, then. |
 | Hero under 30% | Cracking already? Poor glaze. / You're cooling, little thief. I can tell. |
 | Old Tricks | I know an older trick than that. |
-| Hero falls | Into the kiln with you. Everything comes out harder. / Leave the embers by the door, dear. / Come back when you're better fired. |
+| Hero falls | Into the kiln with you. Everything comes out harder. / Leave the embers, dear. By the door. / Come back better fired, dear. |
 | She falls | Take it, then. I can always make more than you can carry. / Take your ember. I'll be warm again by morning. |
 | Boil-over (CP2) | You've stayed too long, little thief. |
 
