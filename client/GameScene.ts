@@ -2153,7 +2153,11 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Healers: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Healers: heal them');
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', 'The whole party is hit. Healers: get ready');
           else if (ev.name === 'Twin Vents') this.hud.warn('Twin Vents!', 'Split up: someone in each gold vent');
-          else if (ev.name === 'Downstroke') this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : 'One hero who is not Pressed stands under the plate. Take turns');
+          else if (ev.name === 'Downstroke') {
+            // Batch 6 step 5: the plate is one hero's turn; bots never take yours, so it says whose.
+            const turn = w.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3)?.turn ?? -1;
+            this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : turn === w.acting ? 'Your turn: stand under the plate' : turn >= 0 ? `${botName(w.heroes[turn].name)}'s turn: stay out` : 'One hero who is not Pressed stands under the plate. Take turns');
+          }
           else if (ev.name === 'Stamp') this.hud.warn('Stamp!', 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now');
           else if (ev.name === 'Scatter Embers') this.hud.warn('Scatter Embers!', 'Spread out: keep your ring off everyone else');
           else if (ev.name === 'Snuff') this.hud.warn('Snuff!', `${w.abilities[3].name} it, or every Hearthcoal dims`);

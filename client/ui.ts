@@ -3,6 +3,8 @@ import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve
 import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
+import { rescuerOf } from '../sim/bot';
+import { downstrokeLine } from './downline';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
@@ -440,12 +442,15 @@ export class Hud {
     // G6 boss rule: once the party has used its pick-ups for this boss, nobody can revive you.
     const noRevive = rev >= 0 && w.revivesLeft <= 0;
     // Numbers only, so innerHTML is safe; the max sits in its own span so a narrow phone can drop it.
-    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
+    // Batch 6 step 5: a bot on its way says who it is and about when you're up ("Cutwick: 4 s"). Names are class names.
+    const coming = rev >= 0 && !noRevive ? rescuerOf(w, w.acting) : null;
+    const comingLine = coming && isBotAlly(w, coming.by) ? `${botName(w.heroes[coming.by].name)}: ${Math.max(1, Math.ceil(coming.secs))} s` : '';
+    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : comingLine ? `<span><span class="hplong">Down · </span>${comingLine}</span>` : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
     // Phones show just "Down" / "45%" in the bar, so the how-to goes in a banner the moment you fall.
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
     // spends its last boss pick-up while you're already down ("Stay put" would be stale).
-    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner("You're down", noRevive ? 'No revives left this boss: cheer them on' : 'Stay put: an ally standing on you revives you');
+    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner("You're down", noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you');
     this.wasDown = down;
     this.wasNoRevive = noRevive;
     if (hpHtml !== this.hpHtml) { this.hpHtml = hpHtml; $('hpText').innerHTML = hpHtml; }
@@ -775,7 +780,7 @@ export class Hud {
     // Gold soak circles: the Kiln Mother's Brand, or a group boss's vents (owner -2), which need one hero in each.
     const soak = w.telegraphs.find((t) => t.alive && t.kind === 'soak');
     // The Pressworks' Downstroke (owner -3) wants one hero who isn't Pressed under the plate; a Pressed hero stays out.
-    const press = soak?.owner === -3 ? ((p.pressedT ?? 0) > 0 ? 'Downstroke: you are Pressed, stay out!' : 'Downstroke: one un-Pressed hero under it!') : '';
+    const press = soak?.owner === -3 ? downstrokeLine(w, soak.turn ?? -1) : '';
     // The Hoard: a swallowed hero can't act; everyone else has to break the Craw in time.
     const gulp = w.dungeonId === 'hoard' ? w.heroes.findIndex((h) => (h.player.swallowT ?? 0) > 0) : -1;
     if (gulp >= 0) {
@@ -1830,4 +1835,5 @@ export class Hud {
     zone.addEventListener('lostpointercapture', end);
   }
 }
+
 
