@@ -1057,10 +1057,10 @@ describe('audio', () => {
     expect(ebbCue({ on: false }, true, whirl.c.outsurge, whirl.c.whirl)?.id).toBe('whirlPull');
     expect(PRIORITY.has('whirlWarn') && PRIORITY.has('whirlPull')).toBe(true);
     expect(recipeLength(SOUNDS.whirlWarn)).toBe(recipeLength(SOUNDS.ebbWarn));
-    // Phase 1 of a whirl run, and the other versions, keep their own sounds.
+    // Batch 4 step 3: phase 1 of a whirl run whirls too (gentler), so it has the Whirl's sounds; the other versions keep theirs.
     const early = make('whirl', 1);
-    expect(early.c.whirl).toBe(false);
-    expect(early.warn).toBe('ebbWarn');
+    expect(early.c.whirl).toBe(true);
+    expect(early.warn).toBe('whirlWarn');
     expect(make('riptide').warn).toBe('ebbWarn');
     expect(make('outsurge').warn).toBe('outsurgeWarn');
     expect(ebbCue({ on: false }, true, false, false)?.id).toBe('ebbPull');

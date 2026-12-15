@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS, STAGE1_VERSIONS, ARENA, FOUNDRY } from '../sim/world';
+import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS, STAGE1_VERSIONS, ARENA, FOUNDRY, COLD } from '../sim/world';
 import { applySnapshot, snapshot } from '../sim/netsync';
 import { botChoose, botInput } from '../sim/bot';
-import { DUNGEONS, ENCOUNTERS, rollRoute, bossVersion } from '../sim/content/dungeon';
+import { DUNGEONS, ENCOUNTERS, rollRoute, bossVersion, versionTitle } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
 import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
@@ -812,11 +812,39 @@ describe('V8 variety: Nhevra\'s Emberdrift', () => {
     q.coldClock(1);
     expect(0.5 - w.player.coal!).toBeCloseTo(0.01 + CREEPING_RIME.drain, 3);
     expect(w.player.chill!).toBeGreaterThan(0);
-    // Phase 1 has none.
+    // Batch 4 step 3: phase 1 has it too, creeping slower; off (stress runs, measuring) it has none.
     const one = nhevra('rime');
     one.q.coldPhase = 1; one.w.enemies[one.b].hp = one.w.enemies[one.b].maxHp;
-    one.q.coldClock(0.5);
-    expect(one.w.rimeOn).toBe(false);
+    one.q.coldClock(0.01);
+    expect(one.w.rimeOn).toBe(true);
+    const e0 = Math.hypot(one.w.player.x - one.w.rimeX, one.w.player.y - one.w.rimeY);
+    one.q.coldClock(1);
+    expect(e0 - Math.hypot(one.w.player.x - one.w.rimeX, one.w.player.y - one.w.rimeY)).toBeCloseTo(CREEPING_RIME.speed * STAGE1_VERSIONS.rimeSpeed, 3);
+    STAGE1_VERSIONS.off = true;
+    try {
+      const off = nhevra('rime');
+      off.q.coldPhase = 1; off.w.enemies[off.b].hp = off.w.enemies[off.b].maxHp;
+      off.q.coldClock(0.5);
+      expect(off.w.rimeOn).toBe(false);
+    } finally { STAGE1_VERSIONS.off = false; }
+  });
+
+  it('batch 4 step 3: in phase 1 a Cracking run opens one strip of water that hurts, and a Drifting run drops embers with a gentler drain', () => {
+    const ice = nhevra('ice');
+    ice.q.coldPhase = 1; ice.w.enemies[ice.b].hp = ice.w.enemies[ice.b].maxHp;
+    ice.q.coldClock(0.01);
+    expect(ice.w.cracks.filter((c) => c.alive)).toHaveLength(STAGE1_VERSIONS.crackLanes);
+    const c = ice.w.cracks.find((k) => k.alive)!;
+    ice.w.player.x = c.x; ice.w.player.y = c.y;
+    ice.q.coldClock(COLD.crackWarn);
+    const hp = ice.w.player.hp;
+    ice.q.coldClock(0.5);
+    expect(ice.w.player.hp).toBeLessThan(hp);
+    const drift = nhevra('drift');
+    drift.q.coldPhase = 1; drift.w.enemies[drift.b].hp = drift.w.enemies[drift.b].maxHp;
+    drift.q.coldClock(1);
+    expect(drift.w.events.some((e) => e.type === 'emberDrift')).toBe(true);
+    expect(0.5 - drift.w.player.coal!).toBeCloseTo(COLD.drain * STAGE1_VERSIONS.driftDrain, 5);
   });
 
   it('Y3 Creeping Rime: her body holds it off, so a hero at her side makes it creep round her, never onto her', () => {
@@ -930,11 +958,37 @@ describe('Phase 12 W1: Hessa\'s Outsurge', () => {
     expect(WHIRL.spin).toBeGreaterThan(0);
   });
 
-  it('phase 1 pulls in for both versions', () => {
+  it('batch 4 step 3: phase 1 already runs her version, gentler; off, phase 1 pulls in for every version', () => {
     const { w, q } = hessa('outsurge', 1);
-    expect(w.outsurge).toBe(false);
+    expect(w.outsurge).toBe(true);
     q.wrackClock(0.5);
-    expect(w.player.x).toBeLessThan(300);
+    expect(w.player.x).toBeGreaterThan(300);
+    // Whirling: carried round at a share of the phase-2 spin.
+    const one = hessa('whirl', 1), two = hessa('whirl', 2);
+    expect(one.w.whirl).toBe(true);
+    one.q.wrackClock(0.5); two.q.wrackClock(0.5);
+    expect(Math.abs(one.w.player.y)).toBeCloseTo(Math.abs(two.w.player.y) * STAGE1_VERSIONS.hessaShare, 0);
+    // Racing: pulled harder than plain phase 1 would, less than phase 2.
+    const race = hessa('riptide', 1), full = hessa('riptide', 2);
+    race.q.wrackClock(0.5); full.q.wrackClock(0.5);
+    STAGE1_VERSIONS.off = true;
+    try {
+      const plain = hessa('riptide', 1);
+      plain.q.wrackClock(0.5);
+      expect(race.w.player.x).toBeLessThan(plain.w.player.x);
+      expect(race.w.player.x).toBeGreaterThan(full.w.player.x);
+      const out = hessa('outsurge', 1);
+      expect(out.w.outsurge).toBe(false);
+      out.q.wrackClock(0.5);
+      expect(out.w.player.x).toBeLessThan(300);
+    } finally { STAGE1_VERSIONS.off = false; }
+  });
+
+  it('batch 4 step 3: the last three places\' bosses name every version, and the banner says "version"', () => {
+    for (const v of NHEVRA_VARIANTS) expect(bossVersion('nhevra', v, 0)?.name).toBeTruthy();
+    for (const v of HESSA_VARIANTS) expect(bossVersion('hessa', v, 0)?.name).toBeTruthy();
+    for (const v of ONDREL_VARIANTS) expect(bossVersion('ondrel', v, 0)?.name).toBeTruthy();
+    expect(versionTitle('Aunt Ebb', bossVersion('hessa', 'outsurge', 0)!)).toBe('Aunt Ebb · Surging version');
   });
 });
 

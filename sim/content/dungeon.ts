@@ -148,8 +148,8 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', tip: 'Stand at her side, out of her Swipe, and stamp her eggs.', spawns: [{ kind: 'kilnMother', n: 1 }] },
 };
 /** V8: Nhevra's intro when this run's version brings the Emberdrift from phase 2. */
-export const CREEPING_RIME_TIP = 'Quench her Snuff and kill the Snuffers. Later a patch of rime creeps after you and smothers your coal: keep moving and lead it away.';
-export const EMBERDRIFT_TIP = 'Quench her Snuff and kill the Snuffers. Later the cold eats your coal fast, but embers fall: walk over them to keep your coal bright for the Long Night.';
+export const CREEPING_RIME_TIP = 'Quench her Snuff and kill the Snuffers. A patch of rime creeps after you and smothers your coal: keep moving and lead it away.';
+export const EMBERDRIFT_TIP = 'Quench her Snuff and kill the Snuffers. The cold eats your coal fast, but embers fall: walk over them to keep your coal bright for the Long Night.';
 /** V8: the Lensmother's intro when this run's version brings Glintfall from phase 2. */
 export const CARRIED_LIGHT_TIP = 'She carries the light herself: when a Glare starts, put a pillar between you and her.';
 export const GLINTFALL_TIP = 'Hide from her Glare behind a pillar. Her Glintfall drops light on every pillar: step off your cover until it lands.';
@@ -168,8 +168,8 @@ export const IRONLOAD_TIP = 'The tank holds his Anvilfall. His Ironload marks on
 /** Phase 15 Y3: Ondrel's intro when this run's version throws the Homeward Hammer instead of the Choir of Iron. */
 export const HOMEWARD_TIP = 'The tank holds his Anvilfall. He throws his hammer at whoever stands farthest away: step out of where it lands, then off the straight line back to his hand.';
 /** Phase 12 W1: Hessa's intro when this run's version turns the Ebb around (the Outsurge) from phase 2. */
-export const WHIRL_TIP = 'She holds the drain. Hit her between pulls, and keep a raft afloat. Later the water swirls round the drain and carries you with it: it turns the other way each time, so watch which way and wade across it to a raft.';
-export const OUTSURGE_TIP = 'She holds the drain. Hit her between pulls, and keep a raft afloat. Later the water turns and throws you out to the rim: the rim burns, so stay on a raft.';
+export const WHIRL_TIP = 'She holds the drain. Hit her between pulls, and keep a raft afloat. The water swirls round the drain and carries you with it: it turns the other way each time, so watch which way and wade across it to a raft.';
+export const OUTSURGE_TIP = 'She holds the drain. Hit her between pulls, and keep a raft afloat. The water runs the wrong way and throws you out to the rim: the rim burns, so stay on a raft.';
 /** Phase 12 W3: Grandmother Slag's intro when this run's version brings the Brimming (cooling islands) instead of the Pour's lanes. */
 /** Phase 15 Y3: Grandmother Slag's intro when this run's version floods the pit in from the rim (the Overflow). */
 export const OVERFLOW_TIP = 'Heal the Ladle burn off the tank. Later the pit overflows from the rim: when it rises, gather in close to her until it ebbs. Then fill the vents and spread for the Cinder Marks.';
@@ -223,7 +223,38 @@ export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { na
       walk: { name: 'Carrying', does: 'hide from her light' },
     },
   },
+  // Batch 4 step 3 (design, 15 Dec 2026): the last three places' bosses, named the same way (names for Steve's veto).
+  // The Banked Queen's and Aunt Ebb's versions show from phase 1 (STAGE1_VERSIONS); the Iron Uncle's is his first Choir.
+  nhevra: {
+    base: 'ice',
+    v: {
+      ice: { name: 'Cracking', does: 'keep off the open water' },
+      drift: { name: 'Drifting', does: 'grab the falling embers' },
+      rime: { name: 'Creeping', does: 'keep ahead of the frost' },
+    },
+  },
+  hessa: {
+    base: 'riptide',
+    v: {
+      riptide: { name: 'Racing', does: 'keep up with the rafts' },
+      outsurge: { name: 'Surging', does: 'stay off the edge' },
+      whirl: { name: 'Whirling', does: 'walk out of the swirl' },
+    },
+  },
+  ondrel: {
+    base: 'choir',
+    v: {
+      choir: { name: 'Ringing', does: 'heal through the ring' },
+      load: { name: 'Heavy', does: 'stand with the marked one' },
+      home: { name: 'Homeward', does: 'step off its way back' },
+    },
+  },
 };
+/**
+ * Batch 4 step 3: the entry banner says "version" outright ("Dowager Bellows · Rising version"), because the 14 Dec
+ * casual tester didn't read the bare word as one.
+ */
+export const versionTitle = (bossName: string, ver: { name: string }): string => `${bossName} · ${ver.name} version`;
 /** This boss's named version, or undefined (the Kiln Mother's only in her remade fight, `kmStage` > 0). */
 export const bossVersion = (kind: string, variant: string, kmStage: number): { name: string; does: string } | undefined =>
   kind === 'kilnMother' && !kmStage ? undefined : BOSS_VERSION[kind]?.v[variant];

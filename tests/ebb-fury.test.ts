@@ -45,9 +45,10 @@ describe('EBB_FURY on Aunt Ebb', () => {
   // (it shortens this fight enough that the Flood step may not get a turn); tests/ebb-restless.test.ts covers it.
   // Seed 4 (was 2 until the Flood waited for gold rings, panel follow-up 1c: seed 2 now ends between Flood halves).
   // Clarity pass 5 moved it to 5; with FOE_PACE (#1159) on main too, seed 4 again (5-7 end with one Flood).
+  // Batch 4 step 3 (her version from phase 1, Wrackline twin quays): seed 5 (4 now ends with no Crosstide).
   const move = RESTLESS.moves.hessa;
   delete RESTLESS.moves.hessa;
-  const r = fight('lumen', 4);
+  const r = fight('lumen', 5);
   RESTLESS.moves.hessa = move;
   it('four Cracks, each at or just under its step, and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
