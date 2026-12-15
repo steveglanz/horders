@@ -4,6 +4,9 @@
 //   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
 //   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
 //   3. tools/lightcheck.cjs (Kiln job): Graphics: Light's frames at most 70% of Full's, Auto's drop to Light.
+//   4. tools/openingcheck.cjs (batch 3 step 1, in the coop-rejoin job, the shortest): the opening tutorial in the real
+//      build at 320x568, seed 7: the roll / Quench / Combustion freezes, fight 1 won, the Home card, the hub after it,
+//      quitting mid-opening, and the lost-opening retry card and rematch. So the next opening change can't break it unseen.
 // Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
 // tools/buildsize.cjs prints the build's download size at the top of the log.
 // They run one after the other; either failing fails the build step (and so CI, and automerge waits).
@@ -48,5 +51,11 @@ const run = (name, args, env = {}) => new Promise((done) => {
   // (tools/lightcheck.cjs, about 2 minutes), in the Kiln job.
   if (!part || part === 'kiln') codes.push(await run('light', ['tools/lightcheck.cjs']));
   if (!part || part === 'coop-rejoin') codes.push(await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']));
+  // Batch 3 step 1: the opening tutorial check (about 2.5 min, 2D), at the smallest phone so a coach line that runs off
+  // the screen fails too. Shots go to a temp folder, not the repo's docs/art/opening-cp3/run.
+  if (!part || part === 'coop-rejoin') {
+    const shots = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'opening-'));
+    codes.push(await run('opening', ['tools/openingcheck.cjs', shots], { VP: process.env.OPENING_VP || '320x568' }));
+  }
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 })();

@@ -82,8 +82,9 @@ export const FIRST_DELVE = {
    * The rematch (WorldOptions.rematch): straight in at the boss door with `levels` Sparks to pick (the door's level 4),
    * Combustion in hand (`upgrade`). Her health share `hp` and hits `hit`; each rematch after the first takes `retry` off
    * her health, down to `minHp` of it. 14 Dec: left at 1.6 (fight 1 is now 1.5 with Combustion only from half her health;
-   * the rematch has it from the start). 1.3 was tried, but it made tests/runlog.test.ts's rematch resume diverge after
-   * the replay (a resume bug that hp only exposes, left for its own fix).
+   * the rematch has it from the start). 1.3 was tried and made the rematch resume test diverge after the replay: that was
+   * the test's bot (its plant timing lives outside the World), not the game; fixed 15 Dec (batch 3 step 1), and
+   * tests/runlog-rematch.test.ts now replays the rematch tick for tick at 1.3 and 1.6, so hp is free to tune.
    */
   rematch: { levels: 3, hp: 1.6, hit: 1.5, retry: 0.1, minHp: 0.6 },
   /**
