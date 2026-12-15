@@ -9094,7 +9094,7 @@ export class World {
     if (like(e.kind) === 'husk' || e.kind === 'bollard') {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 220 * 220) {
         e.abilityT = this.firstDelve ? FIRST_DELVE.slamEvery : 4.5;
-        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : e.kind === 'bandedJar' ? 'Jar Slam' : e.kind === 'pressWeight' ? 'Weight Drop' : 'Warden Slam', 1.2, false);
+        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : e.kind === 'bandedJar' ? 'Jar Slam' : e.kind === 'pressWeight' ? 'Weight Drop' : e.kind === 'coalScuttle' ? 'Scuttle Slam' : 'Warden Slam', 1.2, false);
         this.addTelegraph('circle', e.x, e.y, 115, 0, 0, 1.2, 24, 'hit', i);
       }
       return;
@@ -14167,7 +14167,7 @@ export const WAVES = {
   off: false,
 };
 /** Phase 15 Y1: the pack foes a `reinforce` wave can hold back. */
-export const REINFORCE_KINDS: readonly EnemyKind[] = ['cinderhound', 'shade', 'rimehound', 'shoalLurker', 'andiron', 'clinker'];
+export const REINFORCE_KINDS: readonly EnemyKind[] = ['cinderhound', 'shade', 'rimehound', 'shoalLurker', 'andiron', 'clinker', 'dross', 'sootBrush'];
 /** Phase 15 Y1: how many of a fight's foes a `reinforce` wave holds back: the pack foes, at most half the fight, at least one left in. */
 export function reinforceCount(spawns: readonly { kind: EnemyKind; n: number }[]): number {
   const all = spawns.reduce((a, s) => a + s.n, 0);
@@ -14866,8 +14866,8 @@ export const RESTLESS = {
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
-export const SPITTERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'chimneyPot']);
-export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler', 'chimneyPot', 'smoker', 'mallet']);
+export const SPITTERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'chimneyPot', 'tapPot']);
+export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler', 'chimneyPot', 'smoker', 'mallet', 'skimPot', 'tapPot', 'billet']);
 /** The fast pack chasers with no charge of their own: these lunge. */
 /** The opening's R1 hound (FIRST_DELVE.hound): a Cinderhound, bigger and slower. */
 const OPENING_HOUND: EnemyDef = {
@@ -14876,7 +14876,7 @@ const OPENING_HOUND: EnemyDef = {
   radius: Math.round(ENEMIES.cinderhound.radius * FIRST_DELVE.hound.size),
   size: FIRST_DELVE.hound.size,
 };
-export const FOE_AI_LUNGERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['cinderhound', 'ashling', 'slagling', 'shade', 'rimehound', 'snuffer', 'shoalLurker', 'andiron', 'filings', 'clinker', 'blank']);
+export const FOE_AI_LUNGERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['cinderhound', 'ashling', 'slagling', 'shade', 'rimehound', 'snuffer', 'shoalLurker', 'andiron', 'filings', 'clinker', 'blank', 'dross', 'drip', 'swarf', 'sootBrush']);
 /** A steady 0..1 number per foe slot and salt (no draw from the run's Rng, so nothing else shifts). */
 function foeHash(i: number, salt: number): number {
   let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);

@@ -4,7 +4,7 @@ import { applySnapshot, snapshot } from '../sim/netsync';
 import { botChoose, botInput } from '../sim/bot';
 import { DUNGEONS, ENCOUNTERS, rollRoute, bossVersion, versionTitle } from '../sim/content/dungeon';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
-import { ENEMIES, EnemyKind, LIKE } from '../sim/content/enemies';
+import { ENEMIES, EnemyKind, LIKE, like } from '../sim/content/enemies';
 import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
 import { plantOff } from './plantoff';
 
@@ -811,6 +811,91 @@ describe('Batch 5 step 1 (ashvents-foes.md, pressworks-foes.md): the Ashvents\' 
     expect(w.enemies.filter((e) => e.alive && e.kind === 'emberTwin')).toHaveLength(0);
     expect(w.enemies.filter((e) => e.alive && e.kind === 'splitPot').length).toBe(2);
     const s = inner.spawn('fireScreen', w.player.x + 150, w.player.y);
+    let mirrored = false;
+    for (let k = 0; k < 40 && !mirrored; k++) { w.enemies[s].abilityT = 0; w.enemies[s].castId = ''; inner.runAbilities(s, 0.1); mirrored = w.enemies[s].castId === 'mirror'; }
+    expect(mirrored).toBe(true);
+  });
+});
+
+describe('Batch 5 step 2 (raid-foes.md): the four raids\' own foes', () => {
+  const OWN: Record<'crucible' | 'hoard' | 'smeltery' | 'flue', Set<string>> = {
+    crucible: new Set(['dross', 'skimPot', 'stirrer', 'spillPan', 'drip']),
+    hoard: new Set(['coalScuttle', 'tallyJar', 'strongJar', 'tithePot']),
+    smeltery: new Set(['billet', 'tapPot', 'platehand', 'flywheel', 'swarf']),
+    flue: new Set(['sootBrush', 'crier', 'beadle', 'damper']),
+  };
+  for (const place of ['crucible', 'hoard', 'smeltery', 'flue'] as const) {
+    it(`every ${place} pack is its own foes (three jobs and a twist), every opener two jobs, and its door fight has a caster`, () => {
+      const own = OWN[place], d = DUNGEONS[place];
+      const used = new Set<string>();
+      for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) { expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true); used.add(s.kind); }
+      // Three jobs and a twist: four kinds of its own (a spawner's swarm comes with it, not from a pack).
+      expect(used.size, place).toBe(4);
+      for (const id of d.openers) expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+      // The named fight guards the raid's door and pays the elite chest the party needs for the boss (H5).
+      for (const id of d.named) expect(ENCOUNTERS[id].spawns.some((s) => like(s.kind as EnemyKind) === 'cinderBrute'), id).toBe(true);
+      expect(d.openers.length, place).toBeGreaterThanOrEqual(2);
+      expect(d.named.length, place).toBeGreaterThanOrEqual(2);
+    });
+  }
+  it('each one has the stats of the foe it fights as, and its own name', () => {
+    for (const k of Object.values(OWN).flatMap((o) => [...o])) {
+      const base = ENEMIES[LIKE[k as EnemyKind]!];
+      const e = ENEMIES[k as EnemyKind];
+      expect([e.hp, e.speed, e.damage, e.radius, e.xp, e.rank, !!e.stationary], k).toEqual([base.hp, base.speed, base.damage, base.radius, base.xp, base.rank, !!base.stationary]);
+      expect(e.name).not.toBe(base.name);
+    }
+  });
+  it('no two of the 12 places share a trash list: no opener, named or hard pack, and no foe, in two places', () => {
+    expect(Object.keys(DUNGEONS)).toHaveLength(12);
+    const packOwner = new Map<string, string>(), foeOwner = new Map<string, string>();
+    for (const d of Object.values(DUNGEONS)) {
+      for (const id of new Set([...d.openers, ...d.named, ...d.hard])) {
+        expect(packOwner.get(id) ?? d.id, `${id} in ${d.id} and ${packOwner.get(id)}`).toBe(d.id);
+        packOwner.set(id, d.id);
+        for (const s of ENCOUNTERS[id].spawns) {
+          expect(foeOwner.get(s.kind) ?? d.id, `${s.kind} in ${d.id} and ${foeOwner.get(s.kind)}`).toBe(d.id);
+          foeOwner.set(s.kind, d.id);
+        }
+      }
+    }
+  });
+  it('a raid run meets only its own foes on the way to the boss', () => {
+    for (const place of ['crucible', 'hoard', 'smeltery', 'flue'] as const) {
+      for (const seed of [1, 2, 3]) {
+        const route = rollRoute((n) => (seed * 7 + n) % n, place);
+        for (const id of route.slice(0, -1)) for (const s of ENCOUNTERS[id].spawns) expect(OWN[place].has(s.kind), `${place} ${id}`).toBe(true);
+      }
+    }
+  });
+  it('a Spill Pan spills Drips and a Flywheel spills Swarf, never Sherds', () => {
+    for (const [place, kind, swarm] of [['crucible', 'spillPan', 'drip'], ['smeltery', 'flywheel', 'swarf']] as const) {
+      const w = new World({ seed: 3, dungeon: place, tier: 12, omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }, { cls: 'duskblade' }, { cls: 'emberwright' }] });
+      const inner = w as unknown as Inner;
+      for (const e of w.enemies) e.alive = false;
+      const m = inner.spawn(kind, w.player.x + 200, w.player.y);
+      inner.runStationary(m, 3.1);
+      const kinds = w.enemies.filter((e) => e.alive).map((e) => e.kind);
+      expect(kinds, place).toContain(swarm);
+      expect(kinds, place).not.toContain('ashling');
+    }
+  });
+  it('a fallen Tithe Pot or Damper is Rekindled as itself, and a Crier casts Mirror Ward', () => {
+    for (const [place, kind] of [['hoard', 'tithePot'], ['flue', 'damper']] as const) {
+      const w = new World({ seed: 3, dungeon: place, tier: 12, omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }, { cls: 'duskblade' }, { cls: 'emberwright' }] });
+      const inner = w as unknown as Inner & { twinFell(maxHp: number, kind: string): void };
+      for (const e of w.enemies) e.alive = false;
+      const a = inner.spawn(kind, w.player.x + 300, w.player.y);
+      inner.twinFell(620, kind);
+      expect(w.enemies[a].castId).toBe('rekindle');
+      inner.finishCast(a);
+      expect(w.enemies.filter((e) => e.alive && e.kind === 'emberTwin')).toHaveLength(0);
+      expect(w.enemies.filter((e) => e.alive && e.kind === kind).length).toBe(2);
+    }
+    const w = new World({ seed: 3, dungeon: 'flue', tier: 12, omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }, { cls: 'duskblade' }, { cls: 'emberwright' }] });
+    const inner = w as unknown as Inner;
+    for (const e of w.enemies) e.alive = false;
+    const s = inner.spawn('crier', w.player.x + 150, w.player.y);
     let mirrored = false;
     for (let k = 0; k < 40 && !mirrored; k++) { w.enemies[s].abilityT = 0; w.enemies[s].castId = ''; inner.runAbilities(s, 0.1); mirrored = w.enemies[s].castId === 'mirror'; }
     expect(mirrored).toBe(true);

@@ -481,6 +481,12 @@ export const MATERIAL: Record<EnemyKind, Material> = {
   // The Ashvents (batch 5): clay from Cousin Fork's vents, and its fire. The Pressworks: clay tools of the presses.
   chimneyPot: 'clay', fireScreen: 'clay', firebox: 'clay', smoker: 'clay', splitPot: 'clay', clinker: 'fire',
   mallet: 'clay', handPress: 'clay', greasePot: 'clay', pressWeight: 'clay', mould: 'clay', blank: 'clay',
+  // The raids (batch 5 step 2, raid-foes.md): the Crucible's molten dross and slag, the Strongroom's coal and jars, the
+  // Smeltery's iron billets and swarf, the Flue's soot and the Regent's clay officials.
+  dross: 'fire', skimPot: 'fire', stirrer: 'clay', spillPan: 'clay', drip: 'fire',
+  coalScuttle: 'iron', tallyJar: 'clay', strongJar: 'clay', tithePot: 'clay',
+  billet: 'iron', tapPot: 'clay', platehand: 'clay', flywheel: 'iron', swarf: 'iron',
+  sootBrush: 'clay', crier: 'clay', beadle: 'clay', damper: 'iron',
   // Iron: the Hammerdeep's stolen hearth iron, the Pressworks, the Foundry's anchor.
   andiron: 'iron', anvilGuard: 'iron', bandedJar: 'iron', scrapBin: 'iron', filings: 'iron', ondrel: 'iron', oskel: 'iron', ballast: 'iron',
   // Fire: hounds of cinder, censers, hot solder, slag, and the Court's fire-keepers.
