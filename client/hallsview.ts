@@ -9,7 +9,7 @@ import { heatMarks2d } from './heatlook';
 import { roomZoom } from './camera';
 import Phaser from 'phaser';
 import type { World } from '../sim/world';
-import { HALLS, doorRoom, HallsMap, HallsRoom, corridorAt, mainRooms, hallsWay, roomAt } from '../sim/halls';
+import { HALLS, doorRoom, HallsMap, HallsRoom, corridorAt, arrowGoal, arrowWay, ArrowMemo, roomAt } from '../sim/halls';
 import type { EnemyKind } from '../sim/content/enemies';
 import { GRATE_WARN, Grate, grateState, hallsGrates, liftedOf, lockOf } from './hallsgrates';
 import { corridorEnds, inLoop, inRoom, roomLoops } from './hallsshape';
@@ -76,6 +76,8 @@ export class HallsView {
   private lastDir = { x: 0, y: -1 };
   private fadeT = -1;
   private grates: Grate[] | null = null;
+  /** The room arrow's last way point (arrowWay keeps it while it's still ahead, so the arrow doesn't swing at a stone). */
+  private arrowMemo: ArrowMemo = { x: 0, y: 0, gx: NaN, gy: NaN };
   /** The corner map's bounds and doorways (world units), worked out once: a map never changes shape. */
   private bounds: { x0: number; x1: number; y0: number; y1: number } | null = null;
   private doors: MapDoor[] | null = null;
@@ -694,13 +696,16 @@ export class HallsView {
 
   /**
    * The edge arrow (Phase 15 Y9's chevrons, in gold): toward the next doorway on the main path, from wherever your
-   * hero is (a side room points back the way it came). Hidden while a fight is on, or when the doorway is in view.
+   * hero is (a side room points back the way it came). Hidden while a fight is on, or once that room is in view with a
+   * straight walk to it. Batch 4 step 5 (14 Dec panel: the Glarewell boss door took ~28 s to find): it used to hide as
+   * soon as its next turn was on screen, so in a cross room's side arm (the turn in view, the door not) there was no
+   * arrow at all; tools/doorcheck.ts walks it.
    */
   private drawArrow(m: HallsMap, f: HallsFrame): void {
     // H2b co-op: shut out of a sealed room (the grates dropped with you outside), the arrow turns grey with a "Sealed"
     // tag and points at that room, so you know where your party is and why you can't reach it yet.
     const shut = this.shutOut(m, f.px, f.py);
-    const goal = shut ?? (this.world.phase === 'fight' ? null : this.nextGoal(m, f.px, f.py));
+    const goal = shut ?? (this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py));
     // Grates let heroes in, never out (#731, co-op only): shut out of your party's room, the arrow and tag turn green
     // (green is good) and say "Walk in", since the red bars alone read as a wall (phone pass, Hammerdeep Halls, 25 Nov).
     const walkIn = !!shut && this.world.heroes.length > 1;
@@ -711,8 +716,10 @@ export class HallsView {
     if (this.tag.textContent !== label) this.tag.textContent = label;
     this.tag.hidden = true;
     if (!goal) { this.arrow.hidden = true; return; }
-    const wp = hallsWay(m, f.px, f.py, goal.x, goal.y);
+    const wp = arrowWay(m, f.px, f.py, goal, this.arrowMemo);
     const at = f.project(wp.x, wp.y);
+    // Only the goal itself, in view and walkable straight, hides the arrow: a turn on screen still needs pointing at.
+    const atGoal = wp.x === goal.x && wp.y === goal.y;
     const W = f.rect.width, H = f.rect.height;
     const inset = 52; // the arrow is 44 px long and nudges 4 px forward: keep all of it on screen
     // Phones: the action bar holds the bottom (right) of the screen. A tag or arrow under it can't be read (phone pass,
@@ -739,7 +746,7 @@ export class HallsView {
         return;
       }
     }
-    if (at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
+    if (atGoal && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
     const me = f.project(f.px, f.py) ?? { x: W / 2, y: H / 2 };
     // Screen direction from your hero to the way point (a point behind the camera still gives the right side).
     let dx: number, dy: number;
@@ -779,16 +786,6 @@ export class HallsView {
       return { x: r.x, y: r.y, i };
     }
     return null;
-  }
-
-  /** The next main-path room past the furthest one any hero has seen (hallsWay finds the way there from anywhere). */
-  private nextGoal(m: HallsMap, x: number, y: number): { x: number; y: number } | null {
-    if (roomAt(m, x, y) === doorRoom(m)) return null;
-    let far = 0;
-    const main = mainRooms(m);
-    main.forEach((r, i) => { if (m.seen[r]) far = i; });
-    const r = m.rooms[main[Math.min(main.length - 1, far + 1)]];
-    return { x: r.x, y: r.y };
   }
 }
 

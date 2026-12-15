@@ -1099,6 +1099,35 @@ export const mainRooms = (m: { rooms: { id: string }[]; packs?: HallsPack[] }): 
 };
 
 /**
+ * Where the room arrow leads (client/hallsview.ts drawArrow, tools/doorcheck.ts): the next main-path room past the
+ * furthest one any hero has seen, or null once you stand in the door alcove. hallsWay finds the way there from anywhere.
+ */
+export function arrowGoal(m: HallsMap, x: number, y: number): { x: number; y: number } | null {
+  if (roomAt(m, x, y) === doorRoom(m)) return null;
+  let far = 0;
+  const main = mainRooms(m);
+  main.forEach((r, i) => { if (m.seen[r]) far = i; });
+  const r = m.rooms[main[Math.min(main.length - 1, far + 1)]];
+  return { x: r.x, y: r.y };
+}
+
+/** The arrow's last way point and the goal it led to (arrowWay's memory, one per walker or view). */
+export interface ArrowMemo { x: number; y: number; gx: number; gy: number }
+
+/**
+ * The way point the room arrow points at, toward `goal` (hallsWay), kept from the last call while it is still ahead
+ * and walkable in a straight line. Batch 4 step 5 (tools/doorcheck.ts): pressed on a standing stone (Hammerdeep guard
+ * room, seed 1), hallsWay's best nav point flipped every step between two on either side of the stone (it plans round
+ * walls, not stones), so the arrow swung 35 degrees each frame and a hero holding the stick its way never got past.
+ */
+export function arrowWay(m: HallsGeo, x: number, y: number, goal: { x: number; y: number }, memo?: ArrowMemo): { x: number; y: number } {
+  if (memo && memo.gx === goal.x && memo.gy === goal.y && dhypot(memo.x - x, memo.y - y) >= 30 && clearWalk(m, x, y, memo.x, memo.y)) return { x: memo.x, y: memo.y };
+  const wp = hallsWay(m, x, y, goal.x, goal.y);
+  if (memo) { memo.x = wp.x; memo.y = wp.y; memo.gx = goal.x; memo.gy = goal.y; }
+  return wp;
+}
+
+/**
  * One roll of the layout from `rnd`: R0 entrance, R1 (A), R2 (S), R3 (B), R4 (D), R5 (E), the door alcove, then R6
  * (C, index C_ROOM) between R3 and R5. Design, 25 Nov: one pack per room, so a sealed room only ever holds one pack and C
  * can't join B's fight; C still stands 260 off the walk (the far half of a twin, or the side of a big round room), so a
