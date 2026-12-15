@@ -14612,7 +14612,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // t10 12/16, t13 12/16; Pressworks t10 12/16, t13 12/16, t15 11/16. There are no t15 heroes, so t15 was measured two
   // tiers under-geared: a real t15 party may find it easier. Gear moves these more than the rows (Ashvents t12: 1/8 on
   // hero-t10, 8/8 on hero-t13). Logs: /mnt/project-files/horders/classes/group-bosses-1b/.
-  ashvents: { 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
+  ashvents: { 7: { hp: 2, hit: 0.93 }, 8: { hp: 1.75, hit: 0.89 }, 9: { hp: 1.55, hit: 0.85 }, 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
   pressworks: { 10: { hp: 0.7, hit: 1 }, 11: { hp: 0.75, hit: 1 }, 12: { hp: 0.8, hit: 1 }, 13: { hp: 0.85, hit: 1 }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
@@ -14626,10 +14626,21 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // already 12/20 and 15/20 with step 1b's rows (boss ~50-80 s), unchanged. Bulwark/Slagbinder leads trail only because
   // their hero-t13 test files are level 13-14 (the bots take the lead's level): with level-19 bots they win 35/48.
   // Logs: /mnt/project-files/horders/classes/raid-t13-14/.
-  crucible: { 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6 } },
-  hoard: { 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65 } },
-  smeltery: { 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 } },
-  flue: { 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 } },
+  // Batch 6 step 1 (15 Dec 2026): every tier a raid door offers (its unlockTier up to 16) and the Ashvents from 7. A
+  // level 15-18 player can pick a raid from its unlock tier, and there the bosses died in 9-36 s (batch 5 panel: Crucible
+  // ~18 s, Strongroom ~13 s at t12) and Cousin Fork in 34-45 s at t7-9. Same probe (avg lead + fill bots, hero-t13 for
+  // raids, hero-t10 for the Ashvents), seeds 1-8 x 5 leads, boss median s / wins of 40, before -> after:
+  // Crucible t8 12 s 40/40 -> 65 s 26/40, t10 20 s 40/40 -> 61 s 31/40, t12 24 s 40/40 -> 63 s 25/40, t16 30 s -> 74 s 25/40;
+  // Strongroom t9 12 s -> 60 s 29/40, t10 14 s -> 61 s 29/40, t12 18 s -> 60 s 31/40, t16 23 s -> 67 s 26/40;
+  // Smeltery t10 22 s -> 62 s 26/40, t12 28 s -> 64 s 26/40, t16 36 s (5/20 wins) -> 73 s 25/40;
+  // Flue t11 21 s -> 67 s 31/40, t12 25 s -> 62 s 28/40, t16 32 s -> 80 s 23/40;
+  // Ashvents t7 34 s 20/20 -> 78 s 28/40, t9 45 s 20/20 -> 72 s 30/40. In the median won fight Swallow comes 3x,
+  // Decree 6-8x, Cousin Fork's vents (Flame Bridge, Scatter Embers) 4-5x. Tiers 9 (Crucible), 11 and Ashvents 8 sit
+  // between measured rows. Logs: /mnt/project-files/horders/classes/raid-all-tiers/.
+  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6 }, 16: { hp: 2.5, hit: 0.45 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65 }, 16: { hp: 3, hit: 0.6 } },
+  smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 }, 16: { hp: 2, hit: 0.27 } },
+  flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
