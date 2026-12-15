@@ -34,11 +34,11 @@ const SIZES = {
 const SCENES = [
   { name: '1b-kilnmother', opts: { cls: 'emberwright', dungeon: 'kiln', route: ['kilnMother'], tier: 3 }, boss: 'kilnMother', cast: 'any', at: 0.5 },
   { name: '2-nhevra', opts: { cls: 'bulwark', dungeon: 'coldmarrow', route: ['nhevra'], tier: 10 }, boss: 'nhevra', cast: 'longNight', at: 0.55 },
-  { name: '3-ondrel-party', opts: { cls: 'bulwark', dungeon: 'hammerdeep', route: ['ondrel'], tier: 4, heroName: 'Bulwark 4', party: [{ cls: 'lumen', name: 'Lumen 4' }, { cls: 'emberwright', name: 'Emberwright 4' }, { cls: 'duskblade', name: 'Duskblade 4' }] }, boss: 'ondrel', cast: 'anvilfall', at: 0.6 },
+  { name: '3-ondrel-party', opts: { cls: 'bulwark', dungeon: 'hammerdeep', route: ['ondrel'], tier: 4, heroName: 'Bulwark 4', party: [{ cls: 'lumen', name: 'Lumen 4' }, { cls: 'emberwright', name: 'Emberwright 4' }, { cls: 'duskblade', name: 'Cutwick 4' }] }, boss: 'ondrel', cast: 'anvilfall', at: 0.6 },
   { name: '4-lensmother', opts: { cls: 'duskblade', dungeon: 'glarewell', route: ['lensmother'], tier: 7 }, boss: 'lensmother', cast: 'lensSweep', at: 0.45 },
   { name: '5-maelra', opts: { cls: 'lumen', dungeon: 'foundry', route: ['maelra'], tier: 5 }, boss: 'maelra', cast: null, at: 0 },
-  { name: '6-raid', opts: { cls: 'bulwark', dungeon: 'crucible', route: ['grandmotherSlag'], tier: 8, heroName: 'Bulwark 8', party: [{ cls: 'lumen', name: 'Lumen 8' }, { cls: 'emberwright', name: 'Emberwright 8' }, { cls: 'duskblade', name: 'Duskblade 8' }] }, boss: 'grandmotherSlag', cast: 'ladlePour', at: 0.85 },
-  { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Duskblade 8' }] }, boss: 'ysmeret', cast: null, tele: 'soak', at: 0 },
+  { name: '6-raid', opts: { cls: 'bulwark', dungeon: 'crucible', route: ['grandmotherSlag'], tier: 8, heroName: 'Bulwark 8', party: [{ cls: 'lumen', name: 'Lumen 8' }, { cls: 'emberwright', name: 'Emberwright 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'grandmotherSlag', cast: 'ladlePour', at: 0.85 },
+  { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'ysmeret', cast: null, tele: 'soak', at: 0 },
 ];
 
 // Serves dist/ as files: the 3D look loads dist/hd2d.js and music from dist/music/ (serving index.html for
