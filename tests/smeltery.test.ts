@@ -42,12 +42,12 @@ function smeltery(): { w: World; inner: Inner; b: number } {
 }
 
 describe('raid 3: the Cinder Colossus in the Smeltery (Y1)', () => {
-  it('is a four-hero raid at tier 10 with no bot fill, its own achievement, and triple credit while he is live', () => {
+  it('is a four-hero raid at tier 10 that bots may fill (batch 5 step 3), its own achievement, and triple credit while he is live', () => {
     const d = DUNGEONS.smeltery;
     expect(d.raid).toBe(true);
     expect(d.unlockTier).toBe(10);
     expect(partyBlocker('smeltery', 3)).not.toBe('');
-    expect(botFillBlocker('smeltery')).not.toBe('');
+    expect(botFillBlocker('smeltery')).toBe('');
     expect(raidCountsTriple('smeltery', 'The Cinder Colossus')).toBe(true);
     expect(raidCountsTriple('smeltery', 'Old Vorhulm')).toBe(false);
     let n = 0;

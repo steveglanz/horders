@@ -14550,6 +14550,17 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } } },
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } } },
   hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
+  // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
+  // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
+  // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill
+  // lead + fillClasses bots in standInGear, hero-t13, rotating Omens, seeds 1-8 x 5 lead classes, before -> after:
+  // Crucible 31 -> 23/40, Strongroom 39 -> 28/40, Smeltery 19 -> 20/40, Flue 28 -> 22/40 (bosses ~50-90 s),
+  // Pressworks 7 -> 29/40 (boss 41-220 s, Downstroke turns). Probe: horders/design/batch5-raid-bots/ in project files.
+  pressworks: { 15: { hp: 0.75, hit: 0.8 } },
+  crucible: { 15: { hp: 2.5, hit: 0.6 } },
+  hoard: { 15: { hp: 3, hit: 0.65 } },
+  smeltery: { 15: { hp: 2, hit: 0.4 } },
+  flue: { 15: { hp: 2.5, hit: 0.37 } },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
