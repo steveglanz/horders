@@ -1827,6 +1827,16 @@ export const BOT_PLANT = { pull: 0.1, pullBoss: 0.6, close: 40, closeBig: 40, cl
 /** Per world, per hero: when it planted (plantAt, -1 while it walks) and when it began walking off (kiteAt, -1 while planted). */
 const planting = new WeakMap<World, { plantAt: number; kiteAt: number }[]>();
 
+/**
+ * Forgets the bot's plant timing for this World (`planting` lives outside it). A resumed run replays only the logged
+ * thumb, so the World matches tick for tick but a bot steering it starts with no plant held: tests that play a bot on
+ * from both the live and the replayed World call this on both first (tests/runlog.test.ts, batch 3 step 1). A real
+ * player's thumb has no such memory, and ally bots rebuild theirs while the replay asks them again.
+ */
+export function forgetPlant(w: World): void {
+  planting.delete(w);
+}
+
 function plantReach(w: World): number {
   if (w.cls === 'lumen') return w.lumenRange;
   if (w.cls === 'slagbinder') return w.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;

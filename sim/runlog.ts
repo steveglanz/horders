@@ -5,7 +5,8 @@
  * replayRun plays it back on a fresh World to the same state.
  *
  * The only calls that change a World from outside are step(input) and choose(i, hero) (grepped 27 Nov), so those are
- * all a log holds. Bot allies are not logged: botInput reads only the World, so replay asks the bots again.
+ * all a log holds. Bot allies are not logged: botInput reads the World (and its own plant timing, kept per World and
+ * rebuilt the same way while the replay asks it), so replay asks the bots again.
  *
  * Ops, in play order:
  * - a step run: [n, x, y, flags], the same Input n ticks in a row (run-length, so standing still is one op).
