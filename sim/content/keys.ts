@@ -11,6 +11,8 @@ import { MAX_TIER } from './scaling';
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
   unlockTier: 6,
+  /** Batch 4 fix step 6c (15 Dec 2026): and this hero level (about 100 minutes in), so Keys are a first of hour 2. */
+  openLevel: 10,
   /** Each key level: enemy health and damage up this much (on top of the tier). */
   hpPerLevel: 0.06,
   dmgPerLevel: 0.03,

@@ -14,7 +14,7 @@ import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
-import { altsOn, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
@@ -389,7 +389,8 @@ function startRun(bounty = false, key = false): void {
     day: dayOf(Date.now()),
     dungeon: hub.dungeon,
     grit: gritFor(hero, hub.dungeon, hub.tier),
-    firstClear: hub.tier >= hero.maxTier,
+    // Batch 4 fix step 6c: every solo place pays its own first win at the best beaten tier too (firstClearHere).
+    firstClear: firstClearHere(hero, hub.dungeon, hub.tier),
     // The opening (opening.md rule 6): a save's first delve on any class gets the teaching route (the sim checks Kiln,
     // tier 1, solo). A second class's first run is a normal Kiln tier 1 run.
     firstDelve: !stress && savedRuns(hero) === 0,

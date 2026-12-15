@@ -746,7 +746,10 @@
     #end:not(.home, .rush, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
     #end .end-foot button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
     @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
-    #end:not(.home, .rush, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles, #endMastery .m-best) { display: none !important; }
+    #end:not(.home, .rush, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles) { display: none !important; }
+    /* Batch 4 step 6b: a loss's best try ("New best try in ...: Aunt Ebb at 22% health") and any new best stay on the
+       short screen, so a loss at the wall shows how close it came without a tap; a win's old best waits under More. */
+    #end.win:not(.home, .rush, .openloss, .more) #endMastery .m-best:not(.new) { display: none !important; }
   }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
   #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }

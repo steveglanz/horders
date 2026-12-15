@@ -22,7 +22,8 @@ import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine, gritFor } from '../sim/hero';
+import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -1438,6 +1439,10 @@ export class Hud {
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
       const carried = rewards.carriedEmbers ?? 0;
       if (carried) notes.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
+      // Batch 4 step 6b: a loss on the tier ladder builds Grit for the next try here (hub.ts gritLine says it on the Delve
+      // sheet too); the loss screen says what it bought, so a loss at the wall shows more than embers.
+      const grit = !s.victory && bestKey(s) ? gritFor(hero, s.dungeon ?? 'kiln', s.tier ?? 1) : 0;
+      if (grit) notes.push(`<b>Grit ×${grit}: +${Math.round(grit * GRIT.perStack * 100)}% damage and health on your next try here</b>`);
       // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
       const bp = blueprintLine(rewards, hero);
       if (bp) notes.push(`<b>${bp}</b>`);
@@ -1503,6 +1508,7 @@ export class Hud {
       soaks: w.soaks, soaksMade: w.soaksMade, time: s.time, place: w.dungeonDef.name.replace(/^The /, ''), tier: s.tier ?? 1,
       dares: w.dares.length,
       timed: !!bk, bestBefore: rewards?.newBest ? rewards.bestBefore : bk ? hero?.bestClear?.[bk] : undefined, newBest: rewards?.newBest,
+      tryNow: rewards?.tryNow, tryBefore: rewards?.tryBefore, newTry: rewards?.newTry, boss: ENCOUNTERS[w.dungeonDef.boss].name,
     });
     // The card names the blow that felled you, so the line above keeps only who hurt you most.
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
@@ -1511,7 +1517,7 @@ export class Hud {
     $('endMastery').innerHTML = (card.tiles.length ? `<div class="m-tiles">${card.tiles.map((t) => `<span${t.clean ? ' class="clean"' : ''}>${t.label} <b>${t.value}</b></span>`).join('')}</div>` : '')
       + (card.blow ? `<div class="m-blow">${card.blow}</div>` : '')
       + `<div class="m-lesson">${card.lesson}</div>`
-      + (card.best ? `<div class="m-best${rewards?.newBest ? ' new' : ''}">${card.best}</div>` : '');
+      + (card.best ? `<div class="m-best${rewards?.newBest || (!s.victory && rewards?.newTry) ? ' new' : ''}">${card.best}</div>` : '');
     $('stats').innerHTML = [
       ['Time', fmt(s.time)],
       ['Level', String(s.level)],

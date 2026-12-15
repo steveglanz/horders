@@ -1,4 +1,5 @@
 import type { Player } from './world';
+import type { TryMark } from './hero';
 
 /**
  * 1.0 Checkpoint 2, piece 10 (docs/design/checkpoint-2-grey-box.md): the mastery card on every end screen. It shows how
@@ -25,6 +26,11 @@ export interface MasteryInput {
   timed: boolean;
   bestBefore?: number;
   newBest?: boolean;
+  /** Batch 4 step 6b: a loss on an unbeaten tier: how close it came, the closest try before, and the boss's short name. */
+  tryNow?: TryMark;
+  tryBefore?: TryMark;
+  newTry?: boolean;
+  boss?: string;
 }
 
 export interface MasteryTile {
@@ -102,7 +108,23 @@ export function mastery(m: MasteryInput): Mastery {
     const where = `${m.place} tier ${m.tier}`;
     if (m.victory && m.newBest) best = m.bestBefore !== undefined ? `New best for ${where}: ${clock(m.time)} (was ${clock(m.bestBefore)})` : `First win in ${where}: ${clock(m.time)}`;
     else if (m.bestBefore !== undefined) best = `Best for ${where}: ${clock(m.bestBefore)}${m.victory ? ` (this run ${clock(m.time)})` : ''}`;
+    else if (!m.victory && m.tryNow) best = tryLine(where, m.tryNow, m.tryBefore, !!m.newTry, m.boss ?? 'the boss');
     else best = `No best time in ${where} yet. Win it to set one.`;
   }
   return { tiles, blow, lesson, best };
+}
+
+/** Batch 4 step 6b: "Aunt Ebb at 22% health" when the try fell to the boss, else "fight 3 of 5". */
+export function tryText(t: TryMark, boss: string): string {
+  return t.boss !== undefined ? `${short(boss)} at ${t.boss}% health` : `fight ${t.fight} of ${t.of}`;
+}
+
+/**
+ * Batch 4 step 6b (roadmap "A top-tier loss still shows progress"): a loss on a tier not yet won shows how close it came
+ * and banks it as a best try, like a win's best time: "New best try in Wrackline tier 14: Aunt Ebb at 22% health (was
+ * fight 4 of 5)", or "Best try in ...: X (this run Y)" when it came no closer.
+ */
+export function tryLine(where: string, now: TryMark, before: TryMark | undefined, isNew: boolean, boss: string): string {
+  if (isNew) return before ? `New best try in ${where}: ${tryText(now, boss)} (was ${tryText(before, boss)})` : `First try in ${where}: ${tryText(now, boss)}. Come back closer.`;
+  return `Best try in ${where}: ${tryText(before ?? now, boss)} (this run ${tryText(now, boss)})`;
 }

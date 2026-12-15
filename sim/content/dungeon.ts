@@ -283,6 +283,12 @@ export interface DungeonDef {
    * showed the Coldmarrow, the Hammerdeep and Dares at once. Absent: shown from the start (locked or open).
    */
   showTier?: number;
+  /**
+   * Batch 4 fix step 6c (15 Dec 2026): the hero level this place also needs, on top of its unlock tier. Tiers run out
+   * at about hour 3 (tier 15 is the top), so the later group places open by level, about one every 30 minutes through
+   * hours 2-5 (the whole table: docs/design/roadmap.md, batch 4 step 6c). The unlock tier still sets its tuning. Absent: no level.
+   */
+  openLevel?: number;
   /** Shown in the hub. */
   blurb: string;
   /**
@@ -348,35 +354,35 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     blurb: 'A group dungeon. A tank holds the Iron Uncle\'s Anvilfall, a healer keeps the party standing.', style: 'group', minParty: 2,
   },
   ashvents: {
-    id: 'ashvents', name: 'The Ashvents', boss: 'ysmeret', unlockTier: 7,
+    id: 'ashvents', name: 'The Ashvents', boss: 'ysmeret', unlockTier: 7, openLevel: 9,
     openers: ['glass', 'crawlers', 'warpack', 'riftfall', 'glassSpitters', 'spitters'], named: ['anvilguard', 'tidepair', 'spitterBrute'], hard: ['acolytes', 'bellwarden'],
     blurb: 'A group dungeon. Split up to cover both of Cousin Fork\'s vents, and never stand together when the Embers mark you.', style: 'group', minParty: 2,
   },
   pressworks: {
-    id: 'pressworks', name: 'The Pressworks', boss: 'oskel', unlockTier: 10,
+    id: 'pressworks', name: 'The Pressworks', boss: 'oskel', unlockTier: 10, openLevel: 12,
     openers: ['warpack', 'glass', 'wardens', 'riftfall', 'glassSpitters', 'spitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: ['acolytes', 'anvilguard'],
     blurb: 'A group dungeon. Cousin Stamp\'s Downstroke needs a hero under it every time, and nobody can take two in a row: take turns.', style: 'group', minParty: 2,
   },
   crucible: {
-    id: 'crucible', name: 'The Crucible', boss: 'grandmotherSlag', unlockTier: 8,
+    id: 'crucible', name: 'The Crucible', boss: 'grandmotherSlag', unlockTier: 8, openLevel: 15,
     openers: ['warpack', 'glass', 'crawlers', 'riftfall', 'glassSpitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: [],
     blurb: 'The raid. Four heroes face Grandmother Slag herself, and while she is the live world boss, every hit on her counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'Grandmother Slag',
   },
   hoard: {
-    id: 'hoard', name: 'The Strongroom', boss: 'vorhulm', unlockTier: 9,
+    id: 'hoard', name: 'The Strongroom', boss: 'vorhulm', unlockTier: 9, openLevel: 16,
     openers: ['warpack', 'glass', 'crawlers', 'wardens', 'spitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: [],
     blurb: 'The second raid. Four heroes face Uncle Glut in his Strongroom. When he swallows one of you, the rest break the Craw to get them out. While he is the live world boss, every hit on him counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'Old Vorhulm',
   },
   smeltery: {
-    id: 'smeltery', name: 'The Smeltery', boss: 'colossus', unlockTier: 10,
+    id: 'smeltery', name: 'The Smeltery', boss: 'colossus', unlockTier: 10, openLevel: 17,
     openers: ['warpack', 'glass', 'crawlers', 'wardens'], named: ['anvilguard', 'bellwarden'], hard: [],
     blurb: 'The third raid. Four heroes face the Colossus. His front is plated, so the tank holds it and the rest work his back. While he is the live world boss, every hit on him counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'The Cinder Colossus',
   },
   flue: {
-    id: 'flue', name: 'The Flue', boss: 'regent', unlockTier: 11,
+    id: 'flue', name: 'The Flue', boss: 'regent', unlockTier: 11, openLevel: 18,
     openers: ['warpack', 'glass', 'crawlers', 'wardens'], named: ['anvilguard', 'bellwarden'], hard: [],
     blurb: 'The fourth raid. Four heroes face the Furnace Regent. Its Decree burns whoever holds it, so pass it on before it bursts. While it is the live world boss, every hit on it counts triple toward it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'The Furnace Regent',
