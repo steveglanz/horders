@@ -8,7 +8,8 @@ import { HEAT_IDS, heatApplies } from '../sim/content/heat';
 import { SEASON_START_WEEK, SEASON, SEASONS, seasonOf, seasonRewards } from '../sim/content/season';
 import { DEEP_DUCK, millCue, EDGE, EDGE_SOUNDS, EDGE_SPOTS, edgeSpotAt, HD2D_ROOM_R, edgeCue, withoutBankedSoaks, ISLAND_SLACK, islandCues, myIsland, DIECUT_R, WANDERING_VENTS, ROLLING_VENTS, FLOOR_HEATS, HEAT_STING, WAVE_SOUNDS, ARENA_EVENT_SOUNDS, ARENA_LAND, AFFIX_SPAWN, VENT_SOUNDS, PILLAR_STING, inLavaNow, inRimeNow, landCueFor, LAYOUT_STING, spentCue, behindColossusNow, colossusCue, SHADOW_STING, BELLY, beatGap, bellyCues, DRY, pressedCue, CAST_SOUNDS, cueFor, DUCK, partyCues, PHASE_STING, phaseSting, pickCue, ebbCue, panFor, PAN_MAX, PRIORITY, setCues, setFlagsOf, THROTTLE, reviveCues, targetCue } from '../client/audio/cues';
 import { ENEMIES } from '../sim/content/enemies';
-import { buzzFor, BUZZ, Haptics } from '../client/audio/haptics';
+import { buzzFor, BUZZ, Haptics, nativeFor, type NativeBuzz } from '../client/audio/haptics';
+import { FEEL, FURY_FEEL } from '../client/feel';
 import { uiSoundFor, Tappable } from '../client/audio/ui';
 import { phoneDb, phoneShare } from '../tools/mixcheck';
 import { soundDistance } from '../tools/sfxdistance';
@@ -388,6 +389,62 @@ describe('audio', () => {
       expect(calls).toEqual([BUZZ.hurt, BUZZ.targeted, BUZZ.hurt]);
     } finally {
       if (saved) Object.defineProperty(globalThis, 'navigator', saved);
+      else delete g.navigator;
+    }
+  });
+
+  it('maps every buzz to a native haptic style (store app, batch 7 step 3)', () => {
+    const imp = (style: string) => ({ kind: 'impact', style });
+    const note = (type: string) => ({ kind: 'notification', type });
+    // Your hits light, a heavy hit of yours medium.
+    expect(nativeFor(FEEL.tap.buzz!)).toEqual(imp('LIGHT'));
+    expect(nativeFor(FEEL.crit.buzz!)).toEqual(imp('LIGHT'));
+    expect(nativeFor(FEEL.heavy.buzz!)).toEqual(imp('MEDIUM'));
+    // Blows you take: medium, a big one heavy; going down an error.
+    expect(nativeFor(BUZZ.hurt)).toEqual(imp('MEDIUM'));
+    expect(nativeFor(BUZZ.hurtBig)).toEqual(imp('HEAVY'));
+    expect(nativeFor(BUZZ.down)).toEqual(note('ERROR'));
+    // A boss cast on you, Anvilfall picking you, a boss arriving, a phase, a Fury: warning.
+    for (const p of [BUZZ.telegraph, BUZZ.targeted, BUZZ.bossSpawn, BUZZ.phase, FURY_FEEL.fury.buzz]) {
+      expect(nativeFor(p)).toEqual(note('WARNING'));
+    }
+    // Good news: level up, your interrupt, a boss felled; a big kill and the Crack land heavy.
+    expect(nativeFor(BUZZ.levelUp)).toEqual(note('SUCCESS'));
+    expect(nativeFor(BUZZ.interrupt)).toEqual(note('SUCCESS'));
+    expect(nativeFor(FEEL.bossKill.buzz!)).toEqual(note('SUCCESS'));
+    expect(nativeFor(FEEL.bigKill.buzz!)).toEqual(imp('HEAVY'));
+    expect(nativeFor(FURY_FEEL.crack.buzz)).toEqual(imp('HEAVY'));
+    // The Settings test buzz (controls.ts) is a medium tap.
+    expect(nativeFor([30])).toEqual(imp('MEDIUM'));
+  });
+
+  it('in the store app sends native styles with the same throttle, never navigator.vibrate', () => {
+    const sent: NativeBuzz[] = [];
+    const vib: number[][] = [];
+    const g = globalThis as unknown as { navigator?: unknown };
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { vibrate: (p: number[]) => vib.push(p) }, configurable: true });
+    try {
+      const h = new Haptics((b) => sent.push(b));
+      expect(h.supported).toBe(true);
+      h.buzz(BUZZ.hurt, 1000);
+      h.buzz(BUZZ.hurt, 1050); // too soon, not longer: dropped
+      h.buzz(BUZZ.targeted, 1060); // longer: cuts in
+      h.enabled = false;
+      h.buzz(BUZZ.hurtBig, 2000);
+      expect(sent).toEqual([nativeFor(BUZZ.hurt), nativeFor(BUZZ.targeted)]);
+      expect(vib).toEqual([]);
+    } finally {
+      if (saved) Object.defineProperty(globalThis, 'navigator', saved);
+      else delete g.navigator;
+    }
+    // iOS Safari: no plugin and no navigator.vibrate, so the toggle stays hidden.
+    const saved2 = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+    try {
+      expect(new Haptics(null).supported).toBe(false);
+    } finally {
+      if (saved2) Object.defineProperty(globalThis, 'navigator', saved2);
       else delete g.navigator;
     }
   });
