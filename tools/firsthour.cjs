@@ -14,7 +14,10 @@
 // curious player tries: each group place once when its door opens, with Fill with bots (a place that takes no bots,
 // Pressworks and every raid but the Strongroom, is logged as "a solo hero can't enter"); a Delver's Key once tier 15 is
 // won; one Dare (the first Omen the Dares sheet can add, taken off after); Boss Rush again when the Board says "No best
-// time yet" for today's set of bosses, or an hour after the last one. It FAILS too when 3 delves in a row show no visible upgrade (roadmap
+// time yet" for today's set of bosses, or an hour after the last one. Batch 6 fix step 6d: once tier 15 is won it keeps
+// climbing the Delver's Key ladder, a Key every other delve, in the solo place whose Key is highest (ties: the newest
+// place), as a Mythic+ player pushes one key; each delve's Key move and each hour's Key runs and top Key level go in the
+// report. It FAILS too when 3 delves in a row show no visible upgrade (roadmap
 // Track F3: "an upgrade at least every 2-3 runs"): a level, a worn piece that raised gear score, a new ability, a new or
 // ranked-up Treasure, a Blueprint, or (batch 4 step 6b) a new best time or best try. Embers and a new tier alone don't
 // count. A loss screen showing only embers (no Grit, best try or other line) fails too.
@@ -103,7 +106,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     return { level: h.level, embers: h.embers, items: h.inventory.length, nextItemId: h.nextItemId, blueprints: (h.blueprints ?? []).length,
       treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0),
       gear: worn.length ? Math.round(worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) : 0,
-      rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}) };
+      rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}),
+      keys: { ...(h.keys ?? {}) }, keyTop: Math.max(0, ...Object.values(h.keys ?? {})), keyBest: Math.max(0, ...Object.values(h.keyBest ?? {})) };
   });
 
   // ---- one delve, from a started World to its end screen
@@ -165,7 +169,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       eqUp: shown(document.querySelector('#end .eqUp')) ? document.querySelector('#end .eqUp').textContent.trim() : '',
       // Batch 4 step 6b: the best line (a win's time, a loss's best try) as the short screen shows it, and whether it is new.
       best: shown(document.querySelector('#endMastery .m-best')) ? document.querySelector('#endMastery .m-best').textContent.trim() : '',
-      bestNew: shown(document.querySelector('#endMastery .m-best.new')) };
+      bestNew: shown(document.querySelector('#endMastery .m-best.new')),
+      // Batch 6 step 3's short phone screen: the headline and at most two plain lines (#endBrief), the notes behind More.
+      brief: [...document.querySelectorAll('#endBrief div')].filter(shown).map((e) => e.textContent.trim()) };
   });
   const endNew = (e, before, after) => {
     const n = [];
@@ -323,7 +329,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {}, firstWinRun = '';
   const hours = [];
   let hourRow = null;
-  const newHour = (st) => { hourRow = { hour: hours.length + 1, delves: 0, wins: 0, losses: 0, upgrades: 0, dry: 0, firsts: [], places: new Set(), maxNew: 0, start: st }; hours.push(hourRow); };
+  const newHour = (st) => { hourRow = { hour: hours.length + 1, delves: 0, wins: 0, losses: 0, upgrades: 0, dry: 0, keyRuns: 0, keyWins: 0, firsts: [], places: new Set(), maxNew: 0, start: st }; hours.push(hourRow); };
   while (i <= DELVES && clock < MINUTES * 60) {
     const before = await heroState();
     const run = await playRun();
@@ -361,7 +367,10 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // ...and a loss screen never shows only embers: something past "Fights cleared", the embers and "No loot".
     if (!run.victory && !run.first && !e.openloss) {
       const more = e.notes.filter((n) => !/^(Fights cleared|You fell, but kept|No loot)/.test(n.t));
-      if (!more.length && !e.best && !e.loot) fail(`delve ${i} (${run.dungeon} t${run.tier}) lost and showed only embers`);
+      // ...on a phone the notes wait behind More: the short screen's lines count too (a Key move, a level, Grit...),
+      // but not what felled you, the embers kept or "No loot" (batch 6 fix step 6d: Key losses said "Key down to +5").
+      const briefMore = (e.brief ?? []).filter((l) => !/^(Felled by|Kept your \d+ ember|\+\d+ embers home|No loot)/.test(l));
+      if (!more.length && !briefMore.length && !e.best && !e.loot) fail(`delve ${i} (${run.dungeon} t${run.tier}) lost and showed only embers`);
     }
     hourRow.delves++; if (run.victory) hourRow.wins++; else hourRow.losses++;
     hourRow.places.add(`${run.dungeon}${run.rush ? '' : ` t${run.tier}`}`);
@@ -369,6 +378,14 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (run.rush) mark(rushAt >= 0 && report.firsts['first Boss Rush played'] !== undefined ? 'Boss Rush again' : 'first Boss Rush played');
     if (run.rush) { rushAt = clock; if (e.bestNew) mark(`Boss Rush new best (${after.rushBest})`); }
     if (lastMode === 'key') mark(`first Key played (${run.dungeon})`);
+    // Batch 6 fix step 6d: the Key ladder, per delve (the Key's move in its place) and per hour (runs, wins, top level).
+    let keyMove = '';
+    if (lastMode === 'key') {
+      const from = before.keys[run.dungeon] ?? 1, to = after.keys[run.dungeon] ?? 1;
+      keyMove = `+${from} -> +${to}`;
+      hourRow.keyRuns++; if (run.victory) hourRow.keyWins++;
+      if (after.keyBest > before.keyBest) mark(`Key best +${after.keyBest} (${run.dungeon})`);
+    }
     if (lastMode.startsWith('dare:')) mark(`first Dare played (${lastMode.slice(5)})`);
     if (lastMode === 'group') mark(`first ${run.dungeon} played (with bots)`);
     if (lastMode === 'bounty') mark('first Quick Delve played');
@@ -382,8 +399,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
     if (run.victory && firstWinRun && run.dungeon === firstWinRun && (!lastMode || lastMode.startsWith('dare:'))) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
-      earned, ups, endTitle: e.title, best: e.best, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
-    console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
+      earned, ups, endTitle: e.title, best: e.best, newEnd: eNew, mode: lastMode, key: keyMove, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
+    console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}${keyMove ? ` ${keyMove}` : ''}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
     console.log(`  end screen new (${eNew.length}): ${eNew.join('; ') || '-'}`);
     await screen('end', eNew, i);
     if (!earned.length) fail(`delve ${i} (${run.dungeon} t${run.tier}, ${run.victory ? 'won' : 'lost'}) sent you home with nothing earned`);
@@ -534,8 +551,13 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
         }
         return false;
       })()) { nextMode = 'group'; }
-      //   a Delver's Key once tier 15 is won (the tier cap: "Tier 15 is the top. Delver's Keys keep going.");
-      else if (!tried.key && hs.maxTier > 15 && d.chips.includes('key')) { tried.key = true; nextMode = 'key'; }
+      //   the Delver's Key ladder once tier 15 is won (the tier cap: "Tier 15 is the top. Delver's Keys keep going."):
+      //   batch 6 fix step 6d, a Key every other delve (not right after one), in the open solo place whose Key is
+      //   highest (ties: the newest), so the ladder climbs instead of one Key played once.
+      else if (hs.maxTier > 15 && d.chips.includes('key') && lastMode !== 'key') {
+        tried.key = true; nextMode = 'key';
+        place = [...PLACES].reverse().filter((p) => d.open.includes(p)).reduce((a, p) => ((hs.keys[p] ?? 1) > (hs.keys[a] ?? 1) ? p : a), place);
+      }
       //   a Dare once its chip is there (the first Omen it can add, taken off again after).
       else if (!tried.dare && d.chips.includes('dares')) { tried.dare = true; nextMode = 'dare'; }
       else if (lossStreak >= 2 && tier > 1) { tier--; lossStreak = 0; row.next = `try tier ${tier}`; }
@@ -565,7 +587,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   report.hours = hours.map((h, k) => {
     const end = hours[k + 1]?.start ?? endState;
     return { hour: h.hour, delves: h.delves, wins: h.wins, losses: h.losses, withUpgrade: h.upgrades, dry: h.dry, maxNewOnOneScreen: h.maxNew,
-      level: `${h.start.level}->${end.level}`, gear: `${h.start.gear}->${end.gear}`, topTier: `${h.start.maxTier}->${end.maxTier}`, embersHeld: end.embers, played: [...h.places].join(', '),
+      level: `${h.start.level}->${end.level}`, gear: `${h.start.gear}->${end.gear}`, topTier: `${h.start.maxTier}->${end.maxTier}`, embersHeld: end.embers,
+      keyRuns: h.keyRuns, keyWins: h.keyWins, keyTop: h.start.keyTop || end.keyTop ? `+${h.start.keyTop || 1} -> +${end.keyTop || 1}` : 'no Key yet', keyBest: end.keyBest, played: [...h.places].join(', '),
       firsts: Object.entries(report.firsts).filter(([, m]) => m > (k ? k * 60 : -1) && m <= (k + 1) * 60).map(([f]) => f) };
   });
   // Batch 6 step 6 (hours 5-10): the gaps a long run leaves, each a candidate fix step. An hour (past the first) with no
@@ -574,22 +597,23 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   report.gaps = {
     hoursWithNoFirst: report.hours.filter((h) => h.hour > 1 && h.delves && !h.firsts.length).map((h) => h.hour),
     dryStretches: dryRuns.map((d) => ({ ...d, hour: Math.min(report.hours.length, Math.floor(d.min / 60) + 1) })),
-    tierAt, topTier: endState.maxTier, topTierFrom: tierAt[lastTier] ?? 0,
+    tierAt, topTier: endState.maxTier, topTierFrom: tierAt[lastTier] ?? 0, keyTop: endState.keyTop, keyBest: endState.keyBest,
     placesPlayed: [...new Set(report.delves.map((r) => r.place))],
   };
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   const md = [`# ${MINUTES > 60 ? `First ${Math.round(MINUTES / 60)} hours` : 'First hour'}, scripted (seed ${SEED}, ${BOT} bot, ${VW}x${VH})`, '',
     `Player clock = fight time + ${TIME.draft} s per Spark pick + ${TIME.end} s end screen + ${TIME.town} s in Wick + ${TIME.delveSheet} s on the Delve sheet (wake ${TIME.wake} s).`, '',
     '| # | Place | Tier | Result | Fight s | Clock min | Earned | Upgrade | New on end screen | New in Wick | New on Delve sheet |', '|---|---|---|---|---|---|---|---|---|---|---|',
-    ...report.delves.map((r) => `| ${r.i}${r.opening ? ' (opening)' : ''}${r.mode ? ` (${({ bounty: 'Quick Delve', rush: 'Boss Rush', key: "Delver's Key", group: 'group, bots' })[r.mode] ?? r.mode.replace(/^dare:/, 'Dare: ')})` : ''}${r.next ? ` -> ${r.next}` : ''} | ${r.place} | ${r.tier} | ${r.won ? 'win' : 'loss'} | ${r.fight} | ${r.minutes} | ${r.earned.join(', ')} | ${(r.ups ?? []).join(', ') || '-'} | ${r.newEnd.join('; ') || '-'} | ${(r.newTown ?? []).join('; ') || '-'} | ${(r.newDelve ?? []).join('; ') || '-'} |`),
-    '', '## Hour by hour', '', '| Hour | Delves | Won | Lost | With a visible upgrade | Without | Most new on one screen | Level | Gear score | Top tier | Embers held at the end | Played | Firsts this hour |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-    ...report.hours.map((h) => `| ${h.hour} | ${h.delves} | ${h.wins} | ${h.losses} | ${h.withUpgrade} | ${h.dry} | ${h.maxNewOnOneScreen} | ${h.level} | ${h.gear} | ${h.topTier} | ${h.embersHeld} | ${h.played} | ${h.firsts.join('; ') || '-'} |`),
+    ...report.delves.map((r) => `| ${r.i}${r.opening ? ' (opening)' : ''}${r.mode ? ` (${({ bounty: 'Quick Delve', rush: 'Boss Rush', key: `Delver's Key ${r.key ?? ''}`.trim(), group: 'group, bots' })[r.mode] ?? r.mode.replace(/^dare:/, 'Dare: ')})` : ''}${r.next ? ` -> ${r.next}` : ''} | ${r.place} | ${r.tier} | ${r.won ? 'win' : 'loss'} | ${r.fight} | ${r.minutes} | ${r.earned.join(', ')} | ${(r.ups ?? []).join(', ') || '-'} | ${r.newEnd.join('; ') || '-'} | ${(r.newTown ?? []).join('; ') || '-'} | ${(r.newDelve ?? []).join('; ') || '-'} |`),
+    '', '## Hour by hour', '', '| Hour | Delves | Won | Lost | With a visible upgrade | Without | Most new on one screen | Level | Gear score | Top tier | Key runs (won) | Top Key level | Embers held at the end | Played | Firsts this hour |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...report.hours.map((h) => `| ${h.hour} | ${h.delves} | ${h.wins} | ${h.losses} | ${h.withUpgrade} | ${h.dry} | ${h.maxNewOnOneScreen} | ${h.level} | ${h.gear} | ${h.topTier} | ${h.keyRuns} (${h.keyWins}) | ${h.keyTop} | ${h.embersHeld} | ${h.played} | ${h.firsts.join('; ') || '-'} |`),
     '', '## Minutes to each first', '', ...Object.entries(report.firsts).map(([k, v]) => `- ${k}: ${v} min`),
     '', '## Gaps (batch 6 step 6: each is a candidate fix step)', '',
     `- Hours with no first: ${report.gaps.hoursWithNoFirst.join(', ') || 'none'}`,
     `- 3 delves in a row with no visible upgrade: ${report.gaps.dryStretches.map((d) => `delves ${d.from}-${d.to} (${d.len} delves, from hour ${d.hour}, ${d.min}${d.until ? `-${d.until}` : ''} min)`).join('; ') || 'none'}`,
     `- Top tier opened at (min): ${Object.entries(tierAt).map(([t, m]) => `t${t} ${m}`).join(', ') || '-'}; top tier ${report.gaps.topTier} since ${report.gaps.topTierFrom} min`,
     `- Places played: ${report.gaps.placesPlayed.join(', ')}`,
+    `- Delver's Key ladder: top Key +${report.gaps.keyTop || 0}, best Key won +${report.gaps.keyBest || 0}`,
     '', '## Hearthkeeper lines heard', '', ...said.map((s) => `- ${s}`),
     '', `## Result: ${fails.length ? 'FAIL' : 'PASS'}`, '', ...fails.map((f) => `- ${f}`)].join('\n');
   fs.writeFileSync(path.join(out, 'report.md'), md + '\n');
