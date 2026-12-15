@@ -3,6 +3,9 @@
 //
 //   npm run build && node tools/firsthour.cjs [outDir]      MINUTES=60 DELVES=40 SEED=7 VP=390x844 WARP=20 BOT=average|perfect
 //   npm run build && MINUTES=300 DELVES=200 WARP=60 node tools/firsthour.cjs [outDir]   (five player-hours, ~20-30 min)
+//   npm run build && MINUTES=600 DELVES=600 WARP=60 node tools/firsthour.cjs [outDir]   (ten player-hours, batch 6 step 6, ~40 min)
+// The report's "Gaps" section lists hours with no first, each 3-delve stretch with no visible upgrade and where the top
+// tier stops climbing (batch 6 step 6: each is a candidate fix step).
 //
 // Past the first hour a player stops only pushing the top tier (batch 4 step 6). This driver also: taps the end screen's
 // "Equip upgrade" when it shows (the green button under the loot; a player who never opens Bags still sees it); tries
@@ -319,6 +322,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   // Batch 4 step 6d: what the curious player has tried past the solo path (group places by id, Key, Dare, Rush bests).
   const groupTried = new Set();
   let rushAt = -1;
+  const tierAt = {}, dryRuns = []; // minute each top tier opened; each 3-delve stretch with no visible upgrade (batch 6 step 6)
   let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {}, firstWinRun = '';
   const hours = [];
   let hourRow = null;
@@ -337,7 +341,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (after.level > before.level) earned.push(`level ${after.level}`);
     if (after.blueprints > before.blueprints) earned.push('Blueprint');
     if (after.treasures.length > before.treasures.length) earned.push('Treasure');
-    if (after.maxTier > before.maxTier) earned.push(`tier ${after.maxTier} open`);
+    if (after.maxTier > before.maxTier) { earned.push(`tier ${after.maxTier} open`); tierAt[after.maxTier] = Math.round(clock / 6) / 10; }
     // The green "Equip upgrade" under the loot: one tap, as a player would.
     let worn = 0;
     if (e.eqUp) {
@@ -491,6 +495,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (row.ups.length) { dry = 0; hourRow.upgrades++; } else if (!run.first) {
       if (!dry) dryFrom = i;
       dry++; hourRow.dry++;
+      if (dry === 3) dryRuns.push({ from: dryFrom, to: i, min: Math.round(clock / 6) / 10, len: 3 });
+      if (dry > 3) Object.assign(dryRuns.at(-1), { to: i, len: dry, until: Math.round(clock / 6) / 10 });
       if (dry === 3) fail(`delves ${dryFrom}-${i} (to ${Math.round(clock / 6) / 10} min): 3 in a row with no visible upgrade (Track F3)`);
     }
 
@@ -569,6 +575,15 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       level: `${h.start.level}->${end.level}`, gear: `${h.start.gear}->${end.gear}`, topTier: `${h.start.maxTier}->${end.maxTier}`, embersHeld: end.embers, played: [...h.places].join(', '),
       firsts: Object.entries(report.firsts).filter(([, m]) => m > (k ? k * 60 : -1) && m <= (k + 1) * 60).map(([f]) => f) };
   });
+  // Batch 6 step 6 (hours 5-10): the gaps a long run leaves, each a candidate fix step. An hour (past the first) with no
+  // first; each 3-delve stretch with no visible upgrade, by the hour it ends in; and where the top tier stops climbing.
+  const lastTier = Math.max(0, ...Object.keys(tierAt).map(Number));
+  report.gaps = {
+    hoursWithNoFirst: report.hours.filter((h) => h.hour > 1 && h.delves && !h.firsts.length).map((h) => h.hour),
+    dryStretches: dryRuns.map((d) => ({ ...d, hour: Math.min(report.hours.length, Math.floor(d.min / 60) + 1) })),
+    tierAt, topTier: endState.maxTier, topTierFrom: tierAt[lastTier] ?? 0,
+    placesPlayed: [...new Set(report.delves.map((r) => r.place))],
+  };
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 1));
   const md = [`# ${MINUTES > 60 ? `First ${Math.round(MINUTES / 60)} hours` : 'First hour'}, scripted (seed ${SEED}, ${BOT} bot, ${VW}x${VH})`, '',
     `Player clock = fight time + ${TIME.draft} s per Spark pick + ${TIME.end} s end screen + ${TIME.town} s in Wick + ${TIME.delveSheet} s on the Delve sheet (wake ${TIME.wake} s).`, '',
@@ -577,6 +592,11 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     '', '## Hour by hour', '', '| Hour | Delves | Won | Lost | With a visible upgrade | Without | Most new on one screen | Level | Gear score | Top tier | Embers held at the end | Played | Firsts this hour |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...report.hours.map((h) => `| ${h.hour} | ${h.delves} | ${h.wins} | ${h.losses} | ${h.withUpgrade} | ${h.dry} | ${h.maxNewOnOneScreen} | ${h.level} | ${h.gear} | ${h.topTier} | ${h.embersHeld} | ${h.played} | ${h.firsts.join('; ') || '-'} |`),
     '', '## Minutes to each first', '', ...Object.entries(report.firsts).map(([k, v]) => `- ${k}: ${v} min`),
+    '', '## Gaps (batch 6 step 6: each is a candidate fix step)', '',
+    `- Hours with no first: ${report.gaps.hoursWithNoFirst.join(', ') || 'none'}`,
+    `- 3 delves in a row with no visible upgrade: ${report.gaps.dryStretches.map((d) => `delves ${d.from}-${d.to} (${d.len} delves, from hour ${d.hour}, ${d.min}${d.until ? `-${d.until}` : ''} min)`).join('; ') || 'none'}`,
+    `- Top tier opened at (min): ${Object.entries(tierAt).map(([t, m]) => `t${t} ${m}`).join(', ') || '-'}; top tier ${report.gaps.topTier} since ${report.gaps.topTierFrom} min`,
+    `- Places played: ${report.gaps.placesPlayed.join(', ')}`,
     '', '## Hearthkeeper lines heard', '', ...said.map((s) => `- ${s}`),
     '', `## Result: ${fails.length ? 'FAIL' : 'PASS'}`, '', ...fails.map((f) => `- ${f}`)].join('\n');
   fs.writeFileSync(path.join(out, 'report.md'), md + '\n');

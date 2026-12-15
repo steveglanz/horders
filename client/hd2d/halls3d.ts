@@ -12,7 +12,8 @@
  * costs about what today's one room does. The map is built once, in world units times S, with no per-room scaling.
  */
 import * as THREE from 'three';
-import type { HallsMap } from '../../sim/halls';
+import { roomGap, type HallsMap } from '../../sim/halls';
+import { LANDMARK, landmarkMesh } from './landmarks';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
@@ -450,6 +451,22 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     roomChunk[i].g.add(mesh);
     props.push({ mesh, id: th.id, at, ch: roomChunk[i] });
   });
+  // Batch 6 fix step 7a: the later places' landmark, flat on the floor in the middle of every room (landmarks.ts), so
+  // one picture of a fight names the place. A Ring room's middle is its island, so the landmark lies on the plinth's top.
+  // One instanced mesh for the map; its vents' smoke joins the steam batch below (no extra draw).
+  const lmk = o.place && !o.kiln ? LANDMARK[o.place] : undefined;
+  if (lmk) {
+    const at = m.rooms.map((rm, i) => {
+      const gap = roomGap(rm, rm.x, rm.y), onIsland = gap < 0;
+      const half = onIsland ? -gap * 0.92 : Math.min(lmk.share * rm.r, gap * 0.9);
+      return { x: rm.x * S, z: rm.y * S, y: FLOOR + (onIsland ? HEARTH_H + 0.004 : 0.006), yaw: ((i * 7 + 3) % 4) * (Math.PI / 2) + (i % 2 ? 0.3 : -0.2), size: 2 * half * S, room: i };
+    });
+    const lm = landmarkMesh(o.place!, at);
+    if (lm) {
+      group.add(lm.mesh);
+      lm.smoke.forEach((v, k) => { const ch = roomChunk[at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))].room]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05, ch, ph: k * 1.1 }); });
+    }
+  }
   // Cooling yard steam: a few soft wisps rising off each post and fading (one batch for the map).
   const STEAM_PER = 4;
   const steamPos = new Float32Array(Math.max(1, steamAt.length * STEAM_PER) * 3);
