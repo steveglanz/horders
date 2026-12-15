@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "c5ddde4 + uncommitted changes",
+  "commit": "c1bded8 + uncommitted changes",
   "date": "2026-12-15",
-  "command": "UPDATE=1 PLACES=hammerdeep npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -373,16 +373,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 16,
-    "named": 21,
-    "boss": 14
+    "trash": 15,
+    "named": 20,
+    "boss": 21
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 140
+   "delve": 138
   },
   {
    "place": "coldmarrow",
@@ -393,14 +393,14 @@
    "median": {
     "trash": 9,
     "named": 14,
-    "boss": 42
+    "boss": 40
    },
    "n": {
     "trash": 2,
     "named": 10,
     "boss": 4
    },
-   "delve": 132
+   "delve": 130
   },
   {
    "place": "coldmarrow",
@@ -418,7 +418,7 @@
     "named": 16,
     "boss": 6
    },
-   "delve": 116
+   "delve": 114
   },
   {
    "place": "coldmarrow",
@@ -427,16 +427,16 @@
    "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 15,
-    "named": 28,
-    "boss": 17
+    "trash": 10,
+    "named": 25,
+    "boss": 13
    },
    "n": {
     "trash": 2,
     "named": 14,
     "boss": 5
    },
-   "delve": 173
+   "delve": 143
   },
   {
    "place": "coldmarrow",
@@ -445,16 +445,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 10,
+    "trash": 11,
     "named": 16,
-    "boss": 27
+    "boss": 24
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 126
+   "delve": 128
   },
   {
    "place": "wrackline",
