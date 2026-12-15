@@ -184,8 +184,11 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       else if (/deednote/.test(cls) && firstTime('end:deed')) n.push('first Deed');
       else if (/keynote/.test(cls) && firstTime('end:key')) n.push("Delver's Key");
       // Batch 6 fix step 6c: the first time a place's built-up fire is taken.
-      else if (/built-up fire/.test(t) && firstTime('end:fire')) n.push('built-up fire taken');
+      else if (/built-up fire/i.test(t) && firstTime('end:fire')) n.push('built-up fire taken');
     }
+    // On a phone the notes wait behind More; the short screen says "Built-up fire: +N embers" (the 10-hour re-run of
+    // 15 Dec never marked it taken because it read only the hidden note).
+    if (e.brief.some((l) => /built-up fire/i.test(l)) && firstTime('end:fire')) n.push('built-up fire taken');
     if (after.treasures.length > before.treasures.length && firstTime('end:treasure')) n.push('first Treasure');
     if (e.star && firstTime('end:star')) n.push('new-in-run star');
     if (e.deeper && firstTime('end:deeper')) n.push('Deeper Door');
