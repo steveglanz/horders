@@ -7,8 +7,11 @@
 import { OMEN_IDS, OmenId } from './omens';
 
 export const DARE_TUNING = {
-  /** The hero's maxTier from which the Dares menu opens (Kiln tier 3 won). */
-  openTier: 4,
+  /**
+   * The hero's maxTier from which the Dares menu opens. Batch 4 fix step 6c (15 Dec 2026): tier 15 open (about
+   * 130 minutes in, a first of hour 3), was 4 (Kiln tier 3 won, minute 17, among a dozen other hour-one firsts).
+   */
+  openTier: 15,
   /** Extra loot luck per Dare, added to the Omen luck (OMEN_TUNING.luckPerOmen is per tier Omen). */
   luckEach: 0.1,
 };
