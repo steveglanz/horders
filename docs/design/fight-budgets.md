@@ -28,6 +28,7 @@ Today's fights are longer than the budgets (Halls runs are 8-12 min and a boss c
 1. A cell inside its ceiling may not go over it.
 2. A cell already over its ceiling may not get more than **10% slower**.
 3. A class at or over the 0.6 floor in a place may not drop under it. A class already under may not fall by more than **0.10** more.
+4. A boss cell inside its ceiling may not get more than **20% (and 5 s) slower** than the baseline (batch 4 step 1, 15 Dec 2026). Most bosses at the gate's tiers run 15-60 s, so rule 1 alone let a boss nearly double before anything failed.
 
 Baseline cells are tightened as each place is remade: the Kiln to the full budgets at **Checkpoint 3**, the other launch places at **Checkpoint 5**. A remade place is held to the plain ceilings (rule 1 only) from then on.
 
@@ -51,13 +52,56 @@ A miss on 6 seeds is a flag, not a verdict (40 seeds swing about plus or minus 5
 ## Running the gate (engineering)
 
 - **Per PR** (ci.yml job `fight-budget`, one job per place, about 1-3 min each): `CHECK=1 PLACES=kiln npx tsx tools/matrix.ts` plays seeds 1-6 for all five classes and compares with `tools/matrix-baseline.json`. A fail lists each broken rule in the job summary and the CI run goes red, so `automerge` holds the PR.
-- **A deliberate retune** that moves a cell: run `UPDATE=1 npx tsx tools/matrix.ts` (all places, about 10 min on 4 cores; or one place at a time and merge), commit the new baseline and say in the PR why the cell moved. The baseline diff is the review.
+- **A deliberate retune** that moves a cell: run `UPDATE=1 npx tsx tools/matrix.ts` (all places, one command, about 2-3 min on 4 cores), commit the new baseline and say in the PR why the cell moved. The baseline diff is the review. `UPDATE=1 PLACES=glarewell` (or `CLASSES=`) replaces only that slice's cells and keeps the rest; run slices one after another, not at the same time (each run rewrites the file). The file's `made` field records the commit, date and command it was played with.
 - **Nightly** (.github/workflows/matrix-nightly.yml, 03:17 UTC and on demand): 40 seeds, one job per cell, the merged table in the run summary and the `matrix-report` artifact. Report only; it never blocks a merge.
 - **Any slice:** `PLACES=foundry CLASSES=lumen SEEDS=1-20 npx tsx tools/matrix.ts`. `SLOW=1.5` gives every foe 1.5x health (the gate's own test: on the Kiln it fails `kiln/lumen named: median 60 s is over the 45 s budget (was 41 s)`).
 - The sim is deterministic per seed, so the same code gives the same numbers; any change on seeds 1-6 comes from the PR.
 - Rules are unit-tested in tests/matrix-gate.test.ts.
 
-## Gate baseline (seeds 1-6, main 3830fe1, 27 Nov 2026)
+## Gate baseline (seeds 1-6, main abfe8c1, 15 Dec 2026)
+
+Refreshed in batch 4 step 1: the 27 Nov file had only been patched cell by cell since plant to shoot (#1169/#1189), so 24 of its 30 cells no longer matched the game (for example the Foundry Slagbinder boss read 97 s; today it is 55 s). A flag, not a verdict (6 seeds). Made with `UPDATE=1 npx tsx tools/matrix.ts`. Median seconds; ▲ over the ceiling, ▽ under the floor of the budget; Floor = wins as a share of the best class in that place.
+
+| Place (tier) | Class | Wins | Floor | Trash | Named | Boss | Delve |
+|---|---|---|---|---|---|---|---|
+| kiln (t1) | emberwright | 6/6 | 100% | 22 | 15 ▽ | 47 ▽ | 2:41 |
+| kiln (t1) | duskblade | 6/6 | 100% | 6 ▽ | 26 ▽ | 60 | 2:35 |
+| kiln (t1) | bulwark | 5/6 | 83% | 5 ▽ | 25 ▽ | 83 | 2:54 |
+| kiln (t1) | lumen | 6/6 | 100% | 15 | 27 ▽ | 47 ▽ | 2:40 |
+| kiln (t1) | slagbinder | 6/6 | 100% | 9 ▽ | 14 ▽ | 45 ▽ | 2:08 |
+| foundry (t4) | emberwright | 6/6 | 100% | 19 | 21 ▽ | 52 ▽ | 2:47 |
+| foundry (t4) | duskblade | 5/6 | 83% | 8 ▽ | 19 ▽ | 40 ▽ | 2:31 |
+| foundry (t4) | bulwark | 6/6 | 100% | 10 ▽ | 15 ▽ | 53 ▽ | 2:33 |
+| foundry (t4) | lumen | 6/6 | 100% | 13 ▽ | 17 ▽ | 32 ▽ | 2:27 |
+| foundry (t4) | slagbinder | 6/6 | 100% | 8 ▽ | 13 ▽ | 55 ▽ | 2:31 |
+| hammerdeep (t4) | emberwright | 6/6 | 100% | 17 | 39 | 37 ▽ | 2:46 |
+| hammerdeep (t4) | duskblade | 4/6 | 67% | 17 | 43 | 26 ▽ | 3:02 |
+| hammerdeep (t4) | bulwark | 5/6 | 83% | 15 | 44 | 31 ▽ | 3:16 |
+| hammerdeep (t4) | lumen | 6/6 | 100% | 16 | 37 | 35 ▽ | 2:57 |
+| hammerdeep (t4) | slagbinder | 6/6 | 100% | 15 | 40 | 33 ▽ | 2:48 |
+| glarewell (t7) | emberwright | 4/6 | 67% | 22 | 17 ▽ | 29 ▽ | 2:28 |
+| glarewell (t7) | duskblade | 6/6 | 100% | 9 ▽ | 15 ▽ | 47 ▽ | 2:17 |
+| glarewell (t7) | bulwark | 6/6 | 100% | 9 ▽ | 11 ▽ | 42 ▽ | 2:05 |
+| glarewell (t7) | lumen | 5/6 | 83% | 12 ▽ | 16 ▽ | 23 ▽ | 2:15 |
+| glarewell (t7) | slagbinder | 6/6 | 100% | 8 ▽ | 13 ▽ | 44 ▽ | 2:15 |
+| coldmarrow (t10) | emberwright | 6/6 | 100% | 16 | 21 ▽ | 14 ▽ | 2:20 |
+| coldmarrow (t10) | duskblade | 4/6 | 67% | 9 ▽ | 14 ▽ | 42 ▽ | 2:12 |
+| coldmarrow (t10) | bulwark | 6/6 | 100% | 11 ▽ | 12 ▽ | 32 ▽ | 1:56 |
+| coldmarrow (t10) | lumen | 5/6 | 83% | 15 | 28 ▽ | 17 ▽ | 2:53 |
+| coldmarrow (t10) | slagbinder | 6/6 | 100% | 10 ▽ | 16 ▽ | 27 ▽ | 2:06 |
+| wrackline (t13) | emberwright | 5/6 | 83% | **38** ▲ | 24 ▽ | 19 ▽ | 2:34 |
+| wrackline (t13) | duskblade | 6/6 | 100% | 12 ▽ | 18 ▽ | 27 ▽ | 2:10 |
+| wrackline (t13) | bulwark | 4/6 | 67% | 13 ▽ | 19 ▽ | 29 ▽ | 2:30 |
+| wrackline (t13) | lumen | 4/6 | 67% | 24 | 28 ▽ | 40 ▽ | 3:04 |
+| wrackline (t13) | slagbinder | 5/6 | 83% | 14 ▽ | 17 ▽ | 28 ▽ | 2:12 |
+
+One cell is over a ceiling (Wrackline Emberwright trash, 38 s against 30 s; it was 36 s in the old file), and every class is over the 60% floor in every place. The gate still plays each place at its old unlock tier (Foundry 4, Glarewell 7, Coldmarrow 10, Wrackline 13), not the new entry tiers from #1186 (2/3/4/5); most bosses here run under the 60 s budget floor, which is not gated. Batch 4 step 2 owns boss length.
+
+**Proof the gate catches a slower boss (15 Dec, not merged):** with the Kiln Mother's and the Banked Queen's health raised 30%, `CHECK=1 PLACES=kiln` fails (Cutwick boss 60 -> 73 s, Slagbinder 45 -> 61 s, plus Bulwark under the floor) and `CHECK=1 PLACES=coldmarrow` fails (Bulwark 32 -> 40 s, Lumen 17 -> 49 s, Slagbinder 27 -> 37 s, plus Lumen under the floor). Before rule 4 the Kiln run failed only on the Bulwark floor, by luck of the seeds.
+
+### The first baseline (main 3830fe1, 27 Nov 2026)
+
+Kept for history; the gate no longer reads it.
 
 A flag, not a verdict (6 seeds): the published 40-seed baseline is the classes and QA matrix. Median seconds; ▲ over the ceiling, ▽ under the floor of the budget; Floor = wins as a share of the best class in that place.
 
