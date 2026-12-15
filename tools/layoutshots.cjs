@@ -27,7 +27,7 @@ if (foundry) Object.assign(OPTS, { dungeon: 'foundry', route: ['glass'], tier: 5
 if (glarewell) Object.assign(OPTS, { dungeon: 'glarewell', route: ['shades'], tier: 8 });
 if (coldmarrow) Object.assign(OPTS, { dungeon: 'coldmarrow', route: ['rimepack'], tier: 11 });
 if (hammerdeep) Object.assign(OPTS, { dungeon: 'hammerdeep', route: ['jarAndirons'], tier: 4 });
-if (pressworks) Object.assign(OPTS, { dungeon: 'pressworks', route: ['warpack'], tier: 10 });
+if (pressworks) Object.assign(OPTS, { dungeon: 'pressworks', route: ['weightMallet'], tier: 10 });
 if (raid) Object.assign(OPTS, { dungeon: raid, route: ['warpack'], tier: 10 });
 const SCENES = raid ? [
   { name: `${raid}-1-pillars`, seed: 1, until: 'pillars' },

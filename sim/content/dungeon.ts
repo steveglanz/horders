@@ -25,7 +25,11 @@ export type EncounterId =
   | 'twinsKettle' | 'glassKettle' | 'glassBallast' | 'platterKettles' | 'twinsGlass'
   | 'lampsInk' | 'lampeyeBrand' | 'jarSnuffers' | 'bollardPots'
   | 'jarAndirons' | 'jarsAndiron' | 'solderJars' | 'scrapBin' | 'binJar' | 'solderAndirons'
-  | 'anvilGuards' | 'guardJar' | 'guardAndirons' | 'guardSolder';
+  | 'anvilGuards' | 'guardJar' | 'guardAndirons' | 'guardSolder'
+  | 'screenClinkers' | 'smokerClinkers' | 'chimneyClinkers' | 'screenChimneys' | 'splitClinkers' | 'smokerChimneys'
+  | 'twoSmokers' | 'twoFireboxes' | 'fireboxChimneys' | 'fireboxScreen' | 'splitScreen'
+  | 'weightMallet' | 'twoWeights' | 'mouldMallet' | 'mouldWeight' | 'greaseWeight' | 'malletsGrease'
+  | 'twoPresses' | 'pressAndWeight' | 'pressMallet' | 'pressGrease';
 
 export interface EncounterDef {
   id: EncounterId;
@@ -124,6 +128,31 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   guardJar: { id: 'guardJar', name: 'Anvil Guard and Banded Jar', tip: 'Quench the Anvil Guard\'s Ground Pound, and stay out of the Jar\'s slam.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'bandedJar', n: 1 }] },
   guardAndirons: { id: 'guardAndirons', name: 'Anvil Guard and Andirons', tip: 'Quench the Ground Pound, and step aside when the Andirons run at you.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'andiron', n: 3 }] },
   guardSolder: { id: 'guardSolder', name: 'The Anvil Guard and its Solder Pots', tip: 'Two Solder Pots mend the Anvil Guard. Break the Pots first.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'solderPot', n: 2 }] },
+  // Batch 5 step 1 (docs/design/ashvents-foes.md): the Ashvents' own packs, two jobs each, only its own foes (Clinker
+  // charger, Chimney Pot spitter, Fire Screen and Firebox casters, Smoker bomber, the Split Pots twist). Nothing else uses them.
+  screenClinkers: { id: 'screenClinkers', name: 'Fire Screen and Clinkers', tip: 'Quench the Screen\'s Mirror Ward, or your damage comes back at you. Step aside when a Clinker lunges.', spawns: [{ kind: 'fireScreen', n: 1 }, { kind: 'clinker', n: 2 }] },
+  smokerClinkers: { id: 'smokerClinkers', name: 'The Smoker', tip: 'The Smoker leaves a blue ring that mends what stands in it. Drag the ring away from the Clinkers before it bursts.', spawns: [{ kind: 'smoker', n: 1 }, { kind: 'clinker', n: 2 }] },
+  chimneyClinkers: { id: 'chimneyClinkers', name: 'Chimney Pots', tip: 'Chimney Pots keep their distance and lob fire where you stand. Keep moving and run them down.', spawns: [{ kind: 'chimneyPot', n: 2 }, { kind: 'clinker', n: 2 }] },
+  screenChimneys: { id: 'screenChimneys', name: 'Screen and Chimney Pots', tip: 'Quench Mirror Ward, then run the Chimney Pots down through their lobs.', spawns: [{ kind: 'fireScreen', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
+  splitClinkers: { id: 'splitClinkers', name: 'The Split Pots', tip: 'Two halves of one pot: break them close together, or Quench the Rekindle.', spawns: [{ kind: 'splitPot', n: 2 }, { kind: 'clinker', n: 1 }] },
+  smokerChimneys: { id: 'smokerChimneys', name: 'Smoker and Chimney Pots', tip: 'Drag the Smoker\'s blue ring away from the Chimney Pots, and keep moving through the lobs.', spawns: [{ kind: 'smoker', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
+  twoSmokers: { id: 'twoSmokers', name: 'Two Smokers', tip: 'Two Smokers. Keep their blue rings away from them.', spawns: [{ kind: 'smoker', n: 2 }] },
+  twoFireboxes: { id: 'twoFireboxes', name: 'Two Fireboxes', tip: 'Two Fireboxes at once: one hero holds both while the rest Quench their Ground Pound.', spawns: [{ kind: 'firebox', n: 2 }] },
+  fireboxChimneys: { id: 'fireboxChimneys', name: 'The Firebox and its Chimney Pots', tip: 'Quench the Ground Pound, and keep moving through the lobs.', spawns: [{ kind: 'firebox', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
+  splitScreen: { id: 'splitScreen', name: 'Split Pots and the Screen', tip: 'Two casts to Quench: Mirror Ward and the Rekindle. Break the Split Pots close together so there is only one.', spawns: [{ kind: 'splitPot', n: 2 }, { kind: 'fireScreen', n: 1 }] },
+  fireboxScreen: { id: 'fireboxScreen', name: 'Firebox and Fire Screen', tip: 'Two casts: the Firebox\'s Ground Pound and the Screen\'s Mirror Ward. Choose which to Quench.', spawns: [{ kind: 'firebox', n: 1 }, { kind: 'fireScreen', n: 1 }] },
+  // Batch 5 step 1 (docs/design/pressworks-foes.md): the Pressworks' own packs, two jobs each, only its own foes (Mallet
+  // charger, Hand Press caster, Grease Pot mender, Press Weight brute, the Mould and its Blanks twist). Nothing else uses them.
+  weightMallet: { id: 'weightMallet', name: 'Press Weight and Mallet', tip: 'Walk out of the Weight\'s red slam. A red line is the Mallet about to charge: step to the side.', spawns: [{ kind: 'pressWeight', n: 1 }, { kind: 'mallet', n: 1 }] },
+  twoWeights: { id: 'twoWeights', name: 'Two Press Weights', tip: 'Two Weights that slam the floor. The tank holds them; step aside from the Mallet\'s lane.', spawns: [{ kind: 'pressWeight', n: 2 }, { kind: 'mallet', n: 1 }] },
+  mouldMallet: { id: 'mouldMallet', name: 'The Mould', tip: 'The Mould stamps out Blanks until it breaks. Break the Mould first.', spawns: [{ kind: 'mould', n: 1 }, { kind: 'mallet', n: 1 }] },
+  mouldWeight: { id: 'mouldWeight', name: 'The Mould and the Weight', tip: 'The tank holds the Weight while the rest break the Mould.', spawns: [{ kind: 'mould', n: 1 }, { kind: 'pressWeight', n: 1 }] },
+  greaseWeight: { id: 'greaseWeight', name: 'The Grease Pot', tip: 'A Grease Pot mends the Press Weight. Break the Pot first.', spawns: [{ kind: 'pressWeight', n: 1 }, { kind: 'greasePot', n: 1 }] },
+  malletsGrease: { id: 'malletsGrease', name: 'Mallets and a Grease Pot', tip: 'The Grease Pot mends the lead Mallet. Break the Pot, and step aside from their lanes.', spawns: [{ kind: 'mallet', n: 2 }, { kind: 'greasePot', n: 1 }] },
+  twoPresses: { id: 'twoPresses', name: 'Two Hand Presses', tip: 'Two Hand Presses at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'handPress', n: 2 }] },
+  pressAndWeight: { id: 'pressAndWeight', name: 'Hand Press and Weight', tip: 'Quench the Hand Press\'s Ground Pound, and stay out of the Weight\'s slam.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'pressWeight', n: 1 }] },
+  pressMallet: { id: 'pressMallet', name: 'Hand Press and Mallet', tip: 'Quench the Ground Pound, and step aside when the Mallet shows its lane.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'mallet', n: 1 }] },
+  pressGrease: { id: 'pressGrease', name: 'The Hand Press and its Grease Pots', tip: 'Two Grease Pots mend the Hand Press. Break the Pots first.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'greasePot', n: 2 }] },
   anvilguard: { id: 'anvilguard', name: 'The Anvil Guard', tip: 'Two Crocks at once: one hero holds both while the rest Quench.', spawns: [{ kind: 'cinderBrute', n: 2 }] },
   ondrel: { id: 'ondrel', name: 'The Iron Uncle', tip: 'Tank holds Anvilfall, everyone else stays behind it, healer clears Slag Grip.', spawns: [{ kind: 'ondrel', n: 1 }] },
   ysmeret: { id: 'ysmeret', name: 'Cousin Fork', tip: 'Someone in each gold vent, spread out when Embers mark you, tank takes Bellow Slam.', spawns: [{ kind: 'ysmeret', n: 1 }] },
@@ -355,12 +384,15 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
   },
   ashvents: {
     id: 'ashvents', name: 'The Ashvents', boss: 'ysmeret', unlockTier: 7, openLevel: 9,
-    openers: ['glass', 'crawlers', 'warpack', 'riftfall', 'glassSpitters', 'spitters'], named: ['anvilguard', 'tidepair', 'spitterBrute'], hard: ['acolytes', 'bellwarden'],
+    // Batch 5 step 1 (docs/design/ashvents-foes.md): its own foes, in packs of two jobs no other place uses (was the old
+    // shared glass/crawlers/warpack/riftfall/glassSpitters/spitters lists).
+    openers: ['screenClinkers', 'smokerClinkers', 'chimneyClinkers', 'screenChimneys', 'splitClinkers', 'smokerChimneys'], named: ['twoFireboxes', 'twoSmokers', 'fireboxChimneys'], hard: ['fireboxScreen', 'splitScreen'],
     blurb: 'A group dungeon. Split up to cover both of Cousin Fork\'s vents, and never stand together when the Embers mark you.', style: 'group', minParty: 2,
   },
   pressworks: {
     id: 'pressworks', name: 'The Pressworks', boss: 'oskel', unlockTier: 10, openLevel: 12,
-    openers: ['warpack', 'glass', 'wardens', 'riftfall', 'glassSpitters', 'spitters'], named: ['anvilguard', 'bellwarden', 'spitterBrute'], hard: ['acolytes', 'anvilguard'],
+    // Batch 5 step 1 (docs/design/pressworks-foes.md): its own foes, in packs of two jobs no other place uses.
+    openers: ['weightMallet', 'twoWeights', 'mouldMallet', 'mouldWeight', 'greaseWeight', 'malletsGrease'], named: ['twoPresses', 'pressAndWeight', 'pressMallet'], hard: ['pressGrease', 'twoPresses'],
     blurb: 'A group dungeon. Cousin Stamp\'s Downstroke needs a hero under it every time, and nobody can take two in a row: take turns.', style: 'group', minParty: 2,
   },
   crucible: {
