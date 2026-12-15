@@ -7,8 +7,11 @@
 // Past the first hour a player stops only pushing the top tier (batch 4 step 6). This driver also: taps the end screen's
 // "Equip upgrade" when it shows (the green button under the loot; a player who never opens Bags still sees it); tries
 // Boss Rush and Quick Delve once each, the first time the Notice Board offers them; after two losses in a row on its top
-// tier, takes the loss screen's "Try tier N" (one tier down) for one delve. Group places (Hammerdeep and up) are logged
-// as opened but not played: this is the solo path. It FAILS too when 3 delves in a row show no visible upgrade (roadmap
+// tier, takes the loss screen's "Try tier N" (one tier down) for one delve. Batch 4 step 6d, the rest of the game a
+// curious player tries: each group place once when its door opens, with Fill with bots (a place that takes no bots,
+// Pressworks and every raid but the Strongroom, is logged as "a solo hero can't enter"); a Delver's Key once tier 15 is
+// won; one Dare (the first Omen the Dares sheet can add, taken off after); Boss Rush again when the Board says "No best
+// time yet" for today's set of bosses, or an hour after the last one. It FAILS too when 3 delves in a row show no visible upgrade (roadmap
 // Track F3: "an upgrade at least every 2-3 runs"): a level, a worn piece that raised gear score, a new ability, a new or
 // ranked-up Treasure, a Blueprint, or (batch 4 step 6b) a new best time or best try. Embers and a new tier alone don't
 // count. A loss screen showing only embers (no Grit, best try or other line) fails too.
@@ -263,7 +266,40 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   let i = 0;
   const go = async (place, tier, mode) => {
     // Boss Rush and Quick Delve start from their Notice Board buttons (the board chip on the Delve sheet opens it).
-    if (mode) {
+    // Batch 4 step 6d: a Delver's Key (the Key chip's sheet, "Use the key") in the picked solo place.
+    if (mode === 'key') {
+      const ok = await page.evaluate((p) => {
+        const h = window.__ember.hub(); h.dungeon = p; h.render();
+        document.querySelector('#tiers [data-prep="key"]')?.click();
+        const b = document.querySelector('#sheet [data-key]');
+        if (!b) return false; b.click(); return true;
+      }, place);
+      if (ok) return mode;
+      await page.evaluate(() => { const x = document.querySelector('#sheet .sheet-x'); if (x && !document.getElementById('sheet').hidden) x.click(); });
+    }
+    // A Dare: the Dares chip's sheet, the first Omen row it can add, then the usual Delve button.
+    if (mode === 'dare') {
+      const id = await page.evaluate(([p, t]) => {
+        const h = window.__ember.hub(); h.dungeon = p; h.tier = t; h.render();
+        document.querySelector('#tiers [data-prep="dares"]')?.click();
+        const b = document.querySelector('#sheet [data-dare]:not([disabled])');
+        const got = b?.dataset.dare ?? '';
+        b?.click();
+        const x = document.querySelector('#sheet .sheet-x'); if (x && !document.getElementById('sheet').hidden) x.click();
+        return got;
+      }, [place, tier]);
+      if (id) { await page.evaluate(() => document.getElementById('startBtn').click()); return `dare:${id}`; }
+    }
+    // A group place with Fill with bots (on by default for a solo hero): its door, the tier picked, the Delve button.
+    if (mode === 'group') {
+      const ok = await page.evaluate(([p, t]) => {
+        const h = window.__ember.hub(); h.dungeon = p; h.tier = t; h.render();
+        if (!document.querySelector('#tiers [data-fill]')?.classList.contains('on')) document.querySelector('#tiers [data-fill]')?.click();
+        const b = document.getElementById('startBtn'); if (b.disabled) return false; b.click(); return true;
+      }, [place, tier]);
+      if (ok) return mode;
+    }
+    if (mode === 'rush' || mode === 'bounty') {
       const ok = await page.evaluate((m) => {
         document.querySelector('#tiers [data-prep="board"]')?.click();
         const b = document.querySelector(m === 'rush' ? '#sheet [data-rush]' : '#sheet [data-bounty]');
@@ -277,6 +313,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   };
   // Hours 1-5: visible upgrades (Track F3), the player's own choices past the first hour, and an hour-by-hour table.
   let lastMode = '';
+  // Batch 4 step 6d: what the curious player has tried past the solo path (group places by id, Key, Dare, Rush bests).
+  const groupTried = new Set();
+  let rushAt = -1;
   let dry = 0, dryFrom = 0, lossStreak = 0, nextMode = '', tried = {}, firstWinRun = '';
   const hours = [];
   let hourRow = null;
@@ -323,7 +362,11 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     hourRow.delves++; if (run.victory) hourRow.wins++; else hourRow.losses++;
     hourRow.places.add(`${run.dungeon}${run.rush ? '' : ` t${run.tier}`}`);
     hourRow.maxNew = Math.max(hourRow.maxNew, eNew.length);
-    if (run.rush) mark('first Boss Rush played');
+    if (run.rush) mark(rushAt >= 0 && report.firsts['first Boss Rush played'] !== undefined ? 'Boss Rush again' : 'first Boss Rush played');
+    if (run.rush) { rushAt = clock; if (e.bestNew) mark(`Boss Rush new best (${after.rushBest})`); }
+    if (lastMode === 'key') mark(`first Key played (${run.dungeon})`);
+    if (lastMode.startsWith('dare:')) mark(`first Dare played (${lastMode.slice(5)})`);
+    if (lastMode === 'group') mark(`first ${run.dungeon} played (with bots)`);
     if (lastMode === 'bounty') mark('first Quick Delve played');
     // Two losses in a row on the top tier: the loss screen's "Try tier N", once.
     if (!lastMode) lossStreak = run.victory ? 0 : lossStreak + 1;
@@ -333,7 +376,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (after.blueprints) mark('first Blueprint');
     if (run.victory) mark(`first win ${run.first ? '(opening)' : ''}`.trim());
     // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
-    if (run.victory && firstWinRun && run.dungeon === firstWinRun && !lastMode) mark(`older place first win: ${firstWinRun}`);
+    if (run.victory && firstWinRun && run.dungeon === firstWinRun && (!lastMode || lastMode.startsWith('dare:'))) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
       earned, ups, endTitle: e.title, best: e.best, newEnd: eNew, mode: lastMode, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
     console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
@@ -349,6 +392,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     row.landed = await page.evaluate(() => window.__ember.hub().tab);
     if (row.landed !== 'town') { await page.waitForTimeout(400); await page.evaluate(() => document.getElementById('townBack').click()); }
     await page.waitForTimeout(1500); // the lit windows come on over ~1 s
+    // The Dare tried once comes off again (the player saw what it does; the solo path stays comparable).
+    if (lastMode.startsWith('dare:')) await page.evaluate(() => { const h = window.__ember.hero(); delete h.dares; window.__ember.hub().save?.(); });
     const t = await townSnap();
     const tNew = townNew(t);
     clock += TIME.town;
@@ -468,11 +513,30 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const board = d.chips.includes('board');
       if (board && hs.maxTier >= RUSH_OPEN && !tried.rush) { tried.rush = true; nextMode = 'rush'; }
       else if (board && !tried.bounty) { tried.bounty = true; nextMode = 'bounty'; }
+      // Batch 4 step 6d, the rest of the game a curious player takes after hour 1, once each (a Rush again whenever the
+      // Board says it has no best for today's set of bosses, or an hour after the last one):
+      else if (board && tried.rush && (clock - rushAt >= 3600 || await page.evaluate(() => { document.querySelector('#tiers [data-prep="board"]')?.click(); const t = /No best time yet/.test(document.querySelector('#sheet .rush')?.textContent ?? ''); const x = document.querySelector('#sheet .sheet-x'); if (x && !document.getElementById('sheet').hidden) x.click(); return t; }))) { nextMode = 'rush'; }
+      //   a group place the first time its door opens (Fill with bots, the top tier it can take);
+      //   (Pressworks and the raids but the Strongroom take no bots: their door opens, the Delve button says why not.)
+      else if (await (async () => {
+        for (const g of d.open.filter((p) => !PLACES.includes(p) && !groupTried.has(p))) {
+          groupTried.add(g);
+          const why = await page.evaluate(([p, t]) => { const h = window.__ember.hub(); h.dungeon = p; h.tier = t; h.render(); const b = document.getElementById('startBtn'); return b.disabled ? b.textContent.trim() : ''; }, [g, tier]);
+          if (!why) { place = g; return true; }
+          mark(`${g} open, a solo hero can't enter ("${why}")`);
+          row.next = `${row.next ? `${row.next}, ` : ''}${g}: "${why}"`;
+        }
+        return false;
+      })()) { nextMode = 'group'; }
+      //   a Delver's Key once tier 15 is won (the tier cap: "Tier 15 is the top. Delver's Keys keep going.");
+      else if (!tried.key && hs.maxTier > 15 && d.chips.includes('key')) { tried.key = true; nextMode = 'key'; }
+      //   a Dare once its chip is there (the first Omen it can add, taken off again after).
+      else if (!tried.dare && d.chips.includes('dares')) { tried.dare = true; nextMode = 'dare'; }
       else if (lossStreak >= 2 && tier > 1) { tier--; lossStreak = 0; row.next = `try tier ${tier}`; }
       // Batch 4 fix step 6c: an older solo place that still pays a first win at this tier says so on its door ("First
       // win: Legendary", data-firstwin): the curious player takes the newest of those over the place it keeps losing in.
       firstWinRun = '';
-      if (!nextMode) {
+      if (!nextMode || nextMode === 'dare') {
         const tagged = await page.evaluate((t) => { const h = window.__ember.hub(); h.tier = t; h.render(); return [...document.querySelectorAll('#tiers [data-d][data-firstwin]')].map((b) => b.dataset.d); }, tier);
         const pick = [...PLACES].reverse().find((p) => tagged.includes(p));
         if (pick) { place = pick; firstWinRun = pick; row.next = `${row.next ? `${row.next}, ` : ''}first win offered in ${pick} t${tier}`; }
@@ -502,7 +566,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   const md = [`# ${MINUTES > 60 ? `First ${Math.round(MINUTES / 60)} hours` : 'First hour'}, scripted (seed ${SEED}, ${BOT} bot, ${VW}x${VH})`, '',
     `Player clock = fight time + ${TIME.draft} s per Spark pick + ${TIME.end} s end screen + ${TIME.town} s in Wick + ${TIME.delveSheet} s on the Delve sheet (wake ${TIME.wake} s).`, '',
     '| # | Place | Tier | Result | Fight s | Clock min | Earned | Upgrade | New on end screen | New in Wick | New on Delve sheet |', '|---|---|---|---|---|---|---|---|---|---|---|',
-    ...report.delves.map((r) => `| ${r.i}${r.opening ? ' (opening)' : ''}${r.mode ? ` (${r.mode === 'bounty' ? 'Quick Delve' : 'Boss Rush'})` : ''}${r.next ? ` -> ${r.next}` : ''} | ${r.place} | ${r.tier} | ${r.won ? 'win' : 'loss'} | ${r.fight} | ${r.minutes} | ${r.earned.join(', ')} | ${(r.ups ?? []).join(', ') || '-'} | ${r.newEnd.join('; ') || '-'} | ${(r.newTown ?? []).join('; ') || '-'} | ${(r.newDelve ?? []).join('; ') || '-'} |`),
+    ...report.delves.map((r) => `| ${r.i}${r.opening ? ' (opening)' : ''}${r.mode ? ` (${({ bounty: 'Quick Delve', rush: 'Boss Rush', key: "Delver's Key", group: 'group, bots' })[r.mode] ?? r.mode.replace(/^dare:/, 'Dare: ')})` : ''}${r.next ? ` -> ${r.next}` : ''} | ${r.place} | ${r.tier} | ${r.won ? 'win' : 'loss'} | ${r.fight} | ${r.minutes} | ${r.earned.join(', ')} | ${(r.ups ?? []).join(', ') || '-'} | ${r.newEnd.join('; ') || '-'} | ${(r.newTown ?? []).join('; ') || '-'} | ${(r.newDelve ?? []).join('; ') || '-'} |`),
     '', '## Hour by hour', '', '| Hour | Delves | Won | Lost | With a visible upgrade | Without | Most new on one screen | Level | Gear score | Top tier | Embers held at the end | Played | Firsts this hour |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...report.hours.map((h) => `| ${h.hour} | ${h.delves} | ${h.wins} | ${h.losses} | ${h.withUpgrade} | ${h.dry} | ${h.maxNewOnOneScreen} | ${h.level} | ${h.gear} | ${h.topTier} | ${h.embersHeld} | ${h.played} | ${h.firsts.join('; ') || '-'} |`),
     '', '## Minutes to each first', '', ...Object.entries(report.firsts).map(([k, v]) => `- ${k}: ${v} min`),
