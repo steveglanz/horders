@@ -1,0 +1,1295 @@
+[
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-10T08:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-10T08:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-10T08:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-10T08:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "run_start",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r3",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-10T08:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 900
+  },
+  "at": "2026-12-10T08:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "run_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r3",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12,
+   "deeper": "won",
+   "deeperSecs": 40
+  },
+  "at": "2026-12-10T08:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000007",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-10T08:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-10T09:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-10T09:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-10T09:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-10T09:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "run_start",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r4",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-10T09:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "run_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r4",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-10T09:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000010",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-10T09:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-10T10:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-10T10:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-10T10:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-10T10:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "run_start",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r1",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-10T10:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "run_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r1",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-10T10:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-10T10:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-10T12:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-10T12:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-10T12:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "tutorial_step",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-10T12:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "run_start",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r2",
+   "dungeon": "kiln",
+   "tier": 4,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-10T12:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "run_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r2",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-10T12:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000004",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-10T12:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000011",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-11T08:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000011",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-11T08:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000005",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-11T13:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000005",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1,
+   "errors": {
+    "error": 1,
+    "first": []
+   }
+  },
+  "at": "2026-12-11T13:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000002",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-11T16:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000002",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-11T16:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000008",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-12T07:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000008",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-12T07:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000011",
+  "session": "10000000-0000-4000-8000-000000000022",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-12T09:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000011",
+  "session": "10000000-0000-4000-8000-000000000022",
+  "event": "run_start",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r11",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-12T09:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000011",
+  "session": "10000000-0000-4000-8000-000000000022",
+  "event": "run_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r11",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-12T09:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000011",
+  "session": "10000000-0000-4000-8000-000000000022",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-12T09:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000012",
+  "event": "app_open",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-12T10:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000004",
+  "session": "10000000-0000-4000-8000-000000000012",
+  "event": "session_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-12T10:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-15T06:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-15T06:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-15T06:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-15T06:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-15T06:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 600,
+   "runs": 1
+  },
+  "at": "2026-12-15T06:10:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5",
+   "won": false,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12,
+   "cause": "Kiln Mother"
+  },
+  "at": "2026-12-15T06:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1,
+   "errors": {
+    "rejection": 2,
+    "first": []
+   }
+  },
+  "at": "2026-12-15T06:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-15T07:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-15T07:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-15T07:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-15T07:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r6",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "quick",
+   "omens": []
+  },
+  "at": "2026-12-15T07:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r6",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-15T07:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-15T07:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-15T08:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-15T08:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-15T08:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-15T08:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7",
+   "dungeon": "kiln",
+   "tier": 2,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-15T08:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-15T08:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-15T08:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-15T09:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-15T09:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-15T09:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-15T09:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r8",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-15T09:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1,
+   "errors": {
+    "glLost": 1,
+    "first": []
+   }
+  },
+  "at": "2026-12-15T09:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-16T06:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-16T06:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000018",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-16T14:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000018",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-16T14:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000003",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-17T12:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000003",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-17T12:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000009",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-18T08:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000003",
+  "session": "10000000-0000-4000-8000-000000000009",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-18T08:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000006",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-18T11:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000002",
+  "session": "10000000-0000-4000-8000-000000000006",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-18T11:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000016",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": false,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-19T07:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "late": true,
+   "gone": true
+  },
+  "at": "2026-12-19T07:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000016",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-19T07:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-19T10:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-19T10:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-19T10:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_home",
+   "secs": 300
+  },
+  "at": "2026-12-19T10:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9",
+   "dungeon": "kiln",
+   "tier": 3,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-19T10:06:40.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9",
+   "won": true,
+   "secs": 420,
+   "fights": 6,
+   "level": 5,
+   "embers": 12
+  },
+  "at": "2026-12-19T10:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1,
+   "errors": {
+    "stall": 1,
+    "first": []
+   }
+  },
+  "at": "2026-12-19T10:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000010",
+  "session": "10000000-0000-4000-8000-000000000021",
+  "event": "app_open",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "first": true,
+   "view": "portrait",
+   "renderer": "3d"
+  },
+  "at": "2026-12-19T11:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000010",
+  "session": "10000000-0000-4000-8000-000000000021",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "wake",
+   "secs": 1
+  },
+  "at": "2026-12-19T11:00:01.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000010",
+  "session": "10000000-0000-4000-8000-000000000021",
+  "event": "tutorial_step",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "step": "opening_start",
+   "secs": 20
+  },
+  "at": "2026-12-19T11:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000010",
+  "session": "10000000-0000-4000-8000-000000000021",
+  "event": "session_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "secs": 1200,
+   "runs": 1
+  },
+  "at": "2026-12-19T11:20:00.000Z"
+ }
+]
