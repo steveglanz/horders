@@ -8,6 +8,9 @@
  * - the Ashvents: a pale ash crust round two smoking vent mouths with sulphur crystal lips (no glow: the room's red vents are the danger);
  * - the Crucible: Grandmother Slag's pour basin, copper-rimmed, with four slag trenches and dim molten seams;
  * - the Smeltery: a sand casting mould with a giant cast-iron hand in it (where the Colossus was fired).
+ * - the Flue: a soot fall over a sweep's iron hatch, crossed by a pale shaft of day from the stack;
+ * - the Strongroom: an open coffer spilling gold between two heaps of banked coal;
+ * - the Hammerdeep: a great anvil on an iron-banded stump, a hammer by it, a chain coiled round.
  * One instanced mesh for the whole map: one draw, whatever the room count.
  */
 import * as THREE from 'three';
@@ -167,11 +170,139 @@ function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
   return { map, glow, vents: [] };
 }
 
+/** The Flue: a sweep's iron hatch in the floor with a soot fall heaped over it, lit by a pale shaft of day from the stack above. */
+function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+  const N = 224, c = N / 2, F = new Field(N, [
+    { ramp: W.ash, base: 2.0, nz: 0.7, k: 5 },               // 0 soot drift (dark ash)
+    { ramp: W.ink, base: 0.9, nz: 0.9 },                     // 1 the black of the heap
+    { ramp: R.iron, base: 2.4, k: 7, nz: 0.5 },              // 2 the hatch's iron frame and bars
+    { ramp: W.ink, base: 0.2, nz: 0.3 },                     // 3 the hole under the bars
+    { ramp: W.ash, base: 4.6, k: 5, nz: 0.6 },               // 4 soot in the light shaft (lit pale)
+    { ramp: W.ash, base: 5.2, nz: 0.5 },                     // 5 falling flakes caught in the light
+  ]);
+  const ro = wobble(31, 0.2);
+  const D = 104;
+  // The soot fall: a low wobbly heap, highest in the middle (so its top-left slope catches the light), black at its heart.
+  const heap = (x: number, y: number) => { const d = Math.hypot(x - c, y - c) / (D * ro(Math.atan2(y - c, x - c))); return d < 1 ? (1 - d * d) * 2.2 : null; };
+  F.paint(0, heap);
+  const r = rng(37), speck = Array.from({ length: N * N }, () => r());
+  F.paint(1, (x, y) => { const h = heap(x, y); return h !== null && (h > 1.9 || speck[(y | 0) * N + (x | 0)] < 0.06 * h) ? h : null; });
+  // Drift ripples: soft rings where the soot settled in falls, so the heap reads as a heap, not a hole.
+  F.paint(0, (x, y) => { const h = heap(x, y); return h !== null && h < 1.9 && Math.abs(((h * 1.8) % 1) - 0.5) < 0.07 ? h + 0.3 : null; });
+  // The pale shaft of day: a slanted band lighting the heap's top (no glow: it is daylight, not fire).
+  const inShaft = (x: number, y: number) => { const u = (x - c) * 0.8 + (y - c) * 0.6, v = -(x - c) * 0.6 + (y - c) * 0.8; return Math.abs(u + 4) < 74 && Math.abs(v - 6 + u * 0.12) < 26; };
+  F.paint(4, (x, y) => { const h = heap(x, y); return h !== null && inShaft(x, y) && speck[(y | 0) * N + (x | 0)] > 0.08 ? h : null; });
+  // The sweep's hatch, half buried: a square iron frame with four bars over a black hole, off the heap's middle.
+  const hx = c + 18, hy = c + 14, hw = 30;
+  const inFrame = (x: number, y: number) => Math.max(Math.abs(x - hx), Math.abs(y - hy)) < hw;
+  F.paint(3, (x, y) => (inFrame(x, y) ? -1.5 : null));
+  F.paint(2, (x, y) => {
+    const ax = Math.abs(x - hx), ay = Math.abs(y - hy), m = Math.max(ax, ay);
+    if (m >= hw) return null;
+    if (m >= hw - 6) return 1 - (m - hw + 6) * 0.1;                     // the frame, a raised square band
+    const bar = ((x - hx + hw) % 15);
+    return bar < 5 ? 0.6 + Math.sin((bar / 5) * Math.PI) * 0.5 : null;  // the bars
+  });
+  // Soot spilled back over the hatch's top-left corner (it fell from above), and flakes in the light.
+  F.paint(0, (x, y) => (inFrame(x, y) && (x - hx) + (y - hy) < -hw * 0.9 + speck[(y | 0) * N + (x | 0)] * 14 ? 1.6 : null));
+  F.paint(5, (x, y) => (inShaft(x, y) && heap(x, y) === null && Math.hypot(x - c, y - c) < D * 1.05 && speck[(y | 0) * N + (x | 0)] < 0.05 ? 0 : null));
+  const { map, glow } = F.draw(43);
+  return { map, glow, vents: [] };
+}
+
+/** The Strongroom: an open coffer of brass-banded clay spilling the hoard's gold, between two heaps of banked coal. */
+function hoard(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+  const N = 224, c = N / 2, F = new Field(N, [
+    { ramp: W.ash, base: 0.9, nz: 0.8, k: 8 },               // 0 coal lumps
+    { ramp: W.ash, base: 2.4, k: 7, nz: 0.6 },               // 1 coal faces catching the light
+    { ramp: W.clay, base: 2.6, k: 6, nz: 0.5 },              // 2 the coffer's fired clay
+    { ramp: R.gold, base: 2.3, k: 8, nz: 0.4 },              // 3 brass bands and studs
+    { ramp: R.gold, base: 2.9, k: 9, nz: 0.9 },              // 4 coins
+    { ramp: W.ink, base: 0.4, nz: 0.3 },                     // 5 the coffer's dark inside
+  ]);
+  const r = rng(53);
+  // Coal heaps as piles of round lumps (each lump a little dome), two of them either side.
+  const lumps: [number, number, number][] = [];
+  for (const [px, py, pr] of [[c - 62, c - 40, 40], [c + 60, c + 44, 36]] as [number, number, number][]) {
+    for (let k = 0; k < 90; k++) { const a = r() * 6.28, d = Math.pow(r(), 0.75) * pr * 0.85; lumps.push([px + Math.cos(a) * d, py + Math.sin(a) * d, 5 + r() * 5 + (1 - d / pr) * 3]); }
+  }
+  const lumpH = (x: number, y: number) => { let best: number | null = null; for (const [lx, ly, lr] of lumps) { const d = Math.hypot(x - lx, y - ly); if (d < lr) { const h = Math.sqrt(1 - (d / lr) ** 2) * lr * 0.12 + (lr - 5) * 0.08; if (best === null || h > best) best = h; } } return best; };
+  F.paint(0, lumpH);
+  F.paint(1, (x, y) => { const h = lumpH(x, y); return h !== null && r() < 0.3 ? h : null; });
+  // Coins spilled in a fan from the coffer's open mouth across the floor (each coin a small disc), under the coffer.
+  const coins: [number, number, number][] = [];
+  for (let k = 0; k < 150; k++) { const a = -0.5 + (r() - 0.5) * 1.6, d = 20 + Math.pow(r(), 0.7) * 70; coins.push([c + Math.cos(a + Math.PI / 2) * d * 0.9 - 4, c + Math.sin(a + Math.PI / 2) * d * 0.7 + 10, 3.5 + r() * 2]); }
+  F.paint(4, (x, y) => { for (const [cx, cy, cr] of coins) { const d = Math.hypot(x - cx, y - cy); if (d < cr) return 0.4 + (d < cr - 1.5 ? 0.25 : 0); } return null; });
+  // The coffer: a rounded box seen from above, lid thrown back (top), dark inside heaped with gold.
+  const box = (x: number, y: number, cx: number, cy: number, hw: number, hh: number, rr: number) => { const qx = Math.max(Math.abs(x - cx) - hw + rr, 0), qy = Math.max(Math.abs(y - cy) - hh + rr, 0); return Math.hypot(qx, qy) - rr; };
+  const bx = c - 4, by = c - 6;
+  F.paint(2, (x, y) => (box(x, y, bx, by - 34, 40, 10, 4) < 0 ? 0.6 : null));                 // the lid, thrown back
+  F.paint(3, (x, y) => (box(x, y, bx, by - 34, 40, 10, 4) < 0 && (Math.abs(x - bx - 22) < 4 || Math.abs(x - bx + 22) < 4) ? 1 : null));
+  F.paint(2, (x, y) => { const d = box(x, y, bx, by, 44, 26, 6); return d < 0 ? 1.2 - Math.max(0, d + 6) * 0.08 : null; });
+  F.paint(5, (x, y) => (box(x, y, bx, by, 36, 18, 4) < 0 ? -1 : null));
+  F.paint(4, (x, y) => (box(x, y, bx, by + 3, 34, 15, 4) < 0 && r() < 0.75 ? -0.2 + r() * 0.5 : null));  // gold heaped inside
+  F.paint(3, (x, y) => { const d = box(x, y, bx, by, 44, 26, 6); return d < 0 && d >= -8 && (Math.abs(x - bx - 22) < 4 || Math.abs(x - bx + 22) < 4) ? 1.4 : null; });
+  F.paint(3, (x, y) => (Math.hypot(x - bx, y - by - 24) < 5 ? 1.6 : null));                    // the lock plate
+  const { map, glow } = F.draw(59);
+  return { map, glow, vents: [] };
+}
+
+/** The Hammerdeep: a great anvil on its iron-banded block, with a hammer laid by and a heavy chain coiled round. */
+function hammerdeep(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+  const N = 224, c = N / 2, F = new Field(N, [
+    { ramp: W.sand, base: 2.4, k: 5, nz: 0.7 },              // 0 the oak block
+    { ramp: R.rust, base: 2.6, k: 6, nz: 0.5 },              // 1 its rusted iron bands
+    { ramp: R.iron, base: 2.6, k: 9, nz: 0.4 },              // 2 the anvil
+    { ramp: R.iron, base: 4.3, k: 6, nz: 0.4 },              // 3 the anvil's worn bright face
+    { ramp: R.steel, base: 2.4, k: 10, nz: 0.3 },            // 4 chain links
+    { ramp: W.sand, base: 3.1, k: 6, nz: 0.5 },              // 5 hammer haft
+  ]);
+  // The chain: oval links along a wide loop round everything (painted first, so the block lies over it).
+  const links = 30, LR = 96;
+  F.paint(4, (x, y) => {
+    for (let k = 0; k < links; k++) {
+      const a = (k / links) * 6.28, lx = c + Math.cos(a) * LR, ly = c + Math.sin(a) * LR * 0.86;
+      const t = a + Math.PI / 2, ux = Math.cos(t), uy = Math.sin(t), dx = x - lx, dy = y - ly;
+      // Every other link stands on edge (a bar), the rest lie flat (an oval ring).
+      const along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
+      if (k % 2) { if (Math.abs(along) < 7 && Math.abs(across) < 2.2) return 0.8; }
+      else { const e = Math.hypot(along / 9, across / 6); if (e < 1 && e > 0.5) return 0.4 + Math.sin(((e - 0.5) / 0.5) * Math.PI) * 0.6; }
+    }
+    return null;
+  });
+  // The block: a round oak stump with two iron bands.
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 62 ? 0.8 + Math.sqrt(1 - (d / 62) ** 2) * 0.4 : null; });
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c); return (d >= 55 && d < 62) || (d >= 40 && d < 44) ? 1.1 : null; });
+  // Growth rings on the stump's top.
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 38 && Math.abs((d % 9) - 4.5) < 0.6 ? 0.5 : null; });
+  // The anvil from above: a waisted body, a long tapering horn to the left, a square heel to the right.
+  const ax = c + 6, ay = c;
+  const anvil = (x: number, y: number) => {
+    const dx = x - ax, dy = y - ay;
+    if (dx >= -30 && dx <= 46 && Math.abs(dy) < 20 - (dx > -6 && dx < 22 ? 4 * Math.sin(((dx + 6) / 28) * Math.PI) : 0)) return true;   // the face, waisted
+    if (dx < -30 && dx > -82) { const w = 18 * ((dx + 82) / 52) ** 0.8; return Math.abs(dy) < w; }                                   // the horn
+    return false;
+  };
+  // Its shadow on the block first (down-right), then the body, then the face.
+  F.paint(1, (x, y) => (anvil(x - 5, y - 5) && Math.hypot(x - c, y - c) < 62 ? -0.6 : null));
+  F.paint(2, (x, y) => (anvil(x, y) ? 1.6 : null));
+  F.paint(3, (x, y) => { const dx = x - ax, dy = y - ay; return anvil(x, y) && dx > -26 && dx < 42 && Math.abs(dy) < 13 ? 1.9 : null; });
+  F.paint(2, (x, y) => { const dx = x - ax - 34, dy = y - ay; return (Math.abs(dx) < 3.5 && Math.abs(dy) < 3.5) || Math.hypot(dx - 7, dy) < 2.5 ? 1.2 : null; });  // hardy + pritchel holes
+  // The hammer laid across the block's lower right: haft, then the iron head.
+  F.paint(5, (x, y) => (seg(x, y, c + 20, c + 34, c + 84, c + 70) < 4.5 ? 1.2 : null));
+  F.paint(2, (x, y) => (seg(x, y, c + 8, c + 46, c + 30, c + 22) < 9 ? 1.6 + (1 - seg(x, y, c + 8, c + 46, c + 30, c + 22) / 9) * 0.6 : null));
+  const { map, glow } = F.draw(67);
+  return { map, glow, vents: [] };
+}
+
 /** Each landmark: its painter, and its size as a share of its room's radius (diameter = 2 x share x radius). */
 export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
   ashvents: { draw: ashvents, share: 0.5 },
   crucible: { draw: crucible, share: 0.52 },
   smeltery: { draw: smeltery, share: 0.5 },
+  flue: { draw: flue, share: 0.5 },
+  hoard: { draw: hoard, share: 0.5 },
+  hammerdeep: { draw: hammerdeep, share: 0.5 },
 };
 
 /** One placed landmark: middle (3D units), floor height, turn about y, and its side in 3D units. */
