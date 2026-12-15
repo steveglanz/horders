@@ -5,7 +5,7 @@ import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
-  firstWinPlaces, placeOpen,
+  firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -748,6 +748,9 @@ export class Hub {
     // Batch 4 fix step 6c: older solo places still pay a first win at the best beaten tier (firstClearHere).
     const firstWin = firstWinPlaces(h);
     const firstWinRarity = RARITY[firstClearRarity(firstWin.tier)].name;
+    // Batch 6 fix step 6c: the one solo place whose fire has built up (grownPlace), named on its door at the best tier.
+    const grown = grownPlace(h);
+    const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
     const been = journalPlaces(h);
     const dungeons = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0)).map((id) => {
@@ -758,10 +761,11 @@ export class Hub {
       const fw = !locked && this.tier === firstWin.tier && firstWin.places.includes(id);
       // Batch 5 step 8 panel (15 Dec 2026): a level-9 kid never found the Ashvents, card 7 of 12 with nothing saying it
       // had opened. An open place the hero has never been in (the Journal's Places list) wears a "New" tag.
-      const fresh = !locked && !fw && id !== 'kiln' && !been.includes(id);
+      const fire = !locked && !fw && fireNow && id === grown;
+      const fresh = !locked && !fw && !fire && id !== 'kiln' && !been.includes(id);
       const { label } = partyLabel(id, this.members());
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''} ${label}.">`
-        + `${locked ? `<span class="lock">${lock} to unlock</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fresh ? '<span class="lock firstwin">New</span>' : ''}<b>${d.name}</b><span>${d.blurb}</span>`
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''} ${label}.">`
+        + `${locked ? `<span class="lock">${lock} to unlock</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fire ? `<span class="lock firstwin">Fire built up</span>` : fresh ? '<span class="lock firstwin">New</span>' : ''}<b>${d.name}</b><span>${d.blurb}</span>`
         + `<span class="style ${d.style}">${d.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></button>`;
     }).join('');
     const tiers: string[] = [];
@@ -772,6 +776,8 @@ export class Hub {
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
       + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
+      // Batch 6 fix step 6c: one line naming the place worth going back to (its door says "Fire built up").
+      + (grown ? `<div class="hint firstwin-hint">Fire has built up in ${DUNGEONS[grown].name.replace(/^The /, 'the ')}: win there${fireNow ? '' : ` at tier ${keyTier(h.maxTier)}`} or with a Key for +${grownEmbers(h)} embers.</div>` : '')
       + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'

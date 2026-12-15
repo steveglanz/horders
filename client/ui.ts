@@ -1492,6 +1492,9 @@ export class Hud {
       if (rewards.collectionNew?.length && journal) notes.push(`<span class="booknote"><span aria-hidden="true">❖</span> ${rewards.collectionNew.length} new in your Journal</span>`);
       for (const r of rewards.collectionRewards ?? []) notes.push(`<b>${r.name} found +${r.embers} embers${r.title ? `, title ${r.title}` : ''}</b>`);
       for (const a of rewards.achievements ?? []) notes.push(`<span class="deednote">${medalTile(a.id, true, 26)}<span><b>Deed done: ${a.name}</b> +${a.embers} embers, title <i>${a.title}</i></span></span>`);
+      // Batch 6 fix step 6c: a win that took a place's built-up fire (grownPlace) says what it paid.
+      if (rewards.fireEmbers) notes.push(`<b>You took the built-up fire: +${rewards.fireEmbers} embers</b>`);
+      bi.fire = rewards.fireEmbers;
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         const d = rewards.keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not

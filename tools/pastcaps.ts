@@ -4,12 +4,15 @@
 // drop per slot is worn, spare drops are salvaged, and every ember goes into the Forge (lowest worn piece first).
 // Per run it prints the key, win, worn gear score to one decimal (what the hero card shows) and embers held; at the
 // end, how many runs showed no visible upgrade and the longest such stretch.
+// Batch 6 fix step 6c: FIRE=1 follows the Delve sheet's built-up fire (grownPlace) as a player would: when a solo place
+// is named, the next Key run is played there instead of DUNGEON; prints which places each 10 runs visited.
 // SKILL=0.6 makes the bot roll late more often (botInput's skill). BEFORE=1 plays the same runs with key loot and the Key Forge lead switched off (main before 6a). PER=1 tries another KEYS.ilvlPerLevel.
 //   HERO=tools/heroes/matrix/emberwright/hero-t13.json RUNS=20 DUNGEON=kiln npx vite-node tools/pastcaps.ts
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { applyRun, equip, equippedItems, HeroProfile, itemScore, keyLevelOf, salvage } from '../sim/hero';
+import { applyRun, equip, equippedItems, grownPlace, HeroProfile, itemScore, keyLevelOf, salvage } from '../sim/hero';
+import { SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
 import { SLOTS } from '../sim/content/items';
 import { botTree } from '../sim/content/trees';
@@ -20,7 +23,8 @@ if (process.env.BEFORE) KEYS.ilvlPerLevel = 0;
 else if (process.env.PER) KEYS.ilvlPerLevel = Number(process.env.PER);
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
-const dungeon = (process.env.DUNGEON ?? 'kiln') as DungeonId;
+const home = (process.env.DUNGEON ?? 'kiln') as DungeonId;
+const dungeon = home;
 const week = Number(process.env.WEEK ?? 2900);
 const cls = h.cls ?? 'emberwright';
 const skill = Number(process.env.SKILL ?? 1);
@@ -29,6 +33,12 @@ h.maxTier = 16;
 h.passives = botTree(cls, h.level - 1);
 h.keys = {};
 h.keyBest = {};
+// Every solo place's tier-15 first win taken (the 10-hour run had them all by minute 162), none of their fire yet.
+h.bestClear = { ...(h.bestClear ?? {}), ...Object.fromEntries(SOLO_DUNGEON_IDS.map((d) => [`${d}:15`, 300])) };
+h.fireTaken = Object.fromEntries(SOLO_DUNGEON_IDS.map((d) => [d, h.runs]));
+const fireOn = !!process.env.FIRE;
+let fireEmbers = 0;
+let places = new Set<string>();
 // Every worn piece at the Forge cap, as at minute 468 of the 10-hour run.
 h.embers = 1e7;
 for (const it of equippedItems(h)) while (upgradeItem(h, it.id));
@@ -42,6 +52,9 @@ const tier = keyTier(h.maxTier);
 let dry = 0, longest = 0, dryRuns = 0, wins = 0;
 console.log(`${cls} ${dungeon} tier ${tier}${process.env.BEFORE ? ' BEFORE (no key loot, no Key Forge lead)' : ''}: start gear ${score()}, Forge cap ${maxForgeLevel(h)}`);
 for (let r = 1; r <= runs; r++) {
+  const grown = fireOn ? grownPlace(h) : undefined;
+  const dungeon = grown ?? home;
+  places.add(dungeon);
   const level = keyLevelOf(h, dungeon);
   const before = score();
   const w = new World({
@@ -55,6 +68,7 @@ for (let r = 1; r <= runs; r++) {
   const s = w.summary();
   const rw = applyRun(h, r, s, w.eliteKilled, w.runDrops, w.runEquipped);
   if (s.victory) wins++;
+  fireEmbers += rw.fireEmbers ?? 0;
   for (const slot of SLOTS) {
     const best = h.inventory.filter((i) => i.slot === slot).sort((a, b) => itemScore(b) - itemScore(a))[0];
     if (best) equip(h, best.id);
@@ -71,7 +85,8 @@ for (let r = 1; r <= runs; r++) {
   const after = score();
   const seen = after > before;
   if (seen) dry = 0; else { dry++; dryRuns++; longest = Math.max(longest, dry); }
-  console.log(`run ${r}: key +${level} ${s.victory ? 'won' : 'lost'} ${Math.round(s.time)} s -> +${h.keys?.[dungeon] ?? 1}`
+  if (r % 10 === 0) { console.log(`  runs ${r - 9}-${r}: places ${[...places].join(', ')}`); places = new Set(); }
+  console.log(`run ${r}: ${dungeon} key +${level}${rw.fireEmbers ? ` (built-up fire +${rw.fireEmbers})` : ''} ${s.victory ? 'won' : 'lost'} ${Math.round(s.time)} s -> +${h.keys?.[dungeon] ?? 1}`
     + `${rw.keyCapUp ? ` (Forge cap +${rw.keyCapUp})` : ''}; gear ${before} -> ${after}${seen ? '' : ' (no visible upgrade)'}; forge spent ${spent}, embers held ${h.embers}`);
 }
-console.log(`SUMMARY ${cls}: wins ${wins}/${runs}, runs with no visible upgrade ${dryRuns}, longest dry stretch ${longest}, best key won +${Math.max(0, ...Object.values(h.keyBest ?? {}).map((n) => n ?? 0))}, gear ${score()}, Forge cap ${maxForgeLevel(h)}, embers held ${h.embers}`);
+console.log(`SUMMARY ${cls}: wins ${wins}/${runs}, runs with no visible upgrade ${dryRuns}, longest dry stretch ${longest}, best key won +${Math.max(0, ...Object.values(h.keyBest ?? {}).map((n) => n ?? 0))}, gear ${score()}, Forge cap ${maxForgeLevel(h)}, embers held ${h.embers}, fire embers ${fireEmbers}`);
