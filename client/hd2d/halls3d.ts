@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
 import { LANDMARK, landmarkMesh } from './landmarks';
+import { withEmberCracks } from './kilncracks';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
@@ -176,6 +177,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const tex = new THREE.CanvasTexture(heatFloorCanvas(paint(o.tile), o.heat));
   tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; pixel(tex);
   const floorMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, metalness: 0.02 });
+  // Batch 6 fix step 7c: the Kiln's floors carry ember light through cracks (kilncracks.ts), in the shader: no extra draw.
+  const cracked = <M extends THREE.MeshStandardMaterial>(m: M) => (o.kiln ? withEmberCracks(m) : m);
+  cracked(floorMat);
   // Walls are white here and coloured per instance: the corridors keep the Kiln's brick, rooms take their theme's.
   const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
   const CORRIDOR_WALL = o.corridorWall ?? '#9a5a44';
@@ -187,7 +191,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     let f = themeFloor.get(th.id);
     if (!f) {
       const t = new THREE.CanvasTexture(heatFloorCanvas(themeTileCanvas(th, paint), o.heat)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; pixel(t);
-      f = new THREE.MeshStandardMaterial({ map: t, roughness: th.water ? 0.55 : th.id === 'cooling' ? 0.7 : 0.9, metalness: 0.02 }); themeFloor.set(th.id, f);
+      f = new THREE.MeshStandardMaterial({ map: t, roughness: th.water ? 0.55 : th.id === 'cooling' ? 0.7 : 0.9, metalness: 0.02 }); cracked(f); themeFloor.set(th.id, f);
       if (th.water) waterTex.push(t);
     }
     return f;
@@ -388,16 +392,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
         if (k % 3 === 0 && h > 1.4) { sconceAt(p, 0, Math.min(h - 0.45, 1.5)); pool(at(p, -0.7, 0.03), flatQ, 1.0, n * 2.3, 8); }
         else lit.push({ pos: at(p, -0.12, 0), q: face(p.nx, p.ny), kind: k % 4 === 1 ? DRESS.bin : DRESS.wood, k: 1.2 });
       });
-      // Two glowing cracks in the floor toward the edge.
-      let sd = 50 + i * 13; const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
-      for (let c = 0, tries = 0; c < 2 && tries < 30; tries++) {
-        const a = rr() * Math.PI * 2, f = 0.55 + rr() * 0.25, x = rm.x + Math.cos(a) * rm.r * f, y = rm.y + Math.sin(a) * rm.r * f;
-        if (!inRoom(loopsOf(m)[i], x, y)) continue;
-        // Placed by the crack's middle: the quad stands on its bottom edge, so shift it back half its length.
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, a)), L = 40 * 0.024 * 2.6;
-        glow.push({ pos: new THREE.Vector3(x * S, FLOOR + 0.012, y * S).sub(new THREE.Vector3(0, L / 2, 0).applyQuaternion(q)), q, kind: GLOW.crack, ph: c * 3 + i, sp: 1.4, k: 2.6, gain: 1.6 });
-        pool(new THREE.Vector3(x * S, FLOOR + 0.014, y * S), flatQ, 0.7, c * 3 + i, 1.4); c++;
-      }
+      // (The two small glowing crack sprites per room went in batch 6 fix 7c: the floor itself now has ember cracks.)
       // Heavy timber: a thick post with an iron band at every third joint of the far and side walls.
       mine.filter((w) => w.p.ny < 0.35).forEach((w, kk) => {
         if (kk % 3 !== 0) return;
