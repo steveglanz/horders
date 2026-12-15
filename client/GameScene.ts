@@ -42,7 +42,7 @@ import { dangerAt } from './hd2d/danger';
 import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
-import { SHORT_TIP, SHORT_TITLE } from './shorttips';
+import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -2626,7 +2626,8 @@ export class GameScene extends Phaser.Scene {
           // Short phones (13 Dec): the fight's one-line banner shows the tip in a few words (SHORT_TIP), and a shorter
           // name where the full one leaves no room. The full tip goes to the pause menu's "Recent messages".
           // Batch 4 step 3: a version boss's short title is just "Creeping version" (her frame names her), so the tip still fits.
-          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? `${kmVer.name} version` : title === def.name ? SHORT_TITLE[ev.id] : undefined };
+          // Batch 6 step 3 (15 Dec 2026): a boss's arrival brief is one line on every phone (oneLine), not only a short one.
+          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? `${kmVer.name} version` : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: BRIEF_BOSSES.has(ev.id) };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).

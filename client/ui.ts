@@ -26,6 +26,7 @@ import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintL
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
+import { endBrief, keyLine, type EndBriefInput } from './endbrief';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
@@ -164,7 +165,8 @@ export function quickTimeLine(t: number, bestBefore?: number): string {
  * "Recent messages", unless `unlisted`: the pause menu's Omens box has it already (Omens, the delve's twist), or it is
  * only flavour (the Kiln Mother's taunts)).
  */
-export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean };
+/** `oneLine`: one line on every phone, not only a short one (batch 6 step 3: a boss's arrival brief). */
+export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean; oneLine?: boolean };
 export type BannerNext = { title: string; sub: string; next?: BannerNext } & BannerShort;
 
 /** Banner text into the pause menu's HTML. */
@@ -1153,7 +1155,7 @@ export class Hud {
   private boilWarned = -1;
 
   banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
-    const { short, shortTitle, unlisted } = brief;
+    const { short, shortTitle, unlisted, oneLine } = brief;
     const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
@@ -1167,7 +1169,7 @@ export class Hud {
     const subEl = $('bannerSub');
     subEl.textContent = sub;
     subEl.style.fontSize = '';
-    this.bannerCur = { title, sub, short, shortTitle, unlisted };
+    this.bannerCur = { title, sub, short, shortTitle, unlisted, oneLine };
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
@@ -1188,7 +1190,7 @@ export class Hud {
     // lines is ONE line: the title and a few plain words (the caller's `short`, else the sub, else its first sentence,
     // else its first words). What got cut is listed in the pause menu (showBannerLog), unless the caller says the pause
     // menu has it already or it's flavour (`unlisted`: Omens, the twist, the Kiln Mother's taunts).
-    const one = line && !mustRead && this.shortPhone() && !!sub;
+    const one = line && !mustRead && (this.shortPhone() || (!!oneLine && this.compact)) && !!sub;
     if (one) {
       const fits = (s: string): boolean => {
         subEl.textContent = s;
@@ -1197,7 +1199,7 @@ export class Hud {
         while (px > 10 && over()) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
         return !over();
       };
-      if (shortTitle) $('bannerTitle').textContent = shortTitle;
+      if (shortTitle && this.shortPhone()) $('bannerTitle').textContent = shortTitle;
       let shown = [short, short && firstSentence(short), sub, firstSentence(sub)].find((s): s is string => !!s && fits(s));
       if (shown === undefined) {
         const words = firstSentence(short || sub).replace(/[.!?]$/, '').split(' ');
@@ -1421,6 +1423,8 @@ export class Hud {
     $('target').hidden = true;
     let xp = '';
     let loot = '';
+    // Batch 6 step 3: what the short phone screen says under its headline (endbrief.ts picks the top two).
+    const bi: EndBriefInput = { victory: s.victory };
     if (rewards && hero) {
       const atCap = hero.level >= heroMaxLevel();
       const need = heroXpToNext(hero.level);
@@ -1435,20 +1439,36 @@ export class Hud {
         const early = hero.openingFire ? FIRST_DELVE.upgrade.slot : -1;
         const fresh = w.classDef.abilities.filter((_, i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained)).map((a) => `${a.name} (${a.key})`);
         notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
+        bi.level = { level: hero.level, skill: fresh.length === 1 ? fresh[0].replace(/ \(.*\)$/, '') : undefined };
       }
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
       const carried = rewards.carriedEmbers ?? 0;
+      bi.carried = carried;
       if (carried) notes.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
       // Batch 4 step 6b: a loss on the tier ladder builds Grit for the next try here (hub.ts gritLine says it on the Delve
       // sheet too); the loss screen says what it bought, so a loss at the wall shows more than embers.
       const grit = !s.victory && bestKey(s) ? gritFor(hero, s.dungeon ?? 'kiln', s.tier ?? 1) : 0;
+      bi.grit = grit;
       if (grit) notes.push(`<b>Grit ×${grit}: +${Math.round(grit * GRIT.perStack * 100)}% damage and health on your next try here</b>`);
       // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
       const bp = blueprintLine(rewards, hero);
       if (bp) notes.push(`<b>${bp}</b>`);
+      const bpId = rewards.blueprint;
+      const bpRelic = !!bpId && bpId in RELICS;
+      const bpName = !bp || !bpId ? undefined : bpRelic ? RELICS[bpId as keyof typeof RELICS].name : TALENTS[bpId as TalentId]?.name;
+      if (bpName) bi.blueprint = { name: bpName, relic: bpRelic };
+      bi.treasures = (rewards.treasures ?? []).map((n) => {
+        const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+        return n.embers !== undefined ? `${name} maxed: +${n.embers} embers` : `Your ${name} is now rank ${n.rank}`;
+      });
       // CP6 Treasures (treasures.md rule 3): one line per copy found.
       for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
+      bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
+      if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
+      bi.cache = !!rewards.cacheOpened;
+      bi.finds = (rewards.collectionRewards ?? []).map((r) => r.name);
+      bi.deeds = (rewards.achievements ?? []).map((a) => a.name);
       // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's
       // rank for the day fills #qdRank once the time is posted (main.ts submitBounty).
       if (rewards.bountyTime !== undefined) notes.push(`<b>${quickTimeLine(rewards.bountyTime, rewards.bountyBestBefore)}</b><span id="qdRank"></span>`);
@@ -1464,8 +1484,10 @@ export class Hud {
       for (const a of rewards.achievements ?? []) notes.push(`<span class="deednote">${medalTile(a.id, true, 26)}<span><b>Deed done: ${a.name}</b> +${a.embers} embers, title <i>${a.title}</i></span></span>`);
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         const d = rewards.keyTo - rewards.keyFrom;
-        // A key pill that reads up, flat or down at a glance.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> Delver's Key +${rewards.keyFrom} → <b>+${rewards.keyTo}</b>${d > 1 ? ' (fast clear!)' : d === 0 && s.victory ? ' (win faster to climb)' : ''}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
+        // "+1 → +1", which the 15 Dec casual couldn't parse after a loss.
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyLine(rewards.keyFrom, rewards.keyTo, s.victory).full}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        bi.key = { from: rewards.keyFrom, to: rewards.keyTo };
       }
       xp = `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
         // The bar fills from where this run started (from empty after a level up).
@@ -1510,6 +1532,12 @@ export class Hud {
       timed: !!bk, bestBefore: rewards?.newBest ? rewards.bestBefore : bk ? hero?.bestClear?.[bk] : undefined, newBest: rewards?.newBest,
       tryNow: rewards?.tryNow, tryBefore: rewards?.tryBefore, newTry: rewards?.newTry, boss: ENCOUNTERS[w.dungeonDef.boss].name,
     });
+    // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
+    bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
+    if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
+    else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
+    const lines = endBrief(bi);
+    $('endBrief').innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
     // The card names the blow that felled you, so the line above keeps only who hurt you most.
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
