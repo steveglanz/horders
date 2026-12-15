@@ -453,8 +453,14 @@ export const ONE_THING = {
   groundDps: 12,
   /** Planted Heels: share of each hit taken away (armour). */
   heelsArmor: 0.07,
-  /** Momentum (Bulwark): seconds off Charge's cooldown. */
-  chargeCd: 3,
+  /**
+   * Momentum (Bulwark): seconds off Charge's cooldown. 15 Dec 2026: was 3, so rank 3 took the 9 s Charge to 0 and the
+   * Bulwark charged every global cooldown; each Charge stuns its target 0.8 s, so the Iron Uncle stood stunned the whole
+   * fight and never cast (Hammerdeep t4 party, 12 of 60 bot runs). Now 2 a rank and never under `chargeMinCd`.
+   */
+  chargeCd: 2,
+  /** Charge's cooldown never drops below this (Momentum + the Battering Ram tree). */
+  chargeMinCd: 3,
   /** Searing Radiance (Lumen): basic attack damage. Was 0.15: the Lumen lost Renewal's and Gleam Guard's damage riders. */
   radiance: 0.2,
 };
@@ -2493,7 +2499,7 @@ export class World {
       return base;
     }
     if (this.cls === 'bulwark') {
-      if (slot === 1) return base - ONE_THING.chargeCd * this.rank('momentum') - TREE.ramCd * this.tree('ram');
+      if (slot === 1) return Math.max(ONE_THING.chargeMinCd, base - ONE_THING.chargeCd * this.rank('momentum') - TREE.ramCd * this.tree('ram'));
       if (slot === 2) return base - TREE.bedrockCd * this.tree('bedrock');
       return base;
     }
@@ -14499,7 +14505,7 @@ export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> =
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>> = {
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8 } } },
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 } },
-  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 0.75 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25 } } },
+  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25 } } },
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } } },
   hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
 };

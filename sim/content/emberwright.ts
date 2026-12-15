@@ -321,7 +321,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   grudge: { id: 'grudge', cls: 'bulwark', name: 'Grudge', branch: 'retribution', maxRank: 1, capstone: true, text: 'Every 4th hit you take, you lash out at everything around you with twice the damage those hits did.', tip: "Every 4th hit that lands on you, you strike every foe within 150 px for 30 plus twice the damage those 4 hits did to you, and stagger them for 0.5s." },
   // Vanguard: cleave and charge
   wideSweep: { id: 'wideSweep', cls: 'bulwark', name: 'Wide Sweep', branch: 'vanguard', maxRank: 2, text: 'Your basic attack swings wider and farther. Rank 2: a full circle.', tip: "Shield Sweep reaches 15 farther per rank. Its arc grows from 150 degrees to 250 at rank 1, then a full circle at rank 2." },
-  momentum: { id: 'momentum', ability: 1, cls: 'bulwark', name: 'Momentum', branch: 'vanguard', maxRank: 3, text: 'Your Charge comes back 3s sooner.' },
+  momentum: { id: 'momentum', ability: 1, cls: 'bulwark', name: 'Momentum', branch: 'vanguard', maxRank: 3, text: 'Your Charge comes back 2s sooner.' },
   batteringRam: { id: 'batteringRam', ability: 1, cls: 'bulwark', name: 'Plough Through', branch: 'vanguard', maxRank: 2, text: 'Charge hits and stuns everything in its path.', tip: "Charge also hits everything in its path for 25 per rank and stuns them for 0.5s." },
   broadShoulders: { id: 'broadShoulders', cls: 'bulwark', name: 'Broad Shoulders', branch: 'vanguard', deep: true, maxRank: 3, text: 'Your basic attack swings 8% more often.' },
   fullWeight: { id: 'fullWeight', ability: 1, cls: 'bulwark', name: 'Full Weight', branch: 'vanguard', deep: true, maxRank: 2, text: 'Charge hits 50% harder.' },
