@@ -24,6 +24,7 @@ import { HOUND_KIT, SPOUT_KIT } from './kitkiln';
 // Step 5 of the 11 Dec art direction: the Crock is the toothed clay jar (MCF 2 Mimic), not the mushroom (tools/kit/kitshapes.py).
 import { CROCK_JAR_KIT, URN_GOLEM_KIT, CENSER_POT_KIT, SHERD_CRAB_KIT } from './kitshapes';
 import { CLINKER_KIT, SMOKER_KIT } from './kitashvents';
+import { DROSS_KIT, DRIP_KIT, SCUTTLE_KIT, TITHE_KIT, TITHEB_KIT } from './kitraids';
 import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
@@ -1211,7 +1212,10 @@ export function foeSets() {
   // The Ashvents' own clay shapes (teams/visuals.md item 25): kitashvents.ts. They are only sources: reglaze48.ts glazes
   // them sulphur under the foe's own key (REGLAZE `pix`), as the place's other foes.
   const ck = kitAll({}, CLINKER_KIT, KIT_FOE_K), sm = kitAll({}, SMOKER_KIT, KIT_FOE_K);
-  _sets = { clinkerClay: ck, smokerClay: sm, shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
+  // The Crucible's and the Strongroom's own clay shapes (kitraids.ts), glazed rose copper / ember gold the same way.
+  const dr = kitAll({}, DROSS_KIT, KIT_FOE_K), dp = kitAll({}, DRIP_KIT, KIT_FOE_K), cs = kitAll({}, SCUTTLE_KIT, KIT_FOE_K);
+  const tp = kitAll({}, TITHE_KIT, KIT_FOE_K), tq = kitAll({}, TITHEB_KIT, KIT_FOE_K);
+  _sets = { drossClay: dr, dripClay: dp, scuttleClay: cs, titheClay: tp, titheClayB: tq, clinkerClay: ck, smokerClay: sm, shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
   return _sets;
 }
 /** How many walk frames each pixel set has. */

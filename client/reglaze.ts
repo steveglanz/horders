@@ -12,7 +12,7 @@ export const GLAZE = { ashvents: '#b0a040', pressworks: '#a0394a', crucible: '#c
 
 /**
  * New kind -> the texture key it re-glazes and its glaze. `splitPotB` is the second Split Pot (as emberTwinB). `pix`, when
- * set, is the 3D pixel set to glaze instead of `from`'s: the foe's own clay shape (client/hd2d/kitashvents.ts, teams/visuals.md
+ * set, is the 3D pixel set to glaze instead of `from`'s: the foe's own clay shape (client/hd2d/kitashvents.ts, kitraids.ts, teams/visuals.md
  * item 25), glazed in its place's colour like the rest of its place. The 2D view still re-glazes `from`.
  */
 export const REGLAZE: Record<string, { from: string; glaze: string; pix?: string }> = {
@@ -30,16 +30,16 @@ export const REGLAZE: Record<string, { from: string; glaze: string; pix?: string
   mould: { from: 'rift', glaze: GLAZE.pressworks },
   blank: { from: 'ashling', glaze: GLAZE.pressworks },
   // Batch 5 step 2: the four raids.
-  dross: { from: 'cinderhound', glaze: GLAZE.crucible },
+  dross: { from: 'cinderhound', glaze: GLAZE.crucible, pix: 'drossClay' },
   skimPot: { from: 'sluiceCrawler', glaze: GLAZE.crucible },
   stirrer: { from: 'cinderBrute', glaze: GLAZE.crucible },
   spillPan: { from: 'rift', glaze: GLAZE.crucible },
-  drip: { from: 'ashling', glaze: GLAZE.crucible },
-  coalScuttle: { from: 'husk', glaze: GLAZE.hoard },
+  drip: { from: 'ashling', glaze: GLAZE.crucible, pix: 'dripClay' },
+  coalScuttle: { from: 'husk', glaze: GLAZE.hoard, pix: 'scuttleClay' },
   tallyJar: { from: 'acolyte', glaze: GLAZE.hoard },
   strongJar: { from: 'cinderBrute', glaze: GLAZE.hoard },
-  tithePot: { from: 'emberTwin', glaze: GLAZE.hoard },
-  tithePotB: { from: 'emberTwinB', glaze: GLAZE.hoard },
+  tithePot: { from: 'emberTwin', glaze: GLAZE.hoard, pix: 'titheClay' },
+  tithePotB: { from: 'emberTwinB', glaze: GLAZE.hoard, pix: 'titheClayB' },
   billet: { from: 'ashbuck', glaze: GLAZE.smeltery },
   tapPot: { from: 'emberSpitter', glaze: GLAZE.smeltery },
   platehand: { from: 'cinderBrute', glaze: GLAZE.smeltery },
