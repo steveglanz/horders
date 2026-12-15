@@ -21,9 +21,12 @@
  *   1. a cell inside a budget's ceiling may not go over it;
  *   2. a cell already over (the baseline says so) may not get more than 10% slower;
  *   3. the floor: in every place, each class wins at least 60% as often as the best class. A class over the floor may
- *      not drop under it, and one already under may not fall further (ratio down by more than 0.1).
+ *      not drop under it, and one already under may not fall further (ratio down by more than 0.1);
+ *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
+ *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
  * The sim is deterministic per seed, so a changed number on the same seeds is the PR's doing, not noise.
  */
+import { execSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { World, WorldOptions } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
@@ -51,6 +54,9 @@ export const FLOOR = 0.6;
 /** Rule 2 and 3 slack for cells that already miss. */
 export const WORSE_TIME = 1.1;
 export const WORSE_RATIO = 0.1;
+/** Rule 4: a boss inside its budget may grow by this share of its baseline median, and by at least BOSS_SLACK_S seconds. */
+export const WORSE_BOSS = 1.2;
+export const BOSS_SLACK_S = 5;
 /** A group place: the class plays with the rest of a standard party (a tank and a healer if it is neither). */
 const GROUP_FILL: ClassId[] = ['bulwark', 'lumen', 'emberwright', 'duskblade'];
 
@@ -179,6 +185,7 @@ export function gate(now: Cell[], base: Cell[]): string[] {
       if (t === null) continue;
       if (tb === null || tb <= cap) {
         if (t > cap) fails.push(`${key(c)} ${k}: median ${t} s is over the ${cap} s budget (was ${tb ?? '-'} s)`);
+        else if (k === 'boss' && tb !== null && t > Math.max(tb * WORSE_BOSS, tb + BOSS_SLACK_S)) fails.push(`${key(c)} boss: median ${t} s is more than ${Math.round((WORSE_BOSS - 1) * 100)}% slower than the baseline's ${tb} s`);
       } else if (t > tb * WORSE_TIME) fails.push(`${key(c)} ${k}: median ${t} s, already over budget at ${tb} s, is more than ${Math.round((WORSE_TIME - 1) * 100)}% slower`);
     }
     const r = rNow.get(key(c))!, rb = rWas.get(key(c)) ?? 1;
@@ -186,6 +193,29 @@ export function gate(now: Cell[], base: Cell[]): string[] {
     else if (rb < FLOOR && r < rb - WORSE_RATIO - 1e-9) fails.push(`${key(c)} floor: already under, fell from ${pct(rb)} to ${pct(r)} of the best class`);
   }
   return fails;
+}
+
+/** tools/matrix-baseline.json: the gate's reference cells, with how and from what they were made. */
+export interface Baseline { seeds: string; made?: { commit: string; date: string; command: string }; cells: Cell[] }
+
+/** The cells of `prev` with every cell in `now` put in its place, in PLACES then CLASSES order. */
+export function mergeBaseline(prev: Cell[], now: Cell[], seeds: string, madeBy?: Baseline['made']): Baseline {
+  const key = (c: Cell) => `${c.place}/${c.cls}`;
+  const by = new Map(prev.map((c) => [key(c), c]));
+  for (const c of now) by.set(key(c), c);
+  const order = (c: Cell) => PLACES.findIndex((p) => p.place === c.place) * 10 + CLASSES.indexOf(c.cls);
+  return { seeds, ...(madeBy ? { made: madeBy } : {}), cells: [...by.values()].sort((a, b) => order(a) - order(b)) };
+}
+
+/** The commit the baseline was played on (plus "+ changes" when the tree is dirty), the date and the command. */
+function made(): Baseline['made'] {
+  let commit = 'unknown';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    if (execSync('git status --porcelain -- sim tools ":!tools/matrix-baseline.json"', { encoding: 'utf8' }).trim()) commit += ' + uncommitted changes';
+  } catch { /* not a git checkout */ }
+  const vars = ['PLACES', 'CLASSES', 'SEEDS'].filter((k) => process.env[k]).map((k) => `${k}=${process.env[k]} `).join('');
+  return { commit, date: new Date().toISOString().slice(0, 10), command: `UPDATE=1 ${vars}npx tsx tools/matrix.ts` };
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -245,11 +275,15 @@ function main(): void {
   if (env.SUMMARY) writeFileSync(env.SUMMARY, report, { flag: 'a' });
   const basePath = new URL('./matrix-baseline.json', import.meta.url);
   if (env.UPDATE === '1') {
-    writeFileSync(basePath, JSON.stringify({ seeds: env.SEEDS ?? SEEDS.fast, cells }, null, 1) + '\n');
+    // A PLACES/CLASSES slice replaces only its own cells, so places can be refreshed one at a time (or in parallel runs).
+    const seedsUsed = env.SEEDS ?? SEEDS[mode];
+    const prev = existsSync(basePath) ? (JSON.parse(readFileSync(basePath, 'utf8')) as Baseline) : undefined;
+    if (prev && prev.seeds !== seedsUsed && (env.PLACES || env.CLASSES)) throw new Error(`the baseline uses seeds ${prev.seeds}; a slice must use the same seeds`);
+    writeFileSync(basePath, JSON.stringify(mergeBaseline(prev?.seeds === seedsUsed ? prev.cells : [], cells, seedsUsed, made()), null, 1) + '\n');
     console.log('baseline written: tools/matrix-baseline.json');
   }
   if (env.CHECK === '1') {
-    const base = JSON.parse(readFileSync(basePath, 'utf8')) as { seeds: string; cells: Cell[] };
+    const base = JSON.parse(readFileSync(basePath, 'utf8')) as Baseline;
     if (base.seeds !== (env.SEEDS ?? SEEDS[mode])) throw new Error(`the baseline uses seeds ${base.seeds}; run the check with the same seeds`);
     const fails = gate(cells, base.cells);
     const out = fails.length ? `### Fight-budget gate: FAIL\n\n${fails.map((f) => `- ${f}`).join('\n')}\n\nIf the change is meant (a deliberate retune), re-run with UPDATE=1, commit tools/matrix-baseline.json and say why in the PR.\n` : '### Fight-budget gate: pass\n';

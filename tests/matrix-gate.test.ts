@@ -1,6 +1,6 @@
 // The fight-budget and 60%-floor gate's rules (tools/matrix.ts, docs/design/fight-budgets.md), on made-up cells.
 import { describe, expect, it } from 'vitest';
-import { Cell, gate } from '../tools/matrix';
+import { Cell, gate, mergeBaseline } from '../tools/matrix';
 
 const cell = (cls: Cell['cls'], wins: number, boss: number | null, trash = 20): Cell => ({
   place: 'kiln', tier: 1, cls, seeds: 10, wins,
@@ -29,5 +29,18 @@ describe('fight-budget gate', () => {
   it('reads the floor against the best class now: a better best class can sink the others', () => {
     const b = [cell('emberwright', 6, 80), cell('lumen', 4, 80)];
     expect(gate([cell('emberwright', 10, 80), cell('lumen', 4, 80)], b)[0]).toMatch(/lumen floor/);
+  });
+  it('fails a boss inside its budget that gets more than 20% (and 5 s) slower', () => {
+    const b = [cell('emberwright', 10, 40), cell('lumen', 10, 20)];
+    expect(gate([cell('emberwright', 10, 48), cell('lumen', 10, 25)], b)).toEqual([]);
+    const f = gate([cell('emberwright', 10, 49), cell('lumen', 10, 26)], b);
+    expect(f).toHaveLength(2);
+    expect(f[0]).toMatch(/emberwright boss: median 49 s is more than 20% slower than the baseline's 40 s/);
+  });
+  it('an UPDATE of one slice keeps the other cells, in place then class order', () => {
+    const k = cell('lumen', 10, 50);
+    const f: Cell = { ...cell('emberwright', 10, 70), place: 'foundry', tier: 4 };
+    const m = mergeBaseline([f, k], [cell('emberwright', 9, 55)], '1-6');
+    expect(m.cells.map((c) => `${c.place}/${c.cls}/${c.median.boss}`)).toEqual(['kiln/emberwright/55', 'kiln/lumen/50', 'foundry/emberwright/70']);
   });
 });
