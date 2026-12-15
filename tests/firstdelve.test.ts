@@ -59,7 +59,17 @@ describe('L1: the first delve', () => {
     expect(coachLine('brute', 'Quench')).toBe('');
     expect(coachLine('brute')).toContain('step out');
     expect(coachLine('kilnMother', 'Quench')).toBe('Roll out of the red. Quench her blue cast.');
-    expect(OPENING_LINES.quench('Quench')).toBe('A blue bar is a cast. Tap Quench, the blue button, to stop it.');
+    expect(OPENING_LINES.quench('Quench')).toBe('A blue bar is a cast. Tap Quench, the blue button, to splash water and stop it.');
+    expect(OPENING_LINES.quench('Hush')).toBe('A blue bar is a cast. Tap Hush, the blue button, to stop it.');
+  });
+
+  it('explains Spark, Heat and Quench in plain lines a kid can read (batch 4 step 4, voice guide: tips 20 words or fewer)', () => {
+    const lines = [OPENING_LINES.roll, OPENING_LINES.rollKeys, OPENING_LINES.rollFlick, OPENING_LINES.quench('Quench'), OPENING_LINES.quenchKeys('Quench', 'F'),
+      OPENING_LINES.draft, OPENING_LINES.draftHold, OPENING_LINES.draftHover, OPENING_LINES.cast('Heat'), OPENING_LINES.castKeys('Heat', 'Q')];
+    for (const l of lines) expect(l.split(/\s+/).length, l).toBeLessThanOrEqual(20);
+    expect(OPENING_LINES.draft).toMatch(/^Sparks are /);
+    expect(OPENING_LINES.cast('Heat')).toMatch(/^Heat builds/);
+    expect(OPENING_LINES.roll).toMatch(/flick the stick/);
     expect(coachLine('maelra', 'Kick')).toBeUndefined();
   });
 

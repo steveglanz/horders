@@ -130,15 +130,32 @@ export function coachLine(encounter: EncounterId, quench?: string, q = 'Flame Wa
   }
 }
 
+const QUENCH_DOES = (name: string) => (name === 'Quench' ? 'to splash water and stop it' : 'to stop it');
+
 /** The coach's lines at the moment they're needed (opening.md): the first slam, the first blue cast, the first draft. */
 export const OPENING_LINES = {
-  roll: 'Red on the floor is a hit coming. Tap Roll to get out.',
+  /** Batch 4 step 4 (14 Dec panel issue 5): the freeze also takes a push of the stick, so the line says so. */
+  roll: 'Red on the floor is a hit coming. Tap Roll or flick the stick to get out.',
   rollKeys: 'Red on the floor is a hit coming. Press Space to roll out.',
   /** The Dodge setting on "Flick the stick" (no Roll button on a phone). */
   rollFlick: 'Red on the floor is a hit coming. Flick the stick fast to roll out.',
-  quench: (name: string) => `A blue bar is a cast. Tap ${name}, the blue button, to stop it.`,
-  quenchKeys: (name: string, key: string) => `A blue bar is a cast. Press ${key} for ${name}, the blue button, to stop it.`,
-  draft: 'Pick one. It lasts this delve.',
+  /**
+   * Batch 4 step 4 (kid panel 14 Dec: "Quench" was never explained): the line says what Quench is (water, world.md
+   * "Quench"); another class's stop (Kick, Hush...) keeps the plain "to stop it".
+   */
+  quench: (name: string) => `A blue bar is a cast. Tap ${name}, the blue button, ${QUENCH_DOES(name)}.`,
+  quenchKeys: (name: string, key: string) => `A blue bar is a cast. Press ${key} for ${name}, the blue button, ${QUENCH_DOES(name)}.`,
+  /** The first Spark draft (batch 4 step 4): what a Spark is, in place of the level line. */
+  draft: 'Sparks are power-ups for this delve. Pick one.',
+  /** Under it, lit, on the first draft only: the kid never held a card, so never read its details. */
+  draftHold: 'Hold a card to read more about it.',
+  draftHover: 'Point at a card to read more about it.',
+  /**
+   * The opening's first "cast" line, on the first button once the hero can pay for it (batch 4 step 4: "HEAT, 0 to 45
+   * with no clear goal"). `res` is the class's resource (Heat for the Emberwright).
+   */
+  cast: (res: string) => `${res} builds as you fight. Tap to spend it.`,
+  castKeys: (res: string, key: string) => `${res} builds as you fight. Press ${key} to spend it.`,
   /** Fight 1, at half her health (FIRST_DELVE.midFire): the Forge's upgrade lights, and the game freezes on its button. */
   fire: (name: string) => `${name} is lit! Tap it for a big hit.`,
   fireKeys: (name: string, key: string) => `${name} is lit! Press ${key} for a big hit.`,

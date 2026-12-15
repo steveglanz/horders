@@ -272,7 +272,8 @@ function loadHeld(): Set<string> {
 /**
  * The opening's coach (opening.md, beat by beat): one answer per room, each said at the moment it's needed.
  *   move: "Drag anywhere to move." until the hero has walked a bit (R0).
- *   cast: "Tap to cast" on the first button once it's ready (R1; the room's banner says when).
+ *   cast: "Heat builds as you fight. Tap to spend it." on the first button once it's ready (R1; the room's banner says
+ *         when). A button that costs nothing says "Tap to cast".
  *   roll: on the first red circle on the floor (R3's slammer): the line, with the Roll button lit. The first time the red
  *         covers the hero (and the roll is ready) the game FREEZES (hold 'roll'): the screen dims around the Roll button
  *         and nothing moves until the player rolls. Moves on once the hero rolls, or 8 s after the first red if the hero
@@ -322,6 +323,14 @@ export class OpeningCoach {
     const flick = !roll || roll.hidden;
     const text = flick ? OPENING_LINES.rollFlick : this.touch ? OPENING_LINES.roll : OPENING_LINES.rollKeys;
     return { kind: 'roll', text, anchor: flick ? undefined : roll };
+  }
+
+  /** Batch 4 step 4: the first cast line also says what the resource bar is for (Heat), when the button spends it. */
+  private castLine(w: World, b: HTMLElement): string {
+    const key = b.querySelector('.k')?.textContent ?? 'Q';
+    const res = w.classDef.resource;
+    if (w.abilityCost(0) <= 0 || !res) return this.touch ? 'Tap to cast' : `Press ${key} to cast`;
+    return this.touch ? OPENING_LINES.cast(res) : OPENING_LINES.castKeys(res, key);
   }
 
   private quenchLine(w: World, b: HTMLElement | undefined): Say {
@@ -380,7 +389,7 @@ export class OpeningCoach {
     if (this.step === 'cast') {
       const b = buttons[0];
       if ((p.cds[0] ?? 0) > 0 || now - this.at > 40) go('roll');
-      else if (b && !b.classList.contains('nores') && w.phase === 'fight') return { kind: 'cast', text: this.touch ? 'Tap to cast' : `Press ${b.querySelector('.k')?.textContent ?? 'Q'} to cast`, anchor: b };
+      else if (b && !b.classList.contains('nores') && w.phase === 'fight') return { kind: 'cast', text: this.castLine(w, b), anchor: b };
       else return null;
     }
     if (this.step === 'roll') {
