@@ -26,8 +26,8 @@ export const NAMED = {
 };
 
 /** Phase 14 X2 Brood: the pack foe a Brood elite lets out, by dungeon (cinderhounds elsewhere). */
-export const BROOD_KIND: Record<string, 'cinderhound' | 'shade' | 'rimehound' | 'shoalLurker' | 'andiron'> = {
-  glarewell: 'shade', coldmarrow: 'rimehound', wrackline: 'shoalLurker', hammerdeep: 'andiron',
+export const BROOD_KIND: Record<string, 'cinderhound' | 'shade' | 'rimehound' | 'shoalLurker' | 'andiron' | 'clinker' | 'blank'> = {
+  glarewell: 'shade', coldmarrow: 'rimehound', wrackline: 'shoalLurker', hammerdeep: 'andiron', ashvents: 'clinker', pressworks: 'blank',
 };
 
 /** Original titles (searched 21 Nov 2026, see the design doc). Shown as "<title>, <kind name>". */

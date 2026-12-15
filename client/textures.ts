@@ -6,6 +6,7 @@
  * when the camera zooms in on big screens, and each one is a short sprite sheet
  * (frames '0'..'n-1') for its walk or idle cycle. Soft glows stay at 1x.
  */
+import { REGLAZE, glazeCanvas } from './reglaze';
 import Phaser from 'phaser';
 import { BOT_GLYPH } from './icons';
 import { drawPing, PING_ICON, type PingKind } from './botpings';
@@ -49,6 +50,20 @@ function sheet(scene: Phaser.Scene, key: string, s: number, frames: number, draw
   }
   tex.refresh();
   FRAMES[key] = frames;
+}
+
+/** A copy of sheet `from`, frame for frame, re-glazed (client/reglaze.ts). */
+function reglazeSheet(scene: Phaser.Scene, key: string, from: string, colour: string): void {
+  if (!scene.textures.exists(from)) return;
+  const src = scene.textures.get(from).getSourceImage() as HTMLCanvasElement;
+  const glazed = glazeCanvas(src, colour);
+  const tex = scene.textures.createCanvas(key, glazed.width, glazed.height);
+  if (!tex) return;
+  tex.getContext().drawImage(glazed, 0, 0);
+  const n = FRAMES[from] ?? 1, px = glazed.width / n;
+  for (let f = 0; f < n; f++) tex.add(String(f), 0, f * px, 0, px, glazed.height);
+  tex.refresh();
+  FRAMES[key] = n;
 }
 
 function glow(ctx: Ctx, s: number, inner: string, outer: string, core = 0.15): void {
@@ -4473,6 +4488,9 @@ export function buildTextures(scene: Phaser.Scene): void {
   sheet(scene, 'bandedJar', 56, 4, drawBandedJar);
   sheet(scene, 'scrapBin', 56, 4, drawScrapBin);
   sheet(scene, 'filings', 24, 4, drawFilings);
+  // Batch 5 step 1 (client/reglaze.ts): the Ashvents' and the Pressworks' foes wear the sheet of the foe they fight as,
+  // re-glazed in their place's colour, until visuals draws their own (batch 5 step 4).
+  for (const [key, g] of Object.entries(REGLAZE)) reglazeSheet(scene, key, g.from, g.glaze);
 
   // Soft contact shadow under every unit.
   make(scene, 'shadow', 32, (ctx, s) => {

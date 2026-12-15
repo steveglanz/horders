@@ -478,6 +478,9 @@ export const MATERIAL: Record<EnemyKind, Material> = {
   ashling: 'clay', emberSpitter: 'clay', husk: 'clay', rift: 'clay', cinderBrute: 'clay', ashmaw: 'clay', kilnMother: 'clay',
   kilnBellows: 'clay', courtSeal: 'clay', emberTwin: 'clay', ashwall: 'clay', shade: 'clay', snuffer: 'clay', bilgePot: 'clay',
   bollard: 'clay', craw: 'clay', colossus: 'clay', worldShadow: 'clay',
+  // The Ashvents (batch 5): clay from Cousin Fork's vents, and its fire. The Pressworks: clay tools of the presses.
+  chimneyPot: 'clay', fireScreen: 'clay', firebox: 'clay', smoker: 'clay', splitPot: 'clay', clinker: 'fire',
+  mallet: 'clay', handPress: 'clay', greasePot: 'clay', pressWeight: 'clay', mould: 'clay', blank: 'clay',
   // Iron: the Hammerdeep's stolen hearth iron, the Pressworks, the Foundry's anchor.
   andiron: 'iron', anvilGuard: 'iron', bandedJar: 'iron', scrapBin: 'iron', filings: 'iron', ondrel: 'iron', oskel: 'iron', ballast: 'iron',
   // Fire: hounds of cinder, censers, hot solder, slag, and the Court's fire-keepers.

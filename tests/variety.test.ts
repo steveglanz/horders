@@ -748,6 +748,75 @@ describe('CP5 (docs/design/hammerdeep-foes.md): the Hammerdeep\'s own foes', () 
   });
 });
 
+describe('Batch 5 step 1 (ashvents-foes.md, pressworks-foes.md): the Ashvents\' and the Pressworks\' own foes', () => {
+  const OWN: Record<'ashvents' | 'pressworks', Set<string>> = {
+    ashvents: new Set(['clinker', 'chimneyPot', 'fireScreen', 'firebox', 'smoker', 'splitPot']),
+    pressworks: new Set(['mallet', 'handPress', 'greasePot', 'pressWeight', 'mould', 'blank']),
+  };
+  for (const place of ['ashvents', 'pressworks'] as const) {
+    it(`every ${place} pack is its own foes, every opener two jobs, and no other place uses its foes`, () => {
+      const own = OWN[place], d = DUNGEONS[place];
+      for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${id} ${s.kind}`).toBe(true);
+      for (const id of d.openers) expect(new Set(ENCOUNTERS[id].spawns.map((s) => s.kind)).size, id).toBe(2);
+      for (const o of Object.values(DUNGEONS)) {
+        if (o.id === place) continue;
+        for (const id of [...o.openers, ...o.named, ...o.hard]) for (const s of ENCOUNTERS[id].spawns) expect(own.has(s.kind), `${o.id} ${id}`).toBe(false);
+      }
+    });
+  }
+  it('each one has the stats of the foe it fights as, and its own name', () => {
+    for (const k of [...OWN.ashvents, ...OWN.pressworks]) {
+      const base = ENEMIES[LIKE[k as EnemyKind]!];
+      const e = ENEMIES[k as EnemyKind];
+      expect([e.hp, e.speed, e.damage, e.radius, e.xp, e.rank, !!e.stationary], k).toEqual([base.hp, base.speed, base.damage, base.radius, base.xp, base.rank, !!base.stationary]);
+      expect(e.name).not.toBe(base.name);
+    }
+  });
+  it('no two of the 8 places from the Kiln to the Pressworks share an opener, named or hard pack, or a foe', () => {
+    const places = ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep', 'ashvents', 'pressworks'] as const;
+    const packOwner = new Map<string, string>(), foeOwner = new Map<string, string>();
+    for (const pl of places) {
+      const d = DUNGEONS[pl];
+      for (const id of new Set([...d.openers, ...d.named, ...d.hard])) {
+        expect(packOwner.get(id) ?? pl, `${id} in ${pl} and ${packOwner.get(id)}`).toBe(pl);
+        packOwner.set(id, pl);
+      }
+    }
+    for (const pl of ['hammerdeep', 'ashvents', 'pressworks'] as const) {
+      const d = DUNGEONS[pl];
+      for (const id of [...d.openers, ...d.named, ...d.hard]) for (const s of ENCOUNTERS[id].spawns) {
+        expect(foeOwner.get(s.kind) ?? pl, `${s.kind} in ${pl} and ${foeOwner.get(s.kind)}`).toBe(pl);
+        foeOwner.set(s.kind, pl);
+      }
+    }
+  });
+  it('a Mould spills Blanks, never Sherds', () => {
+    const w = new World({ seed: 3, dungeon: 'pressworks', tier: 10, omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }] });
+    const inner = w as unknown as Inner;
+    for (const e of w.enemies) e.alive = false;
+    const m = inner.spawn('mould', w.player.x + 200, w.player.y);
+    inner.runStationary(m, 3.1);
+    const kinds = w.enemies.filter((e) => e.alive).map((e) => e.kind);
+    expect(kinds).toContain('blank');
+    expect(kinds).not.toContain('ashling');
+  });
+  it('a fallen Split Pot is Rekindled as a Split Pot, and a Fire Screen casts Mirror Ward', () => {
+    const w = new World({ seed: 3, dungeon: 'ashvents', tier: 7, omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }] });
+    const inner = w as unknown as Inner & { twinFell(maxHp: number, kind: string): void };
+    for (const e of w.enemies) e.alive = false;
+    const a = inner.spawn('splitPot', w.player.x + 300, w.player.y);
+    inner.twinFell(620, 'splitPot');
+    expect(w.enemies[a].castId).toBe('rekindle');
+    inner.finishCast(a);
+    expect(w.enemies.filter((e) => e.alive && e.kind === 'emberTwin')).toHaveLength(0);
+    expect(w.enemies.filter((e) => e.alive && e.kind === 'splitPot').length).toBe(2);
+    const s = inner.spawn('fireScreen', w.player.x + 150, w.player.y);
+    let mirrored = false;
+    for (let k = 0; k < 40 && !mirrored; k++) { w.enemies[s].abilityT = 0; w.enemies[s].castId = ''; inner.runAbilities(s, 0.1); mirrored = w.enemies[s].castId === 'mirror'; }
+    expect(mirrored).toBe(true);
+  });
+});
+
 describe('V8 variety: Nhevra\'s Emberdrift', () => {
   type N = { spawn(kind: string, x: number, y: number): number; coldClock(dt: number): void; rollNhevraVariant(): string;
     bossIndex: number; bossSpawned: boolean; coldPhase: number; driftT: number; iceT: number; snuffT: number; tideT: number; nightT: number };

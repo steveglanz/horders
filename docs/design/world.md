@@ -122,6 +122,10 @@ Every Court foe is a fired-clay creature from the Kiln Mother's kiln, built from
 | Hammerdeep | **Anvil Guard** (caster), **Banded Jar** (brute) | Court clay fitted with stolen Wick iron, the Iron Uncle's pride: a guard with an anvil for a fist whose Ground Pound you Quench, and a jar bound in iron hoops that slams the floor. |
 | Hammerdeep | **Andiron** (charger), **Solder Pot** (mender) | Stolen hearth iron: andirons that run in pairs like the dogs they are, and a pot of hot solder that mends whatever leads its pack. |
 | Hammerdeep | **Scrap Bin**, **Filings** (the Hammerdeep's twist) | A bin of stolen scrap that spills iron filings until it breaks. |
+| Ashvents | **Clinker** (charger), **Chimney Pot** (spitter), **Fire Screen** and **Firebox** (casters), **Smoker** (bomber) | The clay of Cousin Fork's vents: clinker that runs, chimney pots that lob, a screen that throws your fire back, a firebox that pounds, a smoker that leaves a mending ring (batch 5, ashvents-foes.md). |
+| Ashvents | **Split Pot** (the Ashvents' twist) | One pot split in two, like Cousin Fork: break both halves together. |
+| Pressworks | **Mallet** (charger), **Hand Press** (caster), **Grease Pot** (mender), **Press Weight** (brute) | The clay tools of Cousin Stamp's presses (batch 5, pressworks-foes.md). |
+| Pressworks | **Mould**, **Blank** (the Pressworks' twist) | A mould that stamps out blanks until it breaks. |
 | Raids | Craw, Slagling | Parts of Uncle Glut and Grandmother Slag's fights. |
 
 Today 7 of 12 places share the Kiln and Foundry packs (sim/content/dungeon.ts:211-249). The lines above are for the place each foe belongs to; the job pass gives every place its own list.

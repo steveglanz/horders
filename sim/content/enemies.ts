@@ -34,6 +34,8 @@ export type EnemyKind =
   | 'ashwall' | 'ballast' | 'lampeye' | 'dimhorn' | 'conchblower'
   | 'bilgePot' | 'bollard'
   | 'andiron' | 'anvilGuard' | 'solderPot' | 'bandedJar' | 'scrapBin' | 'filings'
+  | 'clinker' | 'chimneyPot' | 'fireScreen' | 'firebox' | 'smoker' | 'splitPot'
+  | 'mallet' | 'handPress' | 'greasePot' | 'pressWeight' | 'mould' | 'blank'
   | 'courtSeal';
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -106,6 +108,21 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   bandedJar: { id: 'bandedJar', name: 'Banded Jar', hp: 700, speed: 40, damage: 14, radius: 20, xp: 4, rank: 'elite', title: 'Brute' },
   scrapBin: { id: 'scrapBin', name: 'Scrap Bin', hp: 420, speed: 0, damage: 0, radius: 22, xp: 12, rank: 'normal', stationary: true, title: 'Break it first' },
   filings: { id: 'filings', name: 'Filings', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
+  // Batch 5 step 1 (docs/design/ashvents-foes.md): the Ashvents' own foes, Court clay from Cousin Fork's twin vents.
+  // Each fights as the foe in LIKE below, with its stats, so the fights measure the same.
+  clinker: { id: 'clinker', name: 'Clinker', hp: 150, speed: 100, damage: 7, radius: 11, xp: 1, rank: 'elite', title: 'Charger' },
+  chimneyPot: { id: 'chimneyPot', name: 'Chimney Pot', hp: 420, speed: 48, damage: 8, radius: 14, xp: 4, rank: 'elite', title: 'Spitter' },
+  fireScreen: { id: 'fireScreen', name: 'Fire Screen', hp: 950, speed: 42, damage: 14, radius: 20, xp: 6, rank: 'elite', title: 'Caster' },
+  firebox: { id: 'firebox', name: 'Firebox', hp: 1500, speed: 46, damage: 18, radius: 26, xp: 40, rank: 'elite', title: 'Caster' },
+  smoker: { id: 'smoker', name: 'Smoker', hp: 820, speed: 50, damage: 12, radius: 18, xp: 6, rank: 'elite', title: 'Bomber' },
+  splitPot: { id: 'splitPot', name: 'Split Pot', hp: 620, speed: 62, damage: 10, radius: 16, xp: 5, rank: 'elite', title: 'Break both together' },
+  // Batch 5 step 1 (docs/design/pressworks-foes.md): the Pressworks' own foes, the tools of Cousin Stamp's presses.
+  mallet: { id: 'mallet', name: 'Mallet', hp: 520, speed: 52, damage: 12, radius: 18, xp: 5, rank: 'elite', title: 'Charger' },
+  handPress: { id: 'handPress', name: 'Hand Press', hp: 1500, speed: 46, damage: 18, radius: 26, xp: 40, rank: 'elite', title: 'Caster' },
+  greasePot: { id: 'greasePot', name: 'Grease Pot', hp: 380, speed: 0, damage: 8, radius: 14, xp: 8, rank: 'elite', stationary: true, title: 'Mender' },
+  pressWeight: { id: 'pressWeight', name: 'Press Weight', hp: 700, speed: 40, damage: 14, radius: 20, xp: 4, rank: 'elite', title: 'Brute' },
+  mould: { id: 'mould', name: 'Mould', hp: 420, speed: 0, damage: 0, radius: 22, xp: 12, rank: 'normal', stationary: true, title: 'Break it first' },
+  blank: { id: 'blank', name: 'Blank', hp: 10, speed: 52, damage: 5, radius: 9, xp: 1, rank: 'normal', title: 'Swarm' },
   hessa: { id: 'hessa', name: 'Aunt Ebb', hp: 3400, speed: 0, damage: 9, radius: 44, xp: 0, rank: 'boss', title: 'Boss' },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', hp: 3800, speed: 30, damage: 25, radius: 42, xp: 0, rank: 'boss', title: 'Boss' },
   /** BOSSV2 (design, 25 Nov): the Kiln Mother's stage 2 bellows. They don't attack; break all 3 and she falls out stunned. */
@@ -123,6 +140,11 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
  */
 export const LIKE: Partial<Record<EnemyKind, EnemyKind>> = {
   andiron: 'cinderhound', anvilGuard: 'cinderBrute', solderPot: 'acolyte', bandedJar: 'husk', scrapBin: 'rift', filings: 'ashling',
+  // Batch 5 step 1: the Ashvents (ashvents-foes.md) and the Pressworks (pressworks-foes.md).
+  clinker: 'cinderhound', chimneyPot: 'emberSpitter', fireScreen: 'glassWarden', firebox: 'cinderBrute', smoker: 'sluiceCrawler', splitPot: 'emberTwin',
+  mallet: 'ashbuck', handPress: 'cinderBrute', greasePot: 'acolyte', pressWeight: 'husk', mould: 'rift', blank: 'ashling',
 };
+/** The swarm a spawner twist spills (the Kiln's Wall Crack spills Sherds). */
+export const SPILLS: Partial<Record<EnemyKind, EnemyKind>> = { rift: 'ashling', scrapBin: 'filings', mould: 'blank' };
 /** The kind a foe fights as: itself, or the kind it is LIKE. */
 export function like(k: EnemyKind): EnemyKind { return LIKE[k] ?? k; }

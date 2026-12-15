@@ -13,7 +13,7 @@ import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyScale } from './content/keys';
-import { ENEMIES, EnemyDef, EnemyKind, like } from './content/enemies';
+import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
@@ -132,7 +132,7 @@ export const SEAL_JOB = { cast: 22, hp: 1.5, hpAway: 1, share: 0.5 };
  * is the place's own swarm or charger (its Brood foe, BROOD_KIND). The Foundry keeps the Hound, as its Brood does: its
  * one charger, the Kettle (520 health, an elite), as a Douser cost a t4 Emberwright 8 of 20 hearth rooms (Hounds: 1).
  */
-export const JOB_RUNNER: Partial<Record<DungeonId, EnemyKind>> = { glarewell: 'shade', coldmarrow: 'rimehound', wrackline: 'shoalLurker' };
+export const JOB_RUNNER: Partial<Record<DungeonId, EnemyKind>> = { glarewell: 'shade', coldmarrow: 'rimehound', wrackline: 'shoalLurker', ashvents: 'clinker' };
 export const jobRunner = (d: DungeonId): EnemyKind => JOB_RUNNER[d] ?? 'cinderhound';
 
 export const SHADOW_TIME = 60;
@@ -3379,7 +3379,7 @@ export class World {
           this.events.push({ type: 'bossSpawn' });
         }
         // Wardens take turns mirroring, so one Quench can answer each Mirror Ward.
-        if (sp.kind === 'glassWarden') e.abilityT = 3 + j * 2.5;
+        if (like(sp.kind) === 'glassWarden') e.abilityT = 3 + j * 2.5;
         if (sp.kind === 'maelra') {
           this.bossSpawned = true;
           this.bossIndex = i;
@@ -4067,7 +4067,7 @@ export class World {
         e.aux2 = lead;
       } else if (lead < 0) lead = i;
       if (like(f.kind) === 'rift') this.events.push({ type: 'riftOpen', x: e.x, y: e.y });
-      if (f.kind === 'glassWarden') e.abilityT = 3 + j * 2.5;
+      if (like(f.kind) === 'glassWarden') e.abilityT = 3 + j * 2.5;
       if (f.kind === 'hoarfrostWeaver') e.abilityT = 3;
       if (f.kind === 'conchblower') e.abilityT = CONCH.first;
       if (f.kind === 'lensbearer') e.abilityT = 4 + j * 3;
@@ -4654,7 +4654,7 @@ export class World {
       if (s === 'lava' && this.layoutAt(k, id) === 'channel') return true;
       if (s === 'pillars' && (this.layoutAt(k, id) === 'pillars' || this.dungeonId === 'glarewell')) return true;
       if (s === 'spitter' && def.spawns.some((x) => SPITTERS.has(x.kind))) return true;
-      if (s === 'lane' && def.spawns.some((x) => SPITTERS.has(x.kind) || x.kind === 'ashbuck')) return true;
+      if (s === 'lane' && def.spawns.some((x) => SPITTERS.has(x.kind) || like(x.kind) === 'ashbuck')) return true;
     }
     return false;
   }
@@ -4664,7 +4664,7 @@ export class World {
     for (const t of this.telegraphs) {
       if (!t.alive || t.kind !== 'hit' || t.owner < 0) continue;
       const k = this.enemies[t.owner]?.kind;
-      if (k && (SPITTERS.has(k) || k === 'ashbuck') && this.insideFor(t, this.player)) return true;
+      if (k && (SPITTERS.has(k) || like(k) === 'ashbuck') && this.insideFor(t, this.player)) return true;
     }
     return false;
   }
@@ -7978,7 +7978,7 @@ export class World {
         if (e.aux >= BALLAST.plantDelay) { mx = 0; my = 0; }
       }
       // V1: an Ashbuck mid-charge runs straight down its lane, fast, and doesn't steer.
-      if (e.kind === 'ashbuck' && e.aux2 > 0) {
+      if (like(e.kind) === 'ashbuck' && e.aux2 > 0) {
         e.aux2 -= dt;
         mx = dcos(e.aux) * VARIETY.chargeSpeed;
         my = dsin(e.aux) * VARIETY.chargeSpeed;
@@ -8022,7 +8022,7 @@ export class World {
 
       // Design, 25 Nov (H3a): on a Halls map a Sluice Crawler keeps the arena's speed. At 1.25x it walked its friends into
       // its own Bloom before the burst (inside a Bloom 52% of the time vs 34% in the arena).
-      const ms = e.kind === 'sluiceCrawler' ? 1 : this.moveScale;
+      const ms = like(e.kind) === 'sluiceCrawler' ? 1 : this.moveScale;
       if (e.swingT > 0) { const k = this.paceShare(FOE_PACE.windMove / FOE_SWING.windMove) * FOE_SWING.windMove; mx *= k; my *= k; } // it slows to swing (still stepping in under FOE_PACE)
       e.x += mx * dt * ms;
       e.y += my * dt * ms;
@@ -8064,7 +8064,7 @@ export class World {
     if (e.kind === 'glassDouble') { e.abilityT -= dt; this.runGlassDouble(i, dt); return; } // RESTLESS, the Glass Heir
     if (like(e.kind) === 'rift') {
       e.abilityT -= dt;
-      const swarm: EnemyKind = e.kind === 'scrapBin' ? 'filings' : 'ashling';
+      const swarm: EnemyKind = SPILLS[e.kind] ?? 'ashling';
       if (e.abilityT <= 0) {
         e.abilityT = 3;
         // V1: in a dungeon fight a Rift keeps at most `riftCap` Ashlings out, so the swarm stays readable.
@@ -8119,7 +8119,7 @@ export class World {
       return;
     }
     if (e.touchCd > 0 || e.castId || e.lungeW > 0 || e.lungeD > 0 || e.def.damage <= 0) return;
-    if (e.kind === 'ashbuck' && e.aux2 > 0) return; // mid-charge it runs its lane
+    if (like(e.kind) === 'ashbuck' && e.aux2 > 0) return; // mid-charge it runs its lane
     const start = reach + FOE_SWING.start;
     if (p.hp > 0 && dx * dx + dy * dy < start * start) {
       e.swingT = e.def.rank === 'boss' ? FOE_SWING.bossWind : FOE_SWING.wind;
@@ -8709,7 +8709,7 @@ export class World {
     } else if (id === 'rekindle') {
       // Bring the fallen twin back beside this one at half of its own health (design, 25 Nov: a trash twin's 30% or a
       // named fight's 80% carries over; a fresh spawn's maxHp would ignore them).
-      const k = this.spawn('emberTwin', e.x + 30, e.y);
+      const k = this.spawn(e.kind, e.x + 30, e.y);
       if (k >= 0) {
         const t = this.enemies[k];
         if (e.rekindleHp) t.maxHp = e.rekindleHp;
@@ -9063,7 +9063,7 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'ashbuck') {
+    if (like(e.kind) === 'ashbuck') {
       // Charge: it lines up on you and runs the lane. Step out of the line, not away.
       const dd = dist2(p.x, p.y, e.x, e.y);
       if (e.abilityT <= 0 && e.aux2 <= 0 && dd > sq(VARIETY.chargeMin) && dd < sq(VARIETY.chargeLen)) {
@@ -9091,10 +9091,10 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'husk' || e.kind === 'bollard' || e.kind === 'bandedJar') {
+    if (like(e.kind) === 'husk' || e.kind === 'bollard') {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 220 * 220) {
         e.abilityT = this.firstDelve ? FIRST_DELVE.slamEvery : 4.5;
-        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : e.kind === 'bandedJar' ? 'Jar Slam' : 'Warden Slam', 1.2, false);
+        this.startCast(i, 'slam', e.kind === 'bollard' ? 'Bollard Slam' : e.kind === 'bandedJar' ? 'Jar Slam' : e.kind === 'pressWeight' ? 'Weight Drop' : 'Warden Slam', 1.2, false);
         this.addTelegraph('circle', e.x, e.y, 115, 0, 0, 1.2, 24, 'hit', i);
       }
       return;
@@ -9156,7 +9156,7 @@ export class World {
       }
       return;
     }
-    if (e.kind === 'glassWarden' || e.kind === 'emberTwin' || e.kind === 'sluiceCrawler') {
+    if (like(e.kind) === 'glassWarden' || like(e.kind) === 'emberTwin' || like(e.kind) === 'sluiceCrawler') {
       this.runFoundryElite(i, dt);
       return;
     }
@@ -9356,7 +9356,7 @@ export class World {
   /** FOE_PACE: how much faster than its own walk a foe walks here (1 in the opening, part in an ease-in delve). */
   private foePace(e: Enemy): number {
     // A Sluice Crawler keeps the arena's speed (design, 25 Nov: faster, it walked its friends into its Bloom).
-    if (e.kind === 'sluiceCrawler') return 1;
+    if (like(e.kind) === 'sluiceCrawler') return 1;
     // Casters, spitters, bombers and menders work from range: walking them in faster only stacks their wards and bursts
     // on melee (Foundry t4: Cutwick fell to the Glass Warden's Mirror Ward in 53 s on 2 of 3 seeds).
     if (e.def.rank !== 'boss' && FOE_PACE.ranged.includes(e.def.title ?? '')) return 1;
@@ -9888,7 +9888,7 @@ export class World {
     if (this.ranksClosed && e.def.rank === 'normal') { dmg *= OMEN_TUNING.closeRanksTaken; glance = true; }
     if (e.kind === 'shade' && this.shadowed(e.x, e.y)) dmg *= GLARE.shadeShadowTaken;
     if (e.kind === 'frostWarden') dmg *= this.warmthAt(e.x, e.y, e.def.radius) > 0 ? COLD.wardenWarm : COLD.wardenCold;
-    if (e.kind === 'glassWarden' && e.aux2 > 0 && !this.invulnerable) {
+    if (like(e.kind) === 'glassWarden' && e.aux2 > 0 && !this.invulnerable) {
       // Mirror Ward: part of the damage comes back at the attacker. Not the PLANT boost (14 Dec 2026): strict plant
       // made a planted shot hit x1.35-3.5, and the reflection grew with it, so the Warden's own ward killed ranged heroes
       // (Foundry t2-4 seeds 1-8: Slagbinder 3 and Emberwright 1 of their 8 losses).
@@ -10160,7 +10160,7 @@ export class World {
         n.burnBy = this.acting;
       });
     }
-    if (e.kind === 'emberTwin') this.twinFell(e.maxHp);
+    if (like(e.kind) === 'emberTwin') this.twinFell(e.maxHp, e.kind);
     if (e.kind === 'craw') this.crawBroken();
     if (e.burnT > 0 && this.rank('crimsonTide') > 0) {
       // Crimson Tide: the bleed bursts onto everything close by.
@@ -13073,7 +13073,7 @@ export class World {
     }
     e.abilityT -= dt;
     if (e.abilityT > 0) return;
-    if (e.kind === 'glassWarden') {
+    if (like(e.kind) === 'glassWarden') {
       e.aux++;
       if (e.aux % 2 === 1 && e.aux2 <= 0 && this.partyStops(e)) {
         e.abilityT = 4.5;
@@ -13083,24 +13083,24 @@ export class World {
         this.startCast(i, 'slam', 'Glass Shatter', 1.1, false);
         this.addTelegraph('circle', e.x, e.y, 105, 0, 0, 1.1, 22, 'hit', i);
       } else e.abilityT = 0.5;
-    } else if (e.kind === 'emberTwin') {
+    } else if (like(e.kind) === 'emberTwin') {
       if (dist2(p.x, p.y, e.x, e.y) < 170 * 170) {
         e.abilityT = 3 + this.rng.next();
         const ang = datan2(p.y - e.y, p.x - e.x);
         this.startCast(i, 'flare', 'Twin Flare', 0.7, false);
         this.addTelegraph('cone', e.x, e.y, 110, ang, (70 * Math.PI) / 180, 0.7, 14, 'hit', i);
       } else e.abilityT = 0.5;
-    } else if (e.kind === 'sluiceCrawler') {
+    } else if (like(e.kind) === 'sluiceCrawler') {
       e.abilityT = FOUNDRY.bloomEvery;
       this.addTelegraph('circle', p.x, p.y, FOUNDRY.bloomRadius, 0, 0, FOUNDRY.bloomDelay, FOUNDRY.bloomDamage, 'bloom', -1, e.def.name);
     }
   }
 
   /** A twin fell: a living twin tries to Rekindle it. Quench it or kill the caster. */
-  private twinFell(maxHp: number): void {
+  private twinFell(maxHp: number, kind: EnemyKind = 'emberTwin'): void {
     for (let j = 0; j < this.enemies.length; j++) {
       const o = this.enemies[j];
-      if (o.alive && o.kind === 'emberTwin' && !o.castId) {
+      if (o.alive && o.kind === kind && !o.castId) {
         o.rekindleHp = maxHp;
         this.startCast(j, 'rekindle', 'Rekindle', FOUNDRY.rekindleCast, true);
         return;
@@ -14167,7 +14167,7 @@ export const WAVES = {
   off: false,
 };
 /** Phase 15 Y1: the pack foes a `reinforce` wave can hold back. */
-export const REINFORCE_KINDS: readonly EnemyKind[] = ['cinderhound', 'shade', 'rimehound', 'shoalLurker', 'andiron'];
+export const REINFORCE_KINDS: readonly EnemyKind[] = ['cinderhound', 'shade', 'rimehound', 'shoalLurker', 'andiron', 'clinker'];
 /** Phase 15 Y1: how many of a fight's foes a `reinforce` wave holds back: the pack foes, at most half the fight, at least one left in. */
 export function reinforceCount(spawns: readonly { kind: EnemyKind; n: number }[]): number {
   const all = spawns.reduce((a, s) => a + s.n, 0);
@@ -14866,8 +14866,8 @@ export const RESTLESS = {
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
-export const SPITTERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot']);
-export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler']);
+export const SPITTERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'chimneyPot']);
+export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler', 'chimneyPot', 'smoker', 'mallet']);
 /** The fast pack chasers with no charge of their own: these lunge. */
 /** The opening's R1 hound (FIRST_DELVE.hound): a Cinderhound, bigger and slower. */
 const OPENING_HOUND: EnemyDef = {
@@ -14876,7 +14876,7 @@ const OPENING_HOUND: EnemyDef = {
   radius: Math.round(ENEMIES.cinderhound.radius * FIRST_DELVE.hound.size),
   size: FIRST_DELVE.hound.size,
 };
-export const FOE_AI_LUNGERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['cinderhound', 'ashling', 'slagling', 'shade', 'rimehound', 'snuffer', 'shoalLurker', 'andiron', 'filings']);
+export const FOE_AI_LUNGERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['cinderhound', 'ashling', 'slagling', 'shade', 'rimehound', 'snuffer', 'shoalLurker', 'andiron', 'filings', 'clinker', 'blank']);
 /** A steady 0..1 number per foe slot and salt (no draw from the run's Rng, so nothing else shifts). */
 function foeHash(i: number, salt: number): number {
   let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);

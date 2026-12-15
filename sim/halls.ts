@@ -330,7 +330,7 @@ export function kilnPackSize(seed: number, role: PackRole): number {
  * Wrackline's Barge Hauler (Haul) and Conchblower (calls the Ebb). Hounds, spitters, Inkpots, Snuffers, Lurkers, Hollow
  * Wardens and the Ashbuck double as the Kiln's do.
  */
-export const KILNTRASH_ONE: EnemyKind[] = ['rift', 'ashwall', 'glassWarden', 'sluiceCrawler', 'ballast', 'emberTwin', 'lensbearer', 'brandkeeper', 'lampeye', 'twinLamp', 'hoarfrostWeaver', 'dimhorn', 'frostWarden', 'bargeHauler', 'conchblower', 'scrapBin'];
+export const KILNTRASH_ONE: EnemyKind[] = ['rift', 'ashwall', 'glassWarden', 'sluiceCrawler', 'ballast', 'emberTwin', 'lensbearer', 'brandkeeper', 'lampeye', 'twinLamp', 'hoarfrostWeaver', 'dimhorn', 'frostWarden', 'bargeHauler', 'conchblower', 'scrapBin', 'fireScreen', 'smoker', 'splitPot', 'mould'];
 /**
  * The dungeons whose map's openers are trash, for every run on the map: the Kiln (design, 25 Nov, kiln-trash-plan.md)
  * and the Foundry (grid passed, engineering/foundry-trash-grid.md; on since Steve's "nothing should be a switch",

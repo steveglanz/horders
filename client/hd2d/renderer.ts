@@ -34,6 +34,7 @@ import { ebbSets } from './ebb48';
 import { uncleSets } from './uncle48';
 import { glutSets } from './glut48';
 import { hammerSets } from './foeshammer48';
+import { reglazeSets } from './reglaze48';
 import { queenSets } from './bankedqueen48';
 import { slagSets } from './slag48';
 import { colossusSets } from './colossus48';
@@ -1945,6 +1946,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // texel. Their userData size is given in 2D texture pixels (texScale), so every size site keeps working unchanged.
   // Bosses (bosses48.ts) join the same table: the Kiln Mother first; the Glass Heir (glassheir48.ts) Dowager Bellows (maelra48.ts) and Aunt Ebb (ebb48.ts) the Banked Queen (bankedqueen48.ts) the Iron Uncle (uncle48.ts) and Uncle Glut + his Craw (glut48.ts) and Grandmother Slag (slag48.ts) and the Colossus (colossus48.ts) and the Furnace Regent (regent48.ts) have their own files.
   const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets(), ...regentSets(), ...forkSets(), ...stampSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
+  Object.assign(PIX, reglazeSets(PIX as never)); // batch 5 step 1: the Ashvents' and the Pressworks' re-glazed foes
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   /** How many frames of each pose a pixel set has: walk '0'..'n-1', and idle0.., wind0.., atk0.., hit0.. (0 = none). */
   const poseN = new Map<string, { walk: number; idle: number; wind: number; atk: number; hit: number }>();
