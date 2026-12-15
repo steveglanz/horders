@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
-import { World, BOSS_FURY, FORK_FURY, YSMERETV2, type SimEvent } from '../sim/world';
+import { World, BOSS_FURY, ENTRY_BOSS, FORK_FURY, YSMERETV2, type SimEvent } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 import { plantOff } from './plantoff';
 
 // Seeded bot fights from before plant to shoot.
 plantOff();
+// Her Fury steps, not her pacing: batch 6 step 1's tier-7 row (longer fight, softer hits) makes this hero-t6 party
+// lose most seeds (it was tuned on hero-t10 heroes, the level the Ashvents door opens at), so the fight here keeps the
+// pre-batch-6 tier-7 shape.
+delete ENTRY_BOSS.ashvents?.[7];
 
 /** Epic bosses step 5 (FORK_FURY): Cousin Fork Cracks and gets furious at 80/60/40/20% of her whole health (both flames). */
 type Cls = 'bulwark' | 'lumen' | 'emberwright' | 'duskblade';
