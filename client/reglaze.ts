@@ -13,9 +13,11 @@ export const GLAZE = { ashvents: '#b0a040', pressworks: '#a0394a', crucible: '#c
 /**
  * New kind -> the texture key it re-glazes and its glaze. `splitPotB` is the second Split Pot (as emberTwinB). `pix`, when
  * set, is the 3D pixel set to glaze instead of `from`'s: the foe's own clay shape (client/hd2d/kitashvents.ts and ashventsdrawn.ts, teams/visuals.md
- * item 25), glazed in its place's colour like the rest of its place. The 2D view still re-glazes `from`.
+ * item 25), glazed in its place's colour like the rest of its place. The 2D view still re-glazes `from`. `mix` (default
+ * GLAZE_MIX) is how much of the glaze the 3D set takes; 0 for the Smeltery's and the Flue's drawn sets
+ * (client/hd2d/raidsdrawn.ts), which have their place's colours drawn in.
  */
-export const REGLAZE: Record<string, { from: string; glaze: string; pix?: string }> = {
+export const REGLAZE: Record<string, { from: string; glaze: string; pix?: string; mix?: number }> = {
   clinker: { from: 'cinderhound', glaze: GLAZE.ashvents, pix: 'clinkerClay' },
   chimneyPot: { from: 'emberSpitter', glaze: GLAZE.ashvents, pix: 'chimneyClay' },
   fireScreen: { from: 'glassWarden', glaze: GLAZE.ashvents, pix: 'screenClay' },
@@ -40,17 +42,17 @@ export const REGLAZE: Record<string, { from: string; glaze: string; pix?: string
   strongJar: { from: 'cinderBrute', glaze: GLAZE.hoard },
   tithePot: { from: 'emberTwin', glaze: GLAZE.hoard },
   tithePotB: { from: 'emberTwinB', glaze: GLAZE.hoard },
-  billet: { from: 'ashbuck', glaze: GLAZE.smeltery },
-  tapPot: { from: 'emberSpitter', glaze: GLAZE.smeltery },
-  platehand: { from: 'cinderBrute', glaze: GLAZE.smeltery },
-  flywheel: { from: 'rift', glaze: GLAZE.smeltery },
-  swarf: { from: 'ashling', glaze: GLAZE.smeltery },
-  sootBrush: { from: 'cinderhound', glaze: GLAZE.flue },
-  crier: { from: 'glassWarden', glaze: GLAZE.flue },
-  beadle: { from: 'cinderBrute', glaze: GLAZE.flue },
-  damper: { from: 'emberTwin', glaze: GLAZE.flue },
-  damperB: { from: 'emberTwinB', glaze: GLAZE.flue },
-} satisfies Record<string, { from: string; glaze: string; pix?: string }> & Partial<Record<EnemyKind, unknown>>;
+  billet: { from: 'ashbuck', glaze: GLAZE.smeltery, pix: 'billetClay', mix: 0 },
+  tapPot: { from: 'emberSpitter', glaze: GLAZE.smeltery, pix: 'tapPotClay', mix: 0 },
+  platehand: { from: 'cinderBrute', glaze: GLAZE.smeltery, pix: 'platehandClay', mix: 0 },
+  flywheel: { from: 'rift', glaze: GLAZE.smeltery, pix: 'flywheelClay', mix: 0 },
+  swarf: { from: 'ashling', glaze: GLAZE.smeltery, pix: 'swarfClay', mix: 0 },
+  sootBrush: { from: 'cinderhound', glaze: GLAZE.flue, pix: 'sootBrushClay', mix: 0 },
+  crier: { from: 'glassWarden', glaze: GLAZE.flue, pix: 'crierClay', mix: 0 },
+  beadle: { from: 'cinderBrute', glaze: GLAZE.flue, pix: 'beadleClay', mix: 0 },
+  damper: { from: 'emberTwin', glaze: GLAZE.flue, pix: 'damperClay', mix: 0 },
+  damperB: { from: 'emberTwinB', glaze: GLAZE.flue, pix: 'damperClayB', mix: 0 },
+} satisfies Record<string, { from: string; glaze: string; pix?: string; mix?: number }> & Partial<Record<EnemyKind, unknown>>;
 
 /** How much of the glaze's colour each pixel takes (1 = all of it, as the old wrackGlaze). */
 export const GLAZE_MIX = 0.75;

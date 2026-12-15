@@ -19,12 +19,13 @@
  * The Wrackline (step 4f): Shoal Lurker (charger), Barge Hauler (caster), Bilge Pot (spitter), Bollard (brute) and
  * Conchblower (twist; body only, 3D carries its conch).
  */
-import { kitAll, KIT_FOE_K } from './kit';
+import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
 import { HOUND_KIT, SPOUT_KIT } from './kitkiln';
 // Step 5 of the 11 Dec art direction: the Crock is the toothed clay jar (MCF 2 Mimic), not the mushroom (tools/kit/kitshapes.py).
 import { CROCK_JAR_KIT, URN_GOLEM_KIT, CENSER_POT_KIT, SHERD_CRAB_KIT } from './kitshapes';
 import { CLINKER_KIT, SMOKER_KIT } from './kitashvents';
 import { CHIMNEY_POT_KIT, FIRE_SCREEN_KIT, FIREBOX_KIT, SPLIT_POT_KIT, SPLIT_POT_B_KIT } from './ashventsdrawn';
+import { BILLET_KIT, TAP_POT_KIT, PLATEHAND_KIT, FLYWHEEL_KIT, SWARF_KIT, SOOT_BRUSH_KIT, CRIER_KIT, BEADLE_KIT, DAMPER_KIT, DAMPER_B_KIT } from './raidsdrawn';
 import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
@@ -1215,7 +1216,12 @@ export function foeSets() {
   // The other four had no free sprite that fits, so they are drawn in code (tools/kit/ashventsdrawn.py) to the same rules.
   const cpot = kitAll({}, CHIMNEY_POT_KIT, KIT_FOE_K), fscr = kitAll({}, FIRE_SCREEN_KIT, KIT_FOE_K), fbox = kitAll({}, FIREBOX_KIT, KIT_FOE_K);
   const spa = kitAll({}, SPLIT_POT_KIT, KIT_FOE_K), spb = kitAll({}, SPLIT_POT_B_KIT, KIT_FOE_K);
-  _sets = { clinkerClay: ck, smokerClay: sm, chimneyClay: cpot, screenClay: fscr, fireboxClay: fbox, splitClay: spa, splitClayB: spb, shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
+  // The Smeltery's and the Flue's own foes, drawn in code the same way (tools/kit/raidsdrawn.py), their place's colours baked in.
+  const RAIDS = { billetClay: BILLET_KIT, tapPotClay: TAP_POT_KIT, platehandClay: PLATEHAND_KIT, flywheelClay: FLYWHEEL_KIT, swarfClay: SWARF_KIT,
+    sootBrushClay: SOOT_BRUSH_KIT, crierClay: CRIER_KIT, beadleClay: BEADLE_KIT, damperClay: DAMPER_KIT, damperClayB: DAMPER_B_KIT };
+  const raids = Object.fromEntries(Object.entries(RAIDS).map(([k, kit]) => [k, kitAll({}, kit, KIT_FOE_K)]));
+  for (const k of Object.keys(RAIDS)) KIT_NO_RIM.add(k); // ink-outlined like the other kit art (reglaze48 passes it on to the foe's key)
+  _sets = { ...raids, clinkerClay: ck, smokerClay: sm, chimneyClay: cpot, screenClay: fscr, fireboxClay: fbox, splitClay: spa, splitClayB: spb, shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
   return _sets;
 }
 /** How many walk frames each pixel set has. */

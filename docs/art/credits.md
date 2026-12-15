@@ -90,3 +90,7 @@ Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <pac
   (searched itch.io and OpenGameArt, 01 Dec 2026), so it keeps the pack's sword.
 - The Pixel Musketeer pack has no hit or death frames: the first shot frame stands in for hit, and `lying()` in the
   generator turns the idle frame onto its back for the down frame.
+
+- The Smeltery's and the Flue's foes (Billet, Tap Pot, Platehand, Flywheel, Swarf, Soot Brush, Crier, Beadle, Damper)
+  are drawn in code (tools/kit/raidsdrawn.py): no free sprite fitted (searched 15 Dec 2026, list in
+  docs/art/smeltery-flue-foes/README.md).

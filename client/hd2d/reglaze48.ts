@@ -18,7 +18,7 @@ export function reglazeSets(pix: Record<string, Record<string, Frame>>): Record<
     const set: Record<string, Frame> = {};
     for (const n of Object.keys(src)) {
       const f = src[n];
-      set[n] = lazy(() => ({ m: glazeCanvas(f.m, g.glaze), e: f.e, w: f.w, h: f.h, ox: f.ox, oy: f.oy, s: f.s }));
+      set[n] = g.mix === 0 ? f : lazy(() => ({ m: glazeCanvas(f.m, g.glaze, g.mix), e: f.e, w: f.w, h: f.h, ox: f.ox, oy: f.oy, s: f.s }));
     }
     out[key] = set;
     if (KIT_NO_RIM.has(from)) KIT_NO_RIM.add(key);
