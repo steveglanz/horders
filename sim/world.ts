@@ -2169,9 +2169,11 @@ export class World {
     // Boss Rush: its bosses take RUSH_RUN.bossHp on top (the hero comes in with more Sparks and no Omens).
     // Variety step 2: a place opened sooner than it was tuned for gives its boss EARLY_BOSS_HP on those tiers.
     const early = boss && !this.stress ? EARLY_BOSS_HP[this.dungeonId]?.[this.tier] ?? 1 : 1;
+    // Batch 4 step 2: the entry tiers' boss fights run 60-90 s (ENTRY_BOSS).
+    const entry = boss ? this.entryBoss?.hp ?? 1 : 1;
     const h = this.firstDelve || this.easeIn || this.stress || this.rush ? undefined : HARDER.hp[this.dungeonId];
     const e = boss ? undefined : this.harderEarly;
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * entry * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -3072,7 +3074,18 @@ export class World {
     const hit = RAID_BOSS.hit[this.dungeonId];
     // Epic bosses step 2: the opening's Kiln Mother hits harder in fight 1 (FIRST_DELVE.lose.hit) than in a rematch.
     const open = this.kmOpen ? (this.rematch ? FIRST_DELVE.rematch.hit : FIRST_DELVE.lose.hit) : 1;
-    return this.boilMult * open * (hit !== undefined && this.encounterDef.id === this.dungeonDef.boss ? hit : 1);
+    const inBoss = this.encounterDef.id === this.dungeonDef.boss;
+    // Batch 4 step 2: a longer entry-tier boss fight hits a little softer (ENTRY_BOSS.hit).
+    const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
+    return this.boilMult * open * entry * (hit !== undefined && inBoss ? hit : 1);
+  }
+
+  /** ENTRY_BOSS: this place's boss share at this tier (not the opening, Boss Rush or a stress run). */
+  get entryBoss(): { hp: number; hit: number } | undefined {
+    if (this.firstDelve || this.stress || this.rush) return undefined;
+    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier];
+    // A solo hero's class can take its own share of her health (`cls`), for the classes that ran far off the rest.
+    return e && { hp: e.hp * (this.heroes.length === 1 ? e.cls?.[this.cls] ?? 1 : 1), hit: e.hit };
   }
 
   /**
@@ -14455,6 +14468,21 @@ export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> =
   glarewell: { 3: 1.6, 4: 2.2, 5: 1.8, 6: 1.4 },
   coldmarrow: { 4: 2.4, 5: 2.3, 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
   wrackline: { 5: 2.6, 6: 2.4, 7: 2.2, 8: 1.9, 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
+};
+
+/**
+ * Roadmap batch 4 step 2 (15 Dec 2026): boss fights 60-90 s at each solo place's entry tier and the two after it. At
+ * those tiers the bosses died in 15-55 s (average skill, hero-t4/t6). `hp` is her health share on top of PLACE_HP,
+ * EARLY_BOSS_HP and FOUNDRY_BOSS_HP; `hit` scales every hit in her fight, so the longer fight costs the hero about the
+ * same health and the wins stay in batch 3 step 3's band. Not the opening, Boss Rush (its own bar) or a stress run.
+ * Grid and reasons: docs/design/variety.md "Built: boss fights 60-90 s at the entry tiers".
+ */
+export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>> = {
+  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8 } } },
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 } },
+  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 0.75 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25 } } },
+  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } } },
+  hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
