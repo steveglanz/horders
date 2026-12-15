@@ -154,7 +154,7 @@ export const LOSS_LINES = {
   title: 'You fell: she boiled over',
   /** Fight 1 lost before her Boil-over (14 Dec: fight 1 can be won, so her plain hits can end it too). */
   titleEarly: 'You fell',
-  her: "Come back when you're better fired.",
+  her: 'Come back better fired, dear.',
   forge: (name: string, key: string) => `New skill unlocked: <b>${name}</b>${key ? ` (${key})` : ''}, a big hit on one target.`,
   /** 14 Dec: fight 1 can be won now (Combustion lights at half her health), so no "nobody beats her the first time". */
   keeper: 'Take it in from the start this time.',
