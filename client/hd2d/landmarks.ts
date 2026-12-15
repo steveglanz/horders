@@ -295,6 +295,41 @@ function hammerdeep(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null;
   return { map, glow, vents: [] };
 }
 
+/** The Pressworks (boss rooms only, batch 6 fix 7b): a press bed from above, a bolted iron bolster with T-slots, a rusted die
+ * sunk in it, and a pale clay blank in the die stamped with the Court's seal. */
+function pressworks(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+  const N = 224, c = N / 2, F = new Field(N, [
+    { ramp: R.iron, base: 1.6, k: 6, nz: 0.5 },              // 0 the bolster plate
+    { ramp: R.iron, base: 0.4, k: 4, nz: 0.3 },              // 1 T-slots and the die's gap
+    { ramp: R.iron, base: 3.4, k: 8, nz: 0.3 },              // 2 bolt heads
+    { ramp: R.rust, base: 2.6, k: 6, nz: 0.6 },              // 3 the die
+    { ramp: W.clay, base: 3.6, k: 5, nz: 0.5 },              // 4 the clay blank
+    { ramp: R.rust, base: 1.4, k: 7, nz: 0.3 },              // 5 the seal stamped into it
+  ]);
+  const H = 92;
+  // The bolster: a square plate with chamfered corners.
+  F.paint(0, (x, y) => { const dx = Math.abs(x - c), dy = Math.abs(y - c); return dx < H && dy < H && dx + dy < H * 1.75 ? 1 - Math.max(dx, dy) / H * 0.3 : null; });
+  // Two T-slots across it, left and right of the die.
+  F.paint(1, (x, y) => { const dx = Math.abs(x - c), dy = Math.abs(y - c); return dy < H - 8 && Math.abs(dx - 70) < 4 ? 0.2 : null; });
+  // Bolt heads: four corners and along the slots.
+  const bolts: [number, number][] = [[-78, -78], [78, -78], [-78, 78], [78, 78], [-70, -40], [70, -40], [-70, 40], [70, 40]];
+  F.paint(2, (x, y) => { for (const [bx, by] of bolts) { const d = Math.hypot(x - c - bx, y - c - by); if (d < 6) return 1 + Math.sqrt(1 - (d / 6) ** 2) * 0.8; } return null; });
+  // The die: a round rusted iron block sunk in the plate, with a dark gap round it.
+  F.paint(1, (x, y) => (Math.hypot(x - c, y - c) < 54 ? 0.1 : null));
+  F.paint(3, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 50 ? 0.9 + (d > 42 ? 0.4 : 0) : null; });
+  // The blank: a pale clay disc, domed, and the seal pressed into it (a ring with a crowned bar).
+  F.paint(4, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 36 ? 0.8 + Math.sqrt(1 - (d / 36) ** 2) * 0.5 : null; });
+  F.paint(5, (x, y) => {
+    const dx = x - c, dy = y - c, d = Math.hypot(dx, dy);
+    if (d > 20 && d < 25) return 0.2;
+    if (Math.abs(dy - 4) < 3 && Math.abs(dx) < 13) return 0.2;
+    if (dy < 2 && dy > -14 && Math.abs(dx) < 13 && Math.abs(Math.abs(dx) - (dy + 14) * 0.5 - 2) < 2.5) return 0.2;
+    return null;
+  });
+  const { map, glow } = F.draw(83);
+  return { map, glow, vents: [] };
+}
+
 /** Each landmark: its painter, and its size as a share of its room's radius (diameter = 2 x share x radius). */
 export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
   ashvents: { draw: ashvents, share: 0.5 },
@@ -303,6 +338,10 @@ export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasEle
   flue: { draw: flue, share: 0.5 },
   hoard: { draw: hoard, share: 0.5 },
   hammerdeep: { draw: hammerdeep, share: 0.5 },
+};
+/** Landmarks drawn only in the boss room (batch 6 fix 7b): the Pressworks' map rooms already read (the press frames). */
+export const BOSS_LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
+  ...LANDMARK, pressworks: { draw: pressworks, share: 0.5 },
 };
 
 /** One placed landmark: middle (3D units), floor height, turn about y, and its side in 3D units. */
@@ -313,7 +352,7 @@ export type LandmarkAt = { x: number; z: number; y: number; yaw: number; size: n
  * glow pixels in the emissive map. `smoke` returns each vent's floor point, for the steam batch the map already draws.
  */
 export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.InstancedMesh; smoke: THREE.Vector3[] } | null {
-  const lm = LANDMARK[place]; if (!lm || !at.length) return null;
+  const lm = BOSS_LANDMARK[place]; if (!lm || !at.length) return null;
   const art = lm.draw();
   const map = nearestTex(art.map);
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0.02, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
