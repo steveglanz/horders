@@ -49,7 +49,12 @@ export function cleanPiece(x: unknown): { slot: Slot; rarity: Item['rarity']; il
 
 /** Gear score as the hub counts it (sim/hero.ts gearScore): the average item level of worn pieces. */
 export function pieceScore(pieces: { ilvl: number }[]): number {
-  return pieces.length ? Math.round(pieces.reduce((a, p) => a + p.ilvl, 0) / pieces.length) : 0;
+  return pieces.length ? Math.round((pieces.reduce((a, p) => a + p.ilvl, 0) / pieces.length) * 10) / 10 : 0;
+}
+
+/** One decimal, as the hub shows it (sim/hero.ts gearText). */
+function pieceText(n: number): string {
+  return n ? n.toFixed(1) : '0';
 }
 
 /** The sheet's body. */
@@ -66,7 +71,7 @@ export function inspectHtml(h: InspectHero): string {
   const treasures = worn.filter((p) => p.treasure).length;
   const head = `<div class="ins-top" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 22)}${h.bot ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : ''}</span>`
     + `<span class="ins-who"><b>${esc(CLASSES[cls].name)}</b><i>${h.sparks === undefined ? 'Level' : 'Delve level'} ${level} · ${roleName}${h.bot ? ' · Bot' : ''}</i></span>`
-    + `<span class="ins-gs"><b>${pieceScore(worn)}</b><i>Gear score</i></span></div>`;
+    + `<span class="ins-gs"><b>${pieceText(pieceScore(worn))}</b><i>Gear score</i></span></div>`;
   const rows = SLOTS.map((s) => {
     const p = bySlot.get(s);
     if (!p) return `<div class="ins-row empty"><span class="ins-slot">${SLOT_LABEL[s]}</span><span class="ins-nm">Nothing worn</span></div>`;

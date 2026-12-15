@@ -14,7 +14,7 @@ describe('party hero sheet', () => {
     const html = inspectHtml({ name: 'Ann', cls: 'bulwark', level: 7, gear });
     expect(html).toContain('Bulwark');
     expect(html).toContain('Level 7 · Tank');
-    expect(html).toContain('<b>20</b><i>Gear score</i>');
+    expect(html).toContain('<b>20.0</b><i>Gear score</i>');
     expect(html).toContain('2/6 worn · 1 Treasure');
     expect(html).toContain('Treasure · rank 2');
     expect(html).toContain('Nothing worn');
