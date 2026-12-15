@@ -73,6 +73,10 @@ const AFFIX_TINT: Record<string, number> = { Swift: 0xe0f0ff, Warded: 0xd8e8ff, 
 /** Phase 13 E3 (raids) and E2 (the Ashvents): each one's own stones and vents for its trash-fight layouts (the boss fight is always open). */
 const RAID_STONE: Record<string, string> = { ashvents: 'pumiceStone', crucible: 'slagStone', hoard: 'boneStone', smeltery: 'ingotStone', flue: 'brickStone' };
 const RAID_VENT: Record<string, string> = { ashvents: 'fumaroleVent', crucible: 'slagVent', hoard: 'emberVent', smeltery: 'tuyereVent', flue: 'ashVent' };
+/** The ally signal's green (style.ts MASTER.signal[3]): you and your allies. */
+const ALLY_GREEN = 0x5dff8a;
+/** Your own mark in a party (batch 6 step 4): the green rim drawn just outside a red mark that targets you, and the arrowhead over your head in 2D. */
+const YOU_RIM = { width: 10, alpha: 1, gap: 8 };
 let DANGER = 0xff3b6b; // the one colour used for enemy attacks
 let SOAK = 0xffc861; // gold: stand in it
 let BLOOM = 0x5fe0c8;
@@ -433,6 +437,8 @@ export class GameScene extends Phaser.Scene {
   private arenaGfx: Phaser.GameObjects.Graphics | null = null;
   /** Phase 14 X6: just above enemy bodies and under heroes (Brood egg sacs at a foe's feet). */
   private footGfx: Phaser.GameObjects.Graphics | null = null;
+  /** Your own mark's green rim round a red mark that targets you (batch 6 step 4): over the marks' pixel-art rims (depth 2.02-2.05), under 2.3 so the floor bridge carries it into 3D. */
+  private youGfx: Phaser.GameObjects.Graphics | null = null;
   /** Phase 12 W3 (Plate Shift): the Colossus's plate turn as drawn, easing to World.colPlate, and when it was last eased. */
   private plateShown: number | null = null;
   private plateAt = 0;
@@ -565,6 +571,7 @@ export class GameScene extends Phaser.Scene {
     this.summonsGfx = null;
     this.arenaGfx = null;
     this.footGfx = null;
+    this.youGfx = null;
     this.waveGfx = null;
     this.turnGfx = null;
     this.lightAnim = null;
@@ -987,13 +994,20 @@ export class GameScene extends Phaser.Scene {
    * an ember rim the size of the burst with twelve clock ticks that go out one by one as the burst nears, white-hot in
    * the last second.
    */
+  /** Your own mark (batch 6 step 4): a green rim just outside a mark of radius r that targets you, over the other heroes' marks. */
+  private youRim(x: number, y: number, r: number): void {
+    if (!this.youGfx) this.youGfx = this.add.graphics().setDepth(2.06);
+    this.youGfx.lineStyle(YOU_RIM.width, 0x120d0b, 0.6).strokeCircle(x, y, r + YOU_RIM.gap);
+    this.youGfx.lineStyle(YOU_RIM.width * 0.6, ALLY_GREEN, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
+  }
+
   private togetherArt(now: number): void {
     const w = this.world, g = this.gfx;
     if (this.bossFell) return;
-    const heroes: { x: number; y: number }[] = [];
+    const heroes: { x: number; y: number; me: boolean }[] = [];
     for (let h = 0; h < w.heroes.length; h++) {
       const p = h === w.acting ? w.player : w.heroData(h).player;
-      if (p.hp > 0) heroes.push(p);
+      if (p.hp > 0) heroes.push({ x: p.x, y: p.y, me: h === 0 });
     }
     const rimK = (r: number) => r / (34 * PROP_PX);
     for (const t of w.telegraphs) {
@@ -1032,6 +1046,9 @@ export class GameScene extends Phaser.Scene {
           const a = -Math.PI / 2 + (k / 12) * Math.PI * 2, d = R - 4 * PROP_PX;
           this.prop('paTgTick', k < 12 - lit ? 2 : last ? 1 : 0, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { mid: true, rot: a, depth: 2.04 });
         }
+        // Your own mark (batch 6 step 4): in a party, the red mark that is yours wears your green rim just outside it, so
+        // you can tell your burst from three others at a glance. Red stays the danger; the green only says "this one is you".
+        if (p.me && heroes.length > 1) this.youRim(p.x, p.y, R);
       }
     }
   }
@@ -3104,6 +3121,7 @@ export class GameScene extends Phaser.Scene {
     const g = this.gfx;
     g.clear();
     this.footGfx?.clear();
+    this.youGfx?.clear();
     this.overFx.clear();
     if (this.world.dungeonId === 'hoard') this.hoardHeroes(g, now);
     if (this.world.dungeonId === 'flue') this.flueMarks(now);
@@ -3134,6 +3152,12 @@ export class GameScene extends Phaser.Scene {
     for (const al of this.bridge ? [] : this.allies) {
       const down = w.heroData(al.hero).player.hp <= 0;
       g.lineStyle(2, down ? 0x6a5a54 : hex(CLASS_ICON[w.heroes[al.hero].cls].color), down ? 0.5 : 0.85).strokeEllipse(al.img.x, al.img.y + 22, 44, 16);
+    }
+    // Your own mark in a party (batch 6 step 4, as the 3D view draws it): a green arrowhead bobbing over your head.
+    if (!this.bridge && this.allies.length) {
+      const ax = this.player.x, ay = this.player.y - 58 + 3 * Math.sin(now / 160), o = this.overFx;
+      o.fillStyle(ALLY_GREEN, 1).lineStyle(3, 0x120d0b, 1);
+      o.beginPath().moveTo(ax - 11, ay - 8).lineTo(ax, ay - 3).lineTo(ax + 11, ay - 8).lineTo(ax, ay + 10).closePath().fillPath().strokePath();
     }
     // G6: a downed hero lies in a soft green circle that an ally must stand in. A dashed
     // ring turns slowly, a "+" bobs over the body until someone arrives, and then a
@@ -3364,6 +3388,7 @@ export class GameScene extends Phaser.Scene {
         if (w.heroes.length > 1 && p.hp <= 0) continue;
         g.fillStyle(0xffc861, 0.08 + 0.1 * (1 - f)).fillCircle(p.x, p.y, GLARE.brandRadius);
         g.lineStyle(3, 0xffc861, 0.8 * flick).strokeCircle(p.x, p.y, GLARE.brandRadius);
+        if (h === 0 && w.heroes.length > 1) this.youRim(p.x, p.y, GLARE.brandRadius);
         g.lineStyle(4, 0xfff0c0, 0.9).beginPath();
         g.arc(p.x, p.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false);
         g.strokePath();

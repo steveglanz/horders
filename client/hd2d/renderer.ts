@@ -153,6 +153,8 @@ const CAM_PITCH = 55;
 const KILN_PITCH = 40;
 /** How far (world units) your own hero's sprite is drawn toward the camera, so nothing standing next to you covers it. */
 const SELF_LIFT = 1.6;
+/** Your own mark in a party (batch 6 step 4): arrowhead size and height over the head (world units), its bob, and how far out your second feet ring sits. */
+const YOU_MARK = { size: 0.6, lift: 0.16, bob: 0.06, ring: 1.12 };
 /**
  * How heroes move and strike (30 Nov, Steve's playtest of the Kiln: moving looked basic and blows hardly read). Seconds
  * and 3D units. A blow: `wind` s of lean-back as the next auto-attack comes due (the cannon braces for `windCannon`),
@@ -1816,6 +1818,20 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
   const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
   dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
+  // Your own mark (batch 6 step 4, 15 Dec 2026): in a party every hero stands on the same green ring, and on a 320-430 px
+  // phone a kid could not tell which of four figures was theirs. Only your hero carries a green arrowhead bobbing over its
+  // head (the ally signal's green, a shape nobody else has; dark edge so it holds on pale floors) and a double-width feet
+  // ring. One sprite, drawn only in a party, over everything (no depth test) like the ally names.
+  const youCanvas = (() => {
+    const c = mk(64, 64), k = c.getContext('2d')!;
+    const tip = () => { k.beginPath(); k.moveTo(6, 10); k.lineTo(32, 22); k.lineTo(58, 10); k.lineTo(32, 56); k.closePath(); };
+    k.lineJoin = 'round'; tip(); k.lineWidth = 8; k.strokeStyle = '#120d0b'; k.stroke();
+    k.fillStyle = '#5dff8a'; k.fill();
+    k.beginPath(); k.moveTo(14, 16); k.lineTo(32, 25); k.lineTo(32, 46); k.closePath(); k.fillStyle = 'rgba(255,255,255,0.55)'; k.fill();
+    return c;
+  })();
+  const youMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(youCanvas), depthTest: false, depthWrite: false, transparent: true }));
+  youMark.scale.set(YOU_MARK.size, YOU_MARK.size, 1); youMark.renderOrder = 10; youMark.frustumCulled = false; youMark.visible = false; scene.add(youMark);
   // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
   // that its basic attack is at full power. A soft glow in the class colour with a white-hot core and a bright rim, which
   // pops in (shrinks onto the hero, flaring) the moment the hero plants and then breathes. Additive and with no hatch or
@@ -3056,6 +3072,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     let cx = 0, cz = 0;
     let nRing = 0, nBlob = 0;
     nHeroCast = nHeroRim = 0;
+    const party = w.heroes.length > 1;
     for (let i = 0; i < w.heroes.length; i++) {
       const cls = w.heroes[i].cls;
       let h = heroes[i];
@@ -3175,6 +3192,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (!dead && nRing < MAX_HEROES) {
         heroRings.setMatrixAt(nRing, hfM.makeTranslation(x, FLOOR + 0.03, z));
         heroDiscs.setMatrixAt(nRing++, hfM.makeTranslation(x, FLOOR + 0.028, z));
+        // Your own ring is drawn twice, the second just outside the first, so it reads double width (no extra draw).
+        if (i === 0 && party && nRing < MAX_HEROES) {
+          heroRings.setMatrixAt(nRing, hfM.makeScale(YOU_MARK.ring, 1, YOU_MARK.ring).setPosition(x, FLOOR + 0.03, z));
+          heroDiscs.setMatrixAt(nRing++, hfM.makeScale(0, 0, 0).setPosition(x, FLOOR + 0.028, z));
+        }
+      }
+      if (i === 0) {
+        youMark.visible = party && (p.swallowT ?? 0) <= 0;
+        if (youMark.visible) {
+          const headY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + YOU_MARK.lift + YOU_MARK.bob * Math.sin(t * 4);
+          youMark.position.set(x, FLOOR + headY * tiltCos, z - headY * tiltSin);
+        }
       }
       // The Hoard: a hero the Craw has swallowed is inside Vorhulm, as 2D fades them out (hoardHeroes); their class-colour
       // ring on his belly is a floor mark the bridge carries. Otherwise its shadow, and its outline while it stands.
