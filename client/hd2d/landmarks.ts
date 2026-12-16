@@ -128,32 +128,45 @@ function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
 }
 
 /**
- * The Smeltery (batch 6 fix 7e, redrawn for 7i): the sand mould the Colossus's cast leg stands in (SOLID.smeltery).
- * Packed moulding sand in a sunk round pit, scorched black where the leg was poured, the pour cup and the runner still
- * full of molten iron, a few cast-off sprues. (A leg lying flat read as a cannon on a mat: the Hammerdeep, 6 of 8.)
+ * The Smeltery (batch 6 fix 7e, redrawn for 7i, and for batch 9 step 1): the sand floor the Colossus's legs stand in
+ * (SOLID.smeltery), and a river of molten iron tapped from the furnace running between his feet. Packed moulding sand,
+ * the river in a black-crusted bed coming in from the back, out between the boots and bending away to the right, a spur
+ * off it feeding a row of cast-iron ingot moulds (two full and glowing, two cooled dark). Iron, not clay: the town-made
+ * metal rule. (The old single boot on a round mould read as "a big dark furnace" and the Kiln: rerun5.)
  */
 function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
-    { ramp: W.sand, base: 1.6, nz: 0.6, k: 4 },              // 0 the mould's sunk edge (shadowed)
+    { ramp: W.sand, base: 1.6, nz: 0.6, k: 4 },              // 0 the sand floor's sunk edge (shadowed)
     { ramp: W.sand, base: 3.0, k: 5, nz: 0.7 },              // 1 packed moulding sand
-    { ramp: W.ink, base: 0.8, nz: 0.8 },                     // 2 scorch, the runner's bed
-    { ramp: R.amber, base: 2.0, nz: 0.6, glow: MOLTEN },     // 3 molten iron in the cup and runner
+    { ramp: W.ink, base: 0.8, nz: 0.8 },                     // 2 scorch, the river's crusted bed
+    { ramp: R.amber, base: 2.4, nz: 0.5, k: 2, glow: MOLTEN }, // 3 molten iron (low steps: brighter ones wash to salmon pink under the lamps)
     { ramp: R.rust, base: 2.4, k: 8, nz: 0.5 },              // 4 cast-off sprues
+    { ramp: R.iron, base: 2.4, k: 8, nz: 0.4 },              // 5 the moulds' cast-iron frames
+    { ramp: R.castiron, base: 2.6, k: 6, nz: 0.6 },          // 6 cooled iron in a mould
   ]);
-  const ro = wobble(13, 0.12), r = rng(61);
-  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (106 * ro(Math.atan2(y - c, x - c))); return d < 1 ? 0.2 : null; });
-  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (98 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (d > 0.9 ? -0.4 : 0) : null; });
-  // Scorch round the foot (the middle), ragged.
-  F.paint(2, (x, y) => { const d = Math.hypot(x - c, (y - c - 6) * 0.8); return d < 46 && r() < 1.2 - d / 46 ? 0 : null; });
-  // The pour cup (back left) and the runner to the heel.
-  F.paint(2, (x, y) => (Math.hypot(x - 46, y - 52) < 14 || seg(x, y, 46, 52, c - 4, c - 22) < 6 ? -0.4 : null));
-  F.paint(3, (x, y) => (Math.hypot(x - 46, y - 52) < 10 || seg(x, y, 46, 52, c - 6, c - 20) < 3.2 ? 0 : null), true);
-  // Fix 7n: molten runners off the cup and the heel across the mould to its edge, so the iron reads poured, not a pot.
-  const RUN: [number, number, number, number][] = [[46, 52, 14, 120], [c + 20, c + 4, 208, c + 30], [c, c + 30, c - 10, 212]];
-  for (const [ax, ay, bx, by] of RUN) F.paint(2, (x, y) => (seg(x, y, ax, ay, bx, by) < 5 ? -0.4 : null));
-  for (const [ax, ay, bx, by] of RUN) F.paint(3, (x, y) => (seg(x, y, ax, ay, bx, by) < 2.4 ? 0 : null), true);
+  const ro = wobble(13, 0.08), r = rng(61);
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (110 * ro(Math.atan2(y - c, x - c))); return d < 1 ? 0.2 : null; });
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (104 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (d > 0.92 ? -0.4 : 0) : null; });
+  // Scorch round the boots (the middle), ragged.
+  F.paint(2, (x, y) => { const d = Math.hypot(x - c, (y - c - 10) * 0.8); return d < 50 && r() < 1.1 - d / 50 ? 0 : null; });
+  // The river: in from the back edge, between the boots, out to the right. Bed (crust) first, then the iron.
+  const RIV: [number, number][] = [[c, -4], [c, c + 26], [c + 30, c + 62], [c + 70, c + 74], [N + 4, c + 70]];
+  const rd = (x: number, y: number) => { let d = 1e9; for (let k = 0; k + 1 < RIV.length; k++) d = Math.min(d, seg(x, y, RIV[k][0], RIV[k][1], RIV[k + 1][0], RIV[k + 1][1])); return d; };
+  const rw = wobble(29, 0.25);
+  F.paint(2, (x, y) => (rd(x, y) < 17 * rw(y * 0.05) ? -0.3 : null));
+  F.paint(3, (x, y) => { const d = rd(x, y), w = 11 * rw(y * 0.05 + 1); return d < w ? (1 - d / w) * 0.6 : null; }, true);
+  // A spur off the river feeding the moulds along the lower left.
+  const SP: [number, number, number, number] = [c - 4, c + 30, 22, c + 52];
+  F.paint(2, (x, y) => (seg(x, y, ...SP) < 6.5 ? -0.3 : null));
+  F.paint(3, (x, y) => (seg(x, y, ...SP) < 3.2 ? 0 : null), true);
+  // Four ingot moulds under the spur: iron frames, two full of glowing iron, two cooled dark.
+  for (let k = 0; k < 4; k++) {
+    const mx = 30 + k * 24, my = c + 62 + k * 5;
+    F.paint(5, (x, y) => (rbox(x, y, mx, my, 10, 7, 2) < 0 ? 0.6 + (rbox(x, y, mx, my, 10, 7, 2) > -2.5 ? 0.6 : 0) : null));
+    F.paint(k < 2 ? 3 : 6, (x, y) => (rbox(x, y, mx, my, 7, 4, 1.5) < 0 ? 0.1 : null), k < 2);
+  }
   // Sprues: short rusted bars broken off the casting, lying about.
-  for (const [ax, ay, bx, by] of [[150, 60, 172, 74], [64, 150, 80, 170], [160, 160, 168, 182]]) F.paint(4, (x, y) => (seg(x, y, ax, ay, bx, by) < 4 ? 1 - seg(x, y, ax, ay, bx, by) * 0.15 : null));
+  for (const [ax, ay, bx, by] of [[150, 56, 172, 70], [44, 70, 60, 88], [168, 150, 176, 170]]) F.paint(4, (x, y) => (seg(x, y, ax, ay, bx, by) < 4 ? 1 - seg(x, y, ax, ay, bx, by) * 0.15 : null));
   const { map, glow } = F.draw(17);
   return { map, glow, vents: [] };
 }
@@ -486,59 +499,23 @@ function solidGeo(parts: SolidPart[], seed: number): THREE.BufferGeometry {
 const lathe = (pts: [number, number][], seg: number) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 
 /**
- * The Crucible's pot (fix 7j): Grandmother Slag's own cauldron, seen from above as a pot, not a disc. A squat iron belly
- * whose outside wall shows under the camera, a thick rolled lip, two ring handles, a pouring spout with molten iron
- * running down its outside, three stub legs, and inside a crust of cooled slag broken by a few bright cracks and bubbles.
- */
-function crucibleSolid(): THREE.BufferGeometry {
-  const I = R.iron, S = R.slag, A = R.amber, P: SolidPart[] = [];
-  const H = 0.42, RB = 0.36, RL = 0.3;
-  // The belly: from the foot up to the widest point and in to the neck (the outside wall the camera sees).
-  P.push({ g: lathe([[0.16, 0.04], [0.27, 0.08], [0.34, 0.15], [RB, 0.23], [0.345, 0.31], [0.31, 0.37], [RL, H - 0.02]], 14), ramp: I, base: 1.2, jit: 0.9 });
-  // The rolled lip (a torus round the rim) and the inside wall just under it.
-  P.push({ g: new THREE.TorusGeometry(RL + 0.01, 0.035, 5, 14).rotateX(Math.PI / 2).translate(0, H, 0), ramp: I, base: 2.0, jit: 0.6 });
-  P.push({ g: lathe([[RL - 0.02, H], [RL - 0.035, H - 0.06]], 14), ramp: S, base: 1, jit: 0.4 });
-  // The slag crust inside: a shallow dome of cooled slag, with bright cracks and bubbles of molten iron breaking it.
-  P.push({ g: new THREE.CircleGeometry(RL - 0.03, 14).rotateX(-Math.PI / 2).translate(0, H - 0.045, 0), ramp: S, base: 3, jit: 1.6 });
-  const rr = rng(71);
-  for (let k = 0; k < 5; k++) {
-    const an = rr() * 6.28, d = 0.05 + rr() * 0.17;
-    P.push({ g: new THREE.SphereGeometry(0.025 + rr() * 0.025, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(Math.cos(an) * d, H - 0.045, Math.sin(an) * d), ramp: A, base: 3, jit: 0.6, glow: 0.9 });
-  }
-  for (let k = 0; k < 4; k++) {
-    const an = k * 1.7 + 0.4, len = 0.12 + rr() * 0.08;
-    P.push({ g: new THREE.BoxGeometry(len, 0.006, 0.014).rotateY(an).translate(Math.cos(an) * 0.11, H - 0.04, -Math.sin(an) * 0.11), ramp: A, base: 2.6, jit: 0.3, glow: 0.8 });
-  }
-  // Two ring handles on the belly, left and right, standing out from the wall.
-  for (const sx of [-1, 1]) P.push({ g: new THREE.TorusGeometry(0.075, 0.018, 4, 8).rotateY(Math.PI / 2).translate(sx * 0.395, 0.3, 0), ramp: I, base: 2.2, jit: 0.5 });
-  for (const sx of [-1, 1]) P.push({ g: new THREE.BoxGeometry(0.05, 0.05, 0.07).translate(sx * 0.35, 0.36, 0), ramp: I, base: 2.4, jit: 0.4 });
-  // The pouring spout toward the front right (seen by the camera), molten iron run down its outside and pooled below.
-  const spout = new THREE.CylinderGeometry(0.035, 0.07, 0.16, 6, 1, true).rotateZ(-Math.PI / 2 + 0.5).translate(RL + 0.05, H - 0.03, 0);
-  const run = new THREE.BoxGeometry(0.035, 0.32, 0.02).translate(RB + 0.025, 0.22, 0);
-  const ry = -0.7;
-  P.push({ g: spout.rotateY(ry), ramp: I, base: 1.8, jit: 0.5 });
-  P.push({ g: run.rotateY(ry), ramp: A, base: 3, jit: 0.4, glow: 0.85 });
-  // Three stub legs.
-  for (let k = 0; k < 3; k++) { const an = k * 2.094 + 0.5; P.push({ g: new THREE.CylinderGeometry(0.04, 0.03, 0.08, 5).translate(Math.cos(an) * 0.2, 0.04, Math.sin(an) * 0.2), ramp: I, base: 1.8, jit: 0.4 }); }
-  return solidGeo(P, 31);
-}
-
-/**
  * Batch 8 fix 1a (16 Dec 2026): Grandmother Slag's great pot for the Crucible boss room, one of it, standing at the back.
  * The 7j pot carried a cooled crust broken by long glowing cracks; three small ones round the ring read as "big cooking
  * pots with spoons" (the cracks were the spoons) and 4 of 6 testers named the Kiln (playtesters/reports/
  * 2026-12-16-places-rerun5). So this pot is brimming: a wider, deeper iron belly full to the lip with bright gold-white
  * molten slag (no crust, no lines on it, only a few dark round clots), spilling over the lip at the front right, down
  * the belly and out across the floor in a channel that bends away east along the back (clear of the fight).
- * Same units as crucibleSolid (1 = the floor piece's side); the channel reaches past the side (floor piece is the spill).
+ * Units: 1 = the floor piece's side; the channel reaches past the side (floor piece is the spill).
  */
-function crucibleBossSolid(): THREE.BufferGeometry {
+function crucibleBossSolid(long = true): THREE.BufferGeometry {
   const I = R.iron, S = R.slag, A = R.amber, P: SolidPart[] = [];
+  // The map rooms' lights are brighter than the boss room's: there glow 0.45 blew the whole pot out in bloom.
+  const gk = long ? 1 : 0.1;
   const H = 0.46, RB = 0.4, RL = 0.34;
   P.push({ g: lathe([[0.18, 0.04], [0.3, 0.08], [0.38, 0.16], [RB, 0.25], [0.39, 0.34], [0.36, 0.41], [RL, H - 0.02]], 18), ramp: I, base: 1.2, jit: 0.9 });
   P.push({ g: new THREE.TorusGeometry(RL + 0.012, 0.04, 5, 18).rotateX(Math.PI / 2).translate(0, H, 0), ramp: I, base: 2.0, jit: 0.6 });
   // Brim-full: the molten top sits just under the lip, the brightest steps of the amber ramp (gold-white), lit itself.
-  P.push({ g: new THREE.CircleGeometry(RL - 0.005, 18).rotateX(-Math.PI / 2).translate(0, H - 0.008, 0), ramp: A, base: 3.9, jit: 0.7, glow: 0.45 });
+  P.push({ g: new THREE.CircleGeometry(RL - 0.005, 18).rotateX(-Math.PI / 2).translate(0, H - 0.008, 0), ramp: A, base: long ? 3.9 : 2.0, jit: 0.7, glow: 0.45 * gk });
   // A few dark round clots floating on it (round, so nothing reads as a spoon).
   const rr = rng(83);
   for (let k = 0; k < 4; k++) {
@@ -553,49 +530,77 @@ function crucibleBossSolid(): THREE.BufferGeometry {
   for (let k = 0; k + 1 < prof.length; k++) {
     const [r1, y1] = prof[k], [r2, y2] = prof[k + 1], len = Math.hypot(r2 - r1, y2 - y1), tilt = Math.atan2(y2 - y1, r2 - r1);
     const w = 0.07 + k * 0.006;
-    P.push({ g: new THREE.BoxGeometry(len + 0.012, 0.022, w).rotateZ(tilt).translate((r1 + r2) / 2 + 0.008, (y1 + y2) / 2, 0).rotateY(ry), ramp: A, base: 4, jit: 0.5, glow: 0.45 });
+    P.push({ g: new THREE.BoxGeometry(len + 0.012, 0.022, w).rotateZ(tilt).translate((r1 + r2) / 2 + 0.008, (y1 + y2) / 2, 0).rotateY(ry), ramp: A, base: long ? 4 : 2.6, jit: 0.5, glow: 0.45 * gk });
   }
   // The pool at its foot and the channel: a molten run in a dark crust bed, out to the front right, then east.
-  const pts: [number, number][] = [[0.37, 0.34], [0.56, 0.44], [0.78, 0.46], [0.96, 0.4], [1.1, 0.34]];
+  const pts: [number, number][] = [[0.37, 0.34], [0.56, 0.44], [0.78, 0.46], [0.96, 0.4], [1.1, 0.34]].slice(0, long ? 5 : 3) as [number, number][];
   P.push({ g: new THREE.CircleGeometry(0.12, 10).rotateX(-Math.PI / 2).translate(0.35, 0.004, 0.32), ramp: S, base: 2, jit: 0.6 });
-  P.push({ g: new THREE.CircleGeometry(0.085, 10).rotateX(-Math.PI / 2).translate(0.36, 0.008, 0.33), ramp: A, base: 4, jit: 0.4, glow: 0.4 });
+  P.push({ g: new THREE.CircleGeometry(0.085, 10).rotateX(-Math.PI / 2).translate(0.36, 0.008, 0.33), ramp: A, base: long ? 4 : 2.6, jit: 0.4, glow: 0.4 * gk });
   for (let k = 0; k + 1 < pts.length; k++) {
     const [ax, az] = pts[k], [bx, bz] = pts[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
     const w = 0.045 - k * 0.006;
     P.push({ g: new THREE.BoxGeometry(len + 0.04, 0.003, w + 0.05).rotateY(-an).translate((ax + bx) / 2, 0.002, (az + bz) / 2), ramp: S, base: 1.5, jit: 0.5 });
-    P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.004, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: A, base: 3.4, jit: 0.5, glow: 0.35 });
+    P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.004, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: A, base: long ? 3.4 : 2.4, jit: 0.5, glow: 0.35 * gk });
   }
   return solidGeo(P, 43);
 }
 
 /**
- * The Smeltery's foot (fix 7i): where the Colossus was fired. His cast-iron foot and the stump of his shin stand up
- * out of the sand mould like a fallen statue's: a huge armoured boot side on to the camera, toe plates forward, riveted
- * rust bands round the ankle and the shin, broken off below the knee. Warm cast iron, so it reads forged, not a cold
- * cannon. (A whole leg was tried first: from the top camera it read as a pillar.)
+ * The Smeltery's Colossus (batch 9 step 1, 16 Dec 2026; was one boot, fix 7i). Where the Colossus was fired and still
+ * stands: his two cast-iron legs and the armoured girdle of his lower body, broken off at the waist like a fallen
+ * statue's, standing astride the molten iron river (the floor piece). Boots toe-forward to the camera, riveted rust bands
+ * at ankle and knee, greaves down the shins, knee cops, thighs splayed a little, the girdle's plates on top. Two legs
+ * with a gap and knees between read as legs; one boot alone read as a furnace (rerun5: "big dark furnace thing").
+ * Built facing +z (the camera). `boss` adds the river back to the furnace in the boss room's back wall and away east.
  */
-function smelterySolid(): THREE.BufferGeometry {
-  const I = R.castiron, U = R.rust, P: SolidPart[] = [];
-  // Built pointing +z, then turned to point right (+x), so the camera sees the boot side on.
-  // The boot: a long armoured foot, sloping down to three blunt toe plates, a rounded heel.
-  P.push({ g: new THREE.BoxGeometry(0.3, 0.16, 0.42, 2, 1, 3).translate(0, 0.08, 0.06), ramp: I, base: 2.8, jit: 0.8 });
-  P.push({ g: new THREE.CylinderGeometry(0.15, 0.15, 0.16, 8, 1, false, Math.PI / 2, Math.PI).translate(0, 0.08, -0.15), ramp: I, base: 2.6, jit: 0.8 });
-  P.push({ g: new THREE.BoxGeometry(0.28, 0.1, 0.2).rotateX(0.45).translate(0, 0.17, 0.14), ramp: I, base: 3.0, jit: 0.7 });
-  for (const tx of [-0.1, 0, 0.1]) P.push({ g: new THREE.SphereGeometry(0.065, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1.5).translate(tx, 0.0, 0.3), ramp: U, base: 3.2, jit: 0.6 });
-  // The ankle and the stump of the shin, broken off below the knee.
-  P.push({ g: new THREE.CylinderGeometry(0.13, 0.15, 0.36, 9).translate(0, 0.32, -0.08), ramp: I, base: 2.8, jit: 0.9 });
-  P.push({ g: new THREE.CylinderGeometry(0.16, 0.16, 0.05, 9).translate(0, 0.2, -0.08), ramp: U, base: 3.4, jit: 0.4 });
-  P.push({ g: new THREE.CylinderGeometry(0.145, 0.145, 0.05, 9).translate(0, 0.4, -0.08), ramp: U, base: 3.4, jit: 0.4 });
-  // The break: a ragged, darker top.
-  P.push({ g: new THREE.CylinderGeometry(0.11, 0.14, 0.04, 9).rotateX(-0.15).translate(0, 0.51, -0.08), ramp: I, base: 1.0, jit: 1.6 });
-  return solidGeo(P, 37).rotateY(Math.PI / 2);
+function colossusLegs(boss: boolean): THREE.BufferGeometry {
+  const I = R.castiron, U = R.rust, A = R.amber, P: SolidPart[] = [];
+  for (const sx of [-1, 1]) {
+    const x0 = sx * 0.165;
+    // The boot: long armoured foot, three blunt toe plates, a rounded heel.
+    P.push({ g: new THREE.BoxGeometry(0.14, 0.09, 0.24, 1, 1, 2).translate(x0, 0.045, 0.05), ramp: I, base: 4.2, jit: 0.7 });
+    P.push({ g: new THREE.BoxGeometry(0.13, 0.06, 0.12).rotateX(0.5).translate(x0, 0.1, 0.1), ramp: I, base: 4.4, jit: 0.6 });
+    for (const tx of [-0.042, 0, 0.042]) P.push({ g: new THREE.SphereGeometry(0.03, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.3, 1.5).translate(x0 + tx, 0, 0.17), ramp: U, base: 3.4, jit: 0.5 });
+    P.push({ g: new THREE.CylinderGeometry(0.07, 0.07, 0.09, 8, 1, false, Math.PI / 2, Math.PI).translate(x0, 0.045, -0.07), ramp: I, base: 3.8, jit: 0.6 });
+    // Ankle band, shin, greave plate down its front, knee band.
+    P.push({ g: new THREE.CylinderGeometry(0.078, 0.078, 0.035, 9).translate(x0, 0.115, -0.02), ramp: U, base: 3.5, jit: 0.4 });
+    P.push({ g: new THREE.CylinderGeometry(0.072, 0.064, 0.26, 9).translate(x0, 0.25, -0.02), ramp: I, base: 4.0, jit: 0.8 });
+    P.push({ g: new THREE.BoxGeometry(0.1, 0.22, 0.03).translate(x0, 0.25, 0.04), ramp: I, base: 4.8, jit: 0.5 });
+    P.push({ g: new THREE.CylinderGeometry(0.08, 0.08, 0.03, 9).translate(x0, 0.37, -0.02), ramp: U, base: 3.5, jit: 0.4 });
+    // The knee cop, then the thigh (splayed out a touch) up to the girdle.
+    P.push({ g: new THREE.SphereGeometry(0.075, 8, 5).scale(1, 0.9, 0.8).translate(x0, 0.41, 0.02), ramp: I, base: 4.8, jit: 0.6 });
+    P.push({ g: new THREE.CylinderGeometry(0.1, 0.08, 0.22, 9).rotateZ(-sx * 0.12).translate(x0 + sx * 0.012, 0.52, -0.02), ramp: I, base: 3.9, jit: 0.8 });
+  }
+  // The girdle: a wide plated skirt over the hips, a rust belt, rivets, broken off ragged at the waist (darker).
+  P.push({ g: new THREE.BoxGeometry(0.52, 0.12, 0.22, 3, 1, 1).translate(0, 0.66, -0.02), ramp: I, base: 4.2, jit: 0.9 });
+  for (const fx of [-0.17, 0, 0.17]) P.push({ g: new THREE.BoxGeometry(0.16, 0.09, 0.03).rotateX(-0.2).translate(fx, 0.6, 0.1), ramp: I, base: 5.0, jit: 0.5 });
+  P.push({ g: new THREE.BoxGeometry(0.54, 0.035, 0.24).translate(0, 0.72, -0.02), ramp: U, base: 3.4, jit: 0.4 });
+  for (const fx of [-0.21, -0.07, 0.07, 0.21]) P.push({ g: new THREE.SphereGeometry(0.014, 5, 3).translate(fx, 0.72, 0.1), ramp: U, base: 4.5, jit: 0.3 });
+  const rr = rng(47);
+  for (let k = 0; k < 6; k++) P.push({ g: new THREE.BoxGeometry(0.06 + rr() * 0.05, 0.03 + rr() * 0.05, 0.16 + rr() * 0.05).rotateZ((rr() - 0.5) * 0.6).translate(-0.22 + k * 0.088, 0.75, -0.02), ramp: I, base: 2.2, jit: 1.4 });
+  if (boss) {
+    // The river beyond the floor piece: back to the tapped furnace in the boss room's back wall, and away to the east.
+    const run = (pts: [number, number][], w: number) => {
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
+        P.push({ g: new THREE.BoxGeometry(len + 0.03, 0.003, w + 0.04).rotateY(-an).translate((ax + bx) / 2, 0.002, (az + bz) / 2), ramp: W.ink, base: 0.8, jit: 0.5 });
+        P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.005, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: A, base: 2.4, jit: 0.4, glow: 0.3 });
+      }
+    };
+    run([[0, -0.8], [0.02, -0.65], [0, -0.48]], 0.09);
+    run([[0.48, 0.31], [0.7, 0.3], [0.9, 0.22], [1.1, 0.1]], 0.08);
+  }
+  return solidGeo(P, 37);
 }
 
 /** The landmarks that stand up off their floor piece (fixes 7i/7j), and where their fume rises (share of the side). */
 export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ventH: number }>> = {
-  crucible: { geo: crucibleSolid, ventH: 0.4 },
+  // Batch 9 step 1: the map rooms' pot is the boss room's brimming one too (the 7j crusted pot's cracks read as spoons
+  // in a Kiln cooking pot, rerun5 trash 4 of 6), its channel short so it stays in the room.
+  crucible: { geo: () => crucibleBossSolid(false), ventH: 0.46 },
   crucibleBoss: { geo: crucibleBossSolid, ventH: 0.46 },
-  smeltery: { geo: smelterySolid, ventH: 0.75 },
+  smeltery: { geo: () => colossusLegs(false), ventH: 0.75 },
+  smelteryBoss: { geo: () => colossusLegs(true), ventH: 0.75 },
 };
 
 /** The standing landmarks as one instanced mesh (one draw, plus its shadow pass when `shadow`). */
