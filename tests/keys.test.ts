@@ -34,6 +34,12 @@ describe("Delver's Keys (P3)", () => {
     expect(keyStep(true, KEYS.par)).toBe(1);
     expect(keyStep(true, KEYS.par + 1)).toBe(0);
     expect(keyStep(false, 10)).toBe(-1);
+    // Batch 7 fix step 5a: a fast win goes up two only back to ground already won; new ground one level at a time.
+    expect(keyStep(true, 1, 5, 9)).toBe(2);
+    expect(keyStep(true, 1, 9, 9)).toBe(1);
+    expect(keyStep(true, 1, 12, 9)).toBe(1);
+    expect(keyStep(true, KEYS.par, 12, 9)).toBe(1);
+    expect(keyStep(false, 1, 12, 9)).toBe(-1);
     const h = newHero();
     h.maxTier = 8;
     expect(keysOpen(h)).toBe(false);
@@ -41,12 +47,19 @@ describe("Delver's Keys (P3)", () => {
     expect(keysOpen(h)).toBe(true);
     expect(keyTier(h.maxTier)).toBe(7);
     expect(keyLevelOf(h, 'kiln')).toBe(1);
+    // New ground: a fast first win goes up one (batch 7 fix step 5a).
     let r = applyRun(h, 1, run({ keyLevel: 1, time: 200 }), false);
-    expect(r.keyTo).toBe(3);
+    expect(r.keyTo).toBe(2);
     expect(r.keyEmbers).toBe(KEYS.emberPerLevel);
-    r = applyRun(h, 2, run({ keyLevel: 3, victory: false }), false);
-    expect(keyLevelOf(h, 'kiln')).toBe(2);
+    r = applyRun(h, 2, run({ keyLevel: 2, victory: false }), false);
+    expect(keyLevelOf(h, 'kiln')).toBe(1);
     expect(h.keyBest?.kiln).toBe(1);
+    // Back below a best won before, a fast win goes up two.
+    h.keyBest = { ...h.keyBest, kiln: 5 };
+    r = applyRun(h, 3, run({ keyLevel: 3, time: 200 }), false);
+    expect(r.keyTo).toBe(5);
+    r = applyRun(h, 4, run({ keyLevel: 5, time: 200 }), false);
+    expect(r.keyTo).toBe(6);
     expect(keyLevelOf(h, 'foundry')).toBe(1);
     applyRun(h, 3, run({ keyLevel: 1, victory: false, dungeon: 'foundry' }), false);
     expect(keyLevelOf(h, 'foundry')).toBe(1);
