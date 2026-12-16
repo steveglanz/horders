@@ -911,15 +911,25 @@ window.addEventListener('keydown', (e) => {
   else if (!el('end').hidden) startRun(lastBounty, lastKey);
 });
 
-// Pause automatically when the tab or app goes to the background.
-document.addEventListener('visibilitychange', () => {
-  const scene = game.scene.getScene('game') as GameScene | null;
-  if (document.hidden && scene && game.scene.isActive('game')) scene.togglePause(true);
-  if (document.hidden) saveDelve();
+// Pause automatically when the tab or app goes to the background. Android's WebView never hides the page when the app
+// goes to the background, so the Android app also sends "horders:hidden" / "horders:shown" from its activity's
+// onPause/onResume (android/.../MainActivity.java, batch 8 step 7). `away` keeps the two from counting one trip twice.
+let away = false;
+function goneAway(hidden: boolean): void {
+  if (hidden) {
+    const scene = game.scene.getScene('game') as GameScene | null;
+    if (scene && game.scene.isActive('game')) scene.togglePause(true);
+    saveDelve();
+  }
+  if (hidden === away) return;
+  away = hidden;
   if (stress) return;
-  if (document.hidden) telemetry.hidden(liveRunSecs());
+  if (hidden) telemetry.hidden(liveRunSecs());
   else telemetry.shown(viewNow(), rendererNow());
-});
+}
+document.addEventListener('visibilitychange', () => goneAway(document.hidden));
+document.addEventListener('horders:hidden', () => goneAway(true));
+document.addEventListener('horders:shown', () => { if (!document.hidden) goneAway(false); });
 window.addEventListener('pagehide', () => { if (!stress) telemetry.closing(liveRunSecs()); });
 
 mountDisplayOptions(el('pauseOpts'));

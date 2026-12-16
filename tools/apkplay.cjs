@@ -196,23 +196,26 @@ async function backFromACall() {
   if (s.state === 'ended') throw new Error('the delve ended before the background check');
   log('home: before', JSON.stringify(s));
   await dev.background();
-  const gone = await page.waitForFunction(() => document.visibilityState === 'hidden', null, { timeout: 30000 }).then(() => true, () => false);
+  // Android's WebView keeps the page "visible" in the background (16 Dec run 49889893170), so the app's own
+  // onPause event pauses the delve there (MainActivity.java); wait for the pause, not for visibilityState.
+  const gone = await page.waitForFunction(() => window.__ember.scene()?.paused, null, { timeout: 30000 }).then(() => true, () => false);
   log('home: in front', await dev.front());
   if (!gone) {
     // Say what the page did instead: still visible, and did the game go on ticking while the app was away?
-    log('home: not hidden', JSON.stringify(await within(runState(page), 10000)));
-    await dev.shot(`${out}/2a-home-not-hidden.png`);
-    throw new Error('home: the page did not go hidden after the HOME key');
+    log('home: not paused', JSON.stringify(await within(runState(page), 10000)));
+    await dev.shot(`${out}/2a-home-not-paused.png`);
+    throw new Error('home: the delve did not pause when the app went to the background');
   }
   const hidden = await runState(page);
-  log('home: hidden', JSON.stringify(hidden));
-  if (!hidden.paused) throw new Error('home: the delve did not pause when the app went to the background');
+  log('home: away', JSON.stringify(hidden));
+  if (!hidden.saved || hidden.saved.tick !== hidden.tick) throw new Error('home: the delve was not saved as the app went to the background');
   await sleep(30000);
   log('home: after 30 s away', JSON.stringify(await within(runState(page), 10000)));
   await dev.foreground();
   await page.waitForFunction(() => document.visibilityState === 'visible', null, { timeout: 60000 })
     .catch(() => { throw new Error('home: the page did not show again after reopening the app'); });
-  await sleep(2000);
+  await sleep(3000);
+  log('home: in front', await dev.front());
   const back = await runState(page);
   log('home: back', JSON.stringify(back));
   await dev.shot(`${out}/2b-back-paused.png`);
