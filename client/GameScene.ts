@@ -2,6 +2,7 @@
  * Draws the shared simulation. This scene owns no game rules: it feeds input
  * into `World.step` at a fixed rate and renders interpolated state.
  */
+import { KilnHint, KILN_HINT } from './kilnhint';
 import { zoomCap } from './camera';
 import { warmPhaserShaders } from './warmshaders';
 import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
@@ -802,6 +803,7 @@ export class GameScene extends Phaser.Scene {
       if (this.flashFx) this.flashFx.style.opacity = '0'; // a run that ends mid-flash must not leave the screen washed
       this.halls?.destroy();
       this.halls = null;
+      this.kilnHint.destroy();
       this.hd2d?.destroy();
       this.hd2d = null;
       this.bridgeStop();
@@ -1781,8 +1783,15 @@ export class GameScene extends Phaser.Scene {
     this.shapes.push({ ...s, max: s.life });
   }
 
+  /** Batch 8 fix 9a: the kiln stage's "No effect" float and bellows chevrons. */
+  private kilnHint = new KilnHint();
+  private kilnMarksOn = false;
+
   private handleEvents(events: SimEvent[]): void {
     const w = this.world;
+    // Batch 8 fix 9a: a blow on the Kiln Mother in the kiln does nothing; say so, and what does (client/kilnhint.ts).
+    const shut = this.kilnHint.step(w, events);
+    if (shut) this.floatText(shut.x, shut.y - 56, KILN_HINT.text, '#ffe2b0', 18);
     // The play event log (client/telemetry.ts) follows the live run's fights; between runs it does nothing.
     if (this.coop?.role !== 'guest') telemetry.watch(w);
     // The raid: Ladle Pour Seared the other tank, so this tank takes the boss.
@@ -2873,6 +2882,7 @@ export class GameScene extends Phaser.Scene {
     this.ground.setTilePosition(cam.worldView.x, cam.worldView.y);
     this.ground.setTileScale(1);
     if (this.halls) this.hallsFrame(px, py, dt);
+    this.bellowsMarks();
 
     // The hero: walk cycle while moving, a gentle breath while still.
     const now = this.time.now;
@@ -5947,6 +5957,20 @@ export class GameScene extends Phaser.Scene {
    * in that band too. When the band is too short for both, it also slides sideways so the boss clears the action
    * bar (which covers only the right side). The 3D view follows the same offsets (Hd2dAdapter.focus).
    */
+  /** Batch 8 fix 9a: the gold chevrons over the Kiln Mother's live bellows (client/kilnhint.ts), either look. */
+  private bellowsMarks(): void {
+    const w = this.world;
+    if (w.kmStage !== 2 && !this.kilnMarksOn) return;
+    this.kilnMarksOn = w.kmStage === 2;
+    const now = this.time.now;
+    if (now - this.canvasBox.at > 500) this.canvasBox = { at: now, rect: this.game.canvas.getBoundingClientRect() };
+    const rect = this.canvasBox.rect;
+    const cam = this.cameras.main;
+    const view = this.hd2d;
+    const zc = cam.zoom * ((rect.width || 1) / this.game.canvas.width);
+    this.kilnHint.frame(w, view ? (x, y) => view.project(x, y) : (x, y) => ({ x: (x - cam.worldView.x) * zc, y: (y - cam.worldView.y) * zc }), rect, !!view);
+  }
+
   /** Phase 18 Halls H1: the map layer's frame (client/hallsview.ts), with a screen projection for either look. */
   private hallsFrame(px: number, py: number, dt: number): void {
     const now = this.time.now;
