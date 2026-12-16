@@ -37,9 +37,9 @@ order-entry app with nothing to tell them apart.
 **Subtitle** (30 max): `Raid bosses in quick runs` (25)
 
 **Promotional text** (170 max):
-> Delve room to room, beat the boss, grab the loot. Five classes, five solo dungeons, group dungeons and four raids, all in runs of a few minutes. Free, no ads.
+> Delve room to room, beat the boss, grab the loot. Five classes, five solo dungeons, group dungeons and four raids, all in runs of a few minutes. Free to start, no ads.
 
-(158)
+(167)
 
 **Keywords** (100 bytes, comma separated, no spaces, no words already in the title):
 `roguelite,raid,boss,co-op,loot,mmo,hero,arpg,fantasy,talent,offline,party,tank,healer,action`
@@ -51,7 +51,7 @@ order-entry app with nothing to tell them apart.
 
 **Short description** (80 max): `Quick dungeon runs, real boss fights and loot. Play solo or with friends.` (73)
 
-**Full description**: section 4.
+**Full description**: section 4, plus one line at its end for Play only, once the purchase exists: `The unlock can't be shared through Google Play Family Library.` (Google: "You can't share in-app purchases and apps downloaded at no charge with your family members", [Family Library](https://support.google.com/googleplay/answer/7007852?hl=en); free-part.md.)
 
 ## 4. Shared full description (both stores, under 4,000)
 
@@ -73,7 +73,7 @@ order-entry app with nothing to tell them apart.
 > Drag anywhere to move and tap Roll to dodge. Your hero attacks on their own, and you choose when to use your abilities. The screen stays clear, a run fits in a short break, and solo runs play offline.
 >
 > FAIR AND PRIVATE
-> Free, with no ads and no purchases. No sign-up: the game never asks for your name or email. Your hero is saved to the cloud under an anonymous id so a new phone doesn't lose it, anonymous play stats help us tune the game (turn them off in Settings), and you can delete everything any time from Settings.
+> Free to start, with no ads. The five solo dungeons up to tier 6, two classes (Emberwright and Cutwick), Boss Rush and the daily Quick Delve are free for ever. One purchase opens every door: tiers 7 to 15, the group dungeons and raids, the other three classes and the Delver's Keys. No sign-up: the game never asks for your name or email. Your hero is saved to the cloud under an anonymous id so a new phone doesn't lose it, anonymous play stats help us tune the game (turn them off in Settings), and you can delete everything any time from Settings.
 >
 > CREDITS
 > Music by Steve Glanz, made with Suno, an AI music tool.
@@ -81,8 +81,7 @@ order-entry app with nothing to tell them apart.
 About 1,900 characters (counted 15 Dec 2026). The CREDITS line is the in-game music credit (`client/settings.ts` MUSIC_CREDIT, top-ten step 8); it changes only with Steve's yes and must match the game. On Apple's and Google's AI-content questions, if asked, answer: the music was made with Suno, an AI music tool; in-game text and code were drafted with an AI assistant and reviewed by a person (docs/design/made-with-ai.md). Facts checked against the game: classes `sim/content/classes.ts`; 5 solo,
 3 group (minParty 2) and 4 raids (minParty 4) in `sim/content/dungeon.ts` DUNGEONS; tier cap 15
 (#863); rarities Common to Mythic (#860, #862); world boss, Omens, daily bounty, Delver's Keys
-and bots are in the game today. **Re-check the "Free, no ads, no purchases" line if Steve adds a
-price, IAP or ads** (memory: he may at launch); then the privacy answers below change too.
+and bots are in the game today. **Re-check the "Free to start" lines if Steve changes the free part or adds ads** (memory: he may at launch); then the privacy answers below change too.
 
 ## 5. AI disclosure (15 Dec 2026)
 
@@ -125,9 +124,9 @@ Each claim in sections 2-4 checked against main 6cb1df3. Nothing was uploaded.
 | Shared world boss | Hub world boss card (`client/hub.ts` renderBoss), online build only | Holds |
 | "Drag anywhere to move", attacks on their own | First-delve coach line, `client/coach.ts`: "Drag anywhere to move. Your attack fires on its own." | Holds |
 | Solo runs play offline (new) | Offline solo play (#1109, tools/offlinecheck.cjs); co-op and the world boss need a connection, so the line says solo | Added |
-| Free, no ads, no purchases | No purchase or ad code in `client/` (step 7 writes the free part as docs only) | Holds until Checkpoint 7 |
+| "Free to start ... One purchase opens every door" (was "Free, with no ads and no purchases") | docs/design/free-part.md (batch 7 step 7, #1271): the Court's First Seal on the tier 7 door, free = tiers 1-6 in the five solo places, Emberwright + Cutwick, Boss Rush, Quick Delve; Apple 2.3.2 asks the listing to say what needs a purchase. No ad code in `client/` | Changed. The store text only goes up with the purchase (Checkpoint 7). If anything is uploaded before the purchase exists, use the old line "Free, with no ads and no purchases." The price, the Seal's tier and Family Sharing stay Steve's |
 | Music credit | `MUSIC_CREDIT` in `client/settings.ts`, matches word for word | Holds |
 | Bots fill an empty seat | Fill with bots (`sim/bot.ts`, top ten step 12); store shots `3-ondrel-party`, `6-raid`, `8-pressworks` | Holds |
 
-The description is about 2,250 characters after these edits (counted 16 Dec 2026), under both stores' 4,000. The
-promotional text, subtitle, keywords and Play short description still hold and are unchanged.
+The description is about 2,500 characters after these edits (counted 16 Dec 2026), under both stores' 4,000. The
+subtitle, keywords and Play short description still hold and are unchanged; the promotional text now says "Free to start" (167 of 170).
