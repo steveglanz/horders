@@ -1,9 +1,18 @@
-# Store screenshots and graphics (batch 4 step 7, 15 Dec 2026)
+# Store screenshots and graphics (v6, batch 7 step 8, 16 Dec 2026)
 
-Made from main in 3D on 15 Dec 2026 with `npm run build && node tools/storeshots.cjs <out> phone phonemid ipad feature`.
-The full-size files are in the project files under `horders/visuals/store/v5/` (too big for the repo).
-Nothing has been uploaded.
+v6 made from main 6cb1df3 in 3D on 16 Dec 2026 with `npm run build && node tools/storeshots.cjs <out> phonemid phone feature`
+(about 25 minutes on software GL). The full-size files are in the project files under `horders/visuals/store/v6/`
+(too big for the repo). v5 (15 Dec, before the clay rooms reached every place, the Pressworks' clay press tools and
+the Court's taunts) stays in `v5/` for comparison. Nothing has been uploaded.
 
+What v6 adds over v5, as the roadmap step asks:
+- **A Court boss mid-taunt:** `5-maelra` freezes while Dowager Bellows' line is in the banner, with her beside the hero
+  (scene option `say` in `tools/storeshots.cjs`: the name on the banner, her within 190 px of the hero).
+- **Clay rooms:** `8-pressworks` is a room of the Pressworks' clay press tools (Press Weight mid-slam, the Mallet) with a
+  party of four, a few seconds in.
+- **A raid with bots:** `6-raid` (Grandmother Slag's Ladle Pour in the Crucible, three bot allies), as in v5.
+
+Earlier set (v5, batch 4 step 7, 15 Dec 2026): made the same way, `v5/`.
 ## What each store asks for (read 15 Dec 2026)
 
 | Store slot | Rule | Our files |
@@ -34,18 +43,19 @@ Under load some fights missed their freeze condition within the script's time li
 `timeout <scene>`) and were shot at that moment instead of mid-wind-up; every frame was looked at and
 shows the boss and the party in a fight.
 
-## The shots, in store order
+## The shots, in store order (v6)
 
 1. `1-hub`: the Town of Wick at night with the Hearth, Forge, Trade Hall, Long Hall and Notice Board.
 2. `1b-kilnmother`: the Kiln Mother breathing fire, the red cone telling you to get behind her.
-3. `2-nhevra`: the Banked Queen in the Coldmarrow winding up the Long Night.
-4. `3-ondrel-party`: the Iron Uncle with a party of four in the Hammerdeep.
-5. `4-lensmother`: the Glass Heir sweeping her lens in the Glarewell.
-6. `5-maelra`: Dowager Bellows over her steam vents in the Drowned Foundry.
-7. `6-raid`: Grandmother Slag's Ladle Pour in the Crucible raid, a party of four.
-8. `7-ysmeret`: Cousin Fork in the Ashvents with a Slagbinder-led party.
+3. `5-maelra`: Dowager Bellows over her steam vents in the Drowned Foundry, saying her piece in the banner.
+4. `6-raid`: Grandmother Slag's Ladle Pour in the Crucible raid, a party of four with bots.
+5. `8-pressworks`: a Press Weight's slam and a Mallet in the Pressworks, a party of four with bots.
+6. `3-ondrel-party`: the Iron Uncle with a party of four in the Hammerdeep.
+7. `2-nhevra`: the Banked Queen in the Coldmarrow winding up the Long Night.
+8. `4-lensmother`: the Glass Heir sweeping her lens in the Glarewell.
+9. `7-ysmeret`: Cousin Fork in the Ashvents with a Slagbinder-led party (Apple only: Google Play takes at most 8).
 
-Google Play takes at most 8 phone shots, so all eight fit; Apple takes up to 10.
+Apple takes up to 10, so all nine go there; Google Play takes 1-8.
 
 ## Script changes (15 Dec 2026)
 
@@ -54,3 +64,11 @@ Google Play takes at most 8 phone shots, so all eight fit; Apple takes up to 10.
 - The page first saves a hero that has delved, so phones open on the town, not the first-time
   "Tap to wake" title.
 - New sizes `phonemid`, `ipad`, `feature`, and the Kiln Mother scene.
+
+## Script changes (16 Dec 2026, v6)
+
+- Scene option `say: '<boss name>'`: freeze while that boss's taunt (GameScene `bossSay`) is in the banner, with the
+  boss within 190 px of the hero so both are in frame. The taunt scene's hero is the Cutwick (melee), so the boss
+  stays close; with the Lumen she kited out of frame.
+- New scene `8-pressworks`: the Pressworks' `weightMallet` pack at tier 10 with a party of four (the `mouldWeight`
+  pack filled the frame with "Warded!" floaters).
