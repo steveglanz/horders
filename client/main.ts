@@ -26,8 +26,9 @@ import { MAX_PARTY } from './net/party';
 import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
-import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
+import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { pumpTextures, startTextures } from './textures';
+import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
@@ -665,6 +666,9 @@ game.events.once(Phaser.Core.Events.READY, () => {
   if (stress) startRun();
   // HD-2D look test: fetch the 3D file quietly once the title is up, so Delve waits less.
   prefetchHd2d();
+  // Batch 8 step 2a: once that file is in, the coming delve's 3D view draws once out of sight, so its shaders are
+  // compiled while the title (or the hub) waits and Delve only draws (client/prewarm3d.ts).
+  if (!stress) prewarm3d(game, warmOpts);
   // Batch 8 step 2 (cold start): draw the run's textures in small idle slices while the title or the hub waits, so the
   // first Delve (and a fresh save's tap through "Tap to wake.") has little left to build. GameScene builds the rest.
   startTextures({ textures: game.textures } as Phaser.Scene);
@@ -673,6 +677,25 @@ game.events.once(Phaser.Core.Events.READY, () => {
   const next = () => (idle ? idle((d) => slice(Math.max(4, d.timeRemaining() - 2)), { timeout: 500 }) : setTimeout(() => slice(8), 16));
   next();
 });
+
+/**
+ * The options the 3D warm-up's stand-in World uses (client/prewarm3d.ts): the delve the player is about to start, as
+ * startRun builds it (a fresh save: the opening, the Kiln tier 1 as the Emberwright). Only what changes what the 3D view
+ * draws matters (place, map, class, the opening's route), not the seed or the rewards. None for a party.
+ */
+function warmOpts(): WorldOptions | null {
+  if (stress || (coop && coop.roster.length > 1)) return null;
+  const opening = opensOnWake(hero, stress), runs = savedRuns(hero);
+  const dungeon = opening ? 'kiln' : hub.dungeon;
+  if (DUNGEONS[dungeon]?.style !== 'solo' && !opening) return null;
+  return {
+    seed: 1, dungeon, tier: opening ? 1 : hub.tier, halls: true,
+    firstDelve: runs === 0, rematch: runs === 0 ? hero.openingLosses ?? 0 : undefined, runsDone: runs,
+    cls: opening ? 'emberwright' : hero.cls ?? 'emberwright', stance: hero.stance,
+    heroLevel: hero.level, unlockLevel: hero.level, gear: equippedItems(hero), passives: hero.passives, bonusSlots: bonusSlots(hero),
+    week: weekOf(Date.now()), day: dayOf(Date.now()),
+  };
+}
 
 /** The Delve button: the 3D file loads the first time you delve (a short loading screen), never before. */
 function delve(): void {
@@ -915,6 +938,8 @@ el('wakeCredit').textContent = MUSIC_CREDIT;
   coop: () => coop,
   /** For tools/apkplay.cjs: whether this page load uses the 3D look and its view is up. */
   look3d: () => hd2dWanted() && hd2dMounted(),
+  /** For tools/coldstart.cjs: the title's 3D warm-up (mount and first frame ms), null until it has drawn. */
+  warm3d: () => hd2dWarmMs,
 };
 
 // ------------------------------------------------------------------ co-op
