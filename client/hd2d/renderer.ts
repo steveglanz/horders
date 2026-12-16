@@ -444,7 +444,7 @@ function nameCanvas(text: string, color: string) {
  * - glarewell: a sunken observatory. Cool slate floor (the 2D floor's tint), a starry void round it instead of
  *   lava, a great lens in a brass ring high at the back, crystal shards, pale gold light from above.
  * - ashvents: pale ash floor, three smoking fumaroles at the back, ash cairns, rose embers.
- * - crucible: rosy slag-stone, a giant tilted ladle pouring a molten stream at the back, slag pots, a bright pit.
+ * - crucible: rosy slag-stone, a giant tilted ladle pouring a molten stream at the back, a bright pit.
  * - hoard: dark bone-stone, Old Vorhulm's great mound of gold and bones at the back, a coal-red pit, coin heaps.
  * - coldmarrow: frozen slate, a frozen pit, ice-crusted stone arches hung with icicles, cold dim light (its
  *   Hearthcoals' warm pools are a mechanic, drawn by the 2D floor through the bridge).
@@ -811,6 +811,8 @@ const FLUE_MOUTH = 6.6;
 const FLUE_STACK_Y = 1.5;
 /** Batch 6 fix 7n: the Smeltery boss room's one standing foot, how far back of the middle and how big (the ring's were 3). */
 const SMELT_FOOT = { z: 4.4, size: 5.6 };
+/** Batch 8 fix 1a: the Crucible boss room's one great pot, how far back of the middle and how big (the ring's were 3). */
+const CRUCIBLE_POT = { z: 4.0, size: 4.6 };
 const LATER_LIGHT = { backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 const ASHVENTS_CLAY = { stone: '#6f6467', floor: '#dcdcdc', wall: '#c4bab6', face: '#b4aaa6', cap: '#d8d8d8', ...LATER_LIGHT };
 const PRESS_CLAY = { stone: '#646c76', floor: '#dcdcdc', wall: '#c8c0b0', face: '#b8b0a0', cap: '#c8c8c8', ...LATER_LIGHT };
@@ -984,8 +986,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       room.add(g);
     }
   } else if (id === 'crucible') {
-    // A giant ladle tilted on a frame at the back, pouring a molten stream into the pit, with two great
-    // crucibles banked either side, glowing at the lip. Outside the floor.
+    // A giant ladle tilted on a frame at the back, pouring a molten stream into the pit. Outside the floor.
     const ironC = new THREE.MeshStandardMaterial({ color: '#3a302c', roughness: 0.55, metalness: 0.7 });
     const molten = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0.5, 0.14) }); molten.userData.base = molten.color.clone(); glows.push(molten);
     const lg = new THREE.Group(); lg.position.set(0, 0, -9.3);
@@ -996,13 +997,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 4.4, 8), molten); stream.position.set(0, 2.0, 1.25); lg.add(stream);
     lg.traverse((o) => { if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material !== molten) o.castShadow = o.receiveShadow = true; });
     room.add(lg);
-    for (const a of [Math.PI - 0.8, Math.PI + 0.8]) {
-      const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.9, 2.2, 16), ironC); pot.position.y = 1.0; g.add(pot);
-      const lip = new THREE.Mesh(new THREE.CircleGeometry(1.2, 16), molten); lip.rotation.x = -Math.PI / 2; lip.position.y = 2.05; g.add(lip);
-      pot.castShadow = pot.receiveShadow = true;
-      room.add(g);
-    }
+    // Batch 8 fix 1a: the two small crucibles banked either side went (pots in the corners read as the Kiln's); the
+    // room's one pot is Grandmother Slag's great pot at the back of the ring (CRUCIBLE_POT).
   } else if (id === 'hoard') {
     // Old Vorhulm's hoard: a great mound of gold at the back with bones and a few ribs sticking out of it, two
     // smaller heaps beside it. Outside the floor.
@@ -1409,6 +1405,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // read as pot bases (the Crucible's).
     const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
+      : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.size }]
       : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
@@ -1423,7 +1420,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     }
     // Batch 6 fixes 7i/7j: the Crucible's pots and the Smeltery's legs stand on the far three pieces (west, north, east);
     // the near one (south, between the camera and the fight) stays flat.
-    const sm = solid ? solidMesh(id, id === 'smeltery' ? lmAt : lmAt.filter((_, k) => k !== 0), !saver) : null;
+    // Batch 8 fix 1a: the Crucible's three small pots round the ring read as cooking pots (the Kiln, rerun5); its boss
+    // room stands one great brimming pot at the back instead (SOLID.crucibleBoss).
+    const sm = id === 'crucible' ? solidMesh('crucibleBoss', lmAt, !saver)
+      : solid ? solidMesh(id, id === 'smeltery' ? lmAt : lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
   if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
