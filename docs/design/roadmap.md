@@ -296,7 +296,11 @@ All 7i-7l: draws at most 96 with 4 heroes at 320x568; then re-run the panel with
 
 All 7m-7o: draws at most 96 with 4 heroes at 320x568; then re-run the panel with 6 testers, new shuffle, places may repeat.
 
-7m-7o built 16 Dec 2026 ~04:10Z in PR #1275 (docs/art/warm-boss-rooms): the curls were the boss room's soft additive "ember cracks", now Ashvents only; Crucible boss floor dark rust brick + slag puddles, Smeltery boss floor cast-iron plates, one big Smeltery foot at the back with molten runners, the Flue lit cold grey with a grey flue mouth and a white shaft. Draws 66-78. Next: the 6-tester re-run.
+7m-7o built 16 Dec 2026 ~04:10Z in PR #1275 (docs/art/warm-boss-rooms): the curls were the boss room's soft additive "ember cracks", now Ashvents only; Crucible boss floor dark rust brick + slag puddles, Smeltery boss floor cast-iron plates, one big Smeltery foot at the back with molten runners, the Flue lit cold grey with a grey flue mouth and a white shaft. Draws 66-78. Fourth re-run, 6 testers (16 Dec ~05:10Z, main 9de3ae7, report playtesters/reports/2026-12-16-places-rerun4): **10 of 12 pass** (Crucible boss 5/6, Smeltery boss 5/6, no Flue-as-Kiln answers). Fail: the Flue 3/6 + 3/6 and the Glarewell 3/6 + 3/6, because the Flue's new white daylight shaft is the Glarewell's "white glare" cue: three testers swapped them.
+
+| Step | What | Owner | Done when |
+|---|---|---|---|
+| 7p | **Give the white light back to the Glarewell; the Flue goes up in smoke.** Keep the Flue cold grey and its mouth dark, but drop the bright white shaft: a dim grey-brown soot/smoke column rising up the chimney, and a tall round brick chimney shaft shown at the top edge of the room; no bright white light anywhere in the Flue. Map rooms and boss room | visuals | Re-run: Flue and Glarewell each 4 of 6 on both shots; no more than 1 of 6 swaps them. Draws at most 96 with 4 heroes at 320x568 |
 
 **Order:** step 1 first (the panel's only major). Steps 2-5 in any order. Steps 6, 7 and 8 any time (7 goes better after visuals item 25's last foe PRs land). The panel (9) goes last. If batch 5's panel SUMMARY lands fix steps 8a... that overlap steps 1-5, build them here and mark them there.
 
