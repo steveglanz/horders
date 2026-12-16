@@ -6,7 +6,7 @@
  * Closing by a button takes our entry back off, so Back never lands on a stale state.
  *
  * A home-screen web app and the iOS store app have no browser back gesture, so there a swipe in from the left edge
- * does the same. The Android store app needs the @capacitor/app plugin for its back button (not installed yet).
+ * does the same. The Android store app's back button (@capacitor/app, client/appback.ts) closes the top layer here too.
  *
  * Kept free of the DOM so tests can drive it; the hub passes in what is open and how to close it.
  */
@@ -29,6 +29,9 @@ export class BackNav {
   private ignore = 0;
 
   constructor(private host: BackHost, private hist: HistoryLike) {}
+
+  /** Our entry is on (something is open over the town). */
+  get open(): boolean { return this.pushed; }
 
   /** Call after anything opens or closes. */
   sync(): void {
