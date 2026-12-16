@@ -37,6 +37,7 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
+import { forgeReady } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
@@ -442,7 +443,7 @@ export class Hub {
     if (b === 'forge') {
       // The plate's Upgrade pointer (home hub, design ruling 30 Nov; in Wick too since batch 4 step 6a): open that item's
       // card with its Upgrade button. A "+N" (better gear to wear) opens the bags on Equip best instead.
-      const buy = this.forgeBadge === 'Upgrade' ? homeForgeBuy(h) : undefined;
+      const buy = this.forgeBadge === 'Upgrade' || this.forgeBadge === 'Refire' ? homeForgeBuy(h) : undefined;
       this.openBag();
       if (buy) this.openItem(buy.item.id);
     } else if (b === 'trade') this.go('hero');
@@ -496,7 +497,11 @@ export class Hub {
     // the Forge says "Upgrade" whenever embers can raise a worn piece. Better gear to wear ("+N") comes first in Wick.
     const buy = homeForgeBuy(h);
     const wear = n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : '';
-    badge.forge = home && buy ? 'Upgrade' : wear || (buy ? 'Upgrade' : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
+    // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
+    // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
+    const refire = !!buy && !!forgeReady(h)?.refire;
+    const raise = refire ? 'Refire' : 'Upgrade';
+    badge.forge = home && buy ? raise : wear || (buy ? raise : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
     this.forgeBadge = badge.forge;
     badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
     badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
@@ -510,9 +515,10 @@ export class Hub {
     $('townPlates').innerHTML = BUILDINGS.filter((b) => st.lit[b]).map((b) => {
       const sp = TOWN_SPOTS[b];
       // The home hub's Upgrade pointer outranks the Forge's first-light "New".
-      const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      const bd = badge[b] === 'Upgrade' || badge[b] === 'Refire' ? badge[b] : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      const does = b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
-        + `<span class="tn">${BUILDING_NAME[b]}<small>${BUILDING_DOES[b]}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+        + `<span class="tn">${BUILDING_NAME[b]}<small${does !== BUILDING_DOES[b] ? ' class="ready"' : ''}>${does}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
       + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
     $('townPlates').classList.toggle('tight', s < 3);
