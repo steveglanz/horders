@@ -13,9 +13,16 @@ export const KEYS = {
   unlockTier: 6,
   /** Batch 4 fix step 6c (15 Dec 2026): and this hero level (about 100 minutes in), so Keys are a first of hour 2. */
   openLevel: 10,
-  /** Each key level: enemy health and damage up this much (on top of the tier). */
-  hpPerLevel: 0.06,
-  dmgPerLevel: 0.03,
+  /**
+   * Each key level: enemy health and damage up this much (on top of the tier). Batch 7 fix step 5a (16 Dec 2026): 0.08
+   * and 0.04 (were 0.06 and 0.03), with `newGroundStep`. At 0.06/0.03 the 20-hour run's average bot won 85 of 87 Keys
+   * and reached +99 at about hour 13: gear power multiplies (Power x Haste x Precision) and outgrew straight-line foe
+   * growth. tools/pastcaps.ts AVG=1 MIX=1 from +10, 340 runs (about hours 6-20), with 5b's Refire: average bot +82/+72
+   * at about hour 19 and still climbing, Key wins in hours 14-19 about 55%; perfect bot +99/+95. 0.07 (tuned before
+   * Refire landed) went back to +99 by hour 18-19 once Refire's extra item levels were in; 0.09 stalls near +56-67.
+   */
+  hpPerLevel: 0.08,
+  dmgPerLevel: 0.04,
   /** Par time for the whole delve, in seconds. Inside `fast` × par the key goes up two. */
   par: 480,
   fast: 0.8,
@@ -45,6 +52,12 @@ export const KEYS = {
    * one place's player is unchanged. 0.25 put the cap 15 item levels over the best Key's drops (runs away from loot).
    */
   otherForgePerLevel: 0.1,
+  /**
+   * Batch 7 fix step 5a: a fast win only goes up two while climbing back to a Key already won in that place; at or past
+   * the best Key it goes up one. Without it a fast bot took new ground two levels a win and topped the ladder in a few
+   * hours (every Key run was inside 0.8 x par).
+   */
+  newGroundStep: true,
 };
 
 /** Extra item levels on a key run's loot. */
@@ -69,10 +82,14 @@ export function keyScale(level: number): { hp: number; dmg: number } {
   return { hp: 1 + KEYS.hpPerLevel * k, dmg: 1 + KEYS.dmgPerLevel * k };
 }
 
-/** How the key moves after a run: +2 fast, +1 inside par, 0 for a slow win, −1 for a loss. */
-export function keyStep(victory: boolean, time: number): number {
+/**
+ * How the key moves after a run: +2 fast, +1 inside par, 0 for a slow win, −1 for a loss. Batch 7 fix step 5a: with
+ * `best` (the best Key already won in that place) +2 only climbs back to ground already won; a fast win at or above
+ * the best goes up one, so new ground is taken a level at a time.
+ */
+export function keyStep(victory: boolean, time: number, level?: number, best?: number): number {
   if (!victory) return -1;
-  if (time <= KEYS.par * KEYS.fast) return 2;
+  if (time <= KEYS.par * KEYS.fast) return KEYS.newGroundStep && level !== undefined && level >= (best ?? 0) ? 1 : 2;
   if (time <= KEYS.par) return 1;
   return 0;
 }

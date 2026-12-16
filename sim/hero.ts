@@ -1037,7 +1037,7 @@ function fireFor(hero: HeroProfile, s: RunSummary): { takes: boolean; embers: nu
 function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
-  const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time)));
+  const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time, from, hero.keyBest?.[d])));
   hero.keys = { ...(hero.keys ?? {}), [d]: to };
   // Batch 6 fix steps 6a/6e: each place's best Key won sets the Forge cap's Key lead (keyForgeLead in sim/forge.ts).
   const capBefore = keyForgeLead(hero);

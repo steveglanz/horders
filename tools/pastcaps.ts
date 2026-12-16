@@ -6,21 +6,27 @@
 // end, how many runs showed no visible upgrade and the longest such stretch.
 // Batch 6 fix step 6c: FIRE=1 follows the Delve sheet's built-up fire (grownPlace) as a player would: when a solo place
 // is named, the next Key run is played there instead of DUNGEON; prints which places each 10 runs visited.
+// Batch 7 fix step 5a: AVG=1 plays the average-skill bot (as tools/firsthour.cjs), SEED=n shifts the run seeds, HPL/DMGL
+// try other KEYS.hpPerLevel/dmgPerLevel, NEWGROUND=0 switches KEYS.newGroundStep off.
 // SKILL=0.6 makes the bot roll late more often (botInput's skill). BEFORE=1 plays the same runs with key loot and the Key Forge lead switched off (main before 6a). PER=1 tries another KEYS.ilvlPerLevel.
 //   HERO=tools/heroes/matrix/emberwright/hero-t13.json RUNS=20 DUNGEON=kiln npx vite-node tools/pastcaps.ts
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
-import { botChoose, botInput } from '../sim/bot';
+import { botChoose, botInput, reactBot } from '../sim/bot';
 import { applyRun, equip, equippedItems, grownPlace, HeroProfile, itemScore, keyLevelOf, salvage } from '../sim/hero';
 import { SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
 import { SLOTS } from '../sim/content/items';
 import { botTree } from '../sim/content/trees';
-import { canUpgrade, maxForgeLevel, upgradeCost, upgradeItem } from '../sim/forge';
+import { canUpgrade, forgeCost, maxForgeLevel, REFIRE, upgradeItem } from '../sim/forge';
 import type { DungeonId } from '../sim/content/dungeon';
 
 if (process.env.BEFORE) KEYS.ilvlPerLevel = 0;
 else if (process.env.PER) KEYS.ilvlPerLevel = Number(process.env.PER);
+if (process.env.HPL) KEYS.hpPerLevel = Number(process.env.HPL);
+if (process.env.DMGL) KEYS.dmgPerLevel = Number(process.env.DMGL);
+if (process.env.NEWGROUND) KEYS.newGroundStep = process.env.NEWGROUND === '1';
+if (process.env.REFIRE) REFIRE.step = Number(process.env.REFIRE); // 5b: 1e9 = no Refire (main before 5b)
 if (process.env.OTHER) KEYS.otherForgePerLevel = Number(process.env.OTHER);
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
@@ -49,7 +55,7 @@ let fireEmbers = 0;
 let places = new Set<string>();
 // Every worn piece at the Forge cap, as at minute 468 of the 10-hour run.
 h.embers = 1e7;
-for (const it of equippedItems(h)) while (upgradeItem(h, it.id));
+for (const it of equippedItems(h)) while (it.ilvl < maxForgeLevel(h) && upgradeItem(h, it.id));
 h.embers = Number(process.env.EMBERS ?? 61);
 
 const score = () => {
@@ -70,12 +76,14 @@ for (let r = 1; r <= runs; r++) {
   const level = mixKey ? keyLevelOf(h, dungeon) : 0;
   const before = score();
   const w = new World({
-    seed: r * 7919, cls, dungeon, tier, week, omens: mixKey ? keyOmens(tier, week, level) : undefined, keyLevel: mixKey ? level : undefined,
+    seed: r * 7919 + Number(process.env.SEED ?? 0), cls, dungeon, tier, week, omens: mixKey ? keyOmens(tier, week, level) : undefined, keyLevel: mixKey ? level : undefined,
     gear: equippedItems(h), passives: h.passives, heroLevel: h.level, nextItemId: h.nextItemId,
   });
+  // AVG=1: the average-skill bot the 20-hour run plays (GameScene.autoAverage).
+  const avg = process.env.AVG ? reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: w.seed }) : undefined;
   while (w.state !== 'ended' && w.time < 1200) {
     if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
-    w.step(botInput(w, skill));
+    w.step(avg ? avg(w) : botInput(w, skill));
   }
   const s = w.summary();
   const rw = applyRun(h, r, s, w.eliteKilled, w.runDrops, w.runEquipped);
@@ -91,7 +99,7 @@ for (let r = 1; r <= runs; r++) {
   for (let g = 0; g < 200; g++) {
     const c = equippedItems(h).filter((i) => canUpgrade(h, i).ok).sort((a, b) => a.ilvl - b.ilvl)[0];
     if (!c) break;
-    spent += upgradeCost(c);
+    spent += forgeCost(h, c);
     upgradeItem(h, c.id);
   }
   const after = score();
