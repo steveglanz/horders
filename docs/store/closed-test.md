@@ -1,0 +1,185 @@
+# The closed test, step by step (roadmap batch 8 step 8)
+
+*Design + app stores, 16 Dec 2026, on main bb7a996. Docs only: nothing here was bought, opened, uploaded, applied or
+deployed. This is Checkpoint 7 of the 1.0 plan (roadmap.md, checkpoint table): "Closed test with the real purchase (3
+weeks build + 14 days test)". Its bar: 90%+ finish the tutorial, 40%+ reach the free part's end, 40%+ come back on day 1
+and 15%+ on day 7, 99.5%+ crash-free sessions, purchase and restore pass on both stores, offline solo play ready.*
+
+Every step from Steve's "go" to 20-50 strangers playing, in order. Each row says **who** does it (**Steve** or **us**,
+meaning a Claude thread), **where** (a command or a console page), and **how long**. Rows marked **Steve** need his
+accounts, his money, his card or his yes; nobody else does them. Rows marked **us** need nothing from him except, where
+it says so, a key he has made.
+
+Store rules below were re-read on Apple's and Google's own pages on 16 Dec 2026 (links in "Sources"). Re-read them the
+day each step is done: both stores change these pages without notice.
+
+## Where things stand today (16 Dec 2026)
+
+| | State | Proof |
+|---|---|---|
+| Live web build | Netlify deploy 6b1dd13c = main **51d16ab, 12 Dec**. Batches 4-8 are not live | Netlify public API, [netlify-live.txt](#dry-runs) |
+| Newest main | bb7a996 (batch 8 step 2a), built by Netlify as a locked production deploy, not published | same |
+| App shell | iOS simulator build, Android debug APK and the emulator delve all green on PR run 49870518593 (16 Dec) | [app-shell-run.txt](#dry-runs) |
+| Store kit | privacy answers, age rating, listing, store shots v6: written, nothing entered anywhere | [privacy-answers.md](privacy-answers.md), [age-rating.md](age-rating.md), [listing.md](listing.md), project files `horders/visuals/store/v6/` |
+| Save wipe | built and **off** (`SAVE_WIPE.epoch = 0`), migration 0012 written, **not applied** | [save-wipe.md](../design/save-wipe.md) |
+| Purchase | **no code**. Spec only: the Court's First Seal on the tier 7 door | [free-part.md](../design/free-part.md) |
+| Checkpoint 7 numbers | query and script ready, run on a fixture only | `tools/cp7numbers.sql`, `tools/cp7numbers.ts` |
+| Store accounts | none exist | |
+
+## The whole path at a glance
+
+Days are working days. "Ours" are our estimates, not measured. "Store" times are what the store's own page says, or are
+marked as a guess when it says nothing.
+
+| Phase | What | Who | How long | Can start |
+|---|---|---|---|---|
+| A | Steve's calls: price, free part, Family Sharing, contact email, names | Steve | an evening | now |
+| B | Store accounts | Steve | Apple: their processing time (no fixed time on Apple's page); Google: verification time | after A's "go" |
+| C | App records, agreements, privacy labels, age rating, listing | Steve, with our answers | 1-2 evenings | after B |
+| D | The purchase build (free-part.md) | us | **3-5 days** (free-part.md's estimate) | after A (price, split) |
+| E | Release signing and upload from CI | us, with keys Steve makes | **1-2 days** ours + an evening Steve's | after B |
+| F | Server side: Seal check, save wipe, deploy | Steve's go, we run it | ~1 hour | after D and E |
+| G | TestFlight + Play closed test up, testers invited | Steve (consoles), us (build, messages) | TestFlight's first external build goes through Beta App Review; Play closed test needs its opt-in link | after F |
+| H | 14 days of play, reading the numbers | us read, Steve forwards answers | **14 days** (Google's minimum for a new personal account) | after G |
+| I | Google's production access application | Steve | Google: "usually takes seven days or less" | after H |
+
+Best case from Steve's go to strangers playing: about **2 weeks** (accounts and phase C overlap with our 4-7 days of
+build), then the 14-day test. Phase B is the one we can't estimate: start it first.
+
+## Phase A: Steve's calls (needs Steve, nothing to buy)
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| A1 | **The price.** Recommended $7.99, tested against $9.99 (roadmap "Money") | **Steve** | say it in the project chat | minutes |
+| A2 | **The free part.** Recommended: the Seal on the tier 7 door (tiers 1-6, five solo places, Emberwright + Cutwick free). Shorter option: the Seal on tier 4 | **Steve** | free-part.md | minutes |
+| A3 | **Family Sharing on** for the unlock (Apple: a one-way switch once turned on) | **Steve** | free-part.md "Restore, other phones" | minutes |
+| A4 | **Contact email** for the privacy and delete pages (the `CONTACT EMAIL` spot in `client/public/privacy.html` and `delete-account.html`). The stores ask for a support/contact address too | **Steve** makes the address, **us** the 2-line PR | project chat | minutes + one small PR |
+| A5 | **Personal or organization Play account** (see B2: a personal account must run the 12-tester, 14-day test **and** prove it has an Android device; Steve tests on an iPhone) | **Steve** | B2 below | minutes |
+| A6 | Yes or veto on names and lines waiting since batch 4 (the thank-you title "the Early Kindler", "the Court's First Seal", "Break the Seal", the keeper line "The Court sealed tier 7.", listing text) | **Steve** | roadmap batch lists, listing.md | an evening |
+| A7 | Whether Settings keeps "Look: 2D (saves battery)" (our recommendation: retire it) | **Steve** | roadmap batch 8 "Still only Steve" | minutes |
+
+## Phase B: store accounts (Steve's money and identity)
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| B1 | **Apple Developer Program.** "99 USD per membership year" | **Steve** | developer.apple.com/programs/enroll, with his Apple Account | Apple's processing time; Apple's page gives no fixed time (forum reports range from a day to weeks: allow a week) |
+| B2 | **Google Play Console.** "US$25 one-time registration fee"; Google may ask for "a government ID and a credit card, both in your legal name". **Personal** accounts made after 13 Nov 2023 must run "a closed test for their app with a minimum of 12 testers who have been opted in continuously for at least 14 days", and the owner "must verify access to an Android device through the Play Console mobile app". An **organization** account is not under the 12-tester rule but needs a D-U-N-S number (app-stores.md) | **Steve** | play.google.com/console/signup | Google's verification time (not stated) |
+| B3 | Steve's own **Android phone for B2** (borrowed is fine for the check) if he picks a personal account | **Steve** | Play Console app on that phone | minutes |
+
+## Phase C: app records and store forms (Steve types, we wrote the answers)
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| C1 | **App Store Connect app record**: bundle id `com.steveglanz.horders` (in `capacitor.config.ts`, final once uploaded), name Horders, primary language English, iPhone only | **Steve** | App Store Connect > Apps > + | 15 min |
+| C2 | **Paid Apps Agreement + tax + banking.** Apple: "the membership Account Holder must accept the Paid Apps Agreement ... and provide banking and tax information"; "The agreement must be Active to test In-App Purchases in the sandbox" | **Steve** | App Store Connect > Business | an evening; Apple's processing after |
+| C3 | **Play Console app**, package `com.steveglanz.horders`, game, free with in-app purchase | **Steve** | Play Console > Create app | 15 min |
+| C4 | **Google payments (merchant) profile** for selling the unlock. Google's billing-testing page does not say this; check the Play Console "Monetize" page that day | **Steve** | Play Console > Monetize setup | an evening |
+| C5 | **App Privacy (Apple) and Data safety (Google)**: copy the answers row by row | **Steve**, answers by **us** | [privacy-answers.md](privacy-answers.md) | 30 min each |
+| C6 | **Age rating** (Apple questionnaire, IARC on Play); expected 13+ | **Steve**, answers by **us** | [age-rating.md](age-rating.md) | 20 min each |
+| C7 | **Listing text**, privacy URL `https://horders.netlify.app/privacy.html`, delete URL `https://horders.netlify.app/delete-account.html`, support email (A4) | **Steve**, text by **us** | [listing.md](listing.md) | 30 min each. Which listing fields a closed test needs is not on the pages read here: fill them all |
+| C8 | **Screenshots**: re-shoot from the closed-test build, then upload | **us** shoot, **Steve** uploads | `npm ci && npm run build && node tools/storeshots.cjs <out> phonemid phone feature` (~25 min here); sizes in [screenshots.md](screenshots.md) | 30 min us, 20 min Steve |
+| C9 | **The product**: one non-consumable `horders.seal` on each store at the price from A1, Family Sharing per A3 | **Steve** | App Store Connect > In-App Purchases; Play Console > Monetize > One-time products. Apple: "If you're submitting your first In-App Purchase, you must submit it with a new version of your app" | 20 min each |
+| C10 | **Store keys for the Seal check**: an App Store Connect In-App Purchase key (App Store Server API) and a Google service account with Play Developer API access, stored as Supabase Edge Function secrets | **Steve** makes them; **us** say which ones and where they go | App Store Connect > Users and Access > Integrations; Google Cloud + Play Console > API access | an evening |
+| C11 | Add **license testers** on Play (they buy the unlock without being charged: "authorized users can also purchase one-time products ... without charging their accounts"); on Apple, TestFlight purchases use the sandbox | **Steve** | Play Console > Settings > License testing | 10 min |
+
+## Phase D: the purchase build (ours, 3-5 days, after A1-A3)
+
+From [free-part.md](../design/free-part.md) "Checkpoint 7 build, in order", one thread and PR each, labelled `automerge`,
+`CHECK=1` gate passing:
+
+| # | Step | Who | How long (ours) |
+|---|---|---|---|
+| D1 | `sim/content/freepart.ts` (`FREE_PART`, `sealed()`), `hero.sealBroken`, every tier/place/class check through `sealed()`; tests | us | 1 day |
+| D2 | The Seal screens (Wick row, "What's behind the Seal", Settings), keeper line, end-screen line; `tools/firsthour.cjs` marks "reached the Seal" | us | 1 day |
+| D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days |
+| D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day |
+| D5 | Purchase and restore tested in Apple's sandbox and Play's license-test track (needs C2, C9, C10, C11 and a build from E) | us on the emulator; **Steve** on his iPhone for Apple | 0.5 day |
+
+Already done: `tools/cp7numbers` counts the free end as a won tier 6+ delve in any place (batch 7 fix 7a, #1274).
+
+## Phase E: signing and upload (ours, with keys Steve makes)
+
+Today CI builds an **unsigned** iOS simulator app and a **debug** APK ([app-shell.md](../design/app-shell.md)). Stores
+need signed release builds. Steve's PC is Windows, so iOS builds and uploads run on GitHub's macOS runner.
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| E1 | **Android upload key**: a keystore made once and kept safe; Play App Signing holds the app's signing key (check Play's App signing page that day) | **Steve** keeps it; **us** give the one `keytool` command | his PC, then GitHub > Settings > Secrets (as base64 + passwords) | 20 min |
+| E2 | **iOS distribution**: an App Store Connect API key (Team key, App Manager) so CI can sign with automatic signing and upload | **Steve** makes it; stored as GitHub secrets | App Store Connect > Users and Access > Integrations | 20 min |
+| E3 | A new `release` job in the App shell workflow (manual run only): `./gradlew bundleRelease` signed with E1 (an .aab for Play) and an `xcodebuild archive` + export + upload to TestFlight with E2. Version and build number from the run | us | `.github/workflows/app-shell.yml` | 1-2 days (first macOS signing runs are slow to get right) |
+| E4 | First archive: **Xcode's Privacy Report** (Generate Privacy Report) checked against privacy-answers.md | **Steve** if he has a Mac; else us from the CI archive | Xcode Organizer | 10 min |
+
+## Phase F: server side and the build testers get (Steve's go, we run it)
+
+All in one release, in this order (save-wipe.md, free-part.md). Nobody runs F2-F5 without Steve saying so in his own
+words.
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| F1 | Apply migration **0012** (save wipe; changes no save) and the Seal migration from D4 | **Steve's go**, then us | Supabase SQL editor or the Supabase connector | 5 min |
+| F2 | Deploy the **`seal-verify`** Edge Function with C10's secrets | **Steve's go**, then us | Supabase > Edge Functions | 10 min |
+| F3 | Run the wipe once: `select public.wipe_saves_for_launch(1, 'the Early Kindler');` (answers `{"wiped": N, "titled": M}`; again answers `wiped: 0`) | **Steve's go**, then us | Supabase SQL editor | 1 min |
+| F4 | Ship `SAVE_WIPE.epoch = 1` (sim/savewipe.ts) in the closed-test build, so saves only on a phone are wiped too | us, one PR | | 10 min |
+| F5 | **Deploy the web build** with the same commit (privacy pages with the contact email, the same Seal, "Get it on the App Store / Google Play" where the buy button is) | **Steve's "deploy"**, then us | Netlify, locked site: Publish in Steve's Chrome (never `netlify deploy --prod`, it unlocks the site) | 15 min |
+| F6 | Optional, Steve's call: turn on the Quick Delve server check (migration 0011 + `quick-delve` function) so the closed test's board is checked | **Steve's go**, then us | quick-delve.md | 15 min |
+| F7 | Before each store build: `node tools/soakcheck.cjs` (30-min 3D session flat), `node tools/offlinecheck.cjs` (offline solo), the CI never-lose jobs green | us | docs/store/README.md | ~15 min wall |
+
+## Phase G: put the build in testers' hands
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| G1 | Run E3's `release` job on the F4 commit: .aab to Play's **internal test** first, iOS build to **TestFlight** | us | GitHub Actions > App shell > Run workflow | ~1 hour |
+| G2 | Smoke the store builds: Steve on his iPhone through TestFlight internal (up to 100 App Store Connect users), us on the emulator from the internal track; buy and restore the Seal in the sandbox (D5) | **Steve** (iPhone), us (Android) | TestFlight app; Play internal test | 30 min |
+| G3 | **TestFlight external group** with a **public link**. Apple: "When you add the first build of your app to a group, the build gets sent to App Review ... A review is required only for the first build"; "You can test a build for up to 90 days"; up to 10,000 external testers | **Steve** | App Store Connect > TestFlight | review time not stated on the page (Apple said in 2022 that "90% of submissions are reviewed in less than 24 hours"; a guess for TestFlight review) |
+| G4 | **Play closed test track**: promote the build, add testers by email list (up to 2,000 a list) or a Google Group, copy the **opt-in link** (it "appears only when the app status is Published"; "Each tester needs to opt in using the link"; testers need a Google Account) | **Steve** | Play Console > Testing > Closed testing | 30 min (whether Google reviews the track first is not on its page) |
+| G5 | **Pick 20-50 testers**: strangers, 18+, never seen Horders; at least **12 on Android** for B2's rule (aim 15-16, since one who opts out restarts their 14 days), the rest on iPhone. Steve can't count as a stranger | **Steve** | | days, his network |
+| G6 | **Messages**: Message 1 and 2 from the cold-tester kit (project files `horders/playtesters/cold/cp3/messages.md`) with step 3 swapped for the TestFlight public link or the Play opt-in link. We write the closed-test version on the day, with both links in | **us** write, **Steve** sends | project chat | 30 min us; Steve's sending |
+
+## Phase H: the 14 days
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| H1 | Count Android testers still opted in (must be 12+ every day for 14 days in a row) | **Steve** reads it, or tells us the number | Play Console > Closed testing > Testers | daily, 1 min |
+| H2 | **Read the Checkpoint 7 numbers**: paste `tools/cp7numbers.sql` into the Supabase dashboard SQL editor (read-only, one select on `public.play_events`); or export the table and run `npx tsx tools/cp7numbers.ts <export.json>`. Bars: tutorial 90%+, free end 40%+, crash-free 99.5%+; day 1 40%+ and day 7 15%+ from the checkpoint table | **Steve's go** to read live rows (the script's header: "Never point it at a live export without Steve's say-so"), then us | Supabase > SQL editor | 5 min, on days 2, 8 and 14 |
+| H3 | Purchase and restore on both stores pass for testers (Checkpoint 7 bar), from the event log and tester answers | us | | |
+| H4 | Tester videos and answers into the project chat; a design thread fills the scoring sheet and writes fix steps | **Steve** forwards, us score | project chat | ongoing |
+| H5 | Fixes ship as new builds through G1 (TestFlight builds after the first "may not require a full review") | us | | as needed |
+
+## Phase I: after the test
+
+| # | Step | Who | Where | How long |
+|---|---|---|---|---|
+| I1 | **Google production access** (personal accounts): "apply for production access from the Dashboard"; three parts (about your closed test, your app, production readiness); "Review usually takes seven days or less" | **Steve**, answers drafted by **us** | Play Console > Dashboard | 30 min + Google's review |
+| I2 | Checkpoint 7 verdict: the numbers against the bar, top issues as fix steps; then Checkpoint 8 (soft launch) | us, Steve decides | roadmap.md | |
+
+## Dry runs (16 Dec 2026, main bb7a996)
+
+Every command above that needs none of Steve's accounts was run once here. Outputs in project files
+`horders/design/batch8-step8/`:
+
+| Command | Result | File |
+|---|---|---|
+| `npm ci && npm run build` (includes the never-lose post-build check) | built, exit 0 | build.txt |
+| `npx cap sync` (copies the build into `android/` and `ios/`; the store build's first step) | synced, haptics plugin found on both | cap-sync.txt |
+| `npx vitest run tests/savewipe.test.ts tests/cp7numbers.test.ts` | 20/20 pass | vitest.txt |
+| `bash tools/savewipe-db.sh` (F1 + F3 on a throwaway local Postgres 16, never live) | ALL PASS (old save refused, link row kept) | savewipe-db.txt |
+| `bash tools/cp7sqlcheck.sh` (H2's SQL and TS on the fixture, local Postgres) | SQL and TS agree on all five numbers (the fixture is built to fail crash-free on purpose) | cp7sqlcheck.txt |
+| App shell workflow (iOS simulator build, debug APK, emulator delve) | all 3 jobs green, run 49870518593 | app-shell-run.txt |
+| Netlify public deploy list (which build is live) | live = 51d16ab, 12 Dec | netlify-live.txt |
+
+Not run here: `./gradlew assembleDebug` (no Android SDK in this container; CI's android job runs it, green above);
+`tools/storeshots.cjs` (~25 min; v6 shots from 16 Dec are in project files `horders/visuals/store/v6/`); anything in
+phases B, C, E1-E2, F1-F6 on live systems, G and I (Steve's accounts or go).
+
+## Sources (read 16 Dec 2026 unless noted)
+
+- Apple, [What's included (membership fee)](https://developer.apple.com/programs/whats-included/): "99 USD per membership year".
+- Apple, [TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/): 100 internal, 10,000 external testers, first external build reviewed, 90 days per build, public link.
+- Apple, [Overview for configuring In-App Purchases](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/overview-for-configuring-in-app-purchases/): Paid Apps Agreement, banking and tax; first IAP with a new app version (cached copy of 11 Dec).
+- Apple, [Get your apps ready for the holidays (2022)](https://developer.apple.com/news/?id=xpkhwg3l): "90% of submissions are reviewed in less than 24 hours" (old; a guess for today).
+- Google, [App testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en): 12 testers, 14 days, production access application, seven-day review.
+- Google, [Registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en): US$25, ID and card, Android device check for personal accounts (cached copy of 15 Dec).
+- Google, [Target API level](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en): new apps must target Android 16 (API 36) since 31 Aug 2026; `android/` targets SDK 36.
+- Google, [Set up an open, closed, or internal test](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en): email lists, Google Groups, opt-in link.
+- Google, [Test in-app billing with application licensing](https://support.google.com/googleplay/android-developer/answer/6062777?hl=en): license testers buy without being charged (cached copy of 8 Dec).
+- Earlier store reads behind the rules here: [app-stores.md](../design/app-stores.md) (25 Nov), [free-part.md](../design/free-part.md) (14-16 Dec).

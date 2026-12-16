@@ -23,7 +23,7 @@ full-size set was last made on 15 Dec 2026 from main (3D look on by default), an
 is in the project files under `horders/visuals/store/v5/`. Sizes and what each store requires:
 [screenshots.md](screenshots.md).
 
-The listing text and name check are in `listing.md`; age rating in `age-rating.md`; App Privacy, Data safety and the iOS privacy manifest in `privacy-answers.md`.
+The closed test (Checkpoint 7), every step from Steve's go to testers playing, is in `closed-test.md`. The listing text and name check are in `listing.md`; age rating in `age-rating.md`; App Privacy, Data safety and the iOS privacy manifest in `privacy-answers.md`.
 
 `node tools/storeshots.cjs <outDir>` (after `npm run build`) writes:
 
