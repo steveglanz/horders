@@ -35,6 +35,15 @@ Pillars: 1 (pocket dungeon night) and 3 (short, fair, always pays). Plan of reco
 - best tier 7 (t6): Emberwright 7/8 150 s, Duskblade 8/8 190 s, Lumen 8/8 265 s.
 So 2-4.5 min for bots; people are slower than bots, so about 3-5 min, inside fight-budgets.md (3-5 min, not gated). If playtests or the event log (mode 'daily') say it runs short, add one trash room before A.
 
+## Measured again (16 Dec 2026, batch 8 step 6)
+
+`npx tsx tools/quicklength.ts` plays the Quick Delve with the client's options (the hero's own gear, talents and level, tier = bountyTier) and the average-skill bot, on real hero files from tests/fixtures/real-saves/, days 20800-20809:
+- Emberwright, Bulwark, Lumen x heroes-r2 t4/t10/t13 (90 runs): median 1:41 game time, 89/90 won, 3/90 inside 3-5 min; entrance to boss door ~0:55, boss fight ~0:37. Perfect bot 1:45.
+- The newest saves (`FILES=panel15-kid-ember-l9,panel15-casual-bulwark-l10,panel15-vet-lumen-l18,panel16-hero-h10-emberwright,panel13-duskblade-t6,panel13-slagbinder-t6 CLASSES=x`, 60 runs): median 1:33.
+- Game time stops while a draft is open (4-5 a run), so a player's time adds their picks (not measured).
+
+The 29 Nov numbers above were fresh level-1 heroes with no gear; real heroes bring their gear, so the run is about half the 3-5 min aim. Fix: roadmap batch 8 step 6a (a trash room before A, and the boss sized to its 60-90 s budget).
+
 ## Checks
 
 - tests/bounty.test.ts: the map (hallsCheck clean, A = named, B = hard guarding the door, same map for the same day), the board lights after 3 finished delves; tests/halls.test.ts updated (a bounty run now has a map).
