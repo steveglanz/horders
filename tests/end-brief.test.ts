@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END_BRIEF_LINES, endBrief, keyLine } from '../client/endbrief';
+import { END_BRIEF_LINES, endBrief, keyLine, maxedLines } from '../client/endbrief';
 
 // Batch 6 step 3 (15 Dec 2026): the end screen's Key line in plain words, and the short phone screen's few lines.
 describe('end screen key line', () => {
@@ -36,5 +36,17 @@ describe('short end screen lines', () => {
     const all = endBrief({ ...busyWin, best: 'New best time: 12:34', treasures: ['Your Kilnstopper is now rank 3'], grit: 3, quickTime: '3:21', noLoot: true }, 99);
     expect(all.length).toBeGreaterThan(8);
     for (const l of all) expect(l.length, l).toBeLessThanOrEqual(34);
+  });
+
+  it('merges copies of one maxed Treasure and puts the built-up fire and Key above them (batch 7 fix 9b)', () => {
+    // The 16 Dec veteran's Kiln t15 win: two Tongs copies at top rank showed the same line twice, and the +112 fire it paid
+    // (applyRun on the panel's hour-10 save) never reached the short screen.
+    const tongs = { name: "Stoker's Last Tongs", embers: 20 };
+    expect(endBrief({ victory: true, maxed: [tongs, tongs], fire: 112, carried: 30 })).toEqual(['Built-up fire: +112 embers', "+40 embers: 2 spare Stoker's Last Tongs"]);
+    expect(endBrief({ victory: true, maxed: [tongs, tongs], key: { from: 9, to: 10 } })).toEqual(['Key up to +10', "+40 embers: 2 spare Stoker's Last Tongs"]);
+    expect(endBrief({ victory: true, maxed: [tongs, { name: "Taster's Ring", embers: 50 }], carried: 30 })).toEqual(["+20 embers: a spare Stoker's Last Tongs", "+50 embers: a spare Taster's Ring"]);
+    // A rank-up still counts as news and comes before the Key.
+    expect(endBrief({ victory: true, treasures: ['Your Kilnstopper is now rank 2'], maxed: [tongs], key: { from: 9, to: 10 } })).toEqual(['Your Kilnstopper is now rank 2', 'Key up to +10']);
+    expect(maxedLines([tongs, tongs, tongs])).toEqual(["+60 embers: 3 spare Stoker's Last Tongs"]);
   });
 });

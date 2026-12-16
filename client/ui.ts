@@ -1467,10 +1467,10 @@ export class Hud {
       const bpRelic = !!bpId && bpId in RELICS;
       const bpName = !bp || !bpId ? undefined : bpRelic ? RELICS[bpId as keyof typeof RELICS].name : TALENTS[bpId as TalentId]?.name;
       if (bpName) bi.blueprint = { name: bpName, relic: bpRelic };
-      bi.treasures = (rewards.treasures ?? []).map((n) => {
-        const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
-        return n.embers !== undefined ? `${name} maxed: +${n.embers} embers` : `Your ${name} is now rank ${n.rank}`;
-      });
+      // Batch 7 fix 9b: rank-ups and maxed copies go to the short screen apart, so endbrief.ts can merge the maxed ones.
+      const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.embers === undefined).map((n) => `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found.
       for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');

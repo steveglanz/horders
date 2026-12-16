@@ -25,8 +25,10 @@ export interface EndBriefInput {
   best?: string;
   /** A new Spark or Relic for the pool (its name). */
   blueprint?: { name: string; relic: boolean };
-  /** Treasure copies: "Your Kilnstopper is now rank 2". */
+  /** Treasure copies that ranked up: "Your Kilnstopper is now rank 2". */
   treasures?: string[];
+  /** Batch 7 fix 9b: copies of a Treasure already at its top rank, salvaged for embers (one entry per copy). */
+  maxed?: { name: string; embers: number }[];
   deeds?: string[];
   key?: { from: number; to: number };
   /** Batch 6 fix step 6c: embers from a place's built-up fire. */
@@ -49,8 +51,25 @@ export function gritShort(stacks: number): string {
 export const END_BRIEF_LINES = 2;
 
 /**
+ * Batch 7 fix 9b (16 Dec panel): maxed Treasure copies as one line per Treasure, copies counted and embers summed, so
+ * two copies of the same maxed Treasure read "+40 embers: 2 spare Stoker's Last Tongs", not the same line twice. The
+ * embers lead: #endBrief cuts a long line with "…" at 320 px, and a long Treasure name must not hide the number.
+ */
+export function maxedLines(maxed: { name: string; embers: number }[]): string[] {
+  const by = new Map<string, { n: number; embers: number }>();
+  for (const m of maxed) {
+    const g = by.get(m.name) ?? { n: 0, embers: 0 };
+    g.n++;
+    g.embers += m.embers;
+    by.set(m.name, g);
+  }
+  return [...by].map(([name, g]) => `+${g.embers} embers: ${g.n > 1 ? g.n : 'a'} spare ${name}`);
+}
+
+/**
  * The short end screen's lines, most important first, at most END_BRIEF_LINES. A loss leads with what felled you;
- * then a level, a best, a new Spark, a Treasure, a Deed, the Key, the embers. Each a few words, one line at 320 px.
+ * then a level, a best, a new Spark, a Treasure rank, a Deed, the Key, the built-up fire, Grit, a maxed Treasure's
+ * embers, the embers carried. Each a few words, one line at 320 px.
  */
 export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   const out: string[] = [];
@@ -65,6 +84,8 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // Batch 6 fix step 6b: on a loss the Grit it built comes before the embers, so a short loss (a first-fight death, a
   // loss on a tier already won) shows what it bought for the next try, not only "Kept your 5 embers".
   if (r.grit) out.push(gritShort(r.grit));
+  // Batch 7 fix 9b: a maxed Treasure only pays embers, so it waits behind the Key and the built-up fire it once pushed off.
+  out.push(...maxedLines(r.maxed ?? []));
   if (r.carried) out.push(r.victory ? `+${r.carried} embers home` : `Kept your ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'}`);
   for (const f of r.finds ?? []) out.push(`${f} found`);
   if (r.quickTime) out.push(`Quick Delve: ${r.quickTime}`);
