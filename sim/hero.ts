@@ -141,6 +141,8 @@ export interface HeroProfile {
   dares?: OmenId[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
+  /** Batch 7 step 6: the save epoch (sim/savewipe.ts; none = 0). A newer epoch always wins in newerHero; the launch build wipes older saves once. */
+  epoch?: number;
 }
 
 /** What belongs to one class's character. The rest (class choice, item ids, Forge seed, daily bounty) is shared. */
@@ -217,7 +219,9 @@ export function resetCharacter(h: HeroProfile, cls: ClassId): void {
 
 /** Start the whole account over: a brand new hero, keeping only the reset count (see newerHero). */
 export function resetProgress(h: HeroProfile): HeroProfile {
-  return { ...newHero(), resets: (h.resets ?? 0) + 1 };
+  const fresh: HeroProfile = { ...newHero(), resets: (h.resets ?? 0) + 1 };
+  if (h.epoch) fresh.epoch = h.epoch; // keep the save epoch, so the launch wipe (sim/savewipe.ts) never runs on it again
+  return fresh;
 }
 
 /** Every class that has a character, the one being played first: for the Settings "Start over" list. */
@@ -1458,6 +1462,8 @@ export function grantBossReward(hero: HeroProfile, bossId: number, damage: numbe
 
 /** Which of two saves of the same hero has made more progress. */
 export function newerHero(a: HeroProfile, b: HeroProfile): HeroProfile {
+  // Batch 7 step 6: a save from a later epoch (wiped for launch) wins over any copy from before it.
+  if ((a.epoch ?? 0) !== (b.epoch ?? 0)) return (a.epoch ?? 0) > (b.epoch ?? 0) ? a : b;
   // A reset is the player's choice: the copy made after more resets wins, whatever its progress.
   if ((a.resets ?? 0) !== (b.resets ?? 0)) return (a.resets ?? 0) > (b.resets ?? 0) ? a : b;
   const ta = totals(a);

@@ -43,7 +43,7 @@ import { colossusSets } from './colossus48';
 import { regentSets } from './regent48';
 import { forkSets } from './fork48';
 import { stampSets } from './stamp48';
-import { landmarkDressing, landmarkMesh } from './landmarks';
+import { SOLID, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -339,7 +339,8 @@ const PLACE_PIT: Partial<Record<RoomId, PlacePit>> = {
   // The Strongroom: a banked coal bed, red embers in black; a coal rim; a dark iron ring (never gold: soaks are gold).
   hoard: { pit: ['#090403', 'rgba(150,30,16,.85)', '255,90,40', 'dots'], rim: ['#2a1a16', '210,70,36', '5,2,2'], ring: '#4a3a34' },
   // The Smeltery: white-hot iron in the pit, a blued steel rim, a steel ring.
-  smeltery: { pit: ['#140a04', 'rgba(255,214,160,1)', '255,246,222', 'streaks'], rim: ['#4a505e', '222,230,246', '10,10,14'], ring: '#8398b4' },
+  // Batch 6 fix 7i: warm cast iron rim and ring (the blued steel read as the Hammerdeep).
+  smeltery: { pit: ['#140a04', 'rgba(255,214,160,1)', '255,246,222', 'streaks'], rim: ['#4a3428', '246,196,150', '12,8,6'], ring: '#6e4a32' },
   // The Flue: a soot fall, grey ash drifting in black; a soot rim; a sooty iron ring.
   flue: { pit: ['#060505', 'rgba(130,120,114,.75)', '180,170,160', 'dots'], rim: ['#2a2422', '160,150,140', '4,3,3'], ring: '#464c55' },
 };
@@ -810,7 +811,7 @@ const ASHVENTS_CLAY = { stone: '#6f6467', floor: '#dcdcdc', wall: '#c4bab6', fac
 const PRESS_CLAY = { stone: '#646c76', floor: '#dcdcdc', wall: '#c8c0b0', face: '#b8b0a0', cap: '#c8c8c8', ...LATER_LIGHT };
 const CRUCIBLE_CLAY = { stone: '#7c3b22', floor: '#dcd4d0', wall: '#c8b4ac', face: '#b8a49c', cap: '#d0d0d0', ...LATER_LIGHT };
 const HOARD_CLAY = { stone: '#9c826a', floor: '#dcdcdc', wall: '#c8b8b0', face: '#b8a8a0', cap: '#c8c8c8', ...LATER_LIGHT };
-const SMELT_CLAY = { stone: '#464c55', floor: '#dcdcdc', wall: '#b8bcc4', face: '#a8acb4', cap: '#c8ccd4', ...LATER_LIGHT };
+const SMELT_CLAY = { stone: '#3b2a1f', floor: '#dcdcdc', wall: '#b8bcc4', face: '#a8acb4', cap: '#c8ccd4', ...LATER_LIGHT };
 const FLUE_CLAY = { stone: '#4a4044', floor: '#9a9aa2', wall: '#b8a8a8', face: '#a89898', cap: '#d4ccc4', ...LATER_LIGHT };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
 const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = {
@@ -1394,10 +1395,11 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   if (pp) {
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
+    const solid = !!SOLID[id];
     // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its shaft of daylight and soot
     // falling in it (four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
     const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
-      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
@@ -1409,6 +1411,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       // hero standing in them (the shaft read through the Furnace Regent).
       if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
     }
+    // Batch 6 fixes 7i/7j: the Crucible's pots and the Smeltery's legs stand on the far three pieces (west, north, east);
+    // the near one (south, between the camera and the fight) stays flat.
+    const sm = solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
+    if (sm) room.add(sm);
   }
   if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
   const spokes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.01, 3.07), inlay, 8);

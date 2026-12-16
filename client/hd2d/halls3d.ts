@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
-import { LANDMARK, landmarkDressing, landmarkMesh } from './landmarks';
+import { LANDMARK, SOLID, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import { withEmberCracks } from './kilncracks';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
@@ -451,15 +451,27 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // One instanced mesh for the map; its vents' smoke joins the steam batch below (no extra draw).
   const lmk = o.place && !o.kiln ? LANDMARK[o.place] : undefined;
   if (lmk) {
+    // Batch 6 fixes 7i/7j: a landmark that stands up (SOLID: the Crucible's pot, the Smeltery's leg) goes to the far side
+    // of its room, 60% of the way to the back wall (further sits in the blurred top band), so it never stands between
+    // the camera and the heroes; it
+    // faces the camera (yaw 0, spout and toes forward). On a Ring room's island it stays on the plinth.
+    const solid = SOLID[o.place!];
     const at = m.rooms.map((rm, i) => {
       const gap = roomGap(rm, rm.x, rm.y), onIsland = gap < 0;
       const half = onIsland ? -gap * 0.92 : Math.min(lmk.share * rm.r, gap * 0.9);
-      return { x: rm.x * S, z: rm.y * S, y: FLOOR + (onIsland ? HEARTH_H + 0.004 : 0.006), yaw: ((i * 7 + 3) % 4) * (Math.PI / 2) + (i % 2 ? 0.3 : -0.2), size: 2 * half * S, room: i };
+      if (solid && !onIsland) {
+        const h = Math.min(half, rm.r * 0.34);
+        let t = rm.r; while (t > 0 && roomGap(rm, rm.x, rm.y - t) < h * 1.05) t -= 8;
+        return { x: rm.x * S, z: (rm.y - Math.max(0, t) * 0.6) * S, y: FLOOR + 0.006, yaw: 0, size: 2 * h * S, room: i };
+      }
+      return { x: rm.x * S, z: rm.y * S, y: FLOOR + (onIsland ? HEARTH_H + 0.004 : 0.006), yaw: solid ? 0 : ((i * 7 + 3) % 4) * (Math.PI / 2) + (i % 2 ? 0.3 : -0.2), size: 2 * half * S, room: i };
     });
     const lm = landmarkMesh(o.place!, at);
+    const sm = solid ? solidMesh(o.place!, at, !o.saver) : null;
+    if (sm) group.add(sm);
     if (lm) {
       group.add(lm.mesh);
-      lm.smoke.forEach((v, k) => { const ch = roomChunk[at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))].room]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05, ch, ph: k * 1.1 }); });
+      lm.smoke.forEach((v, k) => { const a = at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05 + (solid ? solid.ventH * a.size : 0), ch: roomChunk[a.room], ph: k * 1.1 }); });
       // Batch 6 fixes 7f/7g: the Ashvents' flame jets, the Flue's shaft of daylight (landmarkDressing, shared with the boss rooms).
       const d = landmarkDressing(o.place!, at, lm.smoke, o.saver, FLOOR);
       if (d) { group.add(d.group); dressTick = d.tick; }

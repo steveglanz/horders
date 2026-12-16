@@ -228,7 +228,7 @@ function ashlarPattern(steps: string[], stain: string[] | null, seed: number): H
 }
 
 /** The other places' glaze ramps (tools/kit/glaze.py RAMPS: each place's two style.ts ACCENTS as ramps). */
-export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'vent' | 'slag' | 'soot', string[]> = {
+export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'vent' | 'slag' | 'soot' | 'castiron', string[]> = {
   verdigris: ['#142420', '#1f3d35', '#2e5e51', '#3f8f7a', '#72b8a2', '#b4e0cf'],
   rust: ['#2a120a', '#4a2112', '#6e3620', '#8a4a2a', '#b06e45', '#d29a6e'],
   lens: ['#1a1430', '#2e2558', '#4c3f98', '#8c7bff', '#b9aeff', '#e2dcff'],
@@ -248,6 +248,9 @@ export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost'
   slag: ['#0c0909', '#161010', '#211414', '#2e1a17', '#3e201a', '#5a2a1e'],
   // Soot (the Flue): near-black with a warm grey top.
   soot: ['#0c0b0b', '#171515', '#221f1e', '#2f2b29', '#3f3a37', '#555049'],
+  // Batch 6 fix 7i (16 Dec 2026): warm dark cast iron (the Smeltery), brown-black with a rust bloom, lit by molten iron;
+  // the blued steel floor read as the Hammerdeep's cold iron (6 of 8 answers).
+  castiron: ['#110c0a', '#1d1511', '#2b1f18', '#3b2a1f', '#523727', '#6e4a32'],
 };
 
 /** Batch 6 fix step 7d: the Kiln's floors stay clay orange (the ash ramp made its rooms read grey, like any warm place). */
@@ -290,7 +293,8 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   hoard: { floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
   // The Smeltery, where the Colossus was fired: cooled iron flags, iron ashlar bleeding rust, blued steel plate.
   // Batch 6 fix 7d: cold blued iron floors (steel first, so they sit apart from the Pressworks' grey iron).
-  smeltery: { floor: [R.steel], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109) },
+  // Batch 6 fix 7i: warm dark cast iron instead (the blue-grey read as the Hammerdeep).
+  smeltery: { floor: [R.castiron], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109) },
   // The Flue, the great chimney: sooted ash flags, ash firebrick, sand coping.
   // Batch 6 fix 7d: soot-black floors and sooted firebrick.
   flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },

@@ -6,14 +6,15 @@
  * Each landmark is a flat pixel-art piece laid on the floor under the fight (it hides nothing and the sim stays flat),
  * drawn on the sprite grid in the place's own ramps, lit from the top left like the rest of the kit:
  * - the Ashvents: two open fire grates in grey-green vent ash ringed with sulphur crystals, flame jets and yellow fume over them (fix 7g);
- * - the Crucible: one giant iron cauldron of molten fire (fix 7g);
- * - the Smeltery: a giant cast-iron leg and foot in a sand mould, molten iron in the runner (fix 7e; where the Colossus was fired);
+ * - the Crucible: a spill of black slag under Grandmother Slag's pot, which stands on it (SOLID, fix 7j);
+ * - the Smeltery: the sand mould the Colossus's cast-iron foot stands in (SOLID, fix 7i), molten iron in the runner;
  * - the Flue: a round firebrick flue mouth, soot heaped in it under a shaft of daylight from the stack (fix 7f);
  * - the Strongroom: an open coffer spilling gold between two heaps of banked coal;
  * - the Hammerdeep: a great anvil on an iron-banded stump, a hammer by it, a chain coiled round.
  * One instanced mesh for the whole map: one draw, whatever the room count.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLOW, PLACE_RAMP, Placed, Shaft, WORLD_RAMP, kilnDressing, nearestTex } from './kilnroom';
 
 const R = PLACE_RAMP, W = WORLD_RAMP;
@@ -103,72 +104,52 @@ function ashvents(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
 }
 
 /**
- * The Crucible (batch 6 fix 7g): one giant iron cauldron of molten fire in the middle of the room (the cross of slag
- * trenches read as the Ashvents' twin vents). A thick riveted iron rim, two lugs and a pour lip, and inside a bright
- * molten surface with dark crust rafts drifting on it.
+ * The Crucible (batch 6 fix 7g, redrawn for 7j): the floor piece under Grandmother Slag's pot (SOLID.crucible stands on
+ * it). A spill of cooled black slag round the pot's feet, a molten pool where the spout runs over (front right), and
+ * spatter. No swirl: from the top camera a swirling disc read as a vent or Kiln heat.
  */
 function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
-    { ramp: R.slag, base: 1.6, nz: 0.6, k: 3 },              // 0 slag spatter round the pot
-    { ramp: R.iron, base: 2.0, k: 10, nz: 0.5 },             // 1 the iron rim
-    { ramp: R.iron, base: 3.6, k: 8, nz: 0.3 },              // 2 rivets
-    { ramp: R.amber, base: 2.0, nz: 0.9, glow: MOLTEN },     // 3 molten fire (amber's middle steps: orange, not the lamp's white)
-    { ramp: R.slag, base: 2.6, nz: 1.0, k: 6 },              // 4 crust rafts
-    { ramp: R.amber, base: 3.4, nz: 0.4, glow: '#f0a020' },  // 5 the hot heart
+    { ramp: R.slag, base: 1.4, nz: 0.6, k: 3 },              // 0 spatter, the spill's thin edge
+    { ramp: R.slag, base: 3.0, nz: 1.2, k: 7 },              // 1 cooled slag crust, ropy
+    { ramp: R.amber, base: 2.0, nz: 0.9, glow: MOLTEN },     // 2 molten iron
+    { ramp: R.slag, base: 4.4, nz: 0.6, k: 6 },              // 3 crust skin on the pool, catching the glow
   ]);
-  const RIN = 74, ROUT = 92, r = rng(23);
-  // Spatter: a ragged ring of cooled slag drops round the pot, thicker by the pour lip (bottom).
-  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < ROUT + 14 + (y > c ? (y - c) * 0.1 : 0) && r() < 0.5 + (ROUT + 14 - d) * 0.05 ? 0 : null; });
-  // Lugs left and right, then the pour lip at the bottom, then the rim (a rounded band, lit top left).
-  F.paint(1, (x, y) => (rbox(x, y, c - ROUT - 4, c, 12, 16, 5) < 0 || rbox(x, y, c + ROUT + 4, c, 12, 16, 5) < 0 ? 1.2 : null));
-  F.paint(1, (x, y) => (seg(x, y, c - 16, c + ROUT - 4, c, c + ROUT + 14) < 7 || seg(x, y, c + 16, c + ROUT - 4, c, c + ROUT + 14) < 7 ? 1 : null));
-  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c); return d >= RIN && d < ROUT ? Math.sqrt(Math.max(0, 1 - ((d - (RIN + ROUT) / 2) / ((ROUT - RIN) / 2)) ** 2)) * 1.6 : null; });
-  F.paint(2, (x, y) => { const a = Math.atan2(y - c, x - c), d = Math.hypot(x - c, y - c), k = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); return Math.hypot(x - c - Math.cos(k) * (ROUT - 5), y - c - Math.sin(k) * (ROUT - 5)) < 3 && d < ROUT ? 2 : null; });
-  // The molten surface, swirling: crust rafts where a slow swirl noise runs low, a white-hot heart.
-  const sw = (x: number, y: number) => { const dx = x - c, dy = y - c, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + d * 0.035; return Math.sin(a * 3) * 0.5 + Math.sin(d * 0.12 + a * 2) * 0.5; };
-  F.paint(3, (x, y) => (Math.hypot(x - c, y - c) < RIN ? 0 : null), true);
-  F.paint(4, (x, y) => { const d = Math.hypot(x - c, y - c); return d < RIN - 2 && d > 22 && sw(x, y) > 0.55 ? 0.6 + (sw(x, y) - 0.55) * 2 : null; });
-  F.paint(5, (x, y) => (Math.hypot(x - c + 6, y - c + 4) < 18 * (1 + 0.2 * Math.sin(Math.atan2(y - c, x - c) * 5)) ? 0 : null), true);
+  const r = rng(23), ro = wobble(19, 0.22);
+  // The spout runs over at the front right (the solid's spout faces (0.76, 0.64)).
+  const ux = 0.76, uy = 0.64, px = c + ux * 92, py = c + uy * 92;
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (100 * ro(Math.atan2(y - c, x - c))); return d < 1.08 && r() < 0.45 + (1.08 - d) * 3 ? 0 : null; });
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (92 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (1 - d) * 1.2 + Math.sin(x * 0.4 + y * 0.25) * 0.25 : null; });
+  // The pool under the spout and its trickle on toward the edge.
+  F.paint(2, (x, y) => (Math.hypot(x - px, y - py) < 15 * (1 + 0.2 * Math.sin(Math.atan2(y - py, x - px) * 4)) ? 0 : null), true);
+  F.paint(3, (x, y) => (Math.hypot(x - px, y - py) < 14 && r() < 0.18 ? 0.4 : null));
   const { map, glow } = F.draw(9);
   return { map, glow, vents: [[0, 0]] };
 }
 
 /**
- * The Smeltery (batch 6 fix 7e): where the Colossus was fired. A giant cast-iron leg and foot lying in a sunk sand
- * mould, riveted bands on thigh and shin, its broken-off top hollow, and molten iron still in the pour runner to the
- * heel. (The old hand in a square flask read as the Pressworks' stamp, all 8 answers.)
+ * The Smeltery (batch 6 fix 7e, redrawn for 7i): the sand mould the Colossus's cast leg stands in (SOLID.smeltery).
+ * Packed moulding sand in a sunk round pit, scorched black where the leg was poured, the pour cup and the runner still
+ * full of molten iron, a few cast-off sprues. (A leg lying flat read as a cannon on a mat: the Hammerdeep, 6 of 8.)
  */
 function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
     { ramp: W.sand, base: 1.6, nz: 0.6, k: 4 },              // 0 the mould's sunk edge (shadowed)
     { ramp: W.sand, base: 3.0, k: 5, nz: 0.7 },              // 1 packed moulding sand
-    { ramp: R.iron, base: 3.0, k: 9, nz: 0.6 },              // 2 cast iron
-    { ramp: R.iron, base: 4.0, k: 8, nz: 0.4 },              // 3 riveted bands, toe plates
-    { ramp: W.ink, base: 0.6, nz: 0.4 },                     // 4 the hollow top, seams
-    { ramp: R.amber, base: 2.0, nz: 0.6, glow: MOLTEN },     // 5 molten iron in the runner
+    { ramp: W.ink, base: 0.8, nz: 0.8 },                     // 2 scorch, the runner's bed
+    { ramp: R.amber, base: 2.0, nz: 0.6, glow: MOLTEN },     // 3 molten iron in the cup and runner
+    { ramp: R.rust, base: 2.4, k: 8, nz: 0.5 },              // 4 cast-off sprues
   ]);
-  const ro = wobble(13, 0.12);
+  const ro = wobble(13, 0.12), r = rng(61);
   F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (106 * ro(Math.atan2(y - c, x - c))); return d < 1 ? 0.2 : null; });
   F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (98 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (d > 0.9 ? -0.4 : 0) : null; });
-  // The leg: thigh (top left) to knee to shin to the ankle, then the foot turned across, three blunt toes.
-  const thigh: [number, number, number, number, number] = [44, 50, 96, 96, 27], shin: [number, number, number, number, number] = [96, 96, 146, 142, 21];
-  const foot: [number, number, number, number, number] = [146, 146, 182, 112, 19];
-  const toes: [number, number, number, number, number][] = [[176, 104, 194, 84, 8], [184, 114, 204, 100, 8], [188, 126, 206, 120, 7]];
-  const caps = [thigh, shin, foot, ...toes];
-  const capH = (x: number, y: number) => { let best = -1; for (const [ax, ay, bx, by, rr] of caps) { const d = seg(x, y, ax, ay, bx, by); if (d < rr) best = Math.max(best, Math.sqrt(1 - (d / rr) ** 2) * rr * 0.08); } const k = Math.hypot(x - 96, y - 96); if (k < 25) best = Math.max(best, Math.sqrt(1 - (k / 25) ** 2) * 2.2); const h = Math.hypot(x - 140, y - 156); if (h < 16) best = Math.max(best, Math.sqrt(1 - (h / 16) ** 2) * 1.3); return best; };
-  // The pour runner: a cup in the sand (bottom left) and a channel to the heel, still molten.
-  F.paint(4, (x, y) => (Math.hypot(x - 52, y - 172) < 13 || seg(x, y, 52, 172, 132, 164) < 6 ? -0.4 : null));
-  F.paint(5, (x, y) => (Math.hypot(x - 52, y - 172) < 9 || seg(x, y, 52, 172, 130, 164) < 3.2 ? 0 : null), true);
-  F.paint(2, (x, y) => { const h = capH(x, y); return h >= 0 ? 0.3 + h : null; });
-  // Riveted bands across thigh and shin, the knee plate, toe caps.
-  const band = (cap: [number, number, number, number, number], u0: number) => (x: number, y: number) => { const [ax, ay, bx, by, rr] = cap, u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2); return Math.abs(u - u0) < 0.06 && seg(x, y, ax, ay, bx, by) < rr - 1; };
-  const bands = [band(thigh, 0.35), band(thigh, 0.72), band(shin, 0.4), band(shin, 0.8)];
-  F.paint(3, (x, y) => (bands.some((f) => f(x, y)) ? capH(x, y) + 0.3 : null));
-  F.paint(3, (x, y) => (Math.hypot(x - 96, y - 96) < 14 ? capH(x, y) + 0.2 : null));
-  F.paint(3, (x, y) => { for (const [, , bx, by] of toes) if (Math.hypot(x - bx, y - by) < 6) return capH(x, y) + 0.4; return null; });
-  // The broken top of the thigh: a hollow with a jagged rim.
-  const jag = wobble(29, 0.25);
-  F.paint(4, (x, y) => (Math.hypot(x - 40, y - 46) < 17 * jag(Math.atan2(y - 46, x - 40)) ? -0.6 : null));
+  // Scorch round the foot (the middle), ragged.
+  F.paint(2, (x, y) => { const d = Math.hypot(x - c, (y - c - 6) * 0.8); return d < 46 && r() < 1.2 - d / 46 ? 0 : null; });
+  // The pour cup (back left) and the runner to the heel.
+  F.paint(2, (x, y) => (Math.hypot(x - 46, y - 52) < 14 || seg(x, y, 46, 52, c - 4, c - 22) < 6 ? -0.4 : null));
+  F.paint(3, (x, y) => (Math.hypot(x - 46, y - 52) < 10 || seg(x, y, 46, 52, c - 6, c - 20) < 3.2 ? 0 : null), true);
+  // Sprues: short rusted bars broken off the casting, lying about.
+  for (const [ax, ay, bx, by] of [[150, 60, 172, 74], [64, 150, 80, 170], [160, 160, 168, 182]]) F.paint(4, (x, y) => (seg(x, y, ax, ay, bx, by) < 4 ? 1 - seg(x, y, ax, ay, bx, by) * 0.15 : null));
   const { map, glow } = F.draw(17);
   return { map, glow, vents: [] };
 }
@@ -396,4 +377,115 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
   }
   if (!glow.length && !shafts.length) return null;
   return kilnDressing({ lit: [], glow, puffs: [], shafts, saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: floorY } });
+}
+
+/**
+ * Batch 6 fixes 7i/7j (16 Dec 2026): the landmarks that stand up. From the top camera a flat cauldron read as a floor
+ * disc (Kiln heat, a vent) and a flat cast leg as a cannon lying on a mat (the Hammerdeep): playtesters/reports/
+ * 2026-12-16-places-rerun2. So the Crucible's pot and the Smeltery's leg are real low-poly solids, faceted in the place
+ * ramps (each face picks a ramp step, lit from the top left like the pixel kit), standing on their floor piece.
+ * Units: 1 = the floor piece's side. Glowing faces carry `glow` (their colour added as emission). One instanced draw.
+ */
+type SolidPart = { g: THREE.BufferGeometry; ramp: string[]; base: number; jit?: number; glow?: number };
+function solidGeo(parts: SolidPart[], seed: number): THREE.BufferGeometry {
+  const r = rng(seed), out: THREE.BufferGeometry[] = [];
+  const L = new THREE.Vector3(-0.5, 1, -0.4).normalize(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const p of parts) {
+    const g = (p.g.index ? p.g.toNonIndexed() : p.g.clone());
+    g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.computeVertexNormals();
+    const pos = g.getAttribute('position'), cnt = pos.count, col = new Float32Array(cnt * 3), glw = new Float32Array(cnt);
+    for (let i = 0; i < cnt; i += 3) {
+      a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+      n.copy(c).sub(b).cross(a.clone().sub(b)).normalize();
+      // Flat faces lit from the top left, a little noise, snapped to a ramp step (the kit's look, not smooth plastic).
+      const s = p.base + (p.glow ? 0 : n.dot(L) * 1.2) + (r() - 0.5) * (p.jit ?? 0.8);
+      const k = new THREE.Color(p.ramp[Math.max(0, Math.min(p.ramp.length - 1, Math.round(s)))]);
+      for (let v = 0; v < 3; v++) { col.set([k.r, k.g, k.b], (i + v) * 3); glw[i + v] = p.glow ?? 0; }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(glw, 1));
+    out.push(g);
+  }
+  return mergeGeometries(out, false)!;
+}
+const lathe = (pts: [number, number][], seg: number) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+
+/**
+ * The Crucible's pot (fix 7j): Grandmother Slag's own cauldron, seen from above as a pot, not a disc. A squat iron belly
+ * whose outside wall shows under the camera, a thick rolled lip, two ring handles, a pouring spout with molten iron
+ * running down its outside, three stub legs, and inside a crust of cooled slag broken by a few bright cracks and bubbles.
+ */
+function crucibleSolid(): THREE.BufferGeometry {
+  const I = R.iron, S = R.slag, A = R.amber, P: SolidPart[] = [];
+  const H = 0.42, RB = 0.36, RL = 0.3;
+  // The belly: from the foot up to the widest point and in to the neck (the outside wall the camera sees).
+  P.push({ g: lathe([[0.16, 0.04], [0.27, 0.08], [0.34, 0.15], [RB, 0.23], [0.345, 0.31], [0.31, 0.37], [RL, H - 0.02]], 14), ramp: I, base: 1.2, jit: 0.9 });
+  // The rolled lip (a torus round the rim) and the inside wall just under it.
+  P.push({ g: new THREE.TorusGeometry(RL + 0.01, 0.035, 5, 14).rotateX(Math.PI / 2).translate(0, H, 0), ramp: I, base: 2.0, jit: 0.6 });
+  P.push({ g: lathe([[RL - 0.02, H], [RL - 0.035, H - 0.06]], 14), ramp: S, base: 1, jit: 0.4 });
+  // The slag crust inside: a shallow dome of cooled slag, with bright cracks and bubbles of molten iron breaking it.
+  P.push({ g: new THREE.CircleGeometry(RL - 0.03, 14).rotateX(-Math.PI / 2).translate(0, H - 0.045, 0), ramp: S, base: 3, jit: 1.6 });
+  const rr = rng(71);
+  for (let k = 0; k < 5; k++) {
+    const an = rr() * 6.28, d = 0.05 + rr() * 0.17;
+    P.push({ g: new THREE.SphereGeometry(0.025 + rr() * 0.025, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(Math.cos(an) * d, H - 0.045, Math.sin(an) * d), ramp: A, base: 3, jit: 0.6, glow: 0.9 });
+  }
+  for (let k = 0; k < 4; k++) {
+    const an = k * 1.7 + 0.4, len = 0.12 + rr() * 0.08;
+    P.push({ g: new THREE.BoxGeometry(len, 0.006, 0.014).rotateY(an).translate(Math.cos(an) * 0.11, H - 0.04, -Math.sin(an) * 0.11), ramp: A, base: 2.6, jit: 0.3, glow: 0.8 });
+  }
+  // Two ring handles on the belly, left and right, standing out from the wall.
+  for (const sx of [-1, 1]) P.push({ g: new THREE.TorusGeometry(0.075, 0.018, 4, 8).rotateY(Math.PI / 2).translate(sx * 0.395, 0.3, 0), ramp: I, base: 2.2, jit: 0.5 });
+  for (const sx of [-1, 1]) P.push({ g: new THREE.BoxGeometry(0.05, 0.05, 0.07).translate(sx * 0.35, 0.36, 0), ramp: I, base: 2.4, jit: 0.4 });
+  // The pouring spout toward the front right (seen by the camera), molten iron run down its outside and pooled below.
+  const spout = new THREE.CylinderGeometry(0.035, 0.07, 0.16, 6, 1, true).rotateZ(-Math.PI / 2 + 0.5).translate(RL + 0.05, H - 0.03, 0);
+  const run = new THREE.BoxGeometry(0.035, 0.32, 0.02).translate(RB + 0.025, 0.22, 0);
+  const ry = -0.7;
+  P.push({ g: spout.rotateY(ry), ramp: I, base: 1.8, jit: 0.5 });
+  P.push({ g: run.rotateY(ry), ramp: A, base: 3, jit: 0.4, glow: 0.85 });
+  // Three stub legs.
+  for (let k = 0; k < 3; k++) { const an = k * 2.094 + 0.5; P.push({ g: new THREE.CylinderGeometry(0.04, 0.03, 0.08, 5).translate(Math.cos(an) * 0.2, 0.04, Math.sin(an) * 0.2), ramp: I, base: 1.8, jit: 0.4 }); }
+  return solidGeo(P, 31);
+}
+
+/**
+ * The Smeltery's foot (fix 7i): where the Colossus was fired. His cast-iron foot and the stump of his shin stand up
+ * out of the sand mould like a fallen statue's: a huge armoured boot side on to the camera, toe plates forward, riveted
+ * rust bands round the ankle and the shin, broken off below the knee. Warm cast iron, so it reads forged, not a cold
+ * cannon. (A whole leg was tried first: from the top camera it read as a pillar.)
+ */
+function smelterySolid(): THREE.BufferGeometry {
+  const I = R.castiron, U = R.rust, P: SolidPart[] = [];
+  // Built pointing +z, then turned to point right (+x), so the camera sees the boot side on.
+  // The boot: a long armoured foot, sloping down to three blunt toe plates, a rounded heel.
+  P.push({ g: new THREE.BoxGeometry(0.3, 0.16, 0.42, 2, 1, 3).translate(0, 0.08, 0.06), ramp: I, base: 2.8, jit: 0.8 });
+  P.push({ g: new THREE.CylinderGeometry(0.15, 0.15, 0.16, 8, 1, false, Math.PI / 2, Math.PI).translate(0, 0.08, -0.15), ramp: I, base: 2.6, jit: 0.8 });
+  P.push({ g: new THREE.BoxGeometry(0.28, 0.1, 0.2).rotateX(0.45).translate(0, 0.17, 0.14), ramp: I, base: 3.0, jit: 0.7 });
+  for (const tx of [-0.1, 0, 0.1]) P.push({ g: new THREE.SphereGeometry(0.065, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1.5).translate(tx, 0.0, 0.3), ramp: U, base: 3.2, jit: 0.6 });
+  // The ankle and the stump of the shin, broken off below the knee.
+  P.push({ g: new THREE.CylinderGeometry(0.13, 0.15, 0.36, 9).translate(0, 0.32, -0.08), ramp: I, base: 2.8, jit: 0.9 });
+  P.push({ g: new THREE.CylinderGeometry(0.16, 0.16, 0.05, 9).translate(0, 0.2, -0.08), ramp: U, base: 3.4, jit: 0.4 });
+  P.push({ g: new THREE.CylinderGeometry(0.145, 0.145, 0.05, 9).translate(0, 0.4, -0.08), ramp: U, base: 3.4, jit: 0.4 });
+  // The break: a ragged, darker top.
+  P.push({ g: new THREE.CylinderGeometry(0.11, 0.14, 0.04, 9).rotateX(-0.15).translate(0, 0.51, -0.08), ramp: I, base: 1.0, jit: 1.6 });
+  return solidGeo(P, 37).rotateY(Math.PI / 2);
+}
+
+/** The landmarks that stand up off their floor piece (fixes 7i/7j), and where their fume rises (share of the side). */
+export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ventH: number }>> = {
+  crucible: { geo: crucibleSolid, ventH: 0.4 },
+  smeltery: { geo: smelterySolid, ventH: 0.75 },
+};
+
+/** The standing landmarks as one instanced mesh (one draw, plus its shadow pass when `shadow`). */
+export function solidMesh(place: string, at: LandmarkAt[], shadow: boolean): THREE.InstancedMesh | null {
+  const sd = SOLID[place]; if (!sd || !at.length) return null;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.15, flatShading: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * 2.0;');
+  };
+  const mesh = new THREE.InstancedMesh(sd.geo(), mat, at.length);
+  at.forEach((p, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.yaw, 0)), new THREE.Vector3(p.size, p.size, p.size))));
+  mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  return mesh;
 }
