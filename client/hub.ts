@@ -2,7 +2,7 @@
 import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
-  achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
+  achievementView, collectionOf, keyLevelOf, keysOpen, topKeyWon, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
@@ -1079,6 +1079,8 @@ export class Hub {
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div></div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par} min</b></span></div>`
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
+      // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
+      + (level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
       + `<div class="hint">${keyIlvl(level) ? `Loot here is ${keyIlvl(level)} item level${keyIlvl(level) === 1 ? '' : 's'} higher.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
       + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast} min</span>`}<span class="up1">▲ +1 inside ${par} min</span><span class="dn">▼ −1 on a loss</span></div>`

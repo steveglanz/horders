@@ -1005,9 +1005,14 @@ function applyCollection(hero: HeroProfile, known: Set<EntryKey>): Pick<RunRewar
   return { ...(fresh.length ? { collectionNew: fresh } : {}), ...(done.length ? { collectionRewards: done } : {}) };
 }
 
-/** The hero's key level in a dungeon (keys start at 1 once unlocked). */
+/**
+ * The hero's key level in a dungeon (keys start at 1 once unlocked). Batch 7 fix step 5d: never more than
+ * KEYS.floorGap under the best Key won in any place.
+ */
 export function keyLevelOf(hero: HeroProfile, d: DungeonId): number {
-  return hero.keys?.[d] ?? 1;
+  const own = hero.keys?.[d] ?? 1;
+  if (!(KEYS.floorGap > 0)) return own;
+  return Math.max(own, Math.min(KEYS.maxLevel, topKeyWon(hero) - KEYS.floorGap));
 }
 
 /** Whether this hero can run Delver's Keys yet. */

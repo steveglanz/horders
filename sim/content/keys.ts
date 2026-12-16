@@ -20,9 +20,14 @@ export const KEYS = {
    * growth. tools/pastcaps.ts AVG=1 MIX=1 from +10, 340 runs (about hours 6-20), with 5b's Refire: average bot +82/+72
    * at about hour 19 and still climbing, Key wins in hours 14-19 about 55%; perfect bot +99/+95. 0.07 (tuned before
    * Refire landed) went back to +99 by hour 18-19 once Refire's extra item levels were in; 0.09 stalls near +56-67.
+   * Batch 7 fix step 5d (16 Dec 2026): 0.12 and 0.06, with `floorGap`. The 20-hour re-run's average bot still won 92%
+   * of Keys in hours 14-20 (target 50-85%): +1 a win on new ground could not keep up with gear, and the Keys in places
+   * away from the top Key sat 20-40 levels lower and never lost. tools/pastcaps.ts AVG=1 MIX=1 FIRE=1 from the run's
+   * hour-13 Keys, 160 runs (about hours 13-20), 4 seeds: 0.08 + no floor 98%; 0.08 + floor 3-10 91-100%; 0.10 + floor 5
+   * 85-96%; 0.12 + floor 5 67-86% (mean 78%), best Key +34 to +45 at the end and still climbing 1-4 levels every 20 runs.
    */
-  hpPerLevel: 0.08,
-  dmgPerLevel: 0.04,
+  hpPerLevel: 0.12,
+  dmgPerLevel: 0.06,
   /** Par time for the whole delve, in seconds. Inside `fast` × par the key goes up two. */
   par: 480,
   fast: 0.8,
@@ -58,6 +63,13 @@ export const KEYS = {
    * hours (every Key run was inside 0.8 x par).
    */
   newGroundStep: true,
+  /**
+   * Batch 7 fix step 5d (16 Dec 2026): a place's Key never sits more than this many levels under the best Key won in
+   * any place (`keyLevelOf` in sim/hero.ts). 0 = off. The 20-hour re-run climbed Keys in the Glarewell (+59 at hour 20)
+   * while the Kiln, Foundry and Coldmarrow Keys built up fire at +10 to +26 and were won every time, so Keys there were
+   * no test and paid little. 5 keeps every place's Key a real fight without making a new place start at the top.
+   */
+  floorGap: 5,
 };
 
 /** Extra item levels on a key run's loot. */
