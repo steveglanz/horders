@@ -335,7 +335,7 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 
 | # | Step | Owner | Done when |
 |---|---|---|---|
-| 7a | **Count the free part's end the way the game plays now.** `tools/cp7numbers.ts` and `tools/cp7numbers.sql` count "won Kiln tier 3" (`FREE_KILN_TIER`), but tiers are one ladder across places and the scripted player won tier 3 in the Glarewell and never played the Kiln there. Count a won `delve` run at tier 6 or more (free-part.md `FREE_PART.lastTier`) in any place | engineering | Fixture gains a player who won tier 6 outside the Kiln and one who won Kiln tier 3 only; the unit test expects the first counted and the second not; event-log.md "As built" updated |
+| 7a | **Built 16 Dec 2026** (free end = a won tier 6+ delve in any place, `FREE_LAST_TIER`; fixture u1 Glarewell t6 counted, u4 Kiln t3 only not; SQL and script agree, 4/10 at 2026-12-20). **Count the free part's end the way the game plays now.** `tools/cp7numbers.ts` and `tools/cp7numbers.sql` count "won Kiln tier 3" (`FREE_KILN_TIER`), but tiers are one ladder across places and the scripted player won tier 3 in the Glarewell and never played the Kiln there. Count a won `delve` run at tier 6 or more (free-part.md `FREE_PART.lastTier`) in any place | engineering | Fixture gains a player who won tier 6 outside the Kiln and one who won Kiln tier 3 only; the unit test expects the first counted and the second not; event-log.md "As built" updated |
 
 **Order:** batch 6's open pieces first (the 10-hour re-run, 7b, its panel). Then steps 1-4 in any order; step 5 after batch 6's 10-hour re-run; steps 6-8 any time; the panel (9) goes last.
 

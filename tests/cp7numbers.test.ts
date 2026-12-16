@@ -17,8 +17,14 @@ describe('Checkpoint 7 numbers on the fixture', () => {
     expect(n.tutorial).toMatchObject({ hit: 9, of: 10, pct: 90 });
   });
 
-  it('free end: 5 of 10 won a Kiln tier 3+ delve (not u5 lost, u6 Quick Delve, u7 tier 2, u8 no run_start, u11 old)', () => {
-    expect(n.freeEnd).toMatchObject({ hit: 5, of: 10, pct: 50 });
+  it('free end: 4 of 10 won a tier 6+ delve in any place (u1 Glarewell t6, u2 Kiln t6, u3 Coldmarrow t7, u9 Wrackline t6)', () => {
+    expect(n.freeEnd).toMatchObject({ hit: 4, of: 10, pct: 40 });
+  });
+
+  it('free end leaves out u4 (won Kiln t3 only), u5 lost, u6 Quick Delve, u7 tier 5, u8 no run_start, u11 old', () => {
+    const counted = (u: number) => cp7Numbers(rows.filter((r) => r.user_id.endsWith(String(u).padStart(12, '0')) || r.event === 'app_open'), NOW).freeEnd.hit;
+    expect([1, 2, 3, 9].map(counted)).toEqual([1, 1, 1, 1]);
+    expect([4, 5, 6, 7, 8, 11].map(counted)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it('day 1: 5 of the 8 old enough (24 h counts, 47 h counts, 23 h and 49 h do not, a repeat first: true does)', () => {
@@ -46,7 +52,7 @@ describe('Checkpoint 7 numbers on the fixture', () => {
 
   it('looks back from an earlier report time, leaving out later rows (tools/cp7sqlcheck.sh gives the same on the SQL)', () => {
     const back = cp7Numbers(rows, '2026-12-18T11:00:00.000Z');
-    expect([back.tutorial, back.freeEnd, back.day1, back.day7, back.crashFree].map((m) => [m.hit, m.of])).toEqual([[8, 8], [4, 8], [5, 8], [1, 3], [15, 18]]);
+    expect([back.tutorial, back.freeEnd, back.day1, back.day7, back.crashFree].map((m) => [m.hit, m.of])).toEqual([[8, 8], [3, 8], [5, 8], [1, 3], [15, 18]]);
   });
 
   it('reads JSON lines and data as a JSON string (a CSV export)', () => {
@@ -57,7 +63,7 @@ describe('Checkpoint 7 numbers on the fixture', () => {
   it('prints pass and fail against the Checkpoint 7 bars', () => {
     const text = report(n);
     expect(text).toMatch(/Tutorial finished .* 90\.00%.*PASS \(target 90%\)/);
-    expect(text).toMatch(/Reached the free end .* 50\.00%.*PASS \(target 40%\)/);
+    expect(text).toMatch(/Reached the free end \(won tier 6\+\) .* 40\.00%.*PASS \(target 40%\)/);
     expect(text).toMatch(/Crash-free sessions .* 81\.82%.*FAIL \(target 99\.5%\)/);
   });
 });

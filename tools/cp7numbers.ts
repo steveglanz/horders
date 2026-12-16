@@ -3,7 +3,7 @@
  * migration 0010's public.play_events) into the five Checkpoint 7 measures, with the targets from the 1.0 plan:
  *
  *   tutorial finished       new players with tutorial_step 'opening_home' (the opening won)            target 90%+
- *   reached the free end    new players who won a Kiln tier 3+ delve (the free part: opening + Kiln 1-3) target 40%+
+ *   reached the free end    new players who won a tier 6+ delve in any place (free part: tiers 1-6)     target 40%+
  *   day-1 return            new players with an app_open 24-48 h after their first open                (no CP7 target;
  *   day-7 return            new players with an app_open 7-8 days (168-192 h) after their first open    soft launch: 30% / 10%)
  *   crash-free sessions     sessions whose session_end rows show no error, rejection, lost WebGL or gone  target 99.5%+
@@ -14,8 +14,9 @@
  * - Day N is counted in hours from that player's own first open (no time zones). A player only counts toward day N once
  *   the report time is at least (N + 1) days after their first open, so a player who can't have come back yet never
  *   lowers the number.
- * - The free end is a run_end with won true whose run_start (same data.run) is dungeon 'kiln', tier 3 or more, mode
- *   'delve'. A run_end with no run_start row can't be placed and is not counted.
+ * - The free end is a run_end with won true whose run_start (same data.run) is tier FREE_LAST_TIER (6) or more, mode
+ *   'delve', in any place: tiers are one ladder across places, and the Court's First Seal stands on the tier 7 door
+ *   (docs/design/free-part.md). A run_end with no run_start row can't be placed and is not counted.
  * - A session's crash state comes from all its session_end rows (counts start again at zero after each row, and a late
  *   row with gone: true comes at the next open). Stalls are reported apart and are not crashes. Sessions with no
  *   session_end row at all are not counted (a crash in front sends a late row next open).
@@ -64,8 +65,12 @@ export interface Cp7Numbers {
 }
 
 export const CP7_TARGETS = { tutorial: 90, freeEnd: 40, crashFree: 99.5 } as const;
-/** The free part's last tier in the Kiln (top-ten.md / roadmap "Money": the opening and the Kiln tiers 1-3). */
-export const FREE_KILN_TIER = 3;
+/**
+ * The free part's last tier, in any place (docs/design/free-part.md: the Court's First Seal is on the tier 7 door, so a
+ * won tier 6 delve reaches the free end). Same number as free-part.md's FREE_PART.lastTier; when that constant is built
+ * in sim/content/freepart.ts, read it from there, and change the 6 in tools/cp7numbers.sql with it.
+ */
+export const FREE_LAST_TIER = 6;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
@@ -107,7 +112,7 @@ export function cp7Numbers(rows: EventRow[], nowIso?: string): Cp7Numbers {
     } else if (r.event === 'tutorial_step' && d.step === 'opening_home') {
       finished.add(r.user_id);
     } else if (r.event === 'run_start') {
-      if (d.dungeon === 'kiln' && num(d.tier) >= FREE_KILN_TIER && d.mode === 'delve' && typeof d.run === 'string') freeRuns.set(d.run, r.user_id);
+      if (num(d.tier) >= FREE_LAST_TIER && d.mode === 'delve' && typeof d.run === 'string') freeRuns.set(d.run, r.user_id);
     } else if (r.event === 'run_end') {
       if (yes(d.won) && typeof d.run === 'string') wonRuns.push({ user: r.user_id, run: d.run });
     } else if (r.event === 'session_end') {
@@ -149,7 +154,7 @@ export function cp7Numbers(rows: EventRow[], nowIso?: string): Cp7Numbers {
     now: new Date(now).toISOString(),
     newPlayers: players.length,
     tutorial: measure('Tutorial finished', players.filter((u) => finished.has(u)).length, players.length, CP7_TARGETS.tutorial),
-    freeEnd: measure(`Reached the free end (won Kiln tier ${FREE_KILN_TIER})`, players.filter((u) => reached.has(u)).length, players.length, CP7_TARGETS.freeEnd),
+    freeEnd: measure(`Reached the free end (won tier ${FREE_LAST_TIER}+)`, players.filter((u) => reached.has(u)).length, players.length, CP7_TARGETS.freeEnd),
     day1: measure('Day-1 return', d1.hit, d1.of, null),
     day7: measure('Day-7 return', d7.hit, d7.of, null),
     crashFree: measure('Crash-free sessions', all.filter((s) => !s.crashed).length, all.length, CP7_TARGETS.crashFree),
