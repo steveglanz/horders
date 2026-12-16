@@ -12,3 +12,5 @@ Re-make: `npm run build && OUT=/tmp/pn/raw bash docs/art/place-names/run.sh` (ab
 **Re-run 15 Dec 2026 (after 7a-7c, main b671e7c):** testers told places may repeat. 6 of 12 pass on both shots; Kiln, Ashvents, Crucible, Smeltery (read as Pressworks), Flue and the Foundry boss room fail. Fix steps 7d-7h in docs/design/roadmap.md. Report: project files `horders/playtesters/reports/2026-12-15-places-rerun/`. run.sh has `cd /home/user/horders` at the top: change it if the repo is elsewhere.
 
 **Second re-run 16 Dec 2026 (after 7d-7h, main 1c65ea9):** 4 of 12 pass on both shots; Smeltery (read as Hammerdeep), Crucible, Flue boss room, Ashvents and Kiln fail. Fix steps 7i-7l in docs/design/roadmap.md. Report: project files `horders/playtesters/reports/2026-12-16-places-rerun2/`.
+
+**Third re-run, 6 testers, 16 Dec 2026 (after 7i-7l: main 6cb1df3 + #1269 merged in):** 9 of 12 pass on both shots (pass = 4 of 6); Crucible boss, Smeltery boss and the Flue fail. Fix steps 7m-7o in docs/design/roadmap.md. The sheets here are this run's. Report: project files `horders/playtesters/reports/2026-12-16-places-rerun3/`.

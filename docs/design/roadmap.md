@@ -286,6 +286,16 @@ All 7d-7h: draws at most 96 with 4 heroes at 320x568; then re-run the panel (doc
 
 All 7i-7l: draws at most 96 with 4 heroes at 320x568; then re-run the panel with 6 testers (so one vote is not the pass line), new shuffle, places may repeat.
 
+**Step 7 third re-run, 6 testers (16 Dec 2026, after 7i-7l: main 6cb1df3 + #1269 merged in, report playtesters/reports/2026-12-16-places-rerun3/SUMMARY.md).** New shuffle (seed 1612), places may repeat, pass = 4 of 6. **9 of 12 places pass on both shots** (was 4); right answers 116 of 144 = 81% (was 62%). 7i, 7j, 7l done (Ashvents 12/12 with no Strongroom answers, Crucible map 6/6, Smeltery map 4/6 with no Hammerdeep answers, Kiln 4/4 of 6). **Fail: Crucible boss 2/6, Smeltery boss 0/6, Flue 2/6 and 0/6.** The three warm raid boss rooms share one dark brown brick floor, warm light shafts and orange "S" curl marks on the floor (source not traced yet), so they read as the Kiln (12 of 18 wrong boss answers) or as each other; the Smeltery's three feet read as pot bases; the flue mouth glows orange inside, so it reads as a fire pit (Kiln/Ashvents), not a chimney. Fix steps:
+
+| # | Step | Owner | Done when |
+|---|---|---|---|
+| 7m | **Each warm raid boss room its own floor.** Trace and drop the orange "S" floor curls in the Crucible/Smeltery/Flue boss rooms; Crucible red brick + black slag, Smeltery cast-iron plates (not brick), Flue soot black | visuals | Re-run: Crucible boss 4 of 6; no raid boss room named as another warm place by more than 1 of 6 |
+| 7n | **The Smeltery boss shows one big foot.** One standing foot about twice today's size at the back of the ring instead of three small ones; molten runners across the plates | visuals | Re-run: Smeltery boss 4 of 6, no Crucible answers |
+| 7o | **The Flue looks up a chimney, not into a fire.** No orange glow inside the flue mouth (dark soot), cool white daylight shaft, falling soot, soot-black floor and walls; map rooms and boss room | visuals | Re-run: Flue 4 of 6 on both shots |
+
+All 7m-7o: draws at most 96 with 4 heroes at 320x568; then re-run the panel with 6 testers, new shuffle, places may repeat.
+
 **Order:** step 1 first (the panel's only major). Steps 2-5 in any order. Steps 6, 7 and 8 any time (7 goes better after visuals item 25's last foe PRs land). The panel (9) goes last. If batch 5's panel SUMMARY lands fix steps 8a... that overlap steps 1-5, build them here and mark them there.
 
 **Design calls in this batch (Steve may veto):**
