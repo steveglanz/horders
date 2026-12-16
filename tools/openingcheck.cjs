@@ -239,7 +239,7 @@ const playOut = async (page, said, shot, tag) => {
   if (!hub.home1 || hub.wake || hub.shown.join() !== '#startBtn,#placePill,#townCanvas') fail('the hub after the opening is not the town with Delve');
   if (hub.plates.join() !== 'forge:Upgrade') fail(`the home hub should show only the Forge plate with Upgrade, got ${hub.plates.join()}`);
   if (!/Kiln Depths/.test(hub.pill) || /▾/.test(hub.pill)) fail('the place pill should name the Kiln Depths with no arrow');
-  if (!/Your first win woke the Forge\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
+  if (!/Your win woke the Forge\./.test(hub.say)) fail('no Hearthkeeper line on the home hub');
   // Design ruling 30 Nov: a first Forge buy (Upgrade her item). The Forge plate opens the bags at that item's card.
   await page.click('#townPlates [data-b="forge"]');
   await page.waitForTimeout(500);
