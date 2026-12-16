@@ -8,7 +8,7 @@ import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { applyRun, pickCache, equip, equippedItems, gritFor, itemScore, newHero, salvage } from '../sim/hero';
 import { SLOTS } from '../sim/content/items';
-import { canUpgrade, maxForgeLevel, upgradeItem, upgradeCost } from '../sim/forge';
+import { canUpgrade, forgeCost, maxForgeLevel, upgradeItem } from '../sim/forge';
 import { bountyFor } from '../sim/content/bounty';
 import { seasonLevel } from '../sim/content/season';
 
@@ -59,7 +59,7 @@ function play(seed: number, bounty: ReturnType<typeof bountyFor> | null, day: nu
     for (let g = 0; g < 50; g++) {
       const cands = equippedItems(h).filter((i) => canUpgrade(h, i).ok).sort((a, b) => a.ilvl - b.ilvl);
       if (!cands.length) break;
-      const cost = upgradeCost(cands[0]);
+      const cost = forgeCost(h, cands[0]);
       if (!upgradeItem(h, cands[0].id)) break;
       sink.forge += cost;
       upgrades++;
