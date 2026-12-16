@@ -23,7 +23,7 @@ import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import { SEALED_JAR } from './content/sealedjar';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -96,6 +96,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
   fireTaken?: Partial<Record<DungeonId, number>>;
+  /** Batch 7 fix step 5c: per group place or raid, this character's `runs` count at the last sure Treasure from there (SURE_TREASURE). */
+  treasureAt?: Partial<Record<DungeonId, number>>;
   /** 1.0 CP2 mastery card: this character's fastest win, in seconds, per `dungeon:tier` (bestKey). */
   bestClear?: Record<string, number>;
   /** Batch 4 step 6b: this character's closest lost try per unbeaten `dungeon:tier` (bestKey); cleared by a win there. */
@@ -157,7 +159,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -390,6 +392,8 @@ export interface RunRewards {
   keyEmbers?: number;
   /** Batch 6 fix step 6c: embers this win took from built-up fire (grownPlace), on top of the run's own. */
   fireEmbers?: number;
+  /** Batch 7 fix step 5c: the sure Treasure a win in a group place or raid brought (SURE_TREASURE). */
+  sureTreasure?: TreasureId;
   /** Batch 6 fix step 6a: item levels this key win added to the Forge cap (a new best Key across every place). */
   keyCapUp?: number;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
@@ -565,11 +569,12 @@ function rollRarity(rng: Rng, luck: number, tier: number, source: LootSource): R
  * `cls` names the weapon for the class that found it, and picks a Mythic from that class's pool.
  * Other slots and every stat roll are the same for all classes.
  */
-export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl: number, cls?: ClassId, place?: DungeonId): Item {
+export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl: number, cls?: ClassId, place?: DungeonId, force?: TreasureDef): Item {
   // CP6 Treasures (treasures.md rule 1): an Epic-or-better drop from a place with Treasures is one of that place's
   // Treasures this class can find, picked from the slot roll and the item's id, so no new random call is made. The item
   // takes the Treasure's slot and its stats roll for that slot (every slot makes the same number of rolls).
-  const treasure = RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined;
+  // Batch 7 fix step 5c: `force` names the Treasure (a sure Treasure, sureTreasure below); the rolls are the same.
+  const treasure = force ?? (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined);
   if (treasure) slot = treasure.slot;
   const main = SLOT_MAIN[slot];
   // A flat base keeps early drops meaningful; item level still scales them.
@@ -817,6 +822,14 @@ export function applyRun(
   hero.pity = loot.pity;
   hero.nextItemId += loot.items.length;
   hero.inventory.push(...loot.items);
+  // Batch 7 fix step 5c: a won run in a group place or raid whose door says "N Treasures left" brings one of those
+  // Treasures (at most one per place every SURE_TREASURE.after delves), if the run didn't find one of them already.
+  const sure = sureTreasure(hero, seed, s, known, [...runDrops, ...loot.items]);
+  if (sure) {
+    hero.nextItemId++;
+    hero.inventory.push(sure);
+    loot.items.push(sure);
+  }
   let levels = 0;
   hero.xp += heroXp;
   while (hero.level < heroMaxLevel() && hero.xp >= heroXpToNext(hero.level)) {
@@ -843,7 +856,36 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+}
+
+/**
+ * Batch 7 fix step 5c (16 Dec 2026). The 14-hour run went back to a group place or raid every hour from hour 8 (the
+ * "N Treasures left" door chip) and still found 0-1 Treasures an hour: only Epic-or-better drops are Treasures, and in a
+ * group place half of those are solo places' Treasures (GROUP_HOARD). So a won run in a group place or raid (a Quick
+ * Delve never counts) while its door shows the chip brings one of the Treasures the chip counts, at SURE_TREASURE's
+ * rarity and the run's chest item level, unless the run already found one of them. One per place every `after` delves
+ * (about an hour of play), so the last ones are a reason to come back later, not two wins in a row. Counted in delves,
+ * not calendar days, so a long sitting gets them too. Design call, open to Steve's veto. Returns the item (not yet in
+ * the bags) and marks the place.
+ */
+export const SURE_TREASURE: { rarity: Rarity; after: number } = { rarity: 'epic', after: 15 };
+
+function sureTreasure(hero: HeroProfile, seed: number, s: RunSummary, known: ReadonlySet<string>, fresh: Item[]): Item | undefined {
+  const d = s.dungeon;
+  if (!s.victory || s.bounty !== undefined || !d || !GROUP_HOARD.includes(d)) return undefined;
+  const at = hero.treasureAt?.[d];
+  if (at !== undefined && hero.runs - at < SURE_TREASURE.after) return undefined;
+  const cls = hero.cls ?? 'emberwright';
+  const ids = new Set(fresh.map((it) => it.id));
+  const bags = [...hero.inventory.filter((it) => !ids.has(it.id)), ...Object.values(hero.roster ?? {}).flatMap((c) => c?.inventory ?? [])];
+  const missing = treasuresMissing(bags, known, d, cls);
+  if (!missing.length) return undefined;
+  hero.treasureAt = { ...(hero.treasureAt ?? {}), [d]: hero.runs };
+  if (fresh.some((it) => missing.some((t) => t.id === it.treasure))) return undefined;
+  const def = missing[0];
+  const ilvl = hero.level + 2 + ((s.tier ?? 1) - 1) + keyIlvl(s.keyLevel ?? 0);
+  return makeItem(new Rng(seed ^ 0x5e7a2e5), `i${hero.nextItemId}`, def.slot, SURE_TREASURE.rarity, ilvl, cls, d, def);
 }
 
 /**

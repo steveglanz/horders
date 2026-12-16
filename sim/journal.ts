@@ -8,8 +8,7 @@
  * Pure: reads the save, never writes it.
  */
 import { DUNGEONS, type DungeonId } from './content/dungeon';
-import { GROUP_HOARD, TREASURES, TREASURE_IDS, ruleId, type Item, type TreasureDef } from './content/items';
-import { SET_SLOTS } from './content/sets';
+import { GROUP_HOARD, TREASURES, TREASURE_IDS, treasureFoundKeys, treasuresMissing, type Item, type TreasureDef } from './content/items';
 import type { ClassId } from './content/emberwright';
 import { placeOpen, type HeroProfile } from './hero';
 
@@ -86,10 +85,7 @@ export interface JournalTreasurePlace {
 }
 
 /** The book entries that mean a Treasure was found: its rule's Collection entry (a set: its whole page). */
-function foundKeys(t: TreasureDef): string[] {
-  const id = ruleId(t.rule);
-  return 'mythic' in t.rule ? [`mythic:${id}`] : 'weaponFx' in t.rule ? [`fx:${id}`] : SET_SLOTS.map((s) => `set:${id}:${s}`);
-}
+const foundKeys = treasureFoundKeys;
 
 /**
  * The Treasures page: every place with Treasures that the account has reached (met something in, beaten, or found one
@@ -130,8 +126,5 @@ export function treasuresLeft(
   cls?: ClassId,
 ): number {
   const bags: Item[] = [...(hero.inventory ?? []), ...Object.values(hero.roster ?? {}).flatMap((c) => c?.inventory ?? [])];
-  const inBags = new Set(bags.map((it) => it.treasure).filter(Boolean));
-  return TREASURE_IDS.map((id) => TREASURES[id])
-    .filter((t) => t.place === place && (!t.cls || t.cls === cls))
-    .filter((t) => !inBags.has(t.id) && !foundKeys(t).every((k) => have.has(k))).length;
+  return treasuresMissing(bags, have, place, cls).length;
 }
