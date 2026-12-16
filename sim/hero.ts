@@ -491,6 +491,20 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
   return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${relic ? 'Relic' : 'Spark'}. ${does ? `${does} ` : ''}${where}` : `New ${relic ? 'Relic' : 'Spark'} unlocked: ${name}. ${does ? `${does} ` : ''}${where}`;
 }
 
+/**
+ * Batch 8 step 5 (kid words, panel 16 Dec): the first win's Home card ran blueprintLine to 4 lines on a phone and the kid
+ * skipped it. That card says one short line ("New Spark: Cinder Tide") and keeps what it does behind "More".
+ */
+export function blueprintShort(rewards: Pick<RunRewards, 'blueprint'>): { head: string; more: string } | null {
+  const id = rewards.blueprint;
+  const relic = !!id && isRelicBlueprint(id);
+  const name = !id ? undefined : relic ? RELICS[id as keyof typeof RELICS].name : TALENTS[id as TalentId]?.name;
+  if (!name) return null;
+  const does = (relic ? RELICS[id as keyof typeof RELICS].text : TALENTS[id as TalentId]?.text) ?? '';
+  const where = relic ? 'It can now be offered when a door guard falls.' : 'It can now show up when you level up.';
+  return { head: `New ${relic ? 'Relic' : 'Spark'}: ${name}`, more: `${does ? `${does} ` : ''}${where}` };
+}
+
 /** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */
 export const BLUEPRINT_VIEW_AT = 2;
 
