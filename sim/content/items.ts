@@ -1,7 +1,7 @@
 /** Gear: slots, rarity tiers, stats and mythic effects. All data. */
 import { dpow } from '../dmath';
 import type { ClassId } from './emberwright';
-import type { SetId } from './sets';
+import { SET_SLOTS, type SetId } from './sets';
 import type { DungeonId } from './dungeon';
 
 export type Slot = 'weapon' | 'head' | 'chest' | 'hands' | 'ring' | 'trinket';
@@ -750,6 +750,22 @@ export function treasurePool(place: DungeonId, cls?: ClassId): TreasureDef[] {
 /** The solo places' Treasures a `cls` hero can also find in a group place (GROUP_HOARD), in table order. */
 export function hoardPool(cls?: ClassId): TreasureDef[] {
   return TREASURE_IDS.map((t) => TREASURES[t]).filter((t) => !GROUP_HOARD.includes(t.place) && (!t.cls || t.cls === cls));
+}
+
+/** The Collection keys that mark a Treasure found (a set Treasure needs all its pieces). */
+export function treasureFoundKeys(t: TreasureDef): string[] {
+  const id = ruleId(t.rule);
+  return 'mythic' in t.rule ? [`mythic:${id}`] : 'weaponFx' in t.rule ? [`fx:${id}`] : SET_SLOTS.map((s) => `set:${id}:${s}`);
+}
+
+/**
+ * Batch 7 fix step 5c: `place`'s own Treasures a `cls` hero can find there that the account has not found yet (not in
+ * any bag, not all of its Collection keys in `have`), in table order. A group place's share of the solo places'
+ * Treasures (GROUP_HOARD) is not counted.
+ */
+export function treasuresMissing(bags: readonly Item[], have: ReadonlySet<string>, place: DungeonId, cls?: ClassId): TreasureDef[] {
+  const inBags = new Set(bags.map((it) => it.treasure).filter(Boolean));
+  return treasurePool(place, cls).filter((t) => !inBags.has(t.id) && !treasureFoundKeys(t).every((k) => have.has(k)));
 }
 
 /** A rule's main number at `rank` (clamped to 1-3). Rank 1 is today's literal. */
