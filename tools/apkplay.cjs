@@ -123,6 +123,10 @@ const pageState = (page) => page.evaluate(() => {
     if (k === 1) await shot(`${out}/1b-waiting.png`);
     if (k >= 7) throw new Error('the run did not start within 2 minutes of the tap');
   }
+  // Batch 8 step 2a (cold start): this emulator's numbers, page load to the run's first tick, the run's 3D build and
+  // first frame, and the title's 3D warm-up (null when the run started before it drew). Software GPU: report only.
+  log('coldstart', JSON.stringify(await page.evaluate(() => { const sc = window.__ember.scene();
+    return { firstTickMs: Math.round(performance.now()), run3d: sc.hd2dTimes ?? null, warm3d: window.__ember.warm3d?.() ?? null }; })));
   await page.waitForTimeout(3000);
   await shot(`${out}/2-delve.png`);
   const st = () => page.evaluate(() => { const w = window.__ember.scene().world;

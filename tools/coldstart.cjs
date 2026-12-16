@@ -119,7 +119,7 @@ function topCosts(profile) {
       const { profile } = await cdp.send('Profiler.stop');
       const info = await page.evaluate(() => {
         const sc = window.__ember?.scene?.();
-        return { view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
+        return { view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
       }).catch(() => ({}));
       if (!at.play) { failed = true; console.log(`${way} run ${run}: NEVER REACHED PLAY ${JSON.stringify(at)}`); await ctx.close(); continue; }
       res[way].push(at);
@@ -127,6 +127,7 @@ function topCosts(profile) {
       if (process.env.PROFILE) fs.writeFileSync(`${process.env.PROFILE}-${way}-${run}.cpuprofile`, JSON.stringify(profile));
       console.log(`${way} run ${run}: title ${s(at.title)}, taps done ${s(at.go)}, first tick ${s(at.tick)}, hero moves ${s(at.play)}` +
         ` | taps ${s(at.go - at.title)}, 3D file + run set up ${s(at.scene - at.go)}, scene to first tick ${s(at.tick - at.scene)}, first tick to moving ${s(at.play - at.tick)}${info.times ? ` (3D build ${info.times.mount} ms, first frame ${info.times.firstFrame} ms)` : ''}` +
+        `${info.warm ? ` (warmed behind the title: build ${info.warm.mount} ms, compile ${info.warm.prepare} ms, frame ${info.warm.frame} ms)` : ' (no warm-up before Delve)'}` +
         ` | 3D ${info.view3d}, opening ${info.firstDelve} ${info.dungeon}`);
       console.log(`  main thread by script: ${c.scripts.join('; ')}`);
       console.log(`  main thread by function: ${c.fns.join('; ')}`);
