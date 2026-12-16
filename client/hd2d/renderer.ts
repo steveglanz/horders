@@ -1422,8 +1422,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // the near one (south, between the camera and the fight) stays flat.
     // Batch 8 fix 1a: the Crucible's three small pots round the ring read as cooking pots (the Kiln, rerun5); its boss
     // room stands one great brimming pot at the back instead (SOLID.crucibleBoss).
+    // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', lmAt, !saver)
-      : solid ? solidMesh(id, id === 'smeltery' ? lmAt : lmAt.filter((_, k) => k !== 0), !saver) : null;
+      : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
+      : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
   if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
