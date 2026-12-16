@@ -39,7 +39,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     const w = new World({ seed: 2, tier: 2 });
     expect(w.halls).toBeNull();
     expect(w.phase).toBe('intro');
-    expect(new World({ seed: 2, tier: 2, halls: true, bounty: 3 }).halls?.packs).toHaveLength(2);
+    expect(new World({ seed: 2, tier: 2, halls: true, bounty: 3 }).halls?.packs).toHaveLength(4);
     // Every dungeon and raid has its map since the Flue went on (25 Nov).
     for (const d of Object.keys(DUNGEONS)) expect(HALLS_ON, d).toContain(d);
     expect(new World({ seed: 2, tier: 11, halls: true, dungeon: 'flue' }).halls).not.toBeNull();
