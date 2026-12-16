@@ -8,3 +8,7 @@ Report: project files `horders/playtesters/reports/2026-12-15-places/` (SUMMARY.
 - Draws (`hd2d.stats().calls`, 390x844): trash rooms 62-76, boss rooms 61-80 (4 heroes in group places and raids). No game code changed.
 
 Re-make: `npm run build && OUT=/tmp/pn/raw bash docs/art/place-names/run.sh` (about 3 minutes, 3 browsers at once), then shuffle the 24 PNGs into P01-P24 and keep the key away from the testers.
+
+**Re-run 15 Dec 2026 (after 7a-7c, main b671e7c):** testers told places may repeat. 6 of 12 pass on both shots; Kiln, Ashvents, Crucible, Smeltery (read as Pressworks), Flue and the Foundry boss room fail. Fix steps 7d-7h in docs/design/roadmap.md. Report: project files `horders/playtesters/reports/2026-12-15-places-rerun/`. run.sh has `cd /home/user/horders` at the top: change it if the repo is elsewhere.
+
+**Second re-run 16 Dec 2026 (after 7d-7h, main 1c65ea9):** 4 of 12 pass on both shots; Smeltery (read as Hammerdeep), Crucible, Flue boss room, Ashvents and Kiln fail. Fix steps 7i-7l in docs/design/roadmap.md. Report: project files `horders/playtesters/reports/2026-12-16-places-rerun2/`.

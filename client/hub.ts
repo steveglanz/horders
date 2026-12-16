@@ -27,7 +27,7 @@ import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
-import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, type JournalPage, type JournalTreasure } from '../sim/journal';
+import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, placeLock, placesToTell, type JournalPage, type JournalTreasure } from '../sim/journal';
 import { keeperBackfill, keeperLine } from '../sim/keeper';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { clock } from '../sim/mastery';
@@ -61,6 +61,22 @@ function readFlag(key: string): boolean {
 function writeFlag(key: string): void {
   try { localStorage.setItem(key, '1'); } catch { /* private mode: it shows again next visit */ }
 }
+/** Batch 6 step 2: the places the town has already announced as new (once per browser, like the buildings' first light). */
+const PLACES_TOLD_KEY = 'horders.placesTold';
+function readTold(): DungeonId[] {
+  try { const v = JSON.parse(localStorage.getItem(PLACES_TOLD_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function writeTold(ids: DungeonId[]): void {
+  try { localStorage.setItem(PLACES_TOLD_KEY, JSON.stringify([...new Set(ids)])); } catch { /* private mode: told again next visit */ }
+}
+/** A place tile's short name where the full one doesn't fit a 320 px phone's tile (the line under the rows names it in full). */
+const TILE_NAME: Partial<Record<DungeonId, string>> = { foundry: 'Foundry' };
+/** The picker's three rows (batch 6 step 2): every open place at once, no sideways row. */
+const PICKER_ROWS: { name: string; has: (d: DungeonId) => boolean }[] = [
+  { name: 'Solo', has: (d) => DUNGEONS[d].style === 'solo' },
+  { name: 'Group', has: (d) => DUNGEONS[d].style === 'group' && !DUNGEONS[d].raid },
+  { name: 'Raid', has: (d) => !!DUNGEONS[d].raid },
+];
 const KIT_KEY = 'horders.ui.kit';
 function readKitOpen(): boolean {
   try {
@@ -112,6 +128,13 @@ export function openSheet(title: string, html: string): void {
 export class Hub {
   tier = 1;
   dungeon: DungeonId = 'kiln';
+  /**
+   * Batch 6 step 2 ("new places one tap from town"): a place that opened since the town last looked is picked for the
+   * next delve, once. `newPick` is that place; `ownPick` is the player's own pick, which comes back once the new place
+   * has been entered (it shows in the Journal's places). Tapping any place in the picker makes that the player's pick.
+   */
+  newPick: DungeonId | null = null;
+  private ownPick: DungeonId | null = null;
   boss: BossStatus | null = null;
   bossNote = '';
   private claiming = false;
@@ -344,6 +367,8 @@ export class Hub {
     $('townCanvas').addEventListener('click', (e) => {
       const s = this.townScaleNow;
       if (!s) return;
+      // Phones: with the Delve sheet up the town is dimmed behind it, so a tap on it closes the sheet (batch 6 step 2).
+      if (!this.wide() && this.tab !== 'town') { this.go('town'); return; }
       const x = (e as MouseEvent).offsetX / s, y = (e as MouseEvent).offsetY / s;
       const st = townState(this.hero());
       const hit = BUILDINGS.find((b) => { const r = TOWN_SPOTS[b]; return st.lit[b] && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
@@ -451,12 +476,13 @@ export class Hub {
     // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
-    $('placePill').innerHTML = `<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
+    const freshPlace = !home && this.newPick === this.dungeon;
+    $('placePill').innerHTML = `${freshPlace ? '<b class="tp-new">New</b>' : ''}<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
       + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>')
       // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
       + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
-    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${d.name}, tier ${this.tier}. Choose a delve`);
+    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${freshPlace ? 'New: ' : ''}${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
     const badge: Partial<Record<Building, string>> = {};
     // Batch 4 step 6a (hours 1-5 run, 15 Dec: embers piled up 740 -> 2848 because only the home hub pointed at the Forge):
@@ -483,6 +509,9 @@ export class Hub {
     }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
       + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
     $('townPlates').classList.toggle('tight', s < 3);
+    // Batch 6 step 2 (15 Dec panel, casual B2): with the Delve sheet up on a phone the plates sit dimmed behind it, and a
+    // "Forge" tap landed on the sheet's Omens chip. The plates are inert until the town is back.
+    $('townPlates').inert = !this.wide() && this.tab !== 'town';
     $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
       el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
     $('townPlates').querySelector<HTMLButtonElement>('[data-spot="hearth"]')?.addEventListener('click', () => this.go('delve'));
@@ -536,6 +565,27 @@ export class Hub {
     drawTownLive(ctx, st, this.townFrame);
   }
 
+  /**
+   * Batch 6 step 2 (15 Dec 2026, roadmap "Every door found"): the batch 5 phone panel never found the Ashvents without
+   * help. A place that opened since the town last looked is picked for the next delve, once, and the Delve button and
+   * place pill say "New". Every place told at once is marked told; the newest is the one picked. Once the player has been
+   * in it, the Delve button goes back to the player's own pick. Not on the home hub or in an online party.
+   */
+  private tellNewPlace(h: HeroProfile, home: boolean): void {
+    if (home || this.partyClasses.length > 1) return;
+    if (this.newPick && journalPlaces(h).includes(this.newPick)) {
+      if (this.dungeon === this.newPick && this.ownPick && placeOpen(h, this.ownPick)) this.dungeon = this.ownPick;
+      this.newPick = this.ownPick = null;
+    }
+    const told = readTold();
+    const fresh = placesToTell(h, told);
+    if (!fresh.length) return;
+    writeTold([...told, ...fresh]);
+    if (!this.newPick) this.ownPick = this.dungeon;
+    this.newPick = fresh[fresh.length - 1];
+    this.dungeon = this.newPick;
+  }
+
   private renderTabs(): void {
     const h = this.hero();
     // CP3 opening, PR 4: after the opening, until the second delve, the hub is Delve and the Forge only (homeHub).
@@ -570,6 +620,10 @@ export class Hub {
   render(): void {
     const h = this.hero();
     this.tier = Math.min(Math.max(1, this.tier), topTier(h.maxTier));
+    // The place first (the town's pill and the Delve button both name it): a closed one falls back to the Kiln, and a place
+    // opened since the town last looked is picked once (batch 6 step 2).
+    if (!placeOpen(h, this.dungeon)) this.dungeon = 'kiln';
+    this.tellNewPlace(h, homeHub(h));
     const pts = pointsAvailable(h);
     const atCap = h.level >= heroMaxLevel();
     const need = heroXpToNext(h.level);
@@ -744,7 +798,7 @@ export class Hub {
     this.renderKeeper(h);
 
     // Delve setup. The Foundry unlocks once tier 2 is unlocked (variety step 1, 12 Dec 2026; was tier 4).
-    if (!placeOpen(h, this.dungeon)) this.dungeon = 'kiln';
+    const home = homeHub(h);
     // Batch 4 fix step 6c: older solo places still pay a first win at the best beaten tier (firstClearHere).
     const firstWin = firstWinPlaces(h);
     const firstWinRarity = RARITY[firstClearRarity(firstWin.tier)].name;
@@ -752,27 +806,38 @@ export class Hub {
     const grown = grownPlace(h);
     const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
+    const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0));
     const been = journalPlaces(h);
-    const dungeons = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0)).map((id) => {
+    // Batch 6 step 2 (15 Dec 2026 panel: the Ashvents was card 7 of 12 in a sideways row, a half-visible card did nothing
+    // when tapped, nothing said "new"): every place at once in three short rows, Solo, Group and Raid. A locked door
+    // says what opens it ("Level 15"); a door never entered says "New"; the picked place's line sits under the rows.
+    const cell = (id: DungeonId): string => {
       const d = DUNGEONS[id];
-      const locked = !placeOpen(h, id);
-      // Batch 4 fix step 6c: the later group places open by hero level once their tier is reached.
-      const lock = h.maxTier < d.unlockTier ? `Tier ${d.unlockTier}` : `Level ${d.openLevel}`;
-      const fw = !locked && this.tier === firstWin.tier && firstWin.places.includes(id);
-      // Batch 5 step 8 panel (15 Dec 2026): a level-9 kid never found the Ashvents, card 7 of 12 with nothing saying it
-      // had opened. An open place the hero has never been in (the Journal's Places list) wears a "New" tag.
-      const fire = !locked && !fw && fireNow && id === grown;
-      const fresh = !locked && !fw && !fire && id !== 'kiln' && !been.includes(id);
-      const { label } = partyLabel(id, this.members());
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${locked ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${locked ? ` Unlocks at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''} ${label}.">`
-        + `${locked ? `<span class="lock">${lock} to unlock</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fire ? `<span class="lock firstwin">Fire built up</span>` : fresh ? '<span class="lock firstwin">New</span>' : ''}<b>${d.name}</b><span>${d.blurb}</span>`
-        + `<span class="style ${d.style}">${d.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></button>`;
-    }).join('');
+      const lock = placeLock(h, id);
+      const fw = !lock && this.tier === firstWin.tier && firstWin.places.includes(id);
+      // Batch 6 fix step 6c: the one solo place whose fire has built up says so on its door.
+      const fire = !lock && !fw && fireNow && id === grown;
+      const fresh = !lock && !fw && !fire && id !== 'kiln' && !been.includes(id);
+      const tag = lock ? `<span class="lock">${lock}</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fire ? '<span class="lock firstwin">Fire built up</span>' : fresh ? '<span class="lock firstwin new">New</span>' : '';
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${lock ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''}${fresh ? ' data-new="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${lock ? ` Opens at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''}">`
+        + `<b>${TILE_NAME[id] ?? d.name.replace(/^The /, '')}</b>${tag}</button>`;
+    };
+    const picked = DUNGEONS[this.dungeon];
+    const { label } = partyLabel(this.dungeon, this.members());
+    const dungeons = home
+      // The home hub (one way down, the Kiln) keeps its one big card.
+      ? `<button data-d="kiln" class="dg on" aria-pressed="true"><b>${DUNGEONS.kiln.name}</b><span>${DUNGEONS.kiln.blurb}</span></button>`
+      : PICKER_ROWS.map((r) => {
+        const ids = shown.filter(r.has);
+        return ids.length ? `<div class="dg-row" role="group" aria-label="${r.name} places"><span class="dg-rowh">${r.name}</span><div class="dg-cells">${ids.map(cell).join('')}</div></div>` : '';
+      }).join('')
+        + `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
+        + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`;
     const tiers: string[] = [];
     for (let t = 1; t <= topTier(h.maxTier); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));
     const nOmens = this.carriedOmens(omens).length;
-    $('tiers').innerHTML = `<div class="dungeons">${dungeons}</div>`
+    $('tiers').innerHTML = `<div class="dungeons${home ? '' : ' rows'}">${dungeons}</div>`
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
       + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
@@ -787,6 +852,8 @@ export class Hub {
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         this.dungeon = b.dataset.d as DungeonId;
+        // The player's own pick: the once-only new place no longer steers the Delve button.
+        this.newPick = this.ownPick = null;
         this.render();
       }));
     this.bindPrep($('tiers'));
@@ -803,47 +870,23 @@ export class Hub {
         this.tier = Number(b.dataset.t);
         this.render();
       }));
-    // A long tier row scrolls: keep the picked tier on screen. The dungeon carousel (tab mode) redraws at its start:
-    // bring the picked dungeon back into view. Playtest 11 Dec: after Quit run (and Main menu) the hub renders while
-    // still hidden, where nothing has a width, so the carousel came back at the Kiln and the tier chip half off the
-    // edge. It runs again on the next frame, once the hub shows.
+    // A long tier row scrolls: keep the picked tier on screen. Playtest 11 Dec: after Quit run (and Main menu) the hub
+    // renders while still hidden, where nothing has a width, so the tier chip came back half off the edge. It runs again
+    // on the next frame, once the hub shows. (The places no longer scroll sideways: batch 6 step 2's three rows.)
     const row = $('tiers').querySelector<HTMLElement>('.tierrow');
-    const dgs = $('tiers').querySelector<HTMLElement>('.dungeons');
     const keepPicked = () => {
       const on = row?.querySelector<HTMLElement>('button.on');
       if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
-      const dgOn = dgs?.querySelector<HTMLElement>('.dg.on');
-      if (dgs && dgOn && dgs.scrollWidth > dgs.clientWidth) dgs.scrollLeft = dgOn.offsetLeft - dgs.offsetLeft - 16;
-    };
-    // Dots under the carousel say there are more delves to swipe to (QA, 23 Nov: at 360 px the next card was just cut
-    // off), and which one you're looking at.
-    const addDots = () => {
-      if (dgs && dgs.scrollWidth > dgs.clientWidth + 4 && !dgs.nextElementSibling?.classList.contains('dg-dots')) {
-        const cards = [...dgs.children] as HTMLElement[];
-        const dots = document.createElement('div');
-        dots.className = 'dg-dots';
-        dots.setAttribute('aria-hidden', 'true');
-        dots.innerHTML = cards.map(() => '<i></i>').join('');
-        dgs.after(dots);
-        const mark = () => {
-          const x = dgs.scrollLeft + 24;
-          let at = 0;
-          cards.forEach((c, i) => { if (c.offsetLeft - dgs.offsetLeft <= x) at = i; });
-          if (dgs.scrollLeft + dgs.clientWidth >= dgs.scrollWidth - 4) at = cards.length - 1;
-          dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === at));
-        };
-        mark();
-        dgs.addEventListener('scroll', mark, { passive: true });
-      }
     };
     keepPicked();
-    addDots();
-    if (!dgs?.clientWidth) requestAnimationFrame(() => { if (dgs?.isConnected) { keepPicked(); addDots(); } });
+    if (!row?.clientWidth) requestAnimationFrame(() => { if (row?.isConnected) keepPicked(); });
     const blocked = this.partyBlocker();
     const start = $('startBtn') as HTMLButtonElement;
     start.disabled = !!blocked;
     // A solo hero in a group dungeon: point at Fill with bots, which sits well above this button on a phone.
-    start.textContent = (blocked && this.canFill() ? 'Needs a party or bots' : blocked) || `Delve · ${DUNGEONS[this.dungeon].name.replace(/^The /, '')} ${this.tier}`;
+    // Batch 6 step 2: the once-only new place says so on the button (the place pill says it too).
+    const fresh = this.newPick === this.dungeon ? 'New: ' : '';
+    start.textContent = (blocked && this.canFill() ? 'Needs a party or bots' : blocked) || `Delve · ${fresh}${DUNGEONS[this.dungeon].name.replace(/^The /, '')} ${this.tier}`;
     this.renderBoss();
     this.renderTabs();
   }
@@ -1091,7 +1134,7 @@ export class Hub {
         `<button type="button" data-jplace="${d}" class="${d === this.journalPlace ? 'on' : ''}" aria-pressed="${d === this.journalPlace}">${DUNGEONS[d].name}</button>`).join('')}</div>` : '';
       const here = journalTreasures(h, collectionOf(h)).places.find((p) => p.place === this.journalPlace);
       const link = here ? `<button type="button" class="jr-link" data-jto="${here.place}">Treasures here<b>${here.treasures.filter((r) => r.found).length}/${here.treasures.length}</b><i class="chev" aria-hidden="true"></i></button>` : '';
-      body = pick + `<div class="sec-h"><span>${DUNGEONS[this.journalPlace].name}</span></div>` + link + this.seenLine(this.journalPlace);
+      body = this.stillToOpen(h) + pick + `<div class="sec-h"><span>${DUNGEONS[this.journalPlace].name}</span></div>` + link + this.seenLine(this.journalPlace);
     } else body = page === 'treasures' ? this.treasuresLine() : this.deedsLine();
     openSheet('Journal', (first ? `<p class="jr-keeper">${JOURNAL_FIRST_LINE}</p>` : '') + tabs + body);
     if (first) { writeFlag(JOURNAL_READ_KEY); this.render(); }
@@ -1111,6 +1154,22 @@ export class Hub {
       this.openJournal('treasures');
       $('sheetBody').querySelector(`[data-tplace="${b.dataset.jto}"]`)?.scrollIntoView({ block: 'start' });
     }));
+  }
+
+  /**
+   * Batch 6 step 2 (15 Dec panel: the casual hunted for Dares at tier 10 and read the Journal's "?" entries as locked):
+   * what is still shut and what opens it, one short line each, on the Journal's Places page. Nothing when all is open.
+   */
+  private stillToOpen(h: HeroProfile): string {
+    const rows: string[] = [];
+    for (const d of DUNGEON_IDS) {
+      const lock = h.maxTier >= (DUNGEONS[d].showTier ?? 0) ? placeLock(h, d) : '';
+      if (lock) rows.push(`<li><b>${DUNGEONS[d].name}</b><span>${lock === `Tier ${DUNGEONS[d].unlockTier}` ? `reach tier ${DUNGEONS[d].unlockTier}` : `hero level ${DUNGEONS[d].openLevel}`}</span></li>`);
+    }
+    if (!rushOpen(h.maxTier)) rows.push(`<li><b>Boss Rush</b><span>reach tier ${RUSH_RUN.openTier}</span></li>`);
+    if (!keysOpen(h)) rows.push(`<li><b>Delver's Keys</b><span>${h.maxTier < KEYS.unlockTier ? `reach tier ${KEYS.unlockTier}, ` : ''}${h.level < KEYS.openLevel ? `hero level ${KEYS.openLevel}` : ''}</span></li>`.replace(/, <\/span>/, '</span>'));
+    if (!daresOpen(h.maxTier)) rows.push(`<li><b>Dares</b><span>reach tier ${DARE_TUNING.openTier}</span></li>`);
+    return rows.length ? `<div class="box jr-soon"><div class="lbl">Still to open</div><ul>${rows.join('')}</ul></div>` : '';
   }
 
   /**

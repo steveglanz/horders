@@ -90,7 +90,11 @@ jobs:
           # low-memory killer emptied the background apps, then the emulator itself went away).
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          # swangle_indirect, not swiftshader_indirect: since the 3D opening got heavier (Dec), the old mode's
+          # host renderer crashed the emulator process ~1 min after the tap, every run, with no app crash in
+          # logcat. 13 Dec side-by-side run 49145176779 on the same build: swiftshader_indirect died again,
+          # swangle_indirect (ANGLE on SwiftShader Vulkan) and guest both played the whole opening delve.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: node tools/apkplay.cjs apk/app-debug.apk apk-shots
       # If the emulator itself went away: was it the host's out-of-memory killer, or a crash?
       - name: Host log after a failure
@@ -104,7 +108,10 @@ jobs:
         if: always()
         with:
           name: horders-emulator-shots
-          path: apk-shots
+          # The emulator's own crash reports land in /tmp/android-runner if the emulator process dies.
+          path: |
+            apk-shots
+            /tmp/android-runner
           retention-days: 14
           if-no-files-found: ignore
 
