@@ -228,7 +228,7 @@ function ashlarPattern(steps: string[], stain: string[] | null, seed: number): H
 }
 
 /** The other places' glaze ramps (tools/kit/glaze.py RAMPS: each place's two style.ts ACCENTS as ramps). */
-export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'slag' | 'soot' | 'castiron', string[]> = {
+export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'vent' | 'slag' | 'soot' | 'castiron', string[]> = {
   verdigris: ['#142420', '#1f3d35', '#2e5e51', '#3f8f7a', '#72b8a2', '#b4e0cf'],
   rust: ['#2a120a', '#4a2112', '#6e3620', '#8a4a2a', '#b06e45', '#d29a6e'],
   lens: ['#1a1430', '#2e2558', '#4c3f98', '#8c7bff', '#b9aeff', '#e2dcff'],
@@ -241,6 +241,9 @@ export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost'
   // Batch 6 fix step 7d (15 Dec 2026): the warm places' own floors, so no two of them share the brown brick floor.
   // Sulphur ash (the Ashvents): pale yellow-green ash, paler and greener than the Stand-here gold.
   sulphur: ['#2a2614', '#48421f', '#6e672c', '#9a9140', '#c4bb62', '#e6e09a'],
+  // Batch 6 fix 7l (16 Dec 2026): vent ash (the Ashvents' floor): grey-green volcanic ash. The sulphur floor read as the
+  // Strongroom's gold; sulphur stays for the crystals round the grates.
+  vent: ['#1d221b', '#323b2e', '#4a5644', '#66745c', '#87967b', '#afbca2'],
   // Black-red slag (the Crucible): cooled slag, near black with a red heart.
   slag: ['#0c0909', '#161010', '#211414', '#2e1a17', '#3e201a', '#5a2a1e'],
   // Soot (the Flue): near-black with a warm grey top.
@@ -279,8 +282,8 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   hammerdeep: { floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
   // Batch 5 step 4 (15 Dec 2026): the six later places, all Court-made, so clay, ash and sand first and one accent each.
   // The Ashvents, Cousin Fork's vents: ash flags, ash ashlar with sulphur weeping from the joints, sand coping.
-  // Batch 6 fix 7d: sulphur-yellow ash floors (they were the shared brown flags).
-  ashvents: { floor: [R.sulphur], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
+  // Batch 6 fix 7d: sulphur-yellow ash floors (they were the shared brown flags); fix 7l: grey-green vent ash (yellow read gold).
+  ashvents: { floor: [R.vent], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
   // The Pressworks, Cousin Stamp's presses: iron flags, sand ashlar with rust weeping from the presses, riveted iron plate.
   pressworks: { floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
   // The Crucible, Grandmother Slag's own pot: clay flags, burnt rust brick, ash coping.

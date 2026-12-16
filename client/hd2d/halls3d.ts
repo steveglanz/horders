@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
-import { LANDMARK, SOLID, landmarkMesh, solidMesh } from './landmarks';
+import { LANDMARK, SOLID, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import { withEmberCracks } from './kilncracks';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
@@ -472,25 +472,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     if (lm) {
       group.add(lm.mesh);
       lm.smoke.forEach((v, k) => { const a = at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05 + (solid ? solid.ventH * a.size : 0), ch: roomChunk[a.room], ph: k * 1.1 }); });
-      // Batch 6 fixes 7f/7g: the Ashvents' grates throw flame jets (glow sprites standing on each grate); the Flue's
-      // flue mouth has a shaft of daylight down the stack onto it, soot specks drifting in it. Glow, shafts and specks
-      // are one draw each for the whole map (kilnDressing without the Kiln's smoke shadow).
-      const glow: Placed[] = [], shafts: Shaft[] = [];
-      if (o.place === 'ashvents') {
-        const per = Math.max(1, lm.smoke.length / at.length);
-        lm.smoke.forEach((v, k) => { const sz = at[Math.floor(k / per)].size; for (const [dx, f] of [[0, 1], [-0.06, 0.7], [0.06, 0.75]] as const) glow.push({ pos: v.clone().add(new THREE.Vector3(dx * sz, 0.02, 0.02)), q: new THREE.Quaternion(), kind: GLOW.flame, w: 0.2 * sz * f, h: 0.42 * sz * f, ph: k * 2.1 + dx * 9, sp: 11 + k % 3, gain: 1.5 }); });
-      }
-      if (o.place === 'flue') {
-        for (const p of at) {
-          // Turned half round (yaw pi), so the shaft leans back from the camera like the Kiln's and lands on the mouth.
-          const h = 6.4, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.PI, 0, 'YXZ')), dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
-          shafts.push({ top: new THREE.Vector3(p.x, p.y, p.z).addScaledVector(dir, -h), yaw: Math.PI, h, w: p.size * 0.42, gain: 1.1 });
-        }
-      }
-      if (glow.length || shafts.length) {
-        const d = kilnDressing({ lit: [], glow, puffs: [], shafts, saver: o.saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: FLOOR } });
-        group.add(d.group); dressTick = d.tick;
-      }
+      // Batch 6 fixes 7f/7g: the Ashvents' flame jets, the Flue's shaft of daylight (landmarkDressing, shared with the boss rooms).
+      const d = landmarkDressing(o.place!, at, lm.smoke, o.saver, FLOOR);
+      if (d) { group.add(d.group); dressTick = d.tick; }
     }
   }
   // Cooling yard steam: a few soft wisps rising off each post and fading (one batch for the map).

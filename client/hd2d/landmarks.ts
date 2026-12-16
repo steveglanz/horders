@@ -5,7 +5,7 @@
  *
  * Each landmark is a flat pixel-art piece laid on the floor under the fight (it hides nothing and the sim stays flat),
  * drawn on the sprite grid in the place's own ramps, lit from the top left like the rest of the kit:
- * - the Ashvents: two open fire grates in sulphur ash, flame jets and yellow fume over them (fix 7g);
+ * - the Ashvents: two open fire grates in grey-green vent ash ringed with sulphur crystals, flame jets and yellow fume over them (fix 7g);
  * - the Crucible: a spill of black slag under Grandmother Slag's pot, which stands on it (SOLID, fix 7j);
  * - the Smeltery: the sand mould the Colossus's cast-iron foot stands in (SOLID, fix 7i), molten iron in the runner;
  * - the Flue: a round firebrick flue mouth, soot heaped in it under a shaft of daylight from the stack (fix 7f);
@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLACE_RAMP, WORLD_RAMP, nearestTex } from './kilnroom';
+import { GLOW, PLACE_RAMP, Placed, Shaft, WORLD_RAMP, kilnDressing, nearestTex } from './kilnroom';
 
 const R = PLACE_RAMP, W = WORLD_RAMP;
 const rng = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; };
@@ -73,8 +73,8 @@ const rbox = (x: number, y: number, cx: number, cy: number, hw: number, hh: numb
  */
 function ashvents(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, FIRE = '#ffb040', F = new Field(N, [
-    { ramp: R.sulphur, base: 2.0, nz: 0.6 },                 // 0 the crust's darker edge
-    { ramp: R.sulphur, base: 3.6, nz: 0.8, k: 3 },           // 1 sulphur ash crust
+    { ramp: R.vent, base: 1.6, nz: 0.6 },                    // 0 the crust's darker edge (fix 7l: vent ash, not gold)
+    { ramp: R.vent, base: 3.0, nz: 0.8, k: 3 },              // 1 vent ash crust
     { ramp: W.ink, base: 1.0, nz: 0.6 },                     // 2 soot scorch round a grate
     { ramp: R.sulphur, base: 4.6, k: 10, nz: 0.5 },          // 3 sulphur crystals
     { ramp: R.iron, base: 2.4, k: 8, nz: 0.4 },              // 4 the grate's iron frame and bars
@@ -354,6 +354,30 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
   return { mesh, smoke };
 }
 
+
+/**
+ * Batch 6 fixes 7f/7g, shared with the boss rooms by 7k/7l (16 Dec 2026): the Ashvents' grates throw flame jets (glow
+ * sprites standing on each grate); the Flue's flue mouth has a shaft of daylight down the stack onto it, soot specks
+ * drifting in it. Glow, shafts and specks are one draw each for all the landmarks (kilnDressing without the Kiln's smoke
+ * shadow). `smoke` is landmarkMesh's vent points, in order. `shaftGain` dims the shaft (the boss room's stands in front
+ * of the boss). Null where the place has neither.
+ */
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, shaftGain = 1.1): { group: THREE.Group; tick: (t: number) => void } | null {
+  const glow: Placed[] = [], shafts: Shaft[] = [];
+  if (place === 'ashvents') {
+    const per = Math.max(1, smoke.length / at.length);
+    smoke.forEach((v, k) => { const sz = at[Math.floor(k / per)].size; for (const [dx, f] of [[0, 1], [-0.06, 0.7], [0.06, 0.75]] as const) glow.push({ pos: v.clone().add(new THREE.Vector3(dx * sz, 0.02, 0.02)), q: new THREE.Quaternion(), kind: GLOW.flame, w: 0.2 * sz * f, h: 0.42 * sz * f, ph: k * 2.1 + dx * 9, sp: 11 + k % 3, gain: 1.5 }); });
+  }
+  if (place === 'flue') {
+    for (const p of at) {
+      // Turned half round (yaw pi), so the shaft leans back from the camera like the Kiln's and lands on the mouth.
+      const h = 6.4, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.PI, 0, 'YXZ')), dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
+      shafts.push({ top: new THREE.Vector3(p.x, p.y, p.z).addScaledVector(dir, -h), yaw: Math.PI, h, w: p.size * 0.42, gain: shaftGain });
+    }
+  }
+  if (!glow.length && !shafts.length) return null;
+  return kilnDressing({ lit: [], glow, puffs: [], shafts, saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: floorY } });
+}
 
 /**
  * Batch 6 fixes 7i/7j (16 Dec 2026): the landmarks that stand up. From the top camera a flat cauldron read as a floor

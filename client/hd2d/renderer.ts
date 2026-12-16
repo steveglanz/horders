@@ -43,7 +43,7 @@ import { colossusSets } from './colossus48';
 import { regentSets } from './regent48';
 import { forkSets } from './fork48';
 import { stampSets } from './stamp48';
-import { SOLID, landmarkMesh, solidMesh } from './landmarks';
+import { SOLID, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -802,13 +802,17 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
  * back light a smaller warm pool at the room's own fire (vents, ladle, furnace, chimneys), the front light cool and dim.
  * The Flue's chimneys and the Smeltery's furnace wear the wall texture too. Their other props are unchanged.
  */
+/** Batch 6 fix 7k: the Flue boss room's one flue mouth, across (room units; the floor ring is 5.75 out). */
+const FLUE_MOUTH = 6.6;
+/** Its shaft's brightness: half the map rooms' (1.1), as it falls between the camera and the boss. */
+const FLUE_SHAFT = 0.5;
 const LATER_LIGHT = { backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 const ASHVENTS_CLAY = { stone: '#6f6467', floor: '#dcdcdc', wall: '#c4bab6', face: '#b4aaa6', cap: '#d8d8d8', ...LATER_LIGHT };
 const PRESS_CLAY = { stone: '#646c76', floor: '#dcdcdc', wall: '#c8c0b0', face: '#b8b0a0', cap: '#c8c8c8', ...LATER_LIGHT };
 const CRUCIBLE_CLAY = { stone: '#7c3b22', floor: '#dcd4d0', wall: '#c8b4ac', face: '#b8a49c', cap: '#d0d0d0', ...LATER_LIGHT };
 const HOARD_CLAY = { stone: '#9c826a', floor: '#dcdcdc', wall: '#c8b8b0', face: '#b8a8a0', cap: '#c8c8c8', ...LATER_LIGHT };
 const SMELT_CLAY = { stone: '#3b2a1f', floor: '#dcdcdc', wall: '#b8bcc4', face: '#a8acb4', cap: '#c8ccd4', ...LATER_LIGHT };
-const FLUE_CLAY = { stone: '#4a4044', floor: '#dcdcdc', wall: '#b8a8a8', face: '#a89898', cap: '#d4ccc4', ...LATER_LIGHT };
+const FLUE_CLAY = { stone: '#4a4044', floor: '#9a9aa2', wall: '#b8a8a8', face: '#a89898', cap: '#d4ccc4', ...LATER_LIGHT };
 /** The places whose boss rooms wear their map rooms' PLACE_LOOK textures (the Kiln has its own, KILN_CLAY). */
 const PLACE_CLAY: Partial<Record<RoomId, typeof FOUNDRY_CLAY & { walk?: string }>> = {
   foundry: FOUNDRY_CLAY, glarewell: GLARE_CLAY, coldmarrow: COLD_CLAY, wrackline: WRACK_CLAY, hammerdeep: HAMMER_CLAY,
@@ -1387,16 +1391,29 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   }
   // Batch 6 fix 7b: a group/raid room (PLACE_PIT) keeps only the outer ring, in its own metal; its landmark lies in the
   // ring four times (north, south, east, west), so the place shows in a phone's fight view (one instanced draw).
+  let lmTick: ((t: number) => void) | null = null;
   if (pp) {
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
     const solid = !!SOLID[id];
-    const at = [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
-    const lm = landmarkMesh(id, at);
-    if (lm) room.add(lm.mesh);
+    // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its shaft of daylight and soot
+    // falling in it (four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
+    const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
+      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+    const lm = landmarkMesh(id, lmAt);
+    if (lm) {
+      // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
+      (lm.mesh.material as THREE.MeshStandardMaterial).polygonOffset = false;
+      room.add(lm.mesh);
+      // Batch 6 fixes 7k/7l: the map rooms' flame jets (Ashvents) and shaft of daylight (Flue) in the boss room too.
+      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, FLUE_SHAFT);
+      // Drawn before the sprites (renderOrder), so the additive shaft and jets light the floor but never wash a foe or
+      // hero standing in them (the shaft read through the Furnace Regent).
+      if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
+    }
     // Batch 6 fixes 7i/7j: the Crucible's pots and the Smeltery's legs stand on the far three pieces (west, north, east);
     // the near one (south, between the camera and the fight) stays flat.
-    const sm = solid ? solidMesh(id, at.filter((_, k) => k !== 0), !saver) : null;
+    const sm = solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
   if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
@@ -1430,6 +1447,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
   // floor, and per room chains swaying on the walls (forges) or drips falling and ringing on the floor (wet rooms).
   const life: ((t: number) => void)[] = [];
+  if (lmTick) life.push(lmTick);
   // What sound can follow (Hd2dView.sounds): a drip landing, a chain at the end of its sway. Room units.
   const heard: { kind: 'drip' | 'chain'; x: number; z: number }[] = [];
   {
