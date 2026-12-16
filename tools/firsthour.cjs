@@ -412,7 +412,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     for (const p of t.plates) if (p.fresh) mark(`${p.b} lit`);
     // Batch 6 step 2: taps from Wick to each new door. One (the Delve button) when the town picked it; else the picker's
     // three (place pill, the place's tile, Delve). The Delve button itself is not a new thing (MAX_NEW).
-    if (t.door) { announced.add(t.door); row.door = t.door; mark(`new door on Delve button: ${t.door}`); console.log(`  Delve button: New: ${t.door} (1 tap)`); }
+    if (t.door && !announced.has(t.door)) { announced.add(t.door); row.door = t.door; mark(`new door on Delve button: ${t.door}`); console.log(`  Delve button: New: ${t.door} (1 tap)`); }
     row.newTown = tNew;
     hourRow.maxNew = Math.max(hourRow.maxNew, tNew.length);
     if (process.env.DEBUG) fs.writeFileSync(path.join(out, `hero-${i}.json`), await page.evaluate(() => localStorage.getItem('horders.hero.v1')));
