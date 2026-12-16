@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
-import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, TEXEL, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -470,7 +470,10 @@ interface RoomTheme {
   pitTint?: [number, number, number];
 }
 const ROOMS: Record<RoomId, RoomTheme> = {
-  flue: { tile: '#6a5548', wall: '#ffffff', ground: '#1a100c', hemi: ['#c09a8a', '#3a2418', 1.25], key: '#ffd0a8', lamp: '#ffb27a', backLight: '#ff7a30', frontLight: '#ff8a3d', bg: '#0a0504', fog: '#120705', mote: [3, 1.35, 0.45], pit: 'lava', flame: 'fire', rough: 0.88, pitGlow: 0.8 },
+  // Batch 6 fix 7o (16 Dec 2026): the Flue is lit cold, grey daylight down the stack, so it reads soot-dark beside the
+  // Kiln (its warm orange light made the soot floor brown and the flue mouth a fire pit: 0 of 6 named its boss room).
+  // Its motes are falling soot and ash, not embers. Map rooms and boss room both (the map's light reads this row too).
+  flue: { tile: '#4a4644', wall: '#ffffff', ground: '#0c0c0c', hemi: ['#a8acb4', '#1a1a1e', 1.25], key: '#dfe4ee', lamp: '#d8d6d4', backLight: '#b8c4d8', frontLight: '#aab0c4', bg: '#050506', fog: '#0b0b0d', mote: [1.25, 1.25, 1.3], pit: 'lava', flame: 'fire', rough: 0.88, pitGlow: 0.8 },
   // Firebrick: warmer and redder than the Flue's ash-brown stone, as the 2D Kiln's furnaces (client/textures.ts kilnFurnace).
   kiln: { tile: '#7c4c3a', wall: '#e8b8a0', ground: '#1e0f0a', hemi: ['#d0a088', '#40200f', 1.3], key: '#ffc898', lamp: '#ffac70', backLight: '#ff6a24', frontLight: '#ff8a40', bg: '#0a0504', fog: '#140705', mote: [3, 1.35, 0.45], pit: 'lava', flame: 'fire', rough: 0.88, pitGlow: 0.8 },
   // Wet slate and verdigris, lit cool from above, the boilers' gauges teal (client/textures.ts foundryBoiler).
@@ -806,10 +809,12 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
 const FLUE_MOUTH = 6.6;
 /** Its shaft's brightness: half the map rooms' (1.1), as it falls between the camera and the boss. */
 const FLUE_SHAFT = 0.5;
+/** Batch 6 fix 7n: the Smeltery boss room's one standing foot, how far back of the middle and how big (the ring's were 3). */
+const SMELT_FOOT = { z: 4.4, size: 5.6 };
 const LATER_LIGHT = { backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 const ASHVENTS_CLAY = { stone: '#6f6467', floor: '#dcdcdc', wall: '#c4bab6', face: '#b4aaa6', cap: '#d8d8d8', ...LATER_LIGHT };
 const PRESS_CLAY = { stone: '#646c76', floor: '#dcdcdc', wall: '#c8c0b0', face: '#b8b0a0', cap: '#c8c8c8', ...LATER_LIGHT };
-const CRUCIBLE_CLAY = { stone: '#7c3b22', floor: '#dcd4d0', wall: '#c8b4ac', face: '#b8a49c', cap: '#d0d0d0', ...LATER_LIGHT };
+const CRUCIBLE_CLAY = { stone: '#7c3b22', floor: '#bcb0ac', wall: '#c8b4ac', face: '#b8a49c', cap: '#d0d0d0', ...LATER_LIGHT };
 const HOARD_CLAY = { stone: '#9c826a', floor: '#dcdcdc', wall: '#c8b8b0', face: '#b8a8a0', cap: '#c8c8c8', ...LATER_LIGHT };
 const SMELT_CLAY = { stone: '#3b2a1f', floor: '#dcdcdc', wall: '#b8bcc4', face: '#a8acb4', cap: '#c8ccd4', ...LATER_LIGHT };
 const FLUE_CLAY = { stone: '#4a4044', floor: '#9a9aa2', wall: '#b8a8a8', face: '#a89898', cap: '#d4ccc4', ...LATER_LIGHT };
@@ -864,7 +869,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (pc) {
     // FOUNDRY_CLAY / GLARE_CLAY / COLD_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : 0.02 }), pixelTex(pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), FLOOR_REPEAT));
+    // Batch 6 fix 7m: the Crucible's and the Smeltery's boss rooms have floors of their own (look.bossFloor).
+    const bf = look!.bossFloor;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), bf ? bf.texels * TEXEL : FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
     if (id === 'foundry') {
       // Batch 6 fix 7h: standing water over the flags (the dry floor read as the Coldmarrow or the Glarewell), its
@@ -1398,7 +1405,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const solid = !!SOLID[id];
     // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its shaft of daylight and soot
     // falling in it (four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
+    // Batch 6 fix 7n: the Smeltery's boss room shows one great foot at the back of the ring, not three small ones that
+    // read as pot bases (the Crucible's).
     const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
+      : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
@@ -1413,7 +1423,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     }
     // Batch 6 fixes 7i/7j: the Crucible's pots and the Smeltery's legs stand on the far three pieces (west, north, east);
     // the near one (south, between the camera and the fight) stays flat.
-    const sm = solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
+    const sm = solid ? solidMesh(id, id === 'smeltery' ? lmAt : lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
   if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
@@ -1428,7 +1438,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   const cracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: canvasTex(cc), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }), CR);
   for (let k = 0; k < CR; k++) { const a = sr(0, Math.PI * 2), r = sr(1.2, 7.0); put(cracks, k, Math.sin(a) * r, FLOOR + 0.006, Math.cos(a) * r, 0, sr(0.7, 1.3), sr(0.7, 1.3), 1, -Math.PI / 2, sr(0, 6)); }
   // KILN_CLAY: the Kiln's cracks are drawn in its pixel flagstones; the soft glowing seams went (rule 4, no glow).
-  if (id === 'flue' || id === 'ashvents' || id === 'crucible' || id === 'smeltery') room.add(cracks);
+  // Batch 6 fix 7m: only the Ashvents keep them. In the Crucible, the Smeltery and the Flue these soft orange curls were
+  // the one floor mark the three shared, and every tester who missed one of them named "orange swirls" (the Kiln's heat).
+  if (id === 'ashvents') room.add(cracks);
   // Rubble and coal along the floor's edge and outside it, low enough never to hide a telegraph.
   const RB = saver ? 40 : 90;
   const rubble = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), basalt, RB);
