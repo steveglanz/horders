@@ -29,12 +29,14 @@ describe('Quick Delve (the daily bounty)', () => {
     expect(new Set(week).size).toBeGreaterThan(1);
   });
 
-  it('is three fights ending in the dungeon boss, at one tier below the best', () => {
+  it('is two trash rooms and two fights ending in the dungeon boss, at one tier below the best', () => {
     for (let d = 0; d < 20; d++) {
       const b = bountyFor(20400 + d, 6);
-      expect(b.route).toHaveLength(3);
-      expect(b.route[2]).toBe(DUNGEONS[b.dungeon].boss);
-      expect(b.route[0]).not.toBe(b.route[1]);
+      expect(b.route).toHaveLength(5);
+      expect(b.route[4]).toBe(DUNGEONS[b.dungeon].boss);
+      expect(DUNGEONS[b.dungeon].openers).toContain(b.route[0]);
+      expect(DUNGEONS[b.dungeon].openers).toContain(b.route[1]);
+      expect(new Set(b.route.slice(0, 4)).size).toBe(4);
       expect(b.tier).toBe(5);
     }
   });
@@ -102,7 +104,7 @@ describe('Quick Delve (the daily bounty)', () => {
     expect(applyRun(h, 6, plain, false).bountyTime).toBeUndefined();
   });
 
-  it('is played on its own small map: the named fight, then the hard fight guarding the boss door', () => {
+  it('is played on its own small map: two trash rooms, the named fight, then the hard fight guarding the boss door', () => {
     const g = genQuick();
     expect(hallsCheck({ rooms: g.rooms, corridors: g.corridors, door: g.door, packs: g.spots, layoutRooms: g.layoutRooms })).toEqual([]);
     for (const d of [20400, 20401, 20402, 20403, 20404, 20405]) {
@@ -110,7 +112,7 @@ describe('Quick Delve (the daily bounty)', () => {
         const { b, w } = bountyWorld(d, maxTier);
         const m = w.halls!;
         expect(m, `${d} t${maxTier}`).toBeTruthy();
-        expect(m.packs.map((p) => [p.role, p.enc, !!p.guard])).toEqual([['A', b.route[0], false], ['B', b.route[1], true]]);
+        expect(m.packs.map((p) => [p.role, p.enc, !!p.guard])).toEqual([['A', b.route[0], false], ['B', b.route[1], false], ['C', b.route[2], false], ['E', b.route[3], true]]);
         // The same map and packs for everyone that day, whatever their own run seed would have been.
         expect(JSON.stringify(bountyWorld(d, maxTier).w.halls)).toBe(JSON.stringify(m));
       }

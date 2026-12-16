@@ -2162,7 +2162,7 @@ export class World {
     this.cracks = pool(CAP.cracks, () => ({ alive: false, x: 0, y: 0, angle: 0, t: 0 }));
     this.route = opts.route ?? (this.firstDelve ? [...FIRST_DELVE.route] : rollRoute((n) => this.rng.int(n), this.dungeonId));
     if (this.bounty !== undefined) {
-      // A bounty skips the two openers, so the hero starts with the two levels (and drafts) they would have earned.
+      // A bounty's head start (BOUNTY.headStart, 0 since batch 8 fix 6a: it plays both openers now).
       this.player.level += BOUNTY.headStart;
       this.player.pendingLevels += BOUNTY.headStart;
       this.player.xpToNext = xpFor(this.player.level);
@@ -2232,7 +2232,20 @@ export class World {
     const entry = boss ? this.entryBoss?.hp ?? 1 : 1;
     const h = this.firstDelve || this.easeIn || this.stress || this.rush ? undefined : HARDER.hp[this.dungeonId];
     const e = boss ? undefined : this.harderEarly;
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * entry * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    // Batch 8 fix 6a: a Quick Delve's boss is sized to the 60-90 s boss budget (QUICK_RUN): at least bossHp in all,
+    // counting a share EARLY_BOSS_HP / ENTRY_BOSS already gives it at that tier.
+    const quick = boss ? this.quickBoss() : 1;
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+  }
+
+  /**
+   * QUICK_RUN: the Quick Delve boss's extra health share (1 off a Quick Delve), less the share the tier's own 60-90 s
+   * sizing already gives it (EARLY_BOSS_HP, ENTRY_BOSS, the Kiln Mother's KILN_BOSS_HP).
+   */
+  private quickBoss(): number {
+    if (this.bounty === undefined || this.stress) return 1;
+    const had = (EARLY_BOSS_HP[this.dungeonId]?.[this.tier] ?? 1) * (this.entryBoss?.hp ?? 1) * (this.dungeonId === 'kiln' && this.bossV2 ? KILN_BOSS_HP[this.tier] ?? 1 : 1);
+    return Math.max(1, QUICK_RUN.bossHp / had);
   }
 
   /** Halls: walking on the map (not yet through the boss door). */
@@ -3152,7 +3165,8 @@ export class World {
     const inBoss = this.encounterDef.id === this.dungeonDef.boss;
     // Batch 4 step 2: a longer entry-tier boss fight hits a little softer (ENTRY_BOSS.hit).
     const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
-    return this.boilMult * open * entry * (hit !== undefined && inBoss ? hit : 1);
+    const quick = inBoss && this.quickBoss() > 1 ? QUICK_RUN.bossHit : 1;
+    return this.boilMult * open * entry * quick * (hit !== undefined && inBoss ? hit : 1);
   }
 
   /** ENTRY_BOSS: this place's boss share at this tier (not the opening, Boss Rush or a stress run). */
@@ -14687,6 +14701,18 @@ export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> =
   coldmarrow: { 4: 2.4, 5: 2.3, 6: 2.3, 7: 1.8, 8: 1.4, 9: 1.2 },
   wrackline: { 5: 2.6, 6: 2.4, 7: 2.2, 8: 1.9, 9: 1.7, 10: 1.5, 11: 1.3, 12: 1.15 },
 };
+
+/**
+ * Roadmap batch 8 fix 6a (16 Dec 2026): a Quick Delve lasts 3-5 minutes. Measured on real heroes (tools/quicklength.ts,
+ * average bot) its boss died in a median 0:37 against the 60-90 s boss budget: the hero came in with two levels of
+ * head start (now 0, BOUNTY.headStart) and the run's drafts at one tier under their best. `bossHp` is the Quick Delve boss's
+ * health share in all on top of PLACE_HP (a tier where EARLY_BOSS_HP x ENTRY_BOSS already gives as much adds nothing);
+ * `bossHit` scales its hits where it adds health, so the longer fight costs about the same health. Quick Delve only.
+ * Grid (90 runs each, median / wins / boss fight): 2.2 x1 1:34->2:12 78/90 0:57; 2.8 x0.65 (one trash room) 2:32 86/90
+ * 1:22; two trash rooms, head start 0: 2.8 x0.65 2:38 86/90 1:16, 3.0 x0.6 2:43 86/90 1:25 (picked), 3.2 x0.55 2:51
+ * 85/90 1:30. Logs: project files horders/design/batch8-fix6a/.
+ */
+export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
 
 /**
  * Roadmap batch 4 step 2 (15 Dec 2026): boss fights 60-90 s at each solo place's entry tier and the two after it. At

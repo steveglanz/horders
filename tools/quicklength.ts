@@ -3,15 +3,20 @@
 // map, grit 0) with the average-skill bot (GameScene.autoAverage), for real hero files and a run of days, and prints
 // each run's game time, its drafts, when the boss came out, and the medians.
 // Env: DAYS (10), DAY0 (20800), CLASSES (emberwright,bulwark,lumen), HEROES (tests/fixtures/real-saves),
-//      FILES (r2-<cls>-hero-t4-0,r2-<cls>-hero-t10-0,r2-<cls>-hero-t13-0), PERFECT=1 for the perfect bot.
+//      FILES (r2-<cls>-hero-t4-0,r2-<cls>-hero-t10-0,r2-<cls>-hero-t13-0), PERFECT=1 for the perfect bot,
+//      QUICKHP / QUICKHIT (QUICK_RUN.bossHp / bossHit), HEADSTART (BOUNTY.headStart).
 // Game time is the sim clock: it stops while a draft is open, so a player's wall time adds their draft picks.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { World } from '../sim/world';
+import { QUICK_RUN, World } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
-import { bountyFor } from '../sim/content/bounty';
+import { BOUNTY, bountyFor } from '../sim/content/bounty';
 import { altsOn, equippedItems, HeroProfile, newHero, shareEmbers, toTree } from '../sim/hero';
 
+// QUICKHP / QUICKHIT override QUICK_RUN (sim/world.ts) for a tuning grid.
+if (process.env.QUICKHP) QUICK_RUN.bossHp = Number(process.env.QUICKHP);
+if (process.env.HEADSTART) BOUNTY.headStart = Number(process.env.HEADSTART);
+if (process.env.QUICKHIT) QUICK_RUN.bossHit = Number(process.env.QUICKHIT);
 const days = Number(process.env.DAYS ?? 10);
 const day0 = Number(process.env.DAY0 ?? 20800);
 const classes = (process.env.CLASSES ?? 'emberwright,bulwark,lumen').split(',');

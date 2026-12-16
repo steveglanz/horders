@@ -15,8 +15,11 @@ export const BOUNTY = {
   /** Embers paid for the first Quick Delve win of the day: base plus per tier. */
   emberBase: 30,
   emberPerTier: 6,
-  /** Levels (and drafts) the hero starts with, for the openers a Quick Delve skips. */
-  headStart: 2,
+  /**
+   * Levels (and drafts) the hero starts with, for openers a Quick Delve skips. Batch 8 fix 6a (16 Dec 2026): 2 -> 0, it
+   * now plays both openers as trash rooms and earns those levels itself.
+   */
+  headStart: 0,
 };
 
 export interface Bounty {
@@ -55,7 +58,13 @@ export function bountyFor(day: number, maxTier: number): Bounty {
   const d = DUNGEONS[dungeon];
   const named = d.named[pickN % d.named.length];
   const hard = d.hard.filter((h) => h !== named);
-  return { day, seed, dungeon, route: [named, hard[pickH % hard.length], d.boss], twist, tier: bountyTier(maxTier) };
+  // Batch 8 fix 6a (16 Dec 2026): two trash rooms of the place's openers come first, as on a full delve, so the run lasts
+  // 3-5 min. Drawn last, so the day's seed, Omen, place and fights are the ones they were before.
+  const openers = d.openers.filter((e) => e !== named);
+  const o1 = openers[rng.int(openers.length)];
+  const rest = openers.filter((e) => e !== o1);
+  const o2 = rest[rng.int(rest.length)];
+  return { day, seed, dungeon, route: [o1, o2, named, hard[pickH % hard.length], d.boss], twist, tier: bountyTier(maxTier) };
 }
 
 export function bountyEmbers(tier: number): number {
