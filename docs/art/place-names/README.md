@@ -13,4 +13,6 @@ Re-make: `npm run build && OUT=/tmp/pn/raw bash docs/art/place-names/run.sh` (ab
 
 **Second re-run 16 Dec 2026 (after 7d-7h, main 1c65ea9):** 4 of 12 pass on both shots; Smeltery (read as Hammerdeep), Crucible, Flue boss room, Ashvents and Kiln fail. Fix steps 7i-7l in docs/design/roadmap.md. Report: project files `horders/playtesters/reports/2026-12-16-places-rerun2/`.
 
-**Third re-run, 6 testers, 16 Dec 2026 (after 7i-7l: main 6cb1df3 + #1269 merged in):** 9 of 12 pass on both shots (pass = 4 of 6); Crucible boss, Smeltery boss and the Flue fail. Fix steps 7m-7o in docs/design/roadmap.md. The sheets here are this run's. Report: project files `horders/playtesters/reports/2026-12-16-places-rerun3/`.
+**Third re-run, 6 testers, 16 Dec 2026 (after 7i-7l: main 6cb1df3 + #1269 merged in):** 9 of 12 pass on both shots (pass = 4 of 6); Crucible boss, Smeltery boss and the Flue fail. Fix steps 7m-7o in docs/design/roadmap.md.  Report: project files `horders/playtesters/reports/2026-12-16-places-rerun3/`.
+
+**Fourth re-run, 6 testers, 16 Dec 2026 (after 7m-7o, main 9de3ae7):** 10 of 12 pass on both shots. Crucible and Smeltery boss rooms now pass (5/6 each); the Flue and the Glarewell fail (3/6 each, both shots) because the Flue's white daylight shaft reads as the Glarewell's glare and three testers swapped the two. Fix step 7p in docs/design/roadmap.md. The sheets here are this run's. Report: project files `horders/playtesters/reports/2026-12-16-places-rerun4/`.
