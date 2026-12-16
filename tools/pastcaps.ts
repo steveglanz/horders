@@ -18,7 +18,7 @@ import { SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
 import { SLOTS } from '../sim/content/items';
 import { botTree } from '../sim/content/trees';
-import { canUpgrade, maxForgeLevel, upgradeCost, upgradeItem } from '../sim/forge';
+import { canUpgrade, forgeCost, maxForgeLevel, REFIRE, upgradeItem } from '../sim/forge';
 import type { DungeonId } from '../sim/content/dungeon';
 
 if (process.env.BEFORE) KEYS.ilvlPerLevel = 0;
@@ -26,6 +26,7 @@ else if (process.env.PER) KEYS.ilvlPerLevel = Number(process.env.PER);
 if (process.env.HPL) KEYS.hpPerLevel = Number(process.env.HPL);
 if (process.env.DMGL) KEYS.dmgPerLevel = Number(process.env.DMGL);
 if (process.env.NEWGROUND) KEYS.newGroundStep = process.env.NEWGROUND === '1';
+if (process.env.REFIRE) REFIRE.step = Number(process.env.REFIRE); // 5b: 1e9 = no Refire (main before 5b)
 if (process.env.OTHER) KEYS.otherForgePerLevel = Number(process.env.OTHER);
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
@@ -54,7 +55,7 @@ let fireEmbers = 0;
 let places = new Set<string>();
 // Every worn piece at the Forge cap, as at minute 468 of the 10-hour run.
 h.embers = 1e7;
-for (const it of equippedItems(h)) while (upgradeItem(h, it.id));
+for (const it of equippedItems(h)) while (it.ilvl < maxForgeLevel(h) && upgradeItem(h, it.id));
 h.embers = Number(process.env.EMBERS ?? 61);
 
 const score = () => {
@@ -98,7 +99,7 @@ for (let r = 1; r <= runs; r++) {
   for (let g = 0; g < 200; g++) {
     const c = equippedItems(h).filter((i) => canUpgrade(h, i).ok).sort((a, b) => a.ilvl - b.ilvl)[0];
     if (!c) break;
-    spent += upgradeCost(c);
+    spent += forgeCost(h, c);
     upgradeItem(h, c.id);
   }
   const after = score();

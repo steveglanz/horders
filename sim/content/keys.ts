@@ -14,13 +14,15 @@ export const KEYS = {
   /** Batch 4 fix step 6c (15 Dec 2026): and this hero level (about 100 minutes in), so Keys are a first of hour 2. */
   openLevel: 10,
   /**
-   * Each key level: enemy health and damage up this much (on top of the tier). Batch 7 fix step 5a (16 Dec 2026): 0.07
-   * and 0.035 (were 0.06 and 0.03), with `newGroundStep`. At 0.06/0.03 the 20-hour run's average bot won 85 of 87 Keys
-   * and reached +99 at about hour 13 (tools/pastcaps.ts AVG=1 MIX=1 from +10: +99 by run ~190). Now it climbs to about
-   * +80 by hour 19 and is still climbing; the perfect bot reaches +99 about hour 16-17. 0.075 stalled near +60.
+   * Each key level: enemy health and damage up this much (on top of the tier). Batch 7 fix step 5a (16 Dec 2026): 0.08
+   * and 0.04 (were 0.06 and 0.03), with `newGroundStep`. At 0.06/0.03 the 20-hour run's average bot won 85 of 87 Keys
+   * and reached +99 at about hour 13: gear power multiplies (Power x Haste x Precision) and outgrew straight-line foe
+   * growth. tools/pastcaps.ts AVG=1 MIX=1 from +10, 340 runs (about hours 6-20), with 5b's Refire: average bot +82/+72
+   * at about hour 19 and still climbing, Key wins in hours 14-19 about 55%; perfect bot +99/+95. 0.07 (tuned before
+   * Refire landed) went back to +99 by hour 18-19 once Refire's extra item levels were in; 0.09 stalls near +56-67.
    */
-  hpPerLevel: 0.07,
-  dmgPerLevel: 0.035,
+  hpPerLevel: 0.08,
+  dmgPerLevel: 0.04,
   /** Par time for the whole delve, in seconds. Inside `fast` × par the key goes up two. */
   par: 480,
   fast: 0.8,

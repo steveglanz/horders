@@ -5,7 +5,8 @@
  * every result the same way it re-checks loot.
  */
 import { Rng } from './rng';
-import type { HeroProfile } from './hero';
+import { heroMaxLevel, type HeroProfile } from './hero';
+import { MAX_TIER } from './content/scaling';
 import { Item, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
 import { KEYS, keyIlvl } from './content/keys';
 
@@ -44,11 +45,41 @@ export function keyForgeLead(h: Pick<HeroProfile, 'keyBest'>): number {
   return keyIlvl(bests[0] ?? 0) + Math.floor(others * KEYS.otherForgePerLevel);
 }
 
-export type ForgeCheck = { ok: true; cost: number } | { ok: false; cost: number; reason: string };
+/**
+ * Batch 7 fix step 5b: Refire, the ember sink past the caps. The 20-hour run held 109,310 embers by hour 20: once the
+ * Key ladder stops, the Forge cap stops and Key wins (8 embers a level) pay into nothing. A hero at the level cap who
+ * has beaten tier 15 may Refire a worn or carried piece one item level past the Forge cap. Each level over the cap
+ * costs a quarter Upgrade more than the last (1.25 Upgrades, then 1.5, 1.75, ...), so gear keeps climbing in sight
+ * but slows as a piece goes further over (pastcaps at Key +99: about 2 gear an hour, embers held under ~1,100), and
+ * a new best Key that lifts the cap makes the pieces over it cheap again. See docs/design/keys.md "Refire".
+ */
+export const REFIRE: { step: number } = {
+  /** Extra Upgrades' worth per level over the cap: cost = upgradeCost x (1 + step x levels over, counting this one). */
+  step: 0.25,
+};
+
+/** Refire is open: level cap reached and tier 15 beaten (the same "past the caps" moment as the built-up fire). */
+export function refireOpen(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
+  return h.level >= heroMaxLevel() && h.maxTier > MAX_TIER;
+}
+
+/** Levels this item's next raise would sit over the Forge cap (0 below the cap: a plain Upgrade). */
+export function refireOver(h: HeroProfile, it: Item): number {
+  return Math.max(0, it.ilvl + 1 - maxForgeLevel(h));
+}
+
+/** Embers for the item's next raise: a plain Upgrade below the cap, a Refire over it. */
+export function forgeCost(h: HeroProfile, it: Item): number {
+  return Math.ceil(upgradeCost(it) * (1 + REFIRE.step * refireOver(h, it)));
+}
+
+export type ForgeCheck = { ok: true; cost: number; refire?: boolean } | { ok: false; cost: number; reason: string; refire?: boolean };
 
 export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
-  const cost = upgradeCost(it);
-  if (it.ilvl >= maxForgeLevel(h)) return { ok: false, cost, reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or beat your best Delver's Key in any place to raise it` };
+  const over = refireOver(h, it);
+  const cost = forgeCost(h, it);
+  if (over > 0 && !refireOpen(h)) return { ok: false, cost: upgradeCost(it), reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or beat your best Delver's Key in any place to raise it` };
+  if (over > 0) return h.embers < cost ? { ok: false, cost, refire: true, reason: `Refire needs ${cost} embers` } : { ok: true, cost, refire: true };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };
   return { ok: true, cost };
 }
