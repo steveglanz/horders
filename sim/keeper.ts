@@ -44,8 +44,16 @@ const felled = (d: DungeonId) => (h: HeroProfile) => bossesFelled(h).includes(d)
 function topTier(h: HeroProfile): number {
   return Math.max(...characters(h).map((c) => c.maxTier ?? 1));
 }
-/** A place's door is open and drawn on the Delve sheet (a showTier holds the Hammerdeep back to tier 7). */
-const opened = (d: DungeonId) => (h: HeroProfile) => topTier(h) >= Math.max(DUNGEONS[d].unlockTier, DUNGEONS[d].showTier ?? 0);
+/**
+ * A place's door is open and drawn on the Delve sheet (a showTier holds the Hammerdeep back to tier 7) for some class.
+ * Batch 7 step 2 (15 Dec 2026): the later group places and raids also open by hero level (openLevel, placeOpen in
+ * sim/hero.ts), so one class must have both the tier and the level; until then the door shows "Level N" and is shut.
+ */
+const opened = (d: DungeonId) => (h: HeroProfile) => {
+  const def = DUNGEONS[d];
+  const tier = Math.max(def.unlockTier, def.showTier ?? 0);
+  return characters(h).some((c) => (c.maxTier ?? 1) >= tier && (c.level ?? 1) >= (def.openLevel ?? 0));
+};
 /**
  * First hour (batch 3 step 8, 14 Dec 2026): places now open a tier apart (#1186) and one line is said per visit, so
  * tools/firsthour.cjs heard "There's a flooded foundry under the Kiln" five delves after the Foundry's first win. A
@@ -66,6 +74,14 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'openGlarewell', text: "The Glarewell is open. Whatever she shows you down there, don't stare.", when: opened('glarewell'), stale: been('glarewell') },
   { id: 'openColdmarrow', text: "The Coldmarrow is open. Keep your coal close. It's all the warm you'll get.", when: opened('coldmarrow'), stale: been('coldmarrow') },
   { id: 'openWrackline', text: 'The Wrackline is open. Everything that floats ends up there. Try not to.', when: opened('wrackline'), stale: been('wrackline') },
+  // Batch 7 step 2 (15 Dec 2026): the six later doors. These are short enough for the town bubble, one line at 320 px
+  // (tools/keeperfit.cjs), which the older lines above are not.
+  { id: 'openAshvents', text: 'The Ashvents. Split up.', when: opened('ashvents'), stale: been('ashvents') },
+  { id: 'openPressworks', text: 'Pressworks. Take turns.', when: opened('pressworks'), stale: been('pressworks') },
+  { id: 'openCrucible', text: 'Crucible. Bring three.', when: opened('crucible'), stale: been('crucible') },
+  { id: 'openStrongroom', text: 'Strongroom. Stay lean.', when: opened('hoard'), stale: been('hoard') },
+  { id: 'openSmeltery', text: 'Smeltery. Work his back.', when: opened('smeltery'), stale: been('smeltery') },
+  { id: 'openFlue', text: 'The Flue. Mind the soot.', when: opened('flue'), stale: been('flue') },
   { id: 'classes', text: 'Others in Wick want to go down too. Pick one and lend them the coal.', when: (h) => savedRuns(h) >= 2 },
   { id: 'tier2', text: "She'll be hotter next time. That's how you know she noticed.", when: (h) => topTier(h) >= 2 },
   { id: 'tier3', text: 'From here down the Court bends its own rules. Read the Omens first.', when: (h) => topTier(h) >= 3 },
@@ -76,6 +92,12 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'downGlarewell', text: "The Glass Heir won't be looking at anything for a while. Good.", when: felled('glarewell') },
   { id: 'downColdmarrow', text: "You brought warmth up out of the Coldmarrow. I didn't know it kept any.", when: felled('coldmarrow') },
   { id: 'downWrackline', text: 'Aunt Ebb lets go of nothing. You must have pried her fingers open.', when: felled('wrackline') },
+  { id: 'downAshvents', text: "Fork's vents are cold.", when: felled('ashvents') },
+  { id: 'downPressworks', text: 'Cousin Stamp is flat out.', when: felled('pressworks') },
+  { id: 'downCrucible', text: 'Slag has set, at last.', when: felled('crucible') },
+  { id: 'downStrongroom', text: "Glut's lost his appetite.", when: felled('hoard') },
+  { id: 'downSmeltery', text: 'The Colossus is scrap.', when: felled('smeltery') },
+  { id: 'downFlue', text: 'The Regent fell. Breathe.', when: felled('flue') },
   // Things found and done.
   { id: 'forge', text: "The smith says the Forge is warm enough. Don't tell her I said thanks.", when: (h) => (h.forged ?? 0) >= 1 },
   { id: 'blueprint', text: 'A new Spark in your pool. Try it before you decide you hate it.', when: (h) => (h.blueprints?.length ?? 0) >= 1 },

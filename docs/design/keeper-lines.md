@@ -61,13 +61,39 @@ The new 29 (36 in all) show as one line on the hub's Delve tab, under the hero s
 | `maxLevel` | You've learned what a body can learn. The rest is gear and nerve. |
 | `allClasses` | Every trade in Wick has been down and back. I never thought I'd see it. |
 
+## The six later doors (batch 7 step 2, 15 Dec 2026)
+
+Roadmap batch 7 step 2: the Hearthkeeper didn't know the Ashvents, Pressworks or any raid existed. Each now has a door line (`openX`, after `openWrackline`, dropped once that place has been delved, like the Foundry's) and a felled line (`downX`, after `downWrackline`). Steve may veto any line.
+
+These doors open by hero level as well as tier (`openLevel`, `placeOpen` in sim/hero.ts), so a door line waits for **one class** that has both; until then the Delve sheet shows "Level N" on the door and she says nothing.
+
+In the town her bubble is one line below 700 px tall and cuts the rest with "…" (client/clay.css). At 320x568 that leaves room for about 25 characters after "HEARTHKEEPER", so these twelve are written to fit, with 8 px spare for an iPhone's font (`tools/keeperfit.cjs`). Each door line is the place's name and the one thing to bring or do; each felled line is one dry remark.
+
+| id | Line | Why |
+|---|---|---|
+| `openAshvents` | The Ashvents. Split up. | Cousin Fork's two vents need a hero each, and the Embers punish standing together |
+| `openPressworks` | Pressworks. Take turns. | Cousin Stamp's Downstroke: nobody takes two in a row |
+| `openCrucible` | Crucible. Bring three. | The first raid: four heroes (bots fill the rest) |
+| `openStrongroom` | Strongroom. Stay lean. | Uncle Glut swallows heroes |
+| `openSmeltery` | Smeltery. Work his back. | The Colossus's front is plated |
+| `openFlue` | The Flue. Mind the soot. | The chimney, the top of the furnace |
+| `downAshvents` | Fork's vents are cold. | |
+| `downPressworks` | Cousin Stamp is flat out. | |
+| `downCrucible` | Slag has set, at last. | Grandmother Slag, slag setting like clay |
+| `downStrongroom` | Glut's lost his appetite. | |
+| `downSmeltery` | The Colossus is scrap. | |
+| `downFlue` | The Regent fell. Breathe. | The Furnace Regent, up the chimney |
+
+The older lines are all longer than one line at 320 px, so in the town on a small phone they are cut after a few words (`ALL=1 node tools/keeperfit.cjs`: 29 of 29 cut on main b671e7c). They read whole on the Delve tab's `#keeperLine` and in the town on taller phones. Shortening them is a separate call (they were written to the 15-word rule before the town bubble existed).
+
 ## Voice checks
 
 tests/keeper-lines.test.ts holds all 36 to world.md: 15 words or fewer, no exclamation marks, em-dashes or ellipses, no banned words or shapes (-heart, -breaker, -sworn, shadow-, ...), no repeats. No new proper names: Pell is from world.md's Wick first names; places and bosses use their shipped names.
 
 ## Checks
 
-- tests/keeper-lines.test.ts (6 tests): count and voice, fresh save says nothing, a loss first then the next due line, three-in-a-row, place doors from any class and boss lines, old-save backfill.
+- tests/keeper-lines.test.ts (9 tests, batch 7 adds: every place but the Kiln has both lines; a level-gated door waits for one class with tier and level): count and voice, fresh save says nothing, a loss first then the next due line, three-in-a-row, place doors from any class and boss lines, old-save backfill.
+- tools/keeperfit.cjs (`npx vite build && node tools/keeperfit.cjs [hero.json]`, batch 7): the twelve later-door lines in the town bubble at 320x568, one line, nothing cut, 8 px spare (`ONLY=id,id` or `ALL=1` for others).
 - tools/keepershots.cjs (`npm run build && node tools/keepershots.cjs <out>`): backfill shows nothing, a loss shows `loss1`, it stays for the visit, a reload moves on, no sideways scroll, no errors; PASS at 320x568, iPhone 15 Pro Max, desktop. Shots: /mnt/project-files/horders/design/keeper-lines/.
 
 ## Later
