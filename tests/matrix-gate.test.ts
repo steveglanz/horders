@@ -37,6 +37,12 @@ describe('fight-budget gate', () => {
     expect(f).toHaveLength(2);
     expect(f[0]).toMatch(/emberwright boss: median 49 s is more than 20% slower than the baseline's 40 s/);
   });
+  it('a bot-party place (one cell) has no floor: its wins may fall by 2 at most', () => {
+    const one = (wins: number, boss = 70): Cell => ({ ...cell('lumen', wins, boss), place: 'crucible', tier: 12 });
+    expect(gate([one(4)], [one(6)])).toEqual([]);
+    expect(gate([one(3)], [one(6)])[0]).toMatch(/crucible\/lumen wins: 3\/10, down more than 2 from the baseline's 6\/10/);
+    expect(gate([one(6, 95)], [one(6)])[0]).toMatch(/crucible\/lumen boss: median 95 s is over the 90 s/);
+  });
   it('an UPDATE of one slice keeps the other cells, in place then class order', () => {
     const k = cell('lumen', 10, 50);
     const f: Cell = { ...cell('emberwright', 10, 70), place: 'foundry', tier: 4 };

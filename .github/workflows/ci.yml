@@ -38,13 +38,14 @@ jobs:
         env:
           NEVER_LOSE_PART: ${{ matrix.part }}
   # Vision v2 Checkpoint 1 (pillar 3): the fight-budget and 60%-floor gate on the bot matrix, fast subset
-  # (seeds 1-6, one job per launch place). Rules and how to update the baseline: docs/design/fight-budgets.md.
+  # (seeds 1-6, one job per place: the six launch places, then batch 7 step 4's six later places, one bot-party cell
+  # each). Rules and how to update the baseline: docs/design/fight-budgets.md.
   fight-budget:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        place: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline]
+        place: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline, ashvents, pressworks, crucible, hoard, smeltery, flue]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

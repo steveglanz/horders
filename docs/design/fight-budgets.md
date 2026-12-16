@@ -17,7 +17,7 @@
 
 **Average skill** is `reactBot(0.3, 1)` with forget 0.2 and step error 0.5 (REACT=0.3 FORGET=0.2 STEPERR=0.5 in tools/balance.ts), Halls on, Omens rotating with the seed, gear heroes-r2 at the nearest file at or below the tier (none at Kiln tier 1).
 
-**Places and tiers in the gate** (each place at its unlock tier): Kiln 1, Foundry 4, Hammerdeep 4 (party), Glarewell 7, Coldmarrow 10, Wrackline 13. Per PR: seeds 1-6, one CI job per place. Nightly: seeds 1-40, one job per class-and-place cell, report only.
+**Places and tiers in the gate** (each place at its unlock tier): Kiln 1, Foundry 4, Hammerdeep 4 (party), Glarewell 7, Coldmarrow 10, Wrackline 13. Since batch 7 step 4 (16 Dec 2026) also the six later places, one bot-party cell each (an average-skill Lumen lead with Fill with bots, as a solo player meets them; `lead` in `PLACES`): Ashvents 9 and Pressworks 10 on hero-t10, the four raids (Crucible, Strongroom, Smeltery, Flue) at 12 on hero-t13, tiers and hero files that batch 6 step 1 measured and tuned. Per PR: seeds 1-6, one CI job per place (12). Nightly: seeds 1-40, one job per class-and-place cell (the later places only their lead), report only.
 
 **Floors are not gated.** A fight shorter than its budget is not a failure, so the tutorial Kiln Mother (19-37 s, docs/design/first-delve.md) is fine. Design reads short fights in the nightly report and decides case by case.
 
@@ -29,6 +29,7 @@ Today's fights are longer than the budgets (Halls runs are 8-12 min and a boss c
 2. A cell already over its ceiling may not get more than **10% slower**.
 3. A class at or over the 0.6 floor in a place may not drop under it. A class already under may not fall by more than **0.10** more.
 4. A boss cell inside its ceiling may not get more than **20% (and 5 s) slower** than the baseline (batch 4 step 1, 15 Dec 2026). Most bosses at the gate's tiers run 15-60 s, so rule 1 alone let a boss nearly double before anything failed.
+5. A bot-party place has one cell, so no floor to hold: its wins may not fall by more than **2 of 6 seeds** (batch 7 step 4).
 
 Baseline cells are tightened as each place is remade: the Kiln to the full budgets at **Checkpoint 3**, the other launch places at **Checkpoint 5**. A remade place is held to the plain ceilings (rule 1 only) from then on.
 
@@ -54,6 +55,7 @@ A miss on 6 seeds is a flag, not a verdict (40 seeds swing about plus or minus 5
 - **Per PR** (ci.yml job `fight-budget`, one job per place, about 1-3 min each): `CHECK=1 PLACES=kiln npx tsx tools/matrix.ts` plays seeds 1-6 for all five classes and compares with `tools/matrix-baseline.json`. A fail lists each broken rule in the job summary and the CI run goes red, so `automerge` holds the PR.
 - **A deliberate retune** that moves a cell: run `UPDATE=1 npx tsx tools/matrix.ts` (all places, one command, about 2-3 min on 4 cores), commit the new baseline and say in the PR why the cell moved. The baseline diff is the review. `UPDATE=1 PLACES=glarewell` (or `CLASSES=`) replaces only that slice's cells and keeps the rest; run slices one after another, not at the same time (each run rewrites the file). The file's `made` field records the commit, date and command it was played with.
 - **Nightly** (.github/workflows/matrix-nightly.yml, 03:17 UTC and on demand): 40 seeds, one job per cell, the merged table in the run summary and the `matrix-report` artifact. Report only; it never blocks a merge.
+- **Slower-boss check:** `BOSSSLOW=1.3 CHECK=1 PLACES=crucible` gives every boss 1.3x health; on 16 Dec it failed `crucible/lumen boss: median 84 s is more than 20% slower than the baseline's 62 s`.
 - **Any slice:** `PLACES=foundry CLASSES=lumen SEEDS=1-20 npx tsx tools/matrix.ts`. `SLOW=1.5` gives every foe 1.5x health (the gate's own test: on the Kiln it fails `kiln/lumen named: median 60 s is over the 45 s budget (was 41 s)`).
 - The sim is deterministic per seed, so the same code gives the same numbers; any change on seeds 1-6 comes from the PR.
 - Rules are unit-tested in tests/matrix-gate.test.ts.

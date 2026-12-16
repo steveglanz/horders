@@ -17,6 +17,14 @@ jobs:
       matrix:
         place: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline]
         cls: [emberwright, duskblade, bulwark, lumen, slagbinder]
+        # Batch 7 step 4: the six later places play one bot-party cell each (their `lead` in tools/matrix.ts PLACES).
+        include:
+          - { place: ashvents, cls: lumen }
+          - { place: pressworks, cls: lumen }
+          - { place: crucible, cls: lumen }
+          - { place: hoard, cls: lumen }
+          - { place: smeltery, cls: lumen }
+          - { place: flue, cls: lumen }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

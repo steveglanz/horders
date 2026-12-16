@@ -11,6 +11,7 @@
  *   OMENS=a,b (or none, rotate)                  force Omens instead of the client's rotation (CP5 Omen grids)
  *   RULES=a,b (or none, tier)                    force tier rules instead of the tier's own (CP5 tier-rule grids)
  *   SLOW=1.5                                     test only: every foe has 1.5x health, to prove the gate fails a slow PR
+ *   BOSSSLOW=1.3                                 test only: every boss has 1.3x health (a slower boss), same purpose
  *
  * Average skill is reactBot(0.3 s, skill 1, forget 0.2, stepErr 0.5) for every hero (design.md), Halls maps (what
  * players get), Omens as the client rolls them (one week per seed), gear from tools/heroes/matrix (the skills team's
@@ -24,29 +25,43 @@
  *      not drop under it, and one already under may not fall further (ratio down by more than 0.1);
  *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
  *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
+ *   5. a bot-party place (one `lead` cell, batch 7 step 4) has no floor; its wins may not fall by more than WORSE_WINS.
  * The sim is deterministic per seed, so a changed number on the same seeds is the PR's doing, not noise.
  */
 import { execSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
-import { World, WorldOptions } from '../sim/world';
+import { PLACE_HP, World, WorldOptions } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { equippedItems, HeroProfile, toTreasures } from '../sim/hero';
 import { DUNGEONS, DungeonId } from '../sim/content/dungeon';
 import { ENEMIES } from '../sim/content/enemies';
 import { BLUEPRINTS } from '../sim/content/emberwright';
 import { BlueprintId, RELIC_BLUEPRINTS } from '../sim/content/relics';
+import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
+import { botTree } from '../sim/content/trees';
 import type { ClassId } from '../sim/content/emberwright';
 import { toolOmens, toolRules } from './omenopt';
 
 export const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
-/** The six launch places (vision.md section 10, decision 4), each at its unlock tier, with the hero file for it. */
-export const PLACES: { place: DungeonId; tier: number; hero?: string }[] = [
+/**
+ * The six launch places (vision.md section 10, decision 4), each at its unlock tier, with the hero file for it, and
+ * (batch 7 step 4) the six places batch 4 step 6c opened by level: one bot-party cell each (`lead`: an average-skill
+ * lead with Fill with bots, as a solo player meets them), at a tier batch 6 step 1 measured and tuned (ENTRY_BOSS rows),
+ * with that step's hero files (hero-t10 for the Ashvents and Pressworks, hero-t13 for the raids).
+ */
+export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: ClassId }[] = [
   { place: 'kiln', tier: 1 },
   { place: 'foundry', tier: 4, hero: 'hero-t4' },
   { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
   { place: 'glarewell', tier: 7, hero: 'hero-t6' },
   { place: 'coldmarrow', tier: 10, hero: 'hero-t10' },
   { place: 'wrackline', tier: 13, hero: 'hero-t13' },
+  { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen' },
+  { place: 'pressworks', tier: 10, hero: 'hero-t10', lead: 'lumen' },
+  { place: 'crucible', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+  { place: 'hoard', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+  { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+  { place: 'flue', tier: 12, hero: 'hero-t13', lead: 'lumen' },
 ];
 export const BUDGET = { trash: [15, 30], named: [30, 45], boss: [60, 90] } as const;
 export type Kind = keyof typeof BUDGET;
@@ -57,6 +72,8 @@ export const WORSE_RATIO = 0.1;
 /** Rule 4: a boss inside its budget may grow by this share of its baseline median, and by at least BOSS_SLACK_S seconds. */
 export const WORSE_BOSS = 1.2;
 export const BOSS_SLACK_S = 5;
+/** Rule 5: a lone bot-party cell (no other class to hold a floor against) may lose at most this many more seeds. */
+export const WORSE_WINS = 2;
 /** A group place: the class plays with the rest of a standard party (a tank and a healer if it is neither). */
 const GROUP_FILL: ClassId[] = ['bulwark', 'lumen', 'emberwright', 'duskblade'];
 
@@ -89,7 +106,7 @@ const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
 };
 
 /** One run: wins, and seconds per fight by kind. */
-export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string): { win: boolean; time: number; fights: Record<Kind, number[]> } {
+export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false): { win: boolean; time: number; fights: Record<Kind, number[]> } {
   const gearOf = (c: ClassId) => {
     const h = heroFile(c, hero);
     return h ? { gear: equippedItems(h), passives: h.passives } : {};
@@ -97,10 +114,16 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   const main = heroFile(cls, hero);
   const group = DUNGEONS[place].style === 'group';
   const rest = group ? GROUP_FILL.filter((c) => c !== cls).slice(0, 3) : [];
+  // Fill with bots (batch 7 step 4): bot allies as the client builds them (sim/content/botfill.ts), stand-in gear from
+  // the lead's file, the lead's level and a bot talent tree, and the fill guardrails on (fillBots).
+  const fill = bots && main ? fillClasses([{ cls }]).map((c) => ({
+    cls: c, name: `${c} (bot)`, gear: standInGear(equippedItems(main), BOT_FILL.gearScale), passives: botTree(c, main.level - 1), unlockLevel: main.level,
+  })) : undefined;
   const opts: WorldOptions = {
     seed, dungeon: place, tier, cls, halls: true, omens: toolOmens(tier, seed, { OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(tier),
     ...(main ? { gear: equippedItems(main), passives: main.passives, heroLevel: main.level, nextItemId: main.nextItemId } : {}),
-    ...(group ? { party: rest.map((c, k) => ({ cls: c, name: `${c}${k + 1}`, ...gearOf(c) })) } : {}),
+    ...(fill ? { party: fill, partySize: 1 + fill.length, fillBots: fill.length, unlockLevel: main!.level }
+      : group ? { party: rest.map((c, k) => ({ cls: c, name: `${c}${k + 1}`, ...gearOf(c) })) } : {}),
     // BLUEPRINTS=all: the main hero holds every Blueprint of its class (1.0 CP4, a full pool), for a one-off check.
     ...(process.env.BLUEPRINTS ? { blueprints: process.env.BLUEPRINTS === 'all' ? [...BLUEPRINTS[cls].map((b) => b.id), ...RELIC_BLUEPRINTS] : process.env.BLUEPRINTS.split(',') as BlueprintId[] } : {}),
   };
@@ -142,12 +165,12 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   return { win, time: w.time, fights };
 }
 
-export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string): Cell {
+export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string, bots = false): Cell {
   const all: Record<Kind, number[]> = { trash: [], named: [], boss: [] };
   const delves: number[] = [];
   let wins = 0;
   for (const seed of seeds) {
-    const r = playRun(place, tier, cls, seed, hero);
+    const r = playRun(place, tier, cls, seed, hero, bots);
     if (r.win) { wins++; delves.push(r.time); }
     for (const k of Object.keys(all) as Kind[]) all[k].push(...r.fights[k]);
   }
@@ -187,6 +210,11 @@ export function gate(now: Cell[], base: Cell[]): string[] {
         if (t > cap) fails.push(`${key(c)} ${k}: median ${t} s is over the ${cap} s budget (was ${tb ?? '-'} s)`);
         else if (k === 'boss' && tb !== null && t > Math.max(tb * WORSE_BOSS, tb + BOSS_SLACK_S)) fails.push(`${key(c)} boss: median ${t} s is more than ${Math.round((WORSE_BOSS - 1) * 100)}% slower than the baseline's ${tb} s`);
       } else if (t > tb * WORSE_TIME) fails.push(`${key(c)} ${k}: median ${t} s, already over budget at ${tb} s, is more than ${Math.round((WORSE_TIME - 1) * 100)}% slower`);
+    }
+    // Rule 5: a place with one cell (a bot-party place) has no floor to hold; its wins may not fall by more than WORSE_WINS.
+    if (now.filter((o) => o.place === c.place).length === 1 && base.filter((o) => o.place === c.place).length === 1) {
+      if (c.wins < b.wins - WORSE_WINS) fails.push(`${key(c)} wins: ${c.wins}/${c.seeds}, down more than ${WORSE_WINS} from the baseline's ${b.wins}/${b.seeds}`);
+      continue;
     }
     const r = rNow.get(key(c))!, rb = rWas.get(key(c)) ?? 1;
     if (rb >= FLOOR && r < FLOOR) fails.push(`${key(c)} floor: wins ${c.wins}/${c.seeds} are ${pct(r)} of the best class (floor ${pct(FLOOR)}, was ${pct(rb)})`);
@@ -262,10 +290,12 @@ function main(): void {
   const places = env.PLACES ? PLACES.filter((p) => env.PLACES!.split(',').includes(p.place)) : PLACES;
   const classes = env.CLASSES ? (env.CLASSES.split(',') as ClassId[]) : CLASSES;
   if (env.SLOW) for (const e of Object.values(ENEMIES)) e.hp *= Number(env.SLOW);
+  if (env.BOSSSLOW) for (const id of Object.keys(DUNGEONS) as DungeonId[]) PLACE_HP[id] = { foes: PLACE_HP[id]?.foes ?? 1, boss: (PLACE_HP[id]?.boss ?? 1) * Number(env.BOSSSLOW) };
   const cells: Cell[] = [];
   const t0 = Date.now();
   for (const p of places) for (const cls of classes) {
-    const c = playCell(p.place, p.tier, cls, seeds, p.hero);
+    if (p.lead && p.lead !== cls) continue;
+    const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.lead);
     cells.push(c);
     console.error(`${p.place} t${p.tier} ${cls}: ${c.wins}/${c.seeds} trash ${c.median.trash} named ${c.median.named} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
