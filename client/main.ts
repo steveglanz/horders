@@ -837,7 +837,9 @@ function toHub(): void {
   game.scene.stop('game');
   el('end').hidden = true;
   hud.hideRun();
-  hub.render();
+  // Batch 6 step 2 (15 Dec panel): Main menu lands in the town, not in the place picker the delve started from, so the
+  // town's plates and a newly opened place's "New" pill are what the player sees (wide screens: the Delve pane).
+  hub.go('town');
   el('title').hidden = false;
   reloadForLook();
 }

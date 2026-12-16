@@ -1583,14 +1583,28 @@
   .booknote { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 600; }
   .sheet .pots { margin-top: 4px; }
   .sheet .omens { margin-top: 10px; }
-  body.tabs .dungeons { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
-  body.tabs .dungeons::-webkit-scrollbar { display: none; }
-  .dg-dots { display: none; }
-  body.tabs .dg-dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
-  body.tabs .dg-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,235,210,0.28); transition: width 0.2s, background 0.2s; }
-  body.tabs .dg-dots i.on { width: 16px; background: var(--gold); }
-  body.tabs .dg { flex: 0 0 min(72%, 300px); scroll-snap-align: start; min-height: 128px; }
-  body.tabs .dg:disabled { flex-basis: min(46%, 180px); min-height: 128px; }
+  /* Batch 6 step 2 (15 Dec panel: the Ashvents was card 7 of 12 in a sideways row): every place at once, in three short
+     rows (Solo, Group, Raid) of small place tiles; the picked place's line sits under them. */
+  .dungeons.rows { display: flex; flex-direction: column; gap: 8px; }
+  .dg-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 6px; }
+  .dg-rowh { padding-top: 13px; font: 700 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .dg-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 82px), 1fr)); gap: 6px; }
+  .dungeons.rows .dg { min-height: 44px; padding: 6px 6px 6px 7px; justify-content: center; align-items: flex-start; gap: 1px; }
+  .dungeons.rows .dg b { font: 600 12.5px/1.15 var(--sans); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .dungeons.rows .dg .lock { order: 0; align-self: flex-start; margin: 0; padding: 0; font: 600 10.5px/1.2 var(--sans); white-space: nowrap; }
+  .dungeons.rows .dg:disabled { opacity: 0.6; }
+  .dungeons.rows .dg:disabled > span.lock { display: block; color: var(--muted); }
+  .dungeons.rows .dg .lock.new { color: var(--gold); }
+  body.tabs .dungeons.rows .dg, body.tabs .dungeons.rows .dg:disabled { min-height: 44px; padding: 6px 6px 6px 7px; flex: none; }
+  .jr-soon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
+  .jr-soon li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+  .jr-soon li span { color: var(--muted); text-align: right; }
+  .dg-info { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-left: 3px solid var(--gold); background: rgba(0,0,0,0.22); }
+  .dg-info b { font: 600 15px var(--serif); }
+  .dg-info > span:not(.style) { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .dg-info .style { margin-top: 2px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dg-info .style.group { color: var(--gold); }
+  .dg-info .style .roles { display: inline-flex; gap: 3px; }
   body.tabs .tierrow button { min-height: 44px; }
   @media (pointer: coarse) { body.tabs .tierrow button { flex-basis: 44px; } }
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 561px) {

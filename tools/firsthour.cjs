@@ -57,6 +57,8 @@ const [VW, VH] = (process.env.VP || '390x844').split('x').map(Number);
 // A player's seconds on each screen, on top of the fight clock (guesses, kept small; the report lists them).
 const TIME = { wake: 15, draft: 4, end: 15, town: 20, read: 15, delveSheet: 10 };
 const MAX_NEW = 2;
+// The Delve button's short place names ("New: Ashvents"), by place id (batch 6 step 2's tap count).
+const DOOR_NAME = { kiln: 'Kiln Depths', foundry: 'Drowned Foundry', glarewell: 'Glarewell', coldmarrow: 'Coldmarrow', wrackline: 'Wrackline', hammerdeep: 'Hammerdeep', ashvents: 'Ashvents', pressworks: 'Pressworks', crucible: 'Crucible', hoard: 'Strongroom', smeltery: 'Smeltery', flue: 'Flue' };
 const PLACES = ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'];
 // Fusion ids, read from the content file so this script doesn't need the TS build.
 const FUSIONS = [...fs.readFileSync(path.resolve('sim/content/emberwright.ts'), 'utf8').match(/export const FUSIONS[^}]*}/)[0].matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
@@ -200,7 +202,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   const townSnap = () => page.evaluate(() => {
     const txt = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim().replace(/\s+/g, ' ') : ''; };
     const plates = [...document.querySelectorAll('#townPlates [data-b]')].map((e) => ({ b: e.dataset.b, fresh: e.classList.contains('fresh'), badge: e.querySelector('.tb')?.textContent.trim() ?? '' }));
-    return { hub: !document.querySelector('#title').hidden, plates, say: txt('#townSay'), keeper: txt('#keeperLine'), next: txt('#homeNext'), sheet: txt('#sheet').slice(0, 80) };
+    // Batch 6 step 2: a place opened since the last visit is picked once and the Delve button says "New: <place>".
+    const door = (document.getElementById('startBtn').textContent.match(/New: (.+?) \d+$/) || [])[1] || '';
+    return { hub: !document.querySelector('#title').hidden, plates, say: txt('#townSay'), keeper: txt('#keeperLine'), next: txt('#homeNext'), sheet: txt('#sheet').slice(0, 80), door };
   });
   const townNew = (t) => {
     const n = [];
@@ -255,9 +259,14 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     }));
     return d;
   };
+  const announced = new Set();
   const delveNew = (d) => {
     const n = [];
-    for (const p of d.open) if (firstTime(`place:${p}`) && p !== 'kiln') n.push(`place open: ${p}`);
+    for (const p of d.open) if (firstTime(`place:${p}`) && p !== 'kiln') {
+      n.push(`place open: ${p}`);
+      const short = (DOOR_NAME[p] || p);
+      report.doorTaps[p] = announced.has(short) ? 1 : 3;
+    }
     for (const c of d.chips) if (firstTime(`thing:${c}`)) n.push(`chip: ${c}`);
     return n;
   };
@@ -265,7 +274,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   // The tier row comes with the tier it shows (the opening's win opens tier 2 and says so), so it is text here too.
   const delveText = (d) => [...(d.tiers > 1 && firstTime('tier-row') ? ['(tier row)'] : []), ...d.hints.filter((h) => firstTime(`hint:${h.replace(/\d+/g, 'N').slice(0, 50)}`))];
 
-  const report = { seed: SEED, bot: BOT, vp: `${VW}x${VH}`, time: TIME, delves: [], firsts: {}, fails };
+  const report = { seed: SEED, bot: BOT, vp: `${VW}x${VH}`, time: TIME, delves: [], firsts: {}, fails, doorTaps: {} };
   let clock = 0; // a player's seconds so far
   const mark = (k) => { if (report.firsts[k] === undefined) report.firsts[k] = Math.round(clock / 6) / 10; };
   const shot = async (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
@@ -430,6 +439,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     console.log(`  Wick new (${tNew.length}): ${tNew.join('; ') || '-'}${row.said ? `  | says: ${row.said.join(' / ')}` : ''}`);
     await screen('town', tNew, i);
     for (const p of t.plates) if (p.fresh) mark(`${p.b} lit`);
+    // Batch 6 step 2: taps from Wick to each new door. One (the Delve button) when the town picked it; else the picker's
+    // three (place pill, the place's tile, Delve). The Delve button itself is not a new thing (MAX_NEW).
+    if (t.door && !announced.has(t.door)) { announced.add(t.door); row.door = t.door; mark(`new door on Delve button: ${t.door}`); console.log(`  Delve button: New: ${t.door} (1 tap)`); }
     row.newTown = tNew;
     hourRow.maxNew = Math.max(hourRow.maxNew, tNew.length);
     if (process.env.DEBUG) fs.writeFileSync(path.join(out, `hero-${i}.json`), await page.evaluate(() => localStorage.getItem('horders.hero.v1')));
@@ -628,6 +640,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     `- Top tier opened at (min): ${Object.entries(tierAt).map(([t, m]) => `t${t} ${m}`).join(', ') || '-'}; top tier ${report.gaps.topTier} since ${report.gaps.topTierFrom} min`,
     `- Places played: ${report.gaps.placesPlayed.join(', ')}`,
     `- Delver's Key ladder: top Key +${report.gaps.keyTop || 0}, best Key won +${report.gaps.keyBest || 0}`,
+    '', '## Taps from Wick to each new door (1: the Delve button said New; 3: place pill, tile, Delve)', '', ...Object.entries(report.doorTaps).map(([k, v]) => `- ${k}: ${v}`),
     '', '## Hearthkeeper lines heard', '', ...said.map((s) => `- ${s}`),
     '', `## Result: ${fails.length ? 'FAIL' : 'PASS'}`, '', ...fails.map((f) => `- ${f}`)].join('\n');
   fs.writeFileSync(path.join(out, 'report.md'), md + '\n');

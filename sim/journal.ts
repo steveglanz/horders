@@ -10,7 +10,7 @@
 import { DUNGEONS, type DungeonId } from './content/dungeon';
 import { GROUP_HOARD, TREASURES, TREASURE_IDS, ruleId, type Item, type TreasureDef } from './content/items';
 import { SET_SLOTS } from './content/sets';
-import type { HeroProfile } from './hero';
+import { placeOpen, type HeroProfile } from './hero';
 
 /** Bosses (one per place) that must have fallen before the Journal lights. */
 export const JOURNAL_BOSSES = 2;
@@ -45,6 +45,27 @@ export function journalOpen(hero: Pick<HeroProfile, 'deeds' | 'bpBosses'>): bool
 export function journalPlaces(hero: Pick<HeroProfile, 'seen' | 'deeds' | 'bpBosses'>): DungeonId[] {
   const met = new Set<string>([...(hero.seen ?? []).map((k) => k.split(':')[0]), ...bossesFelled(hero)]);
   return (Object.keys(DUNGEONS) as DungeonId[]).filter((d) => met.has(d));
+}
+
+/**
+ * Batch 6 step 2 (15 Dec 2026, roadmap "Every door found"): the open places to announce as new, oldest first. A place is
+ * new when the hero can enter it, the account has never been in it (journalPlaces) and the town has not said so yet
+ * (`told`, kept per browser by the hub). The Kiln is never new; a place with a showTier (the Hammerdeep) waits for it, as
+ * the picker does. The hub preselects the last one once on the Delve button and marks them all told.
+ */
+export function placesToTell(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'seen' | 'deeds' | 'bpBosses'>, told: readonly DungeonId[]): DungeonId[] {
+  const been = new Set(journalPlaces(hero));
+  return (Object.keys(DUNGEONS) as DungeonId[]).filter((d) => d !== 'kiln' && placeOpen(hero, d) && !been.has(d) && !told.includes(d)
+    && hero.maxTier >= (DUNGEONS[d].showTier ?? 0));
+}
+
+/**
+ * Batch 6 step 2: what a locked door waits for, in the picker's words: "Tier 8" before its tier, then "Level 15".
+ */
+export function placeLock(hero: Pick<HeroProfile, 'maxTier' | 'level'>, d: DungeonId): string {
+  const def = DUNGEONS[d];
+  if (hero.maxTier < def.unlockTier) return `Tier ${def.unlockTier}`;
+  return hero.level < (def.openLevel ?? 0) ? `Level ${def.openLevel}` : '';
 }
 
 // ------------------------------------------------------------------ The Treasures page (treasures.md step 4 hand-off)
