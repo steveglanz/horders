@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newHero, makeItem } from '../sim/hero';
 import { Rng } from '../sim/rng';
-import { canTemper, canUpgrade, maxForgeLevel, temperCost, temperItem, upgradeCost, upgradeItem } from '../sim/forge';
+import { canTemper, canUpgrade, forgeCost, maxForgeLevel, REFIRE, refireOpen, temperCost, temperItem, upgradeCost, upgradeItem } from '../sim/forge';
 
 function heroWith(rarity: 'common' | 'rare' | 'epic', ilvl = 3, embers = 1000) {
   const h = newHero();
@@ -54,5 +54,50 @@ describe('forge', () => {
     const { h, it } = heroWith('common');
     expect(canTemper(h, it).ok).toBe(false);
     expect(temperItem(h, it.id)).toBeNull();
+  });
+
+  // Batch 7 fix step 5b: Refire, the ember sink past the caps.
+  it('refire opens only at the level cap with tier 15 beaten', () => {
+    const { h } = heroWith('epic');
+    expect(refireOpen(h)).toBe(false);
+    h.level = 20; h.maxTier = 15;
+    expect(refireOpen(h)).toBe(false);
+    h.maxTier = 16;
+    expect(refireOpen(h)).toBe(true);
+  });
+
+  it('refire raises a piece past the forge cap, each level a quarter Upgrade dearer', () => {
+    const { h, it } = heroWith('epic', 3, 1e6);
+    h.level = 20; h.maxTier = 16;
+    const cap = maxForgeLevel(h);
+    while (it.ilvl < cap) expect(upgradeItem(h, it.id)).toBe(true);
+    const c1 = canUpgrade(h, it);
+    expect(c1.ok && c1.refire).toBe(true);
+    expect(c1.cost).toBe(Math.ceil(upgradeCost(it) * (1 + REFIRE.step)));
+    const e0 = h.embers;
+    expect(upgradeItem(h, it.id)).toBe(true);
+    expect(it.ilvl).toBe(cap + 1);
+    expect(h.embers).toBe(e0 - c1.cost);
+    expect(forgeCost(h, it)).toBe(Math.ceil(upgradeCost(it) * (1 + 2 * REFIRE.step)));
+  });
+
+  it('below the caps the forge still stops at its cap', () => {
+    const { h, it } = heroWith('epic', 3, 1e6);
+    h.level = 20; h.maxTier = 12;
+    while (upgradeItem(h, it.id));
+    expect(it.ilvl).toBe(maxForgeLevel(h));
+    const c = canUpgrade(h, it);
+    expect(c.ok).toBe(false);
+    expect(c.refire).toBeUndefined();
+  });
+
+  it('refire needs its embers', () => {
+    const { h, it } = heroWith('epic', 3, 1e6);
+    h.level = 20; h.maxTier = 16;
+    while (it.ilvl < maxForgeLevel(h)) upgradeItem(h, it.id);
+    h.embers = forgeCost(h, it) - 1;
+    const c = canUpgrade(h, it);
+    expect(c.ok).toBe(false);
+    expect(!c.ok && c.reason).toBe(`Refire needs ${c.cost} embers`);
   });
 });
