@@ -202,6 +202,8 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 
 **Built: step 5 (15 Dec 2026).** The eleven other bosses speak: 99 lines in `COURT_TAUNTS` (sim/content/court.ts), 9 each on seven moments (met at the door, first Fury step or 75% health, last Fury step or 20%, a hero under 30%, the hero or party falls, the boss falls, Boil-over), picked from the seed (no rng draws, so balance is unchanged), each moment once a fight and queued lines 3.5 s apart (`COURT_SAY`). Boil-over now shows the plain line and then the boss's own. The Colossus doesn't talk (world.md), so its lines say what it sounds like. With the Kiln Mother's that is 129 boss lines. Checks: tests/court-taunts.test.ts (each boss says at least 3 different lines in a seeded fight, none twice), `node tools/tauntfit.cjs` (every Court line's first sentence fits whole on one banner line at 320x568; three of the Kiln Mother's older lines are cut there with "…" on main, left for her owner).
 
+**Built: step 7 (15 Dec 2026).** The iOS target is iPhone only (`TARGETED_DEVICE_FAMILY = 1`) and docs/store/screenshots.md drops the iPad row (#1226). App shell iOS job green on main 9119708, which has `PrivacyInfo.xcprivacy` (run 49631576429, workflow_dispatch), and on #1226 with the iPhone-only target (run 49631714294). android-play failed on #1226 because the emulator never came up (adb: connection refused on port 5554); the PR has no Android change.
+
 **Order:** steps 1 and 2 first (step 4 dresses their foes, step 3 is measured on them). Step 3 after step 2. Steps 5, 6 and 7 any time. The panel (8) goes last. Batch 4's step 6d report gives the tier each level brings, which steps 1 and 3 test at.
 
 **Design calls in this batch (Steve may veto):**
