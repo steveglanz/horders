@@ -197,6 +197,13 @@ export class Hub {
     $('heroStrip').addEventListener('click', () => this.go('hero'));
     this.bindTown();
     this.bindBack();
+    // Batch 7 fix step 9a: the Delve sheet ends where the sticky Delve button starts (clay.css --foot-h), so no chip
+    // can sit under the button. The foot's height follows the button (its text can wrap on small phones).
+    const foot = document.querySelector<HTMLElement>('#title .hub-foot');
+    const hub = foot?.closest<HTMLElement>('.hub');
+    if (foot && hub && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => { if (foot.offsetHeight) hub.style.setProperty('--foot-h', `${foot.offsetHeight}px`); }).observe(foot);
+    }
 
     // Settings sheet: display options, how to play, reset.
     const sheet = $('settings');

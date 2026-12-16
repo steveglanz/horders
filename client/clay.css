@@ -500,10 +500,16 @@ body.tabs .hub.townmode[data-tab="town"] #placePill {
 
 /* The Delve sheet: today's Delve pane as a bottom sheet over the town, Delve under it. Tap above it to close. */
 body.tabs .hub.townmode[data-tab="delve"] #town::before { content: ""; position: absolute; inset: 0; background: rgba(12, 9, 11, 0.6); z-index: 1; }
-body.tabs .hub.townmode[data-tab="delve"] .hub-grid { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; max-height: min(78dvh, 640px); overflow-y: auto; overscroll-behavior: contain;
-  padding: 10px max(14px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+/* Batch 7 fix step 9a: the sheet stops at the top of the Delve foot (--foot-h, measured in hub.ts) instead of running
+   under it, so a chip is either in view or clipped at the sheet's edge, never under the Delve button. It may grow up
+   to just under the back arrow, so the hour-10 chip rows fit unscrolled on 390x844 and up. */
+body.tabs .hub.townmode[data-tab="delve"] .hub-grid { position: fixed; left: 0; right: 0; bottom: var(--foot-h, calc(68px + max(14px, env(safe-area-inset-bottom)))); z-index: 20; margin: 0;
+  max-height: calc(100dvh - var(--foot-h, calc(68px + max(14px, env(safe-area-inset-bottom)))) - max(60px, calc(env(safe-area-inset-top) + 56px))); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
   background: var(--ink1); border-top: 2px solid var(--ink0); box-shadow: 0 -2px 0 var(--k0); }
-body.tabs .hub.townmode[data-tab="delve"] .hub-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; padding: 8px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: var(--ink1); }
+body.tabs .hub.townmode[data-tab="delve"] .hub-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; border-top: 1px solid var(--ink0); padding: 8px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: var(--ink1); }
+/* 9a: the sheet no longer runs under the foot, so the foot needs its own solid fill (#title .hub-foot's fade would show the town). */
+body.tabs #title .hub.townmode[data-tab="delve"] .hub-foot { background: var(--ink1); }
 body.tabs .hub.townmode[data-tab="delve"] :is(#heroStrip, #keeperLine) { display: none !important; }
 
 /* Hero (the Trade Hall) and Group (the Long Hall) open full screen with a back arrow to the town. */
