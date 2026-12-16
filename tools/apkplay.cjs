@@ -54,7 +54,9 @@ async function openPage() {
       foreground: () => seen(false),
       kill: async () => {
         const cdp = await dev.page.context().newCDPSession(dev.page);
-        await cdp.send('Page.crash').catch(() => {});
+        // Page.crash never answers (the renderer it would answer from is gone), so don't wait on it.
+        cdp.send('Page.crash').catch(() => {});
+        await new Promise((res) => setTimeout(res, 3000));
         dev.page = await dev.page.context().newPage();
         await dev.page.goto(url);
         return dev.page;
@@ -142,6 +144,12 @@ async function openPage() {
 
 let dev = null;
 const errors = [];
+// Page errors fail the check; every page the script drives (a reopened app gives a new one) is watched.
+const watch = (p) => {
+  p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  p.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  p.on('close', () => log('the page closed'));
+};
 // What the page shows, for the log when a wait fails: which screens are up and whether a run is ticking.
 const pageState = (page) => page.evaluate(() => {
   const vis = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && !!e.offsetParent; };
@@ -177,6 +185,8 @@ async function tapResume(page, tick, what) {
 }
 async function backFromACall() {
   let page = dev.page;
+  // At real speed while checking, so the short opening delve doesn't end first (the autopilot keeps playing).
+  await page.evaluate(() => { window.__ember.scene().warp = 1; });
   // 1. HOME mid-delve, 30 s away, back. The page lives on; the delve must be paused at the tick it was hidden on.
   let s = await playUntil(page, 20);
   if (s.state === 'ended') throw new Error('the delve ended before the background check');
@@ -229,8 +239,9 @@ async function backFromACall() {
   await dev.shot(`${out}/2c-resumed-paused.png`);
   if (!again.paused || !again.pauseMenu) throw new Error('kill: the resumed delve is not paused with its pause menu');
   if (again.tick < before.saved.tick) throw new Error(`kill: resumed at tick ${again.tick}, before the last save's ${before.saved.tick}`);
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 10; });
+  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 1; });
   await tapResume(page, again.tick, 'kill:');
+  await page.evaluate(() => { window.__ember.scene().warp = 10; });
   log('OK: back from a phone call (HOME 30 s, then force-stop) resumed the delve paused both times');
 }
 
@@ -238,11 +249,6 @@ async function backFromACall() {
   dev = await openPage();
   const { close, shot, tapEl } = dev;
   let page = dev.page;
-  const watch = (p) => {
-    p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    p.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-    p.on('close', () => log('the page closed'));
-  };
   watch(page);
   log('url', page.url());
   await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
