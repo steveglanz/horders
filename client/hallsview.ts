@@ -68,6 +68,8 @@ export class HallsView {
   private mapCanvas: HTMLCanvasElement;
   private mapBtn: HTMLButtonElement;
   private arrow: HTMLDivElement;
+  /** Batch 8 step 5 (kid words): the room arrow's gold chevron, pointing down at the door guard while you look for it. */
+  private guardMark: HTMLDivElement;
   /** H2b: the "Sealed" tag beside the arrow while you're shut out of a sealed room ("Walk in" on its grate in co-op). */
   private tag: HTMLDivElement;
   private fadeEl: HTMLDivElement;
@@ -109,7 +111,10 @@ export class HallsView {
     this.tag.id = 'hallsSealTag';
     this.tag.textContent = 'Sealed';
     this.tag.hidden = true;
-    hud.append(this.arrow, this.tag);
+    this.guardMark = document.createElement('div');
+    this.guardMark.id = 'hallsGuard';
+    this.guardMark.hidden = true;
+    hud.append(this.arrow, this.tag, this.guardMark);
     this.fadeEl = document.createElement('div');
     this.fadeEl.id = 'hallsFade';
     document.body.append(this.fadeEl);
@@ -142,6 +147,7 @@ export class HallsView {
     this.camera(m, f);
     this.drawMap(m, f);
     this.drawArrow(m, f);
+    this.drawGuard(m, f);
   }
 
   destroy(): void {
@@ -152,6 +158,7 @@ export class HallsView {
     this.mapBtn.remove();
     this.arrow.remove();
     this.tag.remove();
+    this.guardMark.remove();
     this.fadeEl.remove();
   }
 
@@ -163,6 +170,7 @@ export class HallsView {
     this.mapBtn.hidden = true;
     this.arrow.hidden = true;
     this.tag.hidden = true;
+    this.guardMark.hidden = true;
   }
 
   private fadeStep(dt: number): void {
@@ -774,6 +782,48 @@ export class HallsView {
       this.tag.hidden = false;
       this.tag.style.transform = `translate(${f.rect.left + tx}px, ${f.rect.top + ty}px) translate(-50%, -50%)`;
     }
+  }
+
+  /**
+   * Batch 8 step 5 (batch 7 panel, kid): the HUD said "Find the door guard" and he couldn't tell which foe that was, so
+   * he thought it stayed up after the wrong foe died. The room arrow's gold chevron points down at the guard's lead foe
+   * whenever it is on screen, asleep or in its fight (the toughest of the pack still standing), and goes once the pack
+   * is cleared. Rooms wake as you step in (roomWake), so most of the time you first see the mark in that fight.
+   */
+  private drawGuard(m: HallsMap, f: HallsFrame): void {
+    const k = m.packs.findIndex((p) => p.guard);
+    const g = m.packs[k];
+    const el = this.guardMark;
+    if (!g || g.state === 'cleared' || g.skipped) { el.hidden = true; return; }
+    let lead: { x: number; y: number } | null = null;
+    if (g.state === 'asleep') {
+      // The foe nearest the pack's middle: where the eye goes, and it stays put while the pack sleeps.
+      let bd = Infinity;
+      for (const q of g.foes) { const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { bd = d; lead = q; } }
+    } else {
+      let best = -1;
+      for (const e of this.world.enemies) {
+        if (!e.alive || e.pack !== k) continue;
+        const score = (e.def.rank === 'normal' ? 0 : 1e6) + e.maxHp;
+        if (score > best) { best = score; lead = e; }
+      }
+    }
+    const at = lead ? f.project(lead.x, lead.y) : null;
+    const W = f.rect.width, H = f.rect.height;
+    // Above the foe's head (foes stand ~40-70 px tall on a phone), clear of the top panels; kept off the screen's edges.
+    const y = at ? at.y - 64 : -1;
+    // Never over the top row, the target frame or the buff chips (a foe up there is under them): hide it instead.
+    let top = 0;
+    for (const sel of ['#hud > .row', '#target', '#buffs']) {
+      const e = document.querySelector(sel) as HTMLElement | null;
+      const q = e && !e.hidden ? e.getBoundingClientRect() : null;
+      if (q && q.height && at && at.x + 16 > q.left - f.rect.left && at.x - 16 < q.right - f.rect.left) top = Math.max(top, q.bottom - f.rect.top);
+    }
+    if (!at || at.x < 20 || at.x > W - 20 || at.y < top || at.y > H - 10) { el.hidden = true; return; }
+    // No room above (a foe just under the target frame): it sits under the foe's feet pointing up instead.
+    const up = y - 30 < top;
+    el.hidden = false;
+    el.style.transform = `translate(${f.rect.left + at.x}px, ${f.rect.top + (up ? at.y + 22 : y)}px) rotate(${up ? -90 : 90}deg)`;
   }
 
   /** A sealed room (grates down) that your living hero stands outside of, or null. */
