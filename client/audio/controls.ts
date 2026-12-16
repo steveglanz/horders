@@ -85,7 +85,8 @@ export function installSoundControls(): void {
     muteBox = row.querySelector('input');
     muteBox!.addEventListener('change', () => audio.set({ muted: !muteBox!.checked }));
     box.append(row, ...sliders.map((s) => s.el));
-    // Vibration only where the phone supports it (Android); iOS and desktops never see the row.
+    // Vibration where the phone can buzz: the store app on iOS and Android (native plugin) and Android
+    // browsers; iOS Safari and desktops never see the row.
     if (audio.haptics.supported) {
       const hr = document.createElement('label');
       hr.className = 'row';
