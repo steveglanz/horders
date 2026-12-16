@@ -37,6 +37,14 @@ export const KEYS = {
    * 45 runs); at 0.5 it reaches about +40-50 and gear about 54, and slows there with 2 runs at most between upgrades.
    */
   ilvlPerLevel: 0.5,
+  /**
+   * Batch 6 fix step 6e (16 Dec 2026): Forge cap levels per Key level of the best Keys won in the OTHER places, added
+   * together (`keyForgeLead`). With only the single best Key lifting the cap, the 10-hour re-run went 3 delves in a row
+   * with no visible upgrade twice and held 1,130 embers in hour 10: Key and built-up-fire wins away from the top Key
+   * paid 300-450 embers the capped Forge could not take. At 0.1 every 10 Key levels held elsewhere add a Forge level;
+   * one place's player is unchanged. 0.25 put the cap 15 item levels over the best Key's drops (runs away from loot).
+   */
+  otherForgePerLevel: 0.1,
 };
 
 /** Extra item levels on a key run's loot. */
