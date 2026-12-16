@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { KEYS, keyIlvl, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
+import { mastery } from '../sim/mastery';
 import { keyForgeLead, maxForgeLevel } from '../sim/forge';
 import { OMEN_IDS, omensFor } from '../sim/content/omens';
-import { applyRun, keyLevelOf, keysOpen, newHero } from '../sim/hero';
+import { applyRun, keyLevelOf, keysOpen, keyTryKey, newHero } from '../sim/hero';
 import { World, RunSummary } from '../sim/world';
 
 const run = (over: Partial<RunSummary>): RunSummary => ({
@@ -135,5 +136,44 @@ describe("Delver's Keys (P3)", () => {
     const won2 = applyRun(h, 2, run({ keyLevel: 17, tier: 15, dungeon: 'wrackline', time: 300 }), false);
     expect(keyForgeLead(h)).toBe(15 + 6);
     expect(won2.keyCapUp).toBe(1);
+  });
+});
+
+describe('a lost Key keeps its closest try (batch 7 fix 5e)', () => {
+  const run = (over: Partial<RunSummary>): RunSummary => ({
+    victory: false, tier: 15, time: 120, kills: 40, level: 20, damageDealt: 9000, talents: {}, dungeon: 'coldmarrow', fights: 5, fightsCleared: 1, ...over,
+  });
+
+  it('a first loss at a Key level is a new try; only getting further is new again; a win there clears it', () => {
+    const h = newHero();
+    h.maxTier = 16;
+    h.level = 20;
+    let r = applyRun(h, 1, run({ keyLevel: 17 }), false);
+    expect(r.newTry).toBe(true);
+    expect(r.tryNow?.fight).toBe(2);
+    expect(h.bestTry?.[keyTryKey('coldmarrow', 17)]).toBeDefined();
+    r = applyRun(h, 2, run({ keyLevel: 17, fightsCleared: 0 }), false);
+    expect(r.newTry).toBeUndefined();
+    expect(r.tryBefore?.fight).toBe(2);
+    r = applyRun(h, 3, run({ keyLevel: 17, fightsCleared: 4, bossLeft: 0.3 }), false);
+    expect(r.newTry).toBe(true);
+    expect(r.tryNow?.boss).toBe(30);
+    // A plain tier-15 loss keeps no try (tier 15 is beaten), and the Key mark stays its own.
+    h.bestClear = { 'coldmarrow:15': 300 };
+    applyRun(h, 4, run({ fightsCleared: 2 }), false);
+    expect(Object.keys(h.bestTry ?? {})).toEqual([keyTryKey('coldmarrow', 17)]);
+    applyRun(h, 5, run({ keyLevel: 17, victory: true, time: 300, fightsCleared: 5 }), false);
+    expect(h.bestTry).toBeUndefined();
+  });
+
+  it('the end card names the Key level', () => {
+    const base = { victory: false, player: new World({ seed: 1 }).player, kick: false, fName: 'F', soaks: 0, soaksMade: 0, time: 90, place: 'Coldmarrow', tier: 15, timed: false };
+    expect(mastery({ ...base, key: 17, tryNow: { p: 0.2, fight: 2, of: 5 }, newTry: true }).best).toBe('First try in Coldmarrow Key +17: fight 2 of 5. Come back closer.');
+    expect(mastery({ ...base }).best).toBe('');
+  });
+
+  it('a lost Key pays its share of the Key embers', () => {
+    expect(keyEmbers(10, false)).toBe(Math.floor(KEYS.emberPerLevel * 10 * KEYS.lossEmberShare));
+    expect(keyEmbers(10, true)).toBe(KEYS.emberPerLevel * 10);
   });
 });

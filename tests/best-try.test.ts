@@ -36,9 +36,10 @@ describe('batch 4 step 6b: best try on a loss', () => {
     expect(applyRun(h, 6, run({}), false).tryNow).toBeUndefined();
   });
 
-  it('side runs and quick quits bank none', () => {
+  it('side runs and quick quits bank none (a Key keeps its own, per Key level: batch 7 fix 5e, tests/keys.test.ts)', () => {
     const h = newHero();
-    expect(applyRun(h, 1, run({ keyLevel: 3 }), false).tryNow).toBeUndefined();
+    expect(applyRun(h, 1, run({ keyLevel: 3 }), false).tryNow).toBeDefined();
+    h.bestTry = undefined;
     expect(applyRun(h, 2, run({ bounty: 4 }), false).tryNow).toBeUndefined();
     expect(applyRun(h, 3, run({ fightsCleared: 0, time: 10, fell: undefined }), false).tryNow).toBeUndefined();
     expect(h.bestTry).toBeUndefined();

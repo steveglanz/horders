@@ -31,6 +31,8 @@ export interface MasteryInput {
   tryBefore?: TryMark;
   newTry?: boolean;
   boss?: string;
+  /** Batch 7 fix step 5e: the Key level of a Key run (its loss shows the closest try at that level). */
+  key?: number;
 }
 
 export interface MasteryTile {
@@ -110,7 +112,7 @@ export function mastery(m: MasteryInput): Mastery {
     else if (m.bestBefore !== undefined) best = `Best for ${where}: ${clock(m.bestBefore)}${m.victory ? ` (this run ${clock(m.time)})` : ''}`;
     else if (!m.victory && m.tryNow) best = tryLine(where, m.tryNow, m.tryBefore, !!m.newTry, m.boss ?? 'the boss');
     else best = `No best time in ${where} yet. Win it to set one.`;
-  }
+  } else if (m.key && !m.victory && m.tryNow) best = tryLine(`${m.place} Key +${m.key}`, m.tryNow, m.tryBefore, !!m.newTry, m.boss ?? 'the boss');
   return { tiles, blow, lesson, best };
 }
 

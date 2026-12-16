@@ -782,6 +782,7 @@ export function applyRun(
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
     if (s.victory) hero.wins++;
+    tries = keyTry(hero, s);
     key = applyKey(hero, s);
   } else if (s.bounty !== undefined) {
     // A bounty is a side run: it never moves the tier ladder or Grit, and pays once a day.
@@ -1094,7 +1095,39 @@ function fireFor(hero: HeroProfile, s: RunSummary): { takes: boolean; embers: nu
   return { takes, embers: takes && grownPlace(hero) === d ? grownEmbers(hero) : 0 };
 }
 
-/** P3: moves the key for a key run's dungeon and pays a win. */
+/** Batch 7 fix step 5e: the closest-try mark of a Key level in a place (hero.bestTry), e.g. `coldmarrow:k17`. */
+export function keyTryKey(d: DungeonId, level: number): string {
+  return `${d}:k${level}`;
+}
+
+/**
+ * Batch 7 fix step 5e: a lost Key keeps its closest try at that Key level, as a loss on an unbeaten tier does (batch 4
+ * step 6b), so the end screen says "Your closest try here yet" when it got further than before. Past the caps a Key loss
+ * showed nothing (the 20-hour re-run: 33 of 34 lost Keys in hours 14-20). A Key win at a level clears the tries at that
+ * level and below in that place, so the save keeps only the levels still ahead.
+ */
+function keyTry(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> {
+  const d = s.dungeon ?? 'kiln';
+  const level = s.keyLevel ?? 0;
+  if (!level) return {};
+  if (s.victory) {
+    const keep = Object.entries(hero.bestTry ?? {}).filter(([k]) => {
+      const m = /^(.+):k(\d+)$/.exec(k);
+      return !(m && m[1] === d && Number(m[2]) <= level);
+    });
+    if (hero.bestTry && keep.length !== Object.keys(hero.bestTry).length) hero.bestTry = keep.length ? Object.fromEntries(keep) : undefined;
+    return {};
+  }
+  const now = tryMark(s);
+  if (!now) return {};
+  const k = keyTryKey(d, level);
+  const before = hero.bestTry?.[k];
+  const better = !before || now.p >= before.p + BEST_TRY.step;
+  if (better) hero.bestTry = { ...(hero.bestTry ?? {}), [k]: now };
+  return { tryNow: now, ...(before ? { tryBefore: before } : {}), ...(better ? { newTry: true } : {}) };
+}
+
+/** P3: moves the key for a key run's dungeon and pays a win (and, batch 7 fix step 5e, a share on a loss). */
 function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
