@@ -104,6 +104,10 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
     // Back to Wick after the Ashvents run: once the place has been entered (its Seen entries), the Delve button goes back
     // to the player's own pick. Same page (the hub keeps the pick), told list cleared so the Ashvents is picked again.
     check(tag, 'the run is in the Ashvents', where === 'ashvents');
+    // Leave the run (the page saves a paused delve as it unloads, so clear it on both sides of the reload).
+    await page.evaluate(() => localStorage.removeItem('horders.resume.v1'));
+    await page.goto('about:blank');
+    await page.goto(url); await page.waitForTimeout(300);
     await page.evaluate(() => localStorage.removeItem('horders.resume.v1'));
     await page.goto(url); await page.waitForTimeout(1200);
     t = await town();
