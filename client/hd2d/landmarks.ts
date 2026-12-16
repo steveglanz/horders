@@ -524,6 +524,51 @@ function crucibleSolid(): THREE.BufferGeometry {
 }
 
 /**
+ * Batch 8 fix 1a (16 Dec 2026): Grandmother Slag's great pot for the Crucible boss room, one of it, standing at the back.
+ * The 7j pot carried a cooled crust broken by long glowing cracks; three small ones round the ring read as "big cooking
+ * pots with spoons" (the cracks were the spoons) and 4 of 6 testers named the Kiln (playtesters/reports/
+ * 2026-12-16-places-rerun5). So this pot is brimming: a wider, deeper iron belly full to the lip with bright gold-white
+ * molten slag (no crust, no lines on it, only a few dark round clots), spilling over the lip at the front right, down
+ * the belly and out across the floor in a channel that bends away east along the back (clear of the fight).
+ * Same units as crucibleSolid (1 = the floor piece's side); the channel reaches past the side (floor piece is the spill).
+ */
+function crucibleBossSolid(): THREE.BufferGeometry {
+  const I = R.iron, S = R.slag, A = R.amber, P: SolidPart[] = [];
+  const H = 0.46, RB = 0.4, RL = 0.34;
+  P.push({ g: lathe([[0.18, 0.04], [0.3, 0.08], [0.38, 0.16], [RB, 0.25], [0.39, 0.34], [0.36, 0.41], [RL, H - 0.02]], 18), ramp: I, base: 1.2, jit: 0.9 });
+  P.push({ g: new THREE.TorusGeometry(RL + 0.012, 0.04, 5, 18).rotateX(Math.PI / 2).translate(0, H, 0), ramp: I, base: 2.0, jit: 0.6 });
+  // Brim-full: the molten top sits just under the lip, the brightest steps of the amber ramp (gold-white), lit itself.
+  P.push({ g: new THREE.CircleGeometry(RL - 0.005, 18).rotateX(-Math.PI / 2).translate(0, H - 0.008, 0), ramp: A, base: 3.9, jit: 0.7, glow: 0.45 });
+  // A few dark round clots floating on it (round, so nothing reads as a spoon).
+  const rr = rng(83);
+  for (let k = 0; k < 4; k++) {
+    const an = rr() * 6.28, d = 0.08 + rr() * 0.16;
+    P.push({ g: new THREE.CircleGeometry(0.02 + rr() * 0.02, 7).rotateX(-Math.PI / 2).translate(Math.cos(an) * d, H - 0.004, Math.sin(an) * d), ramp: S, base: 3, jit: 0.8 });
+  }
+  for (const sx of [-1, 1]) P.push({ g: new THREE.TorusGeometry(0.085, 0.02, 4, 8).rotateY(Math.PI / 2).translate(sx * 0.435, 0.32, 0), ramp: I, base: 2.2, jit: 0.5 });
+  // The spill: over the lip at the front right (toward the camera), a wide molten tongue down the belly to the floor.
+  const ry = -0.75;
+  // Over the lip and down the belly, hugging its wall (segments along the belly's own profile, just proud of it).
+  const prof: [number, number][] = [[RL - 0.04, H + 0.004], [RL + 0.035, H + 0.01], [0.375, 0.41], [0.405, 0.34], [0.415, 0.25], [0.395, 0.16], [0.43, 0.02]];
+  for (let k = 0; k + 1 < prof.length; k++) {
+    const [r1, y1] = prof[k], [r2, y2] = prof[k + 1], len = Math.hypot(r2 - r1, y2 - y1), tilt = Math.atan2(y2 - y1, r2 - r1);
+    const w = 0.07 + k * 0.006;
+    P.push({ g: new THREE.BoxGeometry(len + 0.012, 0.022, w).rotateZ(tilt).translate((r1 + r2) / 2 + 0.008, (y1 + y2) / 2, 0).rotateY(ry), ramp: A, base: 4, jit: 0.5, glow: 0.45 });
+  }
+  // The pool at its foot and the channel: a molten run in a dark crust bed, out to the front right, then east.
+  const pts: [number, number][] = [[0.37, 0.34], [0.56, 0.44], [0.78, 0.46], [0.96, 0.4], [1.1, 0.34]];
+  P.push({ g: new THREE.CircleGeometry(0.12, 10).rotateX(-Math.PI / 2).translate(0.35, 0.004, 0.32), ramp: S, base: 2, jit: 0.6 });
+  P.push({ g: new THREE.CircleGeometry(0.085, 10).rotateX(-Math.PI / 2).translate(0.36, 0.008, 0.33), ramp: A, base: 4, jit: 0.4, glow: 0.4 });
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [ax, az] = pts[k], [bx, bz] = pts[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
+    const w = 0.045 - k * 0.006;
+    P.push({ g: new THREE.BoxGeometry(len + 0.04, 0.003, w + 0.05).rotateY(-an).translate((ax + bx) / 2, 0.002, (az + bz) / 2), ramp: S, base: 1.5, jit: 0.5 });
+    P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.004, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: A, base: 3.4, jit: 0.5, glow: 0.35 });
+  }
+  return solidGeo(P, 43);
+}
+
+/**
  * The Smeltery's foot (fix 7i): where the Colossus was fired. His cast-iron foot and the stump of his shin stand up
  * out of the sand mould like a fallen statue's: a huge armoured boot side on to the camera, toe plates forward, riveted
  * rust bands round the ankle and the shin, broken off below the knee. Warm cast iron, so it reads forged, not a cold
@@ -549,6 +594,7 @@ function smelterySolid(): THREE.BufferGeometry {
 /** The landmarks that stand up off their floor piece (fixes 7i/7j), and where their fume rises (share of the side). */
 export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ventH: number }>> = {
   crucible: { geo: crucibleSolid, ventH: 0.4 },
+  crucibleBoss: { geo: crucibleBossSolid, ventH: 0.46 },
   smeltery: { geo: smelterySolid, ventH: 0.75 },
 };
 
