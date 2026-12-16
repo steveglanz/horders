@@ -5,9 +5,9 @@
  * every result the same way it re-checks loot.
  */
 import { Rng } from './rng';
-import { HeroProfile } from './hero';
+import type { HeroProfile } from './hero';
 import { Item, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
-import { keyIlvl } from './content/keys';
+import { KEYS, keyIlvl } from './content/keys';
 
 /**
  * Forge cap: the best item level the hero can currently find (hero level plus
@@ -35,16 +35,20 @@ export function maxForgeLevel(h: HeroProfile): number {
 /**
  * Batch 6 fix step 6a: the best Delver's Key this hero has won (any place) raises the Forge cap by as many item levels
  * as a key run of that level adds to its loot, so the Forge keeps pace with Key drops past the level and tier caps.
+ * Fix step 6e: the best Keys won in the other places add one more level per 10 of their Key levels together
+ * (KEYS.otherForgePerLevel), so a Key or built-up-fire win away from the top Key still feeds the Forge it pays.
  */
 export function keyForgeLead(h: Pick<HeroProfile, 'keyBest'>): number {
-  return keyIlvl(Math.max(0, ...Object.values(h.keyBest ?? {}).map((n) => n ?? 0)));
+  const bests = Object.values(h.keyBest ?? {}).map((n) => Math.max(0, Math.floor(n ?? 0))).sort((a, b) => b - a);
+  const others = bests.slice(1).reduce((a, n) => a + n, 0);
+  return keyIlvl(bests[0] ?? 0) + Math.floor(others * KEYS.otherForgePerLevel);
 }
 
 export type ForgeCheck = { ok: true; cost: number } | { ok: false; cost: number; reason: string };
 
 export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
   const cost = upgradeCost(it);
-  if (it.ilvl >= maxForgeLevel(h)) return { ok: false, cost, reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or win a higher Delver's Key to raise it` };
+  if (it.ilvl >= maxForgeLevel(h)) return { ok: false, cost, reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or beat your best Delver's Key in any place to raise it` };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };
   return { ok: true, cost };
 }

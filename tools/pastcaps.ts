@@ -21,6 +21,7 @@ import type { DungeonId } from '../sim/content/dungeon';
 
 if (process.env.BEFORE) KEYS.ilvlPerLevel = 0;
 else if (process.env.PER) KEYS.ilvlPerLevel = Number(process.env.PER);
+if (process.env.OTHER) KEYS.otherForgePerLevel = Number(process.env.OTHER);
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
 const home = (process.env.DUNGEON ?? 'kiln') as DungeonId;
@@ -33,10 +34,17 @@ h.maxTier = 16;
 h.passives = botTree(cls, h.level - 1);
 h.keys = {};
 h.keyBest = {};
+// KEYS_AT=glarewell:30,kiln:13 starts from the Keys the 10-hour run held (hour 9: Glarewell +30, others +10-15).
+for (const kv of (process.env.KEYS_AT ?? '').split(',').filter(Boolean)) {
+  const [d, n] = kv.split(':');
+  h.keys[d as DungeonId] = Number(n);
+  h.keyBest[d as DungeonId] = Number(n);
+}
 // Every solo place's tier-15 first win taken (the 10-hour run had them all by minute 162), none of their fire yet.
 h.bestClear = { ...(h.bestClear ?? {}), ...Object.fromEntries(SOLO_DUNGEON_IDS.map((d) => [`${d}:15`, 300])) };
 h.fireTaken = Object.fromEntries(SOLO_DUNGEON_IDS.map((d) => [d, h.runs]));
 const fireOn = !!process.env.FIRE;
+const mix = !!process.env.MIX;
 let fireEmbers = 0;
 let places = new Set<string>();
 // Every worn piece at the Forge cap, as at minute 468 of the 10-hour run.
@@ -53,12 +61,16 @@ let dry = 0, longest = 0, dryRuns = 0, wins = 0;
 console.log(`${cls} ${dungeon} tier ${tier}${process.env.BEFORE ? ' BEFORE (no key loot, no Key Forge lead)' : ''}: start gear ${score()}, Forge cap ${maxForgeLevel(h)}`);
 for (let r = 1; r <= runs; r++) {
   const grown = fireOn ? grownPlace(h) : undefined;
-  const dungeon = grown ?? home;
+  // MIX=1 plays like tools/firsthour.cjs past tier 15: a Key every other run in the solo place whose Key is highest
+  // (or the built-up fire's place), a plain tier-15 delve between (in the fire's place, else HOME).
+  const mixKey = !mix || r % 2 === 1;
+  const topKeyPlace = [...SOLO_DUNGEON_IDS].sort((a, b) => keyLevelOf(h, b) - keyLevelOf(h, a))[0];
+  const dungeon = grown ?? (mix && mixKey ? topKeyPlace : home);
   places.add(dungeon);
-  const level = keyLevelOf(h, dungeon);
+  const level = mixKey ? keyLevelOf(h, dungeon) : 0;
   const before = score();
   const w = new World({
-    seed: r * 7919, cls, dungeon, tier, week, omens: keyOmens(tier, week, level), keyLevel: level,
+    seed: r * 7919, cls, dungeon, tier, week, omens: mixKey ? keyOmens(tier, week, level) : undefined, keyLevel: mixKey ? level : undefined,
     gear: equippedItems(h), passives: h.passives, heroLevel: h.level, nextItemId: h.nextItemId,
   });
   while (w.state !== 'ended' && w.time < 1200) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KEYS, keyIlvl, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
-import { maxForgeLevel } from '../sim/forge';
+import { keyForgeLead, maxForgeLevel } from '../sim/forge';
 import { OMEN_IDS, omensFor } from '../sim/content/omens';
 import { applyRun, keyLevelOf, keysOpen, newHero } from '../sim/hero';
 import { World, RunSummary } from '../sim/world';
@@ -79,5 +79,26 @@ describe("Delver's Keys (P3)", () => {
     // A lost key run never raises it.
     applyRun(h, 3, run({ keyLevel: 9, tier: 15, victory: false }), false);
     expect(maxForgeLevel(h)).toBe(cap + keyIlvl(3));
+  });
+
+  it('fix 6e: best Keys won in other places add a Forge level per 10 Key levels together', () => {
+    const h = newHero();
+    h.level = 20;
+    h.maxTier = 16;
+    const cap = maxForgeLevel(h);
+    h.keyBest = { glarewell: 30 };
+    expect(keyForgeLead(h)).toBe(15);
+    // One place's player is unchanged from 6a: only the best Key counts.
+    expect(maxForgeLevel(h)).toBe(cap + keyIlvl(30));
+    h.keyBest = { glarewell: 30, kiln: 13, foundry: 15, coldmarrow: 14, wrackline: 8 };
+    expect(keyForgeLead(h)).toBe(15 + 5);
+    // A Key win away from the top Key that takes the others past the next 10 raises the cap and says so.
+    const won = applyRun(h, 1, run({ keyLevel: 16, tier: 15, dungeon: 'foundry', time: 300 }), false);
+    expect(h.keyBest.foundry).toBe(16);
+    expect(keyForgeLead(h)).toBe(15 + 5);
+    expect(won.keyCapUp).toBeUndefined();
+    const won2 = applyRun(h, 2, run({ keyLevel: 17, tier: 15, dungeon: 'wrackline', time: 300 }), false);
+    expect(keyForgeLead(h)).toBe(15 + 6);
+    expect(won2.keyCapUp).toBe(1);
   });
 });
