@@ -12,6 +12,11 @@ What v6 adds over v5, as the roadmap step asks:
   party of four, a few seconds in.
 - **A raid with bots:** `6-raid` (Grandmother Slag's Ladle Pour in the Crucible, three bot allies), as in v5.
 
+In the v6 run `7-ysmeret` (both sizes) and the large `2-nhevra` missed their freeze condition within the time limit
+and were shot at that moment; each frame was looked at and shows the boss and the party mid-fight (the Banked Queen's
+Long Night bar is up). Every file is RGB, no alpha (checked with Pillow). 19 files: 9 `phone-*`, 9 `phonemid-*`,
+`feature-1b-kilnmother.png`.
+
 Earlier set (v5, batch 4 step 7, 15 Dec 2026): made the same way, `v5/`.
 ## What each store asks for (read 15 Dec 2026)
 
