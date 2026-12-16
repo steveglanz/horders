@@ -194,7 +194,7 @@ export const HOME_HUB_LINES = {
   forgeBtn: 'Upgrade it',
   spent: 'Embers raise item levels at the Forge. Delves bring more.',
   /** The town of Wick (docs/design/town.md): the Hearthkeeper's line on the home hub, by the Hearth. */
-  town: 'Your first win woke the Forge. Delve again, and more of Wick wakes.',
+  town: 'Your win woke the Forge. Delve again, and more of Wick wakes.',
 } as const;
 
 /** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */

@@ -807,8 +807,8 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
  */
 /** Batch 6 fix 7k: the Flue boss room's one flue mouth, across (room units; the floor ring is 5.75 out). */
 const FLUE_MOUTH = 6.6;
-/** Its shaft's brightness: half the map rooms' (1.1), as it falls between the camera and the boss. */
-const FLUE_SHAFT = 0.5;
+/** Batch 6 fix 7p: how much higher the boss room's stack hangs than the map rooms' (clear of the boss's head). */
+const FLUE_STACK_Y = 1.5;
 /** Batch 6 fix 7n: the Smeltery boss room's one standing foot, how far back of the middle and how big (the ring's were 3). */
 const SMELT_FOOT = { z: 4.4, size: 5.6 };
 const LATER_LIGHT = { backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
@@ -1403,8 +1403,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
     const solid = !!SOLID[id];
-    // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its shaft of daylight and soot
-    // falling in it (four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
+    // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its smoke rising into the stack
+    // overhead (fix 7p; four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
     // Batch 6 fix 7n: the Smeltery's boss room shows one great foot at the back of the ring, not three small ones that
     // read as pot bases (the Crucible's).
     const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
@@ -1415,10 +1415,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
       (lm.mesh.material as THREE.MeshStandardMaterial).polygonOffset = false;
       room.add(lm.mesh);
-      // Batch 6 fixes 7k/7l: the map rooms' flame jets (Ashvents) and shaft of daylight (Flue) in the boss room too.
-      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, FLUE_SHAFT);
-      // Drawn before the sprites (renderOrder), so the additive shaft and jets light the floor but never wash a foe or
-      // hero standing in them (the shaft read through the Furnace Regent).
+      // Batch 6 fixes 7k/7l/7p: the map rooms' flame jets (Ashvents) and smoke column + stack (Flue) in the boss room too.
+      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, FLUE_STACK_Y);
+      // Drawn before the sprites (renderOrder), so the additive jets light the floor but never wash a foe or hero
+      // standing in them, and the Flue's smoke never greys one over.
       if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
     }
     // Batch 6 fixes 7i/7j: the Crucible's pots and the Smeltery's legs stand on the far three pieces (west, north, east);
@@ -1473,7 +1473,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Instanced, the shafts one draw call and the pools another (they were ten meshes, a draw call each). Each moves on
     // its own, so they are never culled as one: the room is always in view.
     const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, SH.length), pools = new THREE.InstancedMesh(new THREE.CircleGeometry(0.95, 24), poolMat, SH.length);
-    shafts.frustumCulled = pools.frustumCulled = false; room.add(shafts, pools);
+    // Batch 6 fix 7p: not in the Flue. Lit by its cold grey-white key they stood as pale columns round the fight, the
+    // Glarewell's white light (playtesters/reports/2026-12-16-places-rerun4); its one column is the smoke up the stack.
+    shafts.frustumCulled = pools.frustumCulled = false; if (id !== 'flue') room.add(shafts, pools);
     const lv = new THREE.Vector3(), ls = new THREE.Vector3(), le = new THREE.Euler(), lq = new THREE.Quaternion(), lm = new THREE.Matrix4();
     const place = (im: THREE.InstancedMesh, n: number, x: number, y: number, z: number, rx: number, rz: number, s: number) => {
       lq.setFromEuler(le.set(rx, 0, rz)); im.setMatrixAt(n, lm.compose(lv.set(x, y, z), lq, ls.set(s, s, s)));

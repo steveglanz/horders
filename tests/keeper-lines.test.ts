@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KEEPER_LINES, keeperBackfill, keeperLine } from '../sim/keeper';
 import { newHero, type HeroProfile } from '../sim/hero';
+import { DUNGEONS, type DungeonId } from '../sim/content/dungeon';
 import { JOURNAL_FIRST_LINE } from '../sim/journal';
 import { NOTICE_BOARD_FIRST_LINE } from '../sim/noticeboard';
 import { CACHE_FIRST_LINE } from '../sim/content/cache';
@@ -78,5 +79,37 @@ describe('the Hearthkeeper\'s lines', () => {
     expect(keeperLine(h, said)).toBeUndefined();
     h.deeds!.bosses!.glarewell = 1;
     expect(keeperLine(h, said)!.id).toBe('downGlarewell');
+  });
+  it('batch 7 step 2: every place but the Kiln has a door line and a felled line', () => {
+    // The Kiln's are the opening's: its door is the first delve, its felled line is "Bring more." (client/opening.ts).
+    const places = (Object.keys(DUNGEONS) as DungeonId[]).filter((d) => d !== 'kiln');
+    expect(places.length).toBe(11);
+    for (const d of places) {
+      const tier = Math.max(DUNGEONS[d].unlockTier, DUNGEONS[d].showTier ?? 0);
+      const open = hero({ runs: 30, wins: 30, maxTier: tier, level: DUNGEONS[d].openLevel ?? 1 });
+      const door = KEEPER_LINES.filter((l) => l.id.startsWith('open') && l.when(open));
+      expect(door.length, d).toBeGreaterThan(0);
+      const felled = hero({ deeds: { bosses: { [d]: 1 } } });
+      expect(KEEPER_LINES.filter((l) => l.id.startsWith('down') && l.when(felled)).length, d).toBe(1);
+      const been = hero({ runs: 30, wins: 30, maxTier: tier, level: DUNGEONS[d].openLevel ?? 1, seen: [`${d}:boss:x`] as HeroProfile['seen'] });
+      // Its own door line goes stale once it has been delved; it is the one that was due only before.
+      const mine = door.filter((l) => !l.stale?.(open) && l.stale?.(been));
+      expect(mine.length, d).toBe(1);
+    }
+  });
+
+  it('a level-gated door waits for one class with both the tier and the level', () => {
+    const line = KEEPER_LINES.find((l) => l.id === 'openFlue')!;
+    const { unlockTier, openLevel } = DUNGEONS.flue;
+    expect(line.when(hero({ maxTier: 15, level: openLevel! - 1 }))).toBe(false);
+    expect(line.when(hero({ maxTier: unlockTier - 1, level: 20 }))).toBe(false);
+    expect(line.when(hero({ maxTier: unlockTier, level: openLevel! }))).toBe(true);
+    // Tier on one class, level on another: still shut.
+    const split = hero({ maxTier: 15, level: 1, roster: { bulwark: { ...newHero(), maxTier: 1, level: 20 } } as HeroProfile['roster'] });
+    expect(line.when(split)).toBe(false);
+    // The Ashvents' door comes before the Flue's when both are due, and the Flue's felled line after the Smeltery's.
+    const ids = KEEPER_LINES.map((l) => l.id);
+    expect(ids.indexOf('openAshvents')).toBeLessThan(ids.indexOf('openFlue'));
+    expect(ids.indexOf('downSmeltery')).toBeLessThan(ids.indexOf('downFlue'));
   });
 });

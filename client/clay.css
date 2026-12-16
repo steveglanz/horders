@@ -471,8 +471,15 @@ body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
   content: ""; position: absolute; left: var(--kx, 62%); top: -8px; width: 12px; height: 8px; background: var(--ash5);
   clip-path: polygon(50% 0, 100% 100%, 0 100%); transform: translateX(-50%);
 }
+/* Short phones: her name runs inline and the line wraps to at most two rows, so every line reads in full (16 Dec:
+   one row cut 29 of her lines at 320 px). The foot's gaps shrink to pay for the second row, keeping the scene at x2
+   on 320x568. tools/keeperfit.cjs checks every line fits two rows. */
 @media (max-height: 700px) {
-  body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+    padding: 4px 10px; line-height: 16px;
+  }
+  body.tabs .hub.townmode[data-tab="town"] .hub-foot { gap: 6px; padding-top: 4px; }
   #townSay .kp-who { display: inline; margin-right: 6px; }
   #townSay .tt-x { display: none; }
   #townSay.fade:not(.tour) { animation: sayFade 0.4s 6s both; }

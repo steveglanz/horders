@@ -472,7 +472,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     if (lm) {
       group.add(lm.mesh);
       lm.smoke.forEach((v, k) => { const a = at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05 + (solid ? solid.ventH * a.size : 0), ch: roomChunk[a.room], ph: k * 1.1 }); });
-      // Batch 6 fixes 7f/7g: the Ashvents' flame jets, the Flue's shaft of daylight (landmarkDressing, shared with the boss rooms).
+      // Batch 6 fixes 7f/7g: the Ashvents' flame jets, the Flue's smoke column and stack (fix 7p; landmarkDressing, shared with the boss rooms).
       const d = landmarkDressing(o.place!, at, lm.smoke, o.saver, FLOOR);
       if (d) { group.add(d.group); dressTick = d.tick; }
     }
