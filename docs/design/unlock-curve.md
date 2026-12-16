@@ -22,7 +22,7 @@
 | | Relics (pick 1 of 2 after the door guard) | Second delve onward (the first delve stays bare) | Relics | Potions and in-run quests instead | Relics replace both, CP2 |
 | | First Blueprint | First kill of any boss always drops one (the tutorial Kiln Mother's kill counts) | - (shown as "a new Spark/Relic for your pool", the word comes in hour 2) | None | CP4 |
 | | **The Notice Board** (building 2): Quick Delve | After the third finished delve (won or lost) | the Notice Board | Daily bounty chip on the hub, open-arena map | Quick Delve, CP6 |
-| | **The Court's First Seal** (end of the free part) | Reaching the Foundry door: winning Kiln tier 3, which opens tier 4 | - | Foundry opens at tier 4 (sim/content/dungeon.ts:191) | Story moment + purchase, CP7 |
+| | **The Court's First Seal** (end of the free part) | **Moved 16 Dec 2026 ([free-part.md](free-part.md)):** the door to tier 7, i.e. tier 6 won in any place (was "Kiln tier 3 won"; the Foundry now opens at tier 2) | - | No Seal; every tier open by winning | Story moment + purchase, CP7 |
 | **Hour 1** | The Drowned Foundry | Tier 2 (first Kiln win) | - | Tier 2 since 12 Dec 2026 (Steve's playtest: runs felt the same; [variety.md](variety.md) V1) | Built |
 | | Bulwark, Lumen, Slagbinder (their trade halls light) | All three at the First Seal | - | Open from the start | CP3 lock, CP7 tie to the unlock |
 | | Talents (the permanent tree, in the trade halls) | Character level 5. Points earned from level 2 are banked, not lost | Talents | Tree open from level 2 (sim/content/trees.ts:3) | Hide until level 5, CP6 |
@@ -44,7 +44,7 @@
 | **Hour 20 on** | Delver's Keys (the endless ladder) and the Keys board | First Coldmarrow win (tier 10 won) | Keys | Keys from tier 6 (sim/content/keys.ts:13) | Move to tier 10 won, CP6 |
 | | Seasons, the world boss | Season 1, about 6 weeks after launch | - | On now | Off at launch, CP6 |
 | **Co-op** | Join a friend's run (**the Long Hall**, building) | Second delve (`!homeHub`, as the Group tab today; [town.md](town.md)) | the Long Hall | Group tab from the second delve | Wick hub, batch step 7 |
-| | Host co-op | After the First Seal (free players: one hosted run a day) | - | Any time | CP7 |
+| | Host co-op | Free places for everyone; every door after the First Seal (free-part.md drops the old "one hosted run a day") | - | Any time | CP7 |
 
 ## Checks for any PR that touches the hub or a new system
 
