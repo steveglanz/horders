@@ -27,6 +27,7 @@ import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
+import { pumpTextures, startTextures } from './textures';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
@@ -664,6 +665,13 @@ game.events.once(Phaser.Core.Events.READY, () => {
   if (stress) startRun();
   // HD-2D look test: fetch the 3D file quietly once the title is up, so Delve waits less.
   prefetchHd2d();
+  // Batch 8 step 2 (cold start): draw the run's textures in small idle slices while the title or the hub waits, so the
+  // first Delve (and a fresh save's tap through "Tap to wake.") has little left to build. GameScene builds the rest.
+  startTextures({ textures: game.textures } as Phaser.Scene);
+  const idle = (window as Window & { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const slice = (ms: number) => { if (!pumpTextures(ms)) next(); };
+  const next = () => (idle ? idle((d) => slice(Math.max(4, d.timeRemaining() - 2)), { timeout: 500 }) : setTimeout(() => slice(8), 16));
+  next();
 });
 
 /** The Delve button: the 3D file loads the first time you delve (a short loading screen), never before. */

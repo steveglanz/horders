@@ -50,6 +50,10 @@ const run = (name, args, env = {}) => new Promise((done) => {
   // Batch 3 step 7: Graphics: Light draws a frame in at most 70% of Full's time, and Auto drops to it on slow frames
   // (tools/lightcheck.cjs, about 2 minutes), in the Kiln job.
   if (!part || part === 'kiln') codes.push(await run('light', ['tools/lightcheck.cjs']));
+  // Batch 8 step 2: title to play on a cold start (tools/coldstart.cjs), one run each way, printed next to the build size.
+  // Report only, never fails the job: the runner has no GPU, and its software GPU (SwiftShader) adds seconds of shader
+  // compiles and frame commits a phone's GPU doesn't (see the tool's header).
+  if (!part || part === 'kiln') await run('cold-start', ['tools/coldstart.cjs'], { RUNS: '1' });
   if (!part || part === 'coop-rejoin') codes.push(await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']));
   // Batch 3 step 1: the opening tutorial check (about 2.5 min, 2D), at the smallest phone so a coach line that runs off
   // the screen fails too. Shots go to a temp folder, not the repo's docs/art/opening-cp3/run.

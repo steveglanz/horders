@@ -21,49 +21,91 @@ type FrameDraw = (ctx: Ctx, s: number, f: number) => void;
 /** Frame counts for animated sheets, read by the scene. */
 export const FRAMES: Record<string, number> = {};
 
+/**
+ * Batch 8 step 2 (cold start): textures are built in small slices while the title screen waits (pumpTextures), so the first Delve has little left
+ * to draw. While buildTextures runs inside startTextures, make/sheet/reglazeSheet queue their work here, in order.
+ */
+let queueing: (() => void)[] | null = null;
+let queue: (() => void)[] = [];
+let queueAt = 0;
+let started = false;
+const job = (fn: () => void): void => { if (queueing) queueing.push(fn); else fn(); };
+
 function make(scene: Phaser.Scene, key: string, size: number, draw: Draw): void {
-  const tex = scene.textures.createCanvas(key, size, size);
-  if (!tex) return;
-  // ?flat=1 (QA debug view, client/flatart.ts): a flat shape instead of the art.
-  if (FLAT) flatMake(tex.getContext(), key, size);
-  else draw(tex.getContext(), size);
-  tex.refresh();
+  job(() => {
+    const tex = scene.textures.createCanvas(key, size, size);
+    if (!tex) return;
+    // ?flat=1 (QA debug view, client/flatart.ts): a flat shape instead of the art.
+    if (FLAT) flatMake(tex.getContext(), key, size);
+    else draw(tex.getContext(), size);
+    tex.refresh();
+  });
 }
 
 /** A row of `frames` hi-res frames of logical size `s`, drawn in logical units. */
 function sheet(scene: Phaser.Scene, key: string, s: number, frames: number, draw: FrameDraw): void {
-  const px = s * SPRITE_RES;
-  const tex = scene.textures.createCanvas(key, px * frames, px);
-  if (!tex) return;
-  const ctx = tex.getContext();
-  for (let f = 0; f < frames; f++) {
-    ctx.save();
-    ctx.translate(f * px, 0);
-    ctx.scale(SPRITE_RES, SPRITE_RES);
-    ctx.beginPath();
-    ctx.rect(0, 0, s, s);
-    ctx.clip();
-    if (FLAT) flatSheet(ctx, key, s);
-    else draw(ctx, s, f);
-    ctx.restore();
-    tex.add(String(f), 0, f * px, 0, px, px);
-  }
-  tex.refresh();
-  FRAMES[key] = frames;
+  job(() => {
+    const px = s * SPRITE_RES;
+    const tex = scene.textures.createCanvas(key, px * frames, px);
+    if (!tex) return;
+    const ctx = tex.getContext();
+    for (let f = 0; f < frames; f++) {
+      ctx.save();
+      ctx.translate(f * px, 0);
+      ctx.scale(SPRITE_RES, SPRITE_RES);
+      ctx.beginPath();
+      ctx.rect(0, 0, s, s);
+      ctx.clip();
+      if (FLAT) flatSheet(ctx, key, s);
+      else draw(ctx, s, f);
+      ctx.restore();
+      tex.add(String(f), 0, f * px, 0, px, px);
+    }
+    tex.refresh();
+    FRAMES[key] = frames;
+  });
 }
 
 /** A copy of sheet `from`, frame for frame, re-glazed (client/reglaze.ts). */
 function reglazeSheet(scene: Phaser.Scene, key: string, from: string, colour: string): void {
-  if (!scene.textures.exists(from)) return;
-  const src = scene.textures.get(from).getSourceImage() as HTMLCanvasElement;
-  const glazed = glazeCanvas(src, colour);
-  const tex = scene.textures.createCanvas(key, glazed.width, glazed.height);
-  if (!tex) return;
-  tex.getContext().drawImage(glazed, 0, 0);
-  const n = FRAMES[from] ?? 1, px = glazed.width / n;
-  for (let f = 0; f < n; f++) tex.add(String(f), 0, f * px, 0, px, glazed.height);
-  tex.refresh();
-  FRAMES[key] = n;
+  job(() => {
+    if (!scene.textures.exists(from)) return;
+    const src = scene.textures.get(from).getSourceImage() as HTMLCanvasElement;
+    const glazed = glazeCanvas(src, colour);
+    const tex = scene.textures.createCanvas(key, glazed.width, glazed.height);
+    if (!tex) return;
+    tex.getContext().drawImage(glazed, 0, 0);
+    const n = FRAMES[from] ?? 1, px = glazed.width / n;
+    for (let f = 0; f < n; f++) tex.add(String(f), 0, f * px, 0, px, glazed.height);
+    tex.refresh();
+    FRAMES[key] = n;
+  });
+}
+
+/** Queues every texture (drawing nothing yet but the few built straight away); once per game. */
+export function startTextures(scene: Phaser.Scene): void {
+  if (started) return;
+  started = true;
+  queueing = [];
+  try {
+    buildTextures(scene);
+  } finally {
+    queue = queueing;
+    queueing = null;
+  }
+}
+
+/** Draws queued textures for about `ms` milliseconds; true once all are built. */
+export function pumpTextures(ms: number): boolean {
+  const t0 = performance.now();
+  while (queueAt < queue.length && performance.now() - t0 < ms) queue[queueAt++]();
+  return queueAt >= queue.length;
+}
+
+/** Builds whatever is left, now (GameScene before the first run). */
+export function finishTextures(scene: Phaser.Scene): void {
+  startTextures(scene);
+  pumpTextures(Infinity);
 }
 
 function glow(ctx: Ctx, s: number, inner: string, outer: string, core = 0.15): void {
@@ -4186,7 +4228,7 @@ function drawPillar(ctx: Ctx, s: number, f: number): void {
   }
 }
 
-export function buildTextures(scene: Phaser.Scene): void {
+function buildTextures(scene: Phaser.Scene): void {
   // Ground: dark basalt flagstones with faint ember seams. Tiles seamlessly and
   // stays low-contrast so creatures and telegraphs read on top of it.
   make(scene, 'ground', 384, (ctx, s) => {

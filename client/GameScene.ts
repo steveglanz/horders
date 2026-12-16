@@ -39,7 +39,7 @@ import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
 import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
 import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
-import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
+import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
@@ -647,7 +647,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    if (!this.textures.exists('ground')) buildTextures(this);
+    finishTextures(this);
     makePropArt(this);
     const w = this.world;
     this.firstQuenchSaid = false;
