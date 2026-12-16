@@ -363,7 +363,21 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
  */
 export function gearScore(h: HeroProfile): number {
   const items = equippedItems(h);
-  return items.length ? Math.round(items.reduce((a, i) => a + i.ilvl, 0) / items.length) : 0;
+  return items.length ? Math.round((items.reduce((a, i) => a + i.ilvl, 0) / items.length) * 10) / 10 : 0;
+}
+
+/**
+ * Gear score as the player reads it: one decimal (batch 5 step 6, Track F3 strict). With six slots a Forge Upgrade
+ * (+1 item level on one worn piece) moves the average by about 0.2, which a whole number hid 19 times in 25.
+ */
+export function gearText(score: number): string {
+  return score ? score.toFixed(1) : '0';
+}
+
+/** A gear score change as the flourish shows it ("+0.2", "-1.5"); '' when it rounds to nothing. */
+export function gearDelta(before: number, after: number): string {
+  const d = Math.round((after - before) * 10) / 10;
+  return d ? `${d > 0 ? '+' : ''}${d.toFixed(1)}` : '';
 }
 
 // ------------------------------------------------------------------ loot

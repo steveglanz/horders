@@ -204,6 +204,8 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 
 **Built: step 7 (15 Dec 2026).** The iOS target is iPhone only (`TARGETED_DEVICE_FAMILY = 1`) and docs/store/screenshots.md drops the iPad row (#1226). App shell iOS job green on main 9119708, which has `PrivacyInfo.xcprivacy` (run 49631576429, workflow_dispatch), and on #1226 with the iPhone-only target (run 49631714294). android-play failed on #1226 because the emulator never came up (adb: connection refused on port 5554); the PR has no Android change.
 
+**Built: step 6 (15 Dec 2026).** Design call: the gear score shows one decimal everywhere it is printed (`gearText` in sim/hero.ts; the hero card, the bag's Equipped header, the party hero sheet), so one Forge Upgrade on six worn pieces moves it by 0.1-0.2, and the item sheet of a worn piece now prints the gear score too, with the change ("+0.2") floating off it and off the bag header. Equip and Equip best float one decimal the same way. `tools/firsthour.cjs` counts a Forge Upgrade for Track F3 only when the gear score printed on the sheet moves. 5-hour run, seed 7, same driver on both: Forge visits whose upgrade the screen hid 27 of 48 on main, 0 of 53 here; 2 dry delves in a row 6 -> 1; 3-delve dry stretches 0 on both (this main run took a different path from 6d's, which counted 4); script ALL PASS. Report in project files horders/design/batch5-step6/.
+
 **Order:** steps 1 and 2 first (step 4 dresses their foes, step 3 is measured on them). Step 3 after step 2. Steps 5, 6 and 7 any time. The panel (8) goes last. Batch 4's step 6d report gives the tier each level brings, which steps 1 and 3 test at.
 
 **Design calls in this batch (Steve may veto):**
