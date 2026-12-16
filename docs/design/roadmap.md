@@ -275,6 +275,17 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 
 All 7d-7h: draws at most 96 with 4 heroes at 320x568; then re-run the panel (docs/art/place-names/run.sh, new shuffle, "places may repeat").
 
+**Step 7 second re-run (16 Dec 2026, after 7d-7h on main 1c65ea9, report playtesters/reports/2026-12-16-places-rerun2/SUMMARY.md).** Same script, new shuffle (seed 1216), places may repeat. 4 of 12 places pass on both shots (Glarewell, Wrackline, Hammerdeep, Pressworks); right answers 60 of 96 (was 55). Worked: Foundry boss water 2/4 -> 4/4, Flue trash 0 -> 2/4 ("chimney"), Ashvents trash 0 -> 2/4, Kiln 1/0 -> 2/2, no Smeltery read as Pressworks. **Fail: Smeltery 0/4, 0/4 (6 of 8 "Hammerdeep": steel blue-grey floor + the leg lying flat reads as an iron cannon), Crucible 0/4, 0/4 (the cauldron reads as a flat orange swirl disc from above, like a vent), Flue boss 0/4 (no chimney in the boss room), Ashvents 2/4, 2/4 (sulphur floor reads as Strongroom gold), Kiln 2/4, 2/4.** Foundry, Coldmarrow and Strongroom trash rooms (unchanged in #1263) dropped one vote each to 2/4: with 4 testers that is within one vote. 7d-7h stay open where their done-when is not met; fix steps:
+
+| # | Step | Owner | Done when |
+|---|---|---|---|
+| 7i | **The Smeltery warm and upright.** Floor back to a warm dark cast-iron/rust ramp lit by molten glow, not blue-grey steel; the Colossus's leg stands up out of its mould (tall, casting a shadow) instead of lying flat | visuals | Re-run: Smeltery 3 of 4 on both shots, no Hammerdeep answers |
+| 7j | **The Crucible reads as one pot from above.** Tall rim with its outside wall showing, pouring lip and handles, bubbling slag crust and heat haze; no swirl disc; the same pot in the boss room instead of four swirl discs | visuals | Re-run: Crucible 3 of 4 on both shots |
+| 7k | **The Flue boss room shows the chimney.** Flue mouth, light shaft and soot fall inside the boss fight view, soot-black floor | visuals | Re-run: Flue boss 3 of 4 |
+| 7l | **Ashvents ash, not gold.** Sulphur floor toward grey-green ash; flame jets in the boss room too | visuals | Re-run: Ashvents 3 of 4 on both shots, no Strongroom answers |
+
+All 7i-7l: draws at most 96 with 4 heroes at 320x568; then re-run the panel with 6 testers (so one vote is not the pass line), new shuffle, places may repeat.
+
 **Order:** step 1 first (the panel's only major). Steps 2-5 in any order. Steps 6, 7 and 8 any time (7 goes better after visuals item 25's last foe PRs land). The panel (9) goes last. If batch 5's panel SUMMARY lands fix steps 8a... that overlap steps 1-5, build them here and mark them there.
 
 **Design calls in this batch (Steve may veto):**
