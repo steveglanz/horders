@@ -65,15 +65,15 @@ const been = (d: DungeonId) => (h: HeroProfile) => journalPlaces(h).includes(d);
 export const KEEPER_LINES: readonly KeeperLine[] = [
   // A loss is answered first.
   { id: 'loss1', text: "You came back. That's the part that counts. The embers help.", when: (h) => justLost(h) && losses(h) >= 1 },
-  { id: 'loss3', text: "That's three in a row. A tier lower is no shame. Nobody here counts.", when: (h) => (h.grit?.stacks ?? 0) >= 3 },
+  { id: 'loss3', text: "Three in a row. A tier lower is no shame. Nobody counts.", when: (h) => (h.grit?.stacks ?? 0) >= 3 },
   { id: 'loss2', text: 'Everyone falls down there. The ones I like get up again.', when: (h) => justLost(h) && losses(h) >= 2 },
   // Doors that opened: something new to do.
   // A new place's door first, while it is news (first hour, 14 Dec: behind the tier lines it came delves late).
-  { id: 'openFoundry', text: "There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet.", when: opened('foundry'), stale: been('foundry') },
-  { id: 'openHammerdeep', text: 'The Hammerdeep needs more than one of you. Bring a shield and a healer.', when: opened('hammerdeep'), stale: been('hammerdeep') },
-  { id: 'openGlarewell', text: "The Glarewell is open. Whatever she shows you down there, don't stare.", when: opened('glarewell'), stale: been('glarewell') },
-  { id: 'openColdmarrow', text: "The Coldmarrow is open. Keep your coal close. It's all the warm you'll get.", when: opened('coldmarrow'), stale: been('coldmarrow') },
-  { id: 'openWrackline', text: 'The Wrackline is open. Everything that floats ends up there. Try not to.', when: opened('wrackline'), stale: been('wrackline') },
+  { id: 'openFoundry', text: "Bellows' flooded foundry is open. Wipe your feet.", when: opened('foundry'), stale: been('foundry') },
+  { id: 'openHammerdeep', text: 'The Hammerdeep takes a group. Bring a shield and a healer.', when: opened('hammerdeep'), stale: been('hammerdeep') },
+  { id: 'openGlarewell', text: "The Glarewell is open. Whatever she shows you, don't stare.", when: opened('glarewell'), stale: been('glarewell') },
+  { id: 'openColdmarrow', text: "The Coldmarrow is open. Your coal is all the warm you'll get.", when: opened('coldmarrow'), stale: been('coldmarrow') },
+  { id: 'openWrackline', text: 'The Wrackline is open. What floats ends up there. Try not to.', when: opened('wrackline'), stale: been('wrackline') },
   // Batch 7 step 2 (15 Dec 2026): the six later doors. These are short enough for the town bubble, one line at 320 px
   // (tools/keeperfit.cjs), which the older lines above are not.
   { id: 'openAshvents', text: 'The Ashvents. Split up.', when: opened('ashvents'), stale: been('ashvents') },
@@ -82,16 +82,16 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'openStrongroom', text: 'Strongroom. Stay lean.', when: opened('hoard'), stale: been('hoard') },
   { id: 'openSmeltery', text: 'Smeltery. Work his back.', when: opened('smeltery'), stale: been('smeltery') },
   { id: 'openFlue', text: 'The Flue. Mind the soot.', when: opened('flue'), stale: been('flue') },
-  { id: 'classes', text: 'Others in Wick want to go down too. Pick one and lend them the coal.', when: (h) => savedRuns(h) >= 2 },
+  { id: 'classes', text: 'Others in Wick want to go down too. Lend one your coal.', when: (h) => savedRuns(h) >= 2 },
   { id: 'tier2', text: "She'll be hotter next time. That's how you know she noticed.", when: (h) => topTier(h) >= 2 },
-  { id: 'tier3', text: 'From here down the Court bends its own rules. Read the Omens first.', when: (h) => topTier(h) >= 3 },
-  { id: 'tier15', text: "Tier fifteen. That's as deep as the Court digs. Mind the bottom step.", when: (h) => topTier(h) >= 15 },
+  { id: 'tier3', text: 'From here the Court bends its rules. Read the Omens first.', when: (h) => topTier(h) >= 3 },
+  { id: 'tier15', text: "Tier fifteen, as deep as the Court digs. Mind the bottom step.", when: (h) => topTier(h) >= 15 },
   // Bosses that fell (the Kiln Mother's is the opening's "Bring more.").
-  { id: 'downFoundry', text: 'Dowager Bellows has gone quiet. The pipes in Wick have stopped knocking.', when: felled('foundry') },
-  { id: 'downHammerdeep', text: "The Iron Uncle is down. You didn't do that alone. Thank whoever went.", when: felled('hammerdeep') },
+  { id: 'downFoundry', text: "Dowager Bellows is quiet. Wick's pipes stopped knocking.", when: felled('foundry') },
+  { id: 'downHammerdeep', text: "The Iron Uncle is down. Thank whoever went down with you.", when: felled('hammerdeep') },
   { id: 'downGlarewell', text: "The Glass Heir won't be looking at anything for a while. Good.", when: felled('glarewell') },
-  { id: 'downColdmarrow', text: "You brought warmth up out of the Coldmarrow. I didn't know it kept any.", when: felled('coldmarrow') },
-  { id: 'downWrackline', text: 'Aunt Ebb lets go of nothing. You must have pried her fingers open.', when: felled('wrackline') },
+  { id: 'downColdmarrow', text: "Warmth, out of the Coldmarrow. I didn't know it kept any.", when: felled('coldmarrow') },
+  { id: 'downWrackline', text: 'Aunt Ebb lets go of nothing. You pried her fingers open.', when: felled('wrackline') },
   { id: 'downAshvents', text: "Fork's vents are cold.", when: felled('ashvents') },
   { id: 'downPressworks', text: 'Cousin Stamp is flat out.', when: felled('pressworks') },
   { id: 'downCrucible', text: 'Slag has set, at last.', when: felled('crucible') },
@@ -99,18 +99,18 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'downSmeltery', text: 'The Colossus is scrap.', when: felled('smeltery') },
   { id: 'downFlue', text: 'The Regent fell. Breathe.', when: felled('flue') },
   // Things found and done.
-  { id: 'forge', text: "The smith says the Forge is warm enough. Don't tell her I said thanks.", when: (h) => (h.forged ?? 0) >= 1 },
-  { id: 'blueprint', text: 'A new Spark in your pool. Try it before you decide you hate it.', when: (h) => (h.blueprints?.length ?? 0) >= 1 },
+  { id: 'forge', text: "The smith's Forge is warm now. Don't tell her I said thanks.", when: (h) => (h.forged ?? 0) >= 1 },
+  { id: 'blueprint', text: 'A new Spark in your pool. Try it before you hate it.', when: (h) => (h.blueprints?.length ?? 0) >= 1 },
   { id: 'treasure', text: 'That one has a name. Somebody down there will want it back.', when: (h) => heldTreasureRank(h) >= 1 },
   { id: 'treasure3', text: "That one's at its last rank. It knows your hands now.", when: (h) => heldTreasureRank(h) >= 3 },
   { id: 'title', text: 'A title. Wear it if you like. Nobody in Wick will call you it.', when: (h) => (h.titles?.length ?? 0) >= 1 },
   { id: 'quick', text: 'Your name went up on the board. Pell read it out twice.', when: (h) => (h.deeds?.bounties ?? 0) >= 1 },
   { id: 'twoClasses', text: "Two of you have brought fire home now. Wick's starting to talk.", when: (h) => (h.deeds?.classes?.length ?? 0) >= 2 },
-  { id: 'key', text: 'A Key makes the same door meaner each turn. Stop when you like.', when: (h) => characters(h).some((c) => Object.values(c.keyBest ?? {}).some((n) => (n ?? 0) >= 1)) },
-  { id: 'named', text: 'Ten of their named ones. The Court must be running short of names.', when: (h) => (h.deeds?.named ?? 0) >= 10 },
-  { id: 'quench', text: "A hundred of their casts Quenched. They'll be gargling water for a week.", when: (h) => (h.deeds?.interrupts ?? 0) >= 100 },
-  { id: 'maxLevel', text: "You've learned what a body can learn. The rest is gear and nerve.", when: (h) => characters(h).some((c) => (c.level ?? 1) >= heroMaxLevel()) },
-  { id: 'allClasses', text: "Every trade in Wick has been down and back. I never thought I'd see it.", when: (h) => (h.deeds?.classes?.length ?? 0) >= 5 },
+  { id: 'key', text: 'A Key makes the door meaner each turn. Stop when you like.', when: (h) => characters(h).some((c) => Object.values(c.keyBest ?? {}).some((n) => (n ?? 0) >= 1)) },
+  { id: 'named', text: 'Ten of their named ones. The Court must be short of names.', when: (h) => (h.deeds?.named ?? 0) >= 10 },
+  { id: 'quench', text: "A hundred casts Quenched. They'll gargle for a week.", when: (h) => (h.deeds?.interrupts ?? 0) >= 100 },
+  { id: 'maxLevel', text: "You've learned all a body can. The rest is gear and nerve.", when: (h) => characters(h).some((c) => (c.level ?? 1) >= heroMaxLevel()) },
+  { id: 'allClasses', text: "Every trade in Wick has been down. I never thought I'd see it.", when: (h) => (h.deeds?.classes?.length ?? 0) >= 5 },
 ];
 
 /** The best rank of any Treasure in any class's bags (0: none held). */

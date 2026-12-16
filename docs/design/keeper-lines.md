@@ -32,34 +32,34 @@ The new 29 (36 in all) show as one line on the hub's Delve tab, under the hero s
 | id | Line |
 |---|---|
 | `loss1` | You came back. That's the part that counts. The embers help. |
-| `loss3` | That's three in a row. A tier lower is no shame. Nobody here counts. |
+| `loss3` | Three in a row. A tier lower is no shame. Nobody counts. |
 | `loss2` | Everyone falls down there. The ones I like get up again. |
-| `classes` | Others in Wick want to go down too. Pick one and lend them the coal. |
+| `classes` | Others in Wick want to go down too. Lend one your coal. |
 | `tier2` | She'll be hotter next time. That's how you know she noticed. |
-| `tier3` | From here down the Court bends its own rules. Read the Omens first. |
-| `openFoundry` | There's a flooded foundry under the Kiln. Bellows lives there. Wipe your feet. |
-| `openHammerdeep` | The Hammerdeep needs more than one of you. Bring a shield and a healer. |
-| `openGlarewell` | The Glarewell is open. Whatever she shows you down there, don't stare. |
-| `openColdmarrow` | The Coldmarrow is open. Keep your coal close. It's all the warm you'll get. |
-| `openWrackline` | The Wrackline is open. Everything that floats ends up there. Try not to. |
-| `tier15` | Tier fifteen. That's as deep as the Court digs. Mind the bottom step. |
-| `downFoundry` | Dowager Bellows has gone quiet. The pipes in Wick have stopped knocking. |
-| `downHammerdeep` | The Iron Uncle is down. You didn't do that alone. Thank whoever went. |
+| `tier3` | From here the Court bends its rules. Read the Omens first. |
+| `openFoundry` | Bellows' flooded foundry is open. Wipe your feet. |
+| `openHammerdeep` | The Hammerdeep takes a group. Bring a shield and a healer. |
+| `openGlarewell` | The Glarewell is open. Whatever she shows you, don't stare. |
+| `openColdmarrow` | The Coldmarrow is open. Your coal is all the warm you'll get. |
+| `openWrackline` | The Wrackline is open. What floats ends up there. Try not to. |
+| `tier15` | Tier fifteen, as deep as the Court digs. Mind the bottom step. |
+| `downFoundry` | Dowager Bellows is quiet. Wick's pipes stopped knocking. |
+| `downHammerdeep` | The Iron Uncle is down. Thank whoever went down with you. |
 | `downGlarewell` | The Glass Heir won't be looking at anything for a while. Good. |
-| `downColdmarrow` | You brought warmth up out of the Coldmarrow. I didn't know it kept any. |
-| `downWrackline` | Aunt Ebb lets go of nothing. You must have pried her fingers open. |
-| `forge` | The smith says the Forge is warm enough. Don't tell her I said thanks. |
-| `blueprint` | A new Spark in your pool. Try it before you decide you hate it. |
+| `downColdmarrow` | Warmth, out of the Coldmarrow. I didn't know it kept any. |
+| `downWrackline` | Aunt Ebb lets go of nothing. You pried her fingers open. |
+| `forge` | The smith's Forge is warm now. Don't tell her I said thanks. |
+| `blueprint` | A new Spark in your pool. Try it before you hate it. |
 | `treasure` | That one has a name. Somebody down there will want it back. |
 | `treasure3` | That one's at its last rank. It knows your hands now. |
 | `title` | A title. Wear it if you like. Nobody in Wick will call you it. |
 | `quick` | Your name went up on the board. Pell read it out twice. |
 | `twoClasses` | Two of you have brought fire home now. Wick's starting to talk. |
-| `key` | A Key makes the same door meaner each turn. Stop when you like. |
-| `named` | Ten of their named ones. The Court must be running short of names. |
-| `quench` | A hundred of their casts Quenched. They'll be gargling water for a week. |
-| `maxLevel` | You've learned what a body can learn. The rest is gear and nerve. |
-| `allClasses` | Every trade in Wick has been down and back. I never thought I'd see it. |
+| `key` | A Key makes the door meaner each turn. Stop when you like. |
+| `named` | Ten of their named ones. The Court must be short of names. |
+| `quench` | A hundred casts Quenched. They'll gargle for a week. |
+| `maxLevel` | You've learned all a body can. The rest is gear and nerve. |
+| `allClasses` | Every trade in Wick has been down. I never thought I'd see it. |
 
 ## The six later doors (batch 7 step 2, 15 Dec 2026)
 
@@ -67,7 +67,7 @@ Roadmap batch 7 step 2: the Hearthkeeper didn't know the Ashvents, Pressworks or
 
 These doors open by hero level as well as tier (`openLevel`, `placeOpen` in sim/hero.ts), so a door line waits for **one class** that has both; until then the Delve sheet shows "Level N" on the door and she says nothing.
 
-In the town her bubble is one line below 700 px tall and cuts the rest with "…" (client/clay.css). At 320x568 that leaves room for about 25 characters after "HEARTHKEEPER", so these twelve are written to fit, with 8 px spare for an iPhone's font (`tools/keeperfit.cjs`). Each door line is the place's name and the one thing to bring or do; each felled line is one dry remark.
+These twelve were written when the town bubble was one line below 700 px tall (about 25 characters after "HEARTHKEEPER" at 320x568), so they are short; since 16 Dec the bubble wraps to two rows (below). Each door line is the place's name and the one thing to bring or do; each felled line is one dry remark.
 
 | id | Line | Why |
 |---|---|---|
@@ -84,7 +84,7 @@ In the town her bubble is one line below 700 px tall and cuts the rest with "…
 | `downSmeltery` | The Colossus is scrap. | |
 | `downFlue` | The Regent fell. Breathe. | The Furnace Regent, up the chimney |
 
-The older lines are all longer than one line at 320 px, so in the town on a small phone they are cut after a few words (`ALL=1 node tools/keeperfit.cjs`: 29 of 29 cut on main b671e7c). They read whole on the Delve tab's `#keeperLine` and in the town on taller phones. Shortening them is a separate call (they were written to the 15-word rule before the town bubble existed).
+**The town bubble on small phones (16 Dec 2026).** Below 700 px tall the bubble runs "HEARTHKEEPER" inline and wraps to at most **two rows** (a third is clipped), and the foot under the scene gives up 6 px of gaps to pay for the second row, so the scene keeps its x2 scale at 320x568 (client/clay.css). One row had cut all 29 older lines with "…". Every line must fit two rows at 320x568 with 12 px less room per row (an iPhone's font is not this machine's): `npx vite build && node tools/keeperfit.cjs`, which also checks the home-hub and Long Hall lines and the scene's x2. To fit, 21 lines were trimmed on 16 Dec, keeping each one's point (the old text is in git history; Steve may veto any): loss3, openFoundry, openHammerdeep, openGlarewell, openColdmarrow, openWrackline, classes, tier3, tier15, downFoundry, downHammerdeep, downColdmarrow, downWrackline, forge, blueprint, key, named, quench, maxLevel, allClasses, and the home hub's town line in client/opening.ts. A new line about 60 characters or longer will likely fail.
 
 ## Voice checks
 
@@ -93,7 +93,7 @@ tests/keeper-lines.test.ts holds all 36 to world.md: 15 words or fewer, no excla
 ## Checks
 
 - tests/keeper-lines.test.ts (9 tests, batch 7 adds: every place but the Kiln has both lines; a level-gated door waits for one class with tier and level): count and voice, fresh save says nothing, a loss first then the next due line, three-in-a-row, place doors from any class and boss lines, old-save backfill.
-- tools/keeperfit.cjs (`npx vite build && node tools/keeperfit.cjs [hero.json]`, batch 7): the twelve later-door lines in the town bubble at 320x568, one line, nothing cut, 8 px spare (`ONLY=id,id` or `ALL=1` for others).
+- tools/keeperfit.cjs (`npx vite build && node tools/keeperfit.cjs [hero.json]`, batch 7): every line in the town bubble at 320x568, two rows at most with 12 px spare, and the scene still x2 (`ONLY=id,id` for some).
 - tools/keepershots.cjs (`npm run build && node tools/keepershots.cjs <out>`): backfill shows nothing, a loss shows `loss1`, it stays for the visit, a reload moves on, no sideways scroll, no errors; PASS at 320x568, iPhone 15 Pro Max, desktop. Shots: /mnt/project-files/horders/design/keeper-lines/.
 
 ## Later
