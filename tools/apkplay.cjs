@@ -50,6 +50,7 @@ async function openPage() {
     const dev = {
       page, close: async () => { srv.close(); await b.close(); }, logcat: async () => '',
       shot: (f) => dev.page.screenshot({ path: f }), tapEl: (sel) => dev.page.tap(sel),
+      front: async () => 'desktop',
       background: () => seen(true),
       foreground: () => seen(false),
       kill: async () => {
@@ -88,6 +89,9 @@ async function openPage() {
     // Back from a phone call (batch 8 step 7): HOME sends the app to the background as a player's call would; the
     // launcher intent brings the same activity back (singleTask), the WebView and its page still alive.
     background: () => device.shell('input keyevent KEYCODE_HOME'),
+    // Which activity Android has in front, for the log: says whether HOME really put the app in the background.
+    front: async () => (await device.shell('dumpsys activity activities')).toString().split('\n')
+      .filter((l) => /ResumedActivity|mFocusedApp/.test(l)).map((l) => l.trim()).join(' | '),
     foreground: () => device.shell(`am start -W -n ${PKG}/.MainActivity`),
     // Force-stop kills the app's process with no pagehide (as Android does to a background app it needs memory from);
     // opening it again starts a new process, so a new WebView with a new pid, and a new page to drive.
@@ -192,8 +196,14 @@ async function backFromACall() {
   if (s.state === 'ended') throw new Error('the delve ended before the background check');
   log('home: before', JSON.stringify(s));
   await dev.background();
-  await page.waitForFunction(() => document.visibilityState === 'hidden', null, { timeout: 30000 })
-    .catch(() => { throw new Error('home: the page did not go hidden after the HOME key'); });
+  const gone = await page.waitForFunction(() => document.visibilityState === 'hidden', null, { timeout: 30000 }).then(() => true, () => false);
+  log('home: in front', await dev.front());
+  if (!gone) {
+    // Say what the page did instead: still visible, and did the game go on ticking while the app was away?
+    log('home: not hidden', JSON.stringify(await within(runState(page), 10000)));
+    await dev.shot(`${out}/2a-home-not-hidden.png`);
+    throw new Error('home: the page did not go hidden after the HOME key');
+  }
   const hidden = await runState(page);
   log('home: hidden', JSON.stringify(hidden));
   if (!hidden.paused) throw new Error('home: the delve did not pause when the app went to the background');
