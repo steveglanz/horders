@@ -8,7 +8,7 @@
  * - the Ashvents: two open fire grates in grey-green vent ash ringed with sulphur crystals, flame jets and yellow fume over them (fix 7g);
  * - the Crucible: a spill of black slag under Grandmother Slag's pot, which stands on it (SOLID, fix 7j);
  * - the Smeltery: the sand mould the Colossus's cast-iron foot stands in (SOLID, fix 7i), molten iron in the runner;
- * - the Flue: a round firebrick flue mouth, soot heaped in it under a shaft of daylight from the stack (fix 7f);
+ * - the Flue: a round firebrick flue mouth, soot heaped in it, a dim smoke column rising into the stack (fix 7f, 7p);
  * - the Strongroom: an open coffer spilling gold between two heaps of banked coal;
  * - the Hammerdeep: a great anvil on an iron-banded stump, a hammer by it, a chain coiled round.
  * One instanced mesh for the whole map: one draw, whatever the room count.
@@ -160,8 +160,9 @@ function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
 
 /**
  * The Flue (batch 6 fix 7f): the foot of the great chimney. A wide round flue mouth of sooted firebrick bound in iron,
- * soot heaped inside it and a pale pool of daylight falling straight down the stack onto the heap (the map stands a
- * light shaft and falling soot over it, halls3d.ts). Soot-black: the floor round it is soot too (fix 7d).
+ * soot heaped inside it. Soot-black: the floor round it is soot too (fix 7d). Fix 7p (16 Dec 2026): no pool of daylight
+ * on the heap any more (white light is the Glarewell's cue); its top is only a dull ash grey, and landmarkDressing stands
+ * a dim smoke column rising off it into the round brick stack overhead.
  */
 function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, F = new Field(N, [
@@ -169,8 +170,8 @@ function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents
     { ramp: W.ash, base: 1.4, k: 6, nz: 0.25 },              // 1 sooted firebrick (fix 7o: grey, the clay ring read as a fire pit)
     { ramp: W.ink, base: 0.4, nz: 0.4 },                     // 2 mortar, soot cake
     { ramp: R.iron, base: 2.2, k: 8, nz: 0.4 },              // 3 the iron band and rivets
-    { ramp: W.ash, base: 4.5, k: 4, nz: 0.6 },               // 4 daylight on the soot
-    { ramp: W.ash, base: 5.3, nz: 0.4 },                     // 5 flakes caught in the light
+    { ramp: W.ash, base: 2.2, k: 4, nz: 0.6 },               // 4 the heap's dull ash top (fix 7p: was daylight, 4.5)
+    { ramp: W.ash, base: 2.8, nz: 0.4 },                     // 5 a few grey flakes (fix 7p: was 5.3, bright)
   ]);
   const RO = 106, RB = 98, RI = 70, r = rng(37), speck = Array.from({ length: N * N }, () => r());
   // The iron band round the outside, rivets on it.
@@ -188,7 +189,7 @@ function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents
   // Soot caked on the bricks in a few big patches (specks read as gravel).
   const sootP = wobble(53, 0.6);
   F.paint(2, (x, y) => { const d = Math.hypot(x - c, y - c); return d < RB - 2 && d >= RI && sootP(Math.atan2(y - c, x - c) * 1.5) > 1.25 ? 0.8 : null; });
-  // Inside: a heap of soot, highest in the middle, its top lit by a pool of daylight from the stack, flakes in it.
+  // Inside: a heap of soot, highest in the middle, its top dull ash grey under the smoke, a few flakes on it.
   const heap = (x: number, y: number) => { const d = Math.hypot(x - c, y - c) / RI; return d < 1 ? (1 - d * d) * 1.8 : null; };
   F.paint(0, heap);
   F.paint(2, (x, y) => { const h = heap(x, y); return h !== null && h < 0.25 ? h - 0.6 : null; });
@@ -361,26 +362,97 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
 
 /**
  * Batch 6 fixes 7f/7g, shared with the boss rooms by 7k/7l (16 Dec 2026): the Ashvents' grates throw flame jets (glow
- * sprites standing on each grate); the Flue's flue mouth has a shaft of daylight down the stack onto it, soot specks
- * drifting in it. Glow, shafts and specks are one draw each for all the landmarks (kilnDressing without the Kiln's smoke
- * shadow). `smoke` is landmarkMesh's vent points, in order. `shaftGain` dims the shaft (the boss room's stands in front
- * of the boss). Null where the place has neither.
+ * sprites standing on each grate). Glow is one draw for all the landmarks (kilnDressing without the Kiln's smoke
+ * shadow). `smoke` is landmarkMesh's vent points, in order. The Flue has its own dressing (fix 7p, flueStack below).
+ * `stackY` lifts the Flue's stack (the boss room's sits higher, clear of the boss). Null where the place has neither.
  */
-export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, shaftGain = 1.1): { group: THREE.Group; tick: (t: number) => void } | null {
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, stackY = 0): { group: THREE.Group; tick: (t: number) => void } | null {
+  if (place === 'flue') return flueStack(at, saver, stackY);
   const glow: Placed[] = [], shafts: Shaft[] = [];
   if (place === 'ashvents') {
     const per = Math.max(1, smoke.length / at.length);
     smoke.forEach((v, k) => { const sz = at[Math.floor(k / per)].size; for (const [dx, f] of [[0, 1], [-0.06, 0.7], [0.06, 0.75]] as const) glow.push({ pos: v.clone().add(new THREE.Vector3(dx * sz, 0.02, 0.02)), q: new THREE.Quaternion(), kind: GLOW.flame, w: 0.2 * sz * f, h: 0.42 * sz * f, ph: k * 2.1 + dx * 9, sp: 11 + k % 3, gain: 1.5 }); });
   }
-  if (place === 'flue') {
-    for (const p of at) {
-      // Turned half round (yaw pi), so the shaft leans back from the camera like the Kiln's and lands on the mouth.
-      const h = 6.4, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.PI, 0, 'YXZ')), dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
-      shafts.push({ top: new THREE.Vector3(p.x, p.y, p.z).addScaledVector(dir, -h), yaw: Math.PI, h, w: p.size * 0.42, gain: shaftGain, cool: true });
-    }
-  }
   if (!glow.length && !shafts.length) return null;
   return kilnDressing({ lit: [], glow, puffs: [], shafts, saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: floorY } });
+}
+
+/**
+ * Batch 6 fix 7p (16 Dec 2026): the Flue goes up in smoke. Fix 7o's white daylight shaft read as the Glarewell's glare
+ * (playtesters/reports/2026-12-16-places-rerun4: 3 of 6 swapped the two places), so the Flue has no bright light at all.
+ * Over each flue mouth: a dim grey-brown smoke column rising off the soot heap (soft puffs, normal blending, so it
+ * darkens what is behind it, never lights it), drawn up into the stack: a tall round shaft of sooted firebrick hanging
+ * above the mouth, leaning back from the camera so it shows at the top of the room, its open foot black inside.
+ * FLUE_STACK holds the numbers. Two draws for all the mouths (smoke, stack), as the shaft and its dust were.
+ */
+export const FLUE_STACK = {
+  lean: 0.55,        // the stack's lean back from the camera (rad), as the old shaft's
+  foot: 4.2,         // how far up the stack's foot hangs above the mouth (along the lean, 3D units)
+  len: 8,            // the stack's length, up out of the picture (longer reached into the camera of the room north of it)
+  r: 0.3,            // its radius, as a share of the landmark's side (the mouth's soot heap is ~0.31)
+  puffs: 56,         // smoke puffs per column (overlapping, so it reads as one column, not dots)
+  rise: 0.07,        // how fast a puff climbs (column lengths a second)
+  size: 2.4,         // a puff's size (3D units)
+  col: '#6e6258',    // the smoke: grey-brown soot (dark on the soot heap, so a shade above it)
+  alpha: 0.4,        // a puff's peak opacity
+};
+function stackCanvas(): HTMLCanvasElement {
+  // Sooted firebrick round the stack: W.ash bricks in courses (half-brick offset), ink mortar, soot streaks running down.
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const k = c.getContext('2d')!, r = rng(71);
+  k.fillStyle = W.ink[0]; k.fillRect(0, 0, 64, 128);
+  for (let row = 0; row < 16; row++) for (let col = 0; col < 4; col++) {
+    const x = col * 16 + (row % 2 ? 8 : 0), y = row * 8;
+    k.fillStyle = W.ash[r() < 0.25 ? 0 : r() < 0.7 ? 1 : 2];
+    k.fillRect(x + 1, y + 1, 14, 6); if (x + 16 > 64) k.fillRect(x - 64 + 1, y + 1, 14, 6);
+  }
+  // Soot running down from the top and caked round the foot, where the smoke goes in.
+  for (let i = 0; i < 14; i++) { const x = r() * 64, w = 2 + r() * 5; const g = k.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(8,6,6,0.75)'); g.addColorStop(1, 'rgba(8,6,6,0)'); k.fillStyle = g; k.fillRect(x, 0, w, 60 + r() * 60); }
+  const f = k.createLinearGradient(0, 128, 0, 96); f.addColorStop(0, 'rgba(8,6,6,0.85)'); f.addColorStop(1, 'rgba(8,6,6,0)'); k.fillStyle = f; k.fillRect(0, 96, 64, 32);
+  return c;
+}
+function flueStack(at: LandmarkAt[], saver: boolean, stackY: number): { group: THREE.Group; tick: (t: number) => void } {
+  const S = FLUE_STACK, group = new THREE.Group();
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-S.lean, 0, 0, 'YXZ'));
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q); // up the stack: up and back from the camera
+  // The stacks: open round shafts, one merged mesh. BackSide too, so the inside shows black through the open foot.
+  const geos = at.map((p) => {
+    const r = p.size * S.r, foot = new THREE.Vector3(p.x, p.y + stackY, p.z).addScaledVector(up, S.foot);
+    return new THREE.CylinderGeometry(r, r * 1.06, S.len, 20, 1, true).translate(0, S.len / 2, 0).applyQuaternion(q).translate(foot.x, foot.y, foot.z);
+  });
+  const tex = nearestTex(stackCanvas()); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 6);
+  const stack = new THREE.Mesh(mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+  for (const g of geos) g.dispose();
+  stack.castShadow = false; stack.receiveShadow = !saver; stack.frustumCulled = false; group.add(stack);
+  // The smoke: puffs rising from the heap up the stack's line into its foot, swelling and drifting, fading in and out.
+  const per = S.puffs, N = Math.max(1, at.length * per), pos = new Float32Array(N * 3), r = rng(29), ph = Float32Array.from({ length: N }, (_, i) => (i % per) / per + r() * 0.03), sw = Float32Array.from({ length: N }, () => r() * 6.28);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const alpha = new Float32Array(N); geo.setAttribute('aA', new THREE.BufferAttribute(alpha, 1));
+  const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d')!, g = k.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.6, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(0, 0, 32, 32);
+  const mat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), color: S.col, size: S.size, transparent: true, depthWrite: false, opacity: S.alpha, fog: false });
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aA; varying float vA;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvA = aA;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA;').replace('#include <opaque_fragment>', 'diffuseColor.a *= vA;\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'flueSmoke';
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = -0.5; group.add(pts);
+  const span = S.foot + 1.2, v = new THREE.Vector3();
+  const tick = (t: number) => {
+    at.forEach((p, j) => {
+      const base = new THREE.Vector3(p.x, p.y + 0.15, p.z), wid = p.size * 0.14;
+      for (let i = 0; i < per; i++) {
+        const n = j * per + i, f = (t * S.rise + ph[n]) % 1;
+        // Rise along the stack's line, the column widening as it goes, a slow sway; fade in off the heap, out in the stack.
+        v.copy(base).addScaledVector(up, f * (span + stackY));
+        v.x += Math.sin(sw[n] + t * 0.5) * wid * (0.5 + f); v.z += Math.cos(sw[n] * 1.7 + t * 0.4) * wid * 0.5 * (0.5 + f);
+        pos.set([v.x, v.y, v.z], n * 3);
+        alpha[n] = Math.min(1, f * 5) * Math.min(1, (1 - f) * 2.5);
+      }
+    });
+    geo.attributes.position.needsUpdate = true; (geo.attributes.aA as THREE.BufferAttribute).needsUpdate = true;
+  };
+  tick(0);
+  return { group, tick };
 }
 
 /**
