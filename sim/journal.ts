@@ -10,6 +10,7 @@
 import { DUNGEONS, type DungeonId } from './content/dungeon';
 import { GROUP_HOARD, TREASURES, TREASURE_IDS, ruleId, type Item, type TreasureDef } from './content/items';
 import { SET_SLOTS } from './content/sets';
+import type { ClassId } from './content/emberwright';
 import { placeOpen, type HeroProfile } from './hero';
 
 /** Bosses (one per place) that must have fallen before the Journal lights. */
@@ -114,4 +115,23 @@ export function journalTreasures(
     .map((place) => ({ place, hoard: GROUP_HOARD.includes(place), treasures: rows.filter((r) => r.def.place === place) }));
   const shown = new Set(places.map((p) => p.place));
   return { places, found: rows.filter((r) => r.found).length, total: rows.length, unseen: rows.filter((r) => !shown.has(r.def.place)).length };
+}
+
+/**
+ * Batch 7 fix step 5c (hours 10-20 run, 16 Dec 2026: no Treasure after hour 8, because nothing sent a player back to a
+ * group place or raid after the first try): how many of `place`'s own Treasures the `cls` hero can find there and the
+ * account has not found yet (the Treasures page's "found"). Shown on the door as "N Treasures left" once the place has
+ * been entered (a never-entered door says "New"). A group place's share of the solo places' Treasures is not counted.
+ */
+export function treasuresLeft(
+  hero: Pick<HeroProfile, 'seen' | 'deeds' | 'bpBosses' | 'roster'> & { inventory?: Item[] },
+  have: ReadonlySet<string>,
+  place: DungeonId,
+  cls?: ClassId,
+): number {
+  const bags: Item[] = [...(hero.inventory ?? []), ...Object.values(hero.roster ?? {}).flatMap((c) => c?.inventory ?? [])];
+  const inBags = new Set(bags.map((it) => it.treasure).filter(Boolean));
+  return TREASURE_IDS.map((id) => TREASURES[id])
+    .filter((t) => t.place === place && (!t.cls || t.cls === cls))
+    .filter((t) => !inBags.has(t.id) && !foundKeys(t).every((k) => have.has(k))).length;
 }
