@@ -5,7 +5,7 @@ import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
-  firstWinPlaces, placeOpen,
+  firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
@@ -34,7 +34,7 @@ import { clock } from '../sim/mastery';
 import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
-import { KEYS, keyEmbers, keyOmens, keyScale, keyTier } from '../sim/content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { telemetry } from './telemetry';
@@ -802,6 +802,9 @@ export class Hub {
     // Batch 4 fix step 6c: older solo places still pay a first win at the best beaten tier (firstClearHere).
     const firstWin = firstWinPlaces(h);
     const firstWinRarity = RARITY[firstClearRarity(firstWin.tier)].name;
+    // Batch 6 fix step 6c: the one solo place whose fire has built up (grownPlace), named on its door at the best tier.
+    const grown = grownPlace(h);
+    const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
     const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0));
     const been = journalPlaces(h);
@@ -812,9 +815,11 @@ export class Hub {
       const d = DUNGEONS[id];
       const lock = placeLock(h, id);
       const fw = !lock && this.tier === firstWin.tier && firstWin.places.includes(id);
-      const fresh = !lock && !fw && id !== 'kiln' && !been.includes(id);
-      const tag = lock ? `<span class="lock">${lock}</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fresh ? '<span class="lock firstwin new">New</span>' : '';
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${lock ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''}${fresh ? ' data-new="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${lock ? ` Opens at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}">`
+      // Batch 6 fix step 6c: the one solo place whose fire has built up says so on its door.
+      const fire = !lock && !fw && fireNow && id === grown;
+      const fresh = !lock && !fw && !fire && id !== 'kiln' && !been.includes(id);
+      const tag = lock ? `<span class="lock">${lock}</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fire ? '<span class="lock firstwin">Fire built up</span>' : fresh ? '<span class="lock firstwin new">New</span>' : '';
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${lock ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''}${fresh ? ' data-new="1"' : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${lock ? ` Opens at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''}">`
         + `<b>${TILE_NAME[id] ?? d.name.replace(/^The /, '')}</b>${tag}</button>`;
     };
     const picked = DUNGEONS[this.dungeon];
@@ -836,6 +841,8 @@ export class Hub {
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
       + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
       + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
+      // Batch 6 fix step 6c: one line naming the place worth going back to (its door says "Fire built up").
+      + (grown ? `<div class="hint firstwin-hint">Fire has built up in ${DUNGEONS[grown].name.replace(/^The /, 'the ')}: win there${fireNow ? '' : ` at tier ${keyTier(h.maxTier)}`} or with a Key for +${grownEmbers(h)} embers.</div>` : '')
       + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : 'Higher tiers: tougher foes, better loot. Win your top tier to open the next.'}</div>` : '') + '</div>'
@@ -1068,6 +1075,8 @@ export class Hub {
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div></div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par} min</b></span></div>`
+      // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
+      + `<div class="hint">${keyIlvl(level) ? `Loot here is ${keyIlvl(level)} item level${keyIlvl(level) === 1 ? '' : 's'} higher.` : 'Higher Keys drop better loot.'} A new best Key lets the Forge go higher too.</div>`
       + `<div class="key-ladder"><span class="up2">▲▲ +2 inside ${fast} min</span><span class="up1">▲ +1 inside ${par} min</span><span class="dn">▼ −1 on a loss</span></div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
       + `${this.keyBoardHtml()}</div>`;

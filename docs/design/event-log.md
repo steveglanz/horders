@@ -163,3 +163,31 @@ order by first_seen desc;
 Top errors of one build: `select e->>'k' as kind, e->>'m' as message, e->>'p' as place, e->>'f' as at, count(*) from
 public.play_events, jsonb_array_elements(data->'errors'->'first') as e where event = 'session_end' and build = '<id>'
 group by 1, 2, 3, 4 order by 5 desc limit 20;`
+
+## As built: Checkpoint 7 numbers (15 Dec 2026, roadmap batch 6 step 8)
+Checkpoint 7 asks for tutorial finish 90%+, 40%+ reaching the free part's end, day-1 and day-7 return and 99.5%+ crash-free
+sessions. Two readers, same rules, no new event, field or migration:
+- **`tools/cp7numbers.sql`**: one select for the dashboard SQL editor, a row per measure with PASS/FAIL against its bar.
+  Report time is `now()` on its first line; put a time there to look back.
+- **`tools/cp7numbers.ts`**: the same on exported rows (JSON array or JSON lines; `data` may be a JSON string, as a CSV
+  export gives it), plus stall-free sessions and crash-free by build: `npx tsx tools/cp7numbers.ts <rows> [time]`.
+- Checked only on made-up rows: `tests/fixtures/cp7-events.json` (written by `node tools/cp7fixture.mjs`, 11 players,
+  95 rows, every edge case below), answers worked out by hand in `tests/cp7numbers.test.ts`. `bash tools/cp7sqlcheck.sh`
+  runs the SQL on the fixture in a throwaway local Postgres (select only, nothing stored) next to the script: both give
+  9/10, 5/10, 5/8, 2/4, 18/22 at 2026-12-20, and the same at a look-back time.
+
+The rules:
+- **New player:** a user_id with an `app_open` whose `first` is true; their start is the earliest such row (blocked
+  storage makes every open say first, so a later one never moves it). A player whose opens all say `first: false` began
+  before the rows and is left out of every player measure. Link codes share one user_id across devices, so a second
+  device is not a new player.
+- **Tutorial finished:** new players with a `tutorial_step` of `opening_home` (the opening won). Bar 90%.
+- **Reached the free end:** new players with a won `run_end` whose `run_start` (same `run`, same player) was dungeon
+  `kiln`, tier 3 or more, mode `delve` (the free part is the opening and the Kiln tiers 1-3; a Quick Delve does not count).
+  A `run_end` whose `run_start` never arrived can't be placed and is not counted. Bar 40%.
+- **Day-1 / day-7 return:** an `app_open` 24-48 h / 168-192 h after the player's own first open, in hours, so no time
+  zones. Only players at least 2 / 8 days old at the report time count, so new players never pull it down. Checkpoint 7
+  sets no bar; soft launch wants 30% / 10%.
+- **Crash-free sessions:** as the saved query above (error, rejection or glLost above 0, or `gone`, on any of the
+  session's `session_end` rows); a stall is not a crash. Sessions with no `session_end` row are not counted. Bar 99.5%.
+- Rows after the report time are left out.

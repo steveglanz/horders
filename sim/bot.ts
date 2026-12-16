@@ -447,7 +447,8 @@ export const BOT_PARTY = { revive: true, huddle: false };
 
 /**
  * Co-op: the downed ally this hero should go and pick up, or null. The rescuer is the living hero
- * closest to the first downed ally, leaving out the one the boss is on (unless nobody else is up).
+ * closest to the first downed ally, leaving out the one the boss is on (unless nobody else is up), and a bot
+ * when the party has fill bots (rescuerOf).
  * Nobody rescues into a telegraph that is about to land on the body.
  */
 function rescue(w: World): { dx: number; dy: number; d: number } | null {
@@ -460,7 +461,10 @@ function rescue(w: World): { dx: number; dy: number; d: number } | null {
     const up: number[] = [];
     for (let j = 0; j < n; j++) if (w.hero(j).player.hp > 0) up.push(j);
     if (!up.length) return null;
-    const pool = up.length > 1 ? up.filter((j) => j !== w.bossTarget) : up;
+    const pool0 = up.length > 1 ? up.filter((j) => j !== w.bossTarget) : up;
+    // Batch 6 step 5: with Fill with bots a bot goes, never waiting on the real hero(es) to walk over.
+    const bots = w.fillBots ? pool0.filter((j) => j >= n - w.fillBots) : [];
+    const pool = bots.length ? bots : pool0;
     let best = -1;
     let bestD = Infinity;
     for (const j of pool) {
@@ -474,6 +478,38 @@ function rescue(w: World): { dx: number; dy: number; d: number } | null {
     const dy = down.y - p.y;
     return { dx, dy, d: dhypot(dx, dy) || 1 };
   }
+  return null;
+}
+
+/**
+ * Batch 6 step 5, for the downed hero's screen: which ally is coming to pick hero `down` up, and about how many seconds
+ * until they are up (walk at the rescuer's pace, then the pick-up time left). Null if nobody will come (no pick-ups left,
+ * nobody up, or a mark about to land on the body).
+ */
+export function rescuerOf(w: World, down: number): { by: number; secs: number } | null {
+  if (w.heroes.length < 2 || w.revivesLeft <= 0) return null;
+  const at = w.acting;
+  const d0 = w.hero(down).player;
+  if (d0.hp > 0) return null;
+  for (let j = 0; j < w.heroes.length; j++) {
+    if (j === down || w.hero(j).player.hp <= 0) continue;
+    w.use(j);
+    const r = rescue(w);
+    let hit = false;
+    if (r) {
+      // rescue() names the first downed ally this hero would pick up; check it is ours.
+      const p = w.player;
+      hit = Math.abs(p.x + r.dx - d0.x) < 1 && Math.abs(p.y + r.dy - d0.y) < 1;
+    }
+    if (hit) {
+      const q = w.player;
+      const walk = Math.max(0, dhypot(q.x - d0.x, q.y - d0.y) - REVIVE_RADIUS * 0.5) / Math.max(1, w.moveSpeed);
+      const secs = walk + Math.max(0, w.reviveSeconds - (d0.reviveT ?? 0));
+      w.use(at);
+      return { by: j, secs };
+    }
+  }
+  w.use(at);
   return null;
 }
 
@@ -602,6 +638,8 @@ export function soakFor(w: World): World['telegraphs'][number] | null {
  * Pressed, leaving the tank on Oskel unless nobody else can go. -1 if nobody can.
  */
 export function downstrokeTaker(w: World, t: World['telegraphs'][number]): number {
+  // DOWN_TURNS: the plate names whose turn it is; nobody else goes, even if that hero is down or ignores it.
+  if ((t.turn ?? -1) >= 0) return t.turn!;
   let best = -1;
   let bd = Infinity;
   for (let pass = 0; pass < 2 && best < 0; pass++) {
@@ -1171,6 +1209,13 @@ function botMove(w: World, skill = 1): Input {
   // Coldmarrow co-op: under the Long Night, a hero with a dim coal runs into a brighter ally's light.
   const glow = longNightShelter(w);
   if (glow) return { x: glow.dx, y: glow.dy, cast: botCast(w, skill) };
+  // DOWN_TURNS (batch 6 step 5): this hero's Downstroke turn comes first. Walk straight under the plate and hold still.
+  const plate = w.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3 && t.turn === w.acting);
+  if (plate && !((p.pressedT ?? 0) > 0) && process.env.NOTURNS !== '1') {
+    const dx = plate.x - p.x, dy = plate.y - p.y, d = dhypot(dx, dy) || 1;
+    const cast = botCast(w, skill);
+    return d > plate.r * 0.5 ? { x: (dx / d) * skill, y: (dy / d) * skill, cast } : { x: 0, y: 0, cast };
+  }
   // Co-op: pick a downed ally back up (one rescuer per downed hero, not the one the boss is on).
   const save = rescue(w);
   if (save) {

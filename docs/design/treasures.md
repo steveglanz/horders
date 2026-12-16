@@ -91,7 +91,7 @@ The balance reference heroes (heroes-r2) wear 36 Mythic, 21 weapon-effect and 15
 2. **Foundry and Glarewell:** each place's item-name pass (plain gear and Treasure names, searched) and its 6 Treasures. Built 29 Nov 2026: [foundry-glarewell-items.md](foundry-glarewell-items.md).
 3. **Coldmarrow and Wrackline:** the same. Built 29 Nov 2026: [coldmarrow-wrackline-items.md](coldmarrow-wrackline-items.md).
 4. **The group places,** the rest of the converter, and the Collection book's Mythic, weapon-effect and set pages handed to the Journal (CP6 Journal item). Group places and converter built 29 Nov 2026: [group-items.md](group-items.md) (half a group place's Epic-or-better drops are any solo Treasure the class can find). The Journal hand-off is its own PR. Journal hand-off built 29 Nov 2026 (journal.md next step 1): the Journal's Finds page is now Treasures.
-5. **About 9 new Treasures** from event-log data.
+5. **About 9 new Treasures** from event-log data. *Batch 7 step 1 (15 Dec 2026) added 12 without waiting for that data: the five later places' sets as Treasures, one new rule per later place, and one more each for the Hammerdeep and the Strongroom, 43 in all ([later-places-items.md](later-places-items.md)).*
 
 The run_end event could later record which Treasure was found; any new field updates privacy.html and event-log.md in the same PR (event-log.md rule).
 

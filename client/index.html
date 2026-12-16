@@ -738,6 +738,8 @@
      #endMore. Wide screens show everything and no button. The opening's own cards (.home/.openloss) and Boss Rush keep
      their layouts. */
   #endMore { display: none; }
+  #endBrief { display: none; margin-top: 8px; font-size: 15px; line-height: 1.35; color: var(--gold); font-weight: 600; }
+  #endBrief div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
@@ -750,6 +752,12 @@
     /* Batch 4 step 6b: a loss's best try ("New best try in ...: Aunt Ebb at 22% health") and any new best stay on the
        short screen, so a loss at the wall shows how close it came without a tap; a win's old best waits under More. */
     #end.win:not(.home, .rush, .openloss, .more) #endMastery .m-best:not(.new) { display: none !important; }
+    /* Batch 6 step 3 (15 Dec 2026): the 15 Dec kid called the win screen "a wall of orange text". The short phone
+       screen is the headline and at most two plain lines (#endBrief, client/endbrief.ts: what felled you, a level, a
+       best, a new Spark, the Key, the embers), then the XP bar and the loot. The full notes, the lesson card, who hurt
+       you and the party wait behind #endMore. */
+    #end:not(.home, .rush, .openloss, .more) #endBrief:not(:empty) { display: block; }
+    #end:not(.home, .rush, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note, #endXp .kv) { display: none !important; }
   }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
   #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }
@@ -1983,6 +1991,7 @@
   <div class="endwrap">
     <h2 id="endTitle"></h2>
     <div class="muted" id="endSub"></div>
+    <div id="endBrief" aria-label="This delve in a few words"></div>
     <div id="endCause" hidden></div>
     <div id="endMastery" aria-label="How you played"></div>
     <div id="endDeeper" class="box" hidden></div>

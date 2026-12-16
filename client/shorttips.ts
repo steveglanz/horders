@@ -32,9 +32,9 @@ export const SHORT_TIP: Record<string, string> = {
   [E.crockHounds.tip]: 'Quench its cast.',
   [E.spitterBrute.tip]: 'Quench the Pound.',
   [E.shrine.tip]: 'Heal and gain a level.',
-  [E.kilnMother.tip]: 'Stand at her side.',
-  [KILN_DRAW_TIP]: 'Get behind her.',
-  [TURNING_FIRE_TIP]: 'Follow the fire.',
+  [E.kilnMother.tip]: 'Stand at her side, not in front.',
+  [KILN_DRAW_TIP]: 'Breathing in: get behind her.',
+  [TURNING_FIRE_TIP]: 'Her fire turns: walk round with it.',
   // The Drowned Foundry
   [E.ashwall.tip]: 'Walk round its shield.',
   [E.ashbucks.tip]: 'Step to the side, not back.',
@@ -51,9 +51,9 @@ export const SHORT_TIP: Record<string, string> = {
   [E.twinsGlass.tip]: 'Two casts to Quench.',
   [E.ashbuckWarden.tip]: 'Dodge slams and lanes.',
   [E.crawlerCharge.tip]: 'Drag the ring away.',
-  [E.maelra.tip]: 'Kite her over the vents.',
-  [SEALED_VENTS_TIP]: 'Drag her to the steam.',
-  [SLUICETIDE_TIP]: 'Lean into the tide.',
+  [E.maelra.tip]: 'Lead her over the steam vents.',
+  [SEALED_VENTS_TIP]: 'Lead her over the steaming vent.',
+  [SLUICETIDE_TIP]: 'The water pushes: walk into it.',
   // The Glarewell
   [E.glassSpitters.tip]: 'Quench Mirror Ward.',
   [E.shadeSpitters.tip]: 'Inkpots into the light.',
@@ -68,9 +68,9 @@ export const SHORT_TIP: Record<string, string> = {
   [E.brandShades.tip]: 'Burst Brands in the open.',
   [E.lampsInk.tip]: 'Stay out of the beam.',
   [E.lampeyeBrand.tip]: 'Hide behind a pillar.',
-  [E.lensmother.tip]: 'Hide from her Glare.',
-  [CARRIED_LIGHT_TIP]: 'Hide behind a pillar.',
-  [GLINTFALL_TIP]: 'Leave cover as light falls.',
+  [E.lensmother.tip]: 'Glare: hide behind a pillar.',
+  [CARRIED_LIGHT_TIP]: 'Glare: keep a pillar between you.',
+  [GLINTFALL_TIP]: 'Light falls: step off your pillar.',
   // The Coldmarrow
   [E.snufferPack.tip]: 'Snuffer first.',
   [E.wardenPack.tip]: 'Crack the Jar in light.',
@@ -83,9 +83,9 @@ export const SHORT_TIP: Record<string, string> = {
   [E.frostwardens.tip]: 'Fight them in your light.',
   [E.weaver.tip]: 'Step out of the Lace.',
   [E.weaverWardens.tip]: 'Quench the Lace.',
-  [E.nhevra.tip]: 'Quench her Snuff.',
-  [CREEPING_RIME_TIP]: 'Lead the rime away.',
-  [EMBERDRIFT_TIP]: 'Walk over the embers.',
+  [E.nhevra.tip]: 'Quench her Snuff first.',
+  [CREEPING_RIME_TIP]: 'Keep moving from the frost.',
+  [EMBERDRIFT_TIP]: 'Walk over embers for light.',
   // The Wrackline
   [E.quaySpitters.tip]: 'Run the Pots down.',
   [E.bollardPots.tip]: 'Dodge its slam.',
@@ -98,9 +98,9 @@ export const SHORT_TIP: Record<string, string> = {
   [E.wardenShoal.tip]: 'Wait on a raft.',
   [E.twoHaulers.tip]: 'Save a Quench for each.',
   [E.haulerWarden.tip]: 'Quench the Haul.',
-  [E.hessa.tip]: 'Hit her between pulls.',
+  [E.hessa.tip]: 'Hit her when she stops pulling.',
   [OUTSURGE_TIP]: 'The rim burns: stay on a raft.',
-  [WHIRL_TIP]: 'Wade across to a raft.',
+  [WHIRL_TIP]: 'The water spins: wade to a raft.',
   // The Hammerdeep
   [E.jarAndirons.tip]: 'Thin the Andirons first.',
   [E.jarsAndiron.tip]: 'Stay out of the rings.',
@@ -113,9 +113,9 @@ export const SHORT_TIP: Record<string, string> = {
   [E.guardJar.tip]: 'Quench the Pound.',
   [E.guardAndirons.tip]: 'Quench the Pound.',
   [E.guardSolder.tip]: 'Break the Pots first.',
-  [E.ondrel.tip]: 'Stay behind the tank.',
-  [HOMEWARD_TIP]: 'Dodge the hammer\'s path.',
-  [IRONLOAD_TIP]: 'Share the Ironload.',
+  [E.ondrel.tip]: 'Stay behind your tank.',
+  [HOMEWARD_TIP]: 'Dodge the thrown hammer.',
+  [IRONLOAD_TIP]: 'Gather on the marked hero.',
   // The Ashvents
   [E.screenClinkers.tip]: 'Quench Mirror Ward.',
   [E.smokerClinkers.tip]: 'Drag the blue ring away.',
@@ -173,26 +173,51 @@ export const SHORT_TIP: Record<string, string> = {
   [E.beadleCrier.tip]: 'Choose which to Quench.',
   [E.beadleBrushes.tip]: 'Quench the Pound.',
   // Group places, raids and the world boss
-  [E.ysmeret.tip]: 'Fill the gold vents.',
-  [ROLLING_TIP]: 'Spread round her.',
-  [WANDER_TIP]: 'Walk with your vent.',
+  [E.ysmeret.tip]: 'Someone in each gold vent.',
+  [ROLLING_TIP]: 'Spread out: someone by each vent.',
+  [WANDER_TIP]: 'Stand in a vent, walk as it drifts.',
   [E.oskel.tip]: 'Take turns under the press.',
-  [DIECUT_TIP]: 'Cross to the other half.',
+  [DIECUT_TIP]: 'Half the floor stamps: cross over.',
   [PUNCH_TIP]: 'Step off the punch line.',
-  [E.vorhulm.tip]: 'Quench his Gorge.',
-  [BANKED_TIP]: 'Stand on the hot coals.',
-  [INHALE_TIP]: 'Walk away as he Inhales.',
-  [E.grandmotherSlag.tip]: 'Heal the tank\'s burn.',
-  [BRIMMING_TIP]: 'Stand on the islands.',
-  [OVERFLOW_TIP]: 'Get close as it rises.',
-  [E.regent.tip]: 'Pass the Decree on.',
-  [COURT_TIP]: 'On a Summons, get close.',
-  [TITHE_TIP]: 'Share the gold circle.',
-  [E.colossus.tip]: 'Hit his back.',
-  [PLATE_SHIFT_TIP]: 'Find his open back.',
-  [MILLSTONE_TIP]: 'Walk round with him.',
+  [E.vorhulm.tip]: 'Quench his Gorge or he eats you.',
+  [BANKED_TIP]: 'Stand on each hot coal as it lands.',
+  [INHALE_TIP]: 'He breathes in: walk away.',
+  [E.grandmotherSlag.tip]: 'Heal the tank\'s burn first.',
+  [BRIMMING_TIP]: 'Pit fills: stand on islands.',
+  [OVERFLOW_TIP]: 'Pit overflows: get close.',
+  [E.regent.tip]: 'Walk the Decree to an ally.',
+  [COURT_TIP]: 'Summons: get close.',
+  [TITHE_TIP]: 'Tithe: share the gold ring.',
+  [E.colossus.tip]: 'Hit his back, not his plate.',
+  [PLATE_SHIFT_TIP]: 'His plate moves: find his back.',
+  [MILLSTONE_TIP]: 'He turns: walk round behind him.',
   [E.worldShadow.tip]: 'Hits count triple!',
 };
+
+/**
+ * Batch 6 step 3 (15 Dec 2026): a boss's arrival brief is ONE line on every phone, not only a short one (the 15 Dec
+ * kid read one line of Cousin Fork's three at 430x932). The line is the boss's SHORT_TIP above: the first must-do in
+ * plain words; the rest comes as callouts when it happens, and the full tip goes to the pause menu's "Recent messages".
+ * Every boss tip, with the version (BOSS_VERSION key) it is the entry tip of, so tools/tauntfit.cjs can judge each line
+ * beside the title it shows with ("Rolling version" or the boss's name).
+ */
+export const BOSS_BRIEFS: { boss: EncounterId; tip: string; ver?: string }[] = [
+  { boss: 'kilnMother', tip: E.kilnMother.tip, ver: 'cataclysm' }, { boss: 'kilnMother', tip: KILN_DRAW_TIP, ver: 'draw' },
+  { boss: 'kilnMother', tip: TURNING_FIRE_TIP, ver: 'turning' },
+  { boss: 'maelra', tip: E.maelra.tip, ver: 'water' }, { boss: 'maelra', tip: SEALED_VENTS_TIP, ver: 'seal' }, { boss: 'maelra', tip: SLUICETIDE_TIP, ver: 'tide' },
+  { boss: 'lensmother', tip: E.lensmother.tip, ver: 'brand' }, { boss: 'lensmother', tip: CARRIED_LIGHT_TIP, ver: 'walk' }, { boss: 'lensmother', tip: GLINTFALL_TIP, ver: 'glint' },
+  { boss: 'nhevra', tip: E.nhevra.tip, ver: 'ice' }, { boss: 'nhevra', tip: CREEPING_RIME_TIP, ver: 'rime' }, { boss: 'nhevra', tip: EMBERDRIFT_TIP, ver: 'drift' },
+  { boss: 'hessa', tip: E.hessa.tip, ver: 'riptide' }, { boss: 'hessa', tip: OUTSURGE_TIP, ver: 'outsurge' }, { boss: 'hessa', tip: WHIRL_TIP, ver: 'whirl' },
+  { boss: 'ondrel', tip: E.ondrel.tip, ver: 'choir' }, { boss: 'ondrel', tip: HOMEWARD_TIP, ver: 'home' }, { boss: 'ondrel', tip: IRONLOAD_TIP, ver: 'load' },
+  { boss: 'ysmeret', tip: E.ysmeret.tip }, { boss: 'ysmeret', tip: ROLLING_TIP }, { boss: 'ysmeret', tip: WANDER_TIP },
+  { boss: 'oskel', tip: E.oskel.tip }, { boss: 'oskel', tip: DIECUT_TIP }, { boss: 'oskel', tip: PUNCH_TIP },
+  { boss: 'grandmotherSlag', tip: E.grandmotherSlag.tip }, { boss: 'grandmotherSlag', tip: BRIMMING_TIP }, { boss: 'grandmotherSlag', tip: OVERFLOW_TIP },
+  { boss: 'vorhulm', tip: E.vorhulm.tip }, { boss: 'vorhulm', tip: BANKED_TIP }, { boss: 'vorhulm', tip: INHALE_TIP },
+  { boss: 'colossus', tip: E.colossus.tip }, { boss: 'colossus', tip: PLATE_SHIFT_TIP }, { boss: 'colossus', tip: MILLSTONE_TIP },
+  { boss: 'regent', tip: E.regent.tip }, { boss: 'regent', tip: COURT_TIP }, { boss: 'regent', tip: TITHE_TIP },
+];
+/** The fights whose banner is a boss's arrival brief (one line on every phone). */
+export const BRIEF_BOSSES: ReadonlySet<string> = new Set(BOSS_BRIEFS.map((b) => b.boss));
 
 /** Shorter fight names for a short phone's one-line banner, where the full name leaves no room for its tip. */
 export const SHORT_TITLE: Partial<Record<EncounterId, string>> = {

@@ -18,7 +18,8 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BRICK_REPEAT, FLOOR_REPEAT, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { withEmberCracks } from './kilncracks';
+import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -42,6 +43,7 @@ import { colossusSets } from './colossus48';
 import { regentSets } from './regent48';
 import { forkSets } from './fork48';
 import { stampSets } from './stamp48';
+import { landmarkMesh } from './landmarks';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -153,6 +155,8 @@ const CAM_PITCH = 55;
 const KILN_PITCH = 40;
 /** How far (world units) your own hero's sprite is drawn toward the camera, so nothing standing next to you covers it. */
 const SELF_LIFT = 1.6;
+/** Your own mark in a party (batch 6 step 4): arrowhead size and height over the head (world units), its bob, and how far out your second feet ring sits. */
+const YOU_MARK = { size: 0.6, lift: 0.16, bob: 0.06, ring: 1.12 };
 /**
  * How heroes move and strike (30 Nov, Steve's playtest of the Kiln: moving looked basic and blows hardly read). Seconds
  * and 3D units. A blow: `wind` s of lean-back as the next auto-attack comes due (the cannon braces for `windCannon`),
@@ -258,6 +262,23 @@ function iceCanvas() {
   return c;
 }
 /** The Wrackline's floor: grey-green harbour water with pale ripples; tiles seamlessly. */
+/**
+ * Batch 6 fix 7h (15 Dec 2026): the Drowned Foundry's boss room stands in water. Pixel ripples on the slate ramp (one
+ * texel grid with the floor): a shallow sheet laid over the flags, mostly clear, its ripples and dark patches drifting.
+ */
+function standingWaterCanvas() {
+  const s = 96, c = mk(s, s), k = c.getContext('2d')!;
+  k.fillStyle = 'rgba(29,47,55,0.5)'; k.fillRect(0, 0, s, s);
+  let q = 71; const r = () => { q = (q * 16807) % 2147483647; return (q - 1) / 2147483646; };
+  for (let i = 0; i < 8; i++) { const x = (r() * s) | 0, y = (r() * s) | 0, w = 10 + ((r() * 14) | 0); for (let dx = -w; dx <= w; dx++) for (let dy = -3; dy <= 3; dy++) if ((dx / w) ** 2 + (dy / 3.5) ** 2 < 1) { k.fillStyle = 'rgba(18,28,33,0.35)'; k.fillRect((x + dx + s) % s, (y + dy + s) % s, 1, 1); } }
+  // Ripple crests: short pixel arcs in the slate ramp's pale steps.
+  for (let i = 0; i < 14; i++) {
+    const x = (r() * s) | 0, y = (r() * s) | 0, w = 3 + ((r() * 6) | 0), col = r() < 0.4 ? 'rgba(157,188,200,0.85)' : 'rgba(106,143,159,0.75)';
+    k.fillStyle = col;
+    for (let dx = -w; dx <= w; dx++) { const dy = Math.round((dx * dx) / (w * 2.2)); k.fillRect((x + dx + s) % s, (y + dy + s) % s, 1, 1); }
+  }
+  return c;
+}
 function harbourCanvas() {
   const s = 256, c = mk(s, s), k = c.getContext('2d')!;
   k.fillStyle = '#5a7a72'; k.fillRect(0, 0, s, s); k.lineCap = 'round';
@@ -298,6 +319,51 @@ function rimCanvas() {
   const c = mk(256, 256), k = c.getContext('2d')!;
   k.fillStyle = '#c23d0a'; k.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 260; i++) { k.fillStyle = Math.random() < 0.5 ? `rgba(255,${rnd(140, 220) | 0},60,${rnd(0.3, 0.9)})` : `rgba(40,8,2,${rnd(0.3, 0.8)})`; k.beginPath(); k.arc(rnd(0, 256), rnd(0, 256), rnd(3, 14), 0, 7); k.fill(); }
+  return c;
+}
+/**
+ * Batch 6 fix 7b (15 Dec 2026): the group and raid boss rooms' own pit, rim and floor ring, so a picture of the fight
+ * names the place (the AI panel found every one of them the same gold ring + lava rim). `pit` null keeps the lava.
+ * pit = [base, edge rgba, fleck rgb, fleck style]; rim = [base, light rgb, dark rgb]; ring = the floor ring's metal.
+ */
+type PlacePit = { pit: [string, string, string, 'arcs' | 'dots' | 'streaks'] | null; rim: [string, string, string]; ring: string | null };
+const PLACE_PIT: Partial<Record<RoomId, PlacePit>> = {
+  // The Hammerdeep: a cold forge well, blue-white sparks; iron rim, a whetstone ring.
+  hammerdeep: { pit: ['#07070d', 'rgba(140,150,220,.75)', '205,212,255', 'dots'], rim: ['#3a3c48', '200,206,235', '8,8,14'], ring: '#7c7e8c' },
+  // The Ashvents: keeps its lava (fumaroles), with a pale ash crust for a rim; no ring (as before).
+  ashvents: { pit: null, rim: ['#8a7e78', '236,226,206', '34,24,20'], ring: null },
+  // The Pressworks: an oil sump with a brass sheen; an olive iron rim; an iron ring.
+  pressworks: { pit: ['#0a0904', 'rgba(150,140,60,.8)', '215,205,120', 'arcs'], rim: ['#4a4830', '222,202,120', '10,10,4'], ring: '#646c76' },
+  // The Crucible: keeps the bright lava (the pour), ringed in verdigris copper; a copper ring.
+  crucible: { pit: null, rim: ['#8a4a24', '120,200,170', '30,10,4'], ring: '#b06e45' },
+  // The Strongroom: a banked coal bed, red embers in black; a coal rim; a dark iron ring (never gold: soaks are gold).
+  hoard: { pit: ['#090403', 'rgba(150,30,16,.85)', '255,90,40', 'dots'], rim: ['#2a1a16', '210,70,36', '5,2,2'], ring: '#4a3a34' },
+  // The Smeltery: white-hot iron in the pit, a blued steel rim, a steel ring.
+  smeltery: { pit: ['#140a04', 'rgba(255,214,160,1)', '255,246,222', 'streaks'], rim: ['#4a505e', '222,230,246', '10,10,14'], ring: '#8398b4' },
+  // The Flue: a soot fall, grey ash drifting in black; a soot rim; a sooty iron ring.
+  flue: { pit: ['#060505', 'rgba(130,120,114,.75)', '180,170,160', 'dots'], rim: ['#2a2422', '160,150,140', '4,3,3'], ring: '#464c55' },
+};
+function placePitCanvas([base, edge, fleck, style]: [string, string, string, 'arcs' | 'dots' | 'streaks']) {
+  const c = mk(512, 512), k = c.getContext('2d')!;
+  k.fillStyle = base; k.fillRect(0, 0, 512, 512);
+  const g = k.createRadialGradient(256, 256, 150, 256, 256, 256);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.8, edge.replace(/[\d.]+\)$/, '0.35)')); g.addColorStop(1, edge);
+  k.fillStyle = g; k.fillRect(0, 0, 512, 512); k.lineCap = 'round';
+  for (let i = 0; i < (style === 'dots' ? 240 : 70); i++) {
+    const a = rnd(0, Math.PI * 2), r = rnd(0.6, 0.97) * 256;
+    if (style === 'dots') { k.fillStyle = `rgba(${fleck},${rnd(0.25, 0.9)})`; k.fillRect(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, rnd(1.5, 3.5), rnd(1.5, 3.5)); continue; }
+    k.strokeStyle = `rgba(${fleck},${rnd(0.25, 0.8)})`; k.lineWidth = rnd(1.5, style === 'streaks' ? 7 : 3);
+    k.beginPath();
+    if (style === 'arcs') k.arc(256, 256, r, a, a + rnd(0.05, 0.2));
+    else { const r2 = r - rnd(20, 60); k.moveTo(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); k.lineTo(256 + Math.cos(a + rnd(-0.2, 0.2)) * r2, 256 + Math.sin(a + rnd(-0.2, 0.2)) * r2); }
+    k.stroke();
+  }
+  return c;
+}
+function placeRimCanvas([base, light, dark]: [string, string, string]) {
+  const c = mk(256, 256), k = c.getContext('2d')!;
+  k.fillStyle = base; k.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 240; i++) { k.fillStyle = Math.random() < 0.4 ? `rgba(${light},${rnd(0.2, 0.7)})` : `rgba(${dark},${rnd(0.3, 0.8)})`; k.beginPath(); k.arc(rnd(0, 256), rnd(0, 256), rnd(3, 12), 0, 7); k.fill(); }
   return c;
 }
 /**
@@ -787,17 +853,26 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // KILN_CLAY (11 Dec, art direction rules 1-2): the boss room's floor is the map rooms' pixel flagstones (kilnroom.ts,
     // glaze ramps, nearest filtered, one texel grid with the sprites), one flat disc instead of 700 tinted smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true)), FLOOR_REPEAT));
+    // Batch 6 fix step 7c: with the map rooms' ember light through cracks (kilncracks.ts, in the shader, no extra draw).
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), withEmberCracks(worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true, KILN_FLOOR)), FLOOR_REPEAT)));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
   } else if (pc) {
     // FOUNDRY_CLAY / GLARE_CLAY / COLD_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
     const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : 0.02 }), pixelTex(pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
+    if (id === 'foundry') {
+      // Batch 6 fix 7h: standing water over the flags (the dry floor read as the Coldmarrow or the Glarewell), its
+      // ripples drifting with the Wrackline's (frame()), drawn first of the see-through things so every mark sits on it.
+      const wt = canvasTex(standingWaterCanvas(), { repeat: [7, 7], nearest: true });
+      const water = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: wt, transparent: true, depthWrite: false, roughness: 0.25, metalness: 0.1 }));
+      water.position.y = FLOOR + 0.004; water.renderOrder = -1; water.receiveShadow = true; room.add(water); drift.push(wt);
+    }
   } else room.add(tiles);
-  const lava = new THREE.Mesh(new THREE.CircleGeometry(7.7, 64), new THREE.MeshBasicMaterial({ map: canvasTex(th.pit === 'water' ? waterCanvas() : th.pit === 'void' ? voidCanvas() : th.pit === 'ice' ? iceCanvas() : lavaCanvas()), color: new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(th.pitGlow) }));
+  const pp = PLACE_PIT[id];
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(7.7, 64), new THREE.MeshBasicMaterial({ map: canvasTex(pp?.pit ? placePitCanvas(pp.pit) : th.pit === 'water' ? waterCanvas() : th.pit === 'void' ? voidCanvas() : th.pit === 'ice' ? iceCanvas() : lavaCanvas()), color: pp?.pit ? new THREE.Color().setScalar(th.pitGlow) : new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(th.pitGlow) }));
   lava.rotation.x = -Math.PI / 2; lava.position.y = -0.1; room.add(lava);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(7.55, 8.3, 96, 1), new THREE.MeshBasicMaterial({ map: canvasTex(th.pit === 'water' ? wetRimCanvas() : th.pit === 'void' || th.pit === 'ice' ? paleRimCanvas() : rimCanvas(), { repeat: [12, 1] }), color: th.pit === 'lava' ? new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(1.5 * th.pitGlow) : new THREE.Color().setScalar(0.9) }));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(7.55, 8.3, 96, 1), new THREE.MeshBasicMaterial({ map: canvasTex(pp ? placeRimCanvas(pp.rim) : th.pit === 'water' ? wetRimCanvas() : th.pit === 'void' || th.pit === 'ice' ? paleRimCanvas() : rimCanvas(), { repeat: [12, 1] }), color: pp ? new THREE.Color().setScalar(1) : th.pit === 'lava' ? new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(1.5 * th.pitGlow) : new THREE.Color().setScalar(0.9) }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = -0.12; room.add(rim);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: th.ground, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; ground.receiveShadow = true; room.add(ground);
@@ -1309,10 +1384,18 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const soot = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(10,4,2,0)', 'rgba(10,4,2,0.55)')), transparent: true, depthWrite: false });
     const sootRing = new THREE.Mesh(new THREE.RingGeometry(5.4, 7.5, 64), soot); sootRing.rotation.x = -Math.PI / 2; sootRing.position.y = FLOOR + 0.004; room.add(sootRing);
   }
-  if (id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
+  // Batch 6 fix 7b: a group/raid room (PLACE_PIT) keeps only the outer ring, in its own metal; its landmark lies in the
+  // ring four times (north, south, east, west), so the place shows in a phone's fight view (one instanced draw).
+  if (pp) {
+    if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
+    const LM_R = 4.1, LM_SIZE = 3.0;
+    const lm = landmarkMesh(id, [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; }));
+    if (lm) room.add(lm.mesh);
+  }
+  if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
   const spokes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.01, 3.07), inlay, 8);
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; put(spokes, k, Math.sin(a) * 4.215, FLOOR + 0.004, Math.cos(a) * 4.215, a, 1); }
-  spokes.receiveShadow = true; if (id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') room.add(spokes);
+  spokes.receiveShadow = true; if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') room.add(spokes);
   // Ember cracks: a few faint seams in the floor tiles (dim, so they never read as a fire telegraph).
   const cc = document.createElement('canvas'); cc.width = cc.height = 128;
   { const k = cc.getContext('2d')!; k.strokeStyle = 'rgba(255,140,50,1)'; k.lineCap = 'round'; k.shadowColor = '#ff6a1f'; k.shadowBlur = 6;
@@ -1369,8 +1452,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     life.push((t) => { shaftMat.opacity = 0.85 + 0.15 * Math.sin(t * 0.5); });
     // Low mist drifting over the floor, tinted by the room's fog, very faint so telegraphs stay clear.
     if (id !== 'wrackline') {
-      const mc = new THREE.Color(th.wall).lerp(new THREE.Color(th.fog), 0.35);
-      const mistMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,0.55)', 'rgba(255,255,255,0)')), color: mc, transparent: true, opacity: 0.12, depthWrite: false });
+      // Batch 6 fix 7h: over the Foundry's standing water the mist is steam, paler and thicker.
+      const mc = id === 'foundry' ? new THREE.Color('#e4eef0') : new THREE.Color(th.wall).lerp(new THREE.Color(th.fog), 0.35);
+      const mistMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,0.55)', 'rgba(255,255,255,0)')), color: mc, transparent: true, opacity: id === 'foundry' ? 0.22 : 0.12, depthWrite: false });
       // One instanced mesh (seven planes were seven draw calls). They share one colour, so the order they blend in
       // changes nothing.
       const mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.5, 3.2), mistMat, 7);
@@ -1816,6 +1900,20 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
   const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
   dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
+  // Your own mark (batch 6 step 4, 15 Dec 2026): in a party every hero stands on the same green ring, and on a 320-430 px
+  // phone a kid could not tell which of four figures was theirs. Only your hero carries a green arrowhead bobbing over its
+  // head (the ally signal's green, a shape nobody else has; dark edge so it holds on pale floors) and a double-width feet
+  // ring. One sprite, drawn only in a party, over everything (no depth test) like the ally names.
+  const youCanvas = (() => {
+    const c = mk(64, 64), k = c.getContext('2d')!;
+    const tip = () => { k.beginPath(); k.moveTo(6, 10); k.lineTo(32, 22); k.lineTo(58, 10); k.lineTo(32, 56); k.closePath(); };
+    k.lineJoin = 'round'; tip(); k.lineWidth = 8; k.strokeStyle = '#120d0b'; k.stroke();
+    k.fillStyle = '#5dff8a'; k.fill();
+    k.beginPath(); k.moveTo(14, 16); k.lineTo(32, 25); k.lineTo(32, 46); k.closePath(); k.fillStyle = 'rgba(255,255,255,0.55)'; k.fill();
+    return c;
+  })();
+  const youMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(youCanvas), depthTest: false, depthWrite: false, transparent: true }));
+  youMark.scale.set(YOU_MARK.size, YOU_MARK.size, 1); youMark.renderOrder = 10; youMark.frustumCulled = false; youMark.visible = false; scene.add(youMark);
   // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
   // that its basic attack is at full power. A soft glow in the class colour with a white-hot core and a bright rim, which
   // pops in (shrinks onto the hero, flaring) the moment the hero plants and then breathes. Additive and with no hatch or
@@ -3056,6 +3154,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     let cx = 0, cz = 0;
     let nRing = 0, nBlob = 0;
     nHeroCast = nHeroRim = 0;
+    const party = w.heroes.length > 1;
     for (let i = 0; i < w.heroes.length; i++) {
       const cls = w.heroes[i].cls;
       let h = heroes[i];
@@ -3175,6 +3274,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (!dead && nRing < MAX_HEROES) {
         heroRings.setMatrixAt(nRing, hfM.makeTranslation(x, FLOOR + 0.03, z));
         heroDiscs.setMatrixAt(nRing++, hfM.makeTranslation(x, FLOOR + 0.028, z));
+        // Your own ring is drawn twice, the second just outside the first, so it reads double width (no extra draw).
+        if (i === 0 && party && nRing < MAX_HEROES) {
+          heroRings.setMatrixAt(nRing, hfM.makeScale(YOU_MARK.ring, 1, YOU_MARK.ring).setPosition(x, FLOOR + 0.03, z));
+          heroDiscs.setMatrixAt(nRing++, hfM.makeScale(0, 0, 0).setPosition(x, FLOOR + 0.028, z));
+        }
+      }
+      if (i === 0) {
+        youMark.visible = party && (p.swallowT ?? 0) <= 0;
+        if (youMark.visible) {
+          const headY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + YOU_MARK.lift + YOU_MARK.bob * Math.sin(t * 4);
+          youMark.position.set(x, FLOOR + headY * tiltCos, z - headY * tiltSin);
+        }
       }
       // The Hoard: a hero the Craw has swallowed is inside Vorhulm, as 2D fades them out (hoardHeroes); their class-colour
       // ring on his belly is a floor mark the bridge carries. Otherwise its shadow, and its outline while it stands.

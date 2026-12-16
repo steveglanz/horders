@@ -325,6 +325,20 @@ export const MYTHIC_ICON: Record<MythicId, string> = {
   moltenCore: 'M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17Z M12 8c1.7 2.1 2.7 3.5 2.7 5.3a2.7 2.7 0 0 1-5.4 0c0-1.8 1-3.2 2.7-5.3Z',
   // Clinker Crown (Slagbinder): a crown of clinker with a glowing stone.
   clinkerCrown: 'M3 19.5h18 M4 19.5 3 9l5 4 4-8 4 8 5-4-1 10.5 M12 14.5l1.6 1.2-1.6 1.3-1.6-1.3Z',
+  // Batch 7 step 1, the later places' Treasure rules. Vent-Keeper's Ring (a filled gold circle shields): a shield in a ring.
+  ventWard: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18Z M12 7 8 8.5v3c0 2.3 1.6 4 4 5 2.4-1 4-2.7 4-5v-3Z',
+  // Pressman's Apron (your turn under the Downstroke heals): a press plate over a head.
+  pressTurn: 'M4 4h16v3H4Z M12 7v4 M12 13a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z M8 21c0-2.2 1.8-4 4-4s4 1.8 4 4',
+  // Ladle Rag (Ladle Burn burns less): a ladle and a cool drop.
+  ladleCool: 'M3 4l9 9 M12 13a4 4 0 1 0 5.7 5.7a4 4 0 0 0-5.7-5.7Z M18 3c-1.2 1.6-2 2.7-2 3.8a2 2 0 0 0 4 0c0-1.1-.8-2.2-2-3.8Z',
+  // Pourer's Visor (less damage in front of the Colossus): a visor with its slit.
+  frontGuard: 'M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8v6H4Z M7 11h10 M4 16l3 5h10l3-5',
+  // Sweep's Ring (passing a Decree heals): a writ handed on.
+  decreeRelief: 'M4 5h10v12H4Z M7 9h4 M7 12h4 M14 11h7 M18 8l3 3-3 3',
+  // Anvil-Struck Helm (Anvilfall hits less): an anvil under a falling point.
+  anvilBrace: 'M3 15h18 M6 15c0-2 1.5-3 3-3h9c0 2-1.5 3-3 3 M9 15v3 M15 15v3 M6 21h12 M12 3l-2 5h4Z',
+  // Uncle Glut's Swallowed Ring (spat out heals): a ring with a way out.
+  crawExit: 'M9 9a5 5 0 1 1 0 10a5 5 0 1 1 0-10Z M13 11l7-7 M15 4h5v5',
 };
 
 /** Class weapon effects, coloured by their class (P4 Collection tiles). The two cast-hitters wear the interrupt cut. */

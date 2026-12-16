@@ -157,21 +157,13 @@ describe('verb sets (R4)', () => {
     expect(fed(2)).toBeCloseTo(COLD.feed * (1 + SET_TUNING.hkFeed), 5);
   });
 
-  it('a boss item in a set slot can become a piece of that dungeon set, but never in a bounty', () => {
-    let hits = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      // The held Ashvents has no Treasures yet (every launch solo place's set is one Treasure since CP6).
-      const w = new World({ seed, dungeon: 'ashvents', omens: [] });
-      const out = inner(w).withSet(piece('hands'));
-      if (out.set) {
-        hits++;
-        expect(out.set).toBe('ventwalker');
-        expect(out.name.startsWith('Ventwalker')).toBe(true);
+  it('no place drops loose set pieces: every set is one Treasure (CP6, and the later places since batch 7)', () => {
+    for (const d of ['kiln', 'ashvents', 'pressworks', 'crucible', 'smeltery', 'flue', 'hoard', 'hammerdeep'] as const) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const w = new World({ seed, dungeon: d, omens: [] });
+        for (const slot of ['head', 'hands', 'trinket'] as const) expect(inner(w).withSet(piece(slot)).set).toBeUndefined();
       }
-      expect(inner(w).withSet(piece('chest')).set).toBeUndefined();
     }
-    expect(hits).toBeGreaterThan(10);
-    expect(hits).toBeLessThan(40);
     const b = new World({ seed: 1, dungeon: 'kiln', omens: [], bounty: 5 });
     for (let k = 0; k < 10; k++) expect(inner(b).withSet(piece('head')).set).toBeUndefined();
   });

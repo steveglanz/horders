@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { KEYS, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
+import { KEYS, keyIlvl, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
+import { maxForgeLevel } from '../sim/forge';
 import { OMEN_IDS, omensFor } from '../sim/content/omens';
 import { applyRun, keyLevelOf, keysOpen, newHero } from '../sim/hero';
 import { World, RunSummary } from '../sim/world';
@@ -58,5 +59,25 @@ describe("Delver's Keys (P3)", () => {
     expect(h.maxTier).toBe(8);
     applyRun(h, 2, run({ keyLevel: 2, victory: false }), false);
     expect(h.grit).toBeUndefined();
+  });
+
+  it('past the caps (batch 6 fix 6a): key loot rolls higher and a new best Key raises the Forge cap', () => {
+    const plain = new World({ seed: 4, dungeon: 'kiln', tier: 15, heroLevel: 20 });
+    const keyed = new World({ seed: 4, dungeon: 'kiln', tier: 15, heroLevel: 20, keyLevel: 5 });
+    expect(keyed.itemLevel - plain.itemLevel).toBe(keyIlvl(5));
+    const h = newHero();
+    h.level = 20;
+    h.maxTier = 16;
+    const cap = maxForgeLevel(h);
+    const won = applyRun(h, 1, run({ keyLevel: 3, tier: 15, time: 300 }), false);
+    expect(maxForgeLevel(h)).toBe(cap + keyIlvl(3));
+    expect(won.keyCapUp).toBe(keyIlvl(3));
+    // A lower Key won elsewhere is no new best: the cap stays, the end screen says nothing.
+    const low = applyRun(h, 2, run({ keyLevel: 2, tier: 15, dungeon: 'foundry' }), false);
+    expect(maxForgeLevel(h)).toBe(cap + keyIlvl(3));
+    expect(low.keyCapUp).toBeUndefined();
+    // A lost key run never raises it.
+    applyRun(h, 3, run({ keyLevel: 9, tier: 15, victory: false }), false);
+    expect(maxForgeLevel(h)).toBe(cap + keyIlvl(3));
   });
 });

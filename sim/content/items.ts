@@ -287,6 +287,92 @@ export const PLACE_ITEMS: Partial<Record<DungeonId, PlaceNames>> = {
       slagbinder: ['Coin Cannon', 'Strongbox Gun', 'Coffer Gun', 'Vault Bore'],
     },
   },
+  // The Ashvents (batch 7 step 1, docs/design/later-places-items.md): Cousin Fork's twin vents. Sulphur, smoke, clinker
+  // and grates, and things that come in twos.
+  ashvents: {
+    plain: {
+      head: ['Smoke Hood', 'Vent Cap', 'Sulphur Mask', 'Twin-Peak Cap'],
+      chest: ['Draught Coat', "Vent-Keeper's Smock", 'Sulphur-Stained Vest', 'Smoke-Cured Jerkin'],
+      hands: ['Grate Gloves', 'Sulphur Mitts', "Clinker-Picker's Gloves", 'Smoke-Black Wraps'],
+      ring: ['Forked Ring', 'Twin Band', 'Sulphur Ring', 'Grate Ring'],
+      trinket: ['Sulphur Match', 'Fork Token', 'Smoke Pipe', 'Two-Headed Coin'],
+    },
+    weapon: {
+      emberwright: ['Vent Rake', 'Clinker Hook', 'Firebox Poker', 'Twin Tongs'],
+      duskblade: ['Forked Knife', 'Clinker Pick', 'Grate Knife', 'Twin Skewers'],
+      bulwark: ['Vent Cover', 'Grate Shield', 'Hearth Fender', 'Stoking Maul'],
+      lumen: ['Sulphur Lamp', 'Vent Lantern', 'Forked Candle', 'Fume Lamp'],
+      slagbinder: ['Vent Gun', 'Twin-Barrel Gun', 'Sulphur Cannon', 'Clinker Gun'],
+    },
+  },
+  // The Pressworks (same pass): Cousin Stamp's presses, where the Court's mark is struck. Ink, grease, dies and blanks.
+  pressworks: {
+    plain: {
+      head: ["Pressman's Cap", 'Ink-Stained Cap', 'Grease-Slick Helm', 'Stamped Visor'],
+      chest: ['Press Apron', 'Grease Smock', 'Ink-Spattered Coat', 'Stamped Tabard'],
+      hands: ['Press-Hand Gloves', 'Grease Gloves', 'Inky Mitts', 'Pinched Gauntlets'],
+      ring: ['Die Ring', 'Stamped Ring', 'Blank Band', 'Press-Bolt Ring'],
+      trinket: ['Struck Blank', 'Spare Die', 'Grease Horn', 'Inked Stamp'],
+    },
+    weapon: {
+      emberwright: ['Press Tongs', 'Oil Ladle', 'Heating Iron', 'Grease Brazier'],
+      duskblade: ['Paper Knife', 'Die Punch', 'Burr Knife', 'Edge Trimmer'],
+      bulwark: ['Press Plate', 'Platen Shield', 'Die Block', 'Flat Mallet'],
+      lumen: ['Press-Room Lamp', 'Inkwell Lamp', 'Oil-Can Lamp', 'Night-Shift Lantern'],
+      slagbinder: ['Stamp Gun', 'Punch Gun', 'Die-Bore Cannon', 'Press Cannon'],
+    },
+  },
+  // The Crucible (same pass): Grandmother Slag's own pot. Ladles, lids, skimmers and dross, all old and all kept.
+  crucible: {
+    plain: {
+      head: ['Pot-Rim Helm', 'Dross-Crusted Cap', "Skimmer's Hood", 'Tin Bonnet'],
+      chest: ["Pot-Stirrer's Smock", 'Spill-Scarred Apron', 'Dross Mail', 'Pot-Holder Coat'],
+      hands: ['Pot-Holder Mitts', 'Ladle Gloves', 'Spill Gloves', 'Stirring Gauntlets'],
+      ring: ['Pot-Handle Ring', 'Dross Ring', 'Old Copper Ring', 'Spoon Ring'],
+      trinket: ['Cooled Drip', 'Pot Scraping', 'Dented Dipper', 'Cooled Spatter'],
+    },
+    weapon: {
+      emberwright: ['Long Ladle', 'Pot Hook', 'Dross Rake', 'Stirring Paddle'],
+      duskblade: ['Skimming Knife', 'Pot Scraper', 'Dross Pick', 'Spoon Knife'],
+      bulwark: ['Great Pot Lid', 'Stirring Oar', 'Dross Mallet', 'Pan Shield'],
+      lumen: ['Drip Lamp', 'Stirring Lamp', 'Copper Lamp', 'Ladle Lamp'],
+      slagbinder: ['Pour Gun', 'Ladle Cannon', 'Dross Bore', 'Pot-Belly Gun'],
+    },
+  },
+  // The Smeltery (same pass): where the Colossus was fired. Billets, tap holes, flywheels, swarf and spare plates.
+  smeltery: {
+    plain: {
+      head: ['Riveted Clay Helm', "Tapper's Hood", 'Swarf-Cut Cap', 'Rivet-Crowned Helm'],
+      chest: ['Plate-Front Vest', 'Billet-Burned Coat', "Smelter's Apron", 'Swarf-Torn Smock'],
+      hands: ['Tapping Gloves', 'Billet Mitts', 'Swarf Gloves', 'Front-Plate Gauntlets'],
+      ring: ['Billet Ring', 'Tap-Hole Ring', 'Flywheel Ring', 'Slag-Plug Ring'],
+      trinket: ['Swarf Curl', 'Cooled Billet', 'Tap Plug', 'Clay Fingernail'],
+    },
+    weapon: {
+      emberwright: ['Tapping Bar', 'Billet Tongs', "Smelter's Rake", 'Tap-Hole Poker'],
+      duskblade: ['Swarf Knife', 'Plate Chisel', 'Tap Spike', 'Seam Knife'],
+      bulwark: ['Spare Plate', 'Flywheel Shield', 'Billet Hammer', 'Tapping Sledge'],
+      lumen: ["Smelter's Lamp", 'Tap Light', 'Furnace-Eye Lamp', 'Billet Lantern'],
+      slagbinder: ['Billet Gun', 'Swarf Cannon', 'Flywheel Gun', 'Tap-Hole Bore'],
+    },
+  },
+  // The Flue (same pass): the great chimney the Regent rules from. Sweeps' soot and brushes, criers' and beadles' office.
+  flue: {
+    plain: {
+      head: ["Sweep's Cap", "Beadle's Hat", 'Sooty Topper', 'Chimney Cowl'],
+      chest: ["Sweep's Coat", "Beadle's Coat", 'Soot-Black Waistcoat', "Crier's Tabard"],
+      hands: ["Sweep's Gloves", 'Soot Mitts', 'Brush-Hand Gloves', "Crier's Gloves"],
+      ring: ['Writ Ring', 'Office Ring', 'Chimney-Pot Ring', 'Soot Ring'],
+      trinket: ["Crier's Bell", 'Folded Writ', 'Soot Bag', 'Brass Badge'],
+    },
+    weapon: {
+      emberwright: ['Flue Rake', 'Soot Shovel', 'Chimney Poker', "Sweep's Scraper"],
+      duskblade: ["Sweep's Knife", 'Seal Cutter', 'Writ Knife', 'Brush Knife'],
+      bulwark: ['Flue Door', 'Chimney Plate', "Beadle's Mace", 'Office Shutter'],
+      lumen: ["Sweep's Lamp", 'Chimney Lantern', 'Office Lamp', "Crier's Lantern"],
+      slagbinder: ['Chimney Gun', 'Flue Cannon', 'Soot Gun', 'Stack Bore'],
+    },
+  },
 };
 
 /** One line under a named piece's name in its tooltip (world.md: a maker and one line). Keyed by item name. */
@@ -331,6 +417,19 @@ export const ITEM_LINES: Record<string, string> = {
   // The group places' Treasures (CP6, group-items.md).
   "The Iron Uncle's Mail": 'He wears it a size too big, so it covers two.',
   "Uncle Glut's Toothpick": 'He picks his teeth with it. It knows the way out.',
+  // The later places' Treasures (batch 7 step 1, later-places-items.md).
+  "Cousin Fork's Hood": "Two hoods in one, for a flame that's in two places.",
+  "The Vent-Keeper's Ring": 'She kept both vents full, and neither ever burned her.',
+  "Cousin Stamp's Gloves": "He shakes every hand, then says 'Next.'",
+  "The Pressman's Apron": 'Stand your turn under the press; the apron takes the rest.',
+  "Grandmother Slag's Wedding Ring": 'She never let go of anything, least of all family.',
+  'The Ladle Rag': 'Wrapped round her ladle longer than Wick has stood.',
+  'The Spare Back Plate': 'Its back was never plated. This is what they left off.',
+  "The Pourer's Visor": 'Made to look a furnace in the face.',
+  "The Regent's Seal": 'By order of the Regent: pass it on.',
+  "The Sweep's Ring": 'A sweep never keeps the soot, and neither should you.',
+  'The Anvil-Struck Helm': 'It took his Anvilfall once and kept the dent as a lesson.',
+  "Uncle Glut's Swallowed Ring": 'It came back out. So will you.',
 };
 
 /**
@@ -353,14 +452,16 @@ export type MythicId =
   | 'phoenixFeather' | 'giantsBane' | 'gluttonsGem' | 'splittingCinders'
   | 'wanderersWake' | 'bankedHeart' | 'mirrorstep' | 'redLedger'
   | 'tetheredShield' | 'ringwallVow' | 'anchoredDawn' | 'eclipseGlass'
-  | 'moltenCore' | 'clinkerCrown';
+  | 'moltenCore' | 'clinkerCrown'
+  // Batch 7 step 1: the later places' own rules, carried only by their Treasures (court: true).
+  | 'ventWard' | 'pressTurn' | 'ladleCool' | 'frontGuard' | 'decreeRelief' | 'anvilBrace' | 'crawExit';
 
 /**
  * Mythic effects. The first four suit any class. The rest are class Mythics
  * (roadmap R4): each one bends its class's kit into a different way to play, and
  * only drops for that class.
  */
-export const MYTHICS: Record<MythicId, { name: string; text: string; cls?: ClassId }> = {
+export const MYTHICS: Record<MythicId, { name: string; text: string; cls?: ClassId; court?: true }> = {
   phoenixFeather: { name: 'Phoenix Feather', text: 'Once per run, rise again with half health.' },
   giantsBane: { name: "Giant's Bane", text: '+30% damage to elites and bosses.' },
   gluttonsGem: { name: "Glutton's Gem", text: '+25% experience in runs.' },
@@ -375,11 +476,21 @@ export const MYTHICS: Record<MythicId, { name: string; text: string; cls?: Class
   eclipseGlass: { cls: 'lumen', name: 'Eclipse Glass', text: 'Radiant Burst reaches 10% further and deals 40% more damage, but heals half as much.' },
   moltenCore: { cls: 'slagbinder', name: 'Shared Melt', text: 'When Molten Plating coats an ally, you get half of it too, and plating bursts reach 50% further.' },
   clinkerCrown: { cls: 'slagbinder', name: 'Clinker Crown', text: 'Clinker strikes a second foe, and Brittle lasts twice as long, but Cooling Shell recovers 4s slower.' },
+  // Batch 7 step 1 (docs/design/later-places-items.md): one rule per later place's must-do, found only as that place's
+  // Treasure (court: true keeps them out of the Mythic roll and the old Mythic book). `name` is the Treasure's, so no
+  // extra name ships; the tooltip shows only the text.
+  ventWard: { court: true, name: "Vent-Keeper's Ring", text: 'Filling a gold circle when it lands shields you for 8% of your health.' },
+  pressTurn: { court: true, name: "Pressman's Apron", text: 'Taking a Downstroke heals you 6% of your health.' },
+  ladleCool: { court: true, name: 'Ladle Rag', text: 'Ladle Burn burns you 30% less.' },
+  frontGuard: { court: true, name: "Pourer's Visor", text: 'Anywhere but behind the Colossus, you take 6% less damage.' },
+  decreeRelief: { court: true, name: "Sweep's Ring", text: 'Passing a Decree on heals you 8% of your health.' },
+  anvilBrace: { court: true, name: 'Anvil-Struck Helm', text: 'An Anvilfall on you hits 15% less.' },
+  crawExit: { court: true, name: "Uncle Glut's Swallowed Ring", text: 'Spat out of the Craw, you heal 20% of your health.' },
 };
 
 /** The Mythic effects a `cls` hero can roll: the shared four plus their own class's. */
 export function mythicPool(cls?: ClassId): MythicId[] {
-  return (Object.keys(MYTHICS) as MythicId[]).filter((m) => !MYTHICS[m].cls || MYTHICS[m].cls === cls);
+  return (Object.keys(MYTHICS) as MythicId[]).filter((m) => !MYTHICS[m].court && (!MYTHICS[m].cls || MYTHICS[m].cls === cls));
 }
 
 // ------------------------------------------------------------------ Treasures (CP6, docs/design/treasures.md)
@@ -390,7 +501,9 @@ export type TreasureId =
   | 'heirsPrism' | 'lensGrindersCoat' | 'mirrorGloves' | 'smokedGlassVisor' | 'burningGlass' | 'spyglassGun'
   | 'iceSawMitts' | 'tinderbox' | 'queensQuilt' | 'lampHookRing' | 'sledBoard' | 'pitchGun'
   | 'bargeesGloves' | 'tallymansCap' | 'fenderCoat' | 'rustedShackle' | 'ferryLamp'
-  | 'ironUnclesMail' | 'glutsToothpick';
+  | 'ironUnclesMail' | 'glutsToothpick'
+  | 'forksHood' | 'ventKeepersRing' | 'stampsGloves' | 'pressmansApron' | 'slagsWeddingRing' | 'ladleRag'
+  | 'spareBackPlate' | 'pourersVisor' | 'regentsSeal' | 'sweepsRing' | 'anvilStruckHelm' | 'glutsSwallowedRing';
 
 /** The one rule a Treasure carries: one of today's Mythic effects, class weapon effects or verb sets. */
 export type TreasureRule = { mythic: MythicId } | { weaponFx: WeaponFxId } | { set: SetId };
@@ -416,9 +529,10 @@ export interface TreasureDef {
 export const TREASURE_MAX_RANK = 3;
 
 /**
- * The 31 launch Treasures (treasures.md table): every launch solo place's (the Wrackline has 5, the rest 6) and the two
- * group places' set Treasures. The Kiln's reuse its stand-ins (kiln-items.md); the others were written and searched in
- * their pass (foundry-glarewell-items.md, coldmarrow-wrackline-items.md, group-items.md, 29 Nov).
+ * The 43 Treasures (treasures.md table): every solo place's (the Wrackline has 5, the rest 6), the Hammerdeep's and the
+ * Strongroom's two each, and two for each later place (batch 7 step 1). The Kiln's reuse its stand-ins (kiln-items.md);
+ * the others were written and searched in their pass (foundry-glarewell-items.md, coldmarrow-wrackline-items.md,
+ * group-items.md, 29 Nov; later-places-items.md, 15 Dec).
  */
 export const TREASURES: Record<TreasureId, TreasureDef> = {
   tastersRing: {
@@ -551,14 +665,65 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
     id: 'glutsToothpick', place: 'hoard', slot: 'trinket', rule: { set: 'crawsplitter' }, name: "Uncle Glut's Toothpick",
     ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
   },
+  // The later places (batch 7 step 1, docs/design/later-places-items.md): each has its set Treasure and one more whose
+  // rule (a court Mythic, MYTHICS) answers its must-do; the Hammerdeep and the Strongroom get one more each.
+  forksHood: {
+    id: 'forksHood', place: 'ashvents', slot: 'head', rule: { set: 'ventwalker' }, name: "Cousin Fork's Hood",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  ventKeepersRing: {
+    id: 'ventKeepersRing', place: 'ashvents', slot: 'ring', rule: { mythic: 'ventWard' }, name: "The Vent-Keeper's Ring",
+    ranks: [0.08, 0.1, 0.12], rankText: ['Shield 8% of your health', 'Shield 10% of your health', 'Shield 12% of your health'],
+  },
+  stampsGloves: {
+    id: 'stampsGloves', place: 'pressworks', slot: 'hands', rule: { set: 'relay' }, name: "Cousin Stamp's Gloves",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  pressmansApron: {
+    id: 'pressmansApron', place: 'pressworks', slot: 'chest', rule: { mythic: 'pressTurn' }, name: "The Pressman's Apron",
+    ranks: [0.06, 0.075, 0.09], rankText: ['Heal 6% of your health', 'Heal 7.5% of your health', 'Heal 9% of your health'],
+  },
+  slagsWeddingRing: {
+    id: 'slagsWeddingRing', place: 'crucible', slot: 'ring', rule: { set: 'kinbound' }, name: "Grandmother Slag's Wedding Ring",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  ladleRag: {
+    id: 'ladleRag', place: 'crucible', slot: 'hands', rule: { mythic: 'ladleCool' }, name: 'The Ladle Rag',
+    ranks: [0.3, 0.37, 0.45], rankText: ['Ladle Burn 30% less', 'Ladle Burn 37% less', 'Ladle Burn 45% less'],
+  },
+  spareBackPlate: {
+    id: 'spareBackPlate', place: 'smeltery', slot: 'chest', rule: { set: 'platewalker' }, name: 'The Spare Back Plate',
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  pourersVisor: {
+    id: 'pourersVisor', place: 'smeltery', slot: 'head', rule: { mythic: 'frontGuard' }, name: "The Pourer's Visor",
+    ranks: [0.06, 0.075, 0.09], rankText: ['6% less damage', '7.5% less damage', '9% less damage'],
+  },
+  regentsSeal: {
+    id: 'regentsSeal', place: 'flue', slot: 'trinket', rule: { set: 'handover' }, name: "The Regent's Seal",
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+  },
+  sweepsRing: {
+    id: 'sweepsRing', place: 'flue', slot: 'ring', rule: { mythic: 'decreeRelief' }, name: "The Sweep's Ring",
+    ranks: [0.08, 0.1, 0.12], rankText: ['Heal 8% of your health', 'Heal 10% of your health', 'Heal 12% of your health'],
+  },
+  anvilStruckHelm: {
+    id: 'anvilStruckHelm', place: 'hammerdeep', slot: 'head', rule: { mythic: 'anvilBrace' }, name: 'The Anvil-Struck Helm',
+    ranks: [0.15, 0.19, 0.22], rankText: ['Anvilfall 15% less', 'Anvilfall 19% less', 'Anvilfall 22% less'],
+  },
+  glutsSwallowedRing: {
+    id: 'glutsSwallowedRing', place: 'hoard', slot: 'ring', rule: { mythic: 'crawExit' }, name: "Uncle Glut's Swallowed Ring",
+    ranks: [0.2, 0.25, 0.3], rankText: ['Heal 20% of your health', 'Heal 25% of your health', 'Heal 30% of your health'],
+  },
 };
 
 /**
  * The group places (group-items.md, 29 Nov): the Iron Uncle collects and Uncle Glut keeps the Court's things, so half of
  * an Epic-or-better drop there (by the item's id, no random call) is the place's own Treasure and half is any launch solo
  * place's Treasure the class can find. One set Treasure alone would reach rank 3 within a few clears (treasures.md).
+ * Batch 7 step 1: every group place and raid works the same way (each holds two Treasures of its own).
  */
-export const GROUP_HOARD: DungeonId[] = ['hammerdeep', 'hoard'];
+export const GROUP_HOARD: DungeonId[] = ['hammerdeep', 'ashvents', 'crucible', 'pressworks', 'hoard', 'smeltery', 'flue'];
 
 export const TREASURE_IDS = Object.keys(TREASURES) as TreasureId[];
 

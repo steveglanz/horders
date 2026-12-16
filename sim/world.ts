@@ -13,7 +13,7 @@ import { courtSpeaks, courtTaunt, type CourtSay } from './content/court';
 import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
-import { keyScale } from './content/keys';
+import { keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
@@ -148,7 +148,16 @@ export const REVIVE_HEALTH = 0.3;
  * G6 pick-up timing. Outside a boss fight a pick-up takes `seconds`, with no limit. While a boss
  * is up it takes `bossSeconds`, and the party gets `bossCap` pick-ups for the whole boss fight.
  */
-export const REVIVE_RULES = { seconds: 3, bossSeconds: 9, bossCap: 1 };
+export const REVIVE_RULES = { seconds: 3, bossSeconds: 4, bossCap: 3 };
+/**
+ * Batch 6 step 5 (design, 15 Dec 2026): a fall in a group fight costs something. The Pressworks' Downstroke goes round in
+ * turns: each plate is one hero's turn (the non-tank hero, down or up, who took one longest ago; never taken first, then
+ * the nearest), fixed when it appears (Telegraph.turn). Bots never take another hero's turn, so an idle or fallen hero's
+ * turn is a missed plate. With `owed` the next plate is that hero's turn again ("Final notice"), and each miss in a row
+ * by them doubles (`owedMult`, at most 4 times) what that plate does to everyone if it is missed again. `downed` 0
+ * skips a downed hero when the turn is handed out; `on` 0 is the old nearest-hero rule (both for measuring only).
+ */
+export const DOWN_TURNS = { on: 1, downed: 1, owed: 1, owedMult: 2 };
 /** Share of every hit the Bulwark's armor stops. */
 const BULWARK_ARMOR = 0.2;
 /** Shield Block: share of each hit stopped from the foe the Bulwark is sweeping. */
@@ -781,6 +790,11 @@ export interface Telegraph {
   wasIn?: boolean;
   /** Co-op: bit i set if hero i was inside when it appeared. */
   inMask?: number;
+  /**
+   * The Pressworks' Downstroke (DOWN_TURNS): the hero whose turn it is to stand under this plate, fixed when it appears.
+   * Bots leave another hero's turn to them, so a turn nobody takes is missed. -1 on every other mark.
+   */
+  turn?: number;
 }
 
 export interface Drop {
@@ -882,6 +896,12 @@ export interface Player {
   spentT?: number;
   /** The Pressworks: seconds left Pressed after taking a Downstroke (a Pressed hero can't take the next one). */
   pressedT?: number;
+  /** The Pressworks: the run time this hero last had a Downstroke turn or took one (DOWN_TURNS: the next turn goes to who waited longest). */
+  downTookAt?: number;
+  /** The Pressworks (DOWN_TURNS.owed): this hero let a Downstroke turn go by, so the next plate is theirs again. */
+  turnOwed?: boolean;
+  /** The Pressworks: Downstroke turns this hero has let go by in a row (DOWN_TURNS.owedMult). */
+  turnMissN?: number;
   /** Co-op: the run time until which an Emberwright's Kindling lifts this hero's damage. */
   kindleUntil?: number;
   /** Ashen Mantle: the run time until which this hero takes less damage. */
@@ -2058,7 +2078,8 @@ export class World {
     this.gear = [...(opts.gear ?? [])];
     this.loadout = loadoutFrom(this.passives, this.gear);
     this.nextItemId = opts.nextItemId ?? 1;
-    this.itemLevel = Math.max(1, (opts.heroLevel ?? 1) + (this.tier - 1));
+    // Batch 6 fix step 6a: a key run's drops roll keyIlvl item levels higher (the ladder past the caps).
+    this.itemLevel = Math.max(1, (opts.heroLevel ?? 1) + (this.tier - 1)) + keyIlvl(opts.keyLevel ?? 0);
     this.dungeonId = opts.dungeon ?? 'kiln';
     this.bounty = opts.bounty;
     this.keyLevel = opts.keyLevel ?? 0;
@@ -5537,12 +5558,17 @@ export class World {
     // Platewalker: behind the Cinder Colossus, his blows land glancing.
     if (this.setCount('platewalker') >= 2 && this.bossIndex >= 0) {
       const b = this.enemies[this.bossIndex];
-      if (b.alive && b.kind === 'colossus' && this.behindColossus(b, p.x, p.y)) amount *= 1 - SET_TUNING.pwCut;
+      if (b.alive && b.kind === 'colossus' && this.behindColossus(b, p.x, p.y)) amount *= 1 - SET_TUNING.pwCut * this.treasureNum('platewalker');
+    }
+    // The Pourer's Visor (batch 7): anywhere but behind the Colossus, his blows land lighter.
+    if (this.hasMythic('frontGuard') && this.bossIndex >= 0) {
+      const b = this.enemies[this.bossIndex];
+      if (b.alive && b.kind === 'colossus' && !this.behindColossus(b, p.x, p.y)) amount *= 1 - this.treasureNum('frontGuard');
     }
     // Deepguard: stay close. Less damage with an ally near (2), and a wearer of 3 guards the allies near it.
     if (this.heroes.length > 1) amount *= this.deepguardMult();
     // Kinbound: an ally's heal leaves you Covered.
-    if ((p.coverT ?? 0) > 0) amount *= 1 - SET_TUNING.knCovered;
+    if ((p.coverT ?? 0) > 0) amount *= 1 - SET_TUNING.knCovered * this.treasureNum('kinbound');
     // Blade Guard: the Duskblade turns part of each hit from the foe it is cutting.
     if (this.cls === 'duskblade' && src >= 0 && src === p.guardId) amount *= 1 - (this.noviceAid > 0 ? BLADE_GUARD * this.noviceAid : this.gritGuard);
     // Grit Cut: every other class shrugs off part of each hit after losses in a row from tier 4 (0 for the Duskblade).
@@ -8789,7 +8815,9 @@ export class World {
       const p = this.player;
       if (p.hp > 0) {
         const sundered = (p.sunderT ?? 0) > 0;
-        this.hurtPlayer(ONDREL.anvil * (sundered ? ONDREL.sunderMult : 1) * this.tierDamage, i, true);
+        // The Anvil-Struck Helm (batch 7): an Anvilfall on its wearer hits less.
+        const helm = this.hasMythic('anvilBrace') ? 1 - this.treasureNum('anvilBrace') : 1;
+        this.hurtPlayer(ONDREL.anvil * (sundered ? ONDREL.sunderMult : 1) * helm * this.tierDamage, i, true);
         p.sunderT = ONDREL.sunderTime;
         this.events.push({ type: 'slam', x: p.x, y: p.y, r: 70 });
         // ONDRELV2 stage 2: it leaves burning slag where it landed, on the tank's spot.
@@ -10048,14 +10076,14 @@ export class World {
     if ((p.gwT ?? 0) > 0) m *= 1 + SET_TUNING.gwDamage * this.treasureNum('glarewarden');
     if ((p.warmth ?? 0) > 0) m *= 1 + SET_TUNING.hkDamage * this.treasureNum('hearthkeeper') * (p.warmth ?? 0);
     if (p.planted && this.setCount('wrackrider') >= 3) m *= 1 + SET_TUNING.wrDamage * this.treasureNum('wrackrider');
-    if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond;
-    if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage;
+    if ((p.bondT ?? 0) > 0) m *= 1 + SET_TUNING.knBond * this.treasureNum('kinbound');
+    if ((p.relayT ?? 0) > 0) m *= 1 + SET_TUNING.rlDamage * this.treasureNum('relay');
     // A rank-3 Uncle Glut's Toothpick raises both Crawsplitter numbers by x1.25 (the hitter's rank, as for Kilnstopper).
     if ((p.freedT ?? 0) > 0) m *= 1 + SET_TUNING.csFreed * this.treasureNum('crawsplitter');
     if (e.kind === 'craw' && this.setCount('crawsplitter') >= 2) m *= 1 + SET_TUNING.csCraw * this.treasureNum('crawsplitter');
-    if (e.kind === 'colossus' && this.setCount('platewalker') >= 3 && this.behindColossus(e, p.x, p.y)) m *= 1 + SET_TUNING.pwDamage;
-    if ((p.spentT ?? 0) > 0 && this.setCount('handover') >= 3) m *= 1 + SET_TUNING.hoDamage;
-    if (this.heroes.length > 1 && this.setCount('ventwalker') >= 2 && this.splitFromAllies()) m *= 1 + SET_TUNING.vwDamage;
+    if (e.kind === 'colossus' && this.setCount('platewalker') >= 3 && this.behindColossus(e, p.x, p.y)) m *= 1 + SET_TUNING.pwDamage * this.treasureNum('platewalker');
+    if ((p.spentT ?? 0) > 0 && this.setCount('handover') >= 3) m *= 1 + SET_TUNING.hoDamage * this.treasureNum('handover');
+    if (this.heroes.length > 1 && this.setCount('ventwalker') >= 2 && this.splitFromAllies()) m *= 1 + SET_TUNING.vwDamage * this.treasureNum('ventwalker');
     if (p.surge && !silent) {
       p.surge = false;
       p.moveT = 0;
@@ -10360,7 +10388,7 @@ export class World {
     // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
     // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
     if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false, art: '' });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false, art: '', turn: -1 });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -11848,7 +11876,17 @@ export class World {
       const c = { x: e.x + dcos(a) * OSKEL.downDist, y: e.y + dsin(a) * OSKEL.downDist };
       this.clampArena(c, OSKEL.downRadius + 10);
       // owner -3: the Downstroke (Pressed heroes don't count).
-      this.addTelegraph('circle', c.x, c.y, OSKEL.downRadius, 0, 0, OSKEL.downFuse, OSKEL.downMiss, 'soak', -3);
+      const plate = this.addTelegraph('circle', c.x, c.y, OSKEL.downRadius, 0, 0, OSKEL.downFuse, OSKEL.downMiss, 'soak', -3);
+      if (plate && DOWN_TURNS.on) {
+        plate.turn = this.downstrokeTurn(plate.x, plate.y);
+        // A turn handed out counts as had, taken or missed, so the next one goes round.
+        if (plate.turn >= 0) {
+          const q = this.heroPlayer(plate.turn);
+          q.downTookAt = this.time;
+          // "Final notice": a plate that is a hero's turn again after they let one go by lands harder if missed again.
+          for (let n = Math.min(4, q.turnMissN ?? 0); n > 0; n--) plate.dmg *= DOWN_TURNS.owedMult;
+        }
+      }
       this.events.push({ type: 'castStart', index: i, id: 'downstroke', name: 'Downstroke' });
       // OSKELV2 stage 2: every Downstroke flips the belt, after a warning arrow on the floor.
       if (this.osStage === 2) this.osFlipT = OSKELV2.flipWarn;
@@ -12064,10 +12102,14 @@ export class World {
     const b = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
     if (b && b.alive && b.kind === 'oskel' && this.furyOn(b) && this.furyStep >= 1) {
       const S = STAMP_FURY;
+      // The plate has just gone out (alive false): hold its pool slot while the rings are placed, or the first ring
+      // reuses it and the plate's own miss and soak event read the ring's numbers (found in batch 6 step 5).
+      t.alive = true;
       for (let n = 0; n < S.afterN; n++) {
         const a = (n * 2 * Math.PI) / S.afterN;
         this.artMark('stamp', this.addTelegraph('circle', t.x + dcos(a) * S.afterD, t.y + dsin(a) * S.afterD, S.afterR, 0, 0, S.afterShow, S.afterDamage, 'hit', this.bossIndex));
       }
+      t.alive = false;
       this.events.push({ type: 'castStart', index: this.bossIndex, id: 'csAfter', name: 'Afterstroke' });
     }
     for (let k = 0; k < this.heroes.length; k++) {
@@ -12079,11 +12121,48 @@ export class World {
         this.events.push({ type: 'slam', x: q.x, y: q.y, r: 50, source: 'crush' });
       } else {
         took.push(k);
+        // The Pressman's Apron (batch 7): taking a Downstroke heals its wearer.
+        this.use(k);
+        if (this.hasMythic('pressTurn')) this.healPlayer(q.maxHp * this.treasureNum('pressTurn'));
         q.pressedT = OSKEL.pressed;
+        q.downTookAt = this.time;
+        q.turnOwed = false;
+        q.turnMissN = 0;
       }
+    }
+    // DOWN_TURNS: nobody took it, so the next plate is that hero's turn again, and harder if missed (DOWN_TURNS.owedMult).
+    const turn = t.turn ?? -1;
+    if (!took.length && turn >= 0 && turn < this.heroes.length) {
+      const q = this.heroPlayer(turn);
+      q.turnOwed = true;
+      q.turnMissN = (q.turnMissN ?? 0) + 1;
     }
     this.use(at);
     return took;
+  }
+
+  /**
+   * DOWN_TURNS: whose turn this Downstroke is. The hero who took one longest ago (never first, then the nearest to the
+   * plate), from the heroes who aren't Pressed, leaving the tank on Oskel unless nobody else can go. A downed hero keeps
+   * their turn (DOWN_TURNS.downed): bots run to pick them up, and the plate is missed if they don't make it. -1 if nobody can.
+   */
+  downstrokeTurn(x: number, y: number): number {
+    let best = -1;
+    let bt = Infinity;
+    let bd = Infinity;
+    for (let pass = 0; pass < 2 && best < 0; pass++) {
+      for (let k = 0; k < this.heroes.length; k++) {
+        const q = this.heroPlayer(k);
+        if ((q.pressedT ?? 0) > 0) continue;
+        if (q.hp <= 0 && (!DOWN_TURNS.downed || this.revivesLeft <= 0)) continue;
+        if (pass === 0 && this.heroes.length > 1 && this.isTank(k)) continue;
+        // A hero who let their last turn go by is called again first.
+        const at = q.turnOwed && DOWN_TURNS.owed ? -2e9 : q.downTookAt ?? -1e9;
+        const d = dist2(q.x, q.y, x, y);
+        if (at < bt || (at === bt && d < bd)) { bt = at; bd = d; best = k; }
+      }
+    }
+    return best;
   }
 
   /** The heroes standing in a gold circle as it lands (the Downstroke has its own rule). */
@@ -12102,6 +12181,11 @@ export class World {
     const at = this.acting;
     for (const k of took) {
       this.use(k);
+      // The Vent-Keeper's Ring (batch 7): filling a gold circle shields its wearer.
+      if (this.hasMythic('ventWard')) {
+        const w = this.player;
+        w.ward = Math.min(w.maxHp * 0.2, w.ward + w.maxHp * this.treasureNum('ventWard'));
+      }
       const n = this.setCount('relay');
       if (n < 2) continue;
       const q = this.player;
@@ -12206,7 +12290,9 @@ export class World {
       for (let k = 0; k < this.heroes.length; k++) {
         this.use(k);
         const p = this.player;
-        if ((p.slag ?? 0) > 0 && p.hp > 0) this.hurtPlayer(p.maxHp * SLAG.burnTick * (p.slag ?? 0), -1, true, 'Ladle Burn');
+        // The Ladle Rag (batch 7): Ladle Burn burns its wearer less.
+        const rag = this.hasMythic('ladleCool') ? 1 - this.treasureNum('ladleCool') : 1;
+        if ((p.slag ?? 0) > 0 && p.hp > 0) this.hurtPlayer(p.maxHp * SLAG.burnTick * (p.slag ?? 0) * rag, -1, true, 'Ladle Burn');
       }
       this.use(at);
     }
@@ -12432,7 +12518,7 @@ export class World {
       }
       // The seal burns its holder, and anyone standing close (Handover 2: less on the holder's seal).
       this.use(d.hero);
-      const burn = this.setCount('handover') >= 2 ? 1 - SET_TUNING.hoCut : 1;
+      const burn = this.setCount('handover') >= 2 ? 1 - SET_TUNING.hoCut * this.treasureNum('handover') : 1;
       for (let k = 0; k < this.heroes.length; k++) {
         const q = this.heroPlayer(k);
         if (q.hp <= 0) continue;
@@ -12454,6 +12540,11 @@ export class World {
       if (to < 0) continue;
       const from = d.hero;
       h.spentT = REGENT.spentTime;
+      // The Sweep's Ring (batch 7): passing a Decree on heals its wearer.
+      const was = this.acting;
+      this.use(from);
+      if (this.hasMythic('decreeRelief')) this.healPlayer(h.maxHp * this.treasureNum('decreeRelief'));
+      this.use(was);
       d.passes++;
       // In Edict (two at once) each Decree fades after one pass, so two can keep moving among three non-tanks.
       const done = d.passes >= (this.bossPhase === 2 ? REGENT.edictPasses : REGENT.decreePasses);
@@ -12857,6 +12948,11 @@ export class World {
     } else {
       q.hp = Math.max(1, q.hp);
       q.shieldT = Math.max(q.shieldT, COAL.spitShield);
+      // Uncle Glut's Swallowed Ring (batch 7): spat out, its wearer heals.
+      const was = this.acting;
+      this.use(k);
+      if (this.hasMythic('crawExit')) this.healPlayer(q.maxHp * this.treasureNum('crawExit'));
+      this.use(was);
       this.events.push({ type: 'spatOut', hero: k });
     }
   }
@@ -13511,7 +13607,7 @@ export class World {
         this.relaySoak(took);
         this.events.push({ type: 'soak', ok, x: t.x, y: t.y, owner: t.owner });
         // Ventwalker (3): standing in the gold circle heals.
-        if (ok && this.setCount('ventwalker') >= 3) this.healPlayer(p.maxHp * SET_TUNING.vwHeal);
+        if (ok && this.setCount('ventwalker') >= 3) this.healPlayer(p.maxHp * SET_TUNING.vwHeal * this.treasureNum('ventwalker'));
         if (!ok) {
           this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t));
           for (let k = 0; k < 6; k++) {
@@ -13579,7 +13675,7 @@ export class World {
         if (ok) {
           this.eachHero(() => {
             const q = this.player;
-            if (this.setCount('ventwalker') >= 3 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) this.healPlayer(q.maxHp * SET_TUNING.vwHeal);
+            if (this.setCount('ventwalker') >= 3 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) this.healPlayer(q.maxHp * SET_TUNING.vwHeal * this.treasureNum('ventwalker'));
           });
         }
         if (t.owner === -5) {
@@ -14612,7 +14708,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // t10 12/16, t13 12/16; Pressworks t10 12/16, t13 12/16, t15 11/16. There are no t15 heroes, so t15 was measured two
   // tiers under-geared: a real t15 party may find it easier. Gear moves these more than the rows (Ashvents t12: 1/8 on
   // hero-t10, 8/8 on hero-t13). Logs: /mnt/project-files/horders/classes/group-bosses-1b/.
-  ashvents: { 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
+  ashvents: { 7: { hp: 2, hit: 0.93 }, 8: { hp: 1.75, hit: 0.89 }, 9: { hp: 1.55, hit: 0.85 }, 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
   pressworks: { 10: { hp: 0.7, hit: 1 }, 11: { hp: 0.75, hit: 1 }, 12: { hp: 0.8, hit: 1 }, 13: { hp: 0.85, hit: 1 }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
@@ -14626,10 +14722,21 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // already 12/20 and 15/20 with step 1b's rows (boss ~50-80 s), unchanged. Bulwark/Slagbinder leads trail only because
   // their hero-t13 test files are level 13-14 (the bots take the lead's level): with level-19 bots they win 35/48.
   // Logs: /mnt/project-files/horders/classes/raid-t13-14/.
-  crucible: { 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6 } },
-  hoard: { 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65 } },
-  smeltery: { 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 } },
-  flue: { 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 } },
+  // Batch 6 step 1 (15 Dec 2026): every tier a raid door offers (its unlockTier up to 16) and the Ashvents from 7. A
+  // level 15-18 player can pick a raid from its unlock tier, and there the bosses died in 9-36 s (batch 5 panel: Crucible
+  // ~18 s, Strongroom ~13 s at t12) and Cousin Fork in 34-45 s at t7-9. Same probe (avg lead + fill bots, hero-t13 for
+  // raids, hero-t10 for the Ashvents), seeds 1-8 x 5 leads, boss median s / wins of 40, before -> after:
+  // Crucible t8 12 s 40/40 -> 65 s 26/40, t10 20 s 40/40 -> 61 s 31/40, t12 24 s 40/40 -> 63 s 25/40, t16 30 s -> 74 s 25/40;
+  // Strongroom t9 12 s -> 60 s 29/40, t10 14 s -> 61 s 29/40, t12 18 s -> 60 s 31/40, t16 23 s -> 67 s 26/40;
+  // Smeltery t10 22 s -> 62 s 26/40, t12 28 s -> 64 s 26/40, t16 36 s (5/20 wins) -> 73 s 25/40;
+  // Flue t11 21 s -> 67 s 31/40, t12 25 s -> 62 s 28/40, t16 32 s -> 80 s 23/40;
+  // Ashvents t7 34 s 20/20 -> 78 s 28/40, t9 45 s 20/20 -> 72 s 30/40. In the median won fight Swallow comes 3x,
+  // Decree 6-8x, Cousin Fork's vents (Flame Bridge, Scatter Embers) 4-5x. Tiers 9 (Crucible), 11 and Ashvents 8 sit
+  // between measured rows. Logs: /mnt/project-files/horders/classes/raid-all-tiers/.
+  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6 }, 16: { hp: 2.5, hit: 0.45 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65 }, 16: { hp: 3, hit: 0.6 } },
+  smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 }, 16: { hp: 2, hit: 0.27 } },
+  flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {

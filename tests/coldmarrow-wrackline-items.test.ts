@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeItem } from '../sim/hero';
 import { Rng } from '../sim/rng';
 import { World } from '../sim/world';
-import { ITEM_LINES, MYTHICS, PLACE_ITEMS, RARITIES, RARITY_PREFIX, SLOTS, TREASURES, TREASURE_IDS, WEAPON_FX, treasurePool, treasureValue, ruleId } from '../sim/content/items';
+import { GROUP_HOARD, ITEM_LINES, MYTHICS, PLACE_ITEMS, RARITIES, RARITY_PREFIX, SLOTS, TREASURES, TREASURE_IDS, WEAPON_FX, treasurePool, treasureValue, ruleId } from '../sim/content/items';
 import type { ClassId } from '../sim/content/emberwright';
 
 const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
@@ -26,9 +26,9 @@ describe('Coldmarrow and Wrackline items and Treasures (CP6 step 3, docs/design/
   });
 
   it('the 29 solo-place Treasures are built: every Mythic and weapon effect has its Treasure', () => {
-    expect(TREASURE_IDS.filter((t) => !['hammerdeep', 'hoard'].includes(TREASURES[t].place))).toHaveLength(29);
+    expect(TREASURE_IDS.filter((t) => !GROUP_HOARD.includes(TREASURES[t].place))).toHaveLength(29);
     const rules = new Set(TREASURE_IDS.map((t) => ruleId(TREASURES[t].rule)));
-    for (const m of Object.keys(MYTHICS)) expect(rules.has(m)).toBe(true);
+    for (const m of Object.keys(MYTHICS)) expect(rules.has(m)).toBe(true); // court rules too (batch 7)
     for (const f of Object.keys(WEAPON_FX)) expect(rules.has(f)).toBe(true);
   });
 
