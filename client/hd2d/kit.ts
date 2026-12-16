@@ -66,4 +66,5 @@ export const KIT_NO_RIM = new Set(['hero', 'cinderhound', 'husk', 'cinderBrute',
   'ashbuck', 'ballast', 'ashwall', 'glassWarden', 'sluiceCrawler', 'emberTwin', 'emberTwinB', 'shade', 'lensbearer', 'brandkeeper',
   'rimehound', 'snuffer', 'frostWarden', 'hoarfrostWeaver', 'dimhorn', 'shoalLurker', 'bargeHauler', 'bilgePot', 'bollard', 'conchblower',
   'andiron', 'anvilGuard', 'solderPot', 'bandedJar', 'filings', 'clinkerClay', 'smokerClay',
-  'chimneyClay', 'screenClay', 'fireboxClay', 'splitClay', 'splitClayB']);
+  'chimneyClay', 'screenClay', 'fireboxClay', 'splitClay', 'splitClayB',
+  'drossClay', 'dripClay', 'scuttleClay', 'titheClay', 'titheClayB']);
