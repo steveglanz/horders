@@ -1325,7 +1325,7 @@ export class Hub {
     const best = h.bountyBest?.day === day ? h.bountyBest.seconds : undefined;
     const twist = OMENS[b.twist];
     return `<div class="box bounty quick"><div class="lbl">Quick Delve</div>`
-      + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 2 fights and the boss</div>`
+      + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 4 fights and the boss</div>`
       + `<div class="tw" title="${twist.tip}">${omenTile(b.twist, 30)}<div>Twist: <b>${twist.name}</b>. ${twist.text}</div></div>`
       + `<div class="row2">${paid ? `<span class="muted">Paid today.${best !== undefined ? ` Your best <b>${clock(best)}</b>.` : ''} Run it again to beat ${best !== undefined ? 'it' : 'your time'}.</span>` : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
       + `<button class="sbtn gold" data-bounty>${paid ? 'Run again' : 'Quick Delve'}</button></div>`
