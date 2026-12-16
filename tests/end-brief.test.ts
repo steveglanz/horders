@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { END_BRIEF_LINES, endBrief, keyLine, maxedLines } from '../client/endbrief';
+import { forgeReady, forgeReadyLine, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
+import { gearScore, gearText, heroMaxLevel, makeItem, newHero } from '../sim/hero';
+import { forgeCost, maxForgeLevel } from '../sim/forge';
+import { MAX_TIER } from '../sim/content/scaling';
+import { Rng } from '../sim/rng';
 
 // Batch 6 step 3 (15 Dec 2026): the end screen's Key line in plain words, and the short phone screen's few lines.
 describe('end screen key line', () => {
@@ -48,5 +53,66 @@ describe('short end screen lines', () => {
     // A rank-up still counts as news and comes before the Key.
     expect(endBrief({ victory: true, treasures: ['Your Kilnstopper is now rank 2'], maxed: [tongs], key: { from: 9, to: 10 } })).toEqual(['Your Kilnstopper is now rank 2', 'Key up to +10']);
     expect(maxedLines([tongs, tongs, tongs])).toEqual(["+60 embers: 3 spare Stoker's Last Tongs"]);
+  });
+});
+
+// Batch 8 step 4 (16 Dec 2026): past the caps, a win's short screen says how the hero got stronger.
+describe('past-the-caps progress line', () => {
+  const capped = (embers = 0) => {
+    const h = newHero();
+    h.level = heroMaxLevel();
+    h.maxTier = MAX_TIER + 1;
+    h.embers = embers;
+    const ring = makeItem(new Rng(3), 'r1', 'ring', 'epic', 10);
+    ring.name = "Taster's Ring";
+    const helm = makeItem(new Rng(4), 'h1', 'head', 'rare', 10);
+    helm.name = 'Kiln Helm';
+    h.inventory.push(ring, helm);
+    h.equipped = { ring: 'r1', head: 'h1' };
+    // Both worn pieces at the Forge cap, so the next raise is a Refire.
+    for (const it of [ring, helm]) it.ilvl = maxForgeLevel(h);
+    return { h, ring, helm };
+  };
+
+  it('says nothing below the caps or on a loss', () => {
+    const { h } = capped(1e6);
+    expect(pastCapsLine(h, false, { items: [] })).toBeUndefined();
+    h.maxTier = MAX_TIER;
+    expect(pastCapsLine(h, true, { items: [] })).toBeUndefined();
+  });
+
+  it('a new best Key comes first', () => {
+    const { h } = capped(1e6);
+    expect(pastCapsLine(h, true, { items: [], keyFrom: 17, keyNewBest: true })).toBe('Best Key here yet: +17');
+    // Not a new best: the Refire the embers pay for instead.
+    expect(pastCapsLine(h, true, { items: [], keyFrom: 17 })).toBe('Refire ready: Kiln Helm');
+  });
+
+  it('loot that raises gear score once worn says by how much', () => {
+    const { h, helm } = capped(0);
+    const drop = makeItem(new Rng(5), 'h2', 'head', 'epic', helm.ilvl + 6);
+    h.inventory.push(drop);
+    const g = gearText(gearScore(h));
+    const line = pastCapsLine(h, true, { items: [drop] });
+    expect(line).toBe(`Equip: gear ${g} to ${gearText((helm.ilvl + 6 + h.inventory[0].ilvl) / 2)}`);
+  });
+
+  it('Refire ready names the cheapest worn piece, by slot when its name is too long', () => {
+    const { h, ring, helm } = capped(0);
+    expect(pastCapsLine(h, true, { items: [] })).toBeUndefined();
+    h.embers = forgeCost(h, helm) + forgeCost(h, ring);
+    const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
+    expect(forgeReady(h)?.item.id).toBe(cheap.id);
+    expect(forgeReadyLine({ item: { ...ring, name: "The Stoker's Very Last Pair of Tongs" }, refire: true })).toBe('Refire ready: your ring');
+    expect(forgeReadyLine({ item: helm, refire: false }).startsWith('Upgrade ready: ')).toBe(true);
+  });
+
+  it('the line ranks above the Key and every ember line, and fits 320 px', () => {
+    expect(endBrief({ victory: true, progress: "Refire ready: Taster's Ring", key: { from: 16, to: 17 }, fire: 112, carried: 30 }))
+      .toEqual(["Refire ready: Taster's Ring", 'Key up to +17']);
+    expect(endBrief({ victory: false, progress: 'Best Key here yet: +17', carried: 3 })).toEqual(['Kept your 3 embers']);
+    for (const l of ['Best Key here yet: +120', 'Equip: gear 173.4 to 173.9', "Refire ready: Taster's Ring", 'Upgrade ready: your trinket']) {
+      expect(l.length, l).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
+    }
   });
 });

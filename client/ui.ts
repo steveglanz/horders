@@ -29,6 +29,7 @@ import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { endBrief, keyLine, type EndBriefInput } from './endbrief';
+import { pastCapsLine } from '../sim/progressline';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
@@ -1552,6 +1553,7 @@ export class Hud {
     });
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
+    if (rewards && hero) bi.progress = pastCapsLine(hero, s.victory, rewards);
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
     const lines = endBrief(bi);
