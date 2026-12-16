@@ -148,6 +148,10 @@ function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
   // The pour cup (back left) and the runner to the heel.
   F.paint(2, (x, y) => (Math.hypot(x - 46, y - 52) < 14 || seg(x, y, 46, 52, c - 4, c - 22) < 6 ? -0.4 : null));
   F.paint(3, (x, y) => (Math.hypot(x - 46, y - 52) < 10 || seg(x, y, 46, 52, c - 6, c - 20) < 3.2 ? 0 : null), true);
+  // Fix 7n: molten runners off the cup and the heel across the mould to its edge, so the iron reads poured, not a pot.
+  const RUN: [number, number, number, number][] = [[46, 52, 14, 120], [c + 20, c + 4, 208, c + 30], [c, c + 30, c - 10, 212]];
+  for (const [ax, ay, bx, by] of RUN) F.paint(2, (x, y) => (seg(x, y, ax, ay, bx, by) < 5 ? -0.4 : null));
+  for (const [ax, ay, bx, by] of RUN) F.paint(3, (x, y) => (seg(x, y, ax, ay, bx, by) < 2.4 ? 0 : null), true);
   // Sprues: short rusted bars broken off the casting, lying about.
   for (const [ax, ay, bx, by] of [[150, 60, 172, 74], [64, 150, 80, 170], [160, 160, 168, 182]]) F.paint(4, (x, y) => (seg(x, y, ax, ay, bx, by) < 4 ? 1 - seg(x, y, ax, ay, bx, by) * 0.15 : null));
   const { map, glow } = F.draw(17);
@@ -162,7 +166,7 @@ function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
 function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, F = new Field(N, [
     { ramp: R.soot, base: 2.4, nz: 0.8, k: 5 },              // 0 soot heap
-    { ramp: W.clay, base: 1.6, k: 6, nz: 0.25 },             // 1 sooted firebrick
+    { ramp: W.ash, base: 1.4, k: 6, nz: 0.25 },              // 1 sooted firebrick (fix 7o: grey, the clay ring read as a fire pit)
     { ramp: W.ink, base: 0.4, nz: 0.4 },                     // 2 mortar, soot cake
     { ramp: R.iron, base: 2.2, k: 8, nz: 0.4 },              // 3 the iron band and rivets
     { ramp: W.ash, base: 4.5, k: 4, nz: 0.6 },               // 4 daylight on the soot
@@ -372,7 +376,7 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
     for (const p of at) {
       // Turned half round (yaw pi), so the shaft leans back from the camera like the Kiln's and lands on the mouth.
       const h = 6.4, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.PI, 0, 'YXZ')), dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
-      shafts.push({ top: new THREE.Vector3(p.x, p.y, p.z).addScaledVector(dir, -h), yaw: Math.PI, h, w: p.size * 0.42, gain: shaftGain });
+      shafts.push({ top: new THREE.Vector3(p.x, p.y, p.z).addScaledVector(dir, -h), yaw: Math.PI, h, w: p.size * 0.42, gain: shaftGain, cool: true });
     }
   }
   if (!glow.length && !shafts.length) return null;

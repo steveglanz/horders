@@ -227,6 +227,26 @@ function ashlarPattern(steps: string[], stain: string[] | null, seed: number): H
   return c;
 }
 
+/**
+ * Batch 6 fix 7m: the Crucible boss room's floor, red rust brick in running bond (16x8 px) with black slag spilled over
+ * it in a few big puddles, each with a dull red lip where it cooled last. 128 px square, tiles.
+ */
+function slagBrickCanvas(): HTMLCanvasElement {
+  const S = 128, c = mk(S, S), k = c.getContext('2d')!, rr = PLACE_RAMP.rust, b = brickPattern([rr[0], rr[0], rr[1], rr[2], rr[3], rr[4]], 137); // a step darker: full rust read as the Kiln's clay
+  for (let y = 0; y < S; y += 64) for (let x = 0; x < S; x += 64) k.drawImage(b, x, y);
+  const img = k.getImageData(0, 0, S, S), big = noise(S, 32, 139), fine = noise(S, 8, 141), slag = PLACE_RAMP.slag;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const v = big(x, y) + fine(x, y) * 0.35;
+    if (v < 0.02) continue;
+    // Inside the puddle: near-black slag, a little lit grain; its rim a step of red.
+    const step = v < 0.06 ? 5 : dith(1.2 + fine(x, y) * 2.4, x, y);
+    const h = parseInt(slag[Math.max(0, Math.min(slag.length - 1, step))].slice(1), 16);
+    img.data.set([h >> 16, (h >> 8) & 255, h & 255, 255], (y * S + x) * 4);
+  }
+  k.putImageData(img, 0, 0);
+  return c;
+}
+
 /** The other places' glaze ramps (tools/kit/glaze.py RAMPS: each place's two style.ts ACCENTS as ramps). */
 export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'vent' | 'slag' | 'soot' | 'castiron', string[]> = {
   verdigris: ['#142420', '#1f3d35', '#2e5e51', '#3f8f7a', '#72b8a2', '#b4e0cf'],
@@ -265,6 +285,11 @@ export interface PlaceLook {
   /** Wall and cap textures (64 px, BRICK_REPEAT), drawn in the place's ramps; room wall colours only tint them. */
   wall: () => HTMLCanvasElement;
   cap: () => HTMLCanvasElement;
+  /**
+   * Batch 6 fix 7m: the boss room's own floor, where the map rooms' flags would make it one of the warm places' shared
+   * brown floors (the Crucible's slag-stained red brick, the Smeltery's cast-iron plates), and its texels per repeat.
+   */
+  bossFloor?: { canvas: () => HTMLCanvasElement; texels: number };
 }
 const R = PLACE_RAMP, W = WORLD_RAMP;
 /** The gold ramp held to its darker steps (full gold caps shouted over the fight and sat near the Stand-here gold). */
@@ -288,13 +313,14 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   pressworks: { floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
   // The Crucible, Grandmother Slag's own pot: clay flags, burnt rust brick, ash coping.
   // Batch 6 fix 7d: black-red slag floors.
-  crucible: { floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89) },
+  crucible: { floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89), bossFloor: { canvas: () => slagBrickCanvas(), texels: 128 } },
   // The Strongroom, Uncle Glut's vault: sand flags, fired clay ashlar, aged brass coping (the vault's only gold but the hoard).
   hoard: { floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
   // The Smeltery, where the Colossus was fired: cooled iron flags, iron ashlar bleeding rust, blued steel plate.
   // Batch 6 fix 7d: cold blued iron floors (steel first, so they sit apart from the Pressworks' grey iron).
   // Batch 6 fix 7i: warm dark cast iron instead (the blue-grey read as the Hammerdeep).
-  smeltery: { floor: [R.castiron], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109) },
+  // Batch 6 fix 7m: its boss room floor is cast-iron plates, not flags (the flags read as the Crucible's and the Kiln's).
+  smeltery: { floor: [R.castiron], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109), bossFloor: { canvas: () => platePattern(R.castiron, R.rust, 131), texels: 64 } },
   // The Flue, the great chimney: sooted ash flags, ash firebrick, sand coping.
   // Batch 6 fix 7d: soot-black floors and sooted firebrick.
   flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
@@ -450,10 +476,12 @@ function glowPool(): HTMLCanvasElement {
   g.addColorStop(0, 'rgba(255,150,60,0.9)'); g.addColorStop(0.45, 'rgba(255,110,40,0.35)'); g.addColorStop(1, 'rgba(255,90,30,0)');
   k.fillStyle = g; k.fillRect(0, 0, 64, 64); return c;
 }
-function glowShaft(): HTMLCanvasElement {
+function glowShaft(cool = false): HTMLCanvasElement {
   const c = mk(32, 128), k = c.getContext('2d')!, gr = k.createLinearGradient(0, 128, 0, 0);
-  // Bright near the vent (the top of the quad), fading to nothing on the floor.
-  gr.addColorStop(0, 'rgba(255,200,140,0.0)'); gr.addColorStop(0.15, 'rgba(255,190,130,0.55)'); gr.addColorStop(1, 'rgba(255,170,110,0.0)');
+  // Bright near the vent (the top of the quad), fading to nothing on the floor. `cool` (batch 6 fix 7o): the Flue's cold
+  // white daylight down the stack, not the Kiln's warm vent light.
+  if (cool) { gr.addColorStop(0, 'rgba(225,232,245,0.0)'); gr.addColorStop(0.15, 'rgba(215,224,240,0.5)'); gr.addColorStop(1, 'rgba(200,212,232,0.0)'); }
+  else { gr.addColorStop(0, 'rgba(255,200,140,0.0)'); gr.addColorStop(0.15, 'rgba(255,190,130,0.55)'); gr.addColorStop(1, 'rgba(255,170,110,0.0)'); }
   k.fillStyle = gr; k.fillRect(0, 0, 32, 128);
   const side = k.createLinearGradient(0, 0, 32, 0);
   side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(0.3, 'rgba(0,0,0,0)'); side.addColorStop(0.7, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
@@ -471,11 +499,11 @@ function pack(cs: HTMLCanvasElement[]): Kit {
   return { tex, uv, size };
 }
 export const DRESS = { rack0: 0, rack1: 1, rack2: 2, bin: 3, wood: 4, sconce: 5, mouth: 6 };
-export const GLOW = { flame: 0, fire: 1, crack: 2, pool: 3, shaft: 4 };
+export const GLOW = { flame: 0, fire: 1, crack: 2, pool: 3, shaft: 4, dayShaft: 5 };
 let dressKit: Kit | null = null, glowKit: Kit | null = null;
 const kits = () => {
   dressKit ??= pack([rack(1), rack(2), rack(3), clayBin(), woodStack(), sconce(), mouth()]);
-  glowKit ??= pack([glowFlame(), glowFire(), glowCrack(), glowPool(), glowShaft()]);
+  glowKit ??= pack([glowFlame(), glowFire(), glowCrack(), glowPool(), glowShaft(), glowShaft(true)]);
   return { dressKit, glowKit };
 };
 
@@ -539,12 +567,12 @@ function smokePuffs(at: THREE.Vector3[]): { pts: THREE.Points; tick: (t: number)
 }
 
 /** Dust drifting in each light shaft (bright specks). One draw for the map. */
-function shaftDust(shafts: { top: THREE.Vector3; dir: THREE.Vector3; h: number; w: number }[]): { pts: THREE.Points; tick: (t: number) => void } {
+function shaftDust(shafts: { top: THREE.Vector3; dir: THREE.Vector3; h: number; w: number }[], cool = false): { pts: THREE.Points; tick: (t: number) => void } {
   const per = 40, N = Math.max(1, shafts.length * per), p = new Float32Array(N * 3), base = new Float32Array(N * 3), r = rng(17);
   shafts.forEach((s, j) => { for (let i = 0; i < per; i++) { const v = s.top.clone().addScaledVector(s.dir, r() * s.h * 0.9).add(new THREE.Vector3((r() - 0.5) * s.w * 0.6, 0, (r() - 0.5) * s.w * 0.4)); base.set([v.x, v.y, v.z], (j * per + i) * 3); } });
   p.set(base); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const dc = mk(8, 8), dk = dc.getContext('2d')!; dk.fillStyle = '#fff'; dk.fillRect(3, 3, 2, 2);
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dc), size: 0.07, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(2.2, 1.7, 1.2), toneMapped: false }));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dc), size: 0.07, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: cool ? new THREE.Color(1.5, 1.6, 1.8) : new THREE.Color(2.2, 1.7, 1.2), toneMapped: false }));
   pts.frustumCulled = false;
   const tick = (t: number) => {
     for (let i = 0; i < shafts.length * per; i++) { p[i * 3] = base[i * 3] + Math.sin(t * 0.4 + i) * 0.12; p[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.25 + i * 1.3) * 0.15; }
@@ -570,7 +598,7 @@ function smokeShadow(w: number, d: number, cx: number, cz: number, y: number): {
 }
 
 /** A light shaft from a high vent: its top, its length and width, and its turn about y. */
-export type Shaft = { top: THREE.Vector3; yaw: number; h: number; w: number; gain?: number };
+export type Shaft = { top: THREE.Vector3; yaw: number; h: number; w: number; gain?: number; cool?: boolean };
 
 /**
  * Everything the Kiln dressing draws, for the whole map: lit sprites (racks, bins, wood, sconces, mouths; one draw and
@@ -587,14 +615,14 @@ export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Ve
     // The quad hangs down from the vent, tipped 0.55 rad toward the camera: its bottom middle is the quad's origin.
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, s.yaw, 0, 'YXZ'));
     const dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
-    glow.push({ pos: s.top.clone().addScaledVector(dir, s.h), q, kind: GLOW.shaft, w: s.w, h: s.h, ph: 0, sp: 0.6, gain: s.gain ?? 0.5 });
+    glow.push({ pos: s.top.clone().addScaledVector(dir, s.h), q, kind: s.cool ? GLOW.dayShaft : GLOW.shaft, w: s.w, h: s.h, ph: 0, sp: 0.6, gain: s.gain ?? 0.5 });
     shaftAt.push({ top: s.top, dir, h: s.h, w: s.w });
   }
   const ticks: ((t: number) => void)[] = [];
   if (o.lit.length) { const lm = kitMesh(dressKit, o.lit, false, uT); lm.castShadow = !o.saver; lm.receiveShadow = true; group.add(lm); }
   if (glow.length) group.add(kitMesh(glowKit, glow, true, uT));
   if (o.puffs.length) { const s = smokePuffs(o.puffs); group.add(s.pts); ticks.push(s.tick); }
-  if (shaftAt.length) { const d = shaftDust(shaftAt); group.add(d.pts); ticks.push(d.tick); }
+  if (shaftAt.length) { const d = shaftDust(shaftAt, o.shafts.every((x) => x.cool)); group.add(d.pts); ticks.push(d.tick); }
   // Batch 6 fixes 7f/7g reuse the glow sprites and shafts in other places, without the Kiln's drifting smoke shadow.
   if (!o.noShadow) { const sh = smokeShadow(o.bounds.w, o.bounds.d, o.bounds.cx, o.bounds.cz, o.bounds.y); group.add(sh.mesh); ticks.push(sh.tick); }
   return { group, tick: (t) => { uT.value = t; for (const f of ticks) f(t); } };
