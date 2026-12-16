@@ -228,7 +228,7 @@ function ashlarPattern(steps: string[], stain: string[] | null, seed: number): H
 }
 
 /** The other places' glaze ramps (tools/kit/glaze.py RAMPS: each place's two style.ts ACCENTS as ramps). */
-export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron', string[]> = {
+export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'slag' | 'soot', string[]> = {
   verdigris: ['#142420', '#1f3d35', '#2e5e51', '#3f8f7a', '#72b8a2', '#b4e0cf'],
   rust: ['#2a120a', '#4a2112', '#6e3620', '#8a4a2a', '#b06e45', '#d29a6e'],
   lens: ['#1a1430', '#2e2558', '#4c3f98', '#8c7bff', '#b9aeff', '#e2dcff'],
@@ -238,7 +238,17 @@ export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost'
   amber: ['#3a220c', '#6a3f16', '#a86a24', '#d99a3e', '#efc27a', '#fbe6b4'],
   steel: ['#14181f', '#232c3a', '#3e5168', '#5a7090', '#8398b4', '#b8c6d8'],
   iron: ['#1a1c20', '#2e3238', '#464c55', '#646c76', '#8a929c', '#bcc2c8'],
+  // Batch 6 fix step 7d (15 Dec 2026): the warm places' own floors, so no two of them share the brown brick floor.
+  // Sulphur ash (the Ashvents): pale yellow-green ash, paler and greener than the Stand-here gold.
+  sulphur: ['#2a2614', '#48421f', '#6e672c', '#9a9140', '#c4bb62', '#e6e09a'],
+  // Black-red slag (the Crucible): cooled slag, near black with a red heart.
+  slag: ['#0c0909', '#161010', '#211414', '#2e1a17', '#3e201a', '#5a2a1e'],
+  // Soot (the Flue): near-black with a warm grey top.
+  soot: ['#0c0b0b', '#171515', '#221f1e', '#2f2b29', '#3f3a37', '#555049'],
 };
+
+/** Batch 6 fix step 7d: the Kiln's floors stay clay orange (the ash ramp made its rooms read grey, like any warm place). */
+export const KILN_FLOOR = [WORLD_RAMP.clay];
 
 /** A place's map rooms on the sprite grid (step 6 of the 11 Dec art direction): floor ramps, wall and cap textures. */
 export interface PlaceLook {
@@ -266,17 +276,21 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   hammerdeep: { floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
   // Batch 5 step 4 (15 Dec 2026): the six later places, all Court-made, so clay, ash and sand first and one accent each.
   // The Ashvents, Cousin Fork's vents: ash flags, ash ashlar with sulphur weeping from the joints, sand coping.
-  ashvents: { floor: [W.ash, W.sand], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
+  // Batch 6 fix 7d: sulphur-yellow ash floors (they were the shared brown flags).
+  ashvents: { floor: [R.sulphur], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
   // The Pressworks, Cousin Stamp's presses: iron flags, sand ashlar with rust weeping from the presses, riveted iron plate.
   pressworks: { floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
   // The Crucible, Grandmother Slag's own pot: clay flags, burnt rust brick, ash coping.
-  crucible: { floor: [W.clay, W.ash], shift: -1, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89) },
+  // Batch 6 fix 7d: black-red slag floors.
+  crucible: { floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89) },
   // The Strongroom, Uncle Glut's vault: sand flags, fired clay ashlar, aged brass coping (the vault's only gold but the hoard).
   hoard: { floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
   // The Smeltery, where the Colossus was fired: cooled iron flags, iron ashlar bleeding rust, blued steel plate.
-  smeltery: { floor: [R.iron, R.steel], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109) },
+  // Batch 6 fix 7d: cold blued iron floors (steel first, so they sit apart from the Pressworks' grey iron).
+  smeltery: { floor: [R.steel], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109) },
   // The Flue, the great chimney: sooted ash flags, ash firebrick, sand coping.
-  flue: { floor: [W.ash, W.clay], shift: -1, wall: () => brickPattern(W.ash, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
+  // Batch 6 fix 7d: soot-black floors and sooted firebrick.
+  flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
 };
 
 /** Pixel timber for the chunky posts: planks with grain and knots. */
@@ -549,14 +563,14 @@ function smokeShadow(w: number, d: number, cx: number, cz: number, y: number): {
 }
 
 /** A light shaft from a high vent: its top, its length and width, and its turn about y. */
-export type Shaft = { top: THREE.Vector3; yaw: number; h: number; w: number };
+export type Shaft = { top: THREE.Vector3; yaw: number; h: number; w: number; gain?: number };
 
 /**
  * Everything the Kiln dressing draws, for the whole map: lit sprites (racks, bins, wood, sconces, mouths; one draw and
  * one shadow draw), glow sprites (flames, fire, cracks, light pools and shafts; one draw), smoke from the mouths, dust
  * in the shafts and the drifting smoke shadow (one draw each). `tick(t)` runs the flicker and drift.
  */
-export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Vector3[]; shafts: Shaft[]; bounds: { w: number; d: number; cx: number; cz: number; y: number }; saver: boolean }): { group: THREE.Group; tick: (t: number) => void } {
+export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Vector3[]; shafts: Shaft[]; bounds: { w: number; d: number; cx: number; cz: number; y: number }; saver: boolean; noShadow?: boolean }): { group: THREE.Group; tick: (t: number) => void } {
   const { dressKit, glowKit } = kits();
   const group = new THREE.Group();
   const uT = { value: 0 };
@@ -566,7 +580,7 @@ export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Ve
     // The quad hangs down from the vent, tipped 0.55 rad toward the camera: its bottom middle is the quad's origin.
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, s.yaw, 0, 'YXZ'));
     const dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
-    glow.push({ pos: s.top.clone().addScaledVector(dir, s.h), q, kind: GLOW.shaft, w: s.w, h: s.h, ph: 0, sp: 0.6, gain: 0.5 });
+    glow.push({ pos: s.top.clone().addScaledVector(dir, s.h), q, kind: GLOW.shaft, w: s.w, h: s.h, ph: 0, sp: 0.6, gain: s.gain ?? 0.5 });
     shaftAt.push({ top: s.top, dir, h: s.h, w: s.w });
   }
   const ticks: ((t: number) => void)[] = [];
@@ -574,6 +588,7 @@ export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Ve
   if (glow.length) group.add(kitMesh(glowKit, glow, true, uT));
   if (o.puffs.length) { const s = smokePuffs(o.puffs); group.add(s.pts); ticks.push(s.tick); }
   if (shaftAt.length) { const d = shaftDust(shaftAt); group.add(d.pts); ticks.push(d.tick); }
-  const sh = smokeShadow(o.bounds.w, o.bounds.d, o.bounds.cx, o.bounds.cz, o.bounds.y); group.add(sh.mesh); ticks.push(sh.tick);
+  // Batch 6 fixes 7f/7g reuse the glow sprites and shafts in other places, without the Kiln's drifting smoke shadow.
+  if (!o.noShadow) { const sh = smokeShadow(o.bounds.w, o.bounds.d, o.bounds.cx, o.bounds.cz, o.bounds.y); group.add(sh.mesh); ticks.push(sh.tick); }
   return { group, tick: (t) => { uT.value = t; for (const f of ticks) f(t); } };
 }
