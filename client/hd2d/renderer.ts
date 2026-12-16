@@ -4043,6 +4043,15 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
   return {
     frame,
+    async prepare() {
+      // Batch 8 step 2a: the title's warm-up (api.ts prewarmHd2d). Every material the first frame draws, built with
+      // three.js compileAsync: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the
+      // title keeps answering taps meanwhile. The first frame then builds only the shadow and post passes' programs.
+      warmKit();
+      const saved: [THREE.Object3D, boolean, boolean][] = [];
+      scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+      try { await renderer.compileAsync(scene, camera); } finally { for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } }
+    },
     destroy() {
       // Frees this run's meshes and canvases; the renderer (and its compiled shaders) stays for the next run.
       const seen = new Set<object>();
@@ -4059,7 +4068,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       for (const t of [telTex.hit, telTex.soak, fillTex.hit, fillTex.soak]) free(t);
       composer?.dispose();
       renderer.renderLists.dispose();
-      cv.remove();
+      // The canvas is the shared renderer's: a later view may have moved it to its own host (the title's stand-in
+      // view, freed after the run's view has drawn, api.ts prewarmHd2d), so it goes only while it is still this one's.
+      if (cv.parentElement === host) cv.remove();
       shade.remove();
     },
     project(x, y) {

@@ -81,6 +81,8 @@ export interface Hd2dView {
    * light, shadows stop, fewer particles, 1x render scale. One way: the run stays Light; the next mounts with saver.
    */
   lighten?(): void;
+  /** Builds the shader programs of everything in the view without drawing (off the main thread where the browser can). */
+  prepare?(): Promise<void>;
 }
 
 export interface Hd2dModule {
@@ -149,6 +151,7 @@ export const hd2dMounted = (): boolean => mounted;
 /** Hides the loading screen; GameScene calls it once the 3D view has drawn (or failed and fell back to 2D). */
 export function hideHd2dLoading(): void {
   mounted = true;
+  dropWarm();
   const screen = document.getElementById('hd2dLoad');
   if (screen) screen.hidden = true;
 }
@@ -176,6 +179,68 @@ export function prefetchHd2d(): void {
   const go = () => { void fetchModule(); };
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   setTimeout(() => (idle ? idle(go, { timeout: 3000 }) : go()), 1500);
+}
+
+/**
+ * Batch 8 step 2a (cold start): the 3D view's first frame compiles every shader program the run draws with (3-4 s on
+ * a software GPU, the biggest cost between Delve and play). So once the title is up and the 3D file has come in, a
+ * stand-in view of the coming delve is mounted out of sight and draws one frame: its shaders compile while the player
+ * reads "Tap to wake." and the Hearthkeeper's lines. It stays mounted (three.js frees a program once no material uses
+ * it) until the real run's view has drawn, which finds every program already built, and is then freed.
+ * `make` gives the stand-in's world and adapter (client/prewarm3d.ts), and where to mount it.
+ */
+let warmView: Hd2dView | null = null;
+let warmHost: HTMLElement | null = null;
+/** How long the stand-in view took (mount and first frame, ms), for tools/coldstart.cjs; null until it has drawn. */
+export let hd2dWarmMs: { mount: number; prepare: number; frame: number } | null = null;
+
+export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean } | null): void {
+  if (!hd2dWanted() || mounted || warmView) return;
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const later = (fn: () => void) => (idle ? idle(fn, { timeout: 2000 }) : setTimeout(fn, 200));
+  // A run that started first (a fast tap) builds its own; nothing to warm any more.
+  const late = () => mounted || pending !== null;
+  const go = () => {
+    if (late() || warmView || !mod) return;
+    const m = make();
+    if (!m) return;
+    const host = document.createElement('div');
+    host.className = 'hd2d-warm';
+    host.setAttribute('aria-hidden', 'true');
+    // Tiny (a shader program doesn't depend on the size, and a software GPU's draw cost does), never seen, never in the way.
+    host.style.cssText = 'position:absolute;left:0;top:0;width:32px;height:32px;visibility:hidden;pointer-events:none;z-index:-1;overflow:hidden';
+    m.parent.appendChild(host);
+    const t0 = performance.now();
+    let mountMs = 0, prepMs = 0;
+    const fail = (err: unknown) => { console.warn('3D warm-up skipped', err); dropWarm(); host.remove(); };
+    // Last, in its own idle moment: one frame for what compileAsync can't reach (the shadow pass, bloom and tilt-shift).
+    const draw = () => {
+      if (!warmView) return;
+      if (late()) return; // the run's own first frame builds the rest
+      const t1 = performance.now();
+      try { warmView.frame(0); } catch (err) { fail(err); return; }
+      hd2dWarmMs = { mount: mountMs, prepare: prepMs, frame: Math.round(performance.now() - t1) };
+    };
+    try {
+      const v = mod.mount(host, m.adapter, { fx: hd2dFx(), saver: m.saver });
+      mountMs = Math.round(performance.now() - t0);
+      warmView = v;
+      warmHost = host;
+      const t1 = performance.now();
+      void (v.prepare?.() ?? Promise.resolve()).then(() => { prepMs = Math.round(performance.now() - t1); later(draw); }, fail);
+    } catch (err) {
+      fail(err);
+    }
+  };
+  void fetchModule().then((m) => { if (m) later(go); });
+}
+
+/** Frees the stand-in view (the real run's view now holds the shader programs). */
+function dropWarm(): void {
+  const v = warmView, host = warmHost;
+  warmView = null; warmHost = null;
+  try { v?.destroy(); } catch (err) { console.warn('3D warm-up free failed', err); }
+  host?.remove();
 }
 
 /**
