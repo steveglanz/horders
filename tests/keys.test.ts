@@ -65,6 +65,28 @@ describe("Delver's Keys (P3)", () => {
     expect(keyLevelOf(h, 'foundry')).toBe(1);
   });
 
+  it('a place\'s Key never sits more than floorGap under the best Key won anywhere (batch 7 fix 5d)', () => {
+    const h = newHero();
+    h.maxTier = 16;
+    h.level = 20;
+    h.keys = { glarewell: 30, kiln: 4 };
+    h.keyBest = { glarewell: 29, kiln: 3 };
+    expect(keyLevelOf(h, 'glarewell')).toBe(30);
+    expect(keyLevelOf(h, 'kiln')).toBe(29 - KEYS.floorGap);
+    expect(keyLevelOf(h, 'foundry')).toBe(29 - KEYS.floorGap);
+    // A loss at the floor moves the Key down, but the floor holds it.
+    applyRun(h, 1, run({ keyLevel: keyLevelOf(h, 'kiln'), victory: false, tier: 15 }), false);
+    expect(keyLevelOf(h, 'kiln')).toBe(29 - KEYS.floorGap);
+    // A win there is new ground in that place: up one, and it becomes that place's best.
+    const r = applyRun(h, 2, run({ keyLevel: keyLevelOf(h, 'kiln'), time: 100, tier: 15 }), false);
+    expect(r.keyTo).toBe(29 - KEYS.floorGap + 1);
+    expect(h.keyBest?.kiln).toBe(29 - KEYS.floorGap);
+    const off = KEYS.floorGap;
+    KEYS.floorGap = 0;
+    expect(keyLevelOf(h, 'foundry')).toBe(1);
+    KEYS.floorGap = off;
+  });
+
   it('a key run never moves the tier ladder or Grit', () => {
     const h = newHero();
     h.maxTier = 8;

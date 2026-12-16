@@ -8,6 +8,7 @@
 // is named, the next Key run is played there instead of DUNGEON; prints which places each 10 runs visited.
 // Batch 7 fix step 5a: AVG=1 plays the average-skill bot (as tools/firsthour.cjs), SEED=n shifts the run seeds, HPL/DMGL
 // try other KEYS.hpPerLevel/dmgPerLevel, NEWGROUND=0 switches KEYS.newGroundStep off.
+// Batch 7 fix step 5d: FLOOR=n tries another KEYS.floorGap (0 = off, main before 5d).
 // SKILL=0.6 makes the bot roll late more often (botInput's skill). BEFORE=1 plays the same runs with key loot and the Key Forge lead switched off (main before 6a). PER=1 tries another KEYS.ilvlPerLevel.
 //   HERO=tools/heroes/matrix/emberwright/hero-t13.json RUNS=20 DUNGEON=kiln npx vite-node tools/pastcaps.ts
 import { readFileSync } from 'fs';
@@ -27,6 +28,7 @@ if (process.env.HPL) KEYS.hpPerLevel = Number(process.env.HPL);
 if (process.env.DMGL) KEYS.dmgPerLevel = Number(process.env.DMGL);
 if (process.env.NEWGROUND) KEYS.newGroundStep = process.env.NEWGROUND === '1';
 if (process.env.REFIRE) REFIRE.step = Number(process.env.REFIRE); // 5b: 1e9 = no Refire (main before 5b)
+if (process.env.FLOOR) KEYS.floorGap = Number(process.env.FLOOR); // 5d: Key floor under the best Key won
 if (process.env.OTHER) KEYS.otherForgePerLevel = Number(process.env.OTHER);
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
