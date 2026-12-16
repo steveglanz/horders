@@ -14,6 +14,7 @@ import { Hub } from './hub';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
+import { wipeSave } from '../sim/savewipe';
 import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -99,7 +100,9 @@ function liveRunSecs(): number | undefined {
 type Kept = 'cloud' | 'here' | 'none';
 function mergeCloud(loaded: HeroProfile | null): Kept {
   // P5: a cloud save from before the shared purse folds its per-class embers in too.
-  const remote = loaded && loaded.version === 1 && Array.isArray(loaded.inventory) ? toTree(shareEmbers(loaded)) : loaded;
+  // Batch 7 step 6: a cloud copy from before the launch epoch is wiped the same way as a local one (title kept), so it
+  // still wins over a fresh hero made on this device after the wipe. Off while SAVE_WIPE.epoch is 0.
+  const remote = loaded && loaded.version === 1 && Array.isArray(loaded.inventory) ? wipeSave(toTree(shareEmbers(loaded))) : loaded;
   let kept: Kept = 'none';
   if (remote && remote.version === 1 && Array.isArray(remote.inventory)) {
     const best = newerHero(hero, remote);
