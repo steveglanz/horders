@@ -25,6 +25,9 @@ export const KEYS = {
    * away from the top Key sat 20-40 levels lower and never lost. tools/pastcaps.ts AVG=1 MIX=1 FIRE=1 from the run's
    * hour-13 Keys, 160 runs (about hours 13-20), 4 seeds: 0.08 + no floor 98%; 0.08 + floor 3-10 91-100%; 0.10 + floor 5
    * 85-96%; 0.12 + floor 5 67-86% (mean 78%), best Key +34 to +45 at the end and still climbing 1-4 levels every 20 runs.
+   * Batch 7 fix step 5e (16 Dec 2026): kept at 0.12/0.06 once a lost Key pays and shows something (`lossEmberShare`,
+   * keyTry in sim/hero.ts). Full 20-hour runs, seed 7, Key wins hours 14-20: 0.10/0.05 87-92%, 0.11/0.055 74%,
+   * 0.12/0.06 70%, none with a 3-delve dry stretch (pastcaps reads 20-30 points easier than the 20-hour run here).
    */
   hpPerLevel: 0.12,
   dmgPerLevel: 0.06,
@@ -35,6 +38,11 @@ export const KEYS = {
   levelsPerOmen: 2,
   /** Embers for a key win: per key level. */
   emberPerLevel: 8,
+  /**
+   * Batch 7 fix step 5e (16 Dec 2026): a lost Key pays this share of a win's Key embers. At 0 a Key loss past the caps
+   * paid only the few embers of the fights it cleared, so it fed no Refire and showed nothing.
+   */
+  lossEmberShare: 0.5,
   /**
    * Batch 6 fix step 6a: 99 (was 30), the leaderboard's own check (migration 0004). At 30 a capped hero topped the
    * ladder in about 20 key runs and was dry again; keys.md says the ladder never ends, and with Key loot at half an
@@ -107,5 +115,6 @@ export function keyStep(victory: boolean, time: number, level?: number, best?: n
 }
 
 export function keyEmbers(level: number, victory: boolean): number {
-  return victory ? KEYS.emberPerLevel * Math.max(1, level) : 0;
+  const win = KEYS.emberPerLevel * Math.max(1, level);
+  return victory ? win : Math.floor(win * KEYS.lossEmberShare);
 }
