@@ -263,6 +263,18 @@ Same rules as before: one step = one fresh thread = one PR labelled `automerge`,
 | 7b | **Group and raid boss rooms show their place.** Landmark inside the 390x844 fight view (closer, bigger or repeated round the rim); floor ring and rim in the place's own colours instead of the shared gold ring + lava rim | visuals | Re-run: boss shot of the six later places and the Hammerdeep each named 3 of 4; draws at most 96 with 4 heroes at 320x568 |
 | 7c | **The Kiln's own floor mark.** Ember-lit cracks in the Kiln floor ("orange through cracks") so it stops reading like the other warm brick rooms | visuals | Re-run: Kiln named 4 of 4 on both shots |
 
+**Step 7 re-run (15 Dec 2026, after 7a-7c on main b671e7c, report playtesters/reports/2026-12-15-places-rerun/SUMMARY.md).** Same script, new shuffle, testers told places may repeat (no elimination). 6 of 12 places pass on both shots. Hammerdeep went from 8 guesses to 8 sure answers, the Strongroom 7 of 8 right, the Pressworks stays clear. **Fail: the Kiln (1/4 trash, 0/4 boss), Ashvents (0/4, 2/4), Crucible (1/4, 1/4), Smeltery (0/4, 0/4: all 8 answers "Pressworks", the hand mould reads as a stamp pad), Flue (0/4, 0/4) and the Foundry boss room (2/4).** The five warm places still share one brown brick floor and orange glow, and their landmarks read as "something hot", not as a place. 7a-7c stay open (their done-when is not met); fix steps:
+
+| # | Step | Owner | Done when |
+|---|---|---|---|
+| 7d | **Each warm place its own floor colour.** Kiln clay orange; Ashvents sulphur yellow ash; Crucible black-red slag; Smeltery cold iron grey with cast seams; Flue soot black (PLACE_LOOK floor ramps, map and boss rooms) | visuals | Re-run: no warm place named as another warm place by more than 1 of 4 |
+| 7e | **The Smeltery's landmark is the Colossus's place, not a stamp.** A giant cast iron foot or leg in a sand mould with molten iron in the runner, replacing the hand mould; no flat plate with a print | visuals | Re-run: Smeltery 3 of 4 on both shots, nobody calls it the Pressworks |
+| 7f | **The Flue looks up a chimney.** One big round soot-black flue mouth with a light shaft and falling soot over the middle of the room (bigger than 7a's hatch), dark soot floor | visuals | Re-run: Flue 3 of 4 on both shots |
+| 7g | **Ashvents vents are open fire, the Crucible is one pot, domes are the Kiln's.** Ashvents two glowing grates with flame jets and yellow fume (not clay mounds with holes); Crucible one giant cauldron of molten fire mid-room (drop the cross trench); beehive kilns and unfired pots only in the Kiln | visuals | Re-run: Kiln, Ashvents, Crucible each 3 of 4 on both shots |
+| 7h | **The Foundry boss room is wet.** Standing water and steam over the floor ring so it stops reading as Coldmarrow or Glarewell | visuals | Re-run: Foundry boss shot 3 of 4 |
+
+All 7d-7h: draws at most 96 with 4 heroes at 320x568; then re-run the panel (docs/art/place-names/run.sh, new shuffle, "places may repeat").
+
 **Order:** step 1 first (the panel's only major). Steps 2-5 in any order. Steps 6, 7 and 8 any time (7 goes better after visuals item 25's last foe PRs land). The panel (9) goes last. If batch 5's panel SUMMARY lands fix steps 8a... that overlap steps 1-5, build them here and mark them there.
 
 **Design calls in this batch (Steve may veto):**
