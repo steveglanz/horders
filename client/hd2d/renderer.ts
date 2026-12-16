@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
-import { BRICK_REPEAT, FLOOR_REPEAT, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -262,6 +262,23 @@ function iceCanvas() {
   return c;
 }
 /** The Wrackline's floor: grey-green harbour water with pale ripples; tiles seamlessly. */
+/**
+ * Batch 6 fix 7h (15 Dec 2026): the Drowned Foundry's boss room stands in water. Pixel ripples on the slate ramp (one
+ * texel grid with the floor): a shallow sheet laid over the flags, mostly clear, its ripples and dark patches drifting.
+ */
+function standingWaterCanvas() {
+  const s = 96, c = mk(s, s), k = c.getContext('2d')!;
+  k.fillStyle = 'rgba(29,47,55,0.5)'; k.fillRect(0, 0, s, s);
+  let q = 71; const r = () => { q = (q * 16807) % 2147483647; return (q - 1) / 2147483646; };
+  for (let i = 0; i < 8; i++) { const x = (r() * s) | 0, y = (r() * s) | 0, w = 10 + ((r() * 14) | 0); for (let dx = -w; dx <= w; dx++) for (let dy = -3; dy <= 3; dy++) if ((dx / w) ** 2 + (dy / 3.5) ** 2 < 1) { k.fillStyle = 'rgba(18,28,33,0.35)'; k.fillRect((x + dx + s) % s, (y + dy + s) % s, 1, 1); } }
+  // Ripple crests: short pixel arcs in the slate ramp's pale steps.
+  for (let i = 0; i < 14; i++) {
+    const x = (r() * s) | 0, y = (r() * s) | 0, w = 3 + ((r() * 6) | 0), col = r() < 0.4 ? 'rgba(157,188,200,0.85)' : 'rgba(106,143,159,0.75)';
+    k.fillStyle = col;
+    for (let dx = -w; dx <= w; dx++) { const dy = Math.round((dx * dx) / (w * 2.2)); k.fillRect((x + dx + s) % s, (y + dy + s) % s, 1, 1); }
+  }
+  return c;
+}
 function harbourCanvas() {
   const s = 256, c = mk(s, s), k = c.getContext('2d')!;
   k.fillStyle = '#5a7a72'; k.fillRect(0, 0, s, s); k.lineCap = 'round';
@@ -837,13 +854,20 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // glaze ramps, nearest filtered, one texel grid with the sprites), one flat disc instead of 700 tinted smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
     // Batch 6 fix step 7c: with the map rooms' ember light through cracks (kilncracks.ts, in the shader, no extra draw).
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), withEmberCracks(worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true)), FLOOR_REPEAT)));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), withEmberCracks(worldMapped(new THREE.MeshStandardMaterial({ color: KILN_CLAY.floor, roughness: th.rough }), pixelTex(pixelFloorCanvas(KILN_CLAY.stone, true, KILN_FLOOR)), FLOOR_REPEAT)));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
   } else if (pc) {
     // FOUNDRY_CLAY / GLARE_CLAY / COLD_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
     const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : 0.02 }), pixelTex(pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
+    if (id === 'foundry') {
+      // Batch 6 fix 7h: standing water over the flags (the dry floor read as the Coldmarrow or the Glarewell), its
+      // ripples drifting with the Wrackline's (frame()), drawn first of the see-through things so every mark sits on it.
+      const wt = canvasTex(standingWaterCanvas(), { repeat: [7, 7], nearest: true });
+      const water = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: wt, transparent: true, depthWrite: false, roughness: 0.25, metalness: 0.1 }));
+      water.position.y = FLOOR + 0.004; water.renderOrder = -1; water.receiveShadow = true; room.add(water); drift.push(wt);
+    }
   } else room.add(tiles);
   const pp = PLACE_PIT[id];
   const lava = new THREE.Mesh(new THREE.CircleGeometry(7.7, 64), new THREE.MeshBasicMaterial({ map: canvasTex(pp?.pit ? placePitCanvas(pp.pit) : th.pit === 'water' ? waterCanvas() : th.pit === 'void' ? voidCanvas() : th.pit === 'ice' ? iceCanvas() : lavaCanvas()), color: pp?.pit ? new THREE.Color().setScalar(th.pitGlow) : new THREE.Color(...(th.pitTint ?? [1, 1, 1])).multiplyScalar(th.pitGlow) }));
@@ -1428,8 +1452,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     life.push((t) => { shaftMat.opacity = 0.85 + 0.15 * Math.sin(t * 0.5); });
     // Low mist drifting over the floor, tinted by the room's fog, very faint so telegraphs stay clear.
     if (id !== 'wrackline') {
-      const mc = new THREE.Color(th.wall).lerp(new THREE.Color(th.fog), 0.35);
-      const mistMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,0.55)', 'rgba(255,255,255,0)')), color: mc, transparent: true, opacity: 0.12, depthWrite: false });
+      // Batch 6 fix 7h: over the Foundry's standing water the mist is steam, paler and thicker.
+      const mc = id === 'foundry' ? new THREE.Color('#e4eef0') : new THREE.Color(th.wall).lerp(new THREE.Color(th.fog), 0.35);
+      const mistMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,0.55)', 'rgba(255,255,255,0)')), color: mc, transparent: true, opacity: id === 'foundry' ? 0.22 : 0.12, depthWrite: false });
       // One instanced mesh (seven planes were seven draw calls). They share one colour, so the order they blend in
       // changes nothing.
       const mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.5, 3.2), mistMat, 7);

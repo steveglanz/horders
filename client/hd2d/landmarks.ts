@@ -5,10 +5,10 @@
  *
  * Each landmark is a flat pixel-art piece laid on the floor under the fight (it hides nothing and the sim stays flat),
  * drawn on the sprite grid in the place's own ramps, lit from the top left like the rest of the kit:
- * - the Ashvents: a pale ash crust round two smoking vent mouths with sulphur crystal lips (no glow: the room's red vents are the danger);
- * - the Crucible: Grandmother Slag's pour basin, copper-rimmed, with four slag trenches and dim molten seams;
- * - the Smeltery: a sand casting mould with a giant cast-iron hand in it (where the Colossus was fired).
- * - the Flue: a soot fall over a sweep's iron hatch, crossed by a pale shaft of day from the stack;
+ * - the Ashvents: two open fire grates in sulphur ash, flame jets and yellow fume over them (fix 7g);
+ * - the Crucible: one giant iron cauldron of molten fire (fix 7g);
+ * - the Smeltery: a giant cast-iron leg and foot in a sand mould, molten iron in the runner (fix 7e; where the Colossus was fired);
+ * - the Flue: a round firebrick flue mouth, soot heaped in it under a shaft of daylight from the stack (fix 7f);
  * - the Strongroom: an open coffer spilling gold between two heaps of banked coal;
  * - the Hammerdeep: a great anvil on an iron-banded stump, a hammer by it, a chain coiled round.
  * One instanced mesh for the whole map: one draw, whatever the room count.
@@ -62,150 +62,154 @@ const seg = (x: number, y: number, ax: number, ay: number, bx: number, by: numbe
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(x - ax - dx * t, y - ay - dy * t);
 };
-/** Random-walk cracks out of (x, y): returns the set of texels they cross. */
-function cracks(n: number, seed: number, from: [number, number][], len: number, inside: (x: number, y: number) => boolean): Set<number> {
-  const out = new Set<number>(), r = rng(seed);
-  for (const [sx, sy] of from) for (let b = 0; b < 3; b++) {
-    let x = sx, y = sy, a = r() * 6.28;
-    for (let s = 0; s < len; s++) {
-      if (!inside(x, y)) break;
-      out.add((y | 0) * n + (x | 0)); a += (r() - 0.5) * 0.9; x += Math.cos(a); y += Math.sin(a);
-      if (r() < 0.03) { a += 1.2; }
-    }
-  }
-  return out;
-}
+/** A rounded box's signed distance (negative inside), centred on (cx, cy). */
+const rbox = (x: number, y: number, cx: number, cy: number, hw: number, hh: number, rr: number) => { const qx = Math.max(Math.abs(x - cx) - hw + rr, 0), qy = Math.max(Math.abs(y - cy) - hh + rr, 0); return Math.hypot(qx, qy) - rr; };
 
-/** The Ashvents: a pale ash crust, cracked and dusted with sulphur, round two vent mouths with sulphur crystal lips. */
+/**
+ * The Ashvents (batch 6 fix 7g): two open fire grates in a crust of sulphur ash, fire glowing between iron bars, soot
+ * scorched round each and yellow sulphur crystals crowding their rims (the old clay vent mounds read as Kiln pots).
+ * The flame jets and yellow fume over the grates are drawn by the map (halls3d.ts), at `vents`.
+ */
 function ashvents(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
-  const N = 224, c = N / 2, F = new Field(N, [
-    { ramp: W.sand, base: 2.2, nz: 0.5 },                    // 0 a darker sand rim, so the crust's edge reads
-    { ramp: W.ash, base: 4.3, nz: 0.7, k: 3 },               // 1 pale ash crust
-    { ramp: W.ash, base: 2.2, nz: 0.4 },                     // 2 cracks
-    { ramp: R.amber, base: 4.3, k: 10, nz: 0.6 },            // 3 sulphur crystal lip
-    { ramp: W.ink, base: 0.4, nz: 0.4 },                     // 4 the pit
-    { ramp: W.ash, base: 1.2, nz: 0.5, k: 6 },               // 5 pit wall
+  const N = 224, c = N / 2, FIRE = '#ffb040', F = new Field(N, [
+    { ramp: R.sulphur, base: 2.0, nz: 0.6 },                 // 0 the crust's darker edge
+    { ramp: R.sulphur, base: 3.6, nz: 0.8, k: 3 },           // 1 sulphur ash crust
+    { ramp: W.ink, base: 1.0, nz: 0.6 },                     // 2 soot scorch round a grate
+    { ramp: R.sulphur, base: 4.6, k: 10, nz: 0.5 },          // 3 sulphur crystals
+    { ramp: R.iron, base: 2.4, k: 8, nz: 0.4 },              // 4 the grate's iron frame and bars
+    { ramp: R.amber, base: 4.4, nz: 1.0, glow: FIRE },       // 5 fire between the bars
+    { ramp: R.rust, base: 3.2, nz: 0.8, glow: '#c04010' },   // 6 embers, dimmer
   ]);
-  const ro = wobble(7, 0.14), ri = wobble(11, 0.18);
-  const R0 = 104, R1 = 96;
-  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c), a = Math.atan2(y - c, x - c); return d < R0 * ro(a) ? 0.6 - (d / R0) * 0.6 : null; });
-  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c), a = Math.atan2(y - c, x - c); return d < R1 * ri(a) ? 1 - d / R1 * 0.5 : null; });
-  const vents: [number, number, number][] = [[c - 30, c - 16, 24], [c + 32, c + 26, 18]];
-  const inCrust = (x: number, y: number) => Math.hypot(x - c, y - c) < R1 * ri(Math.atan2(y - c, x - c)) - 2;
-  const cr = cracks(N, 5, vents.map(([x, y, r]) => [x + r, y] as [number, number]), 60, inCrust);
-  F.paint(2, (x, y) => (cr.has((y | 0) * N + (x | 0)) ? 0.4 : null));
-  // Sulphur flecks dusted over the crust, thicker toward the vents.
-  const fl = rng(41);
-  F.paint(3, (x, y) => (inCrust(x, y) && fl() < 0.05 + 0.5 * Math.max(0, ...vents.map(([vx, vy, vr]) => 1 - Math.hypot(x - vx, y - vy) / (vr * 2.4))) ? 0.3 : null));
-  for (const [vx, vy, vr] of vents) {
-    // A raised lip of sulphur crystals (a dome, lit top left), then the dark pit falling away inside it.
-    F.paint(3, (x, y) => { const d = Math.hypot(x - vx, y - vy); return d < vr + 7 && d >= vr - 2 ? 1.4 * Math.sqrt(Math.max(0, 1 - ((d - vr - 2.5) / 9) ** 2)) : null; });
-    F.paint(5, (x, y) => { const d = Math.hypot(x - vx, y - vy); return d < vr - 2 && d >= vr - 6 ? -(vr - d) * 0.2 : null; });
-    F.paint(4, (x, y) => (Math.hypot(x - vx, y - vy) < vr - 6 ? -2 : null));
+  const ro = wobble(7, 0.14), R0 = 106, R1 = 98;
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c), a = Math.atan2(y - c, x - c); return d < R0 * ro(a) ? 0.4 : null; });
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c), a = Math.atan2(y - c, x - c); return d < R1 * ro(a + 0.3) ? 1 - (d / R1) * 0.5 : null; });
+  const grates: [number, number, number, number][] = [[c - 34, c - 22, 30, 20], [c + 36, c + 30, 26, 18]];
+  const r = rng(41), speck = Array.from({ length: N * N }, () => r());
+  for (const [gx, gy, hw, hh] of grates) {
+    // Scorch, then crystals crowding the scorch's edge, then the grate: a raised iron frame, five bars, fire between.
+    F.paint(2, (x, y) => { const d = rbox(x, y, gx, gy, hw + 12, hh + 12, 16); return d < 0 && speck[(y | 0) * N + (x | 0)] > (d + 12) / 12 * 0.6 ? -0.2 : null; });
+    F.paint(3, (x, y) => { const d = rbox(x, y, gx, gy, hw + 12, hh + 12, 16); return d > -4 && d < 3 && speck[(y | 0) * N + (x | 0)] < 0.55 ? 1 : null; });
+    F.paint(5, (x, y) => (rbox(x, y, gx, gy, hw, hh, 5) < 0 ? 0 : null), true);
+    F.paint(6, (x, y) => (rbox(x, y, gx, gy, hw, hh, 5) < 0 && speck[(y | 0) * N + (x | 0)] < 0.3 ? 0 : null), true);
+    F.paint(4, (x, y) => {
+      const d = rbox(x, y, gx, gy, hw, hh, 5);
+      if (d >= 0 && d < 6) return 1 - d * 0.12;                                        // the frame
+      if (d < 0) { const u = ((x - gx + hw) % 12); return u < 4 ? 0.6 + Math.sin((u / 4) * Math.PI) * 0.6 : null; } // the bars
+      return null;
+    });
   }
   const { map, glow } = F.draw(3);
-  return { map, glow, vents: vents.map(([x, y]) => [x / N - 0.5, y / N - 0.5]) };
+  return { map, glow, vents: grates.map(([x, y]) => [x / N - 0.5, y / N - 0.5]) };
 }
 
-/** The Crucible: a copper-rimmed pour basin of cooled slag, four slag trenches out of it, dim molten seams. */
+/**
+ * The Crucible (batch 6 fix 7g): one giant iron cauldron of molten fire in the middle of the room (the cross of slag
+ * trenches read as the Ashvents' twin vents). A thick riveted iron rim, two lugs and a pour lip, and inside a bright
+ * molten surface with dark crust rafts drifting on it.
+ */
 function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
-  const N = 224, c = N / 2, MOLTEN = '#ff7a24', F = new Field(N, [
-    { ramp: W.clay, base: 2.7, nz: 0.6, k: 3 },              // 0 rose stone apron
-    { ramp: W.ash, base: 3.0, k: 8, nz: 0.6 },               // 1 trench lips
-    { ramp: W.ink, base: 1, nz: 1.2 },                       // 2 cooled slag
-    { ramp: W.clay, base: 1.6, nz: 1.4 },                    // 3 slag crust
-    { ramp: R.rust, base: 3.6, k: 9, nz: 0.5 },              // 4 copper rim
-    { ramp: R.amber, base: 4.2, nz: 0.6, glow: MOLTEN },     // 5 molten seam
+  const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
+    { ramp: R.slag, base: 1.6, nz: 0.6, k: 3 },              // 0 slag spatter round the pot
+    { ramp: R.iron, base: 2.0, k: 10, nz: 0.5 },             // 1 the iron rim
+    { ramp: R.iron, base: 3.6, k: 8, nz: 0.3 },              // 2 rivets
+    { ramp: R.amber, base: 2.0, nz: 0.9, glow: MOLTEN },     // 3 molten fire (amber's middle steps: orange, not the lamp's white)
+    { ramp: R.slag, base: 2.6, nz: 1.0, k: 6 },              // 4 crust rafts
+    { ramp: R.amber, base: 3.4, nz: 0.4, glow: '#f0a020' },  // 5 the hot heart
   ]);
-  const ra = wobble(19, 0.08), arms = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2 + 0.25);
-  const B = 40, L = 104, TW = 9;
-  const armD = (x: number, y: number) => Math.min(...arms.map((a) => seg(x, y, c, c, c + Math.cos(a) * L, c + Math.sin(a) * L)));
-  // The apron: a ring of rose stone round the basin and along the trenches, so the shape reads against the floor.
-  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < (B + 20) * ra(Math.atan2(y - c, x - c)) || armD(x, y) < TW + 9 ? 0 : null; });
-  F.paint(1, (x, y) => (armD(x, y) < TW + 4 ? 0.5 : null));
-  const r = rng(23);
-  const crust = Array.from({ length: N * N }, () => r());
-  F.paint(2, (x, y) => (armD(x, y) < TW || Math.hypot(x - c, y - c) < B ? -0.6 : null));
-  F.paint(3, (x, y) => ((armD(x, y) < TW || Math.hypot(x - c, y - c) < B - 6) && crust[(y | 0) * N + (x | 0)] < 0.22 ? -0.6 : null));
-  // The copper rim round the basin, a raised band.
-  F.paint(4, (x, y) => { const d = Math.hypot(x - c, y - c); return d >= B - 1 && d < B + 7 ? Math.sqrt(Math.max(0, 1 - ((d - B - 3) / 5) ** 2)) * 1.2 : null; });
-  // Molten seams: a broken thread down each trench and cracks across the basin.
-  // (Jagged cracks, not a dashed thread: a dashed line down a dark trench read as a road.)
-  const seeds: [number, number][] = [[c, c]];
-  for (const a of arms) for (const t of [B + 18, B + 44]) seeds.push([c + Math.cos(a) * t, c + Math.sin(a) * t]);
-  const cr = cracks(N, 29, seeds, 30, (x, y) => armD(x, y) < TW - 3 || Math.hypot(x - c, y - c) < B - 6);
-  F.paint(5, (x, y) => (cr.has((y | 0) * N + (x | 0)) ? -0.6 : null), true);
+  const RIN = 74, ROUT = 92, r = rng(23);
+  // Spatter: a ragged ring of cooled slag drops round the pot, thicker by the pour lip (bottom).
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < ROUT + 14 + (y > c ? (y - c) * 0.1 : 0) && r() < 0.5 + (ROUT + 14 - d) * 0.05 ? 0 : null; });
+  // Lugs left and right, then the pour lip at the bottom, then the rim (a rounded band, lit top left).
+  F.paint(1, (x, y) => (rbox(x, y, c - ROUT - 4, c, 12, 16, 5) < 0 || rbox(x, y, c + ROUT + 4, c, 12, 16, 5) < 0 ? 1.2 : null));
+  F.paint(1, (x, y) => (seg(x, y, c - 16, c + ROUT - 4, c, c + ROUT + 14) < 7 || seg(x, y, c + 16, c + ROUT - 4, c, c + ROUT + 14) < 7 ? 1 : null));
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c); return d >= RIN && d < ROUT ? Math.sqrt(Math.max(0, 1 - ((d - (RIN + ROUT) / 2) / ((ROUT - RIN) / 2)) ** 2)) * 1.6 : null; });
+  F.paint(2, (x, y) => { const a = Math.atan2(y - c, x - c), d = Math.hypot(x - c, y - c), k = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); return Math.hypot(x - c - Math.cos(k) * (ROUT - 5), y - c - Math.sin(k) * (ROUT - 5)) < 3 && d < ROUT ? 2 : null; });
+  // The molten surface, swirling: crust rafts where a slow swirl noise runs low, a white-hot heart.
+  const sw = (x: number, y: number) => { const dx = x - c, dy = y - c, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + d * 0.035; return Math.sin(a * 3) * 0.5 + Math.sin(d * 0.12 + a * 2) * 0.5; };
+  F.paint(3, (x, y) => (Math.hypot(x - c, y - c) < RIN ? 0 : null), true);
+  F.paint(4, (x, y) => { const d = Math.hypot(x - c, y - c); return d < RIN - 2 && d > 22 && sw(x, y) > 0.55 ? 0.6 + (sw(x, y) - 0.55) * 2 : null; });
+  F.paint(5, (x, y) => (Math.hypot(x - c + 6, y - c + 4) < 18 * (1 + 0.2 * Math.sin(Math.atan2(y - c, x - c) * 5)) ? 0 : null), true);
   const { map, glow } = F.draw(9);
-  return { map, glow, vents: [] };
+  return { map, glow, vents: [[0, 0]] };
 }
 
-/** The Smeltery: a sunk sand casting mould and, lying in it, a giant cast-iron hand with its pour runner. */
+/**
+ * The Smeltery (batch 6 fix 7e): where the Colossus was fired. A giant cast-iron leg and foot lying in a sunk sand
+ * mould, riveted bands on thigh and shin, its broken-off top hollow, and molten iron still in the pour runner to the
+ * heel. (The old hand in a square flask read as the Pressworks' stamp, all 8 answers.)
+ */
 function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
-  const N = 224, c = N / 2, F = new Field(N, [
-    { ramp: R.steel, base: 2.2, k: 6, nz: 0.6 },             // 0 the mould's iron flask
-    { ramp: W.sand, base: 3.0, k: 5, nz: 0.6 },              // 1 packed moulding sand
-    { ramp: R.iron, base: 2.6, k: 7, nz: 0.7 },              // 2 cast iron
-    { ramp: R.steel, base: 3.2, k: 8, nz: 0.4 },             // 3 blued knuckle plates
-    { ramp: W.ink, base: 1, nz: 0.4 },                       // 4 runner / joint seams
+  const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
+    { ramp: W.sand, base: 1.6, nz: 0.6, k: 4 },              // 0 the mould's sunk edge (shadowed)
+    { ramp: W.sand, base: 3.0, k: 5, nz: 0.7 },              // 1 packed moulding sand
+    { ramp: R.iron, base: 3.0, k: 9, nz: 0.6 },              // 2 cast iron
+    { ramp: R.iron, base: 4.0, k: 8, nz: 0.4 },              // 3 riveted bands, toe plates
+    { ramp: W.ink, base: 0.6, nz: 0.4 },                     // 4 the hollow top, seams
+    { ramp: R.amber, base: 2.0, nz: 0.6, glow: MOLTEN },     // 5 molten iron in the runner
   ]);
-  // The flask: a rounded box; the sand sinks a little inside it (lower height, so its top-left edge reads in shadow).
-  const box = (x: number, y: number, hw: number, hh: number, rr: number) => { const qx = Math.max(Math.abs(x - c) - hw + rr, 0), qy = Math.max(Math.abs(y - c) - hh + rr, 0); return Math.hypot(qx, qy) - rr; };
-  F.paint(0, (x, y) => (box(x, y, 106, 82, 14) < 0 ? 0.8 : null));
-  F.paint(1, (x, y) => (box(x, y, 96, 72, 10) < 0 ? 0 : null));
-  // The hand, palm right, fingers reaching left, thumb down: capsules lit as rounded bars.
-  const palm: [number, number, number, number, number] = [c + 34, c - 2, c + 64, c + 6, 30];
-  const fingers: [number, number, number, number, number][] = [
-    [c + 12, c - 30, c - 52, c - 44, 11], [c + 8, c - 10, c - 66, c - 14, 12], [c + 8, c + 10, c - 62, c + 14, 12], [c + 12, c + 28, c - 44, c + 38, 10],
-    [c + 30, c + 30, c + 4, c + 62, 12],
-  ];
-  const caps = [palm, ...fingers];
-  const capH = (x: number, y: number) => { let best = -1; for (const [ax, ay, bx, by, r] of caps) { const d = seg(x, y, ax, ay, bx, by); if (d < r) best = Math.max(best, Math.sqrt(1 - (d / r) ** 2) * r * 0.09); } return best; };
-  // The pour runner from the wrist to the flask's edge.
-  F.paint(4, (x, y) => (seg(x, y, c + 70, c + 4, c + 104, c + 4) < 5 ? -0.3 : null));
+  const ro = wobble(13, 0.12);
+  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (106 * ro(Math.atan2(y - c, x - c))); return d < 1 ? 0.2 : null; });
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (98 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (d > 0.9 ? -0.4 : 0) : null; });
+  // The leg: thigh (top left) to knee to shin to the ankle, then the foot turned across, three blunt toes.
+  const thigh: [number, number, number, number, number] = [44, 50, 96, 96, 27], shin: [number, number, number, number, number] = [96, 96, 146, 142, 21];
+  const foot: [number, number, number, number, number] = [146, 146, 182, 112, 19];
+  const toes: [number, number, number, number, number][] = [[176, 104, 194, 84, 8], [184, 114, 204, 100, 8], [188, 126, 206, 120, 7]];
+  const caps = [thigh, shin, foot, ...toes];
+  const capH = (x: number, y: number) => { let best = -1; for (const [ax, ay, bx, by, rr] of caps) { const d = seg(x, y, ax, ay, bx, by); if (d < rr) best = Math.max(best, Math.sqrt(1 - (d / rr) ** 2) * rr * 0.08); } const k = Math.hypot(x - 96, y - 96); if (k < 25) best = Math.max(best, Math.sqrt(1 - (k / 25) ** 2) * 2.2); const h = Math.hypot(x - 140, y - 156); if (h < 16) best = Math.max(best, Math.sqrt(1 - (h / 16) ** 2) * 1.3); return best; };
+  // The pour runner: a cup in the sand (bottom left) and a channel to the heel, still molten.
+  F.paint(4, (x, y) => (Math.hypot(x - 52, y - 172) < 13 || seg(x, y, 52, 172, 132, 164) < 6 ? -0.4 : null));
+  F.paint(5, (x, y) => (Math.hypot(x - 52, y - 172) < 9 || seg(x, y, 52, 172, 130, 164) < 3.2 ? 0 : null), true);
   F.paint(2, (x, y) => { const h = capH(x, y); return h >= 0 ? 0.3 + h : null; });
-  // Knuckle plates: a band across each finger near its root, and the seams between the plates.
-  F.paint(3, (x, y) => { for (const [ax, ay, bx, by, r] of fingers.slice(0, 4)) { const t = (x - ax) * (bx - ax) + (y - ay) * (by - ay), L2 = (bx - ax) ** 2 + (by - ay) ** 2, u = t / L2; if (u > 0.3 && u < 0.42 && seg(x, y, ax, ay, bx, by) < r - 1) return capH(x, y) + 0.2; } return null; });
-  F.paint(4, (x, y) => { for (const [ax, ay, bx, by, r] of fingers) { const u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2); if ((Math.abs(u - 0.62) < 0.012 || Math.abs(u - 0.3) < 0.012) && seg(x, y, ax, ay, bx, by) < r - 2) return capH(x, y) - 0.1; } return null; });
+  // Riveted bands across thigh and shin, the knee plate, toe caps.
+  const band = (cap: [number, number, number, number, number], u0: number) => (x: number, y: number) => { const [ax, ay, bx, by, rr] = cap, u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2); return Math.abs(u - u0) < 0.06 && seg(x, y, ax, ay, bx, by) < rr - 1; };
+  const bands = [band(thigh, 0.35), band(thigh, 0.72), band(shin, 0.4), band(shin, 0.8)];
+  F.paint(3, (x, y) => (bands.some((f) => f(x, y)) ? capH(x, y) + 0.3 : null));
+  F.paint(3, (x, y) => (Math.hypot(x - 96, y - 96) < 14 ? capH(x, y) + 0.2 : null));
+  F.paint(3, (x, y) => { for (const [, , bx, by] of toes) if (Math.hypot(x - bx, y - by) < 6) return capH(x, y) + 0.4; return null; });
+  // The broken top of the thigh: a hollow with a jagged rim.
+  const jag = wobble(29, 0.25);
+  F.paint(4, (x, y) => (Math.hypot(x - 40, y - 46) < 17 * jag(Math.atan2(y - 46, x - 40)) ? -0.6 : null));
   const { map, glow } = F.draw(17);
   return { map, glow, vents: [] };
 }
 
-/** The Flue: a sweep's iron hatch in the floor with a soot fall heaped over it, lit by a pale shaft of day from the stack above. */
+/**
+ * The Flue (batch 6 fix 7f): the foot of the great chimney. A wide round flue mouth of sooted firebrick bound in iron,
+ * soot heaped inside it and a pale pool of daylight falling straight down the stack onto the heap (the map stands a
+ * light shaft and falling soot over it, halls3d.ts). Soot-black: the floor round it is soot too (fix 7d).
+ */
 function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, F = new Field(N, [
-    { ramp: W.ash, base: 2.0, nz: 0.7, k: 5 },               // 0 soot drift (dark ash)
-    { ramp: W.ink, base: 0.9, nz: 0.9 },                     // 1 the black of the heap
-    { ramp: R.iron, base: 2.4, k: 7, nz: 0.5 },              // 2 the hatch's iron frame and bars
-    { ramp: W.ink, base: 0.2, nz: 0.3 },                     // 3 the hole under the bars
-    { ramp: W.ash, base: 4.6, k: 5, nz: 0.6 },               // 4 soot in the light shaft (lit pale)
-    { ramp: W.ash, base: 5.2, nz: 0.5 },                     // 5 falling flakes caught in the light
+    { ramp: R.soot, base: 2.4, nz: 0.8, k: 5 },              // 0 soot heap
+    { ramp: W.clay, base: 1.6, k: 6, nz: 0.25 },             // 1 sooted firebrick
+    { ramp: W.ink, base: 0.4, nz: 0.4 },                     // 2 mortar, soot cake
+    { ramp: R.iron, base: 2.2, k: 8, nz: 0.4 },              // 3 the iron band and rivets
+    { ramp: W.ash, base: 4.5, k: 4, nz: 0.6 },               // 4 daylight on the soot
+    { ramp: W.ash, base: 5.3, nz: 0.4 },                     // 5 flakes caught in the light
   ]);
-  const ro = wobble(31, 0.2);
-  const D = 104;
-  // The soot fall: a low wobbly heap, highest in the middle (so its top-left slope catches the light), black at its heart.
-  const heap = (x: number, y: number) => { const d = Math.hypot(x - c, y - c) / (D * ro(Math.atan2(y - c, x - c))); return d < 1 ? (1 - d * d) * 2.2 : null; };
-  F.paint(0, heap);
-  const r = rng(37), speck = Array.from({ length: N * N }, () => r());
-  F.paint(1, (x, y) => { const h = heap(x, y); return h !== null && (h > 1.9 || speck[(y | 0) * N + (x | 0)] < 0.06 * h) ? h : null; });
-  // Drift ripples: soft rings where the soot settled in falls, so the heap reads as a heap, not a hole.
-  F.paint(0, (x, y) => { const h = heap(x, y); return h !== null && h < 1.9 && Math.abs(((h * 1.8) % 1) - 0.5) < 0.07 ? h + 0.3 : null; });
-  // The pale shaft of day: a slanted band lighting the heap's top (no glow: it is daylight, not fire).
-  const inShaft = (x: number, y: number) => { const u = (x - c) * 0.8 + (y - c) * 0.6, v = -(x - c) * 0.6 + (y - c) * 0.8; return Math.abs(u + 4) < 74 && Math.abs(v - 6 + u * 0.12) < 26; };
-  F.paint(4, (x, y) => { const h = heap(x, y); return h !== null && inShaft(x, y) && speck[(y | 0) * N + (x | 0)] > 0.08 ? h : null; });
-  // The sweep's hatch, half buried: a square iron frame with four bars over a black hole, off the heap's middle.
-  const hx = c + 18, hy = c + 14, hw = 30;
-  const inFrame = (x: number, y: number) => Math.max(Math.abs(x - hx), Math.abs(y - hy)) < hw;
-  F.paint(3, (x, y) => (inFrame(x, y) ? -1.5 : null));
+  const RO = 106, RB = 98, RI = 70, r = rng(37), speck = Array.from({ length: N * N }, () => r());
+  // The iron band round the outside, rivets on it.
+  F.paint(3, (x, y) => { const d = Math.hypot(x - c, y - c); return d < RO && d >= RB ? 0.8 + Math.sin(((d - RB) / (RO - RB)) * Math.PI) * 0.6 : null; });
+  F.paint(3, (x, y) => { const a = Math.atan2(y - c, x - c), k = Math.round(a / (Math.PI / 16)) * (Math.PI / 16); return Math.hypot(x - c - Math.cos(k) * (RB + 4), y - c - Math.sin(k) * (RB + 4)) < 2.2 ? 2 : null; });
+  // Firebrick: two courses of radial bricks, sloping in toward the mouth, mortar between, soot caked on in patches.
+  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c); return d < RB && d >= RI ? 0.6 + (d - RI) / (RB - RI) * 1.4 : null; });
   F.paint(2, (x, y) => {
-    const ax = Math.abs(x - hx), ay = Math.abs(y - hy), m = Math.max(ax, ay);
-    if (m >= hw) return null;
-    if (m >= hw - 6) return 1 - (m - hw + 6) * 0.1;                     // the frame, a raised square band
-    const bar = ((x - hx + hw) % 15);
-    return bar < 5 ? 0.6 + Math.sin((bar / 5) * Math.PI) * 0.5 : null;  // the bars
+    const d = Math.hypot(x - c, y - c); if (d >= RB || d < RI) return null;
+    const a = Math.atan2(y - c, x - c) + Math.PI, outer = d > (RI + RB) / 2, n = outer ? 40 : 30, off = outer ? 0.5 : 0;
+    const u = ((a / (Math.PI * 2)) * n + off) % 1;
+    if (u < 0.07 || Math.abs(d - (RI + RB) / 2) < 1.2) return 0.5 + (d - RI) / (RB - RI);
+    return null;
   });
-  // Soot spilled back over the hatch's top-left corner (it fell from above), and flakes in the light.
-  F.paint(0, (x, y) => (inFrame(x, y) && (x - hx) + (y - hy) < -hw * 0.9 + speck[(y | 0) * N + (x | 0)] * 14 ? 1.6 : null));
-  F.paint(5, (x, y) => (inShaft(x, y) && heap(x, y) === null && Math.hypot(x - c, y - c) < D * 1.05 && speck[(y | 0) * N + (x | 0)] < 0.05 ? 0 : null));
+  // Soot caked on the bricks in a few big patches (specks read as gravel).
+  const sootP = wobble(53, 0.6);
+  F.paint(2, (x, y) => { const d = Math.hypot(x - c, y - c); return d < RB - 2 && d >= RI && sootP(Math.atan2(y - c, x - c) * 1.5) > 1.25 ? 0.8 : null; });
+  // Inside: a heap of soot, highest in the middle, its top lit by a pool of daylight from the stack, flakes in it.
+  const heap = (x: number, y: number) => { const d = Math.hypot(x - c, y - c) / RI; return d < 1 ? (1 - d * d) * 1.8 : null; };
+  F.paint(0, heap);
+  F.paint(2, (x, y) => { const h = heap(x, y); return h !== null && h < 0.25 ? h - 0.6 : null; });
+  const inPool = (x: number, y: number) => Math.hypot(x - c - 4, y - c - 2) < 44 * (1 + 0.05 * Math.sin(Math.atan2(y - c, x - c) * 6));
+  F.paint(4, (x, y) => { const h = heap(x, y); return h !== null && inPool(x, y) && speck[(y | 0) * N + (x | 0)] > 0.1 ? h : null; });
+  F.paint(5, (x, y) => (inPool(x, y) && speck[(y | 0) * N + (x | 0)] < 0.03 ? 0 : null));
   const { map, glow } = F.draw(43);
   return { map, glow, vents: [] };
 }
@@ -333,9 +337,9 @@ function pressworks(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null;
 /** Each landmark: its painter, and its size as a share of its room's radius (diameter = 2 x share x radius). */
 export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
   ashvents: { draw: ashvents, share: 0.5 },
-  crucible: { draw: crucible, share: 0.52 },
-  smeltery: { draw: smeltery, share: 0.5 },
-  flue: { draw: flue, share: 0.5 },
+  crucible: { draw: crucible, share: 0.55 },
+  smeltery: { draw: smeltery, share: 0.55 },
+  flue: { draw: flue, share: 0.62 },
   hoard: { draw: hoard, share: 0.5 },
   hammerdeep: { draw: hammerdeep, share: 0.5 },
 };

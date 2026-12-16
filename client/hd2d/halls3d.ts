@@ -20,7 +20,7 @@ import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
 import type { HeatId } from '../../sim/content/heat';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
-import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
 
 /** Floor tiles: the room's 0.62-unit firebrick tiles (renderer.ts buildRoom), drawn into one repeating texture. */
@@ -170,7 +170,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
   // Step 6 (11 Dec art direction): the other places get the same pixel floors and textured walls in their own ramps.
   const look = o.kiln ? undefined : o.place ? PLACE_LOOK[o.place] : undefined, grid = !!o.kiln || !!look;
-  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
+  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
   const pixel = (t: THREE.Texture) => { if (grid) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
   const uvAt = (g: THREE.BufferGeometry) => worldUv(g, grid ? FLOOR_REPEAT : 2 * TILE);
   // Variety V4: this delve's Heat marks the floors (client/heatlook.ts), in the textures themselves: no extra draw.
@@ -460,6 +460,25 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     if (lm) {
       group.add(lm.mesh);
       lm.smoke.forEach((v, k) => { const ch = roomChunk[at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))].room]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05, ch, ph: k * 1.1 }); });
+      // Batch 6 fixes 7f/7g: the Ashvents' grates throw flame jets (glow sprites standing on each grate); the Flue's
+      // flue mouth has a shaft of daylight down the stack onto it, soot specks drifting in it. Glow, shafts and specks
+      // are one draw each for the whole map (kilnDressing without the Kiln's smoke shadow).
+      const glow: Placed[] = [], shafts: Shaft[] = [];
+      if (o.place === 'ashvents') {
+        const per = Math.max(1, lm.smoke.length / at.length);
+        lm.smoke.forEach((v, k) => { const sz = at[Math.floor(k / per)].size; for (const [dx, f] of [[0, 1], [-0.06, 0.7], [0.06, 0.75]] as const) glow.push({ pos: v.clone().add(new THREE.Vector3(dx * sz, 0.02, 0.02)), q: new THREE.Quaternion(), kind: GLOW.flame, w: 0.2 * sz * f, h: 0.42 * sz * f, ph: k * 2.1 + dx * 9, sp: 11 + k % 3, gain: 1.5 }); });
+      }
+      if (o.place === 'flue') {
+        for (const p of at) {
+          // Turned half round (yaw pi), so the shaft leans back from the camera like the Kiln's and lands on the mouth.
+          const h = 6.4, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, Math.PI, 0, 'YXZ')), dir = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
+          shafts.push({ top: new THREE.Vector3(p.x, p.y, p.z).addScaledVector(dir, -h), yaw: Math.PI, h, w: p.size * 0.42, gain: 1.1 });
+        }
+      }
+      if (glow.length || shafts.length) {
+        const d = kilnDressing({ lit: [], glow, puffs: [], shafts, saver: o.saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: FLOOR } });
+        group.add(d.group); dressTick = d.tick;
+      }
     }
   }
   // Cooling yard steam: a few soft wisps rising off each post and fading (one batch for the map).
@@ -471,7 +490,8 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     const g = k.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(235,245,255,0.55)'); g.addColorStop(1, 'rgba(235,245,255,0)');
     k.fillStyle = g; k.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
-  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ map: steamTex, size: 0.9, transparent: true, depthWrite: false, opacity: 0.5 }));
+  // Batch 6 fix 7g: the Ashvents' fume is sulphur yellow.
+  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ map: steamTex, size: 0.9, transparent: true, depthWrite: false, opacity: 0.5, color: o.place === 'ashvents' ? '#ffe46a' : '#ffffff' }));
   steam.frustumCulled = false; steam.visible = false; if (steamAt.length) group.add(steam);
   const sw1 = new THREE.Matrix4(), sw2 = new THREE.Matrix4();
   const pm = new THREE.Matrix4(), ps = new THREE.Vector3(), pp = new THREE.Vector3(), pq = new THREE.Quaternion(), pr2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
