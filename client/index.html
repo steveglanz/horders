@@ -1681,6 +1681,8 @@
   body.tabs .solo-tier { display: none; }
   /* CP3 opening: the wake screen. A cold town at night, one hearth guttering (style.ts MASTER soot/fire/hearth). Placeholder
      until visuals' Wick diorama (Checkpoint 3); keep it this quiet. */
+  /* The leave ask (client/appback.ts) can open over the wake screen, so it sits above it. */
+  #sheet[data-leave] { z-index: 50; }
   #wake { z-index: 45; cursor: pointer; user-select: none; -webkit-user-select: none; background: #0e0b0a; overflow: hidden; touch-action: manipulation; }
   #wake .wake-sky { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 40% at 50% 100%, rgba(122,30,14,0.35), transparent 70%), linear-gradient(180deg, #0e0b0a 0%, #120d0b 60%, #261d19 100%); }
   #wake .wake-sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #120d0b; clip-path: polygon(0 40%, 8% 40%, 8% 20%, 14% 8%, 20% 20%, 20% 40%, 34% 40%, 34% 28%, 41% 14%, 48% 28%, 48% 40%, 58% 40%, 58% 24%, 66% 10%, 74% 24%, 74% 40%, 86% 40%, 86% 26%, 92% 16%, 98% 26%, 98% 40%, 100% 40%, 100% 100%, 0 100%); }

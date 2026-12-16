@@ -123,6 +123,7 @@ export function openSheet(title: string, html: string): void {
   $('sheetBody').innerHTML = html;
   const sheet = $('sheet');
   delete sheet.dataset.prep;
+  delete sheet.dataset.leave;
   sheet.hidden = false;
 }
 
@@ -399,17 +400,23 @@ export class Hub {
   /** The phone back gesture (client/backnav.ts): one history entry while something is open over the town. */
   private backNav: BackNav | null = null;
 
+  /** Something is open over the town and its back entry is on (Android's back closes it first, client/appback.ts). */
+  backOpen(): boolean { return this.backNav?.open ?? false; }
+
+  /** Close the top layer over the town, as the browser back does. False if nothing is open. */
+  backLayer(): boolean { return this.backNav?.back() ?? false; }
+
   private bindBack(): void {
     if (typeof history === 'undefined' || typeof history.pushState !== 'function') return;
     const open = (id: string) => !$(id).hidden;
     const nav = new BackNav({
       away: () => (!$('title').hidden || open('bag'))
         && (open('settings') || open('sheet') || open('bag') || (!$('title').hidden && this.tab !== (this.tabs?.matches ? 'town' : 'delve'))),
-      // The top layer first: settings, then a sheet, then the bags, then a building's pane. Each closes the way its
-      // own close button does.
+      // The top layer first: a sheet (it opens over Settings too, e.g. Reset), then Settings, then the bags, then a
+      // building's pane. Each closes the way its own close button does.
       closeTop: () => {
-        if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
-        else if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        else if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
         else if (open('bag')) $('bagBack').click();
         else this.go('town');
       },
