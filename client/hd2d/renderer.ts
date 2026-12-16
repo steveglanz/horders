@@ -190,8 +190,17 @@ const ART: Record<string, string> = { bulwark: 'bw', duskblade: 'db', emberwrigh
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+/**
+ * Every texture canvasTex makes while a view is mounted, so destroy() frees them all (batch 8 step 3, tools/soakcheck.cjs).
+ * destroy() used to free only the textures on meshes still in the scene; a run's cached foe frame and hit-flash
+ * materials (foeMats, flashMats) hold two textures per frame drawn, and every frame not on screen at the end stayed on
+ * the shared renderer: about 70 GPU textures a delve, 360 -> 920 over a 30-minute session.
+ */
+let madeTex: Set<THREE.Texture> | null = null;
+
 function canvasTex(c: HTMLCanvasElement, o: { repeat?: [number, number]; nearest?: boolean } = {}): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
+  madeTex?.add(t);
   t.colorSpace = THREE.SRGBColorSpace;
   if (o.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(o.repeat[0], o.repeat[1]); }
   if (o.nearest) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
@@ -1751,6 +1760,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    */
   let saver = opts.saver;
   const fx = opts.fx && !saver;
+  const made = (madeTex = new Set<THREE.Texture>());
   // One renderer for every run: three.js keeps its compiled shaders per renderer, so the second Delve on doesn't
   // compile them again (the first is most of the wait after the loading screen on a slow phone).
   const renderer = shared ?? (shared = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
@@ -4057,7 +4067,15 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       });
       for (const t of coneTex.values()) free(t);
       for (const t of [telTex.hit, telTex.soak, fillTex.hit, fillTex.soak]) free(t);
+      // Cached frame materials not on screen now, every texture canvasTex made for this view, and the floor bridge.
+      for (const m of [...foeMats.values(), ...flashMats.values()]) free(m);
+      for (const t of made) free(t);
+      if (madeTex === made) madeTex = null;
+      if (bridge) free(bridge.tex);
+      // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
+      for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();
+      scene.traverse((o) => { const sh = (o as THREE.DirectionalLight).shadow; if (sh?.map) sh.dispose(); });
       renderer.renderLists.dispose();
       cv.remove();
       shade.remove();
@@ -4124,7 +4142,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     },
     stats() {
       const ms = times.length ? times.reduce((x, y) => x + y, 0) / times.length : 0;
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
     },
   };
 }

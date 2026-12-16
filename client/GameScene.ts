@@ -804,6 +804,7 @@ export class GameScene extends Phaser.Scene {
       this.halls = null;
       this.hd2d?.destroy();
       this.hd2d = null;
+      this.forkSaidFor = null; // held the last run's whole World (900 foes) into the next one (tools/soakcheck.cjs heap snapshot)
       this.bridgeStop();
       this.edgeCanvas?.remove();
       this.edgeCanvas = null;
