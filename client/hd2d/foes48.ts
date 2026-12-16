@@ -26,6 +26,7 @@ import { CROCK_JAR_KIT, URN_GOLEM_KIT, CENSER_POT_KIT, SHERD_CRAB_KIT } from './
 import { CLINKER_KIT, SMOKER_KIT } from './kitashvents';
 import { CHIMNEY_POT_KIT, FIRE_SCREEN_KIT, FIREBOX_KIT, SPLIT_POT_KIT, SPLIT_POT_B_KIT } from './ashventsdrawn';
 import { BILLET_KIT, TAP_POT_KIT, PLATEHAND_KIT, FLYWHEEL_KIT, SWARF_KIT, SOOT_BRUSH_KIT, CRIER_KIT, BEADLE_KIT, DAMPER_KIT, DAMPER_B_KIT } from './raidsdrawn';
+import { DROSS_KIT, DRIP_KIT, SCUTTLE_KIT, TITHE_KIT, TITHEB_KIT } from './kitraids';
 import { KETTLE_KIT, BALLAST_KIT, PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
@@ -1221,7 +1222,10 @@ export function foeSets() {
     sootBrushClay: SOOT_BRUSH_KIT, crierClay: CRIER_KIT, beadleClay: BEADLE_KIT, damperClay: DAMPER_KIT, damperClayB: DAMPER_B_KIT };
   const raids = Object.fromEntries(Object.entries(RAIDS).map(([k, kit]) => [k, kitAll({}, kit, KIT_FOE_K)]));
   for (const k of Object.keys(RAIDS)) KIT_NO_RIM.add(k); // ink-outlined like the other kit art (reglaze48 passes it on to the foe's key)
-  _sets = { ...raids, clinkerClay: ck, smokerClay: sm, chimneyClay: cpot, screenClay: fscr, fireboxClay: fbox, splitClay: spa, splitClayB: spb, shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
+  // The Crucible's and the Strongroom's own clay shapes (kitraids.ts), glazed rose copper / ember gold the same way.
+  const dr = kitAll({}, DROSS_KIT, KIT_FOE_K), dp = kitAll({}, DRIP_KIT, KIT_FOE_K), cs = kitAll({}, SCUTTLE_KIT, KIT_FOE_K);
+  const tp = kitAll({}, TITHE_KIT, KIT_FOE_K), tq = kitAll({}, TITHEB_KIT, KIT_FOE_K);
+  _sets = { ...raids, drossClay: dr, dripClay: dp, scuttleClay: cs, titheClay: tp, titheClayB: tq, clinkerClay: ck, smokerClay: sm, chimneyClay: cpot, screenClay: fscr, fireboxClay: fbox, splitClay: spa, splitClayB: spb, shoalLurker: lu, bargeHauler: bh, conchblower: cb, bilgePot: bp, bollard: bo, shade: ip, lensbearer: lb, brandkeeper: bk, twinLamp: tl, cinderhound: hd, husk: ur, emberSpitter: sp, cinderBrute: cr, acolyte: ce, rift: wc, ashling: sh, ashbuck: kt, emberTwin: ja, emberTwinB: jb, glassWarden: gw, sluiceCrawler: sc, ballast: bl, ashwall: pl, courtSeal: sealSet() };
   return _sets;
 }
 /** How many walk frames each pixel set has. */

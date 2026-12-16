@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, heroMaxLevel, heroXpToNext, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -665,10 +665,10 @@ export class Hub {
       <div class="kv"><span>${atCap ? 'Max level' : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span><span class="xp">${atCap ? '' : `${(need - h.xp).toLocaleString()} to Lv ${h.level + 1}`}</span></div>
       ${journalOpen(h) ? this.journalButton() : ''}
       <details class="kit" ${this.kitOpen || this.tabs?.matches ? 'open' : ''}>
-        <summary><span class="ks">Gear <b>${gearScore(h)}</b></span><span class="ks">${worn}/${SLOTS.length} worn</span>`
+        <summary><span class="ks">Gear <b data-gs>${gearText(gearScore(h))}</b></span><span class="ks">${worn}/${SLOTS.length} worn</span>`
           + `<span class="ks ${pts ? 'pts' : ''}">${pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'}` : 'Talents'}</span><i class="chev" aria-hidden="true"></i></summary>
         <div class="kit-cols"><div>
-        <div class="sec-h"><span>Gear</span><span class="gold">Gear score ${gearScore(h)}</span></div>
+        <div class="sec-h"><span>Gear</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>
         <div class="gear">${gear}</div>
         </div><div>
         <div class="sec-h"><span>Talents</span><span class="${pts ? 'gold' : 'muted'}">${pts ? `${pts} unspent` : `${h.wins} wins / ${h.runs} delves`}</span></div>
@@ -1603,17 +1603,20 @@ export class Hub {
       equip(h, id);
       this.save();
       after(id, false);
-      this.equipFlourish(id, gearScore(h) - before);
+      this.equipFlourish(id, gearDelta(before, gearScore(h)));
     }));
     act('[data-s]', 's', (id) => salvage(h, id), true);
     // The Forge: note the stats before the hammer falls, then light what changed on the redrawn card.
     const forged = (id: string, kind: 'up' | 'temper', fn: () => unknown): unknown => {
       const it = h.inventory.find((i) => i.id === id);
       const before = it ? it.stats.map((s) => `${s.stat}:${s.value}`) : [];
+      const gs0 = gearScore(h);
       const r = fn();
       if (r !== false && it) {
         const changed = it.stats.map((s, k) => `${s.stat}:${s.value}` !== before[k]);
-        queueMicrotask(() => this.forgeFlourish(id, kind, changed));
+        // Batch 5 step 6: an Upgrade on a worn piece moves the gear score (one decimal), and it floats off the score.
+        const gs = gearDelta(gs0, gearScore(h));
+        queueMicrotask(() => { this.forgeFlourish(id, kind, changed); if (gs) this.gsFloat(gs); });
       }
       return r;
     };
@@ -1640,22 +1643,28 @@ export class Hub {
     });
   }
 
-  /** Equip feedback on every tile and card showing the item, plus a gear score change on the bag's Equipped header. */
-  private equipFlourish(id: string, delta: number): void {
+  /** Equip feedback on every tile and card showing the item, plus a gear score change on the shown gear scores. */
+  private equipFlourish(id: string, delta: string): void {
     document.querySelectorAll<HTMLElement>(`[data-i="${id}"], [data-it="${id}"]`).forEach((el) => {
       el.classList.remove('slotin'); void el.offsetWidth; el.classList.add('slotin');
       setTimeout(() => el.classList.remove('slotin'), 900);
     });
-    if (!delta) return;
-    const gs = $('bagList').querySelector<HTMLElement>('.sec-h .gold');
-    if (!gs) return;
-    gs.classList.add('gs-host');
-    const up = document.createElement('i');
-    up.className = `gs-up${delta < 0 ? ' down' : ''}`;
-    up.setAttribute('aria-hidden', 'true');
-    up.textContent = `${delta > 0 ? '+' : ''}${delta}`;
-    gs.appendChild(up);
-    setTimeout(() => up.remove(), 1300);
+    if (delta) this.gsFloat(delta);
+  }
+
+  /** A gear score change ("+0.2") floats off every gear score on screen: the bag's Equipped header, an item sheet's line. */
+  private gsFloat(delta: string): void {
+    for (const sel of ['#bagList [data-gs]', '#sheetBody [data-gs]']) {
+      const gs = document.querySelector<HTMLElement>(sel);
+      if (!gs) continue;
+      gs.classList.add('gs-host');
+      const up = document.createElement('i');
+      up.className = `gs-up${delta.startsWith('-') ? ' down' : ''}`;
+      up.setAttribute('aria-hidden', 'true');
+      up.textContent = delta;
+      gs.appendChild(up);
+      setTimeout(() => up.remove(), 1300);
+    }
   }
 
   /** Phones: one item's full card, what you wear in that slot, and its actions, in a sheet. */
@@ -1670,6 +1679,7 @@ export class Hub {
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
       + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${itemScore(it) >= itemScore(cur) ? `<b class="up">+${Math.round(itemScore(it) - itemScore(cur))}</b>` : `<b class="down">${Math.round(itemScore(it) - itemScore(cur))}</b>`}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
+      + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
       + '<div class="hint">Upgrade raises item level. Temper rerolls the weakest bonus stat. Salvage breaks spare gear into embers.</div>';
     openSheet(SLOT_LABEL[it.slot], body);
@@ -1703,7 +1713,7 @@ export class Hub {
       const tile = (it: Item) => this.bagTile(it, worn.has(it.id));
       const wornItems = sorted.filter((i) => worn.has(i.id));
       const spare = sorted.filter((i) => !worn.has(i.id));
-      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold">Gear score ${gearScore(h)}</span></div>`
+      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
         + this.equipBestBtn(h)
         + (wornItems.length ? `<div class="igrid">${wornItems.map(tile).join('')}</div>` : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
@@ -1714,7 +1724,8 @@ export class Hub {
         b.addEventListener('click', () => this.openItem(it.id));
       });
     } else {
-      $('bagList').innerHTML = this.equipBestBtn(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
+      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
+        + this.equipBestBtn(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
         return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
@@ -1740,8 +1751,8 @@ export class Hub {
       if (!items.length) return;
       this.save();
       this.openBag();
-      this.equipFlourish(items[items.length - 1].id, gearScore(h) - before);
-      for (const it of items.slice(0, -1)) this.equipFlourish(it.id, 0);
+      this.equipFlourish(items[items.length - 1].id, gearDelta(before, gearScore(h)));
+      for (const it of items.slice(0, -1)) this.equipFlourish(it.id, '');
     });
     $('bag').hidden = false;
   }

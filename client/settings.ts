@@ -169,7 +169,7 @@ export function mountDisplayOptions(box: HTMLElement): void {
  * CC BY 4.0 section 3(a)(1)(C) asks for a link to the licence, so "CC BY 4.0" links to ART_LICENCE_URL.
  */
 export const MUSIC_CREDIT = 'Music by Steve Glanz, made with Suno, an AI music tool.';
-export const ART_CREDIT = 'Character art: chierit (chierit.itch.io, CC BY 4.0), LuizMelo, Clembod, CraftPix, Admurin, Gadgames, Peter Zhang and Atari Boy, recoloured for Horders.';
+export const ART_CREDIT = 'Character art: chierit (chierit.itch.io, CC BY 4.0), IvoryRed (ivoryred.itch.io, CC BY 4.0), LuizMelo, Clembod, CraftPix, Admurin, Gadgames, Peter Zhang and Atari Boy, recoloured for Horders.';
 const ART_LICENCE = 'CC BY 4.0';
 export const ART_LICENCE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 

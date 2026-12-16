@@ -109,7 +109,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const worn = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
     return { level: h.level, embers: h.embers, items: h.inventory.length, nextItemId: h.nextItemId, blueprints: (h.blueprints ?? []).length,
       treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0),
-      gear: worn.length ? Math.round(worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) : 0,
+      gear: worn.length ? Math.round((worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) * 10) / 10 : 0, // as the hub shows it (one decimal)
       rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}),
       keys: { ...(h.keys ?? {}) }, keyTop: Math.max(0, ...Object.values(h.keys ?? {})), keyBest: Math.max(0, ...Object.values(h.keyBest ?? {})) };
   });
@@ -371,7 +371,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       await page.evaluate(() => document.querySelector('#end .eqUp')?.click());
       await page.waitForTimeout(300);
       worn = (await heroState()).gear - after.gear;
-      earned.push(`${e.eqUp.replace(/^Equip /, 'wore ')}${worn > 0 ? ` (gear score ${after.gear}->${after.gear + worn})` : ''}`);
+      earned.push(`${e.eqUp.replace(/^Equip /, 'wore ')}${worn > 0 ? ` (gear score ${after.gear}->${Math.round((after.gear + worn) * 10) / 10})` : ''}`);
     }
     for (const r of after.rarities) if (!before.rarities.includes(r)) mark(`first ${r}`);
     if (!hourRow) newHour(before);
@@ -493,7 +493,10 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     }
     // Batch 4 step 6a: the Forge's "Upgrade" (embers can raise a worn piece). A player taps the plate, which opens the
     // cheapest such piece's card, taps Upgrade while it lights (up to 5), closes it, and looks at the plate again.
-    let forgeTaps = 0, forgeSpent = 0;
+    // Batch 5 step 6 (Track F3 strict): only what the screen shows counts, so the driver reads the gear score printed on
+    // the item sheet the Forge plate opens (or, before that sheet had one, the bag's Equipped header behind it), before
+    // the first tap and after the last.
+    let forgeTaps = 0, forgeSpent = 0, shown0 = '', shown1 = '';
     const ilvls0 = await page.evaluate(() => { const h = window.__ember.hero(); return Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)?.ilvl ?? 0).reduce((a, b) => a + b, 0); });
     const forgeG0 = (await heroState()).gear;
     for (let visit = 0; visit < 6; visit++) {
@@ -502,15 +505,18 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const r = await page.evaluate(() => {
         const e0 = window.__ember.hero().embers;
         document.querySelector('#townPlates [data-b="forge"]')?.click();
+        const shown = () => (/Gear score ([\d.]+)/.exec((document.querySelector('#sheet:not([hidden]) #sheetBody [data-gs]') ?? document.querySelector('#bagList .sec-h .gold'))?.textContent ?? '') ?? [])[1] ?? '';
+        const s0 = shown();
         let n = 0;
         for (let k = 0; k < 5; k++) {
           const b = document.querySelector('#sheet:not([hidden]) #sheetBody [data-u]');
           if (!b || b.disabled) break;
           b.click(); n++;
         }
+        const s1 = shown();
         if (!document.getElementById('sheet').hidden) document.querySelector('#sheet .sheet-x')?.click();
         document.getElementById('bagClose')?.click();
-        return { n, spent: e0 - window.__ember.hero().embers };
+        return { n, spent: e0 - window.__ember.hero().embers, s0, s1 };
       });
       await page.waitForTimeout(300);
       for (let k = 0; k < 3 && !(await page.evaluate(() => window.__ember.hub().tab === 'town' && document.getElementById('bag').hidden)); k++) {
@@ -519,15 +525,17 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       }
       clock += 5 + 2 * r.n;
       forgeTaps += r.n; forgeSpent += r.spent;
+      if (r.n) { if (!shown0) shown0 = r.s0; shown1 = r.s1; }
       if (!r.n) break;
     }
     if (forgeTaps) {
       const ilvls1 = await page.evaluate(() => { const h = window.__ember.hero(); return Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)?.ilvl ?? 0).reduce((a, b) => a + b, 0); });
       const forgeG1 = (await heroState()).gear;
-      row.forge = `${forgeTaps} Upgrade${forgeTaps > 1 ? 's' : ''}, ${forgeSpent} embers, worn item levels +${ilvls1 - ilvls0}, gear score ${forgeG0}->${forgeG1}`;
+      row.forge = `${forgeTaps} Upgrade${forgeTaps > 1 ? 's' : ''}, ${forgeSpent} embers, worn item levels +${ilvls1 - ilvls0}, gear score ${forgeG0}->${forgeG1}, sheet shows ${shown0 || '?'}->${shown1 || '?'}`;
       console.log(`  Forge "Upgrade": ${row.forge}`);
-      // The item level lights on the card the player is looking at: a visible upgrade (Track F3).
-      if (ilvls1 > ilvls0) row.ups.push('Forge upgrade');
+      // Track F3 strict (batch 5 step 6): the gear score printed on the sheet moved, not only an item level underneath.
+      if (ilvls1 > ilvls0 && shown0 && shown1 && shown1 !== shown0) row.ups.push('Forge upgrade');
+      else if (ilvls1 > ilvls0) { row.forgeHidden = true; console.log('  Forge upgrade raised a worn item level but the shown gear score did not move'); }
     }
     row.embersHeld = (await heroState()).embers;
     if (row.ups.length) { dry = 0; hourRow.upgrades++; } else if (!run.first) {
