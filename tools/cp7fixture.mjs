@@ -30,46 +30,46 @@ const run = (u, s, ms, id, dungeon, tier, mode, won, start = true, extra = {}) =
 };
 const T = (s) => Date.parse(s);
 
-// u1: finished, won Kiln t3, back on day 1 (30 h) and day 7 (170 h).
+// u1: finished, won Glarewell t6 (the free end outside the Kiln), back on day 1 (30 h) and day 7 (170 h).
 let t = T('2026-12-10T10:00:00Z');
-open(1, t, { first: true, body: (s, m) => { tutorial(1, s, m); run(1, s, m, 'r1', 'kiln', 3, 'delve', true); } });
+open(1, t, { first: true, body: (s, m) => { tutorial(1, s, m); run(1, s, m, 'r1', 'glarewell', 6, 'delve', true); } });
 open(1, t + 30 * H); open(1, t + 170 * H);
-// u2: won Kiln t4, back at 25 h and 191 h; its day-1 session had a script error.
+// u2: won Kiln t6, back at 25 h and 191 h; its day-1 session had a script error.
 t = T('2026-12-10T12:00:00Z');
-open(2, t, { first: true, body: (s, m) => { tutorial(2, s, m); run(2, s, m, 'r2', 'kiln', 4, 'delve', true); } });
+open(2, t, { first: true, body: (s, m) => { tutorial(2, s, m); run(2, s, m, 'r2', 'kiln', 6, 'delve', true); } });
 open(2, t + 25 * H, { errors: { error: 1 } }); open(2, t + 191 * H);
-// u3: opening_home twice, won Kiln t3 through the Deeper Door, back at 47 h and at exactly 192 h (day 8, not day 7).
+// u3: opening_home twice, won Coldmarrow t7 through the Deeper Door, back at 47 h and at exactly 192 h (day 8, not day 7).
 t = T('2026-12-10T08:00:00Z');
-open(3, t, { first: true, body: (s, m) => { tutorial(3, s, m); row(3, s, 'tutorial_step', { step: 'opening_home', secs: 900 }, m + 900_000); run(3, s, m, 'r3', 'kiln', 3, 'delve', true, true, { deeper: 'won', deeperSecs: 40 }); } });
+open(3, t, { first: true, body: (s, m) => { tutorial(3, s, m); row(3, s, 'tutorial_step', { step: 'opening_home', secs: 900 }, m + 900_000); run(3, s, m, 'r3', 'coldmarrow', 7, 'delve', true, true, { deeper: 'won', deeperSecs: 40 }); } });
 open(3, t + 47 * H); open(3, t + 192 * H);
-// u4: won Kiln t3, back at 23 h (still day 0) and 49 h (day 2): no day-1 or day-7 return.
+// u4: won Kiln t3 only (the old free end, not the new one), back at 23 h (still day 0) and 49 h (day 2): no day-1 or day-7 return.
 t = T('2026-12-10T09:00:00Z');
 open(4, t, { first: true, body: (s, m) => { tutorial(4, s, m); run(4, s, m, 'r4', 'kiln', 3, 'delve', true); } });
 open(4, t + 23 * H); open(4, t + 49 * H);
-// u5: lost Kiln t3; back at exactly 24 h. Its first session sends two session_end rows, the second with 2 rejections.
+// u5: lost Foundry t6; back at exactly 24 h. Its first session sends two session_end rows, the second with 2 rejections.
 t = T('2026-12-15T06:00:00Z');
-open(5, t, { first: true, body: (s, m) => { tutorial(5, s, m); run(5, s, m, 'r5', 'kiln', 3, 'delve', false, true, { cause: 'Kiln Mother' }); row(5, s, 'session_end', { secs: 600, runs: 1 }, m + 600_000); }, errors: { rejection: 2 } });
+open(5, t, { first: true, body: (s, m) => { tutorial(5, s, m); run(5, s, m, 'r5', 'foundry', 6, 'delve', false, true, { cause: 'Dowager Bellows' }); row(5, s, 'session_end', { secs: 600, runs: 1 }, m + 600_000); }, errors: { rejection: 2 } });
 open(5, t + 24 * H);
-// u6: won Kiln t3 but as a Quick Delve (not the free part's end); its first session died in front (late gone row on day 4).
+// u6: won tier 6 but as a Quick Delve (not the free part's end); its first session died in front (late gone row on day 4).
 t = T('2026-12-15T07:00:00Z');
-const s6 = open(6, t, { first: true, body: (s, m) => { tutorial(6, s, m); run(6, s, m, 'r6', 'kiln', 3, 'quick', true); } });
+const s6 = open(6, t, { first: true, body: (s, m) => { tutorial(6, s, m); run(6, s, m, 'r6', 'kiln', 6, 'quick', true); } });
 open(6, t + 96 * H, { body: (s, m) => row(6, s6, 'session_end', { late: true, gone: true }, m + 1000, 'b2') });
-// u7: won Kiln t2 only; storage blocked, so its day-1 open (30 h) says first: true again (start stays the earliest).
+// u7: won Wrackline t5 only (one short); storage blocked, so its day-1 open (30 h) says first: true again (start stays the earliest).
 t = T('2026-12-15T08:00:00Z');
-open(7, t, { first: true, body: (s, m) => { tutorial(7, s, m); run(7, s, m, 'r7', 'kiln', 2, 'delve', true); } });
+open(7, t, { first: true, body: (s, m) => { tutorial(7, s, m); run(7, s, m, 'r7', 'wrackline', 5, 'delve', true); } });
 open(7, t + 30 * H, { first: true });
 // u8: a won run_end whose run_start never arrived (can't be placed); lost WebGL once.
 t = T('2026-12-15T09:00:00Z');
-open(8, t, { first: true, body: (s, m) => { tutorial(8, s, m); run(8, s, m, 'r8', 'kiln', 3, 'delve', true, false); }, errors: { glLost: 1 } });
-// u9: new on the 19th (too new for day 1), won Kiln t3; one stall (not a crash).
+open(8, t, { first: true, body: (s, m) => { tutorial(8, s, m); run(8, s, m, 'r8', 'kiln', 6, 'delve', true, false); }, errors: { glLost: 1 } });
+// u9: new on the 19th (too new for day 1), won Wrackline t6; one stall (not a crash).
 t = T('2026-12-19T10:00:00Z');
-open(9, t, { first: true, body: (s, m) => { tutorial(9, s, m); run(9, s, m, 'r9', 'kiln', 3, 'delve', true); }, errors: { stall: 1 } });
+open(9, t, { first: true, body: (s, m) => { tutorial(9, s, m); run(9, s, m, 'r9', 'wrackline', 6, 'delve', true); }, errors: { stall: 1 } });
 // u10: new on the 19th, left in the opening.
 t = T('2026-12-19T11:00:00Z');
 open(10, t, { first: true, body: (s, m) => tutorial(10, s, m, false) });
-// u11: started before these rows (first: false only); won Kiln t3. Left out of every player measure, its session counts.
+// u11: started before these rows (first: false only); won Kiln t6. Left out of every player measure, its session counts.
 t = T('2026-12-12T09:00:00Z');
-open(11, t, { body: (s, m) => run(11, s, m, 'r11', 'kiln', 3, 'delve', true) });
+open(11, t, { body: (s, m) => run(11, s, m, 'r11', 'kiln', 6, 'delve', true) });
 
 rows.sort((a, b) => a.at.localeCompare(b.at));
 writeFileSync(new URL('../tests/fixtures/cp7-events.json', import.meta.url), JSON.stringify(rows, null, 1) + '\n');

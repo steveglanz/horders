@@ -174,7 +174,7 @@ sessions. Two readers, same rules, no new event, field or migration:
 - Checked only on made-up rows: `tests/fixtures/cp7-events.json` (written by `node tools/cp7fixture.mjs`, 11 players,
   95 rows, every edge case below), answers worked out by hand in `tests/cp7numbers.test.ts`. `bash tools/cp7sqlcheck.sh`
   runs the SQL on the fixture in a throwaway local Postgres (select only, nothing stored) next to the script: both give
-  9/10, 5/10, 5/8, 2/4, 18/22 at 2026-12-20, and the same at a look-back time.
+  9/10, 4/10, 5/8, 2/4, 18/22 at 2026-12-20, and the same at a look-back time (free end 3/8 at 2026-12-18 11:00).
 
 The rules:
 - **New player:** a user_id with an `app_open` whose `first` is true; their start is the earliest such row (blocked
@@ -182,9 +182,11 @@ The rules:
   before the rows and is left out of every player measure. Link codes share one user_id across devices, so a second
   device is not a new player.
 - **Tutorial finished:** new players with a `tutorial_step` of `opening_home` (the opening won). Bar 90%.
-- **Reached the free end:** new players with a won `run_end` whose `run_start` (same `run`, same player) was dungeon
-  `kiln`, tier 3 or more, mode `delve` (the free part is the opening and the Kiln tiers 1-3; a Quick Delve does not count).
-  A `run_end` whose `run_start` never arrived can't be placed and is not counted. Bar 40%.
+- **Reached the free end:** new players with a won `run_end` whose `run_start` (same `run`, same player) was tier 6 or
+  more (`FREE_LAST_TIER`), mode `delve`, in any place (16 Dec 2026, roadmap batch 7 fix step 7a: the Court's First Seal
+  stands on the tier 7 door, [free-part.md](free-part.md), and tiers are one ladder across places; it used to be Kiln
+  tier 3+). A Quick Delve does not count. A `run_end` whose `run_start` never arrived can't be placed and is not counted.
+  If the Seal moves, change `FREE_LAST_TIER` and the 6 in the SQL together. Bar 40%.
 - **Day-1 / day-7 return:** an `app_open` 24-48 h / 168-192 h after the player's own first open, in hours, so no time
   zones. Only players at least 2 / 8 days old at the report time count, so new players never pull it down. Checkpoint 7
   sets no bar; soft launch wants 30% / 10%.

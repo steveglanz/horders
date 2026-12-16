@@ -9,12 +9,12 @@ players as (             -- new players: the earliest open that says first: true
   group by user_id
 ),
 finished as (select distinct user_id from ev where event = 'tutorial_step' and data->>'step' = 'opening_home'),
-free_end as (            -- a won run_end whose run_start (same run id, same player) was a Kiln tier 3+ delve
+free_end as (            -- a won run_end whose run_start (same run id, same player) was a tier 6+ delve, any place
   select distinct e.user_id
   from ev e
   join ev s on s.event = 'run_start' and s.user_id = e.user_id and s.data->>'run' = e.data->>'run'
   where e.event = 'run_end' and coalesce((e.data->>'won')::boolean, false)
-    and s.data->>'dungeon' = 'kiln' and (s.data->>'tier')::int >= 3 and s.data->>'mode' = 'delve'
+    and (s.data->>'tier')::int >= 6 and s.data->>'mode' = 'delve'   -- 6 = FREE_LAST_TIER in tools/cp7numbers.ts
 ),
 returns as (             -- day N: players at least N + 1 days old, and whether any open fell N to N + 1 days after the first
   select d.n, pl.user_id,
@@ -36,7 +36,7 @@ m as (
   select 1 as ord, 'Tutorial finished' as measure, count(f.user_id) as hit, count(*) as of_total, 90.0 as target
     from players pl left join finished f using (user_id)
   union all
-  select 2, 'Reached the free end (won Kiln tier 3)', count(fe.user_id), count(*), 40.0
+  select 2, 'Reached the free end (won tier 6+)', count(fe.user_id), count(*), 40.0
     from players pl left join free_end fe using (user_id)
   union all
   select 2 + d.n, 'Day-' || d.n || ' return', count(r.user_id) filter (where r.back), count(r.user_id), null

@@ -56,8 +56,8 @@
   "platform": "web",
   "data": {
    "run": "r3",
-   "dungeon": "kiln",
-   "tier": 3,
+   "dungeon": "coldmarrow",
+   "tier": 7,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -264,8 +264,8 @@
   "platform": "web",
   "data": {
    "run": "r1",
-   "dungeon": "kiln",
-   "tier": 3,
+   "dungeon": "glarewell",
+   "tier": 6,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -362,7 +362,7 @@
   "data": {
    "run": "r2",
    "dungeon": "kiln",
-   "tier": 4,
+   "tier": 6,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -527,7 +527,7 @@
   "data": {
    "run": "r11",
    "dungeon": "kiln",
-   "tier": 3,
+   "tier": 6,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -648,8 +648,8 @@
   "platform": "web",
   "data": {
    "run": "r5",
-   "dungeon": "kiln",
-   "tier": 3,
+   "dungeon": "foundry",
+   "tier": 6,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -685,7 +685,7 @@
    "fights": 6,
    "level": 5,
    "embers": 12,
-   "cause": "Kiln Mother"
+   "cause": "Dowager Bellows"
   },
   "at": "2026-12-15T06:15:00.000Z"
  },
@@ -763,7 +763,7 @@
   "data": {
    "run": "r6",
    "dungeon": "kiln",
-   "tier": 3,
+   "tier": 6,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -859,8 +859,8 @@
   "platform": "web",
   "data": {
    "run": "r7",
-   "dungeon": "kiln",
-   "tier": 2,
+   "dungeon": "wrackline",
+   "tier": 5,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
@@ -1199,8 +1199,8 @@
   "platform": "web",
   "data": {
    "run": "r9",
-   "dungeon": "kiln",
-   "tier": 3,
+   "dungeon": "wrackline",
+   "tier": 6,
    "cls": "emberwright",
    "party": {
     "heroes": 1,
