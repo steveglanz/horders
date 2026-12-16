@@ -3,6 +3,11 @@
 // workflow's android-play job. Fails if the delve does not end, if the end screen does not show,
 // or if the page throws.
 //
+// Batch 8 step 7 ("back from a phone call"): mid-delve it also sends the app to the background with the HOME key,
+// waits 30 s and brings it back (the delve must show paused at the same tick, then play on after a tap on Resume),
+// then force-stops the app and opens it again (the delve must come back paused from its saved input log, client/resume.ts,
+// then play on). The delve then plays to its end as before.
+//
 // Usage: node tools/apkplay.cjs <apk> <outDir>      (needs adb and a booted emulator)
 //        node tools/apkplay.cjs --desktop <outDir>  (same delve in desktop Chromium on dist/, for a
 //                                                    quick check of this script without an emulator)
@@ -23,9 +28,39 @@ async function openPage() {
   if (desktop) {
     const { chromium } = require('playwright');
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-    const page = await b.newPage({ viewport: { width: 412, height: 915 }, hasTouch: true });
-    await page.goto('file://' + path.resolve('dist/index.html') + '?seed=1');
-    return { page, close: () => b.close(), logcat: async () => '', shot: (f) => page.screenshot({ path: f }), tapEl: (sel) => page.tap(sel) };
+    const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true });
+    const page = await ctx.newPage();
+    // Served over http, not file://, so the 3D file and the music load as they do in the app.
+    const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.m4a': 'audio/mp4', '.webmanifest': 'application/manifest+json' };
+    const srv = require('http').createServer((q, r) => {
+      const f = path.join(path.resolve('dist'), decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+      fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(d); } });
+    });
+    await new Promise((res) => srv.listen(0, '127.0.0.1', res));
+    const url = `http://127.0.0.1:${srv.address().port}/index.html?seed=1`;
+    await page.goto(url);
+    // Desktop stand-ins for the phone's HOME key and force-stop: headless Chromium never hides a page, so the page is
+    // told it is hidden (visibilityState + the visibilitychange event the game listens to); a crashed renderer (no
+    // pagehide, like a killed app) and a fresh page in the same context (same localStorage) reopen it.
+    const seen = (hidden) => dev.page.evaluate((h) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    const dev = {
+      page, close: async () => { srv.close(); await b.close(); }, logcat: async () => '',
+      shot: (f) => dev.page.screenshot({ path: f }), tapEl: (sel) => dev.page.tap(sel),
+      background: () => seen(true),
+      foreground: () => seen(false),
+      kill: async () => {
+        const cdp = await dev.page.context().newCDPSession(dev.page);
+        await cdp.send('Page.crash').catch(() => {});
+        dev.page = await dev.page.context().newPage();
+        await dev.page.goto(url);
+        return dev.page;
+      },
+    };
+    return dev;
   }
   const { _android } = require('playwright-core');
   const [device] = await _android.devices();
@@ -44,9 +79,27 @@ async function openPage() {
   await device.shell(`am start -W -n ${PKG}/.MainActivity`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 120000 });
   const page = await webview.page();
-  return {
+  const dev = {
     page,
+    pid: webview.pid(),
     close: () => device.close(),
+    // Back from a phone call (batch 8 step 7): HOME sends the app to the background as a player's call would; the
+    // launcher intent brings the same activity back (singleTask), the WebView and its page still alive.
+    background: () => device.shell('input keyevent KEYCODE_HOME'),
+    foreground: () => device.shell(`am start -W -n ${PKG}/.MainActivity`),
+    // Force-stop kills the app's process with no pagehide (as Android does to a background app it needs memory from);
+    // opening it again starts a new process, so a new WebView with a new pid, and a new page to drive.
+    kill: async () => {
+      await device.shell(`am force-stop ${PKG}`);
+      await device.shell(`am start -W -n ${PKG}/.MainActivity`);
+      const until = Date.now() + 180000;
+      for (;;) {
+        const wv = device.webViews().find((v) => v.pkg() === PKG && v.pid() !== dev.pid);
+        if (wv) { dev.pid = wv.pid(); dev.page = await wv.page(); return dev.page; }
+        if (Date.now() > until) throw new Error('no new WebView within 3 minutes of reopening the app');
+        await new Promise((res) => setTimeout(res, 1000));
+      }
+    },
     // The device log, kept with the shots: it says why the app or its WebView went away (a crash, the renderer
     // killed for memory, a GPU fault) when the page closes under the script.
     logcat: async () => (await device.shell('logcat -d -v time')).toString(),
@@ -75,7 +128,7 @@ async function openPage() {
         await new Promise((res) => setTimeout(res, 3000));
       }
       if (!wv) throw new Error('no WebView in the view tree after 8 tries');
-      const r = await page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect();
+      const r = await dev.page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect();
         return { x: b.x + b.width / 2, y: b.y + b.height / 2, dpr: devicePixelRatio }; }, sel);
       const x = Math.round(wv.bounds.x + r.x * r.dpr), y = Math.round(wv.bounds.y + r.y * r.dpr);
       log('tap', sel, 'at', x, y, 'webview bounds', JSON.stringify(wv.bounds));
@@ -84,6 +137,7 @@ async function openPage() {
     // The device screenshot shows the whole screen as a player sees it, WebGL included.
     shot: async (f) => fs.writeFileSync(f, await device.screenshot()),
   };
+  return dev;
 }
 
 let dev = null;
@@ -96,12 +150,100 @@ const pageState = (page) => page.evaluate(() => {
     scene: sc ? (sc.constructor?.name ?? 'scene') : null, tick: sc?.world?.tick ?? null, look3d: window.__ember?.look3d?.() ?? null,
     shown: [...document.querySelectorAll('body > *')].filter((e) => !e.hidden && e.offsetParent).map((e) => e.id || e.className).slice(0, 12) };
 }).catch((x) => 'no state: ' + x.message);
+// Batch 8 step 7, "back from a phone call". Both halves leave the delve running under the autopilot at warp 10.
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+// A page in the background may have its timers stopped, so a read there gets a time limit instead of hanging the script.
+const within = (p, ms) => Promise.race([p, sleep(ms).then(() => 'no answer in ' + ms + ' ms')]);
+const runState = (p) => p.evaluate(() => { const sc = window.__ember?.scene?.(), w = sc?.world;
+  const pause = document.getElementById('pause');
+  return { vis: document.visibilityState, tick: w?.tick ?? null, state: w?.state ?? null, t: w ? Math.round(w.time) : null,
+    paused: !!sc?.paused, pauseMenu: !!pause && !pause.hidden, wake: !document.querySelector('#wake')?.hidden,
+    saved: (() => { try { const r = JSON.parse(localStorage.getItem('horders.resume.v1') || 'null'); return r && { tick: r.check.tick, ops: r.ops.length }; } catch { return null; } })() };
+});
+/** Wait until the game has played to game time `t` (s) or ended. */
+async function playUntil(page, t) {
+  for (;;) {
+    const s = await runState(page);
+    if (s.state === 'ended' || s.t >= t) return s;
+    await sleep(1000);
+  }
+}
+/** Tap Resume in the pause menu (a real tap through adb on the phone) and check the delve plays on from `tick`. */
+async function tapResume(page, tick, what) {
+  await dev.tapEl('#resumeBtn');
+  await page.waitForFunction((k) => { const sc = window.__ember.scene(); return !sc.paused && sc.world.tick > k; }, tick, { timeout: 120000 })
+    .catch(() => { throw new Error(`${what}: the delve did not play on after Resume`); });
+  log(what, 'plays on after Resume', JSON.stringify(await runState(page)));
+}
+async function backFromACall() {
+  let page = dev.page;
+  // 1. HOME mid-delve, 30 s away, back. The page lives on; the delve must be paused at the tick it was hidden on.
+  let s = await playUntil(page, 20);
+  if (s.state === 'ended') throw new Error('the delve ended before the background check');
+  log('home: before', JSON.stringify(s));
+  await dev.background();
+  await page.waitForFunction(() => document.visibilityState === 'hidden', null, { timeout: 30000 })
+    .catch(() => { throw new Error('home: the page did not go hidden after the HOME key'); });
+  const hidden = await runState(page);
+  log('home: hidden', JSON.stringify(hidden));
+  if (!hidden.paused) throw new Error('home: the delve did not pause when the app went to the background');
+  await sleep(30000);
+  log('home: after 30 s away', JSON.stringify(await within(runState(page), 10000)));
+  await dev.foreground();
+  await page.waitForFunction(() => document.visibilityState === 'visible', null, { timeout: 60000 })
+    .catch(() => { throw new Error('home: the page did not show again after reopening the app'); });
+  await sleep(2000);
+  const back = await runState(page);
+  log('home: back', JSON.stringify(back));
+  await dev.shot(`${out}/2b-back-paused.png`);
+  if (!back.paused || !back.pauseMenu) throw new Error('home: the delve is not paused (with its pause menu) after coming back');
+  if (back.tick !== hidden.tick) throw new Error(`home: the delve moved while away (tick ${hidden.tick} -> ${back.tick})`);
+  await tapResume(page, back.tick, 'home:');
+
+  // 2. Force-stop mid-delve and reopen. The delve must come back from its saved input log (client/resume.ts), paused,
+  // at or past the last save (saved every 5 s and on the way to the background; a kill gets no pagehide).
+  s = await playUntil(page, Math.max(40, (s.t ?? 0) + 15));
+  if (s.state === 'ended') throw new Error('the delve ended before the force-stop check');
+  await sleep(6000);
+  const before = await runState(page);
+  log('kill: before', JSON.stringify(before));
+  if (!before.saved || before.state === 'ended') throw new Error('kill: no saved delve on the device before the force-stop');
+  page = await dev.kill();
+  watch(page);
+  log('kill: reopened', page.url());
+  await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
+  // The replay and the 3D load take minutes on this emulator's software GPU (a cold start's first tick was ~290 s).
+  const until = Date.now() + 8 * 60 * 1000;
+  for (;;) {
+    const r = await runState(page).catch((x) => ({ err: x.message }));
+    if (r.tick > 0 && r.paused) break;
+    if (r.wake || (r.state === null && r.saved === null)) throw new Error('kill: the app opened without the delve (save dropped): ' + JSON.stringify(r));
+    if (Date.now() > until) throw new Error('kill: the delve did not come back within 8 minutes: ' + JSON.stringify(r));
+    await sleep(5000);
+  }
+  // The 3D view may still be drawing its first frame behind "Picking up your delve".
+  await page.waitForFunction(() => document.getElementById('hd2dLoad')?.hidden !== false, null, { timeout: 8 * 60 * 1000 }).catch(() => log('kill: loading screen still up'));
+  await sleep(2000);
+  const again = await runState(page);
+  log('kill: resumed', JSON.stringify(again));
+  await dev.shot(`${out}/2c-resumed-paused.png`);
+  if (!again.paused || !again.pauseMenu) throw new Error('kill: the resumed delve is not paused with its pause menu');
+  if (again.tick < before.saved.tick) throw new Error(`kill: resumed at tick ${again.tick}, before the last save's ${before.saved.tick}`);
+  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 10; });
+  await tapResume(page, again.tick, 'kill:');
+  log('OK: back from a phone call (HOME 30 s, then force-stop) resumed the delve paused both times');
+}
+
 (async () => {
   dev = await openPage();
-  const { page, close, shot, tapEl } = dev;
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  page.on('close', () => log('the page closed'));
+  const { close, shot, tapEl } = dev;
+  let page = dev.page;
+  const watch = (p) => {
+    p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    p.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+    p.on('close', () => log('the page closed'));
+  };
+  watch(page);
   log('url', page.url());
   await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
   const info = await page.evaluate(() => ({ ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio,
@@ -133,6 +275,8 @@ const pageState = (page) => page.evaluate(() => {
     return { t: Math.round(w.time), state: w.state, lvl: w.player.level, hp: Math.round(w.player.hp), kills: w.kills, dungeon: w.dungeonId }; });
   log('start', JSON.stringify(await st()), '3D look:', await page.evaluate(() => window.__ember.look3d()));
   await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 10; });
+  await backFromACall();
+  page = dev.page;
   let midShot = false;
   const deadline = Date.now() + 20 * 60 * 1000;
   let s = await st();
