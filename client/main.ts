@@ -45,7 +45,9 @@ import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
 import { telemetry, watchErrors } from './telemetry';
 import { audio } from './audio';
-import { cloudSealServer, pickStore, SealShop } from './seal';
+import { cloudSealServer, nativePlatform, pickStore, SealShop } from './seal';
+import { deviceRateAsk } from './rateask';
+import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -226,6 +228,8 @@ game.registry.set('gfxLight', applyDisplay);
  * The Look setting (3D or 2D) is fixed for a page load (hd2dWanted), so a new choice reloads the page, but only on the
  * main menu and outside a party (a reload would leave it). Picked mid-run or in a party, it applies on the next load.
  */
+/** Batch 11 step 6: the store rating ask, held from a delve's end to the way back to town. */
+const rateAsk = deviceRateAsk(nativePlatform);
 const reloadForLook = () => {
   if (lookWanted(display.look) === hd2dWanted() || el('title').hidden || coop) return;
   location.reload();
@@ -310,6 +314,7 @@ function finishRun(w: World, quit = false) {
     summary = { ...summary, tier: Math.min(summary.tier ?? 1, playTop(hero)) };
   }
   const topBefore = hero.maxTier;
+  const felledBefore = bossesFelled(hero).length;
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
   telemetry.endRun(w, {
     won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
@@ -329,6 +334,8 @@ function finishRun(w: World, quit = false) {
   rewards.seenNew = recordSeen(hero, metIn(w));
   // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
   rewards.progress = noteProgress(hero, summary.victory, rewards);
+  // Batch 11 step 6: a win that fells a third (or later) place's boss for the first time asks for a rating on the way home.
+  rateAsk.ended({ won: summary.victory, felledBefore, felledAfter: bossesFelled(hero).length });
   // Batch 10 step 3: the win that reached the Court's First Seal says so on the end screen, once (free-part.md 1).
   if (summary.victory && atSeal(hero) && !atSeal({ maxTier: topBefore, sealBroken: hero.sealBroken })) rewards.sealReached = true;
   save();
@@ -410,6 +417,7 @@ function startRun(bounty = false, key = false): void {
   // Batch 10 step 2: nothing behind the First Seal starts (the hub never offers it; this is the last word).
   if (!stress && (sealed(hero, { cls: hero.cls ?? 'emberwright' }) || (!bounty && (sealed(hero, { tier: hub.tier }) || sealed(hero, { place: hub.dungeon }))))) return;
   if (game.scene.getScene('game')) game.scene.stop('game');
+  rateAsk.drop();
   runSeed = seed();
   hub.bossNote = "";
   runApplied = false;
@@ -914,6 +922,8 @@ function toHub(): void {
   // town's plates and a newly opened place's "New" pill are what the player sees (wide screens: the Delve pane).
   hub.go('town');
   el('title').hidden = false;
+  // Batch 11 step 6: the store's review sheet, only right after a delve that earned it (client/rateask.ts).
+  void rateAsk.homeward();
   reloadForLook();
 }
 el('menuBtn').addEventListener('click', toHub);
@@ -1051,6 +1061,8 @@ document.addEventListener('visibilitychange', () => {
   back: () => appBack(),
   /** For tools/shellcheck.cjs: times the leave sheet's Leave was tapped in the web build (the app closes there). */
   exits: () => exits,
+  /** For tools/firsthour.cjs (batch 11 step 6): the rating asks that came due, and whether the store sheet was called. */
+  rateAsks: () => rateAsk.log,
 };
 
 // ------------------------------------------------------------------ co-op
