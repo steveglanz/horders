@@ -425,6 +425,8 @@ export interface RunRewards {
   keyCapUp?: number;
   /** Batch 8 step 4: this key win beat the best Key ever won in its place (the end screen's progress line). */
   keyNewBest?: boolean;
+  /** Batch 10 step 3: this win reached the Court's First Seal (tier 7 sealed): the end screen says "Tier 7 is sealed." */
+  sealReached?: boolean;
   /** Batch 8 fix 9b: the past-the-caps progress line, set by the client right after applyRun (sim/progressline.ts noteProgress). */
   progress?: string;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */

@@ -14,6 +14,7 @@
 import { DUNGEONS, type DungeonId } from './content/dungeon';
 import { bossesFelled, journalPlaces } from './journal';
 import { heroMaxLevel, savedRuns, type Character, type HeroProfile } from './hero';
+import { atSeal, sealed } from './content/freepart';
 
 export interface KeeperLine {
   id: string;
@@ -52,6 +53,9 @@ function topTier(h: HeroProfile): number {
 const opened = (d: DungeonId) => (h: HeroProfile) => {
   const def = DUNGEONS[d];
   const tier = Math.max(def.unlockTier, def.showTier ?? 0);
+  // Batch 10 step 3: a door behind the Court's First Seal hasn't opened, whatever the tier (sealed() is false while
+  // the Seal doesn't stand, so nothing changes then).
+  if (sealed(h, { place: d })) return false;
   return characters(h).some((c) => (c.maxTier ?? 1) >= tier && (c.level ?? 1) >= (def.openLevel ?? 0));
 };
 /**
@@ -67,6 +71,9 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'loss1', text: "You came back. That's the part that counts. The embers help.", when: (h) => justLost(h) && losses(h) >= 1 },
   { id: 'loss3', text: "Three in a row. A tier lower is no shame. Nobody counts.", when: (h) => (h.grit?.stacks ?? 0) >= 3 },
   { id: 'loss2', text: 'Everyone falls down there. The ones I like get up again.', when: (h) => justLost(h) && losses(h) >= 2 },
+  // Batch 10 step 3 (free-part.md "What the player sees" 1): the tier 6 win that reaches the First Seal, said once.
+  // Short enough for the town bubble at 320 px (tools/keeperfit.cjs). Ahead of the door lines: it is the news.
+  { id: 'seal', text: 'The Court sealed tier 7.', when: (h) => atSeal(h) },
   // Doors that opened: something new to do.
   // A new place's door first, while it is news (first hour, 14 Dec: behind the tier lines it came delves late).
   { id: 'openFoundry', text: "Bellows' flooded foundry is open. Wipe your feet.", when: opened('foundry'), stale: been('foundry') },

@@ -15,7 +15,7 @@
 //             the pick up, back on the end screen goes to the town;
 //   404s      any request to the build that answers 400+ or fails fails the check, and so does a page error.
 // Usage: npx vite build && npx vite build -c vite.hd2d.config.ts && node tools/shellcheck.cjs [outDir]
-//        (HERO=emberwright/hero-t13 SEED=3; NETWORK=0 skips fetching outside links)
+//        (HERO=emberwright/hero-t13 SEED=3; NETWORK=0 skips fetching outside links; SEAL=1 plays with ?seal=1)
 const { chromium, request } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -144,7 +144,7 @@ async function openHero(browser, hero) {
   page.on('pageerror', (e) => ok(false, `page error: ${e.message}`));
   page.on('response', (r) => { if (r.url().startsWith(base()) && r.status() >= 400) ok(false, `404s: ${r.status()} ${r.url()}`); });
   page.on('requestfailed', (r) => { if (r.url().startsWith(base())) ok(false, `404s: request failed ${r.url()} (${r.failure()?.errorText})`); });
-  await page.goto(`${base()}/?seed=${SEED}`);
+  await page.goto(`${base()}/?seed=${SEED}${process.env.SEAL === '1' ? '&seal=1' : ''}`);
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(800);
   return { ctx, page };

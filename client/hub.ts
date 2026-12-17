@@ -18,7 +18,8 @@ import { SETS } from '../sim/content/sets';
 import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
 import { GRIT, MAX_TIER, playTop, startTier } from '../sim/content/scaling';
-import { sealed } from '../sim/content/freepart';
+import { atSeal, sealStands, sealed } from '../sim/content/freepart';
+import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealSettingsHtml, sealSheetHtml } from './sealsheet';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
@@ -125,6 +126,7 @@ export function openSheet(title: string, html: string): void {
   const sheet = $('sheet');
   delete sheet.dataset.prep;
   delete sheet.dataset.leave;
+  delete sheet.dataset.seal;
   sheet.hidden = false;
 }
 
@@ -212,7 +214,7 @@ export class Hub {
     const sheet = $('settings');
     const snd = $('bagBtn').parentElement;
     if (snd && snd !== $('title').querySelector('.hub-top')) snd.append($('setBtn'));
-    $('setBtn').addEventListener('click', () => { this.renderStartOver(); sheet.hidden = false; });
+    $('setBtn').addEventListener('click', () => { this.renderStartOver(); this.renderSealBox(); sheet.hidden = false; });
     sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.hidden = true; });
     sheet.querySelector('.sheet-x')!.addEventListener('click', () => { sheet.hidden = true; });
     const gen = $('sheet');
@@ -770,8 +772,12 @@ export class Hub {
       // Batch 10 step 2: a class behind the First Seal can't be picked (its screens, unlit in the Trade Hall, are step 3).
       const shut = sealed(h, { cls: id });
       return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}"${shut ? ' disabled data-sealed' : ''} title="${c.role}. ${c.blurb}">`
-        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${ch ? `Lv ${ch.level}` : c.role}</span></button>`;
+        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
     }).join('')
+      // Batch 10 step 3: the classes behind the First Seal stay unlit, and one line says where they went.
+      + (CLASS_IDS.some((id) => sealed(h, { cls: id }))
+        ? `<button class="seal-line" data-seal-open data-sfx="open">${CLASS_IDS.filter((id) => sealed(h, { cls: id })).map((id) => CLASSES[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1')} wait behind ${SEAL_NAME.replace(/^The/, 'the')} <span aria-hidden="true">›</span></button>`
+        : '')
       // The Slagbinder picks a stance before the run: Anvil tanks, Bellows fills a damage slot.
       // The gunner (SLAG_GUNNER) has no stances: the Bulwark is the only tank.
       + (cls === 'slagbinder' && !SLAG_GUNNER
@@ -821,6 +827,7 @@ export class Hub {
         this.save();
         this.render();
       }));
+    $('classes').querySelector<HTMLButtonElement>('[data-seal-open]')?.addEventListener('click', () => this.openSeal());
     $('classes').querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
       b.addEventListener('click', () => {
         h.stance = b.dataset.stance as 'anvil' | 'bellows';
@@ -849,7 +856,8 @@ export class Hub {
     const grown = grownPlace(h);
     const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
-    const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0));
+    // Batch 10 step 3: a place behind the First Seal isn't drawn (the Seal row under the places stands for them all).
+    const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || (h.maxTier >= (DUNGEONS[id].showTier ?? 0) && !sealed(h, { place: id })));
     const been = journalPlaces(h);
     const have = collectionOf(h);
     // Batch 6 step 2 (15 Dec 2026 panel: the Ashvents was card 7 of 12 in a sideways row, a half-visible card did nothing
@@ -878,9 +886,13 @@ export class Hub {
         return ids.length ? `<div class="dg-row" role="group" aria-label="${r.name} places"><span class="dg-rowh">${r.name}</span><div class="dg-cells">${ids.map(cell).join('')}</div></div>` : '';
       }).join('')
         + `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
-        + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`;
+        + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`
+        // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
+        + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
     for (let t = 1; t <= playTop(h); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
+    // Batch 10 step 3: the sealed tier sits after the last free one; tapping it opens what's behind the Seal.
+    if (atSeal(h)) tiers.push(`<button data-seal-open class="sealed-tier" data-sfx="open" aria-label="Tier ${SEAL_TIER}, sealed. See what's behind the Seal">${SEAL_TIER} · Sealed</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));
     const nOmens = this.carriedOmens(omens).length;
     $('tiers').innerHTML = `<div class="dungeons${home ? '' : ' rows'}">${dungeons}</div>`
@@ -911,6 +923,7 @@ export class Hub {
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
       b.addEventListener('click', () => this.openPrep(b.dataset.prep as PrepKind, omens)));
+    $('tiers').querySelectorAll<HTMLButtonElement>('[data-seal-open]').forEach((b) => b.addEventListener('click', () => this.openSeal()));
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.t);
@@ -1890,6 +1903,30 @@ export class Hub {
       $('sheet').hidden = true;
       this.openBag();
       this.emberGain(before, got.embers);
+    });
+  }
+
+  /**
+   * Batch 10 step 3 (free-part.md "What the player sees" 2): the sheet behind the Court's First Seal. Break the Seal
+   * reads "Not on sale yet" and does nothing until a store answers (step 4); Restore says there's no store yet.
+   */
+  openSeal(): void {
+    openSheet(SEAL_NAME, sealSheetHtml());
+    const body = $('sheetBody');
+    $('sheet').dataset.seal = '1';
+    body.querySelector<HTMLButtonElement>('[data-seal-no]')?.addEventListener('click', () => { $('sheet').hidden = true; });
+    body.querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => { $('sealMsg').textContent = SEAL_NO_STORE; });
+  }
+
+  /** Batch 10 step 3 (free-part.md 3): Settings' Seal box, only while the Seal stands. */
+  private renderSealBox(): void {
+    const box = $('sealBox');
+    box.hidden = !sealStands();
+    if (box.hidden) return;
+    $('sealBoxBody').innerHTML = sealSettingsHtml(this.hero());
+    $('sealBoxBody').querySelector<HTMLButtonElement>('[data-seal-open]')?.addEventListener('click', () => this.openSeal());
+    $('sealBoxBody').querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => {
+      $('sealBoxBody').querySelector<HTMLElement>('.seal-msg')!.textContent = SEAL_NO_STORE;
     });
   }
 
