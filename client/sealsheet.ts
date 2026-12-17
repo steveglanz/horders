@@ -32,6 +32,22 @@ export const SEAL_NOT_ON_SALE = 'Not on sale yet';
 /** What Restore says while no store answers (step 4 asks the store instead). */
 export const SEAL_NO_STORE = "The store isn't open yet, so there's nothing to restore.";
 
+/** What the sheet needs from the store shop (client/seal.ts SealShop), so tests can pass a stand-in. */
+export interface SealShopView {
+  state: string;
+  note: string;
+  button(): { label: string; enabled: boolean; note: string };
+  buy(): Promise<void>;
+  restore(): Promise<void>;
+}
+
+/** Break the Seal's label and whether it buys: the shop's answer, or "Not on sale yet" with no shop (the web build). */
+export function sealButtonFor(shop: SealShopView | null): { label: string; enabled: boolean; note: string } {
+  if (!shop) return { label: `Break the Seal · ${SEAL_NOT_ON_SALE}`, enabled: false, note: '' };
+  const b = shop.button();
+  return { ...b, label: b.label === SEAL_NOT_ON_SALE ? `Break the Seal · ${SEAL_NOT_ON_SALE}` : b.label };
+}
+
 /** "A, B and C" (plain English list). */
 function and(xs: string[]): string {
   return xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;

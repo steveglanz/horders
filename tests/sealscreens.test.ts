@@ -71,3 +71,19 @@ describe('the First Seal screens (batch 10 step 3)', () => {
     }
   });
 });
+
+describe('the Seal sheet wired to the store shop (batch 10 step 9)', () => {
+  it('with no shop (the web build), Break the Seal reads "Not on sale yet" and is off', async () => {
+    const { sealButtonFor } = await import('../client/sealsheet');
+    expect(sealButtonFor(null)).toEqual({ label: `Break the Seal · ${SEAL_NOT_ON_SALE}`, enabled: false, note: '' });
+  });
+
+  it("with a shop, the button is the shop's: the store's price and on, or its own words", async () => {
+    const { sealButtonFor } = await import('../client/sealsheet');
+    const shop = (b: { label: string; enabled: boolean; note: string }) =>
+      ({ state: 'ready', note: '', button: () => b, buy: async () => {}, restore: async () => {} });
+    expect(sealButtonFor(shop({ label: 'Break the Seal · $4.99', enabled: true, note: '' })).label).toBe('Break the Seal · $4.99');
+    expect(sealButtonFor(shop({ label: SEAL_NOT_ON_SALE, enabled: false, note: '' })).label).toBe(`Break the Seal · ${SEAL_NOT_ON_SALE}`);
+    expect(sealButtonFor(shop({ label: 'The Seal is broken', enabled: false, note: 'x' }))).toEqual({ label: 'The Seal is broken', enabled: false, note: 'x' });
+  });
+});

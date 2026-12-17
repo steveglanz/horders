@@ -1019,6 +1019,7 @@ const sealShop = new SealShop(sealPick.store, sealPick.server, {
   online: () => navigator.onLine,
   log: (kind) => telemetry.seal(kind),
 });
+hub.sealShop = sealShop;
 const afterSeal = () => { if (sealed(hero, { tier: hub.tier })) hub.tier = startTier(hero); hub.render(); };
 void sealShop.start().then(afterSeal);
 document.addEventListener('visibilitychange', () => {
