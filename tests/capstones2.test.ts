@@ -197,8 +197,8 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     const off = sweep(false);
     expect(off).toBeGreaterThan(0);
     expect(sweep(true)).toBeCloseTo(off);
-    expect(TALENTS.thornwall.text).toContain('half');
-    expect(CAPSTONES_2.thornReflect).toBe(0.5);
+    expect(TALENTS.thornwall.text).toContain('three quarters');
+    expect(CAPSTONES_2.thornReflect).toBe(0.75);
   });
 
   it('Shield Wake: the shockwave hits big foes twice as hard, even when Charge starts up close', () => {
