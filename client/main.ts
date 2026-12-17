@@ -29,7 +29,7 @@ import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
-import { pumpTextures, startTextures } from './textures';
+import { startTextures } from './textures';
 import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
@@ -673,13 +673,9 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // Batch 8 step 2a: once that file is in, the coming delve's 3D view draws once out of sight, so its shaders are
   // compiled while the title (or the hub) waits and Delve only draws (client/prewarm3d.ts).
   if (!stress) prewarm3d(game, warmOpts);
-  // Batch 8 step 2 (cold start): draw the run's textures in small idle slices while the title or the hub waits, so the
-  // first Delve (and a fresh save's tap through "Tap to wake.") has little left to build. GameScene builds the rest.
+  // Batch 8 step 2 / batch 9 step 3 (cold start): queue the code-drawn textures; each draws when first asked for (the
+  // 3D warm-up above, then the run), and the rest in idle slices once the first delve is up (client/textures.ts).
   startTextures({ textures: game.textures } as Phaser.Scene);
-  const idle = (window as Window & { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  const slice = (ms: number) => { if (!pumpTextures(ms)) next(); };
-  const next = () => (idle ? idle((d) => slice(Math.max(4, d.timeRemaining() - 2)), { timeout: 500 }) : setTimeout(() => slice(8), 16));
-  next();
 });
 
 /**
