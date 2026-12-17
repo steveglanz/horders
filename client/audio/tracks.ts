@@ -55,13 +55,14 @@ export const TRACK_VOL = 0.7;
 /** Seconds to fade a song out before the next one starts. */
 export const TRACK_FADE = 0.8;
 
-/** The shared songs: the hub's in every hub season, and the delve song in any place without its own. */
+/** The shared songs: the hub's in every hub season, and the delve song for a place with none (none left, 17 Dec). */
 export const SHARED_SONG = { hub: 'lastHearth', delve: 'intoTheKiln' } as const satisfies Record<string, TrackId>;
 
 /**
- * A place's own song, keyed by its synth theme (music.ts themeFor: the Crucible is 'raid'; the hub seasons are 'hub',
- * 'hubBellows', ...). A place not listed plays the shared song (SHARED_SONG). The Ashvents, Pressworks, Crucible,
- * Smeltery, Flue, Quick Delve and the bounty have no song of their own yet, so they play Into the Kiln.
+ * A place's song, keyed by its synth theme (music.ts themeFor: the Crucible is 'raid'; the hub seasons are 'hub',
+ * 'hubBellows', ...). Every place has one (tests/tracks.test.ts). The Ashvents, Pressworks, Crucible, Smeltery and Flue
+ * have no song of their own yet, so each borrows the nearest place's by material and mood (batch 10 step 7, 17 Dec;
+ * the songs Steve is asked for are in docs/design/songs-wanted.md). Quick Delve and the bounty play their place's song.
  */
 export const PLACE_SONG: Partial<Record<ThemeId, TrackId>> = {
   hub: 'lastHearth',
@@ -72,6 +73,12 @@ export const PLACE_SONG: Partial<Record<ThemeId, TrackId>> = {
   wrackline: 'blackWaterQuay',
   hammerdeep: 'stolenIron',
   hoard: 'strongroom',
+  // Borrowed until their own songs arrive (docs/design/songs-wanted.md).
+  ashvents: 'underTheBellows',
+  pressworks: 'stolenIron',
+  smeltery: 'stolenIron',
+  raid: 'strongroom',
+  flue: 'strongroom',
 };
 
 /**
