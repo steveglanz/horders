@@ -2240,7 +2240,9 @@ export class World {
     // Batch 8 fix 6a: a Quick Delve's boss is sized to the 60-90 s boss budget (QUICK_RUN): at least bossHp in all,
     // counting a share EARLY_BOSS_HP / ENTRY_BOSS already gives it at that tier.
     const quick = boss ? this.quickBoss() : 1;
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    // Batch 12 step 3: a solo hero's class can take its own share of the place's foe health (`cls`, not the boss).
+    const cls = !t || this.stress || boss || this.heroes.length !== 1 ? 1 : t.cls?.[this.cls] ?? 1;
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * cls * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /**
@@ -14807,7 +14809,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
-export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
+export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; cls?: Partial<Record<ClassId, number>> }>> = {
   // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
   // quick borrowed ones (the Wall Crack, Spouts, Kettles): Emberwright trash read 33 s and Lumen's Glass Heir 97 s on the
   // gate seeds 1-6; now 29 s and 78 s.
@@ -14822,14 +14824,23 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
   // seldom does, and Aunt Ebb's Bulwark fight, 88 s with no Relic on the gate seeds 1-6, read 93 s.
-  wrackline: { foes: 0.55, boss: 0.92 },
+  // Batch 12 step 3 (17 Dec): the Emberwright's Wrackline 13 trash rooms ran 43 s (seeds 1-20, the 6-seed gate read 36 s;
+  // the other classes 12-24 s), so its foes there carry 0.7 of their health (`cls`, solo only): 27 s, wins 17 -> 18/20.
+  wrackline: { foes: 0.55, boss: 0.92, cls: { emberwright: 0.7 } },
   // Batch 10 step 6 follow-up (17 Dec): Crucible t12 named packs sat on the 45 s ceiling (lumen lead + fill bots, hero-t13,
   // seeds 1-20: named median 45 s on main, 47 s once Conflagration's bot won one more run), so the 6-seed gate flipped
   // 37 -> 52 s. Foes 1 -> 0.9: seeds 1-20 trash 18, named 42, boss 62, wins 18/20 (was 17/20); seeds 1-6 named 32.
   crucible: { foes: 0.9, boss: 0.2 },
-  hoard: { foes: 1, boss: 0.2 },
-  smeltery: { foes: 1, boss: 0.3 },
-  flue: { foes: 1, boss: 0.3 },
+  // Batch 12 step 3 (17 Dec): the bot-party places' named rooms ran 55-64 s (the two-elite room C ran 60-110 s), whatever
+  // the lead's class (seeds 1-6, each of the five as lead: named 52-73 s everywhere), so it is the place, not the Lumen.
+  // Foe health (trash and named, not the boss) cut until named sat under the 45 s ceiling on seeds 1-6 and 1-20
+  // (lumen lead + fill bots, hero-t10 / hero-t13). Named before -> after, seeds 1-20: Pressworks 10 56 -> 42 s,
+  // Strongroom 12 58 -> 38, Smeltery 12 58 -> 40, Flue 12 57 -> 41; trash 28-30 -> 18-23 s; wins 10 -> 11/20, 20/20,
+  // 17 -> 16/20, 19 -> 18/20. Bosses keep ENTRY_BOSS (boss share unchanged).
+  pressworks: { foes: 0.8, boss: 1 },
+  hoard: { foes: 0.6, boss: 0.2 },
+  smeltery: { foes: 0.65, boss: 0.3 },
+  flue: { foes: 0.65, boss: 0.3 },
 };
 
 export const KILN_V2 = {
