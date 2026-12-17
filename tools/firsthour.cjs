@@ -281,7 +281,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   // The tier row comes with the tier it shows (the opening's win opens tier 2 and says so), so it is text here too.
   const delveText = (d) => [...(d.tiers > 1 && firstTime('tier-row') ? ['(tier row)'] : []), ...d.hints.filter((h) => firstTime(`hint:${h.replace(/\d+/g, 'N').slice(0, 50)}`))];
 
-  const report = { seed: SEED, bot: BOT, vp: `${VW}x${VH}`, time: TIME, delves: [], firsts: {}, fails, doorTaps: {} };
+  const report = { seed: SEED, bot: BOT, vp: `${VW}x${VH}`, time: TIME, delves: [], firsts: {}, fails, doorTaps: {}, rateAsks: [] };
   let clock = 0; // a player's seconds so far
   const mark = (k) => { if (report.firsts[k] === undefined) report.firsts[k] = Math.round(clock / 6) / 10; };
   const shot = async (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
@@ -444,6 +444,13 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // Home: the opening's card has one button ("Home to the Forge"); later delves go home with Main menu.
     if (e.home) await page.click('#againBtn'); else await page.evaluate(() => document.getElementById('menuBtn').click());
     await page.waitForFunction(() => !!window.__ember.hub() && !document.querySelector('#title').hidden, null, { timeout: 30000 });
+    // Batch 11 step 6: the store rating ask that came due on this way home (the web build logs it, never calls the sheet).
+    const asks = await page.evaluate(() => window.__ember.rateAsks?.().length ?? 0);
+    if (asks > report.rateAsks.length) {
+      report.rateAsks.push({ delve: i, place: run.dungeon, tier: run.tier, won: run.victory, minutes: row.minutes });
+      console.log(`  rating ask due here (delve ${i}, ${run.dungeon} t${run.tier}, ${row.minutes} min)`);
+      if (!run.victory) fail(`delve ${i}: the rating ask came due after a loss`);
+    }
     // Main menu goes back to the pane the delve started from (the Delve sheet); a player taps back to Wick to look.
     row.landed = await page.evaluate(() => window.__ember.hub().tab);
     if (row.landed !== 'town') { await page.waitForTimeout(400); await page.evaluate(() => document.getElementById('townBack').click()); }
@@ -683,6 +690,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     `- Top tier opened at (min): ${Object.entries(tierAt).map(([t, m]) => `t${t} ${m}`).join(', ') || '-'}; top tier ${report.gaps.topTier} since ${report.gaps.topTierFrom} min`,
     `- Places played: ${report.gaps.placesPlayed.join(', ')}`,
     ...(SEAL ? [`- First Seal (SEAL=1): ${report.seal ? `reached at delve ${report.seal.delve}, ${report.seal.minutes} min; ${report.seal.newOnEndScreen} new on that end screen (${report.seal.newThings.join('; ') || '-'})` : 'not reached'}`] : []),
+    `- Store rating ask (batch 11 step 6): ${report.rateAsks.map((r) => `delve ${r.delve} (${r.place} t${r.tier}, ${r.won ? 'win' : 'loss'}, ${r.minutes} min)`).join('; ') || 'never due'}`,
     `- Delver's Key ladder: top Key +${report.gaps.keyTop || 0}, best Key won +${report.gaps.keyBest || 0}`,
     '', '## Taps from Wick to each new door (1: the Delve button said New; 3: place pill, tile, Delve)', '', ...Object.entries(report.doorTaps).map(([k, v]) => `- ${k}: ${v}`),
     '', '## Hearthkeeper lines heard', '', ...said.map((s) => `- ${s}`),
