@@ -21,6 +21,11 @@
 // Fix 3a: each run also prints how long the first two wake taps waited for their line (the page busy, e.g. with the 3D
 // warm-up), the warm-up's pieces, and how many WebGL programs were linked before and after the last tap (LINKBY: per
 // canvas after it; hd2d-canvas is the 3D view, the other Phaser's). The trace has "warm3d mount" / "warm3d piece" measures.
+// Fix 3b: the go tap, the loading screen coming down and the first game frame are read from the page's own clock (a poll
+// waits out the long task it is timing), and a GOTAP line lists the frames after the tap (gaps = the page frozen) and
+// when the wake and loading screens changed. LINKS=1 lists each program linked after the go tap (canvas, time, three.js
+// #defines); CAST=<dir> saves the screen's frames after the go tap (what the player sees); PHASE_JS=1 prints the go
+// tap's build's top JS functions, self and inclusive.
 // Exit code 1 when the app way's median is over GATE_MS (default 10000) or a run never reaches play.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -156,7 +161,8 @@ function splitTrace(evs, at) {
       (cp.samples || []).forEach((id, i) => { t += dts[i] || 0; samples.push([id, t]); });
     }
   }
-  const sub = { textures: 0, view3d: 0, game: 0, gc: 0 }; const byFn = new Map();
+  const sub = { textures: 0, view3d: 0, game: 0, gc: 0 }; const byFn = new Map(), goFn = new Map(), incl = new Map();
+  const goWin = process.env.PHASE_JS && at?.goTap != null && at.loadDown != null ? [startTs + at.goTap * 1000, startTs + at.loadDown * 1000] : null;
   let prev = null;
   for (const [id, t] of samples) {
     const dt = prev == null ? 0 : t - prev; prev = t;
@@ -170,6 +176,12 @@ function splitTrace(evs, at) {
     if (inTex(t)) sub.textures += dt; else if (/hd2d/.test(url || '')) sub.view3d += dt; else sub.game += dt;
     const fn = `${top.functionName || '(anonymous)'} ${(url || '').replace(base, '') || 'index.html'}:${top.lineNumber + 1}`;
     byFn.set(fn, (byFn.get(fn) || 0) + dt);
+    // PHASE_JS=1: the top JS functions of the go tap's phases too (see "phone part by phase").
+    if (goWin && t >= goWin[0] && t < goWin[1]) { goFn.set(fn, (goFn.get(fn) || 0) + dt);
+      // Inclusive (a function and everything it called), once per sample.
+      const seenF = new Set();
+      for (let k = n; k; k = nodes.get(k.parent)) { const f = `${k.callFrame.functionName || '(anonymous)'} ${(k.callFrame.url || '').replace(base, '') || 'index.html'}`; if (!seenF.has(f)) { seenF.add(f); incl.set(f, (incl.get(f) || 0) + dt); } }
+    }
   }
   // Page work by trace event (style, layout, paint, ...), self time.
   const byPage = new Map();
@@ -178,7 +190,9 @@ function splitTrace(evs, at) {
   // Phone part per phase, with the tool's own marks (ms after the page load) laid on the trace from navigation start.
   const gpuSelf = [...self].filter(([e, us]) => us > 0 && /(^|,)gpu($|,)/.test(e.cat));
   const phases = [];
-  const marks = [['title', 0, at?.title], ['wake taps', at?.title, at?.go], ['3D file + run set up', at?.go, at?.scene], ['scene to first tick', at?.scene, at?.tick], ['first tick to moving', at?.tick, at?.play]];
+  const marks = at?.shown != null
+    ? [['title', 0, at.title], ['wake taps', at.title, at.goTap], ['go tap to loading screen down', at.goTap, at.loadDown], ['loading screen down to first game frame', at.loadDown, at.shown], ['first game frame to moving', at.shown, at.play]]
+    : [['title', 0, at?.title], ['wake taps', at?.title, at?.go], ['3D file + run set up', at?.go, at?.scene], ['scene to first tick', at?.scene, at?.tick], ['first tick to moving', at?.tick, at?.play]];
   for (const [name, a, z] of marks) {
     if (a == null || z == null) continue;
     const p0 = startTs + a * 1000, p1 = Math.min(endTs, startTs + z * 1000);
@@ -188,6 +202,8 @@ function splitTrace(evs, at) {
   }
   const ms = (us) => Math.round(us / 1000);
   const total = ms(endTs - startTs);
+  if (goWin) console.log(`  go tap to loading screen down, inclusive JS: ${topOf(incl, 30).join('; ')}`);
+  if (goWin) console.log(`  go tap to loading screen down, top JS: ${topOf(goFn, 15).join('; ')}`);
   return { total, gpu: ms(b.gpu), phone: total - ms(b.gpu), parse: ms(b.parse), js: ms(b.js), page: ms(b.page), idle: ms(endTs - startTs - busy),
     texWall: ms(texWall - texGpu), texGpu: ms(texGpu), texCount: texIv.filter(([p]) => p < endTs).length, textures: ms(sub.textures), view3d: ms(sub.view3d), game: ms(sub.game), gc: ms(sub.gc), topJs: topOf(byFn, 6), topPage: topOf(byPage, 5), phases };
 }
@@ -202,18 +218,33 @@ function splitTrace(evs, at) {
     for (let run = 1; run <= RUNS; run++) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       // Fix 3a: counts the WebGL program links (each one a compile the page may wait on), with when they happened.
-      await ctx.addInitScript(() => {
+      await ctx.addInitScript((want) => {
         const links = window.__links = [];
+        window.__wantLinks = want;
         // When the page handled each tap (a capture listener runs before the wake screen's own).
         const taps = window.__taps = [];
-        window.addEventListener('pointerup', () => taps.push(performance.now()), true);
+        // Fix 3b: after the last tap, each frame's start (a gap = a long task with the screen frozen) and when the wake
+        // screen and the loading screen changed, to see what the player looks at between the go tap and play.
+        const frames = window.__frames = [], seen = window.__seen = [];
+        const loop = () => { frames.push(performance.now()); if (frames.length < 2000) requestAnimationFrame(loop); };
+        window.addEventListener('pointerup', () => { taps.push(performance.now()); if (taps.length === 3) requestAnimationFrame(loop); }, true);
+        new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'wake' || m.target.id === 'hd2dLoad') seen.push(`${m.target.id}${m.target.hidden ? '-' : '+'}@${Math.round(performance.now())}`); })
+          .observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
         for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
           const o = C?.prototype?.linkProgram; if (!o) continue;
-          C.prototype.linkProgram = function (p) { links.push(performance.now()); (window.__linkBy ||= []).push(this.canvas?.className || 'canvas'); return o.call(this, p); };
+          C.prototype.linkProgram = function (p) {
+            // LINKS=1: what each program after the go tap is (three.js names it and lists its #defines), to find what no warm-up built.
+            if (window.__wantLinks && taps.length >= 3) try {
+              const src = this.getAttachedShaders(p).map((sh) => this.getShaderSource(sh)).join('\n');
+              const name = (src.match(/#define SHADER_NAME (\S+)/) || [])[1] || (src.match(/precision \w+ float;[\s\S]{0,80}/) || [''])[0].slice(0, 40).replace(/\s+/g, ' ');
+              const defs = [...new Set((src.match(/#define (USE_\w+|[A-Z_]+_COUNT \d+|NUM_\w+ \d+|\w*SHADOW\w*|FLAT_SHADED|DOUBLE_SIDED|TONE_MAPPING|ALPHATEST \S+)/g) || []))].map((d) => d.slice(8)).join(',');
+              (window.__linkWhat ||= []).push(`+${Math.round(performance.now() - taps[2])} ms ${this.canvas?.className || 'canvas'} ${name} [${defs}] ${src.length}`);
+            } catch { /* names only */ }
+            links.push(performance.now()); (window.__linkBy ||= []).push(this.canvas?.className || 'canvas'); return o.call(this, p); };
         }
-      });
+      }, !!process.env.LINKS);
       const page = await ctx.newPage();
-      page.on('console', (m) => { if (m.text().startsWith('LINKBY')) console.log('  ' + m.text()); });
+      page.on('console', (m) => { if (/^(LINKBY|GOTAP|LINKWHAT)/.test(m.text())) console.log('  ' + m.text()); });
       page.on('pageerror', (e) => console.log(`  pageerror: ${e.message}`));
       await page.route('https://*.supabase.co/**', async (route) => {
         const req = route.request(); const u = new URL(req.url());
@@ -245,6 +276,17 @@ function splitTrace(evs, at) {
         for (const next of ['0', '1', 'go']) {
           if (TAP_MS) await page.waitForTimeout(TAP_MS);
           const tapAt = Date.now();
+          if (next === 'go' && process.env.CAST) {
+            // CAST=<dir>: what the screen showed after the go tap (the compositor's frames, with their times).
+            fs.mkdirSync(process.env.CAST, { recursive: true });
+            let n = 0;
+            cdp.on('Page.screencastFrame', (f) => {
+              const t = Math.round(f.metadata.timestamp * 1000 - tapAt);
+              fs.writeFileSync(path.join(process.env.CAST, `${way}${run}-${String(n++).padStart(3, '0')}-${t}ms.jpg`), Buffer.from(f.data, 'base64'));
+              cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+            });
+            await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 40, maxWidth: 195, maxHeight: 422, everyNthFrame: 1 });
+          }
           await page.touchscreen.tap(195, 500);
           if (next === 'go') break;
           await page.waitForFunction((n) => document.getElementById('wake').dataset.step === n, next, { timeout: 30000, polling: 20 });
@@ -268,6 +310,14 @@ function splitTrace(evs, at) {
       } catch (e) { console.log(`  ${way} run ${run}: ${e.message.split('\n')[0]}`); }
       await cdp.send('Tracing.end'); await traced;
       if (process.env.TRACE) fs.writeFileSync(`${process.env.TRACE}-${way}-${run}.json`, JSON.stringify({ traceEvents: evs }));
+      // Fix 3b: the go tap, the loading screen coming down and the first game frame, by the page's own clock (ms from the
+      // navigation, as the trace counts): polling for them (as for at.go before) waits out the long tasks it measures.
+      const pg = await page.evaluate(() => {
+        const go = (window.__taps || [])[2], hide = (window.__seen || []).filter((x) => x.startsWith('hd2dLoad-')).map((x) => Number(x.split('@')[1])).pop();
+        const shown = hide == null ? undefined : (window.__frames || []).find((t) => t > hide);
+        return { go, hide, shown };
+      }).catch(() => ({}));
+      if (pg.go != null) { at.goTap = Math.round(pg.go); at.loadDown = pg.hide; at.shown = pg.shown == null ? undefined : Math.round(pg.shown); }
       const split = at.play ? splitTrace(evs, at) : null;
       const profile = profileOf(evs);
       const info = await page.evaluate(() => {
@@ -275,6 +325,13 @@ function splitTrace(evs, at) {
         const links = window.__links || [];
         const goAt = (window.__taps || [])[2] ?? Infinity;
         const by = {}; (window.__linkBy || []).forEach((c, i) => { if (links[i] >= goAt) by[c] = (by[c] || 0) + 1; }); console.log('LINKBY ' + JSON.stringify(by));
+        // Frames from the go tap to the first tick (ms after the tap); long gaps listed (the screen did not change during them).
+        const tickAt = sc?.firstTickAt ?? Infinity;
+        const fr = (window.__frames || []).filter((t) => t >= goAt);
+        const gaps = []; for (let i = 1; i < fr.length; i++) if (fr[i] - fr[i - 1] > 150) gaps.push(`${Math.round(fr[i - 1] - goAt)}+${Math.round(fr[i] - fr[i - 1])}`);
+        const seen = (window.__seen || []).map((x) => { const [k, t] = x.split('@'); return Number(t) >= goAt - 5 ? `${k}@${Math.round(Number(t) - goAt)}` : null; }).filter(Boolean);
+        for (const w of window.__linkWhat || []) console.log('LINKWHAT ' + w);
+        console.log(`GOTAP first frame after the tap ${fr.length ? Math.round(fr[0] - goAt) : '-'} ms; screens ${seen.join(' ')}; frames over 150 ms (start+length, ms after the tap) ${gaps.slice(0, 12).join(' ')}`);
         return { linksBefore: links.filter((t) => t < goAt).length, linksAfter: links.filter((t) => t >= goAt).length, view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
       }).catch(() => ({}));
       if (!at.play) { failed = true; console.log(`${way} run ${run}: NEVER REACHED PLAY ${JSON.stringify(at)}`); await ctx.close(); continue; }
