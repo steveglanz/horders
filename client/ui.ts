@@ -24,11 +24,12 @@ import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { endBrief, keyLine, type EndBriefInput } from './endbrief';
+import { pastCapsLine } from '../sim/progressline';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
@@ -699,7 +700,14 @@ export class Hud {
       const b = boilWarning(e.kind);
       this.banner(b.title, b.sub);
     }
-    const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phases > 1 ? `Phase ${w.bossPhase} of ${phases}` : ''))  : e.stunT > 0 ? 'Stunned' : '';
+    // Panel 16 Dec (batch 8 step 5, kid words): the frame carried "Phase 1 of 2", "Next at 80%: Hounds" and the Boil-over
+    // clock at once. It says one thing at a time: the clock (or Boil-over itself) first, then the next Fury step, and the
+    // phase line only when neither shows. Live states (Warded, Stunned, In the kiln) still join whichever line shows.
+    const plan = shadow ? null : furyPlan(w, e);
+    const clock = e.def.rank === 'boss' && (w.boilSteps > 0 || bossClock(w, e, '') !== '');
+    const showNext = !!plan?.next && !clock;
+    const phaseLine = showNext || phases <= 1 ? '' : `Phase ${w.bossPhase} of ${phases}`;
+    const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
     // Join with a dot ("Enraged · Warded"); Maelra's Temper already brings its own.
     $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
     if (shadow) {
@@ -712,7 +720,6 @@ export class Hud {
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
     }
     // Panel 12 Dec (follow-up 1b): notches where her next Crack and Fury steps land, and the next one's name.
-    const plan = shadow ? null : furyPlan(w, e);
     const notchKey = plan ? plan.notches.join(',') : '';
     const notches = $('tNotches');
     if (notches.dataset.key !== notchKey) {
@@ -720,8 +727,8 @@ export class Hud {
       notches.innerHTML = plan ? plan.notches.map((f, k) => `<i${k === 0 ? ' class="next"' : ''} style="left:${(100 * f).toFixed(1)}%"></i>`).join('') : '';
     }
     const next = $('tNext');
-    next.hidden = !plan?.next;
-    if (plan?.next) {
+    next.hidden = !showNext;
+    if (showNext && plan?.next) {
       const html = `Next at ${Math.round(plan.next.at * 100)}%: <b>${plan.next.name}</b>`;
       if (next.innerHTML !== html) next.innerHTML = html;
     }
@@ -1552,6 +1559,8 @@ export class Hud {
     });
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
+    // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
+    bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
     const lines = endBrief(bi);
@@ -1725,9 +1734,10 @@ export class Hud {
     $('endTitle').textContent = 'Back in Wick';
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
-    const bp = rewards ? blueprintLine(rewards) : '';
+    // Batch 8 step 5 (kid words): one line, and what it does behind More (it ran to 4 lines on a phone).
+    const bp = rewards ? blueprintShort(rewards) : null;
     $('endMastery').innerHTML = `<div class="m-home">${HOME_LINES.embers(n)}</div>`
-      + (bp ? `<div class="m-home">${bp}</div>` : '')
+      + (bp ? `<details class="m-home m-bp"><summary>${bp.head} <span class="m-more">More</span></summary><div>${bp.more}</div></details>` : '')
       + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();

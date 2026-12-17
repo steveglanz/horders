@@ -73,7 +73,7 @@ let bad = 0;
       picks: [...document.querySelectorAll(`${root} [data-cache]`)].map((e) => e.dataset.cache),
     }), root);
     console.log(tag, 'first line', seen.keeper, 'quick', seen.quick, 'board rows', seen.rows, 'rewards', seen.picks.join(','));
-    if ((tabs && !seen.keeper) || !seen.quick || !/2 fights and the boss/.test(seen.quick) || seen.rows !== 3 || seen.picks.length < 2) bad++;
+    if ((tabs && !seen.keeper) || !seen.quick || !/4 fights and the boss/.test(seen.quick) || seen.rows !== 3 || seen.picks.length < 2) bad++;
     const before = await page.evaluate(() => window.__ember.hero().embers);
     await page.evaluate((root) => document.querySelector(`${root} [data-cache="embers"]`).click(), root); await page.waitForTimeout(400);
     const after = await page.evaluate(() => ({ embers: window.__ember.hero().embers, pending: window.__ember.hero().cache.pending, chip: document.querySelector('[data-prep="board"]')?.textContent ?? null }));

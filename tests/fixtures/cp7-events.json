@@ -279,6 +279,23 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000001",
   "session": "10000000-0000-4000-8000-000000000001",
+  "event": "draft_pick",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r1",
+   "picked": "emberRain",
+   "offered": [
+    "emberRain",
+    "quickcast",
+    "extraOrb"
+   ]
+  },
+  "at": "2026-12-10T10:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
   "event": "run_end",
   "build": "b1",
   "platform": "web",
@@ -295,6 +312,41 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000001",
   "session": "10000000-0000-4000-8000-000000000001",
+  "event": "run_start",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r1b",
+   "dungeon": "glarewell",
+   "tier": 6,
+   "cls": "lumen",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-10T10:16:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "fight_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r1b",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 99,
+   "won": true
+  },
+  "at": "2026-12-10T10:17:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
   "event": "session_end",
   "build": "b1",
   "platform": "web",
@@ -303,6 +355,23 @@
    "runs": 1
   },
   "at": "2026-12-10T10:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "session": "10000000-0000-4000-8000-000000000001",
+  "event": "run_end",
+  "build": "b1",
+  "platform": "web",
+  "data": {
+   "run": "r1b",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Urn Warden",
+   "embers": 5
+  },
+  "at": "2026-12-10T10:21:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000002",
@@ -663,6 +732,38 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000005",
   "session": "10000000-0000-4000-8000-000000000013",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 20,
+   "won": true
+  },
+  "at": "2026-12-15T06:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "draft_pick",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5",
+   "picked": "quickcast",
+   "offered": [
+    "quickcast",
+    "searingBurn",
+    "extraOrb"
+   ]
+  },
+  "at": "2026-12-15T06:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
   "event": "session_end",
   "build": "b2",
   "platform": "web",
@@ -671,6 +772,36 @@
    "runs": 1
   },
   "at": "2026-12-15T06:10:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 30,
+   "won": true
+  },
+  "at": "2026-12-15T06:10:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000013",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5",
+   "kind": "boss",
+   "enc": "boss",
+   "secs": 75,
+   "won": false
+  },
+  "at": "2026-12-15T06:14:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000005",
@@ -777,6 +908,68 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000006",
   "session": "10000000-0000-4000-8000-000000000015",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r6",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 15.1,
+   "won": true
+  },
+  "at": "2026-12-15T07:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "draft_pick",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r6",
+   "picked": "mend",
+   "offered": [
+    "quickcast",
+    "mend",
+    "extraOrb"
+   ]
+  },
+  "at": "2026-12-15T07:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r6",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 15.2,
+   "won": true
+  },
+  "at": "2026-12-15T07:09:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r6",
+   "kind": "boss",
+   "enc": "boss",
+   "secs": 61,
+   "won": true
+  },
+  "at": "2026-12-15T07:14:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000006",
+  "session": "10000000-0000-4000-8000-000000000015",
   "event": "run_end",
   "build": "b2",
   "platform": "web",
@@ -874,6 +1067,68 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000007",
   "session": "10000000-0000-4000-8000-000000000017",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 18,
+   "won": true
+  },
+  "at": "2026-12-15T08:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "draft_pick",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7",
+   "picked": "cinderSkin",
+   "offered": [
+    "quickcast",
+    "cinderSkin",
+    "extraOrb"
+   ]
+  },
+  "at": "2026-12-15T08:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 24,
+   "won": true
+  },
+  "at": "2026-12-15T08:10:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7",
+   "kind": "boss",
+   "enc": "boss",
+   "secs": 80,
+   "won": true
+  },
+  "at": "2026-12-15T08:14:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
   "event": "run_end",
   "build": "b2",
   "platform": "web",
@@ -890,6 +1145,56 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000007",
   "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7b",
+   "dungeon": "foundry",
+   "tier": 4,
+   "cls": "bulwark",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-15T08:16:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7b",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 22,
+   "won": true
+  },
+  "at": "2026-12-15T08:17:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7b",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 10,
+   "won": false
+  },
+  "at": "2026-12-15T08:18:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
   "event": "session_end",
   "build": "b2",
   "platform": "web",
@@ -898,6 +1203,59 @@
    "runs": 1
   },
   "at": "2026-12-15T08:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7b",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Kettle",
+   "embers": 5
+  },
+  "at": "2026-12-15T08:21:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7c",
+   "dungeon": "foundry",
+   "tier": 4,
+   "cls": "bulwark",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-15T08:30:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r7c",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "embers": 5
+  },
+  "at": "2026-12-15T08:35:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000008",
@@ -967,6 +1325,21 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000008",
   "session": "10000000-0000-4000-8000-000000000019",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r8x",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 44,
+   "won": true
+  },
+  "at": "2026-12-15T09:17:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
   "event": "session_end",
   "build": "b2",
   "platform": "web",
@@ -979,6 +1352,23 @@
    }
   },
   "at": "2026-12-15T09:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000008",
+  "session": "10000000-0000-4000-8000-000000000019",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r8x",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Crock",
+   "embers": 5
+  },
+  "at": "2026-12-15T09:21:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000005",
@@ -996,6 +1386,88 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000005",
   "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5b",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "bulwark",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T06:01:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5b",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 25,
+   "won": true
+  },
+  "at": "2026-12-16T06:02:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5b",
+   "kind": "named",
+   "enc": "p1",
+   "secs": 40,
+   "won": true
+  },
+  "at": "2026-12-16T06:03:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5b",
+   "kind": "boss",
+   "enc": "boss",
+   "secs": 50,
+   "won": false
+  },
+  "at": "2026-12-16T06:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5b",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Dowager Bellows",
+   "embers": 5
+  },
+  "at": "2026-12-16T06:06:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
   "event": "session_end",
   "build": "b2",
   "platform": "web",
@@ -1004,6 +1476,228 @@
    "runs": 1
   },
   "at": "2026-12-16T06:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5c",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T07:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5c",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Ballast",
+   "embers": 5
+  },
+  "at": "2026-12-16T07:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5d",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T07:10:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5d",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Ballast",
+   "embers": 5
+  },
+  "at": "2026-12-16T07:15:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5e",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T07:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5e",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Crawler",
+   "embers": 5
+  },
+  "at": "2026-12-16T07:25:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5f",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T07:30:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5f",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Glass Warden",
+   "embers": 5
+  },
+  "at": "2026-12-16T07:35:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5g",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T07:40:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5g",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Platter",
+   "embers": 5
+  },
+  "at": "2026-12-16T07:45:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5h",
+   "dungeon": "foundry",
+   "tier": 5,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-16T07:50:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r5h",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Twin Jugs",
+   "embers": 5
+  },
+  "at": "2026-12-16T07:55:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000007",
@@ -1214,6 +1908,53 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000009",
   "session": "10000000-0000-4000-8000-000000000020",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 26,
+   "won": true
+  },
+  "at": "2026-12-19T10:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "draft_pick",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9",
+   "picked": "searingBurn",
+   "offered": [
+    "searingBurn",
+    "extraOrb",
+    "heatSink"
+   ]
+  },
+  "at": "2026-12-19T10:08:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9",
+   "kind": "boss",
+   "enc": "boss",
+   "secs": 70,
+   "won": true
+  },
+  "at": "2026-12-19T10:14:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
   "event": "run_end",
   "build": "b2",
   "platform": "web",
@@ -1230,6 +1971,56 @@
  {
   "user_id": "00000000-0000-4000-8000-000000000009",
   "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9b",
+   "dungeon": "wrackline",
+   "tier": 6,
+   "cls": "duskblade",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-19T10:16:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9b",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 33.3,
+   "won": true
+  },
+  "at": "2026-12-19T10:17:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "fight_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9b",
+   "kind": "trash",
+   "enc": "p1",
+   "secs": 12,
+   "won": false
+  },
+  "at": "2026-12-19T10:19:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
   "event": "session_end",
   "build": "b2",
   "platform": "web",
@@ -1242,6 +2033,23 @@
    }
   },
   "at": "2026-12-19T10:20:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r9b",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Bilge Pot",
+   "embers": 5
+  },
+  "at": "2026-12-19T10:21:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000010",
@@ -1279,6 +2087,43 @@
    "secs": 20
   },
   "at": "2026-12-19T11:00:20.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000010",
+  "session": "10000000-0000-4000-8000-000000000021",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r10",
+   "dungeon": "kiln",
+   "tier": 1,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "delve",
+   "omens": []
+  },
+  "at": "2026-12-19T11:06:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000010",
+  "session": "10000000-0000-4000-8000-000000000021",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "r10",
+   "won": false,
+   "secs": 300,
+   "fights": 3,
+   "level": 4,
+   "cause": "Kiln Mother",
+   "embers": 5
+  },
+  "at": "2026-12-19T11:11:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000010",

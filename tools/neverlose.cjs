@@ -7,6 +7,7 @@
 //   4. tools/openingcheck.cjs (batch 3 step 1, in the coop-rejoin job, the shortest): the opening tutorial in the real
 //      build at 320x568, seed 7: the roll / Quench / Combustion freezes, fight 1 won, the Home card, the hub after it,
 //      quitting mid-opening, and the lost-opening retry card and rematch. So the next opening change can't break it unseen.
+//   5. tools/shellcheck.cjs (batch 9 step 8, coop-rejoin job): no dead ends or dead links in the app shell, Android's back.
 // Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
 // tools/buildsize.cjs prints the build's download size at the top of the log.
 // They run one after the other; either failing fails the build step (and so CI, and automerge waits).
@@ -50,12 +51,23 @@ const run = (name, args, env = {}) => new Promise((done) => {
   // Batch 3 step 7: Graphics: Light draws a frame in at most 70% of Full's time, and Auto drops to it on slow frames
   // (tools/lightcheck.cjs, about 2 minutes), in the Kiln job.
   if (!part || part === 'kiln') codes.push(await run('light', ['tools/lightcheck.cjs']));
+  // Batch 8 step 2: title to play on a cold start (tools/coldstart.cjs), one run each way, printed next to the build size.
+  // Report only, never fails the job: the runner has no GPU, and its software GPU (SwiftShader) adds seconds of shader
+  // compiles and frame commits a phone's GPU doesn't (see the tool's header).
+  if (!part || part === 'kiln') await run('cold-start', ['tools/coldstart.cjs'], { RUNS: '1' });
   if (!part || part === 'coop-rejoin') codes.push(await run('coop-rejoin', ['tools/cooprejoincheck.cjs', '--at-boss']));
   // Batch 3 step 1: the opening tutorial check (about 2.5 min, 2D), at the smallest phone so a coach line that runs off
   // the screen fails too. Shots go to a temp folder, not the repo's docs/art/opening-cp3/run.
   if (!part || part === 'coop-rejoin') {
     const shots = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'opening-'));
     codes.push(await run('opening', ['tools/openingcheck.cjs', shots], { VP: process.env.OPENING_VP || '320x568' }));
+  }
+  // Batch 9 step 8: no dead ends in the app shell (tools/shellcheck.cjs, about 2 min, 3D): every building, sheet and
+  // Settings row has content and a way back, Android's back steps back (pauses a delve, asks before leaving the town),
+  // every outside link answers 200 and opens outside the app, no request to the build 404s.
+  if (!part || part === 'coop-rejoin') {
+    const shots = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'shell-'));
+    codes.push(await run('shell', ['tools/shellcheck.cjs', shots]));
   }
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 })();

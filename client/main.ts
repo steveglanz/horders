@@ -10,12 +10,14 @@ import { GameScene } from './GameScene';
 import { Hud } from './ui';
 import { openInspect } from './inspect';
 import { installTips } from './tips';
-import { Hub } from './hub';
+import { Hub, openSheet } from './hub';
+import { backAction, listenAndroidBack, LEAVE_GO, LEAVE_STAY, LEAVE_TITLE, type BackDo } from './appback';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
@@ -26,7 +28,10 @@ import { MAX_PARTY } from './net/party';
 import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
-import { hd2dMounted, hd2dWanted, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
+import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
+import { startTextures } from './textures';
+import { makePropArt } from './propart';
+import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
@@ -73,6 +78,10 @@ hud.bpMark = (id) => blueprintMark(hero, id);
 hud.markTip = (id) => { if (hero.tipsSeen?.includes(id)) return; (hero.tipsSeen ??= []).push(id); save(); };
 const hub = new Hub(() => hero, save);
 hub.tier = startTier(hero);
+// Cold start fix 3d: a save that opens on the wake screen doesn't draw the hub under it (Hub.covered); it is drawn when
+// the wake screen closes without a delve (wakeFollowsSave) or after the opening (finishRun's hub.render).
+let wakeAhead = opensOnWake(hero, stress);
+hub.covered = () => wakeAhead || !el('wake').hidden;
 hub.render();
 
 // The play event log (client/telemetry.ts, docs/design/event-log.md): anonymous play stats, off in Settings.
@@ -184,6 +193,8 @@ const applyDisplay = () => {
   document.body.classList.toggle('lefty', display.hand === 'left');
   document.body.classList.toggle('saver', lightNow(display.graphics));
   document.body.classList.toggle('text-large', display.text === 'large');
+  // Batch 9 step 7: Shake and flashes Off also stops the screen-wide flashes (client/index.html body.calm-fx).
+  document.body.classList.toggle('calm-fx', display.shake === 'off');
   const next = fullDpr();
   if (next !== DPR) {
     DPR = next;
@@ -299,6 +310,8 @@ function finishRun(w: World, quit = false) {
   if (!lastBounty) hero.lastTier = hub.tier;
   // Phase 15 Y4: what this delve met goes in the Seen log; the end screen marks the first meetings.
   rewards.seenNew = recordSeen(hero, metIn(w));
+  // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
+  rewards.progress = noteProgress(hero, summary.victory, rewards);
   save();
   hub.render();
   // P3: a beaten key goes on the dungeon's leaderboard (solo key runs only).
@@ -659,12 +672,46 @@ function offerLowerTier(w: World): void {
   b.dataset.t = String(t - 1);
 }
 
+/** Runs `fn` once in the browser's next quiet moment (a short timeout where there is no idle callback). */
+function idleOnce(fn: () => void): void {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(fn, { timeout: 3000 }); else setTimeout(fn, 300);
+}
+
 game.events.once(Phaser.Core.Events.READY, () => {
   game.scene.add('game', GameScene, false);
   if (stress) startRun();
   // HD-2D look test: fetch the 3D file quietly once the title is up, so Delve waits less.
   prefetchHd2d();
+  // Batch 8 step 2a: once that file is in, the coming delve's 3D view draws once out of sight, so its shaders are
+  // compiled while the title (or the hub) waits and Delve only draws (client/prewarm3d.ts).
+  if (!stress) prewarm3d(game, warmOpts);
+  // Batch 8 step 2 / batch 9 step 3 (cold start): queue the code-drawn textures; each draws when first asked for (the
+  // 3D warm-up above, then the run), and the rest in idle slices once the first delve is up (client/textures.ts).
+  startTextures({ textures: game.textures } as Phaser.Scene);
+  // Cold start fix 3b: the props' pixel art (client/propart.ts) in a quiet moment behind the title, not in the first
+  // delve's GameScene create (the go tap); GameScene still calls it, which then finds it made.
+  if (!stress) idleOnce(() => makePropArt({ textures: game.textures } as Phaser.Scene));
 });
+
+/**
+ * The options the 3D warm-up's stand-in World uses (client/prewarm3d.ts): the delve the player is about to start, as
+ * startRun builds it (a fresh save: the opening, the Kiln tier 1 as the Emberwright). Only what changes what the 3D view
+ * draws matters (place, map, class, the opening's route), not the seed or the rewards. None for a party.
+ */
+function warmOpts(): WorldOptions | null {
+  if (stress || (coop && coop.roster.length > 1)) return null;
+  const opening = opensOnWake(hero, stress), runs = savedRuns(hero);
+  const dungeon = opening ? 'kiln' : hub.dungeon;
+  if (DUNGEONS[dungeon]?.style !== 'solo' && !opening) return null;
+  return {
+    seed: 1, dungeon, tier: opening ? 1 : hub.tier, halls: true,
+    firstDelve: runs === 0, rematch: runs === 0 ? hero.openingLosses ?? 0 : undefined, runsDone: runs,
+    cls: opening ? 'emberwright' : hero.cls ?? 'emberwright', stance: hero.stance,
+    heroLevel: hero.level, unlockLevel: hero.level, gear: equippedItems(hero), passives: hero.passives, bonusSlots: bonusSlots(hero),
+    week: weekOf(Date.now()), day: dayOf(Date.now()),
+  };
+}
 
 /** The Delve button: the 3D file loads the first time you delve (a short loading screen), never before. */
 function delve(): void {
@@ -696,9 +743,11 @@ else {
   if (savedDelve) clearRun();
   if (opensOnWake(hero, stress)) openWake();
 }
+wakeAhead = false;
+hub.uncover();
 /** The cloud brought back a hero who has delved before (a new device or a cleared browser): the hub, not the opening. */
 function wakeFollowsSave(): void {
-  if (wake?.open() && !opensOnWake(hero, stress)) wake.close();
+  if (wake?.open() && !opensOnWake(hero, stress)) { wake.close(); hub.uncover(); }
 }
 el('stressLink').addEventListener('click', (e) => {
   e.preventDefault();
@@ -880,16 +929,55 @@ window.addEventListener('keydown', (e) => {
   else if (!el('end').hidden) startRun(lastBounty, lastKey);
 });
 
-// Pause automatically when the tab or app goes to the background.
-document.addEventListener('visibilitychange', () => {
-  const scene = game.scene.getScene('game') as GameScene | null;
-  if (document.hidden && scene && game.scene.isActive('game')) scene.togglePause(true);
-  if (document.hidden) saveDelve();
+// Pause automatically when the tab or app goes to the background. Android's WebView never hides the page when the app
+// goes to the background, so the Android app also sends "horders:hidden" / "horders:shown" from its activity's
+// onPause/onResume (android/.../MainActivity.java, batch 8 step 7). `away` keeps the two from counting one trip twice.
+let away = false;
+function goneAway(hidden: boolean): void {
+  if (hidden) {
+    const scene = game.scene.getScene('game') as GameScene | null;
+    if (scene && game.scene.isActive('game')) scene.togglePause(true);
+    saveDelve();
+  }
+  if (hidden === away) return;
+  away = hidden;
   if (stress) return;
-  if (document.hidden) telemetry.hidden(liveRunSecs());
+  if (hidden) telemetry.hidden(liveRunSecs());
   else telemetry.shown(viewNow(), rendererNow());
-});
+}
+document.addEventListener('visibilitychange', () => goneAway(document.hidden));
+document.addEventListener('horders:hidden', () => goneAway(true));
+document.addEventListener('horders:shown', () => { if (!document.hidden) goneAway(false); });
 window.addEventListener('pagehide', () => { if (!stress) telemetry.closing(liveRunSecs()); });
+
+// Android's back button (client/appback.ts, batch 9 step 8): closes the top layer, pauses a delve (never quits it), and
+// asks before leaving the game from the town. In the web build nothing listens; checks call __ember.back() instead, and
+// the leave sheet's Leave only counts (`exits`) there.
+let exits = 0;
+const exitApp = listenAndroidBack(() => { appBack(); }) ?? (() => { exits++; });
+function appBack(): BackDo {
+  const scene = game.scene.getScene('game') as GameScene | null;
+  const vis = (id: string) => !el(id).hidden;
+  const act = backAction({
+    layer: hub.backOpen(), sheet: vis('sheet') || vis('settings'), run: !!scene && game.scene.isActive('game'),
+    end: vis('end'), draft: vis('draft'), paused: vis('pause'), home: vis('title') || vis('wake'),
+  });
+  if (act === 'layer') hub.backLayer();
+  // The shared sheet sits over Settings, so it closes first.
+  else if (act === 'sheet') el(vis('sheet') ? 'sheet' : 'settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+  else if (act === 'town') toHub();
+  else if (act === 'pause') scene!.togglePause(true);
+  else if (act === 'ask') askLeave();
+  return act;
+}
+function askLeave(): void {
+  openSheet(LEAVE_TITLE, `<div class="sheet-acts"><button class="sbtn" data-lv-no data-sfx="back">${LEAVE_STAY}</button>`
+    + `<button class="sbtn" data-lv-go data-sfx="click">${LEAVE_GO}</button></div>`);
+  // Over the wake screen too (#sheet[data-leave] in index.html).
+  el('sheet').dataset.leave = '1';
+  el('sheetBody').querySelector('[data-lv-no]')!.addEventListener('click', () => { el('sheet').hidden = true; });
+  el('sheetBody').querySelector('[data-lv-go]')!.addEventListener('click', () => { el('sheet').hidden = true; exitApp(); });
+}
 
 mountDisplayOptions(el('pauseOpts'));
 mountDisplayOptions(el('hubOpts'));
@@ -907,6 +995,12 @@ el('wakeCredit').textContent = MUSIC_CREDIT;
   coop: () => coop,
   /** For tools/apkplay.cjs: whether this page load uses the 3D look and its view is up. */
   look3d: () => hd2dWanted() && hd2dMounted(),
+  /** For tools/coldstart.cjs: the title's 3D warm-up (mount and first frame ms), null until it has drawn. */
+  warm3d: () => hd2dWarmMs,
+  /** For tools/shellcheck.cjs and tools/apkplay.cjs --desktop: one press of Android's back button, and what it did. */
+  back: () => appBack(),
+  /** For tools/shellcheck.cjs: times the leave sheet's Leave was tapped in the web build (the app closes there). */
+  exits: () => exits,
 };
 
 // ------------------------------------------------------------------ co-op

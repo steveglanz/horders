@@ -18,52 +18,139 @@ type Ctx = CanvasRenderingContext2D;
 type Draw = (ctx: Ctx, s: number) => void;
 type FrameDraw = (ctx: Ctx, s: number, f: number) => void;
 
-/** Frame counts for animated sheets, read by the scene. */
-export const FRAMES: Record<string, number> = {};
+/** Frame counts for animated sheets, as drawn. */
+const FRAME_COUNTS: Record<string, number> = {};
+/** Frame counts for animated sheets, read by the scene; reading a queued sheet's count draws it first. */
+export const FRAMES: Record<string, number> = new Proxy(FRAME_COUNTS, {
+  get: (t, k) => { if (typeof k === 'string' && pending.has(k)) buildTexture(k); return t[k as string]; },
+  has: (t, k) => { if (typeof k === 'string' && pending.has(k)) buildTexture(k); return k in t; },
+});
+
+/**
+ * Batch 8 step 2 (cold start): buildTextures only queues the code-drawn textures (make/sheet/reglazeSheet), in order.
+ * Batch 9 step 3: each one is drawn the first time anything asks the texture manager for its key (exists, get,
+ * getFrame, or FRAMES), so before the first Delve only what the coming delve and its 3D warm-up use is drawn (a fresh
+ * save: the opening's Kiln). The rest draws in idle slices once the first delve is on screen (pumpTextures).
+ */
+type Job = { key: string; fn: () => void };
+let queueing: Job[] | null = null;
+let queue: Job[] = [];
+let queueAt = 0;
+let started = false;
+/** Queued, not yet drawn: key -> its drawing. The first job queued for a key wins, as createCanvas refuses a used key. */
+const pending = new Map<string, () => void>();
+const job = (key: string, fn: () => void): void => { if (queueing) queueing.push({ key, fn }); else fn(); };
+
+/** Draws one queued texture now, timed as a "textures" User Timing measure (tools/coldstart.cjs splits on it). */
+function buildTexture(key: string): void {
+  const fn = pending.get(key);
+  if (!fn) return;
+  pending.delete(key);
+  const t0 = performance.now();
+  try { fn(); } finally {
+    performance.measure?.('textures', { start: t0 });
+    performance.clearMeasures?.('textures');
+  }
+}
+
+/** The texture manager draws a queued key the first time it is asked for it (its own createCanvas sees it unqueued). */
+function drawOnAsk(tm: Phaser.Textures.TextureManager): void {
+  const exists = tm.exists.bind(tm), get = tm.get.bind(tm), getFrame = tm.getFrame.bind(tm);
+  tm.exists = (key: string) => { if (pending.has(key)) buildTexture(key); return exists(key); };
+  tm.get = (key: string | Phaser.Textures.Texture) => { if (typeof key === 'string' && pending.has(key)) buildTexture(key); return get(key); };
+  tm.getFrame = (key: string, frame?: string | number) => { if (pending.has(key)) buildTexture(key); return getFrame(key, frame); };
+}
 
 function make(scene: Phaser.Scene, key: string, size: number, draw: Draw): void {
-  const tex = scene.textures.createCanvas(key, size, size);
-  if (!tex) return;
-  // ?flat=1 (QA debug view, client/flatart.ts): a flat shape instead of the art.
-  if (FLAT) flatMake(tex.getContext(), key, size);
-  else draw(tex.getContext(), size);
-  tex.refresh();
+  job(key, () => {
+    const tex = scene.textures.createCanvas(key, size, size);
+    if (!tex) return;
+    // ?flat=1 (QA debug view, client/flatart.ts): a flat shape instead of the art.
+    if (FLAT) flatMake(tex.getContext(), key, size);
+    else draw(tex.getContext(), size);
+    tex.refresh();
+  });
 }
 
 /** A row of `frames` hi-res frames of logical size `s`, drawn in logical units. */
 function sheet(scene: Phaser.Scene, key: string, s: number, frames: number, draw: FrameDraw): void {
-  const px = s * SPRITE_RES;
-  const tex = scene.textures.createCanvas(key, px * frames, px);
-  if (!tex) return;
-  const ctx = tex.getContext();
-  for (let f = 0; f < frames; f++) {
-    ctx.save();
-    ctx.translate(f * px, 0);
-    ctx.scale(SPRITE_RES, SPRITE_RES);
-    ctx.beginPath();
-    ctx.rect(0, 0, s, s);
-    ctx.clip();
-    if (FLAT) flatSheet(ctx, key, s);
-    else draw(ctx, s, f);
-    ctx.restore();
-    tex.add(String(f), 0, f * px, 0, px, px);
-  }
-  tex.refresh();
-  FRAMES[key] = frames;
+  job(key, () => {
+    const px = s * SPRITE_RES;
+    const tex = scene.textures.createCanvas(key, px * frames, px);
+    if (!tex) return;
+    const ctx = tex.getContext();
+    for (let f = 0; f < frames; f++) {
+      ctx.save();
+      ctx.translate(f * px, 0);
+      ctx.scale(SPRITE_RES, SPRITE_RES);
+      ctx.beginPath();
+      ctx.rect(0, 0, s, s);
+      ctx.clip();
+      if (FLAT) flatSheet(ctx, key, s);
+      else draw(ctx, s, f);
+      ctx.restore();
+      tex.add(String(f), 0, f * px, 0, px, px);
+    }
+    tex.refresh();
+    FRAME_COUNTS[key] = frames;
+  });
 }
 
 /** A copy of sheet `from`, frame for frame, re-glazed (client/reglaze.ts). */
 function reglazeSheet(scene: Phaser.Scene, key: string, from: string, colour: string): void {
-  if (!scene.textures.exists(from)) return;
-  const src = scene.textures.get(from).getSourceImage() as HTMLCanvasElement;
-  const glazed = glazeCanvas(src, colour);
-  const tex = scene.textures.createCanvas(key, glazed.width, glazed.height);
-  if (!tex) return;
-  tex.getContext().drawImage(glazed, 0, 0);
-  const n = FRAMES[from] ?? 1, px = glazed.width / n;
-  for (let f = 0; f < n; f++) tex.add(String(f), 0, f * px, 0, px, glazed.height);
-  tex.refresh();
-  FRAMES[key] = n;
+  job(key, () => {
+    if (!scene.textures.exists(from)) return;
+    const src = scene.textures.get(from).getSourceImage() as HTMLCanvasElement;
+    const glazed = glazeCanvas(src, colour);
+    const tex = scene.textures.createCanvas(key, glazed.width, glazed.height);
+    if (!tex) return;
+    tex.getContext().drawImage(glazed, 0, 0);
+    const n = FRAME_COUNTS[from] ?? 1, px = glazed.width / n;
+    for (let f = 0; f < n; f++) tex.add(String(f), 0, f * px, 0, px, glazed.height);
+    tex.refresh();
+    FRAME_COUNTS[key] = n;
+  });
+}
+
+/** Queues every texture (drawing nothing yet but the few built straight away); once per game. */
+export function startTextures(scene: Phaser.Scene): void {
+  if (started) return;
+  started = true;
+  queueing = [];
+  try {
+    buildTextures(scene);
+  } finally {
+    queue = queueing.filter((j) => !pending.has(j.key) && (pending.set(j.key, j.fn), true));
+    queueing = null;
+    drawOnAsk(scene.textures);
+  }
+}
+
+/** Draws queued textures not yet asked for, for about `ms` milliseconds; true once all are drawn. */
+export function pumpTextures(ms: number): boolean {
+  const t0 = performance.now();
+  while (queueAt < queue.length && performance.now() - t0 < ms) buildTexture(queue[queueAt++].key);
+  return queueAt >= queue.length;
+}
+
+/** How many queued textures are drawn so far, of how many (tools and tests). */
+export function texturesDrawn(): { drawn: number; queued: number } {
+  return { drawn: queue.length - pending.size, queued: queue.length };
+}
+
+let pumping = false;
+/**
+ * GameScene before each run: the list is queued (drawn on ask). After the first, the rest start drawing in the
+ * browser's idle time only (no timeout), so a busy frame never waits on a texture nobody has asked for yet.
+ */
+export function finishTextures(scene: Phaser.Scene): void {
+  startTextures(scene);
+  if (pumping) return;
+  pumping = true;
+  const idle = (window as Window & { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void) => number }).requestIdleCallback;
+  const slice = (ms: number) => { if (!pumpTextures(ms)) next(); };
+  const next = (): void => { if (idle) idle((d) => slice(Math.max(4, d.timeRemaining() - 2))); else setTimeout(() => slice(8), 250); };
+  next();
 }
 
 function glow(ctx: Ctx, s: number, inner: string, outer: string, core = 0.15): void {
@@ -4186,7 +4273,7 @@ function drawPillar(ctx: Ctx, s: number, f: number): void {
   }
 }
 
-export function buildTextures(scene: Phaser.Scene): void {
+function buildTextures(scene: Phaser.Scene): void {
   // Ground: dark basalt flagstones with faint ember seams. Tiles seamlessly and
   // stays low-contrast so creatures and telegraphs read on top of it.
   make(scene, 'ground', 384, (ctx, s) => {

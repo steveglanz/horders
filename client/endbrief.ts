@@ -23,6 +23,8 @@ export interface EndBriefInput {
   level?: { level: number; skill?: string };
   /** "New best time: 1:52" or "Closest try yet". */
   best?: string;
+  /** Batch 8 step 4: past the caps, a win's one progress line (sim/progressline.ts pastCapsLine). */
+  progress?: string;
   /** A new Spark or Relic for the pool (its name). */
   blueprint?: { name: string; relic: boolean };
   /** Treasure copies that ranked up: "Your Kilnstopper is now rank 2". */
@@ -68,7 +70,7 @@ export function maxedLines(maxed: { name: string; embers: number }[]): string[] 
 
 /**
  * The short end screen's lines, most important first, at most END_BRIEF_LINES. A loss leads with what felled you;
- * then a level, a best, a new Spark, a Treasure rank, a Deed, the Key, the built-up fire, Grit, a maxed Treasure's
+ * then a level, a best, the past-caps progress line, a new Spark, a Treasure rank, a Deed, the Key, the built-up fire, Grit, a maxed Treasure's
  * embers, the embers carried. Each a few words, one line at 320 px.
  */
 export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
@@ -76,6 +78,10 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (!r.victory && r.blow) out.push(r.blow);
   if (r.level) out.push(`Level ${r.level.level}!${r.level.skill ? ` New skill: ${r.level.skill}` : ''}`);
   if (r.best) out.push(r.best);
+  // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
+  // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.
+  // Batch 9 fix 2a: a lost Key's progress line (only a Refire line) comes right after what felled you.
+  if (r.progress) out.push(r.progress);
   if (r.blueprint) out.push(`New ${r.blueprint.relic ? 'Relic' : 'Spark'}: ${r.blueprint.name}`);
   for (const t of r.treasures ?? []) out.push(t);
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);

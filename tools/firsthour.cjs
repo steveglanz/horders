@@ -501,7 +501,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const forgeG0 = (await heroState()).gear;
     for (let visit = 0; visit < 6; visit++) {
       const fb2 = (await townSnap()).plates.find((p) => p.b === 'forge')?.badge ?? '';
-      if (fb2 !== 'Upgrade') break;
+      if (fb2 !== 'Upgrade' && fb2 !== 'Refire') break; // batch 8 step 4 badges "Refire" past the caps (fix 9b found the driver stopped there)
       const r = await page.evaluate(() => {
         const e0 = window.__ember.hero().embers;
         document.querySelector('#townPlates [data-b="forge"]')?.click();

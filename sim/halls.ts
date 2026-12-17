@@ -368,7 +368,7 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     ({ rooms, corridors, spots, door, layoutRooms, chest: g } = genHalls(seed, dungeon));
     if (g) chest = { ...g, open: false };
   }
-  // Quick Delve: two fights and the boss, no side room, so no fork roll (the map takes nothing from the run's rng).
+  // Quick Delve: two trash rooms, two fights and the boss, no side room, so no fork roll (the map takes nothing from the run's rng).
   const fork = quick ? null : rollFork(route, 1, pick, chance, dungeon);
   const side = fork ? fork[1] : { kind: 'shrine' as GateKind, encounter: 'shrine' as EncounterId };
   const used = new Set<EncounterId>([...route, side.encounter]);
@@ -1300,36 +1300,39 @@ export function genTutorial(): GenMap {
 }
 
 /**
- * 1.0 CP6 Quick Delve (docs/design/quick-delve.md): the daily seeded run on the Notice Board, two fights and the boss
- * (vision.md section 4, "about 4 min, two fights and a boss in a normal Halls map"). Fixed like the opening's map, so
- * every player gets the same walk: R0 entrance, R1 (A, the day's named fight), R5 (B, the day's hard fight, guarding
- * the door), then the boss door. Room sizes are the opening's (TUTORIAL_HALLS).
+ * 1.0 CP6 Quick Delve (docs/design/quick-delve.md): the daily seeded run on the Notice Board (vision.md section 4, "about
+ * 4 min ... in a normal Halls map"). Fixed like the opening's map, so every player gets the same walk: R0 entrance, R1
+ * (A) and R2 (B), two trash rooms of the day's place, R3 (C, the day's named fight), R5 (E, the day's hard fight,
+ * guarding the door), then the boss door: a full delve's main path with no side rooms. Room sizes are the opening's
+ * (TUTORIAL_HALLS), the trash rooms a little smaller (QUICK_TRASH_R) so the walk stays inside a full map's G.walk.
+ * Batch 8 fix 6a (16 Dec 2026): the two trash rooms are new; before them the run was two fights and the boss and
+ * measured a median 1:41 against the 3-5 min aim.
  */
-/** Quick Delve's walk, entrance to boss door (genQuick measures about 3,040; a full map's is G.walk, 3,600-5,600). */
-export const QUICK_WALK: [number, number] = [2400, 3600];
+export const QUICK_TRASH_R = 400;
 export function genQuick(): GenMap {
   const T = TUTORIAL_HALLS;
   const mid = () => 0.5;
   const r0 = genRoom('R0', true, 'round', mid, { r: [T.entrance, T.entrance] });
-  const r1 = genRoom('R1', true, 'round', mid, { r: [T.room, T.room] });
+  const r1 = genRoom('R1', true, 'round', mid, { r: [QUICK_TRASH_R, QUICK_TRASH_R] });
+  const r2 = genRoom('R2', true, 'round', mid, { r: [QUICK_TRASH_R, QUICK_TRASH_R] });
+  const r3 = genRoom('R3', true, 'round', mid, { r: [T.room, T.room] });
   const r5 = genRoom('R5', true, 'round', mid, { r: [T.room, T.room] });
-  const chain = [r0, r1, r5];
+  const chain = [r0, r1, r2, r3, r5];
   for (let k = 1; k < chain.length; k++) {
     const a = chain[k - 1], b = chain[k];
     shiftRoom(b, a.ax, a.ay - a.ext.n - T.corridor - b.ext.s);
   }
   const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
   const alcove: HallsRoom = { id: 'door', main: true, shape: 'round', x: r5.ax, y: doorY, r: G.alcove, edge: [loop(r5.ax, doorY, G.alcove, 24)], nav: [[r5.ax, doorY]] };
-  const rooms = [r0.room, r1.room, r5.room, alcove];
+  const rooms = [...chain.map((c) => c.room), alcove];
   const cor = (a: number, b: number, pa: [number, number], pb: [number, number]): HallsCorridor => ({ a, b, ax: pa[0], ay: pa[1], bx: pb[0], by: pb[1] });
-  const corridors = [
-    cor(0, 1, port(r0, 'n'), port(r1, 's')),
-    cor(1, 2, port(r1, 'n'), port(r5, 's')),
-    cor(2, 3, port(r5, 'n'), [r5.ax, doorY]),
-  ];
+  const corridors = chain.slice(1).map((c, k) => cor(k, k + 1, port(chain[k], 'n'), port(c, 's')));
+  corridors.push(cor(chain.length - 1, chain.length, port(r5, 'n'), [r5.ax, doorY]));
   const spots: Spot[] = [
     { role: 'A', room: 1, x: r1.ax, y: r1.ay },
-    { role: 'B', room: 2, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn, guard: true },
+    { role: 'B', room: 2, x: r2.ax, y: r2.ay },
+    { role: 'C', room: 3, x: r3.ax, y: r3.ay },
+    { role: 'E', room: 4, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn, guard: true },
   ];
   for (const s of spots) { s.x = Math.round(s.x); s.y = Math.round(s.y); }
   return { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms: [], tries: 0 };
@@ -1561,14 +1564,15 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
   let walk = 0;
   for (let k = 1; k < line.length; k++) walk += dhypot(line[k].x - line[k - 1].x, line[k].y - line[k - 1].y);
   const pk = (role: PackRole) => m.packs.find((p) => p.role === role)!;
-  // 1.0 CP6: Quick Delve's map (genQuick) has no C; its door guard is B, and its walk is two rooms shorter (QUICK_WALK).
+  // Batch 8 fix 6a: Quick Delve's map (genQuick) is a full main path now (A, B, C, E), so every map walks G.walk.
   const C = m.packs.some((p) => p.role === 'C') ? pk('C') : undefined;
-  if (walk < (C ? G.walk[0] : QUICK_WALK[0]) || walk > (C ? G.walk[1] : QUICK_WALK[1])) out.push(`the walk is ${Math.round(walk)}`);
+  if (walk < G.walk[0] || walk > G.walk[1]) out.push(`the walk is ${Math.round(walk)}`);
   let off = Infinity;
   if (C) for (let k = 1; k < line.length; k++) { const q = segClosest(C.x, C.y, line[k - 1].x, line[k - 1].y, line[k].x, line[k].y); off = Math.min(off, dhypot(C.x - q.x, C.y - q.y)); }
   // H5: on a raid's map C is the door guard, so it stands on the walk.
   // 1.0 CP2: on the Kiln run's map C is behind one of the fork's doors, and the walk may go through it.
-  if (C && !C.guard && !m.packs.some((p) => p.fork) && off < G.cOff) out.push(`C stands ${Math.round(off)} off the walk`);
+  // Batch 8 fix 6a: a map with no side rooms (Quick Delve's) has nothing to walk round C to, so it stands on the walk.
+  if (C && !C.guard && !m.packs.some((p) => p.fork) && R.some((r) => !r.main) && off < G.cOff) out.push(`C stands ${Math.round(off)} off the walk`);
   // Design, 25 Nov: one pack per room, so a sealed room only ever holds one fight.
   for (const p of m.packs) {
     const n = m.packs.filter((q) => q.room === p.room).length;
