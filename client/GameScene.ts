@@ -38,7 +38,7 @@ import { roleOf } from './net/lobby';
 import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
 import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
 import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
-import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
+import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
@@ -834,6 +834,7 @@ export class GameScene extends Phaser.Scene {
           focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
           hitFx: (i) => this.hitFx(i),
           zoom: () => this.halls?.zoomK ?? 1,
+          warmedAhead: () => hd2dWarmedFor(this.world.dungeonId),
         }, { fx: hd2dFx(), saver: (this.hd2dLight = lightNow(display.graphics)) });
         this.slowWatch.reset(performance.now());
         this.cameras.main.setVisible(false);

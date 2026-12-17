@@ -17,6 +17,10 @@
 // (the main thread blocked on the GPU process: shader compile and link, texture uploads, frame read-backs), which this
 // container's software GPU (SwiftShader) inflates many times over. "Phone part" = title to play minus those GPU waits.
 // Its gate (PHONE_GATE_MS, default 8000) is printed beside the whole time's; CI prints both, report only.
+// Fix 3c, the gate's design call (docs/design/roadmap.md): the phone gate counts what the player WAITS for, not what they
+// read. PHONE WAIT = phone part minus the reading time the tool spends on the wake screen (3 steps x TAP_MS), so it is
+// the same number at any reading pace and a fast tapper and a slow reader are held to one bar. The bar stays where it
+// was: 8 s with 4.5 s of reading = 3.5 s of waiting (PHONE_WAIT_GATE_MS, default 3500), report only.
 //   TRACE=<file> also writes each run's trace events (open in chrome://tracing or Perfetto).
 // Fix 3a: each run also prints how long the first two wake taps waited for their line (the page busy, e.g. with the 3D
 // warm-up), the warm-up's pieces, and how many WebGL programs were linked before and after the last tap (LINKBY: per
@@ -35,6 +39,7 @@ const WAYS = (process.env.WAYS || 'app,web').split(',');
 const RUNS = Number(process.env.RUNS || 3);
 const GATE_MS = Number(process.env.GATE_MS || 10000);
 const PHONE_GATE_MS = Number(process.env.PHONE_GATE_MS || 8000);
+const PHONE_WAIT_GATE_MS = Number(process.env.PHONE_WAIT_GATE_MS || 3500);
 const WEB_TARGET_MS = 15000;
 // TAP_MS=1500: wait this long on each wake step before tapping (a player reading), instead of tapping at once.
 const TAP_MS = Number(process.env.TAP_MS || 0);
@@ -162,7 +167,10 @@ function splitTrace(evs, at) {
     }
   }
   const sub = { textures: 0, view3d: 0, game: 0, gc: 0 }; const byFn = new Map(), goFn = new Map(), incl = new Map();
-  const goWin = process.env.PHASE_JS && at?.goTap != null && at.loadDown != null ? [startTs + at.goTap * 1000, startTs + at.loadDown * 1000] : null;
+  // PHASE_JS=1 (or go): the go tap's build; title, taps or moving: that phase (see "phone part by phase").
+  const PJ = process.env.PHASE_JS === '1' ? 'go' : process.env.PHASE_JS;
+  const win = { title: [0, at?.title], taps: [at?.title, at?.goTap], go: [at?.goTap, at?.loadDown], moving: [at?.shown, at?.play] }[PJ];
+  const goWin = win && win[0] != null && win[1] != null ? [startTs + win[0] * 1000, startTs + win[1] * 1000] : null;
   let prev = null;
   for (const [id, t] of samples) {
     const dt = prev == null ? 0 : t - prev; prev = t;
@@ -202,8 +210,8 @@ function splitTrace(evs, at) {
   }
   const ms = (us) => Math.round(us / 1000);
   const total = ms(endTs - startTs);
-  if (goWin) console.log(`  go tap to loading screen down, inclusive JS: ${topOf(incl, 30).join('; ')}`);
-  if (goWin) console.log(`  go tap to loading screen down, top JS: ${topOf(goFn, 15).join('; ')}`);
+  if (goWin) console.log(`  phase ${PJ}, inclusive JS: ${topOf(incl, 30).join('; ')}`);
+  if (goWin) console.log(`  phase ${PJ}, top JS: ${topOf(goFn, 15).join('; ')}`);
   return { total, gpu: ms(b.gpu), phone: total - ms(b.gpu), parse: ms(b.parse), js: ms(b.js), page: ms(b.page), idle: ms(endTs - startTs - busy),
     texWall: ms(texWall - texGpu), texGpu: ms(texGpu), texCount: texIv.filter(([p]) => p < endTs).length, textures: ms(sub.textures), view3d: ms(sub.view3d), game: ms(sub.game), gc: ms(sub.gc), topJs: topOf(byFn, 6), topPage: topOf(byPage, 5), phases };
 }
@@ -228,8 +236,10 @@ function splitTrace(evs, at) {
         const frames = window.__frames = [], seen = window.__seen = [];
         const loop = () => { frames.push(performance.now()); if (frames.length < 2000) requestAnimationFrame(loop); };
         window.addEventListener('pointerup', () => { taps.push(performance.now()); if (taps.length === 3) requestAnimationFrame(loop); }, true);
-        new MutationObserver((ms) => { for (const m of ms) if (m.target.id === 'wake' || m.target.id === 'hd2dLoad') seen.push(`${m.target.id}${m.target.hidden ? '-' : '+'}@${Math.round(performance.now())}`); })
-          .observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+        new MutationObserver((ms) => { for (const m of ms) {
+          if (m.attributeName === 'data-step') { if (m.target.id === 'wake') seen.push(`step${m.target.dataset.step}@${Math.round(performance.now())}`); }
+          else if (m.target.id === 'wake' || m.target.id === 'hd2dLoad') seen.push(`${m.target.id}${m.target.hidden ? '-' : '+'}@${Math.round(performance.now())}`);
+        } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-step'] });
         for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
           const o = C?.prototype?.linkProgram; if (!o) continue;
           C.prototype.linkProgram = function (p) {
@@ -244,7 +254,7 @@ function splitTrace(evs, at) {
         }
       }, !!process.env.LINKS);
       const page = await ctx.newPage();
-      page.on('console', (m) => { if (/^(LINKBY|GOTAP|LINKWHAT)/.test(m.text())) console.log('  ' + m.text()); });
+      page.on('console', (m) => { if (/^(LINKBY|GOTAP|LINKWHAT|WAKEAT)/.test(m.text())) console.log('  ' + m.text()); });
       page.on('pageerror', (e) => console.log(`  pageerror: ${e.message}`));
       await page.route('https://*.supabase.co/**', async (route) => {
         const req = route.request(); const u = new URL(req.url());
@@ -331,6 +341,9 @@ function splitTrace(evs, at) {
         const gaps = []; for (let i = 1; i < fr.length; i++) if (fr[i] - fr[i - 1] > 150) gaps.push(`${Math.round(fr[i - 1] - goAt)}+${Math.round(fr[i] - fr[i - 1])}`);
         const seen = (window.__seen || []).map((x) => { const [k, t] = x.split('@'); return Number(t) >= goAt - 5 ? `${k}@${Math.round(Number(t) - goAt)}` : null; }).filter(Boolean);
         for (const w of window.__linkWhat || []) console.log('LINKWHAT ' + w);
+        // Fix 3c: when the taps and the 3D warm-up's blocks fell (ms from navigation), to see which tap a block held.
+        const ms0 = (e) => `${Math.round(e.startTime)}+${Math.round(e.duration)}`;
+        console.log(`WAKEAT taps ${(window.__taps || []).map((t) => Math.round(t)).join(' ')}; lines ${(window.__seen || []).filter((x) => /^step/.test(x)).join(' ')}; warm3d ${performance.getEntriesByName('warm3d mount').map(ms0).join(' ')} pieces ${performance.getEntriesByName('warm3d piece').map(ms0).join(' ')}`);
         console.log(`GOTAP first frame after the tap ${fr.length ? Math.round(fr[0] - goAt) : '-'} ms; screens ${seen.join(' ')}; frames over 150 ms (start+length, ms after the tap) ${gaps.slice(0, 12).join(' ')}`);
         return { linksBefore: links.filter((t) => t < goAt).length, linksAfter: links.filter((t) => t >= goAt).length, view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
       }).catch(() => ({}));
@@ -364,6 +377,9 @@ function splitTrace(evs, at) {
     console.log(`coldstart ${way}: TITLE TO PLAY ${s(play)} median of ${r.length} (title ${s(m('title'))}, first tick ${s(m('tick'))}); ${way === 'app' ? `gate ${s(GATE_MS)}` : `target ${s(WEB_TARGET_MS)}, not a gate`}: ${verdict}`);
     const ph = r.filter((x) => x.phone != null).map((x) => x.phone);
     if (ph.length) console.log(`coldstart ${way}: PHONE PART ${s(med(ph))} median of ${ph.length} (title to play minus GPU waits)${way === 'app' ? `; phone gate ${s(PHONE_GATE_MS)}: ${med(ph) <= PHONE_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
+    // The reading the tool did on the wake screen (title, two Hearthkeeper lines), not the game's time.
+    const read = 3 * TAP_MS;
+    if (ph.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(ph) - read)} median of ${ph.length} (phone part minus ${s(read)} of reading)${way === 'app' ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(ph) - read <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
   }
   await browser.close(); srv.close();
   process.exitCode = failed ? 1 : 0;
