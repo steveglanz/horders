@@ -246,7 +246,9 @@ async function backFromACall() {
   await dev.background();
   // Android's WebView keeps the page "visible" in the background (16 Dec run 49889893170), so the app's own
   // onPause event pauses the delve there (MainActivity.java); wait for the pause, not for visibilityState.
-  const gone = await page.waitForFunction(() => window.__ember.scene()?.paused, null, { timeout: 30000 }).then(() => true, () => false);
+  // Poll on a timer, not on animation frames: a page in the background draws no frames, so a frame-polled wait can miss a
+  // pause that already happened (main runs 50094524742 and 50094534657, 17 Dec: timed out, then read paused: true).
+  const gone = await page.waitForFunction(() => window.__ember.scene()?.paused, null, { timeout: 30000, polling: 1000 }).then(() => true, () => false);
   log('home: in front', await dev.front());
   if (!gone) {
     // Say what the page did instead: still visible, and did the game go on ticking while the app was away?
