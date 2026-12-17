@@ -10,7 +10,8 @@ import { GameScene } from './GameScene';
 import { Hud } from './ui';
 import { openInspect } from './inspect';
 import { installTips } from './tips';
-import { Hub } from './hub';
+import { Hub, openSheet } from './hub';
+import { backAction, listenAndroidBack, LEAVE_GO, LEAVE_STAY, LEAVE_TITLE, type BackDo } from './appback';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
@@ -935,6 +936,35 @@ document.addEventListener('horders:hidden', () => goneAway(true));
 document.addEventListener('horders:shown', () => { if (!document.hidden) goneAway(false); });
 window.addEventListener('pagehide', () => { if (!stress) telemetry.closing(liveRunSecs()); });
 
+// Android's back button (client/appback.ts, batch 9 step 8): closes the top layer, pauses a delve (never quits it), and
+// asks before leaving the game from the town. In the web build nothing listens; checks call __ember.back() instead, and
+// the leave sheet's Leave only counts (`exits`) there.
+let exits = 0;
+const exitApp = listenAndroidBack(() => { appBack(); }) ?? (() => { exits++; });
+function appBack(): BackDo {
+  const scene = game.scene.getScene('game') as GameScene | null;
+  const vis = (id: string) => !el(id).hidden;
+  const act = backAction({
+    layer: hub.backOpen(), sheet: vis('sheet') || vis('settings'), run: !!scene && game.scene.isActive('game'),
+    end: vis('end'), draft: vis('draft'), paused: vis('pause'), home: vis('title') || vis('wake'),
+  });
+  if (act === 'layer') hub.backLayer();
+  // The shared sheet sits over Settings, so it closes first.
+  else if (act === 'sheet') el(vis('sheet') ? 'sheet' : 'settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+  else if (act === 'town') toHub();
+  else if (act === 'pause') scene!.togglePause(true);
+  else if (act === 'ask') askLeave();
+  return act;
+}
+function askLeave(): void {
+  openSheet(LEAVE_TITLE, `<div class="sheet-acts"><button class="sbtn" data-lv-no data-sfx="back">${LEAVE_STAY}</button>`
+    + `<button class="sbtn" data-lv-go data-sfx="click">${LEAVE_GO}</button></div>`);
+  // Over the wake screen too (#sheet[data-leave] in index.html).
+  el('sheet').dataset.leave = '1';
+  el('sheetBody').querySelector('[data-lv-no]')!.addEventListener('click', () => { el('sheet').hidden = true; });
+  el('sheetBody').querySelector('[data-lv-go]')!.addEventListener('click', () => { el('sheet').hidden = true; exitApp(); });
+}
+
 mountDisplayOptions(el('pauseOpts'));
 mountDisplayOptions(el('hubOpts'));
 mountCredits(el('pauseCredits'));
@@ -953,6 +983,10 @@ el('wakeCredit').textContent = MUSIC_CREDIT;
   look3d: () => hd2dWanted() && hd2dMounted(),
   /** For tools/coldstart.cjs: the title's 3D warm-up (mount and first frame ms), null until it has drawn. */
   warm3d: () => hd2dWarmMs,
+  /** For tools/shellcheck.cjs and tools/apkplay.cjs --desktop: one press of Android's back button, and what it did. */
+  back: () => appBack(),
+  /** For tools/shellcheck.cjs: times the leave sheet's Leave was tapped in the web build (the app closes there). */
+  exits: () => exits,
 };
 
 // ------------------------------------------------------------------ co-op
