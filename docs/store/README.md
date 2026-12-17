@@ -24,6 +24,11 @@ listeners, the renderer's GPU geometries, textures or shader programs, or the me
 with the build. First run 16 Dec 2026 (roadmap batch 8 step 3): GPU textures grew about 70 a delve (360 -> 920), fixed in
 client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/.
 
+Also before each store build: the latest **Phone checks nightly** run (`.github/workflows/phone-checks-nightly.yml`,
+every night at 04:41 UTC on main, or run it by hand) is green. It builds dist/ once and runs the phone screen checks
+side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`) and
+`keeperfit`; each job's shots and log are the `phone-<check>` artifact, and any FAIL turns the run red.
+
 ## Screenshots
 
 The screenshots are too large to keep in the repo (about 2 MB each), so they are
