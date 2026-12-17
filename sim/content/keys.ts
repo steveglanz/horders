@@ -44,6 +44,14 @@ export const KEYS = {
    */
   lossEmberShare: 0.5,
   /**
+   * Batch 9 fix 2b (17 Dec 2026): past the caps (refireOpen) a plain win at the best beaten tier in a solo place pays
+   * this share of a Key win at that place's Key level (keyLevelOf, with its floor), toward the Forge. The seed 8 20-hour
+   * run went dry three times in hour 17 on the same loop: a plain Wrackline t15 win paid 30-60 embers against a Refire of
+   * ~600-670. At 0.5 a plain win pays what a lost Key pays, so two plain wins and a lost Key fund a Refire, and a Key is
+   * still worth more on average (a win pays all of it, raises the Key and its loot). 0 = off (main before 2b).
+   */
+  plainShare: 0.5,
+  /**
    * Batch 6 fix step 6a: 99 (was 30), the leaderboard's own check (migration 0004). At 30 a capped hero topped the
    * ladder in about 20 key runs and was dry again; keys.md says the ladder never ends, and with Key loot at half an
    * item level a level the climb slows by itself (see ilvlPerLevel).

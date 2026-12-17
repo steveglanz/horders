@@ -12,7 +12,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { keyForgeLead } from './forge';
+import { keyForgeLead, refireOpen } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
 import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
@@ -419,6 +419,8 @@ export interface RunRewards {
   keyEmbers?: number;
   /** Batch 6 fix step 6c: embers this win took from built-up fire (grownPlace), on top of the run's own. */
   fireEmbers?: number;
+  /** Batch 9 fix 2b: past the caps, embers a plain win paid toward the Forge (plainForgeEmbers). */
+  forgeEmbers?: number;
   /** Batch 7 fix step 5c: the sure Treasure a win in a group place or raid brought (SURE_TREASURE). */
   sureTreasure?: TreasureId;
   /** Batch 6 fix step 6a: item levels this key win added to the Forge cap (a new best Key across every place). */
@@ -805,6 +807,7 @@ export function applyRun(
   const runsBefore = savedRuns(hero);
   // Batch 6 fix step 6c: read before this run moves the tier, the Key or the place's own mark.
   const fire = fireFor(hero, s);
+  const forgePay = fire.embers ? 0 : plainForgeEmbers(hero, s);
   hero.runs++;
   const carried = runEmbers(s);
   hero.embers += carried;
@@ -861,6 +864,7 @@ export function applyRun(
   }
   if (fire.takes) hero.fireTaken = { ...(hero.fireTaken ?? {}), [s.dungeon!]: hero.runs };
   if (fire.embers) hero.embers += fire.embers;
+  if (forgePay) hero.embers += forgePay;
   const cache = s.week !== undefined ? applyCache(hero, s, runsBefore) : undefined;
   hero.bestTime = Math.max(hero.bestTime, s.time);
   const bk = bestKey(s);
@@ -904,7 +908,7 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
@@ -1129,6 +1133,18 @@ function fireFor(hero: HeroProfile, s: RunSummary): { takes: boolean; embers: nu
   const takes = !!d && s.victory && DUNGEONS[d]?.style === 'solo' && s.bounty === undefined && !s.rush
     && (!!s.keyLevel || (s.tier ?? 1) >= keyTier(hero.maxTier));
   return { takes, embers: takes && grownPlace(hero) === d ? grownEmbers(hero) : 0 };
+}
+
+/**
+ * Batch 9 fix 2b (17 Dec 2026): past the caps a plain win (no Key, no Quick Delve, Boss Rush or bounty) at the best
+ * beaten tier in a solo place pays KEYS.plainShare of a Key win at that place's Key level, toward the Forge. A win that
+ * took the built-up fire is paid by the fire instead (applyRun never pays both). Read before applyRun changes the hero.
+ */
+export function plainForgeEmbers(hero: HeroProfile, s: RunSummary): number {
+  const d = s.dungeon;
+  if (!(KEYS.plainShare > 0) || !d || !s.victory || s.keyLevel || s.bounty !== undefined || s.rush) return 0;
+  if (DUNGEONS[d]?.style !== 'solo' || !refireOpen(hero) || (s.tier ?? 1) < keyTier(hero.maxTier)) return 0;
+  return Math.floor(keyEmbers(keyLevelOf(hero, d), true) * KEYS.plainShare);
 }
 
 /** Batch 7 fix step 5e: the closest-try mark of a Key level in a place (hero.bestTry), e.g. `coldmarrow:k17`. */
