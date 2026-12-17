@@ -47,12 +47,12 @@ describe('short end screen lines', () => {
     // The 16 Dec veteran's Kiln t15 win: two Tongs copies at top rank showed the same line twice, and the +112 fire it paid
     // (applyRun on the panel's hour-10 save) never reached the short screen.
     const tongs = { name: "Stoker's Last Tongs", embers: 20 };
-    expect(endBrief({ victory: true, maxed: [tongs, tongs], fire: 112, carried: 30 })).toEqual(['Built-up fire: +112 embers', "+40 embers: 2 spare Stoker's Last Tongs"]);
-    expect(endBrief({ victory: true, maxed: [tongs, tongs], key: { from: 9, to: 10 } })).toEqual(['Key up to +10', "+40 embers: 2 spare Stoker's Last Tongs"]);
-    expect(endBrief({ victory: true, maxed: [tongs, { name: "Taster's Ring", embers: 50 }], carried: 30 })).toEqual(["+20 embers: a spare Stoker's Last Tongs", "+50 embers: a spare Taster's Ring"]);
+    expect(endBrief({ victory: true, maxed: [tongs, tongs], fire: 112, carried: 30 })).toEqual(['Built-up fire: +112 embers', "+40 embers: Stoker's Last Tongs x2"]);
+    expect(endBrief({ victory: true, maxed: [tongs, tongs], key: { from: 9, to: 10 } })).toEqual(['Key up to +10', "+40 embers: Stoker's Last Tongs x2"]);
+    expect(endBrief({ victory: true, maxed: [tongs, { name: "Taster's Ring", embers: 50 }], carried: 30 })).toEqual(["+20 embers: Stoker's Last Tongs copy", "+50 embers: Taster's Ring copy"]);
     // A rank-up still counts as news and comes before the Key.
     expect(endBrief({ victory: true, treasures: ['Your Kilnstopper is now rank 2'], maxed: [tongs], key: { from: 9, to: 10 } })).toEqual(['Your Kilnstopper is now rank 2', 'Key up to +10']);
-    expect(maxedLines([tongs, tongs, tongs])).toEqual(["+60 embers: 3 spare Stoker's Last Tongs"]);
+    expect(maxedLines([tongs, tongs, tongs])).toEqual(["+60 embers: Stoker's Last Tongs x3"]);
   });
 });
 

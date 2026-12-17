@@ -1308,11 +1308,12 @@ export class Hub {
 
   /**
    * Top ten step 14, Boss Rush (docs/design/boss-rush.md): the open places' bosses back to back on the Notice Board, from
-   * the Court's First Seal. Before it, one line on how it opens.
+   * the first tier 3 win (RUSH_RUN.openTier). Before it, one line on how it opens (batch 8 fix 9c: the First Seal moved to
+   * the tier 7 door, so the hint no longer names it).
    */
   private rushLine(): string {
     const h = this.hero();
-    if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens at the Court's First Seal: win the Kiln at tier 3.</div></div>`;
+    if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens when you win tier ${RUSH_RUN.openTier - 1}.</div></div>`;
     const places = rushPlaces(h.maxTier);
     const names = places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
     const best = h.rushBest?.[rushKey(places.length)];
