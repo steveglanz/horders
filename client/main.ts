@@ -29,7 +29,8 @@ import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
-import { pumpTextures, startTextures } from './textures';
+import { startTextures } from './textures';
+import { makePropArt } from './propart';
 import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
@@ -77,6 +78,10 @@ hud.bpMark = (id) => blueprintMark(hero, id);
 hud.markTip = (id) => { if (hero.tipsSeen?.includes(id)) return; (hero.tipsSeen ??= []).push(id); save(); };
 const hub = new Hub(() => hero, save);
 hub.tier = startTier(hero);
+// Cold start fix 3d: a save that opens on the wake screen doesn't draw the hub under it (Hub.covered); it is drawn when
+// the wake screen closes without a delve (wakeFollowsSave) or after the opening (finishRun's hub.render).
+let wakeAhead = opensOnWake(hero, stress);
+hub.covered = () => wakeAhead || !el('wake').hidden;
 hub.render();
 
 // The play event log (client/telemetry.ts, docs/design/event-log.md): anonymous play stats, off in Settings.
@@ -188,6 +193,8 @@ const applyDisplay = () => {
   document.body.classList.toggle('lefty', display.hand === 'left');
   document.body.classList.toggle('saver', lightNow(display.graphics));
   document.body.classList.toggle('text-large', display.text === 'large');
+  // Batch 9 step 7: Shake and flashes Off also stops the screen-wide flashes (client/index.html body.calm-fx).
+  document.body.classList.toggle('calm-fx', display.shake === 'off');
   const next = fullDpr();
   if (next !== DPR) {
     DPR = next;
@@ -665,6 +672,12 @@ function offerLowerTier(w: World): void {
   b.dataset.t = String(t - 1);
 }
 
+/** Runs `fn` once in the browser's next quiet moment (a short timeout where there is no idle callback). */
+function idleOnce(fn: () => void): void {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(fn, { timeout: 3000 }); else setTimeout(fn, 300);
+}
+
 game.events.once(Phaser.Core.Events.READY, () => {
   game.scene.add('game', GameScene, false);
   if (stress) startRun();
@@ -673,13 +686,12 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // Batch 8 step 2a: once that file is in, the coming delve's 3D view draws once out of sight, so its shaders are
   // compiled while the title (or the hub) waits and Delve only draws (client/prewarm3d.ts).
   if (!stress) prewarm3d(game, warmOpts);
-  // Batch 8 step 2 (cold start): draw the run's textures in small idle slices while the title or the hub waits, so the
-  // first Delve (and a fresh save's tap through "Tap to wake.") has little left to build. GameScene builds the rest.
+  // Batch 8 step 2 / batch 9 step 3 (cold start): queue the code-drawn textures; each draws when first asked for (the
+  // 3D warm-up above, then the run), and the rest in idle slices once the first delve is up (client/textures.ts).
   startTextures({ textures: game.textures } as Phaser.Scene);
-  const idle = (window as Window & { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  const slice = (ms: number) => { if (!pumpTextures(ms)) next(); };
-  const next = () => (idle ? idle((d) => slice(Math.max(4, d.timeRemaining() - 2)), { timeout: 500 }) : setTimeout(() => slice(8), 16));
-  next();
+  // Cold start fix 3b: the props' pixel art (client/propart.ts) in a quiet moment behind the title, not in the first
+  // delve's GameScene create (the go tap); GameScene still calls it, which then finds it made.
+  if (!stress) idleOnce(() => makePropArt({ textures: game.textures } as Phaser.Scene));
 });
 
 /**
@@ -731,9 +743,11 @@ else {
   if (savedDelve) clearRun();
   if (opensOnWake(hero, stress)) openWake();
 }
+wakeAhead = false;
+hub.uncover();
 /** The cloud brought back a hero who has delved before (a new device or a cleared browser): the hub, not the opening. */
 function wakeFollowsSave(): void {
-  if (wake?.open() && !opensOnWake(hero, stress)) wake.close();
+  if (wake?.open() && !opensOnWake(hero, stress)) { wake.close(); hub.uncover(); }
 }
 el('stressLink').addEventListener('click', (e) => {
   e.preventDefault();

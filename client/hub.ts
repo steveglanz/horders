@@ -390,7 +390,7 @@ export class Hub {
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) {
       window.setInterval(() => {
-        if ($('title').hidden || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
+        if ($('title').hidden || this.covered() || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
         this.townFrame++;
         this.paintTown();
       }, 1000 / TOWN_FPS);
@@ -637,7 +637,23 @@ export class Hub {
     this.renderTown(h, { up, fresh, pts });
   }
 
+  /**
+   * Cold start fix 3d (docs/design/roadmap.md): whether something covers the whole hub (a fresh save's wake screen,
+   * client/opening.ts). Set by main.ts. While it does, render() and the fire's frames wait (the town's painting, the
+   * Hearthkeeper's line and the hub's layout cost ~0.4 s at 4x CPU before the title shows, for a screen nobody sees);
+   * uncover() draws it once it shows.
+   */
+  covered: () => boolean = () => false;
+  private stale = false;
+
+  /** Draws the hub if a render() waited while it was covered (cold start fix 3d). */
+  uncover(): void {
+    if (this.stale && !this.covered()) this.render();
+  }
+
   render(): void {
+    if (this.covered()) { this.stale = true; return; }
+    this.stale = false;
     const h = this.hero();
     this.tier = Math.min(Math.max(1, this.tier), topTier(h.maxTier));
     // The place first (the town's pill and the Delve button both name it): a closed one falls back to the Kiln, and a place

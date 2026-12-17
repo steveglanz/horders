@@ -61,6 +61,8 @@
   #frost::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(225,245,255,0.8) 100%); }
   #frost.frozen::after { animation: lowPulse 0.7s ease-in-out infinite alternate; }
   #frost.flash::after { animation: hurtFlash 0.9s ease-out; }
+  /* Batch 9 step 7: Shake and flashes Off (client/settings.ts flashScale) shows no screen-wide flash: no red hurt flash, Crack flash or frost flash. */
+  body.calm-fx #vignette.hurt::after, body.calm-fx #vignette.crack, body.calm-fx #frost.flash::after { animation: none; }
   @keyframes lowPulse { from { opacity: 0.25; } to { opacity: 0.8; } }
   #touch { position: fixed; inset: 0; z-index: 5; }
   #stickBase { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255,200,140,0.35); background: rgba(255,140,60,0.08); z-index: 6; pointer-events: none; }
@@ -504,6 +506,8 @@
   /* Zoom the contents, never a fixed-position box itself: zoom also scales its top/bottom/left offsets, which threw the
      fight hint over the party frames on a 320px phone and moved the route line and toasts off their slots. */
   body.text-large :is(#target .tname, #quests > *, #toasts > *, #buffs > *, #banner > *, #party .pf) { zoom: 1.18; }
+  /* Batch 9 step 7: at Large text a long chip ("Kiln Brand: stand in the gold circle!") ran off a 320 px screen; it wraps instead. */
+  body.text-large #buffs > .buff { white-space: normal; max-width: calc(100% / 1.18); }
   body.text-large #ding { font-size: clamp(30px, 7vw, 52px); }
   body.text-large #target .tname { flex-wrap: wrap; row-gap: 0; }
   body.text-large #tName { white-space: nowrap; }

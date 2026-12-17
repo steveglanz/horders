@@ -112,7 +112,9 @@ describe('past-the-caps progress line', () => {
   it('the line ranks above the Key and every ember line, and fits 320 px', () => {
     expect(endBrief({ victory: true, progress: "Refire ready: Taster's Ring", key: { from: 16, to: 17 }, fire: 112, carried: 30 }))
       .toEqual(["Refire ready: Taster's Ring", 'Key up to +17']);
-    expect(endBrief({ victory: false, progress: 'Best Key here yet: +17', carried: 3 })).toEqual(['Kept your 3 embers']);
+    // Batch 9 fix 2a: a lost Key's Refire line comes after what felled you, before the Key move.
+    expect(endBrief({ victory: false, blow: 'Felled by Lampeye', progress: 'Refire helm: 438 of 636 embers', key: { from: 48, to: 47 }, carried: 3 }))
+      .toEqual(['Felled by Lampeye', 'Refire helm: 438 of 636 embers']);
     for (const l of ['Best Key here yet: +120', 'Equip: gear 173.4 to 173.9', "Refire ready: Taster's Ring", 'Upgrade ready: your trinket']) {
       expect(l.length, l).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
     }
@@ -145,8 +147,16 @@ describe('past-the-caps progress line', () => {
     expect(second).not.toMatch(/ready/);
     expect(second).toBe(forgeNextLine(h, { item: dear, cost: forgeCost(h, dear), refire: true }));
     expect(second).toMatch(/^Refire (ring|helm): \d+ of \d+ embers$/);
-    // A loss says nothing and remembers nothing.
+    // A loss that wasn't a Key says nothing and remembers nothing.
     expect(noteProgress(h, false, { items: [] })).toBeUndefined();
+    // Batch 9 fix 2a: a lost Key says how close the next Refire is (its half pay went there)...
+    expect(noteProgress(h, false, { items: [], keyFrom: 48 })).toBe(second);
+    // ...or names the Refire its pay made affordable, once.
+    cheap.ilvl += 1; // a Refire on it since: a new item level and cost is news again
+    h.embers = forgeCost(h, cheap);
+    expect(noteProgress(h, false, { items: [], keyFrom: 48 })).toMatch(/^Refire ready: /);
+    h.embers = 0;
+    expect(noteProgress(h, false, { items: [], keyFrom: 48 })).toMatch(/^Refire (ring|helm): \d+ of \d+ embers$/);
   });
 
   it('the win after a Refire says the gear score it moved, then a new Refire ready is news again', () => {

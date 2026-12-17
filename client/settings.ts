@@ -68,6 +68,15 @@ export function shakeScale(): number {
   return display.shake === 'full' ? 1 : display.shake === 'reduced' ? 0.3 : 0;
 }
 
+/**
+ * Batch 9 step 7 (accessibility pass, 3D): the same setting governs screen-wide flashes (the Glare and boss-kill
+ * washes, the Crack's warm flash, the red hurt flash at the screen's edge, the frost flash). Reduced halves the washes;
+ * Off shows none of them (body.calm-fx in client/index.html, set in main.ts). A foe's own small white hit flash stays.
+ */
+export function flashScale(): number {
+  return display.shake === 'full' ? 1 : display.shake === 'reduced' ? 0.5 : 0;
+}
+
 /** How much bigger world text (nameplates, damage numbers) draws. */
 export function textScale(): number {
   return display.text === 'large' ? 1.25 : 1;
@@ -127,7 +136,8 @@ function segmented<T extends string>(label: string, value: () => T, options: [T,
 
 /** Fill a container with the display controls. */
 export function mountDisplayOptions(box: HTMLElement): void {
-  const shake = segmented<ShakeSetting>('Screen shake', () => display.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => { display.shake = v; });
+  const shake = segmented<ShakeSetting>('Shake and flashes', () => display.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => { display.shake = v; });
+  shake.el.setAttribute('data-tip', 'How hard the screen shakes on big hits, and how bright the screen flashes (a boss falling, a Glare, a hard hit). Off stops both.');
   const pal = segmented<PaletteSetting>('Danger colours', () => display.palette, [['standard', 'Standard'], ['colorblind', 'Colour-blind']], (v) => { display.palette = v; });
   const gfx = segmented<GraphicsSetting>('Graphics', () => display.graphics, [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']], (v) => { display.graphics = v; });
   gfx.el.setAttribute('data-tip', 'Light draws the same game with fewer effects, for older phones. Auto starts on Full and switches to Light if the game runs slow. Full never switches.');
