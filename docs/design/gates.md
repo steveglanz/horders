@@ -1,0 +1,63 @@
+# Checkpoint gates, one page
+
+Every "Done when" line of Checkpoints 3-7 (docs/design/vision/vision.md section 9) with its status, the evidence and the date it was last checked. Written 17 Dec 2026 (batch 9 step 9, refreshed with batch 10's results as batch 10 step 9).
+
+Status words: **pass**, **fail**, **needs Steve**, **needs cold testers** (people who have never seen the game, kit in project files playtesters/cold/), **needs real players** (closed test or soft launch). "AI panel" means the Sonnet playtester panel, which stands in for people but doesn't count as a cold tester.
+
+Re-run rule: a tool whose last result is older than its last relevant change is re-run when it takes under 15 minutes. Re-run today: the Kiln fight-budget matrix (seeds 1-6, `PLACES=kiln npx tsx tools/matrix.ts`, 3 minutes). Everything else is quoted from its last run, with its date.
+
+## Checkpoint 3: the Kiln and the first 15 minutes
+
+| Done when | Status | Evidence (last checked) |
+|---|---|---|
+| 4 of 5 cold testers finish the opening without help, 3 of 5 ask for another run | needs cold testers | Kit ready (playtesters/cold/); the messages are Steve's to send. AI panels finish the opening every time (2026-11-27-cp3-opening, 2026-12-16-batch8) |
+| Each tester can say who they are and why they went down | needs cold testers | AI panels: yes (batch 8 panel, 16 Dec) |
+| None call it AI-made or cheap, most name $4.99 or more | needs cold testers | AI panel 17 Dec (this batch): nobody called the Seal cheap or a scam; the kid named about $5 as fair |
+| The Kiln Mother falls in 60-90 s for both classes at average skill | **fail** | Re-run 17 Dec on the batch 10 panel build (3ab3e36), Kiln tier 1, seeds 1-6: Emberwright 46 s, Duskblade 60 s, Bulwark 87 s, Lumen 47 s, Slagbinder 45 s. Emberwright is one of the two free classes and is under 60 s. Was 63-79 s at t1-3 on 29 Nov (#937). **Batch 11 step 1** |
+| A new player's hub shows Play plus no more than 2 buildings | pass | `tools/firsthour.cjs SEAL=1` 60 min seed 7, ALL PASS, never more than 2 new on a screen (batch 10 step 2, 17 Dec) |
+| Steve says "I'd pay for this"; the music blind test is decided | needs Steve | Steve's own playthrough |
+
+## Checkpoint 4: five classes worth mastering
+
+| Done when | Status | Evidence (last checked) |
+|---|---|---|
+| Every class kills the Kiln Mother in 60-90 s at average skill | **fail** | Same re-run: 3 of 5 classes under 60 s at tier 1 (46/47/45 s). **Batch 11 step 1** |
+| The 60% floor holds in the Kiln and the Foundry | pass | CI `fight-budget (kiln)` and `(foundry)` green on every PR (last: #1334, 17 Dec); Kiln t1 all 6/6, Foundry t4 5-6 of 6 (baseline 16 Dec + Kiln re-run 17 Dec) |
+| No single Spark in more than 40% of winning builds | pass | `tools/sparkshare.ts`, nothing over 40% after the Conflagration and Thornwall fix (batch 10 step 6, #1333, 17 Dec); balance.md "Spark share in winning builds" |
+| 3 of 5 cold testers name their class's verb unprompted | needs cold testers | |
+
+## Checkpoint 5: every launch place feels like a place
+
+| Done when | Status | Evidence (last checked) |
+|---|---|---|
+| No two places share a trash list | pass | tests/variety.test.ts reads `DUNGEONS` and fails on a shared pack; vitest 1878/1878 on 17 Dec |
+| The 60% floor and the fight budgets hold in every place and every tier band | **fail** (budgets), pass (floor) | Floor: CI `fight-budget` green in all 12 places (#1334, 17 Dec); lowest share 3/6 vs 5/6 in the Wrackline t13 (60%, on the line, 6 seeds). Budgets: tools/matrix-baseline.json (16 Dec, seeds 1-6) has 8 cells over a ceiling (Hammerdeep t4 Emberwright boss 95 s; Wrackline t13 Emberwright trash 36 s; Lumen's bot party: Pressworks t10 trash 34 / named 57, Strongroom t12 named 60, Smeltery t12 trash 33 / named 61, Flue t12 named 62) and bosses well under 60 s in the Glarewell t7 (23-47), Coldmarrow t10 (13-40), Wrackline t13 (16-43) and Pressworks t10 (48). The gate stops cells getting worse; it doesn't fail cells already outside. **Batch 11 steps 2 and 3** |
+| Every automated art check is green | pass, with a gap | The art checks are per-step tools (landmarks, draws, flatcheck, firstsealshots and others), each green on its own PR; none runs in CI. **Batch 11 step 4** puts the cheap ones in CI |
+| The old sprite code is gone | **fail** | client/textures.ts (6,079 lines) is still the 2D look; the panel, `--2d` driver and `?flat=1` QA view use it. Vision section 7 calls removing it Steve's approval (section 10). **Batch 11 step 5** (plan only) |
+| A cold tester names each place from one screenshot | needs cold testers | AI panel: place-naming rerun 8 (17 Dec), 137 of 144 right; the Crucible trash room fixed by 1e (11 of 12) |
+
+## Checkpoint 6: the whole game loop
+
+| Done when | Status | Evidence (last checked) |
+|---|---|---|
+| A fresh save reaches hour 5 and the hub never shows more than Play plus 2 new items | pass | 5-hour re-run step 6d (15 Dec, project files horders/design/hours-1-5/6d-rerun/): script PASS; 20-hour run (batch 9 fix 2a, 17 Dec) |
+| Every old save loads with nothing lost | pass | tests/real-saves.test.ts, all 86 real hero files (batch 8 step 6, 16 Dec); in vitest 17 Dec |
+| The loss screen is never empty | pass | `tools/firsthour.cjs` fails a loss screen showing only embers (no Grit, best try or other line); ALL PASS with `SEAL=1` (batch 10 step 2, 17 Dec); tests/hurtrecap.test.ts and tests/best-try.test.ts in vitest (17 Dec) |
+| A Quick Delve takes 3 to 5 minutes | **fail** (close) | `tools/quicklength.ts` after batch 8 fix 6a (16 Dec), 90 runs: median 2:43 game time (was 1:41), 86/90 won; game time leaves out menus and the draft, so real time is longer, but no measure says 3:00 yet. **Batch 11 step 6** |
+
+## Checkpoint 7: closed test with the real purchase
+
+| Done when | Status | Evidence (last checked) |
+|---|---|---|
+| At least 90% finish the tutorial, at least 40% reach the First Seal | needs real players | Event log ready (migration 0010 applied 29 Nov); weekly report section 7 buy rate (batch 10 step 5). Bot: Seal at 47.6 min from a fresh save (batch 10 step 2) |
+| At least 40% day-1 and 15% day-7 return | needs real players | weekly report |
+| At least 99.5% crash-free sessions | needs real players | `tools/soakcheck.cjs` 30-minute soak flat (batch 8, #1298 merged 17 Dec) is the only proxy |
+| Purchase and restore pass on both stores | needs Steve | Built and passing on the fake store: client/seal.ts (step 4), seal-verify written (step 5, migration 0013 not applied), screens wired (step 9, #1338), `STORE=fake tools/firstsealshots.cjs` ALL PASS 17 Dec, AI panel bought and restored. Needs Steve's store accounts and the `horders.seal` product, then 0013, 4 secrets and the seal-verify deploy in that order (closed-test.md C10) |
+| No class wins less than 60% as often as the best class, using human data | needs real players | Bot floor passes (above) |
+
+## Needs Steve
+1. Send the cold-tester messages (playtesters/cold/): Checkpoints 3, 4 and 5 wait on 5 cold testers.
+2. Store accounts and the `horders.seal` product on each store; then apply migration 0013, add the 4 secrets and deploy seal-verify (closed-test.md C10).
+3. His own playthrough ("I'd pay for this") and the music blind test.
+4. Approve or refuse removing the 2D sprite set (vision section 10).
+This matches the roadmap's "Still only Steve" lists (store accounts, cold testers, songs, Quick Delve check), plus item 4, which no list had yet.
