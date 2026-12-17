@@ -425,12 +425,16 @@ export const CAPSTONES_2 = {
   wakeBig: 3,
   /** Thornwall: the share of each hit always turned back (it hits every foe around you). One thing per card since 12 Dec:
    * the old "Shield Sweep x3 while Anvil Skin is up" half went, and the share grew from 0.15 (bot wins Kiln t1/Foundry t4/Glarewell t7 seeds 1-16: 43/48, main 44/48). 0.75 since batch 10
-   * step 6 (17 Dec): at 0.5 it won Wrackline t13 22/40 against Shield Wake 36 and Warpath 31 (each alone); 0.75 wins 30/40. */
+   * step 6 (17 Dec): at 0.5 it won Wrackline t13 22/40 against Shield Wake 36 and Warpath 31 (each alone); 0.75 wins 30/40. Solo only:
+   * in a party 0.75 cost the Bulwark at Hammerdeep t4 (bot party, seeds 1-40 37 -> 33 wins), where it was not short. */
   thornReflect: 0.75,
+  thornReflectParty: 0.5,
   /** Conflagration: the blast's extra hit on the orb's own target, as a share of the orb's damage. 2 since batch 10 step 6
    * (17 Dec): at 0.5 it was the weak play-changer everywhere (each changer alone, seeds 1-20: Kiln t1 14/20 vs 20/20,
-   * Foundry t4 boss 127 s vs 66-72, Glarewell t7 21/40 vs 27-28/40), so the other two filled over 40% of winning builds. */
+   * Foundry t4 boss 127 s vs 66-72, Glarewell t7 21/40 vs 27-28/40), so the other two filled over 40% of winning builds. Solo only: in a party the
+   * Crucible t12 bot-party cell's named fights went 37 -> 52 s at 2 (seeds 1-6), and party Embers were not short. */
   conflagSelf: 2,
+  conflagSelfParty: 0.5,
   /** Noonfire: Sunmote damage multiplier against elites, rares and bosses. */
   noonfireMult: 1.15,
   /** Haven: damage taken is cut by this share inside your own Sanctuary. */
@@ -7226,7 +7230,7 @@ export class World {
     }
     // Anvil Skin turns back a quarter of each hit (Payback adds to it); Thornwall turns back CAPSTONES_2.thornReflect even outside it, and
     // Bristle 10% while Resolve is at half or more.
-    const reflect = (p.bastionT > 0 ? 0.25 + TREE.paybackReflect * this.tree('payback') : 0) + (this.rank('thornwall') > 0 ? CAPSTONES_2.thornReflect : 0)
+    const reflect = (p.bastionT > 0 ? 0.25 + TREE.paybackReflect * this.tree('payback') : 0) + (this.rank('thornwall') > 0 ? (this.heroes.length > 1 ? CAPSTONES_2.thornReflectParty : CAPSTONES_2.thornReflect) : 0)
       + (this.tree('bristle') > 0 && p.heat >= TREE.bristleResolve ? TREE.bristleReflect : 0);
     back += raw * reflect * this.dmgMult;
     // A hit that comes back while the Bulwark is turning one back (a Glass Warden's Mirror Ward)
@@ -7853,7 +7857,7 @@ export class World {
         this.events.push({ type: 'explode', x: hx, y: hy, r: 48 });
         // The blast also scorches the target itself, so the capstone helps against bosses.
         this.orbPlant = PLANT.dmg[this.cls] ?? 1;
-        this.damageEnemy(hit, o.dmg * CAPSTONES_2.conflagSelf, false, true);
+        this.damageEnemy(hit, o.dmg * (this.heroes.length > 1 ? CAPSTONES_2.conflagSelfParty : CAPSTONES_2.conflagSelf), false, true);
         this.forEachNear(hx, hy, 100, (i) => {
           if (i === hit) return;
           const n = this.enemies[i];
