@@ -17,6 +17,7 @@ import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
@@ -302,6 +303,8 @@ function finishRun(w: World, quit = false) {
   if (!lastBounty) hero.lastTier = hub.tier;
   // Phase 15 Y4: what this delve met goes in the Seen log; the end screen marks the first meetings.
   rewards.seenNew = recordSeen(hero, metIn(w));
+  // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
+  rewards.progress = noteProgress(hero, summary.victory, rewards);
   save();
   hub.render();
   // P3: a beaten key goes on the dungeon's leaderboard (solo key runs only).

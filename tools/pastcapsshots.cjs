@@ -1,7 +1,7 @@
 // Batch 8 step 4 (16 Dec 2026): the past-the-caps progress line on a win's short end screen and the Forge plate's
 // "Refire ready", shot at 320x568 and 390x844 on a capped hero (the batch 7 panel's hour-10 save). Three wins: a new best
 // Key, a plain tier-15 win as the save stands, and one with every worn piece at its cap and embers for a Refire; then
-// Wick with the Forge plate. Prints the short screen's lines and the plate text.
+// Wick with the Forge plate. Batch 8 fix 9b adds 'gear' (the win after a Refire) and 'next' ("Refire ring: N of M embers"). Prints the short screen's lines and the plate text.
 // Usage: npx vite build && node tools/pastcapsshots.cjs <hero.json> <outDir>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -13,7 +13,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
 (async () => {
   const b = await chromium.launch();
   let bad = 0;
-  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const kind of ['bestkey', 'plain', 'refire']) {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const kind of ['bestkey', 'plain', 'refire', 'gear', 'next']) {
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
@@ -28,6 +28,10 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
       const sc = window.__ember.scene(); const w = sc.world; const hero = window.__ember.hero();
       sc.scene.pause();
       w.victory = true; w.state = 'ended'; w.time = 201;
+      // Batch 8 fix 9b: 'gear' = the win after a Refire (last shown gear score one lower); 'next' = nothing ready, no embers.
+      const worn = Object.values(hero.equipped).map((id) => hero.inventory.find((i) => i.id === id)).filter(Boolean);
+      if (kind === 'gear') hero.pastSeen = { gear: worn.reduce((a, i) => a + i.ilvl, 0) / worn.length - 1 };
+      if (kind === 'next') { hero.embers = 0; delete hero.pastSeen; }
       if (kind === 'refire') { for (const id of Object.values(hero.equipped)) { const it = hero.inventory.find((i) => i.id === id); if (it) it.ilvl = 99; } hero.embers = 1e6; }
       const rewards = kind === 'bestkey'
         ? { heroXp: 0, items: [], levelsGained: 0, carriedEmbers: 22, keyFrom: 16, keyTo: 17, keyEmbers: 128, keyNewBest: true }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { END_BRIEF_LINES, endBrief, keyLine, maxedLines } from '../client/endbrief';
-import { forgeReady, forgeReadyLine, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
+import { forgeGainLine, forgeNextLine, forgeReady, forgeReadyLine, itemWord, noteProgress, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
 import { gearScore, gearText, heroMaxLevel, makeItem, newHero } from '../sim/hero';
-import { forgeCost, maxForgeLevel } from '../sim/forge';
+import { forgeCost, maxForgeLevel, upgradeItem } from '../sim/forge';
 import { MAX_TIER } from '../sim/content/scaling';
 import { Rng } from '../sim/rng';
 
@@ -85,7 +85,8 @@ describe('past-the-caps progress line', () => {
     const { h } = capped(1e6);
     expect(pastCapsLine(h, true, { items: [], keyFrom: 17, keyNewBest: true })).toBe('Best Key here yet: +17');
     // Not a new best: the Refire the embers pay for instead.
-    expect(pastCapsLine(h, true, { items: [], keyFrom: 17 })).toBe('Refire ready: Kiln Helm');
+    const helm = h.inventory[1];
+    expect(pastCapsLine(h, true, { items: [], keyFrom: 17 })).toBe(`Refire ready: Helm, iLvl ${helm.ilvl} to ${helm.ilvl + 1}`);
   });
 
   it('loot that raises gear score once worn says by how much', () => {
@@ -99,7 +100,8 @@ describe('past-the-caps progress line', () => {
 
   it('Refire ready names the cheapest worn piece, by slot when its name is too long', () => {
     const { h, ring, helm } = capped(0);
-    expect(pastCapsLine(h, true, { items: [] })).toBeUndefined();
+    // Batch 9 step 2: nothing ready says how close the next Refire is instead of nothing.
+    expect(pastCapsLine(h, true, { items: [] })).toMatch(/^Refire (ring|helm): 0 of \d+ embers$/);
     h.embers = forgeCost(h, helm) + forgeCost(h, ring);
     const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
     expect(forgeReady(h)?.item.id).toBe(cheap.id);
@@ -114,5 +116,59 @@ describe('past-the-caps progress line', () => {
     for (const l of ['Best Key here yet: +120', 'Equip: gear 173.4 to 173.9', "Refire ready: Taster's Ring", 'Upgrade ready: your trinket']) {
       expect(l.length, l).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
     }
+  });
+
+  // Batch 8 fix 9b + batch 9 step 2 (16 Dec 2026).
+  it('Refire ready names the gain and fits one line', () => {
+    expect(itemWord({ name: "Banked Queen's Quilt" })).toBe('Quilt');
+    expect(itemWord({ name: 'Ring of the Banked Queen' })).toBe('Ring');
+    const { helm } = capped(0);
+    helm.name = "Banked Queen's Quilt";
+    helm.ilvl = 47;
+    expect(forgeGainLine({ item: helm, refire: true })).toBe('Refire ready: Quilt, iLvl 47 to 48');
+    helm.name = 'Stoker Gauntlets';
+    expect(forgeGainLine({ item: helm, refire: true })).toBe('Refire ready: helm, iLvl 47 to 48');
+    helm.ilvl = 147;
+    expect(forgeGainLine({ item: helm, refire: true }).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
+  });
+
+  it('same item and cost twice gives "Refire ready" once, then how close the next one is', () => {
+    const { h, ring, helm } = capped(0);
+    const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
+    const dear = cheap === helm ? ring : helm;
+    h.embers = forgeCost(h, cheap);
+    const first = noteProgress(h, true, { items: [] });
+    expect(first).toMatch(/^Refire ready: /);
+    // Next win, nothing spent: no repeat; the line says how close the other piece's Refire is.
+    h.embers += 5;
+    const second = noteProgress(h, true, { items: [] });
+    expect(second).not.toMatch(/ready/);
+    expect(second).toBe(forgeNextLine(h, { item: dear, cost: forgeCost(h, dear), refire: true }));
+    expect(second).toMatch(/^Refire (ring|helm): \d+ of \d+ embers$/);
+    // A loss says nothing and remembers nothing.
+    expect(noteProgress(h, false, { items: [] })).toBeUndefined();
+  });
+
+  it('the win after a Refire says the gear score it moved, then a new Refire ready is news again', () => {
+    const { h, ring, helm } = capped(0);
+    const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
+    h.embers = forgeCost(h, cheap);
+    expect(noteProgress(h, true, { items: [] })).toMatch(/^Refire ready: /);
+    const g0 = gearText(gearScore(h));
+    expect(upgradeItem(h, cheap.id)).toBe(true);
+    const g1 = gearText(gearScore(h));
+    expect(noteProgress(h, true, { items: [] })).toBe(`Gear score ${g0} to ${g1}`);
+    // Enough for the next raise: a new item/cost, so "Refire ready" is said again.
+    h.embers = 1e6;
+    expect(noteProgress(h, true, { items: [] })).toMatch(/^Refire ready: /);
+  });
+
+  it('with nothing ready, a win says how close the next Refire is', () => {
+    const { h, ring, helm } = capped(0);
+    h.embers = 3;
+    const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
+    expect(pastCapsLine(h, true, { items: [] })).toBe(forgeNextLine(h, { item: cheap, cost: forgeCost(h, cheap), refire: true }));
+    expect(forgeNextLine({ embers: 123456 }, { item: ring, cost: 234567, refire: true })).toBe('Refire: 123456 of 234567 embers');
+    expect(forgeNextLine({ embers: 340 }, { item: ring, cost: 520, refire: true })).toBe('Refire ring: 340 of 520 embers');
   });
 });

@@ -102,6 +102,11 @@ export interface HeroProfile {
   bestClear?: Record<string, number>;
   /** Batch 4 step 6b: this character's closest lost try per unbeaten `dungeon:tier` (bestKey); cleared by a win there. */
   bestTry?: Record<string, TryMark>;
+  /**
+   * Batch 8 fix 9b: what the past-the-caps end line last told this character (sim/progressline.ts): the Forge raise it
+   * called ready (`itemId:ilvl:cost`, said once until a Refire or a new cost) and the gear score it last showed.
+   */
+  pastSeen?: { forge?: string; gear?: number };
   /** Top ten step 14: this character's fastest finished Boss Rush, in seconds, per Rush length (content/bossrush.ts rushKey). */
   rushBest?: Record<string, number>;
   /** Slagbinder stance (Anvil tanks, Bellows fills a damage slot); kept per character. Default Bellows. */
@@ -159,7 +164,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -412,6 +417,8 @@ export interface RunRewards {
   keyCapUp?: number;
   /** Batch 8 step 4: this key win beat the best Key ever won in its place (the end screen's progress line). */
   keyNewBest?: boolean;
+  /** Batch 8 fix 9b: the past-the-caps progress line, set by the client right after applyRun (sim/progressline.ts noteProgress). */
+  progress?: string;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
   treasures?: TreasureNote[];
   /** P4: book entries this run added for the first time, and the collection rewards it completed. */
