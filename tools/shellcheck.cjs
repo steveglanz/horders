@@ -135,7 +135,7 @@ async function crawlSheets(page, what, reopen) {
 }
 
 async function openHero(browser, hero) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
   if (hero) await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   // No sockets leave the machine either (page.route doesn't see WebSockets): the party lobby is Supabase Realtime.
@@ -207,13 +207,26 @@ async function leave(page, what) {
   notDead(s, 'settings');
   const rows = await page.evaluate(() => {
     const box = document.querySelector('#settings .sheet-panel');
-    const empty = [...box.querySelectorAll('.opts > *, .sec-h, details, .linkbox, .start-over > *')].filter((e) => !e.innerText.trim()).map((e) => e.className || e.tagName);
+    const empty = [...box.querySelectorAll('.opts > *, .sec-h, details, .linkbox, .aboutbox, .start-over > *')].filter((e) => !e.innerText.trim()).map((e) => e.className || e.tagName);
     const det = [...box.querySelectorAll('details')].map((d) => { d.open = true; return { s: d.querySelector('summary').innerText.trim(), n: d.innerText.replace(d.querySelector('summary').innerText, '').trim().length }; });
     return { n: box.querySelectorAll('.opts > *').length, empty, det };
   });
   ok(rows.n > 0 && rows.empty.length === 0, `settings: ${rows.n} option rows, empty rows: ${rows.empty.join(', ') || 'none'}`);
   for (const d of rows.det) ok(d.n >= 20, `settings: "${d.s}" opens with ${d.n} chars`);
   await shot(page, 'settings');
+  // Batch 11 step 7: About shows the build, and Copy bug report copies a block (nothing sent) and stays in Settings.
+  const about = await page.evaluate(() => document.getElementById('aboutBuild')?.innerText.trim() ?? '');
+  ok(/^Horders \S+ .*\(\w+\), (web|iPhone app|Android app)$/.test(about), `settings > About: "${about}"`);
+  await page.locator('#bugCopyBtn').scrollIntoViewIfNeeded();
+  await page.locator('#bugCopyBtn').tap();
+  await page.waitForTimeout(300);
+  const bug = await page.evaluate(async () => ({
+    msg: document.getElementById('bugMsg')?.innerText.trim() ?? '',
+    clip: await navigator.clipboard.readText().catch(() => document.getElementById('bugText')?.value ?? ''),
+  }));
+  ok(/^Horders bug report\nBuild: /.test(bug.clip) && bug.msg.length > 0, `settings > Copy bug report: "${bug.msg}", ${bug.clip.split('\n').length} lines copied`);
+  ok((await screen(page)).settings, 'settings > Copy bug report: Settings still open');
+  await shot(page, 'settings-bugreport');
   // Settings' own buttons that open a sheet (Reset, Delete my account): opened and backed out of, never confirmed.
   for (const q of ['#startOver button', '#deleteAcctBtn']) {
     const n = await page.locator(q).count();

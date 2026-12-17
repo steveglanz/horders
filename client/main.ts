@@ -43,7 +43,8 @@ import type { DungeonId } from '../sim/content/dungeon';
 import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
 import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
-import { telemetry, watchErrors } from './telemetry';
+import { platformOf, telemetry, watchErrors } from './telemetry';
+import { BUG_WORDS, bugReport, buildInfo, buildLine, copyText } from './bugreport';
 import { audio } from './audio';
 import { cloudSealServer, nativePlatform, pickStore, SealShop } from './seal';
 import { deviceRateAsk } from './rateask';
@@ -1024,6 +1025,34 @@ mountDisplayOptions(el('hubOpts'));
 mountCredits(el('pauseCredits'));
 mountCredits(el('hubCredits'));
 el('wakeCredit').textContent = MUSIC_CREDIT;
+
+// Batch 11 step 7 (client/bugreport.ts): Settings > About shows the build; Copy bug report copies one block and sends
+// nothing. In the store apps the line adds the app's own build number once @capacitor/app answers.
+let aboutBuild = buildInfo(platformOf());
+el('aboutBuild').textContent = buildLine(aboutBuild);
+if (aboutBuild.platform !== 'web') {
+  void import('@capacitor/app').then(({ App }) => App.getInfo()).then((i) => {
+    aboutBuild = buildInfo(aboutBuild.platform, i.build);
+    el('aboutBuild').textContent = buildLine(aboutBuild);
+  }).catch(() => { /* No plugin: the line stays without the app build. */ });
+}
+el('bugCopyBtn').addEventListener('click', async () => {
+  const code = el('linkCode').textContent?.trim() || null;
+  const text = bugReport({
+    build: aboutBuild, userAgent: navigator.userAgent, screen: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 },
+    linkCode: code, lastDelve: telemetry.lastDelve(), errors: telemetry.recentErrors(), now: Date.now(),
+  });
+  const box = el('bugText') as HTMLTextAreaElement;
+  if (await copyText(text)) {
+    box.hidden = true;
+    el('bugMsg').textContent = BUG_WORDS.copied;
+  } else {
+    box.value = text;
+    box.hidden = false;
+    box.select();
+    el('bugMsg').textContent = BUG_WORDS.manual;
+  }
+});
 
 // Batch 10 step 4 (client/seal.ts): the store's First Seal. In the store apps the plugin asks for horders.seal and the
 // Seal stands only if the store returns it; ?store=fake is the QA store; the web build has no store. Every resume
