@@ -73,7 +73,8 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   { id: 'loss2', text: 'Everyone falls down there. The ones I like get up again.', when: (h) => justLost(h) && losses(h) >= 2 },
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the tier 6 win that reaches the First Seal, said once.
   // Short enough for the town bubble at 320 px (tools/keeperfit.cjs). Ahead of the door lines: it is the news.
-  { id: 'seal', text: 'The Court sealed tier 7.', when: (h) => atSeal(h) },
+  // Batch 10 fix 9a: it says where to look (the kid: "who is the Court?"; neither tester found the Seal from it).
+  { id: 'seal', text: 'The Court sealed tier 7. Its Seal hangs on the Delve tab.', when: (h) => atSeal(h) },
   // Doors that opened: something new to do.
   // A new place's door first, while it is news (first hour, 14 Dec: behind the tier lines it came delves late).
   { id: 'openFoundry', text: "Bellows' flooded foundry is open. Wipe your feet.", when: opened('foundry'), stale: been('foundry') },

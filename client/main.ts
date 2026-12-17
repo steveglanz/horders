@@ -36,7 +36,7 @@ import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
-import { World, WorldOptions } from '../sim/world';
+import { DEEPER, World, WorldOptions } from '../sim/world';
 import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
 import type { DungeonId } from '../sim/content/dungeon';
@@ -525,7 +525,7 @@ function runEnded(w: World): void {
   coopButton();
   // Top ten step 6: a won solo delve may go on through the Deeper Door (World.deeperOpen says which).
   deeperCarried = rewards?.carriedEmbers ?? 0;
-  hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards);
+  hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards, sealed(hero, { tier: w.tier + DEEPER.tiers }));
   offerLowerTier(w);
   audio.rewards(rewards);
 }
@@ -917,6 +917,12 @@ function toHub(): void {
   reloadForLook();
 }
 el('menuBtn').addEventListener('click', toHub);
+// Batch 10 fix 9a (17 Dec panel): "Tier 7 is sealed." on the end screen is a button to the Seal's sheet, over Wick.
+el('end').addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-seal-end]')) return;
+  toHub();
+  hub.openSeal();
+});
 // Kid playtest 13 Dec: on a phone the end screen opens short; this shows (or hides again) the stats, world boss, run chips and Sparks.
 el('endMore').addEventListener('click', () => {
   const more = el('end').classList.toggle('more');

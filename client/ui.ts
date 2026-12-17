@@ -24,11 +24,11 @@ import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { SEAL_END_LINE, endBrief, keyLine, type EndBriefInput } from './endbrief';
+import { SEAL_END_LINE, endBrief, sealEndButton, keyLine, type EndBriefInput } from './endbrief';
 import { pastCapsLine } from '../sim/progressline';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -1521,15 +1521,16 @@ export class Hud {
       const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
       bi.treasures = (rewards.treasures ?? []).filter((n) => n.embers === undefined).map((n) => `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined).map((n) => ({ name: tName(n), embers: n.embers! }));
-      // CP6 Treasures (treasures.md rule 3): one line per copy found.
-      for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
+      // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
+      for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
       bi.cache = !!rewards.cacheOpened;
       // Batch 10 step 3: the win that reached the Court's First Seal (main.ts finishRun sets it once).
       bi.seal = !!rewards.sealReached;
-      if (rewards.sealReached) notes.push(`<b>${SEAL_END_LINE} See what's behind it in Wick.</b>`);
+      // Batch 10 fix 9a: a button to the Seal's sheet (main.ts), not a line that only says "in Wick".
+      if (rewards.sealReached) notes.push(sealEndButton());
       bi.finds = (rewards.collectionRewards ?? []).map((r) => r.name);
       bi.deeds = (rewards.achievements ?? []).map((a) => a.name);
       // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's
@@ -1610,7 +1611,7 @@ export class Hud {
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
     const lines = endBrief(bi);
-    $('endBrief').innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
+    $('endBrief').innerHTML = lines.map((l) => l === SEAL_END_LINE ? `<div class="seal-end-row">${sealEndButton()}</div>` : `<div>${esc(l)}</div>`).join('');
     // The card names the blow that felled you, so the line above keeps only who hurt you most.
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
@@ -1684,16 +1685,18 @@ export class Hud {
   /**
    * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7): on a won run's end screen, with its loot in view,
    * one hard room at the next tier. Its two buttons are #deeperGo (main.ts goDeeper) and #deeperLeave; hidden for any
-   * run the door isn't open to (World.deeperOpen).
+   * run the door isn't open to (World.deeperOpen). `pastSeal`: the door's tier is behind the Court's First Seal.
    */
-  deeperCard(w: World, rewards?: RunRewards): void {
+  deeperCard(w: World, rewards?: RunRewards, pastSeal = false): void {
     const box = $('endDeeper');
     box.hidden = !w.deeperOpen || !rewards;
     if (box.hidden) { box.innerHTML = ''; return; }
     const carried = rewards!.carriedEmbers ?? 0;
     const stake = deeperStake(carried);
-    box.innerHTML = `<div class="dd-top"><b>The Deeper Door</b><span>Tier ${w.tier + DEEPER.tiers}</span></div>`
-      + `<div>One more hard room past the boss. Its heat rises after ${DEEPER.heat.at} s.</div>`
+    // Batch 10 fix 9b (17 Dec panel): at the Seal the door's tier is a sealed one, and a bare "Tier 7" sat right under
+    // "Tier 7 is sealed." Design call (Steve may veto): the one room stays as a taste, and says what it is.
+    box.innerHTML = `<div class="dd-top"><b>The Deeper Door</b><span>${pastSeal ? 'One room past the Seal' : `Tier ${w.tier + DEEPER.tiers}`}</span></div>`
+      + `<div>${pastSeal ? 'A peek behind the Seal: one hard room' : 'One more hard room'} past the boss. Its heat rises after ${DEEPER.heat.at} s.</div>`
       + '<ul>'
       + `<li class="dd-win">Win: a Rare or better item${carried ? `, and your ${carried} embers again` : ''}</li>`
       + `<li class="dd-lose">Fall: keep the boss's loot${stake ? `, lose ${stake} ${stake === 1 ? 'ember' : 'embers'}` : ''}</li>`
@@ -1750,7 +1753,7 @@ export class Hud {
     $('endSub').textContent = res.won ? 'The room past the boss is yours.' : "The boss's loot is still yours.";
     $('endCause').hidden = res.won || !$('endCause').textContent;
     const lines = res.won
-      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...(res.treasures ?? []).map((n) => `<b>${treasureLine(n)}</b>`)]
+      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...treasureLines(res.treasures ?? []).map((l) => `<b>${l}</b>`)]
       : [res.lost ? `<b>You lost ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} at the door</b>` : '<b>Nothing lost at the door</b>'];
     $('endMastery').innerHTML = `<div class="m-lesson">${lines.join(' · ')}</div>`;
     $('endXp').innerHTML = '';

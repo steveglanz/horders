@@ -55,41 +55,72 @@ function and(xs: string[]): string {
 
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
-/** The lines under "Behind it", from the rules themselves (FREE_PART), so they can't drift from what is sealed. */
+/** "Three" from 3 (the list's lead words; a number past nine stays a number). */
+function num(n: number): string {
+  const w = NUM[n] ?? String(n);
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/**
+ * The lines under "Behind it", from the rules themselves (FREE_PART), so they can't drift from what is sealed.
+ * Batch 10 fix 9d (17 Dec panel): each line leads with plain words a new player knows ("Nine harder tiers", "Three
+ * more heroes"); the game's own names (Delver's Keys, the Hammerdeep, bots) come after them, never first.
+ */
 export function sealBehind(): string[] {
   const classes = CLASS_IDS.filter((c: ClassId) => !FREE_PART.classes.includes(c)).map((c) => CLASSES[c].name);
   const party = DUNGEON_IDS.filter((d) => !FREE_PART.places.includes(d));
   const groups = party.filter((d) => !DUNGEONS[d].raid).map((d) => DUNGEONS[d].name.replace(/^The /, 'the '));
   const raids = party.filter((d) => DUNGEONS[d].raid).length;
-  const places = [...groups, raids ? `${NUM[raids] ?? raids} ${raids === 1 ? 'raid' : 'raids'}` : ''].filter(Boolean);
-  const first = and(places);
+  const named = [...groups, raids ? `${NUM[raids] ?? raids} ${raids === 1 ? 'raid' : 'raids'}` : ''].filter(Boolean);
   return [
-    `Tiers ${SEAL_TIER} to ${MAX_TIER}, then Delver's Keys and Dares`,
-    and(classes),
-    first.charAt(0).toUpperCase() + first.slice(1),
-    'Bots for every party door, and hosting any door with friends',
+    `${num(MAX_TIER - SEAL_TIER + 1)} harder tiers (${SEAL_TIER} to ${MAX_TIER}), then Delver's Keys and Dares`,
+    `${num(classes.length)} more heroes: ${and(classes)}`,
+    `${num(party.length)} new places to play as a team: ${and(named)}`,
+    'Team up anywhere: bots fill a party door, or host your friends',
     'Every free update after launch',
   ];
 }
+
+/** Batch 10 fix 9c: what the sheet says once the Seal is broken (the payoff the 17 Dec casual didn't get). */
+export const SEAL_BROKEN_HEAD = 'The Seal is broken. Every door is open.';
 
 /** The promise under the list (free-part.md 2). */
 export const SEAL_PROMISE = 'Everything you have stays yours, Seal or not. One price, paid once. No ads, no energy, nothing sold that makes you stronger.';
 
 /**
- * The sheet behind the Seal (opened from the "7 · Sealed" tier, the Seal row or the Trade Hall's line). Its buttons:
- * [data-seal-buy] (aria-disabled until step 4), [data-seal-no] closes, [data-seal-restore], and #sealMsg for answers.
+ * The sheet behind the Seal (opened from the "7 · Sealed" tier, the Seal row, the Trade Hall's line or the end screen).
+ * Its buttons: [data-seal-buy] (aria-disabled until a store answers), [data-seal-no] closes, [data-seal-restore], and
+ * #sealMsg for the store's answers, right under Break the Seal (batch 10 fix 9c: at the sheet's foot it was missed).
+ * Once broken (`broken`, or sealBrokenView after a buy or restore): the head says so in place of the intro, "Behind it"
+ * reads "Open now" with a tick on each line, Not now reads Close and the Restore line goes.
  */
-export function sealSheetHtml(): string {
-  return `<div class="seal-sheet">`
-    + `<p class="seal-intro">The Court sealed the deep doors past tier ${FREE_PART.lastTier}. Break the Seal once and every door stays open, on every phone you link.</p>`
+export function sealSheetHtml(broken = false): string {
+  return `<div class="seal-sheet${broken ? ' broken' : ''}">`
+    + `<p class="seal-opened" role="status">${broken ? SEAL_BROKEN_HEAD : ''}</p>`
+    + `<p class="seal-intro"${broken ? ' hidden' : ''}>The Court sealed the deep doors past tier ${FREE_PART.lastTier}. Break the Seal once and every door stays open, on every phone you link.</p>`
     + '<div class="seal-door" aria-hidden="true"><div class="sd-arch"><span class="sd-wax"></span></div></div>'
-    + `<div class="sec-h"><span>Behind it</span></div><ul class="seal-list">${sealBehind().map((l) => `<li>${l}</li>`).join('')}</ul>`
+    + `<div class="sec-h"><span class="seal-list-h">${broken ? 'Open now' : 'Behind it'}</span></div><ul class="seal-list">${sealBehind().map((l) => `<li>${l}</li>`).join('')}</ul>`
     + `<p class="seal-promise">${SEAL_PROMISE}</p>`
     + `<button class="sbtn seal-buy" data-seal-buy aria-disabled="true" data-sfx="click">Break the Seal · ${SEAL_NOT_ON_SALE}</button>`
-    + '<button class="sbtn seal-no" data-seal-no data-sfx="back">Not now</button>'
-    + '<p class="seal-restore">Already broke it? <button class="linkbtn" data-seal-restore data-sfx="click">Restore purchases</button></p>'
     + '<p class="small seal-msg" id="sealMsg" aria-live="polite"></p>'
+    + `<button class="sbtn seal-no" data-seal-no data-sfx="back">${broken ? 'Close' : 'Not now'}</button>`
+    + `<p class="seal-restore"${broken ? ' hidden' : ''}>Already broke it? <button class="linkbtn" data-seal-restore data-sfx="click">Restore purchases</button></p>`
     + '</div>';
+}
+
+/** Batch 10 fix 9c: turn an open sheet (sealSheetHtml's root) into its broken view, in place, after a buy or restore. */
+export function sealBrokenView(root: HTMLElement): void {
+  if (root.classList.contains('broken')) return;
+  root.classList.add('broken', 'just-broken');
+  const q = (sel: string) => root.querySelector<HTMLElement>(sel);
+  q('.seal-opened')!.textContent = SEAL_BROKEN_HEAD;
+  q('.seal-list-h')!.textContent = 'Open now';
+  q('[data-seal-no]')!.textContent = 'Close';
+  q('.seal-restore')!.hidden = true;
+  q('.seal-intro')!.hidden = true;
+  // The buy button sits at the sheet's foot: bring the news to the top of the sheet, where it is read.
+  const panel = root.closest<HTMLElement>('.sheet-panel');
+  if (panel) panel.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 /** Settings' Seal box (free-part.md 3): the row, Restore purchases, the offline line. */

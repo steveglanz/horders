@@ -4,7 +4,7 @@ import { MAX_TIER } from '../sim/content/scaling';
 import { newHero, type HeroProfile } from '../sim/hero';
 import { KEEPER_LINES, keeperLine } from '../sim/keeper';
 import { SEAL_END_LINE, endBrief } from '../client/endbrief';
-import { SEAL_NOT_ON_SALE, sealBehind, sealSettingsHtml, sealSheetHtml } from '../client/sealsheet';
+import { SEAL_BROKEN_HEAD, SEAL_NOT_ON_SALE, sealBehind, sealSettingsHtml, sealSheetHtml } from '../client/sealsheet';
 
 // Batch 10 step 3 (docs/design/free-part.md "What the player sees" 1-3): the Court's First Seal's words and screens.
 
@@ -18,7 +18,7 @@ afterEach(() => setSealStands(false));
 describe('the First Seal screens (batch 10 step 3)', () => {
   it('the keeper says "The Court sealed tier 7." once the Seal stands at tier 7, and never while it does not', () => {
     const line = KEEPER_LINES.find((l) => l.id === 'seal')!;
-    expect(line.text).toBe(`The Court sealed tier ${FREE_PART.lastTier + 1}.`);
+    expect(line.text).toBe(`The Court sealed tier ${FREE_PART.lastTier + 1}. Its Seal hangs on the Delve tab.`);
     expect(keeperLine(atTheSeal(), new Set())?.id).not.toBe('seal');
     setSealStands(true);
     expect(keeperLine(atTheSeal(), new Set())?.id).toBe('seal');
@@ -46,9 +46,9 @@ describe('the First Seal screens (batch 10 step 3)', () => {
 
   it("the sheet lists what's behind the Seal from the rules, with no price until a store answers", () => {
     const behind = sealBehind();
-    expect(behind[0]).toBe(`Tiers ${FREE_PART.lastTier + 1} to ${MAX_TIER}, then Delver's Keys and Dares`);
-    expect(behind[1]).toBe('Bulwark, Lumen and Slagbinder');
-    expect(behind[2]).toBe('The Hammerdeep, the Ashvents, the Pressworks and four raids');
+    expect(behind[0]).toBe(`Nine harder tiers (${FREE_PART.lastTier + 1} to ${MAX_TIER}), then Delver's Keys and Dares`);
+    expect(behind[1]).toBe('Three more heroes: Bulwark, Lumen and Slagbinder');
+    expect(behind[2]).toBe('Seven new places to play as a team: the Hammerdeep, the Ashvents, the Pressworks and four raids');
     const html = sealSheetHtml();
     expect(html).toContain(`Break the Seal · ${SEAL_NOT_ON_SALE}`);
     expect(html).toContain('aria-disabled="true"');
@@ -85,5 +85,32 @@ describe('the Seal sheet wired to the store shop (batch 10 step 9)', () => {
     expect(sealButtonFor(shop({ label: 'Break the Seal · $4.99', enabled: true, note: '' })).label).toBe('Break the Seal · $4.99');
     expect(sealButtonFor(shop({ label: SEAL_NOT_ON_SALE, enabled: false, note: '' })).label).toBe(`Break the Seal · ${SEAL_NOT_ON_SALE}`);
     expect(sealButtonFor(shop({ label: 'The Seal is broken', enabled: false, note: 'x' }))).toEqual({ label: 'The Seal is broken', enabled: false, note: 'x' });
+  });
+});
+
+describe('batch 10 panel fixes 9a, 9c, 9d (17 Dec)', () => {
+  it('9a: the end screen\'s Seal line is a button to the sheet', async () => {
+    const { sealEndButton } = await import('../client/endbrief');
+    const b = sealEndButton();
+    expect(b).toMatch(/^<button [^>]*data-seal-end/);
+    expect(b).toContain(SEAL_END_LINE);
+    expect(b).toContain("See what's behind");
+  });
+
+  it("9d: no line of the sheet's list leads with a word the 17 Dec kid didn't know", () => {
+    const unknown = /^(Delver|Dare|Key|the Hammerdeep|the Ashvents|the Pressworks|Hammerdeep|Ashvents|Pressworks|Bots?|raids?|four raids|Bulwark|Lumen|Slagbinder|Tiers? \d)/i;
+    for (const l of sealBehind()) expect(l).not.toMatch(unknown);
+  });
+
+  it('9c: the broken sheet says what opened, Close instead of Not now, and no Restore line', () => {
+    const shut = sealSheetHtml();
+    expect(shut).toContain('Not now');
+    expect(shut).toContain('>Behind it<');
+    expect(shut.indexOf('id="sealMsg"')).toBeLessThan(shut.indexOf('data-seal-no'));
+    const broken = sealSheetHtml(true);
+    expect(broken).toContain(SEAL_BROKEN_HEAD);
+    expect(broken).toContain('>Open now<');
+    expect(broken).toContain('>Close<');
+    expect(broken).toMatch(/class="seal-restore" hidden/);
   });
 });

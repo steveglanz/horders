@@ -1429,6 +1429,28 @@ export function treasureLine(n: TreasureNote): string {
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
 }
 
+/**
+ * The end screen's Treasure lines for a run (rule 3), one per copy, except that copies of a Treasure already at its best
+ * merge (batch 10 fix 9e, 17 Dec panel: "Your Taster's Ring is at its best. 20 embers instead." twice read as a repeat):
+ * "Your Taster's Ring is at its best. 2 copies: 40 embers instead." Rank-ups stay one line each, in the order found.
+ */
+export function treasureLines(notes: readonly TreasureNote[]): string[] {
+  const out: string[] = [];
+  const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
+  for (const n of notes) {
+    if (n.embers === undefined) { out.push(treasureLine(n)); continue; }
+    const g = maxed.get(n.treasure);
+    if (g) { g.n++; g.embers += n.embers; continue; }
+    maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
+    out.push('');
+  }
+  for (const [t, g] of maxed) {
+    const name = (TREASURES[t]?.name ?? '').replace(/^The /, '');
+    out[g.at] = g.n === 1 ? treasureLine({ treasure: t, rank: 3, embers: g.embers }) : `Your ${name} is at its best. ${g.n} copies: ${g.embers} embers instead.`;
+  }
+  return out;
+}
+
 type Bag = Pick<HeroProfile, 'inventory' | 'equipped'>;
 
 /** Whether `it` carries `rule`. */
