@@ -60,6 +60,13 @@ Same tool, same 90 runs (`QUICKHP`, `QUICKHIT`, `HEADSTART` override the knobs; 
 - Two trash rooms, no head start, boss share 3 and hits x0.6 (shipped): **median 2:43, 86/90 won, entrance to boss 1:18, boss fight 1:25**, 28/90 inside 3-5 min of game time. A player's draft picks (5-6 a run) add the rest toward 3-5 min.
 - Kept off: share 3.2 x0.55 (2:51, 85/90, boss 1:30 on the budget's edge).
 
+## Real time measured (17 Dec 2026, batch 12 step 5)
+
+`npm run build && node tools/quickreal.cjs <outDir>` plays the Quick Delve in the built game at normal speed (2D, warp 1, 390x844, offline), from the tap on Wick's Notice Board to the end screen, with the average-skill bot and the same 9 real hero files `tools/quicklength.ts` plays (run i = hero i mod 9, day 20800 + i). The bot reads nothing, so the Notice Board sheet waits 10 s and each Spark pick 4 s for real, and 15 s of end screen is added (the paces `tools/firsthour.cjs` uses for its player clock).
+- 30 runs: **real median 3:29** (2:46 to 6:33), 25/30 inside 3-5 min (3 under, 2 over), 29/30 won. Game median 2:41.
+- The extra time: about 11 s from the Notice Board tap to the first fight step (sheet pace plus loading), 16 s of Spark picks (4 a run), 6 s of hit-stop and other frames where the sim waits, 15 s of end screen.
+- So the gate passes on real time and the map stays as built. Logs: project files horders/design/batch12-step5/. Three processes at once on 4 cores held normal frame rates (no fps sample under 30 in any run).
+
 ## Checks
 
 - tests/bounty.test.ts: the map (hallsCheck clean, A and B = trash, C = named, E = hard guarding the door, same map for the same day), the board lights after 3 finished delves; tests/halls.test.ts updated (a bounty run now has a map).

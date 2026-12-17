@@ -43,7 +43,7 @@ Re-run rule: a tool whose last result is older than its last relevant change is 
 | A fresh save reaches hour 5 and the hub never shows more than Play plus 2 new items | pass | 5-hour re-run step 6d (15 Dec, project files horders/design/hours-1-5/6d-rerun/): script PASS; 20-hour run (batch 9 fix 2a, 17 Dec) |
 | Every old save loads with nothing lost | pass | tests/real-saves.test.ts, all 86 real hero files (batch 8 step 6, 16 Dec); in vitest 17 Dec |
 | The loss screen is never empty | pass | `tools/firsthour.cjs` fails a loss screen showing only embers (no Grit, best try or other line); ALL PASS with `SEAL=1` (batch 10 step 2, 17 Dec); tests/hurtrecap.test.ts and tests/best-try.test.ts in vitest (17 Dec) |
-| A Quick Delve takes 3 to 5 minutes | **fail** (close) | `tools/quicklength.ts` after batch 8 fix 6a (16 Dec), 90 runs: median 2:43 game time (was 1:41), 86/90 won; game time leaves out menus and the draft, so real time is longer, but no measure says 3:00 yet. **Roadmap G6** (batch 12 candidate) |
+| A Quick Delve takes 3 to 5 minutes | **pass** | `tools/quickreal.cjs` (batch 12 step 5, 17 Dec): 30 runs in the built game at normal speed, from the tap on the Notice Board to the end screen, with reading paces for the sheet (10 s), each Spark pick (4 s) and the end screen (15 s): **real median 3:29**, 25/30 inside 3-5 min, 29/30 won. Game time alone (`tools/quicklength.ts`, 90 runs) is 2:41; menus, picks, hit-stop and the end screen add about 48 s. Was roadmap G6 |
 
 ## Checkpoint 7: closed test with the real purchase
 
