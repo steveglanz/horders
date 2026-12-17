@@ -12,6 +12,9 @@
  *   RULES=a,b (or none, tier)                    force tier rules instead of the tier's own (CP5 tier-rule grids)
  *   SLOW=1.5                                     test only: every foe has 1.5x health, to prove the gate fails a slow PR
  *   BOSSSLOW=1.3                                 test only: every boss has 1.3x health (a slower boss), same purpose
+ *   SWEEP=1 [TIERS=4-15]                         batch 13 step 2: every tier a solo door offers (unlock tier to MAX_TIER,
+ *                                                or TIERS), five classes, the nearest hero file at or under the tier; prints
+ *                                                a place x tier x class table of boss medians and wins (no gate, no baseline)
  *
  * Average skill is reactBot(0.3 s, skill 1, forget 0.2, stepErr 0.5) for every hero (design.md), Halls maps (what
  * players get), Omens as the client rolls them (one week per seed), gear from tools/heroes/matrix (the skills team's
@@ -44,6 +47,7 @@ import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import { botTree } from '../sim/content/trees';
 import type { ClassId } from '../sim/content/emberwright';
 import { toolOmens, toolRules } from './omenopt';
+import { MAX_TIER } from '../sim/content/scaling';
 
 export const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'];
 /**
@@ -66,6 +70,46 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
   { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen' },
   { place: 'flue', tier: 12, hero: 'hero-t13', lead: 'lumen' },
 ];
+/**
+ * Batch 13 step 2: the tier sweep. The gate plays one tier per place; a solo door offers every tier from the place's
+ * unlock tier to MAX_TIER. The sweep plays the five solo places (not the group/bot-party ones) at each of those tiers
+ * with the nearest matrix hero file at or under the tier (hero-t4/t6/t10/t13; none under 4, a gearless hero).
+ */
+export const SWEEP_HEROES = [4, 6, 10, 13];
+export const sweepHero = (tier: number): string | undefined => {
+  const h = [...SWEEP_HEROES].reverse().find((t) => t <= tier);
+  return h ? `hero-t${h}` : undefined;
+};
+export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: DungeonId; tier: number; hero?: string }[] {
+  const out: { place: DungeonId; tier: number; hero?: string }[] = [];
+  for (const p of PLACES) {
+    if (p.lead || DUNGEONS[p.place].style === 'group' || (only && !only.includes(p.place))) continue;
+    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: sweepHero(t) });
+  }
+  return out;
+}
+
+/** The sweep's table: one row per place and tier, each class's boss median (s) and wins, a mark outside 60-90 s or under the floor. */
+export function sweepTable(cells: Cell[]): string {
+  const rows = [`| Place | Tier | ${CLASSES.join(' | ')} |`, `|---|---|${CLASSES.map(() => '---').join('|')}|`];
+  const keys = [...new Set(cells.map((c) => `${c.place}:${c.tier}`))];
+  for (const k of keys) {
+    const here = cells.filter((c) => `${c.place}:${c.tier}` === k);
+    const best = Math.max(...here.map((c) => c.wins / c.seeds));
+    const cell = (cls: ClassId) => {
+      const c = here.find((x) => x.cls === cls);
+      if (!c) return '';
+      const b = c.median.boss;
+      const t = b === null ? '-' : b < BUDGET.boss[0] ? `${b} ▽` : b > BUDGET.boss[1] ? `**${b}** ▲` : `${b}`;
+      const floor = best > 0 && c.wins / c.seeds / best < FLOOR ? ' ✗' : '';
+      return `${t} (${c.wins}/${c.seeds}${floor})`;
+    };
+    const [place, tier] = k.split(':');
+    rows.push(`| ${place} | ${tier} | ${CLASSES.map(cell).join(' | ')} |`);
+  }
+  return rows.join('\n');
+}
+
 export const BUDGET = { trash: [15, 30], named: [30, 45], boss: [60, 90] } as const;
 export type Kind = keyof typeof BUDGET;
 export const FLOOR = 0.6;
@@ -293,6 +337,22 @@ function main(): void {
     ]);
     const out = `## Fight-budget matrix (${cells[0]?.seeds ?? 0} seeds per cell, average skill)\n\nMedian seconds. Budgets: trash ${BUDGET.trash.join('-')}, named ${BUDGET.named.join('-')}, boss ${BUDGET.boss.join('-')}; ▲ over, ▽ under. Floor: wins as a share of the best class in that place, ${pct(FLOOR)} minimum.\n\n${table(cells)}\n\n### Out of budget or under the floor: ${misses.length}\n\n${misses.map((m) => `- ${m}`).join('\n')}\n`;
     console.log(out);
+    if (env.SUMMARY) writeFileSync(env.SUMMARY, out, { flag: 'a' });
+    return;
+  }
+  if (env.SWEEP === '1') {
+    const seeds = range(env.SEEDS ?? '1-3');
+    const classes = env.CLASSES ? (env.CLASSES.split(',') as ClassId[]) : CLASSES;
+    const cells: Cell[] = [];
+    const t0 = Date.now();
+    for (const p of sweepCells(env.TIERS ? range(env.TIERS) : undefined, env.PLACES ? (env.PLACES.split(',') as DungeonId[]) : undefined)) for (const cls of classes) {
+      const c = playCell(p.place, p.tier, cls, seeds, p.hero);
+      cells.push(c);
+      console.error(`${p.place} t${p.tier} ${cls} (${p.hero ?? 'no gear'}): ${c.wins}/${c.seeds} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    }
+    const out = `## Boss tier sweep (seeds ${env.SEEDS ?? '1-3'}, average skill)\n\nBoss median s (wins). Budget ${BUDGET.boss.join('-')} s: ▽ under, ▲ over; ✗ under the ${pct(FLOOR)} floor at that tier.\n\n${sweepTable(cells)}\n`;
+    console.log(out);
+    if (env.OUT) writeFileSync(env.OUT, JSON.stringify({ mode: 'sweep', seeds, cells }, null, 1) + '\n');
     if (env.SUMMARY) writeFileSync(env.SUMMARY, out, { flag: 'a' });
     return;
   }

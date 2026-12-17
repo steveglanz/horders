@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, KILN_V2, KM_MOUTH, KILN_SOLO, KILN_SOLO_HIT, SOLO_BOSS, TICK } from '../sim/world';
+import { World, KILN_V2, KM_MOUTH, KILN_SOLO, KILN_SOLO_HIT, SOLO_BOSS, TICK, tierBoss } from '../sim/world';
 
 /** KILN_SOLO for a class at a tier (a number, or one value per tier 1-3). */
 const kilnSolo = (cls: 'emberwright' | 'lumen', tier: number): number => {
@@ -437,6 +437,7 @@ describe('KILN_SOLO_HIT (batch 12 step 1): softer hits in the remade Kiln Mother
     expect(atMother('duskblade', 2).bossFightMult).toBe(1);
     const t4 = atMother('emberwright', 4);
     expect(t4.kilnSolo).toBe(false);
-    expect(t4.bossFightMult).toBe(1);
+    // From tier 4 her hits follow the TIER_BOSS curve (batch 13 step 2), not KILN_SOLO_HIT.
+    expect(t4.bossFightMult).toBeCloseTo(tierBoss('kiln', 4)!.hit, 6);
   });
 });

@@ -3186,7 +3186,8 @@ export class World {
   /** ENTRY_BOSS: this place's boss share at this tier (not the opening, Boss Rush or a stress run). */
   get entryBoss(): { hp: number; hit: number } | undefined {
     if (this.firstDelve || this.stress || this.rush) return undefined;
-    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier];
+    // Batch 13 step 2: a solo place's tier with no ENTRY_BOSS row reads its TIER_BOSS curve (and the Kiln past KILN_BOSS_HP).
+    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier] ?? tierBoss(this.dungeonId, this.tier);
     // A solo hero's class can take its own share of her health (`cls`), for the classes that ran far off the rest.
     // Batch 12 step 2: and its own share of her hits (`clsHit`), where a longer fight lost more of its runs than the rest.
     const solo = this.heroes.length === 1;
@@ -14816,6 +14817,40 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 }, 16: { hp: 2, hit: 0.27 } },
   flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 }, 16: { hp: 2.5, hit: 0.28 } },
 };
+
+/**
+ * Batch 13 step 2 (17 Dec 2026): bosses 60-90 s at every tier a solo door offers. The gate (tools/matrix.ts) plays one
+ * tier per place, and ENTRY_BOSS has rows only near each door; at the other tiers (Kiln 4-15, Foundry 5-15, Glarewell 6
+ * and 8-15, Coldmarrow 7-9 and 11-15, Wrackline 8-12 and 14-15) the bosses died in 5-55 s (tools/matrix.ts SWEEP=1, seeds
+ * 1-3, average skill, nearest hero file). `hp` is her health share per tier (a tier between two listed ones reads the
+ * lower one), `cls` a solo hero's class share at every tier of the curve. Her hits scale by TIER_BOSS_HIT / hp^hitK (never
+ * over 1), so the longer fight costs about the same health, as ENTRY_BOSS rows do (hit x hp ~0.9 there). The Kiln
+ * Mother's fight grows far slower than her health (fight time ~ hp^0.5-0.6, against ~hp^1.2-1.5 elsewhere), so her
+ * hits shrink with the square root (hitK 0.5) and she needs 2.6-3.7x. Fitted in three rounds of the sweep (seeds 1-3,
+ * tiers 4-15, log-log per tier, then a light smoothing across neighbouring tiers). Boss cells off the ENTRY_BOSS tiers
+ * inside 60-90 s: 7 of 113 before (odd tiers), 158 of 227 after (every tier); wins on the odd tiers 296 -> 289 of 360.
+ * The misses left are mostly one class at one tier on 3 seeds (noise) and hero-file steps (Foundry Emberwright slow on
+ * hero-t4/t6, fast on hero-t10/t13). A tier with an ENTRY_BOSS row (or the Kiln's KILN_BOSS_HP tiers) keeps that row.
+ * Table: docs/design/balance.md "Bosses 60-90 s at every solo tier".
+ */
+export const TIER_BOSS: Partial<Record<DungeonId, { hp: Record<number, number>; cls?: Partial<Record<ClassId, number>>; hitK?: number }>> = {
+  kiln: { hp: { 4: 3.21, 5: 3.47, 6: 3.65, 7: 3.74, 8: 3.41, 9: 2.77, 10: 2.62, 11: 2.82, 12: 3.25, 13: 3.55, 14: 3.28, 15: 3.14 }, cls: { emberwright: 1.9, duskblade: 0.78, slagbinder: 0.75, bulwark: 0.78, lumen: 1.0 }, hitK: 0.5 },
+  foundry: { hp: { 5: 1.6, 6: 1.72, 7: 1.73, 8: 1.59, 9: 1.56, 10: 1.79, 11: 1.98, 12: 2.07, 13: 2.14, 14: 2.02, 15: 1.92 }, cls: { emberwright: 0.9, lumen: 1.03, slagbinder: 0.81, duskblade: 1.04, bulwark: 1.14 } },
+  glarewell: { hp: { 6: 1.72, 8: 1.5, 9: 1.54, 10: 1.77, 11: 1.7, 12: 1.76, 13: 2.07, 14: 2.08, 15: 1.78 }, cls: { emberwright: 1.37, lumen: 1.14, duskblade: 0.93, bulwark: 0.82, slagbinder: 0.86 } },
+  coldmarrow: { hp: { 7: 1.48, 8: 1.47, 9: 1.42, 11: 1.97, 12: 2.1, 13: 2.41, 14: 2.39, 15: 2.1 }, cls: { emberwright: 1.09, bulwark: 0.99, slagbinder: 1.01, duskblade: 0.79, lumen: 0.78 } },
+  wrackline: { hp: { 8: 1.45, 9: 1.42, 10: 1.63, 11: 1.76, 12: 1.54, 14: 2.01, 15: 1.85 }, cls: { emberwright: 1.3, lumen: 0.8, bulwark: 0.96, duskblade: 0.8, slagbinder: 0.85 } },
+};
+export const TIER_BOSS_HIT = 0.9;
+
+/** TIER_BOSS's row for this place and tier, as an ENTRY_BOSS row (undefined off the curve). */
+export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> } | undefined {
+  const t = TIER_BOSS[place];
+  if (!t) return undefined;
+  const at = Object.keys(t.hp).map(Number).filter((k) => k <= tier).sort((a, b) => b - a)[0];
+  if (at === undefined) return undefined;
+  const hp = t.hp[at];
+  return { hp, hit: Math.min(1, TIER_BOSS_HIT / dpow(hp, t.hitK ?? 1)), cls: t.cls };
+}
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; cls?: Partial<Record<ClassId, number>> }>> = {
   // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
