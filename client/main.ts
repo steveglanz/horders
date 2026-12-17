@@ -1427,7 +1427,10 @@ function coopButton(): void {
   again.disabled = coop?.role === 'guest';
   if (el('end').classList.contains('openloss')) return;
   if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
-  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : 'Delve again';
+  // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
+  // result just moved it to (startRun asks keyLevelOf the same way).
+  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyLevelOf(hero, hub.dungeon)} again` : 'Delve again';
+  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);
 hub.render = () => {

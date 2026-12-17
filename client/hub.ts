@@ -37,7 +37,7 @@ import { clock } from '../sim/mastery';
 import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
-import { KEYS, keyEmbers, keyIlvl, keyOmens, keyScale, keyTier } from '../sim/content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady } from '../sim/progressline';
@@ -1127,20 +1127,22 @@ export class Hub {
     const om = keyOmens(tier, weekOf(Date.now()), level);
     const best = h.keyBest?.[this.dungeon];
     const sc = keyScale(level);
-    const par = Math.round(KEYS.par / 60);
-    const fast = Math.round((KEYS.par * KEYS.fast) / 60 * 10) / 10;
+    // Batch 12 fix 9b: par per place, shown as a clock ("3:45"), as the end screen's line shows it.
+    const parT = keyPar(this.dungeon);
+    const par = clock(parT);
+    const fast = clock(parT * KEYS.fast);
     // A key badge with its level, the run it opens, what each level adds, and how the key moves.
     return `<div class="box key"><div class="lbl">Delver's Key${best ? `<span class="key-best">Best +${best}</span>` : ''}</div>`
       + `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div></div></div>`
-      + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par} min</b></span></div>`
+      + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
       + (level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
       + `<div class="hint">${keyIlvl(level) ? `Loot here is ${keyIlvl(level)} item level${keyIlvl(level) === 1 ? '' : 's'} higher.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
-      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast} min</span>`}<span class="up1">▲ +1 inside ${par} min</span><span class="dn">▼ −1 on a loss</span></div>`
+      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span><span class="dn">▼ −1 on a loss</span></div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
       + `${this.keyBoardHtml()}</div>`;
   }

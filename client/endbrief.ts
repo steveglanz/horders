@@ -23,12 +23,12 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
  * 320 px. A win: "1:51 · par 8:00 · Key +2 to +7" (or "Key stays +4" for a win slower than par); a loss: "Fell at 5:10 ·
  * Key -1 to +4". `from`/`to` are the Key before and after (applyKey), so the move shown is the one keys.ts made, with
  * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
- * keyLine words, then the time and par (or when you fell).
+ * keyLine words, then the time and par (or when you fell). Batch 12 fix 9b: `parTime` is the place's par (keyPar).
  */
-export function keyParLine(time: number, from: number, to: number, victory: boolean): { short: string; full: string } {
+export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par): { short: string; full: string } {
   const d = to - from;
   const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
-  const par = clock(KEYS.par);
+  const par = clock(parTime);
   if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
   const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)');
   return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
@@ -64,8 +64,8 @@ export interface EndBriefInput {
   /** Batch 7 fix 9b: copies of a Treasure already at its top rank, salvaged for embers (one entry per copy). */
   maxed?: { name: string; embers: number }[];
   deeds?: string[];
-  /** Batch 12 step 6: with `time` (the delve's time) the line is keyParLine's, the time against par. */
-  key?: { from: number; to: number; time?: number };
+  /** Batch 12 step 6: with `time` (the delve's time) the line is keyParLine's, the time against par (fix 9b: `par`, the place's). */
+  key?: { from: number; to: number; time?: number; par?: number };
   /** Batch 6 fix step 6c: embers from a place's built-up fire. */
   fire?: number;
   /** Batch 9 fix 2b: past the caps, embers a plain win paid toward the Forge. */
@@ -124,6 +124,10 @@ export function maxedLines(maxed: { name: string; embers: number }[]): string[] 
 export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   const out: string[] = [];
   if (!r.victory && r.blow) out.push(r.blow);
+  // Batch 12 fix 9a (17 Dec panel): a lost Key's line comes right after what felled you. Behind level/best/progress the
+  // two-line screen dropped it ("Felled by Hound / Your closest try here yet"), so a loss never said the Key went down.
+  const keyShort = r.key?.time !== undefined ? keyParLine(r.key.time, r.key.from, r.key.to, r.victory, r.key.par).short : undefined;
+  if (!r.victory && keyShort) out.push(keyShort);
   if (r.level) out.push(`Level ${r.level.level}!${r.level.skill ? ` New skill: ${r.level.skill}` : ''}`);
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
   // level, so it is always on the short screen. One plain line, no price, no button: the Seal row in Wick says the rest.
@@ -135,7 +139,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.progress) out.push(r.progress);
   // Batch 12 step 6: a Key delve's time against par is that delve's result, so it comes before Sparks, Treasures and
   // Deeds (it was after them and fell off the two-line screen whenever one came with it).
-  if (r.key?.time !== undefined) out.push(keyParLine(r.key.time, r.key.from, r.key.to, r.victory).short);
+  if (r.victory && keyShort) out.push(keyShort);
   if (r.blueprint) out.push(`New ${r.blueprint.relic ? 'Relic' : 'Spark'}: ${r.blueprint.name}`);
   for (const t of r.treasures ?? []) out.push(t);
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
