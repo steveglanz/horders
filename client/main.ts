@@ -49,6 +49,7 @@ import { cloudSealServer, nativePlatform, pickStore, SealShop } from './seal';
 import { deviceRateAsk } from './rateask';
 import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
+import { quickPostNote } from './quickpost';
 
 const el = (id: string) => document.getElementById(id)!;
 audio.install();
@@ -372,8 +373,10 @@ async function submitBounty(day: number, tier: number, dungeon: string, seconds:
   const at = document.getElementById('qdRank');
   if (!r?.ok) {
     // Say why the time isn't on the board when the check turned it down (not for offline or a rate limit).
-    const why = r?.reason === 'wrong_build' ? 'the board is updating, try again later' : r?.reason && r.reason !== 'too_soon' ? "the board couldn't check this run" : '';
-    if (at && why) at.textContent = ` · not posted: ${why}`;
+    // Batch 9 step 4: an app on an older sim than the board's check (wrong_build) is told to update; the time stays
+    // on the hero's Quick Delve card (applyRun kept it) and the claim is dropped (client/quickpost.ts).
+    const note = quickPostNote(r?.reason);
+    if (at && note) at.textContent = note;
     return;
   }
   hub.bountyBoardStale();
