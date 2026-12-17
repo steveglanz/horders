@@ -34,7 +34,7 @@ Every row also has: `user_id` (anonymous auth id), `session` (random id per app 
 | 8 | `system_seen` | A system's first appearance on screen (forge, Keys, Omens, Journal...) | `system` (id) | Is the unlock curve reaching people |
 | 9 | `quit_mid_run` | Page hidden for over 60 s, or app closed, mid-run | `run`, `secs`, `fight` (current fight index) | Where runs are abandoned |
 | 10 | `offer_viewed` | The unlock offer shown (Checkpoint 7) | `where` ('end screen', 'hub', 'locked place') | Does the offer reach people |
-| 11 | `purchase` | Unlock bought or restored (Checkpoint 7) | `kind` ('buy' or 'restore'), `ok` (bool) | Conversion, restore problems |
+| 11 | `purchase` | The First Seal through the store (batch 10 step 5, client/seal.ts) | `kind`: 'broken' (bought, or a waiting purchase went through), 'restored' (an earlier purchase found by Restore or a check), 'pending' (Ask to Buy, a pending payment), 'refunded' (the server re-sealed it) | Checkpoint 8's buy rate (tools/weeklyreport.ts section 7: tutorial finishers with a 'broken' row), restore problems |
 | 12 | `session_end` | Page hidden, or app to background | `secs` (session length), `runs` (started this session); `errors` counts and `late`/`gone` (14 Dec, see "crash and error counts" below) | Session length, runs per session |
 
 No event carries a price, a store receipt or a payment id: the stores report money. Events 10 and 11 only start in Checkpoint 7.
@@ -78,8 +78,12 @@ and "What is stored, and why" gets a row: "Play stats: the events listed on this
 - Bots stay the merge gate (tools/matrix.ts); the event log never blocks a merge.
 
 ## As built (29 Nov 2026)
+- **Purchase (17 Dec 2026, batch 10 step 5):** `purchase` is sent by the store apps' Seal shop (telemetry.seal), one
+  row per change on that phone: no price, no store receipt, no transaction or order id. The table already accepted
+  it (migration 0010), so no migration. It can only fire once the store sells `horders.seal`. A 'broken' later refused
+  by the server is not taken back in the log (the phone re-seals; the weekly report still counts it as a buy).
 - **Sent today:** app_open, tutorial_step, run_start, fight_end, run_end, draft_pick, ability_option, quit_mid_run,
-  session_end. The table also accepts system_seen, offer_viewed and purchase, but nothing sends them yet; the privacy
+  session_end, purchase (store apps only). The table also accepts system_seen and offer_viewed, but nothing sends them yet; the privacy
   page lists only what is sent, so adding a sender means editing that page in the same PR.
 - **tutorial_step** steps: `wake` (the title shows), `opening_start` (the opening delve starts), `opening_home` (it is won).
 - **fight_end** follows tools/matrix.ts: a Halls pack's seconds run from awake to cleared (shrines and skipped fork

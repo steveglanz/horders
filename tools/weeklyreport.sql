@@ -1,5 +1,5 @@
 -- Checkpoint 7's weekly report (batch 9 step 6), for the Supabase dashboard SQL editor. Read-only: one select on
--- public.play_events. Same rules as tools/weeklyreport.ts (read its header); its sections 1 to 6 are the `section` column.
+-- public.play_events. Same rules as tools/weeklyreport.ts (read its header); its sections 1 to 7 are the `section` column.
 -- tools/weeklysqlcheck.sh checks this gives the same rows as the script on tests/fixtures/cp7-events.json.
 -- Report time: now(). To look back, put a time in place of now() on the next line, e.g. timestamptz '2026-12-20 00:00Z'.
 with params as (select now() as now_at),
@@ -96,6 +96,12 @@ sess as (
   from wk where event = 'session_end'
   group by session
 ),
+-- 7. Checkpoint 8's buy rate: new players who finished the tutorial, and those of them with a `broken` purchase row.
+buyers as (select distinct user_id from ev where event = 'purchase' and data->>'kind' = 'broken'),
+buy as (
+  select count(b.user_id) as n, count(*) as of_total
+  from players pl join finished f using (user_id) left join buyers b using (user_id)
+),
 page as (
   select '1 gate' as section, ord as o1, '' as o2, k1, '' as k2, '' as k3, n, of_total,
     round(100.0 * n / nullif(of_total, 0), 2) as val
@@ -123,5 +129,7 @@ page as (
   select '6 build', 0, build, build, '', '', count(*) filter (where not crashed), count(*),
     round(100.0 * count(*) filter (where not crashed) / count(*), 2)
   from sess group by build
+  union all
+  select '7 buy', 0, '', 'Tutorial finishers who buy', '', '', n, of_total, round(100.0 * n / nullif(of_total, 0), 2) from buy
 )
 select section, k1, k2, k3, n, of_total, val from page order by section, o1, o2 collate "C";

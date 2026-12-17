@@ -22,8 +22,14 @@ What the game stores, from the code (15 Dec 2026, main abfe8c1):
 Play statistics events (the `EVENT_NAMES` list in `client/telemetry.ts`): `app_open`, `tutorial_step`,
 `run_start`, `fight_end`, `run_end`, `draft_pick`, `ability_option`, `system_seen`, `quit_mid_run`,
 `session_end` (with error, lost-3D and freeze counts and up to a few 80-character error messages).
-`offer_viewed` and `purchase` are reserved names that nothing in `client/` sends today (checked with
-grep on 15 Dec); if a store or purchase is ever added, these answers change. Each event carries the
+`offer_viewed` is a reserved name that nothing in `client/` sends today (checked with grep on 15 Dec).
+**Changed 17 Dec 2026 (batch 10 step 5):** the store apps now send `purchase` (kind broken/restored/
+pending/refunded, no price or ids) and the server keeps the store's purchase id per account
+(`seal_purchases`, migration 0013, not applied). It only happens once `horders.seal` is on sale, so
+before C9 (closed-test.md) these answers and the manifest add **Purchase History** (Apple: linked to
+the user, App Functionality + Analytics, not Tracking; Google Data safety: Financial info > Purchase
+history, collected, not shared, required for the unlock). Not done yet: that is part of the store
+listing work, with Steve's products. Each event carries the
 anonymous account id, a random session id, the build and the platform (web, ios, android). No name,
 email, IP address, location, contacts, advertising id or device id is read or sent.
 

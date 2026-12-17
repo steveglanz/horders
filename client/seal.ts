@@ -75,11 +75,41 @@ export interface SealServer {
   refunded(): Promise<boolean | null>;
 }
 
-/** Until step 5 is applied and deployed (Steve's go): nothing is stored, so nothing is acknowledged, and no refund is known. */
+/** No server at all: nothing is stored, so nothing is acknowledged, and no refund is known. */
 export const NO_SERVER: SealServer = {
   store: async () => 'unreachable',
   refunded: async () => null,
 };
+
+/** What seal-verify answered (client/cloud.ts sealVerify), or null when it couldn't be reached. */
+export type SealVerify = (body: { action: 'store'; platform: 'ios' | 'android'; token: string } | { action: 'status' }) =>
+  Promise<Record<string, unknown> | null>;
+
+/**
+ * The real server (batch 10 step 5): `seal-verify` (server/seal-verify.ts) over the player's cloud sign-in. Until Steve
+ * deploys it the call 404s, which reads as unreachable: the same as NO_SERVER, so nothing is acknowledged early.
+ * - store: "stored" only when the server says this hero's Seal is broken now; a store it asked that said no (wrong
+ *   product, not found, refunded) is "refused"; anything else (down, no keys yet, pending) is "unreachable".
+ * - refunded: true when the server knows this hero held the Seal and it no longer stands (refunded, or the purchase
+ *   moved to another save); null when it never held one or can't be reached (the phone then leaves its Seal alone).
+ */
+export function cloudSealServer(verify: SealVerify): SealServer {
+  return {
+    async store(tx) {
+      if (tx.proof.platform === 'fake') return 'refused';
+      const r = await verify({ action: 'store', platform: tx.proof.platform, token: tx.proof.token });
+      if (!r) return 'unreachable';
+      if (r.ok === true) return r.broken === true ? 'stored' : 'refused';
+      return r.reason === 'wrong_app' || r.reason === 'wrong_product' || r.reason === 'not_found' || r.reason === 'bad_input'
+        ? 'refused' : 'unreachable';
+    },
+    async refunded() {
+      const r = await verify({ action: 'status' });
+      if (!r || r.ok !== true || r.known !== true) return null;
+      return r.broken !== true;
+    },
+  };
+}
 
 /** What the shop needs from the game: the save's `sealBroken` and a way to change it. */
 export interface SealHooks {
@@ -89,6 +119,8 @@ export interface SealHooks {
   /** Set hero.sealBroken false, save, redraw (a refund the server confirmed). Takes nothing else. */
   reseal(): void;
   online(): boolean;
+  /** The event log's `purchase` event (client/telemetry.ts seal()). No price, no store ids. */
+  log?(kind: 'broken' | 'restored' | 'pending' | 'refunded'): void;
 }
 
 export type ShopState = 'none' | 'ready' | 'buying' | 'pending' | 'restoring';
@@ -145,7 +177,7 @@ export class SealShop {
     this.price = p.price;
     this.state = 'ready';
     setSealStands(true);
-    this.store.onUpdate((tx) => { void this.take(tx); });
+    this.store.onUpdate((tx) => { void this.take(tx, 'update'); });
     await this.check();
   }
 
@@ -173,8 +205,8 @@ export class SealShop {
     }
     this.busy = false;
     this.state = 'ready';
-    if (a.kind === 'bought') await this.take(a.tx);
-    else if (a.kind === 'pending') this.state = 'pending';
+    if (a.kind === 'bought') await this.take(a.tx, 'buy');
+    else if (a.kind === 'pending') { this.state = 'pending'; this.hooks.log?.('pending'); }
     else if (a.kind === 'failed') this.note = SEAL_WORDS.failed;
   }
 
@@ -211,7 +243,7 @@ export class SealShop {
     }
     if (!list) return;
     const mine = list.filter((t) => t.product === SEAL_PRODUCT);
-    for (const t of mine) await this.take(t);
+    for (const t of mine) await this.take(t, 'check');
     const owned = mine.some((t) => !t.pending);
     if (!owned && this.state === 'pending' && !mine.some((t) => t.pending)) this.state = 'ready';
     if (!owned && this.hooks.broken()) {
@@ -221,20 +253,28 @@ export class SealShop {
       } catch {
         r = null;
       }
-      if (r === true) this.hooks.reseal();
+      if (r === true) { this.hooks.reseal(); this.hooks.log?.('refunded'); }
     }
   }
 
   /** One purchase of the Seal, from buy(), a store update or a check. Safe to run twice on the same purchase. */
-  private async take(tx: StoreTx): Promise<void> {
+  private async take(tx: StoreTx, via: 'buy' | 'update' | 'check'): Promise<void> {
     if (tx.product !== SEAL_PRODUCT) return;
     if (tx.pending) {
-      if (!this.hooks.broken()) this.state = 'pending';
+      if (!this.hooks.broken()) {
+        if (this.state !== 'pending' && via !== 'check') this.hooks.log?.('pending');
+        this.state = 'pending';
+      }
       return;
     }
+    // A purchase that was waiting here, or one the store just sold, is a new one; a check that finds one is a restore.
+    const fresh = via !== 'check' || this.state === 'pending';
     if (this.state === 'pending') this.state = 'ready';
     const wasBroken = this.hooks.broken();
-    if (!wasBroken) this.hooks.breakSeal();
+    if (!wasBroken) {
+      this.hooks.breakSeal();
+      this.hooks.log?.(fresh ? 'broken' : 'restored');
+    }
     if (tx.finished) return;
     let s: ServerAnswer;
     try {
@@ -481,7 +521,7 @@ export class NativeStore implements SealStore {
 /**
  * The store for this build: the fake one with `?store=fake`, the plugin in the store apps, none on the web.
  */
-export function pickStore(search: string, keep: Keep | null): { store: SealStore | null; server: SealServer; fake: FakeStore | null } {
+export function pickStore(search: string, keep: Keep | null, server: SealServer = NO_SERVER): { store: SealStore | null; server: SealServer; fake: FakeStore | null } {
   if (new URLSearchParams(search).get('store') === 'fake') {
     const fake = FakeStore.load(keep);
     const next = new URLSearchParams(search).get('fakebuy');
@@ -489,5 +529,5 @@ export function pickStore(search: string, keep: Keep | null): { store: SealStore
     return { store: fake, server: fakeServer(fake), fake };
   }
   const p = nativePlatform();
-  return { store: p ? new NativeStore(p) : null, server: NO_SERVER, fake: null };
+  return { store: p ? new NativeStore(p) : null, server, fake: null };
 }
