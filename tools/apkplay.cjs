@@ -320,10 +320,12 @@ async function backInASheet(page) {
   const shown = () => page.evaluate(() => { const s = document.getElementById('sheet');
     return { sheet: !s.hidden, title: document.getElementById('sheetTitle').textContent, wake: !document.querySelector('#wake')?.hidden }; });
   await dev.pressBack();
-  const asked = () => page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 30000 }).then(() => true, () => false);
-  // A system dialog that came up after the press took the key: answer it and press once more (logged above).
-  if (!await asked() && !(await dev.clearDialogs() && (await dev.pressBack(), await asked())))
-    throw new Error('back: the first back did not open the leave ask (the app may have closed)');
+  const asked = (ms) => page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: ms }).then(() => true, () => false);
+  // A system dialog that came up after the press took the key (PR #1345's run: Pixel Launcher went "isn't responding"
+  // three times in a minute): answer it and press again, a few times, each logged by clearDialogs.
+  let ok = await asked(30000);
+  for (let k = 0; !ok && k < 4 && await dev.clearDialogs(); k++) { await dev.pressBack(); ok = await asked(15000); }
+  if (!ok) throw new Error('back: the first back did not open the leave ask (the app may have closed)');
   const a = await shown();
   log('back: first screen', JSON.stringify(a));
   await dev.shot(`${out}/1a-back-asks.png`);
@@ -367,6 +369,12 @@ async function backInDelve() {
   // delved opens on the hub, where Delve starts the run.
   await page.waitForFunction(() => !document.querySelector('#wake')?.hidden || !!document.querySelector('#startBtn')?.offsetParent,
     null, { timeout: 60000 });
+  // Batch 11 step 3: a freshly booted emulator's own apps (Pixel Launcher) go "isn't responding" for the first minute or
+  // two and their dialog takes keys meant for the game. Wait until none has shown for 20 s (at most 3 minutes).
+  for (let quiet = Date.now(), until = Date.now() + 180000; Date.now() - quiet < 20000 && Date.now() < until;) {
+    if (await dev.clearDialogs()) quiet = Date.now();
+    await sleep(5000);
+  }
   const wake = await page.evaluate(() => !document.querySelector('#wake')?.hidden);
   await page.waitForTimeout(1500);
   await shot(`${out}/1-${wake ? 'wake' : 'hub'}.png`);
