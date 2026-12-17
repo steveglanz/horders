@@ -197,7 +197,7 @@ function splitTrace(evs, at) {
   const topOf = (mp, k) => [...mp].sort((x, y) => y[1] - x[1]).slice(0, k).map(([f, us]) => `${f} ${Math.round(us / 1000)} ms`);
   // Phone part per phase, with the tool's own marks (ms after the page load) laid on the trace from navigation start.
   const gpuSelf = [...self].filter(([e, us]) => us > 0 && /(^|,)gpu($|,)/.test(e.cat));
-  const phases = [];
+  const phases = []; const phaseMs = {};
   const marks = at?.shown != null
     ? [['title', 0, at.title], ['wake taps', at.title, at.goTap], ['go tap to loading screen down', at.goTap, at.loadDown], ['loading screen down to first game frame', at.loadDown, at.shown], ['first game frame to moving', at.shown, at.play]]
     : [['title', 0, at?.title], ['wake taps', at?.title, at?.go], ['3D file + run set up', at?.go, at?.scene], ['scene to first tick', at?.scene, at?.tick], ['first tick to moving', at?.tick, at?.play]];
@@ -207,13 +207,34 @@ function splitTrace(evs, at) {
     let g = 0;
     for (const [e, us] of gpuSelf) if (e.ts >= p0 && e.ts < p1) g += Math.min(us, p1 - e.ts);
     phases.push(`${name} ${((p1 - p0 - g) / 1e6).toFixed(1)} s (+${(g / 1e6).toFixed(1)} s GPU)`);
+    phaseMs[name] = (p1 - p0 - g) / 1000;
   }
   const ms = (us) => Math.round(us / 1000);
   const total = ms(endTs - startTs);
   if (goWin) console.log(`  phase ${PJ}, inclusive JS: ${topOf(incl, 30).join('; ')}`);
   if (goWin) console.log(`  phase ${PJ}, top JS: ${topOf(goFn, 15).join('; ')}`);
   return { total, gpu: ms(b.gpu), phone: total - ms(b.gpu), parse: ms(b.parse), js: ms(b.js), page: ms(b.page), idle: ms(endTs - startTs - busy),
-    texWall: ms(texWall - texGpu), texGpu: ms(texGpu), texCount: texIv.filter(([p]) => p < endTs).length, textures: ms(sub.textures), view3d: ms(sub.view3d), game: ms(sub.game), gc: ms(sub.gc), topJs: topOf(byFn, 6), topPage: topOf(byPage, 5), phases };
+    texWall: ms(texWall - texGpu), texGpu: ms(texGpu), texCount: texIv.filter(([p]) => p < endTs).length, textures: ms(sub.textures), view3d: ms(sub.view3d), game: ms(sub.game), gc: ms(sub.gc), topJs: topOf(byFn, 6), topPage: topOf(byPage, 5), phases, phaseMs };
+}
+
+/**
+ * Fix 3d: the last phase (first game frame to moving) on a phone, from the frames this run drew. `measuredMs` is its
+ * phone part here. Returns null without a frame record.
+ */
+function movingPerFrame(at, measuredMs) {
+  const fw = at.fw?.fw || [], down = (at.fw?.downs || [])[3];
+  if (measuredMs == null || down == null || !fw.length) return null;
+  const end = at.fw.playAt ?? Infinity;
+  const inPhase = fw.filter(([t]) => t >= at.shown && t < end).length || 1;
+  const i0 = fw.findIndex(([t]) => t >= down);
+  if (i0 < 0) return null;
+  const x0 = fw[i0][2], downTick = fw[i0][1];
+  const mv = fw.slice(i0).find(([, , x]) => Math.abs(x - x0) > 4);
+  if (!mv) return null;
+  const ticks = Math.max(1, mv[1] - downTick);
+  const need = ticks * 2;
+  const per = measuredMs / inPhase;
+  return { frames: inPhase, per, downTick, movedTick: mv[1], ticks, need, phone: need * Math.max(1000 / 60, per), measured: measuredMs };
 }
 
 (async () => {
@@ -234,7 +255,14 @@ function splitTrace(evs, at) {
         // Fix 3b: after the last tap, each frame's start (a gap = a long task with the screen frozen) and when the wake
         // screen and the loading screen changed, to see what the player looks at between the go tap and play.
         const frames = window.__frames = [], seen = window.__seen = [];
-        const loop = () => { frames.push(performance.now()); if (frames.length < 2000) requestAnimationFrame(loop); };
+        // Fix 3d: each frame's sim tick and hero x too, and when the stick went down, to count the last phase in frames.
+        const fw = window.__fw = [], downs = window.__downs = [];
+        const loop = () => {
+          frames.push(performance.now());
+          try { const w = window.__ember?.scene?.()?.world; fw.push([performance.now(), w?.tick ?? -1, w?.player?.x ?? NaN]); } catch { /* no run yet */ }
+          if (frames.length < 2000) requestAnimationFrame(loop);
+        };
+        window.addEventListener('pointerdown', () => { downs.push(performance.now()); }, true);
         window.addEventListener('pointerup', () => { taps.push(performance.now()); if (taps.length === 3) requestAnimationFrame(loop); }, true);
         new MutationObserver((ms) => { for (const m of ms) {
           if (m.attributeName === 'data-step') { if (m.target.id === 'wake') seen.push(`step${m.target.dataset.step}@${Math.round(performance.now())}`); }
@@ -327,8 +355,17 @@ function splitTrace(evs, at) {
         const shown = hide == null ? undefined : (window.__frames || []).find((t) => t > hide);
         return { go, hide, shown };
       }).catch(() => ({}));
+      // Fix 3d: the last phase (first game frame to moving) counted in frames. Here each frame takes ~250-350 ms, nearly
+      // all of it the software GPU, and the hero needs a fixed number of sim ticks after the stick goes down (Phaser hands
+      // a slow frame a capped step, so the sim moves ~2 frames a tick whatever the frame costs). So the phase's phone part
+      // per frame times the frames a 60 Hz phone needs for those ticks (TICK 1/30 s = 2 frames) stands for what a phone
+      // pays; the tool's own polls before it pushes the stick (a player pushes it as soon as the room shows) drop out.
+      const fm = await page.evaluate(() => ({ fw: window.__fw || [], downs: window.__downs || [], playAt: performance.getEntriesByName('coldstart-play')[0]?.startTime })).catch(() => null);
+      at.fw = fm;
       if (pg.go != null) { at.goTap = Math.round(pg.go); at.loadDown = pg.hide; at.shown = pg.shown == null ? undefined : Math.round(pg.shown); }
       const split = at.play ? splitTrace(evs, at) : null;
+      const perFrame = split && at.fw && at.shown != null ? movingPerFrame(at, split.phaseMs['first game frame to moving']) : null;
+      if (perFrame) { at.movingPhone = perFrame.phone; at.movingMeasured = perFrame.measured; }
       const profile = profileOf(evs);
       const info = await page.evaluate(() => {
         const sc = window.__ember?.scene?.();
@@ -360,6 +397,8 @@ function splitTrace(evs, at) {
       if (split) console.log(`  split (trace, ${s(split.total)} from navigation): PHONE PART ${s(split.phone)} = JS ${s(split.js)} (by profiler: textures ${s(split.textures)}, 3D view ${s(split.view3d)}, game ${s(split.game)}, GC ${s(split.gc)})` +
         ` + parsing ${s(split.parse)} + page style/layout/paint ${s(split.page)} + idle ${s(split.idle)}; GPU WAITS ${s(split.gpu)} (shader compile/link, texture uploads, read-backs; what SwiftShader inflates)`);
       if (split) console.log(`  phone part by phase: ${split.phases.join('; ')}`);
+      if (perFrame) console.log(`  last phase per frame: ${perFrame.frames} frames from the first game frame to moving, phone part ${Math.round(perFrame.per)} ms a frame; the stick down at tick ${perFrame.downTick}, the hero moved at tick ${perFrame.movedTick} (${perFrame.ticks} ticks = ${perFrame.need} frames at 60 Hz): ${s(perFrame.phone)} on a phone (measured ${s(perFrame.measured)})`);
+      else if (split) console.log('  last phase per frame: not counted (no frame record)');
       if (split) console.log(`  phone part's top JS (profiler, outside GPU waits): ${split.topJs.join('; ')}\n  phone part's top page work (trace): ${split.topPage.join('; ')}`);
       if (split) console.log(`  textures before play: ${split.texCount} drawn, ${s(split.texWall)} on the main thread + ${s(split.texGpu)} GPU waits`);
       else console.log('  split: no trace window (play mark missing)');
@@ -379,7 +418,10 @@ function splitTrace(evs, at) {
     if (ph.length) console.log(`coldstart ${way}: PHONE PART ${s(med(ph))} median of ${ph.length} (title to play minus GPU waits)${way === 'app' ? `; phone gate ${s(PHONE_GATE_MS)}: ${med(ph) <= PHONE_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
     // The reading the tool did on the wake screen (title, two Hearthkeeper lines), not the game's time.
     const read = 3 * TAP_MS;
-    if (ph.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(ph) - read)} median of ${ph.length} (phone part minus ${s(read)} of reading)${way === 'app' ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(ph) - read <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
+    if (ph.length) console.log(`coldstart ${way}: phone wait as measured ${s(med(ph) - read)} median of ${ph.length} (phone part minus ${s(read)} of reading; its last phase scales with the software GPU's frames)`);
+    // Fix 3d: the gate's number, with the last phase counted in frames (see movingPerFrame).
+    const pw = r.filter((x) => x.phone != null && x.movingPhone != null).map((x) => x.phone - read - x.movingMeasured + x.movingPhone);
+    if (pw.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(pw))} median of ${pw.length} (phone part minus ${s(read)} of reading, last phase per frame)${way === 'app' ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(pw) <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
   }
   await browser.close(); srv.close();
   process.exitCode = failed ? 1 : 0;

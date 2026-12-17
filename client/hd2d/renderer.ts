@@ -4156,7 +4156,20 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // where it can be: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the page
       // keeps running meanwhile. Only the shadow pass's and the bloom/tilt-shift passes' programs need a draw.
       warmKit();
-      const compileAll = () => shownAll(() => compileFor(() => renderer.compileAsync(scene, camera)));
+      // Cold start fix 3d: the materials a few at a time (each piece ends after ~50 ms here), not the whole scene in one
+      // block (0.4-0.6 s at 4x CPU), so a tap on the wake screen never waits long for one. compile(part, camera, scene)
+      // takes the lights from the whole scene, so each part's programs are the ones the frame draws with.
+      const compileAll = async () => {
+        const parts: THREE.Object3D[] = [];
+        scene.traverse((o) => { if ((o as THREE.Mesh).material) parts.push(o); });
+        let since = performance.now();
+        let wait: Promise<unknown>[] = [];
+        for (const o of parts) {
+          wait.push(shownAll(() => compileFor(() => renderer.compileAsync(o, camera, scene))));
+          if (performance.now() - since > 50) { await Promise.all(wait); wait = []; await pause(); since = performance.now(); }
+        }
+        await Promise.all(wait);
+      };
       await compileAll();
       await pause();
       // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials.
