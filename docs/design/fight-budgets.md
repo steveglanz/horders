@@ -30,6 +30,7 @@ Today's fights are longer than the budgets (Halls runs are 8-12 min and a boss c
 3. A class at or over the 0.6 floor in a place may not drop under it. A class already under may not fall by more than **0.10** more.
 4. A boss cell inside its ceiling may not get more than **20% (and 5 s) slower** than the baseline (batch 4 step 1, 15 Dec 2026). Most bosses at the gate's tiers run 15-60 s, so rule 1 alone let a boss nearly double before anything failed.
 5. A bot-party place has one cell, so no floor to hold: its wins may not fall by more than **2 of 6 seeds** (batch 7 step 4).
+6. **The boss floor** (batch 12 step 2, 17 Dec 2026): a boss cell at or over 60 s may not go under it, and one already under may not get more than **10% shorter**. A boss is a fight, not a speed bump. Trash and named keep their ceilings only. Since batch 12 step 2 every boss cell in the baseline is 60-90 s, so in practice any boss under 60 s fails.
 
 Baseline cells are tightened as each place is remade: the Kiln to the full budgets at **Checkpoint 3**, the other launch places at **Checkpoint 5**. A remade place is held to the plain ceilings (rule 1 only) from then on.
 

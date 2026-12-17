@@ -26,6 +26,9 @@
  *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
  *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
  *   5. a bot-party place (one `lead` cell, batch 7 step 4) has no floor; its wins may not fall by more than WORSE_WINS.
+ *   6. the boss budget's floor (batch 12 step 2): a boss cell at or over 60 s may not go under it, and one already under
+ *      (the baseline says so) may not get more than 10% shorter. A boss is a fight, not a speed bump; trash and named
+ *      keep their ceilings only.
  * The sim is deterministic per seed, so a changed number on the same seeds is the PR's doing, not noise.
  */
 import { execSync } from 'child_process';
@@ -207,6 +210,12 @@ export function gate(now: Cell[], base: Cell[]): string[] {
     for (const k of Object.keys(BUDGET) as Kind[]) {
       const t = c.median[k], tb = b.median[k], cap = BUDGET[k][1];
       if (t === null) continue;
+      // Rule 6: the boss floor.
+      if (k === 'boss') {
+        const floor = BUDGET.boss[0];
+        if ((tb === null || tb >= floor) && t < floor) fails.push(`${key(c)} boss: median ${t} s is under the ${floor} s budget floor (was ${tb ?? '-'} s)`);
+        else if (tb !== null && tb < floor && t < tb / WORSE_TIME) fails.push(`${key(c)} boss: median ${t} s, already under the ${floor} s floor at ${tb} s, is more than ${Math.round((WORSE_TIME - 1) * 100)}% shorter`);
+      }
       if (tb === null || tb <= cap) {
         if (t > cap) fails.push(`${key(c)} ${k}: median ${t} s is over the ${cap} s budget (was ${tb ?? '-'} s)`);
         else if (k === 'boss' && tb !== null && t > Math.max(tb * WORSE_BOSS, tb + BOSS_SLACK_S)) fails.push(`${key(c)} boss: median ${t} s is more than ${Math.round((WORSE_BOSS - 1) * 100)}% slower than the baseline's ${tb} s`);
@@ -279,6 +288,7 @@ function main(): void {
     const ratios = floorRatios(cells);
     const misses = cells.flatMap((c) => [
       ...(Object.keys(BUDGET) as Kind[]).filter((k) => (c.median[k] ?? 0) > BUDGET[k][1]).map((k) => `${c.place}/${c.cls} ${k} ${c.median[k]} s (budget ${BUDGET[k][1]} s)`),
+      ...(c.median.boss !== null && c.median.boss < BUDGET.boss[0] ? [`${c.place}/${c.cls} boss ${c.median.boss} s (floor ${BUDGET.boss[0]} s)`] : []),
       ...(ratios.get(`${c.place}/${c.cls}`)! < FLOOR ? [`${c.place}/${c.cls} floor ${pct(ratios.get(`${c.place}/${c.cls}`)!)} of the best class`] : []),
     ]);
     const out = `## Fight-budget matrix (${cells[0]?.seeds ?? 0} seeds per cell, average skill)\n\nMedian seconds. Budgets: trash ${BUDGET.trash.join('-')}, named ${BUDGET.named.join('-')}, boss ${BUDGET.boss.join('-')}; ▲ over, ▽ under. Floor: wins as a share of the best class in that place, ${pct(FLOOR)} minimum.\n\n${table(cells)}\n\n### Out of budget or under the floor: ${misses.length}\n\n${misses.map((m) => `- ${m}`).join('\n')}\n`;
