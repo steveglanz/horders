@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
-import { ENTRY_BOSS, World } from '../sim/world';
+import { World } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
 import { bestKey, equippedItems, newHero, toTreasures } from '../sim/hero';
 import { RUSH_RUN, applyRush, carryOf, rushOpen, rushOptions, rushPlaces, rushTier, type RushCarry } from '../sim/content/bossrush';
@@ -64,7 +64,7 @@ describe('Boss Rush (top ten step 14)', () => {
     const solo = new World({ seed: 7, cls: 'emberwright', dungeon: 'hammerdeep', tier: 4, halls: true, omens: [], party: w.heroes.slice(1).map((h) => ({ cls: h.cls })), partySize: 4, fillBots: 3 });
     const hp = (x: World) => (x as unknown as { placeHp(b: boolean): number }).placeHp(true);
     // A Rush leg skips ENTRY_BOSS (batch 4 step 2), which the plain delve at that tier takes.
-    expect(hp(w)).toBeCloseTo((hp(solo) / (ENTRY_BOSS.hammerdeep?.[4]?.hp ?? 1)) * RUSH_RUN.partyBossHp, 5);
+    expect(hp(w)).toBeCloseTo((hp(solo) / (solo.entryBoss?.hp ?? 1)) * RUSH_RUN.partyBossHp, 5);
   });
 
   const t4 = (c: string) => toTreasures(JSON.parse(readFileSync(new URL(`../tools/heroes/matrix/${c}/hero-t4.json`, import.meta.url), 'utf8')));

@@ -77,8 +77,6 @@ export const WORSE_BOSS = 1.2;
 export const BOSS_SLACK_S = 5;
 /** Rule 5: a lone bot-party cell (no other class to hold a floor against) may lose at most this many more seeds. */
 export const WORSE_WINS = 2;
-/** A group place: the class plays with the rest of a standard party (a tank and a healer if it is neither). */
-const GROUP_FILL: ClassId[] = ['bulwark', 'lumen', 'emberwright', 'duskblade'];
 
 export interface Cell {
   place: DungeonId;
@@ -117,7 +115,9 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   };
   const main = heroFile(cls, hero);
   const group = DUNGEONS[place].style === 'group';
-  const rest = group ? GROUP_FILL.filter((c) => c !== cls).slice(0, 3) : [];
+  // A group place: the class plays with the party Fill with bots gives it (batch 12 step 3a), the classes the game picks
+  // (fillClasses), each in its own matrix hero file.
+  const rest = group ? fillClasses([{ cls }]) : [];
   // Fill with bots (batch 7 step 4): bot allies as the client builds them (sim/content/botfill.ts), stand-in gear from
   // the lead's file, the lead's level and a bot talent tree, and the fill guardrails on (fillBots).
   const fill = bots && main ? fillClasses([{ cls }]).map((c) => ({

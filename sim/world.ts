@@ -3190,7 +3190,9 @@ export class World {
     // A solo hero's class can take its own share of her health (`cls`), for the classes that ran far off the rest.
     // Batch 12 step 2: and its own share of her hits (`clsHit`), where a longer fight lost more of its runs than the rest.
     const solo = this.heroes.length === 1;
-    return e && { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : 1), hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) };
+    // Batch 12 step 3a: a party's share for each listed class it holds (`party`).
+    const party = solo || !e?.party ? 1 : this.heroes.reduce((m, h) => m * (e.party![h.cls] ?? 1), 1);
+    return e && { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party), hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) };
   }
 
   /**
@@ -14765,12 +14767,18 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * Emberwright's hits where her longer fight lost runs (Glarewell 2/6 -> 4/6, Wrackline 3/6 -> 4/6). After: every boss
  * cell 69-79 s in those places, Pressworks 71 s, Foundry Lumen 75 s; tools/matrix.ts now fails a boss under 60 s.
  */
-export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>> }>>> = {
+/**
+ * Batch 12 step 3a: `party` is a party's own share of her health for each listed class it holds (2+ heroes). The Iron Uncle
+ * at t4 runs on the Emberwright: in Fill with bots' party for a Slagbinder (Bulwark, Lumen, Duskblade; no Emberwright)
+ * he took 153 s (seeds 1-6), against 85 s with one; per hero the Emberwright dealt ~1300-2000 boss damage a second, the
+ * Slagbinder ~400-500, the rest ~200-400. So his health is sized for a party without one and an Emberwright brings the rest.
+ */
+export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> }>>> = {
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.8 }, clsHit: { emberwright: 0.65 } } },
-  hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
+  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).

@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "987dbc0 + uncommitted changes",
+  "commit": "e2399fb + batch 12 step 3a",
   "date": "2026-12-17",
-  "command": "CHECK=1 OUT= npx tsx tools/matrix.ts per place (PLACES=wrackline,pressworks,hoard,smeltery,flue), cells merged"
+  "command": "CHECK=1 OUT= npx tsx tools/matrix.ts per place (PLACES=hammerdeep), cells merged"
  },
  "cells": [
   {
@@ -195,14 +195,14 @@
    "median": {
     "trash": 17,
     "named": 33,
-    "boss": 86
+    "boss": 68
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 5
    },
-   "delve": 225
+   "delve": 220
   },
   {
    "place": "hammerdeep",
@@ -213,32 +213,32 @@
    "median": {
     "trash": 17,
     "named": 41,
-    "boss": 88
+    "boss": 81
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 242
+   "delve": 238
   },
   {
    "place": "hammerdeep",
    "tier": 4,
    "cls": "bulwark",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
-    "trash": 15,
-    "named": 44,
+    "trash": 16,
+    "named": 40,
     "boss": 85
    },
    "n": {
     "trash": 8,
     "named": 16,
-    "boss": 4
+    "boss": 5
    },
-   "delve": 228
+   "delve": 271
   },
   {
    "place": "hammerdeep",
@@ -248,15 +248,15 @@
    "wins": 6,
    "median": {
     "trash": 16,
-    "named": 38,
-    "boss": 77
+    "named": 37,
+    "boss": 61
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 226
+   "delve": 209
   },
   {
    "place": "hammerdeep",
@@ -267,14 +267,14 @@
    "median": {
     "trash": 15,
     "named": 38,
-    "boss": 55
+    "boss": 80
    },
    "n": {
     "trash": 8,
     "named": 16,
     "boss": 6
    },
-   "delve": 212
+   "delve": 221
   },
   {
    "place": "glarewell",
