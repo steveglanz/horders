@@ -55,6 +55,14 @@ export function gritShort(stacks: number): string {
 /** The end screen's line on the win that reaches the Court's First Seal (free-part.md). */
 export const SEAL_END_LINE = `Tier ${FREE_PART.lastTier + 1} is sealed.`;
 
+/**
+ * Batch 10 fix 9a (17 Dec panel): the Seal line is a button to the Seal's sheet, not a dead end. Its HTML on the end
+ * screen, short screen and full notes alike ([data-seal-end], client/main.ts opens hub.openSeal() in Wick).
+ */
+export function sealEndButton(): string {
+  return `<button class="seal-end" data-seal-end data-sfx="open">${SEAL_END_LINE} <span>See what's behind <span aria-hidden="true">›</span></span></button>`;
+}
+
 /** How many lines the short phone screen shows under its headline (the headline makes three). */
 export const END_BRIEF_LINES = 2;
 

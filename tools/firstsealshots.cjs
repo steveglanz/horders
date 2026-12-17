@@ -1,8 +1,9 @@
 // The Court's First Seal's screens (batch 10 step 3, docs/design/free-part.md "What the player sees" 1-3), shot and
 // checked in the real build with the QA tool ?seal=1, 3D, at phone sizes (deviceScaleFactor 2). A saved hero who has
 // tier 6 open (not won) wins a tier 6 Kiln Mother fight (invulnerable, autopilot), then:
-//   end       the end screen's short lines include "Tier 7 is sealed.";
-//   keeper    back in Wick the Hearthkeeper says "The Court sealed tier 7." (every other line counted as said);
+//   end       the end screen's short lines include the button "Tier 7 is sealed. See what's behind ›", shown whole, which
+//             opens the Seal's sheet over Wick (fix 9a); the Deeper Door, if offered, reads "One room past the Seal" (9b);
+//   keeper    back in Wick the Hearthkeeper says "The Court sealed tier 7. Its Seal hangs on the Delve tab." (every other line counted as said);
 //   delve     the Delve sheet's tier row ends "7 · Sealed", the Seal row sits under the places, no party place is drawn,
 //             and no Key chip shows;
 //   sheet     the sealed tier opens the Seal's sheet: what's behind, the promise, "Break the Seal · Not on sale yet"
@@ -81,20 +82,39 @@ async function run(browser, vw, vh) {
     await page.waitForTimeout(500);
   }
   await page.waitForTimeout(800);
+  // Fix 9b: the Deeper Door's card never shows a bare "Tier 7" beside the sealed line.
+  const dd = await page.evaluate(() => { const d = document.getElementById('endDeeper'); return d && !d.hidden ? d.querySelector('.dd-top')?.textContent ?? '' : null; });
+  await page.screenshot({ path: `${out}/${tag}-1-end.png` });
+  if (dd === null) {
+    // This boss-only run isn't on the map, so the door isn't offered: draw its card as main.ts would at the Seal.
+    const drawn = await page.evaluate(() => {
+      const s = window.__ember.scene(); const w = s.world; const h = window.__ember.hero();
+      s.hud.deeperCard({ deeperOpen: true, tier: w.tier }, { carriedEmbers: 18 }, !h.sealBroken && w.tier >= 6);
+      const d = document.getElementById('endDeeper'); return d.querySelector('.dd-top')?.textContent ?? '';
+    });
+    await page.screenshot({ path: `${out}/${tag}-1-end-deeper.png` });
+    ok(/One room past the Seal/.test(drawn) && !/Tier 7/.test(drawn), `(${tag}) Deeper Door card at the Seal (drawn): "${drawn}"`);
+  } else ok(/One room past the Seal/.test(dd) && !/Tier 7/.test(dd), `(${tag}) Deeper Door at the Seal: "${dd}"`);
   // The Deeper Door's card may cover the end screen: leave it.
   await page.evaluate(() => { const d = document.getElementById('endDeeper'); if (d) d.hidden = true; });
-  await page.screenshot({ path: `${out}/${tag}-1-end.png` });
   const brief = await page.evaluate(() => [...document.querySelectorAll('#endBrief > div')].map((d) => d.textContent));
-  ok(brief.includes('Tier 7 is sealed.'), `(${tag}) end screen: ${brief.join(' | ')}`);
+  ok(brief.some((b) => /^Tier 7 is sealed\. See what's behind ›$/.test(b)), `(${tag}) end screen: ${brief.join(' | ')}`);
+  const fits = await page.evaluate(() => { const b = document.querySelector('#endBrief [data-seal-end]'); return !!b && b.getClientRects().length > 0 && b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth; });
+  ok(fits, `(${tag}) the end screen's Seal button is shown whole`);
 
-  // Home to Wick: the keeper's line.
-  await page.evaluate(() => document.getElementById('menuBtn').click());
+  // Fix 9a: the Seal line is a button to the sheet, over Wick, and the keeper's line says where the Seal hangs.
+  await page.locator('#endBrief [data-seal-end]').tap();
   await page.waitForTimeout(800);
+  const fromEnd = await page.evaluate(() => ({ sheet: !document.getElementById('sheet').hidden, title: document.getElementById('sheetTitle').textContent, end: !document.getElementById('end').hidden }));
+  ok(fromEnd.sheet && fromEnd.title === "The Court's First Seal" && !fromEnd.end, `(${tag}) the end line opens the Seal's sheet: ${JSON.stringify(fromEnd)}`);
+  await page.screenshot({ path: `${out}/${tag}-1b-end-to-sheet.png` });
+  await page.locator('#sheetBody [data-seal-no]').tap();
+  await page.waitForTimeout(300);
   await page.evaluate(() => window.__ember.hub().go('town'));
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/${tag}-2-keeper.png` });
   const say = await page.evaluate(() => document.getElementById('townSay').textContent);
-  ok(/The Court sealed tier 7\./.test(say), `(${tag}) keeper: "${say}"`);
+  ok(/The Court sealed tier 7\. Its Seal hangs on the Delve tab\./.test(say), `(${tag}) keeper: "${say}"`);
 
   // The Delve sheet.
   await page.evaluate(() => window.__ember.hub().go('delve'));
@@ -141,6 +161,8 @@ async function run(browser, vw, vh) {
   await page.waitForTimeout(400);
   const msg = await page.evaluate(() => document.getElementById('sealMsg').textContent);
   ok(FAKE ? /No purchase of the First Seal/.test(msg) : /nothing to restore/.test(msg), `(${tag}) Restore: "${msg}"`);
+  const near = await page.evaluate(() => { const m = document.getElementById('sealMsg').getBoundingClientRect(); const b = document.querySelector('#sheetBody .seal-buy').getBoundingClientRect(); return Math.round(m.top - b.bottom); });
+  ok(near >= 0 && near < 24, `(${tag}) Restore's answer sits right under Break the Seal (${near} px)`);
   await page.evaluate(() => document.getElementById('sealMsg').scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${out}/${tag}-4c-sheet-restore.png` });
@@ -187,6 +209,16 @@ async function run(browser, vw, vh) {
     const b = await page.evaluate(() => ({ buy: document.querySelector('#sheetBody .seal-buy')?.textContent ?? '(sheet gone)', open: !document.getElementById('sheet').hidden, broken: !!window.__ember.hero().sealBroken, fin: window.__ember.fakeStore().s.finishes }));
     ok(b.broken && b.fin === 1, `(${tag}) bought: sealBroken ${b.broken}, acknowledged ${b.fin}`);
     ok(b.open && b.buy === 'The Seal is broken', `(${tag}) button after buying: "${b.buy}" (sheet open ${b.open})`);
+    // Fix 9c: the payoff (what opened), Close for Not now, no Restore line, the answer by the button.
+    const v = await page.evaluate(() => ({
+      head: document.querySelector('#sheetBody .seal-opened')?.textContent ?? '', list: document.querySelector('#sheetBody .seal-list-h')?.textContent ?? '',
+      no: document.querySelector('#sheetBody [data-seal-no]')?.textContent ?? '', restore: !!document.querySelector('#sheetBody .seal-restore')?.getClientRects().length,
+    }));
+    ok(v.head === 'The Seal is broken. Every door is open.' && v.list === 'Open now' && v.no === 'Close' && !v.restore, `(${tag}) broken view: ${JSON.stringify(v)}`);
+    await page.waitForTimeout(900);
+    const top = await page.evaluate(() => { const h = document.querySelector('#sheetBody .seal-opened').getBoundingClientRect(); const p = document.querySelector('.sheet-panel').getBoundingClientRect(); return h.top >= p.top && h.bottom <= p.bottom && h.height > 0; });
+    ok(top, `(${tag}) the "every door is open" head is in view after buying`);
+    await page.screenshot({ path: `${out}/${tag}-7b-broken-top.png` });
     await page.evaluate(() => { document.getElementById('sheet').hidden = true; window.__ember.hub().go('delve'); });
     await page.waitForTimeout(500);
     const tiers = await page.evaluate(() => [...document.querySelectorAll('.tierrow button')].map((x) => x.textContent));

@@ -19,7 +19,7 @@ import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
 import { GRIT, MAX_TIER, playTop, startTier } from '../sim/content/scaling';
 import { atSeal, sealStands, sealed } from '../sim/content/freepart';
-import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
+import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
 import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
@@ -1916,7 +1916,7 @@ export class Hub {
    * Break the Seal reads "Not on sale yet" and does nothing, and Restore says there's no store yet.
    */
   openSeal(): void {
-    openSheet(SEAL_NAME, sealSheetHtml());
+    openSheet(SEAL_NAME, sealSheetHtml(!!this.hero().sealBroken));
     const body = $('sheetBody');
     $('sheet').dataset.seal = '1';
     body.querySelector<HTMLButtonElement>('[data-seal-no]')?.addEventListener('click', () => { $('sheet').hidden = true; });
@@ -1926,6 +1926,9 @@ export class Hub {
       const b = sealButtonFor(this.sealShop);
       if (btn) { btn.textContent = b.label; btn.setAttribute('aria-disabled', String(!b.enabled)); }
       if (b.note) $('sealMsg').textContent = b.note;
+      // Batch 10 fix 9c: a buy or restore that broke it turns the sheet into its "every door is open" view.
+      const root = body.querySelector<HTMLElement>('.seal-sheet');
+      if (root && this.hero().sealBroken) sealBrokenView(root);
     };
     draw();
     body.querySelector<HTMLButtonElement>('[data-seal-buy]')?.addEventListener('click', () => {

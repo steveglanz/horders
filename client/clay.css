@@ -607,3 +607,17 @@ body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibili
 body.text-large .seal-sheet :is(.seal-intro, .seal-promise, .seal-list, .seal-restore, .seal-restore .linkbtn, .seal-msg), body.text-large #sealBoxBody .small { font-size: 15px; }
 #sealBoxBody { text-align: left; }
 #sealBoxBody p { margin: 6px 0; }
+/* Batch 10 fix 9a (17 Dec panel): the end screen's "Tier 7 is sealed." opens the Seal's sheet (client/endbrief.ts sealEndButton). */
+.seal-end { background: none; border: 0; padding: 4px 0; min-height: 36px; font: inherit; color: inherit; text-align: center; cursor: pointer; }
+.seal-end > span { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+#endBrief .seal-end-row { white-space: normal; overflow: visible; }
+/* Batch 10 fix 9c (17 Dec panel): breaking the Seal says what opened; Restore's answer sits under the button. */
+.seal-sheet .seal-opened { margin: 0 0 8px; text-align: center; font: 600 17px var(--serif); color: var(--cel3); }
+.seal-sheet .seal-opened:empty { display: none; }
+.seal-sheet.just-broken .seal-opened { animation: sealOpened 0.5s ease-out; }
+@keyframes sealOpened { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.seal-sheet.broken .seal-list { list-style: none; padding-left: 4px; }
+.seal-sheet.broken .seal-list li::before { content: '✓ '; color: var(--cel3); font-weight: 700; }
+.seal-sheet.broken .sd-wax { opacity: 0.25; clip-path: polygon(0 0, 46% 0, 56% 50%, 44% 100%, 0 100%, 0 0, 100% 0, 100% 100%, 54% 100%, 64% 50%, 54% 0); }
+.seal-sheet .seal-msg { text-align: center; margin: 2px 0; font-size: 14px; color: var(--gold3); }
+@media (prefers-reduced-motion: reduce) { .seal-sheet.just-broken .seal-opened { animation: none; } }
