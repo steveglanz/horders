@@ -805,10 +805,8 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
  * back light a smaller warm pool at the room's own fire (vents, ladle, furnace, chimneys), the front light cool and dim.
  * The Flue's chimneys and the Smeltery's furnace wear the wall texture too. Their other props are unchanged.
  */
-/** Batch 6 fix 7k: the Flue boss room's one flue mouth, across (room units; the floor ring is 5.75 out). */
-const FLUE_MOUTH = 6.6;
-/** Batch 6 fix 7p: how much higher the boss room's stack hangs than the map rooms' (clear of the boss's head). */
-const FLUE_STACK_Y = 1.5;
+/** Batch 9 fix 1d: the Flue boss room's one chimney, standing at the back like the Smeltery's legs (was a flue mouth under the fight). */
+const FLUE_CHIMNEY = { z: 3.8, size: 4.6 };
 /** Batch 6 fix 7n: the Smeltery boss room's one standing foot, how far back of the middle and how big (the ring's were 3). */
 const SMELT_FOOT = { z: 4.4, size: 5.6 };
 /** Batch 8 fix 1a: the Crucible boss room's one great pot, how far back of the middle and how big (the ring's were 3). */
@@ -1399,21 +1397,23 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
     const solid = !!SOLID[id];
-    // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its smoke rising into the stack
-    // overhead (fix 7p; four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
+    // Batch 9 fix 1d: the Flue's boss room stands one great chimney at the back, its stack running up out of the picture
+    // (fix 7k's flue mouth under the fight read as a pit or a steaming basin, rerun7).
     // Batch 6 fix 7n: the Smeltery's boss room shows one great foot at the back of the ring, not three small ones that
     // read as pot bases (the Crucible's).
-    const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
+    const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.size }]
-      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+      // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
+      : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
       (lm.mesh.material as THREE.MeshStandardMaterial).polygonOffset = false;
       room.add(lm.mesh);
       // Batch 6 fixes 7k/7l/7p: the map rooms' flame jets (Ashvents) and smoke column + stack (Flue) in the boss room too.
-      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, FLUE_STACK_Y);
+      const one = id === 'flue' || id === 'smeltery' || id === 'crucible';
+      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, (k) => one || id === 'ashvents' || (solid && k !== 0));
       // Drawn before the sprites (renderOrder), so the additive jets light the floor but never wash a foe or hero
       // standing in them, and the Flue's smoke never greys one over.
       if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
@@ -1425,6 +1425,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', lmAt, !saver)
       : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
+      : id === 'flue' || id === 'ashvents' ? solidMesh(id, lmAt, !saver)
       : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
