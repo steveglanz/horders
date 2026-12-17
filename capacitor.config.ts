@@ -18,6 +18,9 @@ const config: CapacitorConfig = {
   // never scrolls, so the iOS web view must not bounce or add insets of its own.
   ios: { contentInset: 'never', scrollEnabled: false, allowsLinkPreview: false },
   android: { allowMixedContent: false },
+  // The store purchase (client/seal.ts, batch 10 step 4): a purchase is finished / acknowledged only after the server
+  // stored the unlock, so iOS's transaction listener must not finish it by itself.
+  plugins: { NativePurchases: { autoFinishTransactions: false } },
 };
 
 export default config;
