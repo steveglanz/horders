@@ -18,6 +18,9 @@
 // container's software GPU (SwiftShader) inflates many times over. "Phone part" = title to play minus those GPU waits.
 // Its gate (PHONE_GATE_MS, default 8000) is printed beside the whole time's; CI prints both, report only.
 //   TRACE=<file> also writes each run's trace events (open in chrome://tracing or Perfetto).
+// Fix 3a: each run also prints how long the first two wake taps waited for their line (the page busy, e.g. with the 3D
+// warm-up), the warm-up's pieces, and how many WebGL programs were linked before and after the last tap (LINKBY: per
+// canvas after it; hd2d-canvas is the 3D view, the other Phaser's). The trace has "warm3d mount" / "warm3d piece" measures.
 // Exit code 1 when the app way's median is over GATE_MS (default 10000) or a run never reaches play.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -198,7 +201,19 @@ function splitTrace(evs, at) {
     gzipOn = way === 'web';
     for (let run = 1; run <= RUNS; run++) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      // Fix 3a: counts the WebGL program links (each one a compile the page may wait on), with when they happened.
+      await ctx.addInitScript(() => {
+        const links = window.__links = [];
+        // When the page handled each tap (a capture listener runs before the wake screen's own).
+        const taps = window.__taps = [];
+        window.addEventListener('pointerup', () => taps.push(performance.now()), true);
+        for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+          const o = C?.prototype?.linkProgram; if (!o) continue;
+          C.prototype.linkProgram = function (p) { links.push(performance.now()); (window.__linkBy ||= []).push(this.canvas?.className || 'canvas'); return o.call(this, p); };
+        }
+      });
       const page = await ctx.newPage();
+      page.on('console', (m) => { if (m.text().startsWith('LINKBY')) console.log('  ' + m.text()); });
       page.on('pageerror', (e) => console.log(`  pageerror: ${e.message}`));
       await page.route('https://*.supabase.co/**', async (route) => {
         const req = route.request(); const u = new URL(req.url());
@@ -225,11 +240,15 @@ function splitTrace(evs, at) {
         await page.waitForFunction(() => { const w = document.getElementById('wake'); return !!window.__ember && w && !w.hidden && w.dataset.step === 'title'; }, null, { timeout: 120000, polling: 50 });
         at.title = Date.now() - t0;
         // Tap through as soon as each step shows: title -> line 0 -> line 1 -> go.
+        // Fix 3a: how long each of the first two taps waited for its line (the page busy, e.g. with the 3D warm-up).
+        at.tapWaits = [];
         for (const next of ['0', '1', 'go']) {
           if (TAP_MS) await page.waitForTimeout(TAP_MS);
+          const tapAt = Date.now();
           await page.touchscreen.tap(195, 500);
           if (next === 'go') break;
           await page.waitForFunction((n) => document.getElementById('wake').dataset.step === n, next, { timeout: 30000, polling: 20 });
+          at.tapWaits.push(Date.now() - tapAt);
         }
         await page.waitForFunction(() => document.getElementById('wake').hidden, null, { timeout: 30000, polling: 20 });
         at.go = Date.now() - t0;
@@ -253,7 +272,10 @@ function splitTrace(evs, at) {
       const profile = profileOf(evs);
       const info = await page.evaluate(() => {
         const sc = window.__ember?.scene?.();
-        return { view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
+        const links = window.__links || [];
+        const goAt = (window.__taps || [])[2] ?? Infinity;
+        const by = {}; (window.__linkBy || []).forEach((c, i) => { if (links[i] >= goAt) by[c] = (by[c] || 0) + 1; }); console.log('LINKBY ' + JSON.stringify(by));
+        return { linksBefore: links.filter((t) => t < goAt).length, linksAfter: links.filter((t) => t >= goAt).length, view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
       }).catch(() => ({}));
       if (!at.play) { failed = true; console.log(`${way} run ${run}: NEVER REACHED PLAY ${JSON.stringify(at)}`); await ctx.close(); continue; }
       if (split) at.phone = split.phone;
@@ -262,7 +284,8 @@ function splitTrace(evs, at) {
       if (process.env.PROFILE) fs.writeFileSync(`${process.env.PROFILE}-${way}-${run}.cpuprofile`, JSON.stringify(profile));
       console.log(`${way} run ${run}: title ${s(at.title)}, taps done ${s(at.go)}, first tick ${s(at.tick)}, hero moves ${s(at.play)}` +
         ` | taps ${s(at.go - at.title)}, 3D file + run set up ${s(at.scene - at.go)}, scene to first tick ${s(at.tick - at.scene)}, first tick to moving ${s(at.play - at.tick)}${info.times ? ` (3D build ${info.times.mount} ms, first frame ${info.times.firstFrame} ms)` : ''}` +
-        `${info.warm ? ` (warmed behind the title: build ${info.warm.mount} ms, compile ${info.warm.prepare} ms, frame ${info.warm.frame} ms)` : ' (no warm-up before Delve)'}` +
+        `${info.warm ? ` (warmed behind the title: build ${info.warm.mount} ms, then ${info.warm.pieces?.length ?? 1} pieces in ${info.warm.prepare} ms, longest ${info.warm.frame} ms)` : ' (no warm-up before Delve)'}` +
+        ` | taps waited ${at.tapWaits.map((x) => x + ' ms').join(', ')}; programs linked before the last tap ${info.linksBefore}, after ${info.linksAfter}` +
         ` | 3D ${info.view3d}, opening ${info.firstDelve} ${info.dungeon}`);
       if (split) console.log(`  split (trace, ${s(split.total)} from navigation): PHONE PART ${s(split.phone)} = JS ${s(split.js)} (by profiler: textures ${s(split.textures)}, 3D view ${s(split.view3d)}, game ${s(split.game)}, GC ${s(split.gc)})` +
         ` + parsing ${s(split.parse)} + page style/layout/paint ${s(split.page)} + idle ${s(split.idle)}; GPU WAITS ${s(split.gpu)} (shader compile/link, texture uploads, read-backs; what SwiftShader inflates)`);
