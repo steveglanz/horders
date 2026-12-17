@@ -13,16 +13,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 22,
+    "trash": 21,
     "named": 15,
-    "boss": 47
+    "boss": 76
    },
    "n": {
     "trash": 12,
     "named": 9,
     "boss": 6
    },
-   "delve": 161
+   "delve": 185
   },
   {
    "place": "kiln",
@@ -51,14 +51,14 @@
    "median": {
     "trash": 5,
     "named": 27,
-    "boss": 85
+    "boss": 68
    },
    "n": {
     "trash": 12,
     "named": 9,
     "boss": 6
    },
-   "delve": 178
+   "delve": 153
   },
   {
    "place": "kiln",
@@ -69,14 +69,14 @@
    "median": {
     "trash": 15,
     "named": 27,
-    "boss": 47
+    "boss": 63
    },
    "n": {
     "trash": 12,
     "named": 9,
     "boss": 6
    },
-   "delve": 160
+   "delve": 176
   },
   {
    "place": "kiln",
@@ -87,14 +87,14 @@
    "median": {
     "trash": 9,
     "named": 14,
-    "boss": 45
+    "boss": 63
    },
    "n": {
     "trash": 12,
     "named": 9,
     "boss": 6
    },
-   "delve": 128
+   "delve": 143
   },
   {
    "place": "foundry",

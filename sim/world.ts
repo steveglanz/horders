@@ -3171,7 +3171,14 @@ export class World {
     // Batch 4 step 2: a longer entry-tier boss fight hits a little softer (ENTRY_BOSS.hit).
     const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
     const quick = inBoss && this.quickBoss() > 1 ? QUICK_RUN.bossHit : 1;
-    return this.boilMult * open * entry * quick * (hit !== undefined && inBoss ? hit : 1);
+    // Batch 12 step 1: a class whose remade Kiln Mother fight KILN_SOLO lengthened takes softer hits in it (KILN_SOLO_HIT).
+    const kiln = inBoss && this.kilnSolo && !this.easeIn ? KILN_SOLO_HIT[this.cls] ?? 1 : 1;
+    return this.boilMult * open * entry * quick * kiln * (hit !== undefined && inBoss ? hit : 1);
+  }
+
+  /** A lone hero against the remade Kiln Mother at a KILN_BOSS_HP tier (not the opening): KILN_SOLO and KILN_SOLO_HIT apply. */
+  get kilnSolo(): boolean {
+    return this.dungeonId === 'kiln' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined;
   }
 
   /** ENTRY_BOSS: this place's boss share at this tier (not the opening, Boss Rush or a stress run). */
@@ -9895,7 +9902,11 @@ export class World {
     let crit = false;
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
-    if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
+    if (e.kind === 'kilnMother' && this.kilnSolo) {
+      // The ease-in delves (2nd and 3rd) keep the shares from before batch 12 (KILN_EASE_IN), so they stay as gentle as they were.
+      const k = (this.easeIn ? KILN_EASE_IN[this.cls] : KILN_SOLO[this.cls]) ?? 1;
+      dmg *= typeof k === 'number' ? k : k[this.tier - 1] ?? 1;
+    }
     if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
     dmg *= MELEE_DMG[this.cls] ?? 1;
     // LUMEN_SNUFF: the Lumen's light (and the Emberwright's fire, LUMEN_SNUFF.cls) burns a Snuffer (a thief of light) harder.
@@ -14653,8 +14664,25 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * Cutwick 55/59/56 s). Bulwark 0.6 and Cutwick 0.8 bring them to 60/61/65 s and 64/66/65 s. Cutwick wins unchanged;
  * Bulwark boss kills 20/20, 16/19, 14/15 (were 20/20, 18/19, 15/15), 3-4 of 20 fights past 90 s. Her stage 2 (the
  * bellows) runs ~25-30 s whatever the damage, so the cut lands on stages 1 and 3.
+ *
+ * Batch 12 step 1 (17 Dec 2026, gates.md G1): the strict plant (PLANT.dmg/boss, 13-14 Dec) and SOLO_BOSS.slagbinder
+ * 0.55 -> 0.85 (14 Dec) brought the ranged kills back under 60 s (tools/pt km.ts = matrix.ts playRun, average skill, seeds
+ * 1-24, t1/t2/t3 boss medians: Emberwright 45/49/47, Lumen 48/46/43, Slagbinder 51/51/51; Bulwark 80/55/68 with long
+ * fights lost at t2-3). Now Emberwright 0.36, Lumen 0.58/0.66/0.52 by tier (its t3 fight barely grew with a flat cut),
+ * Slagbinder 0.72, Bulwark 0.6 -> 0.8, with KILN_SOLO_HIT so the longer fights don't cost the wins: 66/68/65, 71/67/67,
+ * 67/65/65, 65/68/62 s; wins 22/20/19, 22/20/17, 23/20/22, 24/23/15 of 24 (main 23/23/22, 23/19/20, 23/23/22,
+ * 21/15/12; Bulwark's t3 losses are rooms). A value is one share, or one per tier 1-3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
+export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.8 };
+/**
+ * Batch 12 step 1: every hit on a lone hero in the remade Kiln Mother's fight (her blows, Hot Mark, Last Firing, her
+ * hounds) at the KILN_BOSS_HP tiers, by class. Tuned with KILN_SOLO above: a cut alone that brought the fight to 60-90 s
+ * lost late fights to Hot Mark, Last Firing and Boil-over (Emberwright 0.36 alone: 20/15/15 of 24 wins at t1/t2/t3) and
+ * early ones to the Fury and Restless hounds (Lumen 0.68 alone: t3 15/24).
+ */
+export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.6, slagbinder: 0.8 };
+/** The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT. */
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class

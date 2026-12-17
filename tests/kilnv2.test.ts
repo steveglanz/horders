@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { World, KILN_V2, KM_MOUTH, KILN_SOLO, SOLO_BOSS } from '../sim/world';
+import { World, KILN_V2, KM_MOUTH, KILN_SOLO, KILN_SOLO_HIT, SOLO_BOSS, TICK } from '../sim/world';
+
+/** KILN_SOLO for a class at a tier (a number, or one value per tier 1-3). */
+const kilnSolo = (cls: 'emberwright' | 'lumen', tier: number): number => {
+  const k = KILN_SOLO[cls] ?? 1;
+  return typeof k === 'number' ? k : k[tier - 1] ?? 1;
+};
 import { HALLS } from '../sim/halls';
 
 /** BOSSV2 (design's kiln-mother-v2.md, 25 Nov): the three-stage Kiln Mother and the Glutton's Gorge. */
@@ -218,14 +224,14 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     const hp = e.hp;
     q.damageEnemy(b, 100, false);
     // The test hero is a solo Emberwright, whose hits on her are scaled by KILN_SOLO (CP4).
-    expect(hp - e.hp).toBeCloseTo(200 * (KILN_SOLO.emberwright ?? 1), 0);
+    expect(hp - e.hp).toBeCloseTo(200 * kilnSolo('emberwright', 2), 0);
     step(w, 8.2);
     const hp2 = e.hp;
     q.damageEnemy(b, 100, false);
     expect(hp2 - e.hp).toBeLessThan(150);
   });
 
-  it('KILN_SOLO scales a solo hero\'s hits on her at tiers 1-3 only (CP4)', () => {
+  it('KILN_SOLO scales a solo hero\'s hits on her at tiers 1-3 only, by class and tier (CP4, batch 12)', () => {
     const hit = (tier: number, cls: 'emberwright' | 'lumen'): number => {
       const { w, q, b } = mother({ tier, cls });
       const e = w.enemies[b];
@@ -235,7 +241,7 @@ describe('BOSSV2 stage 2: into the kiln', () => {
       return hp - e.hp;
     };
     const lumen = SOLO_BOSS.lumen ?? 1;
-    expect(hit(2, 'emberwright') / hit(2, 'lumen')).toBeCloseTo((KILN_SOLO.emberwright ?? 1) / lumen, 2);
+    expect(hit(2, 'emberwright') / hit(2, 'lumen')).toBeCloseTo(kilnSolo('emberwright', 2) / (lumen * kilnSolo('lumen', 2)), 2);
     expect(hit(4, 'emberwright') / hit(4, 'lumen')).toBeCloseTo(1 / lumen, 2);
   });
 
@@ -409,5 +415,28 @@ describe('BOSSV2 stage 3: one basic attack (CP3 remake)', () => {
         expect(w.enemies.filter((o) => o.alive && o.kind === 'ashling').length).toBe(before);
       }
     }
+  });
+});
+
+describe('KILN_SOLO_HIT (batch 12 step 1): softer hits in the remade Kiln Mother fight for the classes KILN_SOLO lengthened', () => {
+  const atMother = (cls: 'emberwright' | 'duskblade', tier: number): World => {
+    const w = new World({ seed: 5, tier, cls, omens: [], route: ['kilnMother'], invulnerable: true });
+    for (let n = 0; n < 60 / TICK && !w.bossSpawned; n++) {
+      if (w.state === 'draft') { w.choose(0); continue; }
+      w.step({ x: 0, y: 0 });
+    }
+    return w;
+  };
+
+  it('scales every hit in her fight by class at tiers 1-3 only', () => {
+    expect(KILN_SOLO_HIT.emberwright).toBeLessThan(1);
+    const ember = atMother('emberwright', 2);
+    expect(ember.bossSpawned).toBe(true);
+    expect(ember.kilnSolo).toBe(true);
+    expect(ember.bossFightMult).toBeCloseTo(KILN_SOLO_HIT.emberwright!, 6);
+    expect(atMother('duskblade', 2).bossFightMult).toBe(1);
+    const t4 = atMother('emberwright', 4);
+    expect(t4.kilnSolo).toBe(false);
+    expect(t4.bossFightMult).toBe(1);
   });
 });
