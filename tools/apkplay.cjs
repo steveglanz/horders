@@ -57,6 +57,7 @@ async function openPage() {
       front: async () => 'desktop',
       background: () => seen(true),
       pressBack: () => dev.page.evaluate(() => { window.__ember.back(); }),
+      clearDialogs: async () => 0,
       foreground: () => seen(false),
       kill: async () => {
         const cdp = await dev.page.context().newCDPSession(dev.page);
@@ -93,9 +94,32 @@ async function openPage() {
     close: () => device.close(),
     // Back from a phone call (batch 8 step 7): HOME sends the app to the background as a player's call would; the
     // launcher intent brings the same activity back (singleTask), the WebView and its page still alive.
-    background: () => device.shell('input keyevent KEYCODE_HOME'),
-    // Android's back button (batch 9 step 8): the app's back handler (client/appback.ts) gets it.
-    pressBack: () => device.shell('input keyevent KEYCODE_BACK'),
+    background: async () => { await dev.clearDialogs(); await device.shell('input keyevent KEYCODE_HOME'); },
+    // Android's back button (batch 9 step 8): the app's back handler (client/appback.ts) gets it. A system "isn't
+    // responding" dialog over the app would take the key instead (run 50087896631, 17 Dec), so clear those first.
+    pressBack: async () => { await dev.clearDialogs(); await device.shell('input keyevent KEYCODE_BACK'); },
+    /**
+     * Batch 11 step 3: on the slow CI emulator, other apps (Pixel Launcher, System UI) go "isn't responding" during the
+     * first minutes after boot, and Android puts that dialog over our app. It takes the next key or tap, so a back press
+     * meant for the game closed the dialog instead (17 Dec run 50087896631: shot 9-failed.png). Tap Wait on any such
+     * dialog. Returns how many it answered.
+     */
+    clearDialogs: async () => {
+      let n = 0;
+      for (let k = 0; k < 4; k++) {
+        await device.shell('uiautomator dump /sdcard/ui.xml');
+        const xml = (await device.shell('cat /sdcard/ui.xml')).toString();
+        const title = xml.match(/text="([^"]*isn(?:'|&apos;)t responding[^"]*)"/);
+        const btn = title && xml.match(/text="Wait"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+        if (!btn) return n;
+        const bx = (+btn[1] + +btn[3]) >> 1, by = (+btn[2] + +btn[4]) >> 1;
+        log('system dialog over the app:', title[1].replace(/&apos;/g, "'"), '- tapping Wait at', bx, by);
+        await device.shell(`input tap ${bx} ${by}`);
+        n++;
+        await new Promise((res) => setTimeout(res, 2000));
+      }
+      return n;
+    },
     // Which activity Android has in front, for the log: says whether HOME really put the app in the background.
     front: async () => (await device.shell('dumpsys activity activities')).toString().split('\n')
       .filter((l) => /ResumedActivity|mFocusedApp/.test(l)).map((l) => l.trim()).join(' | '),
@@ -120,6 +144,7 @@ async function openPage() {
     // "performing click action"), so tap the real screen through adb, the way a finger would.
     // The WebView's bounds on screen come from the Android view tree; the element's box is in CSS px.
     tapEl: async (sel) => {
+      await dev.clearDialogs();
       // uiautomator dump, not device.info(), which needs Playwright's separate driver APK.
       // On the CI emulator a system dialog (26 Nov: package "android", over the app; likely a
       // "System UI isn't responding" prompt on a slow first boot) can cover the app, so answer
@@ -179,6 +204,22 @@ const runState = (p) => p.evaluate(() => { const sc = window.__ember?.scene?.(),
     paused: !!sc?.paused, pauseMenu: !!pause && !pause.hidden, wake: !document.querySelector('#wake')?.hidden,
     saved: (() => { try { const r = JSON.parse(localStorage.getItem('horders.resume.v1') || 'null'); return r && { tick: r.check.tick, ops: r.ops.length }; } catch { return null; } })() };
 });
+/**
+ * Batch 11 step 3: what the 3D look costs on this device. Graphics setting, whether Auto has dropped to Light (body.saver),
+ * the WebGL renderer (software on the emulator), the render scale, and frames drawn over `ms` of wall time (median gap).
+ */
+const gfxState = (p, ms = 3000) => within(p.evaluate((ms) => new Promise((res) => {
+  let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* none */ }
+  const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+  const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER) ?? null;
+  let setting = null; try { setting = JSON.parse(localStorage.getItem('horders.display.v1') || 'null')?.graphics ?? null; } catch { /* none */ }
+  const ts = []; const t0 = performance.now();
+  const tick = (t) => { ts.push(t); if (t - t0 < ms) requestAnimationFrame(tick); else done(); };
+  const done = () => { const g = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+    res({ setting, light: document.body.classList.contains('saver'), dpr: getComputedStyle(document.documentElement).getPropertyValue('--dpr').trim(),
+      renderer, frames: ts.length, medianMs: g.length ? Math.round(g[g.length >> 1]) : null, worstMs: g.length ? Math.round(g[g.length - 1]) : null }); };
+  requestAnimationFrame(tick);
+}), ms), ms + 30000);
 /** Wait until the game has played to game time `t` (s) or ended. */
 async function playUntil(page, t) {
   for (;;) {
@@ -237,18 +278,24 @@ async function backFromACall() {
   await sleep(6000);
   const before = await runState(page);
   log('kill: before', JSON.stringify(before));
+  log('kill: graphics before', JSON.stringify(await gfxState(page)));
   if (!before.saved || before.state === 'ended') throw new Error('kill: no saved delve on the device before the force-stop');
   page = await dev.kill();
   watch(page);
   log('kill: reopened', page.url());
   // The reopen is a full cold start on the software GPU: on main run 50009116373 (17 Dec) the game's page took over
   // 120 s to come up after the kill, and 47 s later it was there with the delve at its saved tick.
+  const reopenAt = Date.now();
   await page.waitForFunction(() => !!window.__ember, null, { timeout: 8 * 60 * 1000 });
+  log('kill: game script up', Math.round((Date.now() - reopenAt) / 1000), 's after the reopen');
   // The replay and the 3D load take minutes on this emulator's software GPU (a cold start's first tick was ~290 s).
   const until = Date.now() + 8 * 60 * 1000;
+  let said = 0;
   for (;;) {
     const r = await runState(page).catch((x) => ({ err: x.message }));
     if (r.tick > 0 && r.paused) break;
+    // Where the reopen spends its time (batch 11 step 3): one line every ~20 s.
+    if (Date.now() - said > 20000) { said = Date.now(); log('kill: waiting', Math.round((Date.now() - reopenAt) / 1000), 's', JSON.stringify(r), JSON.stringify(await pageState(page))); }
     if (r.wake || (r.state === null && r.saved === null)) throw new Error('kill: the app opened without the delve (save dropped): ' + JSON.stringify(r));
     if (Date.now() > until) throw new Error('kill: the delve did not come back within 8 minutes: ' + JSON.stringify(r));
     await sleep(5000);
@@ -257,7 +304,8 @@ async function backFromACall() {
   await page.waitForFunction(() => document.getElementById('hd2dLoad')?.hidden !== false, null, { timeout: 8 * 60 * 1000 }).catch(() => log('kill: loading screen still up'));
   await sleep(2000);
   const again = await runState(page);
-  log('kill: resumed', JSON.stringify(again));
+  log('kill: resumed', Math.round((Date.now() - reopenAt) / 1000), 's after the reopen', JSON.stringify(again));
+  log('kill: resumed 3D', JSON.stringify(await page.evaluate(() => window.__ember.scene()?.hd2dTimes ?? null)), JSON.stringify(await gfxState(page)));
   await dev.shot(`${out}/2c-resumed-paused.png`);
   if (!again.paused || !again.pauseMenu) throw new Error('kill: the resumed delve is not paused with its pause menu');
   if (again.tick < before.saved.tick) throw new Error(`kill: resumed at tick ${again.tick}, before the last save's ${before.saved.tick}`);
@@ -272,8 +320,10 @@ async function backInASheet(page) {
   const shown = () => page.evaluate(() => { const s = document.getElementById('sheet');
     return { sheet: !s.hidden, title: document.getElementById('sheetTitle').textContent, wake: !document.querySelector('#wake')?.hidden }; });
   await dev.pressBack();
-  await page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 30000 })
-    .catch(() => { throw new Error('back: the first back did not open the leave ask (the app may have closed)'); });
+  const asked = () => page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 30000 }).then(() => true, () => false);
+  // A system dialog that came up after the press took the key: answer it and press once more (logged above).
+  if (!await asked() && !(await dev.clearDialogs() && (await dev.pressBack(), await asked())))
+    throw new Error('back: the first back did not open the leave ask (the app may have closed)');
   const a = await shown();
   log('back: first screen', JSON.stringify(a));
   await dev.shot(`${out}/1a-back-asks.png`);
@@ -338,6 +388,7 @@ async function backInDelve() {
   const st = () => page.evaluate(() => { const w = window.__ember.scene().world;
     return { t: Math.round(w.time), state: w.state, lvl: w.player.level, hp: Math.round(w.player.hp), kills: w.kills, dungeon: w.dungeonId }; });
   log('start', JSON.stringify(await st()), '3D look:', await page.evaluate(() => window.__ember.look3d()));
+  log('graphics at start', JSON.stringify(await gfxState(page)));
   await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 10; });
   await backFromACall();
   await backInDelve();
