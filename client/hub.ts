@@ -17,7 +17,8 @@ import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
 import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
-import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
+import { GRIT, MAX_TIER, playTop, startTier } from '../sim/content/scaling';
+import { sealed } from '../sim/content/freepart';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
@@ -655,7 +656,10 @@ export class Hub {
     if (this.covered()) { this.stale = true; return; }
     this.stale = false;
     const h = this.hero();
-    this.tier = Math.min(Math.max(1, this.tier), topTier(h.maxTier));
+    // Batch 10 step 2: a class behind the First Seal goes back to the roster (nothing in it is lost) and the free
+    // Emberwright comes out. Only a save from before the Seal stood can hold one; the launch wipe clears those anyway.
+    if (sealed(h, { cls: h.cls ?? 'emberwright' })) { switchClass(h, 'emberwright'); this.tier = startTier(h); this.save(); }
+    this.tier = Math.min(Math.max(1, this.tier), playTop(h));
     // The place first (the town's pill and the Delve button both name it): a closed one falls back to the Kiln, and a place
     // opened since the town last looked is picked once (batch 6 step 2).
     if (!placeOpen(h, this.dungeon)) this.dungeon = 'kiln';
@@ -763,7 +767,9 @@ export class Hub {
       const c = CLASSES[id];
       const ch = characterOf(h, id);
       const ic = CLASS_ICON[id];
-      return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}" title="${c.role}. ${c.blurb}">`
+      // Batch 10 step 2: a class behind the First Seal can't be picked (its screens, unlit in the Trade Hall, are step 3).
+      const shut = sealed(h, { cls: id });
+      return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}"${shut ? ' disabled data-sealed' : ''} title="${c.role}. ${c.blurb}">`
         + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${ch ? `Lv ${ch.level}` : c.role}</span></button>`;
     }).join('')
       // The Slagbinder picks a stance before the run: Anvil tanks, Bellows fills a damage slot.
@@ -824,6 +830,7 @@ export class Hub {
     $('classes').querySelectorAll<HTMLButtonElement>('[data-cls]').forEach((b) =>
       b.addEventListener('click', () => {
         // Each class is its own hero, with its own level, talents, gear and bags.
+        if (sealed(h, { cls: b.dataset.cls as typeof cls })) return;
         switchClass(h, b.dataset.cls as typeof cls);
         this.tier = startTier(h);
         this.save();
@@ -873,7 +880,7 @@ export class Hub {
         + `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
         + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`;
     const tiers: string[] = [];
-    for (let t = 1; t <= topTier(h.maxTier); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
+    for (let t = 1; t <= playTop(h); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));
     const nOmens = this.carriedOmens(omens).length;
     $('tiers').innerHTML = `<div class="dungeons${home ? '' : ' rows'}">${dungeons}</div>`
@@ -1210,7 +1217,7 @@ export class Hub {
     }
     if (!rushOpen(h.maxTier)) rows.push(`<li><b>Boss Rush</b><span>reach tier ${RUSH_RUN.openTier}</span></li>`);
     if (!keysOpen(h)) rows.push(`<li><b>Delver's Keys</b><span>${h.maxTier < KEYS.unlockTier ? `reach tier ${KEYS.unlockTier}, ` : ''}${h.level < KEYS.openLevel ? `hero level ${KEYS.openLevel}` : ''}</span></li>`.replace(/, <\/span>/, '</span>'));
-    if (!daresOpen(h.maxTier)) rows.push(`<li><b>Dares</b><span>reach tier ${DARE_TUNING.openTier}</span></li>`);
+    if (!daresOpen(h.maxTier, h)) rows.push(`<li><b>Dares</b><span>reach tier ${DARE_TUNING.openTier}</span></li>`);
     return rows.length ? `<div class="box jr-soon"><div class="lbl">Still to open</div><ul>${rows.join('')}</ul></div>` : '';
   }
 
@@ -1377,7 +1384,7 @@ export class Hub {
    */
   canFill(): boolean {
     const n = this.partyClasses.length;
-    return (n <= 1 || (this.hosting && n < BOT_FILL.partySize)) && !botFillBlocker(this.dungeon);
+    return (n <= 1 || (this.hosting && n < BOT_FILL.partySize)) && !botFillBlocker(this.dungeon) && !sealed(this.hero(), { botFill: this.dungeon });
   }
 
   /** The bot allies' classes for this delve ([] when filling is off or not offered). */
@@ -1481,7 +1488,7 @@ export class Hub {
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
   private dareOpen(): boolean {
-    return daresOpen(this.hero().maxTier) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillParty().length;
+    return daresOpen(this.hero().maxTier, this.hero()) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillParty().length;
   }
 
   /** The Dares the next delve takes (main.ts passes them as WorldOptions.dares): none where the menu is shut. */
