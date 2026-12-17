@@ -58,7 +58,7 @@ export interface Hd2dAdapter {
   warmedAhead?(): boolean;
 }
 
-export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
+export interface Hd2dStats { calls: number; triangles: number; /** The shared renderer's live GPU geometries, textures and shader programs (it outlives runs: tools/soakcheck.cjs watches them grow). */ geometries: number; textures: number; programs: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
 
 export interface Hd2dView {
   /** Draws one frame from the world as it is now. `dt` is seconds since the last frame. */
@@ -94,8 +94,10 @@ export interface Hd2dView {
   /**
    * Builds the shader programs of everything the view draws (off the main thread where the browser can), in pieces:
    * awaits `pause` between them (the title's warm-up waits for a quiet moment there, and stops if it rejects).
+   * `pause(true)` comes before a piece that is one long block the view can't split (cold start fix 3e: the first frame's
+   * build, the shadow pass): the warm-up may hold it back for a better moment (a new line on the wake screen).
    */
-  prepare?(pause?: () => Promise<void>): Promise<void>;
+  prepare?(pause?: (long?: boolean) => Promise<void>): Promise<void>;
 }
 
 export interface Hd2dModule {
@@ -221,7 +223,14 @@ function measure(name: string, start: number, duration: number): void {
   try { performance.measure(name, { start, duration }); } catch { /* only for the trace */ }
 }
 
-export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean; place: string } | null): void {
+/**
+ * Cold start fix 3e (17 Dec): the warm-up's three long blocks (the mount, the first frame's build, the shadow pass; 0.4-0.9 s
+ * each at 4x CPU) can't be cut into pieces, and a tap on the wake screen that lands in one waits for its end. So while
+ * the wake screen shows (`step` gives its step, null when it is not up), each long block after the mount waits until the
+ * screen has moved on (a tap, or a line's own timer) since the last long block began: each then runs as a new line comes
+ * up, while the player starts reading it, one per line, instead of wherever the quiet moments fell.
+ */
+export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean; place: string; step?: () => string | null } | null): void {
   if (!hd2dWanted() || mounted || warmView) return;
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   const later = (fn: () => void) => (idle ? idle(fn, { timeout: 2000 }) : setTimeout(fn, 200));
@@ -252,15 +261,22 @@ export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdap
     const pieces: number[] = [];
     const LATE = new Error('late');
     let from = performance.now();
-    const pause = () => {
+    // Fix 3e: the wake screen's step when the last long block began (the mount's), and a wait for it to move on.
+    const step = m.step ?? (() => null);
+    let lastLong = step();
+    const moved = () => new Promise<void>((ok) => {
+      const look = () => { const now = step(); if (now === null || now !== lastLong || late()) ok(); else setTimeout(look, 50); };
+      look();
+    });
+    const pause = (long = false) => {
       const ms = performance.now() - from;
       pieces.push(Math.round(ms));
       measure('warm3d piece', from, ms);
-      return new Promise<void>((ok, no) => later(() => {
+      return (long ? moved() : Promise.resolve()).then(() => new Promise<void>((ok, no) => later(() => {
         from = performance.now();
         // The run started (it builds what is left on its own first frame), or the stand-in was freed.
-        if (late() || warmView !== v) no(LATE); else ok();
-      }));
+        if (late() || warmView !== v) no(LATE); else { if (long) lastLong = step(); ok(); }
+      })));
     };
     const t1 = performance.now();
     // A piece already waits for the next quiet moment, so the mount's block and the first piece's don't run back to back.

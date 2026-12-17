@@ -44,6 +44,8 @@ const SHAPE_COLOR: Record<ShapeKind, string> = { route: '#b9a596', door: '#ffc86
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** L2: per-frame HUD writes skip unchanged values, since even a same-value write invalidates layout. */
+/** Fix 9c: the Kiln Heat burn call repeats every KM_BURN_EVERY s of game time, up KM_BURN_SHOW s each time; under KM_BURN_LOW of max health it stays up. */
+const KM_BURN_EVERY = 2, KM_BURN_SHOW = 1.5, KM_BURN_LOW = 0.5;
 const setText = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
 const setHtml = (el: HTMLElement, s: string) => { if (el.innerHTML !== s) el.innerHTML = s; };
 
@@ -1153,11 +1155,52 @@ export class Hud {
    */
   private kmHeatLine(w: World): void {
     const h = w.kmHeat;
-    if (!w.kmInKiln || !h || !(h.warn > 0 || h.on)) { if (!w.kmInKiln) this.kmSafeSaid = -1; return; }
-    if (h.safe === this.kmSafeSaid) return;
-    const first = this.kmSafeSaid < 0;
-    this.kmSafeSaid = h.safe;
-    this.midPop(w, 'Stand in the green!', first ? 'Only the green quarter is safe from the heat' : 'The heat moved: get to the green quarter', 2.4, 'good');
+    if (!w.kmInKiln || !h || !(h.warn > 0 || h.on)) {
+      if (!w.kmInKiln) { this.kmSafeSaid = -1; this.kmBurnNext = 0; }
+      this.kmBurnOff();
+      return;
+    }
+    if (h.safe !== this.kmSafeSaid) {
+      const first = this.kmSafeSaid < 0;
+      this.kmSafeSaid = h.safe;
+      this.kmBurnUp = false;
+      this.midPop(w, 'Stand in the green!', first ? 'Only the green quarter is safe from the heat' : 'The heat moved: get to the green quarter', Math.max(2.4, h.warn), 'good'); // up the whole warning (9c probe: it hid ~1 s before the burn)
+      return;
+    }
+    this.kmBurnLine(w);
+  }
+
+  /** Game time the burn call may show again, and whether the pop on screen is that call. */
+  private kmBurnNext = 0;
+  private kmBurnUp = false;
+  private kmBurnUntil = -1;
+
+  /**
+   * Batch 7 panel (fix 9c, 16 Dec; batch 5's 8b): the green call came once per quarter, ~2.4 s while it warned, and
+   * nothing repeated it while the heat burned a hero standing outside the green from full to 6 hp. While the heat is on
+   * and the local hero is alive outside the safe quarter, "Get to the green!" shows again every KM_BURN_EVERY s (after
+   * any other pop has finished); below half health it stays up without a gap and wins over other pops. It goes as soon
+   * as the hero reaches the green or the heat stops. Same quarter test as the sim (World.kmQuarter), so no rng or sim change.
+   */
+  private kmBurnLine(w: World): void {
+    const h = w.kmHeat, p = w.player;
+    if (!h.on || p.hp <= 0 || w.kmQuarter(p.x, p.y) === h.safe) { this.kmBurnOff(); return; }
+    const low = p.hp < p.maxHp * KM_BURN_LOW;
+    if (w.time < this.kmBurnNext) return;
+    const ours = this.kmBurnUp && this.popUntil === this.kmBurnUntil;
+    if (!low && !ours && this.popUntil >= 0 && w.time < this.popUntil) return; // let another pop finish first
+    this.midPop(w, 'Get to the green!', low ? 'Low health: the heat burns outside the green quarter' : 'The heat burns outside the green quarter', low ? KM_BURN_EVERY + 0.4 : KM_BURN_SHOW, 'good');
+    this.kmBurnUp = true;
+    this.kmBurnUntil = this.popUntil;
+    this.kmBurnNext = w.time + KM_BURN_EVERY;
+  }
+
+  /** Takes the burn call down (hero reached the green, heat stopped, or left the kiln); leaves any other pop alone. */
+  private kmBurnOff(): void {
+    if (!this.kmBurnUp) return;
+    this.kmBurnUp = false;
+    this.kmBurnNext = 0;
+    if (this.popUntil >= 0 && this.popUntil === this.kmBurnUntil) this.hidePop();
   }
 
   private hidePop(): void {

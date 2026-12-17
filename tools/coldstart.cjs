@@ -257,6 +257,9 @@ function movingPerFrame(at, measuredMs) {
         const frames = window.__frames = [], seen = window.__seen = [];
         // Fix 3d: each frame's sim tick and hero x too, and when the stick went down, to count the last phase in frames.
         const fw = window.__fw = [], downs = window.__downs = [];
+        // Fix 3e: the page's long tasks (over 50 ms) before play, to see what a tap on the wake screen lands in.
+        const longs = window.__longs = [];
+        try { new PerformanceObserver((l) => { for (const e of l.getEntries()) longs.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* old browser */ }
         const loop = () => {
           frames.push(performance.now());
           try { const w = window.__ember?.scene?.()?.world; fw.push([performance.now(), w?.tick ?? -1, w?.player?.x ?? NaN]); } catch { /* no run yet */ }
@@ -282,7 +285,7 @@ function movingPerFrame(at, measuredMs) {
         }
       }, !!process.env.LINKS);
       const page = await ctx.newPage();
-      page.on('console', (m) => { if (/^(LINKBY|GOTAP|LINKWHAT|WAKEAT)/.test(m.text())) console.log('  ' + m.text()); });
+      page.on('console', (m) => { if (/^(LINKBY|GOTAP|LINKWHAT|WAKEAT|WAKELONG)/.test(m.text())) console.log('  ' + m.text()); });
       page.on('pageerror', (e) => console.log(`  pageerror: ${e.message}`));
       await page.route('https://*.supabase.co/**', async (route) => {
         const req = route.request(); const u = new URL(req.url());
@@ -380,6 +383,9 @@ function movingPerFrame(at, measuredMs) {
         for (const w of window.__linkWhat || []) console.log('LINKWHAT ' + w);
         // Fix 3c: when the taps and the 3D warm-up's blocks fell (ms from navigation), to see which tap a block held.
         const ms0 = (e) => `${Math.round(e.startTime)}+${Math.round(e.duration)}`;
+        // Fix 3e: the long tasks between the title and the go tap (start+length, ms); a tap that lands in one waits for its end.
+        { const t = window.__taps || []; const from = (window.__seen || []).find((x) => x.startsWith('steptitle')); const a = from ? Number(from.split('@')[1]) : 0;
+          console.log(`WAKELONG ${(window.__longs || []).filter(([s, d]) => s + d > a && s < (t[2] ?? Infinity)).map(([s, d]) => `${s}+${d}`).join(' ')}`); }
         console.log(`WAKEAT taps ${(window.__taps || []).map((t) => Math.round(t)).join(' ')}; lines ${(window.__seen || []).filter((x) => /^step/.test(x)).join(' ')}; warm3d ${performance.getEntriesByName('warm3d mount').map(ms0).join(' ')} pieces ${performance.getEntriesByName('warm3d piece').map(ms0).join(' ')}`);
         console.log(`GOTAP first frame after the tap ${fr.length ? Math.round(fr[0] - goAt) : '-'} ms; screens ${seen.join(' ')}; frames over 150 ms (start+length, ms after the tap) ${gaps.slice(0, 12).join(' ')}`);
         return { linksBefore: links.filter((t) => t < goAt).length, linksAfter: links.filter((t) => t >= goAt).length, view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
