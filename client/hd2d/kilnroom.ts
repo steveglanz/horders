@@ -99,6 +99,20 @@ export const FLOOR_REPEAT = 8 * 0.62;
  * ash, sand and clay with the place's own; `shift` moves the stones' middle step (darker below 0).
  */
 export function pixelFloorCanvas(color: string, cracked = false, ramps?: string[][], shift = 0): HTMLCanvasElement {
+  // Cold start fix 3b: the same floor paints the same pixels (a fixed seed), and the 3D warm-up behind the wake screen
+  // has already painted the run's floors once: keep each painted floor and hand out a copy (callers draw on theirs:
+  // Heat marks, theme cracks). ~190 ms of the go tap's 1.6 s at 4x CPU. A handful of 208 px canvases, one per floor look.
+  const key = `${color}|${cracked ? 1 : 0}|${shift}|${ramps ? ramps.map((r) => r.join()).join('/') : ''}`;
+  let src = FLOOR_PAINTED.get(key);
+  if (!src) FLOOR_PAINTED.set(key, (src = paintFloor(color, cracked, ramps, shift)));
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  c.getContext('2d')!.drawImage(src, 0, 0);
+  c.dataset.cracked = src.dataset.cracked;
+  return c;
+}
+const FLOOR_PAINTED = new Map<string, HTMLCanvasElement>();
+
+function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefined, shift: number): HTMLCanvasElement {
   const S = 208, ramp = nearestRamp(color, ramps), base = Math.max(shift < 0 ? 1 : 2, Math.min(4, stepOf(ramp, color) + shift)), r = rng(11);
   const P = rampPainter(S, S, ramp), wear = noise(S, 26, 3), grit = noise(S, 8, 5), soot = noise(S, 52, 7);
   const rows = [24, 30, 22, 28, 26, 32, 20, 26];

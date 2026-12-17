@@ -2,6 +2,7 @@
  * Draws the shared simulation. This scene owns no game rules: it feeds input
  * into `World.step` at a fixed rate and renders interpolated state.
  */
+import { KilnHint, KILN_HINT } from './kilnhint';
 import { zoomCap } from './camera';
 import { warmPhaserShaders } from './warmshaders';
 import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
@@ -34,12 +35,12 @@ import { botName, CLASS_ICON, GLOW_MARK, isBotAlly, INTERRUPT_SLOT } from './ico
 import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
-import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
+import { display, flashScale, onDisplayChange, palette, shakeScale, textScale } from './settings';
 import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
 import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
-import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
+import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
-import { buildTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
+import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
@@ -81,12 +82,16 @@ let DANGER = 0xff3b6b; // the one colour used for enemy attacks
 let SOAK = 0xffc861; // gold: stand in it
 let BLOOM = 0x5fe0c8;
 let HATCH = false;
+const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+/** The same colours for the 3D view's telegraph art (Hd2dAdapter.palette); one object per change, so it compares cheaply. */
+let TEL_CSS = { hit: css(DANGER), soak: css(SOAK), bloom: css(BLOOM) };
 function applyPalette(): void {
   const p = palette();
   DANGER = p.danger;
   SOAK = p.soak;
   BLOOM = p.bloom;
   HATCH = p.hatch;
+  TEL_CSS = { hit: css(DANGER), soak: css(SOAK), bloom: css(BLOOM) };
 }
 applyPalette();
 onDisplayChange(applyPalette);
@@ -647,7 +652,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    if (!this.textures.exists('ground')) buildTextures(this);
+    finishTextures(this);
     makePropArt(this);
     const w = this.world;
     this.firstQuenchSaid = false;
@@ -802,6 +807,7 @@ export class GameScene extends Phaser.Scene {
       if (this.flashFx) this.flashFx.style.opacity = '0'; // a run that ends mid-flash must not leave the screen washed
       this.halls?.destroy();
       this.halls = null;
+      this.kilnHint.destroy();
       this.hd2d?.destroy();
       this.hd2d = null;
       this.bridgeStop();
@@ -831,7 +837,9 @@ export class GameScene extends Phaser.Scene {
           // The shake moves the 3D camera too (it never did before CP2's feel kit).
           focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
           hitFx: (i) => this.hitFx(i),
+          palette: () => TEL_CSS,
           zoom: () => this.halls?.zoomK ?? 1,
+          warmedAhead: () => hd2dWarmedFor(this.world.dungeonId),
         }, { fx: hd2dFx(), saver: (this.hd2dLight = lightNow(display.graphics)) });
         this.slowWatch.reset(performance.now());
         this.cameras.main.setVisible(false);
@@ -1781,8 +1789,15 @@ export class GameScene extends Phaser.Scene {
     this.shapes.push({ ...s, max: s.life });
   }
 
+  /** Batch 8 fix 9a: the kiln stage's "No effect" float and bellows chevrons. */
+  private kilnHint = new KilnHint();
+  private kilnMarksOn = false;
+
   private handleEvents(events: SimEvent[]): void {
     const w = this.world;
+    // Batch 8 fix 9a: a blow on the Kiln Mother in the kiln does nothing; say so, and what does (client/kilnhint.ts).
+    const shut = this.kilnHint.step(w, events);
+    if (shut) this.floatText(shut.x, shut.y - 56, KILN_HINT.text, '#ffe2b0', 18);
     // The play event log (client/telemetry.ts) follows the live run's fights; between runs it does nothing.
     if (this.coop?.role !== 'guest') telemetry.watch(w);
     // The raid: Ladle Pour Seared the other tank, so this tank takes the boss.
@@ -2873,6 +2888,7 @@ export class GameScene extends Phaser.Scene {
     this.ground.setTilePosition(cam.worldView.x, cam.worldView.y);
     this.ground.setTileScale(1);
     if (this.halls) this.hallsFrame(px, py, dt);
+    this.bellowsMarks();
 
     // The hero: walk cycle while moving, a gentle breath while still.
     const now = this.time.now;
@@ -3407,13 +3423,14 @@ export class GameScene extends Phaser.Scene {
       // Bright enough to sting, faint enough that you can still see the fight.
       this.glareFlash = Math.max(0, this.glareFlash - this.game.loop.delta / 450);
       if (this.hd2d) wash = Math.max(wash, 0.55 * this.glareFlash);
-      else g.fillStyle(0xfff0c0, 0.55 * this.glareFlash).fillCircle(w.player.x, w.player.y, 2000);
+      else if (flashScale()) g.fillStyle(0xfff0c0, 0.55 * this.glareFlash * flashScale()).fillCircle(w.player.x, w.player.y, 2000);
     }
     if (this.bossFlash > 0) {
       this.bossFlash = Math.max(0, this.bossFlash - this.game.loop.delta / 700);
       if (this.hd2d) wash = Math.max(wash, 0.6 * this.bossFlash * this.bossFlash);
-      else g.fillStyle(0xfff4dc, 0.6 * this.bossFlash * this.bossFlash).fillCircle(w.player.x, w.player.y, 2000);
+      else if (flashScale()) g.fillStyle(0xfff4dc, 0.6 * this.bossFlash * this.bossFlash * flashScale()).fillCircle(w.player.x, w.player.y, 2000);
     }
+    wash *= flashScale(); // Shake and flashes: Reduced halves the wash, Off shows none (batch 9 step 7)
     if (this.flashFx && wash !== this.flashShown) { this.flashShown = wash; this.flashFx.style.opacity = wash.toFixed(3); }
     this.layoutDraw(g, now);
     this.edgeDraw(now);
@@ -5947,6 +5964,20 @@ export class GameScene extends Phaser.Scene {
    * in that band too. When the band is too short for both, it also slides sideways so the boss clears the action
    * bar (which covers only the right side). The 3D view follows the same offsets (Hd2dAdapter.focus).
    */
+  /** Batch 8 fix 9a: the gold chevrons over the Kiln Mother's live bellows (client/kilnhint.ts), either look. */
+  private bellowsMarks(): void {
+    const w = this.world;
+    if (w.kmStage !== 2 && !this.kilnMarksOn) return;
+    this.kilnMarksOn = w.kmStage === 2;
+    const now = this.time.now;
+    if (now - this.canvasBox.at > 500) this.canvasBox = { at: now, rect: this.game.canvas.getBoundingClientRect() };
+    const rect = this.canvasBox.rect;
+    const cam = this.cameras.main;
+    const view = this.hd2d;
+    const zc = cam.zoom * ((rect.width || 1) / this.game.canvas.width);
+    this.kilnHint.frame(w, view ? (x, y) => view.project(x, y) : (x, y) => ({ x: (x - cam.worldView.x) * zc, y: (y - cam.worldView.y) * zc }), rect, !!view);
+  }
+
   /** Phase 18 Halls H1: the map layer's frame (client/hallsview.ts), with a screen projection for either look. */
   private hallsFrame(px: number, py: number, dt: number): void {
     const now = this.time.now;

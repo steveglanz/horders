@@ -102,6 +102,11 @@ export interface HeroProfile {
   bestClear?: Record<string, number>;
   /** Batch 4 step 6b: this character's closest lost try per unbeaten `dungeon:tier` (bestKey); cleared by a win there. */
   bestTry?: Record<string, TryMark>;
+  /**
+   * Batch 8 fix 9b: what the past-the-caps end line last told this character (sim/progressline.ts): the Forge raise it
+   * called ready (`itemId:ilvl:cost`, said once until a Refire or a new cost) and the gear score it last showed.
+   */
+  pastSeen?: { forge?: string; gear?: number };
   /** Top ten step 14: this character's fastest finished Boss Rush, in seconds, per Rush length (content/bossrush.ts rushKey). */
   rushBest?: Record<string, number>;
   /** Slagbinder stance (Anvil tanks, Bellows fills a damage slot); kept per character. Default Bellows. */
@@ -159,7 +164,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -410,6 +415,10 @@ export interface RunRewards {
   sureTreasure?: TreasureId;
   /** Batch 6 fix step 6a: item levels this key win added to the Forge cap (a new best Key across every place). */
   keyCapUp?: number;
+  /** Batch 8 step 4: this key win beat the best Key ever won in its place (the end screen's progress line). */
+  keyNewBest?: boolean;
+  /** Batch 8 fix 9b: the past-the-caps progress line, set by the client right after applyRun (sim/progressline.ts noteProgress). */
+  progress?: string;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
   treasures?: TreasureNote[];
   /** P4: book entries this run added for the first time, and the collection rewards it completed. */
@@ -487,6 +496,20 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
   // Playtest 11 Dec (new player): "a new Spark for your pool" left them asking what a pool is. Say what it does.
   const where = relic ? 'It can now be offered when a door guard falls.' : 'It can now show up when you level up.';
   return (hero?.blueprints?.length ?? 1) >= 2 ? `Blueprint found: ${name}, a new ${relic ? 'Relic' : 'Spark'}. ${does ? `${does} ` : ''}${where}` : `New ${relic ? 'Relic' : 'Spark'} unlocked: ${name}. ${does ? `${does} ` : ''}${where}`;
+}
+
+/**
+ * Batch 8 step 5 (kid words, panel 16 Dec): the first win's Home card ran blueprintLine to 4 lines on a phone and the kid
+ * skipped it. That card says one short line ("New Spark: Cinder Tide") and keeps what it does behind "More".
+ */
+export function blueprintShort(rewards: Pick<RunRewards, 'blueprint'>): { head: string; more: string } | null {
+  const id = rewards.blueprint;
+  const relic = !!id && isRelicBlueprint(id);
+  const name = !id ? undefined : relic ? RELICS[id as keyof typeof RELICS].name : TALENTS[id as TalentId]?.name;
+  if (!name) return null;
+  const does = (relic ? RELICS[id as keyof typeof RELICS].text : TALENTS[id as TalentId]?.text) ?? '';
+  const where = relic ? 'It can now be offered when a door guard falls.' : 'It can now show up when you level up.';
+  return { head: `New ${relic ? 'Relic' : 'Spark'}: ${name}`, more: `${does ? `${does} ` : ''}${where}` };
 }
 
 /** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */
@@ -777,7 +800,7 @@ export function applyRun(
   hero.embers += carried;
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
-  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> = {};
+  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
   let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
@@ -1128,18 +1151,19 @@ function keyTry(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'tryNow' | '
 }
 
 /** P3: moves the key for a key run's dungeon and pays a win (and, batch 7 fix step 5e, a share on a loss). */
-function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp'> {
+function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
   const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time, from, hero.keyBest?.[d])));
   hero.keys = { ...(hero.keys ?? {}), [d]: to };
   // Batch 6 fix steps 6a/6e: each place's best Key won sets the Forge cap's Key lead (keyForgeLead in sim/forge.ts).
   const capBefore = keyForgeLead(hero);
+  const newBest = s.victory && from > (hero.keyBest?.[d] ?? 0);
   if (s.victory) hero.keyBest = { ...(hero.keyBest ?? {}), [d]: Math.max(hero.keyBest?.[d] ?? 0, from) };
   const capUp = keyForgeLead(hero) - capBefore;
   const embers = keyEmbers(from, s.victory);
   hero.embers += embers;
-  return { keyFrom: from, keyTo: to, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}) };
+  return { keyFrom: from, keyTo: to, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}), ...(newBest ? { keyNewBest: true } : {}) };
 }
 
 /**

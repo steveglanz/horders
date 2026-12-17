@@ -46,6 +46,16 @@ export interface Hd2dAdapter {
    * and how white it flashes (0 to 1), or null when it has none.
    */
   hitFx?(i: number): { x: number; y: number; flash: number } | null;
+  /**
+   * Batch 9 step 7: the telegraph colours as CSS hex (client/settings.ts palette(): standard, or the colour-blind
+   * Okabe-Ito set). The view repaints its telegraph art when they change.
+   */
+  palette?(): { hit: string; soak: string; bloom: string };
+  /**
+   * Cold start fix 3c: whether the title's warm-up (prewarmHd2d) finished for this run's place and is still mounted, so
+   * every program the run's first frame needs is built and held: the first frame then skips its whole-scene warm-up draw.
+   */
+  warmedAhead?(): boolean;
 }
 
 export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
@@ -81,6 +91,11 @@ export interface Hd2dView {
    * light, shadows stop, fewer particles, 1x render scale. One way: the run stays Light; the next mounts with saver.
    */
   lighten?(): void;
+  /**
+   * Builds the shader programs of everything the view draws (off the main thread where the browser can), in pieces:
+   * awaits `pause` between them (the title's warm-up waits for a quiet moment there, and stops if it rejects).
+   */
+  prepare?(pause?: () => Promise<void>): Promise<void>;
 }
 
 export interface Hd2dModule {
@@ -149,6 +164,7 @@ export const hd2dMounted = (): boolean => mounted;
 /** Hides the loading screen; GameScene calls it once the 3D view has drawn (or failed and fell back to 2D). */
 export function hideHd2dLoading(): void {
   mounted = true;
+  dropWarm();
   const screen = document.getElementById('hd2dLoad');
   if (screen) screen.hidden = true;
 }
@@ -176,6 +192,95 @@ export function prefetchHd2d(): void {
   const go = () => { void fetchModule(); };
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   setTimeout(() => (idle ? idle(go, { timeout: 3000 }) : go()), 1500);
+}
+
+/**
+ * Batch 8 step 2a (cold start): the 3D view's first frame compiles every shader program the run draws with (3-4 s on
+ * a software GPU, the biggest cost between Delve and play). So once the title is up and the 3D file has come in, a
+ * stand-in view of the coming delve is mounted out of sight and builds them: while the player reads "Tap to wake."
+ * and the Hearthkeeper's lines. It stays mounted (three.js frees a program once no material uses it) until the real
+ * run's view has drawn, which finds every program already built, and is then freed.
+ * Cold start fix 3a (17 Dec): the build ran as two long blocks (mount, then one hidden frame of 2.5 s at 4x CPU) that
+ * held the wake screen's taps. Now the view builds in pieces (Hd2dView.prepare), each in its own quiet moment.
+ * `make` gives the stand-in's world and adapter (client/prewarm3d.ts), and where to mount it.
+ */
+let warmView: Hd2dView | null = null;
+let warmHost: HTMLElement | null = null;
+/** The place (dungeon id) the stand-in view was built for. */
+let warmPlace: string | null = null;
+/** Whether the stand-in view finished building for `place` and still holds its programs (Hd2dAdapter.warmedAhead). */
+export const hd2dWarmedFor = (place: string): boolean => !!warmView && hd2dWarmMs !== null && warmPlace === place;
+/**
+ * How the stand-in view's build went, for tools/coldstart.cjs; null until it is done. ms: `mount` (one block), `prepare`
+ * (from the end of the mount to done, quiet moments included), `frame` (the longest piece after the mount), `pieces`.
+ */
+export let hd2dWarmMs: { mount: number; prepare: number; frame: number; pieces: number[] } | null = null;
+
+/** A user-timing measure for the trace (tools/coldstart.cjs); old browsers without the options form skip it. */
+function measure(name: string, start: number, duration: number): void {
+  try { performance.measure(name, { start, duration }); } catch { /* only for the trace */ }
+}
+
+export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean; place: string } | null): void {
+  if (!hd2dWanted() || mounted || warmView) return;
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const later = (fn: () => void) => (idle ? idle(fn, { timeout: 2000 }) : setTimeout(fn, 200));
+  // A run that started first (a fast tap) builds its own; nothing to warm any more.
+  const late = () => mounted || pending !== null;
+  const go = () => {
+    if (late() || warmView || !mod) return;
+    const m = make();
+    if (!m) return;
+    const host = document.createElement('div');
+    host.className = 'hd2d-warm';
+    host.setAttribute('aria-hidden', 'true');
+    // Tiny (a shader program doesn't depend on the size, and a software GPU's draw cost does), never seen, never in the way.
+    host.style.cssText = 'position:absolute;left:0;top:0;width:32px;height:32px;visibility:hidden;pointer-events:none;z-index:-1;overflow:hidden';
+    m.parent.appendChild(host);
+    const t0 = performance.now();
+    const fail = (err: unknown) => { console.warn('3D warm-up skipped', err); dropWarm(); host.remove(); };
+    let v: Hd2dView;
+    try {
+      v = mod.mount(host, m.adapter, { fx: hd2dFx(), saver: m.saver });
+    } catch (err) { fail(err); return; }
+    const mountMs = Math.round(performance.now() - t0);
+    measure('warm3d mount', t0, mountMs);
+    warmView = v;
+    warmHost = host;
+    warmPlace = m.place;
+    // Each piece starts in a quiet moment of its own; the time from a resume to the next pause is that piece's block.
+    const pieces: number[] = [];
+    const LATE = new Error('late');
+    let from = performance.now();
+    const pause = () => {
+      const ms = performance.now() - from;
+      pieces.push(Math.round(ms));
+      measure('warm3d piece', from, ms);
+      return new Promise<void>((ok, no) => later(() => {
+        from = performance.now();
+        // The run started (it builds what is left on its own first frame), or the stand-in was freed.
+        if (late() || warmView !== v) no(LATE); else ok();
+      }));
+    };
+    const t1 = performance.now();
+    // A piece already waits for the next quiet moment, so the mount's block and the first piece's don't run back to back.
+    void pause().then(() => (v.prepare?.(pause) ?? Promise.resolve())).then(() => {
+      const ms = performance.now() - from;
+      pieces.push(Math.round(ms));
+      measure('warm3d piece', from, ms);
+      pieces.shift(); // the empty piece before the first pause
+      hd2dWarmMs = { mount: mountMs, prepare: Math.round(performance.now() - t1), frame: Math.max(0, ...pieces), pieces };
+    }, (err: unknown) => { if (err !== LATE) fail(err); });
+  };
+  void fetchModule().then((m) => { if (m) later(go); });
+}
+
+/** Frees the stand-in view (the real run's view now holds the shader programs). */
+function dropWarm(): void {
+  const v = warmView, host = warmHost;
+  warmView = null; warmHost = null; warmPlace = null;
+  try { v?.destroy(); } catch (err) { console.warn('3D warm-up free failed', err); }
+  host?.remove();
 }
 
 /**

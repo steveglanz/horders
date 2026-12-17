@@ -12,6 +12,9 @@
 //   node tools/playdriver.cjs move <up|down|left|right|up-left|...> <ms>   hold WASD for ms of GAME time (stops early on a draft or the end)
 //   node tools/playdriver.cjs stick <dir> <ms>    drag the on-screen joystick (phones) for ms
 //   node tools/playdriver.cjs cast <1-4> [ms]     press an ability key, then run ms (default 300)
+//                                                   during an opening "Paused:" hold any cast presses the lit button
+//                                                   (Roll, Quench or the upgraded fire) and says so; move/wait return
+//                                                   at once while a hold is up, with `hold` in the reply
 //   node tools/playdriver.cjs key <Key> [ms]      press any key (Enter, Escape, p, 1...)
 //   node tools/playdriver.cjs wait <ms>           run the game with no input
 //   node tools/playdriver.cjs auto <seconds> [warp] [boss]  the game's own bot plays (to skip ahead); say so in reports;
@@ -132,6 +135,11 @@ async function server() {
   const t0 = Date.now();
   let shotN = 0;
 
+  // The opening's freezes (client/coach.ts CoachHold): the game waits on one lit button and game time stops,
+  // so a run() that waits for game time would spin until its timeout (batch 7 panel: 30-50 s per command).
+  const HOLD_KEYS = { roll: ['Space', 'Roll'], quench: ['F', 'Quench (cast 4)'], fire: ['R', 'the upgraded fire (cast 3)'] };
+  const coachHold = () => page.evaluate(() => { const s = window.__ember?.scene(); const w = s?.world; return s?.sys?.isActive() && w && w.state === 'running' && w.firstDelve && !s.coop ? s.hud?.coachHold ?? null : null; }).catch(() => null);
+  const holdNote = (h) => h && `paused: the opening waits on ${HOLD_KEYS[h][1]}; tap it, or any \`cast\` presses it`;
   const gameTime = () => page.evaluate(() => window.__ember?.scene()?.world?.time ?? null).catch(() => null);
   const freeze = (on) => page.evaluate((on) => { const s = window.__ember?.scene(); if (s && s.sys?.isActive()) s.warp = on ? 0 : 1; }, on).catch(() => {});
   /** Run the game for ms of game time (warp 1), then freeze it again unless --live. */
@@ -146,6 +154,7 @@ async function server() {
       while (Date.now() < until) {
         const t = await gameTime();
         if (t == null || t >= start + want) break;
+        if (await coachHold()) break; // frozen on a hold: game time won't move until the lit button is pressed
         const ended = await page.evaluate(() => window.__ember?.scene()?.world?.state === 'ended' || !document.getElementById('draft').hidden).catch(() => true);
         if (ended) break;
         await page.waitForTimeout(40);
@@ -206,6 +215,7 @@ async function server() {
     return `tapped "${pick.label}" at ${Math.round(pick.x)},${Math.round(pick.y)}`;
   };
 
+  const withHold = async (res) => { const h = await coachHold(); return h ? { ...res, hold: h, note: holdNote(h) } : res; };
   const handlers = {
     ping: async () => ({ ok: true, out, view: a.view || 'phone', frozenBetweenCommands: !live, note: 'driver up; run: node tools/playdriver.cjs look' }),
     look: async ([name]) => {
@@ -213,16 +223,16 @@ async function server() {
       await page.screenshot({ path: file });
       const st = await state();
       await log(`look -> ${path.basename(file)}`);
-      return { screenshot: file, ...st };
+      return withHold({ screenshot: file, ...st });
     },
-    state: async () => state(),
+    state: async () => withHold(await state()),
     tap: async (rest) => { const target = rest.join(' '); const r = await resolveTap(target); await page.waitForTimeout(250); await freeze(!live); await log(r); return { ok: r }; },
     move: async ([dir, ms]) => {
       const ks = DIRS[dir]; if (!ks) return { error: `dir must be one of ${Object.keys(DIRS).join(', ')}` };
       for (const k of ks) await page.keyboard.down(k);
       await run(ms || 500);
       for (const k of ks) await page.keyboard.up(k);
-      await log(`move ${dir} ${ms || 500}ms`); return { ok: true, run: (await state()).run };
+      await log(`move ${dir} ${ms || 500}ms`); return withHold({ ok: true, run: (await state()).run });
     },
     stick: async ([dir, ms]) => {
       const ks = DIRS[dir]; if (!ks) return { error: 'bad dir' };
@@ -233,11 +243,23 @@ async function server() {
       for (let i = 1; i <= 4; i++) await touch('touchMove', z.x + (dx * i) / 4, z.y + (dy * i) / 4);
       await run(ms || 500);
       await touch('touchEnd', z.x + dx, z.y + dy);
-      await log(`stick ${dir} ${ms || 500}ms`); return { ok: true, run: (await state()).run };
+      await log(`stick ${dir} ${ms || 500}ms`); return withHold({ ok: true, run: (await state()).run });
     },
-    cast: async ([n, ms]) => { await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return { ok: true, run: (await state()).run }; },
-    key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return { ok: true }; },
-    wait: async ([ms]) => { await run(ms || 1000); await log(`wait ${ms || 1000}ms`); return { ok: true, run: (await state()).run }; },
+    cast: async ([n, ms]) => {
+      const h = await coachHold();
+      if (h) {
+        // Any cast answers the hold: a tester at the lit button means "press it" (roadmap fix 9d).
+        await page.keyboard.press(HOLD_KEYS[h][0]);
+        await page.waitForTimeout(120);
+        const still = await coachHold();
+        await run(ms || 300);
+        await log(`cast ${n} -> pressed ${HOLD_KEYS[h][1]} for the ${h} hold${still === h ? ' (hold still up)' : ''}`);
+        return { ok: true, released: still === h ? undefined : h, note: still === h ? holdNote(h) : `cast ${n} pressed ${HOLD_KEYS[h][1]}: the opening's ${h} hold is answered`, run: (await state()).run };
+      }
+      await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
+    },
+    key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return withHold({ ok: true }); },
+    wait: async ([ms]) => { await run(ms || 1000); await log(`wait ${ms || 1000}ms`); return withHold({ ok: true, run: (await state()).run }); },
     auto: async ([sec, warp, until]) => {
       // `auto 60 4 boss`: hand the controls back the moment a boss is up, so a tester plays the boss fight by hand
       // (14 Dec panel: three testers' autos ran straight through the boss room).

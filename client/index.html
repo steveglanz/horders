@@ -61,6 +61,8 @@
   #frost::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(225,245,255,0.8) 100%); }
   #frost.frozen::after { animation: lowPulse 0.7s ease-in-out infinite alternate; }
   #frost.flash::after { animation: hurtFlash 0.9s ease-out; }
+  /* Batch 9 step 7: Shake and flashes Off (client/settings.ts flashScale) shows no screen-wide flash: no red hurt flash, Crack flash or frost flash. */
+  body.calm-fx #vignette.hurt::after, body.calm-fx #vignette.crack, body.calm-fx #frost.flash::after { animation: none; }
   @keyframes lowPulse { from { opacity: 0.25; } to { opacity: 0.8; } }
   #touch { position: fixed; inset: 0; z-index: 5; }
   #stickBase { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255,200,140,0.35); background: rgba(255,140,60,0.08); z-index: 6; pointer-events: none; }
@@ -87,6 +89,14 @@
      triangle was missed, "I expected a big arrow"). The parent is rotated to the way, so translateX nudges along it. */
   #hallsArrow::before { content: ''; position: absolute; left: -26px; top: -20px; border-left: 44px solid #ffc861; border-top: 20px solid transparent; border-bottom: 20px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 0.9s ease-in-out infinite; }
   @keyframes hallsArrow { from { opacity: 0.75; transform: translateX(-4px); } 50% { opacity: 1; transform: translateX(4px); } to { opacity: 0.75; transform: translateX(-4px); } }
+  /* Batch 8 step 5: the same gold chevron, pointing down at the door guard while the HUD says "Find the door guard". */
+  #hallsGuard { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
+  #hallsGuard::before { content: ''; position: absolute; left: -26px; top: -14px; border-left: 30px solid #ffc861; border-top: 14px solid transparent; border-bottom: 14px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 0.9s ease-in-out infinite; }
+  #hallsGuard[hidden] { display: none; }
+  /* Batch 8 fix 9a: the same chevron over each live bellows in the Kiln Mother's kiln stage (client/kilnhint.ts). */
+  .bellowsMark { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
+  .bellowsMark::before { content: ''; position: absolute; left: -26px; top: -14px; border-left: 30px solid #ffc861; border-top: 14px solid transparent; border-bottom: 14px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 0.9s ease-in-out infinite; }
+  .bellowsMark[hidden] { display: none; }
   #hallsFade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 30; }
   #hallsArrow.sealed::before { border-left-color: #cfc6bd; animation: none; opacity: 0.9; }
   #hallsSealTag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 9; padding: 2px 7px; border-radius: 9px; background: rgba(20, 14, 12, 0.85); border: 1px solid #ff4d3d; color: #ffd9d4; font-size: 11px; font-weight: 700; line-height: 14px; white-space: nowrap; }
@@ -496,6 +506,8 @@
   /* Zoom the contents, never a fixed-position box itself: zoom also scales its top/bottom/left offsets, which threw the
      fight hint over the party frames on a 320px phone and moved the route line and toasts off their slots. */
   body.text-large :is(#target .tname, #quests > *, #toasts > *, #buffs > *, #banner > *, #party .pf) { zoom: 1.18; }
+  /* Batch 9 step 7: at Large text a long chip ("Kiln Brand: stand in the gold circle!") ran off a 320 px screen; it wraps instead. */
+  body.text-large #buffs > .buff { white-space: normal; max-width: calc(100% / 1.18); }
   body.text-large #ding { font-size: clamp(30px, 7vw, 52px); }
   body.text-large #target .tname { flex-wrap: wrap; row-gap: 0; }
   body.text-large #tName { white-space: nowrap; }
@@ -726,6 +738,13 @@
   #end.home #rewards { width: 100%; max-width: 440px; margin: 0 auto; }
   #end.home #endMastery { text-align: center; padding: 12px 14px; }
   #end.home #endMastery .m-home { font-size: 17px; font-weight: 700; color: #ffe2c2; }
+  /* Batch 8 step 5 (kid words): the first win's new Spark is one line; what it does opens under "More". */
+  #end.home #endMastery .m-bp { margin-top: 4px; }
+  #end.home #endMastery .m-bp summary { list-style: none; cursor: pointer; }
+  #end.home #endMastery .m-bp summary::-webkit-details-marker { display: none; }
+  #end.home #endMastery .m-bp .m-more { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 9px; font-size: 12px; font-weight: 700; vertical-align: 2px; color: #ffc861; }
+  #end.home #endMastery .m-bp[open] .m-more { display: none; }
+  #end.home #endMastery .m-bp > div { margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.35; }
   #end.home #endMastery .m-tiles { justify-content: center; margin-top: 6px; }
   #end.home #endMastery .m-keeper { margin-top: 8px; font-style: italic; color: #ffc861; }
   /* Playtest 11 Dec (phone): short end screens (the Home and lost-opening cards, Boss Rush) sat at the top over a
@@ -913,6 +932,9 @@
     .ab { width: 64px; height: 64px; }
     .ab.roll { grid-column: 1 / -1; width: auto; height: 48px; }
     .ab.roll svg { margin-top: 3px; }
+    /* Batch 8 step 5 (batch 7 panel, kid): the tiles moved from one row to 2x2 between delve 1 and delve 2 as slots
+       opened. A slot not yet open keeps its grid cell (unseen, untouchable), so every tile sits where it will stay. */
+    #abilities .ab[hidden]:not(.roll) { display: block !important; visibility: hidden; pointer-events: none; }
     #toasts { bottom: max(14px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - 190px); }
     .toast { font-size: 12px; padding: 5px 8px; }
     .toast:nth-child(n+3) { display: none; }
@@ -1667,6 +1689,8 @@
   body.tabs .solo-tier { display: none; }
   /* CP3 opening: the wake screen. A cold town at night, one hearth guttering (style.ts MASTER soot/fire/hearth). Placeholder
      until visuals' Wick diorama (Checkpoint 3); keep it this quiet. */
+  /* The leave ask (client/appback.ts) can open over the wake screen, so it sits above it. */
+  #sheet[data-leave] { z-index: 50; }
   #wake { z-index: 45; cursor: pointer; user-select: none; -webkit-user-select: none; background: #0e0b0a; overflow: hidden; touch-action: manipulation; }
   #wake .wake-sky { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 40% at 50% 100%, rgba(122,30,14,0.35), transparent 70%), linear-gradient(180deg, #0e0b0a 0%, #120d0b 60%, #261d19 100%); }
   #wake .wake-sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #120d0b; clip-path: polygon(0 40%, 8% 40%, 8% 20%, 14% 8%, 20% 20%, 20% 40%, 34% 40%, 34% 28%, 41% 14%, 48% 28%, 48% 40%, 58% 40%, 58% 24%, 66% 10%, 74% 24%, 74% 40%, 86% 40%, 86% 26%, 92% 16%, 98% 26%, 98% 40%, 100% 40%, 100% 100%, 0 100%); }

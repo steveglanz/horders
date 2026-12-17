@@ -37,6 +37,7 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
+import { forgeReady } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
@@ -122,6 +123,7 @@ export function openSheet(title: string, html: string): void {
   $('sheetBody').innerHTML = html;
   const sheet = $('sheet');
   delete sheet.dataset.prep;
+  delete sheet.dataset.leave;
   sheet.hidden = false;
 }
 
@@ -197,6 +199,13 @@ export class Hub {
     $('heroStrip').addEventListener('click', () => this.go('hero'));
     this.bindTown();
     this.bindBack();
+    // Batch 7 fix step 9a: the Delve sheet ends where the sticky Delve button starts (clay.css --foot-h), so no chip
+    // can sit under the button. The foot's height follows the button (its text can wrap on small phones).
+    const foot = document.querySelector<HTMLElement>('#title .hub-foot');
+    const hub = foot?.closest<HTMLElement>('.hub');
+    if (foot && hub && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => { if (foot.offsetHeight) hub.style.setProperty('--foot-h', `${foot.offsetHeight}px`); }).observe(foot);
+    }
 
     // Settings sheet: display options, how to play, reset.
     const sheet = $('settings');
@@ -381,7 +390,7 @@ export class Hub {
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) {
       window.setInterval(() => {
-        if ($('title').hidden || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
+        if ($('title').hidden || this.covered() || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
         this.townFrame++;
         this.paintTown();
       }, 1000 / TOWN_FPS);
@@ -391,17 +400,23 @@ export class Hub {
   /** The phone back gesture (client/backnav.ts): one history entry while something is open over the town. */
   private backNav: BackNav | null = null;
 
+  /** Something is open over the town and its back entry is on (Android's back closes it first, client/appback.ts). */
+  backOpen(): boolean { return this.backNav?.open ?? false; }
+
+  /** Close the top layer over the town, as the browser back does. False if nothing is open. */
+  backLayer(): boolean { return this.backNav?.back() ?? false; }
+
   private bindBack(): void {
     if (typeof history === 'undefined' || typeof history.pushState !== 'function') return;
     const open = (id: string) => !$(id).hidden;
     const nav = new BackNav({
       away: () => (!$('title').hidden || open('bag'))
         && (open('settings') || open('sheet') || open('bag') || (!$('title').hidden && this.tab !== (this.tabs?.matches ? 'town' : 'delve'))),
-      // The top layer first: settings, then a sheet, then the bags, then a building's pane. Each closes the way its
-      // own close button does.
+      // The top layer first: a sheet (it opens over Settings too, e.g. Reset), then Settings, then the bags, then a
+      // building's pane. Each closes the way its own close button does.
       closeTop: () => {
-        if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
-        else if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        else if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
         else if (open('bag')) $('bagBack').click();
         else this.go('town');
       },
@@ -435,7 +450,7 @@ export class Hub {
     if (b === 'forge') {
       // The plate's Upgrade pointer (home hub, design ruling 30 Nov; in Wick too since batch 4 step 6a): open that item's
       // card with its Upgrade button. A "+N" (better gear to wear) opens the bags on Equip best instead.
-      const buy = this.forgeBadge === 'Upgrade' ? homeForgeBuy(h) : undefined;
+      const buy = this.forgeBadge === 'Upgrade' || this.forgeBadge === 'Refire' ? homeForgeBuy(h) : undefined;
       this.openBag();
       if (buy) this.openItem(buy.item.id);
     } else if (b === 'trade') this.go('hero');
@@ -489,7 +504,11 @@ export class Hub {
     // the Forge says "Upgrade" whenever embers can raise a worn piece. Better gear to wear ("+N") comes first in Wick.
     const buy = homeForgeBuy(h);
     const wear = n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : '';
-    badge.forge = home && buy ? 'Upgrade' : wear || (buy ? 'Upgrade' : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
+    // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
+    // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
+    const refire = !!buy && !!forgeReady(h)?.refire;
+    const raise = refire ? 'Refire' : 'Upgrade';
+    badge.forge = home && buy ? raise : wear || (buy ? raise : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
     this.forgeBadge = badge.forge;
     badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
     badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
@@ -503,9 +522,10 @@ export class Hub {
     $('townPlates').innerHTML = BUILDINGS.filter((b) => st.lit[b]).map((b) => {
       const sp = TOWN_SPOTS[b];
       // The home hub's Upgrade pointer outranks the Forge's first-light "New".
-      const bd = badge[b] === 'Upgrade' ? 'Upgrade' : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      const bd = badge[b] === 'Upgrade' || badge[b] === 'Refire' ? badge[b] : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      const does = b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
-        + `<span class="tn">${BUILDING_NAME[b]}<small>${BUILDING_DOES[b]}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+        + `<span class="tn">${BUILDING_NAME[b]}<small${does !== BUILDING_DOES[b] ? ' class="ready"' : ''}>${does}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
       + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
     $('townPlates').classList.toggle('tight', s < 3);
@@ -617,7 +637,23 @@ export class Hub {
     this.renderTown(h, { up, fresh, pts });
   }
 
+  /**
+   * Cold start fix 3d (docs/design/roadmap.md): whether something covers the whole hub (a fresh save's wake screen,
+   * client/opening.ts). Set by main.ts. While it does, render() and the fire's frames wait (the town's painting, the
+   * Hearthkeeper's line and the hub's layout cost ~0.4 s at 4x CPU before the title shows, for a screen nobody sees);
+   * uncover() draws it once it shows.
+   */
+  covered: () => boolean = () => false;
+  private stale = false;
+
+  /** Draws the hub if a render() waited while it was covered (cold start fix 3d). */
+  uncover(): void {
+    if (this.stale && !this.covered()) this.render();
+  }
+
   render(): void {
+    if (this.covered()) { this.stale = true; return; }
+    this.stale = false;
     const h = this.hero();
     this.tier = Math.min(Math.max(1, this.tier), topTier(h.maxTier));
     // The place first (the town's pill and the Delve button both name it): a closed one falls back to the Kiln, and a place
@@ -1312,7 +1348,7 @@ export class Hub {
     const best = h.bountyBest?.day === day ? h.bountyBest.seconds : undefined;
     const twist = OMENS[b.twist];
     return `<div class="box bounty quick"><div class="lbl">Quick Delve</div>`
-      + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 2 fights and the boss</div>`
+      + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 4 fights and the boss</div>`
       + `<div class="tw" title="${twist.tip}">${omenTile(b.twist, 30)}<div>Twist: <b>${twist.name}</b>. ${twist.text}</div></div>`
       + `<div class="row2">${paid ? `<span class="muted">Paid today.${best !== undefined ? ` Your best <b>${clock(best)}</b>.` : ''} Run it again to beat ${best !== undefined ? 'it' : 'your time'}.</span>` : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
       + `<button class="sbtn gold" data-bounty>${paid ? 'Run again' : 'Quick Delve'}</button></div>`

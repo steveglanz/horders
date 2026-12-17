@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { BLUEPRINTS, SPARKS, TALENTS, isChangeSpark, sparkPool } from '../sim/content/emberwright';
 import type { ClassId, TalentId } from '../sim/content/emberwright';
-import { BLUEPRINT_DROP, HeroProfile, applyRun, blueprintLine, newHero, rollBlueprint } from '../sim/hero';
+import { BLUEPRINT_DROP, HeroProfile, applyRun, blueprintLine, blueprintShort, newHero, rollBlueprint } from '../sim/hero';
 import type { RunSummary } from '../sim/world';
 import { RELIC_BLUEPRINTS } from '../sim/content/relics';
 
@@ -111,5 +111,11 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
     expect(r3.blueprint).toBe('emberRain');
     expect(blueprintLine(r3, hero)).toBe('Blueprint found: Ember Rain, a new Spark. Every 4s, embers fall on nearby enemies. It can now show up when you level up.');
     expect(blueprintLine({}, hero)).toBe('');
+  });
+
+  it("the first win's Home card says it in one line, the rest behind More (batch 8 step 5)", () => {
+    expect(blueprintShort({ blueprint: 'cinderTide' })).toEqual({ head: 'New Spark: Cinder Tide', more: 'Flame Wave bursts out all around you and leaves you standing in fire. It can now show up when you level up.' });
+    expect(blueprintShort({ blueprint: 'kilnWash' })?.head).toBe('New Relic: Kiln Wash');
+    expect(blueprintShort({})).toBeNull();
   });
 });
