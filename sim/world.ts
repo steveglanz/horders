@@ -424,8 +424,13 @@ export const CAPSTONES_2 = {
   /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard (3 since CP4: at 2 its Wrackline 13 boss fights ran 99 s against Warpath 72). */
   wakeBig: 3,
   /** Thornwall: the share of each hit always turned back (it hits every foe around you). One thing per card since 12 Dec:
-   * the old "Shield Sweep x3 while Anvil Skin is up" half went, and the share grew from 0.15 (bot wins Kiln t1/Foundry t4/Glarewell t7 seeds 1-16: 43/48, main 44/48). */
-  thornReflect: 0.5,
+   * the old "Shield Sweep x3 while Anvil Skin is up" half went, and the share grew from 0.15 (bot wins Kiln t1/Foundry t4/Glarewell t7 seeds 1-16: 43/48, main 44/48). 0.75 since batch 10
+   * step 6 (17 Dec): at 0.5 it won Wrackline t13 22/40 against Shield Wake 36 and Warpath 31 (each alone); 0.75 wins 30/40. */
+  thornReflect: 0.75,
+  /** Conflagration: the blast's extra hit on the orb's own target, as a share of the orb's damage. 2 since batch 10 step 6
+   * (17 Dec): at 0.5 it was the weak play-changer everywhere (each changer alone, seeds 1-20: Kiln t1 14/20 vs 20/20,
+   * Foundry t4 boss 127 s vs 66-72, Glarewell t7 21/40 vs 27-28/40), so the other two filled over 40% of winning builds. */
+  conflagSelf: 2,
   /** Noonfire: Sunmote damage multiplier against elites, rares and bosses. */
   noonfireMult: 1.15,
   /** Haven: damage taken is cut by this share inside your own Sanctuary. */
@@ -7219,7 +7224,7 @@ export class World {
       back += TREE.barbsDamage * this.tree('barbs') * this.dmgMult;
       if (this.tree('kickback') > 0) { this.enemies[src].struckBy = this.acting; this.enemies[src].struckAt = this.time; }
     }
-    // Anvil Skin turns back a quarter of each hit (Payback adds to it); Thornwall turns back 15% even outside it, and
+    // Anvil Skin turns back a quarter of each hit (Payback adds to it); Thornwall turns back CAPSTONES_2.thornReflect even outside it, and
     // Bristle 10% while Resolve is at half or more.
     const reflect = (p.bastionT > 0 ? 0.25 + TREE.paybackReflect * this.tree('payback') : 0) + (this.rank('thornwall') > 0 ? CAPSTONES_2.thornReflect : 0)
       + (this.tree('bristle') > 0 && p.heat >= TREE.bristleResolve ? TREE.bristleReflect : 0);
@@ -7848,7 +7853,7 @@ export class World {
         this.events.push({ type: 'explode', x: hx, y: hy, r: 48 });
         // The blast also scorches the target itself, so the capstone helps against bosses.
         this.orbPlant = PLANT.dmg[this.cls] ?? 1;
-        this.damageEnemy(hit, o.dmg * 0.5, false, true);
+        this.damageEnemy(hit, o.dmg * CAPSTONES_2.conflagSelf, false, true);
         this.forEachNear(hx, hy, 100, (i) => {
           if (i === hit) return;
           const n = this.enemies[i];
@@ -14781,7 +14786,10 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
   // seldom does, and Aunt Ebb's Bulwark fight, 88 s with no Relic on the gate seeds 1-6, read 93 s.
   wrackline: { foes: 0.55, boss: 0.92 },
-  crucible: { foes: 1, boss: 0.2 },
+  // Batch 10 step 6 follow-up (17 Dec): Crucible t12 named packs sat on the 45 s ceiling (lumen lead + fill bots, hero-t13,
+  // seeds 1-20: named median 45 s on main, 47 s once Conflagration's bot won one more run), so the 6-seed gate flipped
+  // 37 -> 52 s. Foes 1 -> 0.9: seeds 1-20 trash 18, named 42, boss 62, wins 18/20 (was 17/20); seeds 1-6 named 32.
+  crucible: { foes: 0.9, boss: 0.2 },
   hoard: { foes: 1, boss: 0.2 },
   smeltery: { foes: 1, boss: 0.3 },
   flue: { foes: 1, boss: 0.3 },

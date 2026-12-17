@@ -9,3 +9,4 @@ tools/audio
 
 # Built by tools/quickfn.ts (Quick Delve server check)
 supabase/functions/quick-delve/
+supabase/functions/seal-verify/

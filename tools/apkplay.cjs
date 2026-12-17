@@ -241,7 +241,9 @@ async function backFromACall() {
   page = await dev.kill();
   watch(page);
   log('kill: reopened', page.url());
-  await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
+  // The reopen is a full cold start on the software GPU: on main run 50009116373 (17 Dec) the game's page took over
+  // 120 s to come up after the kill, and 47 s later it was there with the delve at its saved tick.
+  await page.waitForFunction(() => !!window.__ember, null, { timeout: 8 * 60 * 1000 });
   // The replay and the 3D load take minutes on this emulator's software GPU (a cold start's first tick was ~290 s).
   const until = Date.now() + 8 * 60 * 1000;
   for (;;) {
