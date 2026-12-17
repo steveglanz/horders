@@ -45,24 +45,34 @@ async function run(browser, vw, vh) {
   const hudState = () => page.evaluate(() => {
     const w = window.__ember.scene().world; const g = w.halls?.packs.find((p) => p.guard);
     const shown = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.getBoundingClientRect().width >= 0 && getComputedStyle(e).display !== 'none'; };
-    return { phase: w.phase, state: w.state, guard: g?.state, next: document.getElementById('next').textContent, mark: shown('hallsGuard'),
+    return { t: w.time, phase: w.phase, state: w.state, guard: g?.state, next: document.getElementById('next').textContent, mark: shown('hallsGuard'),
       target: shown('target'), tPhase: document.getElementById('tPhase').textContent, tNext: shown('tNext') ? document.getElementById('tNext').textContent : '' };
   });
-  const until = async (pred, ms, label) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < ms) { const s = await hudState(); if (pred(s)) return s; if (s.state !== 'running') break; await page.waitForTimeout(80); }
-    console.log(`(${tag}) timed out waiting for ${label}:`, JSON.stringify(await hudState()));
+  // Wait in game seconds and stop only when the run has ended. The old loop gave up on any state but 'running', so a
+  // poll that landed in a Spark draft (autoPick closes it within a frame or two; one opens at ~78 game s on seed 4,
+  // just before the guard's room) failed the guard check though the hero was still walking there (batch 11 step 1).
+  // Game seconds, not wall time, because this container draws the 3D view on SwiftShader and runs slow under load;
+  // a long wall cap still stops a hung page.
+  const until = async (pred, gameSec, label) => {
+    const w0 = Date.now(); const s0 = await hudState();
+    while (Date.now() - w0 < 20 * 60000) {
+      const s = await hudState(); if (pred(s)) return s;
+      if (s.state === 'ended' || s.t - s0.t > gameSec) break;
+      await page.waitForTimeout(80);
+    }
+    const s = await hudState();
+    console.log(`(${tag}) timed out waiting for ${label} after ${Math.round(s.t - s0.t)} game s, ${Math.round((Date.now() - w0) / 1000)} wall s:`, JSON.stringify(s));
     return null;
   };
-  // 1. The guard mark: off a fight, guard asleep and on screen.
-  const g = await until((s) => s.mark, 240000, 'the guard mark');
+  // 1. The guard mark: the guard on screen, asleep or in its fight (its room is the last before the boss door).
+  const g = await until((s) => s.mark, 300, 'the guard mark');
   if (ok(!!g && g.guard !== 'cleared', `(${tag}) gold chevron over the door guard (guard ${g?.guard}, phase ${g?.phase})`)) {
     await page.evaluate(() => { window.__ember.scene().warp = 0; });
     await page.screenshot({ path: `${out}/${tag}-guard.png` });
     await page.evaluate(() => { window.__ember.scene().warp = 2; });
   }
   // A shown mark is never up in a fight, and goes once the guard is cleared.
-  const gone = await until((s) => s.guard === 'cleared' && s.phase !== 'fight', 240000, 'the guard cleared');
+  const gone = await until((s) => s.guard === 'cleared' && s.phase !== 'fight', 300, 'the guard cleared');
   if (gone) {
     await page.waitForTimeout(300);
     const s = await hudState();
@@ -70,7 +80,7 @@ async function run(browser, vw, vh) {
     await page.screenshot({ path: `${out}/${tag}-guard-gone.png` });
   }
   // 2. The boss frame, one line at a time.
-  const n = await until((s) => s.target && s.tNext.startsWith('Next at'), 240000, 'the boss frame with Next at');
+  const n = await until((s) => s.target && s.tNext.startsWith('Next at'), 300, 'the boss frame with Next at');
   if (ok(!!n && !/Phase \d/.test(n.tPhase), `(${tag}) boss frame: "${n?.tNext}" with phase slot "${n?.tPhase}" (no "Phase N of M")`)) {
     await page.evaluate(() => { window.__ember.scene().warp = 0; });
     await page.screenshot({ path: `${out}/${tag}-boss-next.png` });
@@ -80,7 +90,7 @@ async function run(browser, vw, vh) {
       const after = w.boilAfter(e.kind); if (after !== undefined) e.spawnedAt = w.time - after + 20;
       window.__ember.scene().warp = 0.2;
     });
-    const c = await until((s) => /Hits harder in/.test(s.tPhase), 15000, 'the Boil-over clock');
+    const c = await until((s) => /Hits harder in/.test(s.tPhase), 10, 'the Boil-over clock');
     if (ok(!!c && !c.tNext, `(${tag}) Boil-over clock: "${c?.tPhase}" alone (Next line shown: "${c?.tNext}")`)) {
       await page.evaluate(() => { window.__ember.scene().warp = 0; });
       await page.screenshot({ path: `${out}/${tag}-boss-clock.png` });
