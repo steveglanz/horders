@@ -4,7 +4,8 @@ import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
-import { startTier, topTier } from '../sim/content/scaling';
+import { playTop, startTier } from '../sim/content/scaling';
+import { sealed, setSealStands } from '../sim/content/freepart';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { Hud } from './ui';
@@ -62,6 +63,9 @@ const params = new URLSearchParams(location.search);
 applyFeelParams(location.search);
 // ?flat=1: the QA debug view (client/flatart.ts) marks itself on screen.
 showFlatBadge();
+// Batch 10 step 2: ?seal=1 is a QA tool (like ?flat=1) that puts up the Court's First Seal (sim/content/freepart.ts).
+// Otherwise the Seal stands only once the store returns the horders.seal product (step 4); the web build never sells.
+if (params.get('seal') === '1') setSealStands(true);
 let stress = params.has('stress');
 installTips();
 const hud = new Hud();
@@ -115,9 +119,12 @@ function mergeCloud(loaded: HeroProfile | null): Kept {
   let kept: Kept = 'none';
   if (remote && remote.version === 1 && Array.isArray(remote.inventory)) {
     const best = newerHero(hero, remote);
+    const broken = !!hero.sealBroken;
     if (best === remote && el('title').hidden === false) {
       // After a reset on another device, take that copy alone: spreading this one under it would bring back its classes.
       hero = (remote.resets ?? 0) > (hero.resets ?? 0) ? { ...newHero(), ...remote } : { ...hero, ...remote };
+      // Batch 10 step 2: a broken First Seal is never re-sealed by taking the other copy (step 5's server row decides refunds).
+      if (broken) hero.sealBroken = true;
       saveHero(hero);
       hub.tier = startTier(hero);
       kept = 'cloud';
@@ -292,7 +299,7 @@ function finishRun(w: World, quit = false) {
     // Drops carry the host's item ids: give them ours. And a delve the host
     // chose above your own ladder unlocks at most your next tier.
     ({ drops, equipped } = rekeyDrops(hero, drops, equipped));
-    summary = { ...summary, tier: Math.min(summary.tier ?? 1, topTier(hero.maxTier)) };
+    summary = { ...summary, tier: Math.min(summary.tier ?? 1, playTop(hero)) };
   }
   const topBefore = hero.maxTier;
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
@@ -305,7 +312,9 @@ function finishRun(w: World, quit = false) {
   // A win that opens the next tier moves the delve up to it, when you were on your top tier (a playtester's new player
   // replayed tier 1 five times: the tier was only picked at page load). A lower tier you chose to replay stays picked.
   // The opening is the exception: the delve after it is delve 2, the normal Kiln tier 1 run (opening.md beat 4:10).
-  if (!summary.firstDelve && topTier(hero.maxTier) > topTier(topBefore) && hub.tier === topTier(topBefore)) hub.tier = topTier(hero.maxTier);
+  // Batch 10 step 2: playTop holds this at the First Seal's last free tier while the Seal stands (no move up past it).
+  const before = playTop({ maxTier: topBefore, sealBroken: hero.sealBroken });
+  if (!summary.firstDelve && playTop(hero) > before && hub.tier === before) hub.tier = playTop(hero);
   // The hub opens on this tier next time (startTier), so a reload doesn't put you on the tier you haven't beaten yet.
   if (!lastBounty) hero.lastTier = hub.tier;
   // Phase 15 Y4: what this delve met goes in the Seen log; the end screen marks the first meetings.
@@ -388,6 +397,8 @@ function startRun(bounty = false, key = false): void {
   if (coop?.role === 'guest') return;
   // A group dungeon needs a party (the hub shows why and disables Delve).
   if (!bounty && !stress && hub.partyBlocker()) return;
+  // Batch 10 step 2: nothing behind the First Seal starts (the hub never offers it; this is the last word).
+  if (!stress && (sealed(hero, { cls: hero.cls ?? 'emberwright' }) || (!bounty && (sealed(hero, { tier: hub.tier }) || sealed(hero, { place: hub.dungeon }))))) return;
   if (game.scene.getScene('game')) game.scene.stop('game');
   runSeed = seed();
   hub.bossNote = "";

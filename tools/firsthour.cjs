@@ -55,6 +55,11 @@ const MINUTES = Number(process.env.MINUTES || 60);
 const SEED = process.env.SEED || '7';
 const WARP = Number(process.env.WARP || 20);
 const BOT = process.env.BOT || 'average';
+// Batch 10 step 2: SEAL=1 plays with the Court's First Seal up (?seal=1, a QA tool): tier 7 and up, party places, paid
+// classes, Keys and Dares are sealed (sim/content/freepart.ts). The report marks "reached the Seal" (the tier 6 win that
+// opens tier 7 on the ladder) and keeps the Play-plus-2 check on that end screen like every other.
+const SEAL = process.env.SEAL === '1';
+const SEAL_LAST = Number(fs.readFileSync(path.resolve('sim/content/freepart.ts'), 'utf8').match(/lastTier:\s*(\d+)/)[1]);
 const [VW, VH] = (process.env.VP || '390x844').split('x').map(Number);
 // A player's seconds on each screen, on top of the fight clock (guesses, kept small; the report lists them).
 const TIME = { wake: 15, draft: 4, end: 15, town: 20, read: 15, delveSheet: 10 };
@@ -100,7 +105,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     page.on('console', (m) => console.log('  [page]', m.text()));
     await page.addInitScript(() => { const b = history.back.bind(history); history.back = () => { console.log('history.back ' + new Error().stack.split('\n').slice(2, 6).join(' | ')); b(); }; });
   }
-  await page.goto(`http://127.0.0.1:${files.address().port}/?hd2d=0&seed=${SEED}&seedstep=1`);
+  await page.goto(`http://127.0.0.1:${files.address().port}/?hd2d=0&seed=${SEED}&seedstep=1${SEAL ? '&seal=1' : ''}`);
   await page.waitForFunction(() => !!window.__ember);
   await page.waitForTimeout(800);
 
@@ -374,6 +379,11 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       earned.push(`${e.eqUp.replace(/^Equip /, 'wore ')}${worn > 0 ? ` (gear score ${after.gear}->${Math.round((after.gear + worn) * 10) / 10})` : ''}`);
     }
     for (const r of after.rarities) if (!before.rarities.includes(r)) mark(`first ${r}`);
+    if (SEAL && after.maxTier > SEAL_LAST && before.maxTier <= SEAL_LAST) {
+      mark('reached the Seal');
+      report.seal = { delve: i, minutes: Math.round(clock / 6) / 10, newOnEndScreen: eNew.length, newThings: eNew };
+      console.log(`  reached the Seal at delve ${i}, ${report.seal.minutes} min, ${eNew.length} new on the end screen`);
+    }
     if (!hourRow) newHour(before);
     // Track F3: something visibly better (not embers or a tier alone).
     const ups = [];
@@ -640,6 +650,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   const fus = report.firsts['first Fusion offered'];
   if (clock >= 45 * 60 && !(fus <= 45)) fail(`first Fusion offered at ${fus ?? 'never'} min, target 45`);
   report.minutes = Math.round(clock / 6) / 10;
+  // Batch 10 step 2: with the Seal up, an hour of play reaches it (tier 7 opened at 43.6 bot min, free-part.md).
+  if (SEAL && clock >= 60 * 60 && !report.seal) fail('SEAL=1: the Seal was not reached in an hour');
   const endState = await heroState();
   report.hours = hours.map((h, k) => {
     const end = hours[k + 1]?.start ?? endState;
@@ -670,6 +682,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     `- 3 delves in a row with no visible upgrade: ${report.gaps.dryStretches.map((d) => `delves ${d.from}-${d.to} (${d.len} delves, from hour ${d.hour}, ${d.min}${d.until ? `-${d.until}` : ''} min)`).join('; ') || 'none'}`,
     `- Top tier opened at (min): ${Object.entries(tierAt).map(([t, m]) => `t${t} ${m}`).join(', ') || '-'}; top tier ${report.gaps.topTier} since ${report.gaps.topTierFrom} min`,
     `- Places played: ${report.gaps.placesPlayed.join(', ')}`,
+    ...(SEAL ? [`- First Seal (SEAL=1): ${report.seal ? `reached at delve ${report.seal.delve}, ${report.seal.minutes} min; ${report.seal.newOnEndScreen} new on that end screen (${report.seal.newThings.join('; ') || '-'})` : 'not reached'}`] : []),
     `- Delver's Key ladder: top Key +${report.gaps.keyTop || 0}, best Key won +${report.gaps.keyBest || 0}`,
     '', '## Taps from Wick to each new door (1: the Delve button said New; 3: place pill, tile, Delve)', '', ...Object.entries(report.doorTaps).map(([k, v]) => `- ${k}: ${v}`),
     '', '## Hearthkeeper lines heard', '', ...said.map((s) => `- ${s}`),
