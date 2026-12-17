@@ -8,6 +8,10 @@
 // then force-stops the app and opens it again (the delve must come back paused from its saved input log, client/resume.ts,
 // then play on). The delve then plays to its end as before.
 //
+// Batch 9 step 8 ("no dead ends"): Android's back button (@capacitor/app, client/appback.ts) is pressed once in a
+// sheet (back on the first screen asks "Leave the game?", a second back closes the ask and the app stays) and once in
+// the delve (it must pause, not close the app; Resume plays on).
+//
 // Usage: node tools/apkplay.cjs <apk> <outDir>      (needs adb and a booted emulator)
 //        node tools/apkplay.cjs --desktop <outDir>  (same delve in desktop Chromium on dist/, for a
 //                                                    quick check of this script without an emulator)
@@ -52,6 +56,7 @@ async function openPage() {
       shot: (f) => dev.page.screenshot({ path: f }), tapEl: (sel) => dev.page.tap(sel),
       front: async () => 'desktop',
       background: () => seen(true),
+      pressBack: () => dev.page.evaluate(() => { window.__ember.back(); }),
       foreground: () => seen(false),
       kill: async () => {
         const cdp = await dev.page.context().newCDPSession(dev.page);
@@ -89,6 +94,8 @@ async function openPage() {
     // Back from a phone call (batch 8 step 7): HOME sends the app to the background as a player's call would; the
     // launcher intent brings the same activity back (singleTask), the WebView and its page still alive.
     background: () => device.shell('input keyevent KEYCODE_HOME'),
+    // Android's back button (batch 9 step 8): the app's back handler (client/appback.ts) gets it.
+    pressBack: () => device.shell('input keyevent KEYCODE_BACK'),
     // Which activity Android has in front, for the log: says whether HOME really put the app in the background.
     front: async () => (await device.shell('dumpsys activity activities')).toString().split('\n')
       .filter((l) => /ResumedActivity|mFocusedApp/.test(l)).map((l) => l.trim()).join(' | '),
@@ -234,7 +241,9 @@ async function backFromACall() {
   page = await dev.kill();
   watch(page);
   log('kill: reopened', page.url());
-  await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
+  // The reopen is a full cold start on the software GPU: on main run 50009116373 (17 Dec) the game's page took over
+  // 120 s to come up after the kill, and 47 s later it was there with the delve at its saved tick.
+  await page.waitForFunction(() => !!window.__ember, null, { timeout: 8 * 60 * 1000 });
   // The replay and the 3D load take minutes on this emulator's software GPU (a cold start's first tick was ~290 s).
   const until = Date.now() + 8 * 60 * 1000;
   for (;;) {
@@ -258,6 +267,41 @@ async function backFromACall() {
   log('OK: back from a phone call (HOME 30 s, then force-stop) resumed the delve paused both times');
 }
 
+/** Batch 9 step 8: back on the first screen asks before leaving (a sheet); back again closes the ask; the app stays. */
+async function backInASheet(page) {
+  const shown = () => page.evaluate(() => { const s = document.getElementById('sheet');
+    return { sheet: !s.hidden, title: document.getElementById('sheetTitle').textContent, wake: !document.querySelector('#wake')?.hidden }; });
+  await dev.pressBack();
+  await page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 30000 })
+    .catch(() => { throw new Error('back: the first back did not open the leave ask (the app may have closed)'); });
+  const a = await shown();
+  log('back: first screen', JSON.stringify(a));
+  await dev.shot(`${out}/1a-back-asks.png`);
+  if (a.title !== 'Leave the game?') throw new Error(`back: the sheet says "${a.title}", not the leave ask`);
+  await dev.pressBack();
+  await page.waitForFunction(() => document.getElementById('sheet').hidden, null, { timeout: 30000 })
+    .catch(() => { throw new Error('back: back in the leave ask did not close it'); });
+  log('back: in the sheet closed it, app still up', JSON.stringify(await shown()), dev.pid ? `pid ${dev.pid}` : '');
+}
+/** Batch 9 step 8: back mid-delve pauses it (never closes the app); Resume plays on. */
+async function backInDelve() {
+  const page = dev.page;
+  await page.evaluate(() => { window.__ember.scene().warp = 1; });
+  const s = await playUntil(page, 50);
+  if (s.state === 'ended') throw new Error('the delve ended before the back check');
+  await dev.pressBack();
+  await page.waitForFunction(() => window.__ember.scene()?.paused && !document.getElementById('pause').hidden, null, { timeout: 30000 })
+    .catch(() => { throw new Error('back: back in the delve did not pause it'); });
+  await sleep(1500);
+  const p = await runState(page);
+  log('back: in the delve', JSON.stringify(p));
+  await dev.shot(`${out}/2d-back-paused.png`);
+  if (p.state === 'ended') throw new Error('back: the delve ended on back');
+  await tapResume(page, p.tick, 'back:');
+  await page.evaluate(() => { window.__ember.scene().warp = 10; });
+  log('OK: back pauses the delve and the app stays');
+}
+
 (async () => {
   dev = await openPage();
   const { close, shot, tapEl } = dev;
@@ -276,6 +320,7 @@ async function backFromACall() {
   const wake = await page.evaluate(() => !document.querySelector('#wake')?.hidden);
   await page.waitForTimeout(1500);
   await shot(`${out}/1-${wake ? 'wake' : 'hub'}.png`);
+  await backInASheet(page);
   await tapEl(wake ? '#wake' : '#startBtn');
   for (let k = 0; ; k++) {
     const ok = await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 15000 }).then(() => true, () => false);
@@ -295,6 +340,7 @@ async function backFromACall() {
   log('start', JSON.stringify(await st()), '3D look:', await page.evaluate(() => window.__ember.look3d()));
   await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 10; });
   await backFromACall();
+  await backInDelve();
   page = dev.page;
   let midShot = false;
   const deadline = Date.now() + 20 * 60 * 1000;

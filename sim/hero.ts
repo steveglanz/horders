@@ -22,6 +22,7 @@ import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import { SEALED_JAR } from './content/sealedjar';
+import { sealed } from './content/freepart';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -102,6 +103,11 @@ export interface HeroProfile {
   bestClear?: Record<string, number>;
   /** Batch 4 step 6b: this character's closest lost try per unbeaten `dungeon:tier` (bestKey); cleared by a win there. */
   bestTry?: Record<string, TryMark>;
+  /**
+   * Batch 8 fix 9b: what the past-the-caps end line last told this character (sim/progressline.ts): the Forge raise it
+   * called ready (`itemId:ilvl:cost`, said once until a Refire or a new cost) and the gear score it last showed.
+   */
+  pastSeen?: { forge?: string; gear?: number };
   /** Top ten step 14: this character's fastest finished Boss Rush, in seconds, per Rush length (content/bossrush.ts rushKey). */
   rushBest?: Record<string, number>;
   /** Slagbinder stance (Anvil tanks, Bellows fills a damage slot); kept per character. Default Bellows. */
@@ -145,6 +151,12 @@ export interface HeroProfile {
   resets?: number;
   /** Batch 7 step 6: the save epoch (sim/savewipe.ts; none = 0). A newer epoch always wins in newerHero; the launch build wipes older saves once. */
   epoch?: number;
+  /**
+   * Batch 10 step 2 (docs/design/free-part.md): the Court's First Seal is broken (the one purchase). An account field like
+   * the link code, not in CHARACTER_KEYS: every class shares it. Kept by save.ts, resetProgress and the launch save wipe.
+   * Read only through sealed() (sim/content/freepart.ts), which ignores it while the Seal doesn't stand.
+   */
+  sealBroken?: boolean;
 }
 
 /** What belongs to one class's character. The rest (class choice, item ids, Forge seed, daily bounty) is shared. */
@@ -159,7 +171,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -223,6 +235,7 @@ export function resetCharacter(h: HeroProfile, cls: ClassId): void {
 export function resetProgress(h: HeroProfile): HeroProfile {
   const fresh: HeroProfile = { ...newHero(), resets: (h.resets ?? 0) + 1 };
   if (h.epoch) fresh.epoch = h.epoch; // keep the save epoch, so the launch wipe (sim/savewipe.ts) never runs on it again
+  if (h.sealBroken) fresh.sealBroken = true; // the purchase is not progress: starting over never re-seals (free-part.md)
   return fresh;
 }
 
@@ -412,6 +425,10 @@ export interface RunRewards {
   keyCapUp?: number;
   /** Batch 8 step 4: this key win beat the best Key ever won in its place (the end screen's progress line). */
   keyNewBest?: boolean;
+  /** Batch 10 step 3: this win reached the Court's First Seal (tier 7 sealed): the end screen says "Tier 7 is sealed." */
+  sealReached?: boolean;
+  /** Batch 8 fix 9b: the past-the-caps progress line, set by the client right after applyRun (sim/progressline.ts noteProgress). */
+  progress?: string;
   /** CP6: Treasure copies this run found, each raising the held one's rank or (at rank 3) paying embers. */
   treasures?: TreasureNote[];
   /** P4: book entries this run added for the first time, and the collection rewards it completed. */
@@ -1034,13 +1051,16 @@ export function keyLevelOf(hero: HeroProfile, d: DungeonId): number {
 
 /** Whether this hero can run Delver's Keys yet. */
 export function keysOpen(hero: HeroProfile): boolean {
-  return hero.maxTier >= KEYS.unlockTier && hero.level >= KEYS.openLevel;
+  return hero.maxTier >= KEYS.unlockTier && hero.level >= KEYS.openLevel && !sealed(hero, 'keys');
 }
 
-/** Whether this hero can enter a place: its unlock tier, and its hero level if it has one (batch 4 fix step 6c). */
-export function placeOpen(hero: Pick<HeroProfile, 'maxTier' | 'level'>, d: DungeonId): boolean {
+/**
+ * Whether this hero can enter a place: its unlock tier, and its hero level if it has one (batch 4 fix step 6c), and
+ * (batch 10 step 2) not behind the First Seal. Joining a friend's party there doesn't ask this (sealed `join`).
+ */
+export function placeOpen(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'sealBroken'>, d: DungeonId): boolean {
   const def = DUNGEONS[d];
-  return hero.maxTier >= def.unlockTier && hero.level >= (def.openLevel ?? 0);
+  return hero.maxTier >= def.unlockTier && hero.level >= (def.openLevel ?? 0) && !sealed(hero, { place: d });
 }
 
 /**
@@ -1407,6 +1427,28 @@ export function treasureLine(n: TreasureNote): string {
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
+}
+
+/**
+ * The end screen's Treasure lines for a run (rule 3), one per copy, except that copies of a Treasure already at its best
+ * merge (batch 10 fix 9e, 17 Dec panel: "Your Taster's Ring is at its best. 20 embers instead." twice read as a repeat):
+ * "Your Taster's Ring is at its best. 2 copies: 40 embers instead." Rank-ups stay one line each, in the order found.
+ */
+export function treasureLines(notes: readonly TreasureNote[]): string[] {
+  const out: string[] = [];
+  const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
+  for (const n of notes) {
+    if (n.embers === undefined) { out.push(treasureLine(n)); continue; }
+    const g = maxed.get(n.treasure);
+    if (g) { g.n++; g.embers += n.embers; continue; }
+    maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
+    out.push('');
+  }
+  for (const [t, g] of maxed) {
+    const name = (TREASURES[t]?.name ?? '').replace(/^The /, '');
+    out[g.at] = g.n === 1 ? treasureLine({ treasure: t, rank: 3, embers: g.embers }) : `Your ${name} is at its best. ${g.n} copies: ${g.embers} embers instead.`;
+  }
+  return out;
 }
 
 type Bag = Pick<HeroProfile, 'inventory' | 'equipped'>;

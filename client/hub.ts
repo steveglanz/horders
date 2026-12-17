@@ -17,7 +17,10 @@ import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
 import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
-import { GRIT, MAX_TIER, startTier, topTier } from '../sim/content/scaling';
+import { GRIT, MAX_TIER, playTop, startTier } from '../sim/content/scaling';
+import { atSeal, sealStands, sealed } from '../sim/content/freepart';
+import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
+import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
@@ -123,6 +126,8 @@ export function openSheet(title: string, html: string): void {
   $('sheetBody').innerHTML = html;
   const sheet = $('sheet');
   delete sheet.dataset.prep;
+  delete sheet.dataset.leave;
+  delete sheet.dataset.seal;
   sheet.hidden = false;
 }
 
@@ -210,7 +215,7 @@ export class Hub {
     const sheet = $('settings');
     const snd = $('bagBtn').parentElement;
     if (snd && snd !== $('title').querySelector('.hub-top')) snd.append($('setBtn'));
-    $('setBtn').addEventListener('click', () => { this.renderStartOver(); sheet.hidden = false; });
+    $('setBtn').addEventListener('click', () => { this.renderStartOver(); this.renderSealBox(); sheet.hidden = false; });
     sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.hidden = true; });
     sheet.querySelector('.sheet-x')!.addEventListener('click', () => { sheet.hidden = true; });
     const gen = $('sheet');
@@ -389,7 +394,7 @@ export class Hub {
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) {
       window.setInterval(() => {
-        if ($('title').hidden || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
+        if ($('title').hidden || this.covered() || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
         this.townFrame++;
         this.paintTown();
       }, 1000 / TOWN_FPS);
@@ -399,17 +404,23 @@ export class Hub {
   /** The phone back gesture (client/backnav.ts): one history entry while something is open over the town. */
   private backNav: BackNav | null = null;
 
+  /** Something is open over the town and its back entry is on (Android's back closes it first, client/appback.ts). */
+  backOpen(): boolean { return this.backNav?.open ?? false; }
+
+  /** Close the top layer over the town, as the browser back does. False if nothing is open. */
+  backLayer(): boolean { return this.backNav?.back() ?? false; }
+
   private bindBack(): void {
     if (typeof history === 'undefined' || typeof history.pushState !== 'function') return;
     const open = (id: string) => !$(id).hidden;
     const nav = new BackNav({
       away: () => (!$('title').hidden || open('bag'))
         && (open('settings') || open('sheet') || open('bag') || (!$('title').hidden && this.tab !== (this.tabs?.matches ? 'town' : 'delve'))),
-      // The top layer first: settings, then a sheet, then the bags, then a building's pane. Each closes the way its
-      // own close button does.
+      // The top layer first: a sheet (it opens over Settings too, e.g. Reset), then Settings, then the bags, then a
+      // building's pane. Each closes the way its own close button does.
       closeTop: () => {
-        if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
-        else if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        if (open('sheet')) $('sheet').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+        else if (open('settings')) $('settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
         else if (open('bag')) $('bagBack').click();
         else this.go('town');
       },
@@ -630,9 +641,28 @@ export class Hub {
     this.renderTown(h, { up, fresh, pts });
   }
 
+  /**
+   * Cold start fix 3d (docs/design/roadmap.md): whether something covers the whole hub (a fresh save's wake screen,
+   * client/opening.ts). Set by main.ts. While it does, render() and the fire's frames wait (the town's painting, the
+   * Hearthkeeper's line and the hub's layout cost ~0.4 s at 4x CPU before the title shows, for a screen nobody sees);
+   * uncover() draws it once it shows.
+   */
+  covered: () => boolean = () => false;
+  private stale = false;
+
+  /** Draws the hub if a render() waited while it was covered (cold start fix 3d). */
+  uncover(): void {
+    if (this.stale && !this.covered()) this.render();
+  }
+
   render(): void {
+    if (this.covered()) { this.stale = true; return; }
+    this.stale = false;
     const h = this.hero();
-    this.tier = Math.min(Math.max(1, this.tier), topTier(h.maxTier));
+    // Batch 10 step 2: a class behind the First Seal goes back to the roster (nothing in it is lost) and the free
+    // Emberwright comes out. Only a save from before the Seal stood can hold one; the launch wipe clears those anyway.
+    if (sealed(h, { cls: h.cls ?? 'emberwright' })) { switchClass(h, 'emberwright'); this.tier = startTier(h); this.save(); }
+    this.tier = Math.min(Math.max(1, this.tier), playTop(h));
     // The place first (the town's pill and the Delve button both name it): a closed one falls back to the Kiln, and a place
     // opened since the town last looked is picked once (batch 6 step 2).
     if (!placeOpen(h, this.dungeon)) this.dungeon = 'kiln';
@@ -740,9 +770,15 @@ export class Hub {
       const c = CLASSES[id];
       const ch = characterOf(h, id);
       const ic = CLASS_ICON[id];
-      return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}" title="${c.role}. ${c.blurb}">`
-        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${ch ? `Lv ${ch.level}` : c.role}</span></button>`;
+      // Batch 10 step 2: a class behind the First Seal can't be picked (its screens, unlit in the Trade Hall, are step 3).
+      const shut = sealed(h, { cls: id });
+      return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}"${shut ? ' disabled data-sealed' : ''} title="${c.role}. ${c.blurb}">`
+        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
     }).join('')
+      // Batch 10 step 3: the classes behind the First Seal stay unlit, and one line says where they went.
+      + (CLASS_IDS.some((id) => sealed(h, { cls: id }))
+        ? `<button class="seal-line" data-seal-open data-sfx="open">${CLASS_IDS.filter((id) => sealed(h, { cls: id })).map((id) => CLASSES[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1')} wait behind ${SEAL_NAME.replace(/^The/, 'the')} <span aria-hidden="true">›</span></button>`
+        : '')
       // The Slagbinder picks a stance before the run: Anvil tanks, Bellows fills a damage slot.
       // The gunner (SLAG_GUNNER) has no stances: the Bulwark is the only tank.
       + (cls === 'slagbinder' && !SLAG_GUNNER
@@ -792,6 +828,7 @@ export class Hub {
         this.save();
         this.render();
       }));
+    $('classes').querySelector<HTMLButtonElement>('[data-seal-open]')?.addEventListener('click', () => this.openSeal());
     $('classes').querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
       b.addEventListener('click', () => {
         h.stance = b.dataset.stance as 'anvil' | 'bellows';
@@ -801,6 +838,7 @@ export class Hub {
     $('classes').querySelectorAll<HTMLButtonElement>('[data-cls]').forEach((b) =>
       b.addEventListener('click', () => {
         // Each class is its own hero, with its own level, talents, gear and bags.
+        if (sealed(h, { cls: b.dataset.cls as typeof cls })) return;
         switchClass(h, b.dataset.cls as typeof cls);
         this.tier = startTier(h);
         this.save();
@@ -819,7 +857,8 @@ export class Hub {
     const grown = grownPlace(h);
     const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
     // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
-    const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || h.maxTier >= (DUNGEONS[id].showTier ?? 0));
+    // Batch 10 step 3: a place behind the First Seal isn't drawn (the Seal row under the places stands for them all).
+    const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || (h.maxTier >= (DUNGEONS[id].showTier ?? 0) && !sealed(h, { place: id })));
     const been = journalPlaces(h);
     const have = collectionOf(h);
     // Batch 6 step 2 (15 Dec 2026 panel: the Ashvents was card 7 of 12 in a sideways row, a half-visible card did nothing
@@ -848,9 +887,13 @@ export class Hub {
         return ids.length ? `<div class="dg-row" role="group" aria-label="${r.name} places"><span class="dg-rowh">${r.name}</span><div class="dg-cells">${ids.map(cell).join('')}</div></div>` : '';
       }).join('')
         + `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
-        + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`;
+        + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`
+        // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
+        + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
-    for (let t = 1; t <= topTier(h.maxTier); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
+    for (let t = 1; t <= playTop(h); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
+    // Batch 10 step 3: the sealed tier sits after the last free one; tapping it opens what's behind the Seal.
+    if (atSeal(h)) tiers.push(`<button data-seal-open class="sealed-tier" data-sfx="open" aria-label="Tier ${SEAL_TIER}, sealed. See what's behind the Seal">${SEAL_TIER} · Sealed</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));
     const nOmens = this.carriedOmens(omens).length;
     $('tiers').innerHTML = `<div class="dungeons${home ? '' : ' rows'}">${dungeons}</div>`
@@ -881,6 +924,7 @@ export class Hub {
     });
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-prep]').forEach((b) =>
       b.addEventListener('click', () => this.openPrep(b.dataset.prep as PrepKind, omens)));
+    $('tiers').querySelectorAll<HTMLButtonElement>('[data-seal-open]').forEach((b) => b.addEventListener('click', () => this.openSeal()));
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.t);
@@ -1187,7 +1231,7 @@ export class Hub {
     }
     if (!rushOpen(h.maxTier)) rows.push(`<li><b>Boss Rush</b><span>reach tier ${RUSH_RUN.openTier}</span></li>`);
     if (!keysOpen(h)) rows.push(`<li><b>Delver's Keys</b><span>${h.maxTier < KEYS.unlockTier ? `reach tier ${KEYS.unlockTier}, ` : ''}${h.level < KEYS.openLevel ? `hero level ${KEYS.openLevel}` : ''}</span></li>`.replace(/, <\/span>/, '</span>'));
-    if (!daresOpen(h.maxTier)) rows.push(`<li><b>Dares</b><span>reach tier ${DARE_TUNING.openTier}</span></li>`);
+    if (!daresOpen(h.maxTier, h)) rows.push(`<li><b>Dares</b><span>reach tier ${DARE_TUNING.openTier}</span></li>`);
     return rows.length ? `<div class="box jr-soon"><div class="lbl">Still to open</div><ul>${rows.join('')}</ul></div>` : '';
   }
 
@@ -1301,11 +1345,12 @@ export class Hub {
 
   /**
    * Top ten step 14, Boss Rush (docs/design/boss-rush.md): the open places' bosses back to back on the Notice Board, from
-   * the Court's First Seal. Before it, one line on how it opens.
+   * the first tier 3 win (RUSH_RUN.openTier). Before it, one line on how it opens (batch 8 fix 9c: the First Seal moved to
+   * the tier 7 door, so the hint no longer names it).
    */
   private rushLine(): string {
     const h = this.hero();
-    if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens at the Court's First Seal: win the Kiln at tier 3.</div></div>`;
+    if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens when you win tier ${RUSH_RUN.openTier - 1}.</div></div>`;
     const places = rushPlaces(h.maxTier);
     const names = places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
     const best = h.rushBest?.[rushKey(places.length)];
@@ -1354,7 +1399,7 @@ export class Hub {
    */
   canFill(): boolean {
     const n = this.partyClasses.length;
-    return (n <= 1 || (this.hosting && n < BOT_FILL.partySize)) && !botFillBlocker(this.dungeon);
+    return (n <= 1 || (this.hosting && n < BOT_FILL.partySize)) && !botFillBlocker(this.dungeon) && !sealed(this.hero(), { botFill: this.dungeon });
   }
 
   /** The bot allies' classes for this delve ([] when filling is off or not offered). */
@@ -1458,7 +1503,7 @@ export class Hub {
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
   private dareOpen(): boolean {
-    return daresOpen(this.hero().maxTier) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillParty().length;
+    return daresOpen(this.hero().maxTier, this.hero()) && DUNGEONS[this.dungeon].style === 'solo' && this.partyClasses.length <= 1 && !this.fillParty().length;
   }
 
   /** The Dares the next delve takes (main.ts passes them as WorldOptions.dares): none where the menu is shut. */
@@ -1859,6 +1904,65 @@ export class Hub {
       $('sheet').hidden = true;
       this.openBag();
       this.emberGain(before, got.embers);
+    });
+  }
+
+  /** Batch 10 step 9: the store shop (client/seal.ts), set by main.ts. Without one (the web build) nothing is on sale. */
+  sealShop: SealShopView | null = null;
+
+  /**
+   * Batch 10 step 3 (free-part.md "What the player sees" 2): the sheet behind the Court's First Seal. Step 9 wires it to
+   * the store shop: Break the Seal shows the store's price and buys; Restore asks the store. With no store answering,
+   * Break the Seal reads "Not on sale yet" and does nothing, and Restore says there's no store yet.
+   */
+  openSeal(): void {
+    openSheet(SEAL_NAME, sealSheetHtml(!!this.hero().sealBroken));
+    const body = $('sheetBody');
+    $('sheet').dataset.seal = '1';
+    body.querySelector<HTMLButtonElement>('[data-seal-no]')?.addEventListener('click', () => { $('sheet').hidden = true; });
+    const draw = () => {
+      if ($('sheet').hidden || $('sheet').dataset.seal !== '1') return;
+      const btn = body.querySelector<HTMLButtonElement>('[data-seal-buy]');
+      const b = sealButtonFor(this.sealShop);
+      if (btn) { btn.textContent = b.label; btn.setAttribute('aria-disabled', String(!b.enabled)); }
+      if (b.note) $('sealMsg').textContent = b.note;
+      // Batch 10 fix 9c: a buy or restore that broke it turns the sheet into its "every door is open" view.
+      const root = body.querySelector<HTMLElement>('.seal-sheet');
+      if (root && this.hero().sealBroken) sealBrokenView(root);
+    };
+    draw();
+    body.querySelector<HTMLButtonElement>('[data-seal-buy]')?.addEventListener('click', () => {
+      const shop = this.sealShop;
+      if (!shop || !shop.button().enabled) return;
+      $('sealMsg').textContent = '';
+      const run = shop.buy();
+      draw();
+      void run.then(draw);
+    });
+    body.querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => {
+      void this.sealRestore((t) => { $('sealMsg').textContent = t; }).then(draw);
+    });
+  }
+
+  /** Restore purchases from the sheet or Settings: the store's answer, or "no store yet" when none answers. */
+  private async sealRestore(say: (t: string) => void): Promise<void> {
+    const shop = this.sealShop;
+    if (!shop || shop.state === 'none') { say(SEAL_NO_STORE); return; }
+    say(SEAL_WORDS.restoring);
+    await shop.restore();
+    say(shop.note);
+  }
+
+  /** Batch 10 step 3 (free-part.md 3): Settings' Seal box, only while the Seal stands. */
+  private renderSealBox(): void {
+    const box = $('sealBox');
+    box.hidden = !sealStands();
+    if (box.hidden) return;
+    $('sealBoxBody').innerHTML = sealSettingsHtml(this.hero());
+    $('sealBoxBody').querySelector<HTMLButtonElement>('[data-seal-open]')?.addEventListener('click', () => this.openSeal());
+    $('sealBoxBody').querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => {
+      const msg = () => $('sealBoxBody').querySelector<HTMLElement>('.seal-msg');
+      void this.sealRestore((t) => { const m = msg(); if (m) m.textContent = t; });
     });
   }
 

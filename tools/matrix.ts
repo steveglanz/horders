@@ -106,7 +106,8 @@ const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
 };
 
 /** One run: wins, and seconds per fight by kind. */
-export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false): { win: boolean; time: number; fights: Record<Kind, number[]> } {
+/** `spy` sees every draft before the pick (tools/sparkshare.ts counts what was offered and taken); `world` is the run's end state. */
+export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false, spy?: (w: World, hero: number, pick: number) => void): { win: boolean; time: number; fights: Record<Kind, number[]>; world: World } {
   const gearOf = (c: ClassId) => {
     const h = heroFile(c, hero);
     return h ? { gear: equippedItems(h), passives: h.passives } : {};
@@ -137,7 +138,7 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
       const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0));
       w.use(h);
       const pick = botChoose(w);
-      w.use(0);
+      if (spy) { w.use(h); spy(w, h, pick); w.use(0); }
       w.choose(pick, h);
       continue;
     }
@@ -162,7 +163,7 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   }
   const win = w.summary().victory;
   if (win && bossAt) fights.boss.push(w.time - bossAt);
-  return { win, time: w.time, fights };
+  return { win, time: w.time, fights, world: w };
 }
 
 export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string, bots = false): Cell {

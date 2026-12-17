@@ -5,6 +5,7 @@
  * Solo delves only: not the opening, the ease-in, a Quick Delve (same run for everyone), a key run or a party.
  */
 import { OMEN_IDS, OmenId } from './omens';
+import { sealed, type SealHolder } from './freepart';
 
 export const DARE_TUNING = {
   /**
@@ -16,9 +17,9 @@ export const DARE_TUNING = {
   luckEach: 0.1,
 };
 
-/** Whether this hero can pick Dares yet. */
-export function daresOpen(maxTier: number): boolean {
-  return maxTier >= DARE_TUNING.openTier;
+/** Whether this hero can pick Dares yet (batch 10 step 2: and Dares aren't behind the First Seal for them). */
+export function daresOpen(maxTier: number, hero: SealHolder = {}): boolean {
+  return maxTier >= DARE_TUNING.openTier && !sealed(hero, 'dares');
 }
 
 /** The Dares that apply: known Omen ids, once each, in OMEN_IDS order, leaving out Omens the run already carries. */

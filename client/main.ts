@@ -4,19 +4,22 @@ import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
-import { startTier, topTier } from '../sim/content/scaling';
+import { playTop, startTier } from '../sim/content/scaling';
+import { atSeal, sealed, setSealStands } from '../sim/content/freepart';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { Hud } from './ui';
 import { quickNotPostedLine } from './endbrief';
 import { openInspect } from './inspect';
 import { installTips } from './tips';
-import { Hub } from './hub';
+import { Hub, openSheet } from './hub';
+import { backAction, listenAndroidBack, LEAVE_GO, LEAVE_STAY, LEAVE_TITLE, type BackDo } from './appback';
 import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
@@ -28,12 +31,13 @@ import { CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
-import { pumpTextures, startTextures } from './textures';
+import { startTextures } from './textures';
+import { makePropArt } from './propart';
 import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
-import { World, WorldOptions } from '../sim/world';
+import { DEEPER, World, WorldOptions } from '../sim/world';
 import { applyRush, carryOf, rushOpen, rushOptions, rushPlaces, type RushCarry } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
 import type { DungeonId } from '../sim/content/dungeon';
@@ -42,6 +46,9 @@ import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
 import { telemetry, watchErrors } from './telemetry';
 import { audio } from './audio';
+import { cloudSealServer, nativePlatform, pickStore, SealShop } from './seal';
+import { deviceRateAsk } from './rateask';
+import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -60,6 +67,9 @@ const params = new URLSearchParams(location.search);
 applyFeelParams(location.search);
 // ?flat=1: the QA debug view (client/flatart.ts) marks itself on screen.
 showFlatBadge();
+// Batch 10 step 2: ?seal=1 is a QA tool (like ?flat=1) that puts up the Court's First Seal (sim/content/freepart.ts).
+// Otherwise the Seal stands only once the store returns the horders.seal product (step 4); the web build never sells.
+if (params.get('seal') === '1') setSealStands(true);
 let stress = params.has('stress');
 installTips();
 const hud = new Hud();
@@ -76,6 +86,10 @@ hud.bpMark = (id) => blueprintMark(hero, id);
 hud.markTip = (id) => { if (hero.tipsSeen?.includes(id)) return; (hero.tipsSeen ??= []).push(id); save(); };
 const hub = new Hub(() => hero, save);
 hub.tier = startTier(hero);
+// Cold start fix 3d: a save that opens on the wake screen doesn't draw the hub under it (Hub.covered); it is drawn when
+// the wake screen closes without a delve (wakeFollowsSave) or after the opening (finishRun's hub.render).
+let wakeAhead = opensOnWake(hero, stress);
+hub.covered = () => wakeAhead || !el('wake').hidden;
 hub.render();
 
 // The play event log (client/telemetry.ts, docs/design/event-log.md): anonymous play stats, off in Settings.
@@ -109,9 +123,12 @@ function mergeCloud(loaded: HeroProfile | null): Kept {
   let kept: Kept = 'none';
   if (remote && remote.version === 1 && Array.isArray(remote.inventory)) {
     const best = newerHero(hero, remote);
+    const broken = !!hero.sealBroken;
     if (best === remote && el('title').hidden === false) {
       // After a reset on another device, take that copy alone: spreading this one under it would bring back its classes.
       hero = (remote.resets ?? 0) > (hero.resets ?? 0) ? { ...newHero(), ...remote } : { ...hero, ...remote };
+      // Batch 10 step 2: a broken First Seal is never re-sealed by taking the other copy (step 5's server row decides refunds).
+      if (broken) hero.sealBroken = true;
       saveHero(hero);
       hub.tier = startTier(hero);
       kept = 'cloud';
@@ -122,6 +139,13 @@ function mergeCloud(loaded: HeroProfile | null): Kept {
   } else if (cloud.online) {
     void cloud.saveHero(hero);
     kept = 'here';
+  }
+  // Batch 10 step 5: the server's word (load_save's `seal`, migration 0013) breaks the Seal on a phone linked to a buyer.
+  // Only the shop's refund check (client/seal.ts) ever re-seals.
+  if (cloud.sealOnServer === true && !hero.sealBroken) {
+    hero.sealBroken = true;
+    saveHero(hero);
+    hub.tier = startTier(hero);
   }
   hub.render();
   return kept;
@@ -187,6 +211,8 @@ const applyDisplay = () => {
   document.body.classList.toggle('lefty', display.hand === 'left');
   document.body.classList.toggle('saver', lightNow(display.graphics));
   document.body.classList.toggle('text-large', display.text === 'large');
+  // Batch 9 step 7: Shake and flashes Off also stops the screen-wide flashes (client/index.html body.calm-fx).
+  document.body.classList.toggle('calm-fx', display.shake === 'off');
   const next = fullDpr();
   if (next !== DPR) {
     DPR = next;
@@ -203,6 +229,8 @@ game.registry.set('gfxLight', applyDisplay);
  * The Look setting (3D or 2D) is fixed for a page load (hd2dWanted), so a new choice reloads the page, but only on the
  * main menu and outside a party (a reload would leave it). Picked mid-run or in a party, it applies on the next load.
  */
+/** Batch 11 step 6: the store rating ask, held from a delve's end to the way back to town. */
+const rateAsk = deviceRateAsk(nativePlatform);
 const reloadForLook = () => {
   if (lookWanted(display.look) === hd2dWanted() || el('title').hidden || coop) return;
   location.reload();
@@ -284,9 +312,10 @@ function finishRun(w: World, quit = false) {
     // Drops carry the host's item ids: give them ours. And a delve the host
     // chose above your own ladder unlocks at most your next tier.
     ({ drops, equipped } = rekeyDrops(hero, drops, equipped));
-    summary = { ...summary, tier: Math.min(summary.tier ?? 1, topTier(hero.maxTier)) };
+    summary = { ...summary, tier: Math.min(summary.tier ?? 1, playTop(hero)) };
   }
   const topBefore = hero.maxTier;
+  const felledBefore = bossesFelled(hero).length;
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
   telemetry.endRun(w, {
     won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
@@ -297,11 +326,19 @@ function finishRun(w: World, quit = false) {
   // A win that opens the next tier moves the delve up to it, when you were on your top tier (a playtester's new player
   // replayed tier 1 five times: the tier was only picked at page load). A lower tier you chose to replay stays picked.
   // The opening is the exception: the delve after it is delve 2, the normal Kiln tier 1 run (opening.md beat 4:10).
-  if (!summary.firstDelve && topTier(hero.maxTier) > topTier(topBefore) && hub.tier === topTier(topBefore)) hub.tier = topTier(hero.maxTier);
+  // Batch 10 step 2: playTop holds this at the First Seal's last free tier while the Seal stands (no move up past it).
+  const before = playTop({ maxTier: topBefore, sealBroken: hero.sealBroken });
+  if (!summary.firstDelve && playTop(hero) > before && hub.tier === before) hub.tier = playTop(hero);
   // The hub opens on this tier next time (startTier), so a reload doesn't put you on the tier you haven't beaten yet.
   if (!lastBounty) hero.lastTier = hub.tier;
   // Phase 15 Y4: what this delve met goes in the Seen log; the end screen marks the first meetings.
   rewards.seenNew = recordSeen(hero, metIn(w));
+  // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
+  rewards.progress = noteProgress(hero, summary.victory, rewards);
+  // Batch 11 step 6: a win that fells a third (or later) place's boss for the first time asks for a rating on the way home.
+  rateAsk.ended({ won: summary.victory, felledBefore, felledAfter: bossesFelled(hero).length });
+  // Batch 10 step 3: the win that reached the Court's First Seal says so on the end screen, once (free-part.md 1).
+  if (summary.victory && atSeal(hero) && !atSeal({ maxTier: topBefore, sealBroken: hero.sealBroken })) rewards.sealReached = true;
   save();
   hub.render();
   // P3: a beaten key goes on the dungeon's leaderboard (solo key runs only).
@@ -379,7 +416,10 @@ function startRun(bounty = false, key = false): void {
   if (coop?.role === 'guest') return;
   // A group dungeon needs a party (the hub shows why and disables Delve).
   if (!bounty && !stress && hub.partyBlocker()) return;
+  // Batch 10 step 2: nothing behind the First Seal starts (the hub never offers it; this is the last word).
+  if (!stress && (sealed(hero, { cls: hero.cls ?? 'emberwright' }) || (!bounty && (sealed(hero, { tier: hub.tier }) || sealed(hero, { place: hub.dungeon }))))) return;
   if (game.scene.getScene('game')) game.scene.stop('game');
+  rateAsk.drop();
   runSeed = seed();
   hub.bossNote = "";
   runApplied = false;
@@ -495,7 +535,7 @@ function runEnded(w: World): void {
   coopButton();
   // Top ten step 6: a won solo delve may go on through the Deeper Door (World.deeperOpen says which).
   deeperCarried = rewards?.carriedEmbers ?? 0;
-  hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards);
+  hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards, sealed(hero, { tier: w.tier + DEEPER.tiers }));
   offerLowerTier(w);
   audio.rewards(rewards);
 }
@@ -663,6 +703,12 @@ function offerLowerTier(w: World): void {
   b.dataset.t = String(t - 1);
 }
 
+/** Runs `fn` once in the browser's next quiet moment (a short timeout where there is no idle callback). */
+function idleOnce(fn: () => void): void {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(fn, { timeout: 3000 }); else setTimeout(fn, 300);
+}
+
 game.events.once(Phaser.Core.Events.READY, () => {
   game.scene.add('game', GameScene, false);
   if (stress) startRun();
@@ -671,13 +717,12 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // Batch 8 step 2a: once that file is in, the coming delve's 3D view draws once out of sight, so its shaders are
   // compiled while the title (or the hub) waits and Delve only draws (client/prewarm3d.ts).
   if (!stress) prewarm3d(game, warmOpts);
-  // Batch 8 step 2 (cold start): draw the run's textures in small idle slices while the title or the hub waits, so the
-  // first Delve (and a fresh save's tap through "Tap to wake.") has little left to build. GameScene builds the rest.
+  // Batch 8 step 2 / batch 9 step 3 (cold start): queue the code-drawn textures; each draws when first asked for (the
+  // 3D warm-up above, then the run), and the rest in idle slices once the first delve is up (client/textures.ts).
   startTextures({ textures: game.textures } as Phaser.Scene);
-  const idle = (window as Window & { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  const slice = (ms: number) => { if (!pumpTextures(ms)) next(); };
-  const next = () => (idle ? idle((d) => slice(Math.max(4, d.timeRemaining() - 2)), { timeout: 500 }) : setTimeout(() => slice(8), 16));
-  next();
+  // Cold start fix 3b: the props' pixel art (client/propart.ts) in a quiet moment behind the title, not in the first
+  // delve's GameScene create (the go tap); GameScene still calls it, which then finds it made.
+  if (!stress) idleOnce(() => makePropArt({ textures: game.textures } as Phaser.Scene));
 });
 
 /**
@@ -729,9 +774,11 @@ else {
   if (savedDelve) clearRun();
   if (opensOnWake(hero, stress)) openWake();
 }
+wakeAhead = false;
+hub.uncover();
 /** The cloud brought back a hero who has delved before (a new device or a cleared browser): the hub, not the opening. */
 function wakeFollowsSave(): void {
-  if (wake?.open() && !opensOnWake(hero, stress)) wake.close();
+  if (wake?.open() && !opensOnWake(hero, stress)) { wake.close(); hub.uncover(); }
 }
 el('stressLink').addEventListener('click', (e) => {
   e.preventDefault();
@@ -877,9 +924,17 @@ function toHub(): void {
   // town's plates and a newly opened place's "New" pill are what the player sees (wide screens: the Delve pane).
   hub.go('town');
   el('title').hidden = false;
+  // Batch 11 step 6: the store's review sheet, only right after a delve that earned it (client/rateask.ts).
+  void rateAsk.homeward();
   reloadForLook();
 }
 el('menuBtn').addEventListener('click', toHub);
+// Batch 10 fix 9a (17 Dec panel): "Tier 7 is sealed." on the end screen is a button to the Seal's sheet, over Wick.
+el('end').addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-seal-end]')) return;
+  toHub();
+  hub.openSeal();
+});
 // Kid playtest 13 Dec: on a phone the end screen opens short; this shows (or hides again) the stats, world boss, run chips and Sparks.
 el('endMore').addEventListener('click', () => {
   const more = el('end').classList.toggle('more');
@@ -934,14 +989,66 @@ document.addEventListener('horders:hidden', () => goneAway(true));
 document.addEventListener('horders:shown', () => { if (!document.hidden) goneAway(false); });
 window.addEventListener('pagehide', () => { if (!stress) telemetry.closing(liveRunSecs()); });
 
+// Android's back button (client/appback.ts, batch 9 step 8): closes the top layer, pauses a delve (never quits it), and
+// asks before leaving the game from the town. In the web build nothing listens; checks call __ember.back() instead, and
+// the leave sheet's Leave only counts (`exits`) there.
+let exits = 0;
+const exitApp = listenAndroidBack(() => { appBack(); }) ?? (() => { exits++; });
+function appBack(): BackDo {
+  const scene = game.scene.getScene('game') as GameScene | null;
+  const vis = (id: string) => !el(id).hidden;
+  const act = backAction({
+    layer: hub.backOpen(), sheet: vis('sheet') || vis('settings'), run: !!scene && game.scene.isActive('game'),
+    end: vis('end'), draft: vis('draft'), paused: vis('pause'), home: vis('title') || vis('wake'),
+  });
+  if (act === 'layer') hub.backLayer();
+  // The shared sheet sits over Settings, so it closes first.
+  else if (act === 'sheet') el(vis('sheet') ? 'sheet' : 'settings').querySelector<HTMLButtonElement>('.sheet-x')!.click();
+  else if (act === 'town') toHub();
+  else if (act === 'pause') scene!.togglePause(true);
+  else if (act === 'ask') askLeave();
+  return act;
+}
+function askLeave(): void {
+  openSheet(LEAVE_TITLE, `<div class="sheet-acts"><button class="sbtn" data-lv-no data-sfx="back">${LEAVE_STAY}</button>`
+    + `<button class="sbtn" data-lv-go data-sfx="click">${LEAVE_GO}</button></div>`);
+  // Over the wake screen too (#sheet[data-leave] in index.html).
+  el('sheet').dataset.leave = '1';
+  el('sheetBody').querySelector('[data-lv-no]')!.addEventListener('click', () => { el('sheet').hidden = true; });
+  el('sheetBody').querySelector('[data-lv-go]')!.addEventListener('click', () => { el('sheet').hidden = true; exitApp(); });
+}
+
 mountDisplayOptions(el('pauseOpts'));
 mountDisplayOptions(el('hubOpts'));
 mountCredits(el('pauseCredits'));
 mountCredits(el('hubCredits'));
 el('wakeCredit').textContent = MUSIC_CREDIT;
 
+// Batch 10 step 4 (client/seal.ts): the store's First Seal. In the store apps the plugin asks for horders.seal and the
+// Seal stands only if the store returns it; ?store=fake is the QA store; the web build has no store. Every resume
+// checks purchases (settles pending ones, retries acknowledgements, asks the server about refunds).
+// Step 5: the store apps talk to seal-verify (client/cloud.ts sealVerify), which 404s until Steve deploys it.
+const sealPick = pickStore(location.search, (() => { try { return localStorage; } catch { return null; } })(),
+  cloudSealServer((b) => cloud.sealVerify(b)));
+const sealShop = new SealShop(sealPick.store, sealPick.server, {
+  broken: () => !!hero.sealBroken,
+  breakSeal: () => { hero.sealBroken = true; save(); hub.tier = startTier(hero); hub.render(); },
+  reseal: () => { hero.sealBroken = false; save(); hub.tier = startTier(hero); hub.render(); },
+  online: () => navigator.onLine,
+  log: (kind) => telemetry.seal(kind),
+});
+hub.sealShop = sealShop;
+const afterSeal = () => { if (sealed(hero, { tier: hub.tier })) hub.tier = startTier(hero); hub.render(); };
+void sealShop.start().then(afterSeal);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void sealShop.check().then(afterSeal);
+});
+
 // Hook for automated checks.
 (window as unknown as { __ember: unknown }).__ember = {
+  /** For tests and panels (batch 10 step 4): the store shop and, with ?store=fake, the fake store's controls. */
+  seal: () => sealShop,
+  fakeStore: () => sealPick.fake,
   scene: () => game.scene.getScene('game') as GameScene | null,
   hero: () => hero,
   hub: () => hub,
@@ -952,6 +1059,12 @@ el('wakeCredit').textContent = MUSIC_CREDIT;
   look3d: () => hd2dWanted() && hd2dMounted(),
   /** For tools/coldstart.cjs: the title's 3D warm-up (mount and first frame ms), null until it has drawn. */
   warm3d: () => hd2dWarmMs,
+  /** For tools/shellcheck.cjs and tools/apkplay.cjs --desktop: one press of Android's back button, and what it did. */
+  back: () => appBack(),
+  /** For tools/shellcheck.cjs: times the leave sheet's Leave was tapped in the web build (the app closes there). */
+  exits: () => exits,
+  /** For tools/firsthour.cjs (batch 11 step 6): the rating asks that came due, and whether the store sheet was called. */
+  rateAsks: () => rateAsk.log,
 };
 
 // ------------------------------------------------------------------ co-op

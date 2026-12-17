@@ -1,9 +1,10 @@
 // Store page assets (roadmap L5): app icons from assets/icon-only.png (tools/kit/appicon.py), store screenshots
 // at the sizes the stores ask for, and an optional 30 s trailer capture.
 //
-//   npm run build && node tools/storeshots.cjs <outDir> [icons] [phone] [phonemid] [ipad] [landscape] [desktop] [feature] [trailer]
+//   npm run build && node tools/storeshots.cjs <outDir> [icons] [phone] [phonemid] [ipad] [landscape] [desktop] [feature] [seal] [trailer]
 //
-// With no target names it makes everything except the trailer. Screenshots load the game with
+// With no target names it makes everything except the trailer. `seal` alone makes phone-11-seal and phonemid-11-seal:
+// the Court's First Seal's sheet (batch 10 fix step 8a), opened from the Delve sheet with the QA tool ?seal=1. Screenshots load the game with
 // ?hires=1 so the canvas renders at the full 3x of the store size, and ?god=1 so the hero lives.
 // Each fight restarts the scene straight into a boss (or an opener for the horde shot), lets the
 // bots play at speed, and freezes the frame mid-wind-up so the telegraph shows.
@@ -38,10 +39,13 @@ const SCENES = [
   { name: '4-lensmother', opts: { cls: 'duskblade', dungeon: 'glarewell', route: ['lensmother'], tier: 7 }, boss: 'lensmother', cast: 'lensSweep', at: 0.45 },
   // Batch 7 step 8 (store shots v6): Dowager Bellows mid-taunt, frozen while her line is in the banner (`say` = the name on it).
   { name: '5-maelra', opts: { cls: 'duskblade', dungeon: 'foundry', route: ['maelra'], tier: 5 }, boss: 'maelra', cast: null, at: 0, say: 'Dowager Bellows' },
-  { name: '6-raid', opts: { cls: 'bulwark', dungeon: 'crucible', route: ['grandmotherSlag'], tier: 8, heroName: 'Bulwark 8', party: [{ cls: 'lumen', name: 'Lumen 8' }, { cls: 'emberwright', name: 'Emberwright 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'grandmotherSlag', cast: 'ladlePour', at: 0.85 },
+  { name: '6-raid', opts: { cls: 'bulwark', dungeon: 'crucible', route: ['grandmotherSlag'], tier: 8, heroName: 'Bulwark 8', party: [{ cls: 'lumen', name: 'Lumen 8' }, { cls: 'emberwright', name: 'Emberwright 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'grandmotherSlag', stage: { hy: -40, by: -20 } },
   // Batch 7 step 8: a Pressworks room of clay press tools (#1235) with a party, a few seconds into the fight.
   { name: '8-pressworks', opts: { cls: 'bulwark', dungeon: 'pressworks', route: ['weightMallet'], tier: 10, heroName: 'Bulwark 10', party: [{ cls: 'lumen', name: 'Lumen 10' }, { cls: 'emberwright', name: 'Emberwright 10' }, { cls: 'duskblade', name: 'Cutwick 10' }] }, until: 'busy' },
-  { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'ysmeret', cast: null, tele: 'soak', at: 0 },
+  { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'ysmeret', stage: true },
+  // v7 (batch 10 step 8): the two later raids, so the Smeltery's Colossus legs and the Flue's chimney (batch 9) are on the page.
+  { name: '9-colossus', opts: { cls: 'bulwark', dungeon: 'smeltery', route: ['colossus'], tier: 10, heroName: 'Bulwark 10', party: [{ cls: 'lumen', name: 'Lumen 10' }, { cls: 'emberwright', name: 'Emberwright 10' }, { cls: 'duskblade', name: 'Cutwick 10' }] }, boss: 'colossus', stage: true },
+  { name: '10-regent', opts: { cls: 'bulwark', dungeon: 'flue', route: ['regent'], tier: 11, heroName: 'Bulwark 11', party: [{ cls: 'lumen', name: 'Lumen 11' }, { cls: 'emberwright', name: 'Emberwright 11' }, { cls: 'duskblade', name: 'Cutwick 11' }] }, boss: 'regent', stage: true },
 ];
 
 // Serves dist/ as files: the 3D look loads dist/hd2d.js and music from dist/music/ (serving index.html for
@@ -87,6 +91,25 @@ async function fight(page, sc, tag, errs) {
   if (sc.until === 'busy') {
     // A few seconds in, with the pack still up around the hero.
     await page.waitForFunction(() => { const w = window.__ember.scene().world; const up = w.enemies.filter((e) => e.alive); const p = w.player; const near = up.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 260); const ok = w.phase === 'fight' && w.time > 8 && near.length >= 2; if (ok) window.__ember.scene().warp = 0; return ok; }, null, { timeout: 90000, polling: 50 }).catch(() => errs.push('timeout ' + sc.name));
+  } else if (sc.stage) {
+    // The boss room's landmark stands at its north rim (client/hd2d/landmarks.ts), and the camera follows the hero, so put
+    // the party just south of the middle (the landmark then sits under the boss panel, not behind it) and the boss beside
+    // them, then let a wind-up start before freezing.
+    await page.waitForFunction((sc) => { const w = window.__ember.scene().world; return w.enemies.some((e) => e.alive && e.kind === sc.boss && w.time - e.spawnedAt > 7); }, sc, { timeout: 150000, polling: 50 }).catch(() => errs.push('timeout ' + sc.name));
+    await page.evaluate((sc) => {
+      const s = window.__ember.scene(); s.warp = 0; const w = s.world;
+      const b = w.enemies.find((e) => e.alive && e.kind === sc.boss);
+      const st = sc.stage === true ? {} : sc.stage;
+      if (b) { b.x = b.px = 130; b.y = b.py = st.by ?? 70; }
+      w.heroes.forEach((_, i) => { const p = w.heroData(i).player; p.x = p.px = -50 + i * 30; p.y = p.py = (st.hy ?? 60) + (i ? 50 : 0); });
+      s.warp = 1;
+    }, sc);
+    await page.waitForFunction((sc) => {
+      const w = window.__ember.scene().world;
+      const ok = w.enemies.some((e) => e.alive && e.kind === sc.boss && e.castId && e.castT / e.castDur > 0.4);
+      if (ok) window.__ember.scene().warp = 0;
+      return ok;
+    }, sc, { timeout: 20000, polling: 30 }).catch(() => {});
   } else if (sc.say) {
     // A Court boss mid-taunt: her line is in the one-line banner (client/ui.ts banner, GameScene 'bossSay').
     await page.waitForFunction((sc) => {
@@ -170,6 +193,42 @@ async function shots(browser, tag) {
   await ctx.close(); srv.close();
 }
 
+// The Seal shot (roadmap batch 10 fix step 8a), for the listing's "one purchase opens every door" line. A hero who has
+// won tier 6 (maxTier 7) with ?seal=1 sees "The Court's First Seal · See what's behind ›" on the Delve sheet; tapping
+// it opens the sheet (sealed Court-clay door, what's behind, the promise, Break the Seal). No store answers here, so the
+// button reads "Not on sale yet", as it will in the web build; the store apps show the store's price there.
+async function sealShot(browser, tag) {
+  const srv = serve();
+  const ctx = await browser.newContext(SIZES[tag]);
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  const url = `http://127.0.0.1:${srv.address().port}/?seed=7&hires=1&seal=1`;
+  await page.goto(url);
+  await page.waitForFunction(() => !!window.__ember, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const h = window.__ember.hero();
+    h.runs = Math.max(h.runs, 12); h.wins = Math.max(h.wins ?? 0, 8);
+    h.maxTier = 7; h.level = Math.max(h.level, 12);
+    localStorage.setItem('horders.hero.v1', JSON.stringify(h));
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => !!window.__ember?.hub() && !document.getElementById('startBtn').disabled, null, { timeout: 60000 });
+  await page.waitForTimeout(900);
+  await page.evaluate(() => window.__ember.hub().go('delve'));
+  await page.waitForTimeout(400);
+  const row = await page.evaluate(() => document.querySelector('.seal-row-btn')?.textContent ?? '');
+  if (!/The Court's First Seal/.test(row)) errs.push(`no Seal row on the Delve sheet: "${row}"`);
+  else await page.evaluate(() => document.querySelector('.seal-row-btn').click());
+  await page.waitForTimeout(600);
+  const s = await page.evaluate(() => ({ open: !document.getElementById('sheet').hidden, title: document.getElementById('sheetTitle').textContent }));
+  if (!s.open || s.title !== "The Court's First Seal") errs.push(`Seal sheet not open: ${JSON.stringify(s)}`);
+  await page.screenshot({ path: path.join(out, `${tag}-11-seal.png`) });
+  console.log(`${tag} seal`, errs.length ? errs.join('\n') : 'no errors');
+  await ctx.close(); srv.close();
+}
+
 // 30 seconds of the Hammerdeep boss with a full party, recorded in real time at 1280x720.
 // Software GL can't hold 60 fps, so the run plays at warp 1 and the recorder keeps the
 // real frame rate; re-encode or speed-ramp in an editor for the store's trailer.
@@ -199,6 +258,7 @@ async function trailer(browser) {
   const browser = await chromium.launch({ args: GL });
   if (all || want.has('icons')) await icons(browser);
   for (const tag of ['phone', 'phonemid', 'ipad', 'landscape', 'desktop', 'feature']) if (all || want.has(tag)) await shots(browser, tag);
+  if (all || want.has('seal')) for (const tag of ['phonemid', 'phone']) await sealShot(browser, tag);
   if (want.has('trailer')) await trailer(browser);
   await browser.close();
 })();

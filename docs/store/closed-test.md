@@ -54,7 +54,7 @@ build), then the 14-day test. Phase B is the one we can't estimate: start it fir
 | A2 | **The free part.** Recommended: the Seal on the tier 7 door (tiers 1-6, five solo places, Emberwright + Cutwick free). Shorter option: the Seal on tier 4 | **Steve** | free-part.md | minutes |
 | A3 | **Family Sharing on** for the unlock (Apple: a one-way switch once turned on) | **Steve** | free-part.md "Restore, other phones" | minutes |
 | A4 | **Contact email** for the privacy and delete pages (the `CONTACT EMAIL` spot in `client/public/privacy.html` and `delete-account.html`). The stores ask for a support/contact address too | **Steve** makes the address, **us** the 2-line PR | project chat | minutes + one small PR |
-| A5 | **Personal or organization Play account** (see B2: a personal account must run the 12-tester, 14-day test **and** prove it has an Android device; Steve tests on an iPhone) | **Steve** | B2 below | minutes |
+| A5 | **Personal or organization Play account, and which Android phone** (see B2: a personal account must run the 12-tester, 14-day test **and** prove it has an Android device; Steve tests on an iPhone). Laid out with costs and our recommendation (personal account, borrowed phone) in [The Android device choice](#the-android-device-choice-a5-and-b3) | **Steve** | that section | minutes |
 | A6 | Yes or veto on names and lines waiting since batch 4 (the thank-you title "the Early Kindler", "the Court's First Seal", "Break the Seal", the keeper line "The Court sealed tier 7.", listing text) | **Steve** | roadmap batch lists, listing.md | an evening |
 | A7 | Whether Settings keeps "Look: 2D (saves battery)" (our recommendation: retire it) | **Steve** | roadmap batch 8 "Still only Steve" | minutes |
 
@@ -64,7 +64,51 @@ build), then the 14-day test. Phase B is the one we can't estimate: start it fir
 |---|---|---|---|---|
 | B1 | **Apple Developer Program.** "99 USD per membership year" | **Steve** | developer.apple.com/programs/enroll, with his Apple Account | Apple's processing time; Apple's page gives no fixed time (forum reports range from a day to weeks: allow a week) |
 | B2 | **Google Play Console.** "US$25 one-time registration fee"; Google may ask for "a government ID and a credit card, both in your legal name". **Personal** accounts made after 13 Nov 2023 must run "a closed test for their app with a minimum of 12 testers who have been opted in continuously for at least 14 days", and the owner "must verify access to an Android device through the Play Console mobile app". An **organization** account is not under the 12-tester rule but needs a D-U-N-S number (app-stores.md) | **Steve** | play.google.com/console/signup | Google's verification time (not stated) |
-| B3 | Steve's own **Android phone for B2** (borrowed is fine for the check) if he picks a personal account | **Steve** | Play Console app on that phone | minutes |
+| B3 | **An Android phone for B2's device check** if he picks a personal account: any non-rooted Android 10+ phone, his own or borrowed, signed in to the Play Console app as the account owner for about a minute (see [The Android device choice](#the-android-device-choice-a5-and-b3)) | **Steve** | Play Console > "Verify that you have access to an Android mobile device" task, QR code to the Play Console app | under a minute (Google's page) |
+
+## The Android device choice (A5 and B3)
+
+*Batch 9 step 5, 17 Dec 2026. Google's pages below were fetched live on 17 Dec 2026; quotes are theirs. Nothing was
+bought or created.*
+
+**What Google asks.** A personal Play account made after 13 Nov 2023 has two extra steps before its app can go public:
+the owner "verify[s] that they have access to a real Android mobile device using the Play Console mobile app", and the
+app runs "a closed test ... with a minimum of 12 testers who have been opted in continuously for at least 14 days",
+then applies for production access. Google's Get started page marks both steps "(Personal accounts only)". The device:
+"any non-rooted physical Android mobile device that runs at least the Android 10 operating system". How: in Play Console
+on the web open the task "Verify that you have access to an Android mobile device", scan its QR code to get the Play
+Console app, sign in there as the account owner, pick the account, tap Verify. Google says it takes under a minute,
+the phone's number need not match the account's, one phone can verify several accounts, and "We may ask you to verify in the future, but you
+will not have to use same device."
+
+| | 1. Personal account, **borrowed** phone | 2. Personal account, **bought** phone | 3. **Organization** account |
+|---|---|---|---|
+| Cost | US$25 Play fee only | US$25 + a phone. Used two-year-old budget phones sell for about US$90-100 (BGR, Aug 2026: Galaxy A15 US$100, Galaxy A52 US$92 on Swappa). Not checked for a specific listing: check it says Android 10 or newer and is not rooted | US$25 + a registered business. The D-U-N-S number itself is free ("a completely free process"); forming a company (e.g. an LLC) costs a state fee we have not checked |
+| Time | Minutes, once someone hands him the phone | Shipping time, then minutes | Google: a D-U-N-S number "can take up to 30 days"; Apple's page says up to 5 business days from D&B. Plus forming the business first if Steve has none |
+| What it needs | Someone with an Android 10+ phone who lets Steve sign in to the Play Console app as himself for a minute, then sign out | Nothing else | An "organization or business" ("commercial, industrial, professional, or governmental activities", Google); the D-U-N-S number must be the business's. Apple says sole proprietors enroll as individuals and does not accept "DBAs, fictitious businesses, trade names"; Google's page does not say either way |
+| Device check | Done on the borrowed phone | Done on his phone | **None**: Google marks it personal accounts only |
+| 12 testers, 14 days | **Still required** | **Still required** | **Not required**: Google marks testing "personal accounts only" (it lists no rule for organization accounts) |
+| Later re-checks | Borrow again, or any Android 10+ phone | The same phone | None |
+| Changes later? | Account type "cannot be changed later" (Google's verification page for older accounts) | same | same |
+
+**Does the same phone cover the closed test's "12+ Android testers"?** No. The 12 are testers "who have been opted in"
+to the closed test, each with their own Google Account; the device check only proves the account owner has a phone.
+One phone can't stand in for 12 people. Google's page does not say whether the owner's own account counts as one of
+the 12, and our plan doesn't count Steve anyway (G5: strangers only). A bought phone is still handy for G2's smoke
+test on a real Android (we use the emulator otherwise).
+
+**What the organization account really saves.** Our Checkpoint 7 plan already runs a 14-day closed test with 20-50
+strangers (phase H), so the organization route saves only Google's two conditions on it: that **12+ Android** testers
+stay opted in **every day** for 14 days in a row, and the production-access application after it (Google: "usually
+takes seven days or less"). It costs a business, a D-U-N-S number (up to 30 days) and the store listing showing the
+business as the developer.
+
+**Our recommendation: option 1, a personal account and a borrowed Android phone.** It costs nothing beyond the US$25,
+takes minutes, and Google lets any phone do a later re-check. Horders is one person's game, which matches Google's
+description of a personal account ("you can earn money on Google Play" with one). The 12-Android-tester rule is the
+real cost, and G5 already plans 15-16 Android testers for it. If nobody near Steve has an Android 10+ phone, option 2
+(about US$100 used) works the same way. Pick option 3 only if Steve already has, or wants for other reasons, a
+registered business: forming one just to skip the tester rule costs more time than the 14 days it saves.
 
 ## Phase C: app records and store forms (Steve types, we wrote the answers)
 
@@ -80,6 +124,7 @@ build), then the 14-day test. Phase B is the one we can't estimate: start it fir
 | C8 | **Screenshots**: re-shoot from the closed-test build, then upload | **us** shoot, **Steve** uploads | `npm ci && npm run build && node tools/storeshots.cjs <out> phonemid phone feature` (~25 min here); sizes in [screenshots.md](screenshots.md) | 30 min us, 20 min Steve |
 | C9 | **The product**: one non-consumable `horders.seal` on each store at the price from A1, Family Sharing per A3 | **Steve** | App Store Connect > In-App Purchases; Play Console > Monetize > One-time products. Apple: "If you're submitting your first In-App Purchase, you must submit it with a new version of your app" | 20 min each |
 | C10 | **Store keys for the Seal check**: an App Store Connect In-App Purchase key (App Store Server API) and a Google service account with Play Developer API access, stored as Supabase Edge Function secrets | **Steve** makes them; **us** say which ones and where they go | App Store Connect > Users and Access > Integrations; Google Cloud + Play Console > API access | an evening |
+| | The four secrets `seal-verify` reads (Supabase > Edge Functions > Secrets; names exact): `APPLE_IAP_ISSUER_ID` (the Issuer ID on that Keys page), `APPLE_IAP_KEY_ID` (the key's ID), `APPLE_IAP_PRIVATE_KEY` (the downloaded .p8 file's whole text), `GOOGLE_PLAY_SERVICE_ACCOUNT` (the service account's JSON key file's whole text; in Play Console > Users and permissions, give that account "View financial data, orders, and cancellation survey responses" for the app). Nothing goes in GitHub secrets: only the function uses them. After F2, `GET .../functions/v1/seal-verify` answers `{"apple": true, "google": true}` when all four are set (it never shows a key) | | | |
 | C11 | Add **license testers** on Play (they buy the unlock without being charged: "authorized users can also purchase one-time products ... without charging their accounts"); on Apple, TestFlight purchases use the sandbox | **Steve** | Play Console > Settings > License testing | 10 min |
 
 ## Phase D: the purchase build (ours, 3-5 days, after A1-A3)
@@ -91,8 +136,8 @@ From [free-part.md](../design/free-part.md) "Checkpoint 7 build, in order", one 
 |---|---|---|---|
 | D1 | `sim/content/freepart.ts` (`FREE_PART`, `sealed()`), `hero.sealBroken`, every tier/place/class check through `sealed()`; tests | us | 1 day |
 | D2 | The Seal screens (Wick row, "What's behind the Seal", Settings), keeper line, end-screen line; `tools/firsthour.cjs` marks "reached the Seal" | us | 1 day |
-| D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days |
-| D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day |
+| D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days  **Built 17 Dec 2026** (batch 10 step 4, client/seal.ts). Every path runs on the fake store (`?store=fake`) with no account. **Still needs Steve:** the products (C9) before any phone shows the Seal, license testers (C11) and a signed build (E) for D5. **Order matters:** step 5's `seal-verify` must be live (F) before C9's products are, or a real Google purchase is never acknowledged and Google refunds it after three days (the app breaks the Seal on the phone, but only the server's "stored" acknowledges). |
+| D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day  **Built 17 Dec 2026** (batch 10 step 5): `server/seal-verify.ts` + `server/sealcheck.ts` (bundle: `npx tsx tools/sealfn.ts`), migration `0013_seal.sql` (tables `seal_purchases`/`seal_holds`, functions `seal_store`/`seal_status` for the secret key only, `load_save` adds `seal`), checked by `tests/seal-verify.test.ts` and `bash tools/sealsqlcheck.sh` (throwaway Postgres). The app already calls it (client/cloud.ts `sealVerify`); until it is live the call 404s and nothing is acknowledged. The event log's `purchase` event (kind broken/restored/pending/refunded) is sent from this build on. **Not applied, not deployed.** |
 | D5 | Purchase and restore tested in Apple's sandbox and Play's license-test track (needs C2, C9, C10, C11 and a build from E) | us on the emulator; **Steve** on his iPhone for Apple | 0.5 day |
 
 Already done: `tools/cp7numbers` counts the free end as a won tier 6+ delve in any place (batch 7 fix 7a, #1274).
@@ -118,6 +163,7 @@ words.
 |---|---|---|---|---|
 | F1 | Apply migration **0012** (save wipe; changes no save) and the Seal migration from D4 | **Steve's go**, then us | Supabase SQL editor or the Supabase connector | 5 min |
 | F2 | Deploy the **`seal-verify`** Edge Function with C10's secrets | **Steve's go**, then us | Supabase > Edge Functions | 10 min |
+| | **The Seal's order:** (1) migration 0013 (F1; changes nothing until a purchase exists), (2) C10's four secrets, (3) `npx tsx tools/sealfn.ts` and deploy `supabase/functions/seal-verify/index.ts` as `seal-verify` (F2), check its GET, (4) only then the products (C9), because the product is what puts the Seal up in the app, and a Google purchase the server can't store is never acknowledged and is refunded after three days. Then D5 | | | |
 | F3 | Run the wipe once: `select public.wipe_saves_for_launch(1, 'the Early Kindler');` (answers `{"wiped": N, "titled": M}`; again answers `wiped: 0`) | **Steve's go**, then us | Supabase SQL editor | 1 min |
 | F4 | Ship `SAVE_WIPE.epoch = 1` (sim/savewipe.ts) in the closed-test build, so saves only on a phone are wiped too | us, one PR | | 10 min |
 | F5 | **Deploy the web build** with the same commit (privacy pages with the contact email, the same Seal, "Get it on the App Store / Google Play" where the buy button is) | **Steve's "deploy"**, then us | Netlify, locked site: Publish in Steve's Chrome (never `netlify deploy --prod`, it unlocks the site) | 15 min |
@@ -179,6 +225,13 @@ phases B, C, E1-E2, F1-F6 on live systems, G and I (Steve's accounts or go).
 - Apple, [Get your apps ready for the holidays (2022)](https://developer.apple.com/news/?id=xpkhwg3l): "90% of submissions are reviewed in less than 24 hours" (old; a guess for today).
 - Google, [App testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en): 12 testers, 14 days, production access application, seven-day review.
 - Google, [Registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en): US$25, ID and card, Android device check for personal accounts (cached copy of 15 Dec).
+- Google, [Device verification requirements for new developer accounts](https://support.google.com/googleplay/android-developer/answer/14316361?hl=en): personal accounts, non-rooted Android 10+, how to verify, re-checks on any phone (read live 17 Dec).
+- Google, [Choose a developer account type](https://support.google.com/googleplay/android-developer/answer/13634885?hl=en): personal vs organization, D-U-N-S required for organizations, free (read live 17 Dec).
+- Google, [Get started with Play Console](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en): testing and device verification "(Personal accounts only)" (read live 17 Dec).
+- Google, [Required information to create a Play Console developer account](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en): D-U-N-S "can take up to 30 days" (cached copy of 16 Dec).
+- Google, [Verifying your Play Console developer account (accounts before Sept 2023)](https://support.google.com/googleplay/android-developer/answer/14177239?hl=en): account type "cannot be changed later" (cached copy of 13 Dec).
+- Apple, [D-U-N-S Number](https://developer.apple.com/support/D-U-N-S/): legal entity only, sole proprietors enroll as individuals, up to 5 business days (cached copy of 16 Dec).
+- BGR, [Can You Buy A Decent Android Phone For Under $100 In 2026?](https://www.bgr.com/2240288/android-phones-under-100-dollars-2026/) (24 Aug 2026): used Galaxy A15 US$100, A52 US$92 on Swappa.
 - Google, [Target API level](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en): new apps must target Android 16 (API 36) since 31 Aug 2026; `android/` targets SDK 36.
 - Google, [Set up an open, closed, or internal test](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en): email lists, Google Groups, opt-in link.
 - Google, [Test in-app billing with application licensing](https://support.google.com/googleplay/android-developer/answer/6062777?hl=en): license testers buy without being charged (cached copy of 8 Dec).

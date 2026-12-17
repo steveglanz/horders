@@ -39,6 +39,7 @@ export function prewarm3d(game: Phaser.Game, opts: () => WorldOptions | null): v
     floorCv.width = floorCv.height = 4;
     return {
       parent,
+      place: w.dungeonId,
       saver: lightNow(display.graphics),
       adapter: {
         world: () => w,
@@ -50,6 +51,11 @@ export function prewarm3d(game: Phaser.Game, opts: () => WorldOptions | null): v
         heroName: (i) => w.heroes[i]?.name ?? '',
         kindTex: (kind) => kind,
         floor: () => ({ canvas: floorCv, span: 10, stamp: 0 }),
+      },
+      // Fix 3e: the wake screen's step (title, 0, 1) while it shows, so the warm-up's long blocks fall as a line comes up.
+      step: () => {
+        const wake = document.getElementById('wake');
+        return wake && !wake.hidden ? wake.dataset.step ?? '' : null;
       },
     };
   });

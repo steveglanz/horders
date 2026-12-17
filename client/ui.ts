@@ -24,11 +24,11 @@ import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLine, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { endBrief, keyLine, type EndBriefInput } from './endbrief';
+import { SEAL_END_LINE, endBrief, sealEndButton, keyLine, type EndBriefInput } from './endbrief';
 import { pastCapsLine } from '../sim/progressline';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -44,6 +44,8 @@ const SHAPE_COLOR: Record<ShapeKind, string> = { route: '#b9a596', door: '#ffc86
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** L2: per-frame HUD writes skip unchanged values, since even a same-value write invalidates layout. */
+/** Fix 9c: the Kiln Heat burn call repeats every KM_BURN_EVERY s of game time, up KM_BURN_SHOW s each time; under KM_BURN_LOW of max health it stays up. */
+const KM_BURN_EVERY = 2, KM_BURN_SHOW = 1.5, KM_BURN_LOW = 0.5;
 const setText = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
 const setHtml = (el: HTMLElement, s: string) => { if (el.innerHTML !== s) el.innerHTML = s; };
 
@@ -1153,11 +1155,52 @@ export class Hud {
    */
   private kmHeatLine(w: World): void {
     const h = w.kmHeat;
-    if (!w.kmInKiln || !h || !(h.warn > 0 || h.on)) { if (!w.kmInKiln) this.kmSafeSaid = -1; return; }
-    if (h.safe === this.kmSafeSaid) return;
-    const first = this.kmSafeSaid < 0;
-    this.kmSafeSaid = h.safe;
-    this.midPop(w, 'Stand in the green!', first ? 'Only the green quarter is safe from the heat' : 'The heat moved: get to the green quarter', 2.4, 'good');
+    if (!w.kmInKiln || !h || !(h.warn > 0 || h.on)) {
+      if (!w.kmInKiln) { this.kmSafeSaid = -1; this.kmBurnNext = 0; }
+      this.kmBurnOff();
+      return;
+    }
+    if (h.safe !== this.kmSafeSaid) {
+      const first = this.kmSafeSaid < 0;
+      this.kmSafeSaid = h.safe;
+      this.kmBurnUp = false;
+      this.midPop(w, 'Stand in the green!', first ? 'Only the green quarter is safe from the heat' : 'The heat moved: get to the green quarter', Math.max(2.4, h.warn), 'good'); // up the whole warning (9c probe: it hid ~1 s before the burn)
+      return;
+    }
+    this.kmBurnLine(w);
+  }
+
+  /** Game time the burn call may show again, and whether the pop on screen is that call. */
+  private kmBurnNext = 0;
+  private kmBurnUp = false;
+  private kmBurnUntil = -1;
+
+  /**
+   * Batch 7 panel (fix 9c, 16 Dec; batch 5's 8b): the green call came once per quarter, ~2.4 s while it warned, and
+   * nothing repeated it while the heat burned a hero standing outside the green from full to 6 hp. While the heat is on
+   * and the local hero is alive outside the safe quarter, "Get to the green!" shows again every KM_BURN_EVERY s (after
+   * any other pop has finished); below half health it stays up without a gap and wins over other pops. It goes as soon
+   * as the hero reaches the green or the heat stops. Same quarter test as the sim (World.kmQuarter), so no rng or sim change.
+   */
+  private kmBurnLine(w: World): void {
+    const h = w.kmHeat, p = w.player;
+    if (!h.on || p.hp <= 0 || w.kmQuarter(p.x, p.y) === h.safe) { this.kmBurnOff(); return; }
+    const low = p.hp < p.maxHp * KM_BURN_LOW;
+    if (w.time < this.kmBurnNext) return;
+    const ours = this.kmBurnUp && this.popUntil === this.kmBurnUntil;
+    if (!low && !ours && this.popUntil >= 0 && w.time < this.popUntil) return; // let another pop finish first
+    this.midPop(w, 'Get to the green!', low ? 'Low health: the heat burns outside the green quarter' : 'The heat burns outside the green quarter', low ? KM_BURN_EVERY + 0.4 : KM_BURN_SHOW, 'good');
+    this.kmBurnUp = true;
+    this.kmBurnUntil = this.popUntil;
+    this.kmBurnNext = w.time + KM_BURN_EVERY;
+  }
+
+  /** Takes the burn call down (hero reached the green, heat stopped, or left the kiln); leaves any other pop alone. */
+  private kmBurnOff(): void {
+    if (!this.kmBurnUp) return;
+    this.kmBurnUp = false;
+    this.kmBurnNext = 0;
+    if (this.popUntil >= 0 && this.popUntil === this.kmBurnUntil) this.hidePop();
   }
 
   private hidePop(): void {
@@ -1478,12 +1521,16 @@ export class Hud {
       const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
       bi.treasures = (rewards.treasures ?? []).filter((n) => n.embers === undefined).map((n) => `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined).map((n) => ({ name: tName(n), embers: n.embers! }));
-      // CP6 Treasures (treasures.md rule 3): one line per copy found.
-      for (const n of rewards.treasures ?? []) notes.push(`<b>${treasureLine(n)}</b>`);
+      // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
+      for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
       bi.cache = !!rewards.cacheOpened;
+      // Batch 10 step 3: the win that reached the Court's First Seal (main.ts finishRun sets it once).
+      bi.seal = !!rewards.sealReached;
+      // Batch 10 fix 9a: a button to the Seal's sheet (main.ts), not a line that only says "in Wick".
+      if (rewards.sealReached) notes.push(sealEndButton());
       bi.finds = (rewards.collectionRewards ?? []).map((r) => r.name);
       bi.deeds = (rewards.achievements ?? []).map((a) => a.name);
       // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's
@@ -1559,11 +1606,12 @@ export class Hud {
     });
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
-    if (rewards && hero) bi.progress = pastCapsLine(hero, s.victory, rewards);
+    // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
+    bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
     const lines = endBrief(bi);
-    $('endBrief').innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
+    $('endBrief').innerHTML = lines.map((l) => l === SEAL_END_LINE ? `<div class="seal-end-row">${sealEndButton()}</div>` : `<div>${esc(l)}</div>`).join('');
     // The card names the blow that felled you, so the line above keeps only who hurt you most.
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
@@ -1637,16 +1685,18 @@ export class Hud {
   /**
    * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7): on a won run's end screen, with its loot in view,
    * one hard room at the next tier. Its two buttons are #deeperGo (main.ts goDeeper) and #deeperLeave; hidden for any
-   * run the door isn't open to (World.deeperOpen).
+   * run the door isn't open to (World.deeperOpen). `pastSeal`: the door's tier is behind the Court's First Seal.
    */
-  deeperCard(w: World, rewards?: RunRewards): void {
+  deeperCard(w: World, rewards?: RunRewards, pastSeal = false): void {
     const box = $('endDeeper');
     box.hidden = !w.deeperOpen || !rewards;
     if (box.hidden) { box.innerHTML = ''; return; }
     const carried = rewards!.carriedEmbers ?? 0;
     const stake = deeperStake(carried);
-    box.innerHTML = `<div class="dd-top"><b>The Deeper Door</b><span>Tier ${w.tier + DEEPER.tiers}</span></div>`
-      + `<div>One more hard room past the boss. Its heat rises after ${DEEPER.heat.at} s.</div>`
+    // Batch 10 fix 9b (17 Dec panel): at the Seal the door's tier is a sealed one, and a bare "Tier 7" sat right under
+    // "Tier 7 is sealed." Design call (Steve may veto): the one room stays as a taste, and says what it is.
+    box.innerHTML = `<div class="dd-top"><b>The Deeper Door</b><span>${pastSeal ? 'One room past the Seal' : `Tier ${w.tier + DEEPER.tiers}`}</span></div>`
+      + `<div>${pastSeal ? 'A peek behind the Seal: one hard room' : 'One more hard room'} past the boss. Its heat rises after ${DEEPER.heat.at} s.</div>`
       + '<ul>'
       + `<li class="dd-win">Win: a Rare or better item${carried ? `, and your ${carried} embers again` : ''}</li>`
       + `<li class="dd-lose">Fall: keep the boss's loot${stake ? `, lose ${stake} ${stake === 1 ? 'ember' : 'embers'}` : ''}</li>`
@@ -1703,7 +1753,7 @@ export class Hud {
     $('endSub').textContent = res.won ? 'The room past the boss is yours.' : "The boss's loot is still yours.";
     $('endCause').hidden = res.won || !$('endCause').textContent;
     const lines = res.won
-      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...(res.treasures ?? []).map((n) => `<b>${treasureLine(n)}</b>`)]
+      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...treasureLines(res.treasures ?? []).map((l) => `<b>${l}</b>`)]
       : [res.lost ? `<b>You lost ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} at the door</b>` : '<b>Nothing lost at the door</b>'];
     $('endMastery').innerHTML = `<div class="m-lesson">${lines.join(' · ')}</div>`;
     $('endXp').innerHTML = '';

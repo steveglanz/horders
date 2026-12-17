@@ -190,8 +190,17 @@ const ART: Record<string, string> = { bulwark: 'bw', duskblade: 'db', emberwrigh
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+/**
+ * Every texture canvasTex makes while a view is mounted, so destroy() frees them all (batch 8 step 3, tools/soakcheck.cjs).
+ * destroy() used to free only the textures on meshes still in the scene; a run's cached foe frame and hit-flash
+ * materials (foeMats, flashMats) hold two textures per frame drawn, and every frame not on screen at the end stayed on
+ * the shared renderer: about 70 GPU textures a delve, 360 -> 920 over a 30-minute session.
+ */
+let madeTex: Set<THREE.Texture> | null = null;
+
 function canvasTex(c: HTMLCanvasElement, o: { repeat?: [number, number]; nearest?: boolean } = {}): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
+  madeTex?.add(t);
   t.colorSpace = THREE.SRGBColorSpace;
   if (o.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(o.repeat[0], o.repeat[1]); }
   if (o.nearest) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
@@ -385,43 +394,87 @@ function dotCanvas(inner: string, outer: string) {
   const c = mk(64, 64), k = c.getContext('2d')!, g = k.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, inner); g.addColorStop(1, outer); k.fillStyle = g; k.fillRect(0, 0, 64, 64); return c;
 }
-/** Telegraph art in danger pink, or gold for a soak (stand in it). */
-const TEL = { hit: { line: '#ff3b6b', fill: 'rgba(255,59,107,.18)', hatch: 'rgba(255,59,107,.5)', dash: '#ffd6e0' }, soak: { line: '#ffc861', fill: 'rgba(255,200,97,.16)', hatch: 'rgba(255,200,97,.42)', dash: '#fff1c4' } };
+/**
+ * Telegraph art: danger pink for a hit, gold for a soak (stand in it), teal for a bloom (it hurts, and heals foes inside).
+ * Batch 9 step 7 (accessibility pass on the 3D build): the three never differ by colour alone. A hit is hatched one way,
+ * a bloom is cross-hatched, a soak has no hatch but gold arrows round its rim pointing in. The colours follow the
+ * Danger colours setting (client/settings.ts palette(), sent through Hd2dAdapter.palette): the colour-blind palette is
+ * the Okabe-Ito set the 2D view uses. setTelPalette repaints every telegraph canvas in place when it changes.
+ */
+type TelArt = { line: string; fill: string; hatch: string; dash: string; disc: string };
+const rgba = (hex: string, a: number) => { const n = Number.parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+/** Mixed a share `k` toward white: the dashed inner ring's paler colour. */
+const pale = (hex: string, k: number) => { const n = Number.parseInt(hex.slice(1), 16); const c = (v: number) => Math.round(v + (255 - v) * k); return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`; };
+const telArt = (line: string, hatchA: number, fillA: number, discA: number): TelArt => ({ line, fill: rgba(line, fillA), hatch: rgba(line, hatchA), dash: pale(line, 0.78), disc: rgba(line, discA) });
+const TEL: { hit: TelArt; soak: TelArt; bloom: TelArt } = { hit: telArt('#ff3b6b', 0.5, 0.18, 0.42), soak: telArt('#ffc861', 0.42, 0.16, 0.36), bloom: telArt('#5fe0c8', 0.45, 0.16, 0.38) };
 type TelKind = keyof typeof TEL;
-function hatch(k: CanvasRenderingContext2D, size: number, col: string) {
-  k.save(); k.rotate(Math.PI / 4);
+/** Sets the telegraph colours (CSS hex). Callers repaint the canvases after. */
+function setTelColours(c: { hit: string; soak: string; bloom: string }): void {
+  TEL.hit = telArt(c.hit, 0.5, 0.18, 0.42); TEL.soak = telArt(c.soak, 0.42, 0.16, 0.36); TEL.bloom = telArt(c.bloom, 0.45, 0.16, 0.38);
+}
+function hatch(k: CanvasRenderingContext2D, size: number, col: string, angle = Math.PI / 4) {
+  k.save(); k.rotate(angle);
   for (let x = -size * 2; x < size * 2; x += 26) { k.fillStyle = col; k.fillRect(x, -size * 2, 10, size * 4); }
   k.restore();
 }
-function circleTel(kind: TelKind) {
-  const T = TEL[kind], c = mk(256, 256), k = c.getContext('2d')!;
-  k.save(); k.beginPath(); k.arc(128, 128, 120, 0, 7); k.clip(); k.fillStyle = T.fill; k.fillRect(0, 0, 256, 256); hatch(k, 256, T.hatch); k.restore();
+/** The kind's pattern inside its clip: one hatch for a hit, a cross-hatch for a bloom, none for a soak (its arrows say it). */
+function telPattern(k: CanvasRenderingContext2D, size: number, kind: TelKind) {
+  const T = TEL[kind];
+  k.fillStyle = T.fill; k.fillRect(0, 0, size, size);
+  if (kind === 'hit') hatch(k, size, T.hatch);
+  else if (kind === 'bloom') { hatch(k, size, T.hatch); hatch(k, size, T.hatch, -Math.PI / 4); }
+}
+/** A soak's arrows: `n` solid triangles just inside the rim, pointing at the middle ("come in"). */
+function soakArrows(k: CanvasRenderingContext2D, cx: number, cy: number, r: number, n: number, size: number, a0 = 0, a1 = Math.PI * 2) {
+  k.fillStyle = TEL.soak.line; k.strokeStyle = 'rgba(20,10,6,.85)'; k.lineWidth = 2.5; k.lineJoin = 'round';
+  const full = a1 - a0 >= Math.PI * 2 - 1e-3;
+  for (let i = 0; i < n; i++) {
+    const a = full ? a0 + (i / n) * (a1 - a0) : a0 + ((i + 0.5) / n) * (a1 - a0);
+    const ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+    const bx = cx + ux * r, by = cy + uy * r, tx = cx + ux * (r - size), ty = cy + uy * (r - size);
+    k.beginPath(); k.moveTo(bx + vx * size * 0.62, by + vy * size * 0.62); k.lineTo(tx, ty); k.lineTo(bx - vx * size * 0.62, by - vy * size * 0.62); k.closePath();
+    k.stroke(); k.fill();
+  }
+}
+function paintCircleTel(c: HTMLCanvasElement, kind: TelKind) {
+  const T = TEL[kind], k = c.getContext('2d')!;
+  k.clearRect(0, 0, 256, 256);
+  k.save(); k.beginPath(); k.arc(128, 128, 120, 0, 7); k.clip(); telPattern(k, 256, kind); k.restore();
   k.strokeStyle = T.line; k.lineWidth = 9; k.beginPath(); k.arc(128, 128, 120, 0, 7); k.stroke();
-  k.strokeStyle = T.dash; k.lineWidth = 3.5; k.setLineDash([14, 12]); k.beginPath(); k.arc(128, 128, 104, 0, 7); k.stroke();
+  k.strokeStyle = T.dash; k.lineWidth = 3.5; k.setLineDash([14, 12]); k.beginPath(); k.arc(128, 128, 104, 0, 7); k.stroke(); k.setLineDash([]);
+  if (kind === 'soak') soakArrows(k, 128, 128, 112, 8, 30);
   return c;
 }
+function circleTel(kind: TelKind) { return paintCircleTel(mk(256, 256), kind); }
 /** A cone pointing along +x, `half` radians each side, filling the canvas's radius. */
-function coneTel(kind: TelKind, half: number) {
-  const T = TEL[kind], c = mk(512, 512), k = c.getContext('2d')!;
+function paintConeTel(c: HTMLCanvasElement, kind: TelKind, half: number) {
+  const T = TEL[kind], k = c.getContext('2d')!;
+  k.clearRect(0, 0, 512, 512);
   const wedge = (r: number) => { k.beginPath(); k.moveTo(256, 256); k.arc(256, 256, r, -half, half); k.closePath(); };
-  k.save(); wedge(248); k.clip(); k.fillStyle = T.fill; k.fillRect(0, 0, 512, 512); hatch(k, 512, T.hatch); k.restore();
+  k.save(); wedge(248); k.clip(); telPattern(k, 512, kind); k.restore();
   k.strokeStyle = T.line; k.lineWidth = 9; k.lineJoin = 'round'; wedge(248); k.stroke();
+  if (kind === 'soak') soakArrows(k, 256, 256, 236, Math.max(2, Math.round(half * 4)), 40, -half, half);
   return c;
 }
+function coneTel(kind: TelKind, half: number) { return paintConeTel(mk(512, 512), kind, half); }
 /** A foe's swing (FOE_SWING): a small wedge with a thick bright edge, so it reads at trash size (the telegraph cone's thin edge vanished there). */
-function swingCone(half: number) {
-  const c = mk(256, 256), k = c.getContext('2d')!;
+function paintSwingCone(c: HTMLCanvasElement, half: number) {
+  const k = c.getContext('2d')!, line = TEL.hit.line;
+  k.clearRect(0, 0, 256, 256);
   const wedge = (r: number) => { k.beginPath(); k.moveTo(128, 128); k.arc(128, 128, r, -half, half); k.closePath(); };
-  wedge(124); k.fillStyle = 'rgba(255,59,107,.38)'; k.fill();
-  k.beginPath(); k.arc(128, 128, 112, -half, half); k.strokeStyle = 'rgba(255,90,120,1)'; k.lineWidth = 22; k.lineCap = 'round'; k.stroke();
+  wedge(124); k.fillStyle = rgba(line, 0.38); k.fill();
+  k.beginPath(); k.arc(128, 128, 112, -half, half); k.strokeStyle = pale(line, 0.12); k.lineWidth = 22; k.lineCap = 'round'; k.stroke();
   return c;
 }
+function swingCone(half: number) { return paintSwingCone(mk(256, 256), half); }
 /** The fill that grows inside a telegraph as it nears landing. */
-function fillDisc(kind: TelKind) {
-  const c = mk(128, 128), k = c.getContext('2d')!;
-  k.fillStyle = kind === 'hit' ? 'rgba(255,59,107,.42)' : 'rgba(255,200,97,.36)'; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill();
+function paintFillDisc(c: HTMLCanvasElement, kind: TelKind) {
+  const k = c.getContext('2d')!;
+  k.clearRect(0, 0, 128, 128);
+  k.fillStyle = TEL[kind].disc; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill();
   return c;
 }
+function fillDisc(kind: TelKind) { return paintFillDisc(mk(128, 128), kind); }
 function nameCanvas(text: string, color: string) {
   const c = mk(256, 64), k = c.getContext('2d')!;
   k.font = '600 28px "Iowan Old Style", Palatino, Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle';
@@ -805,10 +858,8 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
  * back light a smaller warm pool at the room's own fire (vents, ladle, furnace, chimneys), the front light cool and dim.
  * The Flue's chimneys and the Smeltery's furnace wear the wall texture too. Their other props are unchanged.
  */
-/** Batch 6 fix 7k: the Flue boss room's one flue mouth, across (room units; the floor ring is 5.75 out). */
-const FLUE_MOUTH = 6.6;
-/** Batch 6 fix 7p: how much higher the boss room's stack hangs than the map rooms' (clear of the boss's head). */
-const FLUE_STACK_Y = 1.5;
+/** Batch 9 fix 1d: the Flue boss room's one chimney, standing at the back like the Smeltery's legs (was a flue mouth under the fight). */
+const FLUE_CHIMNEY = { z: 3.8, size: 4.6 };
 /** Batch 6 fix 7n: the Smeltery boss room's one standing foot, how far back of the middle and how big (the ring's were 3). */
 const SMELT_FOOT = { z: 4.4, size: 5.6 };
 /** Batch 8 fix 1a: the Crucible boss room's one great pot, how far back of the middle and how big (the ring's were 3). */
@@ -1399,21 +1450,23 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
     const solid = !!SOLID[id];
-    // Batch 6 fix 7k: the Flue's boss room has one great flue mouth under the fight, its smoke rising into the stack
-    // overhead (fix 7p; four small mouths at the ring read as pale hex blocks, 0 of 4 named it).
+    // Batch 9 fix 1d: the Flue's boss room stands one great chimney at the back, its stack running up out of the picture
+    // (fix 7k's flue mouth under the fight read as a pit or a steaming basin, rerun7).
     // Batch 6 fix 7n: the Smeltery's boss room shows one great foot at the back of the ring, not three small ones that
     // read as pot bases (the Crucible's).
-    const lmAt = id === 'flue' ? [{ x: 0, z: 0, y: FLOOR + 0.006, yaw: 0.2, size: FLUE_MOUTH }]
+    const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.size }]
-      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+      // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
+      : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
       (lm.mesh.material as THREE.MeshStandardMaterial).polygonOffset = false;
       room.add(lm.mesh);
       // Batch 6 fixes 7k/7l/7p: the map rooms' flame jets (Ashvents) and smoke column + stack (Flue) in the boss room too.
-      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, FLUE_STACK_Y);
+      const one = id === 'flue' || id === 'smeltery' || id === 'crucible';
+      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, (k) => one || id === 'ashvents' || (solid && k !== 0));
       // Drawn before the sprites (renderOrder), so the additive jets light the floor but never wash a foe or hero
       // standing in them, and the Flue's smoke never greys one over.
       if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
@@ -1422,8 +1475,11 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // the near one (south, between the camera and the fight) stays flat.
     // Batch 8 fix 1a: the Crucible's three small pots round the ring read as cooking pots (the Kiln, rerun5); its boss
     // room stands one great brimming pot at the back instead (SOLID.crucibleBoss).
+    // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', lmAt, !saver)
-      : solid ? solidMesh(id, id === 'smeltery' ? lmAt : lmAt.filter((_, k) => k !== 0), !saver) : null;
+      : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
+      : id === 'flue' || id === 'ashvents' ? solidMesh(id, lmAt, !saver)
+      : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
   if (!pp && id !== 'kiln' && id !== 'ashvents' && id !== 'wrackline') for (const [r0, r1] of [[2.55, 2.68], [5.75, 5.9]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), inlay); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
@@ -1751,6 +1807,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    */
   let saver = opts.saver;
   const fx = opts.fx && !saver;
+  const made = (madeTex = new Set<THREE.Texture>());
   // One renderer for every run: three.js keeps its compiled shaders per renderer, so the second Delve on doesn't
   // compile them again (the first is most of the wait after the loading screen on a slow phone).
   const renderer = shared ?? (shared = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
@@ -2804,11 +2861,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   maw.visible = false; scene.add(maw);
 
   /* telegraphs */
-  const telTex = { hit: canvasTex(circleTel('hit')), soak: canvasTex(circleTel('soak')) };
-  const fillTex = { hit: canvasTex(fillDisc('hit')), soak: canvasTex(fillDisc('soak')) };
-  const coneTex = new Map<string, THREE.CanvasTexture>();
-  let swingTex: THREE.Texture | undefined;
-  const coneOf = (kind: TelKind, half: number) => { const id = `${kind}${half.toFixed(2)}`; let t = coneTex.get(id); if (!t) { t = canvasTex(coneTel(kind, half)); coneTex.set(id, t); } return t; };
+  const telTex = { hit: canvasTex(circleTel('hit')), soak: canvasTex(circleTel('soak')), bloom: canvasTex(circleTel('bloom')) };
+  const fillTex = { hit: canvasTex(fillDisc('hit')), soak: canvasTex(fillDisc('soak')), bloom: canvasTex(fillDisc('bloom')) };
+  const coneTex = new Map<string, { t: THREE.CanvasTexture; kind: TelKind; half: number }>();
+  let swingTex: THREE.CanvasTexture | undefined;
+  const coneOf = (kind: TelKind, half: number) => { const id = `${kind}${half.toFixed(2)}`; let c = coneTex.get(id); if (!c) { c = { t: canvasTex(coneTel(kind, half)), kind, half }; coneTex.set(id, c); } return c.t; };
   const telMat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: new THREE.Color(1.25, 1.25, 1.25), polygonOffset: true, polygonOffsetFactor: -2 });
   const plane = new THREE.PlaneGeometry(1, 1);
   type TelS = { m: THREE.Mesh; fill: THREE.Mesh };
@@ -2829,12 +2886,33 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    * fall back to them. Draws: one per run (below), so 1-3 for any number of rings.
    */
   const TEL_CAP = 64;
-  const telAtlas = (() => {
-    const c = mk(512, 384), k = c.getContext('2d')!;
-    k.drawImage(circleTel('hit'), 0, 0); k.drawImage(circleTel('soak'), 256, 0);
-    k.drawImage(fillDisc('hit'), 0, 256); k.drawImage(fillDisc('soak'), 128, 256);
-    return canvasTex(c);
-  })();
+  // Batch 9 step 7: three kinds (hit, soak, bloom), so the atlas is 768 px wide: rings 256 px each along the top, fills 128 px under them.
+  const telAtlasCanvas = mk(768, 384);
+  const paintTelAtlas = () => {
+    const k = telAtlasCanvas.getContext('2d')!; k.clearRect(0, 0, 768, 384);
+    (['hit', 'soak', 'bloom'] as const).forEach((kind, i) => { k.drawImage(circleTel(kind), i * 256, 0); k.drawImage(fillDisc(kind), i * 128, 256); });
+  };
+  paintTelAtlas();
+  const telAtlas = canvasTex(telAtlasCanvas);
+  /** The Danger colours setting changed: repaint every telegraph canvas in place (no new textures, no new programs). */
+  let telPalKey = '';
+  const syncTelPalette = () => {
+    const p = A.palette?.();
+    const key = p ? `${p.hit}${p.soak}${p.bloom}` : '';
+    if (!p || key === telPalKey) return;
+    const first = telPalKey === '';
+    telPalKey = key;
+    if (first && key === '#ff3b6b#ffc861#5fe0c8') return; // the standard colours are already painted
+    setTelColours(p);
+    paintTelAtlas(); telAtlas.needsUpdate = true;
+    for (const kind of ['hit', 'soak', 'bloom'] as const) {
+      paintCircleTel(telTex[kind].image as HTMLCanvasElement, kind); telTex[kind].needsUpdate = true;
+      paintFillDisc(fillTex[kind].image as HTMLCanvasElement, kind); fillTex[kind].needsUpdate = true;
+    }
+    for (const c of coneTex.values()) { paintConeTel(c.t.image as HTMLCanvasElement, c.kind, c.half); c.t.needsUpdate = true; }
+    if (swingTex) { paintSwingCone(swingTex.image as HTMLCanvasElement, SIM.swingArc / 2); swingTex.needsUpdate = true; }
+    dangerMat.color.set(p.hit).multiplyScalar(1.4);
+  };
   const telBaseGeo = (() => {
     // The fill sits 0.004 over its ring (0.024 against 0.02, as the old meshes were placed), in the quad's local z.
     const ring = plane.clone(), fill = circle.clone().translate(0, 0, 0.004);
@@ -2850,8 +2928,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       .replace('#include <uv_vertex>', [
         '#include <uv_vertex>',
         // Ring art: 256 px cell aTel.x along the top row; fill art: 128 px cell under it (canvas y 256-384; flipY).
-        'vMapUv = part < 0.5 ? vec2((aTel.x * 256.0 + uv.x * 256.0) / 512.0, (128.0 + uv.y * 256.0) / 384.0)',
-        '                    : vec2((aTel.x * 128.0 + uv.x * 128.0) / 512.0, (uv.y * 128.0) / 384.0);',
+        'vMapUv = part < 0.5 ? vec2((aTel.x * 256.0 + uv.x * 256.0) / 768.0, (128.0 + uv.y * 256.0) / 384.0)',
+        '                    : vec2((aTel.x * 128.0 + uv.x * 128.0) / 768.0, (uv.y * 128.0) / 384.0);',
         'vTelOp = part < 0.5 ? aTel.y : 1.0;',
         'vTelCol = part < 0.5 ? 1.25 : 1.0;',
       ].join('\n'));
@@ -3082,19 +3160,51 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   function warm(): void {
     warmKit();
     // An empty batch (count 0) still gets its program when drawn, so nothing needs filling in.
+    shownAll(() => {
+      warmShadow();
+      if (composer && !saver) composer.render(); else renderer.render(scene, camera);
+    });
+    // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
+    renderer.info.reset();
+  }
+  /**
+   * Cold start fix 3c: the run's first frame when the title's warm-up finished for this place (Hd2dAdapter.warmedAhead):
+   * every program is built already and the stand-in still holds them, so instead of warm()'s whole-scene draw (~0.35 s
+   * at 4x CPU, and a second upload of every texture) this view's materials only take hold of them (three.js frees a
+   * program once no material uses it, and the stand-in is freed after this frame): compile() with everything shown
+   * finds each in the cache and links nothing. The real draw that follows uploads the textures once.
+   */
+  function adopt(): void {
+    warmKit();
+    shownAll(() => compileFor(() => renderer.compile(scene, camera)));
+    renderer.info.reset();
+  }
+  /** Runs `go` with every part of the scene shown and nothing culled, then puts them back. */
+  function shownAll<T>(go: () => T): T {
     const saved: [THREE.Object3D, boolean, boolean][] = [];
     scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    try { return go(); } finally { for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } }
+  }
+  /** Sets the next draw up to build the shadow programs (and redraw the shadow map) for the room's lights. */
+  function warmShadow(): void {
     // compile() sets up the scene's lights first: the shadow pass runs before a frame's own light setup, so on the very
     // first frame it would build the shadow programs for no lights (part of their key), and every later frame wants
     // them for the room's lights. It also builds every material in the scene, shown or not.
-    renderer.compile(scene, camera);
+    compileFor(() => renderer.compile(scene, camera));
     // Light switched mid-run (lighten): a part made since may cast; this update must leave the shadow map empty.
     if (saver && !renderer.shadowMap.autoUpdate) scene.traverse((o) => { o.castShadow = false; });
     renderer.shadowMap.needsUpdate = true;
-    if (composer && !saver) composer.render(); else renderer.render(scene, camera);
-    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
-    // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
-    renderer.info.reset();
+  }
+  /**
+   * Cold start fix 3a (17 Dec): three.js keys a program on where it draws. With bloom and tilt-shift on, the scene draws
+   * into the composer's buffer (linear colour, no tone mapping), not the screen (sRGB, tone mapped), so compiling with
+   * the screen as the target built a set of programs no frame used, and the first frame linked the real ones again, all
+   * at once (77 links in the title's hidden frame). Compiles with the target the frame will draw into.
+   */
+  function compileFor<T>(go: () => T): T {
+    const prev = renderer.getRenderTarget();
+    if (composer && !saver) renderer.setRenderTarget(composer.readBuffer);
+    try { return go(); } finally { renderer.setRenderTarget(prev); }
   }
   /** One of each part the view makes only when first needed (foe props, foe and telegraph batches), so warm() builds their programs too. */
   function warmKit(): void {
@@ -3115,7 +3225,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   }
   let warmed = false;
 
-  const frame = (dtIn: number) => {
+  /** `draw` false (the title's warm-up, prepare): sets up everything the frame shows (map, batches, lights) and draws nothing. */
+  const frame = (dtIn: number, draw = true) => {
     // Counted over the whole frame (bloom and tilt-shift passes too), so stats() reports real draw calls.
     renderer.info.reset();
     resize();
@@ -3766,6 +3877,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     }
 
     // Telegraphs.
+    syncTelPalette();
     // ti counts every mark drawn (their heights and pulses step with it, as before the batch); tix is the next tel() mesh.
     let ti = 0, tix = 0;
     telRoundN = 0;
@@ -3778,11 +3890,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         const sR = r * 2 * (256 / 240);
         const o = (telRound[telRoundN++] ??= { x: 0, y: 0, z: 0, s: 1, kind: 0, op: 1, fr: 0, d: 0 });
         o.x = g.x * S; o.y = FLOOR + 0.02 + ti * 0.0004; o.z = g.y * S; o.s = sR;
-        o.kind = g.kind === 'soak' ? 1 : 0; o.op = 0.82 + 0.18 * Math.sin(t * 6 + ti); o.fr = Math.max(0.001, r * prog) / sR;
+        o.kind = g.kind === 'soak' ? 1 : g.kind === 'bloom' ? 2 : 0; o.op = 0.82 + 0.18 * Math.sin(t * 6 + ti); o.fr = Math.max(0.001, r * prog) / sR;
         continue;
       }
       const s = tel(tix++);
-      const kind: TelKind = g.kind === 'soak' ? 'soak' : 'hit';
+      const kind: TelKind = g.kind;
       const prog = Math.min(1, Math.max(0, g.t / Math.max(0.01, g.dur)));
       const mat = s.m.material as THREE.MeshBasicMaterial;
       const r = g.r * S;
@@ -4035,7 +4147,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     telFlush();
     batchesEnd();
     drawSmears(w.time);
-    if (warmFor !== hallsOf) { warmFor = hallsOf; warm(); }
+    if (!draw) return;
+    if (warmFor !== hallsOf) {
+      const first = warmFor === undefined;
+      warmFor = hallsOf;
+      if (first && A.warmedAhead?.()) adopt(); else warm();
+    }
     const t0 = performance.now();
     if (composer && !saver) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();
@@ -4043,14 +4160,56 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
   return {
     frame,
-    async prepare() {
-      // Batch 8 step 2a: the title's warm-up (api.ts prewarmHd2d). Every material the first frame draws, built with
-      // three.js compileAsync: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the
-      // title keeps answering taps meanwhile. The first frame then builds only the shadow and post passes' programs.
+    async prepare(pause: (long?: boolean) => Promise<void> = () => Promise.resolve()) {
+      // Batch 8 step 2a, cold start fix 3a: the title's warm-up (api.ts prewarmHd2d), in pieces with a quiet moment
+      // (`pause`) between them, so the wake screen answers its taps. Every material is built with three.js compileAsync
+      // where it can be: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the page
+      // keeps running meanwhile. Only the shadow pass's and the bloom/tilt-shift passes' programs need a draw.
       warmKit();
-      const saved: [THREE.Object3D, boolean, boolean][] = [];
-      scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
-      try { await renderer.compileAsync(scene, camera); } finally { for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } }
+      // Cold start fix 3d: the materials a few at a time (each piece ends after ~50 ms here), not the whole scene in one
+      // block (0.4-0.6 s at 4x CPU), so a tap on the wake screen never waits long for one. compile(part, camera, scene)
+      // takes the lights from the whole scene, so each part's programs are the ones the frame draws with.
+      const compileAll = async () => {
+        const parts: THREE.Object3D[] = [];
+        scene.traverse((o) => { if ((o as THREE.Mesh).material) parts.push(o); });
+        let since = performance.now();
+        let wait: Promise<unknown>[] = [];
+        for (const o of parts) {
+          wait.push(shownAll(() => compileFor(() => renderer.compileAsync(o, camera, scene))));
+          if (performance.now() - since > 50) { await Promise.all(wait); wait = []; await pause(); since = performance.now(); }
+        }
+        await Promise.all(wait);
+      };
+      await compileAll();
+      // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials. One block
+      // (~0.4-0.6 s at 4x CPU): `pause(true)` lets the warm-up run it as a new line comes up on the wake screen (fix 3e).
+      await pause(true);
+      frame(0, false);
+      await pause();
+      await compileAll();
+      await pause();
+      // The textures' uploads, a few at a time (the first draw would do them all at once).
+      const texs = new Set<THREE.Texture>();
+      scene.traverse((o) => {
+        const ms = (o as THREE.Mesh).material;
+        for (const mt of (Array.isArray(ms) ? ms : ms ? [ms] : []) as unknown as Record<string, unknown>[]) {
+          for (const k in mt) { const t = mt[k] as THREE.Texture | null; if (t && (t as THREE.Texture).isTexture) texs.add(t); }
+        }
+      });
+      let since = performance.now();
+      for (const tx of texs) {
+        renderer.initTexture(tx);
+        if (performance.now() - since > 50) { await pause(); since = performance.now(); }
+      }
+      // The shadow pass, and the scene into the buffer it is drawn into (the shadow programs). One block too (fix 3e).
+      await pause(true);
+      shownAll(() => { warmShadow(); compileFor(() => renderer.render(scene, camera)); });
+      if (composer && !saver) {
+        await pause();
+        // Bloom, tilt-shift and the output pass.
+        shownAll(() => composer!.render());
+      }
+      renderer.info.reset();
     },
     destroy() {
       // Frees this run's meshes and canvases; the renderer (and its compiled shaders) stays for the next run.
@@ -4064,9 +4223,17 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           free(mat.map); free(mat.emissiveMap); free(mat);
         }
       });
-      for (const t of coneTex.values()) free(t);
-      for (const t of [telTex.hit, telTex.soak, fillTex.hit, fillTex.soak]) free(t);
+      for (const c of coneTex.values()) free(c.t);
+      for (const t of [telTex.hit, telTex.soak, telTex.bloom, fillTex.hit, fillTex.soak, fillTex.bloom]) free(t);
+      // Cached frame materials not on screen now, every texture canvasTex made for this view, and the floor bridge.
+      for (const m of [...foeMats.values(), ...flashMats.values()]) free(m);
+      for (const t of made) free(t);
+      if (madeTex === made) madeTex = null;
+      if (bridge) free(bridge.tex);
+      // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
+      for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();
+      scene.traverse((o) => { const sh = (o as THREE.DirectionalLight).shadow; if (sh?.map) sh.dispose(); });
       renderer.renderLists.dispose();
       // The canvas is the shared renderer's: a later view may have moved it to its own host (the title's stand-in
       // view, freed after the run's view has drawn, api.ts prewarmHd2d), so it goes only while it is still this one's.
@@ -4135,7 +4302,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     },
     stats() {
       const ms = times.length ? times.reduce((x, y) => x + y, 0) / times.length : 0;
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
     },
   };
 }

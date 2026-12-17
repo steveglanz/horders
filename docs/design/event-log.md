@@ -34,7 +34,7 @@ Every row also has: `user_id` (anonymous auth id), `session` (random id per app 
 | 8 | `system_seen` | A system's first appearance on screen (forge, Keys, Omens, Journal...) | `system` (id) | Is the unlock curve reaching people |
 | 9 | `quit_mid_run` | Page hidden for over 60 s, or app closed, mid-run | `run`, `secs`, `fight` (current fight index) | Where runs are abandoned |
 | 10 | `offer_viewed` | The unlock offer shown (Checkpoint 7) | `where` ('end screen', 'hub', 'locked place') | Does the offer reach people |
-| 11 | `purchase` | Unlock bought or restored (Checkpoint 7) | `kind` ('buy' or 'restore'), `ok` (bool) | Conversion, restore problems |
+| 11 | `purchase` | The First Seal through the store (batch 10 step 5, client/seal.ts) | `kind`: 'broken' (bought, or a waiting purchase went through), 'restored' (an earlier purchase found by Restore or a check), 'pending' (Ask to Buy, a pending payment), 'refunded' (the server re-sealed it) | Checkpoint 8's buy rate (tools/weeklyreport.ts section 7: tutorial finishers with a 'broken' row), restore problems |
 | 12 | `session_end` | Page hidden, or app to background | `secs` (session length), `runs` (started this session); `errors` counts and `late`/`gone` (14 Dec, see "crash and error counts" below) | Session length, runs per session |
 
 No event carries a price, a store receipt or a payment id: the stores report money. Events 10 and 11 only start in Checkpoint 7.
@@ -78,8 +78,12 @@ and "What is stored, and why" gets a row: "Play stats: the events listed on this
 - Bots stay the merge gate (tools/matrix.ts); the event log never blocks a merge.
 
 ## As built (29 Nov 2026)
+- **Purchase (17 Dec 2026, batch 10 step 5):** `purchase` is sent by the store apps' Seal shop (telemetry.seal), one
+  row per change on that phone: no price, no store receipt, no transaction or order id. The table already accepted
+  it (migration 0010), so no migration. It can only fire once the store sells `horders.seal`. A 'broken' later refused
+  by the server is not taken back in the log (the phone re-seals; the weekly report still counts it as a buy).
 - **Sent today:** app_open, tutorial_step, run_start, fight_end, run_end, draft_pick, ability_option, quit_mid_run,
-  session_end. The table also accepts system_seen, offer_viewed and purchase, but nothing sends them yet; the privacy
+  session_end, purchase (store apps only). The table also accepts system_seen and offer_viewed, but nothing sends them yet; the privacy
   page lists only what is sent, so adding a sender means editing that page in the same PR.
 - **tutorial_step** steps: `wake` (the title shows), `opening_start` (the opening delve starts), `opening_home` (it is won).
 - **fight_end** follows tools/matrix.ts: a Halls pack's seconds run from awake to cleared (shrines and skipped fork
@@ -172,7 +176,7 @@ sessions. Two readers, same rules, no new event, field or migration:
 - **`tools/cp7numbers.ts`**: the same on exported rows (JSON array or JSON lines; `data` may be a JSON string, as a CSV
   export gives it), plus stall-free sessions and crash-free by build: `npx tsx tools/cp7numbers.ts <rows> [time]`.
 - Checked only on made-up rows: `tests/fixtures/cp7-events.json` (written by `node tools/cp7fixture.mjs`, 11 players,
-  95 rows, every edge case below), answers worked out by hand in `tests/cp7numbers.test.ts`. `bash tools/cp7sqlcheck.sh`
+  145 rows since the weekly report's rows were added, every edge case below), answers worked out by hand in `tests/cp7numbers.test.ts`. `bash tools/cp7sqlcheck.sh`
   runs the SQL on the fixture in a throwaway local Postgres (select only, nothing stored) next to the script: both give
   9/10, 4/10, 5/8, 2/4, 18/22 at 2026-12-20, and the same at a look-back time (free end 3/8 at 2026-12-18 11:00).
 
@@ -193,3 +197,24 @@ The rules:
 - **Crash-free sessions:** as the saved query above (error, rejection or glLost above 0, or `gone`, on any of the
   session's `session_end` rows); a stall is not a crash. Sessions with no `session_end` row are not counted. Bar 99.5%.
 - Rows after the report time are left out.
+
+## As built: the weekly report (17 Dec 2026, roadmap batch 9 step 6)
+Checkpoint 7's "weekly one-page report from the event log". No new event, field or migration; read-only.
+- **`tools/weeklyreport.ts`** on exported rows (as cp7numbers: JSON array or JSON lines, `data` may be a JSON string):
+  `npx tsx tools/weeklyreport.ts <rows> [report time]`. Six sections: (1) the five gate numbers (cp7numbers, all rows up
+  to the report time); (2) top 5 causes of death by place; (3) dead Sparks (offered, never picked); (4) fight medians by
+  place, class and kind (won fights, seconds, with the count won of all); (5) D1 and D7 by first-open week (Monday UTC,
+  cp7numbers' day-N rules); (6) crash-free sessions by build. Sections 2, 3, 4 and 6 read the 7 days up to the report
+  time. Placing a death or a fight uses its run's `run_start` (same `run`, same player): `dungeon` and `cls`; a row whose
+  run_start never arrived is left out. A run left with Leave delve has no `cause` and is not a death. Every mode counts.
+- **`tools/weeklyreport.sql`**: the same page as one select for the dashboard SQL editor (columns `section`, `k1`-`k3`,
+  `n`, `of_total`, `val`; `section` is 1-6 as above). Report time `now()` on its first line.
+- **Checked only on made-up rows:** the fixture above gained deaths, fights and Spark picks (no new player, open or
+  session, so every Checkpoint 7 answer is unchanged); answers worked out by hand in `tests/weeklyreport.test.ts`.
+  `bash tools/weeklysqlcheck.sh` runs the SQL on the fixture in a throwaway local Postgres and fails unless it gives the
+  same rows in the same order as `weeklyreport.ts --rows`, at 2026-12-20 and at a look-back time (31 and 29 rows).
+- **At Checkpoint 7, on Steve's go only** (nothing reads the live table before then): once a week, paste
+  `tools/weeklyreport.sql` into the Supabase dashboard SQL editor and run it (read-only), or export the week's
+  `play_events` rows as CSV or JSON and run `npx tsx tools/weeklyreport.ts <file>`. Keep the export off the repository
+  and project files (it holds user ids). If a rule changes, change the script, the SQL and the test together and re-run
+  `tools/weeklysqlcheck.sh`.

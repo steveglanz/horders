@@ -4,6 +4,7 @@
 // first; everything else waits behind More. Pure (no DOM), so tests/end-brief.test.ts checks it.
 
 import { GRIT } from '../sim/content/scaling';
+import { FREE_PART } from '../sim/content/freepart';
 
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
@@ -23,6 +24,8 @@ export interface EndBriefInput {
   level?: { level: number; skill?: string };
   /** "New best time: 1:52" or "Closest try yet". */
   best?: string;
+  /** Batch 10 step 3: this win reached the Court's First Seal ("Tier 7 is sealed."). */
+  seal?: boolean;
   /** Batch 8 step 4: past the caps, a win's one progress line (sim/progressline.ts pastCapsLine). */
   progress?: string;
   /** A new Spark or Relic for the pool (its name). */
@@ -49,12 +52,25 @@ export function gritShort(stacks: number): string {
   return `Grit ×${stacks}: +${Math.round(stacks * GRIT.perStack * 100)}% on your next try`;
 }
 
+/** The end screen's line on the win that reaches the Court's First Seal (free-part.md). */
+export const SEAL_END_LINE = `Tier ${FREE_PART.lastTier + 1} is sealed.`;
+
+/**
+ * Batch 10 fix 9a (17 Dec panel): the Seal line is a button to the Seal's sheet, not a dead end. Its HTML on the end
+ * screen, short screen and full notes alike ([data-seal-end], client/main.ts opens hub.openSeal() in Wick).
+ */
+export function sealEndButton(): string {
+  return `<button class="seal-end" data-seal-end data-sfx="open">${SEAL_END_LINE} <span>See what's behind <span aria-hidden="true">›</span></span></button>`;
+}
+
 /** How many lines the short phone screen shows under its headline (the headline makes three). */
 export const END_BRIEF_LINES = 2;
 
 /**
  * Batch 7 fix 9b (16 Dec panel): maxed Treasure copies as one line per Treasure, copies counted and embers summed, so
- * two copies of the same maxed Treasure read "+40 embers: 2 spare Stoker's Last Tongs", not the same line twice. The
+ * two copies of the same maxed Treasure read "+40 embers: Stoker's Last Tongs x2", not the same line twice. Batch 8 fix
+ * 9c: "a spare X" read as wrong to a tester wearing X, so one copy reads "+35 embers: Stoker's Last Tongs copy" (the
+ * roadmap's "spare copy of X" ran 342 px against #endBrief's 288 px line at 320 px wide; this one is 279 px). The
  * embers lead: #endBrief cuts a long line with "…" at 320 px, and a long Treasure name must not hide the number.
  */
 export function maxedLines(maxed: { name: string; embers: number }[]): string[] {
@@ -65,7 +81,7 @@ export function maxedLines(maxed: { name: string; embers: number }[]): string[] 
     g.embers += m.embers;
     by.set(m.name, g);
   }
-  return [...by].map(([name, g]) => `+${g.embers} embers: ${g.n > 1 ? g.n : 'a'} spare ${name}`);
+  return [...by].map(([name, g]) => `+${g.embers} embers: ${name} ${g.n > 1 ? `x${g.n}` : 'copy'}`);
 }
 
 /**
@@ -77,10 +93,14 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   const out: string[] = [];
   if (!r.victory && r.blow) out.push(r.blow);
   if (r.level) out.push(`Level ${r.level.level}!${r.level.skill ? ` New skill: ${r.level.skill}` : ''}`);
+  // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
+  // level, so it is always on the short screen. One plain line, no price, no button: the Seal row in Wick says the rest.
+  if (r.seal) out.push(SEAL_END_LINE);
   if (r.best) out.push(r.best);
   // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.
-  if (r.victory && r.progress) out.push(r.progress);
+  // Batch 9 fix 2a: a lost Key's progress line (only a Refire line) comes right after what felled you.
+  if (r.progress) out.push(r.progress);
   if (r.blueprint) out.push(`New ${r.blueprint.relic ? 'Relic' : 'Spark'}: ${r.blueprint.name}`);
   for (const t of r.treasures ?? []) out.push(t);
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);

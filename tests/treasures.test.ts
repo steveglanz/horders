@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import {
-  HeroProfile, applyRun, equippedItems, loadoutFrom, makeItem, newHero, rollDrop, salvageAllPlan, toTreasures, treasureLine,
+  HeroProfile, applyRun, equippedItems, loadoutFrom, makeItem, newHero, rollDrop, salvageAllPlan, toTreasures, treasureLine, treasureLines,
 } from '../sim/hero';
 import { Rng } from '../sim/rng';
 import { Item, RARITY, TREASURES, TREASURE_IDS, TreasureId, ruleId, treasurePool, treasureValue } from '../sim/content/items';
@@ -243,5 +243,17 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
       }
       expect(files).toBeGreaterThan(10);
     });
+  });
+});
+
+describe('batch 10 fix 9e: one line per Treasure at its best', () => {
+  it('merges maxed copies of one Treasure and keeps rank-ups one line each', () => {
+    const lines = treasureLines([
+      { treasure: 'tastersRing', rank: 3, embers: 20 },
+      { treasure: 'tastersRing', rank: 3, embers: 20 },
+    ]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/is at its best\. 2 copies: 40 embers instead\.$/);
+    expect(treasureLines([{ treasure: 'tastersRing', rank: 3, embers: 20 }])).toEqual([treasureLine({ treasure: 'tastersRing', rank: 3, embers: 20 })]);
   });
 });
