@@ -4160,7 +4160,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
   return {
     frame,
-    async prepare(pause = () => Promise.resolve()) {
+    async prepare(pause: (long?: boolean) => Promise<void> = () => Promise.resolve()) {
       // Batch 8 step 2a, cold start fix 3a: the title's warm-up (api.ts prewarmHd2d), in pieces with a quiet moment
       // (`pause`) between them, so the wake screen answers its taps. Every material is built with three.js compileAsync
       // where it can be: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the page
@@ -4181,8 +4181,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         await Promise.all(wait);
       };
       await compileAll();
-      await pause();
-      // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials.
+      // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials. One block
+      // (~0.4-0.6 s at 4x CPU): `pause(true)` lets the warm-up run it as a new line comes up on the wake screen (fix 3e).
+      await pause(true);
       frame(0, false);
       await pause();
       await compileAll();
@@ -4200,8 +4201,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         renderer.initTexture(tx);
         if (performance.now() - since > 50) { await pause(); since = performance.now(); }
       }
-      await pause();
-      // The shadow pass, and the scene into the buffer it is drawn into (the shadow programs).
+      // The shadow pass, and the scene into the buffer it is drawn into (the shadow programs). One block too (fix 3e).
+      await pause(true);
       shownAll(() => { warmShadow(); compileFor(() => renderer.render(scene, camera)); });
       if (composer && !saver) {
         await pause();
