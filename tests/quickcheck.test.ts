@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { botChoose, botInput } from '../sim/bot';
 import { bountyFor } from '../sim/content/bounty';
 import { OMEN_IDS } from '../sim/content/omens';
+import { QUICK_UPDATE_LINE, quickNotPostedLine } from '../client/endbrief';
+import { applyRun, newHero } from '../sim/hero';
 import { checkQuickDelve, quickOpts, type QuickClaim } from '../sim/quickcheck';
 import { quantize, RunLog } from '../sim/runlog';
 import { World, type WorldOptions } from '../sim/world';
@@ -106,5 +108,23 @@ describe('Quick Delve server check', () => {
     const base = { seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], halls: true, bossOmen: omen, runsDone: 10 };
     expect(new World({ seed: 1, tier: 3, dungeon: 'kiln', halls: true, bossOmen: omen, runsDone: 10 }).bossOmen).toBe(omen);
     expect(new World({ ...base, bounty: b.day }).bossOmen).toBeUndefined();
+  });
+
+  // Batch 9 step 4 (16 Dec 2026): a run from an app older than the server's sim is kept on the device, not lost.
+  it('an old-build claim gets the update line and keeps its local best', () => {
+    const h = newHero();
+    const r = applyRun(h, 1, { ...w.summary(), bounty: DAY }, false);
+    expect(r.bountyTime).toBe(Math.floor(w.time));
+    const answer = checkQuickDelve({ ...claim, sim: 'older-sim' }, DAY, SIM);
+    expect(answer).toEqual({ ok: false, reason: 'wrong_build' });
+    expect(quickNotPostedLine(answer)).toBe(QUICK_UPDATE_LINE);
+    expect(QUICK_UPDATE_LINE).toBe("Update the game to post today's time");
+    // The refusal changes nothing on the device: today's best stays.
+    expect(h.bountyBest).toEqual({ day: DAY, seconds: Math.floor(w.time) });
+    // Offline, a rate limit and a post that went through add nothing; any other refusal still says it wasn't posted.
+    expect(quickNotPostedLine(null)).toBe('');
+    expect(quickNotPostedLine({ ok: false, reason: 'too_soon' })).toBe('');
+    expect(quickNotPostedLine({ ok: true })).toBe('');
+    expect(quickNotPostedLine({ ok: false, reason: 'time_differs' })).toContain('not posted');
   });
 });

@@ -8,6 +8,7 @@ import { startTier, topTier } from '../sim/content/scaling';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { Hud } from './ui';
+import { quickNotPostedLine } from './endbrief';
 import { openInspect } from './inspect';
 import { installTips } from './tips';
 import { Hub } from './hub';
@@ -334,9 +335,10 @@ async function submitBounty(day: number, tier: number, dungeon: string, seconds:
   const r = await cloud.submitQuickDelve(claim, day, tier, dungeon, hero.cls ?? 'emberwright', seconds, myCard().name);
   const at = document.getElementById('qdRank');
   if (!r?.ok) {
-    // Say why the time isn't on the board when the check turned it down (not for offline or a rate limit).
-    const why = r?.reason === 'wrong_build' ? 'the board is updating, try again later' : r?.reason && r.reason !== 'too_soon' ? "the board couldn't check this run" : '';
-    if (at && why) at.textContent = ` · not posted: ${why}`;
+    // Say why the time isn't on the board when the check turned it down (not for offline or a rate limit). An app older
+    // than the server's sim gets "Update the game to post today's time"; its time stays on this device (endbrief.ts).
+    const why = quickNotPostedLine(r);
+    if (at && why) at.textContent = ` · ${why}`;
     return;
   }
   hub.bountyBoardStale();

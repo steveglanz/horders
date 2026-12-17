@@ -1,0 +1,9 @@
+# Supabase CLI settings, read only by tools/quickfn-redeploy.sh (batch 9 step 4). Nothing else here uses the CLI:
+# migrations in supabase/migrations are applied by hand in the dashboard, on Steve's yes.
+project_id = "horders"
+
+# The Quick Delve server check (server/quick-delve.ts, built by tools/quickfn.ts). It checks the player's own token
+# itself (GET /auth/v1/user, 401 without one), and its GET answers the sim hash with no player, which the redeploy job
+# reads. So the platform's JWT gate stays off for this function.
+[functions.quick-delve]
+verify_jwt = false

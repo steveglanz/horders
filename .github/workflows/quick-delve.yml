@@ -1,0 +1,40 @@
+# Batch 9 step 4 (16 Dec 2026): keep the Quick Delve server check on the same sim as main. The quick-delve Edge
+# Function replays only runs from its own sim (tools/simhash.ts hashes sim/), so each main merge that changes the sim
+# rebuilds and redeploys it (tools/quickfn-redeploy.sh). Inert until Steve turns the check on: with no
+# SUPABASE_ACCESS_TOKEN secret the script prints one line and stops. On a pull request it only builds the bundle (a
+# check that it still builds) and never deploys. Turning the check on: docs/design/quick-delve.md.
+name: Quick Delve server
+on:
+  push:
+    branches: [main]
+    paths: ['sim/**', 'server/**', 'tools/quickfn.ts', 'tools/simhash.ts', 'tools/quickfn-redeploy.sh', 'supabase/config.toml', '.github/workflows/quick-delve.yml']
+  pull_request:
+    paths: ['sim/**', 'server/**', 'tools/quickfn.ts', 'tools/simhash.ts', 'tools/quickfn-redeploy.sh', 'supabase/config.toml', '.github/workflows/quick-delve.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quick-delve-server
+  cancel-in-progress: false
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the function (every run)
+        run: npx --yes tsx@4.20.6 tools/quickfn.ts
+      - name: Redeploy when the sim changed (main only; nothing without the secret)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash tools/quickfn-redeploy.sh
+      - name: Pull request (never deploys)
+        if: github.event_name == 'pull_request'
+        env:
+          SUPABASE_ACCESS_TOKEN: ''
+        run: bash tools/quickfn-redeploy.sh

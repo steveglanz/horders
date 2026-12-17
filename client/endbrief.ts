@@ -98,3 +98,17 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.noLoot) out.push('No loot this time');
   return out.slice(0, max);
 }
+
+/**
+ * Batch 9 step 4 (16 Dec 2026): what the end screen's Quick Delve line adds when the board didn't take the time
+ * (main.ts submitBounty, after " · "). An app older than the server's sim (`wrong_build`: the server replays only runs
+ * from its own sim) asks for an update instead of showing an error; the run stays on this device (hero.bountyBest, the
+ * Quick Delve time line) and the claim is dropped, never posted unchecked, so the board stays fair. Offline, a rate
+ * limit or a post that went through add nothing.
+ */
+export const QUICK_UPDATE_LINE = "Update the game to post today's time";
+export function quickNotPostedLine(r: { ok: boolean; reason?: string } | null | undefined): string {
+  if (!r || r.ok || !r.reason || r.reason === 'too_soon') return '';
+  if (r.reason === 'wrong_build') return QUICK_UPDATE_LINE;
+  return "not posted: the board couldn't check this run";
+}
