@@ -78,6 +78,10 @@ hud.bpMark = (id) => blueprintMark(hero, id);
 hud.markTip = (id) => { if (hero.tipsSeen?.includes(id)) return; (hero.tipsSeen ??= []).push(id); save(); };
 const hub = new Hub(() => hero, save);
 hub.tier = startTier(hero);
+// Cold start fix 3d: a save that opens on the wake screen doesn't draw the hub under it (Hub.covered); it is drawn when
+// the wake screen closes without a delve (wakeFollowsSave) or after the opening (finishRun's hub.render).
+let wakeAhead = opensOnWake(hero, stress);
+hub.covered = () => wakeAhead || !el('wake').hidden;
 hub.render();
 
 // The play event log (client/telemetry.ts, docs/design/event-log.md): anonymous play stats, off in Settings.
@@ -739,9 +743,11 @@ else {
   if (savedDelve) clearRun();
   if (opensOnWake(hero, stress)) openWake();
 }
+wakeAhead = false;
+hub.uncover();
 /** The cloud brought back a hero who has delved before (a new device or a cleared browser): the hub, not the opening. */
 function wakeFollowsSave(): void {
-  if (wake?.open() && !opensOnWake(hero, stress)) wake.close();
+  if (wake?.open() && !opensOnWake(hero, stress)) { wake.close(); hub.uncover(); }
 }
 el('stressLink').addEventListener('click', (e) => {
   e.preventDefault();
