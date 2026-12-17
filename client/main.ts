@@ -30,6 +30,7 @@ import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { startTextures } from './textures';
+import { makePropArt } from './propart';
 import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
 import { lightNow } from './gfxauto';
@@ -665,6 +666,12 @@ function offerLowerTier(w: World): void {
   b.dataset.t = String(t - 1);
 }
 
+/** Runs `fn` once in the browser's next quiet moment (a short timeout where there is no idle callback). */
+function idleOnce(fn: () => void): void {
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(fn, { timeout: 3000 }); else setTimeout(fn, 300);
+}
+
 game.events.once(Phaser.Core.Events.READY, () => {
   game.scene.add('game', GameScene, false);
   if (stress) startRun();
@@ -676,6 +683,9 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // Batch 8 step 2 / batch 9 step 3 (cold start): queue the code-drawn textures; each draws when first asked for (the
   // 3D warm-up above, then the run), and the rest in idle slices once the first delve is up (client/textures.ts).
   startTextures({ textures: game.textures } as Phaser.Scene);
+  // Cold start fix 3b: the props' pixel art (client/propart.ts) in a quiet moment behind the title, not in the first
+  // delve's GameScene create (the go tap); GameScene still calls it, which then finds it made.
+  if (!stress) idleOnce(() => makePropArt({ textures: game.textures } as Phaser.Scene));
 });
 
 /**
