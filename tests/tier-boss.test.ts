@@ -34,3 +34,19 @@ describe('TIER_BOSS: bosses sized at every solo tier', () => {
     expect(party.entryBoss!.hp).toBeCloseTo(TIER_BOSS.glarewell!.hp[11]);
   });
 });
+
+// Batch 13 step 2b: a class's own share by gear band (`band`) on top of `cls`, read at or under the tier.
+describe('TIER_BOSS band: a class share per gear band', () => {
+  it('multiplies cls by the band at or under the tier', () => {
+    const t = TIER_BOSS.coldmarrow!;
+    expect(tierBoss('coldmarrow', 8)!.cls!.lumen).toBeCloseTo(t.cls!.lumen! * t.band!.lumen![6]);
+    expect(tierBoss('coldmarrow', 12)!.cls!.lumen).toBeCloseTo(t.cls!.lumen! * t.band!.lumen![10]);
+    expect(tierBoss('coldmarrow', 15)!.cls!.lumen).toBeCloseTo(t.cls!.lumen! * t.band!.lumen![13]);
+    // A class with no band keeps its cls; the table itself is not changed.
+    expect(tierBoss('coldmarrow', 15)!.cls!.emberwright).toBeCloseTo(t.cls!.emberwright! * t.band!.emberwright![13]);
+    expect(tierBoss('kiln', 8)!.cls!.emberwright).toBe(TIER_BOSS.kiln!.cls!.emberwright);
+    expect(TIER_BOSS.coldmarrow!.cls!.lumen).toBe(0.78);
+    const w = new World({ seed: 1, dungeon: 'coldmarrow', tier: 8, cls: 'lumen' });
+    expect(w.entryBoss!.hp).toBeCloseTo(t.hp[8] * t.cls!.lumen! * t.band!.lumen![6]);
+  });
+});
