@@ -7,8 +7,10 @@ android {
         applicationId "com.steveglanz.horders"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Store builds pass both from the App shell `release` job (-PhordersVersionCode=<run number>,
+        // -PhordersVersionName=<package.json version>); local and debug builds keep 1 / "1.0".
+        versionCode((project.findProperty('hordersVersionCode') ?: '1') as int)
+        versionName(project.findProperty('hordersVersionName') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +18,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Upload key (closed-test.md E1). Only the App shell `release` job sets these, from GitHub secrets;
+    // without them bundleRelease still builds, unsigned.
+    def uploadKeystore = System.getenv('HORDERS_UPLOAD_KEYSTORE')
+    signingConfigs {
+        if (uploadKeystore) {
+            upload {
+                storeFile file(uploadKeystore)
+                storePassword System.getenv('HORDERS_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('HORDERS_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('HORDERS_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKeystore) {
+                signingConfig signingConfigs.upload
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
