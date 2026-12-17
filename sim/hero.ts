@@ -22,6 +22,7 @@ import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import { SEALED_JAR } from './content/sealedjar';
+import { sealed } from './content/freepart';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -150,6 +151,12 @@ export interface HeroProfile {
   resets?: number;
   /** Batch 7 step 6: the save epoch (sim/savewipe.ts; none = 0). A newer epoch always wins in newerHero; the launch build wipes older saves once. */
   epoch?: number;
+  /**
+   * Batch 10 step 2 (docs/design/free-part.md): the Court's First Seal is broken (the one purchase). An account field like
+   * the link code, not in CHARACTER_KEYS: every class shares it. Kept by save.ts, resetProgress and the launch save wipe.
+   * Read only through sealed() (sim/content/freepart.ts), which ignores it while the Seal doesn't stand.
+   */
+  sealBroken?: boolean;
 }
 
 /** What belongs to one class's character. The rest (class choice, item ids, Forge seed, daily bounty) is shared. */
@@ -228,6 +235,7 @@ export function resetCharacter(h: HeroProfile, cls: ClassId): void {
 export function resetProgress(h: HeroProfile): HeroProfile {
   const fresh: HeroProfile = { ...newHero(), resets: (h.resets ?? 0) + 1 };
   if (h.epoch) fresh.epoch = h.epoch; // keep the save epoch, so the launch wipe (sim/savewipe.ts) never runs on it again
+  if (h.sealBroken) fresh.sealBroken = true; // the purchase is not progress: starting over never re-seals (free-part.md)
   return fresh;
 }
 
@@ -1041,13 +1049,16 @@ export function keyLevelOf(hero: HeroProfile, d: DungeonId): number {
 
 /** Whether this hero can run Delver's Keys yet. */
 export function keysOpen(hero: HeroProfile): boolean {
-  return hero.maxTier >= KEYS.unlockTier && hero.level >= KEYS.openLevel;
+  return hero.maxTier >= KEYS.unlockTier && hero.level >= KEYS.openLevel && !sealed(hero, 'keys');
 }
 
-/** Whether this hero can enter a place: its unlock tier, and its hero level if it has one (batch 4 fix step 6c). */
-export function placeOpen(hero: Pick<HeroProfile, 'maxTier' | 'level'>, d: DungeonId): boolean {
+/**
+ * Whether this hero can enter a place: its unlock tier, and its hero level if it has one (batch 4 fix step 6c), and
+ * (batch 10 step 2) not behind the First Seal. Joining a friend's party there doesn't ask this (sealed `join`).
+ */
+export function placeOpen(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'sealBroken'>, d: DungeonId): boolean {
   const def = DUNGEONS[d];
-  return hero.maxTier >= def.unlockTier && hero.level >= (def.openLevel ?? 0);
+  return hero.maxTier >= def.unlockTier && hero.level >= (def.openLevel ?? 0) && !sealed(hero, { place: d });
 }
 
 /**

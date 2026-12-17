@@ -11,6 +11,7 @@ import { DUNGEONS, type DungeonId } from './content/dungeon';
 import { GROUP_HOARD, TREASURES, TREASURE_IDS, treasureFoundKeys, treasuresMissing, type Item, type TreasureDef } from './content/items';
 import type { ClassId } from './content/emberwright';
 import { placeOpen, type HeroProfile } from './hero';
+import { sealed } from './content/freepart';
 
 /** Bosses (one per place) that must have fallen before the Journal lights. */
 export const JOURNAL_BOSSES = 2;
@@ -62,10 +63,12 @@ export function placesToTell(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'seen
 /**
  * Batch 6 step 2: what a locked door waits for, in the picker's words: "Tier 8" before its tier, then "Level 15".
  */
-export function placeLock(hero: Pick<HeroProfile, 'maxTier' | 'level'>, d: DungeonId): string {
+export function placeLock(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'sealBroken'>, d: DungeonId): string {
   const def = DUNGEONS[d];
   if (hero.maxTier < def.unlockTier) return `Tier ${def.unlockTier}`;
-  return hero.level < (def.openLevel ?? 0) ? `Level ${def.openLevel}` : '';
+  if (hero.level < (def.openLevel ?? 0)) return `Level ${def.openLevel}`;
+  // Batch 10 step 2: a door the hero has otherwise reached, behind the First Seal (free-part.md; its screens are step 3).
+  return sealed(hero, { place: d }) ? 'Sealed' : '';
 }
 
 // ------------------------------------------------------------------ The Treasures page (treasures.md step 4 hand-off)
