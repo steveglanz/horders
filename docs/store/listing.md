@@ -130,3 +130,27 @@ Each claim in sections 2-4 checked against main 6cb1df3. Nothing was uploaded.
 
 The description is about 2,500 characters after these edits (counted 16 Dec 2026), under both stores' 4,000. The
 subtitle, keywords and Play short description still hold and are unchanged; the promotional text now says "Free to start" (167 of 170).
+
+## 8. Re-read against the game, 17 Dec 2026 (batch 10 step 8)
+
+Every claim in section 7's table re-checked against main e426a6c (after batch 9's art and a11y pass and batch 10 steps
+2, 4, 5 and 7). Nothing was uploaded. All hold; two "Checked in" pointers moved:
+
+| Claim | Checked in (17 Dec) | Result |
+| --- | --- | --- |
+| Five classes | `CLASSES` in `sim/content/classes.ts`: Emberwright, Cutwick (id `duskblade`), Bulwark, Lumen, Slagbinder | Holds |
+| Five solo dungeons, three group dungeons, four raids | `DUNGEONS` in `sim/content/dungeon.ts`: 5 at `minParty` 1, 3 at 2, 4 at 4 with `raid: true` | Holds |
+| "The Furnace Court took the fire" | The opening's line is now in `client/opening.ts` ("The Court took the fire. Go down and take some back."), no longer `sim/keeper.ts` | Holds, pointer moved |
+| Court bosses have something to say | `COURT_TAUNTS` in `sim/content/court.ts`; store shot `5-maelra` | Holds |
+| Roll, hide behind a pillar, interrupt the mending cast, keep your coal bright for the Long Night | Roll on every class; `lensbearer` tip; `gorge` interruptible channel in `sim/world.ts`; `nhevra` tip in `sim/content/dungeon.ts` | Holds |
+| 43 named Treasures, a Journal | `TREASURES` has 43 (counted with tsx); `sim/journal.ts` | Holds |
+| Common to Mythic | `RARITIES`: common, uncommon, rare, epic, legendary, mythic | Holds |
+| Fifteen tiers, Delver's Keys | `MAX_TIER = 15` | Holds |
+| Tier rules and Omens from tier 3, Quick Delve, Weekly Cache, world boss | `sim/content/tierrules.ts`, `sim/noticeboard.ts`, `client/hub.ts` renderBoss | Holds |
+| "Drag anywhere to move", attacks on their own | `client/coach.ts` move line | Holds |
+| Solo runs play offline | `tools/offlinecheck.cjs` | Holds |
+| Bots fill an empty seat | Fill with bots (`client/hub.ts`, `sim/content/botfill.ts`); shots `3-ondrel-party`, `6-raid`, `8-pressworks`, `9-colossus`, `10-regent` | Holds |
+| "Free to start ... One purchase opens every door: tiers 7 to 15, the group dungeons and raids, the other three classes and the Delver's Keys" | Now in code: `FREE_PART` in `sim/content/freepart.ts` (`lastTier` 6, classes Emberwright + Cutwick, places the five solo ones; `sealed()` also seals Keys and Dares, joining and bot fill outside the free places) | Holds. The Seal stands only once the store returns `horders.seal` (Steve's product), and its screens (batch 10 step 3) are not built yet, so the line still goes up only with the purchase at Checkpoint 7 |
+| Music credit | `MUSIC_CREDIT` in `client/settings.ts`, word for word | Holds |
+
+No new lines were written, so nothing new waits on Steve's veto.
