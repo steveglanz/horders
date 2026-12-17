@@ -190,8 +190,17 @@ const ART: Record<string, string> = { bulwark: 'bw', duskblade: 'db', emberwrigh
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+/**
+ * Every texture canvasTex makes while a view is mounted, so destroy() frees them all (batch 8 step 3, tools/soakcheck.cjs).
+ * destroy() used to free only the textures on meshes still in the scene; a run's cached foe frame and hit-flash
+ * materials (foeMats, flashMats) hold two textures per frame drawn, and every frame not on screen at the end stayed on
+ * the shared renderer: about 70 GPU textures a delve, 360 -> 920 over a 30-minute session.
+ */
+let madeTex: Set<THREE.Texture> | null = null;
+
 function canvasTex(c: HTMLCanvasElement, o: { repeat?: [number, number]; nearest?: boolean } = {}): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
+  madeTex?.add(t);
   t.colorSpace = THREE.SRGBColorSpace;
   if (o.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(o.repeat[0], o.repeat[1]); }
   if (o.nearest) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
@@ -1798,6 +1807,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    */
   let saver = opts.saver;
   const fx = opts.fx && !saver;
+  const made = (madeTex = new Set<THREE.Texture>());
   // One renderer for every run: three.js keeps its compiled shaders per renderer, so the second Delve on doesn't
   // compile them again (the first is most of the wait after the loading screen on a slow phone).
   const renderer = shared ?? (shared = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
@@ -4150,7 +4160,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
   return {
     frame,
-    async prepare(pause = () => Promise.resolve()) {
+    async prepare(pause: (long?: boolean) => Promise<void> = () => Promise.resolve()) {
       // Batch 8 step 2a, cold start fix 3a: the title's warm-up (api.ts prewarmHd2d), in pieces with a quiet moment
       // (`pause`) between them, so the wake screen answers its taps. Every material is built with three.js compileAsync
       // where it can be: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the page
@@ -4171,8 +4181,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         await Promise.all(wait);
       };
       await compileAll();
-      await pause();
-      // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials.
+      // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials. One block
+      // (~0.4-0.6 s at 4x CPU): `pause(true)` lets the warm-up run it as a new line comes up on the wake screen (fix 3e).
+      await pause(true);
       frame(0, false);
       await pause();
       await compileAll();
@@ -4190,8 +4201,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         renderer.initTexture(tx);
         if (performance.now() - since > 50) { await pause(); since = performance.now(); }
       }
-      await pause();
-      // The shadow pass, and the scene into the buffer it is drawn into (the shadow programs).
+      // The shadow pass, and the scene into the buffer it is drawn into (the shadow programs). One block too (fix 3e).
+      await pause(true);
       shownAll(() => { warmShadow(); compileFor(() => renderer.render(scene, camera)); });
       if (composer && !saver) {
         await pause();
@@ -4214,7 +4225,15 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       });
       for (const c of coneTex.values()) free(c.t);
       for (const t of [telTex.hit, telTex.soak, telTex.bloom, fillTex.hit, fillTex.soak, fillTex.bloom]) free(t);
+      // Cached frame materials not on screen now, every texture canvasTex made for this view, and the floor bridge.
+      for (const m of [...foeMats.values(), ...flashMats.values()]) free(m);
+      for (const t of made) free(t);
+      if (madeTex === made) madeTex = null;
+      if (bridge) free(bridge.tex);
+      // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
+      for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();
+      scene.traverse((o) => { const sh = (o as THREE.DirectionalLight).shadow; if (sh?.map) sh.dispose(); });
       renderer.renderLists.dispose();
       // The canvas is the shared renderer's: a later view may have moved it to its own host (the title's stand-in
       // view, freed after the run's view has drawn, api.ts prewarmHd2d), so it goes only while it is still this one's.
@@ -4283,7 +4302,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     },
     stats() {
       const ms = times.length ? times.reduce((x, y) => x + y, 0) / times.length : 0;
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, ms: +ms.toFixed(2), fx: fx && !saver, light: saver, pixelRatio: pr, attacks, foeAttacks, smears: smearsLive, heroPx: heroPx() };
     },
   };
 }

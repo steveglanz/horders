@@ -52,6 +52,11 @@ export function prewarm3d(game: Phaser.Game, opts: () => WorldOptions | null): v
         kindTex: (kind) => kind,
         floor: () => ({ canvas: floorCv, span: 10, stamp: 0 }),
       },
+      // Fix 3e: the wake screen's step (title, 0, 1) while it shows, so the warm-up's long blocks fall as a line comes up.
+      step: () => {
+        const wake = document.getElementById('wake');
+        return wake && !wake.hidden ? wake.dataset.step ?? '' : null;
+      },
     };
   });
 }
