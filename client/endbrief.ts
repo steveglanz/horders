@@ -35,6 +35,8 @@ export interface EndBriefInput {
   key?: { from: number; to: number };
   /** Batch 6 fix step 6c: embers from a place's built-up fire. */
   fire?: number;
+  /** Batch 9 fix 2b: past the caps, embers a plain win paid toward the Forge. */
+  forge?: number;
   carried?: number;
   grit?: number;
   /** Journal finds paid this run (their names). */
@@ -87,6 +89,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
   if (r.key) out.push(keyLine(r.key.from, r.key.to, r.victory).short);
   if (r.fire) out.push(`Built-up fire: +${r.fire} embers`);
+  if (r.forge) out.push(`Toward the Forge: +${r.forge} embers`);
   // Batch 6 fix step 6b: on a loss the Grit it built comes before the embers, so a short loss (a first-fight death, a
   // loss on a tier already won) shows what it bought for the next try, not only "Kept your 5 embers".
   if (r.grit) out.push(gritShort(r.grit));

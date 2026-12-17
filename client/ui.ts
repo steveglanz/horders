@@ -1502,6 +1502,9 @@ export class Hud {
       // Batch 6 fix step 6c: a win that took a place's built-up fire (grownPlace) says what it paid.
       if (rewards.fireEmbers) notes.push(`<b>You took the built-up fire: +${rewards.fireEmbers} embers</b>`);
       bi.fire = rewards.fireEmbers;
+      // Batch 9 fix 2b: past the caps a plain win pays toward the Forge; say what it paid.
+      if (rewards.forgeEmbers) notes.push(`<b>Toward the Forge: +${rewards.forgeEmbers} embers</b>`);
+      bi.forge = rewards.forgeEmbers;
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         const d = rewards.keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
