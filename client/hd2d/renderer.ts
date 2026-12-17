@@ -3092,6 +3092,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
     renderer.info.reset();
   }
+  /**
+   * Cold start fix 3c: the run's first frame when the title's warm-up finished for this place (Hd2dAdapter.warmedAhead):
+   * every program is built already and the stand-in still holds them, so instead of warm()'s whole-scene draw (~0.35 s
+   * at 4x CPU, and a second upload of every texture) this view's materials only take hold of them (three.js frees a
+   * program once no material uses it, and the stand-in is freed after this frame): compile() with everything shown
+   * finds each in the cache and links nothing. The real draw that follows uploads the textures once.
+   */
+  function adopt(): void {
+    warmKit();
+    shownAll(() => compileFor(() => renderer.compile(scene, camera)));
+    renderer.info.reset();
+  }
   /** Runs `go` with every part of the scene shown and nothing culled, then puts them back. */
   function shownAll<T>(go: () => T): T {
     const saved: [THREE.Object3D, boolean, boolean][] = [];
@@ -4060,7 +4072,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     batchesEnd();
     drawSmears(w.time);
     if (!draw) return;
-    if (warmFor !== hallsOf) { warmFor = hallsOf; warm(); }
+    if (warmFor !== hallsOf) {
+      const first = warmFor === undefined;
+      warmFor = hallsOf;
+      if (first && A.warmedAhead?.()) adopt(); else warm();
+    }
     const t0 = performance.now();
     if (composer && !saver) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();

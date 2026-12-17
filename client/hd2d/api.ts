@@ -46,6 +46,11 @@ export interface Hd2dAdapter {
    * and how white it flashes (0 to 1), or null when it has none.
    */
   hitFx?(i: number): { x: number; y: number; flash: number } | null;
+  /**
+   * Cold start fix 3c: whether the title's warm-up (prewarmHd2d) finished for this run's place and is still mounted, so
+   * every program the run's first frame needs is built and held: the first frame then skips its whole-scene warm-up draw.
+   */
+  warmedAhead?(): boolean;
 }
 
 export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
@@ -196,6 +201,10 @@ export function prefetchHd2d(): void {
  */
 let warmView: Hd2dView | null = null;
 let warmHost: HTMLElement | null = null;
+/** The place (dungeon id) the stand-in view was built for. */
+let warmPlace: string | null = null;
+/** Whether the stand-in view finished building for `place` and still holds its programs (Hd2dAdapter.warmedAhead). */
+export const hd2dWarmedFor = (place: string): boolean => !!warmView && hd2dWarmMs !== null && warmPlace === place;
 /**
  * How the stand-in view's build went, for tools/coldstart.cjs; null until it is done. ms: `mount` (one block), `prepare`
  * (from the end of the mount to done, quiet moments included), `frame` (the longest piece after the mount), `pieces`.
@@ -207,7 +216,7 @@ function measure(name: string, start: number, duration: number): void {
   try { performance.measure(name, { start, duration }); } catch { /* only for the trace */ }
 }
 
-export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean } | null): void {
+export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean; place: string } | null): void {
   if (!hd2dWanted() || mounted || warmView) return;
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   const later = (fn: () => void) => (idle ? idle(fn, { timeout: 2000 }) : setTimeout(fn, 200));
@@ -233,6 +242,7 @@ export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdap
     measure('warm3d mount', t0, mountMs);
     warmView = v;
     warmHost = host;
+    warmPlace = m.place;
     // Each piece starts in a quiet moment of its own; the time from a resume to the next pause is that piece's block.
     const pieces: number[] = [];
     const LATE = new Error('late');
@@ -263,7 +273,7 @@ export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdap
 /** Frees the stand-in view (the real run's view now holds the shader programs). */
 function dropWarm(): void {
   const v = warmView, host = warmHost;
-  warmView = null; warmHost = null;
+  warmView = null; warmHost = null; warmPlace = null;
   try { v?.destroy(); } catch (err) { console.warn('3D warm-up free failed', err); }
   host?.remove();
 }
