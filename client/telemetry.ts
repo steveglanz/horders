@@ -24,6 +24,9 @@ export const EVENT_NAMES = [
 ] as const;
 export type PlayEventName = (typeof EVENT_NAMES)[number];
 
+/** The `purchase` event's kinds (docs/design/event-log.md row 11). */
+export type SealEventKind = 'broken' | 'restored' | 'pending' | 'refunded';
+
 export interface QueuedEvent {
   event: PlayEventName;
   session: string;
@@ -467,6 +470,16 @@ export class Telemetry {
 
   tutorial(step: string): void {
     this.track('tutorial_step', { step, secs: this.sinceFirstOpen() });
+  }
+
+  /**
+   * Batch 10 step 5: the First Seal through the store (client/seal.ts). `kind`: broken (bought, or a purchase that was
+   * waiting went through), restored (an earlier purchase found by Restore or a check), pending (the store is waiting:
+   * Ask to Buy, a pending payment), refunded (the server re-sealed it). No price, no store ids. Checkpoint 8's buy rate
+   * counts `broken` (tools/weeklyreport.ts section 7).
+   */
+  seal(kind: SealEventKind): void {
+    this.track('purchase', { kind });
   }
 
   startRun(r: RunStart): void {

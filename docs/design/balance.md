@@ -455,3 +455,35 @@ No setting gets there. Four classes stay at 77 to 80 even with a 0.7 s reaction,
 - So the novice row has no band until real player data exists. `REACT=0.3 SKILL=0.5` stays the standard novice setting, used only to compare classes and changes.
 - No aid is trimmed on these numbers (skills' reactBot aid pass, 23 Nov). The one exception is the Bulwark's wide Shield Block, which moved nothing (79 against 78 at t3).
 
+
+## Spark share in winning builds (Checkpoint 4, re-measured 17 Dec 2026, batch 10 step 6)
+
+Rule: no Spark in more than 40% of winning builds. Last measured 28 Nov (33-35% per play-changer), before Fusions, Spark and Relic Blueprints. Tool: `tools/sparkshare.ts` (the merge gate's own runs, `playRun` in tools/matrix.ts: average skill, Halls maps, rotating Omens, the six launch places at their unlock tiers, hero-file gear). It counts, per class and place, the share of winning runs whose hero holds each card at the end, and how often each card was offered and taken.
+
+**How to read it.** The rule is read on choices between equals: the play-changers (one per delve), the Fusions and the Relics. Plain Sparks sit over 40% by construction (five cards, most taken by the end). The bot takes the first play-changer shown (BOT_CHANGE_WAIT 0) and Relics in a fixed order (BOT_RELICS), so a natural share mostly shows the bot, and 20 seeds give each play-changer only 6-7 runs (one extra win moves a share by ~6 points). Where a share was over 40%, each card was played alone on the same seeds to see if it was strength.
+
+**Before (main dc48f32, seeds 1-20, no Blueprints).** Over 40%: Long Poker 43% (Glarewell 7), Ring of Ash 41% (Wrackline 13), Killing Rhythm 44% (Foundry 4), Whirling Dusk 41% (Hammerdeep 4), Shield Wake 47% (Wrackline 13), Haven 43% (Coldmarrow 10), each Fusion tracking its play-changer; Loose Lid 42-88% and Spare Wick up to 58% (Relics). With every Blueprint held (`BLUEPRINTS=all`, 5 play-changers each) nothing but two Relics was over 40% (Wet Clay 45% Ember Kiln, Loose Lid 44% Lumen).
+
+**Each card alone (same seeds).**
+
+| Cell | Play-changers alone, wins (boss median s) |
+|---|---|
+| Emberwright Glarewell 7, seeds 1-40 | Conflagration 21 (45), Long Poker 28 (25), Ring of Ash 27 (16) |
+| Emberwright Wrackline 13, seeds 1-40 | Conflagration 28 (42), Long Poker 31 (16), Ring of Ash 31 (9) |
+| Emberwright Kiln 1 / Foundry 4 / Hammerdeep 4, seeds 1-20 | Conflagration 14 / 17 / 17 (63 / 127 / 104 s), Long Poker 20 / 19 / 16, Ring of Ash 20 / 19 / 20 |
+| Bulwark Wrackline 13, seeds 1-40 | Warpath 31 (44), Thornwall 22 (47), Shield Wake 36 (16) |
+| Duskblade Foundry 4 / Hammerdeep 4, seeds 1-40 | Crimson Tide 33 / 33, Whirling Dusk 34 / 37, Killing Rhythm 37 / 37 |
+| Lumen Coldmarrow 10, seeds 1-40 | High Noon 26, Choir of Dawn 22, Haven 22 (Haven's 43% was noise: it is the weakest alone) |
+| Starter Relics, 5 classes x Kiln 1 / Glarewell 7 / Wrackline 13, seeds 1-20 | all four win within 0-3 of each other in every cell; Loose Lid only shortens the boss (by design) |
+
+So two play-changers were weak, and the others filled their share: **Conflagration** everywhere (its target took only 50% more of the orb, so bosses ran long: Foundry 127 s) and **Thornwall** at the Wrackline. The rest were seed noise.
+
+**Fix.** `CAPSTONES_2.conflagSelf` 0.5 -> 2 (the target takes twice the orb's damage again; card tip says so) and `CAPSTONES_2.thornReflect` 0.5 -> 0.75 (card says three quarters). Alone after: Conflagration Kiln 18/20 (boss 51 s), Foundry 16/20 (87 s), Hammerdeep 18/20 (89 s), Glarewell 14/20 seeds 1-20 (17 s); Thornwall Wrackline 30/40 (45 s), elsewhere unchanged (Kiln 17, Foundry 19, Glarewell 18, Coldmarrow 18, Hammerdeep 17 of 20). Tried and not kept: conflagSelf 1 (Kiln 17/20 but Foundry boss 119 s), 1.5 (Foundry 98 s); thornReflect 1 (29/40, no better than 0.75).
+
+**After, seeds 1-60, the flagged cells.** Emberwright Glarewell (44/60 wins): Conflagration 30%, Long Poker 36%, Ring of Ash 34%; Wrackline (46/60): 30 / 35 / 35%. Bulwark Glarewell (55/60): Shield Wake 36%, Thornwall 33%, Warpath 31%; Wrackline (47/60): 40 / 23 / 36%. Fusions follow their play-changer. Nothing over 40%. Gate `CHECK=1` passes all six places, all classes.
+
+**Relics.** Loose Lid stays at 65-88% because the bot takes it first whenever it is offered (2 of the 4 starters each delve); alone, every starter Relic wins alike. Kept: a bot-order reading, not a strength one. Fire Brick, last in the bot's order, is never taken by bots (equal wins alone).
+
+**Dead Sparks (offered in 5+ runs, taken in under 5%).** All are survival cards the bot's BOT_PRIORITY ranks last: Mend in Embers (Emberwright), Thick Hide (Duskblade), Planted Heels and Ward (Bulwark), Hot Blood and Crusted Hide (Slagbinder), sometimes Kindled Ground, Long Reach, Hasted Hymn; with every Blueprint held also Cinder Skin, Counterstep, Riveted Plates, Lampglow Care, Steady Halo, Slag Scales, Wide Spatter, Deep Coat. Kept: 0% is the bot's fixed list, not what players pick. The play event log's draft rows answer it once the closed test runs.
+
+**Watch.** Thornwall still trails at the Wrackline on seeds 41-60 (natural 23%, Shield Wake at the line, 40%). With every Blueprint held, the Emberwright at Kiln 1 won 11/20 against 19/20 without (no gear at tier 1, and Blueprint cards thin its damage picks); not checked further, since no new player holds every Blueprint at tier 1.
