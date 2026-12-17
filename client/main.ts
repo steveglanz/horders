@@ -5,7 +5,7 @@ import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
 import { playTop, startTier } from '../sim/content/scaling';
-import { sealed, setSealStands } from '../sim/content/freepart';
+import { atSeal, sealed, setSealStands } from '../sim/content/freepart';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { Hud } from './ui';
@@ -321,6 +321,8 @@ function finishRun(w: World, quit = false) {
   rewards.seenNew = recordSeen(hero, metIn(w));
   // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
   rewards.progress = noteProgress(hero, summary.victory, rewards);
+  // Batch 10 step 3: the win that reached the Court's First Seal says so on the end screen, once (free-part.md 1).
+  if (summary.victory && atSeal(hero) && !atSeal({ maxTier: topBefore, sealBroken: hero.sealBroken })) rewards.sealReached = true;
   save();
   hub.render();
   // P3: a beaten key goes on the dungeon's leaderboard (solo key runs only).

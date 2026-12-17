@@ -4,6 +4,7 @@
 // first; everything else waits behind More. Pure (no DOM), so tests/end-brief.test.ts checks it.
 
 import { GRIT } from '../sim/content/scaling';
+import { FREE_PART } from '../sim/content/freepart';
 
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
@@ -23,6 +24,8 @@ export interface EndBriefInput {
   level?: { level: number; skill?: string };
   /** "New best time: 1:52" or "Closest try yet". */
   best?: string;
+  /** Batch 10 step 3: this win reached the Court's First Seal ("Tier 7 is sealed."). */
+  seal?: boolean;
   /** Batch 8 step 4: past the caps, a win's one progress line (sim/progressline.ts pastCapsLine). */
   progress?: string;
   /** A new Spark or Relic for the pool (its name). */
@@ -48,6 +51,9 @@ export interface EndBriefInput {
 export function gritShort(stacks: number): string {
   return `Grit ×${stacks}: +${Math.round(stacks * GRIT.perStack * 100)}% on your next try`;
 }
+
+/** The end screen's line on the win that reaches the Court's First Seal (free-part.md). */
+export const SEAL_END_LINE = `Tier ${FREE_PART.lastTier + 1} is sealed.`;
 
 /** How many lines the short phone screen shows under its headline (the headline makes three). */
 export const END_BRIEF_LINES = 2;
@@ -77,6 +83,9 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   const out: string[] = [];
   if (!r.victory && r.blow) out.push(r.blow);
   if (r.level) out.push(`Level ${r.level.level}!${r.level.skill ? ` New skill: ${r.level.skill}` : ''}`);
+  // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
+  // level, so it is always on the short screen. One plain line, no price, no button: the Seal row in Wick says the rest.
+  if (r.seal) out.push(SEAL_END_LINE);
   if (r.best) out.push(r.best);
   // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.

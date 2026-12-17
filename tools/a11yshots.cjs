@@ -11,7 +11,8 @@
 //   end    the end screen after a win, with a text check.
 // A text check fails on text cut off (clipped or ellipsed), text off the screen's edge, or two HUD blocks overlapping.
 // Usage: npm run build && node tools/a11yshots.cjs <outDir> && python3 tools/cbsim.py <outDir>
-//   (VPS=320x568,390x844 HERO=emberwright/hero-t10 SEED=5 BOSSES=kilnMother,maelra,lensmother)
+//   (VPS=320x568,390x844 HERO=emberwright/hero-t10 SEED=5 BOSSES=kilnMother,maelra,lensmother; SEAL=1 plays with ?seal=1
+//   and also checks the Court's First Seal's sheet)
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -79,7 +80,7 @@ async function run(browser, vw, vh) {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}`);
+  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}${process.env.SEAL === '1' ? '&seal=1' : ''}`);
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(800);
   const set = await page.evaluate(() => ({ large: document.body.classList.contains('text-large'), calm: document.body.classList.contains('calm-fx'), saved: localStorage.getItem('horders.display.v1') }));
@@ -100,6 +101,15 @@ async function run(browser, vw, vh) {
   ok(rows.includes('Shake and flashes'), `(${tag}) settings rows: ${rows.join(', ')}`);
   await page.evaluate(() => { const b = document.querySelector('#settings .sheet-close, #settings [data-close], #settings button.close'); if (b) b.click(); else document.getElementById('settings').hidden = true; });
   await page.waitForTimeout(300);
+  // Batch 10 step 3: with SEAL=1 (?seal=1), the sheet behind the Court's First Seal at Large text.
+  if (process.env.SEAL === '1') {
+    await page.evaluate(() => window.__ember.hub().openSeal());
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${out}/${tag}-seal.png` });
+    p = await textCheck(page, ['#sheet']);
+    ok(!p.length, `(${tag}) Seal sheet text: ${p.length ? p.join('; ') : 'nothing cut or off screen'}`);
+    await page.evaluate(() => { document.getElementById('sheet').hidden = true; });
+  }
   await page.evaluate(() => window.__ember.hub().go('bags'));
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/${tag}-bags.png` });

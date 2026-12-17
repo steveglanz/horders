@@ -28,7 +28,7 @@ import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintL
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { endBrief, keyLine, type EndBriefInput } from './endbrief';
+import { SEAL_END_LINE, endBrief, keyLine, type EndBriefInput } from './endbrief';
 import { pastCapsLine } from '../sim/progressline';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -1527,6 +1527,9 @@ export class Hud {
       bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
       bi.cache = !!rewards.cacheOpened;
+      // Batch 10 step 3: the win that reached the Court's First Seal (main.ts finishRun sets it once).
+      bi.seal = !!rewards.sealReached;
+      if (rewards.sealReached) notes.push(`<b>${SEAL_END_LINE} See what's behind it in Wick.</b>`);
       bi.finds = (rewards.collectionRewards ?? []).map((r) => r.name);
       bi.deeds = (rewards.achievements ?? []).map((a) => a.name);
       // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's

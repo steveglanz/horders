@@ -6,7 +6,7 @@
 //   bossclock in the Boil-over countdown's last 30 s only "Hits harder in N s" shows (no "Next at");
 //   home     the first win's Home card with a new Spark: one line plus "More", then opened.
 // The delve-1 action bar (2x2 from the start) and the opening are checked by tools/openingcheck.cjs.
-// Usage: npx vite build && node tools/kidwordsshots.cjs [outDir]   (HERO=emberwright/hero-t4 SEED=4 VPS=320x568,390x844)
+// Usage: npx vite build && node tools/kidwordsshots.cjs [outDir]   (HERO=emberwright/hero-t4 SEED=4 VPS=320x568,390x844; SEAL=1 plays with ?seal=1)
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -36,7 +36,7 @@ async function run(browser, vw, vh) {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}`);
+  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}${process.env.SEAL === '1' ? '&seal=1' : ''}`);
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(500);
   await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 1; h.render(); document.getElementById('startBtn').click(); });
