@@ -14790,10 +14790,7 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
   // seldom does, and Aunt Ebb's Bulwark fight, 88 s with no Relic on the gate seeds 1-6, read 93 s.
   wrackline: { foes: 0.55, boss: 0.92 },
-  // Batch 10 step 6 follow-up (17 Dec): Crucible t12 named packs sat on the 45 s ceiling (lumen lead + fill bots, hero-t13,
-  // seeds 1-20: named median 45 s on main, 47 s once Conflagration's bot won one more run), so the 6-seed gate flipped
-  // 37 -> 52 s. Foes 1 -> 0.9: seeds 1-20 trash 18, named 42, boss 62, wins 18/20 (was 17/20); seeds 1-6 named 32.
-  crucible: { foes: 0.9, boss: 0.2 },
+  crucible: { foes: 1, boss: 0.2 },
   hoard: { foes: 1, boss: 0.2 },
   smeltery: { foes: 1, boss: 0.3 },
   flue: { foes: 1, boss: 0.3 },
