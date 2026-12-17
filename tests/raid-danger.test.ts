@@ -39,7 +39,8 @@ describe('CP4 raid danger: raid bosses hit harder instead of having more health 
   });
 
   it('outside a raid nothing changes: a solo boss fight has no raid share', () => {
-    const w = new World({ seed: 5, omens: [], route: ['kilnMother'], invulnerable: true });
+    // A Cutwick: the Emberwright, Lumen and Slagbinder take KILN_SOLO_HIT in the Kiln Mother's fight at tiers 1-3.
+    const w = new World({ seed: 5, cls: 'duskblade', omens: [], route: ['kilnMother'], invulnerable: true });
     for (let n = 0; n < 60 / TICK && !w.bossSpawned; n++) {
       if (w.state === 'draft') { w.choose(0); continue; }
       w.step({ x: 0, y: 0 });

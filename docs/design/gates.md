@@ -13,7 +13,7 @@ Re-run rule: a tool whose last result is older than its last relevant change is 
 | 4 of 5 cold testers finish the opening without help, 3 of 5 ask for another run | needs cold testers | Kit ready (playtesters/cold/); the messages are Steve's to send. AI panels finish the opening every time (2026-11-27-cp3-opening, 2026-12-16-batch8) |
 | Each tester can say who they are and why they went down | needs cold testers | AI panels: yes (batch 8 panel, 16 Dec) |
 | None call it AI-made or cheap, most name $4.99 or more | needs cold testers | AI panel 17 Dec (this batch): nobody called the Seal cheap or a scam; the kid named about $5 as fair |
-| The Kiln Mother falls in 60-90 s for both classes at average skill | **fail** | Re-run 17 Dec on the batch 10 panel build (3ab3e36), Kiln tier 1, seeds 1-6: Emberwright 46 s, Duskblade 60 s, Bulwark 87 s, Lumen 47 s, Slagbinder 45 s. Emberwright is one of the two free classes and is under 60 s. Was 63-79 s at t1-3 on 29 Nov (#937). **Roadmap G1** (batch 12 candidate) |
+| The Kiln Mother falls in 60-90 s for both classes at average skill | pass | Batch 12 step 1 (17 Dec): `KILN_SOLO` per class (Lumen per tier) + new `KILN_SOLO_HIT`. km.ts (= matrix.ts playRun), seeds 1-6, boss medians t1/t2/t3: Emberwright 81/78/72, Duskblade 62/71/64 (wins 6/6/6, 6/6/6 and 4/6 or 5/6 at t3); seeds 1-24 Emberwright 66/68/65, wins 22/20/19. Gate `CHECK=1 PLACES=kiln` passes on the refreshed Kiln baseline; openingcheck ALL PASS |
 | A new player's hub shows Play plus no more than 2 buildings | pass | `tools/firsthour.cjs SEAL=1` 60 min seed 7, ALL PASS, never more than 2 new on a screen (batch 10 step 2, 17 Dec) |
 | Steve says "I'd pay for this"; the music blind test is decided | needs Steve | Steve's own playthrough |
 
@@ -21,7 +21,7 @@ Re-run rule: a tool whose last result is older than its last relevant change is 
 
 | Done when | Status | Evidence (last checked) |
 |---|---|---|
-| Every class kills the Kiln Mother in 60-90 s at average skill | **fail** | Same re-run: 3 of 5 classes under 60 s at tier 1 (46/47/45 s). **Roadmap G1** (batch 12 candidate) |
+| Every class kills the Kiln Mother in 60-90 s at average skill | pass | Same run, seeds 1-6, t1/t2/t3: Emberwright 81/78/72, Duskblade 62/71/64, Bulwark 71/71/65, Lumen 63/60/66, Slagbinder 66/68/77; every cell 4-6 of 6 wins. Seeds 1-24: every class 62-71 s, wins 15-24 of 24 (Bulwark t3 15/24 = room losses, 12/24 on main) |
 | The 60% floor holds in the Kiln and the Foundry | pass | CI `fight-budget (kiln)` and `(foundry)` green on every PR (last: #1334, 17 Dec); Kiln t1 all 6/6, Foundry t4 5-6 of 6 (baseline 16 Dec + Kiln re-run 17 Dec) |
 | No single Spark in more than 40% of winning builds | pass | `tools/sparkshare.ts`, nothing over 40% after the Conflagration and Thornwall fix (batch 10 step 6, #1333, 17 Dec); balance.md "Spark share in winning builds" |
 | 3 of 5 cold testers name their class's verb unprompted | needs cold testers | |
