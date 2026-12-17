@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "63f41e0 + uncommitted changes",
+  "commit": "987dbc0 + uncommitted changes",
   "date": "2026-12-17",
-  "command": "UPDATE=1 npx tsx tools/matrix.ts"
+  "command": "CHECK=1 OUT= npx tsx tools/matrix.ts per place (PLACES=wrackline,pressworks,hoard,smeltery,flue), cells merged"
  },
  "cells": [
   {
@@ -461,18 +461,18 @@
    "tier": 13,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
-    "trash": 36,
-    "named": 24,
-    "boss": 75
+    "trash": 25,
+    "named": 18,
+    "boss": 84
    },
    "n": {
     "trash": 2,
     "named": 14,
-    "boss": 4
+    "boss": 5
    },
-   "delve": 268
+   "delve": 186
   },
   {
    "place": "wrackline",
@@ -569,18 +569,18 @@
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
-    "trash": 34,
-    "named": 57,
-    "boss": 71
+    "trash": 24,
+    "named": 39,
+    "boss": 70
    },
    "n": {
     "trash": 8,
     "named": 16,
-    "boss": 4
+    "boss": 5
    },
-   "delve": 310
+   "delve": 274
   },
   {
    "place": "crucible",
@@ -607,34 +607,34 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 27,
-    "named": 55,
-    "boss": 62
+    "trash": 18,
+    "named": 38,
+    "boss": 66
    },
    "n": {
     "trash": 9,
     "named": 9,
     "boss": 6
    },
-   "delve": 216
+   "delve": 168
   },
   {
    "place": "smeltery",
    "tier": 12,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 6,
+   "wins": 4,
    "median": {
-    "trash": 32,
-    "named": 61,
-    "boss": 76
+    "trash": 19,
+    "named": 38,
+    "boss": 71
    },
    "n": {
     "trash": 9,
     "named": 9,
-    "boss": 6
+    "boss": 4
    },
-   "delve": 232
+   "delve": 173
   },
   {
    "place": "flue",
@@ -643,16 +643,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 27,
-    "named": 64,
-    "boss": 67
+    "trash": 18,
+    "named": 40,
+    "boss": 71
    },
    "n": {
     "trash": 9,
     "named": 9,
     "boss": 6
    },
-   "delve": 220
+   "delve": 181
   }
  ]
 }
