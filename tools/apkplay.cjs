@@ -57,6 +57,7 @@ async function openPage() {
       front: async () => 'desktop',
       background: () => seen(true),
       pressBack: () => dev.page.evaluate(() => { window.__ember.back(); }),
+      clearDialogs: async () => 0,
       foreground: () => seen(false),
       kill: async () => {
         const cdp = await dev.page.context().newCDPSession(dev.page);
@@ -93,9 +94,32 @@ async function openPage() {
     close: () => device.close(),
     // Back from a phone call (batch 8 step 7): HOME sends the app to the background as a player's call would; the
     // launcher intent brings the same activity back (singleTask), the WebView and its page still alive.
-    background: () => device.shell('input keyevent KEYCODE_HOME'),
-    // Android's back button (batch 9 step 8): the app's back handler (client/appback.ts) gets it.
-    pressBack: () => device.shell('input keyevent KEYCODE_BACK'),
+    background: async () => { await dev.clearDialogs(); await device.shell('input keyevent KEYCODE_HOME'); },
+    // Android's back button (batch 9 step 8): the app's back handler (client/appback.ts) gets it. A system "isn't
+    // responding" dialog over the app would take the key instead (run 50087896631, 17 Dec), so clear those first.
+    pressBack: async () => { await dev.clearDialogs(); await device.shell('input keyevent KEYCODE_BACK'); },
+    /**
+     * Batch 11 step 3: on the slow CI emulator, other apps (Pixel Launcher, System UI) go "isn't responding" during the
+     * first minutes after boot, and Android puts that dialog over our app. It takes the next key or tap, so a back press
+     * meant for the game closed the dialog instead (17 Dec run 50087896631: shot 9-failed.png). Tap Wait on any such
+     * dialog. Returns how many it answered.
+     */
+    clearDialogs: async () => {
+      let n = 0;
+      for (let k = 0; k < 4; k++) {
+        await device.shell('uiautomator dump /sdcard/ui.xml');
+        const xml = (await device.shell('cat /sdcard/ui.xml')).toString();
+        const title = xml.match(/text="([^"]*isn(?:'|&apos;)t responding[^"]*)"/);
+        const btn = title && xml.match(/text="Wait"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+        if (!btn) return n;
+        const bx = (+btn[1] + +btn[3]) >> 1, by = (+btn[2] + +btn[4]) >> 1;
+        log('system dialog over the app:', title[1].replace(/&apos;/g, "'"), '- tapping Wait at', bx, by);
+        await device.shell(`input tap ${bx} ${by}`);
+        n++;
+        await new Promise((res) => setTimeout(res, 2000));
+      }
+      return n;
+    },
     // Which activity Android has in front, for the log: says whether HOME really put the app in the background.
     front: async () => (await device.shell('dumpsys activity activities')).toString().split('\n')
       .filter((l) => /ResumedActivity|mFocusedApp/.test(l)).map((l) => l.trim()).join(' | '),
@@ -120,6 +144,7 @@ async function openPage() {
     // "performing click action"), so tap the real screen through adb, the way a finger would.
     // The WebView's bounds on screen come from the Android view tree; the element's box is in CSS px.
     tapEl: async (sel) => {
+      await dev.clearDialogs();
       // uiautomator dump, not device.info(), which needs Playwright's separate driver APK.
       // On the CI emulator a system dialog (26 Nov: package "android", over the app; likely a
       // "System UI isn't responding" prompt on a slow first boot) can cover the app, so answer
@@ -295,8 +320,10 @@ async function backInASheet(page) {
   const shown = () => page.evaluate(() => { const s = document.getElementById('sheet');
     return { sheet: !s.hidden, title: document.getElementById('sheetTitle').textContent, wake: !document.querySelector('#wake')?.hidden }; });
   await dev.pressBack();
-  await page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 30000 })
-    .catch(() => { throw new Error('back: the first back did not open the leave ask (the app may have closed)'); });
+  const asked = () => page.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 30000 }).then(() => true, () => false);
+  // A system dialog that came up after the press took the key: answer it and press once more (logged above).
+  if (!await asked() && !(await dev.clearDialogs() && (await dev.pressBack(), await asked())))
+    throw new Error('back: the first back did not open the leave ask (the app may have closed)');
   const a = await shown();
   log('back: first screen', JSON.stringify(a));
   await dev.shot(`${out}/1a-back-asks.png`);

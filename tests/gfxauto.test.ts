@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lightNow, SLOW, SlowWatch } from '../client/gfxauto';
+import { DROP_KEY, droppedBefore, dropToLight, lightNow, SLOW, SlowWatch } from '../client/gfxauto';
 
 /** Feeds `secs` seconds of frames `ms` apart, from `t0`; returns the time of the frame the watch tripped on, or -1. */
 function feed(w: SlowWatch, t0: number, ms: number, secs: number): { tripped: number; t: number } {
@@ -48,5 +48,30 @@ describe('Graphics: Auto drop to Light (gfxauto)', () => {
     expect(lightNow('light')).toBe(true);
     expect(lightNow('full')).toBe(false);
     expect(lightNow('auto')).toBe(false);
+  });
+});
+
+describe('Graphics: Auto drop is remembered for this build (batch 11 step 3)', () => {
+  const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+
+  it('a drop on this build is read back on the next page load', () => {
+    const s = mem();
+    expect(droppedBefore(s, 'b1')).toBe(false);
+    dropToLight(s, 'b1');
+    expect(JSON.parse(s.getItem(DROP_KEY)!).build).toBe('b1');
+    expect(droppedBefore(s, 'b1')).toBe(true);
+  });
+
+  it('a new build tries Full again', () => {
+    const s = mem();
+    dropToLight(s, 'b1');
+    expect(droppedBefore(s, 'b2')).toBe(false);
+  });
+
+  it('no storage or a broken value reads as not dropped', () => {
+    expect(droppedBefore(null, 'b1')).toBe(false);
+    const s = mem();
+    s.setItem(DROP_KEY, '{not json');
+    expect(droppedBefore(s, 'b1')).toBe(false);
   });
 });
