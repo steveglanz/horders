@@ -35,10 +35,10 @@ import { botName, CLASS_ICON, GLOW_MARK, isBotAlly, INTERRUPT_SLOT } from './ico
 import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
-import { display, onDisplayChange, palette, shakeScale, textScale } from './settings';
+import { display, flashScale, onDisplayChange, palette, shakeScale, textScale } from './settings';
 import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
 import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
-import { hd2dFx, hd2dModule, hideHd2dLoading, type Hd2dView } from './hd2d/api';
+import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { makePropArt, PROP_PX, upright } from './propart';
@@ -82,12 +82,16 @@ let DANGER = 0xff3b6b; // the one colour used for enemy attacks
 let SOAK = 0xffc861; // gold: stand in it
 let BLOOM = 0x5fe0c8;
 let HATCH = false;
+const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+/** The same colours for the 3D view's telegraph art (Hd2dAdapter.palette); one object per change, so it compares cheaply. */
+let TEL_CSS = { hit: css(DANGER), soak: css(SOAK), bloom: css(BLOOM) };
 function applyPalette(): void {
   const p = palette();
   DANGER = p.danger;
   SOAK = p.soak;
   BLOOM = p.bloom;
   HATCH = p.hatch;
+  TEL_CSS = { hit: css(DANGER), soak: css(SOAK), bloom: css(BLOOM) };
 }
 applyPalette();
 onDisplayChange(applyPalette);
@@ -833,7 +837,9 @@ export class GameScene extends Phaser.Scene {
           // The shake moves the 3D camera too (it never did before CP2's feel kit).
           focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
           hitFx: (i) => this.hitFx(i),
+          palette: () => TEL_CSS,
           zoom: () => this.halls?.zoomK ?? 1,
+          warmedAhead: () => hd2dWarmedFor(this.world.dungeonId),
         }, { fx: hd2dFx(), saver: (this.hd2dLight = lightNow(display.graphics)) });
         this.slowWatch.reset(performance.now());
         this.cameras.main.setVisible(false);
@@ -3417,13 +3423,14 @@ export class GameScene extends Phaser.Scene {
       // Bright enough to sting, faint enough that you can still see the fight.
       this.glareFlash = Math.max(0, this.glareFlash - this.game.loop.delta / 450);
       if (this.hd2d) wash = Math.max(wash, 0.55 * this.glareFlash);
-      else g.fillStyle(0xfff0c0, 0.55 * this.glareFlash).fillCircle(w.player.x, w.player.y, 2000);
+      else if (flashScale()) g.fillStyle(0xfff0c0, 0.55 * this.glareFlash * flashScale()).fillCircle(w.player.x, w.player.y, 2000);
     }
     if (this.bossFlash > 0) {
       this.bossFlash = Math.max(0, this.bossFlash - this.game.loop.delta / 700);
       if (this.hd2d) wash = Math.max(wash, 0.6 * this.bossFlash * this.bossFlash);
-      else g.fillStyle(0xfff4dc, 0.6 * this.bossFlash * this.bossFlash).fillCircle(w.player.x, w.player.y, 2000);
+      else if (flashScale()) g.fillStyle(0xfff4dc, 0.6 * this.bossFlash * this.bossFlash * flashScale()).fillCircle(w.player.x, w.player.y, 2000);
     }
+    wash *= flashScale(); // Shake and flashes: Reduced halves the wash, Off shows none (batch 9 step 7)
     if (this.flashFx && wash !== this.flashShown) { this.flashShown = wash; this.flashFx.style.opacity = wash.toFixed(3); }
     this.layoutDraw(g, now);
     this.edgeDraw(now);

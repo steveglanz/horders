@@ -637,6 +637,9 @@ function spreadTick(): Pix[] {
 
 /** Makes every texture here once per game (keys start with 'pa'). */
 export function makePropArt(scene: Phaser.Scene): void {
+  // Made once per game: the frames below are painted before add() looks, so skip them all once the last one exists.
+  // Cold start fix 3b: main.ts makes them behind the wake screen, so the first delve's go tap doesn't (~135 ms at 4x CPU).
+  if (scene.textures.exists('paTgTick')) return;
   add(scene, 'paJar', 26, 30, sealedJar());
   add(scene, 'paChest', 30, 28, kilnChest());
   add(scene, 'paBrazier', 28, 24, [brazier()]);

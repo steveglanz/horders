@@ -102,6 +102,8 @@ const playOut = async (page, said, shot, tag) => {
     const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     if (hero) await ctx.addInitScript((h) => localStorage.setItem('horders.hero.v1', h), JSON.stringify(hero));
+    // Batch 9 step 7: DISPLAY_SET='{"text":"large"}' plays the opening with display settings (client/settings.ts), e.g. the largest text.
+    if (process.env.DISPLAY_SET) await ctx.addInitScript((d) => localStorage.setItem('horders.display.v1', d), process.env.DISPLAY_SET);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => fail('pageerror ' + e.message + ' ' + (e.stack||'').split('\n').slice(0,4).join(' | ')));
     // Fake backend, as tools/playdriver.cjs: the live Supabase project is never touched.
