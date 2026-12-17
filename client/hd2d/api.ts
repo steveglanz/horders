@@ -46,6 +46,11 @@ export interface Hd2dAdapter {
    * and how white it flashes (0 to 1), or null when it has none.
    */
   hitFx?(i: number): { x: number; y: number; flash: number } | null;
+  /**
+   * Batch 9 step 7: the telegraph colours as CSS hex (client/settings.ts palette(): standard, or the colour-blind
+   * Okabe-Ito set). The view repaints its telegraph art when they change.
+   */
+  palette?(): { hit: string; soak: string; bloom: string };
 }
 
 export interface Hd2dStats { calls: number; triangles: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }

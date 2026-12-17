@@ -189,6 +189,8 @@ const applyDisplay = () => {
   document.body.classList.toggle('lefty', display.hand === 'left');
   document.body.classList.toggle('saver', lightNow(display.graphics));
   document.body.classList.toggle('text-large', display.text === 'large');
+  // Batch 9 step 7: Shake and flashes Off also stops the screen-wide flashes (client/index.html body.calm-fx).
+  document.body.classList.toggle('calm-fx', display.shake === 'off');
   const next = fullDpr();
   if (next !== DPR) {
     DPR = next;
