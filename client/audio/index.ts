@@ -210,14 +210,21 @@ class AudioEngine {
       for (const [id, n] of Object.entries(VARIANTS) as [SoundId, number][]) for (let t = 1; t < n; t++) order.push([id, t]);
       let k = 0;
       // When the browser can tell us it is idle, render in idle time only.
-      const idle = (window as unknown as { requestIdleCallback?: (f: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => void }).requestIdleCallback;
-      const warm = (d?: { timeRemaining(): number }) => {
-        do {
-          if (k >= order.length) return;
+      // Cold start fix 3c: a sound renders only while the quiet moment has time left (before, each call rendered one
+      // even with none), or one when the browser forced the call after the timeout (3 s, was 1 s): on a busy page (the
+      // wake screen's 3D warm-up, the first delve's start) forced renders were ~0.25 s of the first game frames at 4x CPU.
+      // A sound not yet rendered still renders when first played (buffer).
+      type Idle = { timeRemaining(): number; didTimeout?: boolean };
+      const idle = (window as unknown as { requestIdleCallback?: (f: (d: Idle) => void, o?: { timeout: number }) => void }).requestIdleCallback;
+      const warm = (d?: Idle) => {
+        let one = !d || !!d.didTimeout;
+        while (k < order.length && (one || d!.timeRemaining() > 8)) {
           const [id, t] = order[k++];
           this.buffer(id, t);
-        } while (d && d.timeRemaining() > 8);
-        if (idle) idle(warm, { timeout: 1000 });
+          one = false;
+        }
+        if (k >= order.length) return;
+        if (idle) idle(warm, { timeout: 3000 });
         else setTimeout(warm, 20);
       };
       setTimeout(() => (idle ? idle(warm, { timeout: 1000 }) : warm()), 250);

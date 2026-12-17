@@ -39,6 +39,7 @@ export function prewarm3d(game: Phaser.Game, opts: () => WorldOptions | null): v
     floorCv.width = floorCv.height = 4;
     return {
       parent,
+      place: w.dungeonId,
       saver: lightNow(display.graphics),
       adapter: {
         world: () => w,
