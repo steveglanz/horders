@@ -122,6 +122,16 @@ pick(7, s7, t7 + 8 * M, 'r7', ['quickcast', 'cinderSkin', 'extraOrb'], 'cinderSk
 pick(9, s9, t9 + 8 * M, 'r9', ['searingBurn', 'extraOrb', 'heatSink'], 'searingBurn');
 pick(6, s6, t6 + 8 * M, 'r6', ['quickcast', 'mend', 'extraOrb'], 'mend');
 
+// Batch 10 step 5: the First Seal's `purchase` rows, for Checkpoint 8's "tutorial finishers who buy" (weekly report
+// section 7). Buyers = finishers among new players with a `broken` row up to the report time (a later refund doesn't
+// undo the buy; restored is not a buy). At 2026-12-20: u1, u7, u9 of 9 finishers. At 2026-12-18 11:00: u1, u7 of 8.
+const seal = (u, s, ms, kind) => row(u, s, 'purchase', { kind }, ms);
+seal(1, s1, t1 + 20 * M, 'pending'); seal(1, s1, t1 + 21 * M, 'broken');
+seal(7, s7, t7 + 40 * M, 'broken'); seal(7, s7, t7 + 45 * M, 'refunded');
+seal(9, s9, t9 + 22 * M, 'broken');
+seal(6, s6, t6 + 30 * M, 'restored'); // not a buy
+seal(10, s10, t10 + 10 * M, 'broken'); // bought without finishing the opening: not in the finishers' count
+
 rows.sort((a, b) => a.at.localeCompare(b.at));
 writeFileSync(new URL('../tests/fixtures/cp7-events.json', import.meta.url), JSON.stringify(rows, null, 1) + '\n');
 console.log(`${rows.length} rows`);

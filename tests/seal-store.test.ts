@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  buyErrorKind, FakeStore, fakeServer, FAKE_PRICE, freshFake, fromPlugin, NO_SERVER, pickStore, SEAL_WORDS, SealShop,
-  type SealServer, type SealStore, type StoreTx,
+  buyErrorKind, cloudSealServer, FakeStore, fakeServer, FAKE_PRICE, freshFake, fromPlugin, NO_SERVER, pickStore, SEAL_WORDS, SealShop,
+  type SealServer, type SealStore, type SealVerify, type StoreTx,
 } from '../client/seal';
 import { sealed, sealStands, setSealStands, SEAL_PRODUCT } from '../sim/content/freepart';
 
 /** A hero's sealBroken plus the shop's hooks, as client/main.ts wires them. */
 function rig(opts: { online?: boolean; broken?: boolean; store?: SealStore | null; server?: SealServer } = {}) {
+  const logged: string[] = [];
   const hero = { sealBroken: opts.broken ?? false };
   let online = opts.online ?? true;
   const fake = opts.store === undefined ? new FakeStore() : null;
@@ -17,8 +18,9 @@ function rig(opts: { online?: boolean; broken?: boolean; store?: SealStore | nul
     breakSeal: () => { hero.sealBroken = true; },
     reseal: () => { hero.sealBroken = false; },
     online: () => online,
+    log: (k) => logged.push(k),
   });
-  return { hero, shop, fake: fake!, goOffline: () => { online = false; }, goOnline: () => { online = true; } };
+  return { logged, hero, shop, fake: fake!, goOffline: () => { online = false; }, goOnline: () => { online = true; } };
 }
 
 afterEach(() => setSealStands(false));
@@ -244,5 +246,77 @@ describe('the plugin adapter', () => {
     expect(fromPlugin({ transactionId: 'tok', productIdentifier: SEAL_PRODUCT, purchaseState: '1', isAcknowledged: true } as never, 'android')).toMatchObject({ pending: false, finished: true });
     const a = fromPlugin({ transactionId: '2000', productIdentifier: SEAL_PRODUCT, jwsRepresentation: 'jws' } as never, 'ios');
     expect(a).toMatchObject({ id: '2000', pending: false, finished: false, proof: { platform: 'ios', token: 'jws' } });
+  });
+});
+
+describe('the server check and the purchase event (batch 10 step 5)', () => {
+  const tx = (platform: 'ios' | 'android' | 'fake' = 'ios'): StoreTx =>
+    ({ id: 't1', product: SEAL_PRODUCT, pending: false, finished: false, proof: { platform, token: 'tok' } });
+  const server = (answer: Record<string, unknown> | null) => {
+    const sent: unknown[] = [];
+    const verify: SealVerify = async (b) => { sent.push(b); return answer; };
+    return { s: cloudSealServer(verify), sent };
+  };
+
+  it("stored only when seal-verify says this hero's Seal is broken", async () => {
+    const a = server({ ok: true, broken: true });
+    expect(await a.s.store(tx('android'))).toBe('stored');
+    expect(a.sent).toEqual([{ action: 'store', platform: 'android', token: 'tok' }]);
+    expect(await server({ ok: true, broken: false, refunded: true }).s.store(tx())).toBe('refused');
+  });
+  it('a store that said no is refused; down, no keys, pending or not deployed is unreachable (nothing acknowledged)', async () => {
+    for (const reason of ['wrong_app', 'wrong_product', 'not_found', 'bad_input']) expect(await server({ ok: false, reason }).s.store(tx())).toBe('refused');
+    for (const reason of ['store_down', 'no_key', 'pending', 'server_down']) expect(await server({ ok: false, reason }).s.store(tx())).toBe('unreachable');
+    expect(await server(null).s.store(tx())).toBe('unreachable');
+    expect(await server({ ok: true, broken: true }).s.store(tx('fake'))).toBe('refused');
+  });
+  it('refunded: only when the server knows this hero held the Seal', async () => {
+    expect(await server({ ok: true, broken: false, known: true }).s.refunded()).toBe(true);
+    expect(await server({ ok: true, broken: true, known: true }).s.refunded()).toBe(false);
+    expect(await server({ ok: true, broken: false, known: false }).s.refunded()).toBeNull();
+    expect(await server(null).s.refunded()).toBeNull();
+  });
+  it('a store app picks the given server; ?store=fake keeps the fake one', () => {
+    const s = server(null).s;
+    expect(pickStore('', null, s).server).toBe(s);
+    expect(pickStore('?store=fake', null, s).server).not.toBe(s);
+  });
+
+  it('logs broken on a buy, nothing more on a later check', async () => {
+    const r = rig();
+    await r.shop.start();
+    await r.shop.buy();
+    await r.shop.check();
+    expect(r.logged).toEqual(['broken']);
+  });
+  it('logs pending, then broken when the waiting purchase goes through', async () => {
+    const r = rig();
+    r.fake.setNext('pending');
+    await r.shop.start();
+    await r.shop.buy();
+    expect(r.logged).toEqual(['pending']);
+    r.fake.settle();
+    await r.shop.check();
+    expect(r.hero.sealBroken).toBe(true);
+    expect(r.logged).toEqual(['pending', 'broken']);
+  });
+  it('logs restored when a check finds an earlier purchase, refunded when the server re-seals', async () => {
+    const r = rig();
+    r.fake.s.owned = 'yes';
+    await r.shop.start();
+    expect(r.logged).toEqual(['restored']);
+    r.fake.refund();
+    await r.shop.check();
+    expect(r.hero.sealBroken).toBe(false);
+    expect(r.logged).toEqual(['restored', 'refunded']);
+  });
+  it('cancel and fail log nothing', async () => {
+    for (const n of ['cancel', 'fail'] as const) {
+      const r = rig();
+      r.fake.setNext(n);
+      await r.shop.start();
+      await r.shop.buy();
+      expect(r.logged).toEqual([]);
+    }
   });
 });
