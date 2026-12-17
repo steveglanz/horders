@@ -89,8 +89,8 @@ export function forgeNextLine(h: Pick<HeroProfile, 'embers'>, r: { item: Item; c
 const forgeKey = (r: { item: Item; cost: number }) => `${r.item.id}:${r.item.ilvl}:${r.cost}`;
 
 /**
- * The progress line for a won delve past the caps, or undefined (a loss, a hero still below the caps, or nothing
- * earned). Call after applyRun, before the player spends: the hero's embers then include this run's pay. Pure: it reads
+ * The progress line for a won delve past the caps (or, batch 9 fix 2a, a lost Key: only lines 4-5), or undefined (any
+ * other loss, a hero still below the caps, or nothing earned). Call after applyRun, before the player spends: the hero's embers then include this run's pay. Pure: it reads
  * `hero.pastSeen` but doesn't write it (noteProgress does).
  *   1. a new best Key in that place,
  *   2. gear score up since the last past-caps win showed it (a Refire or an Upgrade in between): "Gear score A to B",
@@ -103,9 +103,19 @@ export function pastCapsLine(h: HeroProfile, victory: boolean, r: Pick<RunReward
 }
 
 function progressOf(h: HeroProfile, victory: boolean, r: Pick<RunRewards, 'items' | 'keyFrom' | 'keyNewBest'>): { line: string; gear: number; forge?: string } | undefined {
-  if (!victory || !refireOpen(h)) return undefined;
+  if (!refireOpen(h)) return undefined;
   const now = gearScore(h);
   const seen = h.pastSeen ?? {};
+  // Batch 9 fix 2a (17 Dec 2026): a lost Key pays half a win's Key embers (batch 7 fix 5e) but said only "Key down"; the
+  // 20-hour runs' dry stretches (seed 7 hour 18, seed 8 hour 17) each held one. It now says where that pay went: a Refire
+  // it made affordable, else how close the next one is. Only the Forge lines: a loss raised no gear and set no best Key.
+  if (!victory) {
+    if (!r.keyFrom) return undefined;
+    const ready = forgeReady(h);
+    if (ready && forgeKey(ready) !== seen.forge) return { line: forgeGainLine(ready), gear: seen.gear ?? now, forge: forgeKey(ready) };
+    const next = forgeNext(h);
+    return next ? { line: forgeNextLine(h, next), gear: seen.gear ?? now } : undefined;
+  }
   if (r.keyNewBest && r.keyFrom) return { line: `Best Key here yet: +${r.keyFrom}`, gear: seen.gear ?? now };
   if (seen.gear !== undefined && gearText(now) !== gearText(seen.gear) && now > seen.gear) return { line: `Gear score ${gearText(seen.gear)} to ${gearText(now)}`, gear: now };
   const worn = gearIfEquipped(h, r.items);
