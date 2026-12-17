@@ -1798,6 +1798,9 @@ const standGeo = (pad: number) => { const g = new THREE.PlaneGeometry(1, 1); g.t
 
 let shared: THREE.WebGLRenderer | null = null;
 
+/** Batch 12 step 7: frames the run draws before warmLater builds what its first frame didn't (~1.5 s at 60 Hz). */
+const WARM_LATE_FRAMES = 90;
+
 export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; saver: boolean }): Hd2dView {
   /**
    * Graphics: Light (batch 3 step 7, `opts.saver`; Battery saver before 14 Dec): the same look with fewer costs. From
@@ -3224,6 +3227,34 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     for (const o of kept) o.visible = false;
   }
   let warmed = false;
+  /**
+   * Batch 12 step 7 (cold start when tapping at once): with no warm-up ahead, warm()'s whole-scene draw on the run's
+   * first frame cost ~1.1 s at 4x CPU (every hidden part and shadow variant, ~90 programs) while the player waits for
+   * the first moving frame. Instead the first frame draws only what shows, and once the run has drawn
+   * WARM_LATE_FRAMES frames (~1.5 s at 60 Hz, the hero moving by then) every material is built with compileAsync a
+   * few at a time between frames (as the title's warm-up, prepare), then the shadow programs in one draw.
+   * null = not waiting; a number = frames drawn since the first.
+   */
+  let warmLate: number | null = null;
+  let gone = false;
+  async function warmLater(): Promise<void> {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const quiet = () => new Promise<void>((ok) => (idle ? idle(() => ok(), { timeout: 500 }) : setTimeout(ok, 50)));
+    await quiet();
+    if (gone) return;
+    warmKit();
+    const parts: THREE.Object3D[] = [];
+    scene.traverse((o) => { if ((o as THREE.Mesh).material) parts.push(o); });
+    let since = performance.now();
+    let wait: Promise<unknown>[] = [];
+    for (const o of parts) {
+      if (gone) return;
+      wait.push(shownAll(() => compileFor(() => renderer.compileAsync(o, camera, scene))));
+      if (performance.now() - since > 30) { await Promise.all(wait); wait = []; await quiet(); since = performance.now(); }
+    }
+    await Promise.all(wait);
+    warmLate = null;
+  }
 
   /** `draw` false (the title's warm-up, prepare): sets up everything the frame shows (map, batches, lights) and draws nothing. */
   const frame = (dtIn: number, draw = true) => {
@@ -4151,8 +4182,13 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     if (warmFor !== hallsOf) {
       const first = warmFor === undefined;
       warmFor = hallsOf;
-      if (first && A.warmedAhead?.()) adopt(); else warm();
+      if (first && A.warmedAhead?.()) adopt();
+      // Batch 12 step 7: nothing was warmed ahead (the player tapped straight through the wake screen): the first frame
+      // builds only what it draws, and the rest is built in small pieces once the run has drawn for a while (warmLater).
+      else if (first) warmLate = 0;
+      else warm();
     }
+    if (warmLate !== null && ++warmLate === WARM_LATE_FRAMES) void warmLater();
     const t0 = performance.now();
     if (composer && !saver) composer.render(); else renderer.render(scene, camera);
     times.push(performance.now() - t0); if (times.length > 60) times.shift();
@@ -4212,6 +4248,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       renderer.info.reset();
     },
     destroy() {
+      gone = true;
       // Frees this run's meshes and canvases; the renderer (and its compiled shaders) stays for the next run.
       const seen = new Set<object>();
       const free = (o: { dispose?: () => void } | null | undefined) => { if (o && !seen.has(o)) { seen.add(o); o.dispose?.(); } };

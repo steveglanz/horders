@@ -211,7 +211,7 @@ function splitTrace(evs, at) {
   }
   const ms = (us) => Math.round(us / 1000);
   const total = ms(endTs - startTs);
-  if (goWin) console.log(`  phase ${PJ}, inclusive JS: ${topOf(incl, 30).join('; ')}`);
+  if (goWin) console.log(`  phase ${PJ}, inclusive JS: ${topOf(incl, Number(process.env.PHASE_N || 30)).join('; ')}`);
   if (goWin) console.log(`  phase ${PJ}, top JS: ${topOf(goFn, 15).join('; ')}`);
   return { total, gpu: ms(b.gpu), phone: total - ms(b.gpu), parse: ms(b.parse), js: ms(b.js), page: ms(b.page), idle: ms(endTs - startTs - busy),
     texWall: ms(texWall - texGpu), texGpu: ms(texGpu), texCount: texIv.filter(([p]) => p < endTs).length, textures: ms(sub.textures), view3d: ms(sub.view3d), game: ms(sub.game), gc: ms(sub.gc), topJs: topOf(byFn, 6), topPage: topOf(byPage, 5), phases, phaseMs };
@@ -348,6 +348,16 @@ function movingPerFrame(at, measuredMs) {
         at.play = Date.now() - t0;
         await page.evaluate(() => performance.mark('coldstart-play'));
         await page.mouse.up();
+        // Batch 12 step 7: AFTER_MS=<ms> keeps the run going that long after play (game time, the hero idle) and lists the
+        // programs linked then and the frames over 100 ms, to see where the run's late warm-up (renderer warmLater) falls.
+        if (process.env.AFTER_MS) {
+          const playAt = await page.evaluate(() => { const t = performance.now(); window.__after = []; let last = t;
+            const loop = () => { const n = performance.now(); if (n - last > 100) window.__after.push(`${Math.round(last - t)}+${Math.round(n - last)}`); last = n; requestAnimationFrame(loop); };
+            requestAnimationFrame(loop); return t; });
+          await page.waitForTimeout(Number(process.env.AFTER_MS));
+          const a = await page.evaluate((t) => ({ links: (window.__links || []).filter((x) => x > t).map((x) => Math.round(x - t)), long: window.__after, tick: window.__ember.scene()?.world?.tick }), playAt);
+          console.log(`  AFTER ${process.env.AFTER_MS} ms (to tick ${a.tick}): ${a.links.length} programs linked at ${a.links.join(' ')}; frames over 100 ms (start+length) ${a.long.join(' ')}`);
+        }
       } catch (e) { console.log(`  ${way} run ${run}: ${e.message.split('\n')[0]}`); }
       await cdp.send('Tracing.end'); await traced;
       if (process.env.TRACE) fs.writeFileSync(`${process.env.TRACE}-${way}-${run}.json`, JSON.stringify({ traceEvents: evs }));
