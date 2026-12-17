@@ -5,6 +5,8 @@ import { OMEN_IDS } from '../sim/content/omens';
 import { checkQuickDelve, quickOpts, type QuickClaim } from '../sim/quickcheck';
 import { quantize, RunLog } from '../sim/runlog';
 import { World, type WorldOptions } from '../sim/world';
+import { applyRun, newHero } from '../sim/hero';
+import { quickPostNote } from '../client/quickpost';
 
 const SIM = 'test-sim';
 
@@ -106,5 +108,19 @@ describe('Quick Delve server check', () => {
     const base = { seed: b.seed, tier: b.tier, dungeon: b.dungeon, route: [...b.route], omens: [b.twist], halls: true, bossOmen: omen, runsDone: 10 };
     expect(new World({ seed: 1, tier: 3, dungeon: 'kiln', halls: true, bossOmen: omen, runsDone: 10 }).bossOmen).toBe(omen);
     expect(new World({ ...base, bounty: b.day }).bossOmen).toBeUndefined();
+  });
+  // Batch 9 step 4: an app one update behind the board's check keeps its time and is told to update.
+  it('a run from an older build gets the update line and keeps its local best', () => {
+    const r = checkQuickDelve(JSON.parse(JSON.stringify(claim)), DAY, 'newer-sim');
+    expect(r).toEqual({ ok: false, reason: 'wrong_build' });
+    expect(quickPostNote(r.ok ? undefined : r.reason)).toBe(" · Update the game to post today's time");
+    const hero = newHero();
+    const rewards = applyRun(hero, 1, w.summary(), false);
+    expect(rewards.bountyTime).toBe(Math.floor(w.time));
+    expect(hero.bountyBest).toEqual({ day: DAY, seconds: Math.floor(w.time) });
+    // Other refusals keep the plain line; offline and the rate limit say nothing.
+    expect(quickPostNote('time_differs')).toBe(" · not posted: the board couldn't check this run");
+    expect(quickPostNote(undefined)).toBe('');
+    expect(quickPostNote('too_soon')).toBe('');
   });
 });

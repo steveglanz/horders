@@ -1,0 +1,85 @@
+name: Quick Delve check
+# Batch 9 step 4 (docs/design/quick-delve.md "Keeping up with updates"): the quick-delve Edge Function replays only
+# runs from its own sim (sim hash, tools/simhash.ts), so a main merge that changes sim/ must redeploy it, or every
+# Quick Delve post answers wrong_build. This job rebuilds the bundle (tools/quickfn.ts) and, on main only, redeploys
+# it when the live function answers another sim hash (or its own source changed).
+#
+# Inert until Steve turns the check on: with no SUPABASE_ACCESS_TOKEN secret it logs one line and passes. On a pull
+# request it only checks that the bundle builds; it never calls Supabase.
+on:
+  pull_request:
+    paths:
+      - 'sim/**'
+      - 'server/quick-delve.ts'
+      - 'tools/quickfn.ts'
+      - 'tools/simhash.ts'
+      - '.github/workflows/quick-delve.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sim/**'
+      - 'server/quick-delve.ts'
+      - 'tools/quickfn.ts'
+      - 'tools/simhash.ts'
+      - '.github/workflows/quick-delve.yml'
+  workflow_dispatch:
+concurrency:
+  group: quick-delve-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: gadnkjsxpnchmvsjgnum
+      FN_URL: https://gadnkjsxpnchmvsjgnum.supabase.co/functions/v1/quick-delve
+      HAS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
+      DEPLOY_REF: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the function bundle
+        run: npx tsx tools/quickfn.ts
+      - name: Decide
+        id: plan
+        run: |
+          hash=$(npx tsx tools/simhash.ts)
+          echo "sim=$hash" >> "$GITHUB_OUTPUT"
+          if [ "$DEPLOY_REF" != "true" ]; then
+            echo "Quick Delve check: bundle builds (sim $hash); pull requests never deploy."
+            echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "Quick Delve check: no SUPABASE_ACCESS_TOKEN secret, so nothing deployed (the check is off; see docs/design/quick-delve.md)."
+            echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          live=$(curl -s --max-time 20 "$FN_URL" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).sim??"")}catch{console.log("")}})')
+          src=no
+          if git diff --quiet HEAD~1 HEAD -- server/quick-delve.ts tools/quickfn.ts 2>/dev/null; then src=no; else src=yes; fi
+          if [ "$live" = "$hash" ] && [ "$src" = "no" ]; then
+            echo "Quick Delve check: live function already on sim $hash, nothing to deploy."
+            echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "Quick Delve check: live sim '${live:-none}', this build $hash, function source changed: $src. Deploying."
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+      # The function checks the player's token itself (server/quick-delve.ts) and its GET answers the sim hash, so the
+      # platform's JWT gate stays off (--no-verify-jwt), as when it was first made.
+      - name: Deploy
+        if: steps.plan.outputs.go == 'yes'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: npx -y supabase@3.6.0 functions deploy quick-delve --remote="$PROJECT_REF" --use-api --no-verify-jwt --yes
+      - name: Check the live hash
+        if: steps.plan.outputs.go == 'yes'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            live=$(curl -s --max-time 20 "$FN_URL" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).sim??"")}catch{console.log("")}})')
+            if [ "$live" = "${{ steps.plan.outputs.sim }}" ]; then echo "Live quick-delve answers sim $live."; exit 0; fi
+            sleep 10
+          done
+          echo "Live quick-delve answers '$live', not ${{ steps.plan.outputs.sim }}."; exit 1
