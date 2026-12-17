@@ -135,7 +135,7 @@ From [free-part.md](../design/free-part.md) "Checkpoint 7 build, in order", one 
 |---|---|---|---|
 | D1 | `sim/content/freepart.ts` (`FREE_PART`, `sealed()`), `hero.sealBroken`, every tier/place/class check through `sealed()`; tests | us | 1 day |
 | D2 | The Seal screens (Wick row, "What's behind the Seal", Settings), keeper line, end-screen line; `tools/firsthour.cjs` marks "reached the Seal" | us | 1 day |
-| D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days |
+| D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days  **Built 17 Dec 2026** (batch 10 step 4, client/seal.ts). Every path runs on the fake store (`?store=fake`) with no account. **Still needs Steve:** the products (C9) before any phone shows the Seal, license testers (C11) and a signed build (E) for D5. **Order matters:** step 5's `seal-verify` must be live (F) before C9's products are, or a real Google purchase is never acknowledged and Google refunds it after three days (the app breaks the Seal on the phone, but only the server's "stored" acknowledges). |
 | D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day |
 | D5 | Purchase and restore tested in Apple's sandbox and Play's license-test track (needs C2, C9, C10, C11 and a build from E) | us on the emulator; **Steve** on his iPhone for Apple | 0.5 day |
 
