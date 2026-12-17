@@ -596,7 +596,8 @@ body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibili
 }
 .seal-sheet .seal-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.35; color: var(--ash5); }
 .seal-sheet .sbtn { width: 100%; min-height: 48px; font-size: 15px; }
-.seal-sheet .seal-buy { color: var(--ash3); }
+.seal-sheet .seal-buy[aria-disabled="true"] { color: var(--ash3); }
+.seal-sheet .seal-buy:not([aria-disabled="true"]) { color: var(--gold3); }
 .seal-sheet .seal-restore { text-align: center; color: var(--ash3); font-size: 13px; }
 .seal-sheet .seal-restore .linkbtn, #sealBoxBody .seal-msg { font-size: 13px; }
 .seal-msg:empty { display: none; }

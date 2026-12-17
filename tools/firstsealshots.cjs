@@ -9,7 +9,9 @@
 //             (tapping it changes nothing), Restore answers that there's no store yet, Not now closes it;
 //   trade     the Trade Hall's paid classes are unlit and can't be picked, and its Seal line opens the sheet;
 //   settings  Settings shows the Seal's row (Sealed), Restore purchases and the offline line.
-// Usage: npm run build && node tools/firstsealshots.cjs [outDir]   (HERO=emberwright/hero-t6 SEED=5 VPS=320x568,390x844)
+// STORE=fake (batch 10 step 9) adds &store=fake: Break the Seal shows the fake store's price, Restore answers "No purchase",
+// and at the end Break the Seal breaks it: the button says so, tier 7 and the paid classes open, Settings says Broken.
+// Usage: npm run build && node tools/firstsealshots.cjs [outDir]   (HERO=emberwright/hero-t6 SEED=5 VPS=320x568,390x844 STORE=fake)
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -18,6 +20,7 @@ const out = path.resolve(process.argv[2] || '/tmp/firstsealshots');
 fs.mkdirSync(out, { recursive: true });
 const HERO = process.env.HERO || 'emberwright/hero-t6';
 const SEED = Number(process.env.SEED || 5);
+const FAKE = process.env.STORE === 'fake';
 const VPS = (process.env.VPS || '320x568,390x844').split(',').map((v) => v.split('x').map(Number));
 const keeperIds = JSON.parse(execSync('npx tsx tools/keeper-items.ts', { encoding: 'utf8' })).map((l) => l.id).filter((id) => id !== 'seal');
 const dist = path.resolve('dist');
@@ -34,7 +37,7 @@ const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; retur
 const vis = (page, sel) => page.evaluate((sel) => { const e = document.querySelector(sel); return !!e && !e.hidden && e.getClientRects().length > 0; }, sel);
 
 async function run(browser, vw, vh) {
-  const tag = `${vw}x${vh}`;
+  const tag = `${vw}x${vh}${FAKE ? '-fake' : ''}`;
   const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const hero = JSON.parse(fs.readFileSync(path.resolve(`tools/heroes/matrix/${HERO}.json`), 'utf8'));
   hero.maxTier = 6; // tier 6 open, not yet won
@@ -48,7 +51,7 @@ async function run(browser, vw, vh) {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}&seal=1`);
+  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}&seal=1${FAKE ? '&store=fake' : ''}`);
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(600);
   const before = await page.evaluate(() => [...document.querySelectorAll('.tierrow button')].map((b) => b.textContent));
@@ -123,16 +126,21 @@ async function run(browser, vw, vh) {
   await page.screenshot({ path: `${out}/${tag}-4b-sheet-buttons.png` });
   const s = await page.evaluate(() => ({ title: document.getElementById('sheetTitle').textContent, buy: document.querySelector('#sheetBody .seal-buy').textContent, items: [...document.querySelectorAll('#sheetBody .seal-list li')].map((l) => l.textContent) }));
   ok(s.title === "The Court's First Seal" && s.items.length === 5, `(${tag}) sheet "${s.title}": ${s.items.join(' / ')}`);
-  ok(s.buy === 'Break the Seal · Not on sale yet', `(${tag}) buy button: "${s.buy}"`);
-  const htmlBefore = await page.evaluate(() => document.getElementById('sheetBody').innerHTML);
-  await page.locator('#sheetBody .seal-buy').tap({ force: true });
-  await page.waitForTimeout(300);
-  const htmlAfter = await page.evaluate(() => document.getElementById('sheetBody').innerHTML);
-  ok(htmlBefore === htmlAfter && await vis(page, '#sheet'), `(${tag}) Break the Seal does nothing else`);
+  if (!FAKE) {
+    ok(s.buy === 'Break the Seal · Not on sale yet', `(${tag}) buy button: "${s.buy}"`);
+    const htmlBefore = await page.evaluate(() => document.getElementById('sheetBody').innerHTML);
+    await page.locator('#sheetBody .seal-buy').tap({ force: true });
+    await page.waitForTimeout(300);
+    const htmlAfter = await page.evaluate(() => document.getElementById('sheetBody').innerHTML);
+    ok(htmlBefore === htmlAfter && await vis(page, '#sheet'), `(${tag}) Break the Seal does nothing else`);
+  } else {
+    const dis = await page.evaluate(() => document.querySelector('#sheetBody .seal-buy').getAttribute('aria-disabled'));
+    ok(s.buy === 'Break the Seal · $0.00 (test store)' && dis === 'false', `(${tag}) buy button: "${s.buy}" disabled=${dis}`);
+  }
   await page.locator('#sheetBody [data-seal-restore]').tap();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(400);
   const msg = await page.evaluate(() => document.getElementById('sealMsg').textContent);
-  ok(/nothing to restore/.test(msg), `(${tag}) Restore: "${msg}"`);
+  ok(FAKE ? /No purchase of the First Seal/.test(msg) : /nothing to restore/.test(msg), `(${tag}) Restore: "${msg}"`);
   await page.evaluate(() => document.getElementById('sealMsg').scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${out}/${tag}-4c-sheet-restore.png` });
@@ -168,6 +176,30 @@ async function run(browser, vw, vh) {
   await page.screenshot({ path: `${out}/${tag}-6-settings.png` });
   const st = await page.evaluate(() => ({ shown: !document.getElementById('sealBox').hidden, text: document.getElementById('sealBoxBody').textContent }));
   ok(st.shown && /Sealed/.test(st.text) && /Restore purchases/.test(st.text) && /Offline/.test(st.text), `(${tag}) Settings: ${st.text.replace(/\s+/g, ' ').slice(0, 160)}`);
+  if (FAKE) {
+    // Break it through the fake store.
+    await page.evaluate(() => { document.getElementById('setBtn')?.click(); window.__ember.hub().openSeal(); });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => document.querySelector('#sheetBody .seal-buy').scrollIntoView({ block: 'center' }));
+    await page.locator('#sheetBody .seal-buy').tap();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${out}/${tag}-7-broken.png` });
+    const b = await page.evaluate(() => ({ buy: document.querySelector('#sheetBody .seal-buy')?.textContent ?? '(sheet gone)', open: !document.getElementById('sheet').hidden, broken: !!window.__ember.hero().sealBroken, fin: window.__ember.fakeStore().s.finishes }));
+    ok(b.broken && b.fin === 1, `(${tag}) bought: sealBroken ${b.broken}, acknowledged ${b.fin}`);
+    ok(b.open && b.buy === 'The Seal is broken', `(${tag}) button after buying: "${b.buy}" (sheet open ${b.open})`);
+    await page.evaluate(() => { document.getElementById('sheet').hidden = true; window.__ember.hub().go('delve'); });
+    await page.waitForTimeout(500);
+    const tiers = await page.evaluate(() => [...document.querySelectorAll('.tierrow button')].map((x) => x.textContent));
+    ok(tiers.includes('7') && !tiers.some((x) => /Sealed/.test(x)), `(${tag}) tiers after: ${tiers.join(' ')}`);
+    await page.evaluate(() => window.__ember.hub().go('hero'));
+    await page.waitForTimeout(400);
+    const shut = await page.evaluate(() => document.querySelectorAll('#classes [data-sealed]').length);
+    ok(shut === 0, `(${tag}) Trade Hall classes unlit after: ${shut}`);
+    await page.evaluate(() => document.getElementById('setBtn').click());
+    await page.waitForTimeout(400);
+    const st2 = await page.evaluate(() => document.getElementById('sealBoxBody').textContent);
+    ok(/Broken ✓/.test(st2), `(${tag}) Settings after: ${st2.replace(/\s+/g, ' ').slice(0, 80)}`);
+  }
   ok(!errs.length, `(${tag}) no page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`);
   await ctx.close();
 }

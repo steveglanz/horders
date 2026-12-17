@@ -19,7 +19,8 @@ import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
 import { GRIT, MAX_TIER, playTop, startTier } from '../sim/content/scaling';
 import { atSeal, sealStands, sealed } from '../sim/content/freepart';
-import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealSettingsHtml, sealSheetHtml } from './sealsheet';
+import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
+import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
@@ -1906,16 +1907,47 @@ export class Hub {
     });
   }
 
+  /** Batch 10 step 9: the store shop (client/seal.ts), set by main.ts. Without one (the web build) nothing is on sale. */
+  sealShop: SealShopView | null = null;
+
   /**
-   * Batch 10 step 3 (free-part.md "What the player sees" 2): the sheet behind the Court's First Seal. Break the Seal
-   * reads "Not on sale yet" and does nothing until a store answers (step 4); Restore says there's no store yet.
+   * Batch 10 step 3 (free-part.md "What the player sees" 2): the sheet behind the Court's First Seal. Step 9 wires it to
+   * the store shop: Break the Seal shows the store's price and buys; Restore asks the store. With no store answering,
+   * Break the Seal reads "Not on sale yet" and does nothing, and Restore says there's no store yet.
    */
   openSeal(): void {
     openSheet(SEAL_NAME, sealSheetHtml());
     const body = $('sheetBody');
     $('sheet').dataset.seal = '1';
     body.querySelector<HTMLButtonElement>('[data-seal-no]')?.addEventListener('click', () => { $('sheet').hidden = true; });
-    body.querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => { $('sealMsg').textContent = SEAL_NO_STORE; });
+    const draw = () => {
+      if ($('sheet').hidden || $('sheet').dataset.seal !== '1') return;
+      const btn = body.querySelector<HTMLButtonElement>('[data-seal-buy]');
+      const b = sealButtonFor(this.sealShop);
+      if (btn) { btn.textContent = b.label; btn.setAttribute('aria-disabled', String(!b.enabled)); }
+      if (b.note) $('sealMsg').textContent = b.note;
+    };
+    draw();
+    body.querySelector<HTMLButtonElement>('[data-seal-buy]')?.addEventListener('click', () => {
+      const shop = this.sealShop;
+      if (!shop || !shop.button().enabled) return;
+      $('sealMsg').textContent = '';
+      const run = shop.buy();
+      draw();
+      void run.then(draw);
+    });
+    body.querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => {
+      void this.sealRestore((t) => { $('sealMsg').textContent = t; }).then(draw);
+    });
+  }
+
+  /** Restore purchases from the sheet or Settings: the store's answer, or "no store yet" when none answers. */
+  private async sealRestore(say: (t: string) => void): Promise<void> {
+    const shop = this.sealShop;
+    if (!shop || shop.state === 'none') { say(SEAL_NO_STORE); return; }
+    say(SEAL_WORDS.restoring);
+    await shop.restore();
+    say(shop.note);
   }
 
   /** Batch 10 step 3 (free-part.md 3): Settings' Seal box, only while the Seal stands. */
@@ -1926,7 +1958,8 @@ export class Hub {
     $('sealBoxBody').innerHTML = sealSettingsHtml(this.hero());
     $('sealBoxBody').querySelector<HTMLButtonElement>('[data-seal-open]')?.addEventListener('click', () => this.openSeal());
     $('sealBoxBody').querySelector<HTMLButtonElement>('[data-seal-restore]')?.addEventListener('click', () => {
-      $('sealBoxBody').querySelector<HTMLElement>('.seal-msg')!.textContent = SEAL_NO_STORE;
+      const msg = () => $('sealBoxBody').querySelector<HTMLElement>('.seal-msg');
+      void this.sealRestore((t) => { const m = msg(); if (m) m.textContent = t; });
     });
   }
 
