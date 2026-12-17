@@ -216,9 +216,10 @@ class AudioEngine {
       // A sound not yet rendered still renders when first played (buffer).
       type Idle = { timeRemaining(): number; didTimeout?: boolean };
       const idle = (window as unknown as { requestIdleCallback?: (f: (d: Idle) => void, o?: { timeout: number }) => void }).requestIdleCallback;
+      // No requestIdleCallback (Safari/iOS WebKit): the setTimeout path calls warm() with no deadline, one sound a call.
       const warm = (d?: Idle) => {
         let one = !d || !!d.didTimeout;
-        while (k < order.length && (one || d!.timeRemaining() > 8)) {
+        while (k < order.length && (one || (!!d && d.timeRemaining() > 8))) {
           const [id, t] = order[k++];
           this.buffer(id, t);
           one = false;
