@@ -81,6 +81,15 @@ describe('weekly report on the fixture', () => {
     expect(weeklyReport(parseRows(lines), NOW)).toEqual(w);
   });
 
+  it("Checkpoint 8's buy rate: finishers among new players with a broken purchase (refund kept, restore and non-finisher not)", () => {
+    // u1 (pending then broken), u7 (broken then refunded), u9 (broken on the 19th); u6 only restored; u10 bought but
+    // never finished the opening.
+    expect(w.buy).toEqual({ name: 'Tutorial finishers who buy', hit: 3, of: 9, pct: 33.33, target: 5 });
+    // On the 18th at 11:00, u9 and u10 aren't players yet: u1 and u7 of 8.
+    expect(weeklyReport(rows, '2026-12-18T11:00:00Z').buy).toMatchObject({ hit: 2, of: 8, pct: 25 });
+    expect(weeklyText(w)).toMatch(/Tutorial finishers who buy +33\.33% {2}3 \/ 9 {2}PASS \(target 5%\)/);
+  });
+
   it('prints one page with every section, and the flat rows the SQL gives', () => {
     const text = weeklyText(w);
     for (const h of ['1. Checkpoint 7 gates', '2. Top 5 causes', '3. Dead Sparks', '4. Fight medians', '5. Day-1 and day-7', '6. Crash-free sessions by build']) expect(text).toContain(h);
@@ -88,7 +97,8 @@ describe('weekly report on the fixture', () => {
     expect(text).toMatch(/Crash-free sessions .* 81\.82%.*FAIL/);
     expect(text.split('\n').length).toBeLessThan(60);
     const flat = flatRows(w);
-    expect(flat).toHaveLength(31);
+    expect(flat).toHaveLength(32);
+    expect(flat).toContain('7 buy,Tutorial finishers who buy,,,3,9,33.33');
     expect(flat).toContain('4 fight,kiln,emberwright,trash,2,2,15.15');
     expect(flat).toContain('5 cohort,2026-12-14,D7,,0,0,');
   });

@@ -45,7 +45,7 @@ import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
 import { telemetry, watchErrors } from './telemetry';
 import { audio } from './audio';
-import { pickStore, SealShop } from './seal';
+import { cloudSealServer, pickStore, SealShop } from './seal';
 import { installSoundControls } from './audio/controls';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -136,6 +136,13 @@ function mergeCloud(loaded: HeroProfile | null): Kept {
   } else if (cloud.online) {
     void cloud.saveHero(hero);
     kept = 'here';
+  }
+  // Batch 10 step 5: the server's word (load_save's `seal`, migration 0013) breaks the Seal on a phone linked to a buyer.
+  // Only the shop's refund check (client/seal.ts) ever re-seals.
+  if (cloud.sealOnServer === true && !hero.sealBroken) {
+    hero.sealBroken = true;
+    saveHero(hero);
+    hub.tier = startTier(hero);
   }
   hub.render();
   return kept;
@@ -1000,12 +1007,15 @@ el('wakeCredit').textContent = MUSIC_CREDIT;
 // Batch 10 step 4 (client/seal.ts): the store's First Seal. In the store apps the plugin asks for horders.seal and the
 // Seal stands only if the store returns it; ?store=fake is the QA store; the web build has no store. Every resume
 // checks purchases (settles pending ones, retries acknowledgements, asks the server about refunds).
-const sealPick = pickStore(location.search, (() => { try { return localStorage; } catch { return null; } })());
+// Step 5: the store apps talk to seal-verify (client/cloud.ts sealVerify), which 404s until Steve deploys it.
+const sealPick = pickStore(location.search, (() => { try { return localStorage; } catch { return null; } })(),
+  cloudSealServer((b) => cloud.sealVerify(b)));
 const sealShop = new SealShop(sealPick.store, sealPick.server, {
   broken: () => !!hero.sealBroken,
   breakSeal: () => { hero.sealBroken = true; save(); hub.tier = startTier(hero); hub.render(); },
   reseal: () => { hero.sealBroken = false; save(); hub.tier = startTier(hero); hub.render(); },
   online: () => navigator.onLine,
+  log: (kind) => telemetry.seal(kind),
 });
 const afterSeal = () => { if (sealed(hero, { tier: hub.tier })) hub.tier = startTier(hero); hub.render(); };
 void sealShop.start().then(afterSeal);

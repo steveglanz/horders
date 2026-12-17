@@ -61,6 +61,8 @@ let session: Session | null = readSession();
 let online: boolean | null = null; // null until the first call settles
 /** Whether the server has link codes (supabase/migrations/0009); null until a save call settles. */
 let linkable: boolean | null = null;
+/** load_save's `seal` (migration 0013): the server's word on this hero's First Seal, null until it says. */
+let sealOnServer: boolean | null = null;
 
 function readSession(): Session | null {
   try {
@@ -148,6 +150,27 @@ export const cloud = {
     return online;
   },
 
+  /** The server's word on this hero's First Seal from the last load (migration 0013), or null. */
+  get sealOnServer(): boolean | null {
+    return sealOnServer;
+  },
+
+  /**
+   * The First Seal's server check (server/seal-verify.ts, batch 10 step 5). `store`: the store's proof of a purchase;
+   * `status`: the server's word on refunds. Null when it can't be reached, isn't deployed yet (404) or answers 5xx, so
+   * the phone acknowledges nothing and asks again on the next check.
+   */
+  async sealVerify(body: { action: 'store'; platform: 'ios' | 'android'; token: string } | { action: 'status' }): Promise<Record<string, unknown> | null> {
+    try {
+      if (!(await ensureSession())) return null;
+      const res = await request('/functions/v1/seal-verify', { method: 'POST', body: JSON.stringify(body) }, true, CHECK_TIMEOUT_MS);
+      if (!res.ok) return null;
+      return (await res.json()) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  },
+
   /** false when the server is too old for link codes (before migration 0009). */
   get linkable(): boolean | null {
     return linkable;
@@ -164,7 +187,10 @@ export const cloud = {
         const res = await request('/rest/v1/rpc/load_save', { method: 'POST', body: '{}' });
         if (res.ok) {
           linkable = true;
-          return ((await res.json()) as { hero: HeroProfile | null }).hero ?? null;
+          const body = (await res.json()) as { hero: HeroProfile | null; seal?: boolean };
+          // Migration 0013 (batch 10 step 5): whether this hero's First Seal is broken on the server. Absent before it.
+          sealOnServer = typeof body.seal === 'boolean' ? body.seal : null;
+          return body.hero ?? null;
         }
         if (res.status !== 404) return null;
         linkable = false;
