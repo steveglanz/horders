@@ -28,8 +28,9 @@ import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintL
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { SEAL_END_LINE, endBrief, sealEndButton, keyLine, type EndBriefInput } from './endbrief';
+import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { pastCapsLine } from '../sim/progressline';
+import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
@@ -1458,6 +1459,9 @@ export class Hud {
       const wornN = rewards.items.filter((it) => on.has(it.id)).length;
       const head = $('rewards').querySelector('.top span');
       if (head) head.textContent = `${n} ${n === 1 ? 'item' : 'items'}${wornN ? ` · ${wornN} equipped` : ''}`;
+      // Batch 12 step 6: the folded loot line past the caps says what is worn now, not "better than yours".
+      const fold = $('rewards').querySelector('.lootFold');
+      if (fold) fold.innerHTML = `${lootFoldLine(n, 0, wornN)} <span aria-hidden="true">›</span>`;
       const done = document.createElement('div');
       done.className = 'eqDone';
       done.textContent = `Equipped · gear score +${gain}`;
@@ -1555,25 +1559,44 @@ export class Hud {
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         const d = rewards.keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
-        // "+1 → +1", which the 15 Dec casual couldn't parse after a loss.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyLine(rewards.keyFrom, rewards.keyTo, s.victory).full}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        // "+1 → +1", which the 15 Dec casual couldn't parse after a loss. Batch 12 step 6: with the time against par.
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, rewards.keyTo, s.victory).full}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
-        bi.key = { from: rewards.keyFrom, to: rewards.keyTo };
+        bi.key = { from: rewards.keyFrom, to: rewards.keyTo, time: s.time };
       }
-      xp = `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
+      // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
+      // the notes stay (#endXp.capped hides the empty box on the short phone screen, where the notes wait behind More).
+      const noteHtml = `<div class="note">${notes.map((t) => `<span class="n">${t}</span>`).join('<span class="sep"> · </span>')}</div>`;
+      xp = atCap ? noteHtml
+        : `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
         // The bar fills from where this run started (from empty after a level up).
-        + `<div class="meter"><div style="width:${pct}%;--from:${atCap || rewards.levelsGained ? 0 : Math.max(0, (100 * (hero.xp - rewards.heroXp)) / need)}%"></div></div>`
-        + `<div class="kv"><span>Level ${hero.level}</span><span>${atCap ? 'Max level' : `${hero.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span></div>`
-        + `<div class="note">${notes.map((t) => `<span class="n">${t}</span>`).join('<span class="sep"> · </span>')}</div>`;
+        + `<div class="meter"><div style="width:${pct}%;--from:${rewards.levelsGained ? 0 : Math.max(0, (100 * (hero.xp - rewards.heroXp)) / need)}%"></div></div>`
+        + `<div class="kv"><span>Level ${hero.level}</span><span>${hero.xp.toLocaleString()} / ${need.toLocaleString()} XP</span></div>`
+        + noteHtml;
+      $('endXp').classList.toggle('capped', atCap);
       const equipped = new Set(Object.values(hero.equipped));
       const n = rewards.items.length;
       const worn = rewards.items.filter((it) => equipped.has(it.id)).length;
-      loot = !n ? '' : `<div class="top"><b>Loot</b><span>${n ? `${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}` : 'Nothing this time'}</span></div>`
-        + rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : '', setsWorn(hero))}</div>`).join('');
+      const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : '', setsWorn(hero))}</div>`).join('');
+      // Batch 12 step 6: past the caps (refireOpen: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
+      // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
+      // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
+      const fold = n > 0 && refireOpen(hero);
+      const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}</span></div>`;
+      loot = !n ? ''
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, lootUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : head + rows;
     }
+    if (!(rewards && hero)) $('endXp').classList.remove('capped');
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
+    const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
+    lootFold?.addEventListener('click', () => {
+      const rows = $('rewards').querySelector<HTMLElement>('.lootRows');
+      if (rows) rows.hidden = !rows.hidden;
+      lootFold.setAttribute('aria-expanded', String(!!rows && !rows.hidden));
+    });
     // Phones show one line per item; the full card (stats, set bonuses) is a hold away.
     if (rewards && hero) {
       const worn = setsWorn(hero);
