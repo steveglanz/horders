@@ -47,6 +47,11 @@ export interface Hd2dAdapter {
    */
   hitFx?(i: number): { x: number; y: number; flash: number } | null;
   /**
+   * Batch 9 step 7: the telegraph colours as CSS hex (client/settings.ts palette(): standard, or the colour-blind
+   * Okabe-Ito set). The view repaints its telegraph art when they change.
+   */
+  palette?(): { hit: string; soak: string; bloom: string };
+  /**
    * Cold start fix 3c: whether the title's warm-up (prewarmHd2d) finished for this run's place and is still mounted, so
    * every program the run's first frame needs is built and held: the first frame then skips its whole-scene warm-up draw.
    */

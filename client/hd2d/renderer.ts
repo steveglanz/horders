@@ -385,43 +385,87 @@ function dotCanvas(inner: string, outer: string) {
   const c = mk(64, 64), k = c.getContext('2d')!, g = k.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, inner); g.addColorStop(1, outer); k.fillStyle = g; k.fillRect(0, 0, 64, 64); return c;
 }
-/** Telegraph art in danger pink, or gold for a soak (stand in it). */
-const TEL = { hit: { line: '#ff3b6b', fill: 'rgba(255,59,107,.18)', hatch: 'rgba(255,59,107,.5)', dash: '#ffd6e0' }, soak: { line: '#ffc861', fill: 'rgba(255,200,97,.16)', hatch: 'rgba(255,200,97,.42)', dash: '#fff1c4' } };
+/**
+ * Telegraph art: danger pink for a hit, gold for a soak (stand in it), teal for a bloom (it hurts, and heals foes inside).
+ * Batch 9 step 7 (accessibility pass on the 3D build): the three never differ by colour alone. A hit is hatched one way,
+ * a bloom is cross-hatched, a soak has no hatch but gold arrows round its rim pointing in. The colours follow the
+ * Danger colours setting (client/settings.ts palette(), sent through Hd2dAdapter.palette): the colour-blind palette is
+ * the Okabe-Ito set the 2D view uses. setTelPalette repaints every telegraph canvas in place when it changes.
+ */
+type TelArt = { line: string; fill: string; hatch: string; dash: string; disc: string };
+const rgba = (hex: string, a: number) => { const n = Number.parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
+/** Mixed a share `k` toward white: the dashed inner ring's paler colour. */
+const pale = (hex: string, k: number) => { const n = Number.parseInt(hex.slice(1), 16); const c = (v: number) => Math.round(v + (255 - v) * k); return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`; };
+const telArt = (line: string, hatchA: number, fillA: number, discA: number): TelArt => ({ line, fill: rgba(line, fillA), hatch: rgba(line, hatchA), dash: pale(line, 0.78), disc: rgba(line, discA) });
+const TEL: { hit: TelArt; soak: TelArt; bloom: TelArt } = { hit: telArt('#ff3b6b', 0.5, 0.18, 0.42), soak: telArt('#ffc861', 0.42, 0.16, 0.36), bloom: telArt('#5fe0c8', 0.45, 0.16, 0.38) };
 type TelKind = keyof typeof TEL;
-function hatch(k: CanvasRenderingContext2D, size: number, col: string) {
-  k.save(); k.rotate(Math.PI / 4);
+/** Sets the telegraph colours (CSS hex). Callers repaint the canvases after. */
+function setTelColours(c: { hit: string; soak: string; bloom: string }): void {
+  TEL.hit = telArt(c.hit, 0.5, 0.18, 0.42); TEL.soak = telArt(c.soak, 0.42, 0.16, 0.36); TEL.bloom = telArt(c.bloom, 0.45, 0.16, 0.38);
+}
+function hatch(k: CanvasRenderingContext2D, size: number, col: string, angle = Math.PI / 4) {
+  k.save(); k.rotate(angle);
   for (let x = -size * 2; x < size * 2; x += 26) { k.fillStyle = col; k.fillRect(x, -size * 2, 10, size * 4); }
   k.restore();
 }
-function circleTel(kind: TelKind) {
-  const T = TEL[kind], c = mk(256, 256), k = c.getContext('2d')!;
-  k.save(); k.beginPath(); k.arc(128, 128, 120, 0, 7); k.clip(); k.fillStyle = T.fill; k.fillRect(0, 0, 256, 256); hatch(k, 256, T.hatch); k.restore();
+/** The kind's pattern inside its clip: one hatch for a hit, a cross-hatch for a bloom, none for a soak (its arrows say it). */
+function telPattern(k: CanvasRenderingContext2D, size: number, kind: TelKind) {
+  const T = TEL[kind];
+  k.fillStyle = T.fill; k.fillRect(0, 0, size, size);
+  if (kind === 'hit') hatch(k, size, T.hatch);
+  else if (kind === 'bloom') { hatch(k, size, T.hatch); hatch(k, size, T.hatch, -Math.PI / 4); }
+}
+/** A soak's arrows: `n` solid triangles just inside the rim, pointing at the middle ("come in"). */
+function soakArrows(k: CanvasRenderingContext2D, cx: number, cy: number, r: number, n: number, size: number, a0 = 0, a1 = Math.PI * 2) {
+  k.fillStyle = TEL.soak.line; k.strokeStyle = 'rgba(20,10,6,.85)'; k.lineWidth = 2.5; k.lineJoin = 'round';
+  const full = a1 - a0 >= Math.PI * 2 - 1e-3;
+  for (let i = 0; i < n; i++) {
+    const a = full ? a0 + (i / n) * (a1 - a0) : a0 + ((i + 0.5) / n) * (a1 - a0);
+    const ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+    const bx = cx + ux * r, by = cy + uy * r, tx = cx + ux * (r - size), ty = cy + uy * (r - size);
+    k.beginPath(); k.moveTo(bx + vx * size * 0.62, by + vy * size * 0.62); k.lineTo(tx, ty); k.lineTo(bx - vx * size * 0.62, by - vy * size * 0.62); k.closePath();
+    k.stroke(); k.fill();
+  }
+}
+function paintCircleTel(c: HTMLCanvasElement, kind: TelKind) {
+  const T = TEL[kind], k = c.getContext('2d')!;
+  k.clearRect(0, 0, 256, 256);
+  k.save(); k.beginPath(); k.arc(128, 128, 120, 0, 7); k.clip(); telPattern(k, 256, kind); k.restore();
   k.strokeStyle = T.line; k.lineWidth = 9; k.beginPath(); k.arc(128, 128, 120, 0, 7); k.stroke();
-  k.strokeStyle = T.dash; k.lineWidth = 3.5; k.setLineDash([14, 12]); k.beginPath(); k.arc(128, 128, 104, 0, 7); k.stroke();
+  k.strokeStyle = T.dash; k.lineWidth = 3.5; k.setLineDash([14, 12]); k.beginPath(); k.arc(128, 128, 104, 0, 7); k.stroke(); k.setLineDash([]);
+  if (kind === 'soak') soakArrows(k, 128, 128, 112, 8, 30);
   return c;
 }
+function circleTel(kind: TelKind) { return paintCircleTel(mk(256, 256), kind); }
 /** A cone pointing along +x, `half` radians each side, filling the canvas's radius. */
-function coneTel(kind: TelKind, half: number) {
-  const T = TEL[kind], c = mk(512, 512), k = c.getContext('2d')!;
+function paintConeTel(c: HTMLCanvasElement, kind: TelKind, half: number) {
+  const T = TEL[kind], k = c.getContext('2d')!;
+  k.clearRect(0, 0, 512, 512);
   const wedge = (r: number) => { k.beginPath(); k.moveTo(256, 256); k.arc(256, 256, r, -half, half); k.closePath(); };
-  k.save(); wedge(248); k.clip(); k.fillStyle = T.fill; k.fillRect(0, 0, 512, 512); hatch(k, 512, T.hatch); k.restore();
+  k.save(); wedge(248); k.clip(); telPattern(k, 512, kind); k.restore();
   k.strokeStyle = T.line; k.lineWidth = 9; k.lineJoin = 'round'; wedge(248); k.stroke();
+  if (kind === 'soak') soakArrows(k, 256, 256, 236, Math.max(2, Math.round(half * 4)), 40, -half, half);
   return c;
 }
+function coneTel(kind: TelKind, half: number) { return paintConeTel(mk(512, 512), kind, half); }
 /** A foe's swing (FOE_SWING): a small wedge with a thick bright edge, so it reads at trash size (the telegraph cone's thin edge vanished there). */
-function swingCone(half: number) {
-  const c = mk(256, 256), k = c.getContext('2d')!;
+function paintSwingCone(c: HTMLCanvasElement, half: number) {
+  const k = c.getContext('2d')!, line = TEL.hit.line;
+  k.clearRect(0, 0, 256, 256);
   const wedge = (r: number) => { k.beginPath(); k.moveTo(128, 128); k.arc(128, 128, r, -half, half); k.closePath(); };
-  wedge(124); k.fillStyle = 'rgba(255,59,107,.38)'; k.fill();
-  k.beginPath(); k.arc(128, 128, 112, -half, half); k.strokeStyle = 'rgba(255,90,120,1)'; k.lineWidth = 22; k.lineCap = 'round'; k.stroke();
+  wedge(124); k.fillStyle = rgba(line, 0.38); k.fill();
+  k.beginPath(); k.arc(128, 128, 112, -half, half); k.strokeStyle = pale(line, 0.12); k.lineWidth = 22; k.lineCap = 'round'; k.stroke();
   return c;
 }
+function swingCone(half: number) { return paintSwingCone(mk(256, 256), half); }
 /** The fill that grows inside a telegraph as it nears landing. */
-function fillDisc(kind: TelKind) {
-  const c = mk(128, 128), k = c.getContext('2d')!;
-  k.fillStyle = kind === 'hit' ? 'rgba(255,59,107,.42)' : 'rgba(255,200,97,.36)'; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill();
+function paintFillDisc(c: HTMLCanvasElement, kind: TelKind) {
+  const k = c.getContext('2d')!;
+  k.clearRect(0, 0, 128, 128);
+  k.fillStyle = TEL[kind].disc; k.beginPath(); k.arc(64, 64, 62, 0, 7); k.fill();
   return c;
 }
+function fillDisc(kind: TelKind) { return paintFillDisc(mk(128, 128), kind); }
 function nameCanvas(text: string, color: string) {
   const c = mk(256, 64), k = c.getContext('2d')!;
   k.font = '600 28px "Iowan Old Style", Palatino, Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle';
@@ -2807,11 +2851,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   maw.visible = false; scene.add(maw);
 
   /* telegraphs */
-  const telTex = { hit: canvasTex(circleTel('hit')), soak: canvasTex(circleTel('soak')) };
-  const fillTex = { hit: canvasTex(fillDisc('hit')), soak: canvasTex(fillDisc('soak')) };
-  const coneTex = new Map<string, THREE.CanvasTexture>();
-  let swingTex: THREE.Texture | undefined;
-  const coneOf = (kind: TelKind, half: number) => { const id = `${kind}${half.toFixed(2)}`; let t = coneTex.get(id); if (!t) { t = canvasTex(coneTel(kind, half)); coneTex.set(id, t); } return t; };
+  const telTex = { hit: canvasTex(circleTel('hit')), soak: canvasTex(circleTel('soak')), bloom: canvasTex(circleTel('bloom')) };
+  const fillTex = { hit: canvasTex(fillDisc('hit')), soak: canvasTex(fillDisc('soak')), bloom: canvasTex(fillDisc('bloom')) };
+  const coneTex = new Map<string, { t: THREE.CanvasTexture; kind: TelKind; half: number }>();
+  let swingTex: THREE.CanvasTexture | undefined;
+  const coneOf = (kind: TelKind, half: number) => { const id = `${kind}${half.toFixed(2)}`; let c = coneTex.get(id); if (!c) { c = { t: canvasTex(coneTel(kind, half)), kind, half }; coneTex.set(id, c); } return c.t; };
   const telMat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: new THREE.Color(1.25, 1.25, 1.25), polygonOffset: true, polygonOffsetFactor: -2 });
   const plane = new THREE.PlaneGeometry(1, 1);
   type TelS = { m: THREE.Mesh; fill: THREE.Mesh };
@@ -2832,12 +2876,33 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    * fall back to them. Draws: one per run (below), so 1-3 for any number of rings.
    */
   const TEL_CAP = 64;
-  const telAtlas = (() => {
-    const c = mk(512, 384), k = c.getContext('2d')!;
-    k.drawImage(circleTel('hit'), 0, 0); k.drawImage(circleTel('soak'), 256, 0);
-    k.drawImage(fillDisc('hit'), 0, 256); k.drawImage(fillDisc('soak'), 128, 256);
-    return canvasTex(c);
-  })();
+  // Batch 9 step 7: three kinds (hit, soak, bloom), so the atlas is 768 px wide: rings 256 px each along the top, fills 128 px under them.
+  const telAtlasCanvas = mk(768, 384);
+  const paintTelAtlas = () => {
+    const k = telAtlasCanvas.getContext('2d')!; k.clearRect(0, 0, 768, 384);
+    (['hit', 'soak', 'bloom'] as const).forEach((kind, i) => { k.drawImage(circleTel(kind), i * 256, 0); k.drawImage(fillDisc(kind), i * 128, 256); });
+  };
+  paintTelAtlas();
+  const telAtlas = canvasTex(telAtlasCanvas);
+  /** The Danger colours setting changed: repaint every telegraph canvas in place (no new textures, no new programs). */
+  let telPalKey = '';
+  const syncTelPalette = () => {
+    const p = A.palette?.();
+    const key = p ? `${p.hit}${p.soak}${p.bloom}` : '';
+    if (!p || key === telPalKey) return;
+    const first = telPalKey === '';
+    telPalKey = key;
+    if (first && key === '#ff3b6b#ffc861#5fe0c8') return; // the standard colours are already painted
+    setTelColours(p);
+    paintTelAtlas(); telAtlas.needsUpdate = true;
+    for (const kind of ['hit', 'soak', 'bloom'] as const) {
+      paintCircleTel(telTex[kind].image as HTMLCanvasElement, kind); telTex[kind].needsUpdate = true;
+      paintFillDisc(fillTex[kind].image as HTMLCanvasElement, kind); fillTex[kind].needsUpdate = true;
+    }
+    for (const c of coneTex.values()) { paintConeTel(c.t.image as HTMLCanvasElement, c.kind, c.half); c.t.needsUpdate = true; }
+    if (swingTex) { paintSwingCone(swingTex.image as HTMLCanvasElement, SIM.swingArc / 2); swingTex.needsUpdate = true; }
+    dangerMat.color.set(p.hit).multiplyScalar(1.4);
+  };
   const telBaseGeo = (() => {
     // The fill sits 0.004 over its ring (0.024 against 0.02, as the old meshes were placed), in the quad's local z.
     const ring = plane.clone(), fill = circle.clone().translate(0, 0, 0.004);
@@ -2853,8 +2918,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       .replace('#include <uv_vertex>', [
         '#include <uv_vertex>',
         // Ring art: 256 px cell aTel.x along the top row; fill art: 128 px cell under it (canvas y 256-384; flipY).
-        'vMapUv = part < 0.5 ? vec2((aTel.x * 256.0 + uv.x * 256.0) / 512.0, (128.0 + uv.y * 256.0) / 384.0)',
-        '                    : vec2((aTel.x * 128.0 + uv.x * 128.0) / 512.0, (uv.y * 128.0) / 384.0);',
+        'vMapUv = part < 0.5 ? vec2((aTel.x * 256.0 + uv.x * 256.0) / 768.0, (128.0 + uv.y * 256.0) / 384.0)',
+        '                    : vec2((aTel.x * 128.0 + uv.x * 128.0) / 768.0, (uv.y * 128.0) / 384.0);',
         'vTelOp = part < 0.5 ? aTel.y : 1.0;',
         'vTelCol = part < 0.5 ? 1.25 : 1.0;',
       ].join('\n'));
@@ -3802,6 +3867,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     }
 
     // Telegraphs.
+    syncTelPalette();
     // ti counts every mark drawn (their heights and pulses step with it, as before the batch); tix is the next tel() mesh.
     let ti = 0, tix = 0;
     telRoundN = 0;
@@ -3814,11 +3880,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         const sR = r * 2 * (256 / 240);
         const o = (telRound[telRoundN++] ??= { x: 0, y: 0, z: 0, s: 1, kind: 0, op: 1, fr: 0, d: 0 });
         o.x = g.x * S; o.y = FLOOR + 0.02 + ti * 0.0004; o.z = g.y * S; o.s = sR;
-        o.kind = g.kind === 'soak' ? 1 : 0; o.op = 0.82 + 0.18 * Math.sin(t * 6 + ti); o.fr = Math.max(0.001, r * prog) / sR;
+        o.kind = g.kind === 'soak' ? 1 : g.kind === 'bloom' ? 2 : 0; o.op = 0.82 + 0.18 * Math.sin(t * 6 + ti); o.fr = Math.max(0.001, r * prog) / sR;
         continue;
       }
       const s = tel(tix++);
-      const kind: TelKind = g.kind === 'soak' ? 'soak' : 'hit';
+      const kind: TelKind = g.kind;
       const prog = Math.min(1, Math.max(0, g.t / Math.max(0.01, g.dur)));
       const mat = s.m.material as THREE.MeshBasicMaterial;
       const r = g.r * S;
@@ -4133,8 +4199,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
           free(mat.map); free(mat.emissiveMap); free(mat);
         }
       });
-      for (const t of coneTex.values()) free(t);
-      for (const t of [telTex.hit, telTex.soak, fillTex.hit, fillTex.soak]) free(t);
+      for (const c of coneTex.values()) free(c.t);
+      for (const t of [telTex.hit, telTex.soak, telTex.bloom, fillTex.hit, fillTex.soak, fillTex.bloom]) free(t);
       composer?.dispose();
       renderer.renderLists.dispose();
       // The canvas is the shared renderer's: a later view may have moved it to its own host (the title's stand-in
