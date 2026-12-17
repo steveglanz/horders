@@ -81,8 +81,11 @@ export interface Hd2dView {
    * light, shadows stop, fewer particles, 1x render scale. One way: the run stays Light; the next mounts with saver.
    */
   lighten?(): void;
-  /** Builds the shader programs of everything in the view without drawing (off the main thread where the browser can). */
-  prepare?(): Promise<void>;
+  /**
+   * Builds the shader programs of everything the view draws (off the main thread where the browser can), in pieces:
+   * awaits `pause` between them (the title's warm-up waits for a quiet moment there, and stops if it rejects).
+   */
+  prepare?(pause?: () => Promise<void>): Promise<void>;
 }
 
 export interface Hd2dModule {
@@ -184,15 +187,25 @@ export function prefetchHd2d(): void {
 /**
  * Batch 8 step 2a (cold start): the 3D view's first frame compiles every shader program the run draws with (3-4 s on
  * a software GPU, the biggest cost between Delve and play). So once the title is up and the 3D file has come in, a
- * stand-in view of the coming delve is mounted out of sight and draws one frame: its shaders compile while the player
- * reads "Tap to wake." and the Hearthkeeper's lines. It stays mounted (three.js frees a program once no material uses
- * it) until the real run's view has drawn, which finds every program already built, and is then freed.
+ * stand-in view of the coming delve is mounted out of sight and builds them: while the player reads "Tap to wake."
+ * and the Hearthkeeper's lines. It stays mounted (three.js frees a program once no material uses it) until the real
+ * run's view has drawn, which finds every program already built, and is then freed.
+ * Cold start fix 3a (17 Dec): the build ran as two long blocks (mount, then one hidden frame of 2.5 s at 4x CPU) that
+ * held the wake screen's taps. Now the view builds in pieces (Hd2dView.prepare), each in its own quiet moment.
  * `make` gives the stand-in's world and adapter (client/prewarm3d.ts), and where to mount it.
  */
 let warmView: Hd2dView | null = null;
 let warmHost: HTMLElement | null = null;
-/** How long the stand-in view took (mount and first frame, ms), for tools/coldstart.cjs; null until it has drawn. */
-export let hd2dWarmMs: { mount: number; prepare: number; frame: number } | null = null;
+/**
+ * How the stand-in view's build went, for tools/coldstart.cjs; null until it is done. ms: `mount` (one block), `prepare`
+ * (from the end of the mount to done, quiet moments included), `frame` (the longest piece after the mount), `pieces`.
+ */
+export let hd2dWarmMs: { mount: number; prepare: number; frame: number; pieces: number[] } | null = null;
+
+/** A user-timing measure for the trace (tools/coldstart.cjs); old browsers without the options form skip it. */
+function measure(name: string, start: number, duration: number): void {
+  try { performance.measure(name, { start, duration }); } catch { /* only for the trace */ }
+}
 
 export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdapter; saver: boolean } | null): void {
   if (!hd2dWanted() || mounted || warmView) return;
@@ -211,26 +224,38 @@ export function prewarmHd2d(make: () => { parent: HTMLElement; adapter: Hd2dAdap
     host.style.cssText = 'position:absolute;left:0;top:0;width:32px;height:32px;visibility:hidden;pointer-events:none;z-index:-1;overflow:hidden';
     m.parent.appendChild(host);
     const t0 = performance.now();
-    let mountMs = 0, prepMs = 0;
     const fail = (err: unknown) => { console.warn('3D warm-up skipped', err); dropWarm(); host.remove(); };
-    // Last, in its own idle moment: one frame for what compileAsync can't reach (the shadow pass, bloom and tilt-shift).
-    const draw = () => {
-      if (!warmView) return;
-      if (late()) return; // the run's own first frame builds the rest
-      const t1 = performance.now();
-      try { warmView.frame(0); } catch (err) { fail(err); return; }
-      hd2dWarmMs = { mount: mountMs, prepare: prepMs, frame: Math.round(performance.now() - t1) };
-    };
+    let v: Hd2dView;
     try {
-      const v = mod.mount(host, m.adapter, { fx: hd2dFx(), saver: m.saver });
-      mountMs = Math.round(performance.now() - t0);
-      warmView = v;
-      warmHost = host;
-      const t1 = performance.now();
-      void (v.prepare?.() ?? Promise.resolve()).then(() => { prepMs = Math.round(performance.now() - t1); later(draw); }, fail);
-    } catch (err) {
-      fail(err);
-    }
+      v = mod.mount(host, m.adapter, { fx: hd2dFx(), saver: m.saver });
+    } catch (err) { fail(err); return; }
+    const mountMs = Math.round(performance.now() - t0);
+    measure('warm3d mount', t0, mountMs);
+    warmView = v;
+    warmHost = host;
+    // Each piece starts in a quiet moment of its own; the time from a resume to the next pause is that piece's block.
+    const pieces: number[] = [];
+    const LATE = new Error('late');
+    let from = performance.now();
+    const pause = () => {
+      const ms = performance.now() - from;
+      pieces.push(Math.round(ms));
+      measure('warm3d piece', from, ms);
+      return new Promise<void>((ok, no) => later(() => {
+        from = performance.now();
+        // The run started (it builds what is left on its own first frame), or the stand-in was freed.
+        if (late() || warmView !== v) no(LATE); else ok();
+      }));
+    };
+    const t1 = performance.now();
+    // A piece already waits for the next quiet moment, so the mount's block and the first piece's don't run back to back.
+    void pause().then(() => (v.prepare?.(pause) ?? Promise.resolve())).then(() => {
+      const ms = performance.now() - from;
+      pieces.push(Math.round(ms));
+      measure('warm3d piece', from, ms);
+      pieces.shift(); // the empty piece before the first pause
+      hd2dWarmMs = { mount: mountMs, prepare: Math.round(performance.now() - t1), frame: Math.max(0, ...pieces), pieces };
+    }, (err: unknown) => { if (err !== LATE) fail(err); });
   };
   void fetchModule().then((m) => { if (m) later(go); });
 }

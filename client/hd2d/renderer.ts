@@ -3085,19 +3085,39 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   function warm(): void {
     warmKit();
     // An empty batch (count 0) still gets its program when drawn, so nothing needs filling in.
+    shownAll(() => {
+      warmShadow();
+      if (composer && !saver) composer.render(); else renderer.render(scene, camera);
+    });
+    // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
+    renderer.info.reset();
+  }
+  /** Runs `go` with every part of the scene shown and nothing culled, then puts them back. */
+  function shownAll<T>(go: () => T): T {
     const saved: [THREE.Object3D, boolean, boolean][] = [];
     scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    try { return go(); } finally { for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } }
+  }
+  /** Sets the next draw up to build the shadow programs (and redraw the shadow map) for the room's lights. */
+  function warmShadow(): void {
     // compile() sets up the scene's lights first: the shadow pass runs before a frame's own light setup, so on the very
     // first frame it would build the shadow programs for no lights (part of their key), and every later frame wants
     // them for the room's lights. It also builds every material in the scene, shown or not.
-    renderer.compile(scene, camera);
+    compileFor(() => renderer.compile(scene, camera));
     // Light switched mid-run (lighten): a part made since may cast; this update must leave the shadow map empty.
     if (saver && !renderer.shadowMap.autoUpdate) scene.traverse((o) => { o.castShadow = false; });
     renderer.shadowMap.needsUpdate = true;
-    if (composer && !saver) composer.render(); else renderer.render(scene, camera);
-    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; }
-    // The real draw follows in the same frame and paints over all of it; stats() counts only that one.
-    renderer.info.reset();
+  }
+  /**
+   * Cold start fix 3a (17 Dec): three.js keys a program on where it draws. With bloom and tilt-shift on, the scene draws
+   * into the composer's buffer (linear colour, no tone mapping), not the screen (sRGB, tone mapped), so compiling with
+   * the screen as the target built a set of programs no frame used, and the first frame linked the real ones again, all
+   * at once (77 links in the title's hidden frame). Compiles with the target the frame will draw into.
+   */
+  function compileFor<T>(go: () => T): T {
+    const prev = renderer.getRenderTarget();
+    if (composer && !saver) renderer.setRenderTarget(composer.readBuffer);
+    try { return go(); } finally { renderer.setRenderTarget(prev); }
   }
   /** One of each part the view makes only when first needed (foe props, foe and telegraph batches), so warm() builds their programs too. */
   function warmKit(): void {
@@ -3118,7 +3138,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   }
   let warmed = false;
 
-  const frame = (dtIn: number) => {
+  /** `draw` false (the title's warm-up, prepare): sets up everything the frame shows (map, batches, lights) and draws nothing. */
+  const frame = (dtIn: number, draw = true) => {
     // Counted over the whole frame (bloom and tilt-shift passes too), so stats() reports real draw calls.
     renderer.info.reset();
     resize();
@@ -4038,6 +4059,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     telFlush();
     batchesEnd();
     drawSmears(w.time);
+    if (!draw) return;
     if (warmFor !== hallsOf) { warmFor = hallsOf; warm(); }
     const t0 = performance.now();
     if (composer && !saver) composer.render(); else renderer.render(scene, camera);
@@ -4046,14 +4068,42 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
 
   return {
     frame,
-    async prepare() {
-      // Batch 8 step 2a: the title's warm-up (api.ts prewarmHd2d). Every material the first frame draws, built with
-      // three.js compileAsync: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the
-      // title keeps answering taps meanwhile. The first frame then builds only the shadow and post passes' programs.
+    async prepare(pause = () => Promise.resolve()) {
+      // Batch 8 step 2a, cold start fix 3a: the title's warm-up (api.ts prewarmHd2d), in pieces with a quiet moment
+      // (`pause`) between them, so the wake screen answers its taps. Every material is built with three.js compileAsync
+      // where it can be: where the browser compiles shaders off the main thread (KHR_parallel_shader_compile) the page
+      // keeps running meanwhile. Only the shadow pass's and the bloom/tilt-shift passes' programs need a draw.
       warmKit();
-      const saved: [THREE.Object3D, boolean, boolean][] = [];
-      scene.traverse((o) => { saved.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
-      try { await renderer.compileAsync(scene, camera); } finally { for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } }
+      const compileAll = () => shownAll(() => compileFor(() => renderer.compileAsync(scene, camera)));
+      await compileAll();
+      await pause();
+      // What the first frame makes (the map, the batches, the lights), drawn by nobody; then its materials.
+      frame(0, false);
+      await pause();
+      await compileAll();
+      await pause();
+      // The textures' uploads, a few at a time (the first draw would do them all at once).
+      const texs = new Set<THREE.Texture>();
+      scene.traverse((o) => {
+        const ms = (o as THREE.Mesh).material;
+        for (const mt of (Array.isArray(ms) ? ms : ms ? [ms] : []) as unknown as Record<string, unknown>[]) {
+          for (const k in mt) { const t = mt[k] as THREE.Texture | null; if (t && (t as THREE.Texture).isTexture) texs.add(t); }
+        }
+      });
+      let since = performance.now();
+      for (const tx of texs) {
+        renderer.initTexture(tx);
+        if (performance.now() - since > 50) { await pause(); since = performance.now(); }
+      }
+      await pause();
+      // The shadow pass, and the scene into the buffer it is drawn into (the shadow programs).
+      shownAll(() => { warmShadow(); compileFor(() => renderer.render(scene, camera)); });
+      if (composer && !saver) {
+        await pause();
+        // Bloom, tilt-shift and the output pass.
+        shownAll(() => composer!.render());
+      }
+      renderer.info.reset();
     },
     destroy() {
       // Frees this run's meshes and canvases; the renderer (and its compiled shaders) stays for the next run.
