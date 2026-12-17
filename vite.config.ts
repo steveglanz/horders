@@ -1,6 +1,23 @@
 import { defineConfig, Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { execSync } from 'child_process';
+import { readFileSync } from 'fs';
 import { simHash } from './tools/simhash';
+
+/**
+ * Batch 11 step 7 (Settings > About, Copy bug report): the commit this build came from, short. Netlify sets COMMIT_REF,
+ * GitHub Actions GITHUB_SHA; a local build asks git; with none of them it is 'dev'.
+ */
+function commitShort(): string {
+  const env = process.env.COMMIT_REF || process.env.GITHUB_SHA;
+  if (env) return env.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev';
+  } catch {
+    return 'dev';
+  }
+}
+const VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 /**
  * viteSingleFile inlines the 2 MB game script into <head>, so the browser has to
@@ -64,7 +81,10 @@ export default defineConfig({
   plugins: [phaserFlags(), viteSingleFile(), scriptLast()],
   // Pause/resume (client/resume.ts): a saved delve only replays on the build that recorded it.
   // __SIM_HASH__: the Quick Delve server check replays only runs from the same sim (tools/simhash.ts, sim/quickcheck.ts).
-  define: { __HORDERS_BUILD__: JSON.stringify(Date.now().toString(36)), __SIM_HASH__: JSON.stringify(simHash()) },
+  define: {
+    __HORDERS_BUILD__: JSON.stringify(Date.now().toString(36)), __SIM_HASH__: JSON.stringify(simHash()),
+    __HORDERS_VERSION__: JSON.stringify(VERSION), __HORDERS_COMMIT__: JSON.stringify(commitShort()),
+  },
   // testTimeout: most tests run whole bot delves, which take 2-6 s alone and 2-3x that on a busy
   // 4-core CI runner, so the 5 s default failed PRs that changed nothing about them (11 Dec 2026).
   // It is only a hang guard: no assertion changes. Tests that need longer still set their own.

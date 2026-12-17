@@ -312,6 +312,15 @@ export const STALL_MS = 2000;
 export const ERROR_SAMPLES = 3;
 export const ERROR_MSG = 80;
 const ERRORS_KEY = 'horders.errors.v1';
+/**
+ * Batch 11 step 7: the last RECENT_ERRORS errors and the last delve's place and tier, kept on this device only for
+ * Settings > Copy bug report (client/bugreport.ts). Never sent; Delete my account and Play stats Off clear them.
+ */
+const RECENT_KEY = 'horders.recentErrors.v1';
+const LAST_DELVE_KEY = 'horders.lastDelve.v1';
+export const RECENT_ERRORS = 5;
+export interface RecentError { k: ErrorKind; m: string; p: string; f?: string; at: number }
+export interface LastDelve { dungeon: string; tier: number; mode: string; at: number }
 
 export interface ErrorSample { k: ErrorKind; m: string; p: string; f?: string }
 export type ErrorLog = Partial<Record<ErrorKind, number>> & { first: ErrorSample[] };
@@ -381,6 +390,8 @@ export class Telemetry {
     this.errors = { first: [] };
     try {
       this.store?.removeItem(ERRORS_KEY);
+      this.store?.removeItem(RECENT_KEY);
+      this.store?.removeItem(LAST_DELVE_KEY);
     } catch {
       // Nothing stored.
     }
@@ -432,6 +443,35 @@ export class Telemetry {
       e.first.push({ k: kind, m, p: this.place, ...(where ? { f: where } : {}) });
     }
     this.keepErrors();
+    this.keepRecent({ k: kind, m, p: this.place, ...(where ? { f: where } : {}), at: this.now() });
+  }
+
+  /** Batch 11 step 7: the last RECENT_ERRORS errors on this device, oldest first (for the bug report only). */
+  recentErrors(): RecentError[] {
+    try {
+      const v = JSON.parse(this.store?.getItem(RECENT_KEY) ?? '[]') as unknown;
+      return Array.isArray(v) ? v.filter((x): x is RecentError => !!x && typeof x.m === 'string' && typeof x.at === 'number').slice(-RECENT_ERRORS) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private keepRecent(r: RecentError): void {
+    try {
+      this.store?.setItem(RECENT_KEY, JSON.stringify([...this.recentErrors(), r].slice(-RECENT_ERRORS)));
+    } catch {
+      // Blocked storage: the report says no errors kept.
+    }
+  }
+
+  /** Batch 11 step 7: the place and tier of the last delve started on this device (for the bug report only). */
+  lastDelve(): LastDelve | null {
+    try {
+      const v = JSON.parse(this.store?.getItem(LAST_DELVE_KEY) ?? 'null') as LastDelve | null;
+      return v && typeof v.dungeon === 'string' && typeof v.tier === 'number' ? v : null;
+    } catch {
+      return null;
+    }
   }
 
   /** The counts for session_end's `data`, or none when nothing went wrong. */
@@ -488,6 +528,11 @@ export class Telemetry {
     this.run = new RunWatch(run, (e, d) => this.track(e, d));
     this.runs++;
     this.runPlace = r.dungeon;
+    try {
+      this.store?.setItem(LAST_DELVE_KEY, JSON.stringify({ dungeon: r.dungeon, tier: r.tier, mode: r.opening ? 'opening' : r.mode, at: this.now() } satisfies LastDelve));
+    } catch {
+      // Blocked storage: the report says no delve yet.
+    }
     if (r.opening) this.tutorial('opening_start');
     this.starting = { run, dungeon: r.dungeon, tier: r.tier, cls: r.cls, party: { heroes: r.heroes, bots: r.bots }, mode: r.mode, omens: r.omens };
   }
