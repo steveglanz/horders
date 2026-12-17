@@ -1,4 +1,35 @@
-# Store screenshots and graphics (v6, batch 7 step 8, 16 Dec 2026)
+# Store screenshots and graphics (v7, batch 10 step 8, 17 Dec 2026)
+
+v7 made from main e426a6c in 3D on 17 Dec 2026 with `npm run build && node tools/storeshots.cjs <out> phonemid phone feature`
+(about 30 minutes on software GL). Full-size files and a contact sheet are in the project files under
+`horders/visuals/store/v7/`. 23 files, all RGB (checked with Pillow): 11 `phonemid-*` (1206 x 2622), 11 `phone-*` (1290 x 2796),
+`feature-1b-kilnmother.png` (1024 x 500); every scene met its freeze condition (log: no errors). Nothing has been uploaded.
+
+What v7 adds over v6, as the roadmap step asks:
+- **Batch 9's landmarks in frame.** The four later raid and group shots now use scene option `stage` (below), so each
+  boss room's standing landmark is on screen: the Crucible's brim-full molten pot (`6-raid`), the Ashvents' twin vent
+  stacks (`7-ysmeret`), and two new shots, the Smeltery's Colossus legs over the molten river (`9-colossus`) and the
+  Flue's round chimney stack (`10-regent`). In v6 the camera followed the fight to the room's south side and none of
+  them showed.
+- **No Seal shot yet.** The Seal sheet is batch 10 step 3, not built on main e426a6c (no "Break the Seal" anywhere in
+  `client/`). Re-run with the Seal scene once step 3 lands; see `docs/design/roadmap.md` batch 10 step 8.
+- The 3D accessibility pass (batch 9 step 7) changes nothing in these shots: they use the default palette.
+
+Store order for v7 (Apple takes up to 10, Google Play up to 8):
+1. `1-hub`, 2. `1b-kilnmother`, 3. `5-maelra`, 4. `9-colossus`, 5. `6-raid`, 6. `10-regent`, 7. `8-pressworks`,
+8. `7-ysmeret` (Google Play stops here), 9. `3-ondrel-party`, 10. `2-nhevra` (Apple stops here); `4-lensmother` is the spare.
+
+## Script changes (17 Dec 2026, v7)
+
+- Scene option `stage: true | { hy, by }`: when the boss has been in for 7 s, put the party just south of the room's
+  middle (y `hy`, default 60) and the boss beside them (x 130, y `by`, default 70), run at normal speed until a boss
+  wind-up is 40% done (or 20 s), then freeze. The camera follows the hero, so this keeps the north-rim landmark under
+  the boss panel instead of off the top. The Crucible uses `{ hy: -40, by: -20 }` (its pot sits further in).
+- New scenes `9-colossus` (Smeltery, tier 10) and `10-regent` (Flue, tier 11), each a party of four with bots.
+
+---
+
+# v6 (batch 7 step 8, 16 Dec 2026)
 
 v6 made from main 6cb1df3 in 3D on 16 Dec 2026 with `npm run build && node tools/storeshots.cjs <out> phonemid phone feature`
 (about 25 minutes on software GL). The full-size files are in the project files under `horders/visuals/store/v6/`

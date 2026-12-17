@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, statSync } from 'node:fs';
-import { HUB_BY_SEASON, THEMES, type ThemeId } from '../client/audio/music';
+import { HUB_BY_SEASON, THEMES, themeFor, type ThemeId } from '../client/audio/music';
+import { DUNGEONS } from '../sim/content/dungeon';
 import { readdirSync } from 'node:fs';
 import { BOSS_FURY_SONG, BOSS_SONG, PLACE_SONG, SHARED_SONG, TRACK_VOL, TRACKS, trackFor } from '../client/audio/tracks';
 import { ENEMIES } from '../sim/content/enemies';
 
 describe("Steve's Suno songs as the music (25 Nov)", () => {
-  it("Steve's 11 Dec songs: one per place, the hub's in every season, Into the Kiln where a place has none", () => {
+  it("Steve's 11 Dec songs: one per place, the hub's in every season, later places borrowing one", () => {
     for (const id of HUB_BY_SEASON) if (id) expect(trackFor(id), id).toBe(id === 'hub' ? 'lastHearth' : PLACE_SONG[id] ?? 'lastHearth');
     expect(trackFor('kiln')).toBe('intoTheKiln');
     expect(trackFor('foundry')).toBe('underTheBellows');
@@ -15,9 +16,24 @@ describe("Steve's Suno songs as the music (25 Nov)", () => {
     expect(trackFor('wrackline')).toBe('blackWaterQuay');
     expect(trackFor('hammerdeep')).toBe('stolenIron');
     expect(trackFor('hoard')).toBe('strongroom');
+    // Batch 10 step 7: the later places borrow the nearest place's song until Steve's own arrive (songs-wanted.md).
+    expect(trackFor('ashvents')).toBe('underTheBellows');
+    expect(trackFor('pressworks')).toBe('stolenIron');
+    expect(trackFor('smeltery')).toBe('stolenIron');
+    expect(trackFor('raid')).toBe('strongroom');
+    expect(trackFor('flue')).toBe('strongroom');
     for (const id of Object.keys(THEMES) as ThemeId[]) {
       if (!PLACE_SONG[id]) expect(trackFor(id), id).toBe(id.startsWith('hub') ? SHARED_SONG.hub : SHARED_SONG.delve);
     }
+  });
+
+  it('every place has a song in PLACE_SONG (no place falls back to the shared delve song)', () => {
+    for (const d of Object.values(DUNGEONS)) {
+      const theme = themeFor(d.id) as ThemeId;
+      expect(theme in THEMES, d.id).toBe(true);
+      expect(PLACE_SONG[theme], d.id).toBeDefined();
+    }
+    for (const id of Object.keys(THEMES) as ThemeId[]) if (!id.startsWith('hub')) expect(PLACE_SONG[id], id).toBeDefined();
     expect(trackFor(null)).toBeNull();
   });
 

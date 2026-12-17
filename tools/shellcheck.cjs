@@ -84,7 +84,10 @@ function notDead(s, what) {
 }
 
 // Buttons that start a delve, spend the save away or reach the network are not tapped by the sheet crawl.
-const SKIP = /^(Delve|Salvage|Reset|Delete|Get a link code|Link|Sell|Host|Join|Fill|Leave|Start|Upgrade|Refire|Equip|Wear|Fuse|Buy|Post)/i;
+// "Quick join" too: it joined the live Quick join lobby, and when another run of this check was hosting at the same
+// time (CI runs PRs side by side) the page became that party's guest, Delve read "Waiting for the host" and the delve
+// step timed out (17 Dec, #1312/#1315).
+const SKIP = /^(Delve|Salvage|Reset|Delete|Get a link code|Link|Sell|Host|Join|Quick join|Fill|Leave|Start|Upgrade|Refire|Equip|Wear|Fuse|Buy|Post)/i;
 
 async function crawlSheets(page, what, reopen) {
   // Buttons in the open screen (not the tab bar or the hub's top row), by index so they can be found again.
@@ -135,6 +138,8 @@ async function openHero(browser, hero) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   if (hero) await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
+  // No sockets leave the machine either (page.route doesn't see WebSockets): the party lobby is Supabase Realtime.
+  await ctx.routeWebSocket((u) => u.hostname !== '127.0.0.1', (ws) => ws.close());
   const page = await ctx.newPage();
   page.on('pageerror', (e) => ok(false, `page error: ${e.message}`));
   page.on('response', (r) => { if (r.url().startsWith(base()) && r.status() >= 400) ok(false, `404s: ${r.status()} ${r.url()}`); });
@@ -262,7 +267,14 @@ async function leave(page, what) {
 
   // A delve: back pauses, keeps paused, keeps a Spark pick up, and the end screen goes to the town.
   await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 1; h.render(); document.getElementById('startBtn').click(); });
-  await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 30, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 30, null, { timeout: 120000 }).catch(async (e) => {
+    // Say why: a disabled Delve (a party, a seal) or a run that never got going.
+    console.log('     delve did not start:', JSON.stringify(await page.evaluate(() => {
+      const b = document.getElementById('startBtn'); const w = window.__ember.scene()?.world;
+      return { delve: b.textContent, disabled: b.disabled, party: window.__ember.coop()?.role ?? null, state: w?.state, tick: w?.tick, loading: !document.getElementById('hd2dLoad').hidden };
+    }).catch((x) => String(x))));
+    throw e;
+  });
   let did = await back(page);
   s = await screen(page);
   ok(did === 'pause' && s.pause, `delve: back paused it (${did})`);

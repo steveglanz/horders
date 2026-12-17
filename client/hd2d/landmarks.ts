@@ -570,6 +570,59 @@ function crucibleBossSolid(long = true): THREE.BufferGeometry {
 }
 
 /**
+ * Batch 9 fix 1e (17 Dec 2026): Grandmother Slag's pot in the map rooms. The brimming boss pot stood in the map rooms
+ * too (batch 9 step 1), but under the map rooms' warm lamps its glowing top and pale rim lit up as "a giant glowing
+ * orange pot on orange brick", and 5 of 6 testers named the Kiln (playtesters/reports/2026-12-17-places-rerun8, Crucible
+ * trash 1 of 6). So here the pot is old black iron, its top crusted over with grey slag (clinker lumps, one small molten
+ * heart still showing: the oldest fire, banked), and the slag has run over the front lip and out across the floor in a
+ * wide grey fan as broad as the Smeltery's river, a thin molten seam down its middle. Grey slag on black iron is the
+ * Crucible's own read; nothing warm-clay and no orange belly (the Kiln's pots are orange clay).
+ * Units: 1 = the floor piece's side; the fan reaches past it toward the camera (+z) and to both sides.
+ */
+const SLAG_GREY = ['#141416', '#232326', '#36363a', '#4c4b4f', '#67656a', '#8a878a', '#adaaa8'];
+function crucibleMapSolid(): THREE.BufferGeometry {
+  const I = R.iron, G = SLAG_GREY, A = R.amber, P: SolidPart[] = [], rr = rng(97);
+  const H = 0.42, RB = 0.44, RL = 0.37;
+  // Black iron belly, wide and deep, three squat feet, a heavy lip, two lugs.
+  P.push({ g: lathe([[0.2, 0.05], [0.33, 0.08], [0.41, 0.15], [RB, 0.23], [0.43, 0.31], [0.4, 0.37], [RL, H - 0.02]], 18), ramp: I, base: 0.5, jit: 0.7 });
+  for (let k = 0; k < 3; k++) { const an = 0.5 + k * 2.09; P.push({ g: new THREE.CylinderGeometry(0.05, 0.035, 0.08, 6).translate(Math.cos(an) * 0.26, 0.04, Math.sin(an) * 0.26), ramp: I, base: 0.4, jit: 0.4 }); }
+  P.push({ g: new THREE.TorusGeometry(RL + 0.015, 0.045, 5, 18).rotateX(Math.PI / 2).translate(0, H, 0), ramp: I, base: 1.2, jit: 0.6 });
+  for (const sx of [-1, 1]) P.push({ g: new THREE.TorusGeometry(0.09, 0.022, 4, 8).rotateY(Math.PI / 2).translate(sx * 0.475, 0.3, 0), ramp: I, base: 1.0, jit: 0.5 });
+  // The grey slag crust over the top, humped, with clinker lumps on it.
+  P.push({ g: new THREE.SphereGeometry(RL, 14, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.18, 1).translate(0, H - 0.02, 0), ramp: G, base: 1.6, jit: 1.2 });
+  for (let k = 0; k < 9; k++) {
+    const an = rr() * 6.28, d = 0.1 + rr() * 0.22;
+    P.push({ g: new THREE.DodecahedronGeometry(0.035 + rr() * 0.035, 0).scale(1, 0.6, 1).translate(Math.cos(an) * d, H + 0.03, Math.sin(an) * d), ramp: G, base: 2.4, jit: 1.2 });
+  }
+  // One small molten heart still open in the crust, a little to the back (round, no cracks: lines read as spoons).
+  P.push({ g: new THREE.CircleGeometry(0.075, 10).rotateX(-Math.PI / 2).translate(-0.06, H + 0.045, -0.08), ramp: A, base: 2.2, jit: 0.3, glow: 0.05 });
+  // The spill: grey slag over the front lip and down the belly to the floor (hugging the belly), a molten seam on it.
+  const prof: [number, number][] = [[RL - 0.06, H + 0.03], [RL + 0.04, H + 0.01], [0.42, 0.37], [0.45, 0.31], [0.455, 0.23], [0.44, 0.15], [0.47, 0.02]];
+  for (let k = 0; k + 1 < prof.length; k++) {
+    const [r1, y1] = prof[k], [r2, y2] = prof[k + 1], len = Math.hypot(r2 - r1, y2 - y1), tilt = Math.atan2(y2 - y1, r2 - r1);
+    P.push({ g: new THREE.BoxGeometry(len + 0.014, 0.03, 0.2 + k * 0.025).rotateZ(tilt).translate((r1 + r2) / 2 + 0.01, (y1 + y2) / 2, 0).rotateY(-Math.PI / 2), ramp: G, base: 2.8, jit: 0.9 });
+  }
+  
+  // The fan on the floor: overlapping grey slag lobes spreading toward the camera and to both sides (as wide as the
+  // Smeltery's river, about 2.4 of the side across), ropy darker rims, a few clinker lumps, the seam running out.
+  const lobes: [number, number, number, number][] = [[0, 0.5, 0.34, 0.22], [-0.35, 0.62, 0.3, 0.2], [0.36, 0.6, 0.32, 0.2], [-0.72, 0.72, 0.3, 0.18], [0.74, 0.7, 0.3, 0.18], [-1.05, 0.8, 0.22, 0.14], [1.08, 0.78, 0.24, 0.14], [0, 0.82, 0.3, 0.2]];
+  for (const [x, z, a, b] of lobes) {
+    P.push({ g: new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2).scale(a + 0.03, 1, b + 0.03).translate(x, 0.004, z), ramp: G, base: 1.4, jit: 0.6 });
+    P.push({ g: new THREE.SphereGeometry(1, 12, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(a, 0.008, b).translate(x, 0.006, z), ramp: G, base: 1.8, jit: 1.0 });
+  }
+  for (let k = 0; k < 10; k++) {
+    const [x, z, a, b] = lobes[k % lobes.length], an = rr() * 6.28;
+    P.push({ g: new THREE.DodecahedronGeometry(0.025 + rr() * 0.03, 0).scale(1, 0.5, 1).translate(x + Math.cos(an) * a * 0.6, 0.012, z + Math.sin(an) * b * 0.6), ramp: G, base: 3.0, jit: 1.0 });
+  }
+  const seam: [number, number][] = [[0.05, 0.42], [0.02, 0.62], [-0.25, 0.74], [-0.6, 0.76]];
+  for (let k = 0; k + 1 < seam.length; k++) {
+    const [ax, az] = seam[k], [bx, bz] = seam[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
+    P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.004, 0.014).rotateY(-an).translate((ax + bx) / 2, 0.016, (az + bz) / 2), ramp: A, base: 2.0, jit: 0.3, glow: 0.05 });
+  }
+  return solidGeo(P, 53);
+}
+
+/**
  * The Smeltery's Colossus (batch 9 step 1, 16 Dec 2026; was one boot, fix 7i). Where the Colossus was fired and still
  * stands: his two cast-iron legs and the armoured girdle of his lower body, broken off at the waist like a fallen
  * statue's, standing astride the molten iron river (the floor piece). Boots toe-forward to the camera, riveted rust bands
@@ -654,7 +707,8 @@ function ventStacks(): THREE.BufferGeometry {
 export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ventH: number }>> = {
   // Batch 9 step 1: the map rooms' pot is the boss room's brimming one too (the 7j crusted pot's cracks read as spoons
   // in a Kiln cooking pot, rerun5 trash 4 of 6), its channel short so it stays in the room.
-  crucible: { geo: () => crucibleBossSolid(false), ventH: 0.46 },
+  // Batch 9 fix 1e: the map rooms get their own black iron pot crusted with grey slag (crucibleMapSolid).
+  crucible: { geo: crucibleMapSolid, ventH: 0 },
   crucibleBoss: { geo: crucibleBossSolid, ventH: 0.46 },
   smeltery: { geo: () => colossusLegs(false), ventH: 0.75 },
   smelteryBoss: { geo: () => colossusLegs(true), ventH: 0.75 },

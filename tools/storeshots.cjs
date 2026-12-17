@@ -38,10 +38,13 @@ const SCENES = [
   { name: '4-lensmother', opts: { cls: 'duskblade', dungeon: 'glarewell', route: ['lensmother'], tier: 7 }, boss: 'lensmother', cast: 'lensSweep', at: 0.45 },
   // Batch 7 step 8 (store shots v6): Dowager Bellows mid-taunt, frozen while her line is in the banner (`say` = the name on it).
   { name: '5-maelra', opts: { cls: 'duskblade', dungeon: 'foundry', route: ['maelra'], tier: 5 }, boss: 'maelra', cast: null, at: 0, say: 'Dowager Bellows' },
-  { name: '6-raid', opts: { cls: 'bulwark', dungeon: 'crucible', route: ['grandmotherSlag'], tier: 8, heroName: 'Bulwark 8', party: [{ cls: 'lumen', name: 'Lumen 8' }, { cls: 'emberwright', name: 'Emberwright 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'grandmotherSlag', cast: 'ladlePour', at: 0.85 },
+  { name: '6-raid', opts: { cls: 'bulwark', dungeon: 'crucible', route: ['grandmotherSlag'], tier: 8, heroName: 'Bulwark 8', party: [{ cls: 'lumen', name: 'Lumen 8' }, { cls: 'emberwright', name: 'Emberwright 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'grandmotherSlag', stage: { hy: -40, by: -20 } },
   // Batch 7 step 8: a Pressworks room of clay press tools (#1235) with a party, a few seconds into the fight.
   { name: '8-pressworks', opts: { cls: 'bulwark', dungeon: 'pressworks', route: ['weightMallet'], tier: 10, heroName: 'Bulwark 10', party: [{ cls: 'lumen', name: 'Lumen 10' }, { cls: 'emberwright', name: 'Emberwright 10' }, { cls: 'duskblade', name: 'Cutwick 10' }] }, until: 'busy' },
-  { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'ysmeret', cast: null, tele: 'soak', at: 0 },
+  { name: '7-ysmeret', opts: { cls: 'slagbinder', dungeon: 'ashvents', route: ['ysmeret'], tier: 8, alt: true, heroName: 'Slagbinder 8', party: [{ cls: 'bulwark', name: 'Bulwark 8' }, { cls: 'lumen', name: 'Lumen 8' }, { cls: 'duskblade', name: 'Cutwick 8' }] }, boss: 'ysmeret', stage: true },
+  // v7 (batch 10 step 8): the two later raids, so the Smeltery's Colossus legs and the Flue's chimney (batch 9) are on the page.
+  { name: '9-colossus', opts: { cls: 'bulwark', dungeon: 'smeltery', route: ['colossus'], tier: 10, heroName: 'Bulwark 10', party: [{ cls: 'lumen', name: 'Lumen 10' }, { cls: 'emberwright', name: 'Emberwright 10' }, { cls: 'duskblade', name: 'Cutwick 10' }] }, boss: 'colossus', stage: true },
+  { name: '10-regent', opts: { cls: 'bulwark', dungeon: 'flue', route: ['regent'], tier: 11, heroName: 'Bulwark 11', party: [{ cls: 'lumen', name: 'Lumen 11' }, { cls: 'emberwright', name: 'Emberwright 11' }, { cls: 'duskblade', name: 'Cutwick 11' }] }, boss: 'regent', stage: true },
 ];
 
 // Serves dist/ as files: the 3D look loads dist/hd2d.js and music from dist/music/ (serving index.html for
@@ -87,6 +90,25 @@ async function fight(page, sc, tag, errs) {
   if (sc.until === 'busy') {
     // A few seconds in, with the pack still up around the hero.
     await page.waitForFunction(() => { const w = window.__ember.scene().world; const up = w.enemies.filter((e) => e.alive); const p = w.player; const near = up.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 260); const ok = w.phase === 'fight' && w.time > 8 && near.length >= 2; if (ok) window.__ember.scene().warp = 0; return ok; }, null, { timeout: 90000, polling: 50 }).catch(() => errs.push('timeout ' + sc.name));
+  } else if (sc.stage) {
+    // The boss room's landmark stands at its north rim (client/hd2d/landmarks.ts), and the camera follows the hero, so put
+    // the party just south of the middle (the landmark then sits under the boss panel, not behind it) and the boss beside
+    // them, then let a wind-up start before freezing.
+    await page.waitForFunction((sc) => { const w = window.__ember.scene().world; return w.enemies.some((e) => e.alive && e.kind === sc.boss && w.time - e.spawnedAt > 7); }, sc, { timeout: 150000, polling: 50 }).catch(() => errs.push('timeout ' + sc.name));
+    await page.evaluate((sc) => {
+      const s = window.__ember.scene(); s.warp = 0; const w = s.world;
+      const b = w.enemies.find((e) => e.alive && e.kind === sc.boss);
+      const st = sc.stage === true ? {} : sc.stage;
+      if (b) { b.x = b.px = 130; b.y = b.py = st.by ?? 70; }
+      w.heroes.forEach((_, i) => { const p = w.heroData(i).player; p.x = p.px = -50 + i * 30; p.y = p.py = (st.hy ?? 60) + (i ? 50 : 0); });
+      s.warp = 1;
+    }, sc);
+    await page.waitForFunction((sc) => {
+      const w = window.__ember.scene().world;
+      const ok = w.enemies.some((e) => e.alive && e.kind === sc.boss && e.castId && e.castT / e.castDur > 0.4);
+      if (ok) window.__ember.scene().warp = 0;
+      return ok;
+    }, sc, { timeout: 20000, polling: 30 }).catch(() => {});
   } else if (sc.say) {
     // A Court boss mid-taunt: her line is in the one-line banner (client/ui.ts banner, GameScene 'bossSay').
     await page.waitForFunction((sc) => {

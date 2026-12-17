@@ -8,6 +8,7 @@
  *   4. Fight medians by place and class  fight_end rows by run_start's `dungeon` and `cls`, per fight kind
  *   5. D1 and D7 by first-open week    tools/cp7numbers.ts's day-N rules, split by the week (Monday, UTC) of the first open
  *   6. Crash-free sessions by build    tools/cp7numbers.ts's crash rule, on the week's session_end rows
+ *   7. Tutorial finishers who buy      Checkpoint 8's buy rate (target 5%+; batch 10 step 5)
  *
  * The week: sections 2, 3, 4 and 6 read rows in the 7 days up to the report time (after now - 7 days, up to now).
  * Sections 1 and 5 read every row up to the report time, as players are counted from their first open.
@@ -19,6 +20,9 @@
  * - Fights: fight_end placed by its run_start as above (rows with none are left out). The median is of won fights'
  *   `secs` (the middle one, or the mean of the two middle ones), to 2 places; `of` counts lost fights too.
  * - Cohorts: a new player's week is the Monday 00:00 UTC on or before their first open (new players as cp7numbers).
+ * - Buy rate: of the new players who finished the tutorial (section 1's rules), those with a `purchase` row of kind
+ *   `broken` (the First Seal bought here, client/seal.ts) up to the report time. A later refund doesn't undo it and
+ *   `restored` is not a buy. All rows up to the report time, like section 1.
  * - Builds: a session is in the week when it has a session_end row in the week; its build is its earliest such row's
  *   (ties by name), crashed when any of those rows shows an error, rejection, lost WebGL or gone (a stall is not a crash).
  *
@@ -35,6 +39,8 @@ const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 export const WEEK_DAYS = 7;
 export const TOP_CAUSES = 5;
+/** Checkpoint 8 (roadmap.md): "5%+ of tutorial finishers buy". */
+export const CP8_BUY_TARGET = 5;
 
 export interface Weekly {
   now: string;
@@ -46,6 +52,7 @@ export interface Weekly {
   fights: { place: string; cls: string; kind: string; won: number; of: number; median: number | null }[];
   cohorts: { week: string; players: number; day1: Measure; day7: Measure }[];
   builds: { build: string; sessions: number; crashFree: number; pct: number }[];
+  buy: Measure;
 }
 
 function dataOf(r: EventRow): Record<string, unknown> {
@@ -186,6 +193,18 @@ export function weeklyReport(all: EventRow[], nowIso?: string): Weekly {
     .sort((a, b) => cmp(a[0], b[0]))
     .map(([week, players]) => ({ week, players: players.length, day1: back(players, 1, 'Day-1 return'), day7: back(players, 7, 'Day-7 return') }));
 
+  // 7. Checkpoint 8's buy rate: new players who finished the tutorial, and which of them bought the First Seal.
+  const finished = new Set<string>();
+  const bought = new Set<string>();
+  for (const r of rows) {
+    const d = dataOf(r);
+    if (r.event === 'tutorial_step' && d.step === 'opening_home') finished.add(r.user_id);
+    else if (r.event === 'purchase' && d.kind === 'broken') bought.add(r.user_id);
+  }
+  const finishers = [...firstOpen.keys()].filter((u) => finished.has(u));
+  const buyers = finishers.filter((u) => bought.has(u)).length;
+  const buy: Measure = { name: 'Tutorial finishers who buy', hit: buyers, of: finishers.length, pct: pctOf(buyers, finishers.length), target: CP8_BUY_TARGET };
+
   const byBuild = new Map<string, { sessions: number; ok: number }>();
   for (const s of sessions.values()) {
     const b = byBuild.get(s.build) ?? { sessions: 0, ok: 0 };
@@ -197,7 +216,7 @@ export function weeklyReport(all: EventRow[], nowIso?: string): Weekly {
     .sort((a, b) => cmp(a[0], b[0]))
     .map(([build, b]) => ({ build, sessions: b.sessions, crashFree: b.ok, pct: pctOf(b.ok, b.sessions)! }));
 
-  return { now: new Date(now).toISOString(), since: new Date(since).toISOString(), gates, deaths, deadSparks, fights, cohorts, builds };
+  return { now: new Date(now).toISOString(), since: new Date(since).toISOString(), gates, deaths, deadSparks, fights, cohorts, builds, buy };
 }
 
 /** The flat table tools/weeklyreport.sql gives: section, k1, k2, k3, n, of_total, val (CSV, as `psql --csv`). */
@@ -218,6 +237,7 @@ export function flatRows(w: Weekly): string[] {
       line('5 cohort', c.week, 'D7', '', c.day7.hit, c.day7.of, c.day7.pct),
     ]),
     ...w.builds.map((b) => line('6 build', b.build, '', '', b.crashFree, b.sessions, b.pct)),
+    line('7 buy', w.buy.name, '', '', w.buy.hit, w.buy.of, w.buy.pct),
   ];
 }
 
@@ -243,6 +263,10 @@ export function weeklyText(w: Weekly): string {
   out.push('', '6. Crash-free sessions by build (this week; target 99.5%)');
   if (!w.builds.length) out.push('   (no sessions this week)');
   for (const b of w.builds) out.push(`   ${b.build.padEnd(16)} ${pct(b.pct)}  ${b.crashFree} / ${b.sessions}`);
+  const m = w.buy;
+  const bar = m.pct === null ? `  (target ${m.target}%: no data)` : m.pct >= m.target! ? `  PASS (target ${m.target}%)` : `  FAIL (target ${m.target}%)`;
+  out.push('', '7. Checkpoint 8: tutorial finishers who bought the First Seal (all rows to the report time)');
+  out.push(`   ${m.name.padEnd(40)} ${pct(m.pct)}  ${m.hit} / ${m.of}${bar}`);
   return out.join('\n');
 }
 
