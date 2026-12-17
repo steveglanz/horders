@@ -179,6 +179,22 @@ const runState = (p) => p.evaluate(() => { const sc = window.__ember?.scene?.(),
     paused: !!sc?.paused, pauseMenu: !!pause && !pause.hidden, wake: !document.querySelector('#wake')?.hidden,
     saved: (() => { try { const r = JSON.parse(localStorage.getItem('horders.resume.v1') || 'null'); return r && { tick: r.check.tick, ops: r.ops.length }; } catch { return null; } })() };
 });
+/**
+ * Batch 11 step 3: what the 3D look costs on this device. Graphics setting, whether Auto has dropped to Light (body.saver),
+ * the WebGL renderer (software on the emulator), the render scale, and frames drawn over `ms` of wall time (median gap).
+ */
+const gfxState = (p, ms = 3000) => within(p.evaluate((ms) => new Promise((res) => {
+  let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* none */ }
+  const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+  const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER) ?? null;
+  let setting = null; try { setting = JSON.parse(localStorage.getItem('horders.display.v1') || 'null')?.graphics ?? null; } catch { /* none */ }
+  const ts = []; const t0 = performance.now();
+  const tick = (t) => { ts.push(t); if (t - t0 < ms) requestAnimationFrame(tick); else done(); };
+  const done = () => { const g = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+    res({ setting, light: document.body.classList.contains('saver'), dpr: getComputedStyle(document.documentElement).getPropertyValue('--dpr').trim(),
+      renderer, frames: ts.length, medianMs: g.length ? Math.round(g[g.length >> 1]) : null, worstMs: g.length ? Math.round(g[g.length - 1]) : null }); };
+  requestAnimationFrame(tick);
+}), ms), ms + 30000);
 /** Wait until the game has played to game time `t` (s) or ended. */
 async function playUntil(page, t) {
   for (;;) {
@@ -237,18 +253,24 @@ async function backFromACall() {
   await sleep(6000);
   const before = await runState(page);
   log('kill: before', JSON.stringify(before));
+  log('kill: graphics before', JSON.stringify(await gfxState(page)));
   if (!before.saved || before.state === 'ended') throw new Error('kill: no saved delve on the device before the force-stop');
   page = await dev.kill();
   watch(page);
   log('kill: reopened', page.url());
   // The reopen is a full cold start on the software GPU: on main run 50009116373 (17 Dec) the game's page took over
   // 120 s to come up after the kill, and 47 s later it was there with the delve at its saved tick.
+  const reopenAt = Date.now();
   await page.waitForFunction(() => !!window.__ember, null, { timeout: 8 * 60 * 1000 });
+  log('kill: game script up', Math.round((Date.now() - reopenAt) / 1000), 's after the reopen');
   // The replay and the 3D load take minutes on this emulator's software GPU (a cold start's first tick was ~290 s).
   const until = Date.now() + 8 * 60 * 1000;
+  let said = 0;
   for (;;) {
     const r = await runState(page).catch((x) => ({ err: x.message }));
     if (r.tick > 0 && r.paused) break;
+    // Where the reopen spends its time (batch 11 step 3): one line every ~20 s.
+    if (Date.now() - said > 20000) { said = Date.now(); log('kill: waiting', Math.round((Date.now() - reopenAt) / 1000), 's', JSON.stringify(r), JSON.stringify(await pageState(page))); }
     if (r.wake || (r.state === null && r.saved === null)) throw new Error('kill: the app opened without the delve (save dropped): ' + JSON.stringify(r));
     if (Date.now() > until) throw new Error('kill: the delve did not come back within 8 minutes: ' + JSON.stringify(r));
     await sleep(5000);
@@ -257,7 +279,8 @@ async function backFromACall() {
   await page.waitForFunction(() => document.getElementById('hd2dLoad')?.hidden !== false, null, { timeout: 8 * 60 * 1000 }).catch(() => log('kill: loading screen still up'));
   await sleep(2000);
   const again = await runState(page);
-  log('kill: resumed', JSON.stringify(again));
+  log('kill: resumed', Math.round((Date.now() - reopenAt) / 1000), 's after the reopen', JSON.stringify(again));
+  log('kill: resumed 3D', JSON.stringify(await page.evaluate(() => window.__ember.scene()?.hd2dTimes ?? null)), JSON.stringify(await gfxState(page)));
   await dev.shot(`${out}/2c-resumed-paused.png`);
   if (!again.paused || !again.pauseMenu) throw new Error('kill: the resumed delve is not paused with its pause menu');
   if (again.tick < before.saved.tick) throw new Error(`kill: resumed at tick ${again.tick}, before the last save's ${before.saved.tick}`);
@@ -338,6 +361,7 @@ async function backInDelve() {
   const st = () => page.evaluate(() => { const w = window.__ember.scene().world;
     return { t: Math.round(w.time), state: w.state, lvl: w.player.level, hp: Math.round(w.player.hp), kills: w.kills, dungeon: w.dungeonId }; });
   log('start', JSON.stringify(await st()), '3D look:', await page.evaluate(() => window.__ember.look3d()));
+  log('graphics at start', JSON.stringify(await gfxState(page)));
   await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 10; });
   await backFromACall();
   await backInDelve();

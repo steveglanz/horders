@@ -21,6 +21,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      cores:
+        description: Emulator CPU cores for android-play
+        required: false
+        default: '2'
 
 permissions:
   contents: read
@@ -89,6 +94,7 @@ jobs:
           # The profile's default RAM ran the guest out of memory once the 3D opening loaded (12 Dec: the
           # low-memory killer emptied the background apps, then the emulator itself went away).
           ram-size: 4096M
+          cores: ${{ inputs.cores || '2' }}
           disable-animations: true
           # swangle_indirect, not swiftshader_indirect: since the 3D opening got heavier (Dec), the old mode's
           # host renderer crashed the emulator process ~1 min after the tap, every run, with no app crash in
