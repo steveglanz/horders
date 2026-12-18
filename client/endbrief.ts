@@ -36,7 +36,7 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
 
 /**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
- * that beat what is worn (lootUpgrades); `equipped`: pieces now worn (after the Equip upgrade button).
+ * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button).
  */
 export function lootFoldLine(n: number, better: number, equipped = 0): string {
   const pieces = `${n} ${n === 1 ? 'piece' : 'pieces'}`;
