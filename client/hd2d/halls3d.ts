@@ -350,7 +350,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // with fire and smoke; iron sconces with flickering flames and dim light pools; clay bins and kiln wood at the side
   // walls; two glowing cracks in the floor; a breathing light shaft from a high vent; chunky timber posts with iron
   // bands at every third wall joint. Every piece is batched for the whole map (a fixed handful of draws), not per room.
-  let dressTick: ((t: number) => void) | null = null;
+  let dressTick: ((t: number, hx?: number, hz?: number) => void) | null = null;
   if (o.kiln) {
     const face = (nx: number, ny: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-nx, -ny), 0));
     const flatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
@@ -617,7 +617,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       glowMat.opacity = openK * (0.9 + 0.1 * Math.sin(t * 3));
       drawGrates(mm, t);
       roomLife(t);
-      dressTick?.(t);
+      dressTick?.(t, hx * S, hy * S);
       mm.packs.forEach((p, k) => {
         const near = Math.hypot(hx - p.x, hy - p.y) < SIM.hallsShowRing;
         const target = p.state === 'asleep' && near ? 0.38 + 0.06 * Math.sin(t * 2 + k) : 0;
