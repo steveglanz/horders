@@ -19,7 +19,7 @@ Size: about 193 KB minified, **about 52 KB gzipped, 6.6% of the 782 KB gzipped p
 | Foes standing in 3D | The Taster (`ashmaw`, a Kiln rare) and Slaglings (`slagling`, Crucible raid): neither has a 48 px set yet. (`kilnBellows` was asked for too, but the 3D bellows hides it.) |
 | Hub | The world boss card's portrait (`drawWorldBossPortrait`) |
 
-**Ported since (batch 13 step 6, 18 Dec 2026):** the vents (6a, `client/ventart.ts`) and the floor tells by place, `lavaTile`, `pillar`, `coalLight`, `driftEmber`, `raft`, `raftRim`, `drain` and `burn` (6b, `client/floorart.ts`), now have 3D pixel art of their own; the 2D look keeps the textures.ts pictures. Left: `ashmaw`, `slagling` and the hub portrait (6c).
+**Ported since (batch 13 step 6, 18 Dec 2026):** the vents (6a, `client/ventart.ts`) and the floor tells by place, `lavaTile`, `pillar`, `coalLight`, `driftEmber`, `raft`, `raftRim`, `drain` and `burn` (6b, `client/floorart.ts`), now have 3D pixel art of their own; the 2D look keeps the textures.ts pictures. 6c: the Taster and the Slaglings have 48 px sets (`client/hd2d/taster48.ts`, `client/hd2d/slagling48.ts`), and with the 3D look on, the hub's world boss card draws the boss's own 3D pixel set (`client/hd2d/portrait.ts`, through the loaded renderer; blank until the 3D file is in, the old portrait if it fails to load). With that, none of the pictures in the table above is shown in the 3D look any more (the hidden `kilnBellows` sheet is still asked for and never seen). Shots: project files `horders/design/batch13-step6c/`.
 
 That is about 21 of the roughly 160 keys. A 90 s sample doesn't reach every room or tell, so the real list may be longer. Probe script, log and results: project files `horders/design/batch12-step8/`.
 

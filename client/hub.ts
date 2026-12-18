@@ -46,6 +46,7 @@ import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
 import { setTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
+import { hd2dWanted, whenHd2dModule } from './hd2d/api';
 import { HELP } from '../sim/content/help';
 import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
 
@@ -1609,7 +1610,16 @@ export class Hub {
     // card last showed it (a delve's strike, or everyone else's).
     const art = el.querySelector<HTMLCanvasElement>('.wb-art');
     const actx = art?.getContext('2d');
-    if (art && actx && !drawWorldBossPortrait(actx, art.width, b.name)) art.remove();
+    // Batch 13 step 6c: the 3D look draws the boss from its own pixel set once the 3D file is in (blank until then); the
+    // 2D look, or a failed 3D load, keeps the old portrait.
+    if (art && actx) {
+      const flat = () => { if (art.isConnected && !drawWorldBossPortrait(actx, art.width, b.name)) art.remove(); };
+      if (!hd2dWanted()) flat();
+      else whenHd2dModule((m) => {
+        if (!art.isConnected) return;
+        if (!m?.drawBossPortrait?.(actx, art.width, b.name)) flat();
+      });
+    }
     const seen = this.bossSeen;
     if (art && seen && seen.id === b.id && b.hp < seen.hp) art.classList.add('hit');
     this.bossSeen = { id: b.id, hp: b.hp };
