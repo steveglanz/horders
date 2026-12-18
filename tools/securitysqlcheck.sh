@@ -7,7 +7,9 @@
 # table made after 0014 is closed to anon and players and open to service_role. Then the same with 0014 applied BEFORE
 # 0011-0013 (Steve may apply it first): their functions keep the grants they name. Step 4 adds 0015 (board names made
 # by the server, before 0011 in the second order); step 6 adds 0016 (private Realtime channels, policies on a stand-in
-# realtime.messages from tools/realtime-stub.sql; first in the second order). Exits 1 if any check failed.
+# realtime.messages from tools/realtime-stub.sql; first in the second order); step 7 adds 0017 (world boss credit only
+# from runs the server saw start, a day cap, the Key board own-row-only; after 0014 in the second order). Exits 1 if any
+# check failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PGBIN=$(dirname "$(command -v initdb 2>/dev/null || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")
@@ -46,7 +48,9 @@ run_order() { # label, migration names in order
   refused "a player can't write key_bests" "$(as authenticated "insert into public.key_bests (user_id, dungeon, cls, level, seconds) values ('$A', 'kiln', 'lumen', 1, 60)")"
   refused "anon can't read bounty_bests" "$(as anon "select count(*) from public.bounty_bests")"
   check "a player still posts a key" "$(as authenticated "select public.submit_key('kiln', 'lumen', 3, 120)->>'ok'")" "true"
-  check "anon still reads the key board" "$(as anon "select json_array_length(public.top_keys('kiln')->'top')")" "1"
+  # Step 7 (0017): the Key board shows each player only their own row, so anon sees none and the player sees theirs.
+  check "anon reads the key board, empty until Keys are checked" "$(echo "set role anon; select json_array_length(public.top_keys('kiln')->'top')")" "0"
+  check "a player sees their own key row" "$(as authenticated "select json_array_length(public.top_keys('kiln')->'top')")" "1"
   check "anon still reads the bounty board" "$(as anon "select public.top_bounty(1)->>'tier'")" "1"
   "${PSQL[@]}" -c "create function public.zz_new() returns int language sql as 'select 1'; create table public.zz_t (x int);" >/dev/null
   refused "a new function is closed to players" "$(as authenticated "select public.zz_new()")"
@@ -96,10 +100,36 @@ run_order() { # label, migration names in order
     check "a topic of our own making is closed" "$(rt authenticated spam "select count(*) from realtime.messages")" "0"
     blocked "no sending on a topic of our own making" "$(rt authenticated spam "insert into realtime.messages (extension) values ('broadcast')")"
   fi
+  if [[ " $* " == *" 0017"* ]]; then # security batch step 7: world boss credit from runs the server saw start
+    local B=00000000-0000-0000-0000-00000000000b
+    "${PSQL[@]}" -c "insert into auth.users values ('$B'); insert into public.key_bests (user_id, dungeon, cls, level, seconds) values ('$B', 'kiln', 'bulwark', 99, 61)" >/dev/null
+    check "nobody else's claimed Key 99 shows" "$(as authenticated "select public.top_keys('kiln')->'top'->0->>'level' || ' ' || json_array_length(public.top_keys('kiln')->'top')")" "2 1"
+    strike() { echo "select public.strike_world_boss_checked($1)->>'reason'"; }
+    refused "anon can't start a run" "$(as anon "select public.start_run()")"
+    refused "a player can't read run tickets" "$(as authenticated "select count(*) from public.run_tickets")"
+    refused "a player can't read the day's credit" "$(as authenticated "select count(*) from public.strike_days")"
+    check "the old strike counts nothing" "$(as authenticated "select public.strike_world_boss(60000, 300)->>'reason'")" "needs_check"
+    check "a strike without a run is refused" "$(as authenticated "$(strike "gen_random_uuid(), 1000000, 300")")" "no_run"
+    T=$("${PSQL[@]}" -c "$(as authenticated "select public.start_run()->>'ticket'")")
+    check "a run the server saw start can't claim more time than has passed" "$(as authenticated "$(strike "'$T', 1000000, 300")")" "too_fast"
+    "${PSQL[@]}" -c "update public.run_tickets set started_at = now() - interval '6 minutes'" >/dev/null
+    check "a scripted 1M strike from a real run gets the per-run cap only" "$(as authenticated "select public.strike_world_boss_checked('$T', 1000000, 300)->>'dealt'")" "60000"
+    "${PSQL[@]}" -c "update public.boss_strikes set last_hit_at = now() - interval '2 minutes'" >/dev/null
+    check "each run strikes once" "$(as authenticated "$(strike "'$T', 1000, 300")")" "no_run"
+    T=$("${PSQL[@]}" -c "$(as authenticated "select public.start_run()->>'ticket'")")
+    "${PSQL[@]}" -c "update public.run_tickets set started_at = now() - interval '6 minutes'; update public.strike_days set damage = 1990000" >/dev/null
+    check "the day's cap trims the last strike" "$(as authenticated "select public.strike_world_boss_checked('$T', 50000, 300)->>'dealt'")" "10000"
+    T=$("${PSQL[@]}" -c "$(as authenticated "select public.start_run()->>'ticket'")")
+    "${PSQL[@]}" -c "update public.run_tickets set started_at = now() - interval '6 minutes'; update public.boss_strikes set last_hit_at = now() - interval '2 minutes'" >/dev/null
+    check "and refuses past it" "$(as authenticated "$(strike "'$T', 50000, 300")")" "day_cap"
+    T=$("${PSQL[@]}" -c "$(as authenticated "select public.start_run()->>'ticket'")")
+    "${PSQL[@]}" -c "update public.run_tickets set started_at = now() - interval '6 minutes'; update public.boss_strikes set last_hit_at = now() - interval '2 minutes'; update public.strike_days set day = day - 1" >/dev/null
+    check "an honest delve counts again the next day" "$(as authenticated "select public.strike_world_boss_checked('$T', 42000, 150)->>'dealt'")" "42000"
+  fi
   $AS "$PGBIN/pg_ctl" -D "$TMP/data" -m immediate stop >/dev/null 2>&1 || true
   rm -rf -- "${TMP:?}"
 }
 
-run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016
-run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0016 0014 0015 0011 0012 0013
+run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017
+run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0016 0014 0017 0015 0011 0012 0013
 exit $FAIL

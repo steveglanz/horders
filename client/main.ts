@@ -409,6 +409,9 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
   } else if (r.reason === 'too_soon') {
     out.innerHTML = card('Recovering', 'The world boss is recovering. Your next delve can strike it again.');
+  } else if (r.reason === 'day_cap') {
+    // Security batch S step 7 (migration 0017): one hero's credit is capped per UTC day.
+    out.innerHTML = card('Rested', "You've struck the world boss as hard as one hero can today. Strikes count again tomorrow.");
   }
   await hub.refreshBoss();
 }
@@ -516,6 +519,8 @@ function startRun(bounty = false, key = false): void {
       omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve,
     });
   }
+  // Security batch S step 7: the server sees the delve start, so its world boss strike can count (migration 0017).
+  if (!stress) void cloud.startRun();
   runInfo = logged ? { build: BUILD_ID, opts: JSON.parse(JSON.stringify(runOpts)) as WorldOptions, runSeed, bounty, key, hero: heroSig() } : null;
   liveOpts = runOpts;
   game.scene.start('game', {
@@ -1303,6 +1308,7 @@ const coopEvents = {
     runApplied = false;
     lastBounty = false;
     lastKey = false;
+    void cloud.startRun();
     game.scene.start('game', {
       opts,
       hud,

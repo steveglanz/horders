@@ -1105,7 +1105,9 @@ export class Hub {
       });
       return '';
     }
-    if (!b || b === 'loading' || !b.top.length) return '';
+    // Security batch S step 7: until Key runs are checked on the server (migration 0017), the board shows nobody else's
+    // claims; the Key box's "Best +N" is the player's own record.
+    if (!b || b === 'loading' || !b.top.length || b.own_only) return '';
     const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const time = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     const row = (r: { rank: number; name: string; cls: string; level: number; seconds: number }, you = false) =>
