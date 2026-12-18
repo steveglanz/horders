@@ -219,6 +219,7 @@ export class Hud {
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
+    $('level').setAttribute('data-tip', HELP.delveLevel);
   }
 
   private barFor: string | null = null;
@@ -466,11 +467,12 @@ export class Hud {
     this.fadeParty(w);
     $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
     // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
-    // Lv on the hub; a casual tester read "6" as a bug on a level 10 hero, so it says "Run" over the number.
+    // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers), so it says "Lv" (the genre's word);
+    // the draft it opens names it "Delve level N" and says once that it starts over each delve.
     if (this.runLevel !== p.level) {
       this.runLevel = p.level;
       $('levelN').textContent = String(p.level);
-      $('level').setAttribute('aria-label', `Run level ${p.level}`);
+      $('level').setAttribute('aria-label', `Delve level ${p.level}`);
     }
     // Batch 12 fix 9c (17 Dec panel): a Key run says which Key it is beside the clock, from its first frame (the
     // veteran's "Delve again" started +12 and nothing in the run said so). On the clock's line, not the goal line below
@@ -1027,7 +1029,14 @@ export class Hud {
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
     const firstPick = w.firstDelve && w.player.level <= 2;
-    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    // Batch 14 fix 7b: "Delve level N" ties the HUD's "Lv" badge to this delve; the first such draft a hero sees also says
+    // it starts over, so a climbing badge isn't read as runs or as the hero's own level.
+    const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('delveLevel');
+    if (resetLine) this.markTip!('delveLevel');
+    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft
+      : `Delve level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    // Its own line: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
+    if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', '<br>Back to level 1 next delve');
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
