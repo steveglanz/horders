@@ -103,6 +103,11 @@ export interface Hd2dView {
 export interface Hd2dModule {
   /** `saver`: Graphics: Light (client/gfxauto.ts lightNow; the name is from its Battery saver days). */
   mount(host: HTMLElement, a: Hd2dAdapter, opts: { fx: boolean; saver: boolean }): Hd2dView;
+  /**
+   * Batch 13 step 6c: draws a world boss (by its server name) from the 3D look's own pixel set into a 2D canvas `px`
+   * square, for the hub's world boss card. False for a name it doesn't know.
+   */
+  drawBossPortrait?(ctx: CanvasRenderingContext2D, px: number, name: string): boolean;
 }
 
 const params = new URLSearchParams(location.search);
@@ -175,12 +180,22 @@ export function hideHd2dLoading(): void {
 export const hd2dModule = (): Hd2dModule | null => mod;
 
 let fetching: Promise<Hd2dModule | null> | null = null;
+let waiting: ((m: Hd2dModule | null) => void)[] = [];
+const tellLoaded = (m: Hd2dModule | null): void => { const w = waiting; waiting = []; w.forEach((f) => f(m)); };
+/**
+ * Calls `f` with the renderer once it has loaded (at once if it has), or with null if the load fails. It starts no
+ * load of its own (the title's quiet prefetch or a Delve does), so the title's cold start is untouched.
+ */
+export function whenHd2dModule(f: (m: Hd2dModule | null) => void): void {
+  if (mod) f(mod);
+  else waiting.push(f);
+}
 const fetchModule = (): Promise<Hd2dModule | null> => {
   if (!fetching) {
     const url = new URL('hd2d.js', document.baseURI).href;
     fetching = (import(/* @vite-ignore */ url) as Promise<Hd2dModule>)
-      .then((m) => { mod = m; return m; })
-      .catch((err: unknown) => { console.warn('HD-2D look failed to load, playing in 2D', err); fetching = null; return null; });
+      .then((m) => { mod = m; tellLoaded(m); return m; })
+      .catch((err: unknown) => { console.warn('HD-2D look failed to load, playing in 2D', err); fetching = null; tellLoaded(null); return null; });
   }
   return fetching;
 };
