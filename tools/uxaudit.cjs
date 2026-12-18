@@ -1,180 +1,297 @@
-// Phone UX audit: screenshots every menu and in-run screen at four phone viewports
-// (375x667 and 390x844, portrait and landscape) with a mid-game hero, against a fake backend.
+// Every screen at phone sizes (batch 14 step 5, 18 Dec 2026; first written for mobile M5, 27 Nov). Rewritten for
+// today's hub: the town of Wick and its five buildings, the Journal's pages, the Notice Board (Quick Delve + Weekly
+// Cache), the place sheet and its chips (twist, Omens, Dares, Key), Bags with an item card (Upgrade or Refire),
+// Settings with About and Copy bug report, the co-op Long Hall, the Seal sheet (?seal=1&store=fake), and in the run
+// (3D): the HUD, a Spark draft, pause, a boss, and the end screens after a win, a Key win and a loss.
 //
-//   npm run build && node tools/uxaudit.cjs <outDir> [se|13|se-land|13-land|p320|l568 ...]
-//   NOGL=1 node tools/uxaudit.cjs <outDir> p320 l568   (a browser with no WebGL: checks the automatic 2D fallback)
+//   npm run build && node tools/uxaudit.cjs <outDir> [p320 p390 p430 l568 l932 ...]
+//   (HERO=<save.json> the capped hour-10 save; SEALHERO=<save.json> a tier-6 save for the Seal sheet;
+//    RUN=0 skips the run screens; NOGL=1 runs with WebGL off, the 2D fallback)
 //
-// Shots per viewport: hub (first screen and the whole scroll), hub with gear/talents open,
-// delve setup, co-op box, the Hero and Group tabs, settings, bags, in-run HUD, talent draft, pause, boss fight and end screen.
-// Each viewport also writes <tag>-metrics.json: how tall the hub scroll is in screens, and
-// which buttons are under 44px.
+// Each screen is shot (PNG, deviceScaleFactor 2) and checked; a check fails on:
+//   cut     text clipped or ellipsed inside its box;
+//   off     text past the screen's side, or past its top/bottom outside a scroll box;
+//   covered a visible button whose middle is under another element (a tap there hits something else);
+//   overlap two HUD blocks on top of each other (run screens);
+//   error   a page error.
+// It also lists, without failing, buttons under 44 px (Apple's minimum tap size). Writes <tag>-report.json and
+// results.txt; prints ALL PASS or the count of fails.
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
-const out = process.argv[2] || 'tools/shots/ux';
+const out = path.resolve(process.argv[2] || 'tools/shots/ux');
 const want = new Set(process.argv.slice(3));
 fs.mkdirSync(out, { recursive: true });
 const NOGL = process.env.NOGL === '1';
 const GL = NOGL ? ['--disable-webgl', '--disable-webgl2', '--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const VIEWS = {
-  se: { width: 375, height: 667 },
-  13: { width: 390, height: 844 },
-  'se-land': { width: 667, height: 375 },
-  '13-land': { width: 844, height: 390 },
   p320: { width: 320, height: 568 },
+  p390: { width: 390, height: 844 },
+  p430: { width: 430, height: 932 }, // iPhone 15 Pro Max (Steve's phone)
   l568: { width: 568, height: 320 },
+  l932: { width: 932, height: 430 }, // the Pro Max on its side
 };
-const HERO = fs.readFileSync(path.resolve('tools/heroes/hero-t6.json'), 'utf8');
+const PF = '/mnt/project-files/horders/playtesters/reports/2026-12-17-batch10';
+const HERO = fs.readFileSync(process.env.HERO || `${PF}/h10-broken.json`, 'utf8');
+const SEALHERO = fs.readFileSync(process.env.SEALHERO || `${PF}/seal-t6.json`, 'utf8');
+const RUN = process.env.RUN !== '0';
 
-function serve() {
-  const html = fs.readFileSync(path.resolve('dist/index.html'));
-  return http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(html); }).listen(0);
-}
+const dist = path.resolve('dist');
+const srv = http.createServer((q, r) => {
+  const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  const f = p.endsWith(path.sep) || p === dist ? path.join(dist, 'index.html') : p;
+  if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+  r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(r);
+}).listen(0);
+const URL0 = () => `http://127.0.0.1:${srv.address().port}/`;
 
-async function fakeBackend(page) {
-  const boss = { id: 1, name: 'Grandmother Slag', title: 'Mother of Kilns', hp: 312000, max_hp: 500000, omen: 'warded', fighters: 41, my_damage: 18400, unclaimed: [] };
-  await page.route('https://*.supabase.co/**', async (route) => {
-    const req = route.request(); const u = new URL(req.url());
-    const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
-    if (u.pathname === '/auth/v1/signup') return json({ access_token: 't', refresh_token: 'r', expires_in: 3600, user: { id: 'u1' } });
-    if (u.pathname === '/rest/v1/hero_saves' && req.method() === 'GET') return json([]);
-    if (u.pathname === '/rest/v1/hero_saves') return route.fulfill({ status: 201, body: '' });
-    if (u.pathname.endsWith('/world_boss_status')) return json(boss);
-    if (u.pathname.endsWith('/strike_world_boss')) return json({ ok: true, name: boss.name, dealt: 4000, hp: boss.hp, max_hp: boss.max_hp, defeated: false });
-    return json({}, 404);
-  });
-}
+let bad = 0;
+const results = [];
+const log = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); results.push(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) bad++; return c; };
 
-/** Buttons under 44px tall or wide among the visible ones, and how many screens the hub scrolls. */
-async function metrics(page, overlay) {
-  return page.evaluate((overlay) => {
-    const o = document.getElementById(overlay);
-    const small = [];
-    for (const b of document.querySelectorAll('button, summary, [role=button], input, select')) {
-      const r = b.getBoundingClientRect();
-      if (!r.width || !r.height || b.closest('[hidden]')) continue;
-      if (r.height < 44 || r.width < 44) small.push(`${(b.id ? '#' + b.id : b.className || b.tagName).toString().slice(0, 30)} "${(b.textContent || '').trim().slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+/** Cut, off-screen and covered problems in the visible parts of `roots`, overlaps between `blocks`, and small taps. */
+const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) => {
+  const vw = innerWidth, vh = innerHeight, probs = [], small = [];
+  // Inside a closed <details> (not its summary) nothing shows, though Chromium still gives it a box.
+  const folded = (e) => { const d = e.parentElement?.closest('details:not([open])'); return !!d && !e.closest('summary'); };
+  const shown = (e) => { if (!e || e.hidden || folded(e)) return false; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const name = (e) => (e.id ? `#${e.id}` : e.className && typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/)[0]}` : e.tagName.toLowerCase());
+  const label = (e) => (e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 36);
+  const inScroller = (e) => { for (let q = e.parentElement; q; q = q.parentElement) { const s = getComputedStyle(q); if (/auto|scroll/.test(s.overflowY) && q.scrollHeight > q.clientHeight + 1) return q; } return null; };
+  const inXScroller = (e) => { for (let q = e.parentElement; q; q = q.parentElement) { const s = getComputedStyle(q); if (/auto|scroll/.test(s.overflowX) && q.scrollWidth > q.clientWidth + 1) return q; } return null; };
+  const pinned = (e) => { for (let q = e; q; q = q.parentElement) { const p = getComputedStyle(q).position; if (p === 'sticky' || p === 'fixed') return true; } return false; };
+  const mine = (e, hit) => !!hit && (hit === e || e.contains(hit) || hit.contains(e));
+  const seen = new Set();
+  for (const sel of roots) {
+    const root = document.querySelector(sel);
+    if (!shown(root)) continue;
+    for (const e of [root, ...root.querySelectorAll('*')]) {
+      if (seen.has(e) || !shown(e)) continue;
+      seen.add(e);
+      let a = e, vis = true; while (a && a !== root) { if (!shown(a)) { vis = false; break; } a = a.parentElement; }
+      if (!vis) continue;
+      const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      const sc = inScroller(e);
+      if (own) {
+        const t = e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) probs.push(`cut (${cs.textOverflow === 'ellipsis' ? 'ellipsis' : 'clipped'}) ${name(e)} "${t}"`);
+        if ((r.right > vw + 1 || r.left < -1) && !inXScroller(e)) probs.push(`off the side ${name(e)} "${t}" (${Math.round(r.left)}-${Math.round(r.right)} of ${vw})`);
+        if (!sc && (r.bottom > vh + 1 || r.top < -1)) probs.push(`off the top/bottom ${name(e)} "${t}" (${Math.round(r.top)}-${Math.round(r.bottom)} of ${vh})`);
+      }
+      // An inert button (the town's plates while the Delve sheet is up) takes no taps, so it can't be a trap.
+      if (e.matches('button, summary, [role=button], a[href], select, input:not([type=hidden])') && !e.disabled && !e.closest('[inert]')) {
+        if (r.width < 44 || r.height < 44) small.push(`${name(e)} "${label(e)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+        // Its middle, if on screen (and inside its scroll box's view), must hit it or its own children. A button
+        // wholly behind something (no corner shows either: another pane over it) is out of sight, not a trap; a
+        // row scrolled under a sheet's pinned header is the player's scroll. A wrapped link counts its first line.
+        const fr = e.getClientRects()[0] || r;
+        const x = fr.left + fr.width / 2, y = fr.top + fr.height / 2;
+        let inView = x >= 0 && x < vw && y >= 0 && y < vh;
+        if (inView && sc) { const s = sc.getBoundingClientRect(); inView = y > s.top && y < s.bottom; }
+        if (inView) {
+          const hit = document.elementFromPoint(x, y);
+          if (hit && !mine(e, hit)) {
+            const pts = [[fr.left + 3, fr.top + 3], [fr.right - 3, fr.top + 3], [fr.left + 3, fr.bottom - 3], [fr.right - 3, fr.bottom - 3]];
+            const peeks = pts.some(([px, py]) => px >= 0 && px < vw && py >= 0 && py < vh && mine(e, document.elementFromPoint(px, py)));
+            if (peeks && !(sc && pinned(hit))) probs.push(`covered ${name(e)} "${label(e)}" by ${name(hit)} "${label(hit).slice(0, 24)}"`);
+          }
+        }
+      }
     }
-    return { screens: o ? +(o.scrollHeight / innerHeight).toFixed(2) : 0, scrollHeight: o?.scrollHeight ?? 0, small };
-  }, overlay);
-}
+  }
+  const boxes = blocks.flatMap((s) => [...document.querySelectorAll(s)].map((e) => [s, e])).filter(([, e]) => shown(e)).map(([s, e]) => [s, e.getBoundingClientRect()]);
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const [sa, a] = boxes[i], [sb, b] = boxes[j];
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w > 2 && h > 2 && sa !== sb) probs.push(`overlap ${sa} and ${sb} (${Math.round(w)}x${Math.round(h)} px)`);
+  }
+  return { probs: [...new Set(probs)], small: [...new Set(small)] };
+}, { roots, blocks });
 
-/** Screenshot the whole scroll of an overlay by growing the viewport to its height. */
-async function fullShot(page, overlay, file, vp) {
-  const h = await page.evaluate((id) => document.getElementById(id).scrollHeight, overlay);
-  await page.setViewportSize({ width: vp.width, height: Math.min(h, 6000) });
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: file, type: 'jpeg', quality: 70 });
-  await page.setViewportSize(vp);
-  await page.waitForTimeout(250);
+const HUD_ROOTS = ['#hud', '#actionbar'];
+const HUD_BLOCKS = ['#level', '#hud .row .hp', '#hud .row .stat', '#pauseBtn', '#omenChips > *', '#buffs > *', '#party', '#quests', '#target', '#actionbar', '#banner'];
+
+async function newPage(browser, vp, hero, query) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { if (h) localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
+  await ctx.route('https://challenges.cloudflare.com/**', (r) => r.abort());
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.goto(URL0() + query);
+  return { ctx, page, errs };
 }
 
 async function run(browser, tag) {
   const vp = VIEWS[tag];
-  const srv = serve();
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  await ctx.addInitScript((hero) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', hero); sessionStorage.setItem('seeded', '1'); } }, HERO);
-  const page = await ctx.newPage();
-  await fakeBackend(page);
-  const errs = [];
-  page.on('pageerror', (e) => errs.push(e.message));
-  const shot = (n) => page.screenshot({ path: path.join(out, `${tag}-${n}.jpg`), type: 'jpeg', quality: 72 });
-  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=7&god=1&localparty=1`);
-  await page.waitForTimeout(1500);
-  const report = { viewport: vp };
+  const report = { viewport: vp, screens: {} };
+  let n = 0;
+  const shoot = async (page, key, roots, blocks) => {
+    const file = `${tag}-${String(++n).padStart(2, '0')}-${key}.png`;
+    await page.screenshot({ path: path.join(out, file) });
+    const r = await check(page, roots, blocks);
+    report.screens[key] = { file, ...r };
+    log(!r.probs.length, `(${tag}) ${key}: ${r.probs.length ? r.probs.join('; ') : 'clean'}${r.small.length ? ` [small taps ${r.small.length}]` : ''}`);
+    return r;
+  };
+  const closeSheets = (page) => page.evaluate(() => { for (const id of ['sheet', 'settings', 'gen']) { const s = document.getElementById(id); if (s) s.hidden = true; } });
 
-  await shot('01-hub');
-  report.hub = await metrics(page, 'title');
-  await fullShot(page, 'title', path.join(out, `${tag}-02-hub-full.jpg`), vp);
-  const kit = await page.$('details.kit summary');
-  if (kit && !(await page.evaluate(() => document.querySelector('details.kit').open))) {
-    await kit.click();
-    await page.waitForTimeout(200);
-    await shot('03-hub-kit-open');
-    await kit.click();
+  // 1. A fresh save: the first thing a new player sees.
+  {
+    const { ctx, page, errs } = await newPage(browser, vp, null, '?seed=7');
+    await page.waitForTimeout(4000);
+    await shoot(page, 'fresh-first', ['#wake']);
+    log(!errs.length, `(${tag}) fresh save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
+    await ctx.close();
   }
-  await page.evaluate(() => document.querySelector('.hub-delve')?.scrollIntoView({ block: 'start' }));
-  await page.waitForTimeout(150);
-  await shot('04-delve-setup');
-  await page.evaluate(() => document.getElementById('coop')?.scrollIntoView({ block: 'center' }));
-  await page.waitForTimeout(150);
-  await shot('06-coop');
-  await page.evaluate(() => { document.getElementById('title').scrollTop = 0; });
 
-  // Tabbed hub (phones): the Hero and Group tabs, then back to Delve.
-  if (await page.isVisible('#tabbar')) {
-    for (const [t, n] of [['hero', '06a-tab-hero'], ['group', '06b-tab-group']]) {
-      await page.click(`#tabbar [data-tab=${t}]`);
-      await page.waitForTimeout(200);
-      await shot(n);
-      report[`tab-${t}`] = await metrics(page, 'title');
-    }
-    await page.click('#tabbar [data-tab=delve]');
-    await page.waitForTimeout(200);
-  }
-  await page.click('#setBtn');
-  await page.waitForTimeout(250);
-  await shot('06c-settings');
-  await page.click('#settings .sheet-x');
-
-  // Bags: the Bags tab on phones, the Bags pill on wide screens.
-  await page.evaluate(() => document.getElementById('bagBtn').click());
-  await page.waitForTimeout(300);
-  await shot('07-bags');
-  report.bags = await metrics(page, 'bag');
-  await page.evaluate(() => document.getElementById('bagClose').click());
-  await page.waitForTimeout(200);
-
-  // A run: the HUD mid-fight, then a draft with auto-pick off.
-  await page.click('#startBtn');
-  await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 20000 });
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = false; s.warp = 3; });
-  await page.waitForFunction(() => { const w = window.__ember.scene().world; return w.time > 6 && w.enemies.some((e) => e.alive); }, null, { timeout: 60000 }).catch(() => errs.push('no fight'));
-  await page.evaluate(() => { window.__ember.scene().warp = 0; });
-  await page.waitForTimeout(250);
-  await shot('08-hud');
-  // Which look and renderer the run uses (Phaser renderer type 1 = Canvas, 2 = WebGL), and whether WebGL exists.
-  report.look = await page.evaluate(() => {
-    const c = document.createElement('canvas');
-    return { webgl: !!(c.getContext('webgl2') || c.getContext('webgl')), look3d: window.__ember.look3d(), renderer: window.__ember.scene().sys.game.renderer.type };
-  });
-  report.hud = await metrics(page, 'hud');
-  await page.evaluate(() => { window.__ember.scene().warp = 4; });
-  await page.waitForFunction(() => !document.getElementById('draft').hidden, null, { timeout: 120000 }).catch(() => errs.push('no draft'));
-  await page.waitForTimeout(300);
-  await shot('09-draft');
-  report.draft = await metrics(page, 'draft');
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autoPick = true; });
-  await page.waitForFunction(() => document.getElementById('draft').hidden, null, { timeout: 20000 }).catch(() => {});
-  await page.click('#pauseBtn').catch(() => errs.push('no pause button'));
-  await page.waitForTimeout(300);
-  await shot('10-pause');
-  await page.click('#resumeBtn').catch(() => {});
-
-  // Boss: restart straight into the Kiln Mother.
-  await page.evaluate(() => { const s = window.__ember.scene(); s.scene.restart({ opts: { seed: 7, invulnerable: true, cls: 'emberwright', dungeon: 'kiln', route: ['kilnMother'], tier: 6 }, hud: s.hud, onEnd: s.onEnd }); });
-  await page.waitForTimeout(800);
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 3; });
-  await page.waitForFunction(() => { const w = window.__ember.scene().world; const b = w.enemies.find((e) => e.alive && e.kind === 'kilnMother'); if (b && w.time - b.spawnedAt > 6) { window.__ember.scene().warp = 0; return true; } return false; }, null, { timeout: 60000, polling: 50 }).catch(() => errs.push('no boss'));
-  await page.waitForTimeout(250);
-  await shot('11-boss');
-
-  // End screen: let it finish at speed.
-  await page.evaluate(() => { const s = window.__ember.scene(); s.world.player.invulnerable = false; s.warp = 12; });
-  await page.waitForFunction(() => !document.getElementById('end').hidden, null, { timeout: 180000 }).catch(() => errs.push('no end'));
+  // 2. The capped hour-10 save: every hub screen.
+  const { ctx, page, errs } = await newPage(browser, vp, HERO, '?seed=7');
+  await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(1200);
-  await shot('12-end');
-  report.end = await metrics(page, 'end');
-  await fullShot(page, 'end', path.join(out, `${tag}-13-end-full.jpg`), vp);
+  await page.evaluate(() => window.__ember.hub().go('town'));
+  await page.waitForTimeout(500);
+  await shoot(page, 'town', ['#title', '#tabbar']);
 
-  report.errors = errs;
-  fs.writeFileSync(path.join(out, `${tag}-metrics.json`), JSON.stringify(report, null, 1));
-  console.log(tag, `hub ${report.hub.screens} screens`, errs.length ? errs.join('; ') : 'no errors');
-  await ctx.close(); srv.close();
+  // The buildings, by tapping their plates (as a player does).
+  const plate = async (b) => {
+    await closeSheets(page);
+    await page.evaluate(() => window.__ember.hub().go('town'));
+    await page.waitForTimeout(300);
+    const ok = await page.evaluate((b) => { const e = document.querySelector(`.town-plate[data-b="${b}"]`); if (!e) return false; e.click(); return true; }, b);
+    await page.waitForTimeout(500);
+    return ok;
+  };
+  if (await plate('forge')) {
+    // The Forge plate opens the bags on the item its badge points at (Upgrade or Refire): that card first.
+    if (await page.evaluate(() => !document.getElementById('sheet').hidden)) await shoot(page, 'forge-pointed-item', ['#sheet']);
+    await closeSheets(page);
+    await shoot(page, 'forge-bags', ['#bag']);
+    const item = await page.evaluate(() => { const e = document.querySelector('#bagList [data-i]'); if (e) { e.click(); return true; } return false; });
+    await page.waitForTimeout(400);
+    if (item) await shoot(page, 'forge-item', ['#sheet', '#gen']);
+    await closeSheets(page);
+    await page.evaluate(() => document.getElementById('bagClose')?.click());
+  } else log(false, `(${tag}) no Forge plate`);
+  if (await plate('trade')) await shoot(page, 'trade-hall', ['#title', '#tabbar']); else log(false, `(${tag}) no Trade Hall plate`);
+  if (await plate('long')) await shoot(page, 'long-hall-coop', ['#title', '#tabbar']); else log(false, `(${tag}) no Long Hall plate`);
+  if (await plate('board')) await shoot(page, 'notice-board', ['#sheet']); else log(false, `(${tag}) no Notice Board plate`);
+  if (await plate('journal')) {
+    for (const p of ['places', 'treasures', 'deeds']) {
+      await page.evaluate((p) => window.__ember.hub().openJournal(p), p);
+      await page.waitForTimeout(400);
+      await shoot(page, `journal-${p}`, ['#sheet']);
+    }
+  } else log(false, `(${tag}) no Journal plate`);
+  await closeSheets(page);
+
+  // The place sheet (Delve tab) and its chips.
+  await page.evaluate(() => window.__ember.hub().go('town'));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.getElementById('placePill').click());
+  await page.waitForTimeout(500);
+  await shoot(page, 'delve-sheet', ['#title', '#tabbar']);
+  const chips = await page.evaluate(() => [...document.querySelectorAll('#tiers [data-prep]')].map((b) => b.dataset.prep));
+  for (const c of chips) {
+    await closeSheets(page);
+    await page.evaluate((c) => document.querySelector(`#tiers [data-prep="${c}"]`).click(), c);
+    await page.waitForTimeout(400);
+    await shoot(page, `chip-${c}`, ['#sheet']);
+  }
+  await closeSheets(page);
+
+  // Settings, with About and Copy bug report.
+  await page.evaluate(() => document.getElementById('setBtn').click());
+  await page.waitForTimeout(400);
+  await shoot(page, 'settings', ['#settings']);
+  await page.evaluate(() => { const b = document.getElementById('bugCopyBtn'); b?.scrollIntoView({ block: 'center' }); });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('bugCopyBtn')?.click());
+  await page.waitForTimeout(500);
+  const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  await shoot(page, 'settings-about', ['#settings']);
+  log(/Horders/.test(clip), `(${tag}) Copy bug report copied ${clip.split('\n').length} lines ("${clip.split('\n')[0]}")`);
+  await closeSheets(page);
+
+  // 3. The run, in 3D: HUD, a Spark draft, pause, a boss, then the end screens.
+  if (RUN) {
+    await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 10; h.render(); document.getElementById('startBtn').click(); });
+    await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 120000 });
+    report.look = await page.evaluate(() => ({ hd2d: !!window.__ember.scene().hd2d }));
+    log(NOGL ? !report.look.hd2d : report.look.hd2d, `(${tag}) the run draws in ${report.look.hd2d ? '3D' : '2D'}`);
+    await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 3; });
+    const fight = await page.waitForFunction(() => { const s = window.__ember.scene(); const w = s.world; const p = w.player; if (w.enemies.some((e) => e.alive && Math.hypot(e.x - p.x, e.y - p.y) < 220)) { s.warp = 0; return true; } return false; }, null, { timeout: 600000, polling: 200 }).then(() => true, () => false);
+    log(fight, `(${tag}) reached a fight`);
+    await page.waitForTimeout(600);
+    await shoot(page, 'run-hud', HUD_ROOTS, HUD_BLOCKS);
+    // A Spark draft, opened the way the game opens one.
+    await page.evaluate(() => { const s = window.__ember.scene(); const w = s.world; s.autoPick = false; s.paused = true; w.player.pendingLevels = Math.max(1, w.player.pendingLevels || 0); w.openDraft(); s.hud.draftShownFor = -1; s.hud.showDraft(w); });
+    await page.waitForTimeout(600);
+    const cards = await page.evaluate(() => document.getElementById('draft').hidden ? 0 : document.querySelectorAll('#cards .card').length);
+    log(cards > 0, `(${tag}) a Spark draft shows ${cards} cards`);
+    await shoot(page, 'run-draft', ['#draft']);
+    await page.evaluate(() => { const s = window.__ember.scene(); const w = s.world; w.player.pendingLevels = 0; w.choices = []; w.state = 'running'; s.paused = false; s.autoPick = true; document.getElementById('draft').hidden = true; });
+    await page.evaluate(() => document.getElementById('pauseBtn').click());
+    await page.waitForTimeout(500);
+    await shoot(page, 'run-pause', ['#pause']);
+    await page.evaluate(() => document.getElementById('resumeBtn').click());
+    await page.waitForTimeout(300);
+    // A boss: straight into the Kiln Mother's room.
+    await page.evaluate(() => { const s = window.__ember.scene(); window.__uxEnd ??= s.onEnd; s.scene.restart({ opts: { seed: 7, invulnerable: true, cls: window.__ember.hero().cls ?? 'emberwright', dungeon: 'kiln', route: ['kilnMother'], tier: 10 }, hud: s.hud, onEnd: window.__uxEnd }); });
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 120000 });
+    await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 2; });
+    const met = await page.waitForFunction(() => { const s = window.__ember.scene(); const w = s.world; const b = w.enemies.find((e) => e.alive && e.kind === 'kilnMother'); if (b && w.time - b.spawnedAt > 4 && Math.hypot(b.x - w.player.x, b.y - w.player.y) < 300) { s.warp = 0; return true; } return false; }, null, { timeout: 600000, polling: 200 }).then(() => true, () => false);
+    log(met, `(${tag}) met the Kiln Mother`);
+    await page.waitForTimeout(600);
+    await shoot(page, 'run-boss', HUD_ROOTS, HUD_BLOCKS);
+    // The win's end screen, as the game draws it.
+    await page.evaluate(() => { const s = window.__ember.scene(); s.world.player.invulnerable = false; for (const e of s.world.enemies) if (e.alive && e.def.rank === 'boss') e.hp = 1; s.warp = 2; });
+    const won = await page.waitForSelector('#end:not([hidden])', { timeout: 300000 }).then(() => true, () => false);
+    if (log(won, `(${tag}) the end screen shows`)) {
+      await page.waitForTimeout(1500);
+      await shoot(page, 'end-win', ['#end']);
+      // A Key win and a loss, drawn on the same end screen (keyparshots.cjs's way).
+      for (const kind of ['key', 'loss']) {
+        await page.evaluate((kind) => {
+          const sc = window.__ember.scene(); const w = sc.world; const hero = window.__ember.hero();
+          w.victory = kind !== 'loss'; w.state = 'ended'; w.time = kind === 'loss' ? 130 : 111;
+          const worn = new Set(Object.values(hero.equipped));
+          const items = kind === 'loss' ? [] : hero.inventory.filter((i) => !worn.has(i.id)).slice(-3);
+          const rewards = { heroXp: 0, items, levelsGained: 0, carriedEmbers: 22, keyFrom: 10, keyTo: kind === 'loss' ? 9 : 12, keyEmbers: kind === 'loss' ? 40 : 80 };
+          if (kind === 'loss') { delete rewards.keyFrom; delete rewards.keyTo; delete rewards.keyEmbers; }
+          sc.hud.showEnd(w, rewards, hero);
+          document.getElementById('end').scrollTo(0, 0);
+        }, kind);
+        await page.waitForTimeout(1200);
+        await shoot(page, `end-${kind}`, ['#end']);
+      }
+    }
+  }
+  log(!errs.length, `(${tag}) hour-10 save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 3)) : ''}`);
+  await ctx.close();
+
+  // 4. The Seal sheet (tier-6 save, the store faked).
+  {
+    const { ctx, page, errs } = await newPage(browser, vp, SEALHERO, '?seed=7&seal=1&store=fake');
+    await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => window.__ember.hub().openSeal());
+    await page.waitForTimeout(800);
+    await shoot(page, 'seal-sheet', ['#sheet']);
+    log(!errs.length, `(${tag}) Seal save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
+    await ctx.close();
+  }
+  fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 1));
 }
 
 (async () => {
   const browser = await chromium.launch({ args: GL });
-  for (const tag of Object.keys(VIEWS)) if (!want.size || want.has(tag)) await run(browser, tag);
-  await browser.close();
+  try { for (const tag of Object.keys(VIEWS)) if (!want.size || want.has(tag)) await run(browser, tag); } finally { await browser.close(); srv.close(); }
+  fs.writeFileSync(path.join(out, 'results.txt'), results.join('\n') + '\n');
+  console.log(bad ? `${bad} FAILED` : 'ALL PASS');
+  process.exitCode = bad ? 1 : 0;
 })();
