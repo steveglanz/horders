@@ -25,7 +25,7 @@ import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLa
 import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
-import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, omenCount, omensFor, weekOf } from '../sim/content/omens';
+import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
@@ -1127,7 +1127,10 @@ export class Hub {
     const h = this.hero();
     const level = keyLevelOf(h, this.dungeon);
     const tier = keyTier(h.maxTier);
-    const om = keyOmens(tier, weekOf(Date.now()), level);
+    // Batch 14 fix 7e: the Omens the Key run carries, the world boss's too (as the run's chips count them), and where they come from.
+    const mk = omenMakeup(tier, keyOmens(tier, weekOf(Date.now()), level), this.bossOmen(tier));
+    const om = mk.all;
+    const from = keyOmenWords(tier, level, mk);
     const best = h.keyBest?.[this.dungeon];
     const sc = keyScale(level);
     // Batch 12 fix 9b: par per place, shown as a clock ("3:45"), as the end screen's line shows it.
@@ -1138,7 +1141,7 @@ export class Hub {
     return `<div class="box key"><div class="lbl">Delver's Key${best ? `<span class="key-best">Best +${best}</span>` : ''}</div>`
       + `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
-      + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div></div></div>`
+      + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div>${from ? `<div class="key-from">${from}</div>` : ''}</div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
       // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
@@ -1469,7 +1472,8 @@ export class Hub {
     const t = this.tier;
     if (t < OMEN_FROM_TIER) return '';
     const rule = tierRuleAt(t);
-    const adds = rule ? `<b>${rule.name}</b>: ${rule.text} ${rule.tip}` : OMEN_TIERS.includes(t) ? (t === OMEN_FROM_TIER ? 'its first Omen.' : `one more Omen, ${omenCount(t)} in all.`) : '';
+    // Batch 14 fix 7e: the count is the Omens chip's (the world boss's included), and names the boss's when it adds one.
+    const adds = rule ? `<b>${rule.name}</b>: ${rule.text} ${rule.tip}` : OMEN_TIERS.includes(t) ? tierOmenWords(t, omenMakeup(t, omensFor(t, weekOf(Date.now())), this.bossOmen())) : '';
     const kept = tierRules(t).filter((id) => id !== rule?.id).map((id) => TIER_RULES.find((r) => r.id === id)!.name);
     return `<div class="hint tierrule">${adds ? `Tier ${t} adds ${adds}` : ''}${kept.length ? `${adds ? ' ' : ''}Also: ${kept.join(', ')}.` : ''}</div>`;
   }
@@ -1550,8 +1554,7 @@ export class Hub {
 
   /** Every Omen the next delve carries: the week's, then the living world boss's (World drops a repeat). */
   private carriedOmens(omens: OmenId[]): OmenId[] {
-    const boss = this.bossOmen();
-    return boss && !omens.includes(boss) ? [...omens, boss] : omens;
+    return omenMakeup(this.tier, omens, this.bossOmen()).all;
   }
 
   /** The Omens sheet: the week's rows, then the world boss's with a line saying why it's there. */
@@ -1563,10 +1566,10 @@ export class Hub {
   }
 
   /** The living boss's Omen, which every delve carries while it lives. */
-  bossOmen(): OmenId | undefined {
+  bossOmen(tier = this.tier): OmenId | undefined {
     const o = this.boss?.omen;
     // Same rule as the sim (World): no Omen below tier 3, the world boss's included.
-    return cloud.online && o && o in OMENS && bossOmenAt(this.tier) ? (o as OmenId) : undefined;
+    return cloud.online && o && o in OMENS && bossOmenAt(tier) ? (o as OmenId) : undefined;
   }
 
   private bossOmenLine(b: BossStatus): string {
