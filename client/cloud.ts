@@ -15,6 +15,7 @@
  */
 import { HeroProfile } from '../sim/hero';
 import type { QuickClaim, QuickReason } from '../sim/quickcheck';
+import { captchaToken } from './captcha';
 
 const URL_BASE = 'https://gadnkjsxpnchmvsjgnum.supabase.co';
 const KEY = 'sb_publishable_dNWKvm5ECZJiG90XkAwveA_J_1tdRKB';
@@ -126,7 +127,12 @@ async function ensureSession(): Promise<Session | null> {
       // A dead refresh token means a new anonymous player; the local save carries over.
       writeSession(null);
     }
-    const res = await request('/auth/v1/signup', { method: 'POST', body: '{}' }, false);
+    // Security batch S step 3: a Turnstile token on the first sign-up only (client/captcha.ts). No token while
+    // CAPTCHA is on (offline, widget failed): skip the sign-up, the game plays on its local save and tries later.
+    const token = await captchaToken();
+    if (token === null) return null;
+    const body = token ? { gotrue_meta_security: { captcha_token: token } } : {};
+    const res = await request('/auth/v1/signup', { method: 'POST', body: JSON.stringify(body) }, false);
     if (!res.ok) return null;
     writeSession(fromAuth(await res.json()));
     return session;

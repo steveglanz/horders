@@ -5,7 +5,8 @@
 //
 // The game is one page with one inline module script (viteSingleFile), so script-src allows 'self' (hd2d.js, loaded
 // with import() after Delve) plus that script's sha256, worked out here from the built file. Any other inline script,
-// eval or outside script is refused. connect-src allows only the game's Supabase project (REST, Auth, Realtime
+// eval or outside script is refused, except Cloudflare Turnstile's (the sign-up CAPTCHA, and its frame).
+// connect-src allows only the game's Supabase project (REST, Auth, Realtime
 // websocket); WebRTC data channels and STUN are not covered by CSP. style-src keeps 'unsafe-inline' (the game sets
 // style attributes everywhere); styles can't run code.
 //
@@ -34,15 +35,21 @@ for (let s; (s = re.exec(html));) {
 }
 if (!hashes.length) throw new Error('headers.cjs: no inline script found in dist/index.html');
 
+// Cloudflare Turnstile, the CAPTCHA on the first sign-in (client/captcha.ts, security batch S step 3): its script and
+// its frame, the two directives Cloudflare lists (developers.cloudflare.com/turnstile/reference/content-security-policy).
+// Allowed even before the site key is set, so ?captcha=test proves the widget on a deploy preview.
+const TURNSTILE = 'https://challenges.cloudflare.com';
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' ${hashes.join(' ')}`,
+  `script-src 'self' ${hashes.join(' ')} ${TURNSTILE}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
   "font-src 'self' data:",
   `connect-src 'self' ${supa} ${supa.replace(/^https:/, 'wss:')}`,
   "worker-src 'self' blob:",
+  `frame-src 'self' ${TURNSTILE}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
