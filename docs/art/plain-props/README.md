@@ -47,7 +47,26 @@ Shots (before left, after right, 390x844, 3D, HUD hidden): `coldmarrow-trash.jpg
 Draws (`hd2d.stats().calls`, before -> after): trash 71 -> 71, named 63 -> 63 (the first DSF 1 run read 73 both
 sides); all under 96. The boss room was not shot (no theme props there; stones only if its layout rolls them).
 
+## Pressworks (18 Dec 2026)
+
+- **Props** (`themeProp`) were plain pale olive boxes: the screw press read as a pale frame and the plate store as two
+  pale blocks under the room's warm light. Their iron parts now wear the Pressworks' own riveted iron plate
+  (`PLACE_LOOK.pressworks.cap`, the plate already on its wall caps; halls3d.ts `propTex` picks cap for the Pressworks,
+  wall for the Coldmarrow) through the same `stoneMasked` material. Press: riveted base, posts, crossbeam with brass bolt
+  heads, a screw spindle with a handle bar, the ram, a dark brass die. Plate store: each stack is separate iron sheets
+  with dark gaps and a little offset on a slatted pallet. Oil sump: drums in riveted iron under olive paint with two dark
+  hoops each. The gear room's brass gear is unchanged. Still one material, one draw per room.
+
+Shots (before left, after right, 390x844 at DSF 2, 3D, HUD hidden): `pressworks-trash.jpg` (press room),
+`pressworks-named.jpg` (plate store). Re-make:
+
+    npm run build
+    for k in trash named; do case $k in trash) X="MAP=1";; named) X="ROLE=named";; esac
+      env $X DUNGEON=pressworks BOSS=oskel TIER=12 PARTY=1 FOCUS=1 NOHUD=1 VW=390 VH=844 DSF=2 NAME=pressworks-$k \
+        node docs/art/place-polish/shots.cjs dist /tmp/after x; done
+
+Draws (`hd2d.stats().calls`, before -> after): trash 70 -> 70, named 64 -> 64; all under 96.
+
 ## Left for the next PRs
 
-Hammerdeep (box benches, anvils), Pressworks (pale blocks and frames),
-Ashvents (crates). Most are `themeProp` boxes in client/hd2d/hallsthemes.ts (vertex colours, no texture).
+Hammerdeep (box benches, anvils), Ashvents (crates). Most are `themeProp` boxes in client/hd2d/hallsthemes.ts (vertex colours, no texture).
