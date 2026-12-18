@@ -259,7 +259,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     await page.evaluate(() => { const h = window.__ember.hub(); h.go('delve'); });
     await page.waitForTimeout(400);
     const d = await page.evaluate(() => ({
-      open: [...document.querySelectorAll('#tiers [data-d]')].filter((b) => !b.disabled).map((b) => b.dataset.d),
+      open: [...document.querySelectorAll('#tiers [data-d]')].filter((b) => !b.disabled && !b.classList.contains('locked')).map((b) => b.dataset.d),
       chips: [...document.querySelectorAll('#tiers [data-prep]')].map((b) => b.dataset.prep),
       tiers: document.querySelectorAll('#tiers [data-t]').length,
       hints: [...document.querySelectorAll('#tiers .hint')].map((e) => e.textContent.trim()).filter(Boolean),

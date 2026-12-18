@@ -74,3 +74,18 @@ export function fillClasses(party: { cls: string; stance?: string }[]): ClassId[
   for (const c of order) if (all().length < BOT_FILL.partySize) out.push(c);
   return out;
 }
+
+/**
+ * Batch 14 fix 7d (18 Dec panel, co-op duo): the Long Hall's Group tab said nothing about bots, so a host alone pressed
+ * Delve in a solo place and got a solo run with no word. One line there says where bots fill seats and whether they
+ * will this time. `free`: seats nobody holds yet; `bots`: the bots that would fill them now (Hub.fillParty);
+ * `offered`: whether Fill with bots is offered here at all (Hub.canFill). '' when the party is full.
+ */
+export function coopBotLine(o: { place: string; blocker: string; free: number; bots: number; offered: boolean }): string {
+  if (o.free <= 0) return '';
+  if (o.blocker) return `Bots fill empty seats only in group delves and raids. ${o.place} is solo: only heroes who join come along.`;
+  if (!o.offered) return `Bots can't fill seats in ${o.place} yet.`;
+  if (!o.bots) return 'Fill with bots is off (Delve sheet): empty seats stay empty.';
+  const many = o.bots > 1;
+  return `Delve now and ${o.bots} bot${many ? 's' : ''} fill${many ? '' : 's'} the empty seat${many ? 's' : ''} in ${o.place}.`;
+}

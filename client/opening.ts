@@ -195,6 +195,8 @@ export const HOME_HUB_LINES = {
   spent: 'Embers raise item levels at the Forge. Delves bring more.',
   /** The town of Wick (docs/design/town.md): the Hearthkeeper's line on the home hub, by the Hearth. */
   town: 'Your win woke the Forge. Delve again, and more of Wick wakes.',
+  /** Batch 14 fix 7g (panel: the new player tapped the hero chip twice and nothing happened): her answer on a tap. */
+  heroChip: 'Your hero page opens after your next delve, with the other classes. Delve again!',
 } as const;
 
 /** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */

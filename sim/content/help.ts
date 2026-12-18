@@ -4,6 +4,19 @@
  */
 import { TREE_KEYSTONE_POINTS } from './trees';
 
+/**
+ * Batch 14 fix 7f (all-8 panel, 18 Dec): one plain line the first time a hub or end-screen word shows (the fight's own
+ * words are the coach's WORD_LINES in client/coach.ts). Words open to Steve's veto: docs/design/first-sight.md.
+ */
+export const FIRST_SIGHT = {
+  /** Over the first loot rows a hero sees on an end screen. */
+  ilvl: 'iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear.',
+  /** Lit under the first item a hero opens in the Bags (its Upgrade and Temper buttons). */
+  forge: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl. Temper rerolls its weakest bonus stat.',
+  /** On the Delve sheet's Difficulty row (no first-time gate: it is the row's own line). */
+  tier: 'Tier is how hard a place is: higher tiers, tougher foes and better loot.',
+};
+
 export const HELP = {
   /** The hub's hero talents (PASSIVES in sim/hero.ts; points from pointsAvailable). */
   heroTalents:
@@ -11,6 +24,9 @@ export const HELP = {
   /** The level-up cards during a run (TALENTS in sim/content/emberwright.ts; World.rollDraft). */
   runTalents:
     'When you level up in a delve, catch 1 of 3 Sparks. Each draft offers one that changes how you play, until you take one. Sparks fade when the delve ends.',
+  /** The run HUD's level badge (batch 14 fix 7b): the delve's own level, not the hero's Lv and not a run count. */
+  delveLevel:
+    'Delve level: it starts at 1 every delve and goes up as you defeat foes. Each new level brings a Spark. Your hero\'s own level (Lv on the hub) does not change here.',
   /** Under talent-card tooltips: damage figures are base numbers. */
   cardNumbers: 'Damage numbers on Sparks are before your damage bonuses from gear, Might and level.',
   /** Draft tip on the pick that reaches a plain Spark's last rank (MAXED_SPARK). */

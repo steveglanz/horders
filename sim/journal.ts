@@ -71,6 +71,19 @@ export function placeLock(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'sealBro
   return sealed(hero, { place: d }) ? 'Sealed' : '';
 }
 
+/**
+ * Batch 14 fix 7g (panel: the co-op duo tapped a locked Ashvents and got no answer): what a locked door says when tapped,
+ * one sentence on what opens it. '' when the door is open. A sealed door opens the Seal's sheet instead (client/hub.ts).
+ */
+export function placeLockWhy(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'sealBroken'>, d: DungeonId): string {
+  const def = DUNGEONS[d];
+  const tier = hero.maxTier < def.unlockTier, lvl = hero.level < (def.openLevel ?? 0);
+  if (tier && lvl) return `Opens at tier ${def.unlockTier} and hero level ${def.openLevel}. Win tier ${def.unlockTier - 1} to open tier ${def.unlockTier}.`;
+  if (tier) return `Opens at tier ${def.unlockTier}. Win tier ${def.unlockTier - 1} to open it.`;
+  if (lvl) return `Opens when your hero reaches level ${def.openLevel} (now ${hero.level}).`;
+  return sealed(hero, { place: d }) ? 'Behind the First Seal.' : '';
+}
+
 // ------------------------------------------------------------------ The Treasures page (treasures.md step 4 hand-off)
 
 /** One Treasure on the Treasures page: whether the account has found it, and the best rank any class holds (0: none held). */

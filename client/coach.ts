@@ -12,7 +12,9 @@
  * The opening (CP3, docs/design/opening.md) has its own steps, every time it plays: move, cast, then the roll on R3's
  * first slam and Quench on R5's first blue cast, each lit on its button (OpeningCoach below).
  */
-import { PLANT, PLAYER_RADIUS, type World } from '../sim/world';
+import { OVERHEAT, PLANT, PLAYER_RADIUS, type World } from '../sim/world';
+import { MAX_HEAT } from '../sim/content/emberwright';
+import { SET_TUNING } from '../sim/content/sets';
 import { INTERRUPT_SLOT } from './icons';
 import { CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
@@ -34,13 +36,40 @@ const TIPS: Record<string, string> = {
   parryKeys: 'Hold {k} ({b}) as a red hit lands: you Parry it, no damage.',
 };
 const TIP_TIME = 5;
+/** The word lines are longer than the tips: a little more time to read. */
+const WORD_TIME = 6;
+
+/**
+ * Batch 14 fix 7f (all-8 panel, 18 Dec: 6 testers met these words with no line): one plain line the first time each
+ * shows in a fight, once per browser like the tips above. Words open to Steve's veto (docs/design/first-sight.md).
+ * Each says what the thing on screen is; `w` fills in the hero's own names.
+ */
+export const WORD_LINES: Record<string, (w: World) => string> = {
+  // The resource bar ("HEAT fuels skills 77"): what the number is, and its top. The opening's cast line said "builds".
+  heat: (w) => {
+    const r = w.classDef.resource;
+    return `Your skills cost ${r}. The number is how much you have, up to ${MAX_HEAT}.`
+      + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard.` : '');
+  },
+  // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
+  stopsCast: (w) => {
+    const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
+    return w.classDef.kick ? `"Stops cast": tap ${name} while a foe's blue bar fills, and its move never lands.`
+      : `"Stuns": tap ${name} to stun a foe. A stun also stops its blue cast bar.`;
+  },
+  // The round chips under the health bar (Omens, and the Court's Mood).
+  omens: () => 'The round icons up top are this delve\'s Omens: extra rules for this run. Tap one to read it.',
+  // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
+  shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
+  planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,
+};
 /** Plant to shoot's line: said up to this many times per browser (one key each), the later ones after PLANT_AGAIN s held. */
 export const PLANT_KEYS = ['plant', 'plant2', 'plant3'] as const;
 export const PLANT_AGAIN = 6;
 
 function loadTips(): Set<string> {
   const q = new URLSearchParams(location.search);
-  if (q.has('seed') || q.has('god') || q.has('stress')) return new Set(q.get('tips') === '1' ? [] : [...Object.keys(TIPS), ...PLANT_KEYS]);
+  if (q.has('seed') || q.has('god') || q.has('stress')) return new Set(q.get('tips') === '1' ? [] : [...Object.keys(TIPS), ...PLANT_KEYS, ...Object.keys(WORD_LINES)]);
   try { return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
 type Step = 'move' | 'cast' | 'kick' | 'done';
@@ -180,16 +209,31 @@ export class Coach {
     // A party with no true interrupter, the first time a boss starts a cast that someone could otherwise stop.
     if (!found && !this.seenTips.has('nokick') && w.heroes.length > 1 && !w.heroes.some((h) => CLASSES[h.cls].kick)
       && w.enemies.some((e) => e.alive && e.def.rank === 'boss' && e.castId && e.interruptible)) found = 'nokick';
+    if (!found) found = this.firstSight(w);
     if (!found) return this.hide();
     this.tip = found;
-    this.tipUntil = w.time + TIP_TIME;
+    this.tipUntil = w.time + (WORD_LINES[found] ? WORD_TIME : TIP_TIME);
     this.seenTips.add(found);
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, found));
   }
 
+  /** Fix 7f: the first word on screen that has had no line yet (WORD_LINES), or ''. Fights only, never the opening. */
+  private firstSight(w: World): string {
+    if (w.state !== 'running' || w.phase !== 'fight') return '';
+    const p = w.player;
+    const not = (id: string) => !this.seenTips.has(id);
+    if (not('heat') && w.classDef.resource && p.heat >= 10) return 'heat';
+    if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && w.enemies.some((e) => e.alive && e.castId && e.interruptible)) return 'stopsCast';
+    if (not('omens')) { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return 'omens'; }
+    if (not('shielded') && p.shieldT > 0) return 'shielded';
+    if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
+    return '';
+  }
+
   /** A tip's line; the Parry line names the hero's own button (and key, off touch). */
   private tipText(w: World, id: string): string {
+    if (WORD_LINES[id]) return WORD_LINES[id](w);
     if (id !== 'parry') return TIPS[id];
     const slot = w.holdVerbSlot;
     const a = w.abilities[slot];

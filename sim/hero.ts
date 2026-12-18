@@ -1326,6 +1326,38 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
 }
 
 /**
+ * The end screen's "Equip upgrade" and its lines (batch 14 fix 7a, 18 Dec 2026). The button prints the gear-score change
+ * (fix 5d), and gear score is the average item level of worn pieces, while lootUpgrades picks by itemScore: a lower-level
+ * piece with better stats, or one that fills an empty slot below the average, made a win show "Equip upgrade: gear -0.3".
+ * This keeps only the pieces of lootUpgrades that raise gear score as well: swaps to a higher item level first (biggest
+ * rise first), then empty-slot fills above the average they would join. So the button, the "Equip: gear A to B" line and
+ * the folded loot's "N better than yours" all name an upgrade by both numbers. The rest still show in Bags by itemScore.
+ */
+export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  const wornIlvl = (u: { item: Item }): number | undefined => {
+    const id = hero.equipped[u.item.slot];
+    return id ? hero.inventory.find((i) => i.id === id)?.ilvl : undefined;
+  };
+  const ups = lootUpgrades(hero, items);
+  const swaps = ups.filter((u) => wornIlvl(u) !== undefined).sort((a, b) => (b.item.ilvl - wornIlvl(b)!) - (a.item.ilvl - wornIlvl(a)!));
+  const fills = ups.filter((u) => wornIlvl(u) === undefined).sort((a, b) => b.item.ilvl - a.item.ilvl);
+  const kept: { item: Item; gain: number }[] = [];
+  const trial = { ...hero, equipped: { ...hero.equipped } };
+  let score = gearScore(trial);
+  for (const u of [...swaps, ...fills]) {
+    const was = trial.equipped[u.item.slot];
+    trial.equipped[u.item.slot] = u.item.id;
+    const next = gearScore(trial);
+    if (next > score) {
+      kept.push(u);
+      score = next;
+    } else if (was) trial.equipped[u.item.slot] = was;
+    else delete trial.equipped[u.item.slot];
+  }
+  return kept;
+}
+
+/**
  * Bags' "Equip best" (Steve, 25 Nov: "an auto equip or equip best button that puts on your highest gear score"): in
  * every slot, wears the bag's highest gear-score piece (itemScore, the score Bags shows and the end screen's Equip
  * upgrade uses) when it beats what is worn there or the slot is empty. Gear score only: it doesn't weigh set bonuses.
@@ -1436,11 +1468,17 @@ export interface TreasureNote {
   treasure: TreasureId;
   rank: number;
   embers?: number;
+  /**
+   * Batch 14 fix 7c: the held one's item level before and after, when this copy was better and raised it (takeCopy).
+   * Past the caps this is how a drop beats worn gear (a Treasure copy over the worn one's iLvl), so it gets its own line.
+   */
+  ilvl?: [number, number];
 }
 
 /** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
 export function treasureLine(n: TreasureNote): string {
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+  if (n.ilvl) return `Your ${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
 }
@@ -1454,7 +1492,7 @@ export function treasureLines(notes: readonly TreasureNote[]): string[] {
   const out: string[] = [];
   const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
   for (const n of notes) {
-    if (n.embers === undefined) { out.push(treasureLine(n)); continue; }
+    if (n.embers === undefined || n.ilvl) { out.push(treasureLine(n)); continue; }
     const g = maxed.get(n.treasure);
     if (g) { g.n++; g.embers += n.embers; continue; }
     maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
@@ -1525,15 +1563,21 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
     const worn = hero.equipped[copy.slot] === copy.id;
     hero.inventory.splice(hero.inventory.indexOf(copy), 1);
     if (worn) delete hero.equipped[copy.slot];
+    let note: TreasureNote;
     if ((h.rank ?? 1) >= TREASURE_MAX_RANK) {
       const embers = RARITY[copy.rarity].salvage;
       hero.embers += embers;
-      notes.push({ treasure: copy.treasure, rank: TREASURE_MAX_RANK, embers });
+      note = { treasure: copy.treasure, rank: TREASURE_MAX_RANK, embers };
     } else {
       h.rank = (h.rank ?? 1) + 1;
-      notes.push({ treasure: copy.treasure, rank: h.rank });
+      note = { treasure: copy.treasure, rank: h.rank };
     }
-    if (betterCopy(copy, h)) takeCopy(hero, h, copy);
+    notes.push(note);
+    if (betterCopy(copy, h)) {
+      const from = h.ilvl;
+      takeCopy(hero, h, copy);
+      if (h.ilvl > from) note.ilvl = [from, h.ilvl];
+    }
     if (worn) {
       const from = h.slot;
       const was = Object.entries(hero.equipped).find(([, id]) => id === h.id)?.[0] as Slot | undefined;

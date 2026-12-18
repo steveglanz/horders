@@ -11,9 +11,12 @@
  * field is hero.pastSeen (what the line last said).
  * No new system. Pure (no DOM), so tests/end-brief.test.ts checks it and tools/pastcaps.ts counts it.
  */
-import { equippedItems, gearScore, gearText, lootUpgrades, type HeroProfile, type RunRewards } from './hero';
+import { equippedItems, gearScore, gearText, gearUpgrades, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
 import type { Item, Slot } from './content/items';
+import { keyLevelOf } from './hero';
+import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
+import { KEYS, keyIlvl, keyTier } from './content/keys';
 
 /** The longest line the short end screen holds on one line at 320 px (tests/end-brief.test.ts). */
 export const PROGRESS_LINE_MAX = 34;
@@ -38,9 +41,9 @@ export function forgeReadyLine(r: { item: Item; refire: boolean }): string {
   return head.length + name.length <= PROGRESS_LINE_MAX ? head + name : `${head}your ${SLOT_WORD[r.item.slot]}`;
 }
 
-/** Gear score with the run's better pieces worn (what the end screen's "Equip upgrade" button would give). */
+/** Gear score with the run's better pieces worn (what the end screen's "Equip upgrade" button would give: gearUpgrades, so never lower). */
 export function gearIfEquipped(h: HeroProfile, items: Item[]): number {
-  const ups = lootUpgrades(h, items);
+  const ups = gearUpgrades(h, items);
   if (!ups.length) return gearScore(h);
   const swapped = { ...h, equipped: { ...h.equipped } };
   for (const u of ups) swapped.equipped[u.item.slot] = u.item.id;
@@ -136,4 +139,36 @@ export function noteProgress(h: HeroProfile, victory: boolean, r: Pick<RunReward
   // A best-Key line keeps the old gear mark, so a Refire made before it still shows on the next win.
   h.pastSeen = { forge: p.forge ?? h.pastSeen?.forge, gear: p.gear };
   return p.line;
+}
+
+/**
+ * Batch 14 fix 7c (18 Dec 2026): the highest item level a won Key run at `keyLevel` can drop for this hero: run drops roll
+ * at hero level + (Key tier - 1) + keyIlvl (World.itemLevel) and the win's end chest 2 higher (rollLoot), each +-1.
+ */
+export function keyLootTop(h: Pick<HeroProfile, 'level' | 'maxTier'>, keyLevel: number): number {
+  return Math.max(1, h.level + keyTier(h.maxTier) - 1) + keyIlvl(keyLevel) + 3;
+}
+
+/**
+ * Batch 14 fix 7c: the chase past the caps. The batch 14 panel's veteran and min-maxer (hour-10 save) saw "N pieces, none
+ * better" on every win: tools/keyloot.ts on that save, 30 Key runs at +10/+12/+15 in the 5 solo places, 191 drops at
+ * iLvl 38-44 against worn iLvl 47-48 (all Epic or better, every Treasure held at rank 3), 0 better. Neither tester could
+ * tell what to hunt for. This names it: the lowest Key in `place` whose loot reaches one item level past the lowest worn
+ * piece, "Next: Key +22 here drops iLvl 48". Undefined below the caps, outside a place with a Key, with nothing worn,
+ * when this place's Key already drops that high, or when no Key up to the top does.
+ */
+export function keyChase(h: HeroProfile, place: DungeonId | undefined): { key: number; ilvl: number } | undefined {
+  if (!place || !refireOpen(h) || !SOLO_DUNGEON_IDS.includes(place)) return undefined;
+  const worn = equippedItems(h);
+  if (!worn.length) return undefined;
+  const ilvl = Math.min(...worn.map((i) => i.ilvl)) + 1;
+  const from = keyLevelOf(h, place);
+  if (keyLootTop(h, from) >= ilvl) return undefined;
+  for (let k = from + 1; k <= KEYS.maxLevel; k++) if (keyLootTop(h, k) >= ilvl) return { key: k, ilvl };
+  return undefined;
+}
+
+/** "Next: Key +22 here drops iLvl 48" (fits one line at 320 px, PROGRESS_LINE_MAX). */
+export function keyChaseLine(c: { key: number; ilvl: number }): string {
+  return `Next: Key +${c.key} here drops iLvl ${c.ilvl}`;
 }

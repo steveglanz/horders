@@ -26,7 +26,7 @@ import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
-import { CLASS_ICON, glyph } from './icons';
+import { BOT_GLYPH, CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
@@ -1368,7 +1368,8 @@ function renderCoop(): void {
       ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
       <div class="row2"><button id="quickBtn" class="quick">${glyph('M13 2 4 14h7l-1 8 9-12h-7Z', 16)}Quick join</button><button id="hostBtn" class="sbtn">Host a party</button></div>
       <div class="row2 joinrow">
-      <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>`;
+      <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>
+      <div class="botline" id="coopBots"></div>`;
     (el('quickBtn') as HTMLButtonElement).disabled = seeking;
     el('quickBtn').addEventListener('click', () => void quickJoin());
     el('hostBtn').addEventListener('click', () => {
@@ -1384,6 +1385,7 @@ function renderCoop(): void {
       joinParty(code);
     };
     el('joinBtn').addEventListener('click', join);
+    syncCoopBots();
     el('joinCode').addEventListener('keydown', (e) => {
       e.stopPropagation();
       if ((e as KeyboardEvent).key === 'Enter') join();
@@ -1397,13 +1399,13 @@ function renderCoop(): void {
     // Top ten step 16: tap a seat to look at that hero (view-only sheet, client/inspect.ts).
     return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
   };
-  const open = Array.from({ length: Math.max(0, MAX_PARTY - roster.length) }, () => '<div class="seat empty"><span class="gtile">+</span><span>Open seat</span></div>').join('');
-  const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul>${open}</div>`;
+  const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul><div class="open" id="openSeats"></div></div>`;
   const linked = roster.length > 1;
   box.innerHTML = coop.role === 'host'
     ? `<div class="top"><b class="ttl">Your party</b><span class="muted">${roster.length} of ${MAX_PARTY}</span></div>
        <div class="codechip"><span class="muted">Party code</span><b class="code" id="partyCode">${coop.code}</b></div>
        ${seats}<div class="muted">${linked ? 'Press Delve together when everyone is in.' : 'Share the code, or open the party to anyone.'}</div>
+       <div class="botline" id="coopBots"></div>
        <label class="open"><input type="checkbox" id="openBox"${coopOpen ? ' checked' : ''}> Open to anyone (Quick join)</label>
        ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
        <div class="row2"><button id="leaveBtn" class="sbtn danger">Leave party</button></div>`
@@ -1417,6 +1419,7 @@ function renderCoop(): void {
     li.addEventListener('click', look);
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(); } });
   });
+  syncCoopBots();
   el('leaveBtn').addEventListener('click', () => leaveParty());
   el('openBox')?.addEventListener('change', (e) => {
     coopOpen = (e.target as HTMLInputElement).checked;
@@ -1424,6 +1427,29 @@ function renderCoop(): void {
     syncLobby();
   });
   syncLobby();
+}
+/**
+ * Batch 14 fix 7d (18 Dec panel): the Group tab says where bots fill seats (one line, Hub.coopBots), and its open
+ * seats say what they are: a bot that would come along in this delve (with its class), or a seat left for a friend.
+ * They aren't buttons. Run on every hub render too, so picking another place updates them. A guest's seats are the
+ * host's to fill, so a guest sees free seats and no bot line.
+ */
+function syncCoopBots(): void {
+  const line = document.getElementById('coopBots');
+  const open = document.getElementById('openSeats');
+  const free = MAX_PARTY - (coop ? coop.roster.length : 1);
+  const { bots, line: text } = coop?.role === 'guest' ? { bots: [], line: '' } : hub.coopBots(free);
+  if (line) {
+    line.innerHTML = text ? `${glyph(BOT_GLYPH, 15)}<span>${text}</span>` : '';
+    line.hidden = !text;
+  }
+  if (!open) return;
+  open.innerHTML = Array.from({ length: Math.max(0, free) }, (_, k) => {
+    const cls = bots[k];
+    if (!cls) return `<div class="seat empty" aria-label="Free seat, for a friend who joins"><span>Free seat</span><span class="why">${coop?.role === 'guest' ? 'For a friend of the host' : 'For a friend: share the code'}</span></div>`;
+    const ic = CLASS_ICON[cls];
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="Bot ${CLASSES[cls].name} fills this seat"><span class="gtile">${glyph(BOT_GLYPH, 18)}</span><span>Bot ${CLASSES[cls].name}</span></div>`;
+  }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */
 function coopButton(): void {
@@ -1449,6 +1475,7 @@ hub.render = () => {
   hub.hosting = !!coop && coop.role === 'host' && coop.roster.length > 1;
   hubRender();
   coopButton();
+  syncCoopBots();
   // The hero may have changed (gear, a level): the host starts the next delve with this card.
   coop?.updateMine(myCard());
 };

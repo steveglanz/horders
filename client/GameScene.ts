@@ -2213,7 +2213,8 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Last Meal') this.hud.warn('Last Meal!', "It can't be stopped. Finish him now");
           break;
         case 'interrupt':
-          this.floatText(ev.x, ev.y - 40, 'Interrupted!', '#8fd8ff', 18);
+          // Batch 14 fix 7g: no small "Interrupted!" float over the foe as well; the mid-screen pop says it once (two
+          // stacked over the hero read as a glitch to the casual tester).
           // The readable payoff (CP3 panel): a big pop mid-screen naming what was stopped; in the opening, the stagger too.
           this.hud.interruptPop(w, ev.name, w.firstDelve && events.some((x) => x.type === 'staggered'));
           this.burst(ev.x, ev.y, 14);

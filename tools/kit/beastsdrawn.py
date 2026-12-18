@@ -341,10 +341,107 @@ BALLAST = poses(_ba_walk, [dict(by=b, glow=g) for b, g in ((0, 1), (0, 1), (1, 2
                  'hit0': dict(arms=(0, 0), glow=0, hurt=True, lift=1), 'hit1': dict(glow=1, hurt=True, by=1)})
 
 
+# =====================================================================================================================
+# GLAREWELL
+# ---------------------------------------------------------------------------------------------------------------------
+# Inkpot (swarm; lunges; world bible: a black-glazed pot that is hard to hit in shadow). A small squat pot glazed black
+# with the Glarewell's violet sheen running in it, its lip brimming with its own ink, which spills down its sides and
+# carries it on four running legs of ink that splash where they land. Two ember eyes in the black glaze over a crack of
+# a mouth with needle teeth of biscuit clay; a band of bare clay at its foot where the glaze stopped. It sinks back with
+# the ink welling over the lip, then lunges, ink claws flung out ahead of it along the lunge.
+INKG = [RG['ink'][0], RG['ink'][0], RG['ink'][1], RG['plum'][0], RG['lens'][1], RG['plum'][2], RG['lens'][3]]  # black glaze, violet sheen
+INKF = [RG['ink'][0], RG['ink'][1], RG['plum'][0], RG['plum'][1], RG['lens'][3]]  # wet ink
+
+
+def inkpot(P, by=0, legs=(0, 0, 0, 0), well=1, jaw=0, lean=0.0, lunge=0, claws=0, splash=0, hurt=False):
+    cx, cy, base = 18 + lunge, 16 + by, 28
+    rx, ry = 9.5, 7.5
+    # Ink streaming off its back as it runs.
+    for i, (y, n) in enumerate(((cy - 1, 2), (cy + 3, 3))):
+        for j in range(n + abs(legs[0] - legs[1])):
+            P.px(cx - rx - 1 - j, y + (1 if (j + i) % 3 == 0 else 0), INKF[1 + (j < 2)])
+    # Legs of ink: four tendrils from under the belly, thinning to a splash on the floor; far pair first.
+    xs = (cx - 6, cx - 2, cx + 2, cx + 6)
+    def leg(i, far):
+        l = legs[i]; x0 = xs[i]; fx = x0 + (-2 if i < 2 else 2) + l
+        ramp = INKF[:3] if far else INKF[1:]
+        limb(P, x0, cy + 5, (x0 + fx) / 2, base - 4 - abs(l) * 0.5, 1.4, ramp, 0.0)
+        limb(P, (x0 + fx) / 2, base - 4 - abs(l) * 0.5, fx, base - 2, 1.0, ramp, 0.0)
+        for dx in (-1, 0, 1, 2): P.px(fx + dx - 1, base - 1, INKF[1 if far else 2])
+    leg(1, True); leg(3, True)
+    # The pot: a round black-glazed belly; bare clay at the foot where the glaze stopped.
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+            dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry; d2 = dx * dx + dy * dy
+            if d2 > 1: continue
+            foot = y > cy + ry - 4 - (1 if (x * 3) % 5 == 0 else 0)
+            P.px(x, y, shade(CLAY if foot else INKG, dx, dy, math.sqrt(1 - d2), x, y, -0.05 if foot else -0.05))
+    # Violet running in the glaze: two streaks down from the shoulder, top left (where the light catches).
+    for x0, n in ((cx - 5, 5), (cx - 2, 3)):
+        for k in range(n): P.px(x0 - (k > 2), cy - 5 + k, INKG[6] if k < 2 else INKG[5])
+    # The neck and lip.
+    column(P, cx, cy - ry - 1, cy - ry + 1, lambda y: 4.2, INKG, 0.0)
+    ball(P, cx, cy - ry - 1.5, 5.8, 1.5, INKG, 0.1)
+    # Ink brimming over the lip, and running down the sides.
+    ball(P, cx, cy - ry - 2 - (well > 1), 4.0, 0.8 + well * 0.5, INKF, 0.35)
+    for x in range(int(cx - 4), int(cx + 4)): P.px(x, cy - ry - 1, INK)  # the dark of the mouth under the brim
+    P.px(cx - 2, cy - ry - 2 - (well > 1), INKF[4]); P.px(cx - 1, cy - ry - 2 - (well > 1), INKF[3])  # wet glint
+    if well > 1: P.px(cx - 1, cy - ry - 5 - (well > 2), INKF[4]); P.px(cx, cy - ry - 5 - (well > 2), INKF[3])
+    for x0, n in ((cx - 5, 2 + well), (cx + 4, 3 + well), (cx + 1, 1 + well)):
+        for k in range(n):
+            if P.on(x0, cy - ry - 1 + k): P.px(x0, cy - ry - 1 + k, INKF[1] if k < n - 1 else INKF[3])
+    # Face on its front: ember eyes in the black, a crack of a mouth with needle teeth of biscuit clay.
+    ey = cy - 2
+    for ex in (cx + 3, cx + 7):
+        for dx in (0, 1):
+            if hurt: P.px(ex + dx, ey, CLAY[3])
+            else: hot(P, ex + dx, ey, 3 + dx)
+        P.px(ex - 1, ey - 1, INK)
+    my = cy + 2
+    for i, x in enumerate(range(int(cx + 2), int(cx + 9))):
+        if not P.on(x, my): continue
+        for k in range(1 + jaw): P.px(x, my + k, INK)
+        if i % 2 == 0: P.px(x, my, SAND[5])
+        if jaw and i % 2 == 1 and P.on(x, my + jaw + 1): P.px(x, my + jaw, SAND[4])
+    leg(0, False); leg(2, False)
+    # Ink claws: three tendrils off its front, curled back for the wind-up or flung out along the lunge.
+    if claws:
+        reach = (-3, 0, 6, 10)[claws] if claws < 4 else 10
+        for d in (-1, 0, 1):
+            tx, ty = cx + rx + reach, cy + 3 + d * 3 - (2 if claws == 1 else 0)
+            P.line(cx + rx - 2, cy + 4, tx, ty, INKF[2]); P.px(tx, ty, INKF[4])
+    if lean: stamp(P, shear(P, cx, lean))
+    if splash:
+        for i in range(splash + 2):
+            a = i * 1.1; P.px(cx + rx + 6 + math.cos(a) * (3 + i), base - 3 - abs(math.sin(a)) * (2 + i), INKF[3 + (i % 2)])
+    return P
+
+
+IP = (44, 32)
+_ip_legs = [(2, 0, -2, 0), (1, -1, -1, 1), (0, -2, 0, 2), (-1, -1, 1, 1), (-2, 0, 2, 0), (-1, 1, 1, -1), (0, 2, 0, -2), (1, 1, -1, -1)]
+INKPOT_P = poses([dict(by=(0, -1, 0, 1)[i % 4], legs=l, well=1 + (i % 2)) for i, l in enumerate(_ip_legs)],
+                 [dict(well=w, by=b) for w, b in ((1, 0), (2, 0), (2, 1), (1, 1))],
+                 {'wind0': dict(by=1, lean=-0.04, claws=1, well=2), 'wind1': dict(by=2, lean=-0.08, claws=1, well=3, jaw=1),
+                  'atk0': dict(lunge=5, lean=0.07, claws=3, jaw=2, legs=(-2, -2, 2, 2), splash=2),
+                  'atk1': dict(lunge=3, lean=0.03, claws=2, jaw=1, splash=1), 'atk2': dict(lunge=1, well=1),
+                  'hit0': dict(lean=-0.08, well=3, hurt=True), 'hit1': dict(by=1, well=2, hurt=True)})
+
+
+
+def ink_frames():
+    """The Inkpot's frames with the sheen also on its glaze and ink ramps (only here: the Kettle and the Ballast use
+    the second ink step for brows and seams, which must stay dark)."""
+    global SHEEN
+    old = SHEEN; SHEEN = old + (INKG, INKF)
+    try: return frames(*IP, inkpot, INKPOT_P)
+    finally: SHEEN = old
+
+
 sets = [
     ('ANVIL_GUARD_CLAY_KIT', build('anvilGuardClay', frames(*AG, anvil_guard, ANVIL_GUARD), [])),
     ('KETTLE_CLAY_KIT', build('kettleClay', frames(*KT, kettle, KETTLE), [])),
     ('BALLAST_CLAY_KIT', build('ballastClay', frames(*BA, ballast, BALLAST), [])),
+    ('INKPOT_CLAY_KIT', build('inkpotClay', ink_frames(), [])),
 ]
 
 ts = ['// Generated by tools/kit/beastsdrawn.py, do not edit. Foes that wore stock animals or beasts, redrawn in code as clay',
