@@ -8,8 +8,8 @@
 # 0011-0013 (Steve may apply it first): their functions keep the grants they name. Step 4 adds 0015 (board names made
 # by the server, before 0011 in the second order); step 6 adds 0016 (private Realtime channels, policies on a stand-in
 # realtime.messages from tools/realtime-stub.sql; first in the second order); step 7 adds 0017 (world boss credit only
-# from runs the server saw start, a day cap, the Key board own-row-only; after 0014 in the second order). Exits 1 if any
-# check failed.
+# from runs the server saw start, a day cap, the Key board own-row-only; after 0014 in the second order); step 8 adds
+# 0018 (quick-delve's one-claim-a-minute gate before the replay; first in the second order). Exits 1 if any check failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PGBIN=$(dirname "$(command -v initdb 2>/dev/null || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")
@@ -126,10 +126,22 @@ run_order() { # label, migration names in order
     "${PSQL[@]}" -c "update public.run_tickets set started_at = now() - interval '6 minutes'; update public.boss_strikes set last_hit_at = now() - interval '2 minutes'; update public.strike_days set day = day - 1" >/dev/null
     check "an honest delve counts again the next day" "$(as authenticated "select public.strike_world_boss_checked('$T', 42000, 150)->>'dealt'")" "42000"
   fi
+  if [[ " $* " == *" 0018"* ]]; then # security batch step 8: one Quick Delve claim a minute reaches the replay
+    gate() { echo "select public.quick_claim_gate($1)->>'reason'"; }
+    check "the first claim passes the gate" "$(as service_role "$(gate "'$A'")")" ""
+    check "a second claim within a minute is refused" "$(as service_role "$(gate "'$A'")")" "too_soon"
+    "${PSQL[@]}" -c "update public.quick_claims set last_at = now() - interval '61 seconds'" >/dev/null
+    check "a claim a minute later passes and is counted" "$(as service_role "$(gate "'$A'"); reset role; select claims from public.quick_claims")" "2"
+    check "no player gives no pass" "$(as service_role "$(gate null)")" "bad_input"
+    refused "a player can't call the gate" "$(as authenticated "select public.quick_claim_gate('$A')")"
+    refused "anon can't call the gate" "$(as anon "select public.quick_claim_gate('$A')")"
+    refused "a player can't read the claim times" "$(as authenticated "select count(*) from public.quick_claims")"
+    refused "a player can't clear the claim times" "$(as authenticated "delete from public.quick_claims")"
+  fi
   $AS "$PGBIN/pg_ctl" -D "$TMP/data" -m immediate stop >/dev/null 2>&1 || true
   rm -rf -- "${TMP:?}"
 }
 
-run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017
-run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0016 0014 0017 0015 0011 0012 0013
+run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018
+run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0018 0016 0014 0017 0015 0011 0012 0013
 exit $FAIL
