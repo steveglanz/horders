@@ -168,7 +168,7 @@ export const SHORT_TIP: Record<string, string> = {
   [E.brushesCrier.tip]: 'Step aside, then Quench.',
   [E.crierBrushes.tip]: 'Quench Mirror Ward.',
   [E.dampersBrush.tip]: 'Break both close together.',
-  [E.dampersBrushes.tip]: 'Thin them, then break both.',
+  [E.dampersBrushes.tip]: 'Thin them, break both.',
   [E.twoBeadles.tip]: 'Quench the Ground Pound.',
   [E.beadleCrier.tip]: 'Choose which to Quench.',
   [E.beadleBrushes.tip]: 'Quench the Pound.',
