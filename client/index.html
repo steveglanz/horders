@@ -243,6 +243,11 @@
   .ab.stun.hot { border-color: #ffa040; box-shadow: 0 0 14px rgba(255,160,64,0.85); }
   /* 1.0 CP2 grey box: the dodge roll, a plain iron button after the four abilities (style.ts iron, no class colour). */
   .ab.roll { --ac: #8a929c; border-color: rgba(138,146,156,0.6); }
+  /* Batch 14 fix 5e: Roll's count drew over its own icon and name. While it recharges the count takes the icon's place
+     at the top of the tile (the icon steps aside) and the name stays readable under it; the wide portrait slab puts
+     the count at its right end instead (below). */
+  .ab.roll .cd { place-items: start center; padding-top: 6px; }
+  .ab.roll.cooling svg { opacity: 0; }
   /* 1.0 CP2 hold verbs (Parry, charged shot): a small hold mark at the top right of the button that can be held. */
   .ab.holdable::after { content: ''; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid var(--ac, var(--ember)); opacity: 0.8; }
   .ab.flash { animation: abflash 0.25s; }
@@ -413,7 +418,7 @@
   .tree-b em { font: normal 11px var(--sans, inherit); color: var(--muted); font-variant-numeric: tabular-nums; }
   .tal.key b { color: var(--gold); }
   .tal.locked { opacity: 0.55; }
-  .tree-reset { grid-column: 1 / -1; justify-self: end; margin-top: 4px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.3); color: var(--muted); font-size: 12px; }
+  .tree-reset { grid-column: 1 / -1; justify-self: end; min-height: 44px; margin-top: 4px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.3); color: var(--muted); font-size: 12px; }
   /* Tooltip: press and hold on touch, hover with a mouse (client/tips.ts). */
   #tip { position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px; border-radius: 12px; background: rgba(20,12,10,0.97); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.6); font-size: 13px; line-height: 1.4; color: var(--ink); pointer-events: none; text-align: left; animation: tipIn 0.12s ease-out; }
   #tip b { font-family: var(--serif); }
@@ -768,7 +773,7 @@
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
        it shows without a scroll; main.ts scrolls the opened rows into view. */
-    #end:not(.home, .rush, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 40px; padding: 0 18px; font-size: 14px; }
+    #end:not(.home, .rush, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 44px; padding: 0 18px; font-size: 14px; }
     #end:not(.home, .rush, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
     #end .end-foot button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
     @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
@@ -826,10 +831,10 @@
   #rewards .item { background: rgba(0,0,0,0.22); }
   #rewards .item + .item { margin-top: 6px; }
   /* "Equip upgrade": one small button under the loot when a piece beats what you wear (ui.ts upgradeButton). */
-  #rewards .eqUp { display: block; margin: 8px 0 0 auto; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  #rewards .eqUp { display: block; min-height: 44px; margin: 8px 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px system-ui, sans-serif; cursor: pointer; }
   #rewards .eqUp:active { background: rgba(255,200,97,0.24); }
   /* Batch 12 step 6: past the caps the loot folds to one line (client/ui.ts showEnd); a tap opens the rows. */
-  #rewards .lootFold { display: block; width: 100%; min-height: 40px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #rewards .lootFold { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; }
   #rewards .lootFold[aria-expanded="true"] span { display: inline-block; transform: rotate(90deg); }
   #rewards .lootRows { margin-top: 6px; }
   #rewards .eqDone { margin-top: 8px; text-align: right; font-size: 12px; color: #9fe3b0; }
@@ -1096,9 +1101,11 @@
     .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
     .ab .cd { font-size: calc(var(--ab) * 0.34); }
     .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
-    .ab.roll { height: calc(var(--ab) * 0.6); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .ab.roll { height: max(44px, calc(var(--ab) * 0.6)); display: flex; align-items: center; justify-content: center; gap: 8px; }
     .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.32); height: calc(var(--ab) * 0.32); }
     .ab.roll .n { position: static; font-size: calc(var(--ab) * 0.18); }
+    .ab.roll .cd { place-items: center end; padding: 0 calc(var(--ab) * 0.16) 0 0; font-size: calc(var(--ab) * 0.26); }
+    .ab.roll.cooling svg { opacity: 1; }
     /* The party banner sits on the bar's top edge: HEAT + 2 rows of tiles + Roll. */
     #hud:not([hidden]):has(#party:not([hidden])) ~ #banner { bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--ab) * 2.6 + 52px); }
   }
@@ -1205,11 +1212,14 @@
   .aboutbox #aboutBuild { font-variant-numeric: tabular-nums; }
   #bugText { width: 100%; box-sizing: border-box; font: 12px/1.35 ui-monospace, monospace; margin-top: 6px; }
   #linkCode { font-size: 20px; letter-spacing: 0.12em; color: var(--gold); font-variant-numeric: tabular-nums; }
-  #linkInput { flex: 1 1 140px; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: var(--ink); font: inherit; font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  #linkInput { flex: 1 1 140px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: var(--ink); font: inherit; font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
   #linkInput::placeholder { text-transform: none; letter-spacing: normal; color: var(--muted); }
   .sheet .how summary { min-height: 44px; display: flex; align-items: center; }
   .sheet .foot-note { margin-top: 16px; }
   .sheet .linkbtn { min-height: 44px; padding: 0 6px; }
+  .sheet .link-row .pill { min-height: 44px; }
+  /* Batch 14 fix 5c: the foot links (Privacy policy, What Delete my account removes) get the linkbtn's 44 px row. */
+  .sheet .foot-note a:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
   @keyframes sheetUp { from { transform: translateY(40px); opacity: 0.4; } to { transform: none; opacity: 1; } }
   @keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
   #tabbar { display: none; }
@@ -1300,7 +1310,7 @@
   }
   /* Touch screens (tablets too): settings toggles and the tier row keep 44px taps. */
   @media (pointer: coarse) {
-    .seg button { min-height: 44px; }
+    .seg button { min-height: 44px; min-width: 44px; }
     .tierrow { gap: 2px; }
     /* Season sheet: wear a title, glow or trail. 27px pills were hard to hit with a thumb. */
     .wears { gap: 8px; }
@@ -1798,7 +1808,7 @@
   .sbtn.ebest .gain { color: #6fe39a; font-weight: 700; margin-left: 8px; font-size: 12px; }
   .sbtn.sall { min-height: 32px; padding: 0 12px; font-size: 12px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
   .sbtn.sall .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
-  body.tabs .sbtn.sall { min-height: 36px; }
+  body.tabs .sbtn.sall { min-height: 44px; }
   .sa-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
   .sa-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; margin: 2px 0 10px; }
   .sa-pay { display: inline-flex; align-items: center; gap: 6px; color: var(--ember); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2078,7 +2088,7 @@
     <details class="how credits-box"><summary>Credits</summary><div class="credits" id="hubCredits"></div></details>
 <div class="sec-h"><span>Start over</span></div>
     <div id="startOver" class="start-over"></div>
-<div class="small muted foot-note">Alpha build. <span id="saveNote">Your hero saves in this browser.</span> <a href="?stress=1" id="stressLink">Run the stress test</a> · <button class="linkbtn" id="deleteAcctBtn">Delete my account</button><br><a href="https://horders.netlify.app/privacy.html" target="_blank" rel="noopener" id="privacyLink">Privacy policy</a> · <a href="https://horders.netlify.app/delete-account.html" target="_blank" rel="noopener" id="deleteInfoLink">What Delete my account removes</a></div>
+<div class="small muted foot-note"><span id="saveNote">Your hero saves on this device.</span> <a href="?stress=1" id="stressLink" hidden>Run the stress test</a> · <button class="linkbtn" id="deleteAcctBtn">Delete my account</button><br><a href="https://horders.netlify.app/privacy.html" target="_blank" rel="noopener" id="privacyLink">Privacy policy</a> · <a href="https://horders.netlify.app/delete-account.html" target="_blank" rel="noopener" id="deleteInfoLink">What Delete my account removes</a></div>
   </div>
 </div>
 

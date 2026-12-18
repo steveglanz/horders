@@ -61,6 +61,25 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
   const inScroller = (e) => { for (let q = e.parentElement; q; q = q.parentElement) { const s = getComputedStyle(q); if (/auto|scroll/.test(s.overflowY) && q.scrollHeight > q.clientHeight + 1) return q; } return null; };
   const inXScroller = (e) => { for (let q = e.parentElement; q; q = q.parentElement) { const s = getComputedStyle(q); if (/auto|scroll/.test(s.overflowX) && q.scrollWidth > q.clientWidth + 1) return q; } return null; };
   const pinned = (e) => { for (let q = e; q; q = q.parentElement) { const p = getComputedStyle(q).position; if (p === 'sticky' || p === 'fixed') return true; } return false; };
+  const tapBox = (e, r) => {
+    let { left, top, right, bottom } = r;
+    const cs = getComputedStyle(e);
+    if (cs.position !== 'static') {
+      const bw = (k) => parseFloat(cs[k]) || 0;
+      for (const ps of ['::before', '::after']) {
+        const p = getComputedStyle(e, ps);
+        if (p.content === 'none' || p.display === 'none' || p.position !== 'absolute' || p.pointerEvents === 'none') continue;
+        const at = (v) => (/px$/.test(v) ? parseFloat(v) : NaN);
+        const l = r.left + bw('borderLeftWidth') + at(p.left), rt = r.right - bw('borderRightWidth') - at(p.right);
+        const tp = r.top + bw('borderTopWidth') + at(p.top), bt = r.bottom - bw('borderBottomWidth') - at(p.bottom);
+        if (!Number.isNaN(l)) left = Math.min(left, l);
+        if (!Number.isNaN(rt)) right = Math.max(right, rt);
+        if (!Number.isNaN(tp)) top = Math.min(top, tp);
+        if (!Number.isNaN(bt)) bottom = Math.max(bottom, bt);
+      }
+    }
+    return { w: right - left, h: bottom - top };
+  };
   const mine = (e, hit) => !!hit && (hit === e || e.contains(hit) || hit.contains(e));
   const seen = new Set();
   for (const sel of roots) {
@@ -82,7 +101,10 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
       }
       // An inert button (the town's plates while the Delve sheet is up) takes no taps, so it can't be a trap.
       if (e.matches('button, summary, [role=button], a[href], select, input:not([type=hidden])') && !e.disabled && !e.closest('[inert]')) {
-        if (r.width < 44 || r.height < 44) small.push(`${name(e)} "${label(e)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+        // Batch 14 fix 5c: a ::before/::after laid over a positioned button widens its tap area (town plates, Omen
+        // chips), so the tap size counts that box too.
+        const t = tapBox(e, r);
+        if (t.w < 44 || t.h < 44) small.push(`${name(e)} "${label(e)}" ${Math.round(t.w)}x${Math.round(t.h)}`);
         // Its middle, if on screen (and inside its scroll box's view), must hit it or its own children. A button
         // wholly behind something (no corner shows either: another pane over it) is out of sight, not a trap; a
         // row scrolled under a sheet's pinned header is the player's scroll. A wrapped link counts its first line.
