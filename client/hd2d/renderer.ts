@@ -2636,7 +2636,13 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // one instanced outline. Same frames, poses, alpha cut and edge as before, so they look the same: 2 draws for any party.
   const HERO_LAYER = 1;
   key.shadow.camera.layers.enable(HERO_LAYER);
-  const heroAtlas = atlasFrom(new Map(Object.entries(F).flatMap(([sk, set]) => Object.entries(set).map(([p, f]) => [`${sk}:${p}`, f.m] as [string, HTMLCanvasElement]))), true);
+  // Batch 13 fix 1a (cold start when tapping at once): the atlas holds only the sets of the heroes in the run, not all
+  // five (every frame of all five was decoded and a ~2850x1425 sheet uploaded on the go tap: ~0.4 s at 4x CPU for a
+  // party of one). A hero of another set joining later (co-op) rebuilds it with that set added (heroAtlasFor).
+  const heroSets = new Set<string>(A.world().heroes.map((h) => ART[h.cls] ?? 'ew'));
+  if (!heroSets.size) heroSets.add('ew');
+  const heroAtlasOf = () => atlasFrom(new Map([...heroSets].flatMap((sk) => Object.entries(F[sk] ?? {}).map(([p, f]) => [`${sk}:${p}`, f.m] as [string, HTMLCanvasElement]))), true);
+  let heroAtlas = heroAtlasOf();
   const heroIa = (g: THREE.BufferGeometry, name: string, n: number) => { const at = new THREE.InstancedBufferAttribute(new Float32Array(MAX_HEROES * n), n); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, at); return at; };
   const hcGeo = standGeo(0), hrGeo = standGeo(0);
   const hcRect = heroIa(hcGeo, 'iRect', 4), hcFx = heroIa(hcGeo, 'iFx', 3), hrRect = heroIa(hrGeo, 'iRect', 4), hrK = heroIa(hrGeo, 'iK', 4);
@@ -2652,9 +2658,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const hbM = new THREE.Matrix4(), padM = new THREE.Matrix4(), rimPose = new THREE.Object3D();
   /** o's pose on the hero plane of grid g (the old per-hero geometry stood the plane pad texels lower). */
   const heroPoseM = (o: THREE.Object3D, g: HeroGrid) => { o.updateMatrix(); return hbM.multiplyMatrices(o.matrix, padM.makeTranslation(0, -g.pad / g.H, 0)); };
+  /** The hero atlas with frame `name`'s set in it (rebuilt with the set added the first time a hero of it shows). */
+  const heroAtlasFor = (name: string): Atlas => {
+    const sk = name.slice(0, name.indexOf(':'));
+    if (heroAtlas.rect.has(name) || heroSets.has(sk) || !F[sk]) return heroAtlas;
+    heroSets.add(sk);
+    const old = heroAtlas;
+    heroAtlas = heroAtlasOf();
+    (heroCasts.material as THREE.MeshBasicMaterial).map = heroAtlas.tex;
+    (heroRims.material as THREE.ShaderMaterial).uniforms.map.value = heroAtlas.tex;
+    old.tex.dispose();
+    return heroAtlas;
+  };
   /** Hero h's shadow, cast from the true spot (your own hero's twin pose) in this frame's frame. */
   const pushHeroCast = (h: HeroS) => {
-    const r = heroAtlas.rect.get(h.frame);
+    const r = heroAtlasFor(h.frame).rect.get(h.frame);
     if (!r || nHeroCast >= MAX_HEROES) return;
     heroCasts.setMatrixAt(nHeroCast, heroPoseM(h.twin ?? h.mesh, h.grid));
     hcRect.setXYZW(nHeroCast++, r[0], r[1], r[2], r[3]);
@@ -2662,7 +2680,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   /** Hero h's green outline, laid over its drawn sprite as outline() laid rimMat(GOOD) over it. */
   const pushHeroRim = (h: HeroS) => {
     if (KIT_NO_RIM.has('hero')) return;
-    const r = heroAtlas.rect.get(h.frame), c = heroAtlas.size.get(h.frame);
+    const a = heroAtlasFor(h.frame), r = a.rect.get(h.frame), c = a.size.get(h.frame);
     if (!r || !c || nHeroRim >= MAX_HEROES) return;
     const m = h.mesh, edge = HERO.px / h.grid.px;
     const sx = Math.abs(m.scale.x) || 1, sy = m.scale.y || 1;
@@ -3245,14 +3263,24 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     warmKit();
     const parts: THREE.Object3D[] = [];
     scene.traverse((o) => { if ((o as THREE.Mesh).material) parts.push(o); });
+    // Batch 13 fix 1a: one part at a time, each program's link paid inside its piece. compileAsync only queued the links
+    // (a few ms of JS each), so a 30 ms piece queued dozens and the GPU worked through them under the next frames: a 2.3 s
+    // frame in CI's boss-kill steady window (PR #1360, 29 links in it). Reading a program's uniforms waits for its link
+    // (after KHR_parallel_shader_compile says it is done, where there is one), so the time a piece counts is what it cost.
+    const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+    const tick = () => new Promise<void>((ok) => setTimeout(ok, 10));
     let since = performance.now();
-    let wait: Promise<unknown>[] = [];
     for (const o of parts) {
       if (gone) return;
-      wait.push(shownAll(() => compileFor(() => renderer.compileAsync(o, camera, scene))));
-      if (performance.now() - since > 30) { await Promise.all(wait); wait = []; await quiet(); since = performance.now(); }
+      const mats = shownAll(() => compileFor(() => renderer.compile(o, camera, scene)));
+      for (const m of mats) {
+        const prog = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean; getUniforms(): unknown } }).currentProgram;
+        if (!prog) continue;
+        if (parallel) while (!prog.isReady()) { await tick(); if (gone) return; }
+        try { prog.getUniforms(); } catch { /* freed meanwhile: nothing to wait for */ }
+      }
+      if (performance.now() - since > 30) { await quiet(); since = performance.now(); }
     }
-    await Promise.all(wait);
     warmLate = null;
   }
 
