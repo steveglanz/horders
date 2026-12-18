@@ -7,6 +7,7 @@
  */
 import { OMEN_IDS, OmenId, omenCount, omenOrder } from './omens';
 import { MAX_TIER } from './scaling';
+import type { DungeonId } from './dungeon';
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -31,8 +32,20 @@ export const KEYS = {
    */
   hpPerLevel: 0.12,
   dmgPerLevel: 0.06,
-  /** Par time for the whole delve, in seconds. Inside `fast` × par the key goes up two. */
+  /**
+   * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
+   * two (climbing back), inside par one, slower holds.
+   */
   par: 480,
+  /**
+   * Batch 12 fix 9b (17 Dec 2026, design call): par per place, about 1.3 x the average bot's median Key win there,
+   * rounded to 15 s. At one 8:00 par every Key win in the 20-hour runs took 1:15-4:00 (the panel's veteran 2:24-3:18),
+   * so par never decided a step and a slow win was never seen. Medians of Key wins in the three seed-7 20-hour runs on
+   * the shipped Key numbers (key-ladder-5e runD, batch8-fix9b run1 and run3): Kiln 159-182 s, Foundry 124-165,
+   * Glarewell 133-140, Coldmarrow 139-164, Wrackline 171-198. So about one win in eight is over par (Key stays) and
+   * about half of the climb-back wins are fast (+2).
+   */
+  parBy: { kiln: 225, foundry: 180, glarewell: 180, coldmarrow: 195, wrackline: 240 } as Partial<Record<DungeonId, number>>,
   fast: 0.8,
   /** One more Omen every this many key levels, up to all five. */
   levelsPerOmen: 2,
@@ -110,15 +123,20 @@ export function keyScale(level: number): { hp: number; dmg: number } {
   return { hp: 1 + KEYS.hpPerLevel * k, dmg: 1 + KEYS.dmgPerLevel * k };
 }
 
+/** A place's Key par in seconds (batch 12 fix 9b). */
+export function keyPar(d?: DungeonId): number {
+  return (d && KEYS.parBy[d]) || KEYS.par;
+}
+
 /**
  * How the key moves after a run: +2 fast, +1 inside par, 0 for a slow win, −1 for a loss. Batch 7 fix step 5a: with
  * `best` (the best Key already won in that place) +2 only climbs back to ground already won; a fast win at or above
- * the best goes up one, so new ground is taken a level at a time.
+ * the best goes up one, so new ground is taken a level at a time. `par`: the place's (keyPar).
  */
-export function keyStep(victory: boolean, time: number, level?: number, best?: number): number {
+export function keyStep(victory: boolean, time: number, level?: number, best?: number, par: number = KEYS.par): number {
   if (!victory) return -1;
-  if (time <= KEYS.par * KEYS.fast) return KEYS.newGroundStep && level !== undefined && level >= (best ?? 0) ? 1 : 2;
-  if (time <= KEYS.par) return 1;
+  if (time <= par * KEYS.fast) return KEYS.newGroundStep && level !== undefined && level >= (best ?? 0) ? 1 : 2;
+  if (time <= par) return 1;
   return 0;
 }
 
