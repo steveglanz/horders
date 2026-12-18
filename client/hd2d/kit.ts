@@ -28,9 +28,13 @@ const mkc = (w: number, h: number) => { const c = document.createElement('canvas
  */
 const KIT_AT = (() => { const t = new Int16Array(128).fill(-1); for (let i = 0; i < KIT_CH.length; i++) t[KIT_CH.charCodeAt(i)] = i; return t; })();
 
-/** One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow). */
+/**
+ * One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow).
+ * `m` is a CPU canvas (willReadFrequently), like art.ts's Pix: framefill.ts reads a set's standing frame back the first
+ * time a foe is hit, and a read from a GPU canvas mid-run froze CI's never-lose steady window for 2 s (18 Dec, #1394).
+ */
 function frameOf(s: KitSet, px: string, k0: number) {
-  const m = mkc(s.w, s.h), e = mkc(s.w, s.h), k = m.getContext('2d')!, d = k.createImageData(s.w, s.h), n = KIT_CH.length;
+  const m = mkc(s.w, s.h), e = mkc(s.w, s.h), k = m.getContext('2d', { willReadFrequently: true })!, d = k.createImageData(s.w, s.h), n = KIT_CH.length;
   const rgb = s.pal.map((c) => [parseInt(c.slice(1, 3), 16) * k0, parseInt(c.slice(3, 5), 16) * k0, parseInt(c.slice(5, 7), 16) * k0]);
   const at = (j: number) => KIT_AT[px.charCodeAt(j)];
   const data = d.data;
@@ -46,7 +50,7 @@ function frameOf(s: KitSet, px: string, k0: number) {
     const ke = e.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, s.w, s.h);
     return { m, e, w: s.w, h: s.h, ox: 0, oy: 0, s: 1 };
   }
-  const W = s.w * u, H = s.h * u, m2 = mkc(W, H), e2 = mkc(W, H), k2 = m2.getContext('2d')!;
+  const W = s.w * u, H = s.h * u, m2 = mkc(W, H), e2 = mkc(W, H), k2 = m2.getContext('2d', { willReadFrequently: true })!;
   k2.imageSmoothingEnabled = false; k2.drawImage(m, 0, 0, W, H);
   const ke = e2.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, W, H);
   return { m: m2, e: e2, w: W, h: H, ox: 0, oy: 0, s: 1 };
