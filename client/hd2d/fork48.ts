@@ -22,13 +22,15 @@
  * the ember palm white-hot) and `atk` (the cast going off: the fork slammed down in front, embers bursting off the tines
  * and flung from the far hand).
  *
+ * Batch 15 step 6 (18 Dec 2026): these drawn frames are what the 3D view shows again. From 01 Dec a free sprite pack's
+ * snake-woman (FORK_KIT) was laid over them; she broke the material rule (polish.md P2), so it is off (docs/art/fork-clay).
+ *
  * Every colour comes from style.ts (MASTER and the places' ACCENTS), so this file is palette-only.
  */
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
-import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
-import { FORK_KIT } from './kitbosses';
+import { KIT_NO_RIM } from './kit';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [ASH] = ACCENTS.kiln;
@@ -233,8 +235,10 @@ export function forkSets() {
   m.wind = make({ pose: 'up', tall: 2, by: -1, ph: 0.8, argue: false, mouths: [2, 2] });
   // The cast going off: the fork slammed down in front, embers off the tines and flung from her palm.
   m.atk = make({ pose: 'slam', tall: 1, by: 1, ph: 2.4, argue: false, mouths: [1, 2], hem: 1 });
-  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
-  kitAll(m, FORK_KIT, KIT_FOE_K); KIT_NO_RIM.add('ysmeret');
+  // Batch 15 step 6 (polish.md P2): the free snake-woman sprite (FORK_KIT, tools/kit/kitbosses.py) no longer covers
+  // these frames; she is the charred-clay Court cousin drawn here. Hit and idle frames come from framefill.ts. No glow
+  // rim, as the sprite had (KIT_NO_RIM: a glow edge turned her pale pink on the Ashvents' green floor).
+  KIT_NO_RIM.add('ysmeret');
   _sets = { ysmeret: m };
   return _sets;
 }
