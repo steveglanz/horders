@@ -1701,6 +1701,11 @@
   .sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .sheet-acts .sbtn { flex: 1 1 40%; min-height: 48px; font-size: 14px; }
   .sheet-acts .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
+  /* Batch 14 fix 7f: a forge cost is embers, so it wears a small ember (the panel read "Upgrade 6" as a level). */
+  :is(.sheet-acts, .item .acts) .cost::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 1px 0; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--ember); box-shadow: 0 0 4px var(--ember); vertical-align: middle; }
+  /* Batch 14 fix 7f: a word's first-sight line (iLvl on the first loot, the Forge's buttons) is lit, not grey. */
+  .firstSight { color: var(--gold); font-size: 14px; font-weight: 700; line-height: 1.35; margin: 0 0 8px; }
+  .hint.firstSight { opacity: 1; margin-top: 10px; }
   .sheet-acts .sbtn.eq { flex-basis: 100%; background: var(--btn); color: #2a0f05; border: 0; font-weight: 700; }
 
   /* Group tab and sheets: 44pt taps, Quick join as the one big button. */
