@@ -54,7 +54,7 @@ The 12 places (the CI `fight-budget` jobs): kiln, foundry, glarewell, coldmarrow
 | F2 | Nothing hurts by touch: a foe swings or casts (Steve, 28 Nov) | tests/melee-answers.test.ts; step 6 notes any hit with no swing shown |
 | F3 | Every hit, cast and swing is heard: no attack falls back to a generic sound, and each lands under the music on a phone speaker | tests/ability-sounds.test.ts, tests/foe-cast-audio.test.ts, tests/audio.test.ts pass; `tools/busycheck.ts` must-hear margins |
 | F4 | Every death is explained: the loss screen names the blow that killed you and shows something kept | tests/hurtrecap.test.ts, tests/best-try.test.ts; `tools/endbriefshots.cjs` loss shot; `tools/firsthour.cjs` never sees an empty loss screen |
-| F5 | Your hero is big and clear: at least 85 px tall at 390x844 (client/camera.ts `HERO_MIN_PX`) and never under the action bar | `tools/heroheight.cjs`, `tools/heroband.cjs` |
+| F5 | Your hero is big and clear: 70-80 px tall at 390x844 (client/style.ts `SIZE.heroPx`, the one hero-height number; the camera's room-fit floor `HERO_MIN_PX` is its top) and never under the action bar | `tools/heroheight.cjs` (prints PASS/FAIL at 390x844), `tools/heroband.cjs`, tests/camera.test.ts |
 | F6 | Every boss can be beaten in melee range and every class has an answer to every move | melee-answers.md; `tools/neverlose.cjs` (every launch boss killed in 3D) green in CI |
 | F7 | Hits feel solid: flash, knockback and shatter on every foe kind (client/feel.ts) | step 6 shots or a short clip per place |
 

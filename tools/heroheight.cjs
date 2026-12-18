@@ -35,7 +35,9 @@ const srv = http.createServer((q, r) => {
   }, label);
   await page.evaluate(() => { window.__ember.scene().warp = 0; });
   await page.waitForTimeout(1500);
-  console.log(JSON.stringify(await read('room')));
+  const seen = [];
+  const log = async (label) => { const r = await read(label); seen.push(r); console.log(JSON.stringify(r)); };
+  await log('room');
   if (out) await page.screenshot({ path: path.join(out, 'room.png') });
   // Into the first corridor: halfway along it.
   const moved = await page.evaluate(() => {
@@ -43,7 +45,14 @@ const srv = http.createServer((q, r) => {
     const c = m.corridors[0], a = m.rooms[c.a], bb = m.rooms[c.b], p = w.player;
     p.x = p.px = (a.x + bb.x) / 2; p.y = p.py = (a.y + bb.y) / 2; s.warp = 1; return true;
   });
-  if (moved) { await page.waitForTimeout(2500); await page.evaluate(() => { window.__ember.scene().warp = 0; }); await page.waitForTimeout(800); console.log(JSON.stringify(await read('corridor'))); if (out) await page.screenshot({ path: path.join(out, 'corridor.png') }); }
+  if (moved) { await page.waitForTimeout(2500); await page.evaluate(() => { window.__ember.scene().warp = 0; }); await page.waitForTimeout(800); await log('corridor'); if (out) await page.screenshot({ path: path.join(out, 'corridor.png') }); }
+  // polish.md F5: the one hero-height number is client/style.ts SIZE.heroPx, judged at 390x844 only.
+  const band = (fs.readFileSync(path.join(__dirname, '..', 'client', 'style.ts'), 'utf8').match(/heroPx:\s*\[(\d+),\s*(\d+)\]/) || []).slice(1).map(Number);
+  if (!process.env.DESK && +(process.env.W || 390) === 390 && +(process.env.H || 844) === 844 && band.length === 2) {
+    const bad = seen.filter((r) => !(r.heroPx >= band[0] && r.heroPx <= band[1]));
+    console.log(bad.length ? `FAIL hero height outside ${band[0]}-${band[1]} px: ${bad.map((r) => r.label + ' ' + r.heroPx).join(', ')}` : `PASS hero height inside ${band[0]}-${band[1]} px (SIZE.heroPx)`);
+    if (bad.length) process.exitCode = 1;
+  }
   console.log('errors:', errs.length ? errs : 'none');
   await b.close(); srv.close();
 })();
