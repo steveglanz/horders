@@ -9,6 +9,7 @@
  */
 import { Party, Member, partyCode } from './party';
 import { Signal, localSignal, supabaseSignal } from './signal';
+import { realtimeToken } from '../cloud';
 import { Input, ROLL_SLOT, SimEvent, World, WorldOptions, HeroOptions, HeroLooks, TICK } from '../../sim/world';
 import { GLOWS, TRAILS } from '../../sim/content/season';
 import { Snapshot, heardEvents, snapshot, trimRecent, withHeard } from '../../sim/netsync';
@@ -95,7 +96,7 @@ export interface CoopEvents {
 
 export function makeSignal(code: string, url: string, key: string): Signal {
   // ?localparty=1: same-browser tabs (and automated checks) without the network.
-  return new URLSearchParams(location.search).has('localparty') ? localSignal(code) : supabaseSignal(url, key, code);
+  return new URLSearchParams(location.search).has('localparty') ? localSignal(code) : supabaseSignal(url, key, code, 8000, realtimeToken);
 }
 
 export class CoopSession {

@@ -5,7 +5,9 @@
 # Checks: players save through store_save but can't write hero_saves straight through the table, still read their own
 # row; anon and players can't touch key_bests / bounty_bests tables but the board functions still answer; a function or
 # table made after 0014 is closed to anon and players and open to service_role. Then the same with 0014 applied BEFORE
-# 0011-0013 (Steve may apply it first): their functions keep the grants they name. Exits 1 on the first failed check.
+# 0011-0013 (Steve may apply it first): their functions keep the grants they name. Step 4 adds 0015 (board names made
+# by the server, before 0011 in the second order); step 6 adds 0016 (private Realtime channels, policies on a stand-in
+# realtime.messages from tools/realtime-stub.sql; first in the second order). Exits 1 if any check failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PGBIN=$(dirname "$(command -v initdb 2>/dev/null || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")
@@ -19,6 +21,7 @@ run_order() { # label, migration names in order
   $AS "$PGBIN/pg_ctl" -D "$TMP/data" -o "-k $TMP -p 54332 -c listen_addresses=''" -l "$TMP/log" -w start >/dev/null
   local PSQL=("$PGBIN/psql" -h "$TMP" -p 54332 -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt)
   "${PSQL[@]}" -f tools/savewipe-stub.sql >/dev/null
+  "${PSQL[@]}" -f tools/realtime-stub.sql >/dev/null
   "${PSQL[@]}" -c "grant usage on schema public to anon, authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
@@ -58,10 +61,45 @@ run_order() { # label, migration names in order
     check "service_role can call seal_store" "$(as service_role "select has_function_privilege('service_role', 'public.seal_store(uuid,text,text,text,boolean)', 'execute')")" "t"
     check "players can call load_save" "$(as service_role "select has_function_privilege('authenticated', 'public.load_save()', 'execute')")" "t"
   fi
+  if [[ " $* " == *" 0015"* ]]; then # security batch step 4: board names made by the server
+    check "the game's own key name stands" "$(as authenticated "select public.submit_key('foundry', 'lumen', 3, 120, 0, 'Lumen 7')->>'ok'; select public.top_keys('foundry')->'top'->0->>'name'")" "trueLumen 7"
+    check "Cutwick is the duskblade's name" "$(as authenticated "select public.submit_key('hammerdeep', 'duskblade', 3, 120, 0, 'Cutwick 20')->>'ok'; select public.top_keys('hammerdeep')->'top'->0->>'name'")" "trueCutwick 20"
+    check "free words on a key become A hero" "$(as authenticated "select public.submit_key('glarewell', 'lumen', 3, 120, 0, 'buy gold at example dot com')->>'ok'; select public.top_keys('glarewell')->'top'->0->>'name'")" "trueA hero"
+    check "another class's name becomes A hero" "$(as authenticated "select public.submit_key('coldmarrow', 'lumen', 3, 120, 0, 'Bulwark 7')->>'ok'; select public.top_keys('coldmarrow')->'top'->0->>'name'")" "trueA hero"
+    check "a name past level 99 becomes A hero" "$(as authenticated "select public.submit_key('wrackline', 'lumen', 3, 120, 0, 'Lumen 100')->>'ok'; select public.top_keys('wrackline')->'top'->0->>'name'")" "trueA hero"
+    check "a player can't call board_name" "$(as service_role "select has_function_privilege('authenticated', 'public.board_name(text,text)', 'execute')")" "f"
+    if [[ " $* " == *" 0011"* ]]; then
+      check "a checked bounty keeps the game's name" "$(as service_role "select public.submit_bounty_checked('$A', public.bounty_day_now(), 2, 'kiln', 'slagbinder', 300, 'Slagbinder 12')->>'ok'; reset role; select name from public.bounty_bests where tier = 2")" "trueSlagbinder 12"
+      "${PSQL[@]}" -c "update public.bounty_bests set updated_at = now() - interval '2 minutes'" >/dev/null
+      check "free words on a bounty become A hero" "$(as service_role "select public.submit_bounty_checked('$A', public.bounty_day_now(), 3, 'kiln', 'slagbinder', 300, 'Slagbinder 12 lol')->>'ok'; reset role; select name from public.bounty_bests where tier = 3")" "trueA hero"
+    fi
+    "${PSQL[@]}" -c "alter table public.key_bests disable trigger board_name;
+      insert into public.key_bests (user_id, dungeon, cls, level, seconds, name) values ('$A', 'zzold', 'bulwark', 2, 90, 'old free words');
+      alter table public.key_bests enable trigger board_name;" >/dev/null
+    "${PSQL[@]}" -f supabase/migrations/0015_board_names.sql >/dev/null
+    check "0015 again cleans a name posted before it" "select name from public.key_bests where dungeon = 'zzold'" "A hero"
+  fi
+  if [[ " $* " == *" 0016"* ]]; then # security batch step 6: private Realtime channels for co-op
+    blocked() { local got; got=$("${PSQL[@]}" -c "$2" 2>&1 || true)
+      if grep -qF -- "violates row-level security" <<<"$got"; then echo "ok   $label: $1"; else echo "FAIL $label: $1: got [$got] want an RLS refusal"; FAIL=1; fi; }
+    rt() { echo "set role $1; set realtime.topic = '$2'; $3"; } # role, channel topic, sql
+    check "a player joins the lobby" "$(rt authenticated horders-lobby "select count(*) from realtime.messages")" "2"
+    check "the public key alone can't join the lobby" "$(rt anon horders-lobby "select count(*) from realtime.messages")" "0"
+    check "a player advertises in the lobby" "$(rt authenticated horders-lobby "insert into realtime.messages (extension) values ('presence') returning 1")" "1"
+    blocked "no broadcasting in the lobby" "$(rt authenticated horders-lobby "insert into realtime.messages (extension) values ('broadcast')")"
+    blocked "the public key alone can't advertise" "$(rt anon horders-lobby "insert into realtime.messages (extension) values ('presence')")"
+    check "a player with the code joins the party" "$(rt authenticated horders-party-K7QWZ "select count(*) from realtime.messages where extension = 'broadcast'")" "1"
+    check "and sends on it" "$(rt authenticated horders-party-K7QWZ "insert into realtime.messages (extension) values ('broadcast') returning 1")" "1"
+    check "the public key alone can't join a party" "$(rt anon horders-party-K7QWZ "select count(*) from realtime.messages")" "0"
+    blocked "the public key alone can't send to a party" "$(rt anon horders-party-K7QWZ "insert into realtime.messages (extension) values ('broadcast')")"
+    check "a topic that isn't a party code is closed" "$(rt authenticated horders-party-K7QW0 "select count(*) from realtime.messages")" "0"
+    check "a topic of our own making is closed" "$(rt authenticated spam "select count(*) from realtime.messages")" "0"
+    blocked "no sending on a topic of our own making" "$(rt authenticated spam "insert into realtime.messages (extension) values ('broadcast')")"
+  fi
   $AS "$PGBIN/pg_ctl" -D "$TMP/data" -m immediate stop >/dev/null 2>&1 || true
   rm -rf -- "${TMP:?}"
 }
 
-run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014
-run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0014 0011 0012 0013
+run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016
+run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0016 0014 0015 0011 0012 0013
 exit $FAIL
