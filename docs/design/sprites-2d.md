@@ -19,6 +19,8 @@ Size: about 193 KB minified, **about 52 KB gzipped, 6.6% of the 782 KB gzipped p
 | Foes standing in 3D | The Taster (`ashmaw`, a Kiln rare) and Slaglings (`slagling`, Crucible raid): neither has a 48 px set yet. (`kilnBellows` was asked for too, but the 3D bellows hides it.) |
 | Hub | The world boss card's portrait (`drawWorldBossPortrait`) |
 
+**Ported since (batch 13 step 6, 18 Dec 2026):** the vents (6a, `client/ventart.ts`) and the floor tells by place, `lavaTile`, `pillar`, `coalLight`, `driftEmber`, `raft`, `raftRim`, `drain` and `burn` (6b, `client/floorart.ts`), now have 3D pixel art of their own; the 2D look keeps the textures.ts pictures. Left: `ashmaw`, `slagling` and the hub portrait (6c).
+
 That is about 21 of the roughly 160 keys. A 90 s sample doesn't reach every room or tell, so the real list may be longer. Probe script, log and results: project files `horders/design/batch12-step8/`.
 
 **Only the 2D look uses the rest:**
