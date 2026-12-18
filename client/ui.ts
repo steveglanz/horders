@@ -25,12 +25,12 @@ import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLines, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
-import { pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -515,6 +515,7 @@ export class Hud {
       const cdEl = this.rollButton.querySelector('.cd') as HTMLElement;
       cdEl.style.setProperty('--p', String(Math.min(1, rc / ROLL.cd)));
       setText(cdEl, rc > 0.05 ? rc.toFixed(1) : '');
+      this.rollButton.classList.toggle('cooling', rc > 0.05);
       this.rollButton.hidden = matchMedia('(pointer: coarse)').matches && display.dodge === 'flick';
     }
     if (!$('pause').hidden || !$('draft').hidden) this.coach.hide();
@@ -1441,14 +1442,17 @@ export class Hud {
   private upgradeButton(rewards: RunRewards, hero: HeroProfile): void {
     const ups = lootUpgrades(hero, rewards.items);
     if (!ups.length) return;
-    const gain = Math.round(ups.reduce((a, u) => a + u.gain, 0));
+    // Batch 14 fix 5d: the button counts in gear score, the same number as the end line "Equip: gear A to B" above
+    // it (it said "+107", the summed item scores, so one upgrade showed two numbers).
+    const before = gearScore(hero), after = gearIfEquipped(hero, rewards.items);
+    const delta = gearDelta(before, after);
     const b = document.createElement('button');
     b.className = 'eqUp';
     b.type = 'button';
     // The same sound as equipping from Bags (client/audio/ui.ts).
     b.dataset.sfx = 'equip';
-    b.textContent = `Equip ${ups.length === 1 ? 'upgrade' : `${ups.length} upgrades`} +${gain}`;
-    b.setAttribute('aria-label', `Equip ${ups.map((u) => u.item.name).join(' and ')}: gear score +${gain}`);
+    b.textContent = `Equip ${ups.length === 1 ? 'upgrade' : `${ups.length} upgrades`}${delta ? `: gear ${delta}` : ''}`;
+    b.setAttribute('aria-label', `Equip ${ups.map((u) => u.item.name).join(' and ')}${delta ? `: gear score ${gearText(before)} to ${gearText(after)}` : ''}`);
     b.addEventListener('click', () => {
       for (const u of ups) equip(hero, u.item.id);
       this.onGearChange?.();
@@ -1468,7 +1472,7 @@ export class Hud {
       if (fold) fold.innerHTML = `${lootFoldLine(n, 0, wornN)} <span aria-hidden="true">›</span>`;
       const done = document.createElement('div');
       done.className = 'eqDone';
-      done.textContent = `Equipped · gear score +${gain}`;
+      done.textContent = delta ? `Equipped · gear score ${gearText(after)}` : 'Equipped';
       b.replaceWith(done);
     }, { once: true });
     $('rewards').appendChild(b);
