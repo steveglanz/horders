@@ -3074,6 +3074,31 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   let pillarSig = '';
   const pillarGroup = new THREE.Group(); scene.add(pillarGroup);
   const pillarGeo = new THREE.CylinderGeometry(1, 1.08, 1, 10);
+  /**
+   * Batch 14 fix 6b (18 Dec 2026): a place with map-room glaze (PLACE_LOOK) draws its pillars as dressed columns in its
+   * own wall stone, not plain dark basalt (the Glarewell's read as black posts): a darker plinth, the shaft in the
+   * place's wall ashlar, an aged-brass band under a stone cap. One geometry and one material, so still one draw and one
+   * shadow draw for every pillar.
+   */
+  const pillarLook = PLACE_LOOK[rid] ? (() => {
+    const tint = (g: THREE.BufferGeometry, r: number, gg: number, b: number) => {
+      const n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+    };
+    // Unit height from -0.5 to 0.5 (the batch scales it 2.2 tall), unit radius.
+    const parts = [
+      tint(new THREE.CylinderGeometry(1.16, 1.2, 0.12, 12).translate(0, -0.44, 0).toNonIndexed(), 0.58, 0.56, 0.64),
+      tint(new THREE.CylinderGeometry(0.94, 1.0, 0.8, 12).translate(0, -0.0, 0).toNonIndexed(), 1, 1, 1),
+      tint(new THREE.CylinderGeometry(1.06, 1.06, 0.05, 12).translate(0, 0.425, 0).toNonIndexed(), 1.05, 0.78, 0.4),
+      tint(new THREE.CylinderGeometry(1.14, 1.08, 0.05, 12).translate(0, 0.475, 0).toNonIndexed(), 0.82, 0.8, 0.88),
+    ];
+    for (const p of parts) p.deleteAttribute('uv');
+    const geo = mergeGeometries(parts)!;
+    const look = PLACE_LOOK[rid]!;
+    const mat = worldMapped(new THREE.MeshStandardMaterial({ color: (PLACE_CLAY[rid]?.face) ?? '#a8a6b8', roughness: 0.7, vertexColors: true }), pixelTex(look.wall()), BRICK_REPEAT);
+    return { geo, mat };
+  })() : null;
   // Standing stones (World.stones: the 'pillars' layout, in every dungeon that rolls one). Until 24 Nov the 3D view drew
   // only the Glarewell's pillars, so these blocked heroes and foes unseen. The Kiln and the Flue get square brick piers,
   // as the Kiln room's own; other rooms a rough stone post in their floor's colour. Shorter than the Glarewell's pillars
@@ -3344,7 +3369,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         im.castShadow = im.receiveShadow = true; pillarGroup.add(im);
       };
       // H3b: a Cross room's own stone pillar (fixed) is drawn by the room kit.
-      batch(pillarGeo, basalt, w.pillars.filter((p) => !p.fixed), 1.1, 2.2, false);
+      batch(pillarLook ? pillarLook.geo : pillarGeo, pillarLook ? pillarLook.mat : basalt, w.pillars.filter((p) => !p.fixed), 1.1, 2.2, false);
       if (kilnLook && w.stones.length) {
         // Round 4: the Kiln's cover is part of the room, not a prop: a squat brick beehive kiln on a dark footing, built
         // from the same pixel bricks as the walls (real geometry, no outline, no glow; one draw and one shadow draw for all
