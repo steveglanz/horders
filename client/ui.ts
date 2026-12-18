@@ -25,7 +25,7 @@ import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLines, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -1451,10 +1451,11 @@ export class Hud {
   /**
    * Design (23 Nov): a run's loot that beats what you wear gets one small "Equip upgrade" button under the loot, so a
    * player who never opens Bags still wears the chest's upgrade. One tap equips the best new piece for each slot it
-   * improves, then the button is gone. Nothing shows when no piece is an upgrade.
+   * improves, then the button is gone. Nothing shows when no piece is an upgrade. Batch 14 fix 7a: pieces come from
+   * gearUpgrades, so the gear change it prints is never negative (a better-stat, lower-level piece stays in Bags).
    */
   private upgradeButton(rewards: RunRewards, hero: HeroProfile): void {
-    const ups = lootUpgrades(hero, rewards.items);
+    const ups = gearUpgrades(hero, rewards.items);
     if (!ups.length) return;
     // Batch 14 fix 5d: the button counts in gear score, the same number as the end line "Equip: gear A to B" above
     // it (it said "+107", the summed item scores, so one upgrade showed two numbers).
@@ -1613,7 +1614,7 @@ export class Hud {
       const ilvlLine = n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, lootUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
         : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
