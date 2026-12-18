@@ -20,7 +20,7 @@ import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
 import type { HeatId } from '../../sim/content/heat';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
-import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
 
 /** Floor tiles: the room's 0.62-unit firebrick tiles (renderer.ts buildRoom), drawn into one repeating texture. */
@@ -417,7 +417,12 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
 
   // H2d props: each themed room gets one batch of its theme's prop along its far and side walls (never the low near
   // ledge, never an island), spaced out and kept off the doorways, so the middle of the room stays clear for the fight.
-  const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
+  // Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): its props' stone parts wear the place's own wall ashlar (stoneMasked),
+  // still one material, so still one draw per room. The other places keep plain vertex colours until their own PRs.
+  const stoneProps = o.place === 'coldmarrow' && look ? look : undefined;
+  const propMat = stoneProps
+    ? stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }), nearestTex(stoneProps.wall()), BRICK_REPEAT))
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
   const propGeo = new Map<ThemeId, THREE.BufferGeometry>();
   type Props = { mesh: THREE.InstancedMesh; id: ThemeId; at: THREE.Matrix4[]; ch: Chunk };
   const props: Props[] = [];
