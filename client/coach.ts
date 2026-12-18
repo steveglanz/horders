@@ -27,6 +27,11 @@ const TIPS: Record<string, string> = {
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
   plant: 'Stand still to shoot. You glow.',
+  // Batch 14 step 3 (CP2 panel, 27 Nov: a veteran tapped E three times and got Charge): the Bulwark's Parry is a hold on
+  // the Charge button, and only the pause help said so. Said once per browser, the first time a red mark lands on a
+  // Bulwark after the red-circle line. `{b}` is the button's name ("Charge"), `{k}` its key.
+  parry: 'Hold {b} as a red hit lands: you Parry it, no damage.',
+  parryKeys: 'Hold {k} ({b}) as a red hit lands: you Parry it, no damage.',
 };
 const TIP_TIME = 5;
 
@@ -151,7 +156,7 @@ export class Coach {
 
   /** L1: one line the first time a red hit circle lands near the hero, or a gold soak circle appears. */
   private tickTips(w: World): void {
-    if (this.tip && w.time < this.tipUntil) return this.show('tip', TIPS[this.tip]);
+    if (this.tip && w.time < this.tipUntil) return this.show('tip', this.tipText(w, this.tip));
     this.tip = '';
     const p = w.player;
     let found = this.plantTip(w) ? 'plant' : '';
@@ -161,6 +166,9 @@ export class Coach {
       if (t.kind === 'soak' && !this.seenTips.has('gold')) { found = 'gold'; break; }
       if (t.kind === 'hit' && !this.seenTips.has('red') && Math.hypot(t.x - p.x, t.y - p.y) < t.r + 60) { found = 'red'; break; }
     }
+    // The Bulwark's Parry (a hold on its Charge button), the first time a red mark is on it after the red line was said.
+    if (!found && !this.seenTips.has('parry') && this.seenTips.has('red') && w.cls === 'bulwark' && w.holdVerbSlot >= 0
+      && w.telegraphs.some((t) => t.alive && t.kind === 'hit' && Math.hypot(t.x - p.x, t.y - p.y) < t.r + PLAYER_RADIUS)) found = 'parry';
     // A party with no true interrupter, the first time a boss starts a cast that someone could otherwise stop.
     if (!found && !this.seenTips.has('nokick') && w.heroes.length > 1 && !w.heroes.some((h) => CLASSES[h.cls].kick)
       && w.enemies.some((e) => e.alive && e.def.rank === 'boss' && e.castId && e.interruptible)) found = 'nokick';
@@ -169,7 +177,16 @@ export class Coach {
     this.tipUntil = w.time + TIP_TIME;
     this.seenTips.add(found);
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
-    this.show('tip', TIPS[found]);
+    this.show('tip', this.tipText(w, found));
+  }
+
+  /** A tip's line; the Parry line names the hero's own button (and key, off touch). */
+  private tipText(w: World, id: string): string {
+    if (id !== 'parry') return TIPS[id];
+    const slot = w.holdVerbSlot;
+    const a = w.abilities[slot];
+    const line = this.touch ? TIPS.parry : TIPS.parryKeys;
+    return line.replace('{b}', a?.name ?? 'Charge').replace('{k}', a?.key ?? 'E');
   }
 
   private next(step: Step, now: number, _w: World): void {

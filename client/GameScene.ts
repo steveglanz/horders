@@ -2160,6 +2160,10 @@ export class GameScene extends Phaser.Scene {
             this.shakeBy(0.4);
             this.pulseVignette('hurt big');
             if (this.frost) { this.frost.classList.remove('flash'); void this.frost.offsetWidth; this.frost.classList.add('flash'); }
+          } else if (ev.id === 'gorgeStart') {
+            // Batch 14 step 3 (CP2 panel, 27 Nov: "Gorge heal has no readable cast"): the Taster has no Gorge cast since
+            // BOSSV2; left unhit for KILN_V2.gorgeQuiet s it heals. Say so over it, in the heal numbers' green.
+            this.floatText(ev.x, ev.y - 56, 'Gorging: hit it!', '#7dffb0', 20);
           }
           break;
         case 'castStart':

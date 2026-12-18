@@ -20,7 +20,7 @@ export const SHORT_TIP: Record<string, string> = {
   [E.wardens.tip]: 'Get clear of their slams.',
   [E.warpack.tip]: 'Thin the hounds first.',
   [E.brute.tip]: 'Quench its Ground Pound.',
-  [E.ashmaw.tip]: 'Quench its Gorge.',
+  [E.ashmaw.tip]: 'Keep hitting it, or it heals.',
   [E.acolytes.tip]: 'Censers first.',
   [E.spitters.tip]: 'Run the Spouts down.',
   [E.riftfall.tip]: 'Break the Crack first.',
