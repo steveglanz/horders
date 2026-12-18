@@ -50,3 +50,13 @@ describe('TIER_BOSS band: a class share per gear band', () => {
     expect(w.entryBoss!.hp).toBeCloseTo(t.hp[8] * t.cls!.lumen! * t.band!.lumen![6]);
   });
 });
+
+// 18 Dec 2026: a Delver's Key run keeps its own growth (KEYS per level); the TIER_BOSS curve stays off it.
+describe('TIER_BOSS stays off Key runs', () => {
+  it('a Key run at a curve tier has no tier boss share; the plain run at that tier does', () => {
+    const plain = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright' });
+    expect(plain.entryBoss!.hp).toBeGreaterThan(1);
+    const key = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright', keyLevel: 20 });
+    expect(key.entryBoss).toBeUndefined();
+  });
+});

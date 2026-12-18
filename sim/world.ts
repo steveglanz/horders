@@ -3187,7 +3187,9 @@ export class World {
   get entryBoss(): { hp: number; hit: number } | undefined {
     if (this.firstDelve || this.stress || this.rush) return undefined;
     // Batch 13 step 2: a solo place's tier with no ENTRY_BOSS row reads its TIER_BOSS curve (and the Kiln past KILN_BOSS_HP).
-    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier] ?? tierBoss(this.dungeonId, this.tier);
+    // Not on a Delver's Key run (18 Dec 2026): a Key boss grows by KEYS.hpPerLevel/dmgPerLevel alone. With the curve on top
+    // (x3-6 health at tier 15) the 20-hour run's top Key sat at +2-3 by hour 10 (was +16-26), and Key wins ran past par.
+    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier] ?? (this.keyLevel ? undefined : tierBoss(this.dungeonId, this.tier));
     // A solo hero's class can take its own share of her health (`cls`), for the classes that ran far off the rest.
     // Batch 12 step 2: and its own share of her hits (`clsHit`), where a longer fight lost more of its runs than the rest.
     const solo = this.heroes.length === 1;
