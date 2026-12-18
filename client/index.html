@@ -523,7 +523,7 @@
   body.text-large #tName { white-space: nowrap; }
   /* Not on landscape phones: there the frame rides in the top row, and 500px covered your health and the clock. */
   @media (min-width: 700px) and (min-height: 521px) { body.text-large #target { width: min(80vw, 500px); } }
-  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
+  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-from, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
   /* Display options (pause menu and main menu): segmented choices. */
   .opts { display: grid; gap: 10px; margin: 12px 0 10px; text-align: left; }
   .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; flex-wrap: wrap; }
@@ -1428,6 +1428,7 @@
   .key-run .ttl { font: 600 17px var(--serif); margin: 0 0 4px; }
   .key-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
   .key-sub .gtile { border-radius: 6px; }
+  .key-from { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .key-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .key-stats span { font-size: 12px; color: var(--muted); background: rgba(0,0,0,0.3); border: 1px solid rgba(190,140,255,0.2); border-radius: 8px; padding: 3px 8px; }
   .key-stats b { color: var(--ink); }
