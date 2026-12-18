@@ -1623,7 +1623,11 @@
   .dungeons.rows { display: flex; flex-direction: column; gap: 8px; }
   .dg-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 6px; }
   .dg-rowh { padding-top: 13px; font: 700 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-  .dg-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 82px), 1fr)); gap: 6px; }
+  /* Batch 14 step 5: at most three tiles a row on a phone held upright. At 430 wide (iPhone Pro Max) the old 82 px
+     minimum made four, too narrow for "Hammerdeep" and "Coldmarrow" ("Hammer...", 18 Dec sweep). Two at 320, as before.
+     Short landscape screens keep more tiles a row, each at least 100 px so the longest name fits. */
+  .dg-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(82px, calc((100% - 12px) / 3))), 1fr)); gap: 6px; }
+  @media (orientation: landscape) and (max-height: 520px) { .dg-cells { grid-template-columns: repeat(auto-fill, minmax(min(100%, 100px), 1fr)); } }
   .dungeons.rows .dg { min-height: 44px; padding: 6px 6px 6px 7px; justify-content: center; align-items: flex-start; gap: 1px; }
   .dungeons.rows .dg b { font: 600 12.5px/1.15 var(--sans); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .dungeons.rows .dg .lock { order: 0; align-self: flex-start; margin: 0; padding: 0; font: 600 10.5px/1.2 var(--sans); white-space: nowrap; }
@@ -1819,6 +1823,9 @@
      the right of the party frames instead of over their names and role tags. */
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 561px) and (max-width: 759px) {
     #target { width: min(34vw, 340px); }
+    /* Batch 14 step 5: a long boss state ("Breathing · Get behind her") ran out of the frame over the fight count;
+       it wraps inside the frame instead. */
+    :is(#tTitle, #tPhase) { flex: 0 1 auto; min-width: 0; white-space: normal; }
     #hud.tgt .stat { font-size: 0; }
     #hud.tgt .stat b { font-size: 16px; }
     #hud:not([hidden]):has(#party:not([hidden])) ~ #banner { margin-left: 212px; margin-right: 14px; max-width: none; }
