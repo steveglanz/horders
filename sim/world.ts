@@ -10012,8 +10012,11 @@ export class World {
       // Mirror Ward: part of the damage comes back at the attacker. Not the PLANT boost (14 Dec 2026): strict plant
       // made a planted shot hit x1.35-3.5, and the reflection grew with it, so the Warden's own ward killed ranged heroes
       // (Foundry t2-4 seeds 1-8: Slagbinder 3 and Emberwright 1 of their 8 losses).
+      // Nor all of HARDER (18 Dec 2026): hurtPlayer scales every blockable hit by harderHit, but this is the hero's own
+      // damage coming back, so it keeps only harderHit ^ FOUNDRY.mirrorHarder (see FOUNDRY.mirrorHarder).
       const plantBoost = Math.max(1, (this.plantShot ? this.plantMul : 1) * this.orbPlant);
-      this.hurtPlayer((dmg / plantBoost) * FOUNDRY.mirrorReflect, -1, false, 'its Mirror Ward');
+      const harder = this.harderHit;
+      this.hurtPlayer((dmg / plantBoost) * FOUNDRY.mirrorReflect * dpow(harder, FOUNDRY.mirrorHarder - 1), -1, false, 'its Mirror Ward');
     }
     // BOSS_FURY: a Cracked boss takes double for BOSS_FURY.crack s, but the extra never adds more than crackCap of her bar
     // in one hit (a Cutwick's Execution crit already takes 13-38% of the Kiln Mother's bar; doubled it took 75%).
@@ -15283,6 +15286,13 @@ export const FOUNDRY = {
   mirrorCast: 2,
   mirrorTime: 3,
   mirrorReflect: 0.12,
+  /**
+   * How much of HARDER's hit share (World.harderHit) a Mirror Ward reflection keeps: reflection x harderHit ^ this.
+   * 18 Dec 2026 (batch 14 step 3 finding): at Foundry t3 the Slagbinder's reflection carried HARDER.hit 1.8 x early 1.3
+   * = 2.34, and the Ward was the lowest point of 13 of 16 runs (average bot, hero-t4, seeds 1-16: 13/16 wins, lowest
+   * health median 33%, band 30-70%). At 0 (none of it): t2 77%, t3 70% (too easy). At 0.5: t2 65%, t3 51%, 15/16 wins.
+   */
+  mirrorHarder: 0.5,
   /** Share of max health healed per Temper stack boiled off in a vent. */
   ventHealPerStack: 0.04,
   rekindleCast: 6,

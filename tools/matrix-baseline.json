@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "e2399fb + batch 12 step 3a",
-  "date": "2026-12-17",
-  "command": "CHECK=1 OUT= npx tsx tools/matrix.ts per place (PLACES=hammerdeep), cells merged"
+  "commit": "96b9a2d + Mirror Ward mirrorHarder 0.5",
+  "date": "2026-12-18",
+  "command": "CHECK=1 OUT= npx tsx tools/matrix.ts per place (PLACES=foundry), cells merged"
  },
  "cells": [
   {
@@ -119,18 +119,18 @@
    "tier": 4,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
     "trash": 8,
     "named": 19,
-    "boss": 71
+    "boss": 69
    },
    "n": {
     "trash": 2,
-    "named": 15,
-    "boss": 5
+    "named": 16,
+    "boss": 6
    },
-   "delve": 181
+   "delve": 173
   },
   {
    "place": "foundry",
@@ -140,15 +140,15 @@
    "wins": 6,
    "median": {
     "trash": 10,
-    "named": 15,
-    "boss": 81
+    "named": 16,
+    "boss": 96
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 182
+   "delve": 208
   },
   {
    "place": "foundry",
@@ -159,14 +159,14 @@
    "median": {
     "trash": 13,
     "named": 17,
-    "boss": 75
+    "boss": 80
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 188
+   "delve": 190
   },
   {
    "place": "foundry",
@@ -177,14 +177,14 @@
    "median": {
     "trash": 8,
     "named": 13,
-    "boss": 65
+    "boss": 64
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 161
+   "delve": 156
   },
   {
    "place": "hammerdeep",
