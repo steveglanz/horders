@@ -523,6 +523,34 @@ body.tabs .hub.townmode[data-tab="delve"] #townBack:not([hidden]) { position: fi
 body.tabs .hub.townmode:is([data-tab="hero"], [data-tab="group"]) #heroStrip { display: none; }
 body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibility: hidden; }
 
+/* Batch 14 fix 5a (18 Dec 2026): phones on their side (568x320 to 932x430). Under the foot the scene had only x1 and
+   the building plates sat on each other. Now the scene takes the left side at full height (x2, x3 from 480 px tall), so
+   the plates keep the room they have on a 320 px phone held upright, and the top bar, the Hearthkeeper, the place pill
+   and Delve stack on the right. The Delve sheet still rises over both. */
+@media (orientation: landscape) and (max-height: 520px) {
+  /* The box is wider than the x2 scene (256 px) so the edge plates (Trade Hall, Notice Board) stay on screen. */
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { --town-w: 296px; padding-left: calc(var(--town-w) + 10px + env(safe-area-inset-left)); }
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
+    position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left); width: var(--town-w); margin: 0; align-items: center;
+  }
+  body.tabs .hub.townmode[data-tab="town"] .hub-foot { margin-top: auto; }
+  body.tabs .hub.townmode[data-tab="town"] .hub-foot .primary.big { width: 100%; }
+  /* The bubble is narrower here (about 250 px at 568x320), so her line may take a third row; tools/keeperfit.cjs
+     VIEW=568x320 checks every line fits three. */
+  body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { -webkit-line-clamp: 3; line-clamp: 3; }
+}
+/* The smallest (568x320): the right side is ~250 px, so the hero chip shows its class glyph and level, not the name,
+   and takes a second row under the embers, leaving sound and Settings on the first. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #heroChip .th-name { display: none; }
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) .hub-top { grid-template-columns: auto 1fr; row-gap: 6px; }
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) .hub-top .snd-cell { grid-column: 2; grid-row: 1; justify-self: end; }
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #heroChip { grid-column: 1; grid-row: 2; }
+}
+@media (orientation: landscape) and (min-height: 480px) and (max-height: 520px) {
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { --town-w: 440px; }
+}
+
 /* ---- Wide screens (wider than 899 px and taller than 599 px; town.md "Wide screens") ----
    The scene sits in the left column at a larger whole-number scale, the Hearthkeeper's bubble under it; the open
    building's pane fills the right column (the Delve pane by default) with Delve under it. The Forge opens the bags
