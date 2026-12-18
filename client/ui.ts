@@ -374,26 +374,32 @@ export class Hud {
   }
 
   /**
-   * In play: one small glyph chip per Omen next to the buff chips, so a delve's Omens stay on screen the whole run
-   * (30 Nov playtest: they were only on the hub and end chips). A tap shows the Omen's name and its one line; the
-   * next tap anywhere, or 4 s, hides it. A mouse gets it on hover too.
+   * In play: the delve's Omens (and the Court's Mood, today's Heat) as glyphs next to the buff chips, so they stay on
+   * screen the whole run (30 Nov playtest: they were only on the hub and end chips). Batch 15 step 3 (polish.md S2):
+   * the glyphs sit in ONE chip, a single 44 px wide tap target; one chip per Omen was 28x44 and a Key run's many
+   * Omens filled the row at 320. A tap lists every Omen with its one line; the next tap anywhere, or a few seconds, hides it.
+   * A mouse gets it on hover too.
    */
   private omenTipTimer = 0;
   private showOmenChips(ids: OmenId[], heat?: (typeof HEATS)[keyof typeof HEATS]): void {
     const chips = $('omenChips');
     chips.hidden = !ids.length && !heat;
-    chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('')
-      // The Court's Mood (today's Heat) gets the same chip after the Omens, so it shows in play too, not only in pause.
-      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="This delve: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
-    chips.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
-      if (el.dataset.omen) {
-        const o = OMENS[el.dataset.omen as OmenId];
-        setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
-      } else if (heat) setTip(el, () => `<b>This delve: ${heat.name}</b><br>${heat.text}`);
-      el.addEventListener('click', () => {
-        clearTimeout(this.omenTipTimer);
-        if (toggleTip(el)) this.omenTipTimer = window.setTimeout(() => hideTipFor(el), 4000);
-      });
+    if (chips.hidden) { chips.innerHTML = ''; this.stackDirty = true; return; }
+    const names = ids.map((id) => OMENS[id].name);
+    const label = [names.length ? `${names.length === 1 ? 'Omen' : 'Omens'}: ${names.join(', ')}` : '', heat ? `This delve: ${heat.name}` : '']
+      .filter(Boolean).join('. ');
+    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}">`
+      + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${glyph(OMEN_ICON[id].d, 16)}</span>`).join('')
+      + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${glyph(HEAT_ICON[heat.id].d, 16)}</span>` : '')
+      + '</button>';
+    const btn = chips.querySelector<HTMLButtonElement>('button')!;
+    setTip(btn, () => ids.map((id) => `<b>Omen: ${OMENS[id].name}</b><br>${OMENS[id].text}`)
+      .concat(heat ? [`<b>This delve: ${heat.name}</b><br>${heat.text}`] : []).join('<br>'));
+    // A longer list stays up longer: 4 s for one line, +2 s for each more, at most 12 s.
+    const ms = Math.min(12000, 4000 + 2000 * (ids.length + (heat ? 1 : 0) - 1));
+    btn.addEventListener('click', () => {
+      clearTimeout(this.omenTipTimer);
+      if (toggleTip(btn)) this.omenTipTimer = window.setTimeout(() => hideTipFor(btn), ms);
     });
     this.stackDirty = true;
   }
