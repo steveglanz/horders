@@ -604,3 +604,39 @@ Changed cells, boss median s (wins of 6), main -> after:
 | wrackline | 12 | 92 (4/6) | 70 (1/6) → 72 (1/6) | 60 (4/6) | 82 (2/6) | 74 (4/6) → 87 (4/6) |
 | wrackline | 14 | 66 (6/6) → 80 (6/6) | 71 (5/6) | 56 (2/6) | 61 (1/6) | 53 (4/6) |
 | wrackline | 15 | 42 (4/6) → 70 (4/6) | 85 (4/6) | 95 (2/6) | 84 (3/6) | 92 (3/6) |
+
+## Each lead's Fill party in the group places (roadmap batch 13 step 3, 18 Dec 2026)
+
+`tools/matrix.ts SWEEP=1 PLACES=hammerdeep` (or `ashvents`, `pressworks`) now sweeps a group place too: each class leads
+the party the game gives it, as the gate plays that place (the Hammerdeep with `fillClasses` heroes in their own files,
+the Ashvents and the Pressworks with Fill with bots). A door that opens by level never plays a hero file under its gate
+row's (the Ashvents at t7-9 plays hero-t10, not hero-t6, whose heroes are level 4-5 against its level 9 door).
+
+`fillClasses` gives four of the five leads the same party (Bulwark, Lumen, Duskblade, Emberwright), so their cells are one
+party on different seeds and are read pooled (12-24 runs). Only the Slagbinder's party differs: Bulwark, Lumen, Duskblade,
+no Emberwright, which carries these fights (batch 12 step 3a). Its boss ran long at every tier but the Pressworks t14.
+
+Boss median on wins, s (wins). Before = main 69c1976; seeds 1-6 for the Hammerdeep, 1-3 per lead elsewhere.
+
+| Place | Tier | Emberwright party, before | after | Slagbinder party, before | after |
+|---|---|---|---|---|---|
+| Hammerdeep | 5 | 75 (20/24) | 75 (20/24) | **106** (3/6) | 86 (6/6) |
+| Hammerdeep | 6 | 64 (18/24) | 69 (19/24) | **95** (2/6; the long fights lost) | 79 (6/6) |
+| Ashvents | 7 | 67 (9/12) | 65 (8/12) | **128** (2/3) | 70 (3/3) |
+| Ashvents | 9 | 64 (12/12) | 64 (11/12) | **106** (3/3) | 66 (3/3) |
+| Ashvents | 11 | 58 (**6/12**) | 69 (11/12) | 84 (**1/3**) | 83 (3/3) |
+| Ashvents | 13 | 53 (**5/12**) | 68 (11/12) | - (**0/3**) | 80 (3/3) |
+| Pressworks | 10 | 91 (9/12) | unchanged | **115** (3/3) | 78 (3/3) |
+| Pressworks | 12 | 88 (7/12) | unchanged | **117** (2/3) | 81 (3/3) |
+| Pressworks | 14 | 67 (9/12) | unchanged | 66 (2/3) | unchanged |
+| Pressworks | 15 | 67 (10/12) | unchanged | 99 (3/3; 46/99/151) | unchanged |
+
+Changes (sim/world.ts `ENTRY_BOSS`): the Hammerdeep t5-6 and the Ashvents/Pressworks rows carry the `party` Emberwright
+share (#1358's lever); in the Ashvents and the Pressworks t10-13 `hp` is the old row divided by that share, so a party
+with an Emberwright meets exactly the old health (unit test) and the gate's Ashvents t9 and Pressworks t10 cells don't
+move. The Hammerdeep t6 Emberwright party is a little longer (hp 1.75 -> 1.92, 64 -> 69 s). Cousin Fork from t10 hits
+softer (1.03-1.15 -> 0.92): the bot party lost half its Ashvents fights there, every loss in his fight with him at 5-20%.
+Measured t7/9/11/13 and t10/12/14/15; Ashvents t8, t10, t12, t14-16 and Pressworks t11/t13 sit between measured rows.
+Gate `CHECK=1` passes on all 12 places. Not done here (step 3b): the raid rows between measured tiers (Crucible 9, the
+tier 11 rows), and the Pressworks Emberwright party at t10-12 (7-9/12 wins, 88-91 s; 3 seeds per lead swing it 70-112 s).
+Probe and runs: /mnt/project-files/horders/classes/batch13-step3/ (gp.ts: copy to tools/pt/, pooled per party, EB= JSON row override).

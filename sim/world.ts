@@ -14779,7 +14779,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.8 }, clsHit: { emberwright: 0.65 } } },
-  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
+  // Batch 13 step 3 (18 Dec 2026): t5-6 the same way as t4. The Slagbinder's Fill party (Bulwark, Lumen, Duskblade) ran
+  // 106 s at t5 and 95-121 s at t6 (its long fights lost before; seeds 1-6); now 86 / 79 s, 6/6 wins each. The other four
+  // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
+  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 1.0, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.96, hit: 0.57, party: { emberwright: 2.0 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
@@ -14787,8 +14790,19 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // t10 12/16, t13 12/16; Pressworks t10 12/16, t13 12/16, t15 11/16. There are no t15 heroes, so t15 was measured two
   // tiers under-geared: a real t15 party may find it easier. Gear moves these more than the rows (Ashvents t12: 1/8 on
   // hero-t10, 8/8 on hero-t13). Logs: /mnt/project-files/horders/classes/group-bosses-1b/.
-  ashvents: { 7: { hp: 2, hit: 0.93 }, 8: { hp: 1.75, hit: 0.89 }, 9: { hp: 1.55, hit: 0.85 }, 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
-  pressworks: { 10: { hp: 1, hit: 0.85 }, 11: { hp: 0.75, hit: 1 }, 12: { hp: 0.8, hit: 1 }, 13: { hp: 0.85, hit: 1 }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
+  // Batch 13 step 3 (18 Dec 2026): each lead's own Fill with bots party (tools/matrix.ts SWEEP=1 PLACES=ashvents; the
+  // Ashvents opens at level 9, so hero-t10 from t7). A party with an Emberwright keeps the old health exactly (hp is the old row / party); the
+  // Slagbinder's party (none) ran 106-128 s at t7-9 and is now 66-83 s at t7-13. From t10 the bot party lost half its
+  // fights to Cousin Fork (wins 6/12 t11, 5/12 t13, every loss in his fight), so his hits are softer there: 11/12 each.
+  // Measured t7, t9, t11, t13 (seeds 1-3 per lead); t8, t10, t12 and t14-16 sit between or repeat t13.
+  ashvents: {
+    7: { hp: 2 / 1.56, hit: 0.93, party: { emberwright: 1.56 } }, 8: { hp: 1.75 / 1.5, hit: 0.89, party: { emberwright: 1.5 } }, 9: { hp: 1.55 / 1.46, hit: 0.85, party: { emberwright: 1.46 } },
+    10: { hp: 1.2 / 1.4, hit: 0.92, party: { emberwright: 1.4 } }, 11: { hp: 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.39 } }, 12: { hp: 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
+    13: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 14: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
+  },
+  // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
+  // unchanged (hp x party). t14-15 measured 66-67 s for both parties, no change.
+  pressworks: { 10: { hp: 1 / 1.3, hit: 0.85, party: { emberwright: 1.3 } }, 11: { hp: 0.75 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 12: { hp: 0.8 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 13: { hp: 0.85 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
   // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill
