@@ -60,3 +60,39 @@ jobs:
           SUMMARY: ${{ runner.temp }}/summary.md
       - if: always()
         run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+  # Batch 12 step 4 (roadmap G4): the art checks that run in about 3 minutes or less, one job each (as never-lose):
+  #   frames  tools/heroframes.cjs + tools/foeframes.cjs with CHECK=1: every 3D pixel hero and foe frame draws, at its
+  #           own size, not blank, not a filled box; the heroes have every frame their animations ask for (no build;
+  #           the two take ~3 s together, so they share a runner).
+  #   flat    tools/flatcheck.cjs CHECK=1: the bot plays a whole Kiln delve in ?flat=1 (FLAT badge, no 3D) and in the
+  #           2D look to the end screen, no page error (~1 min).
+  #   perf    tools/perf.cjs CHECK=1: 600 foes at 1x, no page error, game code under 8 ms a frame (fps not judged: the
+  #           runner has no GPU) (~45 s).
+  # The slower draw-call sweep (96 at 320x568) runs nightly in art-nightly.yml. Times and where each art tool runs:
+  # docs/store/README.md, "Art checks: where each runs".
+  art:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { check: frames, build: false, run: 'node tools/heroframes.cjs && node tools/foeframes.cjs' }
+          - { check: flat, build: true, run: 'node tools/flatcheck.cjs' }
+          - { check: perf, build: true, run: 'node tools/perf.cjs' }
+    name: art (${{ matrix.check }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - if: matrix.build
+        run: npm run build
+        env:
+          NEVER_LOSE_PART: none
+      - run: ${{ matrix.run }}
+        env:
+          CHECK: '1'

@@ -24,6 +24,31 @@ listeners, the renderer's GPU geometries, textures or shader programs, or the me
 with the build. First run 16 Dec 2026 (roadmap batch 8 step 3): GPU textures grew about 70 a delve (360 -> 920), fixed in
 client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/.
 
+## Art checks: where each runs
+
+Batch 12 step 4 (roadmap G4, 17 Dec 2026). Every art and look tool with a pass/fail, its time on main d9f78dd in this
+container (4 cores, software WebGL, a build already made; a CI runner adds ~1 min for the Playwright install and ~1 min
+for the build), and where it runs. "PR" = a job in .github/workflows/ci.yml, so automerge waits on it; "nightly" =
+.github/workflows/art-nightly.yml (03:47 UTC, or run it by hand); "thread" = only the thread that changes that art.
+
+| Tool | What fails it | Time | Where |
+|---|---|---|---|
+| `CHECK=1 node tools/heroframes.cjs` | a 3D pixel hero frame that throws, is the wrong size (frame or glow mask), is blank or a filled box; a missing animation frame (idle, walk0, wind, atk, hit, guard, roll0-3, down) or class | ~1 s (210 frames) | PR, `art (frames)` |
+| `CHECK=1 node tools/foeframes.cjs` | the same for every foe and boss pixel set, as renderer.ts builds them (re-glazed and Pressworks sets included); a set with no frame 0 | ~2 s (105 sets, 2,091 frames) | PR, `art (frames)` |
+| `CHECK=1 node tools/flatcheck.cjs` | the bot's Kiln delve does not reach the end screen in `?flat=1` or the 2D look, a page error, no FLAT badge, or the 3D look loading in either | ~53 s | PR, `art (flat)` |
+| `CHECK=1 node tools/perf.cjs` | 600-foe stress at 1x CPU (phone, phone @2x, desktop): a page error, under 550 foes, or game code over 8 ms a frame (fps printed, never judged: no GPU) | ~43 s | PR, `art (perf)` |
+| `tools/bosskillcheck.cjs` (frames steady 60 s, every launch boss killed in 3D) | see the tool | ~3-4 min a place | PR, `never-lose` (since #1166) |
+| `tools/lightcheck.cjs` (Graphics: Light) | see the tool | ~2 min | PR, `never-lose (kiln)` |
+| `tools/openingcheck.cjs`, `tools/shellcheck.cjs` | see the tools | ~2.5 + ~2 min | PR, `never-lose (coop-rejoin)` |
+| `CHECK=1 node docs/art/rim-draws/sweep.cjs dist <out> <place>` (draw calls, cost bar 96 at 320x568, 4 heroes in group places) | any point over 96 draws, no Halls map, the boss fight never starting, a page error | 82-103 s a place (group places, 4 heroes; all 12 under 96, worst Flue 87), ~20 min for all 12 one after the other | nightly, one job a place |
+| `node tools/a11yshots.cjs <out>` (colour-blind, large text, no shake, 3D) | see the tool | ~6 min | thread (too slow for a PR; a candidate for batch 11 step 2's nightly list) |
+| `node tools/soakcheck.cjs` (30-minute 3D session) | growth delve over delve | ~11 min | before each store build (above) |
+| `node tools/coldstart.cjs` | report only (no GPU on the runner) | ~1 min | PR, `never-lose (kiln)`, never fails |
+| `tools/artsheet.cjs`, `tools/fxperf.cjs`, `tools/hubperf.cjs`, `tools/killperf.cjs`, `tools/partyperf.cjs`, every `tools/*shots.cjs` and `docs/art/*/shots.cjs` | nothing: shots and numbers for a person to judge | varies | thread |
+
+To make another art tool a PR job: give it a `CHECK=1` pass/fail (exit 1), time it, and add a line to the `art` matrix in
+ci.yml if it runs in about 3 minutes or less; slower ones go in art-nightly.yml.
+
 ## Screenshots
 
 The screenshots are too large to keep in the repo (about 2 MB each), so they are
