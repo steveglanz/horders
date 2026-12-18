@@ -27,6 +27,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { frames as artFrames, HERO, HERO_SPEC } from './art';
 import { foeSets, FOE_PX, FOE_WALK } from './foes48';
+import { fillFrames } from './framefill';
 import { coldSets } from './foescold48';
 import { bossSets } from './bosses48';
 import { heirSets } from './glassheir48';
@@ -2169,6 +2170,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets(), ...regentSets(), ...forkSets(), ...stampSets(), ...tasterSets(), ...slaglingSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   Object.assign(PIX, reglazeSets(PIX as never)); // batch 5 step 1: the Ashvents' and the Pressworks' re-glazed foes
   Object.assign(PIX, pressSets()); // the Pressworks' own clay press tools (press48.ts) over their re-glazed sets
+  fillFrames(PIX as never); // batch 14 fix 6c: a set with no drawn hit frames recoils from its own pixels; one with no idle breathes (framefill.ts)
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   /** How many frames of each pose a pixel set has: walk '0'..'n-1', and idle0.., wind0.., atk0.., hit0.. (0 = none). */
   const poseN = new Map<string, { walk: number; idle: number; wind: number; atk: number; hit: number }>();
