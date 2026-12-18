@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
-import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, TEXEL, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, TEXEL, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -3107,6 +3107,29 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const stoneGeo = brickStone ? new THREE.BoxGeometry(1.8, 1, 1.8) : new THREE.CylinderGeometry(0.95, 1.08, 1, 9);
   const stoneMat = brickStone ? new THREE.MeshStandardMaterial({ map: canvasTex(brickCanvas(), { repeat: [1, 2] }), color: '#ffd0b4', emissive: new THREE.Color('#2a1008'), roughness: 0.9 }) : basalt.clone();
   if (!brickStone) (stoneMat as THREE.MeshStandardMaterial).color.set(th0.tile).multiplyScalar(1.15);
+  /**
+   * Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): the Coldmarrow's standing stones were smooth dark drums (step 6 shots).
+   * Now a rough block in its own frost-stone ashlar on a darker foot, with a rime cap (stoneMasked: the cap stays plain).
+   * One geometry, one material: still one draw and one shadow draw for every stone.
+   */
+  const coldStone = rid === 'coldmarrow' && PLACE_LOOK.coldmarrow ? (() => {
+    const tint = (g: THREE.BufferGeometry, c: string, st: number) => {
+      const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('stone', new THREE.BufferAttribute(new Float32Array(n).fill(st), 1));
+      g.deleteAttribute('uv'); return g;
+    };
+    // Unit height from -0.5 to 0.5 (the batch scales it STONE_H tall), unit radius.
+    const geo = mergeGeometries([
+      tint(new THREE.CylinderGeometry(1.08, 1.14, 0.12, 9).translate(0, -0.44, 0).toNonIndexed(), '#7a8294', 1),
+      tint(new THREE.CylinderGeometry(0.92, 1.04, 0.78, 9).translate(0, -0.0, 0).toNonIndexed(), '#ffffff', 1),
+      tint(new THREE.CylinderGeometry(0.98, 0.94, 0.1, 9).translate(0, 0.44, 0).toNonIndexed(), '#dce8f6', 0),
+      tint(new THREE.SphereGeometry(0.9, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.14, 1).translate(0, 0.49, 0).toNonIndexed(), '#eef4fc', 0),
+    ])!;
+    geo.computeVertexNormals();
+    const mat = stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ color: COLD_CLAY.face, roughness: 0.8, vertexColors: true }), pixelTex(PLACE_LOOK.coldmarrow.wall()), BRICK_REPEAT));
+    return { geo, mat };
+  })() : null;
   const STONE_H = 1.4;
   /**
    * The Kiln's beehive kiln (round 4), one geometry for a unit radius: a low footing (0.2 tall, a little wider, darker
@@ -3385,7 +3408,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         dome.computeBoundingSphere(); soot.computeBoundingSphere();
         dome.castShadow = !saver; dome.receiveShadow = true; soot.renderOrder = 1;
         pillarGroup.add(soot, dome);
-      } else batch(stoneGeo, stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
+      } else batch(coldStone ? coldStone.geo : stoneGeo, coldStone ? coldStone.mat : stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
     }
 
     // Heroes.

@@ -57,8 +57,13 @@ const part = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: n
   for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
   p.setAttribute('color', new THREE.BufferAttribute(a, 3));
   p.deleteAttribute('uv');
+  // Batch 14 fix 6b (Coldmarrow): 0 = plain vertex colour; stone() parts take the place's wall stone where the props'
+  // material is stoneMasked (kilnroom.ts). Other places' prop material ignores it.
+  p.setAttribute('stone', new THREE.BufferAttribute(new Float32Array(n), 1));
   return p;
 };
+/** Marks a part as dressed stone (see `part`'s `stone` attribute). */
+const stone = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes.stone.array as Float32Array).fill(1); return p; };
 
 /**
  * Each theme's prop as one geometry with vertex colours, standing on y = 0 with its back to -z (the wall), in 3D units.
@@ -142,30 +147,46 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     parts.push(part(box, '#8a6a34', -0.24, 0.04, 0.02, 0.08, 0.08, 0.3));
     parts.push(part(box, '#8a6a34', 0.24, 0.04, 0.02, 0.08, 0.08, 0.3));
   } else if (id === 'hearthless') {
-    // A dead hearth: a stone surround with a dark mouth, grey ash and two charred logs on the floor before it (no fire).
-    parts.push(part(box, '#5a6070', 0, 0.45, -0.15, 1.0, 0.9, 0.3));
-    parts.push(part(box, '#1c1e24', 0, 0.32, -0.02, 0.56, 0.5, 0.04));
-    parts.push(part(box, '#6a7080', 0, 0.94, -0.12, 1.1, 0.08, 0.36));
+    // A dead hearth: a dressed frost-stone surround (the Coldmarrow's wall ashlar) with a dark mouth under a stone arch,
+    // a mantel with rime along it and three icicles off its lip, grey ash and two charred logs before it (no fire).
+    // Batch 14 fix 6b (18 Dec 2026): it was a plain grey box with a black square, read as a box (step 6 shots).
+    parts.push(stone(part(box, '#c4ccdc', 0, 0.45, -0.15, 1.0, 0.9, 0.3)));
+    parts.push(stone(part(box, '#8a92a4', 0, 0.035, 0.02, 1.08, 0.07, 0.12)));
+    parts.push(part(box, '#14161c', 0, 0.28, -0.02, 0.5, 0.42, 0.04));
+    const arch = new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, false, -Math.PI / 2, Math.PI); arch.rotateX(-Math.PI / 2);
+    parts.push(part(arch, '#14161c', 0, 0.49, -0.02, 0.5, 0.5, 0.04));
+    for (const xx of [-0.31, 0.31]) parts.push(stone(part(box, '#dce4f0', xx, 0.4, 0.0, 0.12, 0.8, 0.06)));
+    parts.push(stone(part(box, '#a4acbc', 0, 0.94, -0.12, 1.1, 0.08, 0.36)));
+    parts.push(part(box, '#b8c8dc', 0, 0.985, -0.1, 0.8, 0.012, 0.2));
+    for (const [x, h] of [[-0.38, 0.16], [0.1, 0.12], [0.42, 0.2]] as const) {
+      const ic = new THREE.ConeGeometry(0.5, 1, 6); ic.rotateX(Math.PI);
+      parts.push(part(ic, '#c8dcf0', x, 0.9 - h / 2, 0.05, 0.05, h, 0.05));
+    }
     parts.push(part(ball, '#7c7e84', 0, 0.03, 0.2, 0.7, 0.08, 0.36));
     const log = new THREE.CylinderGeometry(0.5, 0.5, 1, 8); log.rotateZ(Math.PI / 2);
     parts.push(part(log, '#2a2624', -0.05, 0.08, 0.18, 0.5, 0.12, 0.12), part(log, '#2e2a28', 0.08, 0.1, 0.26, 0.42, 0.11, 0.11));
   } else if (id === 'rime') {
-    // An ice-crusted stone stump with a frosted cap and three icicles hanging off its lip.
-    parts.push(part(cyl, '#5c6a80', 0, 0.35, 0, 0.5, 0.7, 0.5));
-    parts.push(part(cyl, '#d4e4f4', 0, 0.74, 0, 0.56, 0.1, 0.56));
+    // A frost-stone stump (the wall ashlar, a darker foot) with a rime cap and three icicles hanging off its lip.
+    // Batch 14 fix 6b: it was a smooth grey drum under a white lid, read as a plain white post.
+    parts.push(stone(part(cyl, '#8a92a4', 0, 0.04, 0, 0.58, 0.08, 0.58)));
+    parts.push(stone(part(cyl, '#d4dae6', 0, 0.37, 0, 0.5, 0.62, 0.5)));
+    parts.push(part(cyl, '#a8bcd4', 0, 0.71, 0, 0.55, 0.06, 0.55));
+    parts.push(part(ball, '#b4c6dc', 0, 0.74, 0, 0.44, 0.07, 0.44));
     for (const [x, z, h] of [[-0.18, 0.2, 0.3], [0.05, 0.27, 0.22], [0.22, 0.14, 0.34]] as const) {
       const ic = new THREE.ConeGeometry(0.5, 1, 6); ic.rotateX(Math.PI);
       parts.push(part(ic, '#c8dcf0', x, 0.69 - h / 2, z, 0.06, h, 0.06));
     }
   } else if (id === 'drift') {
-    // Snow heaped against the wall: three soft white mounds.
+    // Snow heaped against the wall: three soft white mounds, a frost-stone block half buried in the biggest.
+    parts.push(stone(part(box, '#b4bccc', -0.12, 0.16, -0.14, 0.4, 0.32, 0.3)));
     parts.push(part(ball, '#e4ecf4', 0, 0.1, -0.05, 1.0, 0.42, 0.6));
     parts.push(part(ball, '#d8e2ee', -0.42, 0.06, 0.08, 0.56, 0.26, 0.44));
     parts.push(part(ball, '#dce6f0', 0.4, 0.05, 0.12, 0.5, 0.22, 0.4));
   } else if (id === 'crypt') {
-    // A stone coffin along the wall: a dark box with a lid stepping in, frost on the lid.
-    parts.push(part(box, '#4a4e5e', 0, 0.22, 0, 1.0, 0.44, 0.46));
-    parts.push(part(box, '#5c6072', 0, 0.48, 0, 0.94, 0.08, 0.42));
+    // A stone coffin along the wall in the frost stone, a darker plinth, a lid stepping in, frost on the lid.
+    parts.push(stone(part(box, '#7a8294', 0, 0.04, 0, 1.06, 0.08, 0.52)));
+    parts.push(stone(part(box, '#a4acbc', 0, 0.25, 0, 1.0, 0.38, 0.46)));
+    parts.push(stone(part(box, '#c4ccdc', 0, 0.48, 0, 0.94, 0.08, 0.42)));
     parts.push(part(box, '#c4d0e0', 0, 0.53, 0, 0.7, 0.02, 0.26));
   } else if (id === 'quay') {
     // A stone bollard with a coil of rope round its foot, and a lantern on a post beside it (its glass pale, not lit red).

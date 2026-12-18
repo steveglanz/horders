@@ -355,6 +355,25 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
 };
 
+/**
+ * Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): a worldMapped material whose texture shows only where a geometry's `stone`
+ * attribute is 1 (0 = plain vertex colour: snow, ice, charred logs, ash). Lets one prop geometry mix dressed stone with
+ * plain parts in one material, so a room's props stay one draw. Every geometry drawn with it needs a `stone` attribute.
+ */
+export function stoneMasked(mat: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stone; varying float vStone;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = stone;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStone;')
+      .replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= mix(vec4(1.0), sampledDiffuseColor, vStone);');
+  };
+  mat.customProgramCacheKey = () => key + 'stone';
+  mat.needsUpdate = true;
+  return mat;
+}
+
 /** Pixel timber for the chunky posts: planks with grain and knots. */
 export function pixelWoodCanvas(): HTMLCanvasElement {
   const c = mk(32, 64), k = c.getContext('2d')!, r = rng(13);
