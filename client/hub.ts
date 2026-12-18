@@ -22,7 +22,7 @@ import { atSeal, sealStands, sealed } from '../sim/content/freepart';
 import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
 import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
-import { BOT_FILL, botFillBlocker, fillClasses } from '../sim/content/botfill';
+import { BOT_FILL, botFillBlocker, coopBotLine, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
@@ -1418,6 +1418,16 @@ export class Hub {
     const h = this.hero();
     if (this.partyClasses.length > 1) return fillClasses(this.partyClasses.map((cls, i) => ({ cls, stance: i === 0 ? h.stance : this.partyStances[i] })));
     return fillClasses([{ cls: h.cls ?? 'emberwright', stance: h.stance }]);
+  }
+
+  /**
+   * The Long Hall's Group tab (batch 14 fix 7d): the bots that would fill a party with `free` open seats if the
+   * delve started now, and the one line that says so (coopBotLine).
+   */
+  coopBots(free: number): { bots: ClassId[]; line: string } {
+    const bots = free > 0 ? this.fillParty().slice(0, free) : [];
+    const line = coopBotLine({ place: DUNGEONS[this.dungeon].name, blocker: botFillBlocker(this.dungeon), free, bots: bots.length, offered: this.canFill() });
+    return { bots, line };
   }
 
   /** Whether the Fill with bots chip is on: by default alone, only when picked as a host. */
