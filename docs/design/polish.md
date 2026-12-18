@@ -87,13 +87,51 @@ All 8 personas in project files playtesters/ (new player, kid, impatient casual,
 
 ## Scorecard
 
-Filled by batch 14 step 8 after step 7 and its fixes. Until then every line reads "not scored". Last scored: never.
+Scored by batch 14 step 8 on 18 Dec 2026, on main 631fc45 (all of fixes 7a-7g in), with S1's town re-checked on c0651cb after #1388 (fixes 5a and 5b) and #1389 merged during the scoring. Logs, shots and the contact sheet are in project files horders/design/batch14-step8/. **The bar is not met: 16 of 33 lines pass, 16 fail, and T4 needs a real phone.** Every fail is a step of roadmap batch 15. A line whose check was only partly run is scored fail, not pass.
 
 | Section | Lines | Pass | Fail | Not scored |
 |---|---|---|---|---|
-| 1 Every screen | S1-S7 | | | 7 |
-| 2 Every word | W1-W4 | | | 4 |
-| 3 Every place (x12) | P1-P8 | | | 8 |
-| 4 Every fight | F1-F7 | | | 7 |
-| 5 Steady to play | T1-T3 (T4 needs a real phone) | | | 3 |
-| 6 The panel | N1-N3 | | | 3 |
+| 1 Every screen | S1-S7 | 4 | 3 | 0 |
+| 2 Every word | W1-W4 | 1 | 3 | 0 |
+| 3 Every place (x12) | P1-P8 | 6 | 2 | 0 |
+| 4 Every fight | F1-F7 | 3 | 4 | 0 |
+| 5 Steady to play | T1-T3 (T4 needs a real phone) | 2 | 1 | 1 (T4) |
+| 6 The panel | N1-N3 | 0 | 3 | 0 |
+| **All** | S1-N3 (33) | **16** | **16** | **1** |
+
+| # | Score | Evidence (main, 18 Dec unless said) | Batch 15 step |
+|---|---|---|---|
+| S1 | **fail** | `tools/uxaudit.cjs` p320 and p390 ALL PASS (36 and 36 checks); l568 FAIL on the town plates on 631fc45, then ALL PASS (35 checks) on c0651cb once #1388 (fix 5a) merged; `tools/shorttips.cjs` 4 FAILED of 168 at 320 (Dampers and Brushes "Thin them, then break...", the Kiln Mother Breathing "Breathing in..." and Turning "Her fire turns...", Dowager Bellows "Lead her over the steaming..."), the same 4 as batch 14 step 3 saw; `keeperfit` ALL PASS (44 lines), `tauntfit` ALL PASS (203), `bannerline` ALL PASS | 2 |
+| S2 | **fail** | uxaudit `small`: only the run HUD's Omen and twist chips, 28x44 (run-hud 4, run-boss 3). Fix 5c left them as a design call | 3 |
+| S3 | **fail** (not checked) | No run taps every button once: step 5 and this step's uxaudit tap the screens' main buttons only. The buttons the panel named (hero chip, open seat, locked place, party Delve) were fixed in 7d and 7g and checked by `tools/coopcheck.cjs` and `tools/smallfixshots.cjs` | 4 |
+| S4 | pass | `tools/backcheck.cjs` ALL PASS | |
+| S5 | pass | 27 uxaudit screens at 390x844 read by hand on one sheet (batch14-step8/ux/sheet390.jpg): every sheet, card and button in the clay glaze, no pre-glaze panel. The panel (7) called the screens one style | |
+| S6 | pass | `SEAL=1 tools/a11yshots.cjs` ALL PASS | |
+| S7 | pass | uxaudit 0 page errors at 320x568, 390x844 and 568x320 (fresh, hour-10 and Seal saves); `tools/errorcheck.cjs` ALL PASS | |
+| W1 | **fail** (re-check due) | `tools/kidwordsshots.cjs` ALL PASS at 320x568 and 390x844. The panel (step 7, before fix 7f) met unexplained words on first sight (6 of 8); fix 7f added a line for each, checked by `tools/firstsightshots.cjs`; no panel has asked Q2 since | 13 |
+| W2 | **fail** | tests/rename-map.test.ts and tests/short-tips.test.ts pass (vitest 1985/1985). By hand over the lines of 7b-7g: the Hearthkeeper's hero-chip line ends "Delve again!" (client/opening.ts `HOME_HUB_LINES.heroChip`, fix 7g); world.md voice rule 8 says no exclamation marks in her voice | 5 |
+| W3 | **fail** | "Lv" means two things: the hub's hero chip says "Lv 20" for the hero's level (client/hub.ts:503) and the run badge says "Lv" over the delve's own level, which starts at 1 each delve (fix 7b). Gear score and Omen counts now agree (5d, 7a, 7e) | 5 |
+| W4 | pass | Fixes 5d, 7b, 7c, 7d, 7f and 7g list their words for Steve's veto in the PR and the roadmap row; docs/design/first-sight.md lists the first-sight lines | |
+| P1 | pass | Step 6 shots, all 12 places pass; place-naming panel 137 of 144 (17 Dec) | |
+| P2 | **fail** | Fixed since step 6: Kettle, Ballast, Inkpot and Anvil Guard drawn as clay (6a, #1395 #1396 #1398); Glarewell, Coldmarrow and Hammerdeep props textured (6b, #1393 #1397 #1400). Still open: the Pressworks' and Ashvents' plain props (#1401, which carries #1399, has merge conflicts), and the judgment on Cousin Fork, who reads as a stock snake-woman (6a) | 1, 6 |
+| P3 | pass | Batch 13 steps 6a-6c (#1378 #1380 #1382) ported the last borrowed pictures; their probe found none left in 3D. Not re-run: nothing since draws from client/textures.ts in 3D | |
+| P4 | pass | `LIST=1 tools/foeframes.cjs`: 74 of 74 sets have hit0 (fix 6c); every foe dies in the clay shatter, as P4 now says | |
+| P5 | pass | tests/tracks.test.ts passes; the borrowed songs are all on songs-wanted.md | |
+| P6 | **fail** | CI `fight-budget` green in all 12 places on #1410. The batch 13 tier sweep (seeds 1-6, #1364, 18 Dec ~00:10Z) has 188 of 235 solo boss cells at 60-90 s: 33 under, 14 over (left: Kiln Emberwright t7/t8/t12 46-54 s, Coldmarrow Lumen t14 50 s / t15 103 s, melee 1-3 of 6 wins at t9/t12/t15 on under-geared hero files) | 7 |
+| P7 | pass | Step 6: 56-80 draws in every room; 6a, 6b and 6c PRs report draws unchanged | |
+| P8 | pass | Step 6 notes, all 12 places | |
+| F1 | **fail** (part not checked) | tests/style.test.ts (telegraphs warn at least 0.8 s), tests/danger-ring.test.ts and tests/raid-danger.test.ts pass. The by-hand look per boss (each tell shown, every red mark owned or named) was not done: step 6 left the F lines to their tests | 9 |
+| F2 | **fail** (part not checked) | tests/melee-answers.test.ts passes. The by-hand note of any hit with no swing shown was not made (step 6) | 9 |
+| F3 | pass | tests/ability-sounds, foe-cast-audio and audio pass; `tools/busycheck.ts` (raid, Hammerdeep, Coldmarrow, 4 heroes): priority cues dropped none, priority cue over the rest median 8.2-8.7 dB | |
+| F4 | pass | tests/hurtrecap.test.ts and best-try.test.ts pass; `tools/endbriefshots.cjs` (hour-10 save) 4/4 ok, the loss shot names the blow ("Felled by Chimney Pot") and what is kept; firsthour's empty-loss check ALL PASS (17 Dec) | |
+| F5 | **fail** | `tools/heroheight.cjs` at 390x844 in 3D: hero 73.7 px in a room, 77.2 px in a corridor, under this line's 85 px (`HERO_MIN_PX`). The two numbers disagree: tests/style.test.ts still checks a 70-80 px target, which these meet. `tools/heroband.cjs p320 3d`: hero under the bar 0% of frames | 8 |
+| F6 | pass | CI `never-lose` (kiln, foundry, glarewell, coldmarrow, wrackline, hammerdeep, coop-rejoin) green on #1410; melee-answers.md | |
+| F7 | **fail** (not checked) | tests/style.test.ts checks the flash time and shard count; no shot or clip per place shows flash, knockback and shatter on each foe kind | 9 |
+| T1 | **fail** | `WAYS=app RUNS=3 tools/coldstart.cjs`: phone wait from the title's first frame 4.2 s median of 3 (gate 3.5 s); phone part 7.0 s passes its 8.0 s gate | 10 |
+| T2 | pass | `tools/errorcheck.cjs` ALL PASS; `tools/soakcheck.cjs` 30 minutes flat on 17 Dec (#1298). Re-run here stopped after 3 delves (about 13 min each wall in this container, over the 15-minute re-run rule): heap in town 25.7, 27.6, 28.3 MB, draws 51-66, no errors | |
+| T3 | pass | `tools/lightcheck.cjs` ALL PASS | |
+| T4 | needs a real phone | Doesn't block the bar; stays on gates.md | |
+| N1 | **fail** | Step 7 (before fixes 7a-7g): 3 of 8 personas at 7 or more on Fun, Clarity and Keep (averages 6.6 / 6.8 / 6.6). No panel since the fixes | 13 |
+| N2 | **fail** (re-check due) | Majors 7a-7d are built and each checked by its own tool, but 7b's done-when is that the next panel has no tester misreading the badge, and no panel has run since | 13 |
+| N3 | **fail** | Two Q answers in the step 7 SUMMARY have no step and no reason: Q1 bot name tags ("Emberwright (bot)", "Lumen (bot)") drawn on top of each other at a group start in 3D (casual-3d-fight.png); Q3 the loss screen's "Stop blue casts with Quench" tip sits behind "More about this delve" (sf-more-about-death.png) | 11, 12 |
+
