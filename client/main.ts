@@ -1067,7 +1067,7 @@ el('bugCopyBtn').addEventListener('click', async () => {
 // checks purchases (settles pending ones, retries acknowledgements, asks the server about refunds).
 // Step 5: the store apps talk to seal-verify (client/cloud.ts sealVerify), which 404s until Steve deploys it.
 const sealPick = pickStore(location.search, (() => { try { return localStorage; } catch { return null; } })(),
-  cloudSealServer((b) => cloud.sealVerify(b)));
+  cloudSealServer((b) => cloud.sealVerify(b)), () => cloud.playerId());
 const sealShop = new SealShop(sealPick.store, sealPick.server, {
   broken: () => !!hero.sealBroken,
   breakSeal: () => { hero.sealBroken = true; save(); hub.tier = startTier(hero); hub.render(); },

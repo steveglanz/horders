@@ -25,6 +25,7 @@
  * is free of the DOM and of the plugin so tests drive it directly.
  */
 import { SEAL_PRODUCT, setSealStands } from '../sim/content/freepart';
+import { sealAccount } from '../server/sealcheck';
 
 /** What the server checks: Apple's signed transaction (JWS) or Google's purchase token. */
 export interface SealProof {
@@ -100,8 +101,9 @@ export function cloudSealServer(verify: SealVerify): SealServer {
       const r = await verify({ action: 'store', platform: tx.proof.platform, token: tx.proof.token });
       if (!r) return 'unreachable';
       if (r.ok === true) return r.broken === true ? 'stored' : 'refused';
+      // not_yours (security batch S step 5): the purchase belongs to another save and this phone couldn't prove it holds it.
       return r.reason === 'wrong_app' || r.reason === 'wrong_product' || r.reason === 'not_found' || r.reason === 'bad_input'
-        ? 'refused' : 'unreachable';
+        || r.reason === 'not_yours' ? 'refused' : 'unreachable';
     },
     async refunded() {
       const r = await verify({ action: 'status' });
@@ -456,11 +458,26 @@ export function fromPlugin(t: PluginTx, platform: 'ios' | 'android'): StoreTx {
   };
 }
 
+/** The account token for a purchase (server/sealcheck.ts sealAccount), or undefined when there is no player id. */
+export async function accountToken(account: () => Promise<string | null>): Promise<string | undefined> {
+  try {
+    const id = await account();
+    return id ? await sealAccount(id) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class NativeStore implements SealStore {
   readonly name: 'apple' | 'google';
   private plugin: Promise<Plugin> | null = null;
 
-  constructor(private readonly platform: 'ios' | 'android') {
+  /**
+   * account: the player id (the cloud sign-in's user id), or null when not signed in. Security batch S step 5: a
+   * purchase carries sealAccount(id) as Apple's appAccountToken / Google's obfuscatedExternalAccountId, so seal-verify
+   * knows which save bought it. Signed out, the purchase goes without one (the phone's own proof still counts).
+   */
+  constructor(private readonly platform: 'ios' | 'android', private readonly account: () => Promise<string | null> = async () => null) {
     this.name = platform === 'ios' ? 'apple' : 'google';
   }
 
@@ -484,9 +501,11 @@ export class NativeStore implements SealStore {
 
   async buy(): Promise<BuyAnswer> {
     const m = await this.load();
+    const appAccountToken = await accountToken(this.account);
     try {
       const t = await m.NativePurchases.purchaseProduct({
         productIdentifier: SEAL_PRODUCT, productType: m.PURCHASE_TYPE.INAPP, quantity: 1, autoAcknowledgePurchases: false,
+        ...(appAccountToken ? { appAccountToken } : {}),
       });
       const tx = fromPlugin(t, this.platform);
       return tx.pending ? { kind: 'pending' } : { kind: 'bought', tx };
@@ -521,7 +540,8 @@ export class NativeStore implements SealStore {
 /**
  * The store for this build: the fake one with `?store=fake`, the plugin in the store apps, none on the web.
  */
-export function pickStore(search: string, keep: Keep | null, server: SealServer = NO_SERVER): { store: SealStore | null; server: SealServer; fake: FakeStore | null } {
+export function pickStore(search: string, keep: Keep | null, server: SealServer = NO_SERVER,
+  account: () => Promise<string | null> = async () => null): { store: SealStore | null; server: SealServer; fake: FakeStore | null } {
   if (new URLSearchParams(search).get('store') === 'fake') {
     const fake = FakeStore.load(keep);
     const next = new URLSearchParams(search).get('fakebuy');
@@ -529,5 +549,5 @@ export function pickStore(search: string, keep: Keep | null, server: SealServer 
     return { store: fake, server: fakeServer(fake), fake };
   }
   const p = nativePlatform();
-  return { store: p ? new NativeStore(p) : null, server, fake: null };
+  return { store: p ? new NativeStore(p, account) : null, server, fake: null };
 }
