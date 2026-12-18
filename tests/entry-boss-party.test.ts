@@ -24,10 +24,11 @@ describe('ENTRY_BOSS party share', () => {
 
 // Batch 13 step 3: every tier of the group places a lead's Fill party meets has the same split, and a party with an
 // Emberwright meets the health the rows had before (batch 5 step 1b), so only the Slagbinder's party changes there.
+// Batch 13 step 3b took 10% off Pressworks t12 for every party (0.8 -> 0.72) along with softer hits.
 describe('ENTRY_BOSS party share at every group tier', () => {
   const before: Record<'ashvents' | 'pressworks', Record<number, number>> = {
     ashvents: { 7: 2, 8: 1.75, 9: 1.55, 10: 1.2, 11: 1.25, 12: 1.3, 13: 1.35, 14: 1.35, 15: 1.35, 16: 1.35 },
-    pressworks: { 10: 1, 11: 0.75, 12: 0.8, 13: 0.85 },
+    pressworks: { 10: 1, 11: 0.75, 12: 0.72, 13: 0.85 },
   };
   const hp = (place: 'hammerdeep' | 'ashvents' | 'pressworks', tier: number, cls: ClassId) =>
     new World({ seed: 1, cls, dungeon: place, tier, halls: true, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })) }).entryBoss!.hp;

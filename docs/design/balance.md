@@ -640,3 +640,37 @@ Measured t7/9/11/13 and t10/12/14/15; Ashvents t8, t10, t12, t14-16 and Presswor
 Gate `CHECK=1` passes on all 12 places. Not done here (step 3b): the raid rows between measured tiers (Crucible 9, the
 tier 11 rows), and the Pressworks Emberwright party at t10-12 (7-9/12 wins, 88-91 s; 3 seeds per lead swing it 70-112 s).
 Probe and runs: /mnt/project-files/horders/classes/batch13-step3/ (gp.ts: copy to tools/pt/, pooled per party, EB= JSON row override).
+
+### Step 3b: the raid tiers between rows, and the Pressworks t10-12 (18 Dec 2026)
+
+Same probe (`gp.ts`, Fill with bots, hero-t13 for the raids, hero-t10 for the Pressworks), pooled per party, seeds 1-6
+per lead (raids) and 1-12 per lead (the Pressworks; 3-6 seeds there swung 15 wins in 48 by luck).
+
+**Raid tiers between measured rows: no change.** Boss median on wins, s (wins):
+
+| Raid | Tier | Emberwright party | Slagbinder party |
+|---|---|---|---|
+| Crucible | 9 | 70 (20/24) | 86 (5/6) |
+| Crucible | 11 | 63 (21/24) | 81 (5/6) |
+| Strongroom | 9 | 64 (24/24) | 93 (4/6) |
+| Strongroom | 11 | 65 (23/24) | 85 (5/6) |
+| Smeltery | 11 | 66 (15/24) | 69 (2/6) |
+| Flue | 11 | 73 (22/24) | 93 (5/6) |
+
+The two 93 s Slagbinder cells are 6 runs each; a `party` Emberwright share of 1.1 moved them to 89-90 s (re-seeded draws,
+inside the noise), so the rows stay. The Smeltery's Slagbinder party at 2/6 is the hero-t13 Slagbinder file's level
+(13-14; the bots take the lead's level), as batch 5 step 3 found.
+
+**Pressworks t10-12: Cousin Stamp's hits softer.** The parties with an Emberwright lost about half their runs, every loss
+in his fight (him at 0-44%). His hits were 0.85 / 1 / 1 at t10/11/12; on hero-t10 gear that is too much (t13 plays
+hero-t13 and wins 12/16). Hits 0.72 / 0.75 / 0.68, and t12 10% less health (0.8 -> 0.72 for every party):
+
+| Tier | Emberwright party, before | after | Slagbinder party, after |
+|---|---|---|---|
+| 10 | 91 (14/24) | 81 (34/48) | 74 (11/12) |
+| 11 | 76 (12/24) | 67 (36/48) | 59 (12/12) |
+| 12 | 67 (17/48) | 77 (40/48) | 70 (12/12) |
+
+At t12 hit 0.85 alone gave 19/48 and 0.7 alone 29/48 at 81-93 s, so the health came off too. Gate `CHECK=1` (Pressworks t10,
+lumen lead) passes: 4/6, boss 74 s. The Slagbinder party at t11 sits at the 60 s edge (59 s, 12 runs). Probe and runs:
+/mnt/project-files/horders/classes/batch13-step3b/.

@@ -14802,7 +14802,11 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   },
   // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
   // unchanged (hp x party). t14-15 measured 66-67 s for both parties, no change.
-  pressworks: { 10: { hp: 1 / 1.3, hit: 0.85, party: { emberwright: 1.3 } }, 11: { hp: 0.75 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 12: { hp: 0.8 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 13: { hp: 0.85 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
+  // Batch 13 step 3b (18 Dec 2026): at t10-12 (hero-t10, the Pressworks opens at level 12) the parties with an Emberwright
+  // lost half their runs, every loss in Cousin Stamp's fight: wins 14/24, 12/24, 17/48 (seeds 1-6, 1-12 at t12). Softer
+  // hits (t12 also 10% less health): 34/48, 36/48, 40/48 on seeds 1-12, boss median 81 / 67 / 77 s; Slagbinder's party
+  // 11-12 of 12, 74 / 59 / 70 s. Probe: tools/pt/gp.ts (project files horders/classes/batch13-step3b/).
+  pressworks: { 10: { hp: 1 / 1.3, hit: 0.72, party: { emberwright: 1.3 } }, 11: { hp: 0.75 / 1.3, hit: 0.75, party: { emberwright: 1.3 } }, 12: { hp: 0.72 / 1.3, hit: 0.68, party: { emberwright: 1.3 } }, 13: { hp: 0.85 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
   // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill
@@ -14826,6 +14830,8 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Ashvents t7 34 s 20/20 -> 78 s 28/40, t9 45 s 20/20 -> 72 s 30/40. In the median won fight Swallow comes 3x,
   // Decree 6-8x, Cousin Fork's vents (Flame Bridge, Scatter Embers) 4-5x. Tiers 9 (Crucible), 11 and Ashvents 8 sit
   // between measured rows. Logs: /mnt/project-files/horders/classes/raid-all-tiers/.
+  // Batch 13 step 3b (18 Dec 2026) measured those (Fill with bots per lead, seeds 1-6): Emberwright parties 63-73 s,
+  // 15-24 of 24 wins; Slagbinder parties 69-93 s. No change; table in docs/design/balance.md.
   crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6 }, 16: { hp: 2.5, hit: 0.45 } },
   hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65 }, 16: { hp: 3, hit: 0.6 } },
   smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 }, 16: { hp: 2, hit: 0.27 } },
