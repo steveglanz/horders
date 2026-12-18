@@ -285,12 +285,22 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     parts.push(part(ball, '#c4b6ae', -0.44, 0.17, 0.1, 0.4, 0.34, 0.38));
     parts.push(part(ball, '#dacec6', 0.42, 0.14, 0.14, 0.34, 0.28, 0.32));
   } else if (id === 'press') {
-    // A small stamping press: two posts on a base, a crossbeam, and the ram hanging over the die (the press strokes).
-    parts.push(part(box, '#4a4a36', 0, 0.08, 0, 0.8, 0.16, 0.5));
-    parts.push(part(box, '#6a6a4a', -0.32, 0.6, -0.05, 0.12, 1.0, 0.14), part(box, '#6a6a4a', 0.32, 0.6, -0.05, 0.12, 1.0, 0.14));
-    parts.push(part(box, '#8a8058', 0, 1.12, -0.05, 0.8, 0.14, 0.18));
-    parts.push(part(box, '#5a5a42', 0, 0.78, 0, 0.36, 0.3, 0.3));
-    parts.push(part(box, '#9a9070', 0, 0.2, 0, 0.4, 0.08, 0.32));
+    // A small screw press: a riveted iron base, two posts, a crossbeam with brass bolt heads, the screw spindle and its
+    // handle bar over it, and the ram hanging over a brass die (the press strokes). The iron parts wear the Pressworks'
+    // riveted plate (stone(), see halls3d.ts propTex). Batch 14 fix 6b (18 Dec 2026): it was plain pale olive boxes,
+    // read as pale frames under the room's warm light (step 6 shots).
+    parts.push(stone(part(box, '#8a8878', 0, 0.08, 0, 0.8, 0.16, 0.5)));
+    parts.push(stone(part(box, '#b4b2a0', -0.32, 0.6, -0.05, 0.12, 1.0, 0.14)), stone(part(box, '#b4b2a0', 0.32, 0.6, -0.05, 0.12, 1.0, 0.14)));
+    parts.push(stone(part(box, '#c4c0aa', 0, 1.12, -0.05, 0.8, 0.14, 0.18)));
+    for (const x of [-0.32, 0.32]) parts.push(part(box, '#b89448', x, 1.12, 0.045, 0.07, 0.07, 0.02));
+    parts.push(part(cyl, '#3a3a30', 0, 1.0, 0, 0.06, 0.34, 0.06));
+    parts.push(part(cyl, '#4a4a3c', 0, 1.3, -0.02, 0.07, 0.22, 0.07));
+    const bar = new THREE.CylinderGeometry(0.5, 0.5, 1, 6); bar.rotateZ(Math.PI / 2);
+    parts.push(part(bar, '#5a5a48', 0, 1.4, -0.02, 0.56, 0.04, 0.04));
+    for (const x of [-0.28, 0.28]) parts.push(part(ball, '#b89448', x, 1.4, -0.02, 0.08, 0.08, 0.08));
+    parts.push(stone(part(box, '#d4d0bc', 0, 0.78, 0, 0.36, 0.3, 0.3)));
+    parts.push(part(box, '#2a2a22', 0, 0.62, 0, 0.3, 0.02, 0.26));
+    parts.push(part(box, '#6e5e34', 0, 0.2, 0, 0.4, 0.08, 0.32));
   } else if (id === 'gear') {
     // A great brass gear fixed flat to the wall, its hub at GEAR_AT (it turns about its hub).
     const ring = new THREE.TorusGeometry(0.42, 0.08, 6, 24);
@@ -299,16 +309,29 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI; const sp = new THREE.BoxGeometry(0.84, 0.06, 0.06); sp.rotateZ(a); parts.push(part(sp, '#8a7440', 0, GEAR_AT, -0.08)); }
     parts.push(part(cyl.clone().rotateX(Math.PI / 2), '#5a4a2a', 0, GEAR_AT, -0.04, 0.16, 0.12, 0.16));
   } else if (id === 'plate') {
-    // Two stacks of pressed plates on a pallet.
-    parts.push(part(box, '#6a5038', 0, 0.04, 0, 0.84, 0.08, 0.56));
-    parts.push(part(box, '#9a9a80', -0.2, 0.2, 0, 0.36, 0.24, 0.44), part(box, '#8a8a72', 0.2, 0.16, 0, 0.36, 0.16, 0.44));
-    parts.push(part(box, '#b0ae94', -0.2, 0.33, 0, 0.36, 0.02, 0.44));
+    // Two stacks of pressed plates on a wooden pallet: each plate its own thin sheet of the Pressworks' riveted iron
+    // (stone()), a dark gap between them and a little offset, so it reads as a stack, not one block.
+    // Batch 14 fix 6b (18 Dec 2026): it was two plain pale boxes, read as pale blocks (step 6 shots).
+    parts.push(part(box, '#5a4030', 0, 0.04, 0, 0.84, 0.08, 0.56));
+    for (const x of [-0.3, 0, 0.3]) parts.push(part(box, '#3e2c20', x, 0.04, 0, 0.08, 0.081, 0.57));
+    for (const [cx, n] of [[-0.2, 5], [0.2, 3]] as const) {
+      for (let k = 0; k < n; k++) {
+        const y = 0.09 + k * 0.05, dx = ((k * 7 + n) % 3 - 1) * 0.012, dz = ((k * 5 + n) % 3 - 1) * 0.01;
+        parts.push(part(box, '#2e2c24', cx + dx, y + 0.002, dz, 0.35, 0.004, 0.43));
+        parts.push(stone(part(box, k % 2 ? '#c8c4b0' : '#e8e4d4', cx + dx, y + 0.026, dz, 0.36, 0.044, 0.44)));
+      }
+    }
   } else if (id === 'oil') {
-    // Three oil drums, one lying on its side.
-    parts.push(part(cyl, '#4e5a38', -0.24, 0.26, 0, 0.36, 0.52, 0.36), part(cyl, '#5a5a3a', 0.16, 0.26, -0.06, 0.36, 0.52, 0.36));
-    parts.push(part(cyl, '#2a2a1e', -0.24, 0.525, 0, 0.3, 0.01, 0.3), part(cyl, '#2a2a1e', 0.16, 0.525, -0.06, 0.3, 0.01, 0.3));
+    // Three oil drums in riveted iron under olive paint (stone()), two dark hoops round each, one lying on its side.
+    // Batch 14 fix 6b (18 Dec 2026): they were plain olive cylinders.
+    for (const [x, z] of [[-0.24, 0], [0.16, -0.06]] as const) {
+      parts.push(stone(part(cyl, x < 0 ? '#c4cca0' : '#ccc8a0', x, 0.26, z, 0.36, 0.52, 0.36)));
+      for (const y of [0.14, 0.38]) parts.push(part(cyl, '#2e3024', x, y, z, 0.37, 0.025, 0.37));
+      parts.push(part(cyl, '#2a2a1e', x, 0.525, z, 0.3, 0.01, 0.3));
+    }
     const lying = new THREE.CylinderGeometry(0.5, 0.5, 1, 10); lying.rotateZ(Math.PI / 2);
-    parts.push(part(lying, '#56603c', 0.12, 0.18, 0.32, 0.5, 0.36, 0.36));
+    parts.push(stone(part(lying, '#c0c89c', 0.12, 0.18, 0.32, 0.5, 0.36, 0.36)));
+    for (const x of [-0.02, 0.26]) parts.push(part(lying, '#2e3024', x, 0.18, 0.32, 0.025, 0.37, 0.37));
   } else if (id === 'ladle') {
     // A wall crane's arm with a great copper ladle hanging under it on two rods (it sways from HANG_TOP).
     parts.push(part(box, '#4a3a36', 0, HANG_TOP, -0.12, 0.9, 0.1, 0.14));
