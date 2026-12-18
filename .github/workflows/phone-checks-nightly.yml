@@ -22,6 +22,7 @@ on:
       - tools/firstsealshots.cjs
       - tools/keeperfit.cjs
       - tools/keeper-items.ts
+      - tools/ci/prefer-inter.conf
 permissions:
   contents: read
 concurrency:
@@ -75,7 +76,13 @@ jobs:
       # The checks measure text (keeperfit's two-row bubble, a11yshots' cut-off text). They were tuned where the page's
       # sans-serif is Inter (close to an iPhone's SF Pro); the bare runner falls back to the wider DejaVu Sans, which
       # made 30 of 44 keeper lines need three rows (first run, 18 Dec). Same font as the machines the checks were built on.
-      - run: sudo apt-get install -y --no-install-recommends fonts-inter && fc-match sans-serif
+      # Installing Inter alone is not enough: Chromium asks fontconfig for system-ui, which still fell to DejaVu, so the
+      # alias file makes system-ui/-apple-system/sans-serif prefer Inter as on the machines the checks were built on.
+      - run: |
+          sudo apt-get install -y --no-install-recommends fonts-inter
+          sudo cp tools/ci/prefer-inter.conf /etc/fonts/conf.d/56-prefer-inter.conf
+          fc-cache -f >/dev/null
+          fc-match system-ui && fc-match sans-serif
       - name: Run ${{ matrix.name }}
         env:
           SEAL: ${{ matrix.seal }}
