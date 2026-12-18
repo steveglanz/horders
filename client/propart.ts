@@ -13,7 +13,7 @@
 import Phaser from 'phaser';
 
 /** tools/kit/glaze.py RAMPS, darkest first. */
-const R = {
+export const R = {
   ink: ['#140f12', '#241b1f'],
   ash: ['#2c2427', '#4a4044', '#6f6467', '#9b8f8c', '#c9bcb2', '#efe5d6'],
   clay: ['#2e1611', '#4f2417', '#7c3b22', '#a95a36', '#cf8253', '#ebb283'],
@@ -24,14 +24,14 @@ const R = {
   slate: ['#121c21', '#1d2f37', '#2f4a55', '#46697a', '#6a8f9f', '#9dbcc8'],
   iron: ['#1a1c20', '#2e3238', '#464c55', '#646c76', '#8a929c', '#bcc2c8'],
 } as const;
-type Ramp = readonly string[];
-const INK = R.ink[0];
+export type Ramp = readonly string[];
+export const INK = R.ink[0];
 
 /** World units per art pixel: one bridge pixel at today's bridge (2 * (560 + 80) / 512). */
 export const PROP_PX = 2.5;
 
 /** A small pixel canvas: set pixels, then an ink outline round the filled ones. */
-class Pix {
+export class Pix {
   readonly c: (string | null)[];
   constructor(readonly w: number, readonly h: number) { this.c = new Array(w * h).fill(null); }
   set(x: number, y: number, col: string | null): void {
@@ -80,7 +80,7 @@ class Pix {
 }
 
 /** Registers `frames` pixel frames side by side under `key` (frames '0'..), drawn with nearest filtering. */
-function add(scene: Phaser.Scene, key: string, w: number, h: number, frames: Pix[], alpha?: (x: number, y: number, f: number) => number): void {
+export function add(scene: Phaser.Scene, key: string, w: number, h: number, frames: Pix[], alpha?: (x: number, y: number, f: number) => number): void {
   if (scene.textures.exists(key)) return;
   const tex = scene.textures.createCanvas(key, w * frames.length, h);
   if (!tex) return;

@@ -42,6 +42,7 @@ import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } fro
 import { dangerAt } from './hd2d/danger';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { PROP_PX, propTex, upright } from './propart';
+import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
@@ -3453,11 +3454,14 @@ export class GameScene extends Phaser.Scene {
       const v = w.vents[k];
       if (!v) { if (vs.visible) vs.setVisible(false); return; }
       const fr = String(Math.floor(now / 160 + k) % 4);
-      if (vs.frame.name !== fr) vs.setFrame(fr);
+      // Batch 13 step 6a: the 3D look's own pixel-art grate (client/ventart.ts); the 2D look keeps textures.ts's `vent`.
+      const vkey = this.bridge ? maelraVentTex3d(this) : 'vent';
+      if (vs.texture.key !== vkey) vs.setTexture(vkey, fr);
+      else if (vs.frame.name !== fr) vs.setFrame(fr);
       // Y3 Sealed Vents: a sealed vent goes dark; the open one glows; the next one pulses before the steam moves.
       const sealed = w.openVent >= 0 && versionLive(w, 'seal') && k !== w.openVent;
       const next = sealed && k === w.nextVent;
-      vs.setVisible(true).setPosition(v.x, v.y).setScale((v.r * 2.25) / (64 * SPRITE_RES)).setAlpha(0.88);
+      vs.setVisible(true).setPosition(v.x, v.y).setScale((v.r * 2.25) / (this.bridge ? MAELRA_VENT3D_PX : 64 * SPRITE_RES)).setAlpha(0.88);
       if (sealed) {
         // Y6: a sealed vent is capped with a riveted iron plate. The next one's plate rattles, its seam glows and steam
         // leaks round its rim in the 2.5 s before the steam moves there.
@@ -4369,11 +4373,14 @@ export class GameScene extends Phaser.Scene {
     for (let k = w.lava.length; k < this.lavaStrips.length; k++) this.lavaStrips[k].setVisible(false);
     w.flareVents.forEach((v, k) => {
       let img = this.kilnVentImgs[k];
-      if (!img) img = this.kilnVentImgs[k] = this.add.image(0, 0, wet ? 'steamVent' : glass ? 'lensVent' : w.dungeonId === 'hammerdeep' ? 'forgeVent' : w.dungeonId === 'pressworks' ? 'pressVent' : RAID_VENT[w.dungeonId] ?? 'kilnVent').setDepth(1.4);
+      // Batch 13 step 6a: the 3D look draws its own pixel-art vents (client/ventart.ts); the 2D look keeps textures.ts's.
+      const key = this.bridge ? ventTex3d(this, w.dungeonId) : wet ? 'steamVent' : glass ? 'lensVent' : w.dungeonId === 'hammerdeep' ? 'forgeVent' : w.dungeonId === 'pressworks' ? 'pressVent' : RAID_VENT[w.dungeonId] ?? 'kilnVent';
+      if (!img) img = this.kilnVentImgs[k] = this.add.image(0, 0, key).setDepth(1.4);
+      else if (img.texture.key !== key) img.setTexture(key);
       // Its turn: a flare circle of its radius sits on it.
       const hot = w.telegraphs.some((t) => t.alive && t.shape === 'circle' && Math.abs(t.r - LAYOUT.ventRadius) < 1 && Math.abs(t.x - v.x) < 2 && Math.abs(t.y - v.y) < 2);
       const f = hot ? 0.5 + 0.5 * Math.sin(now / 70) : 0;
-      img.setVisible(true).setPosition(v.x, v.y).setScale(0.5 + 0.06 * f).setAlpha(hot ? 1 : 0.85);
+      img.setVisible(true).setPosition(v.x, v.y).setScale((this.bridge ? PROP_PX : 0.5) * (1 + 0.12 * f)).setAlpha(hot ? 1 : 0.85);
       if (hot && wet) {
         // Steam: soft puffs rising and spreading from the grate, staggered so the column keeps moving.
         for (let p = 0; p < (this.lowFx ? 3 : 6); p++) {
