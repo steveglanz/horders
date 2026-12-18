@@ -187,6 +187,11 @@
   #buffs { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; min-width: 0; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
+  /* Batch 14 step 3 (panel 12 Dec, small phone: Omen chips 26x26, Map 56x34 to the finger). The look stays; an unseen
+     edge makes each a 44 px tall target (the chips sit 4 px apart, so they reach 2 px sideways and no further). */
+  #omenChips button { position: relative; }
+  #omenChips button::before { content: ''; position: absolute; inset: -10px -2px; }
+  #hallsMapBtn::before { content: ''; position: absolute; inset: -7px -2px; }
   #omenChips button { width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent); background: rgba(0,0,0,0.6); color: var(--gc); display: grid; place-items: center; line-height: 0; -webkit-tap-highlight-color: transparent; }
   .buff { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid var(--bc, var(--line)); color: var(--bc, var(--ink)); white-space: nowrap; }
   .buff.warmth { display: inline-flex; align-items: center; gap: 4px; color: #c9a37c; border-color: #6b4a2e; transition: color .2s, border-color .2s, box-shadow .2s; }
