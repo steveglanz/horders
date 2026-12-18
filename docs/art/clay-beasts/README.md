@@ -34,4 +34,20 @@ drops them: a frame string of the old Kettle is not in dist/hd2d.js). The 2D loo
 - `foundry-frames.png` (every frame, 3x) and `foundry-key-frames.png` (walk 0, idle0, wind, atk, hit0 at 6x).
 - `npx tsc --noEmit -p .`, `npx vitest run` 1965/1965, `npm run build` (incl. never-lose) pass.
 
-Left for 6a: the Glarewell's Inkpot and the Hammerdeep's Anvil Guard, one PR each, appended to beastsdrawn.py.
+## Glarewell: the Inkpot (second PR)
+
+- **Inkpot** (`shade`, swarm; lunges): was a blue rat (kit `INKPOT_KIT`, now unused). Drawn after the world bible
+  (docs/design/world.md: a black-glazed pot that is hard to hit in shadow) and its old hand-drawn body in foes48.ts: a
+  small squat pot glazed black with the Glarewell's violet running in it (ink/plum/lens ramps), a band of bare clay at
+  its foot where the glaze stopped, its lip brimming with its own ink that runs down its sides and carries it on four
+  running legs of ink that splash where they land. Ember eyes in the black glaze, a crack of a mouth with biscuit-clay
+  needle teeth. Wind-up: it sinks back, ink welling over the lip, claws curled back; strike: it lunges, three ink claws
+  flung out along the lunge with a splash. 21 frames (walk 8, idle 4, wind 2, atk 3, hit 2).
+- The extra glaze sheen on the ink ramps applies to the Inkpot only (`ink_frames()`), so the Kettle and Ballast data is
+  byte-for-byte as on main.
+- `before-after-glarewell.jpg`: top row main, bottom row this branch, Glarewell tier 7 trash rooms MAP=1 and MAP=2
+  (390x844, 3D, docs/art/place-polish/shots.cjs). Draws unchanged: 64 and 52 on both.
+- `glarewell-frames.png` (every frame, 3x) and `glarewell-key-frames.png` (walk 0, idle0, wind, atk, hit0 at 6x).
+- `npx tsc --noEmit -p .`, `npx vitest run` 1965/1965, `npm run build` (incl. never-lose) pass.
+
+Left for 6a: the Hammerdeep's Anvil Guard, one PR, appended to beastsdrawn.py.

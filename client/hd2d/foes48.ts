@@ -27,8 +27,8 @@ import { CLINKER_KIT, SMOKER_KIT } from './kitashvents';
 import { CHIMNEY_POT_KIT, FIRE_SCREEN_KIT, FIREBOX_KIT, SPLIT_POT_KIT, SPLIT_POT_B_KIT } from './ashventsdrawn';
 import { BILLET_KIT, TAP_POT_KIT, PLATEHAND_KIT, FLYWHEEL_KIT, SWARF_KIT, SOOT_BRUSH_KIT, CRIER_KIT, BEADLE_KIT, DAMPER_KIT, DAMPER_B_KIT } from './raidsdrawn';
 import { DROSS_KIT, DRIP_KIT, SCUTTLE_KIT, TITHE_KIT, TITHEB_KIT } from './kitraids';
-import { KETTLE_CLAY_KIT, BALLAST_CLAY_KIT } from './beastsdrawn';
-import { PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, INKPOT_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
+import { KETTLE_CLAY_KIT, BALLAST_CLAY_KIT, INKPOT_CLAY_KIT } from './beastsdrawn';
+import { PLATTER_KIT, GWARD_KIT, CRAWL_KIT, JUGA_KIT, JUGB_KIT, LENSB_KIT, BRANDK_KIT, LURK_KIT, HAUL_KIT, BILGE_KIT, BOLL_KIT, CONCH_KIT } from './kitsprites';
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
 // Top ten step 11 part 2: the Break-the-seals room's Court Seal has its own file.
@@ -1210,7 +1210,8 @@ export function foeSets() {
   // clay hulk in an iron diving shell (tools/kit/beastsdrawn.py, docs/art/clay-beasts).
   kitAll(kt, KETTLE_CLAY_KIT, KIT_FOE_K); kitAll(bl, BALLAST_CLAY_KIT, KIT_FOE_K); kitAll(pl, PLATTER_KIT, KIT_FOE_K);
   kitAll(gw, GWARD_KIT, KIT_FOE_K); kitAll(sc, CRAWL_KIT, KIT_FOE_K); kitAll(ja, JUGA_KIT, KIT_FOE_K); kitAll(jb, JUGB_KIT, KIT_FOE_K);
-  kitAll(ip, INKPOT_KIT, KIT_FOE_K); kitAll(lb, LENSB_KIT, KIT_FOE_K); kitAll(bk, BRANDK_KIT, KIT_FOE_K);
+  // Inkpot: was a blue rat (kit); now a black-glazed pot on legs of its own ink (beastsdrawn.py, docs/art/clay-beasts).
+  kitAll(ip, INKPOT_CLAY_KIT, KIT_FOE_K); kitAll(lb, LENSB_KIT, KIT_FOE_K); kitAll(bk, BRANDK_KIT, KIT_FOE_K);
   // The Wrackline too (01 Dec): CraftPix's free sea packs (the Conchblower's conch is still drawn by the 3D view).
   kitAll(lu, LURK_KIT, KIT_FOE_K); kitAll(bh, HAUL_KIT, KIT_FOE_K); kitAll(bp, BILGE_KIT, KIT_FOE_K);
   kitAll(bo, BOLL_KIT, KIT_FOE_K); kitAll(cb, CONCH_KIT, KIT_FOE_K);
