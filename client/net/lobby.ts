@@ -11,6 +11,8 @@
  * host socket leaves within about 3 s.
  */
 import { MAX_PARTY } from './party';
+import { RealtimeJoin, TokenFn } from './signal';
+import { realtimeToken } from '../cloud';
 import { SLAG_GUNNER } from '../../sim/content/classes';
 
 export interface LobbyAd {
@@ -135,9 +137,10 @@ export function localLobby(): Lobby {
 }
 
 /** The lobby over Supabase Realtime Presence on one shared channel. */
-export function supabaseLobby(projectUrl: string, apiKey: string, timeoutMs = 8000): Lobby {
+export function supabaseLobby(projectUrl: string, apiKey: string, timeoutMs = 8000, token?: TokenFn): Lobby {
   const topic = 'realtime:horders-lobby';
   const key = newKey();
+  const join = new RealtimeJoin(token, { broadcast: { ack: false, self: false }, presence: { enabled: true, key } });
   const ws = new WebSocket(`${projectUrl.replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(apiKey)}&vsn=1.0.0`);
   const state = new Map<string, LobbyAd>();
   let ref = 0;
@@ -147,7 +150,7 @@ export function supabaseLobby(projectUrl: string, apiKey: string, timeoutMs = 80
   const raw = (frame: object) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame));
   };
-  const push = (event: string, payload: object) => raw({ topic, event, payload, ref: String(++ref), join_ref: '1' });
+  const push = (event: string, payload: object) => raw({ topic, event, payload, ref: String(++ref), join_ref: String(join.joinRef) });
   const track = () => {
     if (!joined) return;
     if (mine) push('presence', { type: 'presence', event: 'track', payload: mine });
@@ -167,16 +170,23 @@ export function supabaseLobby(projectUrl: string, apiKey: string, timeoutMs = 80
     ready: new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('lobby timeout')), timeoutMs);
       ws.onopen = () => {
-        push('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { enabled: true, key }, private: false } });
-        beat = setInterval(() => raw({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) }), 20000);
+        void join.first().then((p) => push('phx_join', p));
+        beat = setInterval(() => {
+          raw({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++ref) });
+          void join.refreshed().then((t) => { if (t) push('access_token', { access_token: t }); });
+        }, 20000);
       };
       ws.onerror = () => { clearTimeout(timer); reject(new Error('lobby error')); };
       ws.onmessage = (e) => {
         const m = JSON.parse(String(e.data)) as { event: string; topic: string; payload: Record<string, unknown> };
         if (m.topic !== topic) return;
         if (m.event === 'phx_reply' && !joined) {
+          if ((m.payload as { status?: string }).status !== 'ok') {
+            const again = join.retry();
+            if (again) { push('phx_join', again); return; }
+            clearTimeout(timer); reject(new Error('lobby refused')); return;
+          }
           clearTimeout(timer);
-          if ((m.payload as { status?: string }).status !== 'ok') { reject(new Error('lobby refused')); return; }
           joined = true;
           track();
           resolve();
@@ -206,5 +216,5 @@ export function supabaseLobby(projectUrl: string, apiKey: string, timeoutMs = 80
 }
 
 export function makeLobby(url: string, key: string): Lobby {
-  return new URLSearchParams(location.search).has('localparty') ? localLobby() : supabaseLobby(url, key);
+  return new URLSearchParams(location.search).has('localparty') ? localLobby() : supabaseLobby(url, key, 8000, realtimeToken);
 }

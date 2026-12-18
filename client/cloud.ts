@@ -133,6 +133,11 @@ async function ensureSession(): Promise<Session | null> {
   }
 }
 
+/** The player's token for a private co-op Realtime join (client/net/signal.ts RealtimeJoin), signing in if need be. */
+export async function realtimeToken(): Promise<string | null> {
+  return (await ensureSession())?.access_token ?? null;
+}
+
 async function rpc<T>(fn: string, args: object, needAuth = true): Promise<T | null> {
   try {
     if (needAuth && !(await ensureSession())) return null;
