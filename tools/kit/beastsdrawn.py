@@ -1,0 +1,251 @@
+# Builds client/hd2d/beastsdrawn.ts: foes that read as stock animals or beasts, redrawn as clay and iron things
+# (roadmap batch 14 fix step 6a, polish.md P2 material rule). They wore free-kit animals (client/hd2d/kitsprites.ts):
+# the Foundry's Kettle a brown werewolf and its Ballast a minotaur. Each is drawn here as the pottery its name and its
+# old 2D body (client/textures.ts drawKettle / drawBallast) already describe, with tools/kit/raidsdrawn.py's helpers
+# (Pix, shade, ball, column, rbox, limb, shear, the ink outline): the glaze palette (tools/kit/glaze.py), light from the
+# top left with a little ordered dither, a glaze sheen on the lit edge, a 1 px ink outline, facing right, full frame
+# sets (walk 0-7, idle0-3, wind0.., atk0.., hit0-1, plus the one-frame `wind`/`atk` older code reads). The Foundry's
+# two accents (rust, verdigris; client/style.ts ACCENTS) are drawn in, as the kit sets had them.
+# usage: python3 -I tools/kit/beastsdrawn.py client/hd2d/beastsdrawn.ts <contact-sheet.png> [<key-frames.png>]
+import sys, os, json, math
+_here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _here)
+_src = open(os.path.join(_here, 'raidsdrawn.py')).read()
+_argv = sys.argv
+__file__ = os.path.join(_here, 'raidsdrawn.py')
+exec(_src[:_src.index('\n# =====')])  # + rbox, limb, eyes, sparks, dust, legs4, WALK8, poses, finish (sheen on every ramp)
+sys.argv = _argv
+from glaze import RG, INK
+from PIL import Image
+
+RUST, VERD = RG['rust'], RG['verdigris']
+SHEEN = (CLAY, IRON, ASH, SAND, STEEL, RUST, VERD)
+
+
+def stamp(P, src):
+    P.im, P.p, P.hot = src.im, src.p, src.hot
+
+
+# =====================================================================================================================
+# FOUNDRY
+# ---------------------------------------------------------------------------------------------------------------------
+# Kettle (charger: runs a red lane). A waterlogged clay kettle galloping on four stubby legs, its long spout thrust
+# forward like a horn along the lane it runs. Rust glaze over its top half, running in drips; a riveted verdigris hoop
+# round the belly; the handle arches over its back as a ridge of clay spines. The lid rattles on a slit of fire, slit
+# eyes over the spout and a fanged crack of a mouth under it. It rears back with the lid jumping and steam building,
+# then charges head down with steam jetting off the spout and trailing off its back.
+def kettle(P, by=0, legs=(0, 0, 0, 0), lid=0, glow=1, rear=0.0, lunge=0, jet=0, trail=1, hurt=False):
+    cx, cy, base = 29 + lunge, 27 + by, 42
+    rx, ry = 15.0, 11.5
+    # The handle over its back, behind everything: an arch of clay with short spines on its crown.
+    hx, hy = cx - 5, cy - 9
+    for a in range(0, 181, 6):
+        r = math.radians(a)
+        x, y = hx - math.cos(r) * 9.5, hy - math.sin(r) * 7.5
+        P.px(x, y, CLAY[3] if a < 100 else CLAY[2]); P.px(x, y + 1, CLAY[1]); P.px(x + 1, y + 1, CLAY[2])
+        if a in (48, 90, 132): P.px(x, y - 1, CLAY[4]); P.px(x, y - 2, CLAY[5])
+    # Far legs, then the body, then the near legs.
+    xs = (cx - 9, cx - 3, cx + 5, cx + 11)
+    for i in (1, 3):
+        l = legs[i]; limb(P, xs[i], cy + 7, xs[i] + (1 if l else 0), base - 2 - l, 1.9, CLAY, -0.3)
+        P.rect(xs[i] - 1, base - 2 - l, 4, 2, CLAY[1])
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+            dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry; d2 = dx * dx + dy * dy
+            if d2 > 1: continue
+            # Rust glaze over the top half, running down in three drips.
+            drip = {cx - 9: 4, cx - 2: 6, cx + 6: 3}
+            edge = cy - 1 + max([n for dx0, n in drip.items() if abs(x - dx0) <= 1] or [0])
+            ramp = RUST if y < edge else CLAY
+            c = shade(ramp, dx, dy, math.sqrt(1 - d2), x, y, -0.1 if ramp is RUST else 0.05)
+            if ramp is RUST and y == edge - 1: c = RUST[1]  # the glaze's dark running edge
+            P.px(x, y, c)
+    for i in (0, 2):
+        l = legs[i]; limb(P, xs[i], cy + 7, xs[i] + (1 if l else 0), base - 2 - l, 2.0, CLAY, 0.0)
+        P.rect(xs[i] - 1, base - 2 - l, 4, 2, CLAY[2])
+    # The verdigris hoop round the belly, riveted.
+    hy0 = cy + 6
+    for x in range(int(cx - rx), int(cx + rx) + 1):
+        if not P.on(x, hy0): continue
+        nx = (x + 0.5 - cx) / rx
+        P.px(x, hy0, shade(VERD, nx, -0.4, 0.8, x, hy0, 0.15)); P.px(x, hy0 + 1, shade(VERD, nx, 0.4, 0.8, x, hy0 + 1, -0.1))
+        if (x - int(cx)) % 5 == 0: P.px(x, hy0, VERD[5])
+    # The spout: out of the front low on the belly, thrust forward and up like a horn, tapering to its mouth.
+    sx0, sy0 = cx + 11, cy + 1
+    tip = (sx0 + 15, sy0 - 7 + (2 if lunge > 2 else 0))
+    n = 14
+    for i in range(n + 1):
+        t = i / n
+        x, y = sx0 + (tip[0] - sx0) * t, sy0 + (tip[1] - sy0) * t - math.sin(t * math.pi) * 1.5
+        ball(P, x, y, 3.4 - 1.9 * t, 3.0 - 1.6 * t, CLAY, 0.05)
+    P.px(tip[0] + 1, tip[1], INK); P.px(tip[0] + 1, tip[1] + 1, INK2)
+    for x in range(sx0 + 2, sx0 + 9, 3): P.px(x, sy0 - 2 - (x - sx0) // 3, RUST[3])  # glaze run down the spout
+    # The lid on its crown, rattling up on a slit of fire, with a knob.
+    ly = cy - ry + 1 - lid
+    if lid:
+        for x in range(int(cx - 6), int(cx + 5)):
+            for y in range(int(ly) + 2, int(cy - ry) + 2):
+                if not P.on(x, y): hot(P, x, y, min(4, glow + 1 + (abs(x - cx + 1) < 3)))
+    for y in range(int(ly) - 2, int(ly) + 2):
+        for x in range(int(cx - 7), int(cx + 6)):
+            nx = (x + 0.5 - cx + 0.5) / 6.5; ny = (y - ly) / 2.5
+            if nx * nx + max(0, ny) ** 2 * 0.3 > 1: continue
+            P.px(x, y, shade(RUST, nx, -0.5 + ny * 0.5, 0.7, x, y, 0.15))
+    for x in range(int(cx - 7), int(cx + 6)): P.px(x, int(ly) + 2, RUST[1])
+    ball(P, cx - 0.5, ly - 3.5, 1.8, 1.6, CLAY, 0.3)
+    # The face, on the front of the body above the spout: an iron-dark brow, slit ember eyes; a fanged crack of a mouth
+    # under the spout with the fire behind it.
+    ey = cy - 4
+    for x in range(int(cx + 5), int(cx + 14)): P.px(x, ey - 2 + (x > cx + 9), INK2)
+    for ex in (cx + 6, cx + 11):
+        for dx in (0, 1):
+            if hurt: P.px(ex + dx, ey, INK)
+            else: hot(P, ex + dx, ey, min(4, 3 + dx + (glow > 2) - 1)); hot(P, ex + dx, ey + 1, 2)
+    my = cy + 2
+    for i, x in enumerate(range(int(cx + 2), int(cx + 9))):
+        y = my + (1 if i % 2 else 0)
+        if P.on(x, y):
+            P.px(x, y, EMBER[1 + min(2, glow)] if glow else INK, glow > 0)
+            if i % 2 == 0 and P.on(x, y - 1): P.px(x, y - 1, SAND[5])  # a fang of biscuit clay
+    crack(P, [(cx - 8, cy + 1), (cx - 7, cy + 2), (cx - 7, cy + 3), (cx - 6, cy + 5), (cx - 6, cy + 6)], 2 + (glow > 1))
+    if rear: stamp(P, shear(P, cx - 6, rear))
+    # Steam: a jet off the spout when it charges, a trail off its back as it runs.
+    if jet:
+        for i in range(jet + 1): puff(P, tip[0] + 3 + i * 3.4, tip[1] - 1 - i * 0.8, 1.6 + i * 0.5, 2)
+    for i in range(trail): puff(P, cx - rx - 2 - i * 3.5, cy - 6 - i * 2.2, 2.0 + i * 0.6, 2)
+    if lunge > 2: dust(P, cx - 10, base - 2, 3)
+    return P
+
+
+KT = (70, 50)
+KETTLE = poses([dict(by=b, legs=l, lid=(i % 2), trail=1 + (i % 4 == 0)) for i, (b, l) in enumerate(WALK8)],
+               [dict(lid=l, glow=g, trail=t) for l, g, t in ((0, 1, 1), (1, 1, 1), (1, 2, 2), (0, 1, 1))],
+               {'wind0': dict(rear=-0.05, lid=1, glow=2, trail=2), 'wind1': dict(rear=-0.1, lid=2, glow=2, trail=2, legs=(0, 0, 1, 1), jet=1),
+                'wind2': dict(rear=-0.14, lid=3, glow=3, trail=3, legs=(0, 0, 2, 2), by=-1, jet=1),
+                'atk0': dict(rear=0.08, lunge=4, lid=1, glow=3, legs=(3, 0, 0, 3), jet=3, trail=3),
+                'atk1': dict(rear=0.04, lunge=2, lid=1, glow=2, legs=(0, 2, 2, 0), jet=2, trail=2),
+                'atk2': dict(lid=0, glow=1, trail=2),
+                'hit0': dict(rear=-0.1, lid=2, glow=0, hurt=True, trail=0), 'hit1': dict(lid=1, glow=1, hurt=True, by=1)})
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Ballast (brute: slams; the 3D view hangs its anchor beside it). A squat clay hulk sunk in the Foundry's flood, inside
+# a riveted iron diving shell: a round helmet with one porthole for a face (two ember eyes peering out of the dark
+# glass), a verdigris-green brass rim and bolts, an air hose off its back, a barrel of clay for a body bound in
+# verdigris hoops, a chain over its shoulder, iron cuffs on fists like mallets and lead boots. It lifts both fists over
+# its helmet and brings them down on the floor.
+def ballast(P, by=0, feet=(0, 0), arms=(0, 0), lift=0, slam=0, glow=1, lean=0.0, hurt=False):
+    cx, base = 28, 66
+    # Lead boots and short clay legs.
+    for i, (fx, t) in enumerate(((cx - 9, -0.25), (cx + 3, 0.0))):
+        l = feet[i]
+        rbox(P, fx + 1, base - 18 + by, fx + 8, base - 5 - l, 2.5, CLAY, t)
+        rbox(P, fx - 1, base - 7 - l, fx + 10, base - l, 2.5, IRON, t)
+        for x in range(fx + 1, fx + 9, 3): P.px(x, base - 6 - l, IRON[4])
+    top = 30 + by
+    # The arms: shoulder to fist; a pose sets each fist (arms 0 = down at its side, 1 = raised, 2 = over the helmet,
+    # 3 = slammed down in front).
+    FIST = {0: (-15, 20), 1: (-15, -6), 2: (-14, -23), 3: (9, 31)}
+    FIST_F = {0: (16, 20), 1: (15, -6), 2: (17, -23), 3: (21, 31)}
+    def arm(front):
+        sx, sy = (cx + 12, top + 3) if front else (cx - 12, top + 3)
+        fx, fy = (FIST_F if front else FIST)[arms[1 if front else 0]]
+        fx, fy = cx + fx + (slam if front else 0), top + fy
+        t = 0.0 if front else -0.3
+        limb(P, sx, sy, (sx + fx) / 2, (sy + fy) / 2 + 1, 4.4, CLAY, t)
+        limb(P, (sx + fx) / 2, (sy + fy) / 2 + 1, fx, fy - 3, 3.8, CLAY, t)
+        rbox(P, fx - 4, fy - 5, fx + 5, fy - 1, 1.5, VERD, t)  # the cuff
+        rbox(P, fx - 4, fy - 2, fx + 5, fy + 5, 2.8, IRON, t + 0.05)  # the fist, iron-capped like a mallet
+        P.px(fx - 2, fy + 1, IRON[5]); P.px(fx + 2, fy + 1, IRON[4])
+    arm(False)
+    # The body: a barrel of clay, widest at the belly, bound in two verdigris hoops.
+    def half(y):
+        t = (y - top) / 24
+        return 13.5 - 2.5 * abs(t - 0.45) ** 1.4 * 3
+    column(P, cx + lean, top, top + 24, half, CLAY)
+    for yb in (top + 7, top + 18):
+        hw = half(yb) + 0.6
+        for x in range(int(cx + lean - hw), int(cx + lean + hw) + 1):
+            nx = max(-0.95, min(0.95, (x + 0.5 - cx - lean) / hw))
+            P.px(x, yb, shade(VERD, nx, -0.5, math.sqrt(1 - nx * nx), x, yb, 0.2))
+            P.px(x, yb + 1, shade(VERD, nx, 0.5, math.sqrt(1 - nx * nx), x, yb + 1, -0.2))
+            if (x - int(cx)) % 4 == 0: P.px(x, yb, VERD[5])
+    # The chain over its shoulder, back shoulder down to its front hip.
+    for i in range(10):
+        t = i / 9; x, y = cx - 10 + 21 * t + lean, top + 1 + 21 * t
+        if i % 2: P.px(x, y, IRON[4]); P.px(x + 1, y, IRON[2]); P.px(x, y + 1, IRON[1])
+        else: P.px(x - 1, y, IRON[3]); P.px(x + 1, y, IRON[3]); P.px(x, y - 1, IRON[4]); P.px(x, y + 1, IRON[1]); P.px(x, y, INK)
+    crack(P, [(cx - 6, top + 11), (cx - 5, top + 12), (cx - 5, top + 13), (cx - 3, top + 14), (cx - 2, top + 15)], 2 + (glow > 1))
+    # The air hose off the back of the helmet, looping down to the hoop.
+    for a in range(0, 181, 8):
+        r = math.radians(a); x, y = cx - 12 + lean - math.sin(r) * 5, top - 5 + a / 180 * 12
+        P.px(x, y, IRON[2]); P.px(x - 1, y, IRON[1])
+    # The helmet: an iron dome, the porthole set in its front (face right) in a verdigris rim with bolts.
+    hx, hy = cx + 1 + lean, top - 8 - lift
+    ball(P, hx, hy, 12, 11, IRON, 0.05)
+    for x in range(int(hx - 12), int(hx + 13)):  # the collar where it bolts to the body
+        if P.on(x, top - 1): P.px(x, top - 1, VERD[2]); P.px(x, top, VERD[1])
+    for x in range(int(hx - 11), int(hx + 12), 4): P.px(x, top - 1, VERD[5])
+    px_, py_ = hx + 5, hy + 1
+    ball(P, px_, py_, 6.2, 6.0, VERD, 0.2)
+    for y in range(int(py_ - 5), int(py_ + 6)):
+        for x in range(int(px_ - 5), int(px_ + 6)):
+            d = math.hypot(x + 0.5 - px_, y + 0.5 - py_)
+            if d < 4.3: P.px(x, y, INK if d > 3 or (x + y) % 2 else INK2)
+    for a in range(0, 360, 60):
+        r = math.radians(a + 30); P.px(px_ + math.cos(r) * 5.4, py_ + math.sin(r) * 5.4, VERD[5])
+    for x in range(int(px_ - 3), int(px_ - 1)): P.px(x, py_ - 3, ASH[4])  # a glint on the glass
+    for ex in (px_ - 2, px_ + 1):
+        if hurt: P.px(ex, py_ + 1, CLAY[2]); P.px(ex + 1, py_ + 1, CLAY[2])
+        else: hot(P, ex, py_ + 1, min(4, 2 + glow)); hot(P, ex + 1, py_ + 1, min(4, 3 + (glow > 1))); hot(P, ex + 1, py_, 2 + (glow > 1))
+    # A bolt on the crown and the vent on top.
+    rbox(P, hx - 2, hy - 14, hx + 3, hy - 10, 1.2, VERD, 0.2)
+    arm(True)
+    if lean: stamp(P, shear(P, cx, lean * 0.02))
+    if slam:
+        fx = cx + 22 + slam
+        for x, y, k in ((fx - 6, base - 1, 4), (fx + 6, base - 2, 3), (fx - 9, base - 4, 2), (fx + 8, base - 5, 3), (fx, base, 4)):
+            hot(P, x, y, k)
+        dust(P, fx - 2, base - 2, 3)
+    return P
+
+
+BA = (64, 74)
+_ba_walk = [dict(by=b, feet=f, arms=(0, 0), lean=0.0) for b, f in
+            ((0, (2, 0)), (1, (3, 0)), (0, (1, 0)), (-1, (0, 0)), (0, (0, 2)), (1, (0, 3)), (0, (0, 1)), (-1, (0, 0)))]
+BALLAST = poses(_ba_walk, [dict(by=b, glow=g) for b, g in ((0, 1), (0, 1), (1, 2), (1, 1))],
+                {'wind0': dict(arms=(1, 1), glow=2, by=-1), 'wind1': dict(arms=(2, 2), glow=3, by=-2, lift=1),
+                 'atk0': dict(arms=(3, 3), glow=3, by=2, slam=1), 'atk1': dict(arms=(3, 3), glow=2, by=1),
+                 'hit0': dict(arms=(0, 0), glow=0, hurt=True, lift=1), 'hit1': dict(glow=1, hurt=True, by=1)})
+
+
+sets = [
+    ('KETTLE_CLAY_KIT', build('kettleClay', frames(*KT, kettle, KETTLE), [])),
+    ('BALLAST_CLAY_KIT', build('ballastClay', frames(*BA, ballast, BALLAST), [])),
+]
+
+ts = ['// Generated by tools/kit/beastsdrawn.py, do not edit. Foes that wore stock animals or beasts, redrawn in code as clay',
+      '// and iron things (roadmap batch 14 fix 6a; docs/art/clay-beasts/README.md), in the glaze palette (tools/kit/glaze.py).',
+      '// Two chars a pixel (palette index in KIT_CH), "~" + two chars = a run of transparent pixels.',
+      "import type { KitSet } from './kit';"]
+sheet = []
+for var, (name, W, H, pal, out) in sets:
+    ts.append('export const %s: KitSet = %s;' % (var, json.dumps({'w': W, 'h': H, 'pal': pal, 'frames': {k: v[0] for k, v in out.items()}})))
+    sheet.append((var, out)); print(var, W, H, len(pal), len(out))
+open(sys.argv[1], 'w').write('\n'.join(ts) + '\n')
+
+
+def contact(path, S, keys=None):
+    rows = [[c for k, (_, c) in out.items() if keys is None or k in keys] for _, out in sheet]
+    Wc = max(sum(c.width * S + 6 for c in r) for r in rows) + 10; Hc = sum(max(c.height for c in r) * S + 10 for r in rows) + 10
+    cv = Image.new('RGB', (Wc, Hc), (74, 60, 50)); y = 10
+    for r in rows:
+        x = 10
+        for c in r:
+            c2 = c.resize((c.width * S, c.height * S), Image.NEAREST); cv.paste(c2, (x, y), c2); x += c2.width + 6
+        y += max(c.height for c in r) * S + 10
+    cv.save(path)
+
+
+contact(sys.argv[2], 3)
+if len(sys.argv) > 3: contact(sys.argv[3], 6, {'0', 'idle0', 'wind', 'atk', 'hit0'})

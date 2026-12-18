@@ -29,8 +29,8 @@ which shipping them inside the game does not do.
 | LuizMelo | Evil Wizard 3 | https://luizmelo.itch.io/evil-wizard-3 | CC0, License.txt in zip | Brandkeeper |
 | LuizMelo | Fire Worm | https://luizmelo.itch.io/fire-worm | CC0, License.txt in zip | Spout |
 | Free Game Assets (CraftPix) | Free Fantasy Knight (Knight_1, 128 px sheets) | https://free-game-assets.itch.io/free-fantasy-knight | CraftPix freebie licence, https://craftpix.net/file-licenses/ section 2 (link in the zip's License.txt): personal and commercial projects, may modify, sell games with it; no resale or redistribution of the art files; credit not required | Bulwark (shield, sword); the app icon (tools/kit/appicon.py) |
-| Free Game Assets (CraftPix) | Free Pixel Minotaur (Minotaur_1, Minotaur_2) | https://free-game-assets.itch.io/free-minotaur-sprite-sheet-pixel-art-pack | CraftPix freebie licence (same as above; link in the zip's Licens.txt) | Ballast (Minotaur_1), Frost Jar (Minotaur_2) |
-| Free Game Assets (CraftPix) | Free Werewolf Sprite Pixel Characters (Black_Werewolf, White_Werewolf) | https://free-game-assets.itch.io/free-werewolf-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Kettle (black), Rimehound (white) |
+| Free Game Assets (CraftPix) | Free Pixel Minotaur (Minotaur_1, Minotaur_2) | https://free-game-assets.itch.io/free-minotaur-sprite-sheet-pixel-art-pack | CraftPix freebie licence (same as above; link in the zip's Licens.txt) | Frost Jar (Minotaur_2); the Ballast (Minotaur_1) is drawn in code since 18 Dec 2026 (tools/kit/beastsdrawn.py) |
+| Free Game Assets (CraftPix) | Free Werewolf Sprite Pixel Characters (Black_Werewolf, White_Werewolf) | https://free-game-assets.itch.io/free-werewolf-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Rimehound (white); the Kettle (black) is drawn in code since 18 Dec 2026 (tools/kit/beastsdrawn.py) |
 | Free Game Assets (CraftPix) | Free Pixel Wizard 2D Art (Wanderer Magician, Lightning Mage, Fire Vizard) | https://free-game-assets.itch.io/free-wizard-sprite-sheets-pixel-art | CraftPix freebie licence (link in the zip's Licens.txt) | Glass Warden (Wanderer Magician), Lensbearer (Lightning Mage), Hoarfrost Weaver and Solder Pot (Fire Vizard) |
 | Free Game Assets (CraftPix) | Free Underwater Enemies Sprite Pack (1 big fishman, 2 spear fishman, 4 mermaid with staff) | https://free-game-assets.itch.io/free-underwater-enemies-pixel-art-character-pack | CraftPix freebie licence (link in the zip's License.txt; section 2 checked 01 Dec 2026) | Bollard (1), Barge Hauler (2), Conchblower (4) |
 | Free Game Assets (CraftPix) | Octopus, Jellyfish, Shark and Turtle Pixel Art (1 jellyfish, 4 anglerfish, 6 octopus) | https://free-game-assets.itch.io/octopus-jellyfish-shark-and-turtle-free-sprite-pixel-art | CraftPix freebie licence (link in the zip's License.txt) | Snuffer (jellyfish), Shoal Lurker (anglerfish), Bilge Pot (octopus) |
@@ -84,8 +84,8 @@ Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <pac
 
 - Scrap Bin (Hammerdeep) keeps its drawn set, like the Kiln's Wall Crack: it is a split in a heap of scrap, and no free
   sprite fits (CraftPix and LuizMelo free packs searched 01 Dec 2026).
-- Two places share a pack body: the Kettle (Foundry) and the Rimehound (Coldmarrow) are the same CraftPix werewolf in
-  different coats (black and white), recoloured rust and frost; the Fire Vizard is both the Hoarfrost Weaver (Coldmarrow) and
+- The Kettle (Foundry) no longer shares the Rimehound's (Coldmarrow) CraftPix werewolf: it is drawn in code as a clay
+  kettle (batch 14 fix 6a). The Fire Vizard is both the Hoarfrost Weaver (Coldmarrow) and
   the Solder Pot (Hammerdeep), recoloured frost and clay/steel; no other free hound/wolf at this size with a lunge was found.
 
 - Twin Lamp (Glarewell) keeps its drawn set: no free floating lamp or lantern creature at this size was found (LuizMelo,
