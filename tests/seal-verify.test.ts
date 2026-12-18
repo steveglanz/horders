@@ -83,7 +83,7 @@ function deps(w: World): Deps {
       if (url.endsWith('/seal_store')) {
         const prev = w.rows.get(a.p_purchase as string);
         const moved = !!prev && prev.user !== a.p_user;
-        // Migration 0018: landing on a save needs proof or that save's own account token.
+        // Migration 0019: landing on a save needs proof or that save's own account token.
         const own = typeof a.p_account === 'string' && a.p_account === await sealAccount(a.p_user as string);
         if ((!prev || moved) && a.p_proven !== true && !own) return json({ ok: false, reason: 'not_yours' });
         w.holds.add(`${a.p_user}|${a.p_purchase}`);

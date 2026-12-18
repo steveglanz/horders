@@ -5,7 +5,7 @@
 # the old save reads known + not broken (re-seal), a place that never bought reads not known, players can't call the
 # seal functions or read the tables, and Delete my account's cascade removes the rows. Same scratch set-up as
 # tools/savewipe-db.sh (tools/savewipe-stub.sql, migrations 0001 + 0009). Exits 1 on the first failed check.
-# Security batch S step 5 adds 0018 (purchases bound to the player): a purchase lands on or moves to a save only with
+# Security batch S step 5 adds 0019 (purchases bound to the player): a purchase lands on or moves to a save only with
 # proof (p_proven) or that save's own account token, and seal_account() agrees with server/sealcheck.ts sealAccount().
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +21,7 @@ $AS "$PGBIN/pg_ctl" -D "$TMP/data" -o "-k $TMP -p 54331 -c listen_addresses=''" 
 PSQL=("$PGBIN/psql" -h "$TMP" -p 54331 -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt)
 
 "${PSQL[@]}" -f tools/savewipe-stub.sql >/dev/null
-for m in 0001_cloud_saves_world_boss 0009_link_saves 0013_seal 0018_seal_bound; do
+for m in 0001_cloud_saves_world_boss 0009_link_saves 0013_seal 0019_seal_bound; do
   "${PSQL[@]}" -f "supabase/migrations/$m.sql" >/dev/null
 done
 
@@ -70,7 +70,7 @@ refused "players can't call seal_status" "$(as_player "$A" "select public.seal_s
 refused "players can't read purchases" "$(as_player "$A" "select count(*) from public.seal_purchases")" "permission denied for table seal_purchases"
 refused "players can't read holds" "$(as_player "$A" "select count(*) from public.seal_holds")" "permission denied for table seal_holds"
 refused "a bad purchase id is refused" "select public.seal_store('$A', 'paypal:1', 'apple', '1', false, null, true)" "seal_purchases_purchase_id_check"
-# Step 5 (0018): bound to the player. TOK_A/TOK_L are server/sealcheck.ts sealAccount() of A and L (worked out by the
+# Step 5 (0019): bound to the player. TOK_A/TOK_L are server/sealcheck.ts sealAccount() of A and L (worked out by the
 # TypeScript, so a drift between the two derivations fails here).
 TOK_A=3bc14cd4-484f-8ba7-a40c-f63f5b5971dc
 TOK_L=8547a3dc-4e7f-859d-b0de-0e7768751128

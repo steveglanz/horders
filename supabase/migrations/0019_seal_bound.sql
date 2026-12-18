@@ -1,5 +1,5 @@
 -- Security batch S step 5 (docs/design/security.md H6): a First Seal purchase is bound to the player who bought it.
--- NOT APPLIED. Apply after 0013 (it replaces 0013's seal_store); before or after 0014-0017 makes no difference (it names
+-- NOT APPLIED. Apply after 0013 (it replaces 0013's seal_store); before or after 0014-0018 makes no difference (it names
 -- its own grants). Changes nothing for anyone until seal-verify is live and the store sells horders.seal.
 --
 -- Before this, a purchase moved to whichever save showed its Apple transaction id, and seal-verify read that id from

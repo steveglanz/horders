@@ -14,7 +14,7 @@
  *   screenshot is not enough; on Android the purchase token itself, which Google gives only to the buying Play account's
  *   phones (receipt emails show the order number, not the token). Bought from this save: the store's account token
  *   (Apple appAccountToken, Google obfuscatedExternalAccountId, set by client/seal.ts from the player id) is the token
- *   of a place saving to this save (migration 0018 seal_store checks it). Otherwise `{ ok: false, reason: 'not_yours' }`.
+ *   of a place saving to this save (migration 0019 seal_store checks it). Otherwise `{ ok: false, reason: 'not_yours' }`.
  *   A restore on a fresh install (a new save) still works, because that phone's StoreKit hands it Apple's signed JWS.
  * - `{ "action": "status" }`: asks the stores again about this hero's live purchases (a refund marks them refunded) and
  *   answers `{ ok: true, broken, known }`. known: some place on this hero ever held one, so not broken means re-seal.

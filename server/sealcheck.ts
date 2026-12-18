@@ -38,7 +38,7 @@ export type Judged =
  * buying place's player id (Supabase's auth user id). Apple keeps it as the transaction's `appAccountToken` (which must
  * be a UUID), Google as `obfuscatedExternalAccountId` (which must not be personal data in clear: this is a hash). It is
  * the first 16 bytes of SHA-256("horders-seal:" + id) written as a version-8 UUID, lower case. Migration
- * 0018_seal_bound.sql's seal_account() makes the same string in SQL; tools/sealsqlcheck.sh checks they agree.
+ * 0019_seal_bound.sql's seal_account() makes the same string in SQL; tools/sealsqlcheck.sh checks they agree.
  */
 export async function sealAccount(userId: string): Promise<string> {
   const b = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(`horders-seal:${userId.toLowerCase()}`))).slice(0, 16);
