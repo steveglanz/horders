@@ -14831,14 +14831,20 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
  * inside 60-90 s: 7 of 113 before (odd tiers), 158 of 227 after (every tier); wins on the odd tiers 296 -> 289 of 360.
  * The misses left are mostly one class at one tier on 3 seeds (noise) and hero-file steps (Foundry Emberwright slow on
  * hero-t4/t6, fast on hero-t10/t13). A tier with an ENTRY_BOSS row (or the Kiln's KILN_BOSS_HP tiers) keeps that row.
+ * Batch 13 step 2b (17 Dec): `band`, a class's own share by gear band on top of `cls` (keyed by the band's first tier:
+ * 4 = hero-t4 gear, 6 = hero-t6, 10 = hero-t10, 13 = hero-t13; a tier reads the band at or under it). One `cls` per class
+ * could not fit both its under-geared and its geared tiers (Coldmarrow Lumen 17-49 s on hero-t6, Bulwark 89-124 s on
+ * hero-t13). Fitted on seeds 1-6, one round per band (fight ~ hp^1.3, the Kiln Mother ~ hp^0.55), then backed off where
+ * wins fell: boss cells inside 60-90 s 164 -> 188 of 235, wins 1155 -> 1144 of 1410. The Kiln's Emberwright keeps one
+ * share: a longer fight there lost (t6-t11 wins 6 -> 3 of 6 at x1.3-1.45). The misses left are single tiers inside a band.
  * Table: docs/design/balance.md "Bosses 60-90 s at every solo tier".
  */
-export const TIER_BOSS: Partial<Record<DungeonId, { hp: Record<number, number>; cls?: Partial<Record<ClassId, number>>; hitK?: number }>> = {
-  kiln: { hp: { 4: 3.21, 5: 3.47, 6: 3.65, 7: 3.74, 8: 3.41, 9: 2.77, 10: 2.62, 11: 2.82, 12: 3.25, 13: 3.55, 14: 3.28, 15: 3.14 }, cls: { emberwright: 1.9, duskblade: 0.78, slagbinder: 0.75, bulwark: 0.78, lumen: 1.0 }, hitK: 0.5 },
-  foundry: { hp: { 5: 1.6, 6: 1.72, 7: 1.73, 8: 1.59, 9: 1.56, 10: 1.79, 11: 1.98, 12: 2.07, 13: 2.14, 14: 2.02, 15: 1.92 }, cls: { emberwright: 0.9, lumen: 1.03, slagbinder: 0.81, duskblade: 1.04, bulwark: 1.14 } },
-  glarewell: { hp: { 6: 1.72, 8: 1.5, 9: 1.54, 10: 1.77, 11: 1.7, 12: 1.76, 13: 2.07, 14: 2.08, 15: 1.78 }, cls: { emberwright: 1.37, lumen: 1.14, duskblade: 0.93, bulwark: 0.82, slagbinder: 0.86 } },
-  coldmarrow: { hp: { 7: 1.48, 8: 1.47, 9: 1.42, 11: 1.97, 12: 2.1, 13: 2.41, 14: 2.39, 15: 2.1 }, cls: { emberwright: 1.09, bulwark: 0.99, slagbinder: 1.01, duskblade: 0.79, lumen: 0.78 } },
-  wrackline: { hp: { 8: 1.45, 9: 1.42, 10: 1.63, 11: 1.76, 12: 1.54, 14: 2.01, 15: 1.85 }, cls: { emberwright: 1.3, lumen: 0.8, bulwark: 0.96, duskblade: 0.8, slagbinder: 0.85 } },
+export const TIER_BOSS: Partial<Record<DungeonId, { hp: Record<number, number>; cls?: Partial<Record<ClassId, number>>; band?: Partial<Record<ClassId, Record<number, number>>>; hitK?: number }>> = {
+  kiln: { hp: { 4: 3.21, 5: 3.47, 6: 3.65, 7: 3.74, 8: 3.41, 9: 2.77, 10: 2.62, 11: 2.82, 12: 3.25, 13: 3.55, 14: 3.28, 15: 3.14 }, cls: { emberwright: 1.9, duskblade: 0.78, slagbinder: 0.75, bulwark: 0.78, lumen: 1.0 }, band: { lumen: { 4: 1.15, 6: 1, 10: 1.12, 13: 1 }, slagbinder: { 4: 1.4, 6: 1, 10: 1.25, 13: 1.5 } }, hitK: 0.5 },
+  foundry: { hp: { 5: 1.6, 6: 1.72, 7: 1.73, 8: 1.59, 9: 1.56, 10: 1.79, 11: 1.98, 12: 2.07, 13: 2.14, 14: 2.02, 15: 1.92 }, cls: { emberwright: 0.9, lumen: 1.03, slagbinder: 0.81, duskblade: 1.04, bulwark: 1.14 }, band: { emberwright: { 4: 0.9, 6: 1, 10: 1.14, 13: 1.1 }, bulwark: { 4: 0.8, 6: 1.29, 10: 0.88, 13: 1.1 }, lumen: { 4: 1, 6: 1, 10: 0.9, 13: 1 }, slagbinder: { 4: 1.17, 6: 1, 10: 1, 13: 1 } } },
+  glarewell: { hp: { 6: 1.72, 8: 1.5, 9: 1.54, 10: 1.77, 11: 1.7, 12: 1.76, 13: 2.07, 14: 2.08, 15: 1.78 }, cls: { emberwright: 1.37, lumen: 1.14, duskblade: 0.93, bulwark: 0.82, slagbinder: 0.86 }, band: { emberwright: { 6: 1, 10: 1, 13: 1.1 }, slagbinder: { 6: 1, 10: 1.13, 13: 1 } } },
+  coldmarrow: { hp: { 7: 1.48, 8: 1.47, 9: 1.42, 11: 1.97, 12: 2.1, 13: 2.41, 14: 2.39, 15: 2.1 }, cls: { emberwright: 1.09, bulwark: 0.99, slagbinder: 1.01, duskblade: 0.79, lumen: 0.78 }, band: { emberwright: { 6: 1, 10: 1, 13: 1.05 }, duskblade: { 6: 1, 10: 1, 13: 1.14 }, bulwark: { 6: 1.23, 10: 1, 13: 0.74 }, lumen: { 6: 1.79, 10: 1.3, 13: 1.27 }, slagbinder: { 6: 1, 10: 1.12, 13: 1.11 } } },
+  wrackline: { hp: { 8: 1.45, 9: 1.42, 10: 1.63, 11: 1.76, 12: 1.54, 14: 2.01, 15: 1.85 }, cls: { emberwright: 1.3, lumen: 0.8, bulwark: 0.96, duskblade: 0.8, slagbinder: 0.85 }, band: { emberwright: { 6: 0.84, 10: 1, 13: 1.27 }, duskblade: { 6: 0.89, 10: 1.11, 13: 1 }, lumen: { 6: 0.8, 10: 1, 13: 1 }, slagbinder: { 6: 1, 10: 1.1, 13: 1 } } },
 };
 export const TIER_BOSS_HIT = 0.9;
 
@@ -14849,7 +14855,16 @@ export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: num
   const at = Object.keys(t.hp).map(Number).filter((k) => k <= tier).sort((a, b) => b - a)[0];
   if (at === undefined) return undefined;
   const hp = t.hp[at];
-  return { hp, hit: Math.min(1, TIER_BOSS_HIT / dpow(hp, t.hitK ?? 1)), cls: t.cls };
+  // Batch 13 step 2b: a class's own share by gear band (`band`, keyed by the band's first tier) on top of `cls`.
+  let cls = t.cls;
+  if (t.band) {
+    cls = { ...t.cls };
+    for (const [c, b] of Object.entries(t.band) as [ClassId, Record<number, number>][]) {
+      const k = Object.keys(b).map(Number).filter((x) => x <= tier).sort((x, y) => y - x)[0];
+      if (k !== undefined) cls[c] = (cls[c] ?? 1) * b[k];
+    }
+  }
+  return { hp, hit: Math.min(1, TIER_BOSS_HIT / dpow(hp, t.hitK ?? 1)), cls };
 }
 
 export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; cls?: Partial<Record<ClassId, number>> }>> = {

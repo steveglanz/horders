@@ -551,3 +551,56 @@ Boss median s (wins of 3), before -> after (before measured on odd tiers only; E
 | kiln | 15 | 5 (3/3) → 41 (3/3) | 42 (3/3) → 68 (3/3) | 53 (2/3) → 81 (1/3) | 35 (3/3) → 77 (3/3) | 43 (3/3) → 61 (3/3) |
 
 **Left for step 2b:** per-class shares by hero band (Foundry Emberwright, Kiln Emberwright at t13-14), and the cells still outside 60-90 s re-checked on seeds 1-6 before tuning (3 seeds can't tell a 55 s cell from a 65 s one).
+
+## Bosses 60-90 s at every solo tier, per gear band (roadmap batch 13 step 2b, 17 Dec 2026)
+
+Step 2's misses re-checked on seeds 1-6 (tools/matrix.ts SWEEP=1, main 8a537c2): 164 of 235 boss cells off the ENTRY_BOSS tiers inside 60-90 s, wins 1155 of 1410. Six seeds took out much of the 3-seed noise (the Foundry Emberwright read 104-131 s at t5-6 on 3 seeds, 89-93 s on 6), but a class's fights still stepped with its hero file: the Coldmarrow Lumen 17-49 s on hero-t6 and 34-67 s on hero-t13, its Bulwark 89-124 s on hero-t13, the Kiln Slagbinder 54-62 s on every file but hero-t6.
+
+**Fix:** `TIER_BOSS[place].band`, a class's own share per gear band on top of `cls`, keyed by the band's first tier (4 = hero-t4 gear, 6 = hero-t6, 10 = hero-t10, 13 = hero-t13), read by `tierBoss()`. One round per band from the 6-seed geometric mean (target 72 s, fight ~ hp^1.3, the Kiln Mother ~ hp^0.55), then backed off where wins fell. The Kiln's Emberwright keeps its one share: at x1.3-1.45 its t6-t11 wins fell from 6 to 3 of 6, so a longer Kiln Mother there loses (its short fights are the runs it wins).
+
+**Result (seeds 1-6):** 188 of 235 inside 60-90 s (was 164), 33 under, 14 over; wins 1144 of 1410 (was 1155: Kiln 319 -> 315, Coldmarrow 185 -> 179, the rest flat). The misses left are single tiers inside a band (Coldmarrow Lumen t14 50 s and t15 103 s on the same share), melee at the under-geared tiers (t9/t12/t15, 1-3 of 6 wins, there before), and the Kiln Emberwright at t7/t8/t12 (46-54 s, 3 of 6 wins).
+
+Changed cells, boss median s (wins of 6), main -> after:
+
+| Place | Tier | emberwright | duskblade | bulwark | lumen | slagbinder |
+|---|---|---|---|---|---|---|
+| kiln | 4 | 75 (6/6) | 66 (6/6) | 69 (6/6) | 52 (6/6) → 68 (6/6) | 54 (6/6) → 71 (6/6) |
+| kiln | 5 | 70 (5/6) | 76 (6/6) | 73 (6/6) | 74 (6/6) → 88 (5/6) | 62 (6/6) → 80 (6/6) |
+| kiln | 10 | 71 (6/6) | 55 (6/6) | 58 (6/6) | 50 (6/6) → 51 (5/6) | 55 (6/6) → 57 (6/6) |
+| kiln | 11 | 62 (6/6) | 71 (5/6) | 73 (6/6) | 57 (6/6) → 68 (6/6) | 58 (6/6) → 73 (6/6) |
+| kiln | 12 | 46 (3/6) | 83 (3/6) | 80 (6/6) | 78 (4/6) → 89 (3/6) | 71 (6/6) → 92 (6/6) |
+| kiln | 13 | 86 (6/6) | 67 (6/6) | 74 (6/6) | 64 (6/6) | 55 (6/6) → 82 (6/6) |
+| kiln | 14 | 70 (6/6) | 70 (5/6) | 71 (5/6) | 60 (6/6) | 59 (6/6) → 75 (6/6) |
+| kiln | 15 | 79 (6/6) | 76 (5/6) | 80 (4/6) | 74 (6/6) | 55 (6/6) → 68 (5/6) |
+| foundry | 5 | 93 (6/6) → 67 (6/6) | 74 (6/6) | 97 (5/6) → 72 (5/6) | 72 (6/6) | 59 (6/6) → 71 (6/6) |
+| foundry | 6 | 89 (6/6) | 74 (5/6) | 75 (5/6) → 100 (5/6) | 67 (6/6) | 56 (6/6) |
+| foundry | 7 | 80 (5/6) | 65 (3/6) | 38 (3/6) → 53 (3/6) | 75 (6/6) | 70 (6/6) |
+| foundry | 8 | 68 (6/6) | 66 (3/6) | 57 (4/6) → 76 (4/6) | 60 (5/6) | 68 (6/6) |
+| foundry | 9 | 87 (6/6) | 85 (1/6) | 44 (1/6) → 58 (1/6) | 76 (6/6) | 77 (6/6) |
+| foundry | 10 | 51 (6/6) → 59 (6/6) | 68 (6/6) | 75 (6/6) → 65 (6/6) | 86 (6/6) → 83 (6/6) | 59 (5/6) |
+| foundry | 11 | 49 (6/6) → 63 (6/6) | 69 (3/6) | 84 (5/6) → 74 (5/6) | 97 (5/6) → 75 (5/6) | 68 (5/6) |
+| foundry | 12 | 89 (5/6) → 113 (5/6) | 113 (1/6) | 97 (5/6) → 88 (5/6) | 68 (6/6) → 60 (6/6) | 72 (6/6) |
+| foundry | 13 | 49 (6/6) → 56 (6/6) | 59 (6/6) | 62 (4/6) → 81 (4/6) | 66 (5/6) | 67 (6/6) |
+| foundry | 14 | 60 (6/6) → 76 (6/6) | 72 (2/6) | 58 (3/6) → 51 (3/6) | 85 (6/6) | 58 (6/6) |
+| foundry | 15 | 56 (6/6) → 53 (6/6) | 69 (5/6) | 72 (3/6) → 78 (3/6) | 90 (6/6) | 90 (4/6) |
+| glarewell | 10 | 68 (5/6) | 65 (5/6) | 57 (6/6) | 70 (6/6) | 54 (6/6) → 64 (6/6) |
+| glarewell | 11 | 78 (5/6) | 70 (4/6) | 64 (6/6) | 62 (6/6) | 57 (6/6) → 72 (6/6) |
+| glarewell | 12 | 68 (4/6) | 75 (3/6) | 74 (6/6) | 76 (6/6) | 76 (6/6) → 90 (6/6) |
+| glarewell | 13 | 73 (6/6) → 75 (6/6) | 66 (6/6) | 74 (6/6) | 66 (6/6) | 50 (6/6) |
+| glarewell | 14 | 40 (6/6) → 47 (6/6) | 71 (5/6) | 68 (6/6) | 78 (5/6) | 74 (6/6) |
+| glarewell | 15 | 87 (4/6) → 91 (3/6) | 70 (6/6) | 70 (6/6) | 77 (5/6) | 80 (6/6) |
+| coldmarrow | 7 | 72 (5/6) | 63 (5/6) | 71 (6/6) → 89 (5/6) | 49 (4/6) → 76 (3/6) | 63 (5/6) |
+| coldmarrow | 8 | 62 (6/6) | 86 (6/6) | 67 (5/6) → 93 (5/6) | 46 (3/6) → 73 (2/6) | 61 (3/6) |
+| coldmarrow | 9 | 73 (1/6) | 58 (3/6) | 35 (3/6) → 38 (3/6) | 17 (1/6) → 81 (1/6) | 81 (3/6) |
+| coldmarrow | 11 | 70 (5/6) | 56 (6/6) | 72 (6/6) | 42 (4/6) → 74 (4/6) | 57 (6/6) → 63 (6/6) |
+| coldmarrow | 12 | 99 (5/6) | 83 (5/6) | 81 (5/6) | 62 (4/6) → 64 (3/6) | 67 (4/6) → 75 (4/6) |
+| coldmarrow | 13 | 59 (6/6) → 67 (6/6) | 44 (5/6) → 56 (5/6) | 109 (5/6) → 79 (5/6) | 67 (5/6) → 66 (5/6) | 59 (6/6) → 65 (6/6) |
+| coldmarrow | 14 | 52 (6/6) → 41 (5/6) | 82 (6/6) → 79 (6/6) | 89 (5/6) → 60 (5/6) | 34 (5/6) → 50 (5/6) | 66 (5/6) → 79 (4/6) |
+| coldmarrow | 15 | 72 (6/6) → 89 (6/6) | 62 (3/6) → 63 (3/6) | 124 (3/6) → 89 (3/6) | 64 (5/6) → 103 (5/6) | 63 (5/6) → 70 (5/6) |
+| wrackline | 8 | 94 (6/6) → 66 (6/6) | 73 (5/6) → 64 (5/6) | 89 (5/6) | 109 (4/6) → 81 (4/6) | 65 (6/6) |
+| wrackline | 9 | 87 (4/6) → 68 (4/6) | 96 (5/6) → 82 (5/6) | 78 (4/6) | 85 (2/6) → 77 (2/6) | 85 (5/6) |
+| wrackline | 10 | 64 (6/6) | 53 (6/6) → 65 (6/6) | 62 (6/6) | 75 (4/6) | 48 (4/6) → 54 (4/6) |
+| wrackline | 11 | 71 (5/6) | 66 (5/6) → 79 (5/6) | 93 (6/6) | 58 (3/6) | 73 (6/6) → 79 (6/6) |
+| wrackline | 12 | 92 (4/6) | 70 (1/6) → 72 (1/6) | 60 (4/6) | 82 (2/6) | 74 (4/6) → 87 (4/6) |
+| wrackline | 14 | 66 (6/6) → 80 (6/6) | 71 (5/6) | 56 (2/6) | 61 (1/6) | 53 (4/6) |
+| wrackline | 15 | 42 (4/6) → 70 (4/6) | 85 (4/6) | 95 (2/6) | 84 (3/6) | 92 (3/6) |
