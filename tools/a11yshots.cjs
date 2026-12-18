@@ -183,8 +183,11 @@ async function run(browser, vw, vh) {
       fr.classList.add('flash'); anims.push(getComputedStyle(fr, '::after').animationName); fr.classList.remove('flash');
       let shake = 0, wash = 0, zoom = 0;
       const z0 = s.cameras.main.zoom;
-      for (let i = 0; i < 12; i++) {
-        await new Promise((ok) => setTimeout(ok, 50));
+      // Sample after each drawn frame, at least 12 frames and 600 ms: a slow machine (a 2-core CI runner on
+      // SwiftShader) can draw no frame at all in 600 ms of wall time, so a fixed 12 x 50 ms read nothing move.
+      const t0 = performance.now();
+      for (let i = 0; i < 12 || performance.now() - t0 < 600; i++) {
+        await new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 2000); });
         shake = Math.max(shake, Math.abs(s.shakeX), Math.abs(s.shakeY));
         wash = Math.max(wash, +getComputedStyle(document.getElementById('flashFx')).opacity);
         zoom = Math.max(zoom, Math.abs(s.cameras.main.zoom / z0 - 1));
