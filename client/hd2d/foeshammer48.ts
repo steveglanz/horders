@@ -18,7 +18,8 @@ import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, pipe, px1, tone } from './art';
 import { line } from './foes48';
 import { kitAll, KIT_FOE_K } from './kit';
-import { ANDIRON_KIT, ANVILG_KIT, SOLDER_KIT, BJAR_KIT, FILINGS_KIT } from './kitsprites';
+import { ANDIRON_KIT, SOLDER_KIT, BJAR_KIT, FILINGS_KIT } from './kitsprites';
+import { ANVIL_GUARD_CLAY_KIT } from './beastsdrawn';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [STEEL, WHET] = ACCENTS.hammerdeep;
@@ -354,7 +355,9 @@ export function hammerSets() {
   fl.atk = make(FIL, filings, { hop: 2, legs: -1, jaw: 1 });
   // Free sprites (01 Dec, docs/art/credits.md), recoloured to Hammerdeep's clay and stolen iron by tools/kit/kitsprites.py.
   // The Scrap Bin keeps its drawn set: like the Kiln's Wall Crack it is a split in a heap, and no free sprite fits.
-  kitAll(an, ANDIRON_KIT, KIT_FOE_K); kitAll(ag, ANVILG_KIT, KIT_FOE_K); kitAll(sp, SOLDER_KIT, KIT_FOE_K);
+  // The Anvil Guard wore a horned demon with a scythe; it is now drawn in code as the clay brute in stolen Wick iron with
+  // an anvil for a fist (tools/kit/beastsdrawn.py, docs/art/clay-beasts, batch 14 fix 6a).
+  kitAll(an, ANDIRON_KIT, KIT_FOE_K); kitAll(ag, ANVIL_GUARD_CLAY_KIT, KIT_FOE_K); kitAll(sp, SOLDER_KIT, KIT_FOE_K);
   kitAll(bj, BJAR_KIT, KIT_FOE_K); kitAll(fl, FILINGS_KIT, KIT_FOE_K);
   _hammer = { andiron: an, anvilGuard: ag, solderPot: sp, bandedJar: bj, scrapBin: sb, filings: fl };
   return _hammer;
