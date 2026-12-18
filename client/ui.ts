@@ -517,6 +517,8 @@ export class Hud {
       const cdEl = b.querySelector('.cd') as HTMLElement;
       cdEl.style.setProperty('--p', String(Math.min(1, frac)));
       setText(cdEl, cd > 0.05 ? (cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1)) : '');
+      // Batch 14 fix 7g: while the count shows it takes the icon's place, off the name (5e did this for Roll only).
+      b.classList.toggle('cooling', cd > 0.05);
       b.classList.toggle('nores', p.heat < w.abilityCost(i));
       b.classList.toggle('hot', i === 3 && kick && cd <= 0);
     });
@@ -1505,7 +1507,8 @@ export class Hud {
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
     const s = w.summary();
     this.coach.hide();
-    $('end').classList.remove('rush');
+    $('end').classList.remove('rush', 'deeper');
+    $('endMastery').hidden = false;
     // Kid playtest 13 Dec: phones open on the short screen each time; #endMore shows the rest (index.html #endMore).
     $('end').classList.remove('more');
     $('endMore').setAttribute('aria-expanded', 'false');
@@ -1820,13 +1823,21 @@ export class Hud {
     $('endTitle').textContent = res.won ? 'Deeper, and back' : 'The deep took you';
     $('endSub').textContent = res.won ? 'The room past the boss is yours.' : "The boss's loot is still yours.";
     $('endCause').hidden = res.won || !$('endCause').textContent;
-    const lines = res.won
-      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...treasureLines(res.treasures ?? []).map((l) => `<b>${l}</b>`)]
-      : [res.lost ? `<b>You lost ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} at the door</b>` : '<b>Nothing lost at the door</b>'];
-    $('endMastery').innerHTML = `<div class="m-lesson">${lines.join(' · ')}</div>`;
-    $('endXp').innerHTML = '';
+    // Batch 14 fix 7g (panel: "one item and a huge blank space, no XP or embers line"): the room's own card, on the Boss
+    // Rush layout (index.html #end.deeper): the embers as the big number with the purse under it, any Treasure lines,
+    // then the room's finds, all in the middle of the screen. The run's stats and the short-screen lines are the boss
+    // fight's, already seen, so they stay off this screen.
+    $('end').classList.add('deeper');
+    const tl = res.won ? treasureLines(res.treasures ?? []) : [];
+    $('endMastery').innerHTML = tl.length ? `<div class="m-lesson">${tl.map((l) => `<b>${l}</b>`).join(' · ')}</div>` : '';
+    $('endMastery').hidden = !tl.length;
+    $('endXp').innerHTML = res.won
+      ? `<div class="rush-pay"><b>+${res.embers}</b><span>embers from the Deeper Door: your stake back, and the run's embers again<br>You have ${hero.embers} embers for the Forge</span></div>`
+      : `<div class="rush-pay none"><span>${res.lost ? `You lost the ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} you staked at the door.` : 'Nothing lost at the door.'}<br>You have ${hero.embers} embers for the Forge</span></div>`;
     const equipped = new Set(Object.values(hero.equipped));
-    $('rewards').innerHTML = !res.items.length ? '' : `<div class="top"><b>From the deep</b><span>${res.items.length} ${res.items.length === 1 ? 'item' : 'items'}</span></div>`
+    $('rewards').innerHTML = !res.items.length
+      ? (res.won ? '<div class="top"><b>From the deep</b><span>No item this time</span></div>' : '')
+      : `<div class="top"><b>From the deep</b><span>${res.items.length} ${res.items.length === 1 ? 'item' : 'items'}</span></div>`
       + res.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : '', setsWorn(hero))}</div>`).join('');
   }
 

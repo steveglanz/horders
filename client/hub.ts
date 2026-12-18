@@ -30,7 +30,7 @@ import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
-import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, placeLock, placesToTell, treasuresLeft, type JournalPage, type JournalTreasure } from '../sim/journal';
+import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, placeLock, placeLockWhy, placesToTell, treasuresLeft, type JournalPage, type JournalTreasure } from '../sim/journal';
 import { keeperBackfill, keeperLine } from '../sim/keeper';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { clock } from '../sim/mastery';
@@ -142,6 +142,8 @@ export class Hub {
    */
   newPick: DungeonId | null = null;
   private ownPick: DungeonId | null = null;
+  /** Batch 14 fix 7g: the locked door just tapped; the line under the place rows says what opens it. */
+  private lockTap: DungeonId | null = null;
   boss: BossStatus | null = null;
   bossNote = '';
   private claiming = false;
@@ -377,7 +379,14 @@ export class Hub {
   private bindTown(): void {
     $('townBack').addEventListener('click', () => this.go('town'));
     $('placePill').addEventListener('click', () => { if (!homeHub(this.hero())) this.go(this.tab === 'delve' ? 'town' : 'delve'); });
-    $('heroChip').addEventListener('click', () => { if (townState(this.hero()).lit.trade) this.go('hero'); });
+    $('heroChip').addEventListener('click', () => {
+      if (townState(this.hero()).lit.trade) { this.go('hero'); return; }
+      // Batch 14 fix 7g: on the home hub the chip did nothing (new player, 2 taps of 2). The Hearthkeeper says when it opens.
+      const say = $('townSay');
+      say.hidden = false;
+      say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${HOME_HUB_LINES.heroChip}`;
+      say.classList.remove('nudge'); void say.offsetWidth; say.classList.add('nudge');
+    });
     $('townCanvas').addEventListener('click', (e) => {
       const s = this.townScaleNow;
       if (!s) return;
@@ -492,7 +501,7 @@ export class Hub {
     const cls = h.cls ?? 'emberwright';
     const ci = CLASS_ICON[cls];
     $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
-    $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? '. Open the Trade Hall' : ''}`);
+    $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? '. Open the Trade Hall' : '. Your hero page opens after your next delve'}`);
     // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
@@ -875,10 +884,12 @@ export class Hub {
       // Batch 7 fix step 5c: a place entered before that still holds Treasures this hero can find says how many.
       const left = !lock && !fw && !fire && !fresh ? treasuresLeft(h, have, id, h.cls) : 0;
       const tag = lock ? `<span class="lock">${lock}</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fire ? '<span class="lock firstwin">Fire built up</span>' : fresh ? '<span class="lock firstwin new">New</span>' : left ? `<span class="lock left">${left} ${left === 1 ? 'Treasure' : 'Treasures'} left</span>` : '';
-      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}" ${lock ? 'disabled' : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''}${fresh ? ' data-new="1"' : ''}${left ? ` data-left="${left}"` : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${lock ? ` Opens at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''}${left ? ` ${left} of its Treasures you haven't found yet.${GROUP_HOARD.includes(id) ? ' A win here brings one (one an hour or so).' : ''}` : ''}">`
+      // Batch 14 fix 7g: a locked door is aria-disabled, not disabled, so a tap can say what opens it (the line under the rows).
+      return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}${lock ? ' locked' : ''}" ${lock ? `aria-disabled="true" data-lock="${lock}"` : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''}${fresh ? ' data-new="1"' : ''}${left ? ` data-left="${left}"` : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${lock ? ` Opens at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''}${left ? ` ${left} of its Treasures you haven't found yet.${GROUP_HOARD.includes(id) ? ' A win here brings one (one an hour or so).' : ''}` : ''}">`
         + `<b>${TILE_NAME[id] ?? d.name.replace(/^The /, '')}</b>${tag}</button>`;
     };
     const picked = DUNGEONS[this.dungeon];
+    const why = this.lockTap ? placeLockWhy(h, this.lockTap) : '';
     const { label } = partyLabel(this.dungeon, this.members());
     const dungeons = home
       // The home hub (one way down, the Kiln) keeps its one big card.
@@ -887,8 +898,10 @@ export class Hub {
         const ids = shown.filter(r.has);
         return ids.length ? `<div class="dg-row" role="group" aria-label="${r.name} places"><span class="dg-rowh">${r.name}</span><div class="dg-cells">${ids.map(cell).join('')}</div></div>` : '';
       }).join('')
-        + `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
-        + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`
+        + (why && this.lockTap
+          ? `<div class="dg-info lockwhy" data-d="${this.lockTap}" role="status"><b>${DUNGEONS[this.lockTap].name}</b><span>${why}</span></div>`
+          : `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
+          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
         // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
         + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
@@ -911,7 +924,11 @@ export class Hub {
       + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}</div>`;
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
-        this.dungeon = b.dataset.d as DungeonId;
+        const id = b.dataset.d as DungeonId;
+        if (b.dataset.lock === 'Sealed') { this.openSeal(); return; }
+        if (b.dataset.lock) { this.lockTap = id; this.render(); return; }
+        this.lockTap = null;
+        this.dungeon = id;
         // The player's own pick: the once-only new place no longer steers the Delve button.
         this.newPick = this.ownPick = null;
         this.render();
