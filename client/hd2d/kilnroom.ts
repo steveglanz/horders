@@ -42,8 +42,22 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 /** Tileable value noise on a `cell`-texel lattice over a `size`-texel square (size a multiple of cell), -0.5..0.5. */
 function noise(size: number, cell: number, seed: number): (x: number, y: number) => number {
   const n = size / cell, r = rng(seed), g = Array.from({ length: n * n }, () => r() - 0.5);
-  const at = (i: number, j: number) => g[((j % n + n) % n) * n + ((i % n + n) % n)];
+  // Batch 13 fix 1a: wraps only off the grid (the go tap paints the floors; same values as the old double modulo).
+  const at = (i: number, j: number) => g[(j >= 0 && j < n ? j : ((j % n) + n) % n) * n + (i >= 0 && i < n ? i : ((i % n) + n) % n)];
+  // ...and each whole texel's cell and smoothstep are worked out once per column and per row (painters ask texels up
+  // to two tiles out), by the same sums, so the same values.
+  const cap = size * 2, colT = new Float64Array(cap * 2).fill(NaN), rowT = new Float64Array(cap * 2).fill(NaN);
+  /** Texel v's cell and smoothstep in table t (cell at o, smoothstep at o + 1); returns o. */
+  const axis = (t: Float64Array, v: number) => {
+    const o = v * 2;
+    if (Number.isNaN(t[o])) { const f = v / cell, i = Math.floor(f), u = f - i; t[o] = i; t[o + 1] = u * u * (3 - 2 * u); }
+    return o;
+  };
   return (x, y) => {
+    if (Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < cap && y < cap) {
+      const ox = axis(colT, x), oy = axis(rowT, y), i = colT[ox], su = colT[ox + 1], j = rowT[oy], sv = rowT[oy + 1];
+      return (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv;
+    }
     const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
     const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
     return (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv;
@@ -72,7 +86,8 @@ function rampPainter(w: number, h: number, ramp: string[]) {
   const step = new Int8Array(w * h);
   const set = (x: number, y: number, s: number) => { x = ((x % w) + w) % w; y = ((y % h) + h) % h; step[y * w + x] = Math.max(0, Math.min(ramp.length - 1, s)); };
   const get = (x: number, y: number) => step[(((y % h) + h) % h) * w + (((x % w) + w) % w)];
-  const done = () => { for (let i = 0; i < w * h; i++) { const p = rgb[step[i]]; img.data.set([p[0], p[1], p[2], 255], i * 4); } k.putImageData(img, 0, 0); return c; };
+  // Batch 13 fix 1a: writes each texel straight in (was a new array a texel); same pixels.
+  const done = () => { const d = img.data; for (let i = 0, o = 0; i < w * h; i++, o += 4) { const p = rgb[step[i]]; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255; } k.putImageData(img, 0, 0); return c; };
   return { set, get, done };
 }
 /** Smooth value -> ramp step through the ordered dither. */

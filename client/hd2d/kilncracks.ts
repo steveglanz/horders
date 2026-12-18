@@ -63,15 +63,25 @@ export function emberCrackCanvas(seed = 7): HTMLCanvasElement {
     walk((gx + (r() - 0.5) * 0.2) * N, (gy + (r() - 0.5) * 0.1) * N, r() * Math.PI * 2, lo + r() * (hi - lo), 2, 0);
   }
   const c = document.createElement('canvas'); c.width = c.height = N;
-  const k = c.getContext('2d')!, img = k.createImageData(N, N);
+  const k = c.getContext('2d')!, img = k.createImageData(N, N), data = img.data;
+  // Batch 13 fix 1a (cold start when tapping at once): this ran a 5x5 look round every other texel and a new array a
+  // texel (~0.14 s of the go tap at 4x CPU). The halo's "a core texel within 2" is now one pass spreading each core
+  // texel 2 out (wrapping, as at()); same pixels.
+  const near5 = new Uint8Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const i = y * N + x;
-    const isCore = core[i], isEdge = !isCore && edge[i];
-    // Halo: texels two out from a crack, every other one (a 2x2 checker), so the light seems to spill onto the stone.
-    let near = false;
-    if (!isCore && !isEdge && ((x + y) & 1) === 0) for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (core[at(x + dx, y + dy)]) { near = true; break; }
-    const lipNear = !isCore && !isEdge && (edge[at(x - 1, y)] || edge[at(x + 1, y)] || edge[at(x, y - 1)] || edge[at(x, y + 1)]);
-    img.data.set([isCore ? 255 : isEdge ? 150 : 0, isCore || isEdge ? 255 : lipNear ? 110 : 0, near ? 255 : 0, 255], i * 4);
+    if (!core[y * N + x]) continue;
+    for (let dy = -2; dy <= 2; dy++) { const row = ((y + dy + N) % N) * N; for (let dx = -2; dx <= 2; dx++) near5[row + ((x + dx + N) % N)] = 1; }
+  }
+  for (let y = 0; y < N; y++) {
+    const up = ((y - 1 + N) % N) * N, dn = ((y + 1) % N) * N, row = y * N;
+    for (let x = 0; x < N; x++) {
+      const i = row + x, o = i * 4;
+      const isCore = core[i], isEdge = !isCore && edge[i];
+      // Halo: texels two out from a crack, every other one (a 2x2 checker), so the light seems to spill onto the stone.
+      const near = !isCore && !isEdge && ((x + y) & 1) === 0 && near5[i] === 1;
+      const lipNear = !isCore && !isEdge && (edge[row + ((x - 1 + N) % N)] || edge[row + ((x + 1) % N)] || edge[up + x] || edge[dn + x]);
+      data[o] = isCore ? 255 : isEdge ? 150 : 0; data[o + 1] = isCore || isEdge ? 255 : lipNear ? 110 : 0; data[o + 2] = near ? 255 : 0; data[o + 3] = 255;
+    }
   }
   k.putImageData(img, 0, 0);
   return c;

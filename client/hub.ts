@@ -1571,6 +1571,9 @@ export class Hub {
   async refreshBoss(): Promise<void> {
     const b = await cloud.bossStatus();
     if (b) this.boss = b;
+    // Batch 13 fix 1a: under the wake screen the card waits for render() (uncover), as the rest of the hub does (its
+    // portrait drew in the first wake tap's way, ~70 ms at 4x CPU).
+    if (this.covered()) { this.stale = true; return; }
     this.renderBoss();
   }
 
