@@ -88,6 +88,25 @@ Shots (before left, after right, 390x844, 3D, HUD hidden): `hammerdeep-trash.jpg
 
 Draws (`hd2d.stats().calls`, before -> after): trash 72 -> 72, named 66 -> 66; all under 96.
 
-## Left for the next PRs
+## Ashvents (18 Dec 2026)
 
-Ashvents (crates). Mostly `themeProp` boxes in client/hd2d/hallsthemes.ts (vertex colours, no texture).
+- **Props** (`themeProp`): the fumarole field's fire boxes were two plain dark boxes with slats on top and read as wooden
+  crates. Each is now a vent pit walled in the Ashvents' own rose ash ashlar (`PLACE_LOOK.ashvents.wall`, halls3d.ts
+  `propTex`, the same `stoneMasked` material) under a paler coping, sooted at the mouth, with a sulphur-stained ash ring
+  at its foot and an iron grate of crossed bars over a black pit; the small one beside it is a round stone vent ring with
+  its own grate. The cairn walk's cairns and the obsidian shards' rubble foot are in the same ashlar. Obsidian shards and
+  pumice boulders stay plain colour (glass and pumice). Still one material, one draw per room.
+
+Shots (before left, after right, 390x844 at DSF 2, 3D, HUD hidden): `ashvents-trash.jpg` (fumarole field),
+`ashvents-named.jpg` (cairn walk). Re-make:
+
+    npm run build
+    for k in trash named; do case $k in trash) X="MAP=1";; named) X="ROLE=named";; esac
+      env $X DUNGEON=ashvents BOSS=ysmeret TIER=8 PARTY=1 FOCUS=1 NOHUD=1 VW=390 VH=844 DSF=2 NAME=ashvents-$k \
+        node docs/art/place-polish/shots.cjs dist /tmp/after x; done
+
+Draws (`hd2d.stats().calls`, before -> after): trash 80 -> 80, named 70 -> 70; all under 96.
+
+## Fix 6b done
+
+With this PR every place step 6 flagged (Glarewell, Coldmarrow, Pressworks, Hammerdeep, Ashvents) has textured props.
