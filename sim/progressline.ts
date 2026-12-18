@@ -11,9 +11,10 @@
  * field is hero.pastSeen (what the line last said).
  * No new system. Pure (no DOM), so tests/end-brief.test.ts checks it and tools/pastcaps.ts counts it.
  */
-import { equippedItems, gearScore, gearText, keyLevelOf, lootUpgrades, type HeroProfile, type RunRewards } from './hero';
+import { equippedItems, gearScore, gearText, lootUpgrades, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
 import type { Item, Slot } from './content/items';
+import { keyLevelOf } from './hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyIlvl, keyTier } from './content/keys';
 

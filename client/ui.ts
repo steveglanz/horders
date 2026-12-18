@@ -1601,18 +1601,19 @@ export class Hud {
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
       const fold = n > 0 && refireOpen(hero);
-      // Batch 14 fix 7c: with none better, the fold names the chase: the Key here whose loot passes your lowest piece.
-      const better = fold ? lootUpgrades(hero, rewards.items).length : 0;
-      const chase = fold && !better && !worn ? keyChase(hero, s.dungeon) : undefined;
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}</span></div>`;
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, better)} <span aria-hidden="true">›</span>${chase ? `<small class="lootChase">${keyChaseLine(chase)}</small>` : ''}</button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, lootUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
         : head + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
     const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
+    // Batch 14 fix 7c: when the fold says none better, it names the chase: the Key here whose loot passes your lowest
+    // worn piece ("Next: Key +22 here drops iLvl 48"). Read from the fold's own words, so it follows whatever counts it.
+    const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
+    if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
     lootFold?.addEventListener('click', () => {
       const rows = $('rewards').querySelector<HTMLElement>('.lootRows');
       if (rows) rows.hidden = !rows.hidden;
