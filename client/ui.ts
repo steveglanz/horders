@@ -30,7 +30,7 @@ import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
-import { gearIfEquipped, pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -1539,8 +1539,10 @@ export class Hud {
       if (bpName) bi.blueprint = { name: bpName, relic: bpRelic };
       // Batch 7 fix 9b: rank-ups and maxed copies go to the short screen apart, so endbrief.ts can merge the maxed ones.
       const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
-      bi.treasures = (rewards.treasures ?? []).filter((n) => n.embers === undefined).map((n) => `Your ${tName(n)} is now rank ${n.rank}`);
-      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined).map((n) => ({ name: tName(n), embers: n.embers! }));
+      // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.embers === undefined)
+        .map((n) => n.ilvl ? `Your ${tName(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
@@ -1599,9 +1601,12 @@ export class Hud {
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
       const fold = n > 0 && refireOpen(hero);
+      // Batch 14 fix 7c: with none better, the fold names the chase: the Key here whose loot passes your lowest piece.
+      const better = fold ? lootUpgrades(hero, rewards.items).length : 0;
+      const chase = fold && !better && !worn ? keyChase(hero, s.dungeon) : undefined;
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}</span></div>`;
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, lootUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, better)} <span aria-hidden="true">›</span>${chase ? `<small class="lootChase">${keyChaseLine(chase)}</small>` : ''}</button><div class="lootRows" hidden>${rows}</div>`
         : head + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
