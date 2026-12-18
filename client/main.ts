@@ -788,6 +788,8 @@ hub.uncover();
 function wakeFollowsSave(): void {
   if (wake?.open() && !opensOnWake(hero, stress)) { wake.close(); hub.uncover(); }
 }
+// Batch 14 fix 5d: the stress test is a tool for us, not a player's line: Settings shows it with ?debug=1 only.
+el('stressLink').hidden = !params.has('debug');
 el('stressLink').addEventListener('click', (e) => {
   e.preventDefault();
   stress = true;

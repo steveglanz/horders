@@ -1588,7 +1588,7 @@ export class Hub {
   renderBoss(): void {
     const el = $('worldBoss');
     const b = this.boss;
-    $('saveNote').textContent = cloud.online ? 'Your hero saves to the cloud and this browser.' : 'Your hero saves in this browser.';
+    $('saveNote').textContent = cloud.online ? 'Your hero saves to the cloud and this device.' : 'Your hero saves on this device.';
     if (!b) {
       el.innerHTML = `<div class="top"><span class="lbl">World boss</span><span>${cloud.online === false ? 'Offline' : 'Looking for it…'}</span></div>`
         + (cloud.online === false ? '<p>The shared world boss needs the online build. Your delves still count here.</p>' : '');
