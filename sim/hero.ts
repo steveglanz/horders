@@ -1436,11 +1436,17 @@ export interface TreasureNote {
   treasure: TreasureId;
   rank: number;
   embers?: number;
+  /**
+   * Batch 14 fix 7c: the held one's item level before and after, when this copy was better and raised it (takeCopy).
+   * Past the caps this is how a drop beats worn gear (a Treasure copy over the worn one's iLvl), so it gets its own line.
+   */
+  ilvl?: [number, number];
 }
 
 /** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
 export function treasureLine(n: TreasureNote): string {
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+  if (n.ilvl) return `Your ${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
 }
@@ -1454,7 +1460,7 @@ export function treasureLines(notes: readonly TreasureNote[]): string[] {
   const out: string[] = [];
   const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
   for (const n of notes) {
-    if (n.embers === undefined) { out.push(treasureLine(n)); continue; }
+    if (n.embers === undefined || n.ilvl) { out.push(treasureLine(n)); continue; }
     const g = maxed.get(n.treasure);
     if (g) { g.n++; g.embers += n.embers; continue; }
     maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
@@ -1525,15 +1531,21 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
     const worn = hero.equipped[copy.slot] === copy.id;
     hero.inventory.splice(hero.inventory.indexOf(copy), 1);
     if (worn) delete hero.equipped[copy.slot];
+    let note: TreasureNote;
     if ((h.rank ?? 1) >= TREASURE_MAX_RANK) {
       const embers = RARITY[copy.rarity].salvage;
       hero.embers += embers;
-      notes.push({ treasure: copy.treasure, rank: TREASURE_MAX_RANK, embers });
+      note = { treasure: copy.treasure, rank: TREASURE_MAX_RANK, embers };
     } else {
       h.rank = (h.rank ?? 1) + 1;
-      notes.push({ treasure: copy.treasure, rank: h.rank });
+      note = { treasure: copy.treasure, rank: h.rank };
     }
-    if (betterCopy(copy, h)) takeCopy(hero, h, copy);
+    notes.push(note);
+    if (betterCopy(copy, h)) {
+      const from = h.ilvl;
+      takeCopy(hero, h, copy);
+      if (h.ilvl > from) note.ilvl = [from, h.ilvl];
+    }
     if (worn) {
       const from = h.slot;
       const was = Object.entries(hero.equipped).find(([, id]) => id === h.id)?.[0] as Slot | undefined;

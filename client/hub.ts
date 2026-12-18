@@ -40,7 +40,7 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
-import { forgeReady } from '../sim/progressline';
+import { forgeReady, keyLootTop } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
@@ -1141,9 +1141,11 @@ export class Hub {
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div></div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
+      // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
+      // higher" as higher than what he wore, which was 7+ above every drop).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
       + (level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
-      + `<div class="hint">${keyIlvl(level) ? `Loot here is ${keyIlvl(level)} item level${keyIlvl(level) === 1 ? '' : 's'} higher.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
+      + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
       + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span><span class="dn">▼ −1 on a loss</span></div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`

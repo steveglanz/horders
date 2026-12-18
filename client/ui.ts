@@ -30,7 +30,7 @@ import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
-import { gearIfEquipped, pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -1539,8 +1539,10 @@ export class Hud {
       if (bpName) bi.blueprint = { name: bpName, relic: bpRelic };
       // Batch 7 fix 9b: rank-ups and maxed copies go to the short screen apart, so endbrief.ts can merge the maxed ones.
       const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
-      bi.treasures = (rewards.treasures ?? []).filter((n) => n.embers === undefined).map((n) => `Your ${tName(n)} is now rank ${n.rank}`);
-      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined).map((n) => ({ name: tName(n), embers: n.embers! }));
+      // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.embers === undefined)
+        .map((n) => n.ilvl ? `Your ${tName(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
@@ -1608,6 +1610,10 @@ export class Hud {
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
     const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
+    // Batch 14 fix 7c: when the fold says none better, it names the chase: the Key here whose loot passes your lowest
+    // worn piece ("Next: Key +22 here drops iLvl 48"). Read from the fold's own words, so it follows whatever counts it.
+    const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
+    if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
     lootFold?.addEventListener('click', () => {
       const rows = $('rewards').querySelector<HTMLElement>('.lootRows');
       if (rows) rows.hidden = !rows.hidden;
