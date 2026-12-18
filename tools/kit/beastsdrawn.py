@@ -27,6 +27,128 @@ def stamp(P, src):
 
 
 # =====================================================================================================================
+# HAMMERDEEP
+# ---------------------------------------------------------------------------------------------------------------------
+# Anvil Guard (caster: Ground Pound, a cast you Quench; fights as the Kiln's Crock). The Iron Uncle's pride (world.md):
+# a broad clay brute of Court terracotta fitted with stolen Wick iron a size too big. A blued-steel bucket helm sits low
+# and tipped forward over a fanged clay jaw, fire behind its eye slit and a crest blade on top; a three-lame pauldron
+# and spike on its back shoulder, a strap across its chest, a riveted iron belt with a brass buckle, iron sabatons, the
+# fire of the kiln showing through cracks in its clay. Its front fist is a whole anvil, horn forward. Ground Pound: it
+# heaves the anvil up over its helm (the cast), then brings it down into the floor in sparks and a ring of dust.
+def anvil(P, ax, ay, hot_face=0):
+    """An anvil, face top at (ax, ay), horn pointing right: polished face, stepped waist, wide foot, heel at the back."""
+    rbox(P, ax - 9, ay, ax + 8, ay + 5, 1.5, IRON, 0.15)  # the face block
+    for x in range(ax - 8, ax + 8): P.px(x, ay, IRON[5] if (x - ax) % 5 else SAND[5])  # the polished face
+    for i in range(9):  # the horn, tapering forward and a touch down
+        r = 2.3 - i * 0.24
+        ball(P, ax + 8 + i, ay + 2 + i * 0.12, max(0.6, r), max(0.6, r * 0.9), IRON, 0.1)
+    rbox(P, ax - 11, ay, ax - 7, ay + 3, 1.0, IRON, 0.0)  # the heel
+    rbox(P, ax - 5, ay + 5, ax + 5, ay + 9, 1.2, IRON, -0.15)  # the waist
+    rbox(P, ax - 8, ay + 8, ax + 7, ay + 12, 1.4, IRON, -0.05)  # the foot
+    P.px(ax - 6, ay + 9, IRON[5]); P.px(ax + 4, ay + 9, IRON[4])
+    for x in range(ax - 4, ax + 3, 3): P.px(x, ay + 3, IRON[1])  # hammer pocks in the side
+    if hot_face:
+        for x in range(ax - 6, ax + 6, 2): hot(P, x, ay, 3 + (x % 4 == 0)); 
+        for x in range(ax - 5, ax + 5, 3): hot(P, x, ay - 1, 2)
+
+
+def anvil_guard(P, by=0, feet=(0, 0), arm=0, back=0, glow=1, slam=0, ring=0, lean=0.0, hurt=False):
+    cx, base = 30, 77
+    top = 38 + by
+    # Clay legs in iron sabatons.
+    for i, (fx, t) in enumerate(((cx - 10, -0.25), (cx + 3, 0.0))):
+        l = feet[i]
+        rbox(P, fx + 1, top + 20, fx + 8, base - 6 - l, 2.5, CLAY, t)
+        rbox(P, fx - 1, base - 8 - l, fx + 11, base - l, 2.2, IRON, t)
+        P.px(fx + 1, base - 7 - l, IRON[5]); P.px(fx + 5, base - 6 - l, IRON[4])
+    # The back arm: clay down to an iron cuff and a clay fist (0 at its side, 1 braced forward, 2 up beside the anvil).
+    BF = {0: (-17, 22), 1: (-14, 12), 2: (-1, -12)}[back]
+    sx, sy = cx - 12, top + 4
+    fx, fy = cx + BF[0], top + BF[1]
+    limb(P, sx, sy, (sx + fx) / 2 - 1, (sy + fy) / 2, 4.0, CLAY, -0.3)
+    limb(P, (sx + fx) / 2 - 1, (sy + fy) / 2, fx, fy, 3.4, CLAY, -0.3)
+    rbox(P, fx - 4, fy - 4, fx + 4, fy, 1.2, IRON, -0.2)
+    ball(P, fx, fy + 2, 3.6, 3.4, CLAY, -0.2)
+    # The torso: broad fired-clay shoulders narrowing to the belt.
+    def half(y):
+        t = (y - top) / 22
+        return 15.5 - 5.0 * max(0.0, t - 0.25) ** 1.2 if t > 0.08 else 12 + 44 * t
+    column(P, cx + lean, top - 1, top + 22, half, CLAY, 0.05)
+    crack(P, [(cx - 8, top + 8), (cx - 7, top + 9), (cx - 7, top + 10), (cx - 6, top + 11), (cx - 6, top + 12), (cx - 5, top + 14)], 2 + (glow > 1))
+    crack(P, [(cx + 7, top + 13), (cx + 8, top + 14), (cx + 8, top + 15), (cx + 9, top + 16)], 2 + (glow > 1))
+    # The strap across the chest, back shoulder to front hip, riveted.
+    for i in range(20):
+        x, y = cx - 11 + i * 1.05 + lean, top + 2 + i * 0.85
+        if P.on(x, y): P.px(x, y, IRON[3]); P.px(x, y + 1, IRON[1])
+        if i % 6 == 3: P.px(x, y, IRON[5])
+    # The belt: a band of iron, rivets and a brass buckle.
+    rbox(P, cx - 12 + lean, top + 18, cx + 13 + lean, top + 23, 1.2, IRON, 0.0)
+    for x in range(int(cx - 10), int(cx + 12), 4): P.px(x + lean, top + 20, IRON[5]); P.px(x + lean, top + 21, IRON[0])
+    rbox(P, cx + 1 + lean, top + 18, cx + 6 + lean, top + 23, 0.8, GOLD, 0.2); P.px(cx + 3 + lean, top + 20, INK)
+    # The stolen pauldron on the back shoulder: three blued lames and a spike.
+    for i in range(3):
+        rbox(P, cx - 17 + lean + i, top - 2 + i * 3, cx - 6 + lean, top + 3 + i * 3, 1.6, STEEL, 0.15 - i * 0.1)
+    for j in range(4): P.px(cx - 14 + lean, top - 3 - j, IRON[4] if j < 3 else SAND[5])
+    # The front arm: shoulder, elbow, then the anvil that is its fist, held by the heel (0 at its side, 1 lifting,
+    # 2 over the helm, held from under its foot, 3 slammed down into the floor).
+    AF = {0: (21, 20), 1: (19, 0), 2: (21, -30), 3: (26, 32)}[arm]
+    ax, ay = int(cx + AF[0] + slam), int(top + AF[1])
+    sx, sy = cx + 7 + lean, top + 7
+    ex, ey = (ax - 1, ay + 12) if arm == 2 else (ax - 9, ay + 3)
+    mx, my = ((sx + ex) / 2 + 3, (sy + ey) / 2 + 1) if arm == 2 else ((sx + ex) / 2 + 1, (sy + ey) / 2 + 3)
+    def front_arm():
+        limb(P, sx, sy, mx, my, 3.8, CLAY, 0.0)
+        limb(P, mx, my, ex, ey, 3.3, CLAY, 0.0)
+        rbox(P, ex - 4, ey - 3, ex + 3, ey + 2, 1.2, IRON, 0.1)  # the iron cuff where clay meets anvil
+    front_arm()  # under the jaw and the helm, so the shoulder tucks in beneath them
+    # The fanged clay jaw jutting out under the helm: an underbite, fangs up out of a mouth lit by the fire inside.
+    ball(P, cx + 10 + lean, top + 4, 7.5, 3.6, CLAY, 0.15)
+    for x in range(int(cx + 5), int(cx + 17)):
+        if P.on(x + lean, top + 2): P.px(x + lean, top + 2, INK2 if hurt or not glow else EMBER[1 + min(2, glow)], not hurt and glow > 0)
+    for i, x in enumerate(range(int(cx + 6), int(cx + 17), 3)):
+        P.px(x + lean, top + 3, SAND[5]); P.px(x + lean, top + 2 - (i % 2), SAND[5] if i % 2 else SAND[4])
+
+    # The bucket helm, too big: blued steel, low and tipped forward, a dent, rivets, a glowing slit, a crest blade.
+    hx0, hy0 = cx - 6 + lean, top - 18
+    rbox(P, hx0, hy0, hx0 + 20, hy0 + 18, 3.0, STEEL, 0.1)
+    for x in range(int(hx0) + 1, int(hx0) + 20): P.px(x, hy0 + 17, STEEL[0]); P.px(x, hy0 + 16, STEEL[2])  # the rim
+    P.px(hx0 + 5, hy0 + 6, STEEL[1]); P.px(hx0 + 6, hy0 + 7, STEEL[1]); P.px(hx0 + 5, hy0 + 7, STEEL[3])  # a dent
+    for x in (hx0 + 3, hx0 + 17): P.px(x, hy0 + 14, IRON[1]); P.px(x, hy0 + 13, STEEL[5])
+    sy0 = hy0 + 8
+    P.rect(hx0 + 9, sy0, 11, 3, INK)
+    for x in range(int(hx0) + 10, int(hx0) + 20):
+        if hurt: continue
+        hot(P, x, sy0 + 1, 4 if glow > 1 else (3 if x % 2 else 2))
+        if glow > 1 and x % 2: hot(P, x, sy0, 3); hot(P, x, sy0 + 2, 2)
+    if hurt: P.rect(hx0 + 10, sy0 + 1, 9, 1, STEEL[1])
+    for x in range(int(hx0) + 3, int(hx0) + 17):  # the crest blade
+        P.px(x, hy0 - 1, IRON[4] if x % 3 else IRON[3]); P.px(x, hy0 - 2 - (hx0 + 6 < x < hx0 + 13), IRON[3])
+    anvil(P, ax, ay, hot_face=(arm == 2 and glow > 1))
+    if lean: stamp(P, shear(P, cx, lean * 0.02))
+    if slam:
+        gx = cx + 25 + slam
+        for x, y, k in ((gx - 12, base - 1, 4), (gx + 10, base - 2, 3), (gx - 15, base - 4, 2), (gx + 13, base - 4, 3),
+                        (gx - 3, base, 4), (gx + 4, base - 1, 3)):
+            hot(P, x, y, k)
+        dust(P, gx - 9, base - 2, 3); dust(P, gx + 7, base - 3, 2)
+    if ring:  # the shockwave rolling out along the floor
+        for x in range(4, P.w - 2, 2):
+            if not P.on(x, base - 1) and abs(x - cx - 25) > 6: P.px(x, base - 1 - (x % 4 == 0), ASH[3 + (x % 6 == 0)])
+    return P
+
+
+AG = (74, 80)
+_ag_walk = [dict(by=b, feet=f) for b, f in
+            ((0, (3, 0)), (1, (4, 0)), (0, (1, 0)), (-1, (0, 0)), (0, (0, 3)), (1, (0, 4)), (0, (0, 1)), (-1, (0, 0)))]
+ANVIL_GUARD = poses(_ag_walk, [dict(by=b, glow=g) for b, g in ((0, 1), (0, 1), (1, 2), (1, 1))],
+                    {'wind0': dict(arm=1, back=1, glow=1, by=1), 'wind1': dict(arm=2, back=2, glow=2, by=-1),
+                     'wind2': dict(arm=2, back=2, glow=2, by=-2, feet=(1, 0)),
+                     'atk0': dict(arm=3, back=1, glow=2, by=3, slam=1, lean=0.6), 'atk1': dict(arm=3, back=1, glow=1, by=2, ring=1),
+                     'atk2': dict(arm=0, glow=1, by=1),
+                     'hit0': dict(glow=0, hurt=True, by=-1, lean=-0.5), 'hit1': dict(glow=1, hurt=True, by=1)})
+
+
+# =====================================================================================================================
 # FOUNDRY
 # ---------------------------------------------------------------------------------------------------------------------
 # Kettle (charger: runs a red lane). A waterlogged clay kettle galloping on four stubby legs, its long spout thrust
@@ -220,6 +342,7 @@ BALLAST = poses(_ba_walk, [dict(by=b, glow=g) for b, g in ((0, 1), (0, 1), (1, 2
 
 
 sets = [
+    ('ANVIL_GUARD_CLAY_KIT', build('anvilGuardClay', frames(*AG, anvil_guard, ANVIL_GUARD), [])),
     ('KETTLE_CLAY_KIT', build('kettleClay', frames(*KT, kettle, KETTLE), [])),
     ('BALLAST_CLAY_KIT', build('ballastClay', frames(*BA, ballast, BALLAST), [])),
 ]

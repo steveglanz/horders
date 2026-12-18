@@ -26,7 +26,24 @@ Wired in client/hd2d/foes48.ts (kitAll of `KETTLE_CLAY_KIT` / `BALLAST_CLAY_KIT`
 old `KETTLE_KIT` / `BALLAST_KIT` stay in kitsprites.ts unused (that file is only rebuilt with the packs; esbuild
 drops them: a frame string of the old Kettle is not in dist/hd2d.js). The 2D look keeps its drawn sheets. docs/art/credits.md says the two packs no longer draw them.
 
-## Checks
+## Hammerdeep: the Anvil Guard (second PR)
+
+- **Anvil Guard** (`anvilGuard`, caster, fights as the Kiln's Crock; wore CraftPix's horned Demon with a scythe): the
+  Iron Uncle's pride from world.md, Court clay fitted with stolen Wick iron a size too big. A blued-steel bucket helm
+  sits low and tipped forward (a dent, rivets, fire behind the eye slit, a crest blade), a fanged clay underbite under
+  it, a three-lame pauldron and spike on its back shoulder, a strap across the chest, a riveted iron belt with a brass
+  buckle, iron sabatons and glowing cracks in the clay. Its front fist is a whole anvil, horn forward. Ground Pound
+  (a cast you Quench): it braces and heaves the anvil over its helm, the face glowing, then slams it into the floor in
+  sparks, dust and a ring along the floor. 22 frames (walk 8, idle 4, wind 3, atk 3, hit 2), 76x80. Drawn before the
+  FOUNDRY section of beastsdrawn.py; wired in client/hd2d/foeshammer48.ts (`ANVIL_GUARD_CLAY_KIT`). The old
+  `ANVILG_KIT` stays in kitsprites.ts unused, like the Kettle's and Ballast's.
+- `before-after-hammerdeep.jpg`: the Hammerdeep named fight (two Anvil Guards), main left, this branch right, 4 heroes,
+  390x844. Draws 66-67 on both (under 96). Made with
+  `ROLE=named DUNGEON=hammerdeep BOSS=ondrel TIER=5 PARTY=1 FOCUS=1 NOHUD=1 VW=390 VH=844 DSF=1 NAME=hammerdeep-named node docs/art/place-polish/shots.cjs dist <out> x`.
+- `hammerdeep-frames.png` (every frame, 3x) and `hammerdeep-key-frames.png` (walk 0, idle0, hit0, wind, atk at 6x).
+- `npx tsc --noEmit -p .`, `npx vitest run` 1965/1965, `npm run build` pass.
+
+## Checks (Foundry PR)
 
 - `before-after-foundry.jpg`: top row step 6's shots (main), bottom row this branch, same script (`run.sh`): Foundry
   named room (Ballast), Glarewell and Wrackline trash rooms (Kettles). Each now reads as a clay or iron thing.
@@ -34,4 +51,4 @@ drops them: a frame string of the old Kettle is not in dist/hd2d.js). The 2D loo
 - `foundry-frames.png` (every frame, 3x) and `foundry-key-frames.png` (walk 0, idle0, wind, atk, hit0 at 6x).
 - `npx tsc --noEmit -p .`, `npx vitest run` 1965/1965, `npm run build` (incl. never-lose) pass.
 
-Left for 6a: the Glarewell's Inkpot and the Hammerdeep's Anvil Guard, one PR each, appended to beastsdrawn.py.
+Left for 6a: the Glarewell's Inkpot (its own PR). The Anvil Guard is done (section above).
