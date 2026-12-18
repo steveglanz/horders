@@ -17,6 +17,8 @@ const GOLD = ['#3d2a10', '#6e4c1a', '#a8792c', '#ddb255', '#f6e19a'];
 const EMBER = ['#5c1010', '#a3221b', '#e0502a', '#ff9440', '#ffd870'];
 const FROST = ['#1c2830', '#33495a', '#577587', '#7f9fb2', '#a9c8d8', '#dcebf2'];
 const INK = '#140f12';
+/** Quick Study's chalk tallies (fix 5b): worn chalk, not white. */
+const CHALK = ASH[3], CHALK_A = 0.45;
 
 /**
  * Kid playtest 13 Dec: Vent Floor's soot rings (and Bright Coal's lumps) read as traps, and a 12-year-old walked round
@@ -90,10 +92,12 @@ export function heatFloorCanvas(c: HTMLCanvasElement, heat: HeatId | '' | undefi
       }
       break;
     case 'quickStudy':
+      // Batch 14 fix 5b (18 Dec): in near-white (ASH[5] at 0.7) the tallies read as stray white "THH" letters on the
+      // Kiln floor in the phone sweep. Worn chalk now: a mid ash at 0.45, a mark you notice, not a glyph.
       for (let i = 0; i < n(4); i++) {
         const x = r() * M, y = r() * N, tall = 4 + Math.floor(r() * 2);
-        for (let j = 0; j < 4; j++) for (let t = 0; t < tall; t++) px(x + j * 2, y + t, ASH[5], 0.7);
-        for (let t = 0; t < 8; t++) px(x - 1 + t, y + tall - 1 - Math.round((t * (tall - 1)) / 7), ASH[5], 0.7);
+        for (let j = 0; j < 4; j++) for (let t = 0; t < tall; t++) px(x + j * 2, y + t, CHALK, CHALK_A);
+        for (let t = 0; t < 8; t++) px(x - 1 + t, y + tall - 1 - Math.round((t * (tall - 1)) / 7), CHALK, CHALK_A);
       }
       break;
     case 'richHaul':
@@ -165,7 +169,7 @@ export function heatMarks2d(g: HeatMarks2d, heat: HeatId | '' | undefined, cx: n
   switch (heat) {
     case 'stoneFloor': spots(14, (x, y) => { const s = 5 + r() * 5; g.fillStyle(hex(INK), 0.5).fillCircle(x + 2, y + 2, s); g.fillStyle(hex(ASH[2]), 1).fillCircle(x, y, s); g.fillStyle(hex(ASH[4]), 1).fillCircle(x - s * 0.35, y - s * 0.35, s * 0.3); }); break;
     case 'ventFloor': spots(4, (x, y) => { g.lineStyle(5, hex(INK), 0.45).strokeCircle(x, y, 26); g.fillStyle(hex(INK), 0.8).fillCircle(x, y, 9); g.fillStyle(hex(ASH[2]), 1).fillCircle(x, y, 3); }); break;
-    case 'quickStudy': spots(5, (x, y) => { g.lineStyle(2, hex(ASH[5]), 0.55); for (let j = 0; j < 4; j++) g.lineBetween(x + j * 7, y, x + j * 7, y + 20); g.lineBetween(x - 3, y + 18, x + 25, y + 2); }); break;
+    case 'quickStudy': spots(5, (x, y) => { g.lineStyle(2, hex(CHALK), CHALK_A); for (let j = 0; j < 4; j++) g.lineBetween(x + j * 7, y, x + j * 7, y + 20); g.lineBetween(x - 3, y + 18, x + 25, y + 2); }); break;
     case 'richHaul': spots(9, (x, y) => { for (let j = 0; j < 3; j++) { g.fillStyle(hex(GOLD[1]), 1).fillCircle(x + j * 7, y + 2 + (j % 2) * 3, 4.5); g.fillStyle(hex(GOLD[3]), 1).fillCircle(x + j * 7, y + (j % 2) * 3, 4.5); g.fillStyle(hex(GOLD[4]), 1).fillCircle(x + j * 7 - 1.5, y - 1.5 + (j % 2) * 3, 1.5); } }); break;
     case 'thickSteam': spots(5, (x, y) => { g.fillStyle(0x0a1418, 0.22).fillCircle(x, y, 36 + r() * 20); }); spots(24, (x, y) => { g.fillStyle(hex(FROST[5]), 0.6).fillCircle(x, y, 2); }); break;
     case 'highSun': spots(3, (x, y) => { g.lineStyle(26, 0xfff2c8, 0.12).lineBetween(x - 60, y - 30, x + 60, y + 30); }); break;
