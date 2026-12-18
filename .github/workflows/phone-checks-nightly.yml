@@ -72,6 +72,10 @@ jobs:
           path: dist
       # Chromium at the version package.json pins, and its system libraries (as tools/neverlose.cjs does in CI).
       - run: npx playwright install --with-deps chromium
+      # The checks measure text (keeperfit's two-row bubble, a11yshots' cut-off text). They were tuned where the page's
+      # sans-serif is Inter (close to an iPhone's SF Pro); the bare runner falls back to the wider DejaVu Sans, which
+      # made 30 of 44 keeper lines need three rows (first run, 18 Dec). Same font as the machines the checks were built on.
+      - run: sudo apt-get install -y --no-install-recommends fonts-inter && fc-match sans-serif
       - name: Run ${{ matrix.name }}
         env:
           SEAL: ${{ matrix.seal }}
