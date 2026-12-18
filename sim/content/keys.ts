@@ -29,9 +29,11 @@ export const KEYS = {
    * Batch 7 fix step 5e (16 Dec 2026): kept at 0.12/0.06 once a lost Key pays and shows something (`lossEmberShare`,
    * keyTry in sim/hero.ts). Full 20-hour runs, seed 7, Key wins hours 14-20: 0.10/0.05 87-92%, 0.11/0.055 74%,
    * 0.12/0.06 70%, none with a 3-delve dry stretch (pastcaps reads 20-30 points easier than the 20-hour run here).
+   * 18 Dec 2026 (after #1374 took Keys off the TIER_BOSS curve): 0.13/0.065 with `floorGap` 3. Main read 84% (seed 7)
+   * and 88% (seed 8); floorGap 3 alone 70%/75%; 0.13/0.065 + floorGap 3 72%/62%, top Key +41/+31 at hour 20.
    */
-  hpPerLevel: 0.12,
-  dmgPerLevel: 0.06,
+  hpPerLevel: 0.13,
+  dmgPerLevel: 0.065,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
@@ -97,8 +99,9 @@ export const KEYS = {
    * any place (`keyLevelOf` in sim/hero.ts). 0 = off. The 20-hour re-run climbed Keys in the Glarewell (+59 at hour 20)
    * while the Kiln, Foundry and Coldmarrow Keys built up fire at +10 to +26 and were won every time, so Keys there were
    * no test and paid little. 5 keeps every place's Key a real fight without making a new place start at the top.
+   * 18 Dec 2026: 3. On main the floored places won ~95% of their Keys in hours 13-20 on seeds 7 and 8 (top place ~80%).
    */
-  floorGap: 5,
+  floorGap: 3,
 };
 
 /** Extra item levels on a key run's loot. */
