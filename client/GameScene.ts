@@ -43,6 +43,7 @@ import { dangerAt } from './hd2d/danger';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
+import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
@@ -3103,7 +3104,8 @@ export class GameScene extends Phaser.Scene {
       const z = w.zones[i];
       const s = this.zoneSprites[i];
       if (!z.alive) { if (s.visible) s.setVisible(false); continue; }
-      s.setVisible(true).setPosition(z.x, z.y).setScale((z.r * 2.4) / 64).setAlpha(Math.min(1, z.life / z.maxLife + 0.2));
+      this.floorKey(s, 'burn', 'fpBurn');
+      s.setVisible(true).setPosition(z.x, z.y).setScale((z.r * 2.4) / (this.bridge ? floorPx('fpBurn') : 64)).setAlpha(Math.min(1, z.life / z.maxLife + 0.2));
     }
     // Loot on the ground: a bag with a tall beam in its rarity colour.
     for (let i = 0; i < w.drops.length; i++) {
@@ -3374,8 +3376,9 @@ export class GameScene extends Phaser.Scene {
       // H3b: a Cross room's own stone pillar is drawn by the room; only its shadow is drawn here.
       if (c.fixed) { if (ps.visible) ps.setVisible(false); return; }
       const fr = c.cracked ? '1' : '0';
+      this.floorKey(ps, 'pillar', 'fpPillar');
       if (ps.frame.name !== fr) ps.setFrame(fr);
-      ps.setVisible(true).setPosition(c.x, c.y).setScale((c.r * 2.3) / (64 * SPRITE_RES)).setAlpha(c.cracked ? 0.7 : 1);
+      ps.setVisible(true).setPosition(c.x, c.y).setScale(this.bridge ? PROP_PX : (c.r * 2.3) / (64 * SPRITE_RES)).setAlpha(c.cracked ? 0.7 : 1);
     });
     if (w.pillars.length) {
       // The centre lens glows; it brightens while a Glare is coming.
@@ -4319,7 +4322,8 @@ export class GameScene extends Phaser.Scene {
       if (!img) img = this.driftImgs[k] = this.add.image(0, 0, 'driftEmber').setDepth(1.6);
       const drop = (1 - fallU) * (1 - fallU) * 220;
       const pulse = 0.5 + 0.5 * Math.sin(now / 200 + k * 2.1);
-      img.setVisible(true).setPosition(m.x, m.y - drop).setScale(0.8 + 0.08 * pulse);
+      this.floorKey(img, 'driftEmber', 'fpDriftEmber');
+      img.setVisible(true).setPosition(m.x, m.y - drop).setScale((this.bridge ? PROP_PX : 0.8) * (1 + 0.1 * pulse));
       g.fillStyle(0xff9a4a, 0.22 + 0.12 * pulse).fillCircle(m.x, m.y, 24);
       g.lineStyle(1.5, 0xffb060, 0.35).strokeCircle(m.x, m.y, EMBERDRIFT.pickR);
       if (drop > 1) {
@@ -4347,9 +4351,13 @@ export class GameScene extends Phaser.Scene {
       const len = Math.hypot(c.x2 - c.x1, c.y2 - c.y1);
       const ang = Math.atan2(c.y2 - c.y1, c.x2 - c.x1);
       let ts = this.lavaStrips[k];
-      if (!ts) ts = this.lavaStrips[k] = this.add.tileSprite(0, 0, 64, 64, 'lavaTile').setDepth(1.5);
+      // Batch 13 step 6b: the 3D look's own pixel lava (client/floorart.ts), one art pixel per bridge pixel; 2D keeps lavaTile.
+      const lavaKey = this.bridge ? floorTex3d(this, 'fpLava') : 'lavaTile';
+      if (ts && ts.texture.key !== lavaKey) { ts.destroy(); ts = undefined as unknown as Phaser.GameObjects.TileSprite; }
+      if (!ts) ts = this.lavaStrips[k] = this.add.tileSprite(0, 0, 64, 64, lavaKey).setDepth(1.5);
       ts.setVisible(true).setPosition((c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2).setSize(len, c.w).setRotation(ang);
-      ts.tilePositionX = -now / 60;
+      // Same flow speed in world units; in 3D it steps whole art pixels, so the pixels stay crisp.
+      if (this.bridge) { ts.setTileScale(PROP_PX, PROP_PX); ts.tilePositionX = -Math.round(now / 60 / PROP_PX); } else ts.tilePositionX = -now / 60;
       // Phase 18 Halls (design's rule, #665): on the map a strip is cooled crust (heat 0, harmless) until its room's pack
       // wakes, then heats over a second and burns only at 1. Arena strips have no heat: always hot, drawn as before.
       const heat = c.heat ?? 1, heating = heat > 0 && heat < 1;
@@ -4497,6 +4505,17 @@ export class GameScene extends Phaser.Scene {
    * - The Hammerdeep: great anvils and miners' lanterns, a steady steel-white light.
    * - The Ashvents: basalt fumaroles and ember cairns, warm light, sparks.
    */
+  /**
+   * Batch 13 step 6b: a floor image shows the 3D look's own pixel picture (client/floorart.ts) while the floor bridge runs,
+   * and its 2D textures.ts picture otherwise. Swaps only when the look changed (frames keep their name).
+   */
+  private floorKey(img: Phaser.GameObjects.Image, key2d: string, key3d: FloorArt): void {
+    const key = this.bridge ? floorTex3d(this, key3d) : key2d;
+    if (img.texture.key === key) return;
+    const fr = img.frame?.name;
+    img.setTexture(key, fr !== undefined && img.scene.textures.get(key).has(fr) ? fr : undefined);
+  }
+
   private edgeDraw(now: number): void {
     const w = this.world;
     const set = EDGE_SETS[w.dungeonId];
@@ -7198,7 +7217,8 @@ export class GameScene extends Phaser.Scene {
     if (!this.drainImg) this.drainImg = this.add.image(0, 0, 'drain').setDepth(0.8);
     // Y6 the Whirl: the drain turns the way the water will carry you (whirlDir 1 is clockwise on screen).
     const spinDir = w.whirl ? w.whirlDir : -1;
-    this.drainImg.setVisible(true).setPosition(ox, oy).setScale((WRACK.drainR * 2.3) / 256).setRotation(spinDir * (now / 1000) * (pulling ? 2.6 : warn ? 1.2 : 0.5)).setAlpha(pulling ? 1 : 0.85);
+    this.floorKey(this.drainImg, 'drain', 'fpDrain');
+    this.drainImg.setVisible(true).setPosition(ox, oy).setScale((WRACK.drainR * 2.3) / (this.bridge ? floorPx('fpDrain') : 256)).setRotation(spinDir * (now / 1000) * (pulling ? 2.6 : warn ? 1.2 : 0.5)).setAlpha(pulling ? 1 : 0.85);
     if (pulling && !this.lowFx) {
       // Foam spun off the drain's rim.
       for (let k = 0; k < 3; k++) {
@@ -7242,14 +7262,17 @@ export class GameScene extends Phaser.Scene {
     if (!this.surfGfx) this.surfGfx = this.add.graphics().setDepth(1.35);
     const sg = this.surfGfx.clear();
     if (w.outsurge && (warn || pulling)) this.outsurgeDraw(sg, now, pulling);
-    // The raft texture's deck is 248 of its 256 px across.
-    const scale = (WRACK.raftR * 2) / 248;
+    // The raft texture's deck is 248 of its 256 px across (the 3D look's pixel raft: RAFT3D_DECK of floorPx).
+    const scale = (WRACK.raftR * 2) / (this.bridge ? RAFT3D_DECK : 248);
+    const rimScale = this.bridge ? ((WRACK.raftR * 2) / 248) * (256 / floorPx('fpRaftRim')) : scale;
     w.rafts.forEach((r, i) => {
       let im = this.raftImgs[i];
       if (!im) {
         im = { deck: this.add.image(0, 0, 'raft').setDepth(0.9), rim: this.add.image(0, 0, 'raftRim').setDepth(0.95).setBlendMode(Phaser.BlendModes.ADD).setVisible(false) };
         this.raftImgs.push(im);
       }
+      this.floorKey(im.deck, 'raft', 'fpRaft');
+      this.floorKey(im.rim, 'raftRim', 'fpRaftRim');
       if (r.sunkT > 0) {
         im.deck.setVisible(false); im.rim.setVisible(false);
         // Under water: rings of ripples where it went down, and a few loose boards bobbing on them.
@@ -7271,7 +7294,7 @@ export class GameScene extends Phaser.Scene {
       // The Ebb is coming: the rim lights near-white and pulses, so the safe ground is unmistakable.
       if (warn || pulling) {
         const p = pulling ? 0.85 : 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(now / 120));
-        im.rim.setVisible(true).setPosition(r.x, r.y).setScale(scale * 1.08).setTint(0xe8fbff).setAlpha(p);
+        im.rim.setVisible(true).setPosition(r.x, r.y).setScale(rimScale * 1.08).setTint(0xe8fbff).setAlpha(p);
       } else im.rim.setVisible(false);
     });
     for (let i = w.rafts.length; i < this.raftImgs.length; i++) { this.raftImgs[i].deck.setVisible(false); this.raftImgs[i].rim.setVisible(false); }
@@ -7854,6 +7877,7 @@ export class GameScene extends Phaser.Scene {
       if (q.coal > 0) {
         const flick = 1 + 0.025 * Math.sin(now / 90 + k * 2) + 0.015 * Math.sin(now / 37 + k);
         // Brighter while the coal is full, and brighter still against the Long Night.
+        if (light) this.floorKey(light, 'coalLight', 'fpCoalLight');
         light?.setVisible(true).setPosition(x, y).setDisplaySize(r * 2 * flick, r * 2 * flick).setAlpha(Math.min(1, (0.6 + 0.4 * q.coal) * (1 + 0.6 * night)));
         // The edge (design 25 Nov, phone pass): the whole map is about staying inside this light, so its edge must read
         // at 320 px on the darkest floors. A solid warm line over a dark under-stroke, with a pale hot core; it pulses
