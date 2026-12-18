@@ -375,6 +375,7 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #wake h1 { color: var(--clay5); text-shadow: 0 2px 0 var(--clay2), 0 4px 0 var(--ink0), 2px 4px 0 var(--ink0); }
 #wake .wake-tap { color: var(--ash4); }
 #wake .wake-line { color: var(--ash5); text-shadow: 1px 1px 0 var(--ink0); }
+#wake .wake-line::after { color: var(--ash4); }
 
 /* ---- The 3D loading card: an ink panel on the flat screen, a square ink well, a stepped ember bar. ---- */
 #hd2dLoad { background: repeating-conic-gradient(#1a1417 0 25%, #161013 0 50%) 0 0 / 4px 4px; }

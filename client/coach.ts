@@ -34,10 +34,13 @@ const TIPS: Record<string, string> = {
   parryKeys: 'Hold {k} ({b}) as a red hit lands: you Parry it, no damage.',
 };
 const TIP_TIME = 5;
+/** Plant to shoot's line: said up to this many times per browser (one key each), the later ones after PLANT_AGAIN s held. */
+export const PLANT_KEYS = ['plant', 'plant2', 'plant3'] as const;
+export const PLANT_AGAIN = 6;
 
 function loadTips(): Set<string> {
   const q = new URLSearchParams(location.search);
-  if (q.has('seed') || q.has('god') || q.has('stress')) return new Set(q.get('tips') === '1' ? [] : Object.keys(TIPS));
+  if (q.has('seed') || q.has('god') || q.has('stress')) return new Set(q.get('tips') === '1' ? [] : [...Object.keys(TIPS), ...PLANT_KEYS]);
   try { return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
 type Step = 'move' | 'cast' | 'kick' | 'done';
@@ -142,14 +145,19 @@ export class Coach {
       this.plantUntil = 0;
       return false;
     }
-    if (this.seenTips.has('plant') || !PLANT.classes.includes(w.cls)) return false;
+    // Batch 14 step 4c (batch 12 panel, kid): one line once was not enough. The kid circled the opening's Crock for ~50 s
+    // with no shot landing. So the line comes back, up to PLANT_SAYS times per browser, each later time only after the
+    // hero has kept moving PLANT_AGAIN s with the shot held (a player who stands now and then never sees it again).
+    const said = PLANT_KEYS.findIndex((k) => !this.seenTips.has(k));
+    if (said < 0 || !PLANT.classes.includes(w.cls)) return false;
     const at = w.movingShotAt[w.acting] ?? -1;
     if (at < 0 || at === this.lastMovingShot) return false;
     if (this.heldSince < 0 || at - this.lastMovingShot > 0.25) this.heldSince = at;
     this.lastMovingShot = at;
-    if (at - this.heldSince < 1) return false;
+    if (at - this.heldSince < (said === 0 ? 1 : PLANT_AGAIN)) return false;
+    this.heldSince = -1;
     this.plantUntil = w.time + TIP_TIME;
-    this.seenTips.add('plant');
+    this.seenTips.add(PLANT_KEYS[said]);
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     return true;
   }

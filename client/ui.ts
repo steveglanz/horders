@@ -344,6 +344,8 @@ export class Hud {
   coachRelease(): void { this.coach.release(); }
   coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   private hpHtml = '';
+  /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
+  private runLevel = -1;
   private wasDown = false;
   private wasNoRevive = false;
 
@@ -463,7 +465,13 @@ export class Hud {
     this.tickParty(w);
     this.fadeParty(w);
     $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
-    $('level').textContent = String(p.level);
+    // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
+    // Lv on the hub; a casual tester read "6" as a bug on a level 10 hero, so it says "Run" over the number.
+    if (this.runLevel !== p.level) {
+      this.runLevel = p.level;
+      $('levelN').textContent = String(p.level);
+      $('level').setAttribute('aria-label', `Run level ${p.level}`);
+    }
     // Batch 12 fix 9c (17 Dec panel): a Key run says which Key it is beside the clock, from its first frame (the
     // veteran's "Delve again" started +12 and nothing in the run said so). On the clock's line, not the goal line below
     // it: that one is the widest and a longer one squeezed the health bar at 320 px.
