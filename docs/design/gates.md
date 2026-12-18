@@ -2,6 +2,8 @@
 
 Every "Done when" line of Checkpoints 3-7 (docs/design/vision/vision.md section 9) with its status, the evidence and the date it was last checked. Written 17 Dec 2026 (batch 9 step 9, done with batch 10's results as batch 10 step 9). Refreshed 17 Dec 2026 ~23:30Z by batch 12 step 9 (also batch 11 step 8) on main 3ba1ef5: G1, G2, G3 and G6 pass; G4 (art checks in CI) waits on a workflow-permission prompt; G5 (old sprite code) waits on Steve's answer to sprites-2d.md. No gate fail is without a step, so batch 13 has no gate step to take. The batch 12 panel (project files playtesters/reports/2026-12-17-batch12/SUMMARY.md) found no blockers; its fixes 9a-9c are Key end-screen polish, not gate rows.
 
+**The polish bar (18 Dec 2026):** Steve moved cold testers and the closed test to after the game is polished in our own eyes. What that means, line by line, and its scorecard: [polish.md](polish.md) (roadmap batch 14). The "needs cold testers" rows below wait until its scorecard passes (design call, Steve may veto).
+
 Status words: **pass**, **fail**, **needs Steve**, **needs cold testers** (people who have never seen the game, kit in project files playtesters/cold/), **needs real players** (closed test or soft launch). "AI panel" means the Sonnet playtester panel, which stands in for people but doesn't count as a cold tester.
 
 Re-run rule: a tool whose last result is older than its last relevant change is re-run when it takes under 15 minutes. Re-run today: the Kiln fight-budget matrix (seeds 1-6, `PLACES=kiln npx tsx tools/matrix.ts`, 3 minutes). Everything else is quoted from its last run, with its date.
