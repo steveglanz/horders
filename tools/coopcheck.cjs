@@ -93,13 +93,16 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   // (Not an ability: this level 1 Bulwark guest has E locked (SLOT_UNLOCK) and Q costs Resolve it starts without.)
   await B.bringToFront(); // Phaser reads keys only on the page with focus.
   const gx = () => A.evaluate(() => { const p = window.__ember.scene().world.hero(1).player; return [p.x, p.y]; });
+  // CI's runner has no GPU and runs few ticks a second (18 Dec: 16 px in one 0.9 s hold), and a Spark draft stops the
+  // world: so hold in short steps for up to ~12 s, taking any card, and add up the distance the host sees.
   let moved = 0;
-  for (const key of ['d', 'a', 's', 'w']) {
+  for (let k = 0; k < 12 && moved <= 20; k++) {
+    if (await B.isVisible('#draft') && await B.$('#cards .card')) { await B.click('#cards .card'); await B.waitForTimeout(300); }
+    const key = ['d', 'a', 's', 'w'][Math.floor(k / 3) % 4];
     const p0 = await gx();
     await B.keyboard.down(key); await B.waitForTimeout(900); await B.keyboard.up(key);
     const p1 = await gx();
-    moved = Math.max(moved, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]));
-    if (moved > 20) break;
+    moved += Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
   }
   ok(moved > 20, `host sees the guest walk (${Math.round(moved)} px)`);
   await A.evaluate(() => { window.__ember.scene().warp = 4; });
