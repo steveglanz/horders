@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
-import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, TEXEL, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, TEXEL, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -27,6 +27,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { frames as artFrames, HERO, HERO_SPEC } from './art';
 import { foeSets, FOE_PX, FOE_WALK } from './foes48';
+import { fillFrames } from './framefill';
 import { coldSets } from './foescold48';
 import { bossSets } from './bosses48';
 import { heirSets } from './glassheir48';
@@ -2169,6 +2170,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const PIX = { ...foeSets(), ...coldSets(), ...hammerSets(), ...bossSets(), ...heirSets(), ...maelraSets(), ...ebbSets(), ...queenSets(), ...uncleSets(), ...glutSets(), ...slagSets(), ...colossusSets(), ...regentSets(), ...forkSets(), ...stampSets(), ...tasterSets(), ...slaglingSets() } as Record<string, Record<string, { m: HTMLCanvasElement; w: number; h: number }>>;
   Object.assign(PIX, reglazeSets(PIX as never)); // batch 5 step 1: the Ashvents' and the Pressworks' re-glazed foes
   Object.assign(PIX, pressSets()); // the Pressworks' own clay press tools (press48.ts) over their re-glazed sets
+  fillFrames(PIX as never); // batch 14 fix 6c: a set with no drawn hit frames recoils from its own pixels; one with no idle breathes (framefill.ts)
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   /** How many frames of each pose a pixel set has: walk '0'..'n-1', and idle0.., wind0.., atk0.., hit0.. (0 = none). */
   const poseN = new Map<string, { walk: number; idle: number; wind: number; atk: number; hit: number }>();
@@ -3074,6 +3076,31 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   let pillarSig = '';
   const pillarGroup = new THREE.Group(); scene.add(pillarGroup);
   const pillarGeo = new THREE.CylinderGeometry(1, 1.08, 1, 10);
+  /**
+   * Batch 14 fix 6b (18 Dec 2026): a place with map-room glaze (PLACE_LOOK) draws its pillars as dressed columns in its
+   * own wall stone, not plain dark basalt (the Glarewell's read as black posts): a darker plinth, the shaft in the
+   * place's wall ashlar, an aged-brass band under a stone cap. One geometry and one material, so still one draw and one
+   * shadow draw for every pillar.
+   */
+  const pillarLook = PLACE_LOOK[rid] ? (() => {
+    const tint = (g: THREE.BufferGeometry, r: number, gg: number, b: number) => {
+      const n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+    };
+    // Unit height from -0.5 to 0.5 (the batch scales it 2.2 tall), unit radius.
+    const parts = [
+      tint(new THREE.CylinderGeometry(1.16, 1.2, 0.12, 12).translate(0, -0.44, 0).toNonIndexed(), 0.58, 0.56, 0.64),
+      tint(new THREE.CylinderGeometry(0.94, 1.0, 0.8, 12).translate(0, -0.0, 0).toNonIndexed(), 1, 1, 1),
+      tint(new THREE.CylinderGeometry(1.06, 1.06, 0.05, 12).translate(0, 0.425, 0).toNonIndexed(), 1.05, 0.78, 0.4),
+      tint(new THREE.CylinderGeometry(1.14, 1.08, 0.05, 12).translate(0, 0.475, 0).toNonIndexed(), 0.82, 0.8, 0.88),
+    ];
+    for (const p of parts) p.deleteAttribute('uv');
+    const geo = mergeGeometries(parts)!;
+    const look = PLACE_LOOK[rid]!;
+    const mat = worldMapped(new THREE.MeshStandardMaterial({ color: (PLACE_CLAY[rid]?.face) ?? '#a8a6b8', roughness: 0.7, vertexColors: true }), pixelTex(look.wall()), BRICK_REPEAT);
+    return { geo, mat };
+  })() : null;
   // Standing stones (World.stones: the 'pillars' layout, in every dungeon that rolls one). Until 24 Nov the 3D view drew
   // only the Glarewell's pillars, so these blocked heroes and foes unseen. The Kiln and the Flue get square brick piers,
   // as the Kiln room's own; other rooms a rough stone post in their floor's colour. Shorter than the Glarewell's pillars
@@ -3082,6 +3109,29 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const stoneGeo = brickStone ? new THREE.BoxGeometry(1.8, 1, 1.8) : new THREE.CylinderGeometry(0.95, 1.08, 1, 9);
   const stoneMat = brickStone ? new THREE.MeshStandardMaterial({ map: canvasTex(brickCanvas(), { repeat: [1, 2] }), color: '#ffd0b4', emissive: new THREE.Color('#2a1008'), roughness: 0.9 }) : basalt.clone();
   if (!brickStone) (stoneMat as THREE.MeshStandardMaterial).color.set(th0.tile).multiplyScalar(1.15);
+  /**
+   * Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): the Coldmarrow's standing stones were smooth dark drums (step 6 shots).
+   * Now a rough block in its own frost-stone ashlar on a darker foot, with a rime cap (stoneMasked: the cap stays plain).
+   * One geometry, one material: still one draw and one shadow draw for every stone.
+   */
+  const coldStone = rid === 'coldmarrow' && PLACE_LOOK.coldmarrow ? (() => {
+    const tint = (g: THREE.BufferGeometry, c: string, st: number) => {
+      const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('stone', new THREE.BufferAttribute(new Float32Array(n).fill(st), 1));
+      g.deleteAttribute('uv'); return g;
+    };
+    // Unit height from -0.5 to 0.5 (the batch scales it STONE_H tall), unit radius.
+    const geo = mergeGeometries([
+      tint(new THREE.CylinderGeometry(1.08, 1.14, 0.12, 9).translate(0, -0.44, 0).toNonIndexed(), '#7a8294', 1),
+      tint(new THREE.CylinderGeometry(0.92, 1.04, 0.78, 9).translate(0, -0.0, 0).toNonIndexed(), '#ffffff', 1),
+      tint(new THREE.CylinderGeometry(0.98, 0.94, 0.1, 9).translate(0, 0.44, 0).toNonIndexed(), '#dce8f6', 0),
+      tint(new THREE.SphereGeometry(0.9, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.14, 1).translate(0, 0.49, 0).toNonIndexed(), '#eef4fc', 0),
+    ])!;
+    geo.computeVertexNormals();
+    const mat = stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ color: COLD_CLAY.face, roughness: 0.8, vertexColors: true }), pixelTex(PLACE_LOOK.coldmarrow.wall()), BRICK_REPEAT));
+    return { geo, mat };
+  })() : null;
   const STONE_H = 1.4;
   /**
    * The Kiln's beehive kiln (round 4), one geometry for a unit radius: a low footing (0.2 tall, a little wider, darker
@@ -3344,7 +3394,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         im.castShadow = im.receiveShadow = true; pillarGroup.add(im);
       };
       // H3b: a Cross room's own stone pillar (fixed) is drawn by the room kit.
-      batch(pillarGeo, basalt, w.pillars.filter((p) => !p.fixed), 1.1, 2.2, false);
+      batch(pillarLook ? pillarLook.geo : pillarGeo, pillarLook ? pillarLook.mat : basalt, w.pillars.filter((p) => !p.fixed), 1.1, 2.2, false);
       if (kilnLook && w.stones.length) {
         // Round 4: the Kiln's cover is part of the room, not a prop: a squat brick beehive kiln on a dark footing, built
         // from the same pixel bricks as the walls (real geometry, no outline, no glow; one draw and one shadow draw for all
@@ -3360,7 +3410,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         dome.computeBoundingSphere(); soot.computeBoundingSphere();
         dome.castShadow = !saver; dome.receiveShadow = true; soot.renderOrder = 1;
         pillarGroup.add(soot, dome);
-      } else batch(stoneGeo, stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
+      } else batch(coldStone ? coldStone.geo : stoneGeo, coldStone ? coldStone.mat : stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
     }
 
     // Heroes.

@@ -246,8 +246,9 @@
   /* Batch 14 fix 5e: Roll's count drew over its own icon and name. While it recharges the count takes the icon's place
      at the top of the tile (the icon steps aside) and the name stays readable under it; the wide portrait slab puts
      the count at its right end instead (below). */
-  .ab.roll .cd { place-items: start center; padding-top: 6px; }
-  .ab.roll.cooling svg { opacity: 0; }
+  /* Batch 14 fix 7g: the four ability tiles the same way (panel: "2" printed over "Flame Wave"). */
+  .ab .cd { place-items: start center; padding-top: 6px; line-height: 1.1; }
+  .ab.cooling svg { opacity: 0; }
   /* 1.0 CP2 hold verbs (Parry, charged shot): a small hold mark at the top right of the button that can be held. */
   .ab.holdable::after { content: ''; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid var(--ac, var(--ember)); opacity: 0.8; }
   .ab.flash { animation: abflash 0.25s; }
@@ -494,7 +495,7 @@
   .dg b { font: 600 clamp(15px, 4.8vw, 17px) var(--serif); }
   .dg span { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
   .dg.on { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember), 0 8px 26px rgba(255,110,40,0.25); }
-  .dg:disabled { opacity: 0.55; cursor: default; filter: saturate(0.4); }
+  .dg.locked { opacity: 0.55; cursor: default; filter: saturate(0.4); }
   .dg[data-d="hammerdeep"] { --art: radial-gradient(ellipse at 80% 0%, rgba(190,200,220,0.30), transparent 60%), linear-gradient(160deg, rgba(60,56,70,0.65), transparent 70%); }
   .dg[data-d="ashvents"] { --art: radial-gradient(ellipse at 20% 100%, rgba(255,150,60,0.30), transparent 60%), radial-gradient(ellipse at 80% 100%, rgba(255,150,60,0.30), transparent 60%), linear-gradient(160deg, rgba(70,40,30,0.65), transparent 70%); }
   /* The Coldmarrow: rime-blue dark with a single warm coal glowing low in the corner. */
@@ -523,7 +524,18 @@
   body.text-large #tName { white-space: nowrap; }
   /* Not on landscape phones: there the frame rides in the top row, and 500px covered your health and the clock. */
   @media (min-width: 700px) and (min-height: 521px) { body.text-large #target { width: min(80vw, 500px); } }
-  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
+  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-from, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
+  /* Batch 14 fix 7g (small-phone panel: "Large text did nothing I could see" on the hub and Settings): the hub's words
+     grow too. Town plates, the Hearthkeeper's line, the top chips, place names, sheet text and Settings rows. */
+  /* The town's foot stays the same height (a taller foot dropped the 320 px scene from x2 to x1, plates on plates):
+     the plates and her line grow a step, the place pill keeps its size. */
+  body.text-large #title .town-plate { font-size: 15px; }
+  body.text-large #title .town-plate .tn small { font-size: 12px; }
+  body.text-large #title #townSay:not([hidden]) { font-size: 14px; }
+  body.text-large #townSay .kp-who { font-size: 11px; }
+  body.text-large #title #heroChip { font-size: 16px; }
+  body.text-large :is(.dg b, .dg-info b) { font-size: 17px; }
+  body.text-large :is(.dg .lock, .dg-info > span:not(.style), .keeper-line, .homenext p, .opt-row, .sheet p, .sheet li) { font-size: 15px; }
   /* Display options (pause menu and main menu): segmented choices. */
   .opts { display: grid; gap: 10px; margin: 12px 0 10px; text-align: left; }
   .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; flex-wrap: wrap; }
@@ -627,6 +639,15 @@
   .inspect .ins-note { font-size: 12px; margin: 4px 0; }
   .coop .seat.empty { --gc: rgba(255,240,225,0.18); border-style: dashed; border-left-width: 1px; color: var(--muted); background: transparent; }
   .coop .seat.empty .gtile { color: var(--muted); font-size: 18px; background: rgba(255,240,225,0.05); }
+  /* Batch 14 fix 7d: open seats say what they are (a bot for this delve, or a free seat for a friend); not buttons. */
+  .coop .seats .open { display: contents; }
+  .coop .seat.empty:not(.bot) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; font-size: 13px; }
+  .coop .seat.empty .why { font-size: 11px; }
+  .coop .seat.bot { border-style: dashed; border-left: 3px dashed var(--gc); color: var(--ink, inherit); font-size: 13px; }
+  .coop .seat.bot .gtile { color: var(--gc); }
+  .coop .botline { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--muted); }
+  .coop .botline svg { flex: none; margin-top: 1px; }
+  .coop .botline[hidden] { display: none; }
   .coop label.open { display: flex; gap: 8px; align-items: center; }
   .coop label.open input { flex: none; width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--gold); }
   .wboss { margin-top: 12px; border-color: rgba(255,59,107,0.35); font-size: 13px; }
@@ -759,8 +780,11 @@
   #end.home #endMastery .m-keeper { margin-top: 8px; font-style: italic; color: #ffc861; }
   /* Playtest 11 Dec (phone): short end screens (the Home and lost-opening cards, Boss Rush) sat at the top over a
      blank screen. Their cards now sit in the middle: the title takes half the free space, the button row the other. */
-  #end:is(.home, .rush) #endTitle { margin-top: auto; }
-  #end:is(.home, .rush) .end-foot { margin-top: auto; }
+  #end:is(.home, .rush, .deeper) #endTitle { margin-top: auto; }
+  #end:is(.home, .rush, .deeper) .end-foot { margin-top: auto; }
+  /* Batch 14 fix 7g: the Deeper Door's end, on the Rush layout: embers, any Treasure line, the room's finds. */
+  #end.deeper :is(#stats, #endBoss, #endShape, #endTalents, #endParty, #endBrief, #endMore, #endCause) { display: none !important; }
+  #end.deeper .end-grid { grid-template-columns: 1fr; width: 100%; max-width: 440px; margin-left: auto; margin-right: auto; }
   #stats:empty { display: none; }
   /* Kid playtest 13 Dec (issue 5): on a phone the win/loss screen was a wall of rows (Red hits dodged, Gold circles, world
      boss, run chips, Sparks). Phones show the headline, the lesson, Hero XP and the loot; the rest waits behind
@@ -773,22 +797,22 @@
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
        it shows without a scroll; main.ts scrolls the opened rows into view. */
-    #end:not(.home, .rush, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 44px; padding: 0 18px; font-size: 14px; }
-    #end:not(.home, .rush, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
+    #end:not(.home, .rush, .deeper, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 44px; padding: 0 18px; font-size: 14px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
     #end .end-foot button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
-    @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
-    #end:not(.home, .rush, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles) { display: none !important; }
+    @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .deeper, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
+    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles) { display: none !important; }
     /* Batch 4 step 6b: a loss's best try ("New best try in ...: Aunt Ebb at 22% health") and any new best stay on the
        short screen, so a loss at the wall shows how close it came without a tap; a win's old best waits under More. */
-    #end.win:not(.home, .rush, .openloss, .more) #endMastery .m-best:not(.new) { display: none !important; }
+    #end.win:not(.home, .rush, .deeper, .openloss, .more) #endMastery .m-best:not(.new) { display: none !important; }
     /* Batch 6 step 3 (15 Dec 2026): the 15 Dec kid called the win screen "a wall of orange text". The short phone
        screen is the headline and at most two plain lines (#endBrief, client/endbrief.ts: what felled you, a level, a
        best, a new Spark, the Key, the embers), then the XP bar and the loot. The full notes, the lesson card, who hurt
        you and the party wait behind #endMore. */
-    #end:not(.home, .rush, .openloss, .more) #endBrief:not(:empty) { display: block; }
-    #end:not(.home, .rush, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note, #endXp .kv) { display: none !important; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief:not(:empty) { display: block; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note, #endXp .kv) { display: none !important; }
     /* Batch 12 step 6: at the level cap #endXp holds only the notes (no XP bar), so the short screen drops its box. */
-    #end:not(.home, .rush, .openloss, .more) #endXp.capped { display: none !important; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) #endXp.capped { display: none !important; }
   }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
   #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }
@@ -835,7 +859,8 @@
   #rewards .eqUp:active { background: rgba(255,200,97,0.24); }
   /* Batch 12 step 6: past the caps the loot folds to one line (client/ui.ts showEnd); a tap opens the rows. */
   #rewards .lootFold { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  #rewards .lootFold[aria-expanded="true"] span { display: inline-block; transform: rotate(90deg); }
+  #rewards .lootFold[aria-expanded="true"] > span { display: inline-block; transform: rotate(90deg); }
+  #rewards .lootFold .lootChase { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; opacity: 0.85; }
   #rewards .lootRows { margin-top: 6px; }
   #rewards .eqDone { margin-top: 8px; text-align: right; font-size: 12px; color: #9fe3b0; }
   .wbcard { border-color: rgba(255,59,107,0.35); font-size: 13px; color: var(--muted); line-height: 1.45; }
@@ -872,6 +897,10 @@
 
   /* In-run HUD and talent draft: design system screens 04 and 05. */
   .lvl { border-color: var(--gold); color: var(--gold); font-family: var(--serif); font-size: 18px; box-shadow: 0 0 12px rgba(255,200,97,0.25); }
+  /* Batch 14 step 4b + fix 7b: "Lv" over the delve's level ("Run" read as a run counter, 4 of 8 testers); the draft says "Delve level N". */
+  #level { grid-template-rows: auto auto; align-content: center; gap: 0; line-height: 1; }
+  #level small { font: 700 9px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; margin-bottom: 1px; }
+  #level b { font-size: 16px; line-height: 1; }
   #target { background: var(--panel); border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
   #target .tname { font-size: 16px; font-weight: 600; }
   #tTitle { color: var(--gold); font-weight: 700; font-size: 10px; letter-spacing: 0.14em; }
@@ -996,8 +1025,8 @@
     .dg { min-height: 96px; padding: 12px; }
     .sec-h .aside { display: none; }
     .dg > span:not(.lock):not(.style):not(.insea-b) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .dg:disabled > span:not(.lock) { display: none; }
-    .dg:disabled { min-height: 72px; }
+    .dg.locked > span:not(.lock) { display: none; }
+    .dg.locked { min-height: 72px; }
     .dg b { font-size: 16px; }
     .hub-foot { padding-top: 10px; }
     .primary.big { padding: 13px 22px; font-size: 19px; }
@@ -1030,6 +1059,7 @@
     /* 12 Dec: the F tag says what it does ("Stops cast"), so it spans the top and the icon sits under it. */
     .ab .ftag { left: 2px; right: 2px; top: 2px; text-align: center; white-space: nowrap; }
     .ab:has(.ftag) svg { top: 15px; width: 18px; height: 18px; }
+    .ab:has(.ftag) .cd { padding-top: 14px; font-size: 16px; }
     .ab .n { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; bottom: 4px; padding: 0 2px; font-size: 9.5px; font-weight: 600; letter-spacing: -0.2px; line-height: 1.05; }
     /* Fight intro: a compact card in the upper band instead of a paragraph over your hero, below the target frame (up to 152px with a cast bar). */
     #banner { top: max(21%, 164px); width: fit-content; max-width: min(92vw, 520px); margin: 0 auto; padding: 8px 16px 10px; border-radius: 14px; background: rgba(14,8,7,0.62); }
@@ -1099,7 +1129,8 @@
     .ab .ftag { top: 3px; left: 3px; right: 3px; font-size: calc(var(--ab) * 0.13); line-height: 1.35; }
     .ab:has(.ftag) svg { top: calc(var(--ab) * 0.27); width: calc(var(--ab) * 0.3); height: calc(var(--ab) * 0.3); }
     .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
-    .ab .cd { font-size: calc(var(--ab) * 0.34); }
+    .ab .cd { font-size: calc(var(--ab) * 0.34); padding-top: calc(var(--ab) * 0.08); }
+    .ab:has(.ftag) .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.25); }
     .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
     .ab.roll { height: max(44px, calc(var(--ab) * 0.6)); display: flex; align-items: center; justify-content: center; gap: 8px; }
     .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.32); height: calc(var(--ab) * 0.32); }
@@ -1414,6 +1445,7 @@
   .key-run .ttl { font: 600 17px var(--serif); margin: 0 0 4px; }
   .key-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
   .key-sub .gtile { border-radius: 6px; }
+  .key-from { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .key-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .key-stats span { font-size: 12px; color: var(--muted); background: rgba(0,0,0,0.3); border: 1px solid rgba(190,140,255,0.2); border-radius: 8px; padding: 3px 8px; }
   .key-stats b { color: var(--ink); }
@@ -1641,10 +1673,10 @@
   .dungeons.rows .dg { min-height: 44px; padding: 6px 6px 6px 7px; justify-content: center; align-items: flex-start; gap: 1px; }
   .dungeons.rows .dg b { font: 600 12.5px/1.15 var(--sans); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .dungeons.rows .dg .lock { order: 0; align-self: flex-start; margin: 0; padding: 0; font: 600 10.5px/1.2 var(--sans); white-space: nowrap; }
-  .dungeons.rows .dg:disabled { opacity: 0.6; }
-  .dungeons.rows .dg:disabled > span.lock { display: block; color: var(--muted); }
+  .dungeons.rows .dg.locked { opacity: 0.6; }
+  .dungeons.rows .dg.locked > span.lock { display: block; color: var(--muted); }
   .dungeons.rows .dg .lock.new { color: var(--gold); }
-  body.tabs .dungeons.rows .dg, body.tabs .dungeons.rows .dg:disabled { min-height: 44px; padding: 6px 6px 6px 7px; flex: none; }
+  body.tabs .dungeons.rows .dg, body.tabs .dungeons.rows .dg.locked { min-height: 44px; padding: 6px 6px 6px 7px; flex: none; }
   .jr-soon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
   .jr-soon li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
   .jr-soon li span { color: var(--muted); text-align: right; }
@@ -1653,18 +1685,21 @@
   .dg-info > span:not(.style) { font-size: 12px; color: var(--muted); line-height: 1.35; }
   .dg-info .style { margin-top: 2px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .dg-info .style.group { color: var(--gold); }
+  /* Batch 14 fix 7g: a tapped locked door says what opens it, in the picked place's slot under the rows. */
+  .dg-info.lockwhy { border-left-color: var(--muted); }
+  .dg-info.lockwhy > span { font-size: 13px; color: var(--ink); }
   .dg-info .style .roles { display: inline-flex; gap: 3px; }
   body.tabs .tierrow button { min-height: 44px; }
   @media (pointer: coarse) { body.tabs .tierrow button { flex-basis: 44px; } }
   @media (orientation: landscape) and (max-height: 520px) and (min-width: 561px) {
     body.tabs .dg { flex-basis: min(42%, 300px); min-height: 104px; }
-    body.tabs .dg:disabled { flex-basis: min(26%, 180px); min-height: 104px; }
+    body.tabs .dg.locked { flex-basis: min(26%, 180px); min-height: 104px; }
     body.tabs .dungeons { margin: 0; padding: 0 0 2px; }
     body.tabs #heroStrip { min-height: 44px; padding: 4px 10px; }
     body.tabs #heroStrip .gtile { width: 32px; height: 32px; }
     body.tabs .hub-delve .sec-h.big { display: none; }
     body.tabs .hub-delve [data-pane="delve"] .dungeons { margin-top: 10px; }
-    body.tabs .dg, body.tabs .dg:disabled { min-height: 92px; }
+    body.tabs .dg, body.tabs .dg.locked { min-height: 92px; }
     body.tabs .hub-delve .sec-h { margin-top: 8px; }
     body.tabs .hub[data-tab="delve"] { padding-bottom: 12px; }
     body.tabs .prep { max-width: calc(100% - min(360px, 50%) - 12px); }
@@ -1695,6 +1730,11 @@
   .sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .sheet-acts .sbtn { flex: 1 1 40%; min-height: 48px; font-size: 14px; }
   .sheet-acts .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
+  /* Batch 14 fix 7f: a forge cost is embers, so it wears a small ember (the panel read "Upgrade 6" as a level). */
+  :is(.sheet-acts, .item .acts) .cost::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 1px 0; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--ember); box-shadow: 0 0 4px var(--ember); vertical-align: middle; }
+  /* Batch 14 fix 7f: a word's first-sight line (iLvl on the first loot, the Forge's buttons) is lit, not grey. */
+  .firstSight { color: var(--gold); font-size: 14px; font-weight: 700; line-height: 1.35; margin: 0 0 8px; }
+  .hint.firstSight { opacity: 1; margin-top: 10px; }
   .sheet-acts .sbtn.eq { flex-basis: 100%; background: var(--btn); color: #2a0f05; border: 0; font-weight: 700; }
 
   /* Group tab and sheets: 44pt taps, Quick join as the one big button. */
@@ -1706,7 +1746,7 @@
   @media (orientation: landscape) and (max-height: 420px) and (min-width: 561px) {
     body.tabs #heroStrip { display: none; }
     body.tabs .hub-delve [data-pane="delve"] .dungeons { margin-top: 6px; }
-    body.tabs .dg, body.tabs .dg:disabled { min-height: 84px; padding: 10px 12px; }
+    body.tabs .dg, body.tabs .dg.locked { min-height: 84px; padding: 10px 12px; }
     body.tabs .tierrow { max-width: calc(100% - min(360px, 50%) - 12px); }
   }
   /* Group tab: the world boss card keeps its numbers; the explanations move to a long press. */
@@ -1733,6 +1773,11 @@
   #wake .wake-line.in { animation: wakeLine 0.8s ease-out forwards; }
   @keyframes wakeLine { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
   #wake[data-step="title"] .wake-line { display: none; }
+  /* Batch 14 step 4a (batch 12 panel, kid): each line waits LINE_MS (4 s) with no prompt, and read as a black screen that
+     had stalled. A quiet "Tap to go on." fades in under the line once it has landed; "/ ''" keeps it out of the read-out. */
+  #wake .wake-line::after { content: "Tap to go on." / ""; display: block; margin-top: 22px; font: normal 500 15px var(--serif); color: #ede3cf; opacity: 0; }
+  #wake .wake-line.in::after { animation: wakeNext 0.6s ease-out 1.1s forwards; }
+  @keyframes wakeNext { to { opacity: 0.75; } }
   /* Music credit on the first-load title (top-ten item 9): small, at the foot, only while the title shows. */
   /* Clarity pass 4: after a lost opening the wake shows a retry card (client/opening.ts retryCard), not the intro. */
   #wake.retry .wake-title { display: none; }
@@ -1744,7 +1789,7 @@
   #wake:not([data-step="title"]) .wake-credit { opacity: 0; }
   .credits .hint:first-child { margin-top: 4px; }
   .credits a { color: inherit; text-decoration: underline; }
-  @media (prefers-reduced-motion: reduce) { #wake .wake-hearth i, #wake .wake-tap { animation: none; } #wake .wake-line.in { animation: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #wake .wake-hearth i, #wake .wake-tap { animation: none; } #wake .wake-line.in { animation: none; opacity: 1; } #wake .wake-line.in::after { animation: none; opacity: 0.75; } }
   body.tabs .coop label.open { min-height: 44px; }
   body.tabs .coop label.open input { width: 22px; height: 22px; }
 
@@ -1848,7 +1893,7 @@
      element's own transform. */
   :is(.sbtn, .prep-chip, .itile, .round, button.pill, #tabbar button, .tal, .bookbtn, .dg, .sheet-x, .stance button, .linkbtn, #classes button) { transition: scale 0.09s ease-out; }
   :is(.sbtn, .prep-chip, .itile, .round, button.pill, #tabbar button, .tal, .bookbtn, .sheet-x, .stance button, .linkbtn, #classes button):active:not(:disabled) { scale: 0.94; }
-  .dg:active:not(:disabled) { scale: 0.98; }
+  .dg:active:not(.locked) { scale: 0.98; }
   .ab { transition: scale 0.07s ease-out; }
   .ab:active { scale: 0.92; }
   body.tabs #title.tabswap [data-pane] { animation: tabIn 0.22s ease-out; }
@@ -1907,7 +1952,7 @@
 <div id="hud" hidden>
   <div class="xpbar"><div id="xpFill"></div></div>
   <div class="row">
-    <div class="lvl" id="level">1</div>
+    <div class="lvl" id="level" role="img" aria-label="Delve level 1"><small>Lv</small><b id="levelN">1</b></div>
     <div class="hp"><div id="hpFill"></div><div id="hpText"></div></div>
     <div class="stat"><b id="timer">0:00</b><span id="killsBit"> · <span id="kills">0</span> <span id="killsLabel">slain</span></span><br /><span id="next"></span></div>
     <button id="pauseBtn" aria-label="Pause">II</button>

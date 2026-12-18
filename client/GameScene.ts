@@ -2213,7 +2213,8 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Last Meal') this.hud.warn('Last Meal!', "It can't be stopped. Finish him now");
           break;
         case 'interrupt':
-          this.floatText(ev.x, ev.y - 40, 'Interrupted!', '#8fd8ff', 18);
+          // Batch 14 fix 7g: no small "Interrupted!" float over the foe as well; the mid-screen pop says it once (two
+          // stacked over the hero read as a glitch to the casual tester).
           // The readable payoff (CP3 panel): a big pop mid-screen naming what was stopped; in the opening, the stagger too.
           this.hud.interruptPop(w, ev.name, w.firstDelve && events.some((x) => x.type === 'staggered'));
           this.burst(ev.x, ev.y, 14);
@@ -3368,7 +3369,10 @@ export class GameScene extends Phaser.Scene {
         }
         const w1 = c.r + L * GLARE.shadowWiden;
         // Y9: the edge thickens with the phone text scale and is brighter, so the safe wedge reads on a 360 px phone.
-        g.fillStyle(0x06051a, wall ? 0.7 : 0.62).lineStyle(2.5 * this.textK, 0x9aaaff, wall ? 0.8 : 0.65).beginPath();
+        // Batch 14 fix 6b: in 3D the wedge is a shadow over the floor's own flags (they read as a flat navy shape at 0.7),
+        // in the Glarewell's darkest lens violet; the bright edge still says where the safe ground ends.
+        if (this.bridge) g.fillStyle(0x1a1430, wall ? 0.56 : 0.5); else g.fillStyle(0x06051a, wall ? 0.7 : 0.62);
+        g.lineStyle(2.5 * this.textK, 0x9aaaff, wall ? 0.8 : 0.65).beginPath();
         g.moveTo(c.x - uy * w0, c.y + ux * w0);
         g.lineTo(c.x + ux * L - uy * w1, c.y + uy * L + ux * w1);
         g.lineTo(c.x + ux * L + uy * w1, c.y + uy * L - ux * w1);

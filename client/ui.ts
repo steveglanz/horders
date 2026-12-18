@@ -24,13 +24,13 @@ import { roleOf } from './net/lobby';
 import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
-import { HELP } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, heroMaxLevel, heroXpToNext, lootUpgrades, setPieces, treasureLines, gritFor } from '../sim/hero';
+import { FIRST_SIGHT, HELP } from '../sim/content/help';
+import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
-import { gearIfEquipped, pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -219,6 +219,7 @@ export class Hud {
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
+    $('level').setAttribute('data-tip', HELP.delveLevel);
   }
 
   private barFor: string | null = null;
@@ -344,6 +345,8 @@ export class Hud {
   coachRelease(): void { this.coach.release(); }
   coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   private hpHtml = '';
+  /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
+  private runLevel = -1;
   private wasDown = false;
   private wasNoRevive = false;
 
@@ -463,7 +466,14 @@ export class Hud {
     this.tickParty(w);
     this.fadeParty(w);
     $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
-    $('level').textContent = String(p.level);
+    // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
+    // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers), so it says "Lv" (the genre's word);
+    // the draft it opens names it "Delve level N" and says once that it starts over each delve.
+    if (this.runLevel !== p.level) {
+      this.runLevel = p.level;
+      $('levelN').textContent = String(p.level);
+      $('level').setAttribute('aria-label', `Delve level ${p.level}`);
+    }
     // Batch 12 fix 9c (17 Dec panel): a Key run says which Key it is beside the clock, from its first frame (the
     // veteran's "Delve again" started +12 and nothing in the run said so). On the clock's line, not the goal line below
     // it: that one is the widest and a longer one squeezed the health bar at 320 px.
@@ -507,6 +517,8 @@ export class Hud {
       const cdEl = b.querySelector('.cd') as HTMLElement;
       cdEl.style.setProperty('--p', String(Math.min(1, frac)));
       setText(cdEl, cd > 0.05 ? (cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1)) : '');
+      // Batch 14 fix 7g: while the count shows it takes the icon's place, off the name (5e did this for Roll only).
+      b.classList.toggle('cooling', cd > 0.05);
       b.classList.toggle('nores', p.heat < w.abilityCost(i));
       b.classList.toggle('hot', i === 3 && kick && cd <= 0);
     });
@@ -1019,12 +1031,25 @@ export class Hud {
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
     const firstPick = w.firstDelve && w.player.level <= 2;
-    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft : `Level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    // Batch 14 fix 7b: "Delve level N" ties the HUD's "Lv" badge to this delve; the first such draft a hero sees also says
+    // it starts over, so a climbing badge isn't read as runs or as the hero's own level.
+    const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('delveLevel');
+    if (resetLine) this.markTip!('delveLevel');
+    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft
+      : `Delve level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    // Its own line: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
+    if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', '<br>Back to level 1 next delve');
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
       $('draftHint').classList.add('lit');
+    } else if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) {
+      // Batch 14 fix 7f (18 Dec panel: "Spark" with no line): a hero whose first draft isn't the opening's (a save from
+      // before it, a skipped opening) gets the opening's line once, lit, where the hold hint goes.
+      $('draftHint').textContent = `${OPENING_LINES.draft} ${touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover}`;
+      $('draftHint').classList.add('lit');
     }
+    if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
@@ -1437,10 +1462,11 @@ export class Hud {
   /**
    * Design (23 Nov): a run's loot that beats what you wear gets one small "Equip upgrade" button under the loot, so a
    * player who never opens Bags still wears the chest's upgrade. One tap equips the best new piece for each slot it
-   * improves, then the button is gone. Nothing shows when no piece is an upgrade.
+   * improves, then the button is gone. Nothing shows when no piece is an upgrade. Batch 14 fix 7a: pieces come from
+   * gearUpgrades, so the gear change it prints is never negative (a better-stat, lower-level piece stays in Bags).
    */
   private upgradeButton(rewards: RunRewards, hero: HeroProfile): void {
-    const ups = lootUpgrades(hero, rewards.items);
+    const ups = gearUpgrades(hero, rewards.items);
     if (!ups.length) return;
     // Batch 14 fix 5d: the button counts in gear score, the same number as the end line "Equip: gear A to B" above
     // it (it said "+107", the summed item scores, so one upgrade showed two numbers).
@@ -1481,7 +1507,8 @@ export class Hud {
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
     const s = w.summary();
     this.coach.hide();
-    $('end').classList.remove('rush');
+    $('end').classList.remove('rush', 'deeper');
+    $('endMastery').hidden = false;
     // Kid playtest 13 Dec: phones open on the short screen each time; #endMore shows the rest (index.html #endMore).
     $('end').classList.remove('more');
     $('endMore').setAttribute('aria-expanded', 'false');
@@ -1531,8 +1558,10 @@ export class Hud {
       if (bpName) bi.blueprint = { name: bpName, relic: bpRelic };
       // Batch 7 fix 9b: rank-ups and maxed copies go to the short screen apart, so endbrief.ts can merge the maxed ones.
       const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
-      bi.treasures = (rewards.treasures ?? []).filter((n) => n.embers === undefined).map((n) => `Your ${tName(n)} is now rank ${n.rank}`);
-      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined).map((n) => ({ name: tName(n), embers: n.embers! }));
+      // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.embers === undefined)
+        .map((n) => n.ilvl ? `Your ${tName(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
@@ -1592,14 +1621,22 @@ export class Hud {
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
       const fold = n > 0 && refireOpen(hero);
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}</span></div>`;
+      // Batch 14 fix 7f (18 Dec panel: "iLvl" and "Gear score" with no line): the first loot rows a hero sees say what
+      // the number on them is, once (tipsSeen ilvl).
+      const ilvlLine = n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
+      if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, lootUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
-        : head + rows;
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
     const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
+    // Batch 14 fix 7c: when the fold says none better, it names the chase: the Key here whose loot passes your lowest
+    // worn piece ("Next: Key +22 here drops iLvl 48"). Read from the fold's own words, so it follows whatever counts it.
+    const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
+    if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
     lootFold?.addEventListener('click', () => {
       const rows = $('rewards').querySelector<HTMLElement>('.lootRows');
       if (rows) rows.hidden = !rows.hidden;
@@ -1786,13 +1823,21 @@ export class Hud {
     $('endTitle').textContent = res.won ? 'Deeper, and back' : 'The deep took you';
     $('endSub').textContent = res.won ? 'The room past the boss is yours.' : "The boss's loot is still yours.";
     $('endCause').hidden = res.won || !$('endCause').textContent;
-    const lines = res.won
-      ? [`<b>The Deeper Door paid +${res.embers} embers</b>`, ...treasureLines(res.treasures ?? []).map((l) => `<b>${l}</b>`)]
-      : [res.lost ? `<b>You lost ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} at the door</b>` : '<b>Nothing lost at the door</b>'];
-    $('endMastery').innerHTML = `<div class="m-lesson">${lines.join(' · ')}</div>`;
-    $('endXp').innerHTML = '';
+    // Batch 14 fix 7g (panel: "one item and a huge blank space, no XP or embers line"): the room's own card, on the Boss
+    // Rush layout (index.html #end.deeper): the embers as the big number with the purse under it, any Treasure lines,
+    // then the room's finds, all in the middle of the screen. The run's stats and the short-screen lines are the boss
+    // fight's, already seen, so they stay off this screen.
+    $('end').classList.add('deeper');
+    const tl = res.won ? treasureLines(res.treasures ?? []) : [];
+    $('endMastery').innerHTML = tl.length ? `<div class="m-lesson">${tl.map((l) => `<b>${l}</b>`).join(' · ')}</div>` : '';
+    $('endMastery').hidden = !tl.length;
+    $('endXp').innerHTML = res.won
+      ? `<div class="rush-pay"><b>+${res.embers}</b><span>embers from the Deeper Door: your stake back, and the run's embers again<br>You have ${hero.embers} embers for the Forge</span></div>`
+      : `<div class="rush-pay none"><span>${res.lost ? `You lost the ${res.lost} ${res.lost === 1 ? 'ember' : 'embers'} you staked at the door.` : 'Nothing lost at the door.'}<br>You have ${hero.embers} embers for the Forge</span></div>`;
     const equipped = new Set(Object.values(hero.equipped));
-    $('rewards').innerHTML = !res.items.length ? '' : `<div class="top"><b>From the deep</b><span>${res.items.length} ${res.items.length === 1 ? 'item' : 'items'}</span></div>`
+    $('rewards').innerHTML = !res.items.length
+      ? (res.won ? '<div class="top"><b>From the deep</b><span>No item this time</span></div>' : '')
+      : `<div class="top"><b>From the deep</b><span>${res.items.length} ${res.items.length === 1 ? 'item' : 'items'}</span></div>`
       + res.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : '', setsWorn(hero))}</div>`).join('');
   }
 

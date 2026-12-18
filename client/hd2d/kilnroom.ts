@@ -355,6 +355,36 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
 };
 
+/**
+ * Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): a worldMapped material whose texture shows only where a geometry's `stone`
+ * attribute is 1 (0 = plain vertex colour: snow, ice, charred logs, ash). Lets one prop geometry mix dressed stone with
+ * plain parts in one material, so a room's props stay one draw. Every geometry drawn with it needs a `stone` attribute.
+ * Batch 14 fix 6b (Hammerdeep): with `wood`, parts marked 2 take that texture instead (world mapped at its own
+ * `unitsPerRepeat`), so iron and oak can share the one material too.
+ */
+export function stoneMasked(mat: THREE.MeshStandardMaterial, wood?: { tex: THREE.Texture; unitsPerRepeat: number }): THREE.MeshStandardMaterial {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stone; varying float vStone;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = stone;');
+    if (!wood) {
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStone;')
+        .replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= mix(vec4(1.0), sampledDiffuseColor, vStone);');
+      return;
+    }
+    s.uniforms.woodMap = { value: wood.tex };
+    s.uniforms.woodScale = { value: 1 / wood.unitsPerRepeat };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStone; uniform sampler2D woodMap; uniform float woodScale;')
+      .replace('diffuseColor *= sampledDiffuseColor;', `
+        vec4 stoneTex = vStone > 1.5 ? texture2D(woodMap, wuv * woodScale) : sampledDiffuseColor;
+        diffuseColor *= mix(vec4(1.0), stoneTex, clamp(vStone, 0.0, 1.0));`);
+  };
+  mat.customProgramCacheKey = () => key + (wood ? 'stoneWood' : 'stone');
+  mat.needsUpdate = true;
+  return mat;
+}
+
 /** Pixel timber for the chunky posts: planks with grain and knots. */
 export function pixelWoodCanvas(): HTMLCanvasElement {
   const c = mk(32, 64), k = c.getContext('2d')!, r = rng(13);

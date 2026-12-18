@@ -20,7 +20,7 @@ import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
 import type { HeatId } from '../../sim/content/heat';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
-import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, TEXEL, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
 
 /** Floor tiles: the room's 0.62-unit firebrick tiles (renderer.ts buildRoom), drawn into one repeating texture. */
@@ -350,7 +350,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // with fire and smoke; iron sconces with flickering flames and dim light pools; clay bins and kiln wood at the side
   // walls; two glowing cracks in the floor; a breathing light shaft from a high vent; chunky timber posts with iron
   // bands at every third wall joint. Every piece is batched for the whole map (a fixed handful of draws), not per room.
-  let dressTick: ((t: number) => void) | null = null;
+  let dressTick: ((t: number, hx?: number, hz?: number) => void) | null = null;
   if (o.kiln) {
     const face = (nx: number, ny: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-nx, -ny), 0));
     const flatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
@@ -417,7 +417,17 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
 
   // H2d props: each themed room gets one batch of its theme's prop along its far and side walls (never the low near
   // ledge, never an island), spaced out and kept off the doorways, so the middle of the room stays clear for the fight.
-  const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
+  // Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): its props' stone parts wear the place's own wall ashlar (stoneMasked),
+  // still one material, so still one draw per room. The other places keep plain vertex colours until their own PRs.
+  // Pressworks (18 Dec): its props are iron, so their stone() parts wear the place's riveted iron plate (look.cap, the
+  // same plate as its wall caps) instead of the wall ashlar.
+  // Hammerdeep (18 Dec): its props' iron wears the place's riveted plate wall, and their oak (wood() parts, 2) the
+  // pixel timber, in the same one material. To do the next place, add it here and mark its props' parts in themeProp.
+  const propTex = !look ? undefined : o.place === 'coldmarrow' || o.place === 'hammerdeep' ? look.wall : o.place === 'pressworks' ? look.cap : undefined;
+  const propWood = o.place === 'hammerdeep' ? { tex: nearestTex(pixelWoodCanvas()), unitsPerRepeat: 32 * TEXEL } : undefined;
+  const propMat = propTex
+    ? stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }), nearestTex(propTex()), BRICK_REPEAT), propWood)
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
   const propGeo = new Map<ThemeId, THREE.BufferGeometry>();
   type Props = { mesh: THREE.InstancedMesh; id: ThemeId; at: THREE.Matrix4[]; ch: Chunk };
   const props: Props[] = [];
@@ -617,7 +627,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       glowMat.opacity = openK * (0.9 + 0.1 * Math.sin(t * 3));
       drawGrates(mm, t);
       roomLife(t);
-      dressTick?.(t);
+      dressTick?.(t, hx * S, hy * S);
       mm.packs.forEach((p, k) => {
         const near = Math.hypot(hx - p.x, hy - p.y) < SIM.hallsShowRing;
         const target = p.state === 'asleep' && near ? 0.38 + 0.06 * Math.sin(t * 2 + k) : 0;

@@ -69,7 +69,7 @@ export function glazeCanvas(src: HTMLCanvasElement, colour: string, mix = GLAZE_
   t.fillRect(0, 0, w, h);
   const out = document.createElement('canvas');
   out.width = w; out.height = h;
-  const o = out.getContext('2d')!;
+  const o = out.getContext('2d', { willReadFrequently: true })!; // CPU canvas: framefill.ts may read it back mid-run (see kit.ts frameOf)
   o.drawImage(src, 0, 0);
   o.globalAlpha = mix;
   o.drawImage(tint, 0, 0);
