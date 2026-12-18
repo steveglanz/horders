@@ -27,6 +27,29 @@ How this plan was made: our audit of main 75a7550 (screens, content, playtest da
 
 **Honest size:** about **6 to 7 months of agent work** to a worldwide launch (judgment, from the checkpoint estimates below). Every checkpoint ends in something playable and measured, so we stop and change course early if the fun isn't there.
 
+### Polish first, then lock it down before anyone pays (18 Dec 2026): security batch S
+Steve, 18 Dec 2026: "I want to have a pretty much fully polished game (in our eyes) before we ask for feedback. And I think we should make sure there's some sort of security in place for db, connections, whatever. Right now this lives on netlify and it's public, and we're going to start asking people to pay for it at some point? We'll have to lock some stuff down."
+
+**What changes in the plan:** cold testers and the closed test (batch 3 step 9's cold-tester round, Checkpoints 2-7's "cold testers" lines, docs/store/closed-test.md phases from G on) move to **after** the game is polished in our own eyes and this batch is done. Until then the AI panel and our own checks judge every step. Polish batches keep running alongside; this batch needs no outside players.
+
+The audit, its evidence and Steve's short list: [security.md](security.md). Same rules as before: one step = one fresh thread = one PR labelled `automerge`. Nothing here applies a migration, deploys a function, changes a Supabase or Netlify setting or publishes; those are on Steve's list.
+
+| # | Step | Owner | Done when |
+|---|---|---|---|
+| 1 | **Built 18 Dec 2026 (this batch's PR).** **Security headers on the site** (security.md M1): `tools/headers.cjs` at the end of `npm run build` writes `dist/_headers` (CSP with the game script's hash and only our Supabase project, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, COOP); `tools/shellcheck.cjs` serves the build with them and fails on any CSP violation | engineering | shellcheck ALL PASS with the headers; a wrong hash is caught; the deploy preview answers the headers |
+| 2 | **Built 18 Dec 2026 (this batch's PR), not applied.** **Migration 0014 lock-down** (M2, M3): no direct writes to `hero_saves`, no table grants on the board tables, new functions and tables closed by default; `tools/securitysqlcheck.sh` checks it on a scratch Postgres, applied after or before 0011-0013 | engineering | Check passes both orders and fails 8 checks without 0014; on Steve's list |
+| 3 | **CAPTCHA on the first sign-in** (H2): Cloudflare Turnstile, invisible, on the anonymous sign-up only (refresh needs none), with a `?captcha=fake` QA path; first prove on a scratch Supabase project that the anonymous sign-up takes the token; a sign-up that fails keeps the game playing offline as today | engineering | Fresh save signs in with a token on a test project; offline and refused paths keep the local save; written up for Steve's switch order |
+| 4 | **Board names made by the server** (M5): `submit_key` and `submit_bounty_checked` keep a name only if it is "Class N" (a class name and a level), else "A hero" (migration 0015, written not applied) | engineering | Scratch-Postgres check: free words become "A hero"; the game's own names pass |
+| 5 | **Seal purchases bound to the player** (H6): `appAccountToken` (Apple) and `obfuscatedExternalAccountId` (Google) set from the player id at purchase; `seal-verify` refuses a purchase whose token isn't this player's save; restore and linked places keep working | engineering | tests/seal-verify.test.ts covers a stolen transaction id; fake-store paths pass |
+| 6 | **Private Realtime channels for co-op** (M4): RLS on `realtime.messages` for the lobby and party topics (signed-in players only; party topics by code), the client joins with the player's token and `private: true` (migration written, not applied); coop-rejoin check passes against a local stand-in | engineering | Co-op checks green; Steve's switch ("Allow public access" off) listed after the migration |
+| 7 | **Checked world boss and Key credit** (H3, H4): design picks the smallest server check (replay the Key run like Quick Delve; credit the world boss only from runs the server saw start, with a per-day cap) and builds it; until then the Key board stays visible only to its own player | design + engineering | A scripted claim of Key 99 or a 1M-damage strike is refused on a scratch backend; honest runs still count |
+| 8 | **Quick Delve check cheaper to call** (L1): body cap to the longest real claim x2, one claim a minute checked before the replay | engineering | Oversized and too-soon claims refused before any replay; Quick Delve test suite green |
+| 9 | LAST: **re-audit** security.md against the live backend after Steve's list: probes with the public key only, headers with `curl -I`, Supabase's security advisor if the connector reaches the project | engineering | security.md "live backend" section refreshed; every finding closed or still on Steve's list |
+
+Order: 3, 4 and 6 any time; 5 before the store products; 7 before boards are shown to strangers; 9 last.
+
+**Still only Steve (listed, nothing waits on them):** security.md "Steve's short list": apply 0011-0014 and deploy `quick-delve`; Email sign-up off; a Turnstile site and the CAPTCHA switch (after step 3); the anonymous sign-in limit; Realtime "Allow public access" off (after step 6); the Seal's order from closed-test.md; public or private repository.
+
 ### The top ten (11 Dec 2026): ordered engineering steps
 **Building (11 Dec 2026):** Steve, before bed on 11 Dec, relayed by the coordinator: "Keep the builders and PRs coming through the night. Towards our goals outlined from looking at the other games. Don't wait on me ... Make decisions towards our goal". The hold is lifted; build in order, one step per fresh thread. Step 1 is folded into the "Make boss fights feel epic" thread (built there, not here).
 
