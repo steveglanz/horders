@@ -9,7 +9,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
  * Everything here is pure functions over plain data so it can run on the
  * server later (loot must be rolled server-side once cloud saves exist).
  */
-import { KEYS, keyEmbers, keyIlvl, keyStep, keyTier } from './content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyPar, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { keyForgeLead, refireOpen } from './forge';
@@ -1183,7 +1183,7 @@ function keyTry(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'tryNow' | '
 function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
-  const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time, from, hero.keyBest?.[d])));
+  const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time, from, hero.keyBest?.[d], keyPar(d))));
   hero.keys = { ...(hero.keys ?? {}), [d]: to };
   // Batch 6 fix steps 6a/6e: each place's best Key won sets the Forge cap's Key lead (keyForgeLead in sim/forge.ts).
   const capBefore = keyForgeLead(hero);

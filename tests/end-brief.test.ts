@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { END_BRIEF_LINES, endBrief, keyLine, keyParLine, lootFoldLine, maxedLines } from '../client/endbrief';
-import { KEYS, keyStep } from '../sim/content/keys';
+import { KEYS, keyPar, keyStep } from '../sim/content/keys';
 import { forgeGainLine, forgeNextLine, forgeReady, forgeReadyLine, itemWord, noteProgress, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
 import { gearScore, gearText, heroMaxLevel, makeItem, newHero } from '../sim/hero';
 import { forgeCost, maxForgeLevel, upgradeItem } from '../sim/forge';
@@ -53,6 +53,17 @@ describe('Key time against par', () => {
     expect(endBrief({ victory: true, key, deeds: ['Twice-Burned'], carried: 40 })).toEqual(['1:51 · par 8:00 · Key +2 to +7', 'Deed done: Twice-Burned']);
     // Without a time (no caller today) the old words stay, in their old place.
     expect(endBrief({ victory: true, key: { from: 2, to: 3 }, deeds: ['Twice-Burned'] })).toEqual(['Deed done: Twice-Burned', 'Key up to +3']);
+  });
+  // Batch 12 fix 9a (17 Dec panel): "Felled by Hound / Your closest try here yet" left the Key's drop to More.
+  it('a lost Key says so right after what felled you, ahead of best and progress', () => {
+    const key = { from: 12, to: 11, time: 74, par: keyPar('kiln') };
+    expect(endBrief({ victory: false, blow: 'Felled by Hound', best: 'Your closest try here yet', key, carried: 6 })).toEqual(['Felled by Hound', 'Fell at 1:14 · Key -1 to +11']);
+    expect(endBrief({ victory: false, blow: 'Felled by Hound', progress: 'Refire helm: 438 of 636 embers', key })).toEqual(['Felled by Hound', 'Fell at 1:14 · Key -1 to +11']);
+  });
+  // Batch 12 fix 9b: par per place.
+  it("shows the place's par", () => {
+    expect(endBrief({ victory: true, key: { from: 10, to: 11, time: 198, par: keyPar('kiln') } })).toEqual(['3:18 · par 3:45 · Key +1 to +11']);
+    expect(keyParLine(250, 10, 10, true, keyPar('wrackline')).short).toBe('4:10 · par 4:00 · Key stays +10');
   });
 });
 

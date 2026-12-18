@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEYS, keyEmbers, keyIlvl, keyOmens, keyScale, keyStep, keyTier } from '../sim/content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyStep, keyTier } from '../sim/content/keys';
 import { mastery } from '../sim/mastery';
 import { keyForgeLead, maxForgeLevel } from '../sim/forge';
 import { OMEN_IDS, omensFor } from '../sim/content/omens';
@@ -49,21 +49,33 @@ describe("Delver's Keys (P3)", () => {
     expect(keyTier(h.maxTier)).toBe(7);
     expect(keyLevelOf(h, 'kiln')).toBe(1);
     // New ground: a fast first win goes up one (batch 7 fix step 5a).
-    let r = applyRun(h, 1, run({ keyLevel: 1, time: 200 }), false);
+    let r = applyRun(h, 1, run({ keyLevel: 1, time: 150 }), false);
     expect(r.keyTo).toBe(2);
     expect(r.keyEmbers).toBe(KEYS.emberPerLevel);
     r = applyRun(h, 2, run({ keyLevel: 2, victory: false }), false);
     expect(keyLevelOf(h, 'kiln')).toBe(1);
     expect(h.keyBest?.kiln).toBe(1);
-    // Back below a best won before, a fast win goes up two.
+    // Back below a best won before, a fast win (inside 0.8 x the Kiln's 3:45 par, batch 12 fix 9b) goes up two.
     h.keyBest = { ...h.keyBest, kiln: 5 };
-    r = applyRun(h, 3, run({ keyLevel: 3, time: 200 }), false);
+    r = applyRun(h, 3, run({ keyLevel: 3, time: 150 }), false);
     expect(r.keyTo).toBe(5);
-    r = applyRun(h, 4, run({ keyLevel: 5, time: 200 }), false);
+    r = applyRun(h, 4, run({ keyLevel: 5, time: 150 }), false);
     expect(r.keyTo).toBe(6);
     expect(keyLevelOf(h, 'foundry')).toBe(1);
     applyRun(h, 3, run({ keyLevel: 1, victory: false, dungeon: 'foundry' }), false);
     expect(keyLevelOf(h, 'foundry')).toBe(1);
+  });
+
+  // Batch 12 fix 9b (17 Dec 2026): par per place, about 1.3 x the average bot's median Key win there.
+  it('par is per place, and keyStep uses the par it is given', () => {
+    expect(keyPar('kiln')).toBe(225);
+    expect(keyPar('wrackline')).toBe(240);
+    expect(keyPar('hammerdeep')).toBe(KEYS.par);
+    for (const d of ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'] as const) expect(keyPar(d)).toBeLessThan(KEYS.par);
+    expect(keyStep(true, 200, 5, 9, keyPar('kiln'))).toBe(1);
+    expect(keyStep(true, 180, 5, 9, keyPar('kiln'))).toBe(2);
+    expect(keyStep(true, 226, 5, 9, keyPar('kiln'))).toBe(0);
+    expect(keyStep(true, 226, 5, 9)).toBe(2);
   });
 
   it('a place\'s Key never sits more than floorGap under the best Key won anywhere (batch 7 fix 5d)', () => {
