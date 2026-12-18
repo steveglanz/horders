@@ -61,9 +61,11 @@ describe("Delver's Keys (P3)", () => {
     expect(r.keyTo).toBe(5);
     r = applyRun(h, 4, run({ keyLevel: 5, time: 150 }), false);
     expect(r.keyTo).toBe(6);
-    expect(keyLevelOf(h, 'foundry')).toBe(1);
-    applyRun(h, 3, run({ keyLevel: 1, victory: false, dungeon: 'foundry' }), false);
-    expect(keyLevelOf(h, 'foundry')).toBe(1);
+    // The Foundry was never played: its Key sits at the floor, floorGap under the best Key won (Kiln +5).
+    const floor = Math.max(1, 5 - KEYS.floorGap);
+    expect(keyLevelOf(h, 'foundry')).toBe(floor);
+    applyRun(h, 3, run({ keyLevel: floor, victory: false, dungeon: 'foundry' }), false);
+    expect(keyLevelOf(h, 'foundry')).toBe(floor);
   });
 
   // Batch 12 fix 9b (17 Dec 2026): par per place, about 1.3 x the average bot's median Key win there.
