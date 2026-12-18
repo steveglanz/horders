@@ -368,7 +368,7 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
  * shadow). `smoke` is landmarkMesh's vent points, in order. The Flue has its own dressing (fix 7p, flueStack below).
  * `standing` says which pieces have their SOLID up (the boss room's near piece stays flat). Null where the place has neither.
  */
-export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true): { group: THREE.Group; tick: (t: number) => void } | null {
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } | null {
   if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver);
   const glow: Placed[] = [], shafts: Shaft[] = [];
   if (place === 'ashvents') {
@@ -398,6 +398,11 @@ export const FLUE_STACK = {
   len: 8,            // the stack's length, up out of the picture (longer reached into the camera of the room north of it)
   r: 0.26,           // its radius, as a share of the landmark's side (the foot is 0.62 across)
   flakes: 48,        // soot flakes per chimney
+  // Batch 14 step 6 (18 Dec 2026): the stack runs up the picture over everything behind its foot, so a fight there (the
+  // raid's named fight guarding the boss door stands behind one) was hidden. The stacks hide while the hero is within
+  // `hideX` sides of a foot across and less than `hideZ` sides in front of its middle (its front face) or behind it as far as the stack reaches; the foot stays.
+  hideX: 1.4,
+  hideZ: 0.3,
   fall: 0.09,        // how fast a flake falls (fall lengths a second)
   size: 0.5,         // a flake's size (3D units)
   col: '#1a1614',    // soot
@@ -416,7 +421,7 @@ function stackCanvas(): HTMLCanvasElement {
   for (let i = 0; i < 10; i++) { const x = r() * 64, w = 2 + r() * 5; const g = k.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(8,6,6,0.7)'); g.addColorStop(1, 'rgba(8,6,6,0)'); k.fillStyle = g; k.fillRect(x, 0, w, 50 + r() * 50); }
   return c;
 }
-function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick: (t: number) => void } {
+function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } {
   const S = FLUE_STACK, group = new THREE.Group();
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-S.lean, 0, 0, 'YXZ'));
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q); // up the stack: up and back from the camera
@@ -443,7 +448,8 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
   mat.customProgramCacheKey = () => 'flueSoot';
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = -0.5; group.add(pts);
   const v = new THREE.Vector3();
-  const tick = (t: number) => {
+  const tick = (t: number, hx?: number, hz?: number) => {
+    if (hx !== undefined && hz !== undefined) stack.visible = !flueStackHides(at, hx, hz);
     at.forEach((p, j) => {
       // Down from up the stack's front to the fan in front of the foot, swaying as they fall.
       const top = new THREE.Vector3(p.x, p.y + S.baseH * p.size, p.z - S.back * p.size).addScaledVector(up, p.size * 0.9), ground = new THREE.Vector3(p.x, p.y + 0.05, p.z + p.size * 0.3), wid = p.size * 0.4;
@@ -459,6 +465,14 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
   };
   tick(0);
   return { group, tick };
+}
+
+/** Batch 14 step 6: whether the hero at (hx, hz) (3D units) stands where a Flue stack would cover the fight round them. */
+export function flueStackHides(at: { x: number; z: number; size: number }[], hx: number, hz: number): boolean {
+  const S = FLUE_STACK;
+  // Behind as far as the stack reaches back over the floor (its length times the sine of its lean), not past it.
+  const reach = S.len * Math.sin(S.lean);
+  return at.some((p) => { const foot = p.z - S.back * p.size; return Math.abs(hx - p.x) < p.size * S.hideX && hz < foot + p.size * S.hideZ && hz > foot - reach; });
 }
 
 /**
