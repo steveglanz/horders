@@ -20,7 +20,7 @@ import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
 import type { HeatId } from '../../sim/content/heat';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
-import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, worldMapped } from './kilnroom';
+import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, TEXEL, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
 
 /** Floor tiles: the room's 0.62-unit firebrick tiles (renderer.ts buildRoom), drawn into one repeating texture. */
@@ -419,9 +419,12 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // ledge, never an island), spaced out and kept off the doorways, so the middle of the room stays clear for the fight.
   // Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): its props' stone parts wear the place's own wall ashlar (stoneMasked),
   // still one material, so still one draw per room. The other places keep plain vertex colours until their own PRs.
-  const stoneProps = o.place === 'coldmarrow' && look ? look : undefined;
+  // Batch 14 fix 6b (Hammerdeep): its props' iron wears the place's riveted plate iron, and their oak (parts marked 2)
+  // the pixel timber, in the same one material. To do the next place, add it here and mark its props' parts in themeProp.
+  const stoneProps = (o.place === 'coldmarrow' || o.place === 'hammerdeep') && look ? look : undefined;
+  const propWood = o.place === 'hammerdeep' ? { tex: nearestTex(pixelWoodCanvas()), unitsPerRepeat: 32 * TEXEL } : undefined;
   const propMat = stoneProps
-    ? stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }), nearestTex(stoneProps.wall()), BRICK_REPEAT))
+    ? stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }), nearestTex(stoneProps.wall()), BRICK_REPEAT), propWood)
     : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
   const propGeo = new Map<ThemeId, THREE.BufferGeometry>();
   type Props = { mesh: THREE.InstancedMesh; id: ThemeId; at: THREE.Matrix4[]; ch: Chunk };

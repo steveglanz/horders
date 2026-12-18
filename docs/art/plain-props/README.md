@@ -47,7 +47,28 @@ Shots (before left, after right, 390x844, 3D, HUD hidden): `coldmarrow-trash.jpg
 Draws (`hd2d.stats().calls`, before -> after): trash 71 -> 71, named 63 -> 63 (the first DSF 1 run read 73 both
 sides); all under 96. The boss room was not shot (no theme props there; stones only if its layout rolls them).
 
+## Hammerdeep (18 Dec 2026)
+
+- **Props** (`themeProp`): the anvil hall's anvil on its oak block and the ingot store's pallets read as plain boxes. Iron
+  parts now wear the Hammerdeep's own riveted plate iron (`PLACE_LOOK.hammerdeep.wall`) and oak parts the pixel timber
+  (`pixelWoodCanvas`), both in the one prop material: `stoneMasked(mat, wood)` takes an optional second texture for
+  parts marked 2 (`wood()` in hallsthemes.ts), so still one draw per room. Anvil: oak block with two iron hoops, a
+  waist, a horn that points out (it pointed up), a heel; hammer haft in oak. Ingot store: a slatted pallet on three
+  runners, tapered ingots. Quench trough: plate iron with a rolled rim and corner straps. Chain gallery: a backing plate
+  behind the bracket, chains drawn as links (were flat bars). Trough and chains are not in the shots below (the shot
+  rooms roll anvil/ingot; chains stand only in the boss door alcove).
+
+Shots (before left, after right, 390x844, 3D, HUD hidden): `hammerdeep-trash.jpg` (anvil hall), `hammerdeep-named.jpg`
+(ingot store). Re-make:
+
+    npm run build
+    for k in trash named; do case $k in trash) X="MAP=1";; named) X="ROLE=named";; esac
+      env $X DUNGEON=hammerdeep BOSS=ondrel TIER=5 PARTY=1 FOCUS=1 NOHUD=1 VW=390 VH=844 DSF=2 NAME=hammerdeep-$k \
+        node docs/art/place-polish/shots.cjs dist /tmp/after x; done
+
+Draws (`hd2d.stats().calls`, before -> after): trash 72 -> 72, named 66 -> 66; all under 96.
+
 ## Left for the next PRs
 
-Hammerdeep (box benches, anvils), Pressworks (pale blocks and frames),
+Pressworks (pale blocks and frames),
 Ashvents (crates). Most are `themeProp` boxes in client/hd2d/hallsthemes.ts (vertex colours, no texture).
