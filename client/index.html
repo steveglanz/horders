@@ -256,6 +256,8 @@
   .ab .k { position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 800; color: var(--gold); }
   .ab .n { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; color: var(--ink); text-shadow: 0 1px 2px #000; }
   .ab .cd { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,0.72) calc(var(--p, 0) * 1turn), transparent 0); display: grid; place-items: center; font-size: 18px; font-weight: 800; text-shadow: 0 1px 3px #000; }
+  /* Batch 16 step 5f: the name is drawn over the count's dark sweep, so it reads while the skill recharges. */
+  .ab .n { z-index: 1; }
   .ab.nores { filter: saturate(0.2) brightness(0.7); }
   .ab.hot { border-color: #8fd8ff; box-shadow: 0 0 14px rgba(120,200,255,0.9); }
   .ab.stun.hot { border-color: #ffa040; box-shadow: 0 0 14px rgba(255,160,64,0.85); }
@@ -824,6 +826,16 @@
   @media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
     #end:not(.home, .rush, .deeper, .openloss, .more):has(#endDeeper:not([hidden])) #endXp { display: none; }
   }
+  /* Batch 16 step 5f (small phone panel, 19 Dec: the sticky buttons left ~80 px for the loot at 320x568): on a short
+     portrait phone the three buttons share one row (128 -> ~70 px), "More" and "Menu" in short words (data-short; the
+     full words stay the buttons' text, so screen readers and taps by name still read "Main menu"). With Try tier 1 up
+     the four keep the two rows below. */
+  @media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) { flex-wrap: nowrap; padding-top: 10px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn) { order: 0; flex: 0 0 auto; min-height: 52px; padding: 0 14px; font-size: 0; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn)::after { content: attr(data-short); font-size: 15px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { flex: 1 1 auto; max-width: none; }
+  }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
@@ -1016,6 +1028,14 @@
   }
   @media (max-width: 560px) {
     #target { top: 56px; width: calc(100vw - 24px); }
+    /* Batch 16 step 5f (small phone panel, 19 Dec: "the boss and foe banner takes a quarter of the screen", 77 px at
+       320 wide): a slimmer frame, the name, rank and answer on one line where they fit. The bar keeps 13 px for its
+       percent. */
+    #hud #target { padding: 4px 10px 5px; }
+    #target .tname { font-size: 15px; line-height: 1.15; }
+    #tTitle { font-size: 9px; letter-spacing: 0.08em; }
+    #target .bar { margin-top: 3px; }
+    #tNext { margin-top: 2px; font-size: 10.5px; }
     #quests { left: max(12px, env(safe-area-inset-left)); right: auto; top: 118px; width: 60vw; font-size: 11px; }
     #party { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 150px; margin: 0; width: 150px; }
     #quests h3 { display: none; }
@@ -1178,7 +1198,9 @@
     .ab .ftag { top: 3px; left: 3px; right: 3px; font-size: calc(var(--ab) * 0.13); line-height: 1.35; }
     .ab:has(.ftag) svg { top: calc(var(--ab) * 0.27); width: calc(var(--ab) * 0.3); height: calc(var(--ab) * 0.3); }
     .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
-    .ab .cd { font-size: calc(var(--ab) * 0.34); padding-top: calc(var(--ab) * 0.08); }
+    /* Batch 16 step 5f (small phone panel, 19 Dec: "Flame Wave" under a big 3): a slimmer count, so a two-line name keeps
+       clear of it at 72 px tiles (320 wide). */
+    .ab .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.06); }
     .ab:has(.ftag) .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.25); }
     .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
     .ab.roll { height: max(44px, calc(var(--ab) * 0.6)); display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -2155,7 +2177,7 @@
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
-    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false">More about this delve</button><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
+    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false" data-short="More" aria-label="More about this delve">More about this delve</button><button class="ghost" id="menuBtn" data-short="Menu" aria-label="Main menu">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
   </div>
 </div>
 

@@ -2371,7 +2371,7 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'heal':
-          this.floatText(ev.x, ev.y - 40, `+${Math.round(ev.amount)}`, '#7dffb0', 18);
+          this.healText(ev.x, ev.y, ev.amount);
           break;
         case 'phase':
           if (w.bossIndex >= 0 && w.enemies[w.bossIndex]?.kind === 'worldShadow') {
@@ -8679,12 +8679,22 @@ export class GameScene extends Phaser.Scene {
     this.punch = Math.max(this.punch, 0.04);
   }
 
-  private floatText(x: number, y: number, s: string, color: string, size: number): void {
+  /**
+   * A heal number. Batch 16 step 5f (small phone panel, 19 Dec, Colour-blind on: "I could not tell damage from heal by
+   * colour, only by the plus sign"): it has its own shape too, slanted (italic) and rising straight up, where damage
+   * numbers stand upright and drift aside. 3D draws the same text style (drawLabels3d reads fontStyle).
+   */
+  healText(x: number, y: number, amount: number): void {
+    this.floatText(x, y - 40, `+${Math.round(amount)}`, '#7dffb0', 18, true);
+  }
+
+  private floatText(x: number, y: number, s: string, color: string, size: number, heal = false): void {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
+    t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;
-    t.vx = (Math.random() - 0.5) * 60;
+    t.vx = heal ? 0 : (Math.random() - 0.5) * 60;
     t.life = color === '#ffffff' || color === '#ffe08a' ? 0.7 : 1.1;
   }
 }
