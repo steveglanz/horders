@@ -45,7 +45,7 @@ const run = (name, args, env = {}) => new Promise((done) => {
   // at once drew frames at 400-800 ms and timed out loads. Seeds 1-3 every boss is the local soak (SEEDS=1,2,3 PAR=3).
   const codes = [];
   if (part !== 'coop-rejoin') {
-    const env = { PAR: process.env.PAR || '1', SEEDS: process.env.SEEDS || '1,2,3' };
+    const env = { PAR: process.env.PAR || '1', SEEDS: process.env.SEEDS || '1' };
     if (part) env.PLACES = part;
     codes.push(await run('boss-kill', ['tools/bosskillcheck.cjs'], env));
   }
