@@ -1380,7 +1380,9 @@ function renderCoop(): void {
     });
     const join = () => {
       const code = (el('joinCode') as HTMLInputElement).value.trim().toUpperCase();
-      if (code.length !== 5 || seeking) return;
+      if (seeking) return;
+      // Batch 15 step 4: Join with no code (or a short one) did nothing; it says why now.
+      if (code.length !== 5) { coopNote = 'A party code has 5 letters and numbers. Ask the host for theirs.'; renderCoop(); return; }
       coopQuick = false;
       joinParty(code);
     };

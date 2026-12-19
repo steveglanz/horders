@@ -44,7 +44,7 @@ import { forgeReady, keyLootTop } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
-import { setTip } from './tips';
+import { setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
@@ -380,7 +380,8 @@ export class Hub {
     $('townBack').addEventListener('click', () => this.go('town'));
     $('placePill').addEventListener('click', () => { if (!homeHub(this.hero())) this.go(this.tab === 'delve' ? 'town' : 'delve'); });
     $('heroChip').addEventListener('click', () => {
-      if (townState(this.hero()).lit.trade) { this.go('hero'); return; }
+      // Batch 15 step 4: on the hero page itself the chip did nothing; like the place pill it goes back to Wick there.
+      if (townState(this.hero()).lit.trade) { this.go(this.tab === 'hero' ? 'town' : 'hero'); return; }
       // Batch 14 fix 7g: on the home hub the chip did nothing (new player, 2 taps of 2). The Hearthkeeper says when it opens.
       const say = $('townSay');
       say.hidden = false;
@@ -501,7 +502,7 @@ export class Hub {
     const cls = h.cls ?? 'emberwright';
     const ci = CLASS_ICON[cls];
     $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
-    $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? '. Open the Trade Hall' : '. Your hero page opens after your next delve'}`);
+    $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? (this.tab === 'hero' ? '. Back to Wick' : '. Open the Trade Hall') : '. Your hero page opens after your next delve'}`);
     // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
@@ -752,8 +753,14 @@ export class Hub {
       const def = TREE_NODES[id];
       const r = h.passives[id] ?? 0;
       const can = pts > 0 && canTakeNode(h.passives, cls, id);
+      const locked = !!def.keystone && branchPoints(h.passives, cls, def.branch) < TREE_KEYSTONE_POINTS;
       setTip(b, () => `<b>${def.name}</b> · ${r}/${def.maxRank}<br>${def.tip}`
-        + (can ? '<br><span class="tip-g">Tap to spend a point.</span>' : pts ? (r >= def.maxRank ? '<br><span class="tip-m">Maxed.</span>' : '') : '<br><span class="tip-m">Earn points by levelling this hero.</span>'));
+        + (can ? '<br><span class="tip-g">Tap to spend a point.</span>'
+          : r >= def.maxRank ? '<br><span class="tip-m">Maxed.</span>'
+          : locked ? `<br><span class="tip-m">Opens at ${TREE_KEYSTONE_POINTS} points in ${BRANCH_NAMES[def.branch]}.</span>`
+          : pts ? '' : '<br><span class="tip-m">Earn points by levelling this hero.</span>'));
+      // Batch 15 step 4: a tap on a talent you can't take did nothing; it shows its card and why (Maxed, opens at N).
+      if (!can) b.addEventListener('click', () => toggleTip(b));
     });
     $('heroCard').querySelector<HTMLButtonElement>('[data-treereset]')?.addEventListener('click', () => {
       resetTree(h);
