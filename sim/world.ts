@@ -3230,7 +3230,11 @@ export class World {
     const solo = this.heroes.length === 1;
     // Batch 12 step 3a: a party's share for each listed class it holds (`party`).
     const party = solo || !e?.party ? 1 : this.heroes.reduce((m, h) => m * (e.party![h.cls] ?? 1), 1);
-    return e && { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party), hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) };
+    // Batch 15 step 7: a solo hero's class share at this one tier (SOLO_TIER_SHARE), on top of the row; not on a Key run.
+    const t = solo && !this.keyLevel ? SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] : undefined;
+    if (!e) return t === undefined ? undefined : { hp: t, hit: soloTierHit(t) };
+    const tf = t ?? 1;
+    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party) * tf, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) * soloTierHit(tf) };
   }
 
   /**
@@ -14961,6 +14965,26 @@ export const TIER_BOSS: Partial<Record<DungeonId, { hp: Record<number, number>; 
   wrackline: { hp: { 8: 1.45, 9: 1.42, 10: 1.63, 11: 1.76, 12: 1.54, 14: 2.01, 15: 1.85 }, cls: { emberwright: 1.3, lumen: 0.8, bulwark: 0.96, duskblade: 0.8, slagbinder: 0.85 }, band: { emberwright: { 6: 0.84, 10: 1, 13: 1.27 }, duskblade: { 6: 0.89, 10: 1.11, 13: 1 }, lumen: { 6: 0.8, 10: 1, 13: 1 }, slagbinder: { 6: 1, 10: 1.1, 13: 1 } } },
 };
 export const TIER_BOSS_HIT = 0.9;
+
+/**
+ * Batch 15 step 7 (19 Dec 2026): bosses 60-90 s at every solo tier, one tier at a time. The batch 13 bands left single
+ * tiers off (and the doors moved since, so the sweep now starts at each place's unlock tier: 325 cells). A class's share
+ * of her health at one tier, for a solo hero (not a Key run), on top of the ENTRY_BOSS or TIER_BOSS row (or alone where a
+ * tier has no row, the Kiln's 2-3). Fitted only where BOTH seed halves (1-6 and 7-12) of tools/matrix.ts SWEEP=1 agree the
+ * fight is off (their geometric mean outside 62-88 s, or both out on the same side): one 6-seed median swings 30%+ (Foundry
+ * Lumen t7: 57 s on seeds 1-6, 96 s on 7-12), so a single half is not fitted. Fight ~ hp^1.3 (the Kiln Mother ~ hp^0.55).
+ * A longer fight (share over 1) hits softer by the square root (soloTierHit), so the extra time costs about the same health.
+ * Table: docs/design/balance.md "Bosses 60-90 s at every solo tier, tier by tier".
+ */
+export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
+  kiln: { emberwright: { 5: 1.58, 7: 0.72, 10: 1.6, 11: 1.09, 14: 1.6 }, duskblade: { 3: 1.38, 10: 1.47 }, bulwark: { 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 10: 1.15, 12: 0.62, 13: 1.38 }, slagbinder: { 3: 1.6, 12: 0.6, 15: 0.72 } },
+  foundry: { emberwright: { 2: 0.67, 3: 0.7, 6: 0.81, 7: 1.23, 10: 1.26, 11: 1.12, 13: 1.1 }, duskblade: { 2: 0.71, 3: 0.87, 9: 1.19, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 8: 0.86, 14: 0.81 }, lumen: { 2: 0.6, 3: 0.65, 4: 0.82, 8: 0.94, 10: 1.51, 12: 0.85, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 1.18, 12: 0.87, 15: 1.18 } },
+  glarewell: { emberwright: { 3: 0.74, 4: 1.18, 8: 1.2, 10: 1.43, 13: 1.31, 15: 1.01 }, duskblade: { 3: 0.74, 7: 1.21, 9: 1.17, 10: 1.17 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.18, 9: 1.65, 10: 1.36, 11: 1.21 }, lumen: { 3: 0.83, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26 } },
+  coldmarrow: { emberwright: { 4: 1.6, 10: 0.78 }, duskblade: { 13: 1.29 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 0.8, 8: 0.66, 9: 0.53, 10: 0.88, 11: 0.93, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 15: 1.19 } },
+  wrackline: { emberwright: { 9: 1.2, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.66, 9: 1.48, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, slagbinder: { 6: 1.17, 7: 1.18, 14: 1.27, 15: 1.21 } },
+};
+/** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
+export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);
 
 /** TIER_BOSS's row for this place and tier, as an ENTRY_BOSS row (undefined off the curve). */
 export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> } | undefined {
