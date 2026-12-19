@@ -1627,6 +1627,8 @@ export class Hud {
     $('end').classList.remove('more');
     $('endMore').setAttribute('aria-expanded', 'false');
     $('endMore').textContent = 'More about this delve';
+    $('endMore').dataset.short = 'More';
+    $('endMore').setAttribute('aria-label', 'More about this delve');
     // The Deeper Door's card shows only when main.ts asks for it (deeperCard), after this.
     $('endDeeper').hidden = true;
     $('draft').hidden = true;
