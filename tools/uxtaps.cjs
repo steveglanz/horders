@@ -2,10 +2,12 @@
 //
 // For one screen: list every visible, tappable thing inside the screen's roots (the same list uxaudit's tap-size
 // check reads), then for each one: bring the screen back (`back`), take a picture of the page's state, tap it the way
-// a thumb does (a touch at its middle after scrolling it into view, so a covered button taps what covers it), wait, take the picture again and say
+// a thumb does (a touch at its middle after scrolling it into view and clear of a sticky bar, so a button that stays
+// covered taps what covers it), wait, take the picture again and say
 // what changed:
 //   opens / closes  an element with an id shows or hides (a sheet, a card, a line);
 //   text            the words on screen change (a number moves, a "why not" line, a button's own label);
+//   shows its tip   the tip box shows the tapped button's own tip (it may have been up already for another one);
 //   state           a button or a box changes class, pressed, expanded, selected, checked, value or open;
 //   save            something in the save (localStorage) changes;
 //   run             the run starts, pauses, resumes or ends;
@@ -56,6 +58,36 @@ const HELPERS = () => {
       }
       return outl;
     },
+    /**
+     * Batch 16 step 4b: a button scrolled only into view can sit under a sticky bar (the Long Hall's cards under the
+     * Delve button at 568x320), where a thumb would scroll it clear first. If the middle of button `n` is under
+     * something else, scroll its scroll box until it is clear (a few steps). True if it is clear (or never covered).
+     */
+    clear(n) {
+      const me = document.querySelector(`[data-uxt="${n}"]`);
+      if (!me) return false;
+      for (let i = 0; i < 4; i++) {
+        const r = me.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        // A middle off the screen: bring it in first (elementFromPoint sees nothing there).
+        if (y < 0 || y > innerHeight || x < 0 || x > innerWidth) { me.scrollIntoView({ block: 'center' }); continue; }
+        const e = document.elementFromPoint(x, y);
+        if (!e || me === e || me.contains(e) || e.contains(me)) return true;
+        // The cover: the sticky or fixed box the thumb lands in (else what it lands on).
+        let c = e;
+        for (let a = e; a && a !== document.body; a = a.parentElement) { const p = getComputedStyle(a).position; if (p === 'sticky' || p === 'fixed') { c = a; break; } }
+        const cr = c.getBoundingClientRect();
+        let s = me.parentElement;
+        while (s && !(s.scrollHeight > s.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+        s = s || document.scrollingElement;
+        // A cover in the screen's lower half (a sticky footer): scroll the button up above it; in the upper half (a
+        // pinned header): down below it.
+        const dy = cr.top + cr.height / 2 > innerHeight / 2 ? r.bottom - cr.top + 8 : -(cr.bottom - r.top + 8);
+        const before = s.scrollTop;
+        s.scrollTop += dy;
+        if (s.scrollTop === before) return false;
+      }
+      return false;
+    },
     /** The page's state: shown ids, words on screen, control states, the save, scroll, the run. */
     // Left out: the run's banner (it fades by itself) and the resume save (written every few seconds in a run).
     sig(n) {
@@ -75,7 +107,12 @@ const HELPERS = () => {
       // The tapped button's own classes and words (data-uxt="<n>"), for screens where the fight changes everything else.
       const me = n === undefined ? null : document.querySelector(`[data-uxt="${n}"]`);
       const own = me ? { cls: [...me.classList], text: (me.textContent || '').trim() } : null;
-      return { ids, text, states, save, scroll, run, focus, own, url: location.pathname + location.search + location.hash };
+      // Batch 16 step 4b: whether the tip box (client/tips.ts #tip) shows the tapped button's own tip (its data-tip
+      // words). A tip that was already up for something else only changes its words, which a fight's screen hides.
+      const tipBox = document.getElementById('tip');
+      const tipFor = me?.getAttribute('data-tip')?.trim();
+      const ownTip = !!(tipFor && tipBox && shown(tipBox) && (tipBox.textContent || '').trim() === tipFor);
+      return { ids, text, states, save, scroll, run, focus, own, ownTip, url: location.pathname + location.search + location.hash };
     },
   };
 };
@@ -114,6 +151,7 @@ function diff(a, b, noise, { ownOnly = false } = {}) {
   if (added.length || removed.length) out.push(`text${added.length ? ` "${added[0].slice(0, 40)}"${added.length > 1 ? ` +${added.length - 1}` : ''}` : ''}${removed.length ? ` (-${removed.length})` : ''}`);
   const st = ownOnly ? [] : setDiff(setDiff(b.states, a.states), n.states);
   if (st.length && !opened.length && !closed.length && !added.length) out.push(`state ${st[0].split('|')[0].replace(/^\d+:/, '')}`);
+  if (!n.ownTip && b.ownTip && !a.ownTip && !opened.includes('tip')) out.push('shows its tip');
   if (!n.save && a.save.join('\n') !== b.save.join('\n')) {
     const keys = [...new Set([...setDiff(b.save, a.save), ...setDiff(a.save, b.save)].map((s) => s.split('=')[0]))];
     out.push(`save ${keys.join(',')}`);
@@ -127,7 +165,7 @@ function diff(a, b, noise, { ownOnly = false } = {}) {
 }
 const noiseOf = (a, b) => ({
   opened: setDiff(b.ids, a.ids), closed: setDiff(a.ids, b.ids), added: setDiff(b.text, a.text), removed: setDiff(a.text, b.text),
-  states: setDiff(b.states, a.states), ownCls: a.own && b.own ? setDiff(b.own.cls, a.own.cls) : [], ownText: !!(a.own && b.own && a.own.text !== b.own.text), save: a.save.join('\n') !== b.save.join('\n'), scroll: a.scroll.join() !== b.scroll.join(), run: a.run !== b.run,
+  states: setDiff(b.states, a.states), ownTip: a.ownTip !== b.ownTip, ownCls: a.own && b.own ? setDiff(b.own.cls, a.own.cls) : [], ownText: !!(a.own && b.own && a.own.text !== b.own.text), save: a.save.join('\n') !== b.save.join('\n'), scroll: a.scroll.join() !== b.scroll.join(), run: a.run !== b.run,
 });
 
 /**
@@ -168,6 +206,8 @@ async function tapAll(page, roots, back, { reset, skip, wait = 450, dialogs, own
     if (b.tag === 'a' && b.href && !b.href.startsWith('#')) { row.what = `link ${b.href} (not followed)`; continue; }
     const h = await page.$(`[data-uxt="${b.n}"]`);
     await h.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
+    // Then clear of a sticky bar, as a thumb would scroll it (batch 16 step 4b).
+    await page.evaluate((n) => window.__ux.clear(n), b.n);
     // What changes by itself in the same wait, then the tap.
     const s0 = await page.evaluate((n) => window.__ux.sig(n), b.n);
     await page.waitForTimeout(wait);
