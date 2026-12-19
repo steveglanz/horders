@@ -1089,7 +1089,7 @@ export interface Player {
 
 export type SimEvent =
   /** `hero`: who landed it (World.acting), so a screen can tell its own hits from an ally's. */
-  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind }
+  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind; /** The foe slot struck (batch 15 step 9): the client flashes and pushes that foe. Its x/y are where it stood when struck; it may move later in the same tick, so a search by position missed 57% of hits. */ foe?: number }
   | { type: 'kill'; x: number; y: number; kind: EnemyKind }
   | { type: 'playerHurt'; amount: number; hero?: number }
   | { type: 'levelUp'; level: number; hero?: number }
@@ -6078,7 +6078,7 @@ export class World {
     e.hp -= amount;
     if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
     e.flash = 0.08;
-    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind });
+    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind, foe: i });
     if (e.hp <= 0) this.killEnemy(i);
   }
 
@@ -7935,7 +7935,7 @@ export class World {
       if (e.named >= 0 && AFFIXES[e.affix] === 'Smoldering') {
         const age = this.time - e.spawnedAt;
         if (Math.floor(age / NAMED.smolderEvery) > Math.floor((age - dt) / NAMED.smolderEvery) && age > dt) {
-          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg);
+          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name);
         }
       }
       let speed = e.castId ? 0 : this.foeWalk(e) * this.foePace(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
@@ -8727,7 +8727,7 @@ export class World {
     e.castId = id;
     e.castName = name;
     e.castT = 0;
-    e.castDur = this.hasOmen('quickened') ? dur * OMEN_TUNING.quickenedCast : dur;
+    e.castDur = this.hasOmen('quickened') ? Math.max(Math.min(dur, OMEN_TUNING.quickenedFloor), dur * OMEN_TUNING.quickenedCast) : dur;
     e.interruptible = interruptible;
     this.events.push({ type: 'castStart', index: i, id, name });
     return true;
@@ -9157,8 +9157,9 @@ export class World {
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < 160 * 160) {
         e.abilityT = 3.5 + this.rng.next();
         const ang = datan2(p.y - e.y, p.x - e.x);
-        this.startCast(i, 'snap', 'Snap', 0.6, false);
-        this.addTelegraph('cone', e.x, e.y, 95, ang, (70 * Math.PI) / 180, 0.6, 12, 'hit', i);
+        // Batch 15 step 9a (polish.md F1): 0.8 s, the floor every red mark and cast bar shows (was 0.6).
+        this.startCast(i, 'snap', 'Snap', 0.8, false);
+        this.addTelegraph('cone', e.x, e.y, 95, ang, (70 * Math.PI) / 180, 0.8, 12, 'hit', i);
       }
       return;
     }
@@ -9244,7 +9245,7 @@ export class World {
       return;
     }
     if (e.kind === 'ondrel') {
-      this.runOndrel(i);
+      this.runOndrel(i, dt);
       return;
     }
     if (e.kind === 'ysmeret') return; // all on ysmeretClock
@@ -9368,19 +9369,19 @@ export class World {
         this.startCast(i, 'kmSwipe', 'Swipe', show, false);
         this.addTelegraph('cone', e.x, e.y, KILN_V2.swipeReach, sa, KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult, 'hit', i);
         this.furyPair(i, sa, KILN_V2.swipeReach, KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult);
-      } else this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, KILN_V2.lobDamage * mult);
+      } else this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, KILN_V2.lobDamage * mult, 'hit', -1, e.def.name);
       return;
     }
     const roll = this.rng.int(3);
     if (roll === 0) {
-      this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, 35 * mult);
+      this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, 35 * mult, 'hit', -1, e.def.name);
       if (pace === 3) {
         const a = this.rng.next() * Math.PI * 2;
-        this.addTelegraph('circle', p.x + dcos(a) * 170, p.y + dsin(a) * 170, 120, 0, 0, 1.6, 35 * mult);
+        this.addTelegraph('circle', p.x + dcos(a) * 170, p.y + dsin(a) * 170, 120, 0, 0, 1.6, 35 * mult, 'hit', -1, e.def.name);
       }
     } else if (roll === 1) {
       const ang = datan2(p.y - e.y, p.x - e.x);
-      this.addTelegraph('cone', e.x, e.y, 320, ang, (70 * Math.PI) / 180, 1.1, 30 * mult);
+      this.addTelegraph('cone', e.x, e.y, 320, ang, (70 * Math.PI) / 180, 1.1, 30 * mult, 'hit', -1, e.def.name);
     } else {
       const n = pace === 3 ? 10 : 7;
       for (let k = 0; k < n; k++) {
@@ -9499,7 +9500,7 @@ export class World {
     this.furyLob -= dt;
     if (this.furyLob <= 0) {
       this.furyLob = F.lobEvery;
-      this.artMark('lob', this.addTelegraph('circle', this.player.x, this.player.y, F.lobR, 0, 0, F.lobShow, F.lobDamage));
+      this.artMark('lob', this.addTelegraph('circle', this.player.x, this.player.y, F.lobR, 0, 0, F.lobShow, F.lobDamage, 'hit', -1, this.enemies[this.bossIndex]?.def.name));
     }
   }
 
@@ -10087,7 +10088,7 @@ export class World {
     if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
     if (!silent && !held) {
       e.flash = 0.08;
-      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, kind: e.kind, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
+      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, kind: e.kind, foe: i, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
     }
     // The stagger: a pressed hit slows the boss a moment (never a stun, so it can't cancel a swing or a cast).
     if (press && e.hp > 0 && !e.def.stationary) this.slow(i, ABILITY_IMPACT.slow, ABILITY_IMPACT.slowTime);
@@ -10339,7 +10340,7 @@ export class World {
     if (e.named >= 0) {
       // A named elite (a rare spawn): its own loot from the rare table, and a Vengeful one bursts where it fell.
       this.dropLoot(e.x, e.y, 'rare');
-      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg);
+      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name);
       // Phase 14 X2 Brood: its pack comes out of it.
       if (AFFIXES[e.affix] === 'Brood') {
         const kind = BROOD_KIND[this.dungeonId] ?? 'cinderhound';
@@ -10615,7 +10616,7 @@ export class World {
         if (left.length > 1) {
           const k = left[this.rng.int(left.length)];
           const c = this.pillars[k];
-          this.addTelegraph('circle', c.x, c.y, c.r + 40, 0, 0, GLARE.crackDelay, 20, 'hit', -1);
+          this.addTelegraph('circle', c.x, c.y, c.r + 40, 0, 0, GLARE.crackDelay, 20, 'hit', -1, 'a cracking pillar');
           this.crackPending = { index: k, t: GLARE.crackDelay };
         }
       }
@@ -10775,19 +10776,38 @@ export class World {
 
   // ---------------------------------------------------------------- the Hammerdeep
 
-  /** Ondrel between casts: Hammer Sweep at its target, and Slag Grip on whoever it's beating. */
-  private runOndrel(i: number): void {
+  /**
+   * Ondrel between casts: Hammer Sweep at its target, and Slag Grip on whoever it's beating.
+   * Batch 15 step 9b (Steve, 28 Nov: no touch damage): Slag Grip is a warned boss swing, not a touch. With his target in
+   * reach he plants and winds up `gripWind` s (the boss swing wedge FOE_SWING draws, the danger ring, the rear-back
+   * pose), then grabs: a hero still in reach and inside the `FOE_SWING.arc` wedge takes his damage and a burn stack.
+   * Step back, roll or get behind him and it misses. Same 2.5 s rhythm as before (`gripEvery` from the wind-up's start).
+   */
+  private runOndrel(i: number, dt: number): void {
     const e = this.enemies[i];
     const p = this.player;
     // IRON_FURY: while he reels from a Crack he neither grips nor sweeps.
     const fury = this.furyOn(e);
-    if (fury && this.time < this.furyCrackUntil) return;
+    if (fury && this.time < this.furyCrackUntil) { e.swingT = 0; return; }
+    // His wedge reaches `gripReach` past his edge (the client draws it that long, swingReachFor); it starts `start` px further out.
     const reach = e.def.radius + PLAYER_RADIUS + ONDREL.gripReach;
-    if (this.gripT <= 0 && dist2(p.x, p.y, e.x, e.y) < reach * reach) {
+    if (e.swingT > 0) {
+      e.swingT -= dt;
+      if (e.swingT > 0) return; // he holds his Sweep until the grab lands
+      e.swingT = 0;
+      e.touchCd = FOE_SWING.every; // the client's attack pose starts on this
+      const dx = p.x - e.x, dy = p.y - e.y;
+      if (p.hp > 0 && dx * dx + dy * dy <= reach * reach && Math.abs(angleDiff(datan2(dy, dx), e.swingA)) <= FOE_SWING.arc / 2) {
+        this.hurtPlayer(e.def.damage * this.tierDamage, i);
+        p.slag = Math.min(ONDREL.slagMax, (p.slag ?? 0) + 1);
+        this.events.push({ type: 'slagGrip', x: p.x, y: p.y, stacks: p.slag });
+      }
+    } else if (this.gripT <= 0 && p.hp > 0 && dist2(p.x, p.y, e.x, e.y) < sq(reach + FOE_SWING.start)) {
       this.gripT = ONDREL.gripEvery;
-      this.hurtPlayer(e.def.damage * this.tierDamage, i);
-      p.slag = Math.min(ONDREL.slagMax, (p.slag ?? 0) + 1);
-      this.events.push({ type: 'slagGrip', x: p.x, y: p.y, stacks: p.slag });
+      e.swingT = ONDREL.gripWind;
+      e.swingA = datan2(p.y - e.y, p.x - e.x);
+      this.events.push({ type: 'foeSwing', index: i, x: e.x, y: e.y, boss: true });
+      return;
     }
     if (e.abilityT > 0 || this.homeStage > 0) return;
     e.abilityT = ONDREL.sweepEvery * (fury ? this.furyPace() : 1);
@@ -13278,8 +13298,9 @@ export class World {
       if (dist2(p.x, p.y, e.x, e.y) < 170 * 170) {
         e.abilityT = 3 + this.rng.next();
         const ang = datan2(p.y - e.y, p.x - e.x);
-        this.startCast(i, 'flare', 'Twin Flare', 0.7, false);
-        this.addTelegraph('cone', e.x, e.y, 110, ang, (70 * Math.PI) / 180, 0.7, 14, 'hit', i);
+        // Batch 15 step 9a (polish.md F1): 0.8 s (was 0.7).
+        this.startCast(i, 'flare', 'Twin Flare', 0.8, false);
+        this.addTelegraph('cone', e.x, e.y, 110, ang, (70 * Math.PI) / 180, 0.8, 14, 'hit', i);
       } else e.abilityT = 0.5;
     } else if (like(e.kind) === 'sluiceCrawler') {
       e.abilityT = FOUNDRY.bloomEvery;
@@ -15110,7 +15131,7 @@ export const SITE_CARDS = {
 
 export const VARIETY = {
   /** Ember Spitter: backs off inside `spitterNear`, circles out to `spitterFar`; Ember Lob every `lobEvery` s within `lobRange`, a `lobRadius` circle that lands after `lobLand` s. */
-  spitterNear: 190, spitterFar: 290, lobRange: 440, lobEvery: 3.2, lobCast: 0.7, lobLand: 1.6, lobRadius: 70, lobDamage: 18,
+  spitterNear: 190, spitterFar: 290, lobRange: 440, lobEvery: 3.2, lobCast: 0.8, lobLand: 1.6, lobRadius: 70, lobDamage: 18,
   /** Ashbuck: from `chargeMin` to `chargeLen` away it shows a lane (`chargeArc` wide cone) for `chargeCast` s, then runs it at `chargeSpeed`. */
   chargeMin: 110, chargeLen: 360, chargeArc: 0.24, chargeCast: 1.0, chargeEvery: 5, chargeSpeed: 720, chargeDamage: 22,
   /** Hollow Rift in a dungeon fight: Ashlings out at once. */
@@ -15122,11 +15143,12 @@ export const VARIETY = {
  * sporadically or maybe charge sometimes"). A chaser aims `lead` s ahead of a running hero (at most `leadMax` px; hero
  * speed counted up to `heroTop`), pulls `flank` to its own side and sways `weave` at `weaveHz`, both fading from `far`
  * px down to none at `close`. Lungers (FOE_AI_LUNGERS) also lunge (see World.runLunge): the first one `lungeFirst` s to
- * `lungeFirst + lungeSpread` s after it wakes, then about every `lungeEvery` s.
+ * `lungeFirst + lungeSpread` s after it wakes, then about every `lungeEvery` s. `lungeWind` 0.8 s (batch 15 step 9a,
+ * polish.md F1; was 0.6).
  */
 export const FOE_AI = {
   lead: 0.7, leadMax: 150, heroTop: 220, flank: 0.5, weave: 0.35, weaveHz: 0.45, close: 80, far: 300,
-  lungeMin: 70, lungeMax: 200, lungeLen: 170, lungeArc: 0.32, lungeWind: 0.6, lungeSpeed: 560, lungeHit: 1.5,
+  lungeMin: 70, lungeMax: 200, lungeLen: 170, lungeArc: 0.32, lungeWind: 0.8, lungeSpeed: 560, lungeHit: 1.5,
   lungeEvery: 7, lungeFirst: 1, lungeSpread: 4, lungeCap: 2,
 };
 /**
@@ -15719,6 +15741,8 @@ export const ONDREL = {
   choir: 0.12, choirGrow: 0.02, choirEvery: 10, choirCast: 1.5, firstChoir: 9,
   /** Slag Grip: a melee hit that stacks a burn (share of max health per second per stack). */
   gripEvery: 2.5, gripReach: 30, slagTick: 0.01, slagMax: 5,
+  /** Batch 15 step 9b: Slag Grip's wind-up (a boss swing: FOE_SWING.bossWind, the 0.8 s every boss tell shows). Its wedge reaches `gripReach` past his edge, not FOE_SWING.reach. */
+  gripWind: 0.8,
   /** Soft enrage: the Choir comes twice as often. */
   enrageAfter: 240,
 };

@@ -334,6 +334,9 @@ export class Hud {
     pabs.querySelectorAll('.pab').forEach((el, i) => {
       const a = def.abilities[i];
       setTip(el, () => `<b>${a.name}</b><br>${a.text}<br><span class="tip-m">${[a.cost ? `${a.cost} ${def.resource}` : 'Free', `${a.cooldown}s cooldown`, i === INTERRUPT_SLOT ? 'Interrupts casts' : ''].filter(Boolean).join(' · ')}</span>`);
+      // A tap shows the whole card too, not only a long press (batch 15 step 4: the tap-every-button pass found the
+      // pause menu's ability cards did nothing on a tap).
+      el.addEventListener('click', () => toggleTip(el));
     });
   }
 
