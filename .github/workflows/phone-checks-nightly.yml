@@ -1,0 +1,109 @@
+# Roadmap batch 11 step 2: the phone screen checks built in batches 7-10 run every night on main, so one that goes red
+# is seen the next morning instead of by the next thread that happens to touch it. dist/ is built once (the never-lose
+# browser checks skipped: ci.yml runs those), then each check runs on its own runner side by side, uploads its shots
+# and log, and the run goes red on any FAIL. Report only: automerge waits on CI, not on this workflow.
+#   kidwordsshots       door guard mark, boss lines, Boil-over clock, Home card (3D, 320x568 + 390x844), plain and ?seal=1
+#   a11yshots           colour-blind / large text / no-flash pass; tools/cbsim.py renders the colour-blind views
+#   firstsealshots      the Court's First Seal's screens (?seal=1)
+#   keeperfit           every Hearthkeeper line fits two rows in the town bubble at 320x568
+# It also runs on a pull request that changes this file or one of the checks, so a change to them is tried before it
+# lands (still report only).
+name: Phone checks nightly
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/phone-checks-nightly.yml
+      - tools/kidwordsshots.cjs
+      - tools/a11yshots.cjs
+      - tools/cbsim.py
+      - tools/firstsealshots.cjs
+      - tools/keeperfit.cjs
+      - tools/keeper-items.ts
+      - tools/ci/prefer-inter.conf
+permissions:
+  contents: read
+concurrency:
+  group: phone-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEVER_LOSE_PART: none
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 3
+  check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: kidwordsshots, tool: kidwordsshots, seal: '' }
+          - { name: kidwordsshots-seal, tool: kidwordsshots, seal: '1' }
+          - { name: a11yshots, tool: a11yshots, seal: '' }
+          - { name: firstsealshots, tool: firstsealshots, seal: '1' }
+          - { name: keeperfit, tool: keeperfit, seal: '' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      # Chromium at the version package.json pins, and its system libraries (as tools/neverlose.cjs does in CI).
+      - run: npx playwright install --with-deps chromium
+      # The checks measure text (keeperfit's two-row bubble, a11yshots' cut-off text). They were tuned where the page's
+      # sans-serif is Inter (close to an iPhone's SF Pro); the bare runner falls back to the wider DejaVu Sans, which
+      # made 30 of 44 keeper lines need three rows (first run, 18 Dec). Same font as the machines the checks were built on.
+      # Installing Inter alone is not enough: Chromium asks fontconfig for system-ui, which still fell to DejaVu, so the
+      # alias file makes system-ui/-apple-system/sans-serif prefer Inter as on the machines the checks were built on.
+      - run: |
+          sudo apt-get install -y --no-install-recommends fonts-inter
+          sudo cp tools/ci/prefer-inter.conf /etc/fonts/conf.d/56-prefer-inter.conf
+          fc-cache -f >/dev/null
+          fc-match system-ui && fc-match sans-serif
+      - name: Run ${{ matrix.name }}
+        env:
+          SEAL: ${{ matrix.seal }}
+        run: |
+          mkdir -p shots
+          set -o pipefail
+          if [ "${{ matrix.tool }}" = keeperfit ]; then
+            node tools/keeperfit.cjs | tee shots/${{ matrix.name }}.log
+          else
+            node tools/${{ matrix.tool }}.cjs shots | tee shots/${{ matrix.name }}.log
+          fi
+      - if: always() && matrix.tool == 'a11yshots'
+        run: |
+          pip install --quiet numpy pillow
+          python3 tools/cbsim.py shots
+      - if: always()
+        run: |
+          { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(FAIL|ALL PASS|[0-9]+ FAILED)|FAILED' shots/${{ matrix.name }}.log || echo "no result line (crashed? see the log)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-${{ matrix.name }}
+          path: shots/
+          retention-days: 14
