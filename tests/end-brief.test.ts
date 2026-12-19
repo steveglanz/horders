@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END_BRIEF_LINES, endBrief, frontTip, keyLine, keyParLine, lootFoldLine, maxedLines } from '../client/endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, endBrief, frontTip, homeSkills, keyLine, keyParLine, lootFoldLine, maxedLines } from '../client/endbrief';
 import { KEYS, keyPar, keyStep } from '../sim/content/keys';
 import { forgeGainLine, forgeNextLine, forgeReady, forgeReadyLine, itemWord, noteProgress, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
 import { gearScore, gearText, heroMaxLevel, makeItem, newHero } from '../sim/hero';
@@ -81,7 +81,7 @@ describe('past-caps loot fold line', () => {
 
 describe('short end screen lines', () => {
   const busyWin = {
-    victory: true, level: { level: 10, skill: 'Combustion' }, blueprint: { name: 'Cinder Tide', relic: false },
+    victory: true, level: { level: 10, skills: ['Combustion'] }, blueprint: { name: 'Cinder Tide', relic: false },
     deeds: ['Twice-Burned'], key: { from: 2, to: 3 }, carried: 18, finds: ['Kilnstopper set'], cache: true,
   };
   it('a busy win shows two lines, the level first', () => {
@@ -255,5 +255,26 @@ describe('loss tip on the short end screen', () => {
     expect(frontTip(true, 'Clean run. Try the next tier.')).toBe('');
     const card = mastery({ ...base, victory: false, player: { lastHurtBy: 'Chimney Pot', hurtBy: { 'Chimney Pot': 60, Smoke: 40 } } } as never);
     expect(frontTip(false, card.lesson)).toBe('Watch Chimney Pot: it took 60% of your health.');
+  });
+});
+
+// Batch 15 step 13c (19 Dec panel: "Blink and Combustion appeared on delve 2 with no announcement", flat end screens).
+describe('every new skill named, and a tall phone fills its front', () => {
+  it('names one skill, or two in a line that fits 320 px', () => {
+    expect(endBrief({ victory: true, level: { level: 2, skills: ['Blink'] } })[0]).toBe('Level 2! New skill: Blink');
+    expect(endBrief({ victory: true, level: { level: 3, skills: ['Blink', 'Combustion'] } })[0]).toBe('Level 3! New: Blink, Combustion');
+    expect(endBrief({ victory: true, level: { level: 9, skills: [] } })[0]).toBe('Level 9!');
+  });
+  it('the Home card names every skill delve 2 gains', () => {
+    expect(homeSkills([])).toBe('');
+    expect(homeSkills(['Blink'])).toBe('New skill: Blink');
+    expect(homeSkills(['Blink', 'Combustion'])).toBe('New skills: Blink and Combustion');
+  });
+  it('a tall phone gets up to END_BRIEF_TALL lines, in the same order', () => {
+    const loss = { victory: false, blow: 'Felled by Chimney Pot', key: { from: 1, to: 1, time: 241 }, carried: 6, noLoot: true };
+    expect(END_BRIEF_TALL).toBeGreaterThan(END_BRIEF_LINES);
+    const tall = endBrief(loss, END_BRIEF_TALL);
+    expect(tall.slice(0, END_BRIEF_LINES)).toEqual(endBrief(loss));
+    expect(tall).toEqual(['Felled by Chimney Pot', 'Fell at 4:01 · Key stays +1', 'Kept your 6 embers', 'No loot this time']);
   });
 });

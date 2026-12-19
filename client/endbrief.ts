@@ -49,8 +49,8 @@ export interface EndBriefInput {
   victory: boolean;
   /** "Felled by the Kiln Mother" (sim/mastery.ts blow), a loss only. */
   blow?: string;
-  /** The new level, and the ability it opened. */
-  level?: { level: number; skill?: string };
+  /** The new level, and the abilities it opened (batch 15 step 13c: every one, named). */
+  level?: { level: number; skills?: string[] };
   /** "New best time: 1:52" or "Closest try yet". */
   best?: string;
   /** Batch 10 step 3: this win reached the Court's First Seal ("Tier 7 is sealed."). */
@@ -110,6 +110,30 @@ export function frontTip(victory: boolean, lesson: string): string {
 export const END_BRIEF_LINES = 2;
 
 /**
+ * Batch 15 step 13c (19 Dec panel: "a big empty gap" on the win and loss screens of a tall phone): from 700 px high
+ * the short screen shows up to this many lines (index.html #endBrief .tall), so the run's embers, Grit, Spark or Deed
+ * fill the front instead of black. A 320x568 phone keeps END_BRIEF_LINES (the 15 Dec kid's "wall of orange text").
+ */
+export const END_BRIEF_TALL = 4;
+
+/** The level line's tail: " New skill: Blink", or " New: Blink, Combustion" when one level-up opened two (fits 320 px). */
+function levelSkills(skills: string[]): string {
+  if (!skills.length) return '';
+  return skills.length === 1 ? ` New skill: ${skills[0]}` : ` New: ${skills.join(', ')}`;
+}
+
+/**
+ * Batch 15 step 13c (new player, 19 Dec panel: "Blink and Combustion appeared on delve 2 with no announcement"): the
+ * opening's Home card names the skills the next delve's bar gains. "New skill: Blink" / "New skills: Blink and
+ * Combustion"; '' for none.
+ */
+export function homeSkills(skills: string[]): string {
+  if (!skills.length) return '';
+  if (skills.length === 1) return `New skill: ${skills[0]}`;
+  return `New skills: ${skills.slice(0, -1).join(', ')} and ${skills[skills.length - 1]}`;
+}
+
+/**
  * Batch 7 fix 9b (16 Dec panel): maxed Treasure copies as one line per Treasure, copies counted and embers summed, so
  * two copies of the same maxed Treasure read "+40 embers: Stoker's Last Tongs x2", not the same line twice. Batch 8 fix
  * 9c: "a spare X" read as wrong to a tester wearing X, so one copy reads "+35 embers: Stoker's Last Tongs copy" (the
@@ -139,7 +163,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // two-line screen dropped it ("Felled by Hound / Your closest try here yet"), so a loss never said the Key went down.
   const keyShort = r.key?.time !== undefined ? keyParLine(r.key.time, r.key.from, r.key.to, r.victory, r.key.par).short : undefined;
   if (!r.victory && keyShort) out.push(keyShort);
-  if (r.level) out.push(`Level ${r.level.level}!${r.level.skill ? ` New skill: ${r.level.skill}` : ''}`);
+  if (r.level) out.push(`Level ${r.level.level}!${levelSkills(r.level.skills ?? [])}`);
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
   // level, so it is always on the short screen. One plain line, no price, no button: the Seal row in Wick says the rest.
   if (r.seal) out.push(SEAL_END_LINE);
