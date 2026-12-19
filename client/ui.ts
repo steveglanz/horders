@@ -205,6 +205,12 @@ export class Hud {
   private handlers?: RunHandlers;
   private lastTick = 0;
   private draftShownFor = -1;
+  /**
+   * Batch 16 step 5g (19 Dec panel, survivors fan + co-op duo): two level-ups at once open two drafts back to back on
+   * the same screen, and a tap meant for the first landed on the second unseen. The run of drafts at one run level:
+   * its size, and the Spark the last card taken was, so the next draft says "Pick 2 of 2" and what was just taken.
+   */
+  private draftRun: { level: number; of: number; took: string } | null = null;
   private levelTipTimer = 0;
   private bannerTimer = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
@@ -460,6 +466,7 @@ export class Hud {
     this.buildParty(w);
     $('heat').dataset.cls = w.cls;
     this.draftShownFor = -1;
+    this.draftRun = null;
     this.questKey = '';
     this.tick(w, { avg: 0, p95ms: 0 }, true);
   }
@@ -1074,7 +1081,7 @@ export class Hud {
       // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
       const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
       btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
-      btn.addEventListener('click', () => this.handlers?.onPick(i));
+      btn.addEventListener('click', () => { if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
       const found = mark ? 'Unlocked by a Blueprint you found.' : '';
@@ -1089,10 +1096,24 @@ export class Hud {
     // Batch 16 step 5a: "Run level N", the HUD badge's word pair, and the first level-up a hero sees says what a level
     // brings once ("Run level 2: a Spark"), in the opening above its Spark line too. A new seen-key ('runLevel', was
     // 'delveLevel'), so a hero who met the old words meets these once.
-    const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
+    // Batch 16 step 5g: a run of drafts at one level counts "Pick 1 of 2", "Pick 2 of 2" (was "2 picks", then nothing),
+    // and the second names the Spark just taken; its cards slide in fresh, so a new draft doesn't read as the same one.
+    const pending = w.player.pendingLevels;
+    const run = this.draftRun;
+    const more = !!run && run.level === w.player.level && pending >= 1 && pending < run.of;
+    if (!more) this.draftRun = pending > 1 ? { level: w.player.level, of: pending, took: '' } : null;
+    const of = this.draftRun?.of ?? 1;
+    const pickWord = of > 1 ? ` · Pick ${of - pending + 1} of ${of}` : '';
+    cards.classList.remove('again');
+    if (more) { void cards.offsetWidth; cards.classList.add('again'); }
+    // The once-only "Run level N: a Spark" line waits for a single pick (a run of picks counts them instead).
+    const resetLine = !firstPick && of === 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
     if (resetLine) this.markTip!('runLevel');
     $('draftLevel').textContent = firstPick || resetLine ? `Run level ${w.player.level}: a Spark`
-      : `Run level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+      : `Run level ${w.player.level}${pickWord}`;
+    if (more && run!.took && !firstPick && !resetLine) {
+      $('draftLevel').insertAdjacentHTML('beforeend', `<br>Took ${run!.took}. ${pending > 1 ? `${pending} more Sparks.` : 'One more Spark.'}`);
+    }
     // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
     if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${OPENING_LINES.draft}`);
     if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', '<br>Back to level 1 next delve');

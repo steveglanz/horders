@@ -492,6 +492,13 @@ body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
   #townSay.fade:not(.tour) { animation: sayFade 0.4s 6s both; }
 }
 @keyframes sayFade { to { opacity: 0; visibility: hidden; } }
+/* Batch 16 step 5g (19 Dec panel, min-maxer): with no Hearthkeeper line the scene (pinned to the foot) dropped ~72 px and
+   left a dark band over the town. On tall phones the foot keeps her bubble's room (about 72 px with its gap)
+   when she has nothing to say, so the town stays put. Short phones (700 px and under) keep their room for the scene:
+   there her bubble fades but holds its place (sayFade), and reserving more cost the scene its x2. */
+@media (min-height: 701px) {
+  body.tabs .hub.townmode[data-tab="town"] .hub-foot:has(> #townSay[hidden]) { padding-top: 72px; }
+}
 body.tabs .hub.townmode[data-tab="town"] #placePill {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 44px; margin: 0; padding: 4px 10px;
   color: var(--ash5); font: 600 13px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1);

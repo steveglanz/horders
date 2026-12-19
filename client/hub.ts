@@ -143,6 +143,14 @@ export class Hub {
    */
   newPick: DungeonId | null = null;
   private ownPick: DungeonId | null = null;
+  /**
+   * Batch 16 step 5g (19 Dec panel, small phone Q4): a delve started in the town's new pick makes it the player's own
+   * pick, so the hub keeps it after the run (Main menu) as "Delve again" does (main.ts againPlace). Before, the hub
+   * handed the Delve button back to the old pick (the Kiln) once the run's Seen log showed the new place.
+   */
+  played(d: DungeonId): void {
+    if (this.newPick === d) this.ownPick = d;
+  }
   /** Batch 14 fix 7g: the locked door just tapped; the line under the place rows says what opens it. */
   private lockTap: DungeonId | null = null;
   boss: BossStatus | null = null;
@@ -543,17 +551,25 @@ export class Hub {
     this.forgeBadge = badge.forge;
     badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
     badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
+    let boardRest = '';
     if (st.lit.board) {
       const day = dayOf(Date.now());
       const cst = h.cache ? cacheState(h.cache, weekOf(Date.now())) : undefined;
-      badge.board = !readFlag(BOARD_READ_KEY) ? 'New' : cst?.pending ? `pick ${cst.pending}` : h.bountyDay === day ? '' : `+${bountyEmbers(bountyFor(day, h.maxTier).tier)}`;
+      boardRest = cst?.pending ? `pick ${cst.pending}` : h.bountyDay === day ? '' : `+${bountyEmbers(bountyFor(day, h.maxTier).tier)}`;
+      badge.board = !readFlag(BOARD_READ_KEY) ? 'New' : boardRest;
     }
     if (st.lit.journal && !readFlag(JOURNAL_READ_KEY)) badge.journal = 'New';
     const s = this.townScaleNow || 1;
+    // The home hub's Upgrade pointer outranks the Forge's first-light "New".
+    const tagOf = (b: Building): string => badge[b] === 'Upgrade' || badge[b] === 'Refire' ? badge[b]! : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+    // Batch 16 step 5g (19 Dec panel, casual: "New" on all five buildings, so nothing stood out): one "New" tag at a
+    // time, on the first new building in the order they open; the next shows once that one is visited. The others still
+    // light up (fresh), and keep any other badge they have (the board's "+N" embers).
+    const firstNew = BUILDINGS.find((b) => st.lit[b] && tagOf(b) === 'New');
     $('townPlates').innerHTML = BUILDINGS.filter((b) => st.lit[b]).map((b) => {
       const sp = TOWN_SPOTS[b];
-      // The home hub's Upgrade pointer outranks the Forge's first-light "New".
-      const bd = badge[b] === 'Upgrade' || badge[b] === 'Refire' ? badge[b] : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+      const tag = tagOf(b);
+      const bd = tag !== 'New' || b === firstNew ? tag : b === 'board' ? boardRest : '';
       const does = b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
         + `<span class="tn">${BUILDING_NAME[b]}<small${does !== BUILDING_DOES[b] ? ' class="ready"' : ''}>${does}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
@@ -1641,11 +1657,15 @@ export class Hub {
 
   /** Fetches the shared world boss and redraws its panel. */
   async refreshBoss(): Promise<void> {
+    const was = this.bossOmen();
     const b = await cloud.bossStatus();
     if (b) this.boss = b;
     // Batch 13 fix 1a: under the wake screen the card waits for render() (uncover), as the rest of the hub does (its
     // portrait drew in the first wake tap's way, ~70 ms at 4x CPU).
     if (this.covered()) { this.stale = true; return; }
+    // Batch 16 step 5g: the place pill and Omens rows count the boss's Omen, which arrives after the first render
+    // ("5 Omens" on a fresh load, "6" after any other screen). Redraw the hub once when it arrives or changes.
+    if (this.bossOmen() !== was) { this.render(); return; }
     this.renderBoss();
   }
 
@@ -1830,6 +1850,19 @@ export class Hub {
     }
   }
 
+  /**
+   * Batch 16 step 5g (19 Dec panel, min-maxer B3: "Gear score -3" for a piece 10 item levels lower, where the sheet says
+   * gear score is the average item level of what you wear, about -1.7): the line beside "Wearing now" said the stat
+   * score gap (itemScore) under the gear score's name. It now says how the gear score would move if you wore this
+   * piece instead, the number the Equipped header shows.
+   */
+  private swapDelta(h: HeroProfile, it: Item, cur: Item): string {
+    const worn = equippedItems(h);
+    const after = worn.length ? Math.round(((worn.reduce((a, i) => a + i.ilvl, 0) - cur.ilvl + it.ilvl) / worn.length) * 10) / 10 : it.ilvl;
+    const d = gearDelta(gearScore(h), after);
+    return d ? `<b class="${d.startsWith('-') ? 'down' : 'up'}">${d}</b>` : '<b>same</b>';
+  }
+
   /** Phones: one item's full card, what you wear in that slot, and its actions, in a sheet. */
   private openItem(id: string): void {
     const h = this.hero();
@@ -1842,7 +1875,7 @@ export class Hub {
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
-      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${itemScore(it) >= itemScore(cur) ? `<b class="up">+${Math.round(itemScore(it) - itemScore(cur))}</b>` : `<b class="down">${Math.round(itemScore(it) - itemScore(cur))}</b>`}</span></div>`
+      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it, cur)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
       + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`

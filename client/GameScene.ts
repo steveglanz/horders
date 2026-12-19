@@ -357,6 +357,9 @@ export class GameScene extends Phaser.Scene {
   private jarText!: Phaser.GameObjects.Text;
   /** Labels over the two gates at a fork (game design: placeholder look, visuals can restyle). */
   private gateTexts: Phaser.GameObjects.Text[] = [];
+  /** Batch 16 step 5g: the world time the "Two doors" line goes, until which the fork signs wait (they stood under it). */
+  private forkPopUntil = -1;
+  private forkPopFor: World | null = null;
   private gfx!: Phaser.GameObjects.Graphics;
   /** Wind-ups that must read over the sprites (Ondrel's falling anvil). */
   private overFx!: Phaser.GameObjects.Graphics;
@@ -812,7 +815,7 @@ export class GameScene extends Phaser.Scene {
       this.kilnHint.destroy();
       this.hd2d?.destroy();
       this.hd2d = null;
-      this.forkSaidFor = null; // held the last run's whole World (900 foes) into the next one (tools/soakcheck.cjs heap snapshot)
+      this.forkSaidFor = this.forkPopFor = null; // held the last run's whole World (900 foes) into the next one (tools/soakcheck.cjs heap snapshot)
       this.bridgeStop();
       this.edgeCanvas?.remove();
       this.edgeCanvas = null;
@@ -3535,12 +3538,17 @@ export class GameScene extends Phaser.Scene {
       this.forkSaidFor = w;
       const easy = w.halls?.packs.find((p) => p.fork === 'easy');
       this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');
+      this.forkPopUntil = w.time + 2.8;
+      this.forkPopFor = w;
     }
+    // Batch 16 step 5g (19 Dec panel, WoW veteran): the door signs stood under that line, clipped. The line says what
+    // both doors give, so the signs come up as it goes.
+    const signsUp = this.forkPopFor !== w || w.time >= this.forkPopUntil;
     this.propUsed = 0;
     this.sealedJarDraw(g, now);
     this.hallsChestDraw(g, now);
     this.gateTexts.forEach((txt, k) => {
-      const sign = forkSigns[k];
+      const sign = signsUp ? forkSigns[k] : undefined;
       if (sign) {
         // The Halls camera sits further out than the arena's, which left a 13 px label at about 7 px on a phone: scale the
         // sign up to read at about 15 px on screen.

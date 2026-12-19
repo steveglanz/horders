@@ -403,6 +403,11 @@ export const FLUE_STACK = {
   // `hideX` sides of a foot across and less than `hideZ` sides in front of its middle (its front face) or behind it as far as the stack reaches; the foot stays.
   hideX: 1.4,
   hideZ: 0.3,
+  // Batch 16 step 5g (19 Dec panel, co-op duo B3: "a dark slab with white speckles" over the fight; the stack and its
+  // soot standing between the camera and the party at a Flue room's start): the camera looks down at `pitch` degrees
+  // (renderer.ts CAM_PITCH), so the leaning stack covers the floor behind it as far as its top's sight line meets the
+  // floor, not only as far as the stack leans. flueStackHides reaches that far.
+  pitch: 55,
   fall: 0.09,        // how fast a flake falls (fall lengths a second)
   size: 0.5,         // a flake's size (3D units)
   col: '#1a1614',    // soot
@@ -431,7 +436,15 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
     return new THREE.CylinderGeometry(r, r * 1.08, S.len, 20, 1, true).translate(0, S.len / 2, 0).applyQuaternion(q).translate(foot.x, foot.y, foot.z);
   });
   const tex = nearestTex(stackCanvas()); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 6);
-  const stack = new THREE.Mesh(mergeGeometries(geos)!, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+  // Batch 16 step 5g: each chimney's vertex range in the merged mesh, so one stack can fold away (onto its foot) while the
+  // others stand; still one draw. Was the whole mesh hidden or shown together.
+  const ranges: [number, number][] = [];
+  let v0 = 0;
+  for (const g of geos) { const n = g.attributes.position.count; ranges.push([v0, n]); v0 += n; }
+  const stackGeo = mergeGeometries(geos)!;
+  const stackPos = stackGeo.attributes.position as THREE.BufferAttribute, stackHome = Float32Array.from(stackPos.array as Float32Array);
+  const down = at.map(() => false);
+  const stack = new THREE.Mesh(stackGeo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
   for (const g of geos) g.dispose();
   stack.castShadow = false; stack.receiveShadow = !saver; stack.frustumCulled = false; group.add(stack);
   // The soot: flakes falling from high in front of the stack down onto the fan, drifting, fading in and out.
@@ -449,7 +462,19 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = -0.5; group.add(pts);
   const v = new THREE.Vector3();
   const tick = (t: number, hx?: number, hz?: number) => {
-    if (hx !== undefined && hz !== undefined) stack.visible = !flueStackHides(at, hx, hz);
+    if (hx !== undefined && hz !== undefined) {
+      let moved = false;
+      at.forEach((p, j) => {
+        const hide = flueStackHides([p], hx, hz);
+        if (hide === down[j]) return;
+        down[j] = hide; moved = true;
+        const [a, n] = ranges[j], arr = stackPos.array as Float32Array;
+        if (!hide) arr.set(stackHome.subarray(a * 3, (a + n) * 3), a * 3);
+        else for (let i = a; i < a + n; i++) arr.set([p.x, p.y, p.z - S.back * p.size], i * 3);
+      });
+      if (moved) stackPos.needsUpdate = true;
+      stack.visible = down.some((d) => !d);
+    }
     at.forEach((p, j) => {
       // Down from up the stack's front to the fan in front of the foot, swaying as they fall.
       const top = new THREE.Vector3(p.x, p.y + S.baseH * p.size, p.z - S.back * p.size).addScaledVector(up, p.size * 0.9), ground = new THREE.Vector3(p.x, p.y + 0.05, p.z + p.size * 0.3), wid = p.size * 0.4;
@@ -458,7 +483,7 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
         v.lerpVectors(top, ground, f); v.z += p.size * 0.3 * (1 - f);
         v.x += ox[n] * wid + Math.sin(sw[n] + t * 1.3) * p.size * 0.05;
         pos.set([v.x, v.y, v.z], n * 3);
-        alpha[n] = Math.min(1, f * 6) * Math.min(1, (1 - f) * 6);
+        alpha[n] = down[j] ? 0 : Math.min(1, f * 6) * Math.min(1, (1 - f) * 6);
       }
     });
     geo.attributes.position.needsUpdate = true; (geo.attributes.aA as THREE.BufferAttribute).needsUpdate = true;
@@ -467,12 +492,24 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
   return { group, tick };
 }
 
-/** Batch 14 step 6: whether the hero at (hx, hz) (3D units) stands where a Flue stack would cover the fight round them. */
+/**
+ * Batch 14 step 6: whether the hero at (hx, hz) (3D units) stands where a Flue stack would cover the fight round them.
+ * Batch 16 step 5g: also when the chimney is behind the hero (south, toward the camera): its stack then stands between
+ * the camera and the floor at the bottom of the picture, a dark slab over the ability buttons (co-op duo, 19 Dec). The
+ * stack stands only when its chimney is ahead of the hero, at the back of the picture, where it runs up out of it.
+ */
 export function flueStackHides(at: { x: number; z: number; size: number }[], hx: number, hz: number): boolean {
   const S = FLUE_STACK;
-  // Behind as far as the stack reaches back over the floor (its length times the sine of its lean), not past it.
-  const reach = S.len * Math.sin(S.lean);
-  return at.some((p) => { const foot = p.z - S.back * p.size; return Math.abs(hx - p.x) < p.size * S.hideX && hz < foot + p.size * S.hideZ && hz > foot - reach; });
+  // Behind as far as the stack covers the floor from the camera: its lean back (length times the sine of the lean),
+  // plus the floor its top hides from a camera looking down at S.pitch (its height over the tangent of the pitch).
+  // Batch 16 step 5g: was the lean alone, so a hero just past it, in the room behind, stood under the stack's top.
+  const cot = 1 / Math.tan((S.pitch * Math.PI) / 180);
+  return at.some((p) => {
+    const foot = p.z - S.back * p.size;
+    const reach = S.len * Math.sin(S.lean) + (S.baseH * p.size + S.len * Math.cos(S.lean)) * cot;
+    if (hz <= foot - reach) return true;
+    return Math.abs(hx - p.x) < p.size * S.hideX && hz < foot + p.size * S.hideZ;
+  });
 }
 
 /**
