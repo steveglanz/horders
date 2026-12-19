@@ -1,0 +1,106 @@
+# Fights that ask something (batch 15 step 13a, 19 Dec 2026)
+
+The batch 15 panel (step 13) scored Fun 6 for the kid and the survivors fan because fights never hurt them: the kid
+stayed 120/120 through delve 1's hounds and Crock, the survivors fan stayed above ~300/320 by hand at the Ashvents
+tier 9 with 3 bots, and the co-op duo watched the bots win. This page measures how much a hand-played hero is hit and
+writes the design call. Steve may veto the call.
+
+## How it was measured
+
+`npx tsx tools/dmgtaken.ts` (new). The player's own hero is driven three ways, the bots in a group run as the client
+fills them (botInput, stand-in gear):
+
+- **avg**: reactBot, reaction 0.3 s, forgets 20% of marks and casts, steps off by up to 0.5 rad (balance.md's average).
+- **casual**: reaction 0.5 s, forgets 90%, skill 0.5 (almost never rolls).
+- **still**: walks the halls like the bot but stands still while a foe is awake within 260 px, and fires autos and
+  abilities. This is the "stand still and spam" play the panel showed.
+
+Solo: Kiln tier 1, 5 classes x seeds 1-5. delve1 = the opening (rooms hold the hero at 1 health), delve2/delve3 = the
+ease-in (runsDone 1/2, level 2/3), delve5 = a later delve (runsDone 4, level 4, full packs). Group: the panel's own save
+(kid-ember-l9.json, Emberwright level 9) with 3 Fill bots, seeds 1-6, Hammerdeep tier 5 and Ashvents tier 9 (the
+survivors fan's run). Damage is a share of the hero's max health summed over the run (100% = a full health bar).
+"Lowest" is the lowest health seen; 0% means the hero went down (in a group run it can be revived).
+Commit: main b0d9f4b.
+
+## Solo, damage a hand-played hero takes (median of 5 seeds)
+
+Trash = every fight but the boss's. Read a row as "trash taken / boss taken / lowest health, wins of 5".
+
+| class | delve 1 (opening) avg | delve 2 avg | delve 3 avg | delve 5 avg |
+|---|---|---|---|---|
+| Emberwright | 3% / 28% / 72%, 5 | 3% / 16% / 84%, 5 | 23% / 18% / 82%, 5 | 29% / 36% / 60%, 5 |
+| Bulwark | 0% / 6% / 94%, 5 | 14% / 39% / 61%, 5 | 27% / 42% / 66%, 5 | 56% / 16% / 59%, 5 |
+| Duskblade | 4% / 4% / 94%, 5 | 18% / 66% / 55%, 5 | 17% / 35% / 65%, 5 | 58% / 46% / 58%, 5 |
+| Lumen | 0% / 21% / 90%, 5 | 3% / 18% / 91%, 5 | 24% / 2% / 80%, 5 | 72% / 70% / 62%, 5 |
+| Slagbinder | 0% / 0% / 100%, 5 | 6% / 13% / 80%, 5 | 0% / 14% / 93%, 5 | 36% / 42% / 62%, 5 |
+
+| class | delve 1 casual | delve 2 casual | delve 3 casual | delve 5 casual |
+|---|---|---|---|---|
+| Emberwright | 20% / 39% / 61%, 5 | 63% / 30% / 58%, 5 | 35% / 24% / 62%, 5 | 111% / 59% / 22%, 4 |
+| Bulwark | 22% / 32% / 68%, 5 | 59% / 87% / 5%, 3 | 60% / 55% / 46%, 5 | 168% / 18% / 0%, 2 |
+| Duskblade | 27% / 31% / 76%, 5 | 69% / 114% / 33%, 4 | 41% / 100% / 40%, 5 | 156% / 109% / 0%, 2 |
+| Lumen | 21% / 81% / 84%, 5 | 56% / 21% / 69%, 5 | 109% / 24% / 65%, 5 | 190% / 86% / 38%, 3 |
+| Slagbinder | 9% / 7% / 91%, 5 | 14% / 9% / 60%, 5 | 18% / 14% / 46%, 5 | 144% / 21% / 25%, 3 |
+
+| class | delve 1 still | delve 2 still | delve 3 still | delve 5 still |
+|---|---|---|---|---|
+| Emberwright | 6% / 39% / 61%, 5 | 34% / 28% / 71%, 5 | 67% / 23% / 39%, 4 | 155% / 0% / 0%, 1 |
+| Bulwark | 49% / 34% / 59%, 5 | 102% / 104% / 0%, 1 | 117% / 141% / 0%, 1 | 186% / 0% / 0%, 0 |
+| Duskblade | 47% / 37% / 65%, 5 | 118% / 109% / 8%, 4 | 128% / 81% / 30%, 5 | 191% / 0% / 0%, 1 |
+| Lumen | 63% / 66% / 77%, 5 | 140% / 38% / 48%, 5 | 187% / 44% / 32%, 5 | 381% / 0% / 0%, 1 |
+| Slagbinder | 5% / 3% / 95%, 5 | 4% / 117% / 15%, 5 | 14% / 137% / 7%, 3 | 130% / 73% / 0%, 0 |
+
+## Bot-filled group run, the player's Emberwright (median of 6 seeds)
+
+| place | player | wins | hits on the hero | trash taken | boss taken | lowest | hero's share of the party's trash damage taken | median bot's trash damage taken | hero's share of trash damage dealt |
+|---|---|---|---|---|---|---|---|---|---|
+| Hammerdeep t5 | avg | 6 | 9 | 16% | 57% | 79% | 76% | 0% | 39% |
+| Hammerdeep t5 | casual | 6 | 23 | 22% | 138% | 38% | 100% | 0% | 39% |
+| Hammerdeep t5 | still | 6 | 14 | 20% | 59% | 59% | 100% | 0% | 32% |
+| Ashvents t9 | avg | 1 | 23 | 38% | 232% | 0% | 40% | 0% | 38% |
+| Ashvents t9 | casual | 1 | 30 | 117% | 268% | 0% | 85% | 0% | 36% |
+| Ashvents t9 | still | 4 | 26 | 216% | 181% | 0% | 88% | 6% | 39% |
+
+## What the numbers say
+
+1. **The opening's rooms ask nothing.** An average hero takes 0-4% of its health in delve 1's rooms; even a hero who
+   stands still in every fight takes 5-6% as an Emberwright or Slagbinder. This is what the kid felt ("120/120 through
+   the hounds and the Crock"). It is every player's first five minutes.
+2. **The ease-in (delves 2-3) is gentle for the ranged classes only.** An average Emberwright, Lumen or Slagbinder ends
+   delve 2 at 80-91% health. But the same delve already costs casual melee runs (Bulwark 3 of 5, Duskblade 4 of 5), and
+   standing still loses most melee runs. The step after it is steep: from delve 4 on, casual heroes win 14 of 25 and
+   stand-still heroes 3 of 25.
+3. **Bot-filled trash reaches nobody.** At Hammerdeep tier 5 the player's Emberwright takes 16-22% of its health over
+   all the run's trash and the middle bot takes 0%: the packs die before they land blows, while the player deals 32-39%
+   of the party's damage (more than a quarter). The boss is where a group run is lost. The Ashvents tier 9 run with this
+   level 9 save is lost by the party at the boss in 5 of 6 average runs; the survivors fan's win came from the full-skill
+   bot playing the boss (`auto`), so their "carried" was the trash, and this table agrees.
+
+## Levers tried (sim only, reverted)
+
+- **Foes reach sooner in delves 2-3**: HARDER.easeIn and FOE_PACE.easeIn 0.5 -> 1 (full HARDER and foe pace in the
+  ease-in). Average Emberwright delve 2: lowest 84% -> 79%, hits 4 -> 8 (still nothing felt). Casual Bulwark and
+  Duskblade delve 2: wins 3 + 4 -> 2 + 2 of 5. It hurts the wrong heroes, so not taken.
+- **Bots leave more to do (threat)**: in a bot-filled run the player's threat x2 and x4. Hammerdeep t5 trash taken
+  16% -> 16% / 14%; only the boss share moved. Not taken.
+- **Bots leave more to do (damage)**: bot damage x0.5 outside the boss fight. Trash taken 16% -> 12% (avg), the player's
+  share of the damage dealt 39% -> 55%. The player does more, but still isn't hit. Not taken alone.
+
+## The call (Steve may veto)
+
+- **Delves 2-3: no change, for a reason.** They are the soft step after the can't-lose opening and already cost casual
+  melee runs; the hardness that was tried landed on those heroes, not on the ranged heroes the panel played. The cliff
+  after them (casual 14/25 from delve 4) argues against making them harder.
+- **The opening's rooms: foes that reach the player sooner (step 13a1).** The rooms can't be lost (a blow that would
+  fell the hero holds it at 1 health, opening.md rule 1), so their foes can hit for real at no risk: trash that walks
+  in and swings at the hero, so a stand-still Emberwright drops to about half health in the first rooms and the roll
+  tip has a reason. The Kiln Mother fight stays as it is (opening.md: her fight can be lost, then the rematch), so the hero must reach her
+  as it does now;
+  check how health carries into her fight before changing room hits, and re-run openingcheck.
+- **Bot-filled group trash: foes that reach the player sooner (step 13a2).** Threat and bot damage don't move it, so it
+  needs a rule that sends part of each trash pack at the player's own hero in a bot-filled run (for example the pack's
+  ranged or charging foes pick the player first), so the player rolls and kites while the bot tank holds the rest. Only
+  with Fill bots; human parties keep WoW's threat. Check the group bands (wins, boss 60-90 s) and the matrix after.
+- **Done when** (for 13a1 and 13a2): `tools/dmgtaken.ts` shows an average Emberwright losing at least a third of its
+  health in the opening's rooms and in a bot-filled Hammerdeep t5's trash, no new loss in delve 1's rooms, the group
+  bands hold, and the next panel's kid and survivors fan score Fun 7.
