@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newHero } from '../sim/hero';
-import { BUILDINGS, drawTownBase, drawTownLive, hearthHeat, lightingState, TOWN_H, TOWN_SPOTS, TOWN_W, townScale, townState } from '../client/town';
+import { BUILDINGS, darkLine, HOME_TAP_LINES, drawTownBase, drawTownLive, hearthHeat, lightingState, TOWN_H, TOWN_SPOTS, TOWN_W, townScale, townState } from '../client/town';
 
 // Roadmap "Next batch" step 7, docs/design/town.md: the hub as the town of Wick.
 const litSet = (h: ReturnType<typeof newHero>) => BUILDINGS.filter((b) => townState(h).lit[b]);
@@ -68,5 +68,34 @@ describe('the town of Wick', () => {
     const st = { lit: { forge: true, trade: true, long: true, board: false, journal: false }, heat: 1 as const };
     expect(lightingState(st, 'trade', 0).lit.trade).toBe(false);
     expect(lightingState(st, 'trade', 1).lit.trade).toBe(true);
+  });
+});
+
+// Batch 15 step 13d: on the home hub the place pill, the Hearth and the dark buildings looked tappable and did nothing.
+// Each now gets a Hearthkeeper line: her voice (world.md rule 8, no "!"; 15 words at most) and a true opening moment.
+describe('town taps that answer before a building opens', () => {
+  const words = (l: string) => l.split(/\s+/).length;
+  it('every dark building and the home pill and Hearth have a short line in her voice', () => {
+    const h = newHero();
+    h.runs = 1; h.wins = 1;
+    const lines = [...BUILDINGS.map((b) => darkLine(b, h)), HOME_TAP_LINES.pill, HOME_TAP_LINES.hearth];
+    for (const l of lines) {
+      expect(words(l)).toBeLessThanOrEqual(15);
+      expect(l).not.toMatch(/!/);
+    }
+  });
+  it('says when each opens, matching the lit set', () => {
+    const h = newHero();
+    h.runs = 1; h.wins = 1;
+    expect(darkLine('trade', h)).toMatch(/after your next delve/);
+    expect(darkLine('long', h)).toMatch(/after your next delve/);
+    expect(darkLine('board', h)).toMatch(/after 2 more delves/);
+    expect(darkLine('journal', h)).toMatch(/fell 2 more bosses/);
+    h.runs = 2;
+    expect(darkLine('board', h)).toMatch(/after 1 more delve\./);
+    h.runs = 3;
+    expect(townState(h).lit.board).toBe(true);
+    h.deeds = { ...(h.deeds ?? {}), bosses: { kiln: 1 } } as never;
+    expect(darkLine('journal', h)).toMatch(/fell one more boss/);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { World, FOE_PACE, FOE_SWING, type Enemy } from '../sim/world';
 
 type Inner = { spawn(kind: string, x: number, y: number): number; foePace(e: Enemy): number; paceShare(m: number): number };
@@ -21,8 +22,10 @@ describe('FOE_PACE (Steve\'s son, 12 Dec 2026: "very easy to dodge and avoid bei
     expect(pace('kilnMother', {})).toBeCloseTo(FOE_PACE.boss);
   });
 
-  it('none in the opening or a party, part of it in an ease-in delve', () => {
-    expect(pace('husk', { tier: 1, firstDelve: true })).toBe(1);
+  it('the opening has its own room pace (13a1), none in a party, part of it in an ease-in delve', () => {
+    // Batch 15 step 13a1: the opening's walking foes walk FIRST_DELVE.room.walk x in its rooms, its hounds houndWalk x.
+    expect(pace('husk', { tier: 1, firstDelve: true })).toBe(FIRST_DELVE.room.walk);
+    expect(pace('cinderhound', { tier: 1, firstDelve: true })).toBe(FIRST_DELVE.room.houndWalk);
     expect(pace('husk', { dungeon: 'hammerdeep', tier: 4, party: [{ cls: 'lumen', name: 'b' }] })).toBe(1);
     expect(pace('husk', { tier: 1, runsDone: 1 })).toBeCloseTo(1 + (FOE_PACE.walk - 1) * FOE_PACE.easeIn);
   });

@@ -3,7 +3,7 @@
  * blocked site data), so every access is guarded and the game still runs with
  * an in-memory hero. Cloud saves replace this in a later build.
  */
-import { HeroProfile, newHero, shareEmbers, toTree } from '../sim/hero';
+import { HeroProfile, newHero, repairItemIds, shareEmbers, toTree } from '../sim/hero';
 import { SAVE_WIPE, wipeSave } from '../sim/savewipe';
 
 const KEY = 'horders.hero.v1';
@@ -16,7 +16,9 @@ export function loadHero(): HeroProfile {
       if (h && h.version === 1 && Array.isArray(h.inventory)) {
         // Batch 7 step 6: the launch build wipes a save from before its epoch once (off while SAVE_WIPE.epoch is 0).
         const kept = wipeSave(toTree(shareEmbers({ ...newHero(), ...h })));
-        if (kept.epoch !== h.epoch) saveHero(kept);
+        // Batch 15 step 13f: two items under one id (a save from before nextIdAfter) get their own ids once.
+        const renumbered = repairItemIds(kept);
+        if (kept.epoch !== h.epoch || renumbered) saveHero(kept);
         return kept;
       }
     }
