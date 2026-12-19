@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { END_BRIEF_LINES, endBrief, keyLine, keyParLine, lootFoldLine, maxedLines } from '../client/endbrief';
+import { END_BRIEF_LINES, endBrief, frontTip, keyLine, keyParLine, lootFoldLine, maxedLines } from '../client/endbrief';
 import { KEYS, keyPar, keyStep } from '../sim/content/keys';
 import { forgeGainLine, forgeNextLine, forgeReady, forgeReadyLine, itemWord, noteProgress, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
 import { gearScore, gearText, heroMaxLevel, makeItem, newHero } from '../sim/hero';
 import { forgeCost, maxForgeLevel, upgradeItem } from '../sim/forge';
 import { MAX_TIER } from '../sim/content/scaling';
 import { Rng } from '../sim/rng';
+import { LESSON_CARRY, mastery } from '../sim/mastery';
 
 // Batch 6 step 3 (15 Dec 2026): the end screen's Key line in plain words, and the short phone screen's few lines.
 describe('end screen key line', () => {
@@ -238,5 +239,21 @@ describe('past-the-caps progress line', () => {
     expect(pastCapsLine(h, true, { items: [] })).toBe(forgeNextLine(h, { item: cheap, cost: forgeCost(h, cheap), refire: true }));
     expect(forgeNextLine({ embers: 123456 }, { item: ring, cost: 234567, refire: true })).toBe('Refire: 123456 of 234567 embers');
     expect(forgeNextLine({ embers: 340 }, { item: ring, cost: 520, refire: true })).toBe('Refire ring: 340 of 520 embers');
+  });
+});
+
+// Batch 15 step 12 (batch 14 panel Q3): a loss's lesson shows on the short phone screen's front, not only behind More.
+describe('loss tip on the short end screen', () => {
+  const base = { soaks: 0, soaksMade: 0, time: 200, place: 'Ashvents', tier: 9, fName: 'Quench', kick: true };
+  it('a loss to missed casts puts the Quench tip on the front', () => {
+    const card = mastery({ ...base, victory: false, player: { lastHurtBy: 'Cousin Fork', interrupts: 0, castsMissed: 4, hurtBy: { 'Cousin Fork': 90 } } } as never);
+    expect(card.lesson).toBe('Stop blue casts with Quench, the blue button, before the bar fills.');
+    expect(frontTip(false, card.lesson)).toBe(card.lesson);
+  });
+  it('a loss with no tip in its lesson, and every win, keep the front as it was', () => {
+    expect(frontTip(false, LESSON_CARRY)).toBe('');
+    expect(frontTip(true, 'Clean run. Try the next tier.')).toBe('');
+    const card = mastery({ ...base, victory: false, player: { lastHurtBy: 'Chimney Pot', hurtBy: { 'Chimney Pot': 60, Smoke: 40 } } } as never);
+    expect(frontTip(false, card.lesson)).toBe('Watch Chimney Pot: it took 60% of your health.');
   });
 });
