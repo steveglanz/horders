@@ -169,3 +169,50 @@ pass. Bot-party cells, main -> this step (wins, trash / named / boss median s): 
 20/35/63; Smeltery 5 -> 4, 18/41/71 -> 16/35/64; Flue 6 -> 5, 29/50/66 -> 23/40/65. Bosses stay 60-90 s; wins move
 by one run of six either way (noise at 6 seeds). Hammerdeep's matrix cells are solo and unchanged. Test:
 tests/fill-aim.test.ts.
+
+## Step 5b built (batch 16, 19 Dec 2026): Fill bots get hurt in the rooms
+
+**Design call (Steve may veto).** The 19 Dec panel's survivors fan and co-op duo saw the three bot bars stay full and the
+Lumen with nothing to heal. Measured with the new `tools/fillhurt.ts` (one average hand-played hero, Fill bots as the
+client fills, 48 seeds), main before this step: every Fill bot ended **98-100%** of trash rooms above 70% health (bot room
+low 99%), in Ashvents t9, Hammerdeep t12 and the Flue t12. Bosses already hurt them (bot boss low 12-55%).
+
+Why: 13a2 sends every Charger, Caster, Spitter and Bomber at the player, and the Ashvents and Flue rooms are made of
+nothing else, so no room foe was left for a bot; the few left (the tank's) die fast, and bots roll out of every mark.
+Sending the other walking trash at bots alone moved nothing (they kite it and roll), so the call has four parts, all only
+in a run with Fill bots and a real hero, only in rooms (never the boss encounter, never while a boss is up):
+
+- **Half the player's picks go for the bots** (`FILL_BOT_AIM.every` 2): of the foes FILL_AIM picks, every second goes for
+  the next Fill bot that doesn't tank (the healer and the damage bots in turn), past the bot tank's threat. The player
+  still gets the other half, so the 13a2 "the player must move" stays.
+- **Bots miss most room marks** (`forget` 0.8): in a room a Fill bot never notices 80% of the foes' marks and casts
+  (sim/bot.ts botInput, the same `perceiveLate` the average-player bot uses), as players stand in some.
+- **Room hits land x1.5 on a Fill bot** (`hit`).
+- **Bots walk into the boss fight at full health** (`doorHeal`), as the opening's door does, so the boss fight is the
+  fight it was. The player's own hero keeps what it has.
+- **Room foes take x0.9 health in a Fill run** (`roomHp`, placeHp): with hurt bots and a busy healer the rooms ran about 4 s
+  longer (Ashvents t9 trash 25 -> 29-32 s, over the 30 s budget on the gate's seeds); x0.9 brings them back.
+
+`npx tsx tools/fillhurt.ts`, seeds 1-48, average player, Lumen and Emberwright leading (main -> this step):
+
+| place | lead | wins | bot rooms under 70% | bots under 70% in half the rooms or more | bot room low (mean) | Lumen heals (share of party max health) |
+|---|---|---|---|---|---|---|
+| Ashvents t9 | Lumen | 14 -> 18 | 1% -> 53% | 0% -> 72% | 99% -> 65% | 17% -> 40% |
+| Ashvents t9 | Emberwright | 19 -> 13 | 0% -> 57% | 0% -> 76% | 99% -> 63% | 26% -> 34% |
+| Hammerdeep t12 | Lumen | 24 -> 25 | 0% -> 57% | 0% -> 79% | 99% -> 62% | 18% -> 48% |
+| Hammerdeep t12 | Emberwright | 36 -> 32 | 0% -> 59% | 0% -> 78% | 100% -> 59% | 23% -> 40% |
+| Flue t12 | Lumen | 44 -> 43 | 0% -> 27% | 0% -> 17% | 99% -> 80% | 25% -> 35% |
+| Flue t12 | Emberwright | 48 -> 47 | 0% -> 19% | 0% -> 6% | 100% -> 83% | 22% -> 25% |
+
+Wins 185 -> 178 of 288. Every loss is at the boss, and boss results here are very noisy: Hammerdeep t12 with an
+Emberwright lead read 36 -> 25 on seeds 1-48 in one try, then 23 -> 30 on seeds 49-96 (59 vs 55 over 96 seeds), with
+the bots at full health at the door in both. Read against the done-when: Ashvents and Hammerdeep meet "each bot under 70%
+in at least half the rooms" for about three bots in four (rooms average 4 per run, so a bot needs 2); **the Flue does
+not** (its t13 hero files outgear t12 and its rooms are short): 0% -> 17-27% of rooms, left open. The Lumen heals
+25-48% of the party's health a delve (done-when 15%; it was already 17-26% from the boss fights).
+
+Group merge gate (`CHECK=1 PLACES=<place> npx tsx tools/matrix.ts`, seeds 1-6, 7 group places): all pass. Bot-party
+cells (wins, trash / named / boss s): Ashvents 5/6 28/27/62, Pressworks 4/6 27/33/90, Crucible 5/6 15/36/66, Hoard 6/6
+18/30/62, Smeltery 4/6 19/35/63, Flue 6/6 22/43/67; Hammerdeep's cells are solo and unchanged. The Pressworks boss is
+bimodal: main itself reads 84 / 76 / 106 s on seeds 1-6 / 7-12 / 13-18, and this step with roomHp 0.85 read 102 / 89 / 94;
+0.9 (shipped, the Ashvents rooms still inside budget) reads 90 on seeds 1-6. Seeds 7-18 were not re-run at 0.9. Tests: tests/fill-aim.test.ts (FILL_BOT_AIM).

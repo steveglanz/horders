@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -1108,6 +1108,12 @@ function botVerbs(w: World, inp: Input, skill: number): Input {
 }
 
 export function botInput(w: World, skill = 1): Input {
+  // FILL_BOT_AIM (batch 16 step 5b): outside a boss fight a Fill bot misses a share of the foes' marks, as a player does.
+  if (FILL_BOT_AIM.forget > 0 && w.fillBotInRoom()) return perceiveLate(w, 0, FILL_BOT_AIM.forget, w.seed, () => botInputSeen(w, skill));
+  return botInputSeen(w, skill);
+}
+
+function botInputSeen(w: World, skill: number): Input {
   const inp = botVerbs(w, botMove(w, skill), skill);
   if (inp.hold === 1) return inp; // a raised shield takes the mark instead of a roll
   if (NOROLL || !w.rollReady || w.player.hp <= 0 || (w.tick % 20) / 20 >= skill) return inp;

@@ -697,6 +697,8 @@ export interface Enemy {
   pack?: number;
   /** FILL_AIM: in a run with Fill bots, this trash foe goes for a real (non-bot) hero instead of following threat. */
   aimReal?: boolean;
+  /** FILL_BOT_AIM (batch 16 step 5b): in a run with Fill bots, the Fill bot (hero index) this trash foe goes for, or undefined. */
+  aimBot?: number;
   /** Backstab (BACKSTAB): the way this foe faces, turned toward where it moves or its target. */
   face?: number;
   /** FOE_AI lunge: seconds until it may lunge again, wind-up left (red lane showing), dash left, and the lane's angle. */
@@ -2023,6 +2025,9 @@ export class World {
   bossSpawned = false;
   /** FILL_AIM: walking trash spawned so far in a Fill-bot run (picks every FILL_AIM.every-th). */
   private fillAimN = 0;
+  /** FILL_BOT_AIM: FILL_AIM picks so far, and the next bot in turn. */
+  private fillBotAimN = 0;
+  private fillBotAimTurn = 0;
   bossEnraged = false;
   nextSwarmAt = 90;
 
@@ -2254,7 +2259,10 @@ export class World {
     const quick = boss ? this.quickBoss() : 1;
     // Batch 12 step 3: a solo hero's class can take its own share of the place's foe health (`cls`, not the boss).
     const cls = !t || this.stress || boss || this.heroes.length !== 1 ? 1 : t.cls?.[this.cls] ?? 1;
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * cls * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    // Batch 16 step 5b: with Fill bots the rooms hurt the bots and the healer heals, which costs the party time; the room foes
+    // take FILL_BOT_AIM.roomHp so the rooms keep their 15-30 s budget.
+    const fill = !boss && this.fillBots > 0 && this.fillBots < this.heroes.length ? FILL_BOT_AIM.roomHp : 1;
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * cls * fill * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /**
@@ -2378,6 +2386,11 @@ export class World {
       const real = this.nearestRealHero(me.x, me.y);
       if (real >= 0) return real;
     }
+    // FILL_BOT_AIM: part of the rest goes for a bot other than the tank, so the party frames move and a heal matters.
+    if (me.aimBot !== undefined && !this.bossUp) {
+      const q = this.heroPlayer(me.aimBot);
+      if (q.hp > 0 && !((q.swallowT ?? 0) > 0)) return me.aimBot;
+    }
     let k = id ? this.heroes.findIndex((h) => h.id === id) : -1;
     if (k >= 0 && this.heroPlayer(k).hp > 0 && !((this.heroPlayer(k).swallowT ?? 0) > 0)) return k;
     // Nobody has threat yet (or the target is down): the nearest living hero.
@@ -2399,6 +2412,24 @@ export class World {
     if (!this.fillBots || this.fillBots >= this.heroes.length || def.rank === 'boss' || def.stationary || this.bossUp) return false;
     if (FILL_AIM.titles.includes(def.title ?? '')) return true;
     return this.fillAimN++ % FILL_AIM.every === 0;
+  }
+
+  /**
+   * FILL_BOT_AIM (batch 16 step 5b): of the foes FILL_AIM picks, every FILL_BOT_AIM.every-th goes for the next Fill bot
+   * that doesn't tank (healer and damage bots in turn) instead of the player, so the party frames move and a heal matters.
+   * The hero index, or undefined (it goes for the player).
+   */
+  private fillBotAim(): number | undefined {
+    if (FILL_BOT_AIM.every <= 0 || this.encounterDef.id === this.dungeonDef.boss || this.fillBotAimN++ % FILL_BOT_AIM.every !== FILL_BOT_AIM.every - 1) return undefined;
+    const pool: number[] = [];
+    for (let j = this.heroes.length - this.fillBots; j < this.heroes.length; j++) if (!this.isTank(j)) pool.push(j);
+    if (!pool.length) return undefined;
+    return pool[this.fillBotAimTurn++ % pool.length];
+  }
+
+  /** FILL_BOT_AIM: the acting hero is a Fill bot in a room (not the boss's encounter, even before she is up, and no boss up). */
+  fillBotInRoom(): boolean {
+    return this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && this.encounterDef.id !== this.dungeonDef.boss && !this.bossUp;
   }
 
   /** FILL_AIM: the acting hero is a Fill bot, outside a boss fight (it picks the player's foes last). */
@@ -3405,6 +3436,11 @@ export class World {
 
   private startEncounter(): void {
     const def = this.encounterDef;
+    // FILL_BOT_AIM (batch 16 step 5b): the rooms now hurt the Fill bots, so they walk into the boss fight at full health and
+    // the boss fight stays the fight it was (as the opening's doorHeal). The player's own hero keeps what it has.
+    if (FILL_BOT_AIM.doorHeal && this.fillBots && def.id === this.dungeonDef.boss) {
+      for (let j = this.heroes.length - this.fillBots; j < this.heroes.length; j++) { const q = this.heroPlayer(j); if (q.hp > 0) q.hp = q.maxHp; }
+    }
     // The Deeper Door's room: its hard fight with one of the place's opener packs alongside (DEEPER.adds).
     const spawns = this.deeper && DEEPER.adds ? [...def.spawns, ...ENCOUNTERS[this.deeperAdds()].spawns] : def.spawns;
     this.fightSetup(def);
@@ -5322,7 +5358,10 @@ export class World {
     e.affix = 0;
     // Halls: a waking pack's foe is that pack's; anything summoned later joins the awake pack nearest it.
     if (this.halls) e.pack = this.hallsWaking >= 0 ? this.hallsWaking : this.hallsNearestAwake(x, y);
-    e.aimReal = this.fillAims(def);
+    // FILL_AIM picks a share of the trash; FILL_BOT_AIM sends part of those picks at a bot other than the tank.
+    const picked = this.fillAims(def);
+    e.aimBot = picked ? this.fillBotAim() : undefined;
+    e.aimReal = picked && e.aimBot === undefined;
     this.aliveEnemies++;
     return idx;
   }
@@ -5559,6 +5598,8 @@ export class World {
     }
     // Boil-over: from its second step, every hit in the boss fight lands harder (BOIL); a raid boss's fight hits harder from the start (RAID_BOSS).
     amount *= this.bossFightMult * (unblockable ? 1 : this.harderHit);
+    // FILL_BOT_AIM (batch 16 step 5b): outside a boss fight, a Fill bot takes room hits harder, so its frame moves.
+    if (this.fillBotInRoom()) amount *= FILL_BOT_AIM.hit;
     // Sand Glass (a Relic): until the boss boils over, its fight hits its carrier harder.
     if (p.relic === 'sandGlass' && this.boilStart < 0 && this.encounterDef.id === this.dungeonDef.boss) amount *= RELIC.sandHit;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
@@ -9511,7 +9552,7 @@ export class World {
     // Batch 15 step 13a1: the opening's walking foes reach the hero sooner in its rooms (FIRST_DELVE.room.walk).
     if (this.firstDelve) return this.kmOpen || e.def.rank === 'boss' ? 1 : like(e.kind) === 'cinderhound' ? FIRST_DELVE.room.houndWalk : FIRST_DELVE.room.walk;
     // FILL_AIM: a foe sent at the real hero walks in faster, so it lands blows before the bots' fire drops it.
-    if (e.aimReal && !this.bossUp) return FILL_AIM.walk;
+    if ((e.aimReal || e.aimBot !== undefined) && !this.bossUp) return FILL_AIM.walk;
     return this.paceShare(e.def.rank === 'boss' ? FOE_PACE.boss : FOE_PACE.walk);
   }
 
@@ -14390,6 +14431,16 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * real hero: every foe whose title is in `titles` (the ones that reach from afar or charge) and every `every`-th other
  * walking trash foe. Bosses and their fights keep threat; human-only parties keep WoW's threat.
  */
+/**
+ * FILL_BOT_AIM (batch 16 step 5b, design call, Steve may veto): in a run with Fill bots the bots get hurt in the rooms, so
+ * the party frames move and the healer has work. docs/design/fight-danger.md "Step 5b built".
+ * - every: of the trash FILL_AIM sends at the player, every `every`-th goes for the next Fill bot that doesn't tank instead.
+ * - hit: a room hit (any encounter but the boss's) lands this much harder on a Fill bot.
+ * - forget: the share of the foes' marks and casts a Fill bot never notices in a room (sim/bot.ts botInput), as a player.
+ * - doorHeal: the Fill bots walk into the boss fight at full health, so the boss fight is the fight it was.
+ * - roomHp: room foes' health share in a Fill run (placeHp); hurt bots and a busy healer made the rooms ~4 s longer (Ashvents t9 25 -> 29-32 s).
+ */
+export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, roomHp: 0.9 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
 export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
