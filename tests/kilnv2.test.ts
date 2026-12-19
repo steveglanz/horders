@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, KILN_V2, KM_MOUTH, KILN_SOLO, KILN_SOLO_HIT, SOLO_BOSS, TICK, tierBoss } from '../sim/world';
+import { World, KILN_V2, KM_MOUTH, KILN_SOLO, KILN_SOLO_HIT, SOLO_BOSS, SOLO_TIER_SHARE, TICK, soloTierHit, tierBoss } from '../sim/world';
 
 /** KILN_SOLO for a class at a tier (a number, or one value per tier 1-3). */
 const kilnSolo = (cls: 'emberwright' | 'lumen', tier: number): number => {
@@ -433,8 +433,10 @@ describe('KILN_SOLO_HIT (batch 12 step 1): softer hits in the remade Kiln Mother
     const ember = atMother('emberwright', 2);
     expect(ember.bossSpawned).toBe(true);
     expect(ember.kilnSolo).toBe(true);
-    expect(ember.bossFightMult).toBeCloseTo(KILN_SOLO_HIT.emberwright!, 6);
-    expect(atMother('duskblade', 2).bossFightMult).toBe(1);
+    // Batch 16 step 3: times the tier's solo share hit (SOLO_TIER_SHARE, soloTierHit), which every class takes alike.
+    const tierHit = (c: 'emberwright' | 'duskblade') => soloTierHit(SOLO_TIER_SHARE.kiln?.[c]?.[2] ?? 1);
+    expect(ember.bossFightMult).toBeCloseTo(KILN_SOLO_HIT.emberwright! * tierHit('emberwright'), 6);
+    expect(atMother('duskblade', 2).bossFightMult).toBeCloseTo(tierHit('duskblade'), 6);
     const t4 = atMother('emberwright', 4);
     expect(t4.kilnSolo).toBe(false);
     // From tier 4 her hits follow the TIER_BOSS curve (batch 13 step 2), not KILN_SOLO_HIT.
