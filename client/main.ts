@@ -29,7 +29,7 @@ import { MAX_PARTY } from './net/party';
 import { BOT_GLYPH, CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
-import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
+import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { startTextures } from './textures';
 import { makePropArtLater } from './propart';
 import { prewarm3d } from './prewarm3d';
@@ -1097,6 +1097,8 @@ document.addEventListener('visibilitychange', () => {
   coop: () => coop,
   /** For tools/apkplay.cjs: whether this page load uses the 3D look and its view is up. */
   look3d: () => hd2dWanted() && hd2dMounted(),
+  /** For tools/soakcheck.cjs (batch 16 step 2): the shared 3D renderer's live geometries/textures/programs, null before 3D. */
+  gpu: () => hd2dModule()?.memory?.() ?? null,
   /** For tools/coldstart.cjs: the title's 3D warm-up (mount and first frame ms), null until it has drawn. */
   warm3d: () => hd2dWarmMs,
   /** For tools/shellcheck.cjs and tools/apkplay.cjs --desktop: one press of Android's back button, and what it did. */

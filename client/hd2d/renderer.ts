@@ -1794,6 +1794,15 @@ const standGeo = (pad: number) => { const g = new THREE.PlaneGeometry(1, 1); g.t
 
 let shared: THREE.WebGLRenderer | null = null;
 
+/**
+ * What the shared renderer still holds (batch 16 step 2): live GPU geometries, textures and shader programs. Read in
+ * town, after the run's view is destroyed, it is everything runs left behind (programs stay on purpose: compiled once).
+ * tools/soakcheck.cjs judges a session by it; null before the first view.
+ */
+export function memory(): { geometries: number; textures: number; programs: number } | null {
+  return shared ? { geometries: shared.info.memory.geometries, textures: shared.info.memory.textures, programs: shared.info.programs?.length ?? 0 } : null;
+}
+
 /** Batch 12 step 7: frames the run draws before warmLater builds what its first frame didn't (~1.5 s at 60 Hz). */
 const WARM_LATE_FRAMES = 90;
 
@@ -3106,6 +3115,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
    * by vertex colour) under a dome 1.05 tall. Pixel bricks in world space, so every size keeps the walls' texel.
    */
   let beehive: THREE.BufferGeometry | null = null, beehiveM: THREE.MeshStandardMaterial | null = null;
+  /**
+   * The soot under the beehive kilns, one flat disc for the whole view. It was a fresh circle.clone() each time the
+   * room's stones changed, and the old one was never freed (InstancedMesh.dispose() leaves its geometry): one more live
+   * geometry in the shared renderer per Kiln room with cover, Kiln 48 -> 54 over a 30-minute soak (batch 16 step 2).
+   */
+  let sootG: THREE.BufferGeometry | null = null;
   const beehiveGeo = () => beehive ??= (() => {
     const foot = new THREE.CylinderGeometry(1.06, 1.12, 0.2, 20).translate(0, 0.1, 0);
     const dome = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.05, 1).translate(0, 0.2, 0);
@@ -3368,7 +3383,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         // from the same pixel bricks as the walls (real geometry, no outline, no glow; one draw and one shadow draw for all
         // of them), sooted where it meets the floor (one more). Same footprint and collision as the old brick piers.
         const n = w.stones.length, m4 = new THREE.Matrix4(), qq = new THREE.Quaternion();
-        const dome = new THREE.InstancedMesh(beehiveGeo(), beehiveMat(), n), soot = new THREE.InstancedMesh(circle.clone().rotateX(-Math.PI / 2), blobMat, n);
+        const dome = new THREE.InstancedMesh(beehiveGeo(), beehiveMat(), n), soot = new THREE.InstancedMesh(sootG ??= circle.clone().rotateX(-Math.PI / 2), blobMat, n);
         w.stones.forEach((p, k) => {
           const r = p.r * S * 0.95;
           qq.setFromAxisAngle(UP_Y, k * 1.3);
@@ -4307,6 +4322,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       for (const t of made) free(t);
       if (madeTex === made) madeTex = null;
       if (bridge) free(bridge.tex);
+      // The pillar and stone kits belong to the view, not the room on screen: freed even when the last room had none
+      // (each run's unfreed stone post stayed in the shared renderer, Foundry 44 -> 50 over a 30-minute soak).
+      for (const g of [pillarGeo, pillarLook?.geo, stoneGeo, coldStone?.geo, beehive, sootG]) free(g);
+      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM]) free(m);
       // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
       for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();
