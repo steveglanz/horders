@@ -36,6 +36,13 @@ export const FIRST_DELVE = {
   hp: 0.85,
   dmg: 0.5,
   /**
+   * Batch 15 step 13a1 (docs/design/fight-danger.md): the rooms hit for real. They can't be lost (the 1-health floor,
+   * opening.md rule 1), so in the rooms only, every hit on the hero is `hit` x (on top of `dmg`) and walking foes walk
+   * `walk` x faster (FOE_PACE's walk), R1's hounds `houndWalk` x (so they stay slower than a normal pack's). The Kiln Mother's fight keeps its own
+   * numbers, and the hero walks through her door at full health (`doorHeal`), so what the rooms take doesn't carry in.
+   */
+  room: { hit: 3, walk: 2.4, houndWalk: 1.4, doorHeal: true },
+  /**
    * The Kiln Mother's health share in the opening (with `hp` on top), tuned so her short fight lasts about 60-90 s.
    * 2.7 -> 2.5 (27 Nov 2026, CP3 panel: 2 of 3 testers called her a sponge with a dead last 15 s): tools/kmfight.ts
    * FIRST=1 ULVL=1, 20 seeds, median 71 -> 65 s at average skill, 70 -> 65 s at novice, range 58-81 s.
@@ -100,7 +107,11 @@ export const FIRST_DELVE = {
    * ready to press, and the game freezes on its button once (client OpeningCoach hold 'fire'). A loss still goes to the
    * rematch at her door, Combustion in hand.
    */
-  midFire: { at: 0.5 },
+  /**
+   * `quiet` (batch 15 step 13a1): her lines wait this many s after it lights, so none of them takes the banner from
+   * "Combustion is lit!" (a stage line due on the same tick replaced it once the rooms changed how runs reach her).
+   */
+  midFire: { at: 0.5, quiet: 3 },
   /** The one lit upgrade on the Forge after fight 1 (or after winning it anyway): this action-bar slot opens early. */
   upgrade: { slot: 2 },
   /** Her lines in the opening (opening.md), in place of the seed's pick from sim/content/kilnmother.ts. */

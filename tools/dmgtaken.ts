@@ -42,11 +42,12 @@ function driver(seed: number): (w: World) => Input {
   return reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed });
 }
 
-interface Row { dealt: number; hits: number; trash: number; boss: number; low: number; win: boolean; share: number; t: number; allyMed: number }
+interface Row { dealt: number; hits: number; trash: number; boss: number; low: number; roomLow: number; floor: number; win: boolean; share: number; t: number; allyMed: number; by: Record<string, number> }
 
 function play(w: World, drive: (w: World) => Input): Row {
   const boss = w.dungeonDef.boss;
-  let hits = 0, trash = 0, bossDmg = 0, low = 1, party = 0, dealt = 0, dealtAll = 0;
+  let hits = 0, trash = 0, bossDmg = 0, low = 1, roomLow = 1, party = 0, dealt = 0, dealtAll = 0;
+  const by: Record<string, number> = {};
   const allies = new Array(w.heroes.length).fill(0);
   while (w.state !== 'ended' && w.time < 900) {
     if (w.state === 'draft') {
@@ -74,16 +75,20 @@ function play(w: World, drive: (w: World) => Input): Row {
       if (k !== 0) continue;
       const share = ev.amount / w.heroPlayer(0).maxHp;
       hits++;
+      // Batch 15 step 13a1: whose hits, by room (VERBOSE prints it).
+      const who = `${w.encounterDef.id}:${w.heroPlayer(0).lastHurtBy ?? '?'}`;
+      by[who] = (by[who] ?? 0) + share;
       if (inBoss) bossDmg += share; else trash += share;
     }
     const p = w.heroPlayer(0);
     if (p.hp > 0) low = Math.min(low, p.hp / p.maxHp);
     else low = 0;
+    if (!inBoss) roomLow = Math.min(roomLow, Math.max(0, p.hp) / p.maxHp);
   }
   const mine = allies[0];
   const others = allies.slice(1).sort((a, b) => a - b);
   return {
-    dealt: dealtAll > 0 ? dealt / dealtAll : 1, hits, trash, boss: bossDmg, low, win: w.summary().victory, t: w.time,
+    dealt: dealtAll > 0 ? dealt / dealtAll : 1, hits, trash, boss: bossDmg, low, roomLow, floor: w.floorSaves, by, win: w.summary().victory, t: w.time,
     share: party > 0 ? (mine * w.heroPlayer(0).maxHp) / party : 0,
     allyMed: others.length ? others[Math.floor(others.length / 2)] : 0,
   };
@@ -101,8 +106,8 @@ function heroFile(cls: ClassId): HeroProfile | null {
 
 for (const mode of modes) {
   console.log(`\n## ${mode} (player ${player})`);
-  console.log('| class | runs | wins | hits on hero | trash dmg (x max hp) | boss dmg | lowest hp (median) | lowest of all |' + (mode === 'group' ? ' hero share of party trash dmg | median bot trash dmg | hero share of trash dmg dealt |' : ''));
-  console.log('|---|---|---|---|---|---|---|---|' + (mode === 'group' ? '---|---|---|' : ''));
+  console.log('| class | runs | wins | hits on hero | trash dmg (x max hp) | boss dmg | lowest hp (median) | lowest of all |' + (mode === 'group' ? ' hero share of party trash dmg | median bot trash dmg | hero share of trash dmg dealt |' : ' lowest in rooms (median) | blows held at 1 health (median) |'));
+  console.log('|---|---|---|---|---|---|---|---|' + (mode === 'group' ? '---|---|---|' : '---|---|'));
   for (const cls of classes) {
     const rows: Row[] = [];
     for (const seed of seeds) {
@@ -125,10 +130,12 @@ for (const mode of modes) {
       }
       const r = play(w, driver(seed));
       rows.push(r);
-      if (process.env.VERBOSE) console.log(`  ${cls} seed ${seed}: ${r.win ? 'WIN' : 'LOSS'} t=${r.t.toFixed(0)} hits=${r.hits} trash=${pct(r.trash)} boss=${pct(r.boss)} low=${pct(r.low)} share=${pct(r.share)} easeIn=${w.easeIn}`);
+      if (process.env.VERBOSE) console.log(`  ${cls} seed ${seed}: ${r.win ? 'WIN' : 'LOSS'} t=${r.t.toFixed(0)} hits=${r.hits} trash=${pct(r.trash)} boss=${pct(r.boss)} low=${pct(r.low)} share=${pct(r.share)} easeIn=${w.easeIn} roomLow=${pct(r.roomLow)} floor=${r.floor}`);
+      if (process.env.VERBOSE) console.log(`    ${Object.entries(r.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}`);
     }
     const lows = rows.map((r) => r.low);
     console.log(`| ${cls} | ${rows.length} | ${rows.filter((r) => r.win).length} | ${med(rows.map((r) => r.hits))} | ${pct(med(rows.map((r) => r.trash)))} | ${pct(med(rows.map((r) => r.boss)))} | ${pct(med(lows))} | ${pct(Math.min(...lows))} |`
-      + (mode === 'group' ? ` ${pct(med(rows.map((r) => r.share)))} | ${pct(med(rows.map((r) => r.allyMed)))} | ${pct(med(rows.map((r) => r.dealt)))} |` : ''));
+      + (mode === 'group' ? ` ${pct(med(rows.map((r) => r.share)))} | ${pct(med(rows.map((r) => r.allyMed)))} | ${pct(med(rows.map((r) => r.dealt)))} |`
+        : ` ${pct(med(rows.map((r) => r.roomLow)))} | ${med(rows.map((r) => r.floor))} |`));
   }
 }

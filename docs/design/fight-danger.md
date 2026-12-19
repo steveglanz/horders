@@ -104,3 +104,27 @@ Trash = every fight but the boss's. Read a row as "trash taken / boss taken / lo
 - **Done when** (for 13a1 and 13a2): `tools/dmgtaken.ts` shows an average Emberwright losing at least a third of its
   health in the opening's rooms and in a bot-filled Hammerdeep t5's trash, no new loss in delve 1's rooms, the group
   bands hold, and the next panel's kid and survivors fan score Fun 7.
+
+## Step 13a1 built (19 Dec 2026)
+
+`FIRST_DELVE.room` in sim/content/firstdelve.ts, the opening's rooms only: every hit on the hero x3 (`hit`, on top of
+`dmg` 0.5), walking foes x2.4 pace (`walk`; the Crock is a Caster and keeps its own), R1's hounds x1.4 (`houndWalk`: 70
+-> 98, still under a normal hound's 100, and still no lunge), and full health at her door (`doorHeal`). Her fight's
+numbers are unchanged. Without the door heal a stand-still hero lost fight 1 on 4 of 12 seeds, so it is part of the step.
+Two fixes came with it: Combustion now lights at half her health even while she is Cracked (it lit at 40% on one seed),
+and her lines wait 3 s after it lights (`midFire.quiet`), since a stage line once took the "Combustion is lit!" banner.
+
+`MODE=delve1 CLS=emberwright SEEDS=1,...,12 npx tsx tools/dmgtaken.ts` (new columns: lowest health in the rooms, blows
+held at 1 health), main 9443b81 -> this step:
+
+| player | room damage taken | lowest in the rooms | blows held at 1 (median) | fight 1 wins |
+|---|---|---|---|---|
+| avg | 3% -> 21% | 97% -> 94% | 0 -> 0 | 12 -> 12 of 12 |
+| casual | 18% -> 73% | 83% -> 48% | 0 -> 0 | 12 -> 12 of 12 |
+| still | 6% -> 92% | 98% -> 39% | 0 -> 0 | 12 -> 12 of 12 |
+
+The average bot (reaction 0.3 s, rolls nearly every mark) still takes only about a fifth: it outwalks every foe slower
+than the hero, and making foes faster than the hero was not taken (the rooms teach one answer each). The casual and
+stand-still players, which is how the kid played, now end the rooms at about half health. So the done-when's "at least a
+third" holds for them, not for the average bot; the next panel's kid is the real check. openingcheck ALL PASS (seed 7).
+

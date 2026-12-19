@@ -3153,7 +3153,9 @@ export class World {
    * and its ease-in delves (1 there, in raids, Boss Rush and stress runs); a group place uses HARDER.group outside its boss fight.
    */
   get harderHit(): number {
-    if (this.firstDelve || this.stress || this.rush || this.dungeonDef.raid) return 1;
+    // Batch 15 step 13a1: the opening's rooms hit for real (FIRST_DELVE.room.hit); her fight keeps 1.
+    if (this.firstDelve) return this.kmOpen ? 1 : FIRST_DELVE.room.hit;
+    if (this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
     return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
@@ -4480,6 +4482,9 @@ export class World {
       q.x = q.px = (h - (this.heroes.length - 1) / 2) * 50;
       q.y = q.py = ARENA * 0.45;
     }
+    // Batch 15 step 13a1: the opening's rooms now hit for real, so the hero walks through her door at full health and
+    // her fight is the same fight it was (FIRST_DELVE.room.doorHeal; the rematch already starts full).
+    if (this.firstDelve && FIRST_DELVE.room.doorHeal) for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0) q.hp = q.maxHp; }
     this.encounter = this.route.length - 1;
     this.phase = 'intro';
     this.phaseT = HALLS.fade;
@@ -9260,6 +9265,7 @@ export class World {
   private runBoss(i: number, dt: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    if (this.kmOpen && e.kind === 'kilnMother') this.kmMidFire(e);
     // BOSS_FURY: her Crack and Fury steps every 20% of her health, in both her fights.
     if (this.furyOn(e)) { this.runFury(dt); if (this.time < this.furyCrackUntil) return; }
     if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
@@ -9432,6 +9438,8 @@ export class World {
     // Casters, spitters, bombers and menders work from range: walking them in faster only stacks their wards and bursts
     // on melee (Foundry t4: Cutwick fell to the Glass Warden's Mirror Ward in 53 s on 2 of 3 seeds).
     if (e.def.rank !== 'boss' && FOE_PACE.ranged.includes(e.def.title ?? '')) return 1;
+    // Batch 15 step 13a1: the opening's walking foes reach the hero sooner in its rooms (FIRST_DELVE.room.walk).
+    if (this.firstDelve) return this.kmOpen || e.def.rank === 'boss' ? 1 : like(e.kind) === 'cinderhound' ? FIRST_DELVE.room.houndWalk : FIRST_DELVE.room.walk;
     return this.paceShare(e.def.rank === 'boss' ? FOE_PACE.boss : FOE_PACE.walk);
   }
 
@@ -9542,17 +9550,13 @@ export class World {
   }
 
   /**
-   * The opening's short Kiln Mother (opening.md, "The short Kiln Mother"; FIRST_DELVE.boss). Stage 1: a Swipe (a red
-   * cone at the hero, shown ahead) every few seconds. Stage 2 from half health: slower Swipes, plus one blue cast (Kiln
-   * Ripple) to Quench. No eggs, bellows, gold circles, adds, Boil-over or Old Tricks: those are taught in the remade
-   * fight. One thing at a time: a move that comes due while she's casting waits for the cast to end.
+   * Fight 1 (Steve 14 Dec: replaying her after a sure loss felt bad): at half her health the Forge's one upgrade
+   * (Combustion) lights in the hero's hand, so the fight can be won; the client freezes on it (OpeningCoach 'fire').
+   * Batch 15 step 13a1: checked before her Crack pause (runBoss), so it lights at half health even when she crosses it
+   * mid-Crack (it lit at 40% on a seed where the hero's run reached her a little differently).
    */
-  private runKilnOpening(i: number, dt: number): void {
-    const e = this.enemies[i];
+  private kmMidFire(e: Enemy): void {
     const p = this.player;
-    const B = FIRST_DELVE.boss, c = this.kmOpenClock;
-    // Fight 1 (Steve 14 Dec: replaying her after a sure loss felt bad): at half her health the Forge's one upgrade
-    // (Combustion) lights in the hero's hand, so the fight can be won; the client freezes on it (OpeningCoach 'fire').
     const slot = FIRST_DELVE.upgrade.slot;
     if (this.kmLoseFight && this.midFireAt < 0 && e.hp <= e.maxHp * FIRST_DELVE.midFire.at) {
       this.midFireAt = this.time;
@@ -9563,7 +9567,22 @@ export class World {
         p.heat = Math.max(p.heat, this.abilityCost(slot));
       }
       this.events.push({ type: 'slotLit', slot });
+      // Her lines already waiting hold off until the lit banner has been read (FIRST_DELVE.midFire.quiet).
+      for (const q of this.kmSayQ) if (q.say !== 'sheFalls' && q.say !== 'heroFalls') q.at = Math.max(q.at, this.time + FIRST_DELVE.midFire.quiet);
     }
+  }
+
+  /**
+   * The opening's short Kiln Mother (opening.md, "The short Kiln Mother"; FIRST_DELVE.boss). Stage 1: a Swipe (a red
+   * cone at the hero, shown ahead) every few seconds. Stage 2 from half health: slower Swipes, plus one blue cast (Kiln
+   * Ripple) to Quench. No eggs, bellows, gold circles, adds, Boil-over or Old Tricks: those are taught in the remade
+   * fight. One thing at a time: a move that comes due while she's casting waits for the cast to end.
+   */
+  private runKilnOpening(i: number, dt: number): void {
+    const e = this.enemies[i];
+    const p = this.player;
+    const B = FIRST_DELVE.boss, c = this.kmOpenClock;
+    // Fight 1's mid-fight Combustion is kmMidFire (runBoss calls it before her Crack pause).
     if (this.kmOpen === 1 && e.hp <= e.maxHp * B.stage2At) {
       this.kmOpen = 2;
       this.bossPhase = 2;
@@ -9612,7 +9631,9 @@ export class World {
   private kmSay(say: KilnSay, delay = 0): void {
     if (this.kmSaid.has(say)) return;
     this.kmSaid.add(say);
-    this.kmSayQ.push({ say, at: this.time + delay });
+    // Batch 15 step 13a1: no line of hers in the moments after Combustion lights (FIRST_DELVE.midFire.quiet).
+    const quiet = this.midFireAt >= 0 && say !== 'sheFalls' && say !== 'heroFalls' ? this.midFireAt + FIRST_DELVE.midFire.quiet : 0;
+    this.kmSayQ.push({ say, at: Math.max(this.time + delay, quiet) });
   }
 
   /** Where she stands in the kiln mouth (the north wall, KILN_V2.mouthIn inside it). */
