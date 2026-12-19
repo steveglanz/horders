@@ -56,7 +56,7 @@ export interface Hd2dAdapter {
   warmedAhead?(): boolean;
 }
 
-export interface Hd2dStats { calls: number; triangles: number; /** The shared renderer's live GPU geometries, textures and shader programs (it outlives runs: tools/soakcheck.cjs watches them grow). */ geometries: number; textures: number; programs: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
+export interface Hd2dStats { calls: number; triangles: number; /** The shared renderer's live GPU geometries, textures and shader programs (it outlives runs: tools/soakcheck.cjs watches them grow). */ geometries: number; textures: number; programs: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number; /** The run's late shader warm-up (warmLater) is waiting to start or still building programs. */ warming: boolean }
 
 export interface Hd2dView {
   /** Draws one frame from the world as it is now. `dt` is seconds since the last frame. */
@@ -111,6 +111,8 @@ export interface Hd2dModule {
    * square, for the hub's world boss card. False for a name it doesn't know.
    */
   drawBossPortrait?(ctx: CanvasRenderingContext2D, px: number, name: string): boolean;
+  /** Batch 16 step 2: the shared renderer's live geometries, textures and programs (tools/soakcheck.cjs reads it in town). */
+  memory?(): { geometries: number; textures: number; programs: number } | null;
 }
 
 const params = new URLSearchParams(location.search);

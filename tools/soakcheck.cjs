@@ -8,12 +8,18 @@
 //   - the 3D view at the end of that window: draw calls, and the shared WebGLRenderer's live geometries, textures and
 //     shader programs (the renderer outlives runs, client/hd2d/renderer.ts `shared`, so anything a run leaves behind
 //     adds up here);
-//   - back in town after the delve: JS heap after a forced GC (CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage)
-//     and the DOM's nodes and event listeners (Memory.getDOMCounters).
+//   - back in town after the delve: JS heap after a forced GC (CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage),
+//     the DOM's nodes and event listeners (Memory.getDOMCounters), and the shared renderer's live geometries and textures
+//     (window.__ember.gpu()) once the run's view is gone: whatever a run leaves behind in the renderer.
 // It FAILS when anything grows delve over delve: the last delve's town heap, nodes and listeners more than 10% over
 // the town after the first round of places (delve 4: each place's art and foe sheets are made the first time it is
-// played, so delve 2's town hasn't seen Glarewell or Coldmarrow yet; the roadmap's "delve 2" assumed one place); and per place, the last visit's geometries, textures, programs or median frame more than 10% over that
+// played, so delve 2's town hasn't seen Glarewell or Coldmarrow yet; the roadmap's "delve 2" assumed one place); and per place, the last visit's programs or median frame more than 10% over that
 // place's first visit from delve 2 on (frames: and over FRAME_SLACK_MS, 20: rAF lands on 60 Hz steps, so a median moves 16.7 ms at a time (83 -> 100 ms)).
+// Geometries and textures are judged in town, not at the window's end (batch 16 step 2): mid-run the count is whatever
+// has been drawn so far, so it moves with what is on screen (Kiln geo 46 -> 51 with 67 -> 74 draws, Foundry 41 -> 46,
+// Coldmarrow tex 58 -> 68 with 50 -> 58 draws, none left in town). In town it is what runs left behind: it must stay
+// within GPU_SLACK (2) of the town after the first round (programs stay judged per place: they are kept on purpose). The two leaks
+// this found (the Kiln's soot disc per room, a place's stone kit when the last room had no stones) held 1 more a visit.
 // Also on any page error or console error.
 //
 //   npm run build && node tools/soakcheck.cjs            MINUTES=30 WARP=6 WINDOW_S=15 SEED=7 GRAPHICS=full OUT=dir
@@ -27,6 +33,7 @@ const WARP = Number(process.env.WARP || 6);
 const WINDOW_S = Number(process.env.WINDOW_S || 15);
 const SEED = Number(process.env.SEED || 7);
 const GROW = 1.1;
+const GPU_SLACK = Number(process.env.GPU_SLACK || 2);
 const FRAME_SLACK_MS = Number(process.env.FRAME_SLACK_MS || 20);
 /** Four places at tiers inside their bands, one hero that may enter them all (tools/heroes/matrix, as matrix.ts uses). */
 const PLACES = [
@@ -84,7 +91,8 @@ async function fakeCloud(page) {
     await cdp.send('HeapProfiler.collectGarbage');
     const heap = await cdp.send('Runtime.getHeapUsage');
     const dom = await cdp.send('Memory.getDOMCounters');
-    return { heapMB: +(heap.usedSize / 1048576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners };
+    const gpu = await page.evaluate(() => window.__ember.gpu?.() ?? null);
+    return { heapMB: +(heap.usedSize / 1048576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners, townGeo: gpu?.geometries ?? null, townTex: gpu?.textures ?? null };
   };
   const start = await town();
   console.log(`town before delve 1: heap ${start.heapMB} MB, ${start.nodes} nodes, ${start.listeners} listeners`);
@@ -131,7 +139,7 @@ async function fakeCloud(page) {
     const row = { i, place: p.place, tier: p.tier, won, gameS: Math.round(time), wallS: Math.round((Date.now() - tw) / 1000), frames: win.ds.length, medianMs: Math.round(median(win.ds)), ...(win.st || {}), ...t };
     rows.push(row);
     console.log(`delve ${i} ${p.place} t${p.tier}: ${won ? 'won' : 'NOT WON'} ${row.gameS} s game (${row.wallS} s wall), game total ${(game / 60).toFixed(1)} min | ` +
-      `frame median ${row.medianMs} ms over ${row.frames} | draws ${row.calls} geo ${row.geometries} tex ${row.textures} progs ${row.programs} | town heap ${row.heapMB} MB, nodes ${row.nodes}, listeners ${row.listeners}`);
+      `frame median ${row.medianMs} ms over ${row.frames} | draws ${row.calls} geo ${row.geometries} tex ${row.textures} progs ${row.programs} | town heap ${row.heapMB} MB, nodes ${row.nodes}, listeners ${row.listeners}, gpu left geo ${row.townGeo} tex ${row.townTex}`);
   }
 
   // Judge: town numbers against the town after the first round of places; 3D numbers and frames per place, last visit against its first from delve 2 on.
@@ -143,11 +151,18 @@ async function fakeCloud(page) {
       console.log(`${k}: delve ${d2.i} ${d2[k]}, delve ${last.i} ${last[k]} (${((last[k] / d2[k] - 1) * 100).toFixed(1)}%) ${ok ? 'ok' : 'GROWS'}`);
       if (!ok) fail(`${k} grew more than 10% after delve ${d2.i}: ${d2[k]} -> ${last[k]}`);
     }
+    if (last.townGeo === null) fail('window.__ember.gpu() gave nothing in town: an old build, or the 3D view never loaded');
+    else for (const k of ['townGeo', 'townTex']) {
+      const ok = last[k] <= Math.max(d2[k] * GROW, d2[k] + GPU_SLACK);
+      console.log(`${k} (left in the renderer in town): delve ${d2.i} ${d2[k]}, delve ${last.i} ${last[k]} ${ok ? 'ok' : 'GROWS'}`);
+      if (!ok) fail(`${k} grew after delve ${d2.i}: ${d2[k]} -> ${last[k]} (a run leaves GPU objects behind)`);
+    }
     for (const p of PLACES) {
       const vs = rows.filter((r) => r.place === p.place && r.i >= 2);
       if (vs.length < 2) { console.log(`${p.place}: one visit from delve 2 on, not judged`); continue; }
       const a = vs[0], b = vs[vs.length - 1];
-      for (const k of ['geometries', 'textures', 'programs']) {
+      console.log(`${p.place} on screen (not judged, see townGeo/townTex): delve ${a.i} geo ${a.geometries} tex ${a.textures} (${a.calls} draws), delve ${b.i} geo ${b.geometries} tex ${b.textures} (${b.calls} draws)`);
+      for (const k of ['programs']) {
         const ok = b[k] <= a[k] * GROW;
         console.log(`${p.place} ${k}: delve ${a.i} ${a[k]}, delve ${b.i} ${b[k]} ${ok ? 'ok' : 'GROWS'}`);
         if (!ok) fail(`${p.place} ${k} grew more than 10%: delve ${a.i} ${a[k]} -> delve ${b.i} ${b[k]}`);
