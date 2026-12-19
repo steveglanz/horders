@@ -16,8 +16,9 @@
  * Kept free of the DOM so tests can check the lit set; the hub owns the canvas, the plates and the timers.
  */
 import { HeroProfile } from '../sim/hero';
-import { boardOpen } from '../sim/noticeboard';
-import { journalOpen } from '../sim/journal';
+import { savedRuns } from '../sim/hero';
+import { boardOpen, NOTICE_BOARD_RUNS } from '../sim/noticeboard';
+import { bossesFelled, JOURNAL_BOSSES, journalOpen } from '../sim/journal';
 import { homeHub } from './opening';
 import { TOWN_PAL, TOWN_SPRITES } from './townkit';
 
@@ -57,6 +58,30 @@ export function townState(h: HeroProfile): TownState {
     heat: hearthHeat(h.maxTier ?? 1),
   };
 }
+
+/**
+ * Batch 15 step 13d (panel: the new player tapped the place pill twice, the kid tapped the board and the houses, and
+ * nothing happened). A dark building still looks like a house you can tap, so a tap on one gets the Hearthkeeper's
+ * line on when it opens, as the hero chip does on the home hub (batch 14 fix 7g). Her voice: no "!", 15 words at most.
+ */
+export function darkLine(b: Building, h: HeroProfile): string {
+  if (b === 'board') {
+    const n = Math.max(1, NOTICE_BOARD_RUNS - savedRuns(h));
+    return `The Notice Board opens after ${n} more ${n === 1 ? 'delve' : 'delves'}. It posts daily runs.`;
+  }
+  if (b === 'journal') {
+    const n = Math.max(1, JOURNAL_BOSSES - bossesFelled(h).length);
+    return `The Journal opens when you fell ${n === 1 ? 'one more boss' : `${n} more bosses`}.`;
+  }
+  if (b === 'trade') return 'The Trade Hall opens after your next delve, with the other classes.';
+  if (b === 'long') return 'The Long Hall opens after your next delve. Friends delve with you there.';
+  return 'The Forge is open. Tap its sign.';
+}
+/** The Hearthkeeper's answers on the home hub, where the place pill and the Hearth don't open the Delve sheet yet. */
+export const HOME_TAP_LINES = {
+  pill: 'More places and tiers open after your next delve. Tap Delve to go down.',
+  hearth: 'The Hearth picks your delve once Wick wakes. For now, tap Delve.',
+};
 
 /** Each building's logical rect (the tap area) and where its name plate's top-centre sits. */
 export interface Spot { x: number; y: number; w: number; h: number; px: number; py: number }
