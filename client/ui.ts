@@ -198,6 +198,7 @@ export class Hud {
   private handlers?: RunHandlers;
   private lastTick = 0;
   private draftShownFor = -1;
+  private levelTipTimer = 0;
   private bannerTimer = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
   private bannerBriefAt = 0;
@@ -220,6 +221,11 @@ export class Hud {
     this.setupStick();
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
     $('level').setAttribute('data-tip', HELP.delveLevel);
+    // Batch 15 step 13b: a tap shows what the badge is (two panel testers tapped it and nothing happened); 6 s, like an Omen chip.
+    $('level').addEventListener('click', () => {
+      clearTimeout(this.levelTipTimer);
+      if (toggleTip($('level'))) this.levelTipTimer = window.setTimeout(() => hideTipFor($('level')), 6000);
+    });
   }
 
   private barFor: string | null = null;
@@ -477,8 +483,8 @@ export class Hud {
     $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
     // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
     // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers); "Lv" then meant two things (polish.md
-    // W3), so since batch 15 step 5 a Spark mark sits over the number (a new level brings a Spark) and "Lv" is the hero's
-    // alone. The draft it opens names it "Delve level N" and says once that it starts over each delve.
+    // W3), so batch 15 step 5 put a Spark mark over the number and kept "Lv" for the hero's alone; the 19 Dec panel still
+    // read that as the hero's level (6 of 6), so since step 13b the word "Delve" sits over it and a tap explains it. The draft it opens names it "Delve level N" and says once that it starts over each delve.
     if (this.runLevel !== p.level) {
       this.runLevel = p.level;
       $('levelN').textContent = String(p.level);

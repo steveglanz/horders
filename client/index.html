@@ -904,9 +904,12 @@
   .lvl { border-color: var(--gold); color: var(--gold); font-family: var(--serif); font-size: 18px; box-shadow: 0 0 12px rgba(255,200,97,0.25); }
   /* Batch 14 step 4b + fix 7b: a mark over the delve's level ("Run" read as a run counter, 4 of 8 testers); the draft says "Delve level N".
      Batch 15 step 5 (polish.md W3): a Spark mark, not "Lv": "Lv" is the hero's level on the hub, one word one meaning. */
-  #level { grid-template-rows: auto auto; align-content: center; gap: 0; line-height: 1; }
-  #level small { display: block; height: 11px; opacity: 0.85; margin-bottom: 1px; }
-  #level small svg { display: block; margin: 0 auto; }
+  /* Batch 15 step 13b (19 Dec panel: 6 of 6 still read the Spark-marked number as the hero's level, beside a hub "Lv 20"):
+     the word "Delve" sits over the number, and the badge is a button whose tap shows what it is (it gave only a hold tip,
+     and #hud takes no touches, so two testers' taps did nothing). ::before widens the tap to 46 px. */
+  #level { position: relative; pointer-events: auto; padding: 0; grid-template-rows: auto auto; align-content: center; gap: 0; line-height: 1; }
+  #level::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+  #level small { display: block; font-family: var(--sans); font-size: 8px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.9; margin-bottom: 1px; }
   #level b { font-size: 16px; line-height: 1; }
   #target { background: var(--panel); border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
   #target .tname { font-size: 16px; font-weight: 600; }
@@ -1959,7 +1962,7 @@
 <div id="hud" hidden>
   <div class="xpbar"><div id="xpFill"></div></div>
   <div class="row">
-    <div class="lvl" id="level" role="img" aria-label="Delve level 1"><small aria-hidden="true"><svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 0.5 7.3 4.7 11.5 6 7.3 7.3 6 11.5 4.7 7.3 0.5 6 4.7 4.7Z" fill="currentColor"/></svg></small><b id="levelN">1</b></div>
+    <button class="lvl" id="level" type="button" aria-label="Delve level 1"><small aria-hidden="true">Delve</small><b id="levelN">1</b></button>
     <div class="hp"><div id="hpFill"></div><div id="hpText"></div></div>
     <div class="stat"><b id="timer">0:00</b><span id="killsBit"> · <span id="kills">0</span> <span id="killsLabel">slain</span></span><br /><span id="next"></span></div>
     <button id="pauseBtn" aria-label="Pause">II</button>
