@@ -274,7 +274,10 @@ async function run(browser, tag) {
     await page.evaluate(() => document.getElementById('bagClose')?.click());
   } else log(false, `(${tag}) no Forge plate`);
   if (await plate('trade')) await shoot(page, 'trade-hall', ['#title', '#tabbar'], [], () => plate('trade'), { reset }); else log(false, `(${tag}) no Trade Hall plate`);
-  if (await plate('long')) await shoot(page, 'long-hall-coop', ['#title', '#tabbar'], [], () => plate('long'), { reset }); else log(false, `(${tag}) no Long Hall plate`);
+  // Batch 16 step 4b: each tap starts from a settled Long Hall: a Quick join tap keeps looking (Host and Join wait)
+  // until the lobby answers or times out (8 s; the test blocks Supabase), so the next button waits for that too.
+  const longHall = async () => { const ok = await plate('long'); await page.waitForFunction(() => !document.getElementById('quickBtn')?.disabled, null, { timeout: 12000 }).catch(() => {}); return ok; };
+  if (await longHall()) await shoot(page, 'long-hall-coop', ['#title', '#tabbar'], [], longHall, { reset }); else log(false, `(${tag}) no Long Hall plate`);
   if (await plate('board')) await shoot(page, 'notice-board', ['#sheet'], [], () => plate('board'), { reset }); else log(false, `(${tag}) no Notice Board plate`);
   if (await plate('journal')) {
     for (const p of ['places', 'treasures', 'deeds']) {

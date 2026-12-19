@@ -17,7 +17,7 @@ import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
-import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -280,6 +280,17 @@ let runSeed = 0;
 let runApplied = true;
 let lastBounty = false;
 let lastKey = false;
+/**
+ * Batch 16 step 4a (19 Dec panel): the place the last plain or Key delve was in, so "Delve again" goes back there. The
+ * hub's once-only "New" pick of a place (hub.tellNewPlace) hands the Delve button back to the player's own pick as soon
+ * as the run's Seen log shows the new place, which happens at the run's end: without this, a win in a place the town
+ * had just picked (the Ashvents, bot-filled) started the next delve in the Kiln.
+ */
+let lastPlace: DungeonId | null = null;
+/** The place "Delve again" starts: the last delve's, while it is still open (else the hub's pick). */
+function againPlace(): DungeonId {
+  return lastPlace && !lastBounty && placeOpen(hero, lastPlace) ? lastPlace : hub.dungeon;
+}
 /** Pause/resume (client/resume.ts): what the live solo delve is saved with, and the log its scene records into. */
 let runInfo: Omit<SavedRun, 'at' | 'ops' | 'check'> | null = null;
 let runLog: RunLog | null = null;
@@ -488,6 +499,7 @@ function startRun(bounty = false, key = false): void {
   }
   lastBounty = bounty;
   lastKey = key;
+  if (!bounty) lastPlace = hub.dungeon;
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;
   // ?botparty=bulwark,lumen,duskblade: bot allies in a local party, for performance checks (tools/partyperf.cjs).
   const botParty = params.get('botparty')?.split(',').filter((c): c is keyof typeof CLASSES => c in CLASSES).slice(0, 3);
@@ -681,6 +693,7 @@ function resumeDelve(r: SavedRun): void {
       return;
     }
     if (!r.bounty && !r.key) { hub.dungeon = r.opts.dungeon ?? hub.dungeon; hub.tier = r.opts.tier ?? hub.tier; }
+    if (!r.bounty) lastPlace = r.opts.dungeon ?? hub.dungeon;
     runSeed = r.runSeed;
     runApplied = false;
     lastBounty = r.bounty;
@@ -904,7 +917,11 @@ el('againBtn').addEventListener('click', () => {
   if (el('end').classList.contains('openloss')) startRun();
   else if (el('end').classList.contains('rush')) startRush();
   else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
-  else startRun(lastBounty, lastKey);
+  else {
+    // The place just played, not the hub's pick of the moment (batch 16 step 4a; againPlace).
+    if (hub.dungeon !== againPlace()) { hub.dungeon = againPlace(); hub.render(); }
+    startRun(lastBounty, lastKey);
+  }
 });
 el('lowerBtn').addEventListener('click', (e) => {
   hub.tier = Math.max(1, Number((e.currentTarget as HTMLElement).dataset.t) || 1);
@@ -1378,6 +1395,13 @@ function renderCoop(): void {
       <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>
       <div class="botline" id="coopBots"></div>`;
     (el('quickBtn') as HTMLButtonElement).disabled = seeking;
+    // Batch 16 step 4b: while Quick join looks (up to its lobby timeout), Host and Join did nothing to a tap; they wait
+    // with it now, and say why (the "Looking for an open party..." line above says it too).
+    for (const id of ['hostBtn', 'joinBtn']) {
+      const b = el(id) as HTMLButtonElement;
+      b.disabled = seeking;
+      if (seeking) b.title = 'Quick join is looking for a party';
+    }
     el('quickBtn').addEventListener('click', () => void quickJoin());
     el('hostBtn').addEventListener('click', () => {
       if (seeking) return;
@@ -1481,7 +1505,7 @@ function coopButton(): void {
   if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
   // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
   // result just moved it to (startRun asks keyLevelOf the same way).
-  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyLevelOf(hero, hub.dungeon)} again` : 'Delve again';
+  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyLevelOf(hero, againPlace())} again` : 'Delve again';
   again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);
