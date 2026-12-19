@@ -422,8 +422,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // Pressworks (18 Dec): its props are iron, so their stone() parts wear the place's riveted iron plate (look.cap, the
   // same plate as its wall caps) instead of the wall ashlar.
   // Hammerdeep (18 Dec): its props' iron wears the place's riveted plate wall, and their oak (wood() parts, 2) the
-  // pixel timber, in the same one material. To do the next place, add it here and mark its props' parts in themeProp.
-  const propTex = !look ? undefined : o.place === 'coldmarrow' || o.place === 'hammerdeep' ? look.wall : o.place === 'pressworks' ? look.cap : undefined;
+  // pixel timber, in the same one material. Ashvents (18 Dec): its vent pits, cairns and the obsidian's rubble foot wear
+  // the place's rose ash ashlar (look.wall). To do the next place, add it here and mark its props' parts in themeProp.
+  const propTex = !look ? undefined : o.place === 'coldmarrow' || o.place === 'hammerdeep' || o.place === 'ashvents' ? look.wall : o.place === 'pressworks' ? look.cap : undefined;
   const propWood = o.place === 'hammerdeep' ? { tex: nearestTex(pixelWoodCanvas()), unitsPerRepeat: 32 * TEXEL } : undefined;
   const propMat = propTex
     ? stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }), nearestTex(propTex()), BRICK_REPEAT), propWood)

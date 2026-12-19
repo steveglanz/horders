@@ -263,22 +263,38 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     for (const x of [-0.24, 0, 0.24]) parts.push(stone(part(bar, '#a69c94', x, 0.16, 0, 0.18, 0.14, 0.52)));
     for (const z of [-0.16, 0.08]) parts.push(stone(part(bar, '#bcb2aa', 0, 0.3, z, 0.62, 0.14, 0.18)));
   } else if (id === 'fumarole') {
-    // Batch 6 fix 7g: an iron fire box sunk in the ash with a grate on top (smoke rises off it), a smaller one beside
-    // it. Was a stone vent cone: domes and pots are the Kiln's own sign. No glow: the landmark's grates burn.
-    parts.push(part(box, '#4a4440', 0, 0.16, 0, 0.8, 0.32, 0.6), part(box, '#241c1a', 0, 0.325, 0, 0.66, 0.01, 0.46));
-    for (let k = 0; k < 5; k++) parts.push(part(box, '#5e5650', -0.28 + k * 0.14, 0.34, 0, 0.05, 0.04, 0.5));
-    parts.push(part(box, '#524a44', 0.58, 0.1, 0.2, 0.36, 0.2, 0.32), part(box, '#241c1a', 0.58, 0.205, 0.2, 0.26, 0.01, 0.22));
+    // Batch 6 fix 7g: a fire box sunk in the ash with a grate on top (smoke rises off it), a smaller one beside it. Was a
+    // stone vent cone: domes and pots are the Kiln's own sign. No glow: the landmark's grates burn.
+    // Batch 14 fix 6b (Ashvents, 18 Dec 2026): it was two plain dark boxes with slats, read as wooden crates (step 6
+    // shots). Now a vent pit walled in the Ashvents' own rose ash ashlar (stone(), the wall texture) under a paler
+    // coping, sooted at the mouth, a sulphur-stained ash ring at its foot and an iron grate of crossed bars over a black
+    // pit; the small one beside it is a round stone vent ring with its own grate.
+    parts.push(part(ball, '#8a7c70', 0, 0.02, 0, 1.06, 0.06, 0.8));
+    parts.push(part(ball, '#a89c5c', 0.08, 0.025, 0.18, 0.5, 0.04, 0.3));
+    parts.push(stone(part(box, '#d4bcb0', 0, 0.15, 0, 0.8, 0.3, 0.6)));
+    parts.push(stone(part(box, '#ecdcd0', 0, 0.32, 0, 0.88, 0.06, 0.68)));
+    parts.push(part(box, '#120c0a', 0, 0.353, 0, 0.6, 0.008, 0.42));
+    parts.push(part(box, '#3e3430', 0, 0.3, 0.301, 0.46, 0.04, 0.006));
+    for (let k = 0; k < 4; k++) parts.push(part(box, '#3a3230', -0.21 + k * 0.14, 0.362, 0, 0.04, 0.03, 0.46));
+    for (let k = 0; k < 3; k++) parts.push(part(box, '#2e2826', 0, 0.37, -0.14 + k * 0.14, 0.62, 0.025, 0.035));
+    const ring = new THREE.CylinderGeometry(0.5, 0.56, 1, 12, 1, true);
+    parts.push(stone(part(ring, '#d0b8ac', 0.62, 0.1, 0.24, 0.38, 0.2, 0.38)));
+    parts.push(stone(part(new THREE.TorusGeometry(0.5, 0.11, 5, 12).rotateX(Math.PI / 2), '#e4d2c6', 0.62, 0.2, 0.24, 0.38, 0.38, 0.38)));
+    parts.push(part(cyl, '#120c0a', 0.62, 0.17, 0.24, 0.34, 0.01, 0.34));
+    for (const d of [-0.07, 0.07]) parts.push(part(box, '#3a3230', 0.62 + d, 0.215, 0.24, 0.03, 0.025, 0.36), part(box, '#2e2826', 0.62, 0.22, 0.24 + d, 0.36, 0.02, 0.03));
   } else if (id === 'obsidian') {
     // Three tall black obsidian shards leaning out of a rubble foot.
     for (const [x, z, h, r, c] of [[-0.22, 0, 1.2, 0.12, '#2a2228'], [0.1, 0.06, 0.9, -0.15, '#342a30'], [0.32, -0.04, 0.7, 0.2, '#2e2428']] as const) {
       const sh = new THREE.ConeGeometry(0.5, 1, 4); sh.rotateZ(r);
       parts.push(part(sh, c, x, h / 2, z, 0.2, h, 0.16));
     }
-    parts.push(part(ball, '#7a6864', 0, 0.04, 0.05, 0.9, 0.12, 0.5));
+    // Batch 14 fix 6b (Ashvents): the rubble foot is broken ashlar (stone()), so the shards stand out of the place's stone.
+    parts.push(stone(part(ball, '#b8a49c', 0, 0.04, 0.05, 0.9, 0.12, 0.5)));
   } else if (id === 'cairn') {
     // A cairn of flat stones, each smaller than the one below, and a little one beside it.
-    for (const [y, r] of [[0.06, 0.5], [0.17, 0.42], [0.28, 0.34], [0.38, 0.26], [0.47, 0.18]] as const) parts.push(part(cyl, y % 0.22 < 0.11 ? '#8a7a74' : '#9a8a84', 0.02 * Math.sin(y * 40), y, 0, r, 0.1, r * 0.9));
-    parts.push(part(cyl, '#8e7e78', 0.48, 0.05, 0.22, 0.24, 0.1, 0.22), part(cyl, '#9e8e88', 0.48, 0.14, 0.22, 0.16, 0.08, 0.15));
+    // Batch 14 fix 6b (Ashvents): the stones are slabs of the place's rose ash ashlar (stone()), not smooth grey discs.
+    for (const [y, r] of [[0.06, 0.5], [0.17, 0.42], [0.28, 0.34], [0.38, 0.26], [0.47, 0.18]] as const) parts.push(stone(part(cyl, y % 0.22 < 0.11 ? '#c8b4aa' : '#dcc8be', 0.02 * Math.sin(y * 40), y, 0, r, 0.1, r * 0.9)));
+    parts.push(stone(part(cyl, '#ccb8ae', 0.48, 0.05, 0.22, 0.24, 0.1, 0.22)), stone(part(cyl, '#e0ccc2', 0.48, 0.14, 0.22, 0.16, 0.08, 0.15)));
   } else if (id === 'pumice') {
     // Pale pumice boulders heaped against the wall.
     parts.push(part(ball, '#d0c4bc', 0, 0.26, -0.05, 0.62, 0.52, 0.56));
