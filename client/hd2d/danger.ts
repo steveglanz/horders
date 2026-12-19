@@ -1,8 +1,8 @@
-import { SIM } from './simconsts';
+import { SIM, swingReachFor } from './simconsts';
 
 /** A hero's spot (sim px). */
 type Pt = { x: number; y: number };
-type SwingFoe = { alive: boolean; x: number; y: number; swingT: number; swingA: number; def: { radius: number; rank: string } };
+type SwingFoe = { alive: boolean; kind?: string; x: number; y: number; swingT: number; swingA: number; def: { radius: number; rank: string } };
 type Mark = { alive: boolean; shape: 'circle' | 'cone'; kind: string; x: number; y: number; r: number; angle: number; arc: number; t: number; dur: number; dmg: number };
 
 /** The hero's radius in the sim (PLAYER_RADIUS, sim/world.ts). */
@@ -21,7 +21,7 @@ export function dangerAt(p: Pt, foes: readonly SwingFoe[], marks: readonly Mark[
   let best = 0;
   for (const e of foes) {
     if (!e.alive || e.swingT <= 0) continue;
-    const reach = e.def.radius + HERO_R + SIM.swingReach, dx = p.x - e.x, dy = p.y - e.y;
+    const reach = e.def.radius + HERO_R + swingReachFor(e.kind), dx = p.x - e.x, dy = p.y - e.y;
     if (dx * dx + dy * dy > reach * reach || Math.abs(turn(Math.atan2(dy, dx) - e.swingA)) > SIM.swingArc / 2) continue;
     const wind = e.def.rank === 'boss' ? SIM.swingBossWind : SIM.swingWind;
     best = Math.max(best, Math.min(1, Math.max(0.05, 1 - e.swingT / wind)));
