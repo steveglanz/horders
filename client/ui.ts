@@ -14,6 +14,7 @@ import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
+import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
@@ -112,7 +113,9 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
   const t = it.treasure ? TREASURES[it.treasure] : undefined;
   const rank = Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1));
-  const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>` : '';
+  // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
+  const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
+    + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
   return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${myth}${setHtml}</div>`;
 }
 
@@ -286,8 +289,13 @@ export class Hud {
       b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
       const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stuns' : 'Stops cast'}</span>` : ''; // plain words (12 Dec): "Kick" meant nothing to a new player
-      b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}<span class="n">${a.name}</span><span class="cd"></span>`;
+      // Batch 16 step 5e (new player, 19 Dec: "New skill: Blink, I never found where it went"): a skill the end screen
+      // named as new wears a lit "New" tag on its button until its first press (hero.tipsSeen abNew/abSeen keys).
+      const fresh = i !== INTERRUPT_SLOT && w.unlocked(i) && !!this.tipSeen?.(`abNew:${cls}:${i}`) && !this.tipSeen(`abSeen:${cls}:${i}`);
+      b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}${fresh ? '<span class="newtag">New</span>' : ''}<span class="n">${a.name}</span><span class="cd"></span>`;
+      if (fresh) b.dataset.new = '1';
       b.addEventListener('pointerdown', (e) => {
+        if (b.dataset.new) { delete b.dataset.new; b.querySelector('.newtag')?.remove(); this.markTip?.(`abSeen:${cls}:${i}`); }
         e.preventDefault();
         e.stopPropagation();
         // Keep the finger's up on this button even if it slides off, so a held Parry or charge always ends.
@@ -402,7 +410,9 @@ export class Hud {
     const names = ids.map((id) => OMENS[id].name);
     const label = [names.length ? `${names.length === 1 ? 'Omen' : 'Omens'}: ${names.join(', ')}` : '', heat ? `This delve: ${heat.name}` : '']
       .filter(Boolean).join('. ');
-    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}">`
+    // Batch 16 step 5e (4 of 8 testers, 19 Dec: "the small icons under my health bar" unread until a banner named them):
+    // the chip says its word, "Omens" (or "Mood" when it holds only the Court's Mood), before its glyphs.
+    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}"><b class="omen-word" aria-hidden="true">${ids.length ? 'Omens' : 'Mood'}</b>`
       + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${glyph(OMEN_ICON[id].d, 16)}</span>`).join('')
       + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${glyph(HEAT_ICON[heat.id].d, 16)}</span>` : '')
       + '</button>';
@@ -749,8 +759,9 @@ export class Hud {
       : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
+    // Batch 16 step 5e (min-maxer: "break the bellows" with no marker found): the line names the gold mark they wear.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
-    const extra = inKiln ? 'In the kiln: break the bellows' : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
+    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
     // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
@@ -1034,6 +1045,7 @@ export class Hud {
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
+      this.blueprintWord(w.choices.map((c) => c.relic!));
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
       $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a power for this delve';
       $('draft').hidden = false;
@@ -1059,7 +1071,8 @@ export class Hud {
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
-      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank > 1 && !/Rank \d/.test(def.text) ? " · adds more" : ""}` : "";
+      // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
+      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
       btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => this.handlers?.onPick(i));
       const tip = (def as { tip?: string }).tip ?? def.text;
@@ -1094,10 +1107,29 @@ export class Hud {
       $('draftHint').classList.add('lit');
     }
     if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
+    else this.blueprintWord(w.choices.map((c) => c.id));
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;
+  }
+
+  /** Batch 16 step 5e: the skills an end screen just named as new wear a "New" tag on the next run's bar (buildBar). */
+  private markNewSkills(cls: ClassId, slots: number[]): void {
+    for (const i of slots) if (i !== INTERRUPT_SLOT) this.markTip?.(`abNew:${cls}:${i}`);
+  }
+
+  /**
+   * Batch 16 step 5e (veteran, min-maxer, 19 Dec: the BLUEPRINT tag on a Spark card was never explained, and neither held
+   * the card for its tip): the first draft that shows a Blueprint mark says what it is once, lit, in the hold-hint line.
+   */
+  private blueprintWord(ids: string[]): void {
+    if (!this.tipSeen || !this.markTip || this.tipSeen('bpWord')) return;
+    const mark = ids.map((id) => this.bpMark(id)).find((m) => m === 'Blueprint');
+    if (!mark) return;
+    this.markTip('bpWord');
+    $('draftHint').textContent = BLUEPRINT_WORD;
+    $('draftHint').classList.add('lit');
   }
 
   hideDraft(): void {
@@ -1606,7 +1638,9 @@ export class Hud {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
         const early = hero.openingFire ? FIRST_DELVE.upgrade.slot : -1;
-        const fresh = w.classDef.abilities.filter((_, i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained)).map((a) => `${a.name} (${a.key})`);
+        const freshAt = [0, 1, 2, 3].filter((i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained));
+        const fresh = freshAt.map((i) => w.classDef.abilities[i]).map((a) => `${a.name} (${a.key})`);
+        this.markNewSkills(w.cls, freshAt);
         notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
         // Batch 15 step 13c: every skill this level opened is named on the short screen, not only a lone one.
         bi.level = { level: hero.level, skills: fresh.map((f) => f.replace(/ \(.*\)$/, '')) };
@@ -1952,7 +1986,9 @@ export class Hud {
     // Batch 15 step 13c: the hero level the opening reached, and the skills delve 2's bar gains (the opening hides W and
     // E, rule 2; Combustion is new here unless it lit in her fight or a rematch). Each named, so none arrives unannounced.
     const lvl = rewards?.levelsGained && hero ? HOME_LINES.level(hero.level) : '';
-    const gains = hero ? w.classDef.abilities.filter((_, i) => !w.unlocked(i) && (slotOpen(i, hero.level) || !!bonusSlots(hero)?.includes(i))).map((a) => a.name) : [];
+    const gainsAt = hero ? [0, 1, 2, 3].filter((i) => !w.unlocked(i) && (slotOpen(i, hero.level) || !!bonusSlots(hero)?.includes(i))) : [];
+    const gains = gainsAt.map((i) => w.classDef.abilities[i].name);
+    this.markNewSkills(w.cls, gainsAt);
     const skills = homeSkills(gains);
     $('endMastery').innerHTML = (lvl || skills ? `<div class="m-level">${lvl ? `<b>${lvl}</b>` : ''}${skills ? `<span>${skills}</span>` : ''}</div>` : '')
       + `<div class="m-home">${HOME_LINES.embers(n)}</div>`

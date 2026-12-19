@@ -168,7 +168,11 @@ export function keyChase(h: HeroProfile, place: DungeonId | undefined): { key: n
   return undefined;
 }
 
-/** "Next: Key +22 here drops iLvl 48" (fits one line at 320 px, PROGRESS_LINE_MAX). */
+/**
+ * "Win Key +22 here for better gear" (fits one line at 320 px, PROGRESS_LINE_MAX). Batch 16 step 5e (min-maxer, 19 Dec:
+ * "Next: Key +22 here drops iLvl 48" was the most opaque line he read): it says what to do and what it brings; the
+ * item level is in the fold's rows and the Key sheet.
+ */
 export function keyChaseLine(c: { key: number; ilvl: number }): string {
-  return `Next: Key +${c.key} here drops iLvl ${c.ilvl}`;
+  return `Win Key +${c.key} here for better gear`;
 }
