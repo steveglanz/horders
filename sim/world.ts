@@ -695,6 +695,8 @@ export interface Enemy {
   affix: number;
   /** Phase 18 Halls: the map pack (World.halls.packs index) this foe belongs to; set only on Halls runs. */
   pack?: number;
+  /** FILL_AIM: in a run with Fill bots, this trash foe goes for a real (non-bot) hero instead of following threat. */
+  aimReal?: boolean;
   /** Backstab (BACKSTAB): the way this foe faces, turned toward where it moves or its target. */
   face?: number;
   /** FOE_AI lunge: seconds until it may lunge again, wind-up left (red lane showing), dash left, and the lane's angle. */
@@ -2011,6 +2013,8 @@ export class World {
   bossRevives = 0;
   eliteSpawned = false;
   bossSpawned = false;
+  /** FILL_AIM: walking trash spawned so far in a Fill-bot run (picks every FILL_AIM.every-th). */
+  private fillAimN = 0;
   bossEnraged = false;
   nextSwarmAt = 90;
 
@@ -2361,6 +2365,11 @@ export class World {
       if (best >= 0) return best;
     }
     const id = updateTarget(this.threat[i], dt);
+    // FILL_AIM: part of each trash pack goes for the real hero(es), so bots don't hold every foe off the player.
+    if (me.aimReal && !this.bossUp) {
+      const real = this.nearestRealHero(me.x, me.y);
+      if (real >= 0) return real;
+    }
     let k = id ? this.heroes.findIndex((h) => h.id === id) : -1;
     if (k >= 0 && this.heroPlayer(k).hp > 0 && !((this.heroPlayer(k).swallowT ?? 0) > 0)) return k;
     // Nobody has threat yet (or the target is down): the nearest living hero.
@@ -2375,6 +2384,30 @@ export class World {
     }
     k = best;
     return k;
+  }
+
+  /** FILL_AIM: whether a foe spawning now goes for a real hero (Fill bots only; trash that walks; every FILL_AIM.every-th). */
+  private fillAims(def: EnemyDef): boolean {
+    if (!this.fillBots || this.fillBots >= this.heroes.length || def.rank === 'boss' || def.stationary || this.bossUp) return false;
+    if (FILL_AIM.titles.includes(def.title ?? '')) return true;
+    return this.fillAimN++ % FILL_AIM.every === 0;
+  }
+
+  /** FILL_AIM: the acting hero is a Fill bot, outside a boss fight (it picks the player's foes last). */
+  private fillBotActing(): boolean {
+    return this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && !this.bossUp;
+  }
+
+  /** The nearest living real (non-bot) hero, or -1. Fill bots are the last `fillBots` heroes. */
+  private nearestRealHero(x: number, y: number): number {
+    let best = -1, bd = Infinity;
+    for (let j = 0; j < this.heroes.length - this.fillBots; j++) {
+      const q = this.heroPlayer(j);
+      if (q.hp <= 0 || (q.swallowT ?? 0) > 0) continue;
+      const d = dist2(q.x, q.y, x, y);
+      if (d < bd) { bd = d; best = j; }
+    }
+    return best;
   }
 
   private heroPlayer(i: number): Player {
@@ -3153,7 +3186,9 @@ export class World {
    * and its ease-in delves (1 there, in raids, Boss Rush and stress runs); a group place uses HARDER.group outside its boss fight.
    */
   get harderHit(): number {
-    if (this.firstDelve || this.stress || this.rush || this.dungeonDef.raid) return 1;
+    // Batch 15 step 13a1: the opening's rooms hit for real (FIRST_DELVE.room.hit); her fight keeps 1.
+    if (this.firstDelve) return this.kmOpen ? 1 : FIRST_DELVE.room.hit;
+    if (this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
     return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
@@ -3195,7 +3230,11 @@ export class World {
     const solo = this.heroes.length === 1;
     // Batch 12 step 3a: a party's share for each listed class it holds (`party`).
     const party = solo || !e?.party ? 1 : this.heroes.reduce((m, h) => m * (e.party![h.cls] ?? 1), 1);
-    return e && { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party), hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) };
+    // Batch 15 step 7: a solo hero's class share at this one tier (SOLO_TIER_SHARE), on top of the row; not on a Key run.
+    const t = solo && !this.keyLevel ? SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] : undefined;
+    if (!e) return t === undefined ? undefined : { hp: t, hit: soloTierHit(t) };
+    const tf = t ?? 1;
+    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party) * tf, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) * soloTierHit(tf) };
   }
 
   /**
@@ -4480,6 +4519,9 @@ export class World {
       q.x = q.px = (h - (this.heroes.length - 1) / 2) * 50;
       q.y = q.py = ARENA * 0.45;
     }
+    // Batch 15 step 13a1: the opening's rooms now hit for real, so the hero walks through her door at full health and
+    // her fight is the same fight it was (FIRST_DELVE.room.doorHeal; the rematch already starts full).
+    if (this.firstDelve && FIRST_DELVE.room.doorHeal) for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); if (q.hp > 0) q.hp = q.maxHp; }
     this.encounter = this.route.length - 1;
     this.phase = 'intro';
     this.phaseT = HALLS.fade;
@@ -5272,6 +5314,7 @@ export class World {
     e.affix = 0;
     // Halls: a waking pack's foe is that pack's; anything summoned later joins the awake pack nearest it.
     if (this.halls) e.pack = this.hallsWaking >= 0 ? this.hallsWaking : this.hallsNearestAwake(x, y);
+    e.aimReal = this.fillAims(def);
     this.aliveEnemies++;
     return idx;
   }
@@ -7509,6 +7552,7 @@ export class World {
     const p = this.player;
     let best = -1;
     let bestD = Infinity;
+    const botFar = this.fillBotActing();
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       // BOSSV2: she can't be hit through stage 2, so blades and light look past her (to the bellows).
@@ -7518,7 +7562,7 @@ export class World {
       // Big foes count as a little closer, so the blades stay on them.
       // The Craw comes first of all: a hero is inside.
       // Break the seals: a Court Seal counts as much closer too (SEAL_JOB), so the hero's hits go to it in reach.
-      const score = d - (e.kind === 'craw' ? 400 : e.kind === 'courtSeal' ? 120 : e.def.rank === 'normal' ? 0 : 40);
+      const score = d - (e.kind === 'craw' ? 400 : e.kind === 'courtSeal' ? 120 : e.def.rank === 'normal' ? 0 : 40) + (botFar && e.aimReal ? FILL_AIM.botFarPx : 0);
       if (score < bestD) { bestD = score; best = i; }
     }
     return best;
@@ -9260,6 +9304,7 @@ export class World {
   private runBoss(i: number, dt: number): void {
     const e = this.enemies[i];
     const p = this.player;
+    if (this.kmOpen && e.kind === 'kilnMother') this.kmMidFire(e);
     // BOSS_FURY: her Crack and Fury steps every 20% of her health, in both her fights.
     if (this.furyOn(e)) { this.runFury(dt); if (this.time < this.furyCrackUntil) return; }
     if (RESTLESS.moves[e.kind]) this.runRestless(i, dt);
@@ -9432,6 +9477,10 @@ export class World {
     // Casters, spitters, bombers and menders work from range: walking them in faster only stacks their wards and bursts
     // on melee (Foundry t4: Cutwick fell to the Glass Warden's Mirror Ward in 53 s on 2 of 3 seeds).
     if (e.def.rank !== 'boss' && FOE_PACE.ranged.includes(e.def.title ?? '')) return 1;
+    // Batch 15 step 13a1: the opening's walking foes reach the hero sooner in its rooms (FIRST_DELVE.room.walk).
+    if (this.firstDelve) return this.kmOpen || e.def.rank === 'boss' ? 1 : like(e.kind) === 'cinderhound' ? FIRST_DELVE.room.houndWalk : FIRST_DELVE.room.walk;
+    // FILL_AIM: a foe sent at the real hero walks in faster, so it lands blows before the bots' fire drops it.
+    if (e.aimReal && !this.bossUp) return FILL_AIM.walk;
     return this.paceShare(e.def.rank === 'boss' ? FOE_PACE.boss : FOE_PACE.walk);
   }
 
@@ -9542,17 +9591,13 @@ export class World {
   }
 
   /**
-   * The opening's short Kiln Mother (opening.md, "The short Kiln Mother"; FIRST_DELVE.boss). Stage 1: a Swipe (a red
-   * cone at the hero, shown ahead) every few seconds. Stage 2 from half health: slower Swipes, plus one blue cast (Kiln
-   * Ripple) to Quench. No eggs, bellows, gold circles, adds, Boil-over or Old Tricks: those are taught in the remade
-   * fight. One thing at a time: a move that comes due while she's casting waits for the cast to end.
+   * Fight 1 (Steve 14 Dec: replaying her after a sure loss felt bad): at half her health the Forge's one upgrade
+   * (Combustion) lights in the hero's hand, so the fight can be won; the client freezes on it (OpeningCoach 'fire').
+   * Batch 15 step 13a1: checked before her Crack pause (runBoss), so it lights at half health even when she crosses it
+   * mid-Crack (it lit at 40% on a seed where the hero's run reached her a little differently).
    */
-  private runKilnOpening(i: number, dt: number): void {
-    const e = this.enemies[i];
+  private kmMidFire(e: Enemy): void {
     const p = this.player;
-    const B = FIRST_DELVE.boss, c = this.kmOpenClock;
-    // Fight 1 (Steve 14 Dec: replaying her after a sure loss felt bad): at half her health the Forge's one upgrade
-    // (Combustion) lights in the hero's hand, so the fight can be won; the client freezes on it (OpeningCoach 'fire').
     const slot = FIRST_DELVE.upgrade.slot;
     if (this.kmLoseFight && this.midFireAt < 0 && e.hp <= e.maxHp * FIRST_DELVE.midFire.at) {
       this.midFireAt = this.time;
@@ -9563,7 +9608,22 @@ export class World {
         p.heat = Math.max(p.heat, this.abilityCost(slot));
       }
       this.events.push({ type: 'slotLit', slot });
+      // Her lines already waiting hold off until the lit banner has been read (FIRST_DELVE.midFire.quiet).
+      for (const q of this.kmSayQ) if (q.say !== 'sheFalls' && q.say !== 'heroFalls') q.at = Math.max(q.at, this.time + FIRST_DELVE.midFire.quiet);
     }
+  }
+
+  /**
+   * The opening's short Kiln Mother (opening.md, "The short Kiln Mother"; FIRST_DELVE.boss). Stage 1: a Swipe (a red
+   * cone at the hero, shown ahead) every few seconds. Stage 2 from half health: slower Swipes, plus one blue cast (Kiln
+   * Ripple) to Quench. No eggs, bellows, gold circles, adds, Boil-over or Old Tricks: those are taught in the remade
+   * fight. One thing at a time: a move that comes due while she's casting waits for the cast to end.
+   */
+  private runKilnOpening(i: number, dt: number): void {
+    const e = this.enemies[i];
+    const p = this.player;
+    const B = FIRST_DELVE.boss, c = this.kmOpenClock;
+    // Fight 1's mid-fight Combustion is kmMidFire (runBoss calls it before her Crack pause).
     if (this.kmOpen === 1 && e.hp <= e.maxHp * B.stage2At) {
       this.kmOpen = 2;
       this.bossPhase = 2;
@@ -9612,7 +9672,9 @@ export class World {
   private kmSay(say: KilnSay, delay = 0): void {
     if (this.kmSaid.has(say)) return;
     this.kmSaid.add(say);
-    this.kmSayQ.push({ say, at: this.time + delay });
+    // Batch 15 step 13a1: no line of hers in the moments after Combustion lights (FIRST_DELVE.midFire.quiet).
+    const quiet = this.midFireAt >= 0 && say !== 'sheFalls' && say !== 'heroFalls' ? this.midFireAt + FIRST_DELVE.midFire.quiet : 0;
+    this.kmSayQ.push({ say, at: Math.max(this.time + delay, quiet) });
   }
 
   /** Where she stands in the kiln mouth (the north wall, KILN_V2.mouthIn inside it). */
@@ -14200,6 +14262,8 @@ export class World {
   private nearestEnemies(x: number, y: number, n: number, maxDist: number): number[] {
     const best: { i: number; d: number }[] = [];
     const m2 = maxDist * maxDist;
+    // FILL_AIM: a Fill bot picks the player's foes last (counted botFar x as far), so they live to reach the player.
+    const botFar = this.fillBotActing();
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive || (this.kmStage === 2 && e.kind === 'kilnMother')) continue;
@@ -14207,7 +14271,7 @@ export class World {
       if (d0 > m2) continue;
       // The Craw counts as much nearer, so auto-attacks break it and free the hero inside.
       // A Court Seal (SEAL_JOB) counts as nearer too, so the room's seals break first.
-      const d = e.kind === 'craw' ? d0 * 0.05 : e.kind === 'courtSeal' ? d0 * 0.3 : d0;
+      const d = (e.kind === 'craw' ? d0 * 0.05 : e.kind === 'courtSeal' ? d0 * 0.3 : d0) * (botFar && e.aimReal ? FILL_AIM.botFar : 1);
       if (best.length < n) best.push({ i, d });
       else {
         let worst = 0;
@@ -14288,6 +14352,14 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * kiting there). Hero speed is untouched (Steve asked for faster movement, 25 Nov). FOE_SWING's longer reach and the
  * step in during the wind-up (`windMove`) apply everywhere, since the drawn arc shows the reach.
  */
+/**
+ * Batch 15 step 13a2 (docs/design/fight-danger.md, design call, Steve may veto): with Fill bots the bot tank held every
+ * trash foe and the packs died before they reached the player (Hammerdeep t5: 16% of health over all trash, bots 0%).
+ * So in a run with Fill bots and at least one real hero, part of each trash pack ignores threat and goes for the nearest
+ * real hero: every foe whose title is in `titles` (the ones that reach from afar or charge) and every `every`-th other
+ * walking trash foe. Bosses and their fights keep threat; human-only parties keep WoW's threat.
+ */
+export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
 export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
 
@@ -14893,6 +14965,26 @@ export const TIER_BOSS: Partial<Record<DungeonId, { hp: Record<number, number>; 
   wrackline: { hp: { 8: 1.45, 9: 1.42, 10: 1.63, 11: 1.76, 12: 1.54, 14: 2.01, 15: 1.85 }, cls: { emberwright: 1.3, lumen: 0.8, bulwark: 0.96, duskblade: 0.8, slagbinder: 0.85 }, band: { emberwright: { 6: 0.84, 10: 1, 13: 1.27 }, duskblade: { 6: 0.89, 10: 1.11, 13: 1 }, lumen: { 6: 0.8, 10: 1, 13: 1 }, slagbinder: { 6: 1, 10: 1.1, 13: 1 } } },
 };
 export const TIER_BOSS_HIT = 0.9;
+
+/**
+ * Batch 15 step 7 (19 Dec 2026): bosses 60-90 s at every solo tier, one tier at a time. The batch 13 bands left single
+ * tiers off (and the doors moved since, so the sweep now starts at each place's unlock tier: 325 cells). A class's share
+ * of her health at one tier, for a solo hero (not a Key run), on top of the ENTRY_BOSS or TIER_BOSS row (or alone where a
+ * tier has no row, the Kiln's 2-3). Fitted only where BOTH seed halves (1-6 and 7-12) of tools/matrix.ts SWEEP=1 agree the
+ * fight is off (their geometric mean outside 62-88 s, or both out on the same side): one 6-seed median swings 30%+ (Foundry
+ * Lumen t7: 57 s on seeds 1-6, 96 s on 7-12), so a single half is not fitted. Fight ~ hp^1.3 (the Kiln Mother ~ hp^0.55).
+ * A longer fight (share over 1) hits softer by the square root (soloTierHit), so the extra time costs about the same health.
+ * Table: docs/design/balance.md "Bosses 60-90 s at every solo tier, tier by tier".
+ */
+export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
+  kiln: { emberwright: { 5: 1.58, 7: 0.72, 10: 1.6, 11: 1.09, 14: 1.6 }, duskblade: { 3: 1.38, 10: 1.47 }, bulwark: { 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 10: 1.15, 12: 0.62, 13: 1.38 }, slagbinder: { 3: 1.6, 12: 0.6, 15: 0.72 } },
+  foundry: { emberwright: { 2: 0.67, 3: 0.7, 6: 0.81, 7: 1.23, 10: 1.26, 11: 1.12, 13: 1.1 }, duskblade: { 2: 0.71, 3: 0.87, 9: 1.19, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 8: 0.86, 14: 0.81 }, lumen: { 2: 0.6, 3: 0.65, 4: 0.82, 8: 0.94, 10: 1.51, 12: 0.85, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 1.18, 12: 0.87, 15: 1.18 } },
+  glarewell: { emberwright: { 3: 0.74, 4: 1.18, 8: 1.2, 10: 1.43, 13: 1.31, 15: 1.01 }, duskblade: { 3: 0.74, 7: 1.21, 9: 1.17, 10: 1.17 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.18, 9: 1.65, 10: 1.36, 11: 1.21 }, lumen: { 3: 0.83, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26 } },
+  coldmarrow: { emberwright: { 4: 1.6, 10: 0.78 }, duskblade: { 13: 1.29 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 0.8, 8: 0.66, 9: 0.53, 10: 0.88, 11: 0.93, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 15: 1.19 } },
+  wrackline: { emberwright: { 9: 1.2, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.66, 9: 1.48, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, slagbinder: { 6: 1.17, 7: 1.18, 14: 1.27, 15: 1.21 } },
+};
+/** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
+export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);
 
 /** TIER_BOSS's row for this place and tier, as an ENTRY_BOSS row (undefined off the curve). */
 export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> } | undefined {

@@ -284,6 +284,7 @@ export class Coach {
       document.body.appendChild(this.el);
     }
     const el = this.el;
+    const fresh = el.dataset.kind !== kind || el.textContent !== text || el.hidden;
     if (el.dataset.kind !== kind || el.textContent !== text) {
       el.dataset.kind = kind;
       el.innerHTML = kind === 'move' && this.touch ? `<i class="ch-drag" aria-hidden="true"></i><span></span>` : '<span></span>';
@@ -296,6 +297,7 @@ export class Coach {
     document.querySelectorAll('.ab.coach').forEach((b) => { if (b !== anchor) b.classList.remove('coach'); });
     if (anchor) {
       anchor.classList.add('coach');
+      if (fresh) el.style.maxWidth = '';
       const r = anchor.getBoundingClientRect();
       const b = el.getBoundingClientRect();
       // Above the whole action bar, not just this button: over a bottom-row button it covered the names of the
@@ -313,9 +315,22 @@ export class Coach {
       }
       el.style.top = `${Math.round(edge - b.height - 8)}px`;
       el.style.bottom = '';
-    } else {
+    } else if (fresh) {
       el.style.left = '';
       el.style.top = '';
+      el.style.maxWidth = '';
+      // Batch 15 step 13f (new player, 19 Dec: the delve 2 Heat line sat over Roll at 390x844). On phones a tip lies in
+      // the corner by the stick, at most 100vw - 172 px wide (index.html), but the action bar has grown since (its tiles
+      // are 21vw each): the line now ends 8 px short of the bar, whatever its width. Measured once per line, not per tick.
+      const bar = document.getElementById('actionbar');
+      if (bar && !bar.hidden && (kind === 'tip' || kind === 'move')) {
+        const q = bar.getBoundingClientRect();
+        const t = el.getBoundingClientRect();
+        if (q.width && t.width && t.left < q.right && q.left < t.right && t.top < q.bottom && q.top < t.bottom) {
+          const room = t.left < q.left ? q.left - t.left - 8 : t.right - q.right - 8;
+          el.style.maxWidth = `${Math.max(120, Math.floor(room))}px`;
+        }
+      }
     }
   }
 

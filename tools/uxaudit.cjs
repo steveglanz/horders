@@ -6,7 +6,8 @@
 //
 //   npm run build && node tools/uxaudit.cjs <outDir> [p320 p390 p430 l568 l932 ...]
 //   (HERO=<save.json> the capped hour-10 save; SEALHERO=<save.json> a tier-6 save for the Seal sheet;
-//    RUN=0 skips the run screens; NOGL=1 runs with WebGL off, the 2D fallback)
+//    RUN=0 skips the run screens; NOGL=1 runs with WebGL off, the 2D fallback;
+//    HOMEHERO=<save.json> the home hub just after the first win, HOMEHERO=0 skips it)
 //
 // Each screen is shot (PNG, deviceScaleFactor 2) and checked; a check fails on:
 //   cut     text clipped or ellipsed inside its box;
@@ -39,6 +40,10 @@ const VIEWS = {
 const PF = '/mnt/project-files/horders/playtesters/reports/2026-12-17-batch10';
 const HERO = fs.readFileSync(process.env.HERO || `${PF}/h10-broken.json`, 'utf8');
 const SEALHERO = fs.readFileSync(process.env.SEALHERO || `${PF}/seal-t6.json`, 'utf8');
+// The home hub just after the first win (batch 15 step 13d): HOMEHERO=<save.json>, made by
+// `SAVE_OUT=<file> node tools/openingcheck.cjs`; HOMEHERO=0 skips it.
+const HOMEFILE = process.env.HOMEHERO ?? '/mnt/project-files/horders/design/batch15-step13d/home-save.json';
+const HOMEHERO = HOMEFILE !== '0' && fs.existsSync(HOMEFILE) ? fs.readFileSync(HOMEFILE, 'utf8') : null;
 const RUN = process.env.RUN !== '0';
 const TAPS = process.env.TAPS === '1';
 const { HELPERS, RESET_HOOK, reloadWith, tapAll } = require('./uxtaps.cjs');
@@ -195,6 +200,44 @@ async function run(browser, tag) {
     const backFresh = async () => { await page.evaluate(() => sessionStorage.setItem('uxReset', '[]')); await page.reload(); await page.waitForTimeout(4000); };
     await shoot(page, 'fresh-first', ['#wake'], [], backFresh);
     log(!errs.length, `(${tag}) fresh save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
+    await ctx.close();
+  }
+
+  // 1b. Batch 15 step 13d: the home hub on a fresh save just after the first win (tools/openingcheck.cjs SAVE_OUT).
+  // The panel tapped its place pill, the Notice Board and the dark houses and nothing happened. Every button is
+  // tapped (TAPS=1), and always: each dark building and the Hearth on the town scene, which must answer.
+  if (HOMEHERO) {
+    const { ctx, page, errs } = await newPage(browser, vp, HOMEHERO, '?seed=7');
+    await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
+    await page.waitForTimeout(1200);
+    const save0 = (await page.evaluate(() => window.__ux.sig())).save;
+    const backHome = () => reloadWith(page, save0);
+    const home = await page.evaluate(() => document.querySelector('#title .hub')?.classList.contains('home1'));
+    log(!!home, `(${tag}) home save opens on the home hub`);
+    await shoot(page, 'home-hub', ['#title'], [], backHome, { reset: backHome });
+    // The scene is one canvas: tap each building that has no plate, and the Hearth, where a thumb would.
+    const spots = await page.evaluate(() => {
+      const cv = document.getElementById('townCanvas'); const r = cv.getBoundingClientRect(); const s = r.width / 128;
+      const lit = new Set([...document.querySelectorAll('#townPlates [data-b]')].map((p) => p.dataset.b));
+      const T = { long: [40, 30, 48, 36], trade: [0, 50, 40, 32], journal: [88, 50, 40, 32], board: [88, 98, 34, 24] };
+      const out = Object.entries(T).filter(([b]) => !lit.has(b)).map(([b, [x, y, w, h]]) => ({ b, x: r.x + (x + w / 2) * s, y: r.y + (y + h / 2) * s }));
+      out.push({ b: 'hearth', x: r.x + 64 * s, y: r.y + 100 * s });
+      return out;
+    });
+    for (const sp of spots) {
+      await backHome();
+      const before = await page.evaluate(() => { const e = document.getElementById('townSay'); return e.hidden ? '' : e.textContent; });
+      const top = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.id ? `#${e.id}` : e.tagName.toLowerCase()) : ''; }, [sp.x, sp.y]);
+      await page.touchscreen.tap(sp.x, sp.y);
+      await page.waitForTimeout(450);
+      const after = await page.evaluate(() => { const e = document.getElementById('townSay'); return e.hidden ? '' : e.textContent; });
+      const moved = await page.evaluate(() => !document.getElementById('sheet').hidden || !document.getElementById('bag').hidden || document.querySelector('#title .hub')?.dataset.tab !== 'town');
+      const ok = (after !== before && /Hearthkeeper/.test(after)) || moved;
+      if (TAPS) taps.push({ key: 'home-hub', name: `scene ${sp.b}`, label: `town picture at ${Math.round(sp.x)},${Math.round(sp.y)} (${top})`, what: ok ? `text: "${after.replace(/^Hearthkeeper/, '')}"` : '', dead: !ok });
+      log(ok, `(${tag}) home hub: a tap on the ${sp.b} ${ok ? `answers "${after.replace(/^Hearthkeeper/, '')}"` : `does nothing (on ${top})`}`);
+    }
+    await page.screenshot({ path: path.join(out, `${tag}-${String(++n).padStart(2, '0')}-home-hub-tap.png`) });
+    log(!errs.length, `(${tag}) home save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
     await ctx.close();
   }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { World, HARDER, TICK } from '../sim/world';
 import type { ClassId } from '../sim/content/emberwright';
 
@@ -38,8 +39,9 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     }
   });
 
-  it('the opening is untouched, the ease-in takes part of it, the Wrackline half', () => {
-    expect(inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', firstDelve: true }).w.harderHit).toBe(1);
+  it('the opening takes its own room share (13a1), the ease-in takes part of HARDER, the Wrackline half', () => {
+    // Batch 15 step 13a1: the opening's rooms hit FIRST_DELVE.room.hit x (they can't be lost); her fight keeps 1.
+    expect(inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', firstDelve: true }).w.harderHit).toBe(FIRST_DELVE.room.hit);
     const ease = inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', runsDone: 1 }).w;
     expect(ease.easeIn).toBeGreaterThan(0);
     expect(ease.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * HARDER.easeIn);

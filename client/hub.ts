@@ -43,7 +43,7 @@ import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootTop } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, drawTownBase, drawTownLive, litKey, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, townScale, townState, type TownState } from './town';
 import { setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
@@ -379,15 +379,16 @@ export class Hub {
 
   private bindTown(): void {
     $('townBack').addEventListener('click', () => this.go('town'));
-    $('placePill').addEventListener('click', () => { if (!homeHub(this.hero())) this.go(this.tab === 'delve' ? 'town' : 'delve'); });
+    // Batch 15 step 13d: on the home hub the pill did nothing (new player, kid). The Hearthkeeper says when it opens.
+    $('placePill').addEventListener('click', () => {
+      if (homeHub(this.hero())) { this.keeperSays(HOME_TAP_LINES.pill); return; }
+      this.go(this.tab === 'delve' ? 'town' : 'delve');
+    });
     $('heroChip').addEventListener('click', () => {
       // Batch 15 step 4: on the hero page itself the chip did nothing; like the place pill it goes back to Wick there.
       if (townState(this.hero()).lit.trade) { this.go(this.tab === 'hero' ? 'town' : 'hero'); return; }
       // Batch 14 fix 7g: on the home hub the chip did nothing (new player, 2 taps of 2). The Hearthkeeper says when it opens.
-      const say = $('townSay');
-      say.hidden = false;
-      say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${HOME_HUB_LINES.heroChip}`;
-      say.classList.remove('nudge'); void say.offsetWidth; say.classList.add('nudge');
+      this.keeperSays(HOME_HUB_LINES.heroChip);
     });
     $('townCanvas').addEventListener('click', (e) => {
       const s = this.townScaleNow;
@@ -396,9 +397,13 @@ export class Hub {
       if (!this.wide() && this.tab !== 'town') { this.go('town'); return; }
       const x = (e as MouseEvent).offsetX / s, y = (e as MouseEvent).offsetY / s;
       const st = townState(this.hero());
-      const hit = BUILDINGS.find((b) => { const r = TOWN_SPOTS[b]; return st.lit[b] && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
-      if (hit) { this.openBuilding(hit); return; }
-      if (Math.abs(x - HEARTH_AT.x) < 12 && y > HEARTH_AT.y - 16 && y < HEARTH_AT.y + 8 && !homeHub(this.hero())) this.go('delve');
+      const hit = BUILDINGS.find((b) => { const r = TOWN_SPOTS[b]; return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; });
+      // Batch 15 step 13d: a dark building looks like a house you can tap (the kid tapped the board and the houses):
+      // the Hearthkeeper says when it opens.
+      if (hit) { if (st.lit[hit]) this.openBuilding(hit); else this.keeperSays(darkLine(hit, this.hero())); return; }
+      if (Math.abs(x - HEARTH_AT.x) < 12 && y > HEARTH_AT.y - 16 && y < HEARTH_AT.y + 8) {
+        if (homeHub(this.hero())) this.keeperSays(HOME_TAP_LINES.hearth); else this.go('delve');
+      }
     });
     $('town').addEventListener('click', (e) => { if (e.target === $('town') && this.tab === 'delve') this.go('town'); });
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.layoutTown()).observe($('town'));
@@ -411,6 +416,15 @@ export class Hub {
         this.paintTown();
       }, 1000 / TOWN_FPS);
     }
+  }
+
+  /** The Hearthkeeper answers a tap in her bubble by the Hearth, with a small nudge so a second tap still shows. */
+  private keeperSays(text: string): void {
+    const say = $('townSay');
+    say.hidden = false;
+    say.classList.remove('fade');
+    say.innerHTML = `<span class="kp-who">Hearthkeeper</span>${text}`;
+    say.classList.remove('nudge'); void say.offsetWidth; say.classList.add('nudge');
   }
 
   /** The phone back gesture (client/backnav.ts): one history entry while something is open over the town. */
@@ -513,7 +527,7 @@ export class Hub {
       // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
       + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
-    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1` : `${freshPlace ? 'New: ' : ''}${d.name}, tier ${this.tier}. Choose a delve`);
+    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1. More places open after your next delve` : `${freshPlace ? 'New: ' : ''}${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
     const badge: Partial<Record<Building, string>> = {};
     // Batch 4 step 6a (hours 1-5 run, 15 Dec: embers piled up 740 -> 2848 because only the home hub pointed at the Forge):
