@@ -167,7 +167,8 @@ const playOut = async (page, said, shot, tag) => {
   if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
   if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
   if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll or flick the stick to get out.')) fail('no roll line');
-  if (!said.some((x) => x.k === 'draft' && x.v === 'Sparks are power-ups for this delve. Pick one.')) fail('no draft line');
+  // Batch 16 step 5a: the first draft's header says the run level and what it brings, over the Spark line.
+  if (!said.some((x) => x.k === 'draft' && /^Run level \d+: a SparkSparks are power-ups for this delve\. Pick one\.$/.test(x.v))) fail('no draft line');
   // Batch 4 step 4: the first draft says to hold a card (lit). (The first cast line, which says what Heat is for, is gone
   // before a poll sees it: the bot casts on the tick it can. tests/opening-run.test.ts checks its words.)
   if (!said.some((x) => x.k === 'hint' && x.v === 'Hold a card to read more about it.')) fail('no lit "hold a card" line on the first draft');

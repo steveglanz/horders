@@ -1,6 +1,7 @@
 // Batch 15 step 13b (19 Dec panel: 6 of 6 read the run badge as the hero's level; two tapped it and nothing happened).
-// Starts a delve on a fake backend at 320x568 and 430x932, then checks the run HUD's level badge: it says "Delve" over
-// the number, nothing in it is cut, its tap box is at least 44 px, a real touch tap shows its tip (HELP.delveLevel), a
+// Batch 16 step 5a (19 Dec panel: 7 of 8 read "DELVE n" as the floor): "Run Lv" over the number, and it fills with XP.
+// Starts a delve on a fake backend at 320x568 and 430x932, then checks the run HUD's level badge: it says "Run Lv" over
+// the number, nothing in it is cut, its tap box is at least 44 px, a real touch tap shows its tip (HELP.runLevel), a
 // second tap hides it, and the tip goes by itself. Prints ok/FAIL lines and exits 1 on any FAIL.
 //   npm run build && node tools/levelbadgecheck.cjs [outDir]   (shots of the HUD top and the open tip go to outDir)
 const { chromium } = require('playwright');
@@ -47,14 +48,15 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
       const el = document.getElementById('level'), r = el.getBoundingClientRect();
       const be = getComputedStyle(el, '::before'), ins = parseFloat(be.top) || 0;
       const small = el.querySelector('small');
-      return { tag: el.tagName, text: el.innerText.replace(/\s+/g, ' ').trim(), aria: el.getAttribute('aria-label'), w: r.width, h: r.height,
+      return { fill: el.style.getPropertyValue('--fill'), bg: getComputedStyle(el).backgroundImage, tag: el.tagName, text: el.innerText.replace(/\s+/g, ' ').trim(), aria: el.getAttribute('aria-label'), w: r.width, h: r.height,
         tapW: r.width - 2 * ins, tapH: r.height - 2 * ins, cx: r.left + r.width / 2, cy: r.top + r.height / 2,
         smallW: small.getBoundingClientRect().width, smallL: small.getBoundingClientRect().left, smallR: small.getBoundingClientRect().right, l: r.left, r: r.right };
     });
     check(b.tag === 'BUTTON', `${W} badge is a button`);
-    check(/^Delve \d+$/i.test(b.text), `${W} badge reads "${b.text}"`);
-    check(b.aria === 'Delve level 1', `${W} aria "${b.aria}"`);
-    check(b.smallL >= b.l + 2 && b.smallR <= b.r - 2, `${W} "Delve" fits inside the badge (${Math.round(b.smallW)} of ${Math.round(b.w)} px)`);
+    check(/^Run Lv \d+$/i.test(b.text), `${W} badge reads "${b.text}"`);
+    check(b.aria === 'Run level 1', `${W} aria "${b.aria}"`);
+    check(b.smallL >= b.l + 2 && b.smallR <= b.r - 2, `${W} "Run Lv" fits inside the badge (${Math.round(b.smallW)} of ${Math.round(b.w)} px)`);
+    check(/^\d+%$/.test(b.fill) && /linear-gradient/.test(b.bg), `${W} the badge fills with XP (--fill ${b.fill || 'unset'})`);
     check(b.tapW >= 44 && b.tapH >= 44, `${W} tap box ${Math.round(b.tapW)}x${Math.round(b.tapH)}`);
     await page.screenshot({ path: `${OUT}/hud-top-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: 90 } });
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#level') ? 'level' : document.elementFromPoint(x, y)?.id, [b.cx, b.cy]);
@@ -63,7 +65,7 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await page.touchscreen.tap(b.cx, b.cy);
     await page.waitForTimeout(250);
     const t1 = await tip();
-    check(/^Delve level: this delve's own level/.test(t1), `${W} tap shows the tip: "${t1.slice(0, 60)}..."`);
+    check(/^Run level: your level for this run only/.test(t1), `${W} tap shows the tip: "${t1.slice(0, 60)}..."`);
     await page.screenshot({ path: `${OUT}/tip-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: Math.min(H, 220) } });
     await page.touchscreen.tap(b.cx, b.cy);
     await page.waitForTimeout(250);

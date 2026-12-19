@@ -223,7 +223,7 @@ export class Hud {
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
-    $('level').setAttribute('data-tip', HELP.delveLevel);
+    $('level').setAttribute('data-tip', HELP.runLevel);
     // Batch 15 step 13b: a tap shows what the badge is (two panel testers tapped it and nothing happened); 6 s, like an Omen chip.
     $('level').addEventListener('click', () => {
       clearTimeout(this.levelTipTimer);
@@ -359,6 +359,8 @@ export class Hud {
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
   private runLevel = -1;
+  /** The badge's XP fill in whole percents (batch 16 step 5a), so its style is set only when it moves. */
+  private badgeFill = -1;
   private wasDown = false;
   private wasNoRevive = false;
 
@@ -478,15 +480,22 @@ export class Hud {
     if (hpHtml !== this.hpHtml) { this.hpHtml = hpHtml; $('hpText').innerHTML = hpHtml; }
     this.tickParty(w);
     this.fadeParty(w);
-    $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
+    const xpPct = (100 * p.xp) / p.xpToNext;
+    $('xpFill').style.width = `${xpPct}%`;
+    // Batch 16 step 5a: the badge fills from the bottom with the same XP the top rail shows, so it reads as a level
+    // you are filling now (survivors-style), not a floor. Whole percents only, so the style changes a few times a level.
+    const xpFillPct = Math.max(0, Math.min(100, Math.floor(xpPct)));
+    if (xpFillPct !== this.badgeFill) { this.badgeFill = xpFillPct; $('level').style.setProperty('--fill', `${xpFillPct}%`); }
     // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
     // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers); "Lv" then meant two things (polish.md
     // W3), so batch 15 step 5 put a Spark mark over the number and kept "Lv" for the hero's alone; the 19 Dec panel still
-    // read that as the hero's level (6 of 6), so since step 13b the word "Delve" sits over it and a tap explains it. The draft it opens names it "Delve level N" and says once that it starts over each delve.
+    // read that as the hero's level (6 of 6), so step 13b put the word "Delve" over it; the 19 Dec batch 16 panel read
+    // "DELVE n" as the floor (7 of 8: "dungeon level" is depth in most dungeon games). Batch 16 step 5a: "Run Lv" (the
+    // word pair "Run level" here, on the draft header and on the end screen), and the badge fills with XP.
     if (this.runLevel !== p.level) {
       this.runLevel = p.level;
       $('levelN').textContent = String(p.level);
-      $('level').setAttribute('aria-label', `Delve level ${p.level}`);
+      $('level').setAttribute('aria-label', `Run level ${p.level}`);
     }
     // Batch 12 fix 9c (17 Dec panel): a Key run says which Key it is beside the clock, from its first frame (the
     // veteran's "Delve again" started +12 and nothing in the run said so). On the clock's line, not the goal line below
@@ -1061,11 +1070,15 @@ export class Hud {
     const firstPick = w.firstDelve && w.player.level <= 2;
     // Batch 14 fix 7b: "Delve level N" ties the HUD's level badge to this delve; the first such draft a hero sees also says
     // it starts over, so a climbing badge isn't read as runs or as the hero's own level.
-    const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('delveLevel');
-    if (resetLine) this.markTip!('delveLevel');
-    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft
-      : `Delve level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
-    // Its own line: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
+    // Batch 16 step 5a: "Run level N", the HUD badge's word pair, and the first level-up a hero sees says what a level
+    // brings once ("Run level 2: a Spark"), in the opening above its Spark line too. A new seen-key ('runLevel', was
+    // 'delveLevel'), so a hero who met the old words meets these once.
+    const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
+    if (resetLine) this.markTip!('runLevel');
+    $('draftLevel').textContent = firstPick || resetLine ? `Run level ${w.player.level}: a Spark`
+      : `Run level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
+    // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
+    if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${OPENING_LINES.draft}`);
     if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', '<br>Back to level 1 next delve');
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
@@ -1758,11 +1771,13 @@ export class Hud {
       + (card.best ? `<div class="m-best${rewards?.newBest || (!s.victory && rewards?.newTry) ? ' new' : ''}">${card.best}</div>` : '');
     $('stats').innerHTML = [
       ['Time', fmt(s.time)],
-      ['Level', String(s.level)],
+      // Batch 16 step 5a: the HUD badge's words (a bare "Level" here sat beside a "Hero level 2!" line). "Run Lv", as on
+      // the badge: "Run level" wrapped onto two lines in a quarter of a 320 px screen. data-stat stays "level".
+      ['Run Lv', String(s.level)],
       ['Slain', String(s.kills)],
       // Six figures and up run past the box on a 320px phone, so those go compact (the hold tip has the full number).
       ['Damage', s.damageDealt >= 100_000 ? s.damageDealt.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 }) : s.damageDealt.toLocaleString(), s.damageDealt >= 100_000 ? `${s.damageDealt.toLocaleString()} damage` : ''],
-    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase()}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
+    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase().replace(/^run lv$/, 'level')}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
     const shape = runShape(w);
     // X6: each kind of chip has its own accent (the Heat's from its glyph), as a border and key colour only, so no chip
     // gets wider than X9 sized it for 320 px.
