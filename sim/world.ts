@@ -785,6 +785,8 @@ export interface Telegraph {
    * it, or the hazard or Omen that drew it. Left out, the hit reads "red marks on the floor".
    */
   cause?: string;
+  /** Batch 16 step 5c: the name of the cast that drew this mark ("Ground Pound"), '' if none (World.blowFor). */
+  blow?: string;
   /** Twice Fired (an Omen): this is the second burst, so it doesn't fire again. */
   echo?: boolean;
   /**
@@ -879,6 +881,12 @@ export interface Player {
   /** The loss screen's "what hurt most": health lost this fight by what took it (foe names, 'Lava', 'Burnout'...), and the last blow. */
   hurtBy?: Record<string, number>;
   lastHurtBy?: string;
+  /**
+   * Batch 16 step 5c: the attack's own name behind the last blow ("Ground Pound"), when it was a foe's named cast or a
+   * mark that cast drew; '' or unset for a swing, a hazard or anything without a name. The down banner and the end
+   * screen name it (sim/mastery.ts blowLine). Cleared with hurtBy.
+   */
+  lastBlow?: string;
   /** Hammerdeep: Slag Grip stacks (an ally's heal clears them) and Sundered time left. */
   slag?: number;
   /** P1 weekly quests: casts this hero interrupted this run. */
@@ -3299,7 +3307,7 @@ export class World {
   private fightSetup(def: EncounterDef): void {
     this.phase = 'fight';
     this.fightStartedAt = this.time;
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; }
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; }
     if (this.dungeonId === 'coldmarrow') {
       // Every fight starts with a full Hearthcoal and no Chill.
       for (let k = 0; k < this.heroes.length; k++) {
@@ -5491,11 +5499,26 @@ export class World {
    * The loss screen's "what hurt most" line: health this hero lost this fight, by what took it, and the last blow.
    * Kept on Player so it reaches guests with the rest of the hero (Snapshot.heroes); startEncounter clears it.
    */
-  private noteHurt(p: Player, amount: number, cause: string): void {
+  private noteHurt(p: Player, amount: number, cause: string, blow: string): void {
     if (!(amount > 0)) return;
     const by = p.hurtBy ?? (p.hurtBy = {});
     by[cause] = (by[cause] ?? 0) + amount;
     p.lastHurtBy = cause;
+    p.lastBlow = blow;
+  }
+
+  /**
+   * Batch 16 step 5c: the cast finishing right now (finishCast), and whose, so a mark it draws or a hit it lands as it
+   * ends keeps the cast's name after castName is cleared. -1 outside finishCast.
+   */
+  private castBlow = '';
+  private castBlowBy = -1;
+
+  /** The cast name a mark or hit from this foe (or, with no owner, this cause) is put down to: '' when there is none. */
+  private blowFor(owner: number, cause?: string): string {
+    if (owner >= 0) return this.enemies[owner]?.castName || (owner === this.castBlowBy ? this.castBlow : '');
+    if (this.castBlowBy >= 0 && (cause === undefined || cause === this.enemies[this.castBlowBy]?.def.name)) return this.castBlow;
+    return '';
   }
 
   /**
@@ -5512,7 +5535,7 @@ export class World {
    * `src` is the enemy that dealt the hit, when known (Bulwark thorns and reflects go back to it). `cause` names a hit
    * with no `src` for the loss screen's "what hurt most" line (noteHurt); left out, the hit is put down to `src`.
    */
-  private hurtPlayer(amount: number, src = -1, unblockable = false, cause?: string): void {
+  private hurtPlayer(amount: number, src = -1, unblockable = false, cause?: string, blow?: string): void {
     if (this.invulnerable || (this.player.shieldT > 0 && !unblockable)) return;
     // Swallowed: nothing outside can reach this hero (coalClock digests them).
     if ((this.player.swallowT ?? 0) > 0) return;
@@ -5691,7 +5714,7 @@ export class World {
       this.floorSaves++;
       amount = Math.max(0, p.hp - 1);
     }
-    this.noteHurt(p, Math.min(amount, Math.max(0, p.hp)), cause ?? (src >= 0 ? this.enemies[src]?.def.name : undefined) ?? 'the dungeon');
+    this.noteHurt(p, Math.min(amount, Math.max(0, p.hp)), cause ?? (src >= 0 ? this.enemies[src]?.def.name : undefined) ?? 'the dungeon', blow ?? (cause === undefined ? this.blowFor(src) : ''));
     p.hp -= amount;
     p.hurtFlash = 0.15;
     p.stirHurt = (p.stirHurt ?? 0) + amount / p.maxHp;
@@ -8786,6 +8809,14 @@ export class World {
   }
 
   private finishCast(i: number): void {
+    // Batch 16 step 5c: what it draws or lands as it ends keeps the cast's name (blowFor), though castName is cleared below.
+    const was = this.castBlow, wasBy = this.castBlowBy;
+    this.castBlow = this.enemies[i].castName;
+    this.castBlowBy = i;
+    try { this.finishCastBody(i); } finally { this.castBlow = was; this.castBlowBy = wasBy; }
+  }
+
+  private finishCastBody(i: number): void {
     const e = this.enemies[i];
     const id = e.castId;
     const name = e.castName;
@@ -10493,7 +10524,7 @@ export class World {
     // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
     // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
     if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, echo: false, art: '', turn: -1 });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? this.blowFor(owner, cause) : '', echo: false, art: '', turn: -1 });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -13066,7 +13097,7 @@ export class World {
     if (craw?.alive && craw.kind === 'craw') this.despawn(this.crawIndex);
     this.crawIndex = -1;
     if (digested) {
-      this.noteHurt(q, Math.max(0, q.hp), ENEMIES.craw.name);
+      this.noteHurt(q, Math.max(0, q.hp), ENEMIES.craw.name, '');
       q.hp = 0;
       this.events.push({ type: 'digested', hero: k });
     } else {
@@ -13734,7 +13765,7 @@ export class World {
         // Ventwalker (3): standing in the gold circle heals.
         if (ok && this.setCount('ventwalker') >= 3) this.healPlayer(p.maxHp * SET_TUNING.vwHeal * this.treasureNum('ventwalker'));
         if (!ok) {
-          this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t));
+          this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t), t.blow);
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
             this.spawn('ashling', t.x + dcos(a) * 60, t.y + dsin(a) * 60);
@@ -13769,7 +13800,7 @@ export class World {
       if (t.kind === 'hit' && p.hp > 0) this.countTell(p, !!t.wasIn, inside);
       // A smothered bloom lands on the shield: the Bulwark takes half.
       this.tellFrom = t.owner;
-      if (inside) this.hurtPlayer(t.dmg * this.tierDamage * (smother ? 0.5 : 1), -1, false, this.telegraphCause(t));
+      if (inside) this.hurtPlayer(t.dmg * this.tierDamage * (smother ? 0.5 : 1), -1, false, this.telegraphCause(t), t.blow);
       this.tellFrom = -1;
     }
   }
@@ -13821,7 +13852,7 @@ export class World {
           continue;
         }
         if (!ok) {
-          this.eachHero(() => this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t)));
+          this.eachHero(() => this.hurtPlayer(t.dmg * this.tierDamage, -1, false, this.telegraphCause(t), t.blow));
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
             this.spawn('ashling', t.x + dcos(a) * 60, t.y + dsin(a) * 60);
@@ -13860,7 +13891,7 @@ export class World {
         if (t.kind === 'hit' && this.player.hp > 0) this.countTell(this.player, ((mask >> h) & 1) === 1, inside);
         // A smothered bloom lands on the shield: that Bulwark takes half.
         this.tellFrom = t.owner;
-        if (inside) this.hurtPlayer(t.dmg * this.tierDamage * (h === smother ? 0.5 : 1), -1, false, this.telegraphCause(t));
+        if (inside) this.hurtPlayer(t.dmg * this.tierDamage * (h === smother ? 0.5 : 1), -1, false, this.telegraphCause(t), t.blow);
         this.tellFrom = -1;
       });
     }

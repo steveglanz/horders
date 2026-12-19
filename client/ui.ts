@@ -4,7 +4,7 @@ import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
 import { rescuerOf } from '../sim/bot';
-import { downstrokeLine } from './downline';
+import { downstrokeLine, downTitle } from './downline';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
@@ -474,7 +474,10 @@ export class Hud {
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
     // spends its last boss pick-up while you're already down ("Stay put" would be stale).
-    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner("You're down", noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you');
+    // Batch 16 step 5c (19 Dec panel: the casual went down twice without knowing which attack): the banner's title names
+    // the blow the moment you fall ("Felled by Ground Pound (Morrowfang)", sim/mastery.ts blowLine); "You're down" when
+    // nothing was recorded.
+    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner(downTitle(p), noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you');
     this.wasDown = down;
     this.wasNoRevive = noRevive;
     if (hpHtml !== this.hpHtml) { this.hpHtml = hpHtml; $('hpText').innerHTML = hpHtml; }

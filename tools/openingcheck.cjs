@@ -149,6 +149,25 @@ const playOut = async (page, said, shot, tag) => {
     })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   });
+  // Batch 16 step 5c: a line naming Roll must show before the hounds' first bite (a swing winding up) or first hit. The
+  // swing winds up 0.3 s, so this looks every animation frame (warp 3: about 2 game ticks a frame).
+  await page.evaluate(() => {
+    window.__bite = { rollAt: -1, rollLine: '', biteAt: -1, hurtAt: -1 };
+    const vis = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
+    const look = () => {
+      const w = window.__ember.scene()?.world;
+      if (w && w.firstDelve) {
+        const b = window.__bite;
+        const ban = document.querySelector('#banner')?.classList.contains('show') ? `${vis('#bannerTitle')} | ${vis('#bannerSub')}` : '';
+        for (const line of [vis('#coach'), ban]) if (b.rollAt < 0 && /\bRoll\b/.test(line)) { b.rollAt = w.time; b.rollLine = line; }
+        if (b.biteAt < 0 && w.enemies.some((e) => e.alive && e.kind === 'cinderhound' && e.swingT > 0)) b.biteAt = w.time;
+        if (b.hurtAt < 0 && Object.keys(w.player.hurtBy ?? {}).some((k) => /hound/i.test(k))) b.hurtAt = w.time;
+        if (b.biteAt >= 0 && b.hurtAt >= 0) return;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   const said = [];
   const shot = new Set();
   // Fight 1's turn (14 Dec): Combustion lights at half her health (with its freeze), and the bot wins fight 1.
@@ -165,7 +184,13 @@ const playOut = async (page, said, shot, tag) => {
   // Each freeze once, in fight 1 (stored per browser once answered).
   console.log('holds:', holds.join(', '));
   if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
-  if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
+  if (!said.some((x) => x.v.includes('Your attack fires on its own. Hounds bite up close: Roll away.'))) fail('no R1 line');
+  const bite = await page.evaluate(() => window.__bite);
+  const f1 = (t) => (t < 0 ? 'never' : `t=${t.toFixed(2)}s`);
+  console.log(`hounds: Roll line ${f1(bite.rollAt)} ("${bite.rollLine}"), first bite wind-up ${f1(bite.biteAt)}, first hound hit ${f1(bite.hurtAt)}`);
+  const firstBite = [bite.biteAt, bite.hurtAt].filter((t) => t >= 0).sort((a, b) => a - b)[0] ?? -1;
+  if (bite.rollAt < 0) fail('no line named Roll in the opening');
+  else if (firstBite >= 0 && bite.rollAt > firstBite) fail(`the Roll line came after the hounds' first bite (${f1(bite.rollAt)} > ${f1(firstBite)})`);
   if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll or flick the stick to get out.')) fail('no roll line');
   // Batch 16 step 5a: the first draft's header says the run level and what it brings, over the Spark line.
   if (!said.some((x) => x.k === 'draft' && /^Run level \d+: a SparkSparks are power-ups for this delve\. Pick one\.$/.test(x.v))) fail('no draft line');
