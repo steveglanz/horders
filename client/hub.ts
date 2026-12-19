@@ -38,7 +38,8 @@ import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/conten
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
-import { canTemper, canUpgrade, temperItem, upgradeItem } from '../sim/forge';
+import { canTemper, canUpgrade, maxForgeLevel, temperItem, upgradeGain, upgradeItem } from '../sim/forge';
+import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootTop } from '../sim/progressline';
 import { telemetry } from './telemetry';
@@ -727,6 +728,7 @@ export class Hub {
     const ci = CLASS_ICON[cls];
     const glow = h.wear?.glow ? GLOWS[h.wear.glow] : undefined;
     const worn = items.length;
+    const sheet = heroSheet(h);
     $('heroCard').innerHTML = `
       <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${glyph(ci.d, 30)}</span>
         <div><b>${CLASSES[cls].name}</b>${h.wear?.title ? `<div class="worn-title">${h.wear.title}</div>` : ''}<div class="sub"><span class="lv">Lv ${h.level}</span><span>${CLASSES[cls].role}</span></div></div></div>
@@ -739,6 +741,10 @@ export class Hub {
         <div class="kit-cols"><div>
         <div class="sec-h"><span>Gear</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>
         <div class="gear">${gear}</div>
+        <div class="sec-h"><span>Stats</span><span class="muted">As you start a delve</span></div>
+        <div class="hstats">${sheet.map((r) => `<button class="hstat" data-st="${r.id}" data-sfx="click"><span class="sn">${r.name}</span><b>${r.total}</b>`
+          + `<span class="sp">${r.parts.length ? r.parts.map((p) => `${p.from} ${p.text}`).join(' · ') : 'Gear and talents add to it'}</span></button>`).join('')}</div>
+        <div class="tal-help stats-foot">${SHEET_FOOT}</div>
         </div><div>
         <div class="sec-h"><span>Talents</span><span class="${pts ? 'gold' : 'muted'}">${pts ? `${pts} unspent` : `${h.wins} wins / ${h.runs} delves`}</span></div>
         <div class="tal-help">${HELP.heroTalents} Hold a talent for details.</div>
@@ -747,6 +753,13 @@ export class Hub {
       </details>`;
     const worn2 = setsWorn(h);
     $('heroCard').querySelector<HTMLButtonElement>('[data-journal]')?.addEventListener('click', () => this.openJournal());
+    // Batch 16 step 5h: each stat says what it does on a hold, and on a tap (it has nothing else to do).
+    $('heroCard').querySelectorAll<HTMLButtonElement>('.hstat[data-st]').forEach((b) => {
+      const r = sheet.find((x) => x.id === b.dataset.st);
+      if (!r) return;
+      setTip(b, () => `<b>${r.name}</b> · ${r.total}<br>${r.does}`);
+      b.addEventListener('click', () => toggleTip(b));
+    });
     $('heroCard').querySelectorAll<HTMLElement>('.slot[data-slot]').forEach((el) => {
       const it = items.find((i) => i.slot === el.dataset.slot);
       if (it) setTip(el, () => itemHtml(it, '', worn2));
@@ -1714,9 +1727,26 @@ export class Hub {
     const h = this.hero();
     const up = canUpgrade(h, it);
     const tm = canTemper(h, it);
-    const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
+    // Batch 16 step 5h: the button's tip says what the raise adds before you pay ("+0.5% damage").
+    const gain = upgradeGain(it);
+    const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
       + (it.stats.length > 1 ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? 'Reroll the weakest bonus stat' : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
     return (isWorn ? '' : `<button class="sbtn eq" data-e="${it.id}" data-sfx="equip">Equip</button><button class="sbtn danger" data-s="${it.id}" data-sfx="salvage" title="Break it down for ${RARITY[it.rarity].salvage} embers">Salvage +${RARITY[it.rarity].salvage}</button>`) + forge;
+  }
+
+  /**
+   * Batch 16 step 5h (min-maxer, 19 Dec panel: "Refire 197" on a worn piece and "Upgrade 107" on a bag piece read as
+   * two things, and "Refire shows no gain before paying"): under an item's buttons, what the next raise adds, and for a
+   * Refire that it is the same raise past the Forge cap, dearer each level past. Shown while embers are short too, so
+   * the number is there to save for; not when the cap blocks it (the button's tip says how to lift the cap).
+   */
+  private forgeNext(it: Item): string {
+    const h = this.hero();
+    const up = canUpgrade(h, it);
+    const gain = upgradeGain(it);
+    if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
+    return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
+      + (up.refire ? `. Refire is an Upgrade past your Forge cap (iLvl ${maxForgeLevel(h)}); each level past costs more.` : '') + '</div>';
   }
 
   /** Wires item action buttons under root; after() runs once the hero changed. */
@@ -1816,6 +1846,7 @@ export class Hub {
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
       + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
+      + this.forgeNext(it)
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${FIRST_SIGHT.forge}</div>`
