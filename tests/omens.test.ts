@@ -1,3 +1,4 @@
+import { MIN_WARNING_SEC } from '../client/style';
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
@@ -46,6 +47,18 @@ describe('omens', () => {
       return w.enemies.find((e) => e.alive && e.castId)!.castDur;
     };
     expect(durs(['quickened']) / durs([])).toBeCloseTo(OMEN_TUNING.quickenedCast);
+  });
+
+  it('quickened never takes a cast under the 0.8 s warning floor (polish.md F1)', () => {
+    expect(OMEN_TUNING.quickenedFloor).toBe(MIN_WARNING_SEC);
+    const w = new World({ seed: 5, route: ['brute'], omens: ['quickened'] });
+    const start = (dur: number) => {
+      (w as unknown as { startCast(i: number, id: string, name: string, dur: number, s: boolean): boolean }).startCast(0, 'searingLook', 'Searing Look', dur, false);
+      return w.enemies[0].castDur;
+    };
+    expect(start(1)).toBeCloseTo(0.8);
+    expect(start(2)).toBeCloseTo(2 * OMEN_TUNING.quickenedCast);
+    expect(start(0.6)).toBeCloseTo(0.6);
   });
 
   it('warded grants one shield below half health', () => {

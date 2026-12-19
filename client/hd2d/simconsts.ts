@@ -42,8 +42,15 @@ export const SIM = {
   swingArc: 1.9,
   /** FOE_SWING.bossWind: a raid boss's swing wind-up. */
   swingBossWind: 0.8,
+  /** ONDREL.gripReach: the Iron Uncle's Slag Grip wedge reaches this far past his edge (batch 15 step 9b), not swingReach. */
+  gripReach: 30,
   /** PLANT.settle: seconds a ranged hero stands still before its basic attack is at full power (the planted glow). */
   plantSettle: 0.08,
   /** PLANT.classes: the heroes that plant to shoot. */
   plantClasses: ['emberwright', 'lumen', 'slagbinder'] as readonly string[],
 } as const;
+
+/** How far past its own radius and the hero's a foe's swing wedge reaches (World.runSwing, World.runOndrel's Slag Grip). */
+export function swingReachFor(kind?: string): number {
+  return kind === 'ondrel' ? SIM.gripReach : SIM.swingReach;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALLAST, DIMHORN, FOE_SWING, LAMPEYE, ONDRELV2, OSKEL, OVERFLOW, PLANT, ROLL, SLAG_KIT } from '../sim/world';
+import { BALLAST, DIMHORN, FOE_SWING, LAMPEYE, ONDREL, ONDRELV2, OSKEL, OVERFLOW, PLANT, ROLL, SLAG_KIT } from '../sim/world';
 import { SIM } from '../client/hd2d/simconsts';
 import { DOOR_ROOM, HALLS } from '../sim/halls';
 
@@ -23,6 +23,7 @@ describe('3D view sim constants', () => {
     expect(SIM.oskelRivetR).toBe(OSKEL.rivetRadius);
     expect(SIM.swingWind).toBe(FOE_SWING.wind);
     expect(SIM.swingReach).toBe(FOE_SWING.reach);
+    expect(SIM.gripReach).toBe(ONDREL.gripReach);
     expect(SIM.swingArc).toBe(FOE_SWING.arc);
     expect(SIM.swingBossWind).toBe(FOE_SWING.bossWind);
     expect(SIM.plantSettle).toBe(PLANT.settle);
