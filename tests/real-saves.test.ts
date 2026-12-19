@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadHero, saveHero } from '../client/save';
-import { applyRun, gearScore, HeroProfile, ITEM_WORD_RENAMES, loadoutFor, pointsAvailable, TITLE_RENAMES } from '../sim/hero';
+import { applyRun, gearScore, HeroProfile, ITEM_WORD_RENAMES, loadoutFor, pointsAvailable, repairItemIds, TITLE_RENAMES } from '../sim/hero';
 import { fixRarity, Item, TREASURES } from '../sim/content/items';
 import { isTreeNode } from '../sim/content/trees';
 import { RunSummary } from '../sim/world';
@@ -49,8 +49,11 @@ describe('real saves (batch 8 step 6)', () => {
 
   for (const f of FILES) {
     it(`${f} loads with nothing lost`, () => {
+      // Batch 15 step 13f: a save holding two items under one id (the hour-10 save: 25 pairs) loads with each copy under
+      // its own id (sim/hero.ts repairItemIds); everything below is checked against that renumbered save.
       const raw = read(f);
-      const h = load(structuredClone(raw));
+      repairItemIds(raw);
+      const h = load(structuredClone(read(f)));
 
       // Level, purse and records.
       for (const k of ['level', 'xp', 'runs', 'wins', 'bestTime', 'maxTier', 'pity', 'nextItemId', 'forged', 'cls', 'lastTier'] as const) expect(h[k], k).toEqual(raw[k]);

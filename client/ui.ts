@@ -430,12 +430,7 @@ export class Hud {
     $('target').hidden = true;
     $('toasts').innerHTML = '';
     // The last run's banner ("Smolderhusk falls" lasts 3.2 s, the end screen comes 1.7 s after) must not carry into this one.
-    $('banner').classList.remove('show');
-    this.bannerTimer = 0;
-    this.bannerBriefAt = 0;
-    this.bannerNext = undefined;
-    this.bannerNextAt = 0;
-    this.bannerCur = undefined;
+    this.clearBanner();
     this.bannerLog = [];
     $('perf').hidden = !this.showPerf;
     this.buildBar(w.cls, w);
@@ -642,7 +637,7 @@ export class Hud {
     const b = $('banner');
     if (!b.classList.contains('show')) return; // keep its place while it fades out
     const target = $('target');
-    let top = '', bottom = '';
+    let top = '', bottom = '', left = '';
     const landscape = !this.narrow.matches;
     const warn = b.classList.contains('warn');
     const line = b.classList.contains('line');
@@ -665,12 +660,22 @@ export class Hud {
         buffs.childElementCount || !$('omenChips').hidden ? $('fxRow').getBoundingClientRect().bottom + 6 : 0,
       ));
       if (below > base || slim) { top = `${Math.max(below, base)}px`; bottom = 'auto'; }
+      // Batch 15 step 13f (co-op duo, 19 Dec): in a party on a short portrait phone the line went up under the target
+      // frame, right over the party frames down the left. It keeps that height and starts right of the frames instead.
+      const party = $('party');
+      if (line && !landscape && !party.hidden && top !== '') {
+        const pr = party.getBoundingClientRect();
+        const y = parseFloat(top);
+        if (pr.height && pr.bottom > y && pr.top < y + b.offsetHeight + 40) left = `${Math.round(pr.right + 6)}px`;
+      }
     }
-    const key = `${top}|${bottom}`;
+    const key = `${top}|${bottom}|${left}`;
     if (key === this.bannerTop) return;
     this.bannerTop = key;
     b.style.top = top;
     b.style.bottom = bottom;
+    b.style.left = left;
+    b.style.right = left ? '8px' : '';
     this.placeDing();
   }
 
@@ -1300,15 +1305,15 @@ export class Hud {
       };
       if (shortTitle && this.shortPhone()) $('bannerTitle').textContent = shortTitle;
       let shown = [short, short && firstSentence(short), sub, firstSentence(sub)].find((s): s is string => !!s && fits(s));
+      // Batch 15 step 13f (small phone panel, 19 Dec, 320x568 in 2D: "The Coldmarrow  A room wakes when…" lost its
+      // end, while the 3D warning line wrapped and read whole). Nothing fits one line: the shortest whole line (`short`,
+      // else the sub's first sentence) wraps to two lines instead of losing its end to "…".
       if (shown === undefined) {
-        const words = firstSentence(short || sub).replace(/[.!?]$/, '').split(' ');
-        while (words.length > 1 && shown === undefined) {
-          words.pop();
-          const s = `${words.join(' ').replace(/[,:;]$/, '')}…`;
-          if (fits(s)) shown = s;
-        }
+        shown = short ? firstSentence(short) : firstSentence(sub);
+        subEl.textContent = shown;
+        subEl.style.fontSize = '';
+        b.classList.add(two);
       }
-      if (shown === undefined) { subEl.textContent = ''; subEl.style.fontSize = ''; }
       // `unlisted`: Omens and the twist (the pause menu's Omens box has them) and her taunts (flavour) aren't listed.
       if ((shown ?? '') !== sub && !(unlisted && short && shown === short)) {
         this.bannerLog = this.bannerLog.filter((l) => l.title !== title).concat({ title, sub }).slice(-6);
@@ -1344,7 +1349,7 @@ export class Hud {
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
-  private partyRows: { hero: number; el: HTMLElement; fill: HTMLElement; tag: HTMLElement; mark: HTMLElement; markText: string; down: boolean; reviving: boolean }[] = [];
+  private partyRows: { hero: number; el: HTMLElement; fill: HTMLElement; tag: HTMLElement; mark: HTMLElement; markText: string; down: boolean; reviving: boolean; hp: number; heal: HTMLElement }[] = [];
 
   private buildParty(w: World): void {
     const box = $('party');
@@ -1360,7 +1365,7 @@ export class Hud {
       // Fill with bots: a bot's class tile wears the bot mark on its corner instead of "(bot)" after the name,
       // so the name and role chip keep the row's room on a phone.
       const bot = isBotAlly(w, j) ? `<span class="pfbot" title="Bot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      rows.push(`<div class="pf${bot ? ' bot' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div></div>`);
+      rows.push(`<div class="pf${bot ? ' bot' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
     }
     // G6: in a boss fight the party shares one pick-up; this chip shows whether it's still there.
     if (rows.length) rows.push('<div class="pfrev" hidden><span class="rvg">+</span><span class="rvt"></span></div>');
@@ -1371,7 +1376,8 @@ export class Hud {
     box.querySelectorAll<HTMLElement>('.pf').forEach((el) => {
       const hero = Number(el.dataset.h);
       el.querySelector('b')!.textContent = isBotAlly(w, hero) ? botName(w.heroes[hero].name) : w.heroes[hero].name;
-      this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false });
+      const q = w.heroData(hero).player;
+      this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false, hp: q.hp, heal: el.querySelector('.pfh') as HTMLElement });
     });
   }
 
@@ -1429,6 +1435,17 @@ export class Hud {
       // G6: while a hero is down, their bar shows the revive filling instead of health.
       const rev = down ? Math.min(1, (q.reviveT ?? 0) / w.reviveSeconds) : 0;
       r.fill.style.width = `${down ? 100 * rev : (100 * Math.max(0, q.hp)) / q.maxHp}%`;
+      // Batch 15 step 13f (co-op duo, 19 Dec: "I could not tell from the frames whether my Radiant Burst healed anyone").
+      // A heal that lands on an ally (3% of their health or more since the last tick, so no trickle) flashes their row
+      // green and floats the amount over it.
+      const gain = q.hp - r.hp;
+      r.hp = q.hp;
+      if (!down && !r.down && gain >= Math.max(1, q.maxHp * 0.03)) {
+        r.heal.textContent = `+${Math.round(gain).toLocaleString()}`;
+        r.el.classList.remove('healed');
+        void r.el.offsetWidth;
+        r.el.classList.add('healed');
+      }
       if (down !== r.down) {
         r.down = down;
         r.el.classList.toggle('down', down);
@@ -1514,7 +1531,22 @@ export class Hud {
     $('rewards').appendChild(b);
   }
 
+  /** Takes the banner (and any follow-up queued behind it) off the screen now. */
+  clearBanner(): void {
+    $('banner').classList.remove('show');
+    $('bannerTitle').textContent = '';
+    $('bannerSub').textContent = '';
+    this.bannerTimer = 0;
+    this.bannerBriefAt = 0;
+    this.bannerNext = undefined;
+    this.bannerNextAt = 0;
+    this.bannerCur = undefined;
+  }
+
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
+    // Batch 15 step 13f (small phone panel, 19 Dec): a loss's last banner ("Phoenix Feather  You rise from the ashes")
+    // stayed up under the end screen, and on the hub after it, since the HUD stops ticking when the run ends.
+    this.clearBanner();
     const s = w.summary();
     this.coach.hide();
     $('end').classList.remove('rush', 'deeper');

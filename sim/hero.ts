@@ -665,6 +665,51 @@ export function pickTreasure(place: DungeonId, cls: ClassId | undefined, slot: S
 }
 
 /**
+ * The hero's next free item id once a run's drops are banked. The World numbers every item it rolls from the run's
+ * start id, a bag left on the floor too, so a run's drops can skip ids ("i100" left behind, "i101" picked up). Counting
+ * only how many came home gave the end chest "i101" again: the min-maxer's 20-hour save held 25 such pairs, and a worn
+ * piece's id then found the wrong item (batch 15 step 13f: "6 equipped" over 8 worn tiles, a ring in the head slot).
+ */
+export function nextIdAfter(hero: HeroProfile, drops: readonly Item[]): number {
+  let next = hero.nextItemId + drops.length;
+  for (const it of drops) {
+    const m = /^i(\d+)$/.exec(it.id);
+    if (m) next = Math.max(next, Number(m[1]) + 1);
+  }
+  return next;
+}
+
+/**
+ * Batch 15 step 13f: a save from before nextIdAfter can hold two items under one id. The one a slot wears keeps the id
+ * (the one whose slot is that slot, as the wearing was done by slot); every other copy gets a new id at the end. Also
+ * moves nextItemId past every id held. Returns how many items it renumbered (0: the save was already clean).
+ */
+export function repairItemIds(hero: HeroProfile): number {
+  const byId = new Map<string, Item[]>();
+  for (const it of hero.inventory) byId.set(it.id, [...(byId.get(it.id) ?? []), it]);
+  let next = hero.nextItemId;
+  for (const it of hero.inventory) { const m = /^i(\d+)$/.exec(it.id); if (m) next = Math.max(next, Number(m[1]) + 1); }
+  let fixed = 0;
+  for (const [id, same] of byId) {
+    if (same.length < 2) continue;
+    const slot = (Object.keys(hero.equipped) as Slot[]).find((sl) => hero.equipped[sl] === id);
+    const keep = (slot && same.find((it) => it.slot === slot)) || same[0];
+    for (const it of same) {
+      if (it === keep) continue;
+      it.id = `i${next++}`;
+      fixed++;
+    }
+  }
+  hero.nextItemId = next;
+  // A slot that names an item of another slot (or none at all) is empty, as equip() could never have put it there.
+  for (const sl of Object.keys(hero.equipped) as Slot[]) {
+    const it = hero.inventory.find((i) => i.id === hero.equipped[sl]);
+    if (!it || it.slot !== sl) { delete hero.equipped[sl]; fixed++; }
+  }
+  return fixed;
+}
+
+/**
  * Rolls a run's loot. Deterministic for a given seed, so the server can roll
  * (or re-check) the same result. Mutates nothing; returns the items and the
  * new pity counter.
@@ -694,7 +739,7 @@ export function rollLoot(
     if (epicUp(rarity)) gotEpic = true;
     const slot = SLOTS[rng.int(SLOTS.length)];
     const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1);
-    items.push(makeItem(rng, `i${hero.nextItemId + runDrops.length + k}`, slot, rarity, ilvl, hero.cls ?? 'emberwright', s.dungeon));
+    items.push(makeItem(rng, `i${nextIdAfter(hero, runDrops) + k}`, slot, rarity, ilvl, hero.cls ?? 'emberwright', s.dungeon));
   }
   pity = gotEpic ? 0 : pity + 1;
   return { items, pity };
@@ -803,7 +848,7 @@ export function applyRun(
   const deedsBefore = hero.deeds ?? backfillDeeds(hero);
   hero.inventory.push(...runDrops);
   for (const id of runEquipped) equip(hero, id);
-  hero.nextItemId += runDrops.length;
+  hero.nextItemId = nextIdAfter(hero, runDrops);
   const runsBefore = savedRuns(hero);
   // Batch 6 fix step 6c: read before this run moves the tier, the Key or the place's own mark.
   const fire = fireFor(hero, s);

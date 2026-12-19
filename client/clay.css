@@ -237,6 +237,9 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #hud #ding { color: var(--gold3); text-shadow: 0 2px 0 var(--gold2), 0 4px 0 var(--ink0), 2px 4px 0 var(--ink0); }
 
 /* ---- Action bar: abilities are glazed tiles in their own colour; ready-to-Interrupt is a hard blue ring. ---- */
+/* Batch 15 step 13f (kid, 19 Dec: lit 3D wall pillars behind "HEAT fuels skills" in the Kiln). The label sits on the
+   floor, not on a panel, so it gets a dark edge on every side and a soft dark halo, not just the 1 px under it. */
+#actionbar #heatText { text-shadow: 0 0 2px var(--ink0), 1px 1px 0 var(--ink0), -1px -1px 0 var(--ink0), 1px -1px 0 var(--ink0), -1px 1px 0 var(--ink0), 0 0 6px rgba(12, 9, 11, 0.9); }
 #actionbar #heat { border-radius: 0; background: var(--ink0); box-shadow: 0 0 0 1px var(--ink0), 0 2px 0 rgba(12, 9, 11, 0.7); }
 #actionbar #heatFill { border-radius: 0; background: linear-gradient(90deg, #a8351a, var(--ember), #ffd27a); }
 #actionbar #heat.over { box-shadow: 0 0 0 1px var(--ink0), 0 0 0 3px #ffe2a0; }
