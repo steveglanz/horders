@@ -157,6 +157,7 @@ export class HallsView {
     this.floor.destroy();
     this.rings.destroy();
     for (const s of this.sleepers) s.destroy();
+    document.body.classList.remove('hallsMapOpen');
     this.mapBox.remove();
     this.mapBtn.remove();
     this.arrow.remove();
@@ -171,6 +172,7 @@ export class HallsView {
     for (const s of this.sleepers) s.setVisible(false);
     this.mapBox.hidden = true;
     this.mapBtn.hidden = true;
+    document.body.classList.remove('hallsMapOpen');
     this.arrow.hidden = true;
     this.tag.hidden = true;
     this.guardMark.hidden = true;
@@ -536,6 +538,9 @@ export class HallsView {
     this.mapBtn.hidden = !f.compact || fighting;
     this.mapBtn.textContent = this.open ? 'Close' : 'Map';
     this.mapBox.classList.toggle('big', f.compact && this.open);
+    // Batch 16 step 5d: the opened map is centred over the action bar's place (out of a fight only), so the bar and the
+    // room arrow step aside while it is open (index.html body.hallsMapOpen).
+    document.body.classList.toggle('hallsMapOpen', f.compact && this.open);
     if (!show) return;
     // The map's bounds in world units (H2c rooms by their outline, H1's by their circle), cached: the map never moves.
     this.bounds ??= mapBounds(m);
@@ -547,16 +552,13 @@ export class HallsView {
     let boxW = 128, boxH = 128;
     let place: { left: number; top: number } | null = null;
     if (big) {
-      // A phone's opened map takes the larger of two clear areas: above the action bar (full width), or beside it
-      // (landscape: the bar holds the bottom right). Both start under the Map button, so the top row stays readable.
+      // A phone's opened map takes the screen under the Map button, centred, over the action bar (it opens only out of a
+      // fight, and a tap on it closes it). Batch 16 step 5d (19 Dec panel, new player and veteran: "a narrow column
+      // pushed to the left, not centred"): it used to take the larger of the areas above or beside the bar, and a tall
+      // map always won the strip beside it, which on a portrait phone is the left half.
       const W = window.innerWidth, H = window.innerHeight, g = 8;
       const top = (this.mapBtn.getBoundingClientRect().bottom || 98) + g;
-      const bar = document.getElementById('actionbar')?.getBoundingClientRect();
-      const barTop = bar && bar.height ? bar.top : H, barLeft = bar && bar.width ? bar.left : W;
-      let areas = [
-        { left: 12, top, w: W - 24, h: barTop - g - top },
-        { left: 12, top, w: barLeft - g - 12, h: H - 12 - top },
-      ];
+      let areas = [{ left: 12, top, w: W - 24, h: H - 12 - top }];
       // Party frames win (design, 25 Nov: health keeps a party alive): an area that would cover them gives way to the
       // part of it beside the frames or below them, whichever fits the map bigger.
       const pe = document.getElementById('party');
@@ -575,7 +577,9 @@ export class HallsView {
       place = a;
     }
     const fit = Math.min(boxW / (x1 - x0), boxH / (y1 - y0));
-    const cw = Math.max(64, Math.round(Math.min(boxW, (x1 - x0) * fit + 16))), chh = Math.max(64, Math.round(Math.min(boxH, (y1 - y0) * fit + 16)));
+    // Batch 16 step 5d: a phone's opened map is a sheet as wide as its area, the map centred in it, so the marks' words
+    // fit beside a tall map (the opening's is five times taller than wide) and it no longer reads as a thin column.
+    const cw = big ? boxW : Math.max(64, Math.round(Math.min(boxW, (x1 - x0) * fit + 16))), chh = Math.max(64, Math.round(Math.min(boxH, (y1 - y0) * fit + 16)));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     // Redrawn about 6 times a second (enough for dots walking), or at once when something changed.
     const locks = m.rooms.map((r) => { const l = lockOf(r); return l < 0 ? '-' : l < GRATE_WARN ? 'w' : 's'; }).join('');
@@ -584,8 +588,10 @@ export class HallsView {
     this.mapStamp = stamp;
     // Centred in its clear area (inline, so the stylesheet's centring is only the fallback).
     if (place) {
-      this.mapBox.style.left = `${Math.round(place.left + (boxW - cw) / 2)}px`;
-      this.mapBox.style.top = `${Math.round(place.top + (boxH - chh) / 2)}px`;
+      // The box's own border counts (it sat 4 px right of centre).
+      const bw = this.mapBox.offsetWidth - this.mapBox.clientWidth, bh = this.mapBox.offsetHeight - this.mapBox.clientHeight;
+      this.mapBox.style.left = `${Math.round(place.left + (boxW - cw - bw) / 2)}px`;
+      this.mapBox.style.top = `${Math.round(place.top + (boxH - chh - bh) / 2)}px`;
       this.mapBox.style.transform = 'none';
       this.mapBox.style.bottom = 'auto';
     } else this.mapBox.style.left = this.mapBox.style.top = this.mapBox.style.transform = this.mapBox.style.bottom = '';
@@ -681,9 +687,14 @@ export class HallsView {
       else if (pk.state === 'asleep') mark(X(pk.x), Y(pk.y), half, '#ff4d3d');
       else mark(X(pk.x), Y(pk.y), half, MAP_GLAZE.room, '#ff4d3d');
     }
+    const guard = m.packs.find((p) => p.guard);
+    // Batch 16 step 5d (19 Dec panel: "no labels or legend, just brown circles"): the door guard is marked wherever it
+    // stands, seen or not, with the gold ring of its chevron (#hallsGuard), until it falls.
+    const guardUp = !!guard && guard.state !== 'cleared' && !guard.skipped;
+    if (guardUp && !m.seen[guard.room]) mark(X(guard.x), Y(guard.y), Math.max(3 * px, 60 * sc), MAP_GLAZE.dark, GOLD);
+    else if (guardUp) { const h = Math.max(3 * px, 60 * sc) + 2 * px; ctx.strokeStyle = GOLD; ctx.lineWidth = 2 * px; ctx.strokeRect(Math.round(X(guard.x)) - h, Math.round(Y(guard.y)) - h, 2 * h, 2 * h); }
     // The boss door: always marked (gold once open), so the goal is never a mystery. A slab with an ink outline and a
     // light lip on top.
-    const guard = m.packs.find((p) => p.guard);
     const dx = Math.round(X(m.door.x) - 9 * px), dy = Math.round(Y(m.door.y) - 4 * px);
     ctx.fillStyle = ink; ctx.fillRect(dx - px, dy - px, 18 * px + 2 * px, 8 * px + 2 * px);
     ctx.fillStyle = guard?.state === 'cleared' ? GOLD : MAP_GLAZE.door;
@@ -703,6 +714,35 @@ export class HallsView {
       }
       else mark(X(q.x), Y(q.y), 3 * px, '#5fe07a');
     }
+    // Batch 16 step 5d: the opened map says what its three marks are, in words beside them: you, the door guard (until
+    // it falls) and the boss door. tools/waycheck.cjs reads data-marks.
+    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean }[] = [];
+    if (big) {
+      const me = this.world.heroData(this.world.acting).player;
+      if (me.hp > 0) marks.push({ x: X(me.x), y: Y(me.y), half: 6 * px, text: 'You', col: '#5fe07a', left: true });
+      if (guardUp) marks.push({ x: X(guard.x), y: Y(guard.y), half: Math.max(3 * px, 60 * sc) + 2 * px, text: 'Door guard', col: GOLD });
+      marks.push({ x: X(m.door.x), y: Y(m.door.y), half: 9 * px, text: guard?.state === 'cleared' ? 'Boss door: open' : 'Boss door', col: guard?.state === 'cleared' ? GOLD : MAP_GLAZE.doorLip });
+      ctx.font = `700 ${12 * px}px ${getComputedStyle(this.mapBox).fontFamily || 'sans-serif'}`;
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      const placed: { y: number; left: boolean }[] = [];
+      for (const k of marks) {
+        const tw = ctx.measureText(k.text).width, gap = 5 * px;
+        // Its own side (you on the left, so you and the guard don't share a line), the other side when a word already
+        // sits there at its height (a short map puts the guard just under the door), else the side with room.
+        let left = !!k.left;
+        if (placed.some((q) => q.left === left && Math.abs(q.y - k.y) < 15 * px)) left = !left;
+        if (left && k.x - k.half - gap - tw < 2 * px) left = false;
+        else if (!left && k.x + k.half + gap + tw > SW - 2 * px) left = true;
+        placed.push({ y: k.y, left });
+        ctx.textAlign = left ? 'right' : 'left';
+        const tx = left ? k.x - k.half - gap : k.x + k.half + gap;
+        ctx.strokeStyle = ink; ctx.lineWidth = 3 * px; ctx.strokeText(k.text, tx, k.y);
+        ctx.fillStyle = k.col; ctx.fillText(k.text, tx, k.y);
+      }
+    }
+    const said = marks.map((k) => k.text).join(',');
+    if (this.mapBox.dataset.marks !== said) this.mapBox.dataset.marks = said;
   }
 
   /**

@@ -1111,6 +1111,23 @@ export function arrowGoal(m: HallsMap, x: number, y: number): { x: number; y: nu
   return { x: r.x, y: r.y };
 }
 
+/**
+ * Batch 16 step 5d (19 Dec panel: the kid read "Find the door guard" as stuck, since it stayed up after the Urn Warden,
+ * a big foe that was not the guard): the HUD's goal line between fights. While the door guard stands it counts the
+ * main-path rooms still to walk to its room from the furthest one seen, so it changes after every fight: "Door guard:
+ * 2 rooms on" (short: "ahead" pushed the health bar at 320 px), "Door guard: next room"; then "The boss door is open". A map whose guard is off the main path (none
+ * today) keeps the old line.
+ */
+export function guardLine(m: HallsMap): string {
+  const guard = m.packs.find((p) => p.guard);
+  if (!guard || guard.state === 'cleared') return 'The boss door is open';
+  const main = mainRooms(m);
+  let far = 0;
+  main.forEach((r, i) => { if (m.seen[r]) far = i; });
+  const n = main.indexOf(guard.room) - far;
+  return n === 1 ? 'Door guard: next room' : n > 1 ? `Door guard: ${n} rooms on` : 'Find the door guard';
+}
+
 /** The arrow's last way point and the goal it led to (arrowWay's memory, one per walker or view). */
 export interface ArrowMemo { x: number; y: number; gx: number; gy: number }
 
@@ -1121,8 +1138,14 @@ export interface ArrowMemo { x: number; y: number; gx: number; gy: number }
  * walls, not stones), so the arrow swung 35 degrees each frame and a hero holding the stick its way never got past.
  */
 export function arrowWay(m: HallsGeo, x: number, y: number, goal: { x: number; y: number }, memo?: ArrowMemo): { x: number; y: number } {
-  if (memo && memo.gx === goal.x && memo.gy === goal.y && dhypot(memo.x - x, memo.y - y) >= 30 && clearWalk(m, x, y, memo.x, memo.y)) return { x: memo.x, y: memo.y };
   const wp = hallsWay(m, x, y, goal.x, goal.y);
+  // Batch 16 step 5d (19 Dec panel, 3 testers: "after the Urn Warden the arrow pointed behind me"): the kept point must
+  // still be AHEAD, within 60 degrees of the fresh way point. Walking out of a room off its axis, the room's
+  // far doorway stayed kept after the hero passed it (more than 30 away and still in a straight line), so the arrow
+  // pointed back down the corridor, 47 of 207 sampled frames of the opening's walk (bot, seeds 1-3). A stone's two
+  // sides are ~35 degrees apart, so the kept point still wins there and the arrow doesn't swing.
+  if (memo && memo.gx === goal.x && memo.gy === goal.y && dhypot(memo.x - x, memo.y - y) >= 30 && clearWalk(m, x, y, memo.x, memo.y)
+    && (memo.x - x) * (wp.x - x) + (memo.y - y) * (wp.y - y) > 0.5 * dhypot(memo.x - x, memo.y - y) * dhypot(wp.x - x, wp.y - y)) return { x: memo.x, y: memo.y };
   if (memo) { memo.x = wp.x; memo.y = wp.y; memo.gx = goal.x; memo.gy = goal.y; }
   return wp;
 }

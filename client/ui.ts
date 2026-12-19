@@ -1,4 +1,5 @@
 /** HTML overlay: HUD, talent drafts, banners, menus and the touch joystick. */
+import { guardLine } from '../sim/halls';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
@@ -525,8 +526,7 @@ export class Hud {
     else if (w.rush) next = `Boss ${w.rush.leg + 1} of ${w.rush.of}`;
     else if (w.hallsOn && w.phase !== 'fight') {
       // Phase 18 Halls H1: between fights on the map, the goal (the door guard is the one pack that can't be skipped).
-      const guard = w.halls!.packs.find((p) => p.guard);
-      next = guard && guard.state !== 'cleared' ? 'Find the door guard' : 'The boss door is open';
+      next = guardLine(w.halls!);
     } else if (w.hallsOn) next = ''; // In a fight the target frame says it all; the room's grates say why you can't leave.
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
     else if (w.phase === 'intro') next = `Fight ${w.encounter + 1} of ${w.route.length} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
@@ -1590,6 +1590,16 @@ export class Hud {
       b.replaceWith(done);
     }, { once: true });
     $('rewards').appendChild(b);
+  }
+
+  /**
+   * Batch 16 step 5d (19 Dec panel: "The Urn Warden" read as still up after its fight): a fight's own banner, and what
+   * is queued behind it (its Omens, twist, named foe), goes when that fight is won. Another banner on screen stays.
+   */
+  endFightBanner(titles: string[]): void {
+    const cur = this.bannerCur;
+    if (!cur || !$('banner').classList.contains('show') || !titles.includes(cur.title)) return;
+    this.clearBanner();
   }
 
   /** Takes the banner (and any follow-up queued behind it) off the screen now. */

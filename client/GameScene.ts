@@ -2752,6 +2752,8 @@ export class GameScene extends Phaser.Scene {
           if (ev.kind === 'named') this.hud.ding('Named path!');
           break;
         case 'encounterClear':
+          // Batch 16 step 5d: the won fight's banner goes with it (the opening's rooms are titled by FIRST_DELVE.names).
+          if (w.hallsOn) this.hud.endFightBanner([ENCOUNTERS[ev.id].name, ...(w.firstDelve && FIRST_DELVE.names[ev.id] ? [FIRST_DELVE.names[ev.id]!] : [])]);
           this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : 'Cleared!');
           break;
         case 'bossSay':
