@@ -148,6 +148,14 @@
   .pfbot { position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; display: grid; place-items: center; border-radius: 50%; background: #120a08; border: 1px solid var(--gc); color: var(--gc); }
   .pf .gtile .pfbot svg { width: 9px; height: 9px; }
   .pf.down .pfbot { opacity: 0.5; }
+  /* Batch 15 step 13f (co-op duo): a heal that lands on an ally flashes their row and floats the amount (ui.ts tickParty). */
+  .pf { position: relative; }
+  .pf .pfh { position: absolute; right: 6px; top: -3px; font: 800 12px var(--sans); color: #8dffab; text-shadow: 0 0 3px #000, 0 1px 2px #000; opacity: 0; pointer-events: none; }
+  .pf.healed { animation: pfHealGlow 0.7s ease-out; }
+  .pf.healed .pfh { animation: pfHealUp 1s ease-out; }
+  @keyframes pfHealGlow { 0% { box-shadow: 0 0 0 0 rgba(111,224,138,0.95), inset 0 0 12px rgba(111,224,138,0.6); } 100% { box-shadow: 0 0 0 7px rgba(111,224,138,0), inset 0 0 12px rgba(111,224,138,0); } }
+  @keyframes pfHealUp { 0% { opacity: 0; transform: translateY(4px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+  @media (prefers-reduced-motion: reduce) { .pf.healed .pfh { animation-name: pfHealFade; } @keyframes pfHealFade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
   .pfbar { height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(0,0,0,0.6); overflow: hidden; }
   .pfbar div { height: 100%; width: 100%; background: linear-gradient(90deg, #3fa86a, #6fe08a); transition: width 0.12s; }
   /* Downed: the name and icon grey out, the bar turns into the revive meter. */
@@ -801,6 +809,12 @@
   /* Batch 15 step 12: a loss's lesson on the short phone screen (client/endbrief.ts frontTip). Plain text, wrapped, so
      the tip is read whole; hidden everywhere else (the lesson card under More, and wide screens, already show it). */
   #endTip { display: none; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--text); }
+  /* Batch 15 step 13f (small phone panel, 19 Dec, 320x568): with the Deeper Door card up, the Hero XP box started under
+     the sticky button row, half drawn behind "More about this delve". On a short portrait phone it waits while the door
+     asks (the headline already says "Level N!", More shows it); Leave puts it back. */
+  @media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
+    #end:not(.home, .rush, .deeper, .openloss, .more):has(#endDeeper:not([hidden])) #endXp { display: none; }
+  }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so

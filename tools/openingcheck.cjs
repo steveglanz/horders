@@ -3,7 +3,8 @@
 // coach and banner lines as they show, the first draft line, the short Kiln Mother's lines and moves (PR 3), and the end; then a second fresh save quits mid-opening and
 // must land back on the wake screen with no run counted. PR 4 (Home): checks the end card, the hub after it (Delve and the Forge
 // only, reached by the Home card's one button) and that its Delve starts a normal Kiln tier 1 run. Also: no coach line runs off the
-// screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone)
+// screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone;
+// SAVE_OUT=<file> writes the save on the home hub just after the first win)
 // The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button
 // (the roll freeze is answered by a push of the stick instead, batch 4 step 4).
 // Fight 1's turn (Steve 14 Dec, FIRST_DELVE.midFire): Combustion lights at half her health, the game freezes on it once
@@ -234,6 +235,8 @@ const playOut = async (page, said, shot, tag) => {
       pill: document.querySelector('#placePill').textContent.trim(), say: document.querySelector('#townSay').hidden ? '' : document.querySelector('#townSay').textContent };
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/6-hub.png` });
+  // SAVE_OUT=<file> (batch 15 step 13d): keep this fresh save, just after the first win, for uxaudit's HOMEHERO.
+  if (process.env.SAVE_OUT) fs.writeFileSync(process.env.SAVE_OUT, await page.evaluate(() => localStorage.getItem('horders.hero.v1')));
   if (!(await page.evaluate(() => document.querySelector('#end').hidden))) fail('the end screen still shows over the hub');
   console.log('hub after:', JSON.stringify(hub));
   // The town of Wick (docs/design/town.md): the home hub is the scene with only the Forge lit (its plate says Upgrade),
