@@ -2233,7 +2233,7 @@ export const SOUNDS = {
 
   // ---- Foe and boss casts that still played the generic castWarn (11 Dec 2026, sound brief B6). Each says what is coming
   // in the place it plays in; trash wind-ups are short (many foes cast at once), boss ones longer.
-  /** A Hound's (and an Andiron's) Snap: a quick snarl and a jaw clack as it lunges its 0.6 s cone. */
+  /** A Hound's (and an Andiron's) Snap: a quick snarl and a jaw clack as it lunges its 0.8 s cone. */
   snapWarn: [
     { wave: 'saw', f: 210, f2: 330, dur: 0.36, vol: 0.2, a: 0.02, lp: 2200, vib: [24, 0.06], curve: 1.2 },
     { wave: 'noise', f: 0, dur: 0.34, vol: 0.16, a: 0.1, lp: 3000, hp: 700, curve: 1.3 },

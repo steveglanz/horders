@@ -16,6 +16,11 @@
 //   error   a page error.
 // It also lists, without failing, buttons under 44 px (Apple's minimum tap size). Writes <tag>-report.json and
 // results.txt; prints ALL PASS or the count of fails.
+//
+// TAPS=1 (batch 15 step 4, polish.md S3) also taps every button of every screen once and writes <tag>-taps.md, a
+// table of screen x button x what changed (tools/uxtaps.cjs says how a change is seen). A tap that changes nothing
+// fails. The buttons that leave the run (Quit run, Main menu, Delve again) are tapped last, from the loss screen and
+// a fresh run. With TAPS=1 one size takes ~10-15 minutes; name the sizes (p390 p320).
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -35,6 +40,8 @@ const PF = '/mnt/project-files/horders/playtesters/reports/2026-12-17-batch10';
 const HERO = fs.readFileSync(process.env.HERO || `${PF}/h10-broken.json`, 'utf8');
 const SEALHERO = fs.readFileSync(process.env.SEALHERO || `${PF}/seal-t6.json`, 'utf8');
 const RUN = process.env.RUN !== '0';
+const TAPS = process.env.TAPS === '1';
+const { HELPERS, RESET_HOOK, reloadWith, tapAll } = require('./uxtaps.cjs');
 
 const dist = path.resolve('dist');
 const srv = http.createServer((q, r) => {
@@ -138,12 +145,17 @@ const HUD_BLOCKS = ['#level', '#hud .row .hp', '#hud .row .stat', '#pauseBtn', '
 async function newPage(browser, vp, hero, query) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { if (h) localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
+  await ctx.addInitScript(HELPERS);
+  await ctx.addInitScript(RESET_HOOK);
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   await ctx.route('https://challenges.cloudflare.com/**', (r) => r.abort());
   const page = await ctx.newPage();
-  const errs = [];
+  const errs = [], dialogs = [];
   page.on('pageerror', (e) => errs.push(e.message));
+  // A confirm() is answered "no" (Playwright's default too); the tap pass lists what it asked.
+  page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
   await page.goto(URL0() + query);
+  page.__dialogs = dialogs;
   return { ctx, page, errs };
 }
 
@@ -151,12 +163,27 @@ async function run(browser, tag) {
   const vp = VIEWS[tag];
   const report = { viewport: vp, screens: {} };
   let n = 0;
-  const shoot = async (page, key, roots, blocks) => {
+  const taps = [];
+  // TAPS=1: tap every button of the screen once. `back` brings the screen back after each tap; `reset` reloads the
+  // page with the screen's save (for a tap that changed the save or started a run from the hub).
+  const tapScreen = async (page, key, roots, back, o = {}) => {
+    if (!TAPS || !back) return;
+    const t0 = Date.now();
+    const rows = await tapAll(page, roots, back, { dialogs: page.__dialogs, ...o });
+    report.screens[key] = { ...(report.screens[key] || {}), taps: rows };
+    for (const r of rows) taps.push({ key, ...r });
+    const dead = rows.filter((r) => r.dead);
+    const missed = rows.filter((r) => r.missed);
+    if (missed.length) console.log(`note (${tag}) ${key}: first tap did nothing, second did, on ${missed.map((r) => `${r.name} "${r.label}"`).join(', ')}`);
+    log(!dead.length, `(${tag}) ${key}: tapped ${rows.length} buttons in ${Math.round((Date.now() - t0) / 1000)} s${dead.length ? `, nothing changed on ${dead.map((r) => `${r.name} "${r.label}"`).join(', ')}` : ', each one changed something'}`);
+  };
+  const shoot = async (page, key, roots, blocks, back, o) => {
     const file = `${tag}-${String(++n).padStart(2, '0')}-${key}.png`;
     await page.screenshot({ path: path.join(out, file) });
     const r = await check(page, roots, blocks);
     report.screens[key] = { file, ...r };
     log(!r.probs.length, `(${tag}) ${key}: ${r.probs.length ? r.probs.join('; ') : 'clean'}${r.small.length ? ` [small taps ${r.small.length}]` : ''}`);
+    await tapScreen(page, key, roots, back, o);
     return r;
   };
   const closeSheets = (page) => page.evaluate(() => { for (const id of ['sheet', 'settings', 'gen']) { const s = document.getElementById(id); if (s) s.hidden = true; } });
@@ -165,7 +192,8 @@ async function run(browser, tag) {
   {
     const { ctx, page, errs } = await newPage(browser, vp, null, '?seed=7');
     await page.waitForTimeout(4000);
-    await shoot(page, 'fresh-first', ['#wake']);
+    const backFresh = async () => { await page.evaluate(() => sessionStorage.setItem('uxReset', '[]')); await page.reload(); await page.waitForTimeout(4000); };
+    await shoot(page, 'fresh-first', ['#wake'], [], backFresh);
     log(!errs.length, `(${tag}) fresh save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
     await ctx.close();
   }
@@ -174,9 +202,12 @@ async function run(browser, tag) {
   const { ctx, page, errs } = await newPage(browser, vp, HERO, '?seed=7');
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(1200);
+  // A tap that changed the save, or started a run from the hub: the page again with the screen's save.
+  const reset = (save) => reloadWith(page, save);
+  const toTown = async () => { await closeSheets(page); await page.evaluate(() => { document.getElementById('bag').hidden = true; window.__ember.hub().go('town'); }); await page.waitForTimeout(300); };
   await page.evaluate(() => window.__ember.hub().go('town'));
   await page.waitForTimeout(500);
-  await shoot(page, 'town', ['#title', '#tabbar']);
+  await shoot(page, 'town', ['#title', '#tabbar'], [], toTown, { reset });
 
   // The buildings, by tapping their plates (as a player does).
   const plate = async (b) => {
@@ -187,48 +218,46 @@ async function run(browser, tag) {
     await page.waitForTimeout(500);
     return ok;
   };
+  const bagItem = () => page.evaluate(() => { const e = document.querySelector('#bagList [data-i]'); if (e) { e.click(); return true; } return false; });
   if (await plate('forge')) {
     // The Forge plate opens the bags on the item its badge points at (Upgrade or Refire): that card first.
-    if (await page.evaluate(() => !document.getElementById('sheet').hidden)) await shoot(page, 'forge-pointed-item', ['#sheet']);
+    if (await page.evaluate(() => !document.getElementById('sheet').hidden)) await shoot(page, 'forge-pointed-item', ['#sheet'], [], async () => { await toTown(); await plate('forge'); }, { reset });
     await closeSheets(page);
-    await shoot(page, 'forge-bags', ['#bag']);
-    const item = await page.evaluate(() => { const e = document.querySelector('#bagList [data-i]'); if (e) { e.click(); return true; } return false; });
+    await shoot(page, 'forge-bags', ['#bag'], [], async () => { await toTown(); await plate('forge'); await closeSheets(page); }, { reset });
+    const item = await bagItem();
     await page.waitForTimeout(400);
-    if (item) await shoot(page, 'forge-item', ['#sheet', '#gen']);
+    if (item) await shoot(page, 'forge-item', ['#sheet', '#gen'], [], async () => { await toTown(); await plate('forge'); await closeSheets(page); await bagItem(); await page.waitForTimeout(400); }, { reset });
     await closeSheets(page);
     await page.evaluate(() => document.getElementById('bagClose')?.click());
   } else log(false, `(${tag}) no Forge plate`);
-  if (await plate('trade')) await shoot(page, 'trade-hall', ['#title', '#tabbar']); else log(false, `(${tag}) no Trade Hall plate`);
-  if (await plate('long')) await shoot(page, 'long-hall-coop', ['#title', '#tabbar']); else log(false, `(${tag}) no Long Hall plate`);
-  if (await plate('board')) await shoot(page, 'notice-board', ['#sheet']); else log(false, `(${tag}) no Notice Board plate`);
+  if (await plate('trade')) await shoot(page, 'trade-hall', ['#title', '#tabbar'], [], () => plate('trade'), { reset }); else log(false, `(${tag}) no Trade Hall plate`);
+  if (await plate('long')) await shoot(page, 'long-hall-coop', ['#title', '#tabbar'], [], () => plate('long'), { reset }); else log(false, `(${tag}) no Long Hall plate`);
+  if (await plate('board')) await shoot(page, 'notice-board', ['#sheet'], [], () => plate('board'), { reset }); else log(false, `(${tag}) no Notice Board plate`);
   if (await plate('journal')) {
     for (const p of ['places', 'treasures', 'deeds']) {
-      await page.evaluate((p) => window.__ember.hub().openJournal(p), p);
-      await page.waitForTimeout(400);
-      await shoot(page, `journal-${p}`, ['#sheet']);
+      const openJ = async () => { await page.evaluate((p) => window.__ember.hub().openJournal(p), p); await page.waitForTimeout(400); };
+      await openJ();
+      await shoot(page, `journal-${p}`, ['#sheet'], [], async () => { await plate('journal'); await openJ(); }, { reset });
     }
   } else log(false, `(${tag}) no Journal plate`);
   await closeSheets(page);
 
   // The place sheet (Delve tab) and its chips.
-  await page.evaluate(() => window.__ember.hub().go('town'));
-  await page.waitForTimeout(300);
-  await page.evaluate(() => document.getElementById('placePill').click());
-  await page.waitForTimeout(500);
-  await shoot(page, 'delve-sheet', ['#title', '#tabbar']);
+  const delveSheet = async () => { await toTown(); await page.evaluate(() => document.getElementById('placePill').click()); await page.waitForTimeout(500); };
+  await delveSheet();
+  await shoot(page, 'delve-sheet', ['#title', '#tabbar'], [], delveSheet, { reset });
   const chips = await page.evaluate(() => [...document.querySelectorAll('#tiers [data-prep]')].map((b) => b.dataset.prep));
   for (const c of chips) {
-    await closeSheets(page);
-    await page.evaluate((c) => document.querySelector(`#tiers [data-prep="${c}"]`).click(), c);
-    await page.waitForTimeout(400);
-    await shoot(page, `chip-${c}`, ['#sheet']);
+    const openChip = async () => { await closeSheets(page); await page.evaluate((c) => document.querySelector(`#tiers [data-prep="${c}"]`)?.click(), c); await page.waitForTimeout(400); };
+    await openChip();
+    await shoot(page, `chip-${c}`, ['#sheet'], [], async () => { await delveSheet(); await openChip(); }, { reset });
   }
   await closeSheets(page);
 
   // Settings, with About and Copy bug report.
-  await page.evaluate(() => document.getElementById('setBtn').click());
-  await page.waitForTimeout(400);
-  await shoot(page, 'settings', ['#settings']);
+  const openSettings = async () => { await toTown(); await page.evaluate(() => document.getElementById('setBtn').click()); await page.waitForTimeout(400); };
+  await openSettings();
+  await shoot(page, 'settings', ['#settings'], [], openSettings, { reset });
   await page.evaluate(() => { const b = document.getElementById('bugCopyBtn'); b?.scrollIntoView({ block: 'center' }); });
   await page.waitForTimeout(200);
   await page.evaluate(() => document.getElementById('bugCopyBtn')?.click());
@@ -248,17 +277,37 @@ async function run(browser, tag) {
     const fight = await page.waitForFunction(() => { const s = window.__ember.scene(); const w = s.world; const p = w.player; if (w.enemies.some((e) => e.alive && Math.hypot(e.x - p.x, e.y - p.y) < 220)) { s.warp = 0; return true; } return false; }, null, { timeout: 600000, polling: 200 }).then(() => true, () => false);
     log(fight, `(${tag}) reached a fight`);
     await page.waitForTimeout(600);
-    await shoot(page, 'run-hud', HUD_ROOTS, HUD_BLOCKS);
+    // The HUD's taps: the hero can't fall and the autopilot lets go of the buttons, so each change is the tap's.
+    const hudBack = async () => {
+      await page.evaluate(() => {
+        const s = window.__ember.scene(); const w = s.world;
+        if (!document.getElementById('draft').hidden) { w.player.pendingLevels = 0; w.choices = []; if (w.state !== 'ended') w.state = 'running'; document.getElementById('draft').hidden = true; }
+        if (!document.getElementById('pause').hidden) document.getElementById('resumeBtn').click();
+        // The last chip's tip too, so a chip tap opens its own tip rather than swapping the words in one already up.
+        for (const id of ['sheet', 'gen', 'tip']) { const e = document.getElementById(id); if (e) e.hidden = true; }
+        s.paused = false; s.warp = 1; s.autopilot = false; s.autoPick = true; w.player.invulnerable = true; // warp 1: the fight runs at its own speed (0 stops it, and no tap would land)
+      });
+      // Every ability ready, so each ability tap is a fair one (a cooling button already shows its count as the why-not).
+      await page.evaluate(() => { const w = window.__ember.scene().world; const p = w.player; p.cds = p.cds.map(() => 0); p.gcd = 0; p.heat = Math.max(p.heat, ...w.abilities.map((_, i) => w.abilityCost(i))); });
+      await page.waitForTimeout(150);
+    };
+    await shoot(page, 'run-hud', HUD_ROOTS, HUD_BLOCKS, hudBack, { ownOnly: true });
+    if (TAPS) await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.world.player.invulnerable = false; });
     // A Spark draft, opened the way the game opens one.
-    await page.evaluate(() => { const s = window.__ember.scene(); const w = s.world; s.autoPick = false; s.paused = true; w.player.pendingLevels = Math.max(1, w.player.pendingLevels || 0); w.openDraft(); s.hud.draftShownFor = -1; s.hud.showDraft(w); });
+    const openDraft = () => page.evaluate(() => { const s = window.__ember.scene(); const w = s.world; s.autoPick = false; s.paused = true; w.player.pendingLevels = Math.max(1, w.player.pendingLevels || 0); w.openDraft(); s.hud.draftShownFor = -1; s.hud.showDraft(w); });
+    await openDraft();
     await page.waitForTimeout(600);
     const cards = await page.evaluate(() => document.getElementById('draft').hidden ? 0 : document.querySelectorAll('#cards .card').length);
     log(cards > 0, `(${tag}) a Spark draft shows ${cards} cards`);
-    await shoot(page, 'run-draft', ['#draft']);
+    await shoot(page, 'run-draft', ['#draft'], [], async () => { if (await page.evaluate(() => document.getElementById('draft').hidden)) { await openDraft(); await page.waitForTimeout(600); } });
     await page.evaluate(() => { const s = window.__ember.scene(); const w = s.world; w.player.pendingLevels = 0; w.choices = []; w.state = 'running'; s.paused = false; s.autoPick = true; document.getElementById('draft').hidden = true; });
-    await page.evaluate(() => document.getElementById('pauseBtn').click());
-    await page.waitForTimeout(500);
-    await shoot(page, 'run-pause', ['#pause']);
+    const openPause = async () => {
+      await page.evaluate(() => { for (const id of ['sheet', 'gen']) { const e = document.getElementById(id); if (e) e.hidden = true; } if (document.getElementById('pause').hidden) document.getElementById('pauseBtn').click(); });
+      await page.waitForTimeout(500);
+    };
+    await openPause();
+    // Quit run leaves the run: it is tapped last, after the end screens.
+    await shoot(page, 'run-pause', ['#pause'], [], openPause, { skip: (b) => (b.name === '#quitBtn' ? 'leaves the run (tapped last, see "leave")' : '') });
     await page.evaluate(() => document.getElementById('resumeBtn').click());
     await page.waitForTimeout(300);
     // A boss: straight into the Kiln Mother's room.
@@ -269,27 +318,46 @@ async function run(browser, tag) {
     const met = await page.waitForFunction(() => { const s = window.__ember.scene(); const w = s.world; const b = w.enemies.find((e) => e.alive && e.kind === 'kilnMother'); if (b && w.time - b.spawnedAt > 4 && Math.hypot(b.x - w.player.x, b.y - w.player.y) < 300) { s.warp = 0; return true; } return false; }, null, { timeout: 600000, polling: 200 }).then(() => true, () => false);
     log(met, `(${tag}) met the Kiln Mother`);
     await page.waitForTimeout(600);
-    await shoot(page, 'run-boss', HUD_ROOTS, HUD_BLOCKS);
-    // The win's end screen, as the game draws it.
+    await shoot(page, 'run-boss', HUD_ROOTS, HUD_BLOCKS, hudBack, { ownOnly: true });
+    if (TAPS) await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; });
+    // The win's end screen, as the game draws it (its arguments kept, so the tap pass can draw it again).
+    await page.evaluate(() => { const s = window.__ember.scene(); const h = s.hud; const show = h.showEnd.bind(h); h.showEnd = (...a) => { window.__uxEnd = a; return show(...a); }; });
     await page.evaluate(() => { const s = window.__ember.scene(); s.world.player.invulnerable = false; for (const e of s.world.enemies) if (e.alive && e.def.rank === 'boss') e.hp = 1; s.warp = 2; });
     const won = await page.waitForSelector('#end:not([hidden])', { timeout: 300000 }).then(() => true, () => false);
+    // The end screen's own buttons; Main menu, Delve again and Try tier 1 leave it and are tapped last.
+    const LEAVE = new Set(['#menuBtn', '#againBtn', '#lowerBtn']);
+    const endSkip = { skip: (b) => (LEAVE.has(b.name) ? 'leaves the end screen (tapped last, see "leave")' : '') };
     if (log(won, `(${tag}) the end screen shows`)) {
       await page.waitForTimeout(1500);
-      await shoot(page, 'end-win', ['#end']);
+      await shoot(page, 'end-win', ['#end'], [], async () => { await page.evaluate(() => { for (const id of ['sheet', 'gen']) { const e = document.getElementById(id); if (e) e.hidden = true; } window.__ember.scene().hud.showEnd(...window.__uxEnd); document.getElementById('end').scrollTo(0, 0); }); await page.waitForTimeout(500); }, endSkip);
       // A Key win and a loss, drawn on the same end screen (keyparshots.cjs's way).
       for (const kind of ['key', 'loss']) {
-        await page.evaluate((kind) => {
+        const showKind = () => page.evaluate((kind) => {
           const sc = window.__ember.scene(); const w = sc.world; const hero = window.__ember.hero();
           w.victory = kind !== 'loss'; w.state = 'ended'; w.time = kind === 'loss' ? 130 : 111;
           const worn = new Set(Object.values(hero.equipped));
           const items = kind === 'loss' ? [] : hero.inventory.filter((i) => !worn.has(i.id)).slice(-3);
           const rewards = { heroXp: 0, items, levelsGained: 0, carriedEmbers: 22, keyFrom: 10, keyTo: kind === 'loss' ? 9 : 12, keyEmbers: kind === 'loss' ? 40 : 80 };
           if (kind === 'loss') { delete rewards.keyFrom; delete rewards.keyTo; delete rewards.keyEmbers; }
+          for (const id of ['sheet', 'gen']) { const e = document.getElementById(id); if (e) e.hidden = true; }
           sc.hud.showEnd(w, rewards, hero);
           document.getElementById('end').scrollTo(0, 0);
         }, kind);
+        await showKind();
         await page.waitForTimeout(1200);
-        await shoot(page, `end-${kind}`, ['#end']);
+        await shoot(page, `end-${kind}`, ['#end'], [], async () => { await showKind(); await page.waitForTimeout(500); }, endSkip);
+      }
+      // The buttons that leave: Main menu from the loss screen, Delve again from it, then Quit run in that new run.
+      if (TAPS) {
+        const lossAgain = async () => { if (await page.evaluate(() => document.getElementById('end').hidden)) return; await page.waitForTimeout(100); };
+        await tapScreen(page, 'leave-menu', ['#menuBtn'], lossAgain);
+        // Back on the hub: draw the loss screen again over it for Delve again (the screen the player was on).
+        await page.evaluate(() => { const sc = window.__ember.scene(); if (sc?.hud && window.__uxEnd) { sc.hud.showEnd(...window.__uxEnd); } });
+        await page.waitForTimeout(800);
+        await tapScreen(page, 'leave-again', ['#againBtn'], lossAgain);
+        await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 120000 }).catch(() => {});
+        await page.waitForTimeout(1000);
+        await tapScreen(page, 'leave-quit', ['#quitBtn'], openPause);
       }
     }
   }
@@ -301,13 +369,20 @@ async function run(browser, tag) {
     const { ctx, page, errs } = await newPage(browser, vp, SEALHERO, '?seed=7&seal=1&store=fake');
     await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
     await page.waitForTimeout(1200);
-    await page.evaluate(() => window.__ember.hub().openSeal());
-    await page.waitForTimeout(800);
-    await shoot(page, 'seal-sheet', ['#sheet']);
+    const openSeal = async () => { await page.evaluate(() => window.__ember.hub().openSeal()); await page.waitForTimeout(800); };
+    await openSeal();
+    await shoot(page, 'seal-sheet', ['#sheet'], [], openSeal, { reset: (save) => reloadWith(page, save) });
     log(!errs.length, `(${tag}) Seal save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
     await ctx.close();
   }
   fs.writeFileSync(path.join(out, `${tag}-report.json`), JSON.stringify(report, null, 1));
+  if (TAPS) {
+    const cell = (t) => String(t).replace(/\|/g, '/');
+    const md = [`# Every button tapped once at ${tag} (${vp.width}x${vp.height})`, '', `${taps.length} buttons, ${taps.filter((r) => r.dead).length} changed nothing.`, '',
+      '| Screen | Button | Label | What changed |', '|---|---|---|---|',
+      ...taps.map((r) => `| ${r.key} | ${cell(r.name)} | ${cell(r.label)} | ${r.dead ? '**nothing**' : cell(r.what)} |`)];
+    fs.writeFileSync(path.join(out, `${tag}-taps.md`), md.join('\n') + '\n');
+  }
 }
 
 (async () => {
