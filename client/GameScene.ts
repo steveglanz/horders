@@ -37,9 +37,10 @@ import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
 import { display, flashScale, onDisplayChange, palette, shakeScale, textScale } from './settings';
 import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
-import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
+import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_SHARE, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
 import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
+import { swingReachFor } from './hd2d/simconsts';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
@@ -3637,7 +3638,7 @@ export class GameScene extends Phaser.Scene {
       for (const e of w.enemies) {
         if (!e.alive || e.swingT <= 0) continue;
         const f = Math.min(1, 1 - e.swingT / (e.def.rank === 'boss' ? FOE_SWING.bossWind : FOE_SWING.wind));
-        const r = e.def.radius + 12 + FOE_SWING.reach, a0 = e.swingA - FOE_SWING.arc / 2, a1 = e.swingA + FOE_SWING.arc / 2;
+        const r = e.def.radius + 12 + swingReachFor(e.kind), a0 = e.swingA - FOE_SWING.arc / 2, a1 = e.swingA + FOE_SWING.arc / 2;
         g.fillStyle(DANGER, 0.1 + 0.2 * f).slice(e.x, e.y, r, a0, a1, false).fillPath();
         g.lineStyle(2 * lk, DANGER, 0.5 + 0.4 * f).slice(e.x, e.y, r, a0, a1, false).strokePath();
       }
@@ -8376,7 +8377,7 @@ export class GameScene extends Phaser.Scene {
       const d = Math.hypot(e.x - from.x, e.y - from.y) || 1;
       this.knocks[i] = {
         at: this.time.now, born: e.spawnedAt, ux: (e.x - from.x) / d, uy: (e.y - from.y) / d,
-        amp: KNOCK_RANKS.has(rank) && !e.def.stationary ? f.knock : 0, ms: f.knockMs, flashMs: f.flashMs,
+        amp: e.def.stationary ? 0 : f.knock * (KNOCK_SHARE[rank] ?? 0), ms: f.knockMs, flashMs: f.flashMs,
         mix: rank === 'normal' || rank === 'elite' ? FLASH_MIX[rank] : 0,
       };
     }

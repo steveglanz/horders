@@ -53,7 +53,7 @@ import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
 import { dangerAt } from './danger';
-import { SIM } from './simconsts';
+import { SIM, swingReachFor } from './simconsts';
 import { buildHalls3d, type HallsView } from './halls3d';
 import { buildKm3d, makeKmBellows } from './kilnmother3d';
 import { buildSlag3d } from './ondrelslag3d';
@@ -4041,7 +4041,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const mat = s.m.material as THREE.MeshBasicMaterial;
       const map = (swingTex ??= canvasTex(swingCone(SIM.swingArc / 2)));
       if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
-      const r = (e.def.radius + 12 + SIM.swingReach) * S;
+      const r = (e.def.radius + 12 + swingReachFor(e.kind)) * S;
       s.m.visible = true; s.m.position.set(x, FLOOR + 0.02 + ti * 0.0004, z);
       s.m.scale.set(r * 2 * (128 / 124), r * 2 * (128 / 124), 1);
       s.m.rotation.z = -e.swingA;
