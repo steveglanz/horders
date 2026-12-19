@@ -130,7 +130,11 @@ export function retryCard(h: HeroProfile, upgradeName: string): RetryCard | unde
  * Hearthkeeper's, from the spec; only the opening's seven words (rule 5).
  */
 export const HOME_LINES = {
-  sub: 'The hearth roars, and the Forge lights.',
+  /** Batch 15 step 13c (19 Dec panel: "no Victory" on a boss win): the Home card's title; Back in Wick moved to `sub`. */
+  title: 'Victory',
+  sub: 'The Kiln Mother falls. Back in Wick, the Forge lights.',
+  /** Batch 15 step 13c: the level the opening reached, over the skills delve 2 gains. */
+  level: (n: number) => `Hero level ${n}!`,
   embers: (n: number) => `You carried home ${n} ${n === 1 ? 'ember' : 'embers'}.`,
   keeper: 'Bring more.',
 } as const;

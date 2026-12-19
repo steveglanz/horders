@@ -787,6 +787,10 @@
   #end.home #endMastery .m-bp > div { margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.35; }
   #end.home #endMastery .m-tiles { justify-content: center; margin-top: 6px; }
   #end.home #endMastery .m-keeper { margin-top: 8px; font-style: italic; color: #ffc861; }
+  /* Batch 15 step 13c: the level the opening reached and the skills delve 2 gains, over the embers line. */
+  #end.home #endMastery .m-level { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--card-line); line-height: 1.35; }
+  #end.home #endMastery .m-level b { display: block; font: 600 22px var(--serif); color: var(--gold); }
+  #end.home #endMastery .m-level span { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; color: #ffe2c2; }
   /* Playtest 11 Dec (phone): short end screens (the Home and lost-opening cards, Boss Rush) sat at the top over a
      blank screen. Their cards now sit in the middle: the title takes half the free space, the button row the other. */
   #end:is(.home, .rush, .deeper) #endTitle { margin-top: auto; }
@@ -829,9 +833,20 @@
        you and the party wait behind #endMore. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief:not(:empty) { display: block; }
     #end.loss:not(.home, .rush, .deeper, .openloss, .more) #endTip:not(:empty) { display: block; }
-    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note, #endXp .kv) { display: none !important; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note) { display: none !important; }
     /* Batch 12 step 6: at the level cap #endXp holds only the notes (no XP bar), so the short screen drops its box. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endXp.capped { display: none !important; }
+    /* Batch 15 step 13c (19 Dec panel: "a big empty gap" on a tall phone's win and loss screens, "no level reached",
+       "no damage numbers until More"): the short screen's cards sit in the middle, as on the Home and Rush cards; the
+       XP box keeps its "Hero level N" row; from 700 px high the brief shows up to 4 lines (endbrief.ts END_BRIEF_TALL)
+       and the Time / Slain / Damage tiles (not the delve's level: that is the run badge's number, step 13b). */
+    #end:not(.home, .rush, .deeper, .openloss, .more) #endTitle { margin-top: auto; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief .tall { display: none; }
+    @media (min-height: 700px) {
+      #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief .tall { display: block; }
+      #end:not(.home, .rush, .deeper, .openloss, .more) #stats:not(:empty) { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+      #end:not(.home, .rush, .deeper, .openloss, .more) #stats > [data-stat="level"] { display: none; }
+    }
   }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
   #end.openloss #endMastery .ol-left { text-align: left; margin-bottom: 10px; }

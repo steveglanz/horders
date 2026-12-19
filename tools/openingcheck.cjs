@@ -213,7 +213,7 @@ const playOut = async (page, said, shot, tag) => {
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/5-home.png` });
   console.log('home card:', JSON.stringify(home));
-  if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
+  if (!home.home || home.title !== 'Victory') fail('the opening did not end on the Home card');
   const kept = await page.evaluate(() => ({ fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }));
   if (!kept.fire || kept.losses) fail(`the won fight 1 did not keep Combustion, or counted a loss: ${JSON.stringify(kept)}`);
   if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');

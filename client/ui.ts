@@ -29,13 +29,13 @@ import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintL
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { SEAL_END_LINE, endBrief, frontTip, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, frontTip, homeSkills, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
-import { HOME_LINES, isHome, isOpeningLoss, LOSS_LINES } from './opening';
+import { bonusSlots, HOME_LINES, isHome, isOpeningLoss, LOSS_LINES } from './opening';
 
 /** X6: the run-shape chips' accents: the stone of the floors, the named Rare blue, the ember of an event, the boss's gold. */
 /** The Journal has been opened in this browser (the same key as hub.ts JOURNAL_READ_KEY). */
@@ -1585,7 +1585,8 @@ export class Hud {
         const early = hero.openingFire ? FIRST_DELVE.upgrade.slot : -1;
         const fresh = w.classDef.abilities.filter((_, i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained)).map((a) => `${a.name} (${a.key})`);
         notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
-        bi.level = { level: hero.level, skill: fresh.length === 1 ? fresh[0].replace(/ \(.*\)$/, '') : undefined };
+        // Batch 15 step 13c: every skill this level opened is named on the short screen, not only a lone one.
+        bi.level = { level: hero.level, skills: fresh.map((f) => f.replace(/ \(.*\)$/, '')) };
       }
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
       const carried = rewards.carriedEmbers ?? 0;
@@ -1658,7 +1659,8 @@ export class Hud {
         : `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
         // The bar fills from where this run started (from empty after a level up).
         + `<div class="meter"><div style="width:${pct}%;--from:${rewards.levelsGained ? 0 : Math.max(0, (100 * (hero.xp - rewards.heroXp)) / need)}%"></div></div>`
-        + `<div class="kv"><span>Level ${hero.level}</span><span>${hero.xp.toLocaleString()} / ${need.toLocaleString()} XP</span></div>`
+        // Batch 15 step 13c: "Hero level", so the level reached reads on the short screen beside the run's own Spark badge.
+        + `<div class="kv"><span>Hero level ${hero.level}</span><span>${hero.xp.toLocaleString()} / ${need.toLocaleString()} XP</span></div>`
         + noteHtml;
       $('endXp').classList.toggle('capped', atCap);
       const equipped = new Set(Object.values(hero.equipped));
@@ -1730,8 +1732,13 @@ export class Hud {
     bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
-    const lines = endBrief(bi);
-    $('endBrief').innerHTML = lines.map((l) => l === SEAL_END_LINE ? `<div class="seal-end-row">${sealEndButton()}</div>` : `<div>${esc(l)}</div>`).join('');
+    // Batch 15 step 13c: a tall phone shows END_BRIEF_TALL lines; the ones past END_BRIEF_LINES carry .tall, and
+    // index.html shows them only from 700 px high, so a 320x568 screen stays at two.
+    const lines = endBrief(bi, END_BRIEF_TALL);
+    $('endBrief').innerHTML = lines.map((l, k) => {
+      const tall = k >= END_BRIEF_LINES ? ' class="tall"' : '';
+      return l === SEAL_END_LINE ? `<div class="seal-end-row${tall ? ' tall' : ''}">${sealEndButton()}</div>` : `<div${tall}>${esc(l)}</div>`;
+    }).join('');
     // The card names the blow that felled you, so the line above keeps only who hurt you most.
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
@@ -1748,7 +1755,7 @@ export class Hud {
       ['Slain', String(s.kills)],
       // Six figures and up run past the box on a 320px phone, so those go compact (the hold tip has the full number).
       ['Damage', s.damageDealt >= 100_000 ? s.damageDealt.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 }) : s.damageDealt.toLocaleString(), s.damageDealt >= 100_000 ? `${s.damageDealt.toLocaleString()} damage` : ''],
-    ].map(([k, v, tip]) => `<div${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
+    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase()}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
     const shape = runShape(w);
     // X6: each kind of chip has its own accent (the Heat's from its glyph), as a border and key colour only, so no chip
     // gets wider than X9 sized it for 320 px.
@@ -1770,7 +1777,7 @@ export class Hud {
       })
       .join('');
     this.endParty(w);
-    this.homeCard(w, rewards);
+    this.homeCard(w, rewards, hero);
     $('end').hidden = false;
   }
 
@@ -1898,7 +1905,7 @@ export class Hud {
    * (Rolled N, Quenched N), the Hearthkeeper's "Bring more." and one button, Home to the Forge (main.ts: it opens the Delve-and-Forge hub, homeHub). Everything else on the end
    * screen (XP, stats, run chips, Sparks, the world boss, Main menu) is hidden by #end.home (rule 4, rule 5).
    */
-  private homeCard(w: World, rewards?: RunRewards): void {
+  private homeCard(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
     const loss = isOpeningLoss(w);
     const home = isHome(w) || loss;
     $('end').classList.toggle('home', home);
@@ -1910,12 +1917,20 @@ export class Hud {
     const n = rewards?.embersGained ?? 0;
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
     const tiles = answerTiles(w);
-    $('endTitle').textContent = 'Back in Wick';
+    // Batch 15 step 13c (19 Dec panel: "no Victory", "feels flat" after the boss): a won boss fight says so first, and
+    // her fall is the line under it; Back in Wick and the Forge lighting stay in that line (HOME_LINES.sub).
+    $('endTitle').textContent = HOME_LINES.title;
     $('endSub').textContent = HOME_LINES.sub;
     $('endCause').hidden = true;
     // Batch 8 step 5 (kid words): one line, and what it does behind More (it ran to 4 lines on a phone).
     const bp = rewards ? blueprintShort(rewards) : null;
-    $('endMastery').innerHTML = `<div class="m-home">${HOME_LINES.embers(n)}</div>`
+    // Batch 15 step 13c: the hero level the opening reached, and the skills delve 2's bar gains (the opening hides W and
+    // E, rule 2; Combustion is new here unless it lit in her fight or a rematch). Each named, so none arrives unannounced.
+    const lvl = rewards?.levelsGained && hero ? HOME_LINES.level(hero.level) : '';
+    const gains = hero ? w.classDef.abilities.filter((_, i) => !w.unlocked(i) && (slotOpen(i, hero.level) || !!bonusSlots(hero)?.includes(i))).map((a) => a.name) : [];
+    const skills = homeSkills(gains);
+    $('endMastery').innerHTML = (lvl || skills ? `<div class="m-level">${lvl ? `<b>${lvl}</b>` : ''}${skills ? `<span>${skills}</span>` : ''}</div>` : '')
+      + `<div class="m-home">${HOME_LINES.embers(n)}</div>`
       + (bp ? `<details class="m-home m-bp"><summary>${bp.head} <span class="m-more">More</span></summary><div>${bp.more}</div></details>` : '')
       + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
