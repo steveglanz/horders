@@ -35,7 +35,7 @@ describe('party hero sheet', () => {
     const html = inspectHtml({ name: 'b', cls: 'lumen', level: 3, gear: [], bot: true, sparks: [{ name: 'Mend', n: 2, maxRank: 3, color: '#fff' }] });
     expect(html).toContain('Sparks this delve');
     expect(html).toContain('Mend 2');
-    expect(html).toContain('Delve level 3');
+    expect(html).toContain('Run level 3');
     expect(html).toContain('Bot');
     expect(inspectHtml({ name: 'c', cls: 'lumen', level: 3, gear: [], sparks: [] })).toContain('No Sparks yet.');
   });

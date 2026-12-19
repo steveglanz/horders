@@ -30,7 +30,8 @@ after the older tips (red, gold, plant, Parry, no interrupter), 6 s each.
 | Tier | The Delve sheet's Difficulty line (always; it is the row's own line) | "Tier is how hard a place is: higher tiers, tougher foes and better loot." then "Win your top tier to open the next." (or, at tier 1, "Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.") |
 
 ## Not here
-- The run HUD's level badge: fix 7b.
+- The run HUD's level badge: fix 7b, then batch 16 step 5a ("Run Lv" over the number, fills with XP; "Run level" on the
+  draft header, "Run Lv" on the end screen tile; the first draft says "Run level 2: a Spark"; `tools/levelbadgecheck.cjs`).
 - Other words testers named once (Gear score beyond the iLvl line, Salvage, Mythic, Trinket, Refire, Grit, Brood,
   Warded, Par): not on the 7f list; the step 8 re-check panel says whether any still stops a player.
 
