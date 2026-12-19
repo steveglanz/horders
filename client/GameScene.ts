@@ -1867,7 +1867,7 @@ export class GameScene extends Phaser.Scene {
           // ABILITY_IMPACT: your own pressed ability landing on a boss always feels heavy (stop, shake, buzz).
           const mine = ev.hero === undefined || ev.hero === w.acting;
           const size = mine ? this.hitScale.size(ev.amount, ev.crit) : ev.crit ? 'crit' : 'tap';
-          this.feelHit(w, ev.x, ev.y, mine && ev.press ? 'heavy' : size, mine, Math.round(ev.amount));
+          this.feelHit(w, ev.x, ev.y, mine && ev.press ? 'heavy' : size, mine, Math.round(ev.amount), ev.foe);
           break;
         }
         case 'kill': {
@@ -8362,11 +8362,13 @@ export class GameScene extends Phaser.Scene {
    * CP2 feel kit (client/feel.ts): one hit you or an ally landed. Your own hits get the number, the buzz and (solo,
    * a heavy hit) the stop; anyone's hit flashes the foe and pushes a normal one back a little, both drawn only.
    */
-  private feelHit(w: World, x: number, y: number, size: HitSize, mine: boolean, amount: number): void {
+  private feelHit(w: World, x: number, y: number, size: HitSize, mine: boolean, amount: number, foe?: number): void {
     const f = FEEL[size];
-    // The foe in that spot: the event carries the foe's position from this same tick.
-    let i = -1;
-    for (let k = 0; k < w.enemies.length; k++) { const e = w.enemies[k]; if (e.alive && e.x === x && e.y === y) { i = k; break; } }
+    // The foe struck: the event names its slot (batch 15 step 9). Its x/y are where it stood when struck, and it may have
+    // moved later in the same tick, so a search by position (kept for an event without a slot) found only 43% of hits:
+    // the rest never flashed or were pushed (tools/feelcheck.cjs).
+    let i = foe !== undefined && w.enemies[foe]?.alive ? foe : -1;
+    if (foe === undefined) for (let k = 0; k < w.enemies.length; k++) { const e = w.enemies[k]; if (e.alive && e.x === x && e.y === y) { i = k; break; } }
     const e = i >= 0 ? w.enemies[i] : null;
     if (e && f.flashMs > 0) {
       const rank = e.def.rank;

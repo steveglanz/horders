@@ -50,13 +50,13 @@ The 12 places (the CI `fight-budget` jobs): kiln, foundry, glarewell, coldmarrow
 
 | # | Line | Checked by |
 |---|---|---|
-| F1 | Every hit, cast and swing is shown before it lands: a tell in the reserved colour and shape, at least 0.8 s (`MIN_WARNING_SEC`), the danger ring when it will hit you | tests/style.test.ts (warning floor); step 6 by hand per boss, including that every red mark has an owner or a named cause (`Telegraph.cause`, PR #930) |
-| F2 | Nothing hurts by touch: a foe swings or casts (Steve, 28 Nov) | tests/melee-answers.test.ts; step 6 notes any hit with no swing shown |
+| F1 | Every hit, cast and swing is shown before it lands: a tell in the reserved colour and shape, at least 0.8 s (`MIN_WARNING_SEC`), the danger ring when it will hit you | tests/style.test.ts (warning floor); tests/red-mark-names.test.ts (every red mark owned or named); `tools/fightcheck.ts` (every red mark and cast bar under 0.8 s, all 12 places); `tools/tellshots.cjs` (a 3D shot of each boss tell) |
+| F2 | Nothing hurts by touch: a foe swings or casts (Steve, 28 Nov) | tests/melee-answers.test.ts; `tools/fightcheck.ts` (every hit a hero takes, by the World method that dealt it: a swing, a red mark, a gold ring, a cast, or a room hazard) |
 | F3 | Every hit, cast and swing is heard: no attack falls back to a generic sound, and each lands under the music on a phone speaker | tests/ability-sounds.test.ts, tests/foe-cast-audio.test.ts, tests/audio.test.ts pass; `tools/busycheck.ts` must-hear margins |
 | F4 | Every death is explained: the loss screen names the blow that killed you and shows something kept | tests/hurtrecap.test.ts, tests/best-try.test.ts; `tools/endbriefshots.cjs` loss shot; `tools/firsthour.cjs` never sees an empty loss screen |
 | F5 | Your hero is big and clear: at least 85 px tall at 390x844 (client/camera.ts `HERO_MIN_PX`) and never under the action bar | `tools/heroheight.cjs`, `tools/heroband.cjs` |
 | F6 | Every boss can be beaten in melee range and every class has an answer to every move | melee-answers.md; `tools/neverlose.cjs` (every launch boss killed in 3D) green in CI |
-| F7 | Hits feel solid: flash, knockback and shatter on every foe kind (client/feel.ts) | step 6 shots or a short clip per place |
+| F7 | Hits feel solid: flash, knockback and shatter on every foe kind (client/feel.ts) | `tools/feelcheck.cjs` (flash, push and shatter per foe kind, and a 20 s clip, per place) |
 
 ## 5. Steady to play
 

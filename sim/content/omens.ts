@@ -39,6 +39,11 @@ export const OMEN_TUNING = {
   kindledDamage: 35,
   sharedPainHeal: 0.15,
   quickenedCast: 0.7,
+  /**
+   * Batch 15 step 9 (polish.md F1): Quickened never takes a cast under this (client/style.ts MIN_WARNING_SEC, 0.8 s):
+   * a 1 s Searing Look or Chomp, which hits with no red mark of its own, fell to 0.7 s. A cast already shorter keeps its length.
+   */
+  quickenedFloor: 0.8,
   wardShare: 0.2,
   volatileEvery: 15,
   volatileRadius: 70,

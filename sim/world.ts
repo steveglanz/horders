@@ -1089,7 +1089,7 @@ export interface Player {
 
 export type SimEvent =
   /** `hero`: who landed it (World.acting), so a screen can tell its own hits from an ally's. */
-  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind }
+  | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind; /** The foe slot struck (batch 15 step 9): the client flashes and pushes that foe. Its x/y are where it stood when struck; it may move later in the same tick, so a search by position missed 57% of hits. */ foe?: number }
   | { type: 'kill'; x: number; y: number; kind: EnemyKind }
   | { type: 'playerHurt'; amount: number; hero?: number }
   | { type: 'levelUp'; level: number; hero?: number }
@@ -6078,7 +6078,7 @@ export class World {
     e.hp -= amount;
     if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
     e.flash = 0.08;
-    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind });
+    this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind, foe: i });
     if (e.hp <= 0) this.killEnemy(i);
   }
 
@@ -7935,7 +7935,7 @@ export class World {
       if (e.named >= 0 && AFFIXES[e.affix] === 'Smoldering') {
         const age = this.time - e.spawnedAt;
         if (Math.floor(age / NAMED.smolderEvery) > Math.floor((age - dt) / NAMED.smolderEvery) && age > dt) {
-          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg);
+          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name);
         }
       }
       let speed = e.castId ? 0 : this.foeWalk(e) * this.foePace(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
@@ -8727,7 +8727,7 @@ export class World {
     e.castId = id;
     e.castName = name;
     e.castT = 0;
-    e.castDur = this.hasOmen('quickened') ? dur * OMEN_TUNING.quickenedCast : dur;
+    e.castDur = this.hasOmen('quickened') ? Math.max(Math.min(dur, OMEN_TUNING.quickenedFloor), dur * OMEN_TUNING.quickenedCast) : dur;
     e.interruptible = interruptible;
     this.events.push({ type: 'castStart', index: i, id, name });
     return true;
@@ -9368,19 +9368,19 @@ export class World {
         this.startCast(i, 'kmSwipe', 'Swipe', show, false);
         this.addTelegraph('cone', e.x, e.y, KILN_V2.swipeReach, sa, KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult, 'hit', i);
         this.furyPair(i, sa, KILN_V2.swipeReach, KILN_V2.swipeArc, show, KILN_V2.swipeDamage * mult);
-      } else this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, KILN_V2.lobDamage * mult);
+      } else this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, KILN_V2.lobDamage * mult, 'hit', -1, e.def.name);
       return;
     }
     const roll = this.rng.int(3);
     if (roll === 0) {
-      this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, 35 * mult);
+      this.addTelegraph('circle', p.x, p.y, 120, 0, 0, 1.3, 35 * mult, 'hit', -1, e.def.name);
       if (pace === 3) {
         const a = this.rng.next() * Math.PI * 2;
-        this.addTelegraph('circle', p.x + dcos(a) * 170, p.y + dsin(a) * 170, 120, 0, 0, 1.6, 35 * mult);
+        this.addTelegraph('circle', p.x + dcos(a) * 170, p.y + dsin(a) * 170, 120, 0, 0, 1.6, 35 * mult, 'hit', -1, e.def.name);
       }
     } else if (roll === 1) {
       const ang = datan2(p.y - e.y, p.x - e.x);
-      this.addTelegraph('cone', e.x, e.y, 320, ang, (70 * Math.PI) / 180, 1.1, 30 * mult);
+      this.addTelegraph('cone', e.x, e.y, 320, ang, (70 * Math.PI) / 180, 1.1, 30 * mult, 'hit', -1, e.def.name);
     } else {
       const n = pace === 3 ? 10 : 7;
       for (let k = 0; k < n; k++) {
@@ -9499,7 +9499,7 @@ export class World {
     this.furyLob -= dt;
     if (this.furyLob <= 0) {
       this.furyLob = F.lobEvery;
-      this.artMark('lob', this.addTelegraph('circle', this.player.x, this.player.y, F.lobR, 0, 0, F.lobShow, F.lobDamage));
+      this.artMark('lob', this.addTelegraph('circle', this.player.x, this.player.y, F.lobR, 0, 0, F.lobShow, F.lobDamage, 'hit', -1, this.enemies[this.bossIndex]?.def.name));
     }
   }
 
@@ -10087,7 +10087,7 @@ export class World {
     if (this.player.relic === 'wetClay' && !this.burnTick && dmg > 0 && e.hp > 0) this.slow(i, RELIC.claySlow, RELIC.clayTime);
     if (!silent && !held) {
       e.flash = 0.08;
-      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, kind: e.kind, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
+      this.events.push({ type: 'hit', x: e.x, y: e.y, amount: land, crit, hero: this.acting, kind: e.kind, foe: i, ...(glance ? { glance: true as const } : {}), ...(press ? { press: true as const } : {}) });
     }
     // The stagger: a pressed hit slows the boss a moment (never a stun, so it can't cancel a swing or a cast).
     if (press && e.hp > 0 && !e.def.stationary) this.slow(i, ABILITY_IMPACT.slow, ABILITY_IMPACT.slowTime);
@@ -10339,7 +10339,7 @@ export class World {
     if (e.named >= 0) {
       // A named elite (a rare spawn): its own loot from the rare table, and a Vengeful one bursts where it fell.
       this.dropLoot(e.x, e.y, 'rare');
-      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg);
+      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name);
       // Phase 14 X2 Brood: its pack comes out of it.
       if (AFFIXES[e.affix] === 'Brood') {
         const kind = BROOD_KIND[this.dungeonId] ?? 'cinderhound';
@@ -10615,7 +10615,7 @@ export class World {
         if (left.length > 1) {
           const k = left[this.rng.int(left.length)];
           const c = this.pillars[k];
-          this.addTelegraph('circle', c.x, c.y, c.r + 40, 0, 0, GLARE.crackDelay, 20, 'hit', -1);
+          this.addTelegraph('circle', c.x, c.y, c.r + 40, 0, 0, GLARE.crackDelay, 20, 'hit', -1, 'a cracking pillar');
           this.crackPending = { index: k, t: GLARE.crackDelay };
         }
       }
