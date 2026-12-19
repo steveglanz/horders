@@ -48,7 +48,6 @@ export function prewarm3d(game: Phaser.Game, opts: () => WorldOptions | null): v
         frame,
         frames: (key) => FRAMES[key] ?? 1,
         texScale: BASE,
-        heroName: (i) => w.heroes[i]?.name ?? '',
         kindTex: (kind) => kind,
         floor: () => ({ canvas: floorCv, span: 10, stamp: 0 }),
       },

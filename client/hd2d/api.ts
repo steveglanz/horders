@@ -25,8 +25,6 @@ export interface Hd2dAdapter {
   frames(key: string): number;
   /** World units per texture pixel (GameScene BASE), so a foe stands at its 2D size. */
   texScale: number;
-  /** The name shown over hero `i` (allies only). */
-  heroName(i: number): string;
   /**
    * The floor bridge: the 2D scene's floor layer (every floor tell the 3D view doesn't draw yet: rafts, vents, the
    * Glarewell's light, coals, wave marks, boss tells), drawn top-down into a square canvas `span` world units across,
@@ -77,6 +75,11 @@ export interface Hd2dView {
    * drawn. The overlay hangs that foe's health and cast bar here, right over the sprite (QA 23 Nov: they floated high).
    */
   foeHead?(i: number): { x: number; y: number } | null;
+  /**
+   * Where the name over hero i goes on screen this frame (just over the figure's head; CSS px, as project), or null when
+   * the hero was not drawn. The overlay prints allies' names here (batch 15 step 11).
+   */
+  heroHead?(i: number): { x: number; y: number } | null;
   /**
    * What the room did since the last call that sound can follow (client/audio/cues.ts roomCues): drips landing,
    * forge chains at the end of a sway, and foe lunges starting. Drains the list.

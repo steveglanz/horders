@@ -480,15 +480,6 @@ function paintFillDisc(c: HTMLCanvasElement, kind: TelKind) {
   return c;
 }
 function fillDisc(kind: TelKind) { return paintFillDisc(mk(128, 128), kind); }
-function nameCanvas(text: string, color: string) {
-  const c = mk(256, 64), k = c.getContext('2d')!;
-  k.font = '600 28px "Iowan Old Style", Palatino, Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle';
-  k.lineWidth = 7; k.strokeStyle = '#120b0a'; k.lineJoin = 'round'; k.strokeText(text, 128, 34);
-  k.fillStyle = color; k.fillText(text, 128, 34);
-  // The inked width (with the outline), as a share of the canvas, so names can be kept from printing over each other.
-  (c as HTMLCanvasElement & { inked?: number }).inked = Math.min(1, (k.measureText(text).width + 8) / 256);
-  return c;
-}
 
 /* ---------- the room ---------- */
 /**
@@ -1921,36 +1912,13 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const circle = new THREE.CircleGeometry(1, 24);
 
   /**
-   * Phone pass, Hammerdeep Halls (25 Nov): a party bunched in a tight room printed its allies' names on top of each
-   * other ("Slagbinder" over "Lumen", neither readable at 320 px). As in 2D (GameScene.unstackLabels), lower names keep
-   * their place and a name that would land on one already placed lifts just clear of it, in screen space.
+   * Batch 15 step 11: where each hero's name goes (over the figure's own head), for view.heroHead. The names used to be
+   * sprites in this scene, lifted apart in screen space (phone pass, Hammerdeep Halls, 25 Nov), but at a group start
+   * they still printed over each other ("Emberwright (bot)" over "Lumen (bot)", the batch 14 panel), and on a 320 px
+   * phone the tilt-shift blurred and shrank them past reading. The overlay draws them now (GameScene.drawLabels3d), as it
+   * does foe names: sharp, at the 2D size, with the bot mark, spaced apart and kept off the HUD.
    */
-  const nameBox = new THREE.Vector3(), nameTop = new THREE.Vector3();
-  function unstackNames(): void {
-    const vw = host.clientWidth || window.innerWidth, vh = host.clientHeight || window.innerHeight;
-    const list: { s: THREE.Sprite; x: number; y: number; hw: number; hh: number; ppu: number }[] = [];
-    for (const h of heroes) {
-      if (!h?.name || !h.mesh.visible) continue;
-      nameBox.copy(h.name.position).project(camera);
-      nameTop.copy(h.name.position); nameTop.y += 0.425; nameTop.project(camera);
-      const ppu = Math.abs(nameTop.y - nameBox.y) * vh / 2 / 0.425;
-      if (!(ppu > 0) || nameBox.z > 1) continue;
-      list.push({ s: h.name, x: (nameBox.x + 1) * vw / 2, y: (1 - nameBox.y) * vh / 2, hw: (h.nameW ?? 1) * 1.7 * ppu / 2, hh: 0.2 * ppu, ppu });
-    }
-    if (list.length < 2) return;
-    list.sort((a, b) => b.y - a.y);
-    const placed: { l: number; r: number; t: number; b: number }[] = [];
-    for (const n of list) {
-      let y = n.y;
-      for (let pass = 0; pass < 4; pass++) {
-        const hit = placed.find((q) => n.x - n.hw < q.r && n.x + n.hw > q.l && y - n.hh < q.b && y + n.hh > q.t);
-        if (!hit) break;
-        y = hit.t - n.hh - 1;
-      }
-      if (y !== n.y) n.s.position.y += (n.y - y) / n.ppu;
-      placed.push({ l: n.x - n.hw, r: n.x + n.hw, t: y - n.hh, b: y + n.hh });
-    }
-  }
+  const heroHeads: { x: number; z: number; h: number; at: number }[] = [];
 
   /* heroes */
   const F = artFrames(true) as Record<string, Record<string, Frame>>;
@@ -2034,7 +2002,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   plantGlow.renderOrder = 1; plantGlow.frustumCulled = false; plantGlow.visible = false; scene.add(plantGlow);
   let plantCls = '';
   const hfM = new THREE.Matrix4();
-  type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; name: THREE.Sprite | null; nameText: string; nameW?: number;
+  type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; 
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
     atkAt: number; castAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
     /** Walk cycle: world units walked (picks the stride frame) and where the hero stood last frame. Which way the last swing swept. */
@@ -2058,11 +2026,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     // Its shadow and green outline are drawn by the party's hero batch (heroBatch), so the sprite casts none itself.
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = false;
     mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
-    const h: HeroS = { cls, mesh, mats, frame: '', name: null, nameText: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
+    const h: HeroS = { cls, mesh, mats, frame: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
     if (i === 0) h.twin = new THREE.Object3D();
     heroes[i] = h; return h;
   };
-  const dropHero = (h: HeroS) => { for (const o of [h.mesh, h.name]) if (o) scene.remove(o); };
+  const dropHero = (h: HeroS) => { scene.remove(h.mesh); };
   /**
    * The Slagbinder's Cannon tracer, one per hero slot: a white-hot slug races down the shot line at waist height and
    * leaves a glowing trail that thins and fades (the 2D view draws the same on its effects layer, which the 3D floor
@@ -3413,7 +3381,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       } else batch(coldStone ? coldStone.geo : stoneGeo, coldStone ? coldStone.mat : stoneMat, w.stones, FLOOR + STONE_H / 2, STONE_H, true);
     }
 
-    // Heroes.
+    // Heroes. A new frame number first: hero heads (view.heroHead) and foe heads (view.foeHead) are both stamped with it.
+    frameNo++;
     let cx = 0, cz = 0;
     let nRing = 0, nBlob = 0;
     nHeroCast = nHeroRim = 0;
@@ -3554,20 +3523,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // ring on his belly is a floor mark the bridge carries. Otherwise its shadow, and its outline while it stands.
       if ((p.swallowT ?? 0) > 0) h.mesh.visible = false;
       else { pushHeroCast(h); if (!dead) pushHeroRim(h); }
-      if (i > 0) {
-        const nm = A.heroName(i);
-        if (nm !== h.nameText) {
-          if (h.name) scene.remove(h.name);
-          const nc = nameCanvas(nm, RING[cls] ?? '#ffc861');
-          h.name = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(nc), depthTest: false, transparent: true }));
-          h.nameW = (nc as HTMLCanvasElement & { inked?: number }).inked ?? 1;
-          h.name.scale.set(1.7, 0.425, 1); h.name.renderOrder = 10; scene.add(h.name); h.nameText = nm;
-        }
-        // Over the leaning sprite's head (1.45 straight up sat on the head once the sprite leant back).
-        // The name floats just over the figure's own head (sets differ in height since the 11 Dec size pass).
-        const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22);
-        h.name!.position.set(x, FLOOR + nameY * tiltCos, z - nameY * tiltSin);
-      }
+      // The name floats just over the figure's own head (sets differ in height since the 11 Dec size pass); the overlay
+      // draws it there (view.heroHead). Not while the Craw holds them (the hero is hidden).
+      const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1);
+      const hh = (heroHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
+      hh.x = x; hh.h = FLOOR + nameY * tiltCos; hh.z = z - nameY * tiltSin; hh.at = h.mesh.visible ? frameNo : -1;
     }
     for (let i = w.heroes.length; i < heroes.length; i++) if (heroes[i]) { dropHero(heroes[i]); delete heroes[i]; }
     for (let i = w.heroes.length; i < tracers.length; i++) if (tracers[i]) tracers[i].trail.visible = false;
@@ -3575,7 +3535,6 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     heroRings.instanceMatrix.needsUpdate = heroDiscs.instanceMatrix.needsUpdate = heroBlobs.instanceMatrix.needsUpdate = true;
     heroCasts.count = nHeroCast; heroRims.count = nHeroRim;
     heroCasts.instanceMatrix.needsUpdate = heroRims.instanceMatrix.needsUpdate = hcRect.needsUpdate = hrRect.needsUpdate = hrK.needsUpdate = true;
-    unstackNames();
 
     // Foes.
     feetN = 0;
@@ -3594,7 +3553,6 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     for (let j = 0; j < w.heroes.length; j++) { const q = w.heroData(j).player; if (q.hp > 0) heroPts.push({ x: q.x, y: q.y }); }
     let bossMesh: THREE.Mesh | null = null;
     rushNow = null;
-    frameNo++;
     for (let i = 0; i < w.enemies.length; i++) {
       const e = w.enemies[i];
       if (!e.alive) continue;
@@ -4362,6 +4320,13 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     project(x, y) {
       const p = pv.set(x * S, FLOOR, y * S).project(camera);
       if (p.z > 1 || !W || !H) return null;
+      return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H };
+    },
+    heroHead(i) {
+      const f = heroHeads[i];
+      if (!f || f.at !== frameNo || !W || !H) return null;
+      const p = pv.set(f.x, f.h, f.z).project(camera);
+      if (p.z > 1) return null;
       return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H };
     },
     foeHead(i) {
