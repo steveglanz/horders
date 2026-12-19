@@ -47,7 +47,7 @@ which shipping them inside the game does not do.
 | Admurin | Bosses - Gollux | https://admurin.itch.io/bosses-gollux | Page text: "You can use this asset in any game project, personal or commercial"; no resale or redistribution as a game asset; credit not required (appreciated); no AI training | The Colossus (furnace hatch painted on his back) |
 | Admurin | Bosses - Frogger | https://admurin.itch.io/bosses-frogger | Same terms as Gollux (page text) | Uncle Glut |
 | Gadgames studio (far20106) | Skeleton King | https://far20106.itch.io/skeleton-king | Page text: "You may use these assets for commercial or non-commercial projects"; no resale or distributing them as your own work; credit not required | The Furnace Regent |
-| Free Game Assets (CraftPix) | Free RPG Monster Sprites (Medusa) | https://free-game-assets.itch.io/free-monster-sprites-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Cousin Fork |
+| Free Game Assets (CraftPix) | Free RPG Monster Sprites (Medusa) | https://free-game-assets.itch.io/free-monster-sprites-pixel-art | CraftPix freebie licence (the zip's License.txt links https://craftpix.net/file-licenses/) | Nothing now: drew Cousin Fork until batch 15 step 6 (18 Dec 2026); `FORK_KIT` stays in kitbosses.ts unused |
 
 ## The town of Wick (hub)
 
@@ -84,6 +84,8 @@ Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <pac
 
 - Scrap Bin (Hammerdeep) keeps its drawn set, like the Kiln's Wall Crack: it is a split in a heap of scrap, and no free
   sprite fits (CraftPix and LuizMelo free packs searched 01 Dec 2026).
+- Cousin Fork (Ashvents) no longer wears CraftPix's Medusa (a snake-woman broke the material rule, polish.md P2): the 3D
+  view shows her charred-clay drawn frames in client/hd2d/fork48.ts again (batch 15 step 6, docs/art/fork-clay).
 - The Kettle (Foundry) no longer shares the Rimehound's (Coldmarrow) CraftPix werewolf: it is drawn in code as a clay
   kettle (batch 14 fix 6a). The Fire Vizard is both the Hoarfrost Weaver (Coldmarrow) and
   the Solder Pot (Hammerdeep), recoloured frost and clay/steel; no other free hound/wolf at this size with a lunge was found.
