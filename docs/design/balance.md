@@ -765,3 +765,33 @@ seeds 7-12 are taken with it (the line's reason: a 6-seed median of a bimodal fi
 | wrackline | 15 | emberwright | 119 | 95 | 57 | 5 / 5 | pooled 73 s inside; 7-12 read 57 |
 
 Runs, probe (tools/pt/sw7.ts with SH= a share JSON), fit.py and the tables: /mnt/project-files/horders/classes/batch15-step7/.
+
+## A hero a player has at tiers 2-3 (roadmap batch 16 step 3, 19 Dec 2026)
+The sweep (`tools/matrix.ts SWEEP=1`) played every cell under tier 4 with a gearless hero, and batch 15 step 7 fitted the tier 2-3 boss shares to that hero. No player is gearless there: the opening gives a Rare, the next Kiln run 4-7 items, and the Forge is lit. Glarewell t3 read 2-6/6 wins (Emberwright 2) gearless and 6/6 with the tier-4 files.
+
+**The files.** `tools/heroes/matrix/<class>/hero-t2.json` and `hero-t3.json`; `SWEEP_HEROES` is now `[2, 3, 4, 6, 10, 13]` (tier 1 stays the opening's gearless hero).
+- Emberwright: real saves of the built game. `tools/firsthour.cjs` gained `SAVE_DIR=<dir>`, which writes the save as each delve starts (`go-<i>.json`). Run: `SAVE_DIR=/tmp/go7 DELVES=4 SEED=7 node tools/firsthour.cjs /tmp/fh7` (average-skill autopilot, ~5 min). The path was opening, Kiln t1, Foundry t2 (go-2 = hero-t2: level 2, 4 worn, item level 4.0, no talents), Quick Delve Kiln t2, Glarewell t3 (go-4 = hero-t3: level 3, 5 worn, item level 5.6, 2 talent points). Seeds 8 and 9 gave the same hero within 0.4 item levels.
+- The other four classes: a second class is its own character (`switchClass`: own level, gear and tiers, from the Kiln t1 with nothing), so its first run is a plain Kiln run, not the opening. `tools/progression.ts SNAP=2,3 RUNS=4 CLS=<class>`, the way the t4-t13 files were made. Its Emberwright came out within one item level of the real saves (t2: 4 worn, 3.8; t3: 6 worn, 4.5).
+
+**Re-sweep, seeds 1-6, gearless -> these files (before any share change):** wins 116 -> 145 of 150, and every cell is over the 60% floor (Glarewell t3 Emberwright 2/6 -> 5/6, Slagbinder 3/6 -> 6/6, Foundry t3 Bulwark 3/6 -> 6/6, Kiln t3 Bulwark 2/6 -> 5/6). Nine boss medians fell under 60 s (Foundry t2 Emberwright 43 s, t3 Lumen 48 s): step 7's cuts had been paying for the missing gear.
+
+**Shares re-fitted** (`SOLO_TIER_SHARE`, same rule as step 7: only where both seed halves, 1-6 and 7-12, agree; fight ~ hp^1.3, the Kiln Mother ~ hp^0.55, Kiln steps damped by half; two rounds):
+
+| Cell | Old share | New share | Boss s, seeds 1-6 / 7-12, files + old share | After |
+|---|---|---|---|---|
+| Foundry t2 Emberwright | 0.67 | 0.97 | 43 / 39 | 64 / 85 |
+| Foundry t3 Emberwright | 0.7 | 0.92 | 55 / 33 | 87 / 65 |
+| Foundry t2 Duskblade | 0.71 | 0.89 | 58 / 53 | 78 / 71 |
+| Foundry t3 Duskblade | 0.87 | 1.07 | 63 / 51 | 76 / 66 |
+| Foundry t2 Lumen | 0.6 | 0.73 | 72 / 46 | 101 / 50 (see below) |
+| Foundry t3 Lumen | 0.65 | 0.91 | 48 / 48 | 74 / 78 |
+| Glarewell t3 Duskblade | 0.74 | 0.96 | 54 / 52 | 76 / 71 |
+| Glarewell t3 Lumen | 0.83 | 1.01 | 51 / 65 | 79 / 88 |
+| Kiln t2 Emberwright | none | 1.25 | 59 / 57 | 90 / 75 |
+| Kiln t2 Duskblade | none | 1.26 | 53 / 62 | 68 / 68 |
+| Kiln t2 Bulwark | none | 1.21 | 62 / 58 | 64 / 62 |
+| Kiln t2 Slagbinder | none | 1.18 | 64 / 59 | 79 / 71 |
+| Kiln t3 Emberwright | none | 1.32 | 53 / 56 | 66 / 67 |
+| Kiln t3 Lumen | none | 1.19 | 63 / 59 | 77 / 71 |
+
+After: 24 of the 25 cells are 60-90 s on both seed halves; every cell is over the floor on both (lowest 4/6 against a best of 6/6). **Reason for the one left:** Foundry t2 Lumen reads 101 s on seeds 1-6 and 50 s on 7-12 (geometric mean 71 s, inside); the fight is bimodal by draft, as step 7 found for Foundry Lumen t7, so a 6-seed half can't be fitted. The gate (`CHECK=1` Kiln, Foundry, Glarewell) passes: gate tiers 1, 4 and 7 are untouched. Tables: project files horders/classes/batch16-step3/.

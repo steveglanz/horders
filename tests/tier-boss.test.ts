@@ -79,7 +79,8 @@ describe('SOLO_TIER_SHARE: a solo class share at one tier', () => {
     // No row at all (Kiln 3): the share alone.
     const k = new World({ seed: 1, dungeon: 'kiln', tier: 3, cls: 'bulwark' });
     expect(k.entryBoss).toEqual({ hp: sh.kiln!.bulwark![3], hit: soloTierHit(sh.kiln!.bulwark![3]) });
-    expect(new World({ seed: 1, dungeon: 'kiln', tier: 3, cls: 'emberwright' }).entryBoss).toBeUndefined();
+    // A class with no share at a tier with no row: none (Kiln 3 Duskblade has one, so ask a tier-1 Kiln run).
+    expect(new World({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'slagbinder' }).entryBoss).toBeUndefined();
     // A party, and a Key run, keep the row without it.
     const party = new World({ seed: 1, dungeon: 'glarewell', tier: 10, cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }] });
     expect(party.entryBoss!.hp).toBeCloseTo(row.hp);

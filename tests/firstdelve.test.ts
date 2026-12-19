@@ -3,7 +3,7 @@ import { World } from '../sim/world';
 import { FIRST_DELVE, OPENING_LINES, coachLine } from '../sim/content/firstdelve';
 import { genTutorial, hallsCheck, mainRooms, doorRoom } from '../sim/halls';
 import { botChoose, botInput } from '../sim/bot';
-import { BOSS_FURY, KILN_BOSS_HP, TIER_BOSS } from '../sim/world';
+import { BOSS_FURY, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS } from '../sim/world';
 import { harderOff } from './harderoff';
 
 harderOff();
@@ -112,7 +112,8 @@ describe('L1: the first delve', () => {
     };
     const t1 = boss({ tier: 1 }), t2 = boss({ tier: 2 });
     expect(t1).toBeCloseTo(3800 * KILN_BOSS_HP[1] * BOSS_FURY.hp.kiln);
-    expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln);
+    // Batch 16 step 3: and the solo class's tier 2 share (SOLO_TIER_SHARE), where it has one.
+    expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln * (SOLO_TIER_SHARE.kiln?.emberwright?.[2] ?? 1));
     // Kiln: full growth to tier 3 (the first rule tier), halved above (tiergrowth.ts).
     // Batch 13 step 2: from tier 4 her TIER_BOSS curve and the solo class's share on top.
     expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln * TIER_BOSS.kiln!.hp[4] * TIER_BOSS.kiln!.cls!.emberwright!);

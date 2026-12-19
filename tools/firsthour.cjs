@@ -357,6 +357,11 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
   const newHour = (st) => { hourRow = { hour: hours.length + 1, delves: 0, wins: 0, losses: 0, upgrades: 0, dry: 0, keyRuns: 0, keyWins: 0, groupRuns: 0, groupWins: 0, treasures: 0, firsts: [], places: new Set(), maxNew: 0, start: st }; hours.push(hourRow); };
   while (i <= DELVES && clock < MINUTES * 60) {
     const before = await heroState();
+    // SAVE_DIR=<dir> (batch 16 step 3): the save as each delve starts (go-<i>.json, the hero that delve plays), for
+    // tools/heroes/matrix's low-tier hero files.
+    // (The opening, delve 0, starts before any save exists.)
+    const goSave = process.env.SAVE_DIR ? await page.evaluate(() => localStorage.getItem('horders.hero.v1')) : null;
+    if (goSave) { fs.mkdirSync(process.env.SAVE_DIR, { recursive: true }); fs.writeFileSync(path.join(process.env.SAVE_DIR, `go-${i}.json`), goSave); }
     const run = await playRun();
     clock += run.time + run.drafts * TIME.draft;
     const after = await heroState();
