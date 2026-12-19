@@ -9,6 +9,7 @@
 // Steady on every phone (top ten step 15): first, STEADY_S (60) seconds of real-speed play from the moment the run
 // is drawn, the bot walking the first rooms and fighting them as a player would; a frame there fails on the same rule
 // as the kill window (over FRAME_MS and over HITCH_X times that window's median).
+// The window starts once the run's late shader warm-up (renderer.ts warmLater) is done: see the note at tLoad below.
 // The rest of the trip to the boss runs at high warp (frames there aren't judged: warp packs many ticks into one frame).
 //
 //   npm run build && node tools/bosskillcheck.cjs              every launch place, seeds 1-3
@@ -120,8 +121,34 @@ async function one(browser, p, seed) {
     await page.evaluate(() => document.getElementById('startBtn').click());
     await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && window.__ember.look3d(), null, { timeout: 240000 });
     const tLoad = Date.now();
-    // Steady window: the bot plays at warp 1 for STEADY_S seconds of wall time, rAF deltas kept in the page. The first
-    // frames after the run is first drawn are the load itself (the loading card), so 3 settle frames aren't judged.
+    // Batch 16 step 1 (the never-lose flake): a run started straight from the hub, as here, has no warm-up from the
+    // title (client/prewarm3d.ts), so once it has drawn WARM_LATE_FRAMES frames its view builds the ~30 shader programs
+    // its first frame didn't, one at a time between frames (renderer.ts warmLater). On a phone's GPU a link is a few ms;
+    // on CI's software GPU (SwiftShader) each is about a second of GPU time, and in 18 CI windows on 19 Dec every frame
+    // over 3x the median came while those links ran (20-45 s of the 60 s window), the window's worst frame 1.0-1.9 s
+    // against limits of 1.1-1.9 s. So the bot plays at real speed until that warm-up is done and the steady window
+    // starts after it, judging play, not the software GPU's compiles; the warm-up's frames are printed, not judged.
+    // WARM_MAX_S caps the wait: a warm-up that never ends fails.
+    const WARM_MAX_S = Number(process.env.WARM_MAX_S || 150);
+    const warm = await page.evaluate((maxS) => new Promise((done) => {
+      const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 1;
+      const ds = [], t0 = performance.now(), l0 = (window.__slow || []).filter((e) => e[0] === 'linkProgram').length;
+      let last = t0;
+      const tick = (now) => {
+        ds.push(Math.round(now - last)); last = now;
+        const w = s.world, warming = !!s.hd2d?.stats().warming;
+        if (!warming || w.state === 'ended' || w.bossSpawned || now - t0 > maxS * 1000) {
+          const sorted = [...ds].sort((a, b) => a - b);
+          done({ warming, s: Math.round((now - t0) / 100) / 10, frames: ds.length, median: sorted[sorted.length >> 1] || 0, worst: sorted[sorted.length - 1] || 0,
+            links: (window.__slow || []).filter((e) => e[0] === 'linkProgram').length - l0, game: Math.round(w.time * 10) / 10 });
+        } else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }), WARM_MAX_S);
+    console.log(`${tag}: shader warm-up ${warm.warming ? 'NOT DONE' : 'done'} after ${warm.s} s real time (game ${warm.game} s), ${warm.links} program link(s), ${warm.frames} frames, median ${warm.median} ms, worst ${warm.worst} ms (not judged)`);
+    if (warm.warming && STEADY_S > 0) fail(`${tag}: the run's shader warm-up wasn't done after ${WARM_MAX_S} s`);
+    // Steady window: the bot plays at warp 1 for STEADY_S seconds of wall time, rAF deltas kept in the page, from the end
+    // of the warm-up above. 3 settle frames aren't judged.
     let steady = null;
     if (STEADY_S > 0) {
       steady = await page.evaluate((secs) => new Promise((done) => {
