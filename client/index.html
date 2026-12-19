@@ -202,6 +202,10 @@
   #hallsMapBtn::before { content: ''; position: absolute; inset: -7px -2px; }
   #omenChips button { min-width: 44px; height: 26px; padding: 0 5px; gap: 3px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.28); background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; line-height: 0; -webkit-tap-highlight-color: transparent; }
   #omenChips button > span { color: var(--gc); display: grid; place-items: center; line-height: 0; }
+  /* Batch 16 step 5e: the chip's own word ("Omens", or "Mood") before its glyphs, small caps like the Run Lv badge. */
+  #omenChips .omen-word { font-size: 8px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #f2e6d0; line-height: 1; margin-right: 1px; }
+  /* Under 360 px wide, five or more glyphs leave no room for the word before the Map button: the glyphs keep the room. */
+  @media (max-width: 359px) { #omenChips button:has(> span:nth-of-type(5)) .omen-word { display: none; } }
   .buff { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid var(--bc, var(--line)); color: var(--bc, var(--ink)); white-space: nowrap; }
   .buff.warmth { display: inline-flex; align-items: center; gap: 4px; color: #c9a37c; border-color: #6b4a2e; transition: color .2s, border-color .2s, box-shadow .2s; }
   .buff.warmth svg { flex: none; }
@@ -242,6 +246,9 @@
      (Lumen, Slagbinder) is plain brass (hearth[0]), never the Interrupt blue. Each carries a one-word tag. */
   .ab.kick { border-style: dashed; }
   .ab.stun { --ac: #9c7a3c; border-color: rgba(156,122,60,0.8); }
+  /* Batch 16 step 5e: a skill the end screen named as new, until its first press (UI.buildBar). */
+  .ab .newtag { position: absolute; left: 2px; top: 2px; font-size: 8px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; padding: 0 3px; border-radius: 3px; line-height: 12px; background: #ffd27a; color: #1a0f08; pointer-events: none; }
+  .ab[data-new] { box-shadow: 0 0 0 2px #ffd27a, 0 0 10px rgba(255,210,122,0.7); }
   .ab .ftag { position: absolute; right: 3px; top: 3px; font-size: 8px; font-weight: 800; letter-spacing: 0.2px; padding: 0 3px; border-radius: 4px; background: rgba(14,11,10,0.8); color: var(--ac); line-height: 12px; }
   .ab svg { display: block; margin: 6px auto 0; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ac, var(--ember)) 45%, transparent)); }
   .ab .k { position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 800; color: var(--gold); }

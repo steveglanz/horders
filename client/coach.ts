@@ -36,6 +36,11 @@ const TIPS: Record<string, string> = {
   parryKeys: 'Hold {k} ({b}) as a red hit lands: you Parry it, no damage.',
 };
 const TIP_TIME = 5;
+/** Batch 16 step 5e: a room banner on screen that names Quench (group rooms: "the rest Quench"). */
+function quenchBanner(): boolean {
+  const b = document.getElementById('banner');
+  return !!b && b.classList.contains('show') && /Quench/.test(b.textContent ?? '');
+}
 /** The word lines are longer than the tips: a little more time to read. */
 const WORD_TIME = 6;
 
@@ -54,8 +59,9 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
   stopsCast: (w) => {
     const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
-    return w.classDef.kick ? `"Stops cast": tap ${name} while a foe's blue bar fills, and its move never lands.`
-      : `"Stuns": tap ${name} to stun a foe. A stun also stops its blue cast bar.`;
+    // Batch 16 step 5e (co-op duo, kid: "Quench" in room banners read as a guess): the line names the verb the banners use.
+    return w.classDef.kick ? `${name} stops a cast: tap it while a foe's blue bar fills, and its move never lands.`
+      : `"Stuns": tap ${name} to stun a foe. A stun also stops its blue cast bar (the banners call that a Quench).`;
   },
   // The round chips under the health bar (Omens, and the Court's Mood).
   // Batch 15 step 13e: one chip since step 3, and it can hold only the floor's mood (the kid's "clock icon" in the
@@ -123,6 +129,9 @@ export class Coach {
       if (moved || now - this.stepAt > 20) return this.next('cast', now, w);
       return this.show('move', this.touch ? 'Drag anywhere to move. Your attack fires on its own.' : 'WASD to move. Your attack fires on its own.');
     }
+    // Batch 16 step 5e (min-maxer: the Heat line reached a saved hero at 2:06): once the move line is done, the
+    // resource line comes before "Tap to cast", since that tap spends it.
+    if (this.step === 'cast' && this.heatFirst(w)) return;
     if (this.step === 'cast') {
       const b = buttons[0];
       const used = (p.cds[0] ?? 0) > 0;
@@ -153,7 +162,10 @@ export class Coach {
    */
   private quiet(w: World): void {
     if (this.plantTip(w)) return this.show('tip', TIPS.plant);
-    this.hide();
+    // Batch 16 step 5e (min-maxer, 19 Dec: on a saved hero in a new browser the Heat line came at 2:06, as the boss
+    // died): the basic coach's cast and kick steps can wait up to 160 s, and the word lines waited behind them. They
+    // now speak in those quiet moments too, so the resource line lands in the first fight.
+    this.tickTips(w);
   }
 
   private kickSince = 0;
@@ -220,13 +232,31 @@ export class Coach {
     this.show('tip', this.tipText(w, found));
   }
 
+  /** Batch 16 step 5e: the resource line, said (or still showing) during the basic coach's cast step. */
+  private heatFirst(w: World): boolean {
+    if (this.tip === 'heat' && w.time < this.tipUntil) { this.show('tip', this.tipText(w, 'heat')); return true; }
+    if (this.seenTips.has('heat') || !this.heatShown(w)) return false;
+    this.tip = 'heat';
+    this.tipUntil = w.time + WORD_TIME;
+    this.seenTips.add('heat');
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
+    this.show('tip', this.tipText(w, 'heat'));
+    return true;
+  }
+
+  /** The resource bar has something to read: running, outside the intro and draft (rooms walked between count too). */
+  private heatShown(w: World): boolean {
+    return w.state === 'running' && (w.phase === 'fight' || w.phase === 'cleared') && !!w.classDef.resource && w.player.heat >= 10;
+  }
+
   /** Fix 7f: the first word on screen that has had no line yet (WORD_LINES), or ''. Fights only, never the opening. */
   private firstSight(w: World): string {
+    const not = (id: string) => !this.seenTips.has(id);
+    // Batch 16 step 5e: the Heat line also between rooms (a Halls delve walks with phase 'cleared').
+    if (not('heat') && this.heatShown(w)) return 'heat';
     if (w.state !== 'running' || w.phase !== 'fight') return '';
     const p = w.player;
-    const not = (id: string) => !this.seenTips.has(id);
-    if (not('heat') && w.classDef.resource && p.heat >= 10) return 'heat';
-    if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && w.enemies.some((e) => e.alive && e.castId && e.interruptible)) return 'stopsCast';
+    if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';
     if (not('omens')) { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return 'omens'; }
     if (not('shielded') && p.shieldT > 0) return 'shielded';
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
