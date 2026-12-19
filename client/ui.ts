@@ -29,7 +29,7 @@ import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintL
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
+import { SEAL_END_LINE, endBrief, frontTip, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -377,26 +377,32 @@ export class Hud {
   }
 
   /**
-   * In play: one small glyph chip per Omen next to the buff chips, so a delve's Omens stay on screen the whole run
-   * (30 Nov playtest: they were only on the hub and end chips). A tap shows the Omen's name and its one line; the
-   * next tap anywhere, or 4 s, hides it. A mouse gets it on hover too.
+   * In play: the delve's Omens (and the Court's Mood, today's Heat) as glyphs next to the buff chips, so they stay on
+   * screen the whole run (30 Nov playtest: they were only on the hub and end chips). Batch 15 step 3 (polish.md S2):
+   * the glyphs sit in ONE chip, a single 44 px wide tap target; one chip per Omen was 28x44 and a Key run's many
+   * Omens filled the row at 320. A tap lists every Omen with its one line; the next tap anywhere, or a few seconds, hides it.
+   * A mouse gets it on hover too.
    */
   private omenTipTimer = 0;
   private showOmenChips(ids: OmenId[], heat?: (typeof HEATS)[keyof typeof HEATS]): void {
     const chips = $('omenChips');
     chips.hidden = !ids.length && !heat;
-    chips.innerHTML = ids.map((id) => `<button type="button" data-omen="${id}" style="--gc:${OMEN_ICON[id].color}" aria-label="Omen: ${OMENS[id].name}">${glyph(OMEN_ICON[id].d, 16)}</button>`).join('')
-      // The Court's Mood (today's Heat) gets the same chip after the Omens, so it shows in play too, not only in pause.
-      + (heat ? `<button type="button" data-heat style="--gc:${HEAT_ICON[heat.id].color}" aria-label="This delve: ${heat.name}">${glyph(HEAT_ICON[heat.id].d, 16)}</button>` : '');
-    chips.querySelectorAll<HTMLButtonElement>('button').forEach((el) => {
-      if (el.dataset.omen) {
-        const o = OMENS[el.dataset.omen as OmenId];
-        setTip(el, () => `<b>Omen: ${o.name}</b><br>${o.text}`);
-      } else if (heat) setTip(el, () => `<b>This delve: ${heat.name}</b><br>${heat.text}`);
-      el.addEventListener('click', () => {
-        clearTimeout(this.omenTipTimer);
-        if (toggleTip(el)) this.omenTipTimer = window.setTimeout(() => hideTipFor(el), 4000);
-      });
+    if (chips.hidden) { chips.innerHTML = ''; this.stackDirty = true; return; }
+    const names = ids.map((id) => OMENS[id].name);
+    const label = [names.length ? `${names.length === 1 ? 'Omen' : 'Omens'}: ${names.join(', ')}` : '', heat ? `This delve: ${heat.name}` : '']
+      .filter(Boolean).join('. ');
+    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}">`
+      + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${glyph(OMEN_ICON[id].d, 16)}</span>`).join('')
+      + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${glyph(HEAT_ICON[heat.id].d, 16)}</span>` : '')
+      + '</button>';
+    const btn = chips.querySelector<HTMLButtonElement>('button')!;
+    setTip(btn, () => ids.map((id) => `<b>Omen: ${OMENS[id].name}</b><br>${OMENS[id].text}`)
+      .concat(heat ? [`<b>This delve: ${heat.name}</b><br>${heat.text}`] : []).join('<br>'));
+    // A longer list stays up longer: 4 s for one line, +2 s for each more, at most 12 s.
+    const ms = Math.min(12000, 4000 + 2000 * (ids.length + (heat ? 1 : 0) - 1));
+    btn.addEventListener('click', () => {
+      clearTimeout(this.omenTipTimer);
+      if (toggleTip(btn)) this.omenTipTimer = window.setTimeout(() => hideTipFor(btn), ms);
     });
     this.stackDirty = true;
   }
@@ -424,12 +430,7 @@ export class Hud {
     $('target').hidden = true;
     $('toasts').innerHTML = '';
     // The last run's banner ("Smolderhusk falls" lasts 3.2 s, the end screen comes 1.7 s after) must not carry into this one.
-    $('banner').classList.remove('show');
-    this.bannerTimer = 0;
-    this.bannerBriefAt = 0;
-    this.bannerNext = undefined;
-    this.bannerNextAt = 0;
-    this.bannerCur = undefined;
+    this.clearBanner();
     this.bannerLog = [];
     $('perf').hidden = !this.showPerf;
     this.buildBar(w.cls, w);
@@ -470,8 +471,9 @@ export class Hud {
     this.fadeParty(w);
     $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
     // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
-    // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers), so it says "Lv" (the genre's word);
-    // the draft it opens names it "Delve level N" and says once that it starts over each delve.
+    // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers); "Lv" then meant two things (polish.md
+    // W3), so since batch 15 step 5 a Spark mark sits over the number (a new level brings a Spark) and "Lv" is the hero's
+    // alone. The draft it opens names it "Delve level N" and says once that it starts over each delve.
     if (this.runLevel !== p.level) {
       this.runLevel = p.level;
       $('levelN').textContent = String(p.level);
@@ -635,7 +637,7 @@ export class Hud {
     const b = $('banner');
     if (!b.classList.contains('show')) return; // keep its place while it fades out
     const target = $('target');
-    let top = '', bottom = '';
+    let top = '', bottom = '', left = '';
     const landscape = !this.narrow.matches;
     const warn = b.classList.contains('warn');
     const line = b.classList.contains('line');
@@ -658,12 +660,22 @@ export class Hud {
         buffs.childElementCount || !$('omenChips').hidden ? $('fxRow').getBoundingClientRect().bottom + 6 : 0,
       ));
       if (below > base || slim) { top = `${Math.max(below, base)}px`; bottom = 'auto'; }
+      // Batch 15 step 13f (co-op duo, 19 Dec): in a party on a short portrait phone the line went up under the target
+      // frame, right over the party frames down the left. It keeps that height and starts right of the frames instead.
+      const party = $('party');
+      if (line && !landscape && !party.hidden && top !== '') {
+        const pr = party.getBoundingClientRect();
+        const y = parseFloat(top);
+        if (pr.height && pr.bottom > y && pr.top < y + b.offsetHeight + 40) left = `${Math.round(pr.right + 6)}px`;
+      }
     }
-    const key = `${top}|${bottom}`;
+    const key = `${top}|${bottom}|${left}`;
     if (key === this.bannerTop) return;
     this.bannerTop = key;
     b.style.top = top;
     b.style.bottom = bottom;
+    b.style.left = left;
+    b.style.right = left ? '8px' : '';
     this.placeDing();
   }
 
@@ -1034,7 +1046,7 @@ export class Hud {
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
     const firstPick = w.firstDelve && w.player.level <= 2;
-    // Batch 14 fix 7b: "Delve level N" ties the HUD's "Lv" badge to this delve; the first such draft a hero sees also says
+    // Batch 14 fix 7b: "Delve level N" ties the HUD's level badge to this delve; the first such draft a hero sees also says
     // it starts over, so a climbing badge isn't read as runs or as the hero's own level.
     const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('delveLevel');
     if (resetLine) this.markTip!('delveLevel');
@@ -1293,15 +1305,15 @@ export class Hud {
       };
       if (shortTitle && this.shortPhone()) $('bannerTitle').textContent = shortTitle;
       let shown = [short, short && firstSentence(short), sub, firstSentence(sub)].find((s): s is string => !!s && fits(s));
+      // Batch 15 step 13f (small phone panel, 19 Dec, 320x568 in 2D: "The Coldmarrow  A room wakes when…" lost its
+      // end, while the 3D warning line wrapped and read whole). Nothing fits one line: the shortest whole line (`short`,
+      // else the sub's first sentence) wraps to two lines instead of losing its end to "…".
       if (shown === undefined) {
-        const words = firstSentence(short || sub).replace(/[.!?]$/, '').split(' ');
-        while (words.length > 1 && shown === undefined) {
-          words.pop();
-          const s = `${words.join(' ').replace(/[,:;]$/, '')}…`;
-          if (fits(s)) shown = s;
-        }
+        shown = short ? firstSentence(short) : firstSentence(sub);
+        subEl.textContent = shown;
+        subEl.style.fontSize = '';
+        b.classList.add(two);
       }
-      if (shown === undefined) { subEl.textContent = ''; subEl.style.fontSize = ''; }
       // `unlisted`: Omens and the twist (the pause menu's Omens box has them) and her taunts (flavour) aren't listed.
       if ((shown ?? '') !== sub && !(unlisted && short && shown === short)) {
         this.bannerLog = this.bannerLog.filter((l) => l.title !== title).concat({ title, sub }).slice(-6);
@@ -1337,7 +1349,7 @@ export class Hud {
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
-  private partyRows: { hero: number; el: HTMLElement; fill: HTMLElement; tag: HTMLElement; mark: HTMLElement; markText: string; down: boolean; reviving: boolean }[] = [];
+  private partyRows: { hero: number; el: HTMLElement; fill: HTMLElement; tag: HTMLElement; mark: HTMLElement; markText: string; down: boolean; reviving: boolean; hp: number; heal: HTMLElement }[] = [];
 
   private buildParty(w: World): void {
     const box = $('party');
@@ -1353,7 +1365,7 @@ export class Hud {
       // Fill with bots: a bot's class tile wears the bot mark on its corner instead of "(bot)" after the name,
       // so the name and role chip keep the row's room on a phone.
       const bot = isBotAlly(w, j) ? `<span class="pfbot" title="Bot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      rows.push(`<div class="pf${bot ? ' bot' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div></div>`);
+      rows.push(`<div class="pf${bot ? ' bot' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
     }
     // G6: in a boss fight the party shares one pick-up; this chip shows whether it's still there.
     if (rows.length) rows.push('<div class="pfrev" hidden><span class="rvg">+</span><span class="rvt"></span></div>');
@@ -1364,7 +1376,8 @@ export class Hud {
     box.querySelectorAll<HTMLElement>('.pf').forEach((el) => {
       const hero = Number(el.dataset.h);
       el.querySelector('b')!.textContent = isBotAlly(w, hero) ? botName(w.heroes[hero].name) : w.heroes[hero].name;
-      this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false });
+      const q = w.heroData(hero).player;
+      this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false, hp: q.hp, heal: el.querySelector('.pfh') as HTMLElement });
     });
   }
 
@@ -1422,6 +1435,17 @@ export class Hud {
       // G6: while a hero is down, their bar shows the revive filling instead of health.
       const rev = down ? Math.min(1, (q.reviveT ?? 0) / w.reviveSeconds) : 0;
       r.fill.style.width = `${down ? 100 * rev : (100 * Math.max(0, q.hp)) / q.maxHp}%`;
+      // Batch 15 step 13f (co-op duo, 19 Dec: "I could not tell from the frames whether my Radiant Burst healed anyone").
+      // A heal that lands on an ally (3% of their health or more since the last tick, so no trickle) flashes their row
+      // green and floats the amount over it.
+      const gain = q.hp - r.hp;
+      r.hp = q.hp;
+      if (!down && !r.down && gain >= Math.max(1, q.maxHp * 0.03)) {
+        r.heal.textContent = `+${Math.round(gain).toLocaleString()}`;
+        r.el.classList.remove('healed');
+        void r.el.offsetWidth;
+        r.el.classList.add('healed');
+      }
       if (down !== r.down) {
         r.down = down;
         r.el.classList.toggle('down', down);
@@ -1507,11 +1531,27 @@ export class Hud {
     $('rewards').appendChild(b);
   }
 
+  /** Takes the banner (and any follow-up queued behind it) off the screen now. */
+  clearBanner(): void {
+    $('banner').classList.remove('show');
+    $('bannerTitle').textContent = '';
+    $('bannerSub').textContent = '';
+    this.bannerTimer = 0;
+    this.bannerBriefAt = 0;
+    this.bannerNext = undefined;
+    this.bannerNextAt = 0;
+    this.bannerCur = undefined;
+  }
+
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
+    // Batch 15 step 13f (small phone panel, 19 Dec): a loss's last banner ("Phoenix Feather  You rise from the ashes")
+    // stayed up under the end screen, and on the hub after it, since the HUD stops ticking when the run ends.
+    this.clearBanner();
     const s = w.summary();
     this.coach.hide();
     $('end').classList.remove('rush', 'deeper');
     $('endMastery').hidden = false;
+    $('endTip').textContent = '';
     // Kid playtest 13 Dec: phones open on the short screen each time; #endMore shows the rest (index.html #endMore).
     $('end').classList.remove('more');
     $('endMore').setAttribute('aria-expanded', 'false');
@@ -1690,6 +1730,8 @@ export class Hud {
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
     $('endCause').hidden = !cause;
+    // Batch 15 step 12: a loss's tip on the short phone screen's front (index.html #endTip); the More view keeps it in the card.
+    $('endTip').textContent = frontTip(s.victory, card.lesson);
     $('endMastery').innerHTML = (card.tiles.length ? `<div class="m-tiles">${card.tiles.map((t) => `<span${t.clean ? ' class="clean"' : ''}>${t.label} <b>${t.value}</b></span>`).join('')}</div>` : '')
       + (card.blow ? `<div class="m-blow">${card.blow}</div>` : '')
       + `<div class="m-lesson">${card.lesson}</div>`

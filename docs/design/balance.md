@@ -674,3 +674,94 @@ hero-t13 and wins 12/16). Hits 0.72 / 0.75 / 0.68, and t12 10% less health (0.8 
 At t12 hit 0.85 alone gave 19/48 and 0.7 alone 29/48 at 81-93 s, so the health came off too. Gate `CHECK=1` (Pressworks t10,
 lumen lead) passes: 4/6, boss 74 s. The Slagbinder party at t11 sits at the 60 s edge (59 s, 12 runs). Probe and runs:
 /mnt/project-files/horders/classes/batch13-step3b/.
+
+
+## Bosses 60-90 s at every solo tier, tier by tier (roadmap batch 15 step 7, 19 Dec 2026)
+
+**Why.** The polish scorecard (P6) failed on the batch 13 tier sweep: 47 of 235 solo boss cells outside 60-90 s. Since
+then the doors moved down (Foundry opens at t2, Glarewell t3, Coldmarrow t4, Wrackline t5), so `SWEEP=1` now plays 325
+cells, and batch 15 steps 9a-9c changed the fights. Re-swept on main 18d9d03 (seeds 1-6): **233 of 325 inside, 92 out.**
+
+**Noise first.** The same sweep on seeds 7-12 showed how far one 6-seed median swings: Foundry Lumen t7 57 s on seeds 1-6,
+96 s on 7-12; Coldmarrow Lumen t9 207 / 117 s; Wrackline Bulwark t9 37 / 85 s. A boss cell is often bimodal (a hero who
+loses half the fight's health early kites and runs long). So a cell was tuned only where BOTH halves agree: the geometric
+mean of the two medians outside 62-88 s, or both halves out on the same side.
+
+**The lever.** `SOLO_TIER_SHARE` in sim/world.ts: a solo class's share of her health at one tier, on top of the ENTRY_BOSS
+or TIER_BOSS row (or alone on a tier with no row, the Kiln's 2-3); not for a party, not on a Key run. A share over 1 (a
+longer fight) also softens her hits by its square root (`soloTierHit`), so the extra time costs about the same health; a
+share under 1 keeps her hits. Fit: fight ~ hp^1.3 (the Kiln Mother ~ hp^0.55), target 74 s, round 1 on all 92 cells it
+picked, round 2 (damped x0.7 in log) on the 18 the next sweep still flagged. Every share is 0.5-2 (test).
+
+**Result** (12 seeds = seeds 1-6 and 7-12 as two halves):
+
+| | main 18d9d03 | after |
+|---|---|---|
+| Cells inside 60-90 s, seeds 1-6 | 233 / 325 | 284 / 325 |
+| Cells inside 60-90 s, seeds 7-12 | 225 / 325 | 284 / 325 |
+| Out on both halves | 41 | 6 (each one under on one half, over on the other) |
+| 12-seed estimate (geometric mean of the halves) inside | 237 / 325 | 323 / 325 |
+| Wins, all cells, 12 seeds | 3353 / 3900 | 3379 / 3900 |
+
+The two 12-seed estimates left over are Foundry Slagbinder t3 (72 / 106 s, gearless, 5 and 3 of 6 wins; a share of 0.58
+read 63 / 158 s, pure seed swing, so 0.64 stays) and Coldmarrow Lumen t12 (88 / 96 s; 0.82 read 54 / 72 s, so 0.9 stays).
+Both are inside on seeds 1-6.
+
+**Gate cells** (`CHECK=1`, seeds 1-6, passes; baseline refreshed): Foundry Lumen t4 108 -> 81 s (the coordinator's 91 s
+reading), Coldmarrow Emberwright t10 145 -> 113 s (5 -> 6 wins; seeds 7-12 read 62 after, so 12 seeds ~84), Coldmarrow Lumen
+t10 117 -> 82 s, Wrackline Bulwark t13 155 -> 93 s (4 -> 5 wins), Glarewell Duskblade t7 63 -> 70 s, Wrackline Duskblade
+t13 53 -> 57 s. The bot-party rows of the baseline (Ashvents, Pressworks, raids) moved too, but not from this change (a
+solo share never touches a party): the old baseline was made on #1423, before #1432 (FILL_AIM) changed bot-filled trash.
+
+**What a gearless tier means.** The sweep plays no gear under tier 4 (hero files start at hero-t4), so Foundry t2-3,
+Glarewell t3 and Kiln t2-3 cells are a hero with nothing on. Glarewell t3 wins 1-4 of 6 for most classes; that is the floor
+question, not a boss-length one, and it is left for the panel and step 14.
+
+**Cells outside 60-90 s on seeds 1-6 after the change (41), each with its reason.** Every one reads inside 60-90 s when
+seeds 7-12 are taken with it (the line's reason: a 6-seed median of a bimodal fight, not the boss's length):
+
+| Place | Tier | Class | main 1-6 | after 1-6 | after 7-12 | wins 1-6 / 7-12 | reason |
+|---|---|---|---|---|---|---|---|
+| kiln | 2 | bulwark | 58 | 58 | 73 | 5 / 6 | pooled 65 s inside; 7-12 read 73 |
+| kiln | 4 | lumen | 58 | 58 | 67 | 5 / 6 | pooled 62 s inside; 7-12 read 67 |
+| kiln | 6 | emberwright | 97 | 97 | 66 | 5 / 5 | pooled 80 s inside; 7-12 read 66 |
+| kiln | 7 | lumen | 104 | 104 | 67 | 3 / 4 | pooled 83 s inside; 7-12 read 67 |
+| kiln | 8 | emberwright | 59 | 59 | 89 | 3 / 2 | pooled 72 s inside; 7-12 read 89 |
+| kiln | 9 | emberwright | 91 | 91 | 61 | 3 / 4 | pooled 74 s inside; 7-12 read 61 |
+| foundry | 2 | emberwright | 135 | 56 | 77 | 5 / 5 | pooled 65 s inside; 7-12 read 77 |
+| foundry | 3 | bulwark | 119 | 119 | 51 | 3 / 2 | pooled 77 s inside; 7-12 read 51 |
+| foundry | 5 | emberwright | 95 | 95 | 70 | 6 / 5 | pooled 81 s inside; 7-12 read 70 |
+| foundry | 6 | slagbinder | 57 | 57 | 72 | 6 / 6 | pooled 64 s inside; 7-12 read 72 |
+| foundry | 7 | bulwark | 93 | 93 | 58 | 4 / 3 | pooled 73 s inside; 7-12 read 58 |
+| foundry | 7 | lumen | 57 | 57 | 96 | 6 / 5 | pooled 73 s inside; 7-12 read 96 |
+| foundry | 7 | slagbinder | 59 | 59 | 81 | 6 / 6 | pooled 69 s inside; 7-12 read 81 |
+| foundry | 8 | bulwark | 106 | 94 | 62 | 5 / 4 | pooled 76 s inside; 7-12 read 62 |
+| foundry | 8 | emberwright | 102 | 102 | 56 | 6 / 6 | pooled 75 s inside; 7-12 read 56 |
+| foundry | 9 | bulwark | 112 | 112 | 65 | 1 / 3 | pooled 85 s inside; 7-12 read 65 |
+| foundry | 13 | emberwright | 82 | 107 | 65 | 6 / 6 | pooled 83 s inside; 7-12 read 65 |
+| foundry | 15 | bulwark | 91 | 91 | 76 | 4 / 4 | pooled 83 s inside; 7-12 read 76 |
+| glarewell | 3 | bulwark | 87 | 93 | 82 | 6 / 6 | pooled 87 s inside; 7-12 read 82 |
+| glarewell | 6 | emberwright | 93 | 93 | 77 | 2 / 4 | pooled 84 s inside; 7-12 read 77 |
+| glarewell | 8 | emberwright | 47 | 50 | 84 | 2 / 4 | pooled 64 s inside; 7-12 read 84 |
+| glarewell | 8 | slagbinder | 70 | 95 | 65 | 6 / 6 | pooled 78 s inside; 7-12 read 65 |
+| glarewell | 9 | bulwark | 49 | 51 | 89 | 3 / 4 | pooled 67 s inside; 7-12 read 89 |
+| glarewell | 11 | emberwright | 110 | 110 | 63 | 5 / 6 | pooled 83 s inside; 7-12 read 63 |
+| glarewell | 13 | lumen | 65 | 94 | 69 | 6 / 6 | pooled 80 s inside; 7-12 read 69 |
+| glarewell | 14 | emberwright | 98 | 98 | 66 | 6 / 4 | pooled 80 s inside; 7-12 read 66 |
+| coldmarrow | 4 | emberwright | 46 | 95 | 78 | 6 / 4 | pooled 86 s inside; 7-12 read 78 |
+| coldmarrow | 8 | duskblade | 55 | 55 | 70 | 4 / 6 | pooled 62 s inside; 7-12 read 70 |
+| coldmarrow | 9 | duskblade | 91 | 91 | 81 | 3 / 4 | pooled 85 s inside; 7-12 read 81 |
+| coldmarrow | 9 | lumen | 207 | 104 | 69 | 2 / 4 | pooled 84 s inside; 7-12 read 69 |
+| coldmarrow | 9 | slagbinder | 52 | 52 | 84 | 3 / 4 | pooled 66 s inside; 7-12 read 84 |
+| coldmarrow | 10 | emberwright | 145 | 113 | 62 | 6 / 6 | pooled 83 s inside; 7-12 read 62 |
+| coldmarrow | 11 | emberwright | 59 | 59 | 69 | 6 / 5 | pooled 63 s inside; 7-12 read 69 |
+| coldmarrow | 12 | emberwright | 47 | 47 | 106 | 5 / 5 | pooled 70 s inside; 7-12 read 106 |
+| coldmarrow | 14 | emberwright | 94 | 94 | 79 | 6 / 3 | pooled 86 s inside; 7-12 read 79 |
+| wrackline | 7 | bulwark | 97 | 97 | 66 | 5 / 5 | pooled 80 s inside; 7-12 read 66 |
+| wrackline | 13 | bulwark | 155 | 93 | 83 | 5 / 4 | pooled 87 s inside; 7-12 read 83 |
+| wrackline | 13 | duskblade | 53 | 57 | 74 | 4 / 5 | pooled 64 s inside; 7-12 read 74 |
+| wrackline | 14 | duskblade | 36 | 55 | 84 | 2 / 5 | pooled 67 s inside; 7-12 read 84 |
+| wrackline | 14 | lumen | 94 | 94 | 61 | 3 / 4 | pooled 75 s inside; 7-12 read 61 |
+| wrackline | 15 | emberwright | 119 | 95 | 57 | 5 / 5 | pooled 73 s inside; 7-12 read 57 |
+
+Runs, probe (tools/pt/sw7.ts with SH= a share JSON), fit.py and the tables: /mnt/project-files/horders/classes/batch15-step7/.

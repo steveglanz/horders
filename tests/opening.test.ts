@@ -46,3 +46,13 @@ describe('first launch flow', () => {
     expect(html).toContain('Tap to wake.');
   });
 });
+
+// Batch 15 step 5 (polish.md W2): her lines on the home hub keep the voice too.
+describe("the home hub's Hearthkeeper lines", () => {
+  it('no exclamation marks in any home hub line, and hers stay 15 words or fewer', async () => {
+    const { HOME_HUB_LINES } = await import('../client/opening');
+    const all = Object.values(HOME_HUB_LINES).map((v) => (typeof v === 'function' ? v('Wick Pot', 7) : v));
+    for (const l of all) expect(l).not.toContain('!');
+    for (const l of [HOME_HUB_LINES.town, HOME_HUB_LINES.heroChip]) expect(l.split(/\s+/).length).toBeLessThanOrEqual(15);
+  });
+});
