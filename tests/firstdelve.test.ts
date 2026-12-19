@@ -54,7 +54,7 @@ describe('L1: the first delve', () => {
     // The opening (opening.md): R1 names the first button; R3's red and R5's blue lines come at the moment (client/coach.ts),
     // so those rooms open on an empty line; without F the caster's room says to step out instead.
     for (const id of FIRST_DELVE.route) expect(coachLine(id, 'Quench'), id).toBeDefined();
-    expect(coachLine('pack', 'Quench', 'Flame Wave')).toBe('Your attack fires on its own. Tap Flame Wave when they bunch up.');
+    expect(coachLine('pack', 'Quench', 'Flame Wave')).toBe('Your attack fires on its own. Hounds bite up close: Roll away.');
     expect(coachLine('wardens', 'Quench')).toBe('');
     expect(coachLine('brute', 'Quench')).toBe('');
     expect(coachLine('brute')).toContain('step out');

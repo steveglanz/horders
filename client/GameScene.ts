@@ -2758,6 +2758,9 @@ export class GameScene extends Phaser.Scene {
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
           // Small-phone recheck 13 Dec: a short phone's one-line banner says her first sentence ("Take it, then.").
           // Batch 5 step 5: the other bosses speak the same way, in their own name (ev.who).
+          // Batch 16 step 5c: while you lie down in a party, the down banner (what felled you, who is coming) keeps the
+          // line; a taunt is flavour and would hide it (downblowcheck saw "You're cooling, little thief" replace it).
+          if (w.player.hp <= 0 && w.heroes.length > 1) break;
           this.hud.banner(ev.who ?? 'The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
