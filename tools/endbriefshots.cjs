@@ -1,6 +1,7 @@
 // Batch 6 step 3 (15 Dec 2026): shoots a busy win and a loss end screen on a phone (320x568 and 430x932) from a real
 // delve with made-up rewards (a level, a new Spark, a Deed, a Journal find, the Weekly Cache, the Key, embers, 3 items),
 // and counts the text lines above the button row on the short screen (headline + #endBrief), plus which blocks show.
+// Batch 15 step 12: the loss missed 4 blue casts, so its short screen must show the Quench tip (#endTip) on the front.
 // Usage: npx vite build && node tools/endbriefshots.cjs <hero.json> <outDir>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -26,7 +27,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     const res = await page.evaluate((win) => {
       const sc = window.__ember.scene(); const w = sc.world; const hero = window.__ember.hero();
       sc.scene.pause();
-      w.victory = win; w.state = 'ended'; w.time = 241; if (!win) { w.bossSpawned = true; w.player.lastHurtBy = 'Chimney Pot'; }
+      w.victory = win; w.state = 'ended'; w.time = 241; if (!win) { w.bossSpawned = true; w.player.lastHurtBy = 'Chimney Pot'; w.player.interrupts = 0; w.player.castsMissed = 4; }
       const items = hero.inventory.slice(0, 3);
       const rewards = win
         ? { heroXp: 454, items, levelsGained: 1, carriedEmbers: 18, blueprint: 'cinderTide', cacheOpened: 1, cacheWins: 1, keyFrom: 2, keyTo: 3, keyEmbers: 6,
@@ -41,6 +42,9 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
         brief: brief.map((d) => d.innerText), briefCut: brief.filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.innerText),
         shows: Object.fromEntries(['#endCause', '#endMastery', '#endXp .note', '#endXp .meter', '#endParty', '#rewards', '#stats'].map((s) => [s, vis(s)])),
         key: document.querySelector('#endXp .keynote')?.textContent ?? '',
+        // Batch 15 step 12: a loss's tip on the front (#endTip), its lines, and where it sits against the button row.
+        tip: vis('#endTip') ? document.querySelector('#endTip').innerText : '', tipLines: lineCount(document.querySelector('#endTip')),
+        tipAbove: vis('#endTip') && document.querySelector('#endTip').getBoundingClientRect().bottom <= document.querySelector('.end-foot').getBoundingClientRect().top,
       };
     }, win);
     await page.waitForTimeout(1800);
@@ -52,9 +56,11 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.evaluate(() => document.querySelector('#end').scrollTo(0, 0));
     await page.screenshot({ path: path.join(out, `${tag}-more.png`), fullPage: false });
     const lines = res.subLines + res.brief.length;
-    const ok = lines <= 3 && !res.briefCut.length && !res.shows['#endXp .note'] && !res.shows['#endMastery'] && !errs.length;
+    // Batch 15 step 12: a loss (here 4 casts missed, none stopped) shows the Quench tip on the front, above the buttons, in at most 2 lines; a win shows none.
+    const tipOk = win ? !res.tip : /Quench/.test(res.tip) && res.tipLines <= 2 && res.tipAbove;
+    const ok = lines <= 3 && tipOk && !res.briefCut.length && !res.shows['#endXp .note'] && !res.shows['#endMastery'] && !errs.length;
     if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: ${lines} lines (headline ${res.subLines} + ${res.brief.length}) "${res.sub}" | ${res.brief.join(' | ')}${res.briefCut.length ? ` CUT: ${res.briefCut}` : ''} | key pill (More): ${res.key} | ${JSON.stringify(res.shows)}${errs.length ? ` ERR ${errs[0]}` : ''}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: ${lines} lines (headline ${res.subLines} + ${res.brief.length}) "${res.sub}" | ${res.brief.join(' | ')}${res.briefCut.length ? ` CUT: ${res.briefCut}` : ''} | tip: ${res.tip ? `"${res.tip}" (${res.tipLines} lines${res.tipAbove ? '' : ', UNDER the buttons'})` : 'none'} | key pill (More): ${res.key} | ${JSON.stringify(res.shows)}${errs.length ? ` ERR ${errs[0]}` : ''}`);
     await ctx.close();
   }
   await b.close(); srv.close();

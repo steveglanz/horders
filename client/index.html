@@ -793,6 +793,9 @@
   #endMore { display: none; }
   #endBrief { display: none; margin-top: 8px; font-size: 15px; line-height: 1.35; color: var(--gold); font-weight: 600; }
   #endBrief div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Batch 15 step 12: a loss's lesson on the short phone screen (client/endbrief.ts frontTip). Plain text, wrapped, so
+     the tip is read whole; hidden everywhere else (the lesson card under More, and wide screens, already show it). */
+  #endTip { display: none; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--text); }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
@@ -810,6 +813,7 @@
        best, a new Spark, the Key, the embers), then the XP bar and the loot. The full notes, the lesson card, who hurt
        you and the party wait behind #endMore. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief:not(:empty) { display: block; }
+    #end.loss:not(.home, .rush, .deeper, .openloss, .more) #endTip:not(:empty) { display: block; }
     #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note, #endXp .kv) { display: none !important; }
     /* Batch 12 step 6: at the level cap #endXp holds only the notes (no XP bar), so the short screen drops its box. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endXp.capped { display: none !important; }
@@ -2091,6 +2095,7 @@
     <h2 id="endTitle"></h2>
     <div class="muted" id="endSub"></div>
     <div id="endBrief" aria-label="This delve in a few words"></div>
+    <div id="endTip" aria-label="What to do next time"></div>
     <div id="endCause" hidden></div>
     <div id="endMastery" aria-label="How you played"></div>
     <div id="endDeeper" class="box" hidden></div>

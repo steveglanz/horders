@@ -29,7 +29,7 @@ import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintL
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { SEAL_END_LINE, endBrief, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
+import { SEAL_END_LINE, endBrief, frontTip, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -1512,6 +1512,7 @@ export class Hud {
     this.coach.hide();
     $('end').classList.remove('rush', 'deeper');
     $('endMastery').hidden = false;
+    $('endTip').textContent = '';
     // Kid playtest 13 Dec: phones open on the short screen each time; #endMore shows the rest (index.html #endMore).
     $('end').classList.remove('more');
     $('endMore').setAttribute('aria-expanded', 'false');
@@ -1690,6 +1691,8 @@ export class Hud {
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
     $('endCause').hidden = !cause;
+    // Batch 15 step 12: a loss's tip on the short phone screen's front (index.html #endTip); the More view keeps it in the card.
+    $('endTip').textContent = frontTip(s.victory, card.lesson);
     $('endMastery').innerHTML = (card.tiles.length ? `<div class="m-tiles">${card.tiles.map((t) => `<span${t.clean ? ' class="clean"' : ''}>${t.label} <b>${t.value}</b></span>`).join('')}</div>` : '')
       + (card.blow ? `<div class="m-blow">${card.blow}</div>` : '')
       + `<div class="m-lesson">${card.lesson}</div>`
