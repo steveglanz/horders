@@ -90,10 +90,10 @@ describe('short end screen lines', () => {
   });
   it('a loss leads with what felled you, then the Key in words', () => {
     expect(endBrief({ victory: false, blow: 'Felled by Cousin Fork', key: { from: 1, to: 1 }, carried: 6 })).toEqual(['Felled by Cousin Fork', 'Key kept at +1']);
-    expect(endBrief({ victory: false, carried: 1, grit: 2 })).toEqual(['Grit ×2: +10% on your next try', 'Kept your 1 ember']);
+    expect(endBrief({ victory: false, carried: 1, grit: 2 })).toEqual(['Grit ×2: +10% damage and health', 'Kept your 1 ember']);
   });
   it('a short loss shows the Grit it built, not only embers (batch 6 fix step 6b)', () => {
-    expect(endBrief({ victory: false, blow: 'Felled by Aunt Ebb', carried: 5, grit: 1 })).toEqual(['Felled by Aunt Ebb', 'Grit ×1: +5% on your next try']);
+    expect(endBrief({ victory: false, blow: 'Felled by Aunt Ebb', carried: 5, grit: 1 })).toEqual(['Felled by Aunt Ebb', 'Grit ×1: +5% damage and health']);
     expect(endBrief({ victory: false, blow: 'Felled by Aunt Ebb', best: 'Your closest try here yet', carried: 5, grit: 3 })).toEqual(['Felled by Aunt Ebb', 'Your closest try here yet']);
   });
   it('every line is short enough for one line on a 320 px phone', () => {

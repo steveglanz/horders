@@ -4,6 +4,7 @@
 // first; everything else waits behind More. Pure (no DOM), so tests/end-brief.test.ts checks it.
 
 import { GRIT } from '../sim/content/scaling';
+import { newBlueprintHead } from '../sim/hero';
 import { FREE_PART } from '../sim/content/freepart';
 import { KEYS } from '../sim/content/keys';
 import { clock, LESSON_CARRY } from '../sim/mastery';
@@ -79,9 +80,10 @@ export interface EndBriefInput {
   noLoot?: boolean;
 }
 
-/** The short screen's Grit line: "Grit ×2: +10% on your next try" (one line at 320 px). */
+/** The short screen's Grit line: "Grit ×2: +10% damage and health" (until a win here). */
 export function gritShort(stacks: number): string {
-  return `Grit ×${stacks}: +${Math.round(stacks * GRIT.perStack * 100)}% on your next try`;
+  // Batch 15 step 13e (min-maxer: "Grit ×1" unexplained): +N% of what, said in the line.
+  return `Grit ×${stacks}: +${Math.round(stacks * GRIT.perStack * 100)}% damage and health`;
 }
 
 /** The end screen's line on the win that reaches the Court's First Seal (free-part.md). */
@@ -175,7 +177,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // Batch 12 step 6: a Key delve's time against par is that delve's result, so it comes before Sparks, Treasures and
   // Deeds (it was after them and fell off the two-line screen whenever one came with it).
   if (r.victory && keyShort) out.push(keyShort);
-  if (r.blueprint) out.push(`New ${r.blueprint.relic ? 'Relic' : 'Spark'}: ${r.blueprint.name}`);
+  if (r.blueprint) out.push(newBlueprintHead(r.blueprint.name, r.blueprint.relic));
   for (const t of r.treasures ?? []) out.push(t);
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
   if (r.key && r.key.time === undefined) out.push(keyLine(r.key.from, r.key.to, r.victory).short);

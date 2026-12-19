@@ -45,7 +45,7 @@ const WORD_TIME = 6;
  * Each says what the thing on screen is; `w` fills in the hero's own names.
  */
 export const WORD_LINES: Record<string, (w: World) => string> = {
-  // The resource bar ("HEAT fuels skills 77"): what the number is, and its top. The opening's cast line said "builds".
+  // The resource bar ("HEAT skills spend it 77"): what the number is, and its top. The opening's cast line said "builds".
   heat: (w) => {
     const r = w.classDef.resource;
     return `Your skills cost ${r}. The number is how much you have, up to ${MAX_HEAT}.`
@@ -58,7 +58,9 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
       : `"Stuns": tap ${name} to stun a foe. A stun also stops its blue cast bar.`;
   },
   // The round chips under the health bar (Omens, and the Court's Mood).
-  omens: () => 'The round icons up top are this delve\'s Omens: extra rules for this run. Tap one to read it.',
+  // Batch 15 step 13e: one chip since step 3, and it can hold only the floor's mood (the kid's "clock icon" in the
+  // Foundry), so the line names the chip, not "round icons" and not only Omens.
+  omens: () => 'The chip under your health holds this delve\'s extra rules. Tap it to read them.',
   // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
   shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
   planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,

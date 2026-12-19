@@ -183,6 +183,7 @@ export class Hub {
   constructor(private hero: () => HeroProfile, private save: () => void) {
     const closeBag = () => {
       $('bag').hidden = true;
+      this.bagsHint = false;
       this.render();
     };
     $('bagClose').addEventListener('click', closeBag);
@@ -242,7 +243,7 @@ export class Hub {
     }
     const changed = tab !== this.tab || !$('bag').hidden;
     this.tab = tab;
-    if (!$('bag').hidden) $('bag').hidden = true;
+    if (!$('bag').hidden) { $('bag').hidden = true; this.bagsHint = false; }
     $('title').scrollTop = 0;
     this.render();
     // The new pane eases in instead of popping (phones only; see .tabswap in index.html).
@@ -1705,6 +1706,8 @@ export class Hub {
 
   /** Items new since the bags were last opened, kept while the bag stays open. */
   private freshIds = new Set<string>();
+  /** Batch 15 step 13e: the Bags' first-sight line shows from the first open until the Bags close. */
+  private bagsHint = false;
 
   /** Equip, Salvage, Upgrade and Temper buttons for one item. */
   private itemActs(it: Item, isWorn: boolean): string {
@@ -1848,8 +1851,12 @@ export class Hub {
       const tile = (it: Item) => this.bagTile(it, worn.has(it.id));
       const wornItems = sorted.filter((i) => worn.has(i.id));
       const spare = sorted.filter((i) => !worn.has(i.id));
+      // Batch 15 step 13e (kid, new player, min-maxer: "Gear score", "iLvl" and the tile icons unexplained): the first
+      // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
+      if (!h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
+      const hint = this.bagsHint ? `<div class="hint firstSight" data-bagshint>${FIRST_SIGHT.bags}${sorted.some((i) => i.set) ? ` ${FIRST_SIGHT.bagsSet}` : ''}</div>` : '';
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
-        + this.equipBestBtn(h)
+        + hint + this.equipBestBtn(h)
         + (wornItems.length ? `<div class="igrid">${wornItems.map(tile).join('')}</div>` : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
         + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
@@ -1931,7 +1938,7 @@ export class Hub {
     // Playtest fix (29 Nov panel): a Treasure says so on its tile (rank pips), not only once opened.
     const rank = it.treasure ? Math.min(TREASURE_MAX_RANK, it.rank ?? 1) : 0;
     const pips = rank ? `<span class="itr" aria-hidden="true">${Array.from({ length: TREASURE_MAX_RANK }, (_, k) => `<i${k < rank ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
-    return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${isWorn ? ', equipped' : ''}">`
+    return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${it.set ? `, ${SETS[it.set].name} set piece` : ''}${isWorn ? ', equipped' : ''}">`
       + `<span class="ig">${glyph(SLOT_ICON[it.slot], 26)}</span><span class="il">${it.ilvl}</span>${pips}`
       + (it.set ? `<span class="is" style="color:${SET_COLOR}">${glyph(SET_ICON[it.set], 11)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
