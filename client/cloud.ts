@@ -184,6 +184,14 @@ export const cloud = {
     }
   },
 
+  /**
+   * This player's id (the anonymous sign-in's user id), signing in first if needed; null offline. Security batch S step
+   * 5: the Seal's purchase carries a token made from it (client/seal.ts accountToken), binding it to this save.
+   */
+  async playerId(): Promise<string | null> {
+    return (await ensureSession())?.user_id ?? null;
+  },
+
   /** false when the server is too old for link codes (before migration 0009). */
   get linkable(): boolean | null {
     return linkable;

@@ -127,9 +127,27 @@ export function pixelFloorCanvas(color: string, cracked = false, ramps?: string[
 }
 const FLOOR_PAINTED = new Map<string, HTMLCanvasElement>();
 
+/**
+ * Batch 15 step 10 (cold start): every floor look paints its stones from the same seeds, so its three noise terms at a
+ * texel (wear, grit, soot, already scaled) are the same in every floor. The go tap paints five floor looks for the
+ * Kiln run (~60-130 ms each at 4x CPU, most of it this noise); work each texel's terms out once, by the same sums, and
+ * read them back (same values, so the same pixels). Stones start up to one tile out, so x runs to 2S; y stays in S.
+ */
+const FLOOR_S = 208, FLOOR_TERMS = new Float64Array(FLOOR_S * 2 * FLOOR_S * 3).fill(NaN);
+let floorNoise: [(x: number, y: number) => number, (x: number, y: number) => number, (x: number, y: number) => number] | undefined;
+/** The texel's offset in FLOOR_TERMS (wear x 1.1, grit x 0.5, soot's dark part x 2.2), worked out on first ask. */
+function floorTerms(): (x: number, y: number) => number {
+  const [wear, grit, soot] = floorNoise ??= [noise(FLOOR_S, 26, 3), noise(FLOOR_S, 8, 5), noise(FLOOR_S, 52, 7)];
+  return (x, y) => {
+    const o = (y * FLOOR_S * 2 + x) * 3;
+    if (Number.isNaN(FLOOR_TERMS[o])) { FLOOR_TERMS[o] = wear(x, y) * 1.1; FLOOR_TERMS[o + 1] = grit(x, y) * 0.5; FLOOR_TERMS[o + 2] = Math.min(0, soot(x, y) + 0.12) * 2.2; }
+    return o;
+  };
+}
+
 function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefined, shift: number): HTMLCanvasElement {
   const S = 208, ramp = nearestRamp(color, ramps), base = Math.max(shift < 0 ? 1 : 2, Math.min(4, stepOf(ramp, color) + shift)), r = rng(11);
-  const P = rampPainter(S, S, ramp), wear = noise(S, 26, 3), grit = noise(S, 8, 5), soot = noise(S, 52, 7);
+  const P = rampPainter(S, S, ramp), terms = floorTerms();
   const rows = [24, 30, 22, 28, 26, 32, 20, 26];
   let y0 = 0;
   for (const rh of rows) {
@@ -143,7 +161,8 @@ function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefin
         const L = lx === 1 || ly === 1, R = lx === sw - 1 || ly === rh - 1;
         const cx = lx <= 2 ? 0 : lx >= sw - 2 ? 1 : -1, cy = ly <= 2 ? 0 : ly >= rh - 2 ? 1 : -1;
         if (cx >= 0 && cy >= 0 && chip[cy * 2 + cx] && (lx === 1 || lx === sw - 1 || ly === 1 || ly === rh - 1)) { P.set(x, y, Math.max(0, base - 3)); continue; }
-        let v = lv + 0.25 + wear(x, y) * 1.1 + grit(x, y) * 0.5 + Math.min(0, soot(x, y) + 0.12) * 2.2;
+        const t = terms(x, y);
+        let v = lv + 0.25 + FLOOR_TERMS[t] + FLOOR_TERMS[t + 1] + FLOOR_TERMS[t + 2];
         if (L) v += 0.9; if (R) v -= 1.1;
         P.set(x, y, dith(v, x, y));
       }

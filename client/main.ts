@@ -1067,7 +1067,7 @@ el('bugCopyBtn').addEventListener('click', async () => {
 // checks purchases (settles pending ones, retries acknowledgements, asks the server about refunds).
 // Step 5: the store apps talk to seal-verify (client/cloud.ts sealVerify), which 404s until Steve deploys it.
 const sealPick = pickStore(location.search, (() => { try { return localStorage; } catch { return null; } })(),
-  cloudSealServer((b) => cloud.sealVerify(b)));
+  cloudSealServer((b) => cloud.sealVerify(b)), () => cloud.playerId());
 const sealShop = new SealShop(sealPick.store, sealPick.server, {
   broken: () => !!hero.sealBroken,
   breakSeal: () => { hero.sealBroken = true; save(); hub.tier = startTier(hero); hub.render(); },
@@ -1380,7 +1380,9 @@ function renderCoop(): void {
     });
     const join = () => {
       const code = (el('joinCode') as HTMLInputElement).value.trim().toUpperCase();
-      if (code.length !== 5 || seeking) return;
+      if (seeking) return;
+      // Batch 15 step 4: Join with no code (or a short one) did nothing; it says why now.
+      if (code.length !== 5) { coopNote = 'A party code has 5 letters and numbers. Ask the host for theirs.'; renderCoop(); return; }
       coopQuick = false;
       joinParty(code);
     };
