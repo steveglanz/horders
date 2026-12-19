@@ -832,7 +832,6 @@ export class GameScene extends Phaser.Scene {
           frame: (key, n) => this.frameCanvas(key, n),
           frames: (key) => FRAMES[key] ?? 1,
           texScale: BASE,
-          heroName: (i) => this.world.heroes[i]?.name ?? '',
           floor: () => (this.bridge ? { canvas: this.bridge.canvas, span: this.bridge.span, stamp: this.bridge.stamp, x: this.bridge.cx, y: this.bridge.cy } : null),
           kindTex: (kind) => this.enemyTex({ kind } as Enemy, 0),
           echoAt: () => this.echoAt,
@@ -5484,6 +5483,136 @@ export class GameScene extends Phaser.Scene {
     g.globalAlpha = 1;
   }
 
+  /** Batch 15 step 11: each ally name's box on the 3D overlay this frame (CSS px), for tools/nametagshots.cjs. */
+  nameBoxes3d: { name: string; l: number; t: number; r: number; b: number; alpha: number }[] = [];
+  /** The bot mark in a class colour, for the 3D overlay (2D tints the 'botMark' image), one canvas per colour. */
+  private botMarks3d = new Map<string, HTMLCanvasElement>();
+  private botMark3d(col: string): HTMLCanvasElement | null {
+    let c = this.botMarks3d.get(col);
+    if (c) return c;
+    const src = this.textures.exists('botMark') ? (this.textures.get('botMark').getSourceImage() as CanvasImageSource & { width: number; height: number }) : null;
+    if (!src) return null;
+    c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    const k = c.getContext('2d');
+    if (!k) return null;
+    // As Phaser's tint: white takes the class colour, the black outline stays black.
+    k.drawImage(src, 0, 0);
+    k.globalCompositeOperation = 'multiply'; k.fillStyle = col; k.fillRect(0, 0, c.width, c.height);
+    k.globalCompositeOperation = 'destination-in'; k.drawImage(src, 0, 0);
+    this.botMarks3d.set(col, c);
+    return c;
+  }
+
+  /**
+   * Batch 15 step 11: allies' names in the 3D look, drawn on this overlay as foe names are (the 3D view used to print
+   * them as sprites in its scene). At a group start the party stands in a knot and "Emberwright (bot)" printed over
+   * "Lumen (bot)" (batch 14 panel); on a 320 px phone the names were ~6 px tall, blurred by the tilt-shift and half under
+   * the party frames. Here each name is the 2D label (bot mark on its left, "(bot)" dropped, "· down" when down) at the
+   * 2D size, over the hero's head (view.heroHead). Lowest names keep their place; a name that would land on another
+   * name, on your own green arrow, under the party frames or under the top HUD row moves: up past a name or the arrow,
+   * right past the frames, down below the HUD. Over a foe's bar or name it fades back, as in 2D, so the foe's health reads.
+   */
+  private allyNames3d(g: CanvasRenderingContext2D, view: Hd2dView, top: number, W: number, H: number, z: number, foes: { l: number; r: number; t: number; b: number }[]): void {
+    this.nameBoxes3d = [];
+    if (!this.allies.length || !view.heroHead) return;
+    const w = this.world;
+    const hr = this.game.canvas.parentElement?.getBoundingClientRect();
+    const pe = document.getElementById('party');
+    const pr = pe && !pe.hidden && hr ? pe.getBoundingClientRect() : null;
+    const party = pr && pr.width > 0 && hr ? { l: pr.left - hr.left, r: pr.right - hr.left, t: pr.top - hr.top, b: pr.bottom - hr.top } : null;
+    type Box = { l: number; r: number; t: number; b: number };
+    const hit = (a: Box, q: Box) => a.l < q.r && q.l < a.r && a.t < q.b && q.t < a.b;
+    const blocks: Box[] = [];
+    // Your own green arrow over your head (the 3D view draws it, YOU_MARK): about a third of your figure, just over it.
+    const me = view.heroHead(w.acting);
+    const hp = view.heroPx?.() || 70;
+    if (me) blocks.push({ l: me.x - hp * 0.22, r: me.x + hp * 0.22, t: me.y - hp * 0.5, b: me.y + 2 });
+    // The Halls' gold way-on arrow and door guard chevron (hallsview.ts, page elements over this canvas): a 0 x 0 point
+    // their 44 px triangle turns round, so keep 26 px round it.
+    if (hr) for (const id of ['hallsArrow', 'hallsGuard']) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      const ax = (r.left + r.right) / 2 - hr.left, ay = (r.top + r.bottom) / 2 - hr.top;
+      blocks.push({ l: ax - 26, r: ax + 26, t: ay - 26, b: ay + 26 });
+    }
+    const GAP = 2;
+    const list: { al: { hero: number; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Image; name: string }; x: number; y: number; tw: number; mw: number; size: number; text: string }[] = [];
+    for (const al of this.allies) {
+      const p = view.heroHead(al.hero);
+      if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+      const lb = al.label;
+      const st = lb.style;
+      const size = parseFloat(String(st.fontSize)) * z * lb.scaleY;
+      g.font = `${st.fontStyle || ''} ${size}px ${st.fontFamily}`;
+      const text = lb.text || al.name;
+      const tw = g.measureText(text).width + (st.strokeThickness || 0) * z;
+      const mw = al.mark ? size * 0.95 + 3 : 0;
+      list.push({ al, x: p.x, y: p.y, tw, mw, size, text });
+    }
+    list.sort((a, b) => b.y - a.y);
+    // The HUD over this canvas: the Omen and buff chips, the Map button, the quest and boss panels, a banner, the action bar.
+    const hud: Box[] = [];
+    if (hr) {
+      const banner = document.getElementById('banner');
+      const els = [...Array.from(document.getElementById('fxRow')?.children ?? []), ...['hallsMapBtn', 'quests', 'target', 'actionbar'].map((id) => document.getElementById(id)),
+        banner?.classList.contains('show') ? banner : null];
+      for (const el of els) {
+        if (!el || (el as HTMLElement).hidden) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) hud.push({ l: r.left - hr.left, r: r.right - hr.left, t: r.top - hr.top, b: r.bottom - hr.top });
+      }
+    }
+    const names: Box[] = [];
+    for (const n of list) {
+      const h = n.size * 1.2;
+      // The text is centred over the hero; a bot's mark hangs off its left. Whole on screen.
+      const x0 = Math.min(W - 4 - n.tw / 2, Math.max(4 + n.mw + n.tw / 2, n.x));
+      const boxAt = (cx: number, b: number): Box => ({ l: cx - n.tw / 2 - n.mw - GAP, r: cx + n.tw / 2 + GAP, t: b - h - GAP, b: b + GAP });
+      // Step up out of the way of names, your arrow and the HUD; if that runs into the top row, step down instead.
+      const tryPlace = (down: boolean): { cx: number; b: number } | null => {
+        let cx = x0, b = down ? Math.max(n.y, top + h + GAP) : n.y;
+        for (let k = 0; k < 16; k++) {
+          const bx = boxAt(cx, b);
+          if (bx.t < top || bx.b > H) return null;
+          if (party && hit(bx, party)) {
+            cx = party.r + GAP + n.mw + n.tw / 2 + 2;
+            if (cx + n.tw / 2 > W - 4) return null;
+            continue;
+          }
+          const q = names.find((o) => hit(bx, o)) ?? blocks.find((o) => hit(bx, o)) ?? hud.find((o) => hit(bx, o));
+          if (!q) return { cx, b };
+          b = down ? q.b + h + GAP : q.t - GAP;
+        }
+        return null;
+      };
+      // Nowhere clear (a knot under the HUD): the name stays hidden, as a foe's does under the top row.
+      const at = tryPlace(false) ?? tryPlace(true);
+      if (!at) continue;
+      const cx = at.cx, b = at.b;
+      const box = () => boxAt(cx, b);
+      const bx = box();
+      names.push(bx);
+      const down = w.heroData(n.al.hero).player.hp <= 0;
+      const alpha = !down && foes.some((q) => hit(bx, q)) ? 0.3 : 1;
+      this.nameBoxes3d.push({ name: n.text, l: bx.l + GAP, t: bx.t + GAP, r: bx.r - GAP, b: bx.b - GAP, alpha });
+      const st = n.al.label.style;
+      g.globalAlpha = alpha;
+      g.font = `${st.fontStyle || ''} ${n.size}px ${st.fontFamily}`;
+      g.textAlign = 'center'; g.textBaseline = 'bottom';
+      if (st.strokeThickness) { g.lineJoin = 'round'; g.lineWidth = st.strokeThickness * z; g.strokeStyle = st.stroke; g.strokeText(n.text, cx, b); }
+      g.fillStyle = st.color as string;
+      g.fillText(n.text, cx, b);
+      if (n.al.mark) {
+        const mk = this.botMark3d(CLASS_ICON[w.heroes[n.al.hero].cls].color);
+        const ms = n.size * 0.95;
+        if (mk) { g.globalAlpha = alpha * (down ? 0.5 : 1); g.drawImage(mk, cx - n.tw / 2 - ms - 3, b - n.size * 0.55 - ms / 2, ms, ms); }
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
   /**
    * HD-2D: foe health and cast bars, foe names, damage numbers and the soak, revive and gate texts, which the 2D
    * scene draws on its own (hidden) camera. Each goes at its projected floor point, at the same on-screen size as
@@ -5649,8 +5778,9 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
+    this.allyNames3d(g, view, top, W, H, z, placed);
     // Bot pings (client/botpings.ts): beside the bot's shoulder, sized off the hero's height on screen, so it stays clear
-    // of the name the renderer prints over the head (phone and desk frame heroes at different sizes). The 2D look shows
+    // of the name over the head (allyNames3d) (phone and desk frame heroes at different sizes). The 2D look shows
     // them as images over the name (al.ping).
     if (this.pingRecs.length) {
       const now = this.time.now / 1000;
