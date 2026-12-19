@@ -167,13 +167,16 @@ async function server() {
   const state = () => page.evaluate(() => {
     const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]'); };
     const txt = (el) => (el?.innerText || el?.textContent || '').replace(/\s+/g, ' ').trim();
-    const overlays = [...document.querySelectorAll('.overlay, .sheet, #hud, #actionbar, #tabbar, #banner')].filter(vis).map((e) => e.id || e.className);
+    const overlays = [...document.querySelectorAll('.overlay, .sheet, #hud, #actionbar, #tabbar, #banner')].filter((e) => vis(e) && (e.id !== 'banner' || e.classList.contains('show'))).map((e) => e.id || e.className);
     const buttons = [...document.querySelectorAll('button, summary, [role=button], a[href], input, select, .card, [data-tab]')].filter(vis).map((b) => {
       const r = b.getBoundingClientRect();
       if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight || (r.width > innerWidth * 0.9 && r.height > innerHeight * 0.8)) return '';
       return `${txt(b).slice(0, 40) || b.getAttribute('aria-label') || b.id || b.tagName}${b.id ? ' #' + b.id : ''} @${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)} ${Math.round(r.width)}x${Math.round(r.height)}${b.disabled ? ' (disabled)' : ''}`;
     }).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 60);
-    const banner = vis(document.getElementById('banner')) ? txt(document.getElementById('banner')) : '';
+    // Batch 16 step 5d: a banner that timed out only loses its .show (it fades to opacity 0 and keeps its text), so the
+    // 19 Dec panel read "The Urn Warden" as still up 10 s after its fight. Only a shown banner counts.
+    const banEl = document.getElementById('banner');
+    const banner = vis(banEl) && banEl.classList.contains('show') ? txt(banEl) : '';
     const toasts = [...document.querySelectorAll('#toasts > *')].filter(vis).map(txt).slice(0, 6);
     const s = window.__ember?.scene();
     const active = s && s.sys?.isActive();
