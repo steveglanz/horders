@@ -272,7 +272,7 @@ function namedLine(affix: keyof typeof AFFIX_TIP): string {
   return `A named foe (${affix}). ${AFFIX_TIP[affix]} It carries its own loot.`;
 }
 
-/** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero ~85 px tall). */
+/** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 70-80 px tall at 390x844, SIZE.heroPx). */
 const HERO_BAND = 48;
 
 export class GameScene extends Phaser.Scene {
