@@ -61,6 +61,9 @@ const FELLED_LESSON: Record<string, string> = {
   'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
 };
 
+/** A loss's lesson when nothing hurt you on record: no tip in it, so the short end screen leaves it behind More (endbrief.ts frontTip). */
+export const LESSON_CARRY = 'Your gear and levels carry into the next delve.';
+
 export function clock(t: number): string {
   const s = Math.max(0, Math.floor(t));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -98,7 +101,7 @@ export function mastery(m: MasteryInput): Mastery {
     const total = by.reduce((s, [, v]) => s + v, 0);
     lesson = total > 0
       ? `Watch ${short(by[0][0])}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
-      : 'Your gear and levels carry into the next delve.';
+      : LESSON_CARRY;
   } else if (tiles.length && tiles.every((t) => t.clean)) lesson = 'Clean run. Try the next tier.';
   else lesson = 'Win the next tier for better loot.';
 
