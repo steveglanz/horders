@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { handle, type Deps } from '../server/seal-verify';
 import {
   APPLE_PROD, APPLE_SANDBOX, GOOGLE_TOKEN_URL, appleJwt, appleTxId, b64urlText, fromB64url, googleGrant, judgeApple,
-  judgeGoogle, jwsPayload,
+  judgeGoogle, jwsPayload, sealAccount,
 } from '../server/sealcheck';
+import fx from './fixtures/applejws.json';
 
 const subtle = globalThis.crypto.subtle;
 
@@ -21,12 +22,27 @@ const rsa = (await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength
 const EC_PEM = await pem(ec.privateKey);
 const RSA_PEM = await pem(rsa.privateKey);
 
-/** A JWS-shaped string with this payload (signature not checked anywhere: Apple's answer comes over TLS). */
+/** A JWS-shaped string with this payload, unsigned: Apple's own answer (it comes over TLS), or a forged phone JWS. */
 const jws = (p: object) => `${b64urlText('{"alg":"ES256"}')}.${b64urlText(JSON.stringify(p))}.c2ln`;
+/** Security batch S step 5: the account tokens of the two test players (as client/seal.ts puts them on a purchase). */
+const TOKEN_A = await sealAccount('user-a');
+const TOKEN_B = await sealAccount('user-b');
 const appleTx = (o: Record<string, unknown> = {}) => ({
   bundleId: 'com.steveglanz.horders', productId: 'horders.seal', transactionId: '2000000999', originalTransactionId: '2000000123',
-  environment: 'Production', ...o,
+  environment: 'Production', appAccountToken: TOKEN_A, ...o,
 });
+
+/** A phone JWS signed by the test chain (tests/fixtures/applejws.json), as StoreKit hands one to the buying Apple ID. */
+const leafKey = await subtle.importKey('pkcs8', Uint8Array.from(atob(fx.leafKey), (c) => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+async function signedJws(p: object): Promise<string> {
+  const input = `${b64urlText(JSON.stringify({ alg: 'ES256', x5c: [fx.leaf, fx.mid, fx.root] }))}.${b64urlText(JSON.stringify(p))}`;
+  const sig = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, leafKey, new TextEncoder().encode(input)));
+  let b = '';
+  for (const x of sig) b += String.fromCharCode(x);
+  return `${input}.${btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+}
+// The test chain was made 18 Dec 2026 and is valid for about 19 years.
+const SIGNED_AT = Date.UTC(2027, 5, 1);
 const GOOD_TOKEN = 'abcdefghijklmnop.AO-J1Oz_token';
 
 interface World {
@@ -67,6 +83,9 @@ function deps(w: World): Deps {
       if (url.endsWith('/seal_store')) {
         const prev = w.rows.get(a.p_purchase as string);
         const moved = !!prev && prev.user !== a.p_user;
+        // Migration 0019: landing on a save needs proof or that save's own account token.
+        const own = typeof a.p_account === 'string' && a.p_account === await sealAccount(a.p_user as string);
+        if ((!prev || moved) && a.p_proven !== true && !own) return json({ ok: false, reason: 'not_yours' });
         w.holds.add(`${a.p_user}|${a.p_purchase}`);
         w.rows.set(a.p_purchase as string, { user: a.p_user as string, refunded: a.p_refunded as boolean, store: a.p_store as string, proof: a.p_proof as string });
         return json({ ok: true, moved, broken: brokenFor(a.p_user as string) });
@@ -96,7 +115,7 @@ function deps(w: World): Deps {
     }
     throw new Error(`unexpected fetch ${url}`);
   };
-  return { env: (k) => env[k], fetch: fake as typeof fetch, nowSec: () => 1_800_000_000 };
+  return { env: (k) => env[k], fetch: fake as typeof fetch, nowSec: () => 1_800_000_000, appleRoot: fx.root };
 }
 
 function world(o: Partial<World> = {}): World {
@@ -114,18 +133,20 @@ const buyAndroid = (w: World, player?: string) => post(w, { action: 'store', pla
 
 describe('judging the store answers', () => {
   it('Apple: the Seal, ours, not revoked', () => {
-    expect(judgeApple(appleTx())).toEqual({ ok: true, id: 'apple:2000000123', refunded: false });
+    expect(judgeApple(appleTx())).toEqual({ ok: true, id: 'apple:2000000123', refunded: false, account: TOKEN_A });
+    expect(judgeApple(appleTx({ appAccountToken: undefined }))).toEqual({ ok: true, id: 'apple:2000000123', refunded: false, account: null });
     expect(judgeApple(appleTx({ productId: 'other.thing' }))).toEqual({ ok: false, reason: 'wrong_product' });
     expect(judgeApple(appleTx({ bundleId: 'com.someone.else' }))).toEqual({ ok: false, reason: 'wrong_app' });
-    expect(judgeApple(appleTx({ revocationDate: 1_790_000_000_000 }))).toEqual({ ok: true, id: 'apple:2000000123', refunded: true });
+    expect(judgeApple(appleTx({ revocationDate: 1_790_000_000_000 }))).toEqual({ ok: true, id: 'apple:2000000123', refunded: true, account: TOKEN_A });
     expect(judgeApple(null)).toEqual({ ok: false, reason: 'bad_input' });
   });
   it('Google: 0 purchased, 1 canceled (refund), 2 pending', () => {
-    expect(judgeGoogle({ purchaseState: 0, orderId: 'GPA.1' }, 'h')).toEqual({ ok: true, id: 'google:GPA.1', refunded: false });
-    expect(judgeGoogle({ purchaseState: 1, orderId: 'GPA.1' }, 'h')).toEqual({ ok: true, id: 'google:GPA.1', refunded: true });
+    expect(judgeGoogle({ purchaseState: 0, orderId: 'GPA.1' }, 'h')).toEqual({ ok: true, id: 'google:GPA.1', refunded: false, account: null });
+    expect(judgeGoogle({ purchaseState: 1, orderId: 'GPA.1', obfuscatedExternalAccountId: TOKEN_B.toUpperCase() }, 'h'))
+      .toEqual({ ok: true, id: 'google:GPA.1', refunded: true, account: TOKEN_B });
     expect(judgeGoogle({ purchaseState: 2, orderId: 'GPA.1' }, 'h')).toEqual({ ok: false, reason: 'pending' });
     expect(judgeGoogle({ purchaseState: 0, orderId: 'GPA.1', productId: 'coins' }, 'h')).toEqual({ ok: false, reason: 'wrong_product' });
-    expect(judgeGoogle({ purchaseState: 0 }, 'abc')).toEqual({ ok: true, id: 'google:token:abc', refunded: false });
+    expect(judgeGoogle({ purchaseState: 0 }, 'abc')).toEqual({ ok: true, id: 'google:token:abc', refunded: false, account: null });
   });
   it("reads only a transaction id from the phone's JWS", () => {
     expect(appleTxId(jws(appleTx()))).toBe('2000000999');
@@ -236,5 +257,68 @@ describe('seal-verify', () => {
     expect(await res.json()).toEqual({ ok: true, apple: true, google: true });
     const none = await handle(new Request('https://fn.test/seal-verify'), deps(world({ keys: false })));
     expect(await none.json()).toEqual({ ok: true, apple: false, google: false });
+  });
+});
+
+describe('security batch S step 5: a Seal purchase is bound to the player (security.md H6)', () => {
+  const stolen = { action: 'store', platform: 'ios', token: jws({ transactionId: '2000000999' }) };
+  it("a stolen transaction id (A's purchase, an unsigned JWS from B) is refused and the Seal stays with A", async () => {
+    const w = world();
+    expect((await buyIos(w, 'player-a')).body).toEqual({ ok: true, broken: true, refunded: false });
+    expect(await post(w, stolen, 'player-b')).toEqual({ status: 200, body: { ok: false, reason: 'not_yours' } });
+    expect(w.rows.get('apple:2000000123')!.user).toBe('user-a');
+    expect((await post(w, { action: 'status' }, 'player-a')).body).toEqual({ ok: true, broken: true, known: true });
+    expect((await post(w, { action: 'status' }, 'player-b')).body).toEqual({ ok: true, broken: false, known: false });
+  });
+  it('a stolen id of a purchase that carries no token (bought signed out, or Family Sharing) is refused too', async () => {
+    const w = world({ apple: appleTx({ appAccountToken: undefined }) });
+    expect((await post(w, stolen, 'player-b')).body).toEqual({ ok: false, reason: 'not_yours' });
+    expect(w.rows.size).toBe(0);
+  });
+  it("a forged chain (the test root's bytes, an intermediate signed by another key) proves nothing", async () => {
+    const w = world();
+    await buyIos(w, 'player-a');
+    const header = b64urlText(JSON.stringify({ alg: 'ES256', x5c: [fx.leaf, fx.evilMid, fx.root] }));
+    const good = await signedJws(appleTx({ signedDate: SIGNED_AT }));
+    const forged = `${header}.${good.split('.').slice(1).join('.')}`;
+    expect((await post(w, { action: 'store', platform: 'ios', token: forged }, 'player-b')).body).toEqual({ ok: false, reason: 'not_yours' });
+  });
+  it("restore on a fresh install: a new save with Apple's signed JWS takes the purchase", async () => {
+    const w = world();
+    await buyIos(w, 'player-a');
+    const token = await signedJws(appleTx({ signedDate: SIGNED_AT }));
+    expect((await post(w, { action: 'store', platform: 'ios', token }, 'player-b')).body).toEqual({ ok: true, broken: true, refunded: false });
+    expect(w.rows.get('apple:2000000123')!.user).toBe('user-b');
+  });
+  it('a JWS edited after Apple signed it (another transaction id) proves nothing', async () => {
+    const w = world();
+    await buyIos(w, 'player-a');
+    const other = await signedJws(appleTx({ signedDate: SIGNED_AT, transactionId: '2000000555' }));
+    const [h, , sig] = other.split('.');
+    const swapped = `${h}.${b64urlText(JSON.stringify(appleTx({ signedDate: SIGNED_AT })))}.${sig}`;
+    expect((await post(w, { action: 'store', platform: 'ios', token: swapped }, 'player-b')).body).toEqual({ ok: false, reason: 'not_yours' });
+  });
+  it('bought from this save (its own token), an unsigned JWS still stores: the token is the fallback', async () => {
+    const w = world({ apple: appleTx({ appAccountToken: TOKEN_B }) });
+    expect((await post(w, stolen, 'player-b')).body).toEqual({ ok: true, broken: true, refunded: false });
+  });
+  it('Google: the purchase token is the proof (receipts show the order number, not the token), so restore works', async () => {
+    const w = world({ google: { purchaseState: 0, orderId: 'GPA.1111-2222-3333-44444', obfuscatedExternalAccountId: TOKEN_A } });
+    await buyAndroid(w, 'player-a');
+    expect((await buyAndroid(w, 'player-b')).body).toEqual({ ok: true, broken: true, refunded: false });
+  });
+  it('fake-store paths are unchanged: the cloud server refuses a fake proof, and not_yours reads as refused', async () => {
+    const { cloudSealServer } = await import('../client/seal');
+    const tx = (platform: 'fake' | 'ios') => ({ id: '1', product: 'horders.seal', pending: false, finished: false, proof: { platform, token: 't' } }) as never;
+    const s = cloudSealServer(async () => ({ ok: false, reason: 'not_yours' }));
+    expect(await s.store(tx('ios'))).toBe('refused');
+    expect(await s.store(tx('fake'))).toBe('refused');
+  });
+  it("the phone's account token is sealAccount(player id), and none when signed out", async () => {
+    const { accountToken } = await import('../client/seal');
+    expect(await accountToken(async () => 'user-a')).toBe(TOKEN_A);
+    expect(TOKEN_A).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await accountToken(async () => null)).toBeUndefined();
+    expect(await accountToken(async () => { throw new Error('offline'); })).toBeUndefined();
   });
 });
