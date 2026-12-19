@@ -499,7 +499,7 @@ function startRun(bounty = false, key = false): void {
   }
   lastBounty = bounty;
   lastKey = key;
-  if (!bounty) lastPlace = hub.dungeon;
+  if (!bounty) { lastPlace = hub.dungeon; hub.played(hub.dungeon); }
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;
   // ?botparty=bulwark,lumen,duskblade: bot allies in a local party, for performance checks (tools/partyperf.cjs).
   const botParty = params.get('botparty')?.split(',').filter((c): c is keyof typeof CLASSES => c in CLASSES).slice(0, 3);
@@ -693,7 +693,7 @@ function resumeDelve(r: SavedRun): void {
       return;
     }
     if (!r.bounty && !r.key) { hub.dungeon = r.opts.dungeon ?? hub.dungeon; hub.tier = r.opts.tier ?? hub.tier; }
-    if (!r.bounty) lastPlace = r.opts.dungeon ?? hub.dungeon;
+    if (!r.bounty) { lastPlace = r.opts.dungeon ?? hub.dungeon; hub.played(lastPlace); }
     runSeed = r.runSeed;
     runApplied = false;
     lastBounty = r.bounty;

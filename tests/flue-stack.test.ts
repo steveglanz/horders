@@ -9,5 +9,10 @@ describe('flue stack hides over a fight behind it', () => {
   it('hides with the hero just behind the foot', () => expect(flueStackHides([p], 0, foot - 2)).toBe(true));
   it('stays up with the hero in front of the foot', () => expect(flueStackHides([p], 0, foot + 3)).toBe(false));
   it('stays up with the hero off to the side', () => expect(flueStackHides([p], 8, foot - 2)).toBe(false));
-  it('stays up for a chimney far south of the hero (another room)', () => expect(flueStackHides([p], 0, foot - 30)).toBe(false));
+  // Batch 16 step 5g: past the stack's lean but under its top's sight line from the camera (co-op duo's dark slab).
+  it('hides with the hero past the lean, under the top', () => expect(flueStackHides([p], 0, foot - 8)).toBe(true));
+  // Batch 16 step 5g: a chimney well behind the hero (toward the camera) folds away too; it stood at the picture's bottom.
+  it('hides for a chimney far south of the hero (another room)', () => expect(flueStackHides([p], 0, foot - 30)).toBe(true));
+  it('hides for a chimney behind the hero off to the side', () => expect(flueStackHides([p], 8, foot - 30)).toBe(true));
+  it('stays up for a chimney far north of the hero (at the back of the picture)', () => expect(flueStackHides([p], 0, foot + 20)).toBe(false));
 });

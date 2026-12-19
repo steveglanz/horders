@@ -53,8 +53,13 @@ export interface HallsFrame {
   zoomMax: number;
 }
 
-/** The green tag on a sealed room's grate while your party fights inside (co-op and Fill with bots). */
-export const WALK_IN_LABEL = 'Join your party';
+/**
+ * The green tag on a sealed room's grate while your party fights inside (co-op and Fill with bots). Batch 16 step 5g
+ * (19 Dec panel, survivors fan + co-op duo): "Join your party", standing inside the room among the party, read as an
+ * invite or a nameplate on a hero. It says what to do now, and stands on your side of the bars (design call, Steve may
+ * veto the words).
+ */
+export const WALK_IN_LABEL = 'Walk in to help';
 
 export class HallsView {
   /** How much more than today's view the camera shows (1 = today, >1 zooms out): the room fit. */
@@ -791,7 +796,9 @@ export class HallsView {
         const d = Math.hypot(gr.x - f.px, gr.y - f.py);
         if (d < bd) { bd = d; best = gr; }
       }
-      const gp = best ? f.project(best.x + best.ux * 120, best.y + best.uy * 120) : null; // inside, past the bars: clear of them and your hero
+      // Your side of the bars, between you and them (batch 16 step 5g: inside, it stood among the party like a nameplate).
+      const out = Math.min(70, bd / 2);
+      const gp = best ? f.project(best.x - best.ux * out, best.y - best.uy * out) : null;
       if (gp && gp.x > 56 && gp.x < W - 56 && gp.y > 60 && gp.y < H - 14 && !underBar(gp.x, gp.y, 56, 14)) {
         this.arrow.hidden = true;
         this.tag.hidden = false;
