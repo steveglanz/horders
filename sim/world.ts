@@ -695,6 +695,8 @@ export interface Enemy {
   affix: number;
   /** Phase 18 Halls: the map pack (World.halls.packs index) this foe belongs to; set only on Halls runs. */
   pack?: number;
+  /** FILL_AIM: in a run with Fill bots, this trash foe goes for a real (non-bot) hero instead of following threat. */
+  aimReal?: boolean;
   /** Backstab (BACKSTAB): the way this foe faces, turned toward where it moves or its target. */
   face?: number;
   /** FOE_AI lunge: seconds until it may lunge again, wind-up left (red lane showing), dash left, and the lane's angle. */
@@ -2011,6 +2013,8 @@ export class World {
   bossRevives = 0;
   eliteSpawned = false;
   bossSpawned = false;
+  /** FILL_AIM: walking trash spawned so far in a Fill-bot run (picks every FILL_AIM.every-th). */
+  private fillAimN = 0;
   bossEnraged = false;
   nextSwarmAt = 90;
 
@@ -2361,6 +2365,11 @@ export class World {
       if (best >= 0) return best;
     }
     const id = updateTarget(this.threat[i], dt);
+    // FILL_AIM: part of each trash pack goes for the real hero(es), so bots don't hold every foe off the player.
+    if (me.aimReal && !this.bossUp) {
+      const real = this.nearestRealHero(me.x, me.y);
+      if (real >= 0) return real;
+    }
     let k = id ? this.heroes.findIndex((h) => h.id === id) : -1;
     if (k >= 0 && this.heroPlayer(k).hp > 0 && !((this.heroPlayer(k).swallowT ?? 0) > 0)) return k;
     // Nobody has threat yet (or the target is down): the nearest living hero.
@@ -2375,6 +2384,30 @@ export class World {
     }
     k = best;
     return k;
+  }
+
+  /** FILL_AIM: whether a foe spawning now goes for a real hero (Fill bots only; trash that walks; every FILL_AIM.every-th). */
+  private fillAims(def: EnemyDef): boolean {
+    if (!this.fillBots || this.fillBots >= this.heroes.length || def.rank === 'boss' || def.stationary || this.bossUp) return false;
+    if (FILL_AIM.titles.includes(def.title ?? '')) return true;
+    return this.fillAimN++ % FILL_AIM.every === 0;
+  }
+
+  /** FILL_AIM: the acting hero is a Fill bot, outside a boss fight (it picks the player's foes last). */
+  private fillBotActing(): boolean {
+    return this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && !this.bossUp;
+  }
+
+  /** The nearest living real (non-bot) hero, or -1. Fill bots are the last `fillBots` heroes. */
+  private nearestRealHero(x: number, y: number): number {
+    let best = -1, bd = Infinity;
+    for (let j = 0; j < this.heroes.length - this.fillBots; j++) {
+      const q = this.heroPlayer(j);
+      if (q.hp <= 0 || (q.swallowT ?? 0) > 0) continue;
+      const d = dist2(q.x, q.y, x, y);
+      if (d < bd) { bd = d; best = j; }
+    }
+    return best;
   }
 
   private heroPlayer(i: number): Player {
@@ -5277,6 +5310,7 @@ export class World {
     e.affix = 0;
     // Halls: a waking pack's foe is that pack's; anything summoned later joins the awake pack nearest it.
     if (this.halls) e.pack = this.hallsWaking >= 0 ? this.hallsWaking : this.hallsNearestAwake(x, y);
+    e.aimReal = this.fillAims(def);
     this.aliveEnemies++;
     return idx;
   }
@@ -7514,6 +7548,7 @@ export class World {
     const p = this.player;
     let best = -1;
     let bestD = Infinity;
+    const botFar = this.fillBotActing();
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       // BOSSV2: she can't be hit through stage 2, so blades and light look past her (to the bellows).
@@ -7523,7 +7558,7 @@ export class World {
       // Big foes count as a little closer, so the blades stay on them.
       // The Craw comes first of all: a hero is inside.
       // Break the seals: a Court Seal counts as much closer too (SEAL_JOB), so the hero's hits go to it in reach.
-      const score = d - (e.kind === 'craw' ? 400 : e.kind === 'courtSeal' ? 120 : e.def.rank === 'normal' ? 0 : 40);
+      const score = d - (e.kind === 'craw' ? 400 : e.kind === 'courtSeal' ? 120 : e.def.rank === 'normal' ? 0 : 40) + (botFar && e.aimReal ? FILL_AIM.botFarPx : 0);
       if (score < bestD) { bestD = score; best = i; }
     }
     return best;
@@ -9440,6 +9475,8 @@ export class World {
     if (e.def.rank !== 'boss' && FOE_PACE.ranged.includes(e.def.title ?? '')) return 1;
     // Batch 15 step 13a1: the opening's walking foes reach the hero sooner in its rooms (FIRST_DELVE.room.walk).
     if (this.firstDelve) return this.kmOpen || e.def.rank === 'boss' ? 1 : like(e.kind) === 'cinderhound' ? FIRST_DELVE.room.houndWalk : FIRST_DELVE.room.walk;
+    // FILL_AIM: a foe sent at the real hero walks in faster, so it lands blows before the bots' fire drops it.
+    if (e.aimReal && !this.bossUp) return FILL_AIM.walk;
     return this.paceShare(e.def.rank === 'boss' ? FOE_PACE.boss : FOE_PACE.walk);
   }
 
@@ -14221,6 +14258,8 @@ export class World {
   private nearestEnemies(x: number, y: number, n: number, maxDist: number): number[] {
     const best: { i: number; d: number }[] = [];
     const m2 = maxDist * maxDist;
+    // FILL_AIM: a Fill bot picks the player's foes last (counted botFar x as far), so they live to reach the player.
+    const botFar = this.fillBotActing();
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive || (this.kmStage === 2 && e.kind === 'kilnMother')) continue;
@@ -14228,7 +14267,7 @@ export class World {
       if (d0 > m2) continue;
       // The Craw counts as much nearer, so auto-attacks break it and free the hero inside.
       // A Court Seal (SEAL_JOB) counts as nearer too, so the room's seals break first.
-      const d = e.kind === 'craw' ? d0 * 0.05 : e.kind === 'courtSeal' ? d0 * 0.3 : d0;
+      const d = (e.kind === 'craw' ? d0 * 0.05 : e.kind === 'courtSeal' ? d0 * 0.3 : d0) * (botFar && e.aimReal ? FILL_AIM.botFar : 1);
       if (best.length < n) best.push({ i, d });
       else {
         let worst = 0;
@@ -14309,6 +14348,14 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * kiting there). Hero speed is untouched (Steve asked for faster movement, 25 Nov). FOE_SWING's longer reach and the
  * step in during the wind-up (`windMove`) apply everywhere, since the drawn arc shows the reach.
  */
+/**
+ * Batch 15 step 13a2 (docs/design/fight-danger.md, design call, Steve may veto): with Fill bots the bot tank held every
+ * trash foe and the packs died before they reached the player (Hammerdeep t5: 16% of health over all trash, bots 0%).
+ * So in a run with Fill bots and at least one real hero, part of each trash pack ignores threat and goes for the nearest
+ * real hero: every foe whose title is in `titles` (the ones that reach from afar or charge) and every `every`-th other
+ * walking trash foe. Bosses and their fights keep threat; human-only parties keep WoW's threat.
+ */
+export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
 export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
 

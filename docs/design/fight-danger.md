@@ -128,3 +128,44 @@ than the hero, and making foes faster than the hero was not taken (the rooms tea
 stand-still players, which is how the kid played, now end the rooms at about half health. So the done-when's "at least a
 third" holds for them, not for the average bot; the next panel's kid is the real check. openingcheck ALL PASS (seed 7).
 
+
+## Step 13a2 built (19 Dec 2026)
+
+`FILL_AIM` in sim/world.ts, only in a run with Fill bots and at least one real hero, outside boss fights (human parties
+and every boss keep threat):
+
+- **Who goes for the player**: every trash foe titled Charger, Caster, Spitter or Bomber, and every second other walking
+  trash foe as it spawns (`every` 2). Such a foe ignores threat and goes for the nearest real hero (a bot taunt can't
+  pull it off). Stationary foes and bosses are never picked.
+- **They reach the player**: a picked foe walks x1.5 (`walk`; ranged titles keep their own pace, as FOE_PACE).
+- **Bots leave them to the player**: a Fill bot's blade target and nearest-foe picks count a picked foe 200 px further
+  (`botFarPx`) and x4 as far (`botFar`), so the bots work on the rest of the pack.
+
+Tried first: aiming alone (no walk, no bot pick) moved the stand-still player only; walk x2 and `every` 1 (the whole
+pack) were no better for the average bot than this and leave the bot tank nothing to hold.
+
+`MODE=group CLS=emberwright DUNGEON=hammerdeep TIER=5 HERO=kid-ember-l9.json SEEDS=1,...,16 VERBOSE=1 npx tsx
+tools/dmgtaken.ts`, mean over 16 seeds (the median of trash taken jumps on a few blows, so the mean is read here), main
+28b4c4b -> this step (on top of 13a1):
+
+| player | trash taken (mean) | trash taken (median) | lowest health (mean) | wins |
+|---|---|---|---|---|
+| avg | 14% -> 13% | 16% -> 5% | 62% -> 58% | 16 -> 15 of 16 |
+| casual | 26% -> 40% | 24% -> 38% | 48% -> 50% | 15 -> 15 of 16 |
+| still | 35% -> 169% | 20% -> 176% | 54% -> 26% | 16 -> 15 of 16 |
+
+Ashvents t9 (the survivors fan's run, seeds 1-6, the party already loses most of these at the boss): avg trash 34% ->
+24%, wins 1 -> 2 of 6; still 160% -> 390%, wins 4 -> 2 of 6.
+
+As in 13a1, the average bot (reaction 0.3 s, kites at orb range) outwalks the foes sent at it, so "at least a third"
+holds for the casual and stand-still players, not for the average bot. A player who stands and spams in a bot-filled run
+now has to move: that is the survivors fan's "the party carried me". The stand-still Ashvents t9 wins falling 4 -> 2 of 6
+is the price, at a tier the kid's level 9 save is under-geared for; Steve may veto, and the next panel's survivors fan is
+the real check.
+
+Group bands, the merge gate on the 7 group places (`CHECK=1 PLACES=<place> npx tsx tools/matrix.ts`, seeds 1-6): all
+pass. Bot-party cells, main -> this step (wins, trash / named / boss median s): Ashvents t9 4 -> 5 of 6, 26/30/79 ->
+25/35/79; Pressworks t10 4 -> 5, 24/38/81 -> 28/44/84; Crucible 5 -> 5, 15/42/73 -> 17/32/65; Hoard 6 -> 6, 19/36/62 ->
+20/35/63; Smeltery 5 -> 4, 18/41/71 -> 16/35/64; Flue 6 -> 5, 29/50/66 -> 23/40/65. Bosses stay 60-90 s; wins move
+by one run of six either way (noise at 6 seeds). Hammerdeep's matrix cells are solo and unchanged. Test:
+tests/fill-aim.test.ts.
