@@ -53,6 +53,9 @@ export interface HallsFrame {
   zoomMax: number;
 }
 
+/** The green tag on a sealed room's grate while your party fights inside (co-op and Fill with bots). */
+export const WALK_IN_LABEL = 'Join your party';
+
 export class HallsView {
   /** How much more than today's view the camera shows (1 = today, >1 zooms out): the room fit. */
   zoomK = 1;
@@ -720,7 +723,9 @@ export class HallsView {
     this.arrow.classList.toggle('sealed', !!shut && !walkIn);
     this.arrow.classList.toggle('in', walkIn);
     this.tag.classList.toggle('in', walkIn);
-    const label = walkIn ? 'Walk in' : 'Sealed';
+    // Batch 15 step 13e (survivors fan): a bare "Walk in" by the door read as a debug label stuck on a foe. It says whose
+    // fight is in there; the grate still lets you in.
+    const label = walkIn ? WALK_IN_LABEL : 'Sealed';
     if (this.tag.textContent !== label) this.tag.textContent = label;
     this.tag.hidden = true;
     if (!goal) { this.arrow.hidden = true; return; }
@@ -747,7 +752,7 @@ export class HallsView {
         if (d < bd) { bd = d; best = gr; }
       }
       const gp = best ? f.project(best.x + best.ux * 120, best.y + best.uy * 120) : null; // inside, past the bars: clear of them and your hero
-      if (gp && gp.x > 30 && gp.x < W - 30 && gp.y > 60 && gp.y < H - 14 && !underBar(gp.x, gp.y, 36, 14)) {
+      if (gp && gp.x > 56 && gp.x < W - 56 && gp.y > 60 && gp.y < H - 14 && !underBar(gp.x, gp.y, 56, 14)) {
         this.arrow.hidden = true;
         this.tag.hidden = false;
         this.tag.style.transform = `translate(${f.rect.left + gp.x}px, ${f.rect.top + gp.y}px) translate(-50%, -50%)`;

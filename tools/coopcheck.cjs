@@ -55,11 +55,17 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   l = await lobby(P);
   ok(l.bots.length === 3 && l.free.length === 0 && l.bots.every((t) => /^Bot /.test(t)), `hosting alone, Hammerdeep: 3 open seats show their bot (${l.bots.join(', ')})`);
   ok(/3 bots fill/.test(l.line), `hosting alone, Hammerdeep: bot line under the seats ("${l.line}")`);
+  // Batch 15 step 13e (co-op duo): "1 of 4" beside three bot seats read as a party of one; the count takes the bots.
+  const count = () => P.evaluate(() => document.getElementById('partyCount')?.textContent ?? '');
+  let n = await count();
+  ok(n === '4 of 4 (3 bots)', `hosting alone, Hammerdeep: party count counts the bots ("${n}")`);
   await P.screenshot({ path: `${shots}/coop-group-tab-host.png` });
   await place(P, 'kiln');
   l = await lobby(P);
   ok(l.bots.length === 0 && l.free.length === 3 && l.free.every((t) => /Free seat.*share the code/.test(t)), `hosting alone, Kiln: 3 free seats say "share the code" (${l.free[0]})`);
   ok(l.tappable === 0, 'open seats are not buttons');
+  n = await count();
+  ok(n === '1 of 4', `hosting alone, Kiln: party count is the heroes only ("${n}")`);
   await pctx.close();
 
   // 2. Two players: link by code, delve together.

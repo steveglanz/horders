@@ -13,9 +13,32 @@ export const FIRST_SIGHT = {
   ilvl: 'iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear.',
   /** Lit under the first item a hero opens in the Bags (its Upgrade and Temper buttons). */
   forge: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl. Temper rerolls its weakest bonus stat.',
+  /** Batch 15 step 13e: lit under the Bags' Equipped row the first time a hero opens the Bags (phones), until it closes. */
+  bags: 'Gear score is the average iLvl of what you wear: the higher, the stronger.',
+  /** Added to `bags` when a tile carries a set mark (the small icon in its bottom corner). */
+  bagsSet: 'The small mark in a tile\'s corner is a set: wear 2 or 3 pieces of one set for its bonus.',
   /** On the Delve sheet's Difficulty row (no first-time gate: it is the row's own line). */
   tier: 'Tier is how hard a place is: higher tiers, tougher foes and better loot.',
 };
+
+/**
+ * Batch 15 step 13e (panel 19 Dec, W2): the foe frame's job word ("CHARGER", "CASTER", "BRUTE") meant nothing to the
+ * new player or the kid. The frame says what the foe does and the answer instead, from the per-place foe tables
+ * (docs/design/kiln-foes.md and the others). The job stays the foe's `title` in the sim (tests and docs key on it).
+ * Words open to Steve's veto: docs/design/first-sight.md.
+ */
+export const JOB_LINE: Record<string, string> = {
+  Charger: 'Charges: step aside',
+  Brute: 'Big hits: keep clear',
+  Caster: 'Casts: stop its blue bar',
+  Spitter: 'Hits from afar: keep moving',
+  Mender: 'Heals foes: break it first',
+  Swarm: 'Comes in numbers',
+  Bomber: 'Bursts: lead it away',
+  Shielder: 'Shield in front: go round',
+};
+/** A foe's frame line: its job's plain line, or its own title when that already says what to do ("Break it first"). */
+export const jobLine = (title: string | undefined): string | undefined => (title ? JOB_LINE[title] ?? title : undefined);
 
 export const HELP = {
   /** The hub's hero talents (PASSIVES in sim/hero.ts; points from pointsAvailable). */

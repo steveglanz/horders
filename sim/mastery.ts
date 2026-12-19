@@ -1,5 +1,7 @@
 import type { Player } from './world';
 import type { TryMark } from './hero';
+import { ENEMIES } from './content/enemies';
+import { OMENS } from './content/omens';
 
 /**
  * 1.0 Checkpoint 2, piece 10 (docs/design/checkpoint-2-grey-box.md): the mastery card on every end screen. It shows how
@@ -72,6 +74,35 @@ export function clock(t: number): string {
 /** A boss's full title is long for a phone: the name before the comma ("Smolderhusk, the Kiln Mother" -> "Smolderhusk"). */
 const short = (n: string) => n.split(',')[0].replace(/^The /, 'the ');
 
+/**
+ * Batch 15 step 13e (panel 19 Dec: "Felled by Spout" and "Kindled Dead" named things the player never saw named in the
+ * fight). A plain foe's blow says what kind of foe it was, and an Omen's says it is an Omen; its lesson is the Omen's
+ * own rule and answer. Bosses and named foes are named on screen already. Words open to Steve's veto.
+ */
+const JOB_WHAT: Record<string, string> = {
+  Charger: 'a charging foe', Brute: 'a heavy foe', Caster: 'a casting foe', Spitter: 'a ranged foe',
+  Mender: 'a healing foe', Swarm: 'a swarm foe', Bomber: 'a bursting foe', Shielder: 'a shield foe',
+};
+/** The short end screen's line length (tests/end-brief.test.ts): past it the blow keeps only the name. */
+const BLOW_MAX = 34;
+const FOE_JOB = new Map<string, string>();
+for (const d of Object.values(ENEMIES)) if (d.title && JOB_WHAT[d.title] && !FOE_JOB.has(d.name)) FOE_JOB.set(d.name, d.title);
+const OMEN_BY_NAME = new Map(Object.values(OMENS).map((o) => [o.name, o] as const));
+
+/** "Felled by Spout, a ranged foe", "Felled by Kindled Dead (an Omen)", "Felled by the Kiln Mother". */
+export function felledBy(cause: string): string {
+  const job = FOE_JOB.get(cause);
+  const name = `Felled by ${short(cause)}`;
+  const what = OMEN_BY_NAME.has(cause) ? ' (an Omen)' : job ? `, ${JOB_WHAT[job]}` : '';
+  return (name + what).length <= BLOW_MAX ? name + what : name;
+}
+
+/** An Omen's blow teaches its rule: "Kindled Dead: tough foes ... die. Step away after a kill." */
+function omenLesson(cause: string): string | undefined {
+  const o = OMEN_BY_NAME.get(cause);
+  return o ? `${o.name}: ${o.text}${o.tip ? ` ${o.tip}` : ''}` : undefined;
+}
+
 export function mastery(m: MasteryInput): Mastery {
   const p = m.player;
   const tells = p.tells ?? 0;
@@ -84,14 +115,14 @@ export function mastery(m: MasteryInput): Mastery {
   if (casts > 0) tiles.push({ label: 'Blue casts stopped', value: `${kicks} of ${casts}`, clean: kicks === casts });
   if (m.soaks > 0) tiles.push({ label: 'Gold circles stood in', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
 
-  const blow = !m.victory && p.lastHurtBy ? `Felled by ${short(p.lastHurtBy)}` : '';
+  const blow = !m.victory && p.lastHurtBy ? felledBy(p.lastHurtBy) : '';
 
   // One lesson, the most useful first: a hazard that felled you, a missed gold circle, then red blows, then casts, then what took the most health.
   const missedSoaks = m.soaks - m.soaksMade;
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] : undefined;
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) : undefined;
   if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';

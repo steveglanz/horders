@@ -511,6 +511,14 @@ export function blueprintLine(rewards: Pick<RunRewards, 'blueprint'>, hero?: Pic
 }
 
 /**
+ * The short "New Spark: X" / "New Relic: X" line (Home card, short end screen). Batch 15 step 13e (kid: "Relic: Kiln
+ * Wash" was never explained): a Relic says where it comes from, as a Spark's word is the draft's own title.
+ */
+export function newBlueprintHead(name: string, relic: boolean): string {
+  return relic ? `New door guard Relic: ${name}` : `New Spark: ${name}`;
+}
+
+/**
  * Batch 8 step 5 (kid words, panel 16 Dec): the first win's Home card ran blueprintLine to 4 lines on a phone and the kid
  * skipped it. That card says one short line ("New Spark: Cinder Tide") and keeps what it does behind "More".
  */
@@ -521,7 +529,7 @@ export function blueprintShort(rewards: Pick<RunRewards, 'blueprint'>): { head: 
   if (!name) return null;
   const does = (relic ? RELICS[id as keyof typeof RELICS].text : TALENTS[id as TalentId]?.text) ?? '';
   const where = relic ? 'It can now be offered when a door guard falls.' : 'It can now show up when you level up.';
-  return { head: `New ${relic ? 'Relic' : 'Spark'}: ${name}`, more: `${does ? `${does} ` : ''}${where}` };
+  return { head: newBlueprintHead(name, relic), more: `${does ? `${does} ` : ''}${where}` };
 }
 
 /** 1.0 CP4 step 2: the Forge's Blueprints list shows once the account holds two (unlock-curve.md, "the pool view"). */

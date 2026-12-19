@@ -24,7 +24,7 @@ import { roleOf } from './net/lobby';
 import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
-import { FIRST_SIGHT, HELP } from '../sim/content/help';
+import { FIRST_SIGHT, HELP, jobLine } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
@@ -193,6 +193,9 @@ function firstSentence(s: string): string {
  * While the opening is frozen on its roll, a push past `held` of the reach is enough, at any speed (any Dodge setting).
  */
 const FLICK = { from: 0.35, ms: 110, held: 0.6 };
+
+/** The resource bar's small words (batch 15 step 13e; was "fuels skills"). */
+export const HEAT_BAR_LINE = 'skills spend it';
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -516,7 +519,9 @@ export class Hud {
     // Overheat (Emberwright): the bar runs white-hot while the fire does double damage.
     $('heat').classList.toggle('over', w.overheated);
     // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
-    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'double damage!' : 'fuels skills'}</i></span><b>${Math.floor(p.heat)}</b>`);
+    // Batch 15 step 13e (5 of 6 testers still asked what Heat and its number were): "skills spend it" says the number is
+    // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : HEAT_BAR_LINE}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -716,7 +721,9 @@ export class Hud {
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
     // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
     const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
-    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` : e.def.title ?? (e.def.stationary ? 'Objective' : '');
+    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` 
+      // Batch 15 step 13e: a job word ("CHARGER") says what the foe does and the answer instead (JOB_LINE).
+      : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;

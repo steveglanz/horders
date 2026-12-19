@@ -397,16 +397,18 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
   out.innerHTML = '';
   if (damage + shadowDamage <= 0) return;
   const r = await cloud.strike(damage, seconds, shadowDamage, shadowSeconds);
-  const card = (right: string, body: string) => `<div class="top"><b>World boss</b><span>${right}</span></div>${body}`;
+  const card = (right: string, body: string, cls = '') => `<div class="top"><b>World boss</b><span${cls ? ` class="${cls}"` : ''}>${right}</span></div>${body}`;
   if (!r) {
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
       ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
-      : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
+      // Batch 15 step 13e (small phone): a red "−4,000" read as something you lost. It is the boss's health your delve
+      // took, so it says so, in gold.
+      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
         + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
-          : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
+          : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''), 'hit');
   } else if (r.reason === 'too_soon') {
     out.innerHTML = card('Recovering', 'The world boss is recovering. Your next delve can strike it again.');
   } else if (r.reason === 'day_cap') {
@@ -1103,6 +1105,9 @@ document.addEventListener('visibilitychange', () => {
   exits: () => exits,
   /** For tools/firsthour.cjs (batch 11 step 6): the rating asks that came due, and whether the store sheet was called. */
   rateAsks: () => rateAsk.log,
+  /** For tools/wordshots.cjs (batch 15 step 13e): the end screen's world boss card, with a stubbed cloud.strike. */
+  strikeBoss,
+  cloud,
 };
 
 // ------------------------------------------------------------------ co-op
@@ -1404,7 +1409,7 @@ function renderCoop(): void {
   const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul><div class="open" id="openSeats"></div></div>`;
   const linked = roster.length > 1;
   box.innerHTML = coop.role === 'host'
-    ? `<div class="top"><b class="ttl">Your party</b><span class="muted">${roster.length} of ${MAX_PARTY}</span></div>
+    ? `<div class="top"><b class="ttl">Your party</b><span class="muted" id="partyCount">${roster.length} of ${MAX_PARTY}</span></div>
        <div class="codechip"><span class="muted">Party code</span><b class="code" id="partyCode">${coop.code}</b></div>
        ${seats}<div class="muted">${linked ? 'Press Delve together when everyone is in.' : 'Share the code, or open the party to anyone.'}</div>
        <div class="botline" id="coopBots"></div>
@@ -1430,6 +1435,10 @@ function renderCoop(): void {
   });
   syncLobby();
 }
+/** The host's party count: heroes, plus the bots that fill seats in this delve ("4 of 4 (3 bots)"). */
+function partyCountText(heroes: number, bots: number): string {
+  return bots > 0 ? `${heroes + bots} of ${MAX_PARTY} (${bots} ${bots === 1 ? 'bot' : 'bots'})` : `${heroes} of ${MAX_PARTY}`;
+}
 /**
  * Batch 14 fix 7d (18 Dec panel): the Group tab says where bots fill seats (one line, Hub.coopBots), and its open
  * seats say what they are: a bot that would come along in this delve (with its class), or a seat left for a friend.
@@ -1445,6 +1454,10 @@ function syncCoopBots(): void {
     line.innerHTML = text ? `${glyph(BOT_GLYPH, 15)}<span>${text}</span>` : '';
     line.hidden = !text;
   }
+  // Batch 15 step 13e (co-op duo): "1 of 4" beside three filled bot seats read as a party of one. The count takes the
+  // bots that will come along in this delve: "4 of 4 (3 bots)".
+  const count = document.getElementById('partyCount');
+  if (count && coop) count.textContent = partyCountText(coop.roster.length, bots.filter(Boolean).length);
   if (!open) return;
   open.innerHTML = Array.from({ length: Math.max(0, free) }, (_, k) => {
     const cls = bots[k];
