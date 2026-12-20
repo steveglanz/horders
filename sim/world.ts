@@ -21,7 +21,8 @@ import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
 /** Character tree numbers, re-exported so the tools' TUNE=TREE.bulkHp=8 reaches them. */
 export { TREE };
-import { Item, LootSource, RARITIES, Rarity, hasTreasures, treasureValue } from './content/items';
+import { Item, LootSource, RARITIES, RARITY, Rarity, hasTreasures, treasureValue } from './content/items';
+import { CHEST } from './content/chests';
 import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
@@ -1306,6 +1307,7 @@ export interface HeroSlotData {
   shadowDamage: number;
   runDrops: Item[];
   runEquipped: string[];
+  bagEmbers?: number;
 }
 
 /** Everything that belongs to one hero; World swaps these in with use(). */
@@ -1323,6 +1325,7 @@ interface HeroSlot {
   revived: boolean;
   runDrops: Item[];
   runEquipped: string[];
+  bagEmbers: number;
   damageDealt: number;
   shadowDamage: number;
 }
@@ -1441,6 +1444,8 @@ export interface RunSummary {
   bounty?: number;
   /** Fights cleared before the run ended (a run that clears none earns no chest). */
   fightsCleared?: number;
+  /** Batch L step L1: embers this hero's foe bags paid in place of gear (tier CHEST.bagEmbersFrom and up). */
+  bagEmbers?: number;
   /** Phase 18: a Halls run (the dungeon as a map, ?halls=1). */
   halls?: boolean;
   /** P3: the key level, for a Delver's Key run. */
@@ -1518,6 +1523,8 @@ export class World {
   /** Items picked up this run and the ids auto-equipped as upgrades. */
   runDrops: Item[] = [];
   runEquipped: string[] = [];
+  /** Batch L step L1: embers foe bags paid this hero in place of gear (dropLoot, tier CHEST.bagEmbersFrom and up). */
+  bagEmbers = 0;
   nextItemId: number;
   readonly itemLevel: number;
   readonly luck: number;
@@ -2297,7 +2304,7 @@ export class World {
     return {
       id, name, player: this.player, talents: this.talents, choices: this.choices, loadout: this.loadout,
       cls: this.cls, classDef: this.classDef, passives: this.passives, gear: this.gear, revived: this.revived,
-      runDrops: this.runDrops, runEquipped: this.runEquipped, damageDealt: this.damageDealt, shadowDamage: this.shadowDamage,
+      runDrops: this.runDrops, runEquipped: this.runEquipped, bagEmbers: this.bagEmbers, damageDealt: this.damageDealt, shadowDamage: this.shadowDamage,
     };
   }
 
@@ -2323,7 +2330,7 @@ export class World {
     if (opts.bounty === undefined) { player.level = 1; player.pendingLevels = 0; player.xpToNext = xpFor(1); }
     return {
       id: 'h' + index, name: h.name ?? 'Hero ' + (index + 1), player, talents: {}, choices: [], loadout, cls, classDef, passives, gear,
-      revived: false, runDrops: [], runEquipped: [], damageDealt: 0, shadowDamage: 0,
+      revived: false, runDrops: [], runEquipped: [], bagEmbers: 0, damageDealt: 0, shadowDamage: 0,
     };
   }
 
@@ -2333,11 +2340,11 @@ export class World {
     const cur = this.heroes[this.acting];
     cur.player = this.player; cur.talents = this.talents; cur.choices = this.choices; cur.loadout = this.loadout;
     cur.cls = this.cls; cur.classDef = this.classDef; cur.passives = this.passives; cur.gear = this.gear; cur.revived = this.revived;
-    cur.runDrops = this.runDrops; cur.runEquipped = this.runEquipped; cur.damageDealt = this.damageDealt; cur.shadowDamage = this.shadowDamage;
+    cur.runDrops = this.runDrops; cur.runEquipped = this.runEquipped; cur.bagEmbers = this.bagEmbers; cur.damageDealt = this.damageDealt; cur.shadowDamage = this.shadowDamage;
     const h = this.heroes[i];
     this.player = h.player; this.talents = h.talents; this.choices = h.choices; this.loadout = h.loadout;
     this.cls = h.cls; this.classDef = h.classDef; this.passives = h.passives; this.gear = h.gear; this.revived = h.revived;
-    this.runDrops = h.runDrops; this.runEquipped = h.runEquipped; this.damageDealt = h.damageDealt; this.shadowDamage = h.shadowDamage;
+    this.runDrops = h.runDrops; this.runEquipped = h.runEquipped; this.bagEmbers = h.bagEmbers; this.damageDealt = h.damageDealt; this.shadowDamage = h.shadowDamage;
     this.acting = i;
   }
 
@@ -2355,7 +2362,7 @@ export class World {
     const h = i === this.acting ? this : this.heroes[i];
     return {
       player: h.player, talents: h.talents, choices: h.choices, revived: h.revived,
-      damageDealt: h.damageDealt, shadowDamage: h.shadowDamage, runDrops: h.runDrops, runEquipped: h.runEquipped,
+      damageDealt: h.damageDealt, shadowDamage: h.shadowDamage, runDrops: h.runDrops, runEquipped: h.runEquipped, bagEmbers: h.bagEmbers,
     };
   }
 
@@ -2364,7 +2371,7 @@ export class World {
     const h = (i === this.acting ? this : this.heroes[i]) as { -readonly [K in keyof HeroSlotData]: HeroSlotData[K] };
     if (!h) return;
     h.player = d.player; h.talents = d.talents; h.choices = d.choices; h.revived = d.revived;
-    h.damageDealt = d.damageDealt; h.shadowDamage = d.shadowDamage; h.runDrops = d.runDrops; h.runEquipped = d.runEquipped;
+    h.damageDealt = d.damageDealt; h.shadowDamage = d.shadowDamage; h.runDrops = d.runDrops; h.runEquipped = d.runEquipped; h.bagEmbers = d.bagEmbers ?? 0;
   }
 
   /** A hero's live fields, whichever hero is swapped in. */
@@ -3033,6 +3040,7 @@ export class World {
       dungeon: this.dungeonId,
       bounty: this.bounty,
       fightsCleared: this.encounter,
+      ...(this.bagEmbers ? { bagEmbers: this.bagEmbers } : {}),
       ...(this.halls ? { halls: true } : {}),
       time: this.time,
       kills: this.kills,
@@ -4577,7 +4585,7 @@ export class World {
       for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); const dd = sq(q.x - d.x) + sq(q.y - d.y); if (q.hp > 0 && dd < bd) { bd = dd; best = h; } }
       this.use(best);
       d.alive = false;
-      this.pickUp(d.item);
+      this.takeBag(d.item);
       d.item = null;
     }
     this.use(at);
@@ -14107,7 +14115,7 @@ export class World {
     const item = this.makeItem(source);
     const d = this.drops.find((q) => !q.alive);
     if (!d) {
-      this.pickUp(item);
+      this.takeBag(item);
       return;
     }
     // M5 QA, 27 Nov: a foe that dies pressed against a Halls wall can leave its bag just past it, where a bot never
@@ -14115,6 +14123,17 @@ export class World {
     if (this.hallsOn) { const q = { x, y }; clampHalls(this.halls!, q, PLAYER_RADIUS); x = q.x; y = q.y; }
     Object.assign(d, { alive: true, x, y, item });
     this.events.push({ type: 'drop', x, y, rarity: item.rarity });
+  }
+
+  /**
+   * Batch L step L1 (loot-chase.md 2a): a foe's bag picked up. From tier CHEST.bagEmbersFrom on, a won delve's chest is
+   * the gear, so the bag pays its item's salvage value in embers (bagEmbers) instead. The bag still drops and its item
+   * is still rolled, so the run plays out as before; only the in-run upgrade is gone.
+   */
+  private takeBag(item: Item): void {
+    if (this.tier < CHEST.bagEmbersFrom) { this.pickUp(item); return; }
+    this.bagEmbers += RARITY[item.rarity].salvage;
+    this.events.push({ type: 'emberPick', x: this.player.x, y: this.player.y, hero: this.acting });
   }
 
   /**
@@ -14149,7 +14168,7 @@ export class World {
       if (!d.alive || !d.item) continue;
       if (dist2(p.x, p.y, d.x, d.y) <= 46 * 46) {
         d.alive = false;
-        this.pickUp(d.item);
+        this.takeBag(d.item);
         d.item = null;
       }
     }

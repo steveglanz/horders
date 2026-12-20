@@ -22,6 +22,7 @@ import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
 import { SEALED_JAR } from './content/sealedjar';
+import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from './content/chests';
 import { sealed } from './content/freepart';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
@@ -399,6 +400,10 @@ export function gearDelta(before: number, after: number): string {
 
 export interface RunRewards {
   heroXp: number;
+  /** Batch L step L1: the chest a won delve opened (loot-chase.md section 6); its items are also in `items`. */
+  chest?: RunChest;
+  /** Batch L step L1: embers foe bags paid in place of gear (tier CHEST.bagEmbersFrom and up); also in embersGained. */
+  bagEmbers?: number;
   items: Item[];
   levelsGained: number;
   /** Every ember this run put in the purse, from all sources (the opening's end card: "You carried home N embers."). */
@@ -717,40 +722,96 @@ export function repairItemIds(hero: HeroProfile): number {
   return fixed;
 }
 
+/** Batch L step L1: the chest a won delve opens (loot-chase.md 2a and 6; the loot win screen draws it). */
+export interface RunChest {
+  kind: ChestKind;
+  /**
+   * The pieces in it (a Hoard chest's ring last), the same Item objects as in RunRewards.items. A Treasure copy that
+   * ranked up (or broke down) the held one is listed here but not in the bags; RunRewards.treasures says what it did.
+   */
+  items: Item[];
+  /** Why it went up from its rolled kind ("Hard door", "Key +12", "Sealed Jar", "Long wait"), joined with ", ". */
+  bumped?: string;
+}
+
 /**
  * Rolls a run's loot. Deterministic for a given seed, so the server can roll
- * (or re-check) the same result. Mutates nothing; returns the items and the
- * new pity counter.
+ * (or re-check) the same result. Mutates nothing; returns the items, the
+ * new pity counter and, for a won delve, the chest they came in.
  */
 export function rollLoot(
   seed: number, s: RunSummary, hero: HeroProfile, eliteKilled: boolean, runDrops: Item[] = [],
-): { items: Item[]; pity: number } {
+): { items: Item[]; pity: number; chest?: RunChest } {
   // A run that cleared no fight earns no end chest and moves no pity, so quitting
   // a delve straight away can't be farmed for items or a pity Epic.
   if (!s.victory && s.fightsCleared === 0) return { items: [], pity: hero.pity };
   const rng = new Rng(seed ^ 0x9e3779b9);
-  // Most loot now drops during the run; the end chest is a small top-up.
-  // The opening (opening.md beat 3:50): a won opening gives one item, hers, and no end chest on top.
-  const count = s.firstDelve ? 0 : runDrops.length ? (s.victory ? 1 : 0) : Math.min(7, 1 + Math.floor(s.time / 150) + (eliteKilled ? 1 : 0) + (s.victory ? 2 : 0));
   const tier = s.tier ?? 1;
   const baseIlvl = hero.level + (s.victory ? 2 : 0) + (tier - 1) + keyIlvl(s.keyLevel ?? 0);
-  // A won run's chest rolls on the elite table, a lost one on the trash table (tier is in the tables).
-  const source: LootSource = s.victory ? 'elite' : 'trash';
-  const items: Item[] = [];
-  let pity = hero.pity;
   const epicUp = (r: Rarity) => RARITIES.indexOf(r) >= RARITIES.indexOf('epic');
   let gotEpic = runDrops.some((i) => epicUp(i.rarity));
+  const cls = hero.cls ?? 'emberwright';
+  const firstId = nextIdAfter(hero, runDrops);
+  // Batch L step L1: a won delve opens one chest (the opening's win gives her item only, opening.md beat 3:50).
+  if (s.victory) {
+    if (s.firstDelve) return { items: [], pity: gotEpic ? 0 : hero.pity + 1 };
+    const roll = rollChest(rng, s, !gotEpic && hero.pity + 1 >= PITY_LIMIT);
+    const def = CHESTS[roll.kind];
+    const items: Item[] = [];
+    const piece = (slot: Slot) => {
+      const rarity = pickWeighted(rng, def.rarity);
+      const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1);
+      items.push(makeItem(rng, `i${firstId + items.length}`, slot, rarity, ilvl, cls, s.dungeon));
+    };
+    for (let k = 0; k < chestPieces(roll.kind, tier); k++) piece(SLOTS[rng.int(SLOTS.length)]);
+    if (def.ring) piece('ring');
+    if (items.some((i) => epicUp(i.rarity))) gotEpic = true;
+    return { items, pity: gotEpic ? 0 : hero.pity + 1, chest: { kind: roll.kind, items: [...items], ...(roll.bumped.length ? { bumped: roll.bumped.join(', ') } : {}) } };
+  }
+  // A lost run (no in-run drops, as in some tools) still gets the old small top-up on the trash table.
+  const count = s.firstDelve || runDrops.length ? 0 : Math.min(7, 1 + Math.floor(s.time / 150) + (eliteKilled ? 1 : 0));
+  const items: Item[] = [];
+  let pity = hero.pity;
   for (let k = 0; k < count; k++) {
-    let rarity = rollRarity(rng, 1, tier, source);
+    let rarity = rollRarity(rng, 1, tier, 'trash');
     // Bad-luck protection: after enough dry runs the last drop is upgraded.
     if (k === count - 1 && !gotEpic && pity + 1 >= PITY_LIMIT && !epicUp(rarity)) rarity = 'epic';
     if (epicUp(rarity)) gotEpic = true;
     const slot = SLOTS[rng.int(SLOTS.length)];
     const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1);
-    items.push(makeItem(rng, `i${nextIdAfter(hero, runDrops) + k}`, slot, rarity, ilvl, hero.cls ?? 'emberwright', s.dungeon));
+    items.push(makeItem(rng, `i${firstId + k}`, slot, rarity, ilvl, cls, s.dungeon));
   }
   pity = gotEpic ? 0 : pity + 1;
   return { items, pity };
+}
+
+/**
+ * Batch L step L1: a won delve's chest kind. Rolled on the tier's odds (chestOdds), then raised one step each by the
+ * Kiln fork's hard door, a cracked Sealed Jar and a won Key run (plus one more every CHEST.keyPer Key levels), up to a
+ * Hoard. When the Epic pity is due (PITY_LIMIT dry runs) the chest is at least Gilded, whose pieces are all Epic or
+ * better. Design calls (open to Steve's veto): the "no-fall win" bump in loot-chase.md 2a is left out, because a solo
+ * win never has a fall, so it would raise every solo chest; pity raises the chest instead of one piece.
+ */
+export function rollChest(rng: Rng, s: Pick<RunSummary, 'tier' | 'forkHard' | 'jar' | 'keyLevel' | 'victory'>, pityDue = false): { kind: ChestKind; bumped: string[] } {
+  const odds = chestOdds(s.tier ?? 1);
+  let at = CHEST_KINDS.indexOf(pickWeighted(rng, odds));
+  const bumped: string[] = [];
+  const up = (n: number, why: string) => { if (at < CHEST_KINDS.length - 1) { at = Math.min(CHEST_KINDS.length - 1, at + n); bumped.push(why); } };
+  if (s.forkHard) up(1, 'Hard door');
+  if (s.jar === 'cracked') up(1, 'Sealed Jar');
+  if (s.victory && s.keyLevel) up(1 + Math.floor(s.keyLevel / CHEST.keyPer), `Key +${s.keyLevel}`);
+  const gilded = CHEST_KINDS.indexOf('gilded');
+  if (pityDue && at < gilded) { at = gilded; bumped.push('Long wait'); }
+  return { kind: CHEST_KINDS[at], bumped };
+}
+
+/** One key of `w` by its weight (one rng call; keys in the object's order). */
+function pickWeighted<K extends string>(rng: Rng, w: Partial<Record<K, number>>): K {
+  const keys = Object.keys(w) as K[];
+  const total = keys.reduce((a, k) => a + (w[k] ?? 0), 0);
+  let r = rng.next() * total;
+  for (const k of keys) { r -= w[k] ?? 0; if (r < 0) return k; }
+  return keys[keys.length - 1];
 }
 
 /**
@@ -864,6 +925,9 @@ export function applyRun(
   hero.runs++;
   const carried = runEmbers(s);
   hero.embers += carried;
+  // Batch L step L1: foe bags from tier CHEST.bagEmbersFrom on paid embers, kept win or lose like the items they replace.
+  const bagEmbers = Math.max(0, Math.round(s.bagEmbers ?? 0));
+  hero.embers += bagEmbers;
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
   let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
@@ -961,7 +1025,9 @@ export function applyRun(
     hero.blueprints = [...(hero.blueprints ?? []), bp.id];
     if (bp.first) hero.bpBosses = [...(hero.bpBosses ?? []), s.dungeon ?? 'kiln'];
   }
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
+  const chest = loot.chest;
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
