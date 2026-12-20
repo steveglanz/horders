@@ -16,6 +16,7 @@ import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon'
 import { keyPar } from '../sim/content/keys';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
+import { CHIP_TIPS, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
@@ -186,6 +187,11 @@ function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
 }
 
+/** Batch 16 step 5l: a HUD chip's one-line tap tip, as an attribute (sim/content/chiptips.ts). */
+function tipAttr(t: string): string {
+  return t ? ` data-tip="${esc(t)}"` : '';
+}
+
 /** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
 function firstSentence(s: string): string {
   const m = /^.*?[.!?](?=\s|$)/.exec(s.trim());
@@ -239,7 +245,31 @@ export class Hud {
       clearTimeout(this.levelTipTimer);
       if (toggleTip($('level'))) this.levelTipTimer = window.setTimeout(() => hideTipFor($('level')), 6000);
     });
+    // Batch 16 step 5l (20 Dec panel, 5 testers tapped chips and nothing happened): every HUD chip with a line answers a
+    // tap the same way: the buff chips (and "+N"), the goal line ("Door guard: 2 rooms on") and the foe frame's state
+    // word ("Warded"). The chips are rebuilt as they change, so one listener on each box.
+    const tapTip = (box: HTMLElement, pick: (t: Element) => Element | null) => box.addEventListener('click', (e) => {
+      const el = pick(e.target as Element);
+      if (!el || !el.hasAttribute('data-tip')) return;
+      clearTimeout(this.chipTipTimer);
+      if (toggleTip(el)) this.chipTipTimer = window.setTimeout(() => hideTipFor(el), 6000);
+    });
+    tapTip($('buffs'), (t) => t.closest('.buff'));
+    tapTip($('next'), (t) => t.closest('#next'));
+    tapTip($('tPhase'), (t) => t.closest('#tPhase'));
+    // The BLUEPRINT (or New) tag on a draft card: a tap on the tag says what it is and does not pick the card (capture,
+    // so the card's own click never runs). A tap anywhere else on the card picks it, as ever.
+    $('cards').addEventListener('click', (e) => {
+      const m = (e.target as Element).closest('.bpm');
+      if (!m) return;
+      e.stopPropagation();
+      e.preventDefault();
+      clearTimeout(this.chipTipTimer);
+      if (toggleTip(m)) this.chipTipTimer = window.setTimeout(() => hideTipFor(m), 6000);
+    }, true);
   }
+
+  private chipTipTimer = 0;
 
   private barFor: string | null = null;
 
@@ -541,6 +571,12 @@ export class Hud {
     else if (w.boilSteps > 0) next = 'Finish the boss!';
     else next = `Fight ${w.encounter + 1} of ${w.route.length}`;
     setText($('next'), next);
+    // Batch 16 step 5l (5 testers did not know "Door guard"): the goal line answers a tap with what it means.
+    const goal = w.hallsOn && w.phase !== 'fight' && !w.stress && !w.rush ? goalTip(next) : '';
+    if (($('next').getAttribute('data-tip') ?? '') !== goal) {
+      if (goal) $('next').setAttribute('data-tip', goal);
+      else { $('next').removeAttribute('data-tip'); hideTipFor($('next')); }
+    }
 
     // Heat and action bar. A slot that opens mid-run (the opening's Combustion at half her health, FIRST_DELVE.midFire)
     // rebuilds the bar; buildBar does nothing while the class, options and open slots are unchanged.
@@ -788,6 +824,12 @@ export class Hud {
     const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
     // Join with a dot ("Enraged · Warded"); Maelra's Temper already brings its own.
     $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
+    // Batch 16 step 5l: the frame's live state word answers a tap (Warded, Shield up, Mirrored).
+    const stateTip = extra === 'Warded' || extra === 'Shield up' ? CHIP_TIPS.warded : extra === 'Mirrored' ? CHIP_TIPS.mirrored : '';
+    if (($('tPhase').getAttribute('data-tip') ?? '') !== stateTip) {
+      if (stateTip) $('tPhase').setAttribute('data-tip', stateTip);
+      else { $('tPhase').removeAttribute('data-tip'); hideTipFor($('tPhase')); }
+    }
     if (shadow) {
       // The shadow can't die: its bar is the clock, and the number is damage dealt.
       $('tFill').style.width = `${(100 * w.shadowLeft) / 60}%`;
@@ -871,63 +913,70 @@ export class Hud {
     const gulp = w.dungeonId === 'hoard' ? w.heroes.findIndex((h) => (h.player.swallowT ?? 0) > 0) : -1;
     if (gulp >= 0) {
       const left = Math.ceil(w.heroes[gulp].player.swallowT ?? 0);
-      out.push(`<span class="buff debuff">${w.heroes[gulp].player === p ? `Swallowed ${left}s: allies break the Craw` : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
+      out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? `Swallowed ${left}s: allies break the Craw` : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
     }
     // The Flue (raid 4): your Decree's clock, and how to pass it; once passed, how long you're Spent. Allies' seals
     // show on their party frames.
     if (w.dungeonId === 'flue') {
       const mine = w.regentDecree.find((d) => d.hero === w.acting);
-      if (mine) out.push(`<span class="buff debuff">Decree ${Math.ceil(mine.t)}s: touch an ally to pass it</span>`);
-      else if ((p.spentT ?? 0) > 0) out.push(`<span class="buff">Spent ${Math.ceil(p.spentT ?? 0)}s: you can't take a Decree</span>`);
+      if (mine) out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.decree)}>Decree ${Math.ceil(mine.t)}s: touch an ally to pass it</span>`);
+      else if ((p.spentT ?? 0) > 0) out.push(`<span class="buff"${tipAttr(CHIP_TIPS.spent)}>Spent ${Math.ceil(p.spentT ?? 0)}s: you can't take a Decree</span>`);
     }
-    if (soak) out.push(`<span class="buff debuff">${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
+    if (soak) out.push(`<span class="buff debuff"${tipAttr(press ? CHIP_TIPS.pressed : CHIP_TIPS.soak)}>${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
     // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
-    if (w.tgMarkT > 0) out.push(`<span class="buff debuff">${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
-    if (p.shieldT > 0) out.push('<span class="buff" style="--bc:#8fd8ff">Shielded</span>');
-    if (p.hasteT > 0) out.push('<span class="buff" style="--bc:#ffb04a">Hot Heels</span>');
-    if (p.bastionT > 0) out.push('<span class="buff" style="--bc:#ffd27a">Anvil Skin</span>');
-    if (p.sanctT > 0) out.push(p.canopy ? '<span class="buff" style="--bc:#a8d0ff">Canopy</span>' : '<span class="buff" style="--bc:#ffd27a">Sanctuary</span>');
-    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0">Stored dmg +${Math.floor(p.brilliance)}</span>`);
-    if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2">Ward ${Math.ceil(p.ward)}</span>`);
-    if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d">${w.abilities[2].name} ready</span>`);
+    if (w.tgMarkT > 0) out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
+    // Batch 16 step 5l (20 Dec panel, 5 testers): every chip carries a one-line tip (data-tip, sim/content/chiptips.ts);
+    // a tap on #buffs shows it (UI constructor), a hold or hover too.
+    const abText = (name: string) => w.abilities.find((a) => a.name === name)?.text ?? w.classDef.abilities.find((a) => a.name === name)?.text ?? '';
+    if (p.shieldT > 0) out.push(`<span class="buff" style="--bc:#8fd8ff"${tipAttr(CHIP_TIPS.shielded)}>Shielded</span>`);
+    if (p.hasteT > 0) out.push(`<span class="buff" style="--bc:#ffb04a"${tipAttr(CHIP_TIPS.hotHeels)}>Hot Heels</span>`);
+    if (p.bastionT > 0) out.push(`<span class="buff" style="--bc:#ffd27a"${tipAttr(`Anvil Skin: ${abText('Anvil Skin')}`)}>Anvil Skin</span>`);
+    if (p.sanctT > 0) out.push(p.canopy ? `<span class="buff" style="--bc:#a8d0ff"${tipAttr(`Canopy: ${abText('Canopy')}`)}>Canopy</span>` : `<span class="buff" style="--bc:#ffd27a"${tipAttr(`Sanctuary: ${abText('Sanctuary')}`)}>Sanctuary</span>`);
+    if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0"${tipAttr(CHIP_TIPS.stored + (w.rank('noon') > 0 ? CHIP_TIPS.storedNoon : ''))}>Stored dmg +${Math.floor(p.brilliance)}</span>`);
+    if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2"${tipAttr(CHIP_TIPS.ward(Math.ceil(p.ward)))}>Ward ${Math.ceil(p.ward)}</span>`);
+    if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d"${tipAttr(CHIP_TIPS.ready(w.abilities[2].name, w.classDef.resource))}>${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
-    if ((p.pressedT ?? 0) > 0 && !press) out.push(`<span class="buff" style="--bc:#ff6a5a" title="You took the last Downstroke: stay out of the next one">Pressed ${Math.ceil(p.pressedT ?? 0)}s</span>`);
+    if ((p.pressedT ?? 0) > 0 && !press) out.push(`<span class="buff" style="--bc:#ff6a5a"${tipAttr(CHIP_TIPS.pressed)}>Pressed ${Math.ceil(p.pressedT ?? 0)}s</span>`);
+    // Mythic and Treasure powers stand all run. Batch 16 step 5l: they come before the timed set chips, so on a narrow
+    // phone a set proc folds into "+N" instead of pushing the gear chip out (the veteran saw "Banked Heart" turn into
+    // "Planted" mid-fight: the Mythic had folded and the proc took its place).
+    for (const m of w.loadout.mythics) {
+      if (m === 'phoenixFeather' && w.revived) continue;
+      // The later places' rules only act at one boss's move: no standing buff chip.
+      if (MYTHICS[m].court) continue;
+      out.push(`<span class="buff" style="--bc:#ff9a3d"${tipAttr(CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text))}>${MYTHICS[m].name}</span>`);
+    }
     // Verb sets: show the timed bonuses while they run.
-    if ((p.kbT ?? 0) > 0) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Kilnstopper +10%</span>`);
-    if (p.surge) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Tidewalker surge</span>`);
-    if ((p.gwT ?? 0) > 0) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Glarewarden +10%</span>`);
-    if ((p.coverT ?? 0) > 0) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Covered</span>`);
-    if ((p.bondT ?? 0) > 0) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Kinbound +6%</span>`);
-    if ((p.relayT ?? 0) > 0) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Relayer +${Math.round(SET_TUNING.rlDamage * 100)}%</span>`);
-    if ((p.freedT ?? 0) > 0) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Crawsplitter +${Math.round(SET_TUNING.csFreed * 100)}%</span>`);
+    const setChip = (text: string, set: Parameters<typeof setChipTip>[0], piece: 0 | 1, both = false) => `<span class="buff" style="--bc:${SET_COLOR}"${tipAttr(setChipTip(set, piece, both))}>${text}</span>`;
+    if ((p.kbT ?? 0) > 0) out.push(setChip('Kilnstopper +10%', 'kilnbreaker', 0));
+    if (p.surge) out.push(setChip('Tidewalker surge', 'tidewalker', 1));
+    if ((p.gwT ?? 0) > 0) out.push(setChip('Glarewarden +10%', 'glarewarden', 1));
+    if ((p.coverT ?? 0) > 0) out.push(setChip('Covered', 'kinbound', 0));
+    if ((p.bondT ?? 0) > 0) out.push(setChip('Kinbound +6%', 'kinbound', 1));
+    if ((p.relayT ?? 0) > 0) out.push(setChip(`Relayer +${Math.round(SET_TUNING.rlDamage * 100)}%`, 'relay', 0));
+    if ((p.freedT ?? 0) > 0) out.push(setChip(`Crawsplitter +${Math.round(SET_TUNING.csFreed * 100)}%`, 'crawsplitter', 1));
     // The Furnace Regent's Summons (court version): 2.5 s to get inside his gold ring, or take the hit.
     if (w.summonsT > 0 && w.bossIndex >= 0 && p.hp > 0) {
       const e = w.enemies[w.bossIndex];
       const inside = (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= SUMMONS.radius ** 2;
-      out.unshift(inside ? '<span class="buff">Summons: you are inside the ring</span>' : `<span class="buff debuff">Summons ${Math.ceil(w.summonsT)}s: get inside his gold ring</span>`);
+      out.unshift(inside ? `<span class="buff"${tipAttr(CHIP_TIPS.summons)}>Summons: you are inside the ring</span>` : `<span class="buff debuff"${tipAttr(CHIP_TIPS.summons)}>Summons ${Math.ceil(w.summonsT)}s: get inside his gold ring</span>`);
     }
     // The Brimming (Grandmother Slag's phase 2): are you safe on an island, and for how long, or burning in the pit?
     if (w.islands.some((s) => s.t > 0) && p.hp > 0) {
       const d2 = (s: { x: number; y: number }) => (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
       const on = w.onIsland(p.x, p.y) ? w.islands.filter((s) => s.t > 0).sort((a, b) => d2(a) - d2(b))[0] : undefined;
       out.unshift(on
-        ? `<span class="buff${on.t <= BRIM.warn ? ' debuff' : ''}">Island sinks in ${Math.ceil(on.t)}s</span>`
-        : '<span class="buff debuff">Off the islands: the pit burns</span>');
+        ? `<span class="buff${on.t <= BRIM.warn ? ' debuff' : ''}"${tipAttr(CHIP_TIPS.islands)}>Island sinks in ${Math.ceil(on.t)}s</span>`
+        : `<span class="buff debuff"${tipAttr(CHIP_TIPS.islands)}>Off the islands: the pit burns</span>`);
     }
-    if ((p.spentT ?? 0) > 0 && w.setCount('handover') >= 3) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Handover +${Math.round(SET_TUNING.hoDamage * 100)}%</span>`);
-    if (p.planted && w.setCount('wrackrider') >= 2) out.push(`<span class="buff" style="--bc:${SET_COLOR}">Planted</span>`);
+    if ((p.spentT ?? 0) > 0 && w.setCount('handover') >= 3) out.push(setChip(`Handover +${Math.round(SET_TUNING.hoDamage * 100)}%`, 'handover', 1));
+    if (p.planted && w.setCount('wrackrider') >= 2) out.push(setChip('Planted', 'wrackrider', 0, w.setCount('wrackrider') >= 3));
     // Hearthkeeper: Warmth as five embers; at full Warmth with 3 pieces the chip glows (the 8% cut is on).
     if (w.setCount('hearthkeeper') >= 2) {
       const n = p.warmth ?? 0;
       const cut = n >= SET_TUNING.hkMax && w.setCount('hearthkeeper') >= 3;
       const embers = Array.from({ length: SET_TUNING.hkMax }, (_, k) => `<i${k < n ? ' class="on"' : ''}></i>`).join('');
-      out.push(`<span class="buff warmth${n > 0 ? ' lit' : ''}${cut ? ' full' : ''}" style="--bc:#ffab52" title="Warmth ${n} of ${SET_TUNING.hkMax}: +${Math.round(n * SET_TUNING.hkDamage * 100)}% damage${cut ? `, ${Math.round(SET_TUNING.hkCut * 100)}% less damage taken` : ''}">${glyph(SET_ICON.hearthkeeper, 13)}Warmth<span class="em">${embers}</span>${cut ? `<b>-${Math.round(SET_TUNING.hkCut * 100)}%</b>` : ''}</span>`);
-    }
-    for (const m of w.loadout.mythics) {
-      if (m === 'phoenixFeather' && w.revived) continue;
-      // The later places' rules only act at one boss's move: no standing buff chip.
-      if (MYTHICS[m].court) continue;
-      out.push(`<span class="buff" style="--bc:#ff9a3d">${MYTHICS[m].name}</span>`);
+      out.push(`<span class="buff warmth${n > 0 ? ' lit' : ''}${cut ? ' full' : ''}" style="--bc:#ffab52" data-tip="Warmth ${n} of ${SET_TUNING.hkMax}: +${Math.round(n * SET_TUNING.hkDamage * 100)}% damage${cut ? `, ${Math.round(SET_TUNING.hkCut * 100)}% less damage taken` : ''}">${glyph(SET_ICON.hearthkeeper, 13)}Warmth<span class="em">${embers}</span>${cut ? `<b>-${Math.round(SET_TUNING.hkCut * 100)}%</b>` : ''}</span>`);
     }
     const html = out.join('');
     if (html !== this.buffsHtml) {
@@ -950,18 +999,29 @@ export class Hud {
     const kids = [...box.children] as HTMLElement[];
     if (kids.length < 2) return;
     const row = kids[0].offsetTop;
-    if (kids[kids.length - 1].offsetTop <= row + 2) return;
+    // Batch 16 step 5l (tap check, 430x932 Kiln): the Halls Map button sits at the right end of the chip row, over the
+    // last chip ("+7" took no tap). Chips that would run under it fold too.
+    const map = document.getElementById('hallsMapBtn');
+    const mr = map && !map.hidden && map.getClientRects().length ? map.getBoundingClientRect() : null;
+    const br = box.getBoundingClientRect();
+    const limit = mr && mr.top < br.top + kids[0].offsetHeight && mr.bottom > br.top ? mr.left - 6 : Infinity;
+    const past = (el: HTMLElement) => el.offsetTop > row + 2 || el.getBoundingClientRect().right > limit;
+    if (!past(kids[kids.length - 1])) return;
     const more = document.createElement('span');
     more.className = 'buff more';
     const folded: string[] = [];
     box.appendChild(more);
-    // Fold from the end (Mythics and set procs come last; the soak warning comes first).
-    for (let i = kids.length - 1; i > 0 && (more.offsetTop > row + 2 || kids[i].offsetTop > row + 2); i--) {
+    // Fold from the end (set procs come last; then Mythics and Treasures; the soak warning comes first).
+    const tips: string[] = [];
+    for (let i = kids.length - 1; i > 0 && (past(more) || past(kids[i])); i--) {
       folded.unshift(kids[i].textContent ?? '');
+      tips.unshift(kids[i].getAttribute('data-tip') || (kids[i].textContent ?? ''));
       kids[i].remove();
       more.textContent = `+${folded.length}`;
     }
     more.setAttribute('aria-label', folded.join(', '));
+    // Batch 16 step 5l (veteran, 3 of 3: the "+N" chip did nothing on a tap): it lists each folded chip's line.
+    setTip(more, () => `<b>${CHIP_TIPS.more}</b>${tips.map((t) => `<br>${esc(t)}`).join('')}`);
   }
 
   /** Loot toast: what dropped and whether it was worn right away. */
@@ -1047,7 +1107,7 @@ export class Hud {
         const mark = this.bpMark(c.relic!);
         // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
@@ -1080,7 +1140,7 @@ export class Hud {
       btn.style.setProperty('--branch', color);
       // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
       const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       btn.addEventListener('click', () => { if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
