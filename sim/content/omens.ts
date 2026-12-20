@@ -14,12 +14,18 @@ export interface OmenDef {
   text: string;
   /** What the player should do about it, shown as a tip. */
   tip: string;
+  /**
+   * Batch 16 step 5zj (5zf panel, 3 testers: "Kindled Dead!" over the hero named an Omen, not what hit them): what this
+   * Omen's own mark is called when it hits, over the hero and on the loss screen. Its text says the same words, so the
+   * Omen chip's tip ties the hit to the Omen. Words open to Steve's veto.
+   */
+  hit?: string;
 }
 
 // 13 Dec 2026 clarity pass 7 (kid playtest): no RPG words on screen. Elites and named foes are 'tough foes (gold or blue
 // bar)': client NAME_COLOR elite gold, rare/named blue; the Omens check rank !== 'normal'; Volatile Ground -> Bursting Floor, Close Ranks -> Guarded Pack (ids unchanged).
 export const OMENS: Record<OmenId, OmenDef> = {
-  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Tough foes (gold or blue health bar) leave a fire circle where they die.', tip: 'Step away after a kill.' },
+  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Tough foes (gold or blue health bar) leave a Fire Circle where they die.', tip: 'Step away after a kill.', hit: 'Fire Circle' },
   sharedPain: { id: 'sharedPain', name: 'Shared Pain', text: 'When a tough foe (gold or blue bar) dies, the other tough foes heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
   quickened: { id: 'quickened', name: 'Quickened', text: 'Foe casts are 30% faster.', tip: 'Quench sooner.' },
   warded: { id: 'warded', name: 'Warded', text: 'Foes (not bosses) get a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
