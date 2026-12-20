@@ -132,6 +132,22 @@ narrow phone a set proc folds into "+N" and no longer takes the gear chip's plac
 "Planted"); and in the Halls the chips that would run under the Map button fold into "+N" (at 430x932 the Map button
 covered "+7", so it took no tap).
 
+## Batch 16 step 5r (panel 5o, 20 Dec 2026, N3): the panel's small things, one PR
+
+Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5r.cjs <out>` (main 15 FAIL, branch ALL PASS, 31 ok).
+
+| Found | Fix |
+|---|---|
+| Forge line "Refire your chest to iLvl 48197", under 580 bag tiles (min-maxer) | The cost sits 10 px apart with the ember coin ("iLvl 48  ● 197"), and the Forge line moved up, under what you wear and above the bag grid |
+| 320 Large text: banner title and sentence side by side read as two broken pieces (small phone) | On a portrait phone a banner whose sentence wraps puts its title above it (the `stack` look 5m gave warnings); one-line banners stay side by side |
+| 320 Large text: draft header three lines of caps (small phone) | "RUN LEVEL 2: A SPARK" in caps, then "Run level starts over each delve" in plain small words: 2 lines. Card 3 ends 7 px higher; whether it needs a scroll depends on card text (550 of 568 on main in the check, so not proven by it) |
+| 320 Large text: end screen 4 of 5 loot lines (small phone) | Short portrait phones: a loot row is one line, name then "iLvl N" at the right (rarity = the row's colour; slot, flavour line and stats are in the card a hold away), and the loot comes before the Hero XP box. 5 of 5 whole above the buttons, with the Hero XP box and the iLvl line up (main: 1 of 5) |
+| Quick join grey ~10 s with no count (co-op duo) | The wait line counts: "Looking for an open party... 3 s. If none turns up, you host one." then, once the lobby answers, "2 open parties seen." or "None open yet: you host one next." |
+| No healer alert when an ally is low or down (co-op duo as the Lumen) | An ally under 35% health (clears over 45%) has a red pulsing row marked "Heal!" when you're the party's healer, "Low" otherwise; going down flashes the row once (the ally-down sound already played) |
+| 2D Clinker drawn as a white silhouette at 100% (casual) | Cause: hits soaked by a ward (Warded Omen, a Warded named foe, a Court Ward) leave health full, and three bots' autos kept the solid white hit flash on. A warded foe's hit now brightens it a little, cool grey-blue (forced-ward probe: main 4-16 white samples, branch 0). 3D unchanged |
+| Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
+| Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
+
 ## Batch 16 step 5n (panel 20 Dec 2026, N3): the small things
 
 Each of the panel's small things got a fix or a reason; words are open to Steve's veto. Check: `node tools/smallthings5n.cjs <out>` (main fails tip, ding and names) and `tests/small-things-5n.test.ts`.

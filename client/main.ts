@@ -1267,18 +1267,39 @@ function joinParty(code: string, note = ''): void {
   renderCoop();
 }
 
+/**
+ * Quick join's wait line (batch 16 step 5r): seconds so far, the open parties heard (-1 = still reaching the lobby), and
+ * what happens next. Words are a design call, open to Steve's veto.
+ */
+function quickWaitLine(sec: number, open: number): string {
+  const t = sec > 0 ? ` ${sec} s` : '';
+  if (open < 0) return `Looking for an open party...${t}. If none turns up, you host one.`;
+  return `Looking for an open party...${t}. ${open ? `${open} open ${open === 1 ? 'party' : 'parties'} seen.` : 'None open yet: you host one next.'}`;
+}
+
 /** Join the best open party with a free spot; if there is none, open one for the next player. */
 async function quickJoin(skip: string[] = []): Promise<void> {
   if (seeking || coop) return;
   seeking = true;
-  coopNote = 'Looking for an open party...';
+  coopNote = quickWaitLine(0, -1);
   renderCoop();
   const l = lobby ?? makeLobby(SUPABASE.url, SUPABASE.key);
   lobby = l;
+  // Batch 16 step 5r (co-op duo, 5o panel: Quick join sat grey ~10 s on "Looking for an open party..." with no count or
+  // hint): the line counts the seconds and the open parties seen, and says what happens if none turns up.
+  const t0 = performance.now();
+  let heard = false;
+  const tick = setInterval(() => {
+    coopNote = quickWaitLine(Math.floor((performance.now() - t0) / 1000), heard ? l.list().length : -1);
+    const n = document.querySelector('#coop .cnote');
+    if (n) n.textContent = coopNote;
+  }, 1000);
   try {
     await l.ready;
+    heard = true;
     await new Promise((r) => setTimeout(r, LISTEN_MS));
   } catch {
+    clearInterval(tick);
     seeking = false;
     l.close();
     lobby = null;
@@ -1286,6 +1307,7 @@ async function quickJoin(skip: string[] = []): Promise<void> {
     renderCoop();
     return;
   }
+  clearInterval(tick);
   seeking = false;
   if (coop) return;
   const pick = pickParty(l.list().filter((a) => !skip.includes(a.code)), undefined, roleOf(CLASSES[myCard().cls].role, myCard().stance));
