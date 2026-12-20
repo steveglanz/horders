@@ -422,3 +422,29 @@ Seen on the way, not this step's: the Kiln Mother at t15 on the hour-10 save las
 60 s (step 5u's finding too; ENTRY_BOSS/SOLO_TIER_SHARE door sizing covers a place's door, not tiers far past it). The
 Kiln t15 rooms run 8-9 s median, also under the 15 s trash floor: an hour-10 hero far outgears the Kiln. Both belong with
 5u's sponge/length work, not deaths. Raw runs: project files `horders/classes/batch16-step5w/`.
+
+## Step 5zb built (batch 16, 20 Dec 2026): downed and party read muddy
+
+The 5z panel (co-op duo, survivors fan) found three things. Each is fixed or measured here.
+
+**(a) Down on the bar and the banner.** On a phone the health bar hid its words while you were down (`.hplong`), so it read a bare "54%" (the revive's progress) or "Cutwick: 5 s". Now the words stay on every phone: "Down", "Down · Bulwark in 4 s" (the rescuer's name drops at 340 px and under: "Down · 4 s") and "Reviving 54%". The down banner always stacks, title over "Stay put: ...", on a portrait phone (`BannerShort.stack`), where the two had run side by side into each other. Check `tools/downbar5zb.cjs` (430x932 and 320x568, downed in a Kiln t3 room with three bots): main FAIL (bare "63%" bars, banner not stacked), branch ALL PASS.
+
+**(b) Bots stay with the player (FILL_LEASH, sim/world.ts).** Cause: between fights every Fill bot walks the route to the next pack on its own (`hallsWalk`) and wakes it; a player who stops to read (the panel's play driver, or a person) arrives late, and in the room the bots chase their foes on. New rule, Fill runs only, out of the boss fight: between fights a bot more than 300 units from the player waits, and walks back past 480; in a room fight a bot more than 380 units off (inside the Lumen's 500 heal reach) is pulled back, up to 0.6 at 580. New probe `tools/fillparty.ts` (PLAYER=driver = the casual acting 1 s, then standing 1.5 s; LEASH=0 = main).
+
+| Place, player | Bots over 500 away, share of room-fight time (main -> branch) | Furthest bot, median per run | Wins |
+|---|---|---|---|
+| Ashvents t9, driver, Ember / Lumen / Dusk (16 seeds) | 9 / 9 / 4% -> 1 / 1 / 0% | 637 / 627 / 592 -> 584 / 590 / 609 | 0 / 10 / 1 -> 0 / 7 / 1 |
+| Flue t12, driver, Ember / Lumen / Dusk (16 seeds, hero-t13) | 17 / 13 / 4% -> 2 / 1 / 0% | 790 / 613 / 589 -> 598 / 609 / 539 | 14 / 11 / 15 -> 15 / 11 / 11 |
+| Ashvents t9, average player, Ember / Lumen / Dusk (48 seeds) | 17 / 7 / 11% -> 1 / 1 / 1% | 822 / 632 / 677 -> 625 / 572 / 542 | 21 / 13 / 13 -> 20 / 17 / 13 |
+| Flue t12, average player, Ember / Lumen / Dusk (48 seeds) | 16 / 10 / 7% -> 1 / 1 / 0% | 903 / 648 / 622 -> 611 / 551 / 532 | 47 / 43 / 47 -> 48 / 48 / 47 |
+
+Wins on 48 seeds: 47 -> 50 at Ashvents, 137 -> 143 at the Flue. The 16-seed driver rows swing 3-4 wins either way (Fill runs are chaotic, see step 5b: judge on 48-96 seeds). Gate CHECK=1 all 12 places pass; vitest 2179 pass.
+
+**(c) Lifts measured; design call: no change (Steve may veto).** Lifts = a Fill bot reviving the player, per run:
+
+| Place | Average player (48 seeds) | Driver player (16 seeds) |
+|---|---|---|
+| Ashvents t9, Ember / Lumen / Dusk | 0.1 / 0.0 / 0.0 (in 6 / 0 / 0 of 48 runs) | 1.8 / 0.6 / 1.5 (in 13 / 5 / 12 of 16) |
+| Flue t12, Ember / Lumen / Dusk | 0.0 / 0.3 / 0.2 (in 1 / 9 / 7 of 48) | 0.9 / 1.8 / 2.1 (in 7 / 14 / 14 of 16) |
+
+Lifts carry most runs only for a player who stands still between moves, and that player goes down 1-3 times a run first; an average player is lifted in 0-19% of runs. The fix for "not my run" is not fewer lifts (without them the driver player's runs end in room 2) but fewer downs from standing still, which is step 5za's danger-in-spikes work. Re-measure with `tools/fillparty.ts` after 5za lands.

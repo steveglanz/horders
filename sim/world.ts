@@ -2439,6 +2439,20 @@ export class World {
     return this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && !this.bossUp;
   }
 
+  /**
+   * FILL_LEASH: for a Fill bot acting now, the nearest living real hero's offset and distance (null if the acting hero
+   * isn't a Fill bot, or no real hero is up). Out of a boss fight only.
+   */
+  fillLeashTo(): { dx: number; dy: number; d: number } | null {
+    if (!this.fillBotActing()) return null;
+    const p = this.player;
+    const j = this.nearestRealHero(p.x, p.y);
+    if (j < 0) return null;
+    const q = this.heroPlayer(j);
+    const dx = q.x - p.x, dy = q.y - p.y;
+    return { dx, dy, d: dhypot(dx, dy) };
+  }
+
   /** The nearest living real (non-bot) hero, or -1. Fill bots are the last `fillBots` heroes. */
   private nearestRealHero(x: number, y: number): number {
     let best = -1, bd = Infinity;
@@ -14497,6 +14511,14 @@ export const NO_TOUCH: ReadonlySet<string> = new Set(['maelra', 'lensmother', 'n
  * - roomHp: room foes' health share in a Fill run (placeHp); hurt bots and a busy healer made the rooms ~4 s longer (Ashvents t9 25 -> 29-32 s).
  */
 export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, roomHp: 0.9 };
+/**
+ * FILL_LEASH (batch 16 step 5zb, 20 Dec panel: the co-op duo's healer found the Fill bots fighting 500-1,000 units away,
+ * off screen, and took ~6 commands to catch up each time). Fill bots keep to the player (the nearest living real hero):
+ * between fights a bot more than `walk` units off waits, and walks back once past `walk` x `back`, so it no longer runs
+ * on and wakes the next room alone; in a room fight a bot more than `fight` units off is pulled back, harder the further
+ * it is (full `pull` at `fight` + `ramp`). `fight` sits inside the Lumen's heal reach (LUMEN_RANGE 500). 0 turns a part off.
+ */
+export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
 export const FOE_SWING = { wind: 0.3, every: 0.3, reach: 14, start: 4, arc: 1.9, hit: 1, windMove: 0.25, bossWind: 0.8, bossHit: 2.2 };
