@@ -14,6 +14,7 @@ import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpar
 import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
+import { hideWinFlow } from './winflow';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
@@ -1769,6 +1770,8 @@ export class Hud {
   }
 
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
+    // A fresh end screen belongs to a fresh result: the win screen of the last one (main.ts runEnded) comes off it.
+    hideWinFlow();
     // Batch 15 step 13f (small phone panel, 19 Dec): a loss's last banner ("Phoenix Feather  You rise from the ashes")
     // stayed up under the end screen, and on the hub after it, since the HUD stops ticking when the run ends.
     this.clearBanner();
