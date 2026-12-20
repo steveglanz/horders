@@ -148,7 +148,10 @@ export const BURST_WINDOW = 2;
  * the last DRAIN_WINDOW seconds floats over the hero ("Warded Crock ×4!"). Each line names once, then waits until health
  * is back DRAIN_REARM above it, so a fight floats at most two drain names per heal. Words and numbers open to Steve's veto.
  */
-export const DRAIN_LINES = [0.5, 0.25];
+// Step 5zp (5zl panel: the veteran went 238 -> 67 of 986 in "Hold the hearth" with no name: under a quarter already, so
+// no line was left to cross; tools/hearthdrain.ts: a hero holding the hearth with no foe near loses health only to its
+// own Overheat): a tenth is a third line, so a drain that starts under a quarter still names itself once before the end.
+export const DRAIN_LINES = [0.5, 0.25, 0.1];
 export const DRAIN_WINDOW = 10;
 export const DRAIN_REARM = 0.1;
 /**

@@ -159,6 +159,28 @@ Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vit
 | Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
 | Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
 
+## Batch 16 step 5zp (panel 5zl, 20 Dec 2026, N2): the panel's small things, one PR
+
+Each a fix or a proven reason; words and layout calls are open to Steve's veto. Check:
+`npx vite build && node tools/smallthings5zp.cjs <out>` (320x568 Large text: main 7 FAIL, branch ALL PASS; TEXT=normal
+and SIZE=390x844 ALL PASS). Also ALL PASS on the branch: hitnamecheck, bighitcheck, largetext5zd; vitest 2192.
+smallthings5r has the same 3 FAIL on main and the branch (its ward sample finds 0 Clinkers, its omen tip text is the old
+"Door guard" words): left for that tool.
+
+| Found | Fix or reason |
+|---|---|
+| "Hound!" drawn over "Hound ×2!" (new player, nmp-011-r1f) | 5p stacked a name 22 px up only within 0.6 s of the last. Now a name from the source still floating ("Hound" in "Hound!" and "Hound ×2!") retells that float in place; any other name floats a full line above the one still up (Large text lines are taller than 22 px) |
+| "...ueen grows restless!" cut at the left edge (small phone, 320 Large text, sp-boss-cinder-mark) | Floats were kept inside the view only when they fit it. A call-out wider than the view now shrinks to fit, then is kept inside. It can still sit under a DOM banner such as "Cinder Mark!" (the banner is on top and reads) |
+| Hit names over banners and foe tags (small phone) | Canvas floats always draw under DOM banners; the overlap seen was the restless call-out above, fixed as said |
+| End footer covers the Deeper Door text (small phone, 037-end2) | Proven reason, no change: the buttons are sticky, so mid-scroll they sit over what is under them; scrolled to the bottom the Deeper Door card ends at the buttons' top on main and on the branch (smallthings5zp `end`, 320 Large text: 492 / 492) |
+| Loot toast "Ear-… to bags" (small phone) | On phones the name was cut with "…" to keep one line. It now wraps between its words, "to bags" or "▲ +N" under it, right-aligned ("Furnace-Kept Greatshield" in 2 lines at 320 Large text) |
+| Flue party rows "Passed" read as down (co-op duo, cd-023-bossmid; second panel the word failed) | Design call (Steve may veto): a Spent ally's row has no word now, only its gear tile dimmed; the name keeps its room (it was cut to "Cut…") |
+| Hub hero chip did nothing before the hero page opens (new player, 036-hero) | Design call: the chip is drawn shut (dimmed, dashed edge) until the Trade Hall wakes; a tap still has the Hearthkeeper say when it opens |
+| Drain 238 -> 67 of 986 in "Hold the hearth", no name (veteran) | Proven with new tools/hearthdrain.ts (hero-h10-keys, Kiln t15, 80 seeds, a hero standing at the brazier): all health lost with no foe within 260 was the Emberwright's own Overheat (4% a scorch). Health was under 25% when it began, so no DRAIN_LINES mark was left to cross. Design call: a third line at a tenth (DRAIN_LINES 0.5, 0.25, 0.1), so it names "Overheat ×N!" once more before the end; the "Overheat!" pop no longer doubles that name on one spot |
+| Max health 1026 -> 872 (veteran), 565 -> 501 (co-op duo), unexplained | Veteran: 1026 × 0.85 = 872, the Spare Wick Relic (its card says "Your health is 15% lower"; `auto` picked it). Co-op duo: Spare Wick is solo only; new tools/maxhpdrop.ts (matrix Lumen t13, Flue t12, Fill bots) traps Player.maxHp: World.pickUp at the boss kill wears the boss's item when it scores better, even with less health on it (max health fell in 6 of 8 seeds, 5 of them at the boss kill, e.g. 645 -> 591). Both now float over the hero: "Max health 1026 → 872: Spare Wick" / "...: wore <item>" |
+| "Needs 30 Heat" with no word on what builds Heat (small phone) | The first tap short of the resource also shows a coach line, once per browser: "Heat fills on its own, and faster each time your attack hits: stand still so it fires, then tap again." (other classes: "<Resource> fills on its own as you go: wait a moment, then tap again.") |
+| Driver `look` listed draft ids (holdTheLine), `tap "<name>"` failed (casual) | tools/playdriver.cjs `look` and the refused `cast` list the cards' names as the draft shows them |
+
 ## Batch 16 step 5zk (panel 5zf, 20 Dec 2026, N1/N2): the panel's small things, one PR
 
 Each a fix, a proven reason, or left open (said so); words and layout calls are open to Steve's veto. Checks:

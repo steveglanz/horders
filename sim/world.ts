@@ -6277,7 +6277,7 @@ export class World {
     const e = this.enemies[i];
     if (!e || !e.alive || e.def.rank !== 'boss' || amount <= 0) return;
     e.hp -= amount;
-    if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
+    if ((e.hp > 0 || (this.kmStage === 1 && e.kind === 'kilnMother')) && this.furyOn(e)) this.furyHit(i);
     e.flash = 0.08;
     this.events.push({ type: 'hit', x: e.x, y: e.y, amount, crit, hero: this.acting, kind: e.kind, foe: i });
     if (e.hp <= 0) this.killEnemy(i);
@@ -9680,11 +9680,24 @@ export class World {
     const p = this.player;
     const F = BOSS_FURY;
     if (this.kmStage === 2) return;
+    // Batch 16 step 5zo (5zl panel, min-maxer: Kiln t15 boss dead 6.5 s after engaging on the hour-10 hero): her walk
+    // into the kiln starts on her next tick, but her 80% Crack skips that tick (runBoss returns while she reels), so a
+    // hero who took 40% in the 2 s reel took steps 3 and 4 too and killed her without a kiln stage (h10 Ember t15, seeds
+    // 1-8: 4 of 8 fights 5-8 s). Once her kiln step is crossed she holds at stage2At until she is in the kiln.
+    const kilnFloor = this.kmStage === 1 && e.kind === 'kilnMother' ? e.maxHp * KILN_V2.stage2At : 0;
+    if (kilnFloor && this.furyStep >= 2) { e.hp = Math.max(e.hp, kilnFloor); return; }
     while (this.furyStep < F.at.length && e.hp <= e.maxHp * F.at[this.furyStep]) {
       this.furyStep++;
       const step = this.furyStep;
       // The remade fight's 60% step is her walk into the kiln (stage 2 starts on her next tick), so it has no Crack.
       const kiln = this.kmStage === 1 && step === 2;
+      if (kiln) {
+        // 5zo: her reel ends so her next tick walks her in, and no health past the step is taken first.
+        e.hp = Math.max(e.hp, kilnFloor);
+        this.furyCrackUntil = Math.min(this.furyCrackUntil, this.time);
+        this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: F.names[step - 1] });
+        return;
+      }
       if (!kiln) {
         // She reels: no walk and no new attack for `crack` s (not a stun, so she still turns to face you), and every
         // hit on her counts double. Her basic-attack clocks wait the reel out.
@@ -10279,7 +10292,8 @@ export class World {
     }
     e.hp -= land;
     // BOSS_FURY: a health step is checked as it is crossed (a stun or a cast can't make her skip one).
-    if (e.hp > 0 && this.furyOn(e)) this.furyHit(i);
+    // 5zo: in her remade fight's stage 1 a hit that would kill her is checked too (she holds at her kiln step).
+    if ((e.hp > 0 || (this.kmStage === 1 && e.kind === 'kilnMother')) && this.furyOn(e)) this.furyHit(i);
     // Phase 14 X5: a named foe in the Coldmarrow feeds the hitter's coal for each tenth of its health they take,
     // so one long fight with a 2x elite (and nothing dying) doesn't run the coal dry.
     if (e.named >= 0 && dmg > 0 && this.dungeonId === 'coldmarrow' && this.player.coal !== undefined) {
