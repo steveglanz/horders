@@ -17,7 +17,7 @@ import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
 import { GLOWS } from '../sim/content/season';
 import { itemHtml, setsWorn } from './ui';
-import { GRIT, MAX_TIER, playTop, startTier } from '../sim/content/scaling';
+import { GRIT, MAX_TIER, placeFloorTier, playTop, startTier } from '../sim/content/scaling';
 import { atSeal, sealStands, sealed } from '../sim/content/freepart';
 import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
 import { SEAL_WORDS } from './seal';
@@ -711,6 +711,11 @@ export class Hub {
     // opened since the town last looked is picked once (batch 6 step 2).
     if (!placeOpen(h, this.dungeon)) this.dungeon = 'kiln';
     this.tellNewPlace(h, homeHub(h));
+    // Batch 16 step 5s (20 Dec 2026): a place's tiers start at its door. Below it a place has none of its door sizing
+    // (EARLY_BOSS_HP, ENTRY_BOSS, SOLO_TIER_SHARE start there), so Coldmarrow t3 on a tier-4 hero ran 10 s rooms and an
+    // 8-12 s Banked Queen that never hurt (5o small phone tester, tools/roomfeel.ts MODE=solo). Every hero who can enter a
+    // place can play its door tier, so nothing is lost; the tier stays where it is when the player goes back to an older place.
+    this.tier = Math.max(this.tier, placeFloorTier(h, DUNGEONS[this.dungeon].unlockTier));
     const pts = pointsAvailable(h);
     const atCap = h.level >= heroMaxLevel();
     const need = heroXpToNext(h.level);
@@ -957,7 +962,7 @@ export class Hub {
         // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
         + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
-    for (let t = 1; t <= playTop(h); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
+    for (let t = placeFloorTier(h, DUNGEONS[this.dungeon].unlockTier); t <= playTop(h); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
     // Batch 10 step 3: the sealed tier sits after the last free one; tapping it opens what's behind the Seal.
     if (atSeal(h)) tiers.push(`<button data-seal-open class="sealed-tier" data-sfx="open" aria-label="Tier ${SEAL_TIER}, sealed. See what's behind the Seal">${SEAL_TIER} · Sealed</button>`);
     const omens = omensFor(this.tier, weekOf(Date.now()));

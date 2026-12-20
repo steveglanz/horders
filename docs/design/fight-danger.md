@@ -279,3 +279,52 @@ the room's job. Wins move only at the boss, and Fill boss results are noisy (5b:
 24 seeds the Lumen-led Ashvents reads boss 62 -> 63 s, wins 19 -> 20, delve 3:36 -> 3:21. Gate `CHECK=1` passes (the
 6-seed Ashvents cell: trash 28 -> 23, named 27 -> 26, boss 62 -> 68 s). Raw runs: project files
 horders/classes/batch16-step5j/.
+
+## Step 5s built (batch 16, 20 Dec 2026): the two room outliers the 5o panel found
+
+The 5o panel played rooms by hand and found two outliers: the small phone tester (a tier-4 Emberwright,
+`tools/heroes/matrix/emberwright/hero-t4.json`) was never hurt at Coldmarrow tier 3, 259/259 through four rooms and the
+boss; and the casual's Ashvents t9 Firebox room (Lv 10 Bulwark, Fill bots) was still at 49% of 16.2k health after 26 s
+by hand. Measured with `tools/roomfeel.ts` PLAYER=casual on both saves; `roomfeel` gained `MODE=solo` (a solo place on its
+Halls map) and a boss row.
+
+**1. Coldmarrow tier 3 is below the Coldmarrow's door, and below a door a place has none of its sizing.** The Coldmarrow
+opens at tier 4 (`unlockTier`); its door sizing (EARLY_BOSS_HP 2.4, ENTRY_BOSS 1.45, SOLO_TIER_SHARE) starts there. The
+hub still offered every tier from 1 in every open place, and a hero with `maxTier` 4 and no `lastTier` opens on tier 3
+(`startTier`), so the tester's new pick was Coldmarrow t3. Casual player, seeds 1-6:
+
+| hero, place, tier | rooms: median length / longest | rooms costing 15%+ | rooms with no hit | boss length median | boss: health lost median | wins |
+|---|---|---|---|---|---|---|
+| hero-t4, Coldmarrow **t3** (below the door) | 11 / 37 s | 25% | 33% | **11 s** | 15% | 6/6 |
+| hero-t3, Coldmarrow **t3** (below the door) | 10 / 31 s | 8% | 46% | **8 s** | 4% | 6/6 |
+| hero-t4, Coldmarrow t4 (the door) | 14 / 39 s | 29% | 29% | 104 s | 58% | 5/6 |
+| hero-t6, Coldmarrow t4 | 13 / 34 s | 21% | 33% | 93 s | 67% | 6/6 |
+| hero-t3, Glarewell **t2** (below its door, 4 seeds) | 7 / 30 s | 21% | 64% | **9 s** | 13% | 3/4 |
+| hero-t3, Glarewell t3 (the door, 4 seeds) | 11 / 34 s | 43% | 57% | 73 s | 108% | 0/4 |
+
+An 8-12 s boss is far under pillar 3's 60-90 s, and the same holds for every place below its door (Glarewell t2 above).
+At the door the fight asks (the boss costs a casual 58-67% of its health).
+
+**The call (Steve may veto): a place's tiers start at its door.** The hub's tier row for a place begins at its
+`unlockTier` (`placeFloorTier` in sim/content/scaling.ts), and picking a place moves the tier up to its door when it was
+lower. Every hero who can enter a place can play its door tier, so nothing is taken away; going back to an older place
+keeps the tier you had. No numbers changed. Check: `node tools/doortiercheck.cjs` (main 4 FAIL: the pick was Coldmarrow
+t3 with a row 1-4, and Kiln t2 then the Coldmarrow started a tier 2 delve; branch ALL PASS).
+Left as it is: the Notice Board's daily run (`bountyFor`) plays at `maxTier - 1` and can land one tier under a new
+place's door for the day the door opens; the Quick Delve server check replays `bountyFor`, so changing its tier waits for
+that check's next deploy.
+
+**2. The Firebox room is inside its budget for a casual player; no change.** Casual Bulwark (`casual-bulwark-l10`),
+Fill Ashvents t9, seeds 1-10, rooms by kind:
+
+| room | casual: lengths (s) | stand-still: lengths (s) |
+|---|---|---|
+| Firebox + Chimney Pots | 17 17 19 19 21 21 23 27 | 22 23 24 25 43 |
+| Two Fireboxes | 21 25 42 | 13 22 24 25 30 32 37 52 |
+| Firebox + Screen (hard) | 21 23 26 27 31 | 18 23 23 32 |
+
+Every median is 20-26 s and the longest casual room is 42 s, under the named ceiling (45 s); the casual loses a median
+42-54% of its health a room, so the room asks. The tester's room ran long because a play-driver tester casts in bursts
+between commands (about 25 s of casting took the Firebox from 16.2k to 7.9k, half what the bots and a steady casual do
+there). 5j's cut (Firebox 0.83) stays. Seen on the way, not this step's: the casual Bulwark wins the Fill Ashvents boss
+0 of 10 (5j read 2 -> 0; Fill boss results need ~96 seeds, 5b).
