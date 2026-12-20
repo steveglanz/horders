@@ -11,7 +11,7 @@
  * field is hero.pastSeen (what the line last said).
  * No new system. Pure (no DOM), so tests/end-brief.test.ts checks it and tools/pastcaps.ts counts it.
  */
-import { equippedItems, gearScore, gearText, gearUpgrades, type HeroProfile, type RunRewards } from './hero';
+import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
 import type { Item, Slot } from './content/items';
 import { keyLevelOf } from './hero';
@@ -45,7 +45,7 @@ export function forgeReadyLine(r: { item: Item; refire: boolean }): string {
 export function gearIfEquipped(h: HeroProfile, items: Item[]): number {
   const ups = gearUpgrades(h, items);
   if (!ups.length) return gearScore(h);
-  const swapped = { ...h, equipped: { ...h.equipped } };
+  const swapped = { ...wornPreview(h, items), equipped: { ...h.equipped } };
   for (const u of ups) swapped.equipped[u.item.slot] = u.item.id;
   return gearScore(swapped);
 }

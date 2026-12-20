@@ -791,6 +791,12 @@ export interface Item {
   treasure?: TreasureId;
   /** A Treasure's rank, 1 to 3 (missing means 1). A second copy raises it at the end of the run. */
   rank?: number;
+  /**
+   * Batch L step L2: the Forge levels this slot has paid for, carried with the piece: each Upgrade or Refire adds one,
+   * and a piece put on takes the higher of its own and the replaced piece's (forgeCarry in sim/forge.ts; the item-level
+   * rise itself stops at the old piece's level or the Forge cap). Missing means 0, as on every piece raised before L2.
+   */
+  forged?: number;
 }
 
 export type WeaponFxId =
