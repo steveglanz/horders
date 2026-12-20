@@ -8,7 +8,8 @@
 //   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
 //   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes, run.lastHitName,
-//                                                run.lastButtonNote: why the last ability press couldn't fire, for 5 game s)
+//                                                run.lastButtonNote: why the last ability press couldn't fire, for 5 game s;
+//                                                run.maxHpNote: the last "Max health a → b: why" line, e.g. a Relic `auto` took, for 10 game s)
 //   node tools/playdriver.cjs tap "<button text>" | tap css:<selector> | tap xy:<x>,<y>
 //   node tools/playdriver.cjs move <up|down|left|right|up-left|...> <ms>   hold WASD for ms of GAME time (stops early on a draft or the end)
 //   node tools/playdriver.cjs stick <dir> <ms>    drag the on-screen joystick (phones) for ms
@@ -190,7 +191,7 @@ async function server() {
       const w = s.world; const p = w.player;
       const foes = w.enemies.filter((e) => e.alive).map((e) => ({ name: e.def?.name || e.kind, rank: e.def?.rank, hp: `${Math.round(e.hp)}/${Math.round(e.maxHp)}`, dist: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), dir: (() => { const dx = e.x - p.x, dy = e.y - p.y; const v = Math.abs(dy) > Math.abs(dx) * 0.5 ? (dy < 0 ? 'up' : 'down') : ''; const h = Math.abs(dx) > Math.abs(dy) * 0.5 ? (dx < 0 ? 'left' : 'right') : ''; return [v, h].filter(Boolean).join('-'); })() }))
         .sort((x, y) => x.dist - y.dist);
-      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, lastHitName: s.bigHitName ? { name: s.bigHitName, at: +s.bigHitAt.toFixed(1), secondsAgo: +(w.time - s.bigHitAt).toFixed(1) } : null, lastButtonNote: s.abNoteText && w.time - s.abNoteAt <= 5 ? { text: s.abNoteText, at: +s.abNoteAt.toFixed(1), secondsAgo: +(w.time - s.abNoteAt).toFixed(1) } : null, draft: w.choices?.length ? cardNames() ?? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
+      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, lastHitName: s.bigHitName ? { name: s.bigHitName, at: +s.bigHitAt.toFixed(1), secondsAgo: +(w.time - s.bigHitAt).toFixed(1) } : null, lastButtonNote: s.abNoteText && w.time >= s.abNoteAt && w.time - s.abNoteAt <= 5 ? { text: s.abNoteText, at: +s.abNoteAt.toFixed(1), secondsAgo: +(w.time - s.abNoteAt).toFixed(1) } : null, maxHpNote: s.maxHpNoteText && w.time >= s.maxHpNoteAt && w.time - s.maxHpNoteAt <= 10 ? { text: s.maxHpNoteText, at: +s.maxHpNoteAt.toFixed(1) } : null, draft: w.choices?.length ? cardNames() ?? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
     }
     const heading = [...document.querySelectorAll('h1, h2, .eyebrow')].filter(vis).map(txt).filter(Boolean).slice(0, 6);
     return { overlays, heading, banner, toasts, run, buttons };

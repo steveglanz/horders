@@ -60,6 +60,12 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, BEHIND_GHOST_ALPHA, BEHIND_GHOST_TINT, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 
+/** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
+export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
+
+/** Relic names, to tell a Relic's max-health cost from a worn piece's (step 5zu). */
+const RELIC_NAMES = new Set(Object.values(RELICS).map((r) => r.name));
+
 // World units visible on the screen's short side: a little closer on phones.
 const viewFor = (shortSide: number) => (shortSide < 500 ? 500 : 640);
 // Telegraph colours come from the display palette (client/settings.ts): standard or colour-blind.
@@ -684,6 +690,8 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     this.firstQuenchSaid = false;
     this.bigHitName = ''; this.bigHitAt = -99; this.bigHitFloat = undefined; this.maxHpSeen = 0;
+    // Batch 16 step 5zu: last run's button note and max-health line don't carry into this one (the driver read them with a negative secondsAgo).
+    this.abNoteText = ''; this.abNoteAt = -99; this.maxHpNoteText = ''; this.maxHpNoteAt = -99;
     audio.theme(themeFor(w.dungeonId));
 
     this.ground = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'ground').setOrigin(0.5).setScrollFactor(0).setDepth(-10);
@@ -1498,6 +1506,9 @@ export class GameScene extends Phaser.Scene {
   /** Batch 16 step 5x: the last "can't fire" word shown over a button, and when (game time), for tools/playdriver.cjs. */
   abNoteText = '';
   abNoteAt = -99;
+  /** Batch 16 step 5zu: the last "Max health a → b: why" line (step 5zp) and when (game time), for tools/playdriver.cjs. */
+  maxHpNoteText = '';
+  maxHpNoteAt = -99;
   private noteDenied(slot: number, text: string): void {
     if (!text) return;
     this.abNoteText = text;
@@ -1951,13 +1962,20 @@ export class GameScene extends Phaser.Scene {
     // better but carries less health (a boss's item at the kill, tools/maxhpdrop.ts). Say it over
     // the hero, with what did it.
     const mhNow = w.player.maxHp;
+    let relicHpLine = '';
     if (this.maxHpSeen > 0 && this.maxHpHero === w.acting && mhNow < this.maxHpSeen - 0.5) {
       let why = '';
       for (const ev of events) {
         if (ev.type === 'relic' && ev.picked && ev.hero === w.acting) why = RELICS[ev.id].name;
         else if (ev.type === 'loot' && ev.equipped && (ev.hero ?? w.acting) === w.acting) why = `wore ${ev.item.name}`;
       }
-      this.floatText(w.player.x, w.player.y - 104, maxHpLine(this.maxHpSeen, mhNow, why), '#ffd9c2', 15, false, 2.4);
+      const line = maxHpLine(this.maxHpSeen, mhNow, why);
+      this.floatText(w.player.x, w.player.y - 104, line, '#ffd9c2', 15, false, 2.4);
+      // Batch 16 step 5zu (5zr panel: veteran 986 -> 872, small phone 259 -> 220 seen only on the end screen): the
+      // Relic's pick-up line says it too, and the driver's `look` reports it (maxHpNote), for 10 s.
+      this.maxHpNoteText = line;
+      this.maxHpNoteAt = w.time;
+      if (why && RELIC_NAMES.has(why)) relicHpLine = line;
     }
     this.maxHpSeen = mhNow;
     this.maxHpHero = w.acting;
@@ -2312,7 +2330,9 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Stamp') this.hud.warn('Stamp!', 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now');
           else if (ev.name === 'Scatter Embers') this.hud.warn('Scatter Embers!', 'Spread out: keep your ring off everyone else');
           else if (ev.name === 'Snuff') this.hud.warn('Snuff!', `${w.abilities[3].name} it, or every Hearthcoal dims`);
-          else if (ev.name === 'Long Night') this.hud.warn('The Long Night!', w.heroes.length > 1 ? "It can't be stopped. Huddle up in the brightest light: every ally close by takes some of the cold" : "It can't be stopped. Get into the brightest light you can");
+          // Batch 16 step 5zu (5zr small phone: "the brightest light" not findable at 320): solo there is no spot to find. The
+          // only light is your own coal, which walks with you (World.warmthAt reads heroes' coals only), so say what counts.
+          else if (ev.name === 'Long Night') this.hud.warn('The Long Night!', w.heroes.length > 1 ? "It can't be stopped. Huddle up in the brightest light: every ally close by takes some of the cold" : LONG_NIGHT_SOLO);
           else if (ev.name === 'Dark Call') this.hud.warn('Dark Call!', "Get your coal's light on the Dimhorn");
           else if (ev.name === 'Snuffer Tide') this.hud.warn('Snuffer Tide!', 'Kill the Snuffers before they drink your light');
           else if (ev.name === 'Thin Ice') this.hud.warn('Thin Ice!', "The river cracks. Stay off open water. She's stuck and takes more damage.");
@@ -2458,7 +2478,7 @@ export class GameScene extends Phaser.Scene {
         case 'relic':
           if (ev.hero !== w.acting) break;
           // 1.0 CP2: a Relic picked up (a short line), or the Spare Wick catching a fatal blow (the old Rising Draught's gold column).
-          if (ev.picked) { this.hud.ding(RELICS[ev.id].name); break; }
+          if (ev.picked) { this.hud.ding(relicHpLine ? `${RELICS[ev.id].name} · ${relicHpLine.replace(/: .*$/, '')}` : RELICS[ev.id].name); break; }
           // CP4 Kiln Wash: a blow turned aside (a small line, like a Parry; it can come every 8 s).
           if (ev.id === 'kilnWash') {
             this.floatText(ev.x, ev.y - 34, 'Washed off', '#5fe0c8', 16);
