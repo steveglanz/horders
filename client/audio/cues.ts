@@ -623,6 +623,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'foeSwing': return { id: ev.boss ? 'bossSwing' : 'foeSwing', jitter: 0.12 };
     case 'parry': return { id: 'parry' };
     case 'mote': return { id: 'mote', jitter: 0.2 };
+    // Batch 16 step 5zs part 2: the Lumen's aimed heal flies as a bolt of light (its landing plays the heal cue).
+    case 'aimHeal': return { id: 'mote', jitter: 0.1 };
     case 'lob': return { id: 'slagLob', jitter: 0.15 };
     // The gunner's Cannon: its own heavy shot. A shot every 1.6 s, so an ordinary cue at vol 0.8, as loud on a phone as the old Slag Lob placeholder at 1.3, and must-hear cues keep their margin (busycheck, 26 Nov).
     case 'cannon': return { id: 'cannonShot', jitter: 0.05, vol: 0.8 };

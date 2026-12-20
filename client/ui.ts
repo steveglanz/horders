@@ -87,6 +87,8 @@ export interface RunHandlers {
   /** 1.0 CP2 hold verbs: an ability button went down / came up (the scene decides tap or hold). */
   onPress?: (slot: number) => void;
   onRelease?: (slot: number) => void;
+  /** Batch 16 step 5zs part 2: the healer tapped an ally's party row (hero index). */
+  onAim?: (hero: number) => void;
 }
 
 /** How many pieces of each verb set a hero wears. */
@@ -146,6 +148,17 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
 const BOIL_SHOW = 30;
 /** Batch 16 step 5r: an ally row turns "low" under `on` of their max health and clears over `off` (no flicker at the line). */
 export const ALLY_LOW = { on: 0.35, off: 0.45 };
+/**
+ * Batch 16 step 5zs part 2: words for the healer's party-row tap (HEAL_AIM in sim/world.ts). `mark` is the aimed row's
+ * tag, `on`/`off` the line a tap shows, `hint` the one-time banner the first time a friend's row says "Heal!". Words open
+ * to Steve's veto.
+ */
+export const AIM_WORDS = {
+  mark: 'Aimed',
+  on: (ability: string, name: string) => `Next ${ability} heals ${name}`,
+  off: 'Heal aim off',
+  hint: (name: string) => ({ title: `Tap ${name}'s row`, sub: 'Your next heal flies to them' }),
+};
 function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: string): string {
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
@@ -1096,6 +1109,13 @@ export class Hud {
     setTimeout(() => el.remove(), 4500);
   }
 
+  /** Batch 16 step 5zs part 2: the line a party-row tap shows (hero `k`, or -1 for the aim taken off). */
+  aimNote(w: World, k: number): void {
+    if (k < 0) return this.ding(AIM_WORDS.off);
+    const name = isBotAlly(w, k) ? botName(w.heroes[k].name) : w.heroes[k].name;
+    this.ding(AIM_WORDS.on(w.abilities[0].name, name));
+  }
+
   ding(text: string): void {
     const d = $('ding');
     d.textContent = text;
@@ -1567,6 +1587,8 @@ export class Hud {
     const box = $('party');
     this.partyRows = [];
     const rows: string[] = [];
+    // Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal at that friend).
+    const aims = w.heroes[w.acting].cls === 'lumen' && w.heroes.length > 1;
     for (let j = 0; j < w.heroes.length; j++) {
       if (j === w.acting) continue;
       const h = w.heroes[j];
@@ -1577,7 +1599,7 @@ export class Hud {
       // Fill with bots: a bot's class tile wears the bot mark on its corner instead of "(bot)" after the name,
       // so the name and role chip keep the row's room on a phone.
       const bot = isBotAlly(w, j) ? `<span class="pfbot" title="Bot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      rows.push(`<div class="pf${bot ? ' bot' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
+      rows.push(`<div class="pf${bot ? ' bot' : ''}${aims ? ' tap' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
     }
     // G6: in a boss fight the party shares one pick-up; this chip shows whether it's still there.
     if (rows.length) rows.push('<div class="pfrev" hidden><span class="rvg">+</span><span class="rvt"></span></div>');
@@ -1589,6 +1611,15 @@ export class Hud {
       const hero = Number(el.dataset.h);
       el.querySelector('b')!.textContent = isBotAlly(w, hero) ? botName(w.heroes[hero].name) : w.heroes[hero].name;
       const q = w.heroData(hero).player;
+      if (aims) {
+        el.title = 'Tap: your next heal flies to them';
+        el.dataset.tipTouch = 'off';
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.handlers?.onAim?.(hero);
+        });
+      }
       this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false, hp: q.hp, heal: el.querySelector('.pfh') as HTMLElement });
     });
   }
@@ -1681,9 +1712,18 @@ export class Hud {
       const healer = roleOf(CLASSES[w.heroes[w.acting].cls].role, w.player.stance) === 'healer';
       // Step 5zp (5zl panel, second panel the word failed: the co-op duo read "Passed" as down, and the tag cut the names
       // to "Cut…"): a Spent ally's row carries no word, only its dimmed gear tile; the name keeps its room.
-      const mt = dec ? `${Math.ceil(dec.t)}s` : pressed ? 'Pressed' : low && !spent ? (healer ? 'Heal!' : 'Low') : '';
-      if (`${mt}|${spent}` !== r.markText) {
-        r.markText = `${mt}|${spent}`;
+      // Batch 16 step 5zs part 2: the friend the healer aimed at says so until the aimed heal lands.
+      const aimed = !down && w.player.healAim === r.hero;
+      const mt = dec ? `${Math.ceil(dec.t)}s` : pressed ? 'Pressed' : aimed ? AIM_WORDS.mark : low && !spent ? (healer ? 'Heal!' : 'Low') : '';
+      // The first time a friend's row says "Heal!" to a Lumen, a slim line says the row takes a tap (once a hero).
+      if (low && !spent && !aimed && healer && w.heroes[w.acting].cls === 'lumen' && this.tipSeen && !this.tipSeen('aimRow')) {
+        this.markTip?.('aimRow');
+        const h = AIM_WORDS.hint(isBotAlly(w, r.hero) ? botName(w.heroes[r.hero].name) : w.heroes[r.hero].name);
+        this.warn(h.title, h.sub);
+      }
+      if (`${mt}|${spent}|${aimed}` !== r.markText) {
+        r.markText = `${mt}|${spent}|${aimed}`;
+        r.el.classList.toggle('aimed', aimed);
         r.mark.textContent = mt;
         r.el.classList.toggle('decree', !!dec);
         r.el.classList.toggle('spent', spent);
