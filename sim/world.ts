@@ -4585,7 +4585,7 @@ export class World {
       for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); const dd = sq(q.x - d.x) + sq(q.y - d.y); if (q.hp > 0 && dd < bd) { bd = dd; best = h; } }
       this.use(best);
       d.alive = false;
-      this.pickUp(d.item);
+      this.takeBag(d.item);
       d.item = null;
     }
     this.use(at);
@@ -14113,15 +14113,9 @@ export class World {
     // The opening (opening.md rule 4): no bags from foes; the Kiln Mother's item is picked up straight away.
     if (this.firstDelve) return;
     const item = this.makeItem(source);
-    // Batch L step L1 (loot-chase.md 2a): from tier CHEST.bagEmbersFrom on, a won delve's chest is the gear and a foe's
-    // bag pays its item's salvage value in embers instead. The item is still rolled, so the run's other rolls stay the same.
-    if (this.tier >= CHEST.bagEmbersFrom) {
-      this.bagEmbers += RARITY[item.rarity].salvage;
-      return;
-    }
     const d = this.drops.find((q) => !q.alive);
     if (!d) {
-      this.pickUp(item);
+      this.takeBag(item);
       return;
     }
     // M5 QA, 27 Nov: a foe that dies pressed against a Halls wall can leave its bag just past it, where a bot never
@@ -14129,6 +14123,17 @@ export class World {
     if (this.hallsOn) { const q = { x, y }; clampHalls(this.halls!, q, PLAYER_RADIUS); x = q.x; y = q.y; }
     Object.assign(d, { alive: true, x, y, item });
     this.events.push({ type: 'drop', x, y, rarity: item.rarity });
+  }
+
+  /**
+   * Batch L step L1 (loot-chase.md 2a): a foe's bag picked up. From tier CHEST.bagEmbersFrom on, a won delve's chest is
+   * the gear, so the bag pays its item's salvage value in embers (bagEmbers) instead. The bag still drops and its item
+   * is still rolled, so the run plays out as before; only the in-run upgrade is gone.
+   */
+  private takeBag(item: Item): void {
+    if (this.tier < CHEST.bagEmbersFrom) { this.pickUp(item); return; }
+    this.bagEmbers += RARITY[item.rarity].salvage;
+    this.events.push({ type: 'emberPick', x: this.player.x, y: this.player.y, hero: this.acting });
   }
 
   /**
@@ -14163,7 +14168,7 @@ export class World {
       if (!d.alive || !d.item) continue;
       if (dist2(p.x, p.y, d.x, d.y) <= 46 * 46) {
         d.alive = false;
-        this.pickUp(d.item);
+        this.takeBag(d.item);
         d.item = null;
       }
     }
