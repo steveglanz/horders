@@ -300,6 +300,8 @@ export class GameScene extends Phaser.Scene {
   private stickVec = { x: 0, y: 0 };
   /** A pressed ability waits briefly for the global cooldown, like an MMO spell queue. */
   private queued: { slot: number; until: number; held?: boolean } | null = null;
+  /** Batch 16 step 5zs part 2: a party-row tap waiting for the next tick (Input.aim). */
+  private aimNext?: number;
   /** Test hooks: autopilot plays the run; warp runs extra ticks per frame. */
   autopilot = false;
   /** Ashvents vents with nobody in them this frame (for the edge arrows). */
@@ -900,6 +902,7 @@ export class GameScene extends Phaser.Scene {
       onCast: (slot) => this.cast(slot),
       onPress: (slot) => this.press(slot),
       onRelease: (slot) => this.release(slot),
+      onAim: (hero) => this.aim(hero),
     });
     // Phones: the HUD fades the party frames while a boss, elite or the Craw stands under them.
     // In 3D the tilted camera puts a foe somewhere else on screen than the 2D view would (Hoard raid phone pass, 25 Nov:
@@ -1484,6 +1487,21 @@ export class GameScene extends Phaser.Scene {
     this.hud.banner(b.title, b.sub);
   }
 
+  /**
+   * Batch 16 step 5zs part 2: the healer tapped a party row. The next tick aims her next heal at that friend (HEAL_AIM);
+   * tapping the aimed row again takes the aim off. The HUD names what will happen, once per tap.
+   */
+  aim(hero: number): void {
+    const w = this.world;
+    if (this.paused && !this.coop) return;
+    if (w.state !== 'running' || w.heroes[w.acting].cls !== 'lumen' || w.player.hp <= 0) return;
+    const off = w.player.healAim === hero;
+    const k = off ? -1 : hero;
+    if (this.coop?.role === 'guest') this.coop.sendAim(k);
+    else this.aimNext = k;
+    this.hud.aimNote(w, k);
+  }
+
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */
   cast(slot: number): void {
     if (this.paused || this.world.state !== 'running') return;
@@ -1648,6 +1666,7 @@ export class GameScene extends Phaser.Scene {
           if (input.cast === FIRST_DELVE.upgrade.slot && w.kmLoseFight && this.hud.coachOwes('fire')) input.cast = undefined;
         }
         if (!this.autopilot && this.holding) input.hold = this.holding.slot;
+        if (this.aimNext !== undefined) { input.aim = this.aimNext; this.aimNext = undefined; }
         if (this.queued && (!this.autopilot || this.queued.held)) {
           if (this.time.now > this.queued.until) this.queued = null;
           else if (this.queued.slot === ROLL_SLOT) input.roll = true;
@@ -2104,6 +2123,11 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'mote':
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xfff2b0, life: 0.12 });
+          break;
+        case 'aimHeal':
+          // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
+          this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xb8ffc8, life: 0.3 });
+          this.addShape({ kind: 'ring', x: ev.x2, y: ev.y2, x2: 0, y2: 0, r: 34, angle: 0, color: 0xb8ffc8, life: 0.4 });
           break;
         case 'lob':
           this.slagLob(ev.x1, ev.y1, ev.x2, ev.y2);

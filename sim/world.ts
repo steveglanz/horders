@@ -503,6 +503,14 @@ export const GROUP_TOOLS = {
 };
 /** Health each Sunmote hit gives the Lumen. */
 const SUNMOTE_HEAL = 1;
+/**
+ * Batch 16 step 5zs part 2 (5zr panel, co-op duo: "make the healer matter: let me heal a friend"). The Lumen taps a party
+ * row to aim at that friend: her next Radiant Burst or Sunlance also sends a bolt of light to them, wherever they stand
+ * within her reach, and heals `share` of their max health (Radiant Burst's 15 is 15% of a level-1 hero; at tier 12 it is
+ * about 2% of a friend). Until then her Sunmote heals go to them too. The aim waits while the friend is full or out of
+ * reach, and goes when it lands, the friend goes down, or the row is tapped again. Numbers open to Steve's veto.
+ */
+export const HEAL_AIM = { share: 0.15 };
 /** Shield Sweep damage multiplier against elites and bosses. */
 const SWEEP_BIG_MULT = 1.15;
 /** Duskblade Open Wounds: how long a swing's cut halves the foe's healing. */
@@ -641,6 +649,11 @@ export interface Input {
   hold?: number;
   /** Batch 16 step 5zn: a person's stick or keys (client/GameScene.ts readInput, co-op guests), never a bot's: World.doorAssist. */
   steer?: boolean;
+  /**
+   * Batch 16 step 5zs part 2: the healer tapped a party row. The hero index whose row was tapped aims the healer's next
+   * heal at them (HEAL_AIM); -1 takes the aim off. Only the Lumen in a party uses it; bots never set it.
+   */
+  aim?: number;
 }
 
 export interface Enemy {
@@ -877,6 +890,8 @@ export interface Lance {
 }
 
 export interface Player {
+  /** Batch 16 step 5zs part 2: the Lumen's aimed friend (a hero index), set by Input.aim, until the aimed heal lands (HEAL_AIM). */
+  healAim?: number;
   /** The Coldmarrow: Hearthcoal warmth (0 to 1), its light radius in world units, and Chill stacks (frozen at COLD.frozenAt). */
   coal?: number;
   coalR?: number;
@@ -1202,6 +1217,8 @@ export type SimEvent =
   | { type: 'volley'; x: number; y: number; n: number; hero: number }
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
+  /** Batch 16 step 5zs part 2: the Lumen's aimed heal (HEAL_AIM) flew from her to hero `hero`. */
+  | { type: 'aimHeal'; hero: number; x1: number; y1: number; x2: number; y2: number; amount: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
   | { type: 'lob'; x1: number; y1: number; x2: number; y2: number }
   /** The Slagbinder gunner's Cannon shot: from the hero (x1, y1) along its line to (x2, y2). */
@@ -5460,6 +5477,7 @@ export class World {
     const len = dhypot(input.x, input.y);
     if ((p.rollCd ?? 0) > 0) p.rollCd = Math.max(0, (p.rollCd ?? 0) - dt);
     if (input.roll && (p.rollCd ?? 0) <= 0 && (p.rollT ?? 0) <= 0 && p.hp > 0) this.startRoll(input);
+    if (input.aim !== undefined) this.setHealAim(input.aim);
     this.updateHold(input, dt);
     if ((p.rollT ?? 0) > 0) {
       // Rolling: the roll carries the hero, whatever the stick says.
@@ -6486,9 +6504,12 @@ export class World {
       const lance = this.lances.find((l) => !l.alive);
       if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2: e.x, y2: e.y, life: 0.25 });
       this.damageEnemy(t, ALT_KIT.sunlanceDamage * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult, true);
-      const ally = this.woundedAlly(this.lumenRange);
-      if (ally >= 0) this.healAllies(this.heroes[ally].player.x, this.heroes[ally].player.y, 1, ALT_KIT.sunlanceHeal, ally);
-      else this.healPlayer(ALT_KIT.sunlanceHeal);
+      // Batch 16 step 5zs part 2: an aimed friend takes the heal (HEAL_AIM) in place of the most hurt.
+      if (!this.aimedHeal()) {
+        const ally = this.woundedAlly(this.lumenRange);
+        if (ally >= 0) this.healAllies(this.heroes[ally].player.x, this.heroes[ally].player.y, 1, ALT_KIT.sunlanceHeal, ally);
+        else this.healPlayer(ALT_KIT.sunlanceHeal);
+      }
       this.events.push({ type: 'ability', alt: true, hero: this.acting, slot, x: e.x, y: e.y, angle: p.facing, r: 30 });
       return;
     }
@@ -7187,6 +7208,41 @@ export class World {
     return total;
   }
 
+  /** Batch 16 step 5zs part 2: aims the acting Lumen's next heal at hero `k` (HEAL_AIM); anything else takes the aim off. */
+  setHealAim(k: number): void {
+    const p = this.player;
+    const ok = this.cls === 'lumen' && Number.isInteger(k) && k >= 0 && k < this.heroes.length && k !== this.acting && this.heroPlayer(k).hp > 0;
+    p.healAim = ok ? k : undefined;
+  }
+
+  /**
+   * The acting Lumen's aimed friend (HEAL_AIM) when they are hurt and within `r`, else -1. A friend who went down takes
+   * the aim off.
+   */
+  private aimedAlly(r: number): number {
+    const p = this.player;
+    const k = p.healAim;
+    if (k === undefined) return -1;
+    const a = this.heroPlayer(k);
+    if (a.hp <= 0) {
+      p.healAim = undefined;
+      return -1;
+    }
+    return a.hp < a.maxHp && dist2(p.x, p.y, a.x, a.y) <= r * r ? k : -1;
+  }
+
+  /** The aimed heal (HEAL_AIM): a bolt of light to the aimed friend in reach that heals `share` of their health; spends the aim. */
+  private aimedHeal(): boolean {
+    const k = this.aimedAlly(this.lumenRange);
+    if (k < 0) return false;
+    const p = this.player;
+    const a = this.heroPlayer(k);
+    this.player.healAim = undefined;
+    const healed = this.healAllies(a.x, a.y, 1, a.maxHp * HEAL_AIM.share, k);
+    this.events.push({ type: 'aimHeal', hero: k, x1: p.x, y1: p.y, x2: a.x, y2: a.y, amount: healed });
+    return true;
+  }
+
   /** Co-op: the living hero within `r` with the lowest share of health, or -1 when that's the acting hero. */
   private woundedAlly(r: number): number {
     if (this.heroes.length === 1) return -1;
@@ -7309,8 +7365,9 @@ export class World {
       const noonfire = e.def.rank !== 'normal' && this.rank('noonfire') > 0 ? CAPSTONES_2.noonfireMult : 1;
       this.damageEnemy(i, dmg * k * noonfire * (e.castId && this.hasWeaponFx('rebukingLight') ? this.treasureNum('rebukingLight') : 1), true);
       this.addHeat(3);
-      // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included.
-      const ally = this.woundedAlly(this.lumenRange);
+      // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included (her aimed friend first).
+      const aimed = this.aimedAlly(this.lumenRange);
+      const ally = aimed >= 0 ? aimed : this.woundedAlly(this.lumenRange);
       const who = ally >= 0 ? this.heroes[ally].player : p;
       // Tender Light: double on a hero below half health.
       const heal = SUNMOTE_HEAL * (who.hp < who.maxHp * 0.5 && this.hasWeaponFx('tenderLight') ? this.treasureNum('tenderLight') : 1);
@@ -7364,6 +7421,8 @@ export class World {
     const burstHeal = (eclipse ? 7.5 : 15) * (1 + 0.1 * this.rank('daybreakPulse'));
     this.healPlayer(burstHeal);
     this.healAllies(p.x, p.y, this.burstRadius, burstHeal * (1 + PARTY_CARDS.wideDawn * this.rank('wideDawn')));
+    // Batch 16 step 5zs part 2: and a bolt to the aimed friend (HEAL_AIM), wherever they stand in her reach.
+    this.aimedHeal();
     const aegis = this.rank('aegisOfLight');
     if (aegis > 0) p.ward = Math.max(p.ward, p.maxHp * ONE_THING.gleamShield * aegis);
     const r = this.burstRadius;
