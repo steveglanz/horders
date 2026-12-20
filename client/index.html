@@ -125,6 +125,9 @@
   #tNext { margin-top: 3px; font-family: var(--sans); font-size: 11px; color: #ffb59a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
   #tNext b { color: var(--gold); font-weight: 700; }
   #tPct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  /* Batch 16 step 5zd (small phone panel, 20 Dec: the boss's "48%" was struck by her shield's light stripes and its white
+     edge, which start where her health ends, right under the number). The number sits on its own dark tab. */
+  #tPct:not(:empty) { inset: 0 auto; left: 50%; transform: translateX(-50%); padding: 0 5px; border-radius: 4px; background: rgba(12, 7, 6, 0.78); }
   #tCast { position: relative; height: 16px; margin-top: 5px; border-radius: 4px; background: rgba(0,0,0,0.65); overflow: hidden; border: 1px solid rgba(255,200,97,0.4); }
   #tCastFill { height: 100%; width: 0; background: linear-gradient(90deg, #b07a1c, var(--gold)); }
   #tCastName { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; }
@@ -206,7 +209,7 @@
   /* Batch 16 step 5m (small phone panel, 20 Dec, 320x568 with Large text: the Map button sat over the one relic chip,
      "Phoenix Feather", every room; fitBuffs folds only when there are two chips or more). While the Halls Map button is
      up, the chip row ends short of it (its 56 px and a gap), so a lone chip wraps inside the row instead of under it. */
-  body:has(#hallsMapBtn:not([hidden])) #fxRow { margin-right: 62px; }
+  body:has(#hallsMapBtn:not([hidden])) #fxRow { margin-right: calc(var(--mapw, 56px) + 6px); }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
   /* Batch 15 step 3 (polish.md S2): every Omen glyph sits in ONE chip, at least 44 px wide; an unseen edge makes it
@@ -220,6 +223,14 @@
   #omenChips .omen-word { font-size: 8px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #f2e6d0; line-height: 1; margin-right: 1px; }
   /* Under 360 px wide, five or more glyphs leave no room for the word before the Map button: the glyphs keep the room. */
   @media (max-width: 359px) { #omenChips button:has(> span:nth-of-type(5)) .omen-word { display: none; } }
+  /* Batch 16 step 5zd (small phone panel, 20 Dec, 320 px with Large text and three Omen glyphs: with the map open its
+     Close button is wider than Map, and "Combustion ready" ran past its own chip; with normal text, under the button).
+     Under 360 px wide, while the map is open, the Omen chip shows its glyphs only (the map hides the fight anyway; the
+     word comes back when it closes), and a chip may wrap its words. */
+  @media (max-width: 359px) {
+    body:has(#hallsMap.big:not([hidden])) #omenChips .omen-word { display: none; }
+    body:has(#hallsMap.big:not([hidden])) #buffs > .buff { white-space: normal; }
+  }
   .buff { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid var(--bc, var(--line)); color: var(--bc, var(--ink)); white-space: nowrap; }
   .buff.warmth { display: inline-flex; align-items: center; gap: 4px; color: #c9a37c; border-color: #6b4a2e; transition: color .2s, border-color .2s, box-shadow .2s; }
   .buff.warmth svg { flex: none; }

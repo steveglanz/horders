@@ -75,6 +75,8 @@ export class HallsView {
   private mapBox: HTMLDivElement;
   private mapCanvas: HTMLCanvasElement;
   private mapBtn: HTMLButtonElement;
+  /** The Map button's label when its width was last measured for the chip row (batch 16 step 5zd); '' while hidden. */
+  private mapWKey = '';
   private arrow: HTMLDivElement;
   /** Batch 8 step 5 (kid words): the room arrow's gold chevron, pointing down at the door guard while you look for it. */
   private guardMark: HTMLDivElement;
@@ -541,7 +543,13 @@ export class HallsView {
     const show = !f.compact || this.open;
     this.mapBox.hidden = !show;
     this.mapBtn.hidden = !f.compact || fighting;
-    this.mapBtn.textContent = this.open ? 'Close' : 'Map';
+    const label = this.open ? 'Close' : 'Map';
+    if (this.mapBtn.textContent !== label) this.mapBtn.textContent = label;
+    // Batch 16 step 5zd (small phone panel, 20 Dec, 320 px with Large text: "Combustion ready" ran under "Close", which
+    // is wider than "Map"): the chip row ends short of the button's own width (index.html #fxRow --mapw).
+    const wKey = this.mapBtn.hidden ? '' : label;
+    if (wKey && wKey !== this.mapWKey) document.body.style.setProperty('--mapw', `${Math.ceil(this.mapBtn.getBoundingClientRect().width)}px`);
+    this.mapWKey = wKey;
     this.mapBox.classList.toggle('big', f.compact && this.open);
     // Batch 16 step 5d: the opened map is centred over the action bar's place (out of a fight only), so the bar and the
     // room arrow step aside while it is open (index.html body.hallsMapOpen).

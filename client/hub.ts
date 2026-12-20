@@ -45,7 +45,7 @@ import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootTop } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
 import { setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
@@ -598,7 +598,11 @@ export class Hub {
     const box = $('town');
     const w = box.clientWidth, hh = box.clientHeight;
     if (!w || !hh) return;
-    const s = townScale(w, hh);
+    // Batch 16 step 5zd: an upright phone (the scene pinned to the foot) may lose some sky to keep its scale.
+    // (A phone on its side centres the scene in a full-height box, clay.css batch 14 fix 5a: no crop there.)
+    const upright = !this.wide() && !matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+    const s = townScale(w, hh, upright ? SKY_CROP : 0);
+    box.classList.toggle('skycrop', upright && TOWN_H * s > hh);
     const scene = $('townScene');
     scene.style.width = `${TOWN_W * s}px`;
     scene.style.height = `${TOWN_H * s}px`;
@@ -612,7 +616,23 @@ export class Hub {
       const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
       if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }
     }
+    this.nudgePlates();
     this.paintTown(true);
+  }
+
+  /**
+   * Batch 16 step 5zd (320 px with Large text): "Notice Board" with its "pick 3" tag ran past the screen's right edge.
+   * A plate that would leave the screen slides in by what it runs over (--nudge, clay.css .town-plate).
+   */
+  private nudgePlates(): void {
+    const edge = 4, vw = document.documentElement.clientWidth;
+    $('townPlates').querySelectorAll<HTMLElement>('.town-plate').forEach((el) => {
+      el.style.removeProperty('--nudge');
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const d = r.right > vw - edge ? vw - edge - r.right : r.left < edge ? edge - r.left : 0;
+      if (d) el.style.setProperty('--nudge', `${Math.round(d)}px`);
+    });
   }
 
   /** Draws the cached static layer plus the fire's frame. `base` redraws the static layer if the state moved on. */
