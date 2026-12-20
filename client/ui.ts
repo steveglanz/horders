@@ -21,7 +21,7 @@ import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chipt
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
-import { hideTipFor, setTip, toggleTip } from './tips';
+import { hideTipFor, setTip, setTipLife, toggleTip } from './tips';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -243,7 +243,6 @@ export class Hud {
    * its size, and the Spark the last card taken was, so the next draft says "Pick 2 of 2" and what was just taken.
    */
   private draftRun: { level: number; of: number; took: string } | null = null;
-  private levelTipTimer = 0;
   private bannerTimer = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
   private bannerBriefAt = 0;
@@ -267,18 +266,15 @@ export class Hud {
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
     $('level').setAttribute('data-tip', HELP.runLevel);
     // Batch 15 step 13b: a tap shows what the badge is (two panel testers tapped it and nothing happened); 6 s, like an Omen chip.
-    $('level').addEventListener('click', () => {
-      clearTimeout(this.levelTipTimer);
-      if (toggleTip($('level'))) this.levelTipTimer = window.setTimeout(() => hideTipFor($('level')), 6000);
-    });
+    // Batch 16 step 5zt: the 6 s is tips.ts's own (HUD_TIP_MS), so a long press that opened it closes too.
+    $('level').addEventListener('click', () => toggleTip($('level')));
     // Batch 16 step 5l (20 Dec panel, 5 testers tapped chips and nothing happened): every HUD chip with a line answers a
     // tap the same way: the buff chips (and "+N"), the goal line ("Door guard: 2 rooms on") and the foe frame's state
     // word ("Warded"). The chips are rebuilt as they change, so one listener on each box.
     const tapTip = (box: HTMLElement, pick: (t: Element) => Element | null) => box.addEventListener('click', (e) => {
       const el = pick(e.target as Element);
       if (!el || !el.hasAttribute('data-tip')) return;
-      clearTimeout(this.chipTipTimer);
-      if (toggleTip(el)) this.chipTipTimer = window.setTimeout(() => hideTipFor(el), 6000);
+      toggleTip(el); // closes after 6 s (tips.ts HUD_TIP_MS)
     });
     tapTip($('buffs'), (t) => t.closest('.buff'));
     tapTip($('next'), (t) => t.closest('#next'));
@@ -288,8 +284,6 @@ export class Hud {
     // 5l a tap on the tag only toggled its tip, and on a phone the tag sits mid-card, where a thumb lands. A tap on the
     // tag now picks the card like a tap anywhere else on it.
   }
-
-  private chipTipTimer = 0;
 
   private barFor: string | null = null;
 
@@ -464,7 +458,6 @@ export class Hud {
    * Omens filled the row at 320. A tap lists every Omen with its one line; the next tap anywhere, or a few seconds, hides it.
    * A mouse gets it on hover too.
    */
-  private omenTipTimer = 0;
   private showOmenChips(ids: OmenId[], heat?: (typeof HEATS)[keyof typeof HEATS]): void {
     const chips = $('omenChips');
     chips.hidden = !ids.length && !heat;
@@ -483,10 +476,8 @@ export class Hud {
       .concat(heat ? [`<b>This delve: ${heat.name}</b><br>${heat.text}`] : []).join('<br>'));
     // A longer list stays up longer: 4 s for one line, +2 s for each more, at most 12 s.
     const ms = Math.min(12000, 4000 + 2000 * (ids.length + (heat ? 1 : 0) - 1));
-    btn.addEventListener('click', () => {
-      clearTimeout(this.omenTipTimer);
-      if (toggleTip(btn)) this.omenTipTimer = window.setTimeout(() => hideTipFor(btn), ms);
-    });
+    setTipLife(btn, ms);
+    btn.addEventListener('click', () => toggleTip(btn));
     this.stackDirty = true;
   }
 

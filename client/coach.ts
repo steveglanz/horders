@@ -46,6 +46,27 @@ function quenchBanner(): boolean {
 }
 /** The word lines are longer than the tips: a little more time to read. */
 const WORD_TIME = 6;
+/**
+ * Batch 16 step 5zt (5zr panel, min-maxer: "Shielded" still up with no shield on the hero, the Heat line still up after
+ * casting; "I expected hints to go away once I'd used the thing"): a word line whose thing is over closes once it has
+ * been up this long, instead of its full WORD_TIME. A roll's guard lasts a fraction of a second, so its line used to
+ * outlive it by 5 s.
+ */
+export const WORD_MIN = 3;
+/** Batch 16 step 5zt: when a word line's thing is over or used (see WORD_MIN); `cds` is the cooldowns as the line came. */
+export const WORD_DONE: Record<string, (w: World, cds: readonly number[]) => boolean> = {
+  heat: (w, cds) => spentSince(w, cds),
+  heatHow: (w, cds) => spentSince(w, cds),
+  stopsCast: (w, cds) => (w.player.cds[INTERRUPT_SLOT] ?? 0) > (cds[INTERRUPT_SLOT] ?? 0) + 0.05,
+  shielded: (w) => w.player.shieldT <= 0,
+  ward: (w) => w.player.ward <= 0.5,
+  planted: (w) => !w.player.planted,
+  stored: (w) => w.player.brilliance < 1,
+};
+/** A skill (not Quench) went on cooldown since `cds` was taken: the hero spent the resource the line was about. */
+function spentSince(w: World, cds: readonly number[]): boolean {
+  return w.player.cds.some((c, i) => i !== INTERRUPT_SLOT && (c ?? 0) > (cds[i] ?? 0) + 0.05);
+}
 
 /**
  * Batch 14 fix 7f (all-8 panel, 18 Dec: 6 testers met these words with no line): one plain line the first time each
@@ -159,7 +180,7 @@ export class Coach {
       return this.show(say.kind, say.text, say.anchor, !!say.hold);
     }
     // Batch 16 step 5zp: the line on what fills the resource, asked for by a tap, shows over the basic coach's steps too.
-    if (this.tip === 'heatHow' && w.time < this.tipUntil) return this.show('tip', this.tipText(w, 'heatHow'));
+    if (this.tip === 'heatHow' && this.tipDue(w)) return this.show('tip', this.tipText(w, 'heatHow'));
     if (this.step === 'done') return this.tickTips(w);
     const p = w.player;
     const now = w.time;
@@ -215,6 +236,23 @@ export class Coach {
   private seenTips = loadTips();
   private tip = '';
   private tipUntil = 0;
+  /** When the tip on screen came, and the hero's cooldowns then (WORD_DONE). */
+  private tipAt = 0;
+  private tipCds: number[] = [];
+  /** Starts tip `id` now, for `secs`. */
+  private startTip(w: World, id: string, secs: number): void {
+    this.tip = id;
+    this.tipAt = w.time;
+    this.tipUntil = w.time + secs;
+    this.tipCds = w.player.cds.slice();
+  }
+  /** Batch 16 step 5zt: the tip on screen is still due (a word line whose thing is over closes after WORD_MIN s). */
+  private tipDue(w: World): boolean {
+    if (!this.tip || w.time >= this.tipUntil) return false;
+    const done = WORD_DONE[this.tip];
+    if (done && w.time - this.tipAt >= WORD_MIN && done(w, this.tipCds)) { this.tipUntil = w.time; return false; }
+    return true;
+  }
 
   private heldSince = -1;
   private lastMovingShot = -1;
@@ -250,7 +288,7 @@ export class Coach {
 
   /** L1: one line the first time a red hit circle lands near the hero, or a gold soak circle appears. */
   private tickTips(w: World): void {
-    if (this.tip && w.time < this.tipUntil) return this.show('tip', this.tipText(w, this.tip));
+    if (this.tipDue(w)) return this.show('tip', this.tipText(w, this.tip));
     this.tip = '';
     const p = w.player;
     let found = this.plantTip(w) ? 'plant' : '';
@@ -268,8 +306,7 @@ export class Coach {
       && w.enemies.some((e) => e.alive && e.def.rank === 'boss' && e.castId && e.interruptible)) found = 'nokick';
     if (!found) found = this.firstSight(w);
     if (!found) return this.hide();
-    this.tip = found;
-    this.tipUntil = w.time + (WORD_LINES[found] ? WORD_TIME : TIP_TIME);
+    this.startTip(w, found, WORD_LINES[found] ? WORD_TIME : TIP_TIME);
     this.seenTips.add(found);
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, found));
@@ -278,8 +315,7 @@ export class Coach {
   /** Batch 16 step 5zp: a skill tap that couldn't fire for want of the resource: say what fills it, once per browser. */
   resourceDenied(w: World): void {
     if (this.seenTips.has('heatHow') || this.tip === 'heatHow') return;
-    this.tip = 'heatHow';
-    this.tipUntil = w.time + WORD_TIME;
+    this.startTip(w, 'heatHow', WORD_TIME);
     this.seenTips.add('heatHow');
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, 'heatHow'));
@@ -287,10 +323,9 @@ export class Coach {
 
   /** Batch 16 step 5e: the resource line, said (or still showing) during the basic coach's cast step. */
   private heatFirst(w: World): boolean {
-    if (this.tip === 'heat' && w.time < this.tipUntil) { this.show('tip', this.tipText(w, 'heat')); return true; }
+    if (this.tip === 'heat' && this.tipDue(w)) { this.show('tip', this.tipText(w, 'heat')); return true; }
     if (this.seenTips.has('heat') || !this.heatShown(w)) return false;
-    this.tip = 'heat';
-    this.tipUntil = w.time + WORD_TIME;
+    this.startTip(w, 'heat', WORD_TIME);
     this.seenTips.add('heat');
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, 'heat'));
@@ -423,10 +458,29 @@ export class Coach {
         }
       }
     }
+    if (fresh) this.liftToasts();
+  }
+
+  /**
+   * Batch 16 step 5zt (5zr panel, small phone 320x568: the "Frozen Locket to bags" toast drew under the Omens line): on
+   * phones a tip and the loot toasts both lie in the bottom corner by the stick, so while a line shows there the toasts
+   * stand just above it (body.coachLift, index.html), and drop back when it goes.
+   */
+  private liftToasts(): void {
+    const b = document.body;
+    const el = this.el;
+    let lift = 0;
+    if (el && !el.hidden && (el.dataset.kind === 'tip' || el.dataset.kind === 'move') && matchMedia('(max-width: 560px), (max-height: 520px)').matches) {
+      const r = el.getBoundingClientRect();
+      const left = !b.classList.contains('lefty');
+      if (r.height > 0 && r.bottom > innerHeight * 0.6 && (left ? r.left < innerWidth / 2 : r.right > innerWidth / 2)) lift = Math.round(innerHeight - r.top + 6);
+    }
+    if (lift) b.style.setProperty('--coachLift', `${lift}px`);
+    if (b.classList.contains('coachLift') !== !!lift) b.classList.toggle('coachLift', !!lift);
   }
 
   hide(): void {
-    if (this.el) this.el.hidden = true;
+    if (this.el && !this.el.hidden) { this.el.hidden = true; this.liftToasts(); }
     if (this.dim) this.dim.hidden = true;
     document.querySelectorAll('.ab.coach').forEach((b) => b.classList.remove('coach'));
   }

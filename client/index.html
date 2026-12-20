@@ -311,6 +311,8 @@
   @media (prefers-reduced-motion: reduce) { .ab.denied { animation: none; } }
 
   #toasts { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: 120px; z-index: 12; pointer-events: none; display: flex; flex-direction: column; gap: 6px; max-width: min(70vw, 320px); }
+  /* Batch 16 step 5zt: on phones a coach line in the bottom corner lifts the loot toasts just above it (client/coach.ts liftToasts). */
+  body.coachLift #hud #toasts { bottom: var(--coachLift) !important; }
   .toast { background: rgba(12,7,6,0.85); border: 1px solid var(--rc); border-left: 4px solid var(--rc); border-radius: 8px; padding: 6px 10px; font-size: 13px; animation: toastIn 0.25s ease-out; }
   .toast b { color: var(--rc); }
   .toast .sub { font-size: 11px; color: var(--muted); }
