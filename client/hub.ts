@@ -11,7 +11,7 @@ import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, GROUP_HOARD, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, GROUP_HOARD, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX, STATS } from '../sim/content/items';
 import { ACHIEVEMENTS } from '../sim/content/achievements';
 import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
@@ -38,7 +38,8 @@ import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/conten
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
-import { canTemper, canUpgrade, maxForgeLevel, temperItem, upgradeGain, upgradeItem } from '../sim/forge';
+import { canTemper, canUpgrade, maxForgeLevel, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
+import { statSwap } from '../sim/content/words5n';
 import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootTop } from '../sim/progressline';
@@ -1750,7 +1751,8 @@ export class Hub {
     // Batch 16 step 5h: the button's tip says what the raise adds before you pay ("+0.5% damage").
     const gain = upgradeGain(it);
     const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
-      + (it.stats.length > 1 ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? 'Reroll the weakest bonus stat' : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
+      // Batch 16 step 5n (min-maxer): the Temper tip names the stat it would reroll.
+      + (it.stats.length > 1 ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? `Reroll ${this.temperWord(it)} into a stat it lacks` : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
     return (isWorn ? '' : `<button class="sbtn eq" data-e="${it.id}" data-sfx="equip">Equip</button><button class="sbtn danger" data-s="${it.id}" data-sfx="salvage" title="Break it down for ${RARITY[it.rarity].salvage} embers">Salvage +${RARITY[it.rarity].salvage}</button>`) + forge;
   }
 
@@ -1767,6 +1769,50 @@ export class Hub {
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
       + (up.refire ? `. Refire is an Upgrade past your Forge cap (iLvl ${maxForgeLevel(h)}); each level past costs more.` : '') + '</div>';
+  }
+
+  /** The stat a Temper would reroll on `it`, as its card shows it: "Precision (+3.1% crit chance)". */
+  private temperWord(it: Item): string {
+    const t = temperTarget(it);
+    return t ? `${STATS[t.stat].name} (${STATS[t.stat].format(t.value)})` : 'the weakest bonus stat';
+  }
+
+  /** Batch 16 step 5n (min-maxer, 20 Dec panel): under the buttons, which stat a Temper rerolls, before you pay. */
+  private temperNext(it: Item): string {
+    return temperTarget(it) ? `<div class="hint temper-next">Temper rerolls ${this.temperWord(it)}, its weakest bonus stat.</div>` : '';
+  }
+
+  /**
+   * Batch 16 step 5n (min-maxer, 20 Dec panel: the compare said only "Gear score -1.6"): under "Wearing now", what the
+   * swap changes stat by stat, gains first: "+12 health · +0.8% damage · -1.5% crit chance".
+   */
+  private swapStats(it: Item, cur: Item): string {
+    const d = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
+    if (!d.length) return '';
+    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>`;
+  }
+
+  /**
+   * Batch 16 step 5n (co-op duo, 20 Dec panel: the Forge's lower half sat empty under "Equip best", with "no obvious
+   * upgrade action" while the hub badge said Upgrade gear): on phones, under the bag, the Forge's own line: the
+   * cheapest next raise of a worn piece, as a button that opens its card, or what it waits on.
+   */
+  private forgeHere(h: HeroProfile): string {
+    let best: { it: Item; cost: number; ok: boolean; refire: boolean; reason?: string } | undefined;
+    for (const it of equippedItems(h)) {
+      const c = canUpgrade(h, it);
+      const cand = { it, cost: c.cost, ok: c.ok, refire: !!c.refire, reason: c.ok ? undefined : c.reason };
+      if (!best || (cand.ok && !best.ok) || (cand.ok === best.ok && cand.cost < best.cost)) best = cand;
+    }
+    if (!best) return '';
+    const verb = best.refire ? 'Refire' : 'Upgrade';
+    const gain = upgradeGain(best.it);
+    // The button names the piece and the level; its card (one tap) lists what the raise adds.
+    const what = `${verb} your ${SLOT_LABEL[best.it.slot].toLowerCase()} to iLvl ${best.it.ilvl + 1}`;
+    const body = best.ok
+      ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost">${best.cost}</span></button>`
+      : `<div class="muted small">${/^Needs|needs/.test(best.reason ?? '') ? `Next: ${what}${gain ? ` (${gain})` : ''}, ${best.cost} embers (you have ${h.embers.toLocaleString()}).` : best.reason ?? ''}</div>`;
+    return `<div class="sec-h"><span>Forge</span><span class="muted">Tap a piece to Upgrade or Temper it</span></div>${body}`;
   }
 
   /** Wires item action buttons under root; after() runs once the hero changed. */
@@ -1878,8 +1924,9 @@ export class Hub {
       + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it, cur)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
       + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
+      + (cur ? this.swapStats(it, cur) : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
-      + this.forgeNext(it)
+      + this.forgeNext(it) + this.temperNext(it)
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${FIRST_SIGHT.forge}</div>`
@@ -1923,7 +1970,9 @@ export class Hub {
         + hint + this.equipBestBtn(h)
         + (wornItems.length ? `<div class="igrid">${wornItems.map(tile).join('')}</div>` : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
-        + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
+        + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>')
+        + this.forgeHere(h);
+      $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
       $('bagList').querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
         const it = h.inventory.find((i) => i.id === b.dataset.i)!;
         setTip(b, () => itemHtml(it, '', wornSets));

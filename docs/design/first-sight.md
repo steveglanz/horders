@@ -125,3 +125,21 @@ Two layout fixes came with it: the gear chips (Mythic and Treasure powers) now c
 narrow phone a set proc folds into "+N" and no longer takes the gear chip's place ("Banked Heart" turning into
 "Planted"); and in the Halls the chips that would run under the Map button fold into "+N" (at 430x932 the Map button
 covered "+7", so it took no tap).
+
+## Batch 16 step 5n (panel 20 Dec 2026, N3): the small things
+
+Each of the panel's small things got a fix or a reason; words are open to Steve's veto. Check: `node tools/smallthings5n.cjs <out>` (main fails tip, ding and names) and `tests/small-things-5n.test.ts`.
+
+| Found | Fix or reason |
+|---|---|
+| Run level 2 "Stronger cards" and no Spark (co-op duo, veteran) | Reason, checked: in every place (Kiln, Foundry, Ashvents, Flue, Hoard, Smeltery, Pressworks, Crucible) a run level comes when a room is cleared, and its draft opens that tick (test). "Stronger cards" shows only after you take a capstone Spark, so level 2's Spark was taken. Fix: that banner now says "Took Conflagration" over "Stronger cards: more ... cards to pick from" (`capstoneBanner`) |
+| Run level tip 4 lines (kid) | "Run level: your level for this run only, not your hero's. Each level brings a Spark once the fight ends. Starts at 1 every delve." 3 lines at 320 px (main: 5) |
+| "Back to level 1 next delve" odd (new player) | "Run level starts over each delve" (`RUN_LEVEL_RESET`) |
+| First Quench tap after the pause only closes it (new player) | Reason, reproduced: the test driver keeps the game frozen between commands, so a `tap` queued the press (kept 350 ms) and no game time ran before it lapsed. A player's game isn't frozen. The driver's `tap` now runs 250 ms of game time in a delve (old driver: 0 interrupts, new: 1) |
+| Goal arrow points the straight line (new player) | Reason, checked: `tools/arrowfollow.ts` walks the arrow from every corridor spot on the opening's map to each next room: 3,908 of 3,908 arrive, and the arrow bends off the straight line at 1,504 of them (it follows the path). Pointing back down a corridor means that corridor leads to a side room |
+| "Cleared!" at 0:00 in delve 2 (kid) | Fix: the last delve's ding kept its `.show` class while the HUD was hidden, and the animation played again when the HUD came back (any last ding). `showRun` clears it |
+| Forge's empty lower half (co-op duo) | Fix: a Forge line under the bag on phones: "Upgrade your head to iLvl 7" with its cost (opens the piece), or "Next: ..., 13 embers (you have 11)" |
+| Trade Hall Health 491 vs the delve's 565 (co-op duo) | Reason, checked: the same file starts its Flue delve at 565, and the Hero tab says 565 before; the run equipped new loot (ring, hands), the run's end max was 503 and the Hero tab after said 503. The sheet shows what you wear now |
+| Bags compare: no per-stat difference (min-maxer) | Fix: "If you equip it: +2.5% damage · -12 health ..." under the worn piece (`statSwap`) |
+| Which stat Temper rerolls (min-maxer) | Fix: "Temper rerolls Power (+22.6% damage), its weakest bonus stat." on the card and the button's tip (`temperTarget`, the same pick `temperItem` makes) |
+| Ally name tags over the hero in 2D (casual, survivors fan) | Fix: an ally's name over your own hero fades back (0.3), as it already did over a foe's bar |

@@ -229,7 +229,16 @@ async function server() {
       return withHold({ screenshot: file, ...st });
     },
     state: async () => withHold(await state()),
-    tap: async (rest) => { const target = rest.join(' '); const r = await resolveTap(target); await page.waitForTimeout(250); await freeze(!live); await log(r); return { ok: r }; },
+    // Batch 16 step 5n (new player, 20 Dec panel: "the first Quench tap after the pause only closed the pause"): a tap
+    // in a frozen run queued its press (GameScene.cast, kept 350 ms) but no game time ran before it lapsed, so an
+    // ability tap did nothing unless the opening's freeze took it. In a running delve a tap now runs 250 ms of game time.
+    tap: async (rest) => {
+      const target = rest.join(' ');
+      const r = await resolveTap(target);
+      const inRun = await page.evaluate(() => { const s = window.__ember?.scene(); return !!(s?.sys?.isActive() && s.world?.state === 'running'); }).catch(() => false);
+      if (inRun) await run(250); else { await page.waitForTimeout(250); await freeze(!live); }
+      await log(r); return { ok: r };
+    },
     move: async ([dir, ms]) => {
       const ks = DIRS[dir]; if (!ks) return { error: `dir must be one of ${Object.keys(DIRS).join(', ')}` };
       for (const k of ks) await page.keyboard.down(k);

@@ -56,6 +56,7 @@ import { type CueContext, behindColossusNow, colossusCue, inLavaNow, inRimeNow, 
 import { themeFor } from './audio/music';
 import { drawKm2d } from './kilnmother2d';
 import { telemetry } from './telemetry';
+import { capstoneBanner } from '../sim/content/words5n';
 
 // World units visible on the screen's short side: a little closer on phones.
 const viewFor = (shortSide: number) => (shortSide < 500 ? 500 : 640);
@@ -1391,7 +1392,7 @@ export class GameScene extends Phaser.Scene {
   private pick(i: number): void {
     if (this.world.state !== 'draft') return;
     const chosen = this.world.choices[i] ? TALENTS[this.world.choices[i].id as TalentId] : undefined;
-    if (chosen?.capstone) this.deepUnlock(chosen.branch);
+    if (chosen?.capstone) this.deepUnlock(chosen.branch, chosen.name);
     audio.cue(pickCue(this.world.choices[i]?.id));
     if (this.coop?.role === 'guest') {
       // The host applies it; hide the cards until the next snapshot shows what's left.
@@ -1412,7 +1413,7 @@ export class GameScene extends Phaser.Scene {
    * C5 round 2: taking a capstone opens its branch's deep cards (if the class has any). The hero
    * flares in the branch colour and a banner says what just opened.
    */
-  private deepUnlock(branch: keyof typeof BRANCH_NAMES): void {
+  private deepUnlock(branch: keyof typeof BRANCH_NAMES, taken: string): void {
     const cls = this.world.cls;
     // Party cards are deep cards that only a party is offered, so a solo hero isn't told about them.
     const solo = this.world.heroes.length < 2;
@@ -1430,7 +1431,10 @@ export class GameScene extends Phaser.Scene {
     // Playtest 11 Dec (new player): "Wildfire runs deeper: 2 deep cards now join your drafts" was three new words at once.
     // Clear-phones pass 2 (12 Dec): the branch's plain words (BRANCH_DOES), not its name.
     // Full-build panel 13 Dec (kid, 320 px): the two-line "N stronger ... can now show up when you level up" was too long.
-    this.hud.banner('Stronger cards', `More "${BRANCH_DOES[branch]}" cards to pick from`);
+    // Batch 16 step 5n (co-op duo, 20 Dec panel): "Stronger cards" just after a level-up read as that level's reward in
+    // place of a Spark ("no Spark at level 2"); the banner now names the Spark you took, then what it opened.
+    const b = capstoneBanner(taken, BRANCH_DOES[branch]);
+    this.hud.banner(b.title, b.sub);
   }
 
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */
@@ -4017,11 +4021,15 @@ export class GameScene extends Phaser.Scene {
     // An ally's name over an enemy's bar or name (the tank's, nearly always, since it stands in melee) hid the enemy's
     // health. The foe's plate matters more mid-fight and the class ring still says who the ally is, so the name fades
     // back while it overlaps. A downed ally's name ("· down") always stays solid.
+    // Batch 16 step 5n (casual, survivors fan, 20 Dec panel: "the ally name tags pile up over my hero"): over your own
+    // hero the name fades back too, so the knot at a group start or the tank spot doesn't print over you.
+    const me = this.player;
+    const meBox = { l: me.x - me.displayWidth * 0.32, r: me.x + me.displayWidth * 0.32, t: me.y - me.displayHeight * 0.45, b: me.y + me.displayHeight * 0.45 };
     for (const al of this.allies) {
       const lb = al.label;
       if (!lb.visible) continue;
       const hw = lb.displayWidth / 2, lt = lb.y - lb.displayHeight;
-      const over = w.heroData(al.hero).player.hp > 0 && foeBoxes.some((q) => lb.x - hw < q.r && lb.x + hw > q.l && lt < q.b && lb.y > q.t);
+      const over = w.heroData(al.hero).player.hp > 0 && [...foeBoxes, meBox].some((q) => lb.x - hw < q.r && lb.x + hw > q.l && lt < q.b && lb.y > q.t);
       const a = over ? 0.3 : 1;
       if (lb.alpha !== a) lb.setAlpha(a);
     }

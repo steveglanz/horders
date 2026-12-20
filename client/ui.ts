@@ -16,6 +16,7 @@ import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon'
 import { keyPar } from '../sim/content/keys';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
+import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -489,6 +490,9 @@ export class Hud {
     $('toasts').innerHTML = '';
     // The last run's banner ("Smolderhusk falls" lasts 3.2 s, the end screen comes 1.7 s after) must not carry into this one.
     this.clearBanner();
+    // Batch 16 step 5n (kid, 20 Dec panel: "Cleared!" at 0:00 in delve 2's first room): the last run's ding kept its
+    // .show class while the HUD was hidden, and a CSS animation starts over when its element is shown again.
+    $('ding').classList.remove('show');
     this.bannerLog = [];
     $('perf').hidden = !this.showPerf;
     this.buildBar(w.cls, w);
@@ -1176,7 +1180,9 @@ export class Hud {
     }
     // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
     if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${OPENING_LINES.draft}`);
-    if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', '<br>Back to level 1 next delve');
+    // Batch 16 step 5n (new player, 20 Dec panel): "Back to level 1 next delve" read as odd at that moment; say whose
+    // level starts over.
+    if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${RUN_LEVEL_RESET}`);
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
