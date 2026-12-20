@@ -8,12 +8,13 @@
 //   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
 //   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes, run.lastHitName,
-//                                                run.lastButtonNote: why the last ability press couldn't fire)
+//                                                run.lastButtonNote: why the last ability press couldn't fire, for 5 game s)
 //   node tools/playdriver.cjs tap "<button text>" | tap css:<selector> | tap xy:<x>,<y>
 //   node tools/playdriver.cjs move <up|down|left|right|up-left|...> <ms>   hold WASD for ms of GAME time (stops early on a draft or the end)
 //   node tools/playdriver.cjs stick <dir> <ms>    drag the on-screen joystick (phones) for ms
 //   node tools/playdriver.cjs cast <1-4> [ms]     press an ability key, then run ms (default 300)
 //                                                   during an opening "Paused:" hold any cast presses the lit button
+//                                                   refused while a Spark draft is open (tap the card by name)
 //                                                   (Roll, Quench or the upgraded fire) and says so; move/wait return
 //                                                   at once while a hold is up, with `hold` in the reply
 //   node tools/playdriver.cjs key <Key> [ms]      press any key (Enter, Escape, p, 1...)
@@ -186,7 +187,7 @@ async function server() {
       const w = s.world; const p = w.player;
       const foes = w.enemies.filter((e) => e.alive).map((e) => ({ name: e.def?.name || e.kind, rank: e.def?.rank, hp: `${Math.round(e.hp)}/${Math.round(e.maxHp)}`, dist: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), dir: (() => { const dx = e.x - p.x, dy = e.y - p.y; const v = Math.abs(dy) > Math.abs(dx) * 0.5 ? (dy < 0 ? 'up' : 'down') : ''; const h = Math.abs(dx) > Math.abs(dy) * 0.5 ? (dx < 0 ? 'left' : 'right') : ''; return [v, h].filter(Boolean).join('-'); })() }))
         .sort((x, y) => x.dist - y.dist);
-      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, lastHitName: s.bigHitName ? { name: s.bigHitName, at: +s.bigHitAt.toFixed(1), secondsAgo: +(w.time - s.bigHitAt).toFixed(1) } : null, lastButtonNote: s.abNoteText ? { text: s.abNoteText, at: +s.abNoteAt.toFixed(1), secondsAgo: +(w.time - s.abNoteAt).toFixed(1) } : null, draft: w.choices?.length ? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
+      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, lastHitName: s.bigHitName ? { name: s.bigHitName, at: +s.bigHitAt.toFixed(1), secondsAgo: +(w.time - s.bigHitAt).toFixed(1) } : null, lastButtonNote: s.abNoteText && w.time - s.abNoteAt <= 5 ? { text: s.abNoteText, at: +s.abNoteAt.toFixed(1), secondsAgo: +(w.time - s.abNoteAt).toFixed(1) } : null, draft: w.choices?.length ? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
     }
     const heading = [...document.querySelectorAll('h1, h2, .eyebrow')].filter(vis).map(txt).filter(Boolean).slice(0, 6);
     return { overlays, heading, banner, toasts, run, buttons };
@@ -271,6 +272,10 @@ async function server() {
         await log(`cast ${n} -> pressed ${HOLD_KEYS[h][1]} for the ${h} hold${still === h ? ' (hold still up)' : ''}`);
         return { ok: true, released: still === h ? undefined : h, note: still === h ? holdNote(h) : `cast ${n} pressed ${HOLD_KEYS[h][1]}: the opening's ${h} hold is answered`, run: (await state()).run };
       }
+      // Batch 16 step 5ze (5z panel: 4 of 8 testers lost a Spark pick when a room cleared under a `cast 1`, since the
+      // number keys pick a card while a draft is open): `cast` refuses then and names the cards; tap one by its name.
+      const draft = await page.evaluate(() => { const w = window.__ember.scene()?.world; return w && w.state === 'draft' && w.choices?.length ? w.choices.map((c) => c.name || c.id) : null; });
+      if (draft) { await log(`cast ${n} refused: a Spark draft is open (${draft.join(' | ')})`); return { error: `a Spark draft is open, cast ${n} would pick a card. Cards: ${draft.join(' | ')}. Tap the one you want by its name (tap <name>).`, draft }; }
       await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
     },
     key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return withHold({ ok: true }); },

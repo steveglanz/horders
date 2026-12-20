@@ -174,5 +174,6 @@ export function keyChase(h: HeroProfile, place: DungeonId | undefined): { key: n
  * item level is in the fold's rows and the Key sheet.
  */
 export function keyChaseLine(c: { key: number; ilvl: number }): string {
-  return `Win Key +${c.key} here for better gear`;
+  // Batch 16 step 5ze (5z panel, min-maxer: "I could not tell what a 'Win Key' is"): "at" keeps "Win" a verb.
+  return `Win at Key +${c.key} here: better gear`;
 }

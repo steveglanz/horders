@@ -73,8 +73,8 @@ export interface EndBriefInput {
   forge?: number;
   carried?: number;
   grit?: number;
-  /** Journal finds paid this run (their names). */
-  finds?: string[];
+  /** Journal finds paid this run: their names and the embers each paid. */
+  finds?: { name: string; embers: number }[];
   cache?: boolean;
   quickTime?: string;
   noLoot?: boolean;
@@ -190,10 +190,13 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.grit) out.push(gritShort(r.grit));
   // Batch 7 fix 9b: a maxed Treasure only pays embers, so it waits behind the Key and the built-up fire it once pushed off.
   out.push(...maxedLines(r.maxed ?? []));
+  // Batch 16 step 5ze (5z panel, survivors fan: "Kept 12 embers" but the hub went 3 -> 95): a finished set pays 80
+  // embers (COLLECTION_TUNING.setEmbers) and its line never said so. The embers lead, as a maxed Treasure's do,
+  // and it comes before the carried line so the two add up to what the hub shows.
+  for (const f of r.finds ?? []) out.push(f.embers ? `+${f.embers} embers: ${f.name} found` : `${f.name} found`);
   // Batch 16 step 5x (new player, kid: "45 embers, is that money?"): the line says what embers are for, as the Weekly
   // Cache's ember pick does ("For the Forge").
   if (r.carried) out.push(r.victory ? `+${r.carried} embers for the Forge` : `Kept ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'} for the Forge`);
-  for (const f of r.finds ?? []) out.push(`${f} found`);
   if (r.quickTime) out.push(`Quick Delve: ${r.quickTime}`);
   // Batch 16 step 5y (5t panel, co-op duo: "pick yours in Wick" with no button): the line names where the pick waits;
   // the Notice Board plate says "pick N" in Wick.

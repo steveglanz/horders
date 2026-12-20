@@ -159,6 +159,24 @@ Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vit
 | Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
 | Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
 
+## Batch 16 step 5ze (panel 5z, 20 Dec 2026, N1/N2): the panel's small things, one PR
+
+Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5ze.cjs <out>` (main 4 FAIL, branch ALL PASS) and `tests/small-5ze.test.ts`.
+
+| Found | Fix or reason |
+|---|---|
+| Two fork signs print over each other: "Easy doorard door" (min-maxer, mm-015-d3-doors) | Cause: each sign slid in from the screen edge it would run off on its own, so with both doors off one side they landed on the same spot. The second sign now stands beside the first (or above it when the screen has no room), 2D and 3D (`client/overlap5ze.ts` placeBeside) |
+| Hero drawn on top of the boss in melee (new player, kid) | Cause: your hero always drew over every foe (depth 6 vs 4), so standing in a boss put you on her chest. Against a boss your hero now sorts by feet, as 3D does: behind her when your feet are above hers, and then she fades to 0.55 so you still see yourself; in front of her you draw over her as before. No sim change (heroes can still stand in a boss) |
+| Bot name tags stack (casual, survivors fan, co-op duo) | The names already stacked apart from each other, but sat on your own green arrow (survivors fan sf-014: "the tags stack on my hero"). 2D names now step up past the arrow too, as 3D's do. Damage numbers still float over a name while they rise (reason: moving names out of every number would make them jitter) |
+| Hub embers 3 -> 95 after a loss that said "Kept 12 embers" (survivors fan) | Traced: the run finished the Kilnstopper set, which pays 80 embers (COLLECTION_TUNING.setEmbers); 3 + 12 + 80 = 95. The short end line said only "Kilnstopper set found". It now reads "+80 embers: Kilnstopper set found", just before the carried line |
+| "Felled by a lone flame" names nothing (survivors fan) | Cousin Fork's flare (a gold vent nobody stood in) is named "Empty Vent Flare", as her tip says "Someone in each gold vent": "Felled by Empty Vent Flare", and the big-hit float "Empty Vent Flare!" |
+| Victory "You carried home 45 embers. Bring more." (new player) | "You carried home 45 embers. The Forge turns them into stronger gear." Keeper's "Bring more." stays |
+| Heat line came after the bar moved 8 -> 29 (new player) | A saved hero's first delve says the resource line first, before the move line, with the bar at 0-1 (it waited for 10 on the bar, after the move line) |
+| "Banked Heart" / "Phoenix Feather" chips (veteran, small phone, casual) | One first-sight line the first time a gear-power chip shows: "Phoenix Feather (from your gear): Once per run, rise again with half health." (its tap tip's words) |
+| "Boss: 3 revive" (casual) | "3 boss revives left" ("Boss revive used" unchanged), and a tap says what a boss revive is |
+| "Win Key +22 here for better gear": what is a Win Key? (min-maxer) | "Win at Key +22 here: better gear" |
+| Driver: `cast` picked a draft card silently (4 of 8 testers) | `tools/playdriver.cjs` `cast` refuses while a Spark draft is open and names the cards (tap one by name); `look` drops a button note older than 5 game seconds |
+
 ## Batch 16 step 5y (panel 5t, 20 Dec 2026, N3): the panel's small things, one PR
 
 Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5y.cjs <out>` (main 4 FAIL, branch ALL PASS).

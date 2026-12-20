@@ -64,3 +64,12 @@ export function goalTip(line: string): string {
   if (line === 'The boss door is open') return CHIP_TIPS.bossDoor;
   return '';
 }
+
+/**
+ * Batch 16 step 5ze (5z panel, casual: "Boss: 3 revive" was unclear): the party's boss revive chip on a tap. A boss fight
+ * allows a few pick-ups (REVIVE_RULES.bossCap); a downed hero stays down once they are spent. Words open to Steve's veto.
+ */
+export const REVIVE_TIP = {
+  left: 'Boss revives: a downed hero can be pulled back up this many more times in this boss fight. Stand in their green circle to pull them up.',
+  used: 'Boss revives used: a hero who goes down now stays down for the rest of this boss fight.',
+};
