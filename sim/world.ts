@@ -14805,7 +14805,11 @@ export const TOGETHER = {
   stack: { r: 85, off: 150, show: 4, need: 2, share: 0.6, solo: 0.1, miss: 0.3, keepClear: 0.5 },
   // planted (batch 16 step 5za, design call, Steve may veto): alone the mark stays where you stood and bursts there for
   // `planted` of max health, so a still player pays it and a moving one pays nothing (it was `solo` 0.08 that followed you).
-  spread: { r: 85, show: 4, hit: 0.12, solo: 0.08, planted: 0.16, heal: 0.1 },
+  // Step 5zh (design call, Steve may veto): planted 0.16 -> 0.28, so a player who stands through a boss's first 30 s
+  // (marks at 8 s and ~29 s) loses ~18% of health on screen (Coldmarrow t4, hero-t4; was 13%) and one who steps off pays
+  // nothing. The 5zf panel's still player met one mark (7% after Ember's ward and cuts) in a 33 s fight. Marks every 15 s
+  // instead of 21 was tried and dropped: stepping off more often cost the Coldmarrow t10 Ember gate cell 107 -> 133 s.
+  spread: { r: 85, show: 4, hit: 0.12, solo: 0.08, planted: 0.28, heal: 0.1 },
   moves: {
     kilnMother: { kind: 'spread', name: 'Hot Mark' },
     maelra: { kind: 'stack', name: 'Heavy Draught' },

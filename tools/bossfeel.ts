@@ -65,14 +65,17 @@ function makeWorld(seed: number): World {
   } as never);
 }
 
-interface Fight { seed: number; reached: boolean; win: boolean; len: number; lost: number; downs: number; low: number; named: number; src: Map<string, number> }
+// Step 5zh: the panel reads health on screen (start -> end of its 30 s), so book what a player SEES too: healed (any
+// rise in health, from leech, heals, regen) and the net change over the first 30 s of the fight (or the whole fight if
+// shorter). Gross lost minus healed is what the screen shows.
+interface Fight { seed: number; reached: boolean; win: boolean; len: number; lost: number; downs: number; low: number; named: number; src: Map<string, number>; healed: number; net30: number; win30: number; src30: Map<string, number>; bins: number[] }
 
 function play(player: string, seed: number): Fight {
   const w = makeWorld(seed);
   const drive = driver(player, seed);
   const p0 = w.heroPlayer(0);
-  const f: Fight = { seed, reached: false, win: false, len: 0, lost: 0, downs: 0, low: 1, named: 0, src: new Map() };
-  let inBoss = false, t0 = 0, wasUp = true;
+  const f: Fight = { seed, reached: false, win: false, len: 0, lost: 0, downs: 0, low: 1, named: 0, src: new Map(), healed: 0, net30: 0, win30: 0, src30: new Map(), bins: [] };
+  let inBoss = false, t0 = 0, wasUp = true, hp0 = 0, lastHp = 0;
   const W = w as unknown as { noteHurt: (p: unknown, a: number, c: string, b: string) => void };
   const note = W.noteHurt.bind(w);
   W.noteHurt = (p, a, c, b) => {
@@ -82,6 +85,10 @@ function play(player: string, seed: number): Fight {
       if (b) f.named += share;
       const k = b ? `${b} (${c})` : c;
       f.src.set(k, (f.src.get(k) ?? 0) + share);
+      // When in the fight it landed (15 s bins), and what took it in the first 30 s (the panel's window).
+      const bin = Math.floor((w.time - t0) / 15);
+      f.bins[bin] = (f.bins[bin] ?? 0) + share;
+      if (w.time - t0 <= 30) f.src30.set(k, (f.src30.get(k) ?? 0) + share);
     }
     note(p, a, c, b);
   };
@@ -98,9 +105,12 @@ function play(player: string, seed: number): Fight {
     const inputs = w.heroes.map((_, i) => { w.use(i); const inp = i === 0 ? drive(w) : botInput(w, 1); w.use(0); return inp; });
     w.step(n > 1 ? inputs : inputs[0]);
     const boss = w.encounterDef.id === w.dungeonDef.boss && w.enemies.some((e) => e.alive && e.def.rank === 'boss');
-    if (boss && !inBoss) { inBoss = true; f.reached = true; t0 = w.time; }
+    if (boss && !inBoss) { inBoss = true; f.reached = true; t0 = w.time; hp0 = lastHp = p0.hp; }
     if (inBoss) {
       f.len = w.time - t0;
+      if (p0.hp > lastHp && lastHp > 0) f.healed += (p0.hp - lastHp) / p0.maxHp;
+      lastHp = p0.hp;
+      if (f.len <= 30) { f.net30 = (hp0 - Math.max(0, p0.hp)) / p0.maxHp; f.win30 = f.len; }
       f.low = Math.min(f.low, Math.max(0, p0.hp) / p0.maxHp);
       const up = p0.hp > 0;
       if (wasUp && !up) f.downs++;
@@ -114,8 +124,8 @@ function play(player: string, seed: number): Fight {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
 console.log(`\n## bossfeel ${mode} ${dungeon} t${tier} ${cls}${process.env.HERO ? ` (${process.env.HERO.split('/').pop()})` : ''} omens ${process.env.OMENS ?? 'none'} seeds ${seeds.length}`);
-console.log('| player | reached boss | wins | fight median | lost per fight median | lost per 30 s median | named share of lost | downs in fight | low median | top sources (lost per 30 s, pooled) |');
-console.log('|---|---|---|---|---|---|---|---|---|---|');
+console.log('| player | reached boss | wins | fight median | lost per fight median | lost per 30 s median | healed per 30 s median | net on screen first 30 s median | named share of lost | downs in fight | low median | top sources (lost per 30 s, pooled) |');
+console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const pl of players) {
   const fs = seeds.map((s) => play(pl, s));
   const r = fs.filter((x) => x.reached && x.len > 1);
@@ -124,6 +134,7 @@ for (const pl of players) {
   for (const x of r) { for (const [k, v] of x.src) all.set(k, (all.get(k) ?? 0) + v); tot += x.lost; named += x.named; secs += x.len; }
   // Each source as health lost per 30 s of boss fight (all reached fights pooled), so still and moving compare per source.
   const tops = [...all.entries()].sort((a, b) => b[1] - a[1]).slice(0, TOP).map(([k, v]) => `${k} ${pct((v / (secs || 1)) * 30)}`).join(', ');
-  console.log(`| ${pl} | ${r.length}/${fs.length} | ${fs.filter((x) => x.win).length} | ${med(r.map((x) => x.len)).toFixed(0)} s | ${pct(med(r.map((x) => x.lost)))} | ${pct(med(r.map((x) => (x.lost / x.len) * 30)))} | ${pct(named / (tot || 1))} | ${r.reduce((s, x) => s + x.downs, 0)} | ${pct(med(r.map((x) => x.low)))} | ${tops} |`);
-  if (process.env.VERBOSE) for (const x of r) console.log(`   seed ${x.seed} ${x.win ? 'WIN ' : 'LOSS'} ${x.len.toFixed(0)} s lost ${pct(x.lost)} (${pct((x.lost / x.len) * 30)}/30 s) low ${pct(x.low)} downs ${x.downs}`);
+  console.log(`| ${pl} | ${r.length}/${fs.length} | ${fs.filter((x) => x.win).length} | ${med(r.map((x) => x.len)).toFixed(0)} s | ${pct(med(r.map((x) => x.lost)))} | ${pct(med(r.map((x) => (x.lost / x.len) * 30)))} | ${pct(med(r.map((x) => (x.healed / x.len) * 30)))} | ${pct(med(r.map((x) => x.net30)))} | ${pct(named / (tot || 1))} | ${r.reduce((s, x) => s + x.downs, 0)} | ${pct(med(r.map((x) => x.low)))} | ${tops} |`);
+  if (process.env.VERBOSE) for (const x of r) console.log(`   seed ${x.seed} ${x.win ? 'WIN ' : 'LOSS'} ${x.len.toFixed(0)} s lost ${pct(x.lost)} (${pct((x.lost / x.len) * 30)}/30 s) low ${pct(x.low)} downs ${x.downs} healed ${pct(x.healed)} net first ${x.win30.toFixed(0)} s ${pct(x.net30)}`);
+  if (process.env.VERBOSE) for (const x of r) console.log(`   seed ${x.seed} lost per 15 s: ${Array.from(x.bins, (v) => pct(v ?? 0)).join(' ')} | first 30 s: ${[...x.src30.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}`);
 }
