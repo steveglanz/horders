@@ -36,6 +36,7 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
+import { BIG_HIT_SHARE, bigHitLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
@@ -1103,7 +1104,8 @@ export type SimEvent =
   /** `hero`: who landed it (World.acting), so a screen can tell its own hits from an ally's. */
   | { type: 'hit'; x: number; y: number; amount: number; crit: boolean; hero?: number; /** Phase 16 U2: an Ashwall's shield cut this hit (its front, or a foe sheltering behind it). */ glance?: true; /** A pressed ability hit a boss (ABILITY_IMPACT): the client gives it the heavy hit's feel. */ press?: true; /** The foe struck, so the hit sounds like what it hit (clay, iron, fire, steam, glass; client/audio/cues.ts MATERIAL). */ kind?: EnemyKind; /** The foe slot struck (batch 15 step 9): the client flashes and pushes that foe. Its x/y are where it stood when struck; it may move later in the same tick, so a search by position missed 57% of hits. */ foe?: number }
   | { type: 'kill'; x: number; y: number; kind: EnemyKind }
-  | { type: 'playerHurt'; amount: number; hero?: number }
+  /** name: batch 16 step 5k, a big hit's words (sim/mastery.ts bigHitLine), set only at BIG_HIT_SHARE of max health or more. */
+  | { type: 'playerHurt'; amount: number; hero?: number; name?: string }
   | { type: 'levelUp'; level: number; hero?: number }
   | { type: 'eliteSpawn' }
   | { type: 'bossSpawn' }
@@ -5755,12 +5757,16 @@ export class World {
       this.floorSaves++;
       amount = Math.max(0, p.hp - 1);
     }
-    this.noteHurt(p, Math.min(amount, Math.max(0, p.hp)), cause ?? (src >= 0 ? this.enemies[src]?.def.name : undefined) ?? 'the dungeon', blow ?? (cause === undefined ? this.blowFor(src) : ''));
+    const hurtCause = cause ?? (src >= 0 ? this.enemies[src]?.def.name : undefined) ?? 'the dungeon';
+    const hurtBlow = blow ?? (cause === undefined ? this.blowFor(src) : '');
+    this.noteHurt(p, Math.min(amount, Math.max(0, p.hp)), hurtCause, hurtBlow);
     p.hp -= amount;
     p.hurtFlash = 0.15;
     p.stirHurt = (p.stirHurt ?? 0) + amount / p.maxHp;
     if (p.hp <= 0) this.fightDown = true;
-    this.events.push({ type: 'playerHurt', amount, hero: this.acting });
+    // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt).
+    const big = amount >= p.maxHp * BIG_HIT_SHARE ? bigHitLine(hurtCause, hurtBlow) : '';
+    this.events.push(big ? { type: 'playerHurt', amount, hero: this.acting, name: big } : { type: 'playerHurt', amount, hero: this.acting });
     // Steady Breath: once per fight, a melee hero knocked low catches its breath. The Emberwright gets it too: a novice
     // one lost every tier-3 career run at the Kiln Mother, to many different hits rather than one (skills, 23 Nov).
     // Clinker Heart: knocked low, the Slagbinder's own slag sets over it.
