@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "18d9d03 + uncommitted changes",
-  "date": "2026-12-19",
-  "command": "UPDATE=1 npx tsx tools/matrix.ts"
+  "commit": "7c1256d + uncommitted changes",
+  "date": "2026-12-20",
+  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -375,14 +375,14 @@
    "median": {
     "trash": 15,
     "named": 18,
-    "boss": 113
+    "boss": 107
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 213
+   "delve": 210
   },
   {
    "place": "coldmarrow",
@@ -393,14 +393,14 @@
    "median": {
     "trash": 10,
     "named": 20,
-    "boss": 85
+    "boss": 94
    },
    "n": {
     "trash": 2,
     "named": 13,
     "boss": 5
    },
-   "delve": 185
+   "delve": 191
   },
   {
    "place": "coldmarrow",
@@ -411,14 +411,14 @@
    "median": {
     "trash": 11,
     "named": 12,
-    "boss": 78
+    "boss": 86
    },
    "n": {
     "trash": 2,
     "named": 16,
     "boss": 6
    },
-   "delve": 166
+   "delve": 168
   },
   {
    "place": "coldmarrow",
@@ -429,14 +429,14 @@
    "median": {
     "trash": 10,
     "named": 25,
-    "boss": 82
+    "boss": 95
    },
    "n": {
     "trash": 2,
     "named": 11,
     "boss": 4
    },
-   "delve": 213
+   "delve": 224
   },
   {
    "place": "coldmarrow",
@@ -447,14 +447,14 @@
    "median": {
     "trash": 10,
     "named": 17,
-    "boss": 66
+    "boss": 68
    },
    "n": {
     "trash": 2,
     "named": 13,
     "boss": 5
    },
-   "delve": 164
+   "delve": 167
   },
   {
    "place": "wrackline",

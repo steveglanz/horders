@@ -1069,7 +1069,8 @@ export class GameScene extends Phaser.Scene {
     if (w.tgMarkT > 0) {
       const f = Math.min(1, w.tgMarkT / TOGETHER.spread.show), last = w.tgMarkT < 1;
       const lit = Math.ceil(12 * f), R = TOGETHER.spread.r;
-      for (const p of heroes) {
+      // Alone the mark is planted where you stood (step 5za): its rim and clock sit there.
+      for (const p of w.tgPlanted ? [{ x: w.tgSpotX, y: w.tgSpotY, me: false }] : heroes) {
         this.prop('paTgClock', 0, p.x, p.y, { mid: true, scale: rimK(R), alpha: last ? 0.7 + 0.3 * Math.sin(now / 40) : 0.95, depth: 2.02 });
         for (let k = 0; k < 12; k++) {
           // Twelve o'clock first; they go out clockwise as the burst nears.
@@ -3482,7 +3483,9 @@ export class GameScene extends Phaser.Scene {
       // TOGETHER spread: a red mark round every living hero, the size of its burst, its clock running out round the feet.
       const f = Math.min(1, w.tgMarkT / TOGETHER.spread.show);
       const flick = w.tgMarkT < 1.2 ? 0.5 + 0.5 * Math.sin(now / 40) : 1;
-      for (let h = 0; h < w.heroes.length; h++) {
+      // Alone the mark stays where you stood (step 5za): draw it there, not round your feet.
+      if (w.tgPlanted) g.fillStyle(DANGER, (0.1 + 0.14 * (1 - f)) * flick).fillCircle(w.tgSpotX, w.tgSpotY, TOGETHER.spread.r);
+      else for (let h = 0; h < w.heroes.length; h++) {
         const p = h === w.acting ? w.player : w.heroData(h).player;
         if (p.hp <= 0) continue;
         // The fill shows the burst; its ember rim and clock ticks are pixel art (togetherArt).

@@ -82,7 +82,7 @@ describe('TOGETHER: together-or-apart boss moves', () => {
     for (const m of Object.values(TOGETHER.moves)) if (m?.hit !== undefined) expect(m.hit).toBeLessThanOrEqual(TOGETHER.cap);
     const S = TOGETHER.stack;
     expect(TOGETHER.cap).toBe(0.4);
-    for (const v of [S.solo, S.miss, S.share / S.need, TOGETHER.spread.hit, TOGETHER.spread.solo]) expect(v).toBeLessThanOrEqual(TOGETHER.cap);
+    for (const v of [S.solo, S.miss, S.share / S.need, TOGETHER.spread.hit, TOGETHER.spread.solo, TOGETHER.spread.planted]) expect(v).toBeLessThanOrEqual(TOGETHER.cap);
   });
 
   it('the Dowager Bellows: Heavy Draught, a gold ring a solo hero walks into', () => {
@@ -97,14 +97,41 @@ describe('TOGETHER: together-or-apart boss moves', () => {
     expect(r.worst).toBeLessThanOrEqual(TOGETHER.cap);
   });
 
-  it('the Kiln Mother: Hot Mark, a red mark that bursts round the hero (solo: a small share)', () => {
+  it('the Kiln Mother: Hot Mark, a red mark that bursts round the hero (solo: planted where you stood, the bot steps off)', () => {
     const r = kiln;
     expect(r.w.summary().victory).toBe(true);
     expect(new Set(r.names)).toEqual(new Set(['Hot Mark']));
     expect(r.bursts).toBeGreaterThan(0);
     expect(r.marked).toBeGreaterThan(0);
     expect(r.rings).toBe(0);
-    expect(r.worst).toBeCloseTo(TOGETHER.spread.solo, 5);
+    // Batch 16 step 5za: alone the mark stays where it showed; the bot walks off it, so it never pays the planted share.
+    expect(r.worst).toBeLessThan(TOGETHER.spread.planted);
+  });
+
+  it('alone, the planted mark costs a hero who stands still TOGETHER.spread.planted and one who walks off nothing (step 5za)', () => {
+    for (const still of [true, false]) {
+      const w = new World({ seed: 3, dungeon: 'kiln', tier: 2, omens: [], cls: 'lumen', halls: true });
+      let paid = 0, bursts = 0;
+      const proto = w as unknown as { hurtPlayer(a: number, s?: number, u?: boolean, c?: string): void; player: { maxHp: number } };
+      const hurt = proto.hurtPlayer.bind(w);
+      proto.hurtPlayer = (a, s, u, c) => { if (c === 'Hot Mark') paid += a / proto.player.maxHp; hurt(a, s, u, c); };
+      let spot: { x: number; y: number } | null = null;
+      while (w.state !== 'ended' && w.time < 900 && !bursts) {
+        if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
+        const inp = botInput(w);
+        if (w.tgMarkT > 0) {
+          expect(w.tgPlanted).toBe(true);
+          spot ??= { x: w.tgSpotX, y: w.tgSpotY };
+          // The spot stays put while the hero moves.
+          expect([w.tgSpotX, w.tgSpotY]).toEqual([spot.x, spot.y]);
+        }
+        w.step(w.tgMarkT > 0 && still ? { x: 0, y: 0 } : inp);
+        for (const ev of w.events as SimEvent[]) if (ev.type === 'tgBurst') bursts++;
+      }
+      expect(bursts).toBe(1);
+      if (still) expect(paid).toBeGreaterThanOrEqual(TOGETHER.spread.planted - 1e-6);
+      else expect(paid).toBe(0);
+    }
   });
 
   it('never in the opening fight (the first delve is tuned to be lost, then won)', { timeout: 30000 }, () => {

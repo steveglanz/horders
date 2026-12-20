@@ -1813,6 +1813,22 @@ function botMove(w: World, skill = 1): Input {
       if (q.hp > 0) away(q.x, q.y, R * 2 + 30);
     }
     for (const e of w.enemies) if (e.alive && e.def.rank !== 'boss') away(e.x, e.y, R + e.def.radius + 30);
+    // Alone the mark is planted where you stood (step 5za): step off it.
+    // You start on its middle, so with no way out yet, go sideways from the boss (or right if none).
+    if (w.tgPlanted) {
+      let dx = p.x - w.tgSpotX, dy = p.y - w.tgSpotY;
+      const d = dhypot(dx, dy);
+      if (d < R + 40) {
+        if (d < 4) {
+          const b = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
+          dx = b ? -(b.y - p.y) : 1;
+          dy = b ? b.x - p.x : 0;
+        }
+        const n = dhypot(dx, dy) || 1;
+        fx += (dx / n) * skill * 2;
+        fy += (dy / n) * skill * 2;
+      }
+    }
   }
   // Don't get pinned against the arena wall (on a Halls map: the nearest room or corridor wall).
   const fromCenter = dhypot(p.x, p.y);
