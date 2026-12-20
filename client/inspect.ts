@@ -70,7 +70,7 @@ export function inspectHtml(h: InspectHero): string {
   const worn = [...bySlot.values()];
   const treasures = worn.filter((p) => p.treasure).length;
   const head = `<div class="ins-top" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 22)}${h.bot ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : ''}</span>`
-    + `<span class="ins-who"><b>${esc(CLASSES[cls].name)}</b><i>${h.sparks === undefined ? 'Level' : 'Delve level'} ${level} · ${roleName}${h.bot ? ' · Bot' : ''}</i></span>`
+    + `<span class="ins-who"><b>${esc(CLASSES[cls].name)}</b><i>${h.sparks === undefined ? 'Level' : 'Run level'} ${level} · ${roleName}${h.bot ? ' · Bot' : ''}</i></span>`
     + `<span class="ins-gs"><b>${pieceText(pieceScore(worn))}</b><i>Gear score</i></span></div>`;
   const rows = SLOTS.map((s) => {
     const p = bySlot.get(s);

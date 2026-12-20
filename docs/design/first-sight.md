@@ -30,7 +30,8 @@ after the older tips (red, gold, plant, Parry, no interrupter), 6 s each.
 | Tier | The Delve sheet's Difficulty line (always; it is the row's own line) | "Tier is how hard a place is: higher tiers, tougher foes and better loot." then "Win your top tier to open the next." (or, at tier 1, "Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.") |
 
 ## Not here
-- The run HUD's level badge: fix 7b.
+- The run HUD's level badge: fix 7b, then batch 16 step 5a ("Run Lv" over the number, fills with XP; "Run level" on the
+  draft header, "Run Lv" on the end screen tile; the first draft says "Run level 2: a Spark"; `tools/levelbadgecheck.cjs`).
 - Other words testers named once (Gear score beyond the iLvl line, Salvage, Mythic, Trinket, Refire, Grit, Brood,
   Warded, Par): not on the 7f list; the step 8 re-check panel says whether any still stops a player.
 
@@ -57,3 +58,31 @@ Each word the panel met with no explanation, and what was done. Words open to St
 
 Not chosen: making the Heat bar a button that shows the coach's line (the word change is smaller), and renaming iLvl
 or Gear score (they show on every item tile and sheet; one line is smaller than a rename).
+
+## Batch 16 step 5e (all-8 panel 19 Dec 2026, W1/W2): words, one more pass
+
+The words the batch 16 panel still met with no explanation (playtesters/reports/2026-12-19-batch16/SUMMARY.md finding
+5), each a line where it first shows, a plainer word, or a reason. Design calls made without Steve (he asked that nothing
+wait on him); every word is open to his veto. Checks: `node tools/words5eshots.cjs <out>` (Omen chip, draft, New tag,
+Treasure card, Heat line on a saved hero; 320x568 and 430x932), `tools/wordshots.cjs`, `tools/kidwordsshots.cjs`,
+`tools/firstsightshots.cjs`; `tests/words-5e.test.ts`.
+
+| Word (testers) | Done | Now reads |
+|---|---|---|
+| Heat / Resolve / Oil "skills spend it" (5) | Timing. The coach's line ("Your skills cost Heat...") reached the min-maxer's saved hero at 2:06: in a new browser the basic coach's move / cast / kick steps ran first, and the word lines also waited for a room fight. The line now comes right after the move line (before "Tap to cast", which spends it), and between rooms too. Bar words unchanged: the new player read it as a mana bar, which is what it is | Same line, at about 20 s on a saved hero that stands still (was 2:06) |
+| Quench before its tip (new player, kid, co-op duo) | Line: the first-sight line now names the verb the room banners use, and also comes when a banner says Quench. Reason for the opening: Quench is taught with a freeze at the first blue bar (the Crock); a line before it would be a word before its moment (opening.md, one answer per room). "Quench" stays the game's verb in banners | "Quench stops a cast: tap it while a foe's blue bar fills, and its move never lands." Stun classes: "...A stun also stops its blue cast bar (the banners call that a Quench)." |
+| BLUEPRINT tag on Spark cards (veteran, min-maxer) | Line: the first draft that shows the mark says what it is once, lit, where the hold hint goes (both read the tag but never held the card for its tip) | "Blueprint: a card whose plan you found in a delve. It can come up in every delve now." |
+| Omen icons under health (veteran, casual, small phone, min-maxer) | Word on the chip: "OMENS" (or "MOOD" for the Court's Mood alone) before its glyphs. At under 360 px wide with 5 or more glyphs the word steps aside so the buff chips stay clear of Map (those heroes have met the coach's line by then) | "OMENS" + glyphs |
+| "Next: Key +22 here drops iLvl 48" (min-maxer) | Plainer: says what to do and what it brings; the item level stays in the loot rows and the Key sheet | "Win Key +22 here for better gear" |
+| "Treasure · rank 3 of 3" (min-maxer) | Line under the rank on the item card: how a rank grows | Below rank 3: "Find another copy to rank it up." At rank 3: "Top rank: more copies turn into embers." |
+| Spark "Rank 1 of 3" (kid) | Plainer: a first rank says it can be taken again (later ranks keep "adds more") | "Rank 1 of 3 · take again for more" |
+| A new skill (Blink) with no word where it went (new player) | Mark: a skill an end screen named as new wears a lit "NEW" tag on its button in the next run until its first press (hero.tipsSeen `abNew:<class>:<slot>` / `abSeen:...`; saves from before this have none, so no old skill is marked) | "NEW" on the Blink button |
+| "Break the bellows" with no marker (min-maxer) | Plainer: the boss frame names the gold chevron the bellows already wear (batch 8 fix 9a) | "Break the gold-marked bellows" |
+| Grit ×1 (casual) | Plainer short end-screen line: when it helps, not a ×N to look up (the More list and hub chip keep "Grit ×N: +N% damage and health") | "Grit: next try here, 5% stronger" |
+| Combustion (kid) | Reason: a skill's own name; the fight-1 freeze already says "Combustion is lit! Tap it for a big hit." | |
+| Temper (survivors fan) | Reason, as in 13e: the Forge's lit first-sight line says it ("Temper rerolls its weakest bonus stat") | |
+| World boss "You hit 4,000" (min-maxer) | Reason: the panel's backend is faked, so the number didn't match his Damage; on the real backend it is what this delve took off the boss | |
+
+Not chosen: renaming "Quench" (the game's verb in about 50 room lines and the Emberwright's button), and a coach line for
+each new skill (the tag on the button answers "where did it go" without another line to read).
+

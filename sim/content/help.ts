@@ -47,10 +47,10 @@ export const HELP = {
   /** The level-up cards during a run (TALENTS in sim/content/emberwright.ts; World.rollDraft). */
   runTalents:
     'When you level up in a delve, catch 1 of 3 Sparks. Each draft offers one that changes how you play, until you take one. Sparks fade when the delve ends.',
-  /** The run HUD's level badge (batch 14 fix 7b): the delve's own level, not the hero's Lv and not a run count; since batch 15 step 13b
-   *  it says "Delve" over the number, and a tap shows this. */
-  delveLevel:
-    'Delve level: this delve\'s own level, not your hero\'s. It starts at 1 every delve and goes up as you defeat foes, and each new level brings a Spark. Your hero\'s level (Lv on the hub) does not change here.',
+  /** The run HUD's level badge (batch 14 fix 7b): the run's own level, not the hero's Lv, not a run count and not a floor;
+   *  since batch 16 step 5a it says "Run Lv" over the number and fills with XP, and a tap shows this. */
+  runLevel:
+    'Run level: your level for this run only, not your hero\'s. It starts at 1 every delve and fills as you defeat foes, and each new level brings a Spark. Your hero\'s level (Lv on the hub) does not change here.',
   /** Under talent-card tooltips: damage figures are base numbers. */
   cardNumbers: 'Damage numbers on Sparks are before your damage bonuses from gear, Might and level.',
   /** Draft tip on the pick that reaches a plain Spark's last rank (MAXED_SPARK). */

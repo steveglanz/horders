@@ -11,7 +11,7 @@ import { OMENS } from './content/omens';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
@@ -97,6 +97,19 @@ export function felledBy(cause: string): string {
   return (name + what).length <= BLOW_MAX ? name + what : name;
 }
 
+/**
+ * Batch 16 step 5c (19 Dec panel: the casual fell twice "without knowing which attack"; the end screen named only the
+ * foe, after the fact). The blow by its attack's name when it had one: "Felled by Ground Pound (Morrowfang)", or just
+ * "Felled by Ground Pound" past the short line's length; else the foe or hazard as felledBy says it. The down banner
+ * (client/ui.ts) and the end screen use it. Words open to Steve's veto.
+ */
+export function blowLine(cause: string, blow?: string): string {
+  if (!blow || blow === cause) return felledBy(cause);
+  const foe = short(cause);
+  const both = `Felled by ${blow} (${foe})`;
+  return blow === foe || both.length > BLOW_MAX ? `Felled by ${blow}` : both;
+}
+
 /** An Omen's blow teaches its rule: "Kindled Dead: tough foes ... die. Step away after a kill." */
 function omenLesson(cause: string): string | undefined {
   const o = OMEN_BY_NAME.get(cause);
@@ -115,7 +128,7 @@ export function mastery(m: MasteryInput): Mastery {
   if (casts > 0) tiles.push({ label: 'Blue casts stopped', value: `${kicks} of ${casts}`, clean: kicks === casts });
   if (m.soaks > 0) tiles.push({ label: 'Gold circles stood in', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
 
-  const blow = !m.victory && p.lastHurtBy ? felledBy(p.lastHurtBy) : '';
+  const blow = !m.victory && p.lastHurtBy ? blowLine(p.lastHurtBy, p.lastBlow) : '';
 
   // One lesson, the most useful first: a hazard that felled you, a missed gold circle, then red blows, then casts, then what took the most health.
   const missedSoaks = m.soaks - m.soaksMade;

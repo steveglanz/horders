@@ -1,10 +1,11 @@
 /** HTML overlay: HUD, talent drafts, banners, menus and the touch joystick. */
+import { guardLine } from '../sim/halls';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
 import { rescuerOf } from '../sim/bot';
-import { downstrokeLine } from './downline';
+import { downstrokeLine, downTitle } from './downline';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
@@ -14,6 +15,7 @@ import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
+import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
@@ -112,7 +114,9 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
   const t = it.treasure ? TREASURES[it.treasure] : undefined;
   const rank = Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1));
-  const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>` : '';
+  // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
+  const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
+    + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
   return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${myth}${setHtml}</div>`;
 }
 
@@ -201,6 +205,12 @@ export class Hud {
   private handlers?: RunHandlers;
   private lastTick = 0;
   private draftShownFor = -1;
+  /**
+   * Batch 16 step 5g (19 Dec panel, survivors fan + co-op duo): two level-ups at once open two drafts back to back on
+   * the same screen, and a tap meant for the first landed on the second unseen. The run of drafts at one run level:
+   * its size, and the Spark the last card taken was, so the next draft says "Pick 2 of 2" and what was just taken.
+   */
+  private draftRun: { level: number; of: number; took: string } | null = null;
   private levelTipTimer = 0;
   private bannerTimer = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
@@ -223,7 +233,7 @@ export class Hud {
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
-    $('level').setAttribute('data-tip', HELP.delveLevel);
+    $('level').setAttribute('data-tip', HELP.runLevel);
     // Batch 15 step 13b: a tap shows what the badge is (two panel testers tapped it and nothing happened); 6 s, like an Omen chip.
     $('level').addEventListener('click', () => {
       clearTimeout(this.levelTipTimer);
@@ -286,8 +296,13 @@ export class Hud {
       b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
       const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stuns' : 'Stops cast'}</span>` : ''; // plain words (12 Dec): "Kick" meant nothing to a new player
-      b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}<span class="n">${a.name}</span><span class="cd"></span>`;
+      // Batch 16 step 5e (new player, 19 Dec: "New skill: Blink, I never found where it went"): a skill the end screen
+      // named as new wears a lit "New" tag on its button until its first press (hero.tipsSeen abNew/abSeen keys).
+      const fresh = i !== INTERRUPT_SLOT && w.unlocked(i) && !!this.tipSeen?.(`abNew:${cls}:${i}`) && !this.tipSeen(`abSeen:${cls}:${i}`);
+      b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}${fresh ? '<span class="newtag">New</span>' : ''}<span class="n">${a.name}</span><span class="cd"></span>`;
+      if (fresh) b.dataset.new = '1';
       b.addEventListener('pointerdown', (e) => {
+        if (b.dataset.new) { delete b.dataset.new; b.querySelector('.newtag')?.remove(); this.markTip?.(`abSeen:${cls}:${i}`); }
         e.preventDefault();
         e.stopPropagation();
         // Keep the finger's up on this button even if it slides off, so a held Parry or charge always ends.
@@ -359,6 +374,8 @@ export class Hud {
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
   private runLevel = -1;
+  /** The badge's XP fill in whole percents (batch 16 step 5a), so its style is set only when it moves. */
+  private badgeFill = -1;
   private wasDown = false;
   private wasNoRevive = false;
 
@@ -400,7 +417,9 @@ export class Hud {
     const names = ids.map((id) => OMENS[id].name);
     const label = [names.length ? `${names.length === 1 ? 'Omen' : 'Omens'}: ${names.join(', ')}` : '', heat ? `This delve: ${heat.name}` : '']
       .filter(Boolean).join('. ');
-    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}">`
+    // Batch 16 step 5e (4 of 8 testers, 19 Dec: "the small icons under my health bar" unread until a banner named them):
+    // the chip says its word, "Omens" (or "Mood" when it holds only the Court's Mood), before its glyphs.
+    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}"><b class="omen-word" aria-hidden="true">${ids.length ? 'Omens' : 'Mood'}</b>`
       + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${glyph(OMEN_ICON[id].d, 16)}</span>`).join('')
       + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${glyph(HEAT_ICON[heat.id].d, 16)}</span>` : '')
       + '</button>';
@@ -447,6 +466,7 @@ export class Hud {
     this.buildParty(w);
     $('heat').dataset.cls = w.cls;
     this.draftShownFor = -1;
+    this.draftRun = null;
     this.questKey = '';
     this.tick(w, { avg: 0, p95ms: 0 }, true);
   }
@@ -472,21 +492,31 @@ export class Hud {
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
     // spends its last boss pick-up while you're already down ("Stay put" would be stale).
-    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner("You're down", noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you');
+    // Batch 16 step 5c (19 Dec panel: the casual went down twice without knowing which attack): the banner's title names
+    // the blow the moment you fall ("Felled by Ground Pound (Morrowfang)", sim/mastery.ts blowLine); "You're down" when
+    // nothing was recorded.
+    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner(downTitle(p), noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you');
     this.wasDown = down;
     this.wasNoRevive = noRevive;
     if (hpHtml !== this.hpHtml) { this.hpHtml = hpHtml; $('hpText').innerHTML = hpHtml; }
     this.tickParty(w);
     this.fadeParty(w);
-    $('xpFill').style.width = `${(100 * p.xp) / p.xpToNext}%`;
+    const xpPct = (100 * p.xp) / p.xpToNext;
+    $('xpFill').style.width = `${xpPct}%`;
+    // Batch 16 step 5a: the badge fills from the bottom with the same XP the top rail shows, so it reads as a level
+    // you are filling now (survivors-style), not a floor. Whole percents only, so the style changes a few times a level.
+    const xpFillPct = Math.max(0, Math.min(100, Math.floor(xpPct)));
+    if (xpFillPct !== this.badgeFill) { this.badgeFill = xpFillPct; $('level').style.setProperty('--fill', `${xpFillPct}%`); }
     // Batch 14 step 4b: the badge is the delve's own level (it starts at 1 each delve and earns Sparks), not the hero's
     // Lv on the hub. "Run" over it read as a run counter (fix 7b, 4 of 8 testers); "Lv" then meant two things (polish.md
     // W3), so batch 15 step 5 put a Spark mark over the number and kept "Lv" for the hero's alone; the 19 Dec panel still
-    // read that as the hero's level (6 of 6), so since step 13b the word "Delve" sits over it and a tap explains it. The draft it opens names it "Delve level N" and says once that it starts over each delve.
+    // read that as the hero's level (6 of 6), so step 13b put the word "Delve" over it; the 19 Dec batch 16 panel read
+    // "DELVE n" as the floor (7 of 8: "dungeon level" is depth in most dungeon games). Batch 16 step 5a: "Run Lv" (the
+    // word pair "Run level" here, on the draft header and on the end screen), and the badge fills with XP.
     if (this.runLevel !== p.level) {
       this.runLevel = p.level;
       $('levelN').textContent = String(p.level);
-      $('level').setAttribute('aria-label', `Delve level ${p.level}`);
+      $('level').setAttribute('aria-label', `Run level ${p.level}`);
     }
     // Batch 12 fix 9c (17 Dec panel): a Key run says which Key it is beside the clock, from its first frame (the
     // veteran's "Delve again" started +12 and nothing in the run said so). On the clock's line, not the goal line below
@@ -503,8 +533,7 @@ export class Hud {
     else if (w.rush) next = `Boss ${w.rush.leg + 1} of ${w.rush.of}`;
     else if (w.hallsOn && w.phase !== 'fight') {
       // Phase 18 Halls H1: between fights on the map, the goal (the door guard is the one pack that can't be skipped).
-      const guard = w.halls!.packs.find((p) => p.guard);
-      next = guard && guard.state !== 'cleared' ? 'Find the door guard' : 'The boss door is open';
+      next = guardLine(w.halls!);
     } else if (w.hallsOn) next = ''; // In a fight the target frame says it all; the room's grates say why you can't leave.
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
     else if (w.phase === 'intro') next = `Fight ${w.encounter + 1} of ${w.route.length} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
@@ -737,8 +766,9 @@ export class Hud {
       : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
+    // Batch 16 step 5e (min-maxer: "break the bellows" with no marker found): the line names the gold mark they wear.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
-    const extra = inKiln ? 'In the kiln: break the bellows' : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
+    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
     // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
@@ -1022,6 +1052,7 @@ export class Hud {
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
       });
+      this.blueprintWord(w.choices.map((c) => c.relic!));
       $('draftLevel').textContent = w.player.relicSwap ? 'The Sealed Jar breaks' : 'The door guard falls';
       $('draftTitle').textContent = w.player.relicSwap && w.player.relic ? 'Keep or swap your Relic' : 'Pick a power for this delve';
       $('draft').hidden = false;
@@ -1047,9 +1078,10 @@ export class Hud {
       btn.className = 'card' + (change || fused ? ' capstone' : '');
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
-      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank > 1 && !/Rank \d/.test(def.text) ? " · adds more" : ""}` : "";
+      // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
+      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
       btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm">${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
-      btn.addEventListener('click', () => this.handlers?.onPick(i));
+      btn.addEventListener('click', () => { if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
       const found = mark ? 'Unlocked by a Blueprint you found.' : '';
@@ -1061,11 +1093,29 @@ export class Hud {
     const firstPick = w.firstDelve && w.player.level <= 2;
     // Batch 14 fix 7b: "Delve level N" ties the HUD's level badge to this delve; the first such draft a hero sees also says
     // it starts over, so a climbing badge isn't read as runs or as the hero's own level.
-    const resetLine = !firstPick && w.player.pendingLevels <= 1 && this.tipSeen && this.markTip && !this.tipSeen('delveLevel');
-    if (resetLine) this.markTip!('delveLevel');
-    $('draftLevel').textContent = firstPick ? OPENING_LINES.draft
-      : `Delve level ${w.player.level}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ''}`;
-    // Its own line: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
+    // Batch 16 step 5a: "Run level N", the HUD badge's word pair, and the first level-up a hero sees says what a level
+    // brings once ("Run level 2: a Spark"), in the opening above its Spark line too. A new seen-key ('runLevel', was
+    // 'delveLevel'), so a hero who met the old words meets these once.
+    // Batch 16 step 5g: a run of drafts at one level counts "Pick 1 of 2", "Pick 2 of 2" (was "2 picks", then nothing),
+    // and the second names the Spark just taken; its cards slide in fresh, so a new draft doesn't read as the same one.
+    const pending = w.player.pendingLevels;
+    const run = this.draftRun;
+    const more = !!run && run.level === w.player.level && pending >= 1 && pending < run.of;
+    if (!more) this.draftRun = pending > 1 ? { level: w.player.level, of: pending, took: '' } : null;
+    const of = this.draftRun?.of ?? 1;
+    const pickWord = of > 1 ? ` · Pick ${of - pending + 1} of ${of}` : '';
+    cards.classList.remove('again');
+    if (more) { void cards.offsetWidth; cards.classList.add('again'); }
+    // The once-only "Run level N: a Spark" line waits for a single pick (a run of picks counts them instead).
+    const resetLine = !firstPick && of === 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
+    if (resetLine) this.markTip!('runLevel');
+    $('draftLevel').textContent = firstPick || resetLine ? `Run level ${w.player.level}: a Spark`
+      : `Run level ${w.player.level}${pickWord}`;
+    if (more && run!.took && !firstPick && !resetLine) {
+      $('draftLevel').insertAdjacentHTML('beforeend', `<br>Took ${run!.took}. ${pending > 1 ? `${pending} more Sparks.` : 'One more Spark.'}`);
+    }
+    // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
+    if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${OPENING_LINES.draft}`);
     if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', '<br>Back to level 1 next delve');
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
@@ -1078,10 +1128,29 @@ export class Hud {
       $('draftHint').classList.add('lit');
     }
     if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
+    else this.blueprintWord(w.choices.map((c) => c.id));
     $('draftTitle').textContent = 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;
+  }
+
+  /** Batch 16 step 5e: the skills an end screen just named as new wear a "New" tag on the next run's bar (buildBar). */
+  private markNewSkills(cls: ClassId, slots: number[]): void {
+    for (const i of slots) if (i !== INTERRUPT_SLOT) this.markTip?.(`abNew:${cls}:${i}`);
+  }
+
+  /**
+   * Batch 16 step 5e (veteran, min-maxer, 19 Dec: the BLUEPRINT tag on a Spark card was never explained, and neither held
+   * the card for its tip): the first draft that shows a Blueprint mark says what it is once, lit, in the hold-hint line.
+   */
+  private blueprintWord(ids: string[]): void {
+    if (!this.tipSeen || !this.markTip || this.tipSeen('bpWord')) return;
+    const mark = ids.map((id) => this.bpMark(id)).find((m) => m === 'Blueprint');
+    if (!mark) return;
+    this.markTip('bpWord');
+    $('draftHint').textContent = BLUEPRINT_WORD;
+    $('draftHint').classList.add('lit');
   }
 
   hideDraft(): void {
@@ -1544,6 +1613,16 @@ export class Hud {
     $('rewards').appendChild(b);
   }
 
+  /**
+   * Batch 16 step 5d (19 Dec panel: "The Urn Warden" read as still up after its fight): a fight's own banner, and what
+   * is queued behind it (its Omens, twist, named foe), goes when that fight is won. Another banner on screen stays.
+   */
+  endFightBanner(titles: string[]): void {
+    const cur = this.bannerCur;
+    if (!cur || !$('banner').classList.contains('show') || !titles.includes(cur.title)) return;
+    this.clearBanner();
+  }
+
   /** Takes the banner (and any follow-up queued behind it) off the screen now. */
   clearBanner(): void {
     $('banner').classList.remove('show');
@@ -1569,6 +1648,8 @@ export class Hud {
     $('end').classList.remove('more');
     $('endMore').setAttribute('aria-expanded', 'false');
     $('endMore').textContent = 'More about this delve';
+    $('endMore').dataset.short = 'More';
+    $('endMore').setAttribute('aria-label', 'More about this delve');
     // The Deeper Door's card shows only when main.ts asks for it (deeperCard), after this.
     $('endDeeper').hidden = true;
     $('draft').hidden = true;
@@ -1590,7 +1671,9 @@ export class Hud {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
         const early = hero.openingFire ? FIRST_DELVE.upgrade.slot : -1;
-        const fresh = w.classDef.abilities.filter((_, i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained)).map((a) => `${a.name} (${a.key})`);
+        const freshAt = [0, 1, 2, 3].filter((i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained));
+        const fresh = freshAt.map((i) => w.classDef.abilities[i]).map((a) => `${a.name} (${a.key})`);
+        this.markNewSkills(w.cls, freshAt);
         notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
         // Batch 15 step 13c: every skill this level opened is named on the short screen, not only a lone one.
         bi.level = { level: hero.level, skills: fresh.map((f) => f.replace(/ \(.*\)$/, '')) };
@@ -1758,11 +1841,13 @@ export class Hud {
       + (card.best ? `<div class="m-best${rewards?.newBest || (!s.victory && rewards?.newTry) ? ' new' : ''}">${card.best}</div>` : '');
     $('stats').innerHTML = [
       ['Time', fmt(s.time)],
-      ['Level', String(s.level)],
+      // Batch 16 step 5a: the HUD badge's words (a bare "Level" here sat beside a "Hero level 2!" line). "Run Lv", as on
+      // the badge: "Run level" wrapped onto two lines in a quarter of a 320 px screen. data-stat stays "level".
+      ['Run Lv', String(s.level)],
       ['Slain', String(s.kills)],
       // Six figures and up run past the box on a 320px phone, so those go compact (the hold tip has the full number).
       ['Damage', s.damageDealt >= 100_000 ? s.damageDealt.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 }) : s.damageDealt.toLocaleString(), s.damageDealt >= 100_000 ? `${s.damageDealt.toLocaleString()} damage` : ''],
-    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase()}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
+    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase().replace(/^run lv$/, 'level')}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
     const shape = runShape(w);
     // X6: each kind of chip has its own accent (the Heat's from its glyph), as a border and key colour only, so no chip
     // gets wider than X9 sized it for 320 px.
@@ -1934,7 +2019,9 @@ export class Hud {
     // Batch 15 step 13c: the hero level the opening reached, and the skills delve 2's bar gains (the opening hides W and
     // E, rule 2; Combustion is new here unless it lit in her fight or a rematch). Each named, so none arrives unannounced.
     const lvl = rewards?.levelsGained && hero ? HOME_LINES.level(hero.level) : '';
-    const gains = hero ? w.classDef.abilities.filter((_, i) => !w.unlocked(i) && (slotOpen(i, hero.level) || !!bonusSlots(hero)?.includes(i))).map((a) => a.name) : [];
+    const gainsAt = hero ? [0, 1, 2, 3].filter((i) => !w.unlocked(i) && (slotOpen(i, hero.level) || !!bonusSlots(hero)?.includes(i))) : [];
+    const gains = gainsAt.map((i) => w.classDef.abilities[i].name);
+    this.markNewSkills(w.cls, gainsAt);
     const skills = homeSkills(gains);
     $('endMastery').innerHTML = (lvl || skills ? `<div class="m-level">${lvl ? `<b>${lvl}</b>` : ''}${skills ? `<span>${skills}</span>` : ''}</div>` : '')
       + `<div class="m-home">${HOME_LINES.embers(n)}</div>`

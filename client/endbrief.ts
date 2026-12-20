@@ -80,10 +80,12 @@ export interface EndBriefInput {
   noLoot?: boolean;
 }
 
-/** The short screen's Grit line: "Grit ×2: +10% damage and health" (until a win here). */
+/** The short screen's Grit line: "Grit: next try here, 10% stronger" (until a win here). */
 export function gritShort(stacks: number): string {
   // Batch 15 step 13e (min-maxer: "Grit ×1" unexplained): +N% of what, said in the line.
-  return `Grit ×${stacks}: +${Math.round(stacks * GRIT.perStack * 100)}% damage and health`;
+  // Batch 16 step 5e (casual, 19 Dec: "Grit ×1" still read as a word to look up): the line says when it helps (your
+  // next try here) and drops the ×N; the More list and the hub chip keep "Grit ×N: +N% damage and health".
+  return `Grit: next try here, ${Math.round(stacks * GRIT.perStack * 100)}% stronger`;
 }
 
 /** The end screen's line on the win that reaches the Court's First Seal (free-part.md). */

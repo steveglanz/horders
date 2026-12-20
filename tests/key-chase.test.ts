@@ -35,7 +35,7 @@ describe('Key chase past the caps', () => {
     expect(keyLootTop(h, c.key)).toBeGreaterThanOrEqual(48);
     expect(keyLootTop(h, c.key - 1)).toBeLessThan(48);
     expect(c.key).toBe(22);
-    expect(keyChaseLine(c)).toBe('Next: Key +22 here drops iLvl 48');
+    expect(keyChaseLine(c)).toBe('Win Key +22 here for better gear');
     expect(keyChaseLine(c).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
     expect(keyChaseLine({ key: KEYS.maxLevel, ilvl: 199 }).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
   });

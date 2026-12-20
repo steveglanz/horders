@@ -179,7 +179,9 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #hud .xpbar { height: 6px; background: var(--ink0); box-shadow: 0 1px 0 var(--k0); }
 #hud #xpFill { background: linear-gradient(var(--cel4) 0 1px, var(--cel3) 1px 4px, var(--cel2) 4px); }
 #hud .lvl {
-  border-radius: 3px; border: 2px solid var(--ink0); background: var(--ink1); color: var(--gold3);
+  /* Batch 16 step 5a: the run level badge fills from the bottom with the XP rail's colour (ui.ts sets --fill). */
+  border-radius: 3px; border: 2px solid var(--ink0); color: var(--gold3);
+  background: linear-gradient(to top, var(--cel2) 0 var(--fill, 0%), var(--ink1) var(--fill, 0%));
   box-shadow: inset 0 0 0 2px var(--gold2), var(--bevel), var(--drop); text-shadow: 0 1px 0 var(--ink0);
 }
 #hud .hp { border-radius: 0; border: 2px solid var(--ink0); background: var(--ink0); box-shadow: 0 2px 0 var(--k0), inset 0 1px 0 rgba(0, 0, 0, 0.6); }
@@ -490,6 +492,13 @@ body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) {
   #townSay.fade:not(.tour) { animation: sayFade 0.4s 6s both; }
 }
 @keyframes sayFade { to { opacity: 0; visibility: hidden; } }
+/* Batch 16 step 5g (19 Dec panel, min-maxer): with no Hearthkeeper line the scene (pinned to the foot) dropped ~72 px and
+   left a dark band over the town. On tall phones the foot keeps her bubble's room (about 72 px with its gap)
+   when she has nothing to say, so the town stays put. Short phones (700 px and under) keep their room for the scene:
+   there her bubble fades but holds its place (sayFade), and reserving more cost the scene its x2. */
+@media (min-height: 701px) {
+  body.tabs .hub.townmode[data-tab="town"] .hub-foot:has(> #townSay[hidden]) { padding-top: 72px; }
+}
 body.tabs .hub.townmode[data-tab="town"] #placePill {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 44px; margin: 0; padding: 4px 10px;
   color: var(--ash5); font: 600 13px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1);

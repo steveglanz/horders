@@ -100,19 +100,37 @@ function round1(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+/** The item's stats one item level up, as an Upgrade or Refire would set them (the item is not changed). */
+export function raisedStats(it: Item): Item['stats'] {
+  const ratio = base(it.ilvl + 1) / base(it.ilvl);
+  const main = SLOT_MAIN[it.slot];
+  return it.stats.map((s, k) =>
+    k === 0 && s.stat === main
+      ? { stat: s.stat, value: round1(STATS[main].perLevel * base(it.ilvl + 1) * 1.6) }
+      : { stat: s.stat, value: round1(s.value * ratio) });
+}
+
+/**
+ * Batch 16 step 5h (min-maxer: "show +X% damage on the Refire button before I pay"): what the next Upgrade or Refire
+ * adds, stat by stat, in the item card's words ("+0.5% damage, +4 health"). '' when nothing would change.
+ */
+export function upgradeGain(it: Item): string {
+  const next = raisedStats(it);
+  return next.map((s, k) => {
+    const d = round1(s.value - it.stats[k].value);
+    const text = d > 0 ? STATS[s.stat].format(d) : '';
+    return /^\+0(\.0)?%? /.test(text) ? '' : text;
+  }).filter(Boolean).join(', ');
+}
+
 /** Raises the item one level. Returns false (and changes nothing) if not allowed. */
 export function upgradeItem(h: HeroProfile, itemId: string): boolean {
   const it = h.inventory.find((i) => i.id === itemId);
   if (!it) return false;
   const check = canUpgrade(h, it);
   if (!check.ok) return false;
-  const ratio = base(it.ilvl + 1) / base(it.ilvl);
+  it.stats = raisedStats(it);
   it.ilvl++;
-  const main = SLOT_MAIN[it.slot];
-  it.stats = it.stats.map((s, k) =>
-    k === 0 && s.stat === main
-      ? { stat: s.stat, value: round1(STATS[main].perLevel * base(it.ilvl) * 1.6) }
-      : { stat: s.stat, value: round1(s.value * ratio) });
   h.embers -= check.cost;
   h.forged = (h.forged ?? 0) + 1;
   return true;

@@ -357,6 +357,9 @@ export class GameScene extends Phaser.Scene {
   private jarText!: Phaser.GameObjects.Text;
   /** Labels over the two gates at a fork (game design: placeholder look, visuals can restyle). */
   private gateTexts: Phaser.GameObjects.Text[] = [];
+  /** Batch 16 step 5g: the world time the "Two doors" line goes, until which the fork signs wait (they stood under it). */
+  private forkPopUntil = -1;
+  private forkPopFor: World | null = null;
   private gfx!: Phaser.GameObjects.Graphics;
   /** Wind-ups that must read over the sprites (Ondrel's falling anvil). */
   private overFx!: Phaser.GameObjects.Graphics;
@@ -812,7 +815,7 @@ export class GameScene extends Phaser.Scene {
       this.kilnHint.destroy();
       this.hd2d?.destroy();
       this.hd2d = null;
-      this.forkSaidFor = null; // held the last run's whole World (900 foes) into the next one (tools/soakcheck.cjs heap snapshot)
+      this.forkSaidFor = this.forkPopFor = null; // held the last run's whole World (900 foes) into the next one (tools/soakcheck.cjs heap snapshot)
       this.bridgeStop();
       this.edgeCanvas?.remove();
       this.edgeCanvas = null;
@@ -2371,7 +2374,7 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'heal':
-          this.floatText(ev.x, ev.y - 40, `+${Math.round(ev.amount)}`, '#7dffb0', 18);
+          this.healText(ev.x, ev.y, ev.amount);
           break;
         case 'phase':
           if (w.bossIndex >= 0 && w.enemies[w.bossIndex]?.kind === 'worldShadow') {
@@ -2752,12 +2755,17 @@ export class GameScene extends Phaser.Scene {
           if (ev.kind === 'named') this.hud.ding('Named path!');
           break;
         case 'encounterClear':
+          // Batch 16 step 5d: the won fight's banner goes with it (the opening's rooms are titled by FIRST_DELVE.names).
+          if (w.hallsOn) this.hud.endFightBanner([ENCOUNTERS[ev.id].name, ...(w.firstDelve && FIRST_DELVE.names[ev.id] ? [FIRST_DELVE.names[ev.id]!] : [])]);
           this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : 'Cleared!');
           break;
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
           // Small-phone recheck 13 Dec: a short phone's one-line banner says her first sentence ("Take it, then.").
           // Batch 5 step 5: the other bosses speak the same way, in their own name (ev.who).
+          // Batch 16 step 5c: while you lie down in a party, the down banner (what felled you, who is coming) keeps the
+          // line; a taunt is flavour and would hide it (downblowcheck saw "You're cooling, little thief" replace it).
+          if (w.player.hp <= 0 && w.heroes.length > 1) break;
           this.hud.banner(ev.who ?? 'The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
@@ -3530,12 +3538,17 @@ export class GameScene extends Phaser.Scene {
       this.forkSaidFor = w;
       const easy = w.halls?.packs.find((p) => p.fork === 'easy');
       this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');
+      this.forkPopUntil = w.time + 2.8;
+      this.forkPopFor = w;
     }
+    // Batch 16 step 5g (19 Dec panel, WoW veteran): the door signs stood under that line, clipped. The line says what
+    // both doors give, so the signs come up as it goes.
+    const signsUp = this.forkPopFor !== w || w.time >= this.forkPopUntil;
     this.propUsed = 0;
     this.sealedJarDraw(g, now);
     this.hallsChestDraw(g, now);
     this.gateTexts.forEach((txt, k) => {
-      const sign = forkSigns[k];
+      const sign = signsUp ? forkSigns[k] : undefined;
       if (sign) {
         // The Halls camera sits further out than the arena's, which left a 13 px label at about 7 px on a phone: scale the
         // sign up to read at about 15 px on screen.
@@ -8674,12 +8687,22 @@ export class GameScene extends Phaser.Scene {
     this.punch = Math.max(this.punch, 0.04);
   }
 
-  private floatText(x: number, y: number, s: string, color: string, size: number): void {
+  /**
+   * A heal number. Batch 16 step 5f (small phone panel, 19 Dec, Colour-blind on: "I could not tell damage from heal by
+   * colour, only by the plus sign"): it has its own shape too, slanted (italic) and rising straight up, where damage
+   * numbers stand upright and drift aside. 3D draws the same text style (drawLabels3d reads fontStyle).
+   */
+  healText(x: number, y: number, amount: number): void {
+    this.floatText(x, y - 40, `+${Math.round(amount)}`, '#7dffb0', 18, true);
+  }
+
+  private floatText(x: number, y: number, s: string, color: string, size: number, heal = false): void {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
+    t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;
-    t.vx = (Math.random() - 0.5) * 60;
+    t.vx = heal ? 0 : (Math.random() - 0.5) * 60;
     t.life = color === '#ffffff' || color === '#ffe08a' ? 0.7 : 1.1;
   }
 }

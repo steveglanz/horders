@@ -6,6 +6,8 @@
 // tapped. This check plays that: a save that has never been past the Kiln (the panel's Emberwright, level 9, tier 10),
 // the hub's new pick, a delve there that is won (the world is told it ended in a win after a few seconds of autopilot),
 // then "Delve again", and checks the new delve is in the same place and tier. 2D (hd2d=0), god mode.
+// Batch 16 step 5g (19 Dec panel, small phone Q4): the same rule the other way home. A second pass takes "Main menu"
+// after the win and checks the hub still picks the place just played, and that its Delve button starts it.
 //
 //   npm run build && node tools/againcheck.cjs [hero.json]
 // Prints ok/FAIL lines; exits 1 on any FAIL.
@@ -29,6 +31,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 (async () => {
   const browser = await chromium.launch();
   try {
+   for (const way of ['again', 'menu']) {
+    console.log(`-- ${way === 'again' ? '"Delve again"' : '"Main menu", then Delve'}`);
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, HERO);
     await ctx.route('https://*.supabase.co/**', (r) => r.abort());
@@ -55,15 +59,24 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
     const after = await page.evaluate(() => ({ hub: window.__ember.hub().dungeon, label: document.getElementById('againBtn').textContent }));
     console.log(`     after the win the hub's pick is ${after.hub}; the button says "${after.label}"`);
 
-    // Delve again.
-    await page.evaluate(() => document.getElementById('againBtn').click());
+    if (way === 'menu') {
+      await page.evaluate(() => document.getElementById('menuBtn').click());
+      await page.waitForTimeout(800);
+      const hub = await page.evaluate(() => ({ place: window.__ember.hub().dungeon, pill: document.getElementById('placePill').textContent }));
+      check(hub.place === first.place, `back in town the hub picks ${hub.place} (delve 1 was ${first.place}); the pill says "${hub.pill}"`);
+      await page.evaluate(() => document.getElementById('startBtn').click());
+    } else {
+      // Delve again.
+      await page.evaluate(() => document.getElementById('againBtn').click());
+    }
     await page.waitForFunction(() => { const w = window.__ember.scene()?.world; return w && w.state === 'running' && w.time < 3; }, null, { timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(500);
     const second = await page.evaluate(() => { const w = window.__ember.scene().world; return { place: w.dungeonId, tier: w.tier }; });
-    check(second.place === first.place, `"Delve again" starts ${second.place} (delve 1 was ${first.place})`);
+    check(second.place === first.place, `${way === 'again' ? '"Delve again"' : 'the hub\'s Delve'} starts ${second.place} (delve 1 was ${first.place})`);
     check(second.tier >= first.tier, `at tier ${second.tier} (delve 1 tier ${first.tier}; a win on the top tier may move it up)`);
     check(!errs.length, `no page errors ${errs.length ? JSON.stringify(errs.slice(0, 3)) : ''}`);
     await ctx.close();
+   }
   } finally { await browser.close(); srv.close(); }
   console.log(bad ? `${bad} FAILED` : 'ALL PASS');
   process.exitCode = bad ? 1 : 0;

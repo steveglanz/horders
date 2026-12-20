@@ -83,6 +83,8 @@
      next doorway on the main path, and the fade through the boss door. */
   #hallsMap { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); pointer-events: auto; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
   #hallsMap.big { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 12; }
+  /* Batch 16 step 5d: the opened phone map is centred over the action bar's place (it opens out of a fight only). */
+  body.hallsMapOpen #actionbar, body.hallsMapOpen #hallsArrow, body.hallsMapOpen #hallsSealTag { visibility: hidden; }
   #hallsMapBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 54px); pointer-events: auto; height: 34px; padding: 0 12px; border-radius: 17px; background: var(--panel); border: 1px solid var(--line); color: var(--gold); font-size: 13px; font-weight: 700; z-index: 13; }
   #hallsArrow { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
   /* The way-on arrow: 44 px long and nudging forward, so it reads as "go this way" (kid playtest 12 Dec: the old 24 px
@@ -202,6 +204,10 @@
   #hallsMapBtn::before { content: ''; position: absolute; inset: -7px -2px; }
   #omenChips button { min-width: 44px; height: 26px; padding: 0 5px; gap: 3px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.28); background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; line-height: 0; -webkit-tap-highlight-color: transparent; }
   #omenChips button > span { color: var(--gc); display: grid; place-items: center; line-height: 0; }
+  /* Batch 16 step 5e: the chip's own word ("Omens", or "Mood") before its glyphs, small caps like the Run Lv badge. */
+  #omenChips .omen-word { font-size: 8px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #f2e6d0; line-height: 1; margin-right: 1px; }
+  /* Under 360 px wide, five or more glyphs leave no room for the word before the Map button: the glyphs keep the room. */
+  @media (max-width: 359px) { #omenChips button:has(> span:nth-of-type(5)) .omen-word { display: none; } }
   .buff { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid var(--bc, var(--line)); color: var(--bc, var(--ink)); white-space: nowrap; }
   .buff.warmth { display: inline-flex; align-items: center; gap: 4px; color: #c9a37c; border-color: #6b4a2e; transition: color .2s, border-color .2s, box-shadow .2s; }
   .buff.warmth svg { flex: none; }
@@ -242,11 +248,16 @@
      (Lumen, Slagbinder) is plain brass (hearth[0]), never the Interrupt blue. Each carries a one-word tag. */
   .ab.kick { border-style: dashed; }
   .ab.stun { --ac: #9c7a3c; border-color: rgba(156,122,60,0.8); }
+  /* Batch 16 step 5e: a skill the end screen named as new, until its first press (UI.buildBar). */
+  .ab .newtag { position: absolute; left: 2px; top: 2px; font-size: 8px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; padding: 0 3px; border-radius: 3px; line-height: 12px; background: #ffd27a; color: #1a0f08; pointer-events: none; }
+  .ab[data-new] { box-shadow: 0 0 0 2px #ffd27a, 0 0 10px rgba(255,210,122,0.7); }
   .ab .ftag { position: absolute; right: 3px; top: 3px; font-size: 8px; font-weight: 800; letter-spacing: 0.2px; padding: 0 3px; border-radius: 4px; background: rgba(14,11,10,0.8); color: var(--ac); line-height: 12px; }
   .ab svg { display: block; margin: 6px auto 0; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ac, var(--ember)) 45%, transparent)); }
   .ab .k { position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 800; color: var(--gold); }
   .ab .n { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; color: var(--ink); text-shadow: 0 1px 2px #000; }
   .ab .cd { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,0.72) calc(var(--p, 0) * 1turn), transparent 0); display: grid; place-items: center; font-size: 18px; font-weight: 800; text-shadow: 0 1px 3px #000; }
+  /* Batch 16 step 5f: the name is drawn over the count's dark sweep, so it reads while the skill recharges. */
+  .ab .n { z-index: 1; }
   .ab.nores { filter: saturate(0.2) brightness(0.7); }
   .ab.hot { border-color: #8fd8ff; box-shadow: 0 0 14px rgba(120,200,255,0.9); }
   .ab.stun.hot { border-color: #ffa040; box-shadow: 0 0 14px rgba(255,160,64,0.85); }
@@ -299,6 +310,9 @@
 
   #draft .panel { text-align: center; }
   #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  /* Batch 16 step 5g: the next draft of a run at one level slides its cards in, so it reads as a new draft (cards work at once). */
+  #cards.again .card { animation: cardAgain 0.28s ease-out; }
+  @keyframes cardAgain { from { transform: translateX(28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
   .card { position: relative; display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 14px 14px 12px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px solid color-mix(in srgb, var(--branch) 45%, transparent); border-top: 4px solid var(--branch); min-height: 150px; transition: transform 0.1s, background 0.1s; }
   .card:hover, .card:focus-visible { transform: translateY(-4px); background: color-mix(in srgb, var(--branch) 12%, rgba(0,0,0,0.35)); box-shadow: 0 8px 24px color-mix(in srgb, var(--branch) 30%, transparent); outline: none; }
   .card:active { transform: translateY(-1px) scale(0.98); }
@@ -412,6 +426,13 @@
   .slot .sl { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
   .slot .nm { color: var(--rc); font-weight: 600; }
   .slot.empty .nm { color: var(--muted); font-weight: 400; }
+  /* Batch 16 step 5h: the stat sheet under the gear (sim/statsheet.ts): the total big, where it comes from small. */
+  .hstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .hstat { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; min-height: 48px; padding: 6px 9px; border-radius: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.05); text-align: left; color: var(--ink); }
+  .hstat .sn { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .hstat b { font: 600 16px var(--serif); font-variant-numeric: tabular-nums; }
+  .hstat .sp { font-size: 11px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+  .stats-foot { margin: 6px 0 2px; }
   .passives { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .tal { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 48px; padding: 6px 30px 6px 12px; border-radius: 12px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.3); text-align: left; }
   .tal .tn { display: flex; flex-wrap: wrap; column-gap: 6px; row-gap: 0; align-items: baseline; width: 100%; }
@@ -815,6 +836,16 @@
   @media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
     #end:not(.home, .rush, .deeper, .openloss, .more):has(#endDeeper:not([hidden])) #endXp { display: none; }
   }
+  /* Batch 16 step 5f (small phone panel, 19 Dec: the sticky buttons left ~80 px for the loot at 320x568): on a short
+     portrait phone the three buttons share one row (128 -> ~70 px), "More" and "Menu" in short words (data-short; the
+     full words stay the buttons' text, so screen readers and taps by name still read "Main menu"). With Try tier 1 up
+     the four keep the two rows below. */
+  @media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) { flex-wrap: nowrap; padding-top: 10px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn) { order: 0; flex: 0 0 auto; min-height: 52px; padding: 0 14px; font-size: 0; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn)::after { content: attr(data-short); font-size: 15px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { flex: 1 1 auto; max-width: none; }
+  }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
@@ -1007,6 +1038,14 @@
   }
   @media (max-width: 560px) {
     #target { top: 56px; width: calc(100vw - 24px); }
+    /* Batch 16 step 5f (small phone panel, 19 Dec: "the boss and foe banner takes a quarter of the screen", 77 px at
+       320 wide): a slimmer frame, the name, rank and answer on one line where they fit. The bar keeps 13 px for its
+       percent. */
+    #hud #target { padding: 4px 10px 5px; }
+    #target .tname { font-size: 15px; line-height: 1.15; }
+    #tTitle { font-size: 9px; letter-spacing: 0.08em; }
+    #target .bar { margin-top: 3px; }
+    #tNext { margin-top: 2px; font-size: 10.5px; }
     #quests { left: max(12px, env(safe-area-inset-left)); right: auto; top: 118px; width: 60vw; font-size: 11px; }
     #party { position: fixed; left: max(12px, env(safe-area-inset-left)); top: 150px; margin: 0; width: 150px; }
     #quests h3 { display: none; }
@@ -1169,7 +1208,9 @@
     .ab .ftag { top: 3px; left: 3px; right: 3px; font-size: calc(var(--ab) * 0.13); line-height: 1.35; }
     .ab:has(.ftag) svg { top: calc(var(--ab) * 0.27); width: calc(var(--ab) * 0.3); height: calc(var(--ab) * 0.3); }
     .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
-    .ab .cd { font-size: calc(var(--ab) * 0.34); padding-top: calc(var(--ab) * 0.08); }
+    /* Batch 16 step 5f (small phone panel, 19 Dec: "Flame Wave" under a big 3): a slimmer count, so a two-line name keeps
+       clear of it at 72 px tiles (320 wide). */
+    .ab .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.06); }
     .ab:has(.ftag) .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.25); }
     .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
     .ab.roll { height: max(44px, calc(var(--ab) * 0.6)); display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -1992,7 +2033,7 @@
 <div id="hud" hidden>
   <div class="xpbar"><div id="xpFill"></div></div>
   <div class="row">
-    <button class="lvl" id="level" type="button" aria-label="Delve level 1"><small aria-hidden="true">Delve</small><b id="levelN">1</b></button>
+    <button class="lvl" id="level" type="button" aria-label="Run level 1"><small aria-hidden="true">Run Lv</small><b id="levelN">1</b></button>
     <div class="hp"><div id="hpFill"></div><div id="hpText"></div></div>
     <div class="stat"><b id="timer">0:00</b><span id="killsBit"> · <span id="kills">0</span> <span id="killsLabel">slain</span></span><br /><span id="next"></span></div>
     <button id="pauseBtn" aria-label="Pause">II</button>
@@ -2146,7 +2187,7 @@
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
-    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false">More about this delve</button><button class="ghost" id="menuBtn">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
+    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false" data-short="More" aria-label="More about this delve">More about this delve</button><button class="ghost" id="menuBtn" data-short="Menu" aria-label="Main menu">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
   </div>
 </div>
 

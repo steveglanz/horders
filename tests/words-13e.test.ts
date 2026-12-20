@@ -40,6 +40,6 @@ describe('batch 15 step 13e: words with a plain line', () => {
   });
 
   it('Grit says what it adds', () => {
-    expect(gritShort(1)).toBe('Grit ×1: +5% damage and health');
+    expect(gritShort(1)).toBe('Grit: next try here, 5% stronger');
   });
 });
