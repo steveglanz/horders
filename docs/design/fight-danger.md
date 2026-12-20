@@ -550,8 +550,8 @@ things. `tools/bossfeel.ts` now also books what the screen shows: health healed,
   **first 30 s** the still player's net on screen was 13% median (9-37%, seeds 1-12), from one Cinder Mark at 8 s (7%:
   the planted 16% after the Emberwright's ward and Soot cuts) plus Snuffers.
 - The panel tester's fight was fast (boss 41251 -> 9134 in 33 s, buttons pressed all the way) and the lowest health was
-  247 = 19 hp = 7.1%: exactly **one Cinder Mark**. With Colour-blind danger colours on, the red mark draws orange; the
-  tester's "an orange ring at my feet" was it. (Health back to 266 by the end: source not in the report.)
+  247 = 19 hp = 7.1%: the size of **one Cinder Mark** (the tester did not name it; with Colour-blind on, marks draw
+  reddish purple, client/settings.ts palette()). Health back to 266 by the end: source not in the report.
 - Co-op duo, Flue t12 (Lumen t13 + 3 bots, Furnace Regent): the first 30 s are quiet for everyone (net 4% still, 0% avg,
   seeds 1-6); over the whole fight still loses 50% per 30 s gross vs avg 20% (2.5x, 4 downs vs 0). The panel's 30 s
   window was the quiet opening.
