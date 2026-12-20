@@ -140,7 +140,7 @@ export function homeSkills(skills: string[]): string {
 /**
  * Batch 7 fix 9b (16 Dec panel): maxed Treasure copies as one line per Treasure, copies counted and embers summed, so
  * two copies of the same maxed Treasure read "+40 embers: Stoker's Last Tongs x2", not the same line twice. Batch 8 fix
- * 9c: "a spare X" read as wrong to a tester wearing X, so one copy reads "+35 embers: Stoker's Last Tongs copy" (the
+ * 9c: "a spare X" read as wrong to a tester wearing X, so one copy read "+35 embers: Stoker's Last Tongs copy" (the
  * roadmap's "spare copy of X" ran 342 px against #endBrief's 288 px line at 320 px wide; this one is 279 px). The
  * embers lead: #endBrief cuts a long line with "…" at 320 px, and a long Treasure name must not hide the number.
  */
@@ -152,7 +152,9 @@ export function maxedLines(maxed: { name: string; embers: number }[]): string[] 
     g.embers += m.embers;
     by.set(m.name, g);
   }
-  return [...by].map(([name, g]) => `+${g.embers} embers: ${name} ${g.n > 1 ? `x${g.n}` : 'copy'}`);
+  // Batch 16 step 5zk (veteran, 5zf panel: "Taster's Ring copy" read as unexplained): one copy reads "extra" before the
+  // name, "+35 embers: extra Stoker's Last Tongs" (one letter longer than "copy" was).
+  return [...by].map(([name, g]) => `+${g.embers} embers: ${g.n > 1 ? `${name} x${g.n}` : `extra ${name}`}`);
 }
 
 /**

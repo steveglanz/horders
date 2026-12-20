@@ -11,6 +11,10 @@
 /** How see-through a boss is drawn while your hero stands behind her. */
 export const BEHIND_BOSS_ALPHA = 0.55;
 
+/** Batch 16 step 5zk: behind a boss, a pale copy of your hero draws over her at this alpha, so you never lose yourself. */
+export const BEHIND_GHOST_ALPHA = 0.6;
+export const BEHIND_GHOST_TINT = 0xfff0c8;
+
 /**
  * True when the hero (sprite centre hx, hy; feet 22 below) stands inside the boss's drawn body (centre bx, by; size
  * bw x bh; feet at by + 0.85 r, where her shadow sits) and behind her (feet above hers).

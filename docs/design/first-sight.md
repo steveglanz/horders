@@ -159,6 +159,28 @@ Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vit
 | Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
 | Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
 
+## Batch 16 step 5zk (panel 5zf, 20 Dec 2026, N1/N2): the panel's small things, one PR
+
+Each a fix, a proven reason, or left open (said so); words and layout calls are open to Steve's veto. Checks:
+`npx vite build && node tools/resbar5zk.cjs <out>` (main 6 FAIL, branch ALL PASS), `node tools/labels5zk.cjs <out>`
+(main 2 FAIL, branch ALL PASS), `PLACES=kiln node tools/chiptaps.cjs` (f), `node tools/smallthings5ze.cjs <out> boss`
+(main 1 FAIL on the new line, branch ALL PASS).
+
+| Found | Fix or reason |
+|---|---|
+| Blueprint Spark card "Cinder Skin" ignored 4 of 4 taps (veteran, vet-016-d2b) | Cause: since 5l a tap on the BLUEPRINT tag only toggled its tip (a capture handler on #cards stopped the card's click), and the tag had a 10 px larger tap area; by text or by `xy:215,640` the taps landed on it. A tap on the tag now picks its card like a tap anywhere on it; a hold (or mouse hover) still shows the tag's line, and the first draft with a Blueprint still says it in the hint line (5e). chiptaps (f) checks both |
+| Hero hidden under the Kiln Mother in 2D, only a spark showed (new player, nmp-030-boss3) | 5ze sorts your hero behind a boss when your feet are above hers, and fades her to 0.55; on her bright belly that still hid you. Behind a boss a pale copy of your hero (warm white, 0.6) now draws over her too (BEHIND_GHOST_*, client/overlap5ze.ts). In front, nothing changes |
+| 320 Large text: "Stand here 2.6" over the "Snuff!" warning (small phone, sp-boss-snuff) | The warning sits right under the boss frame by design (UI.placeBanner). While a banner shows where the gold circle's label would go, the label goes over the circle's rim instead (GameScene.soakUnderBanner) |
+| Foe name cut at the left edge, "st Weaver" (small phone, 014-room3) | 2D foe names are kept whole on the screen (clamped 4 px inside the camera's view), the bar stays over the foe |
+| "RESOLVE skills spend it100" (casual, cas-008-stuck) | Measured: on every portrait phone the words ended 0 px before the number and the number ran 7 px past the bar. Tighter caps (0.04em), a 5 px gap, the line words at 0.88em; Momentum (8 letters) says "skill fuel" (the Spark cards' word) instead. Every class's words now end 7-46 px before the number, nothing past the bar |
+| First draft header read "A SPARK SPARKS ARE POWER-UPS..." (new player, nmp-009) | It was two lines, both green caps. The opening's line ("Sparks are power-ups for this delve. Pick one.") is now plain words under the caps, like 5r's reset note |
+| "Win at Key +22 here" with no Key explained (veteran, min-maxer) | The first time a hero sees the Key chase line, one lit line under it: "A Key is a Delver's Key: a harder run of this place, from the Key chip under Difficulty. A win inside its par time raises it." (FIRST_SIGHT.key, seen-key keyWord) |
+| "Taster's Ring copy" (veteran) | One maxed copy reads "+35 embers: extra Stoker's Last Tongs" ("copy" before); two still "x2" |
+| "Your Kiln Mother's Mitts: iLvl 27 to 33" while Bags showed gloves at 47 (min-maxer) | Traced on the panel's save (hero-h10-keys): the Mitts (iLvl 27, Treasure) sat in the bag; the worn gloves were The Bargee's Gloves, iLvl 47. A Treasure that isn't worn now reads "Kiln Mother's Mitts (Bags): iLvl 27 to 33" |
+| Hub hero chip "opened Bags", no place for Blink (new player) | Not reproduced: on the home hub (before the Trade Hall wakes) the chip only shows the Hearthkeeper's line (`KINDS=chip node tools/smallfixshots.cjs kid-ember-l9.json`, 320 and 430: the line shows, the Bags stay shut). Her line now says where new skills are: "New skills sit on your bar. Your hero page opens after your next delve." (14 words) |
+| Loot toast "Tin R... to bags" cut behind a draft (small phone) | Left open: the draft covers the field by design; the toast's name is cut by its 320 px width |
+| Casual lost 27 s finding room 3 (arrow down-left, corridor up-left) | Left open: not re-run on that seed (needs waycheck/arrowfollow on the casual's run) |
+
 ## Batch 16 step 5zj (panel 5zf, 20 Dec 2026, N2): the Kindled Dead fire names itself
 
 Three testers (casual, survivors fan, co-op duo) lost a big chunk to "Kindled Dead!" and could not say what it was: the float named the Omen, not the fire circle a tough foe leaves where it dies. Words open to Steve's veto. Check: `npx vite build && node tools/firecirclecheck.cjs <out>` (main d2b65f3 6 FAIL, branch ALL PASS) and `tests/fire-circle-5zj.test.ts`.

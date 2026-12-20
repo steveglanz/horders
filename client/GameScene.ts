@@ -58,7 +58,7 @@ import { themeFor } from './audio/music';
 import { drawKm2d } from './kilnmother2d';
 import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
-import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
+import { BEHIND_BOSS_ALPHA, BEHIND_GHOST_ALPHA, BEHIND_GHOST_TINT, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 
 // World units visible on the screen's short side: a little closer on phones.
 const viewFor = (shortSide: number) => (shortSide < 500 ? 500 : 640);
@@ -1395,6 +1395,22 @@ export class GameScene extends Phaser.Scene {
   /** P2: the worn season glow under the hero, if any. */
   private glowId?: string;
   private heroGlow?: Phaser.GameObjects.Image;
+  /** Batch 16 step 5zk: true when the "Stand here" label, its top at world y, would print over a showing banner. */
+  private soakUnderBanner(wy: number): boolean {
+    const b = document.getElementById('banner');
+    if (!b || !b.classList.contains('show')) return false;
+    const r = b.getBoundingClientRect();
+    if (!r.height) return false;
+    const cam = this.cameras.main;
+    const c = this.game.canvas.getBoundingClientRect();
+    const k = c.height / this.scale.height;
+    const top = c.top + (wy - cam.worldView.y) * cam.zoom * k;
+    const h = this.soakText.height * cam.zoom * k;
+    return top < r.bottom && top + h > r.top;
+  }
+
+  /** Batch 16 step 5zk: a pale copy of the hero drawn over a boss the hero stands behind. */
+  private heroGhost?: Phaser.GameObjects.Image;
   /** Worn season trails, ours and each ally's: colour, stage, the hero, its own mote pool and spawn clock. */
   private trails: { hero: number; color: number; stage: number; fx: Fx[]; acc: number; style: TrailStyle }[] = [];
   /** Our own worn trail from the start data, made into a pool in create(). */
@@ -3173,6 +3189,15 @@ export class GameScene extends Phaser.Scene {
 
     const heroDepth = behindBoss ? 3.95 : 6;
     if (this.player.depth !== heroDepth) this.player.setDepth(heroDepth);
+    // Batch 16 step 5zk (new player, 5zf panel: standing on the Kiln Mother, only a spark of the hero showed through her
+    // faded body, nmp-030-boss3.png): behind a boss, a pale see-through copy of the hero draws over her too, so you
+    // always find yourself; she still draws in front, as 5ze wants.
+    if (behindBoss) {
+      const g = this.heroGhost ??= this.add.image(0, 0, this.player.texture.key, this.player.frame.name).setDepth(6).setTintMode(Phaser.TintModes.FILL);
+      if (g.texture.key !== this.player.texture.key || g.frame.name !== this.player.frame.name) g.setTexture(this.player.texture.key, this.player.frame.name);
+      g.setVisible(true).setPosition(this.player.x, this.player.y).setFlipX(this.player.flipX).setScale(this.player.scaleX, this.player.scaleY)
+        .setTint(BEHIND_GHOST_TINT).setAlpha(BEHIND_GHOST_ALPHA);
+    } else if (this.heroGhost?.visible) this.heroGhost.setVisible(false);
 
     const oEnd = liveEnd(w.orbs);
     const oLoop = Math.min(w.orbs.length, Math.max(oEnd, this.shownEnd.orbs));
@@ -3712,7 +3737,10 @@ export class GameScene extends Phaser.Scene {
         if (t.kind === 'soak' && !soakShown) {
           soakShown = true;
           // Under the circle's rim, so it never sits on the names of the heroes standing in it.
-          this.soakText.setVisible(true).setPosition(t.x, t.y + t.r + 4).setText(`Stand here ${Math.max(0, t.dur - t.t).toFixed(1)}`);
+          this.soakText.setVisible(true).setOrigin(0.5, 0).setPosition(t.x, t.y + t.r + 4).setText(`Stand here ${Math.max(0, t.dur - t.t).toFixed(1)}`);
+          // Batch 16 step 5zk (small phone, 320 Large text: "Stand here 2.6" printed over the "Snuff!" warning,
+          // sp-boss-snuff.png): while a banner shows where the label would go, it goes over the circle's rim instead.
+          if (this.soakUnderBanner(t.y + t.r + 4)) this.soakText.setOrigin(0.5, 1).setPosition(t.x, t.y - t.r - 4);
         }
       } else {
         const a0 = t.angle - t.arc / 2;
@@ -4088,8 +4116,13 @@ export class GameScene extends Phaser.Scene {
       shown.push(n);
       const t = this.plates[plate++];
       if (t) {
-        setColorIf(t.setVisible(true).setPosition(n.x, n.y - 2).setText(n.text), n.color);
-        foeBoxes.push({ l: n.x - t.displayWidth / 2, r: n.x + t.displayWidth / 2, t: n.y - 2 - t.displayHeight, b: n.y - 2 });
+        setColorIf(t.setVisible(true).setText(n.text), n.color);
+        // Batch 16 step 5zk (small phone, 5zf panel: "st Weaver" cut at the left edge at 320, sp 014-room3.png): a foe
+        // near a side of the screen keeps its whole name on it.
+        const hw = t.displayWidth / 2, view = this.cameras.main.worldView;
+        const x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
+        t.setPosition(x, n.y - 2);
+        foeBoxes.push({ l: x - hw, r: x + hw, t: n.y - 2 - t.displayHeight, b: n.y - 2 });
       }
     }
     for (; plate < this.plates.length; plate++) if (this.plates[plate].visible) this.plates[plate].setVisible(false);

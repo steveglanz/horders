@@ -98,7 +98,7 @@ const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     const look = async (dy) => {
       await freezeAt(page, (dy) => { const w = window.__ember.scene().world; const e = w.enemies.find((q) => q.alive && q.def.rank === 'boss'); w.player.x = w.player.px = e.x; w.player.y = w.player.py = e.y + dy; }, dy);
       await page.waitForTimeout(400);
-      return page.evaluate(() => { const sc = window.__ember.scene(); const w = sc.world; const i = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'); return { heroDepth: sc.player.depth, bossDepth: sc.enemySprites[i].depth, bossAlpha: +sc.enemySprites[i].alpha.toFixed(2) }; });
+      return page.evaluate(() => { const sc = window.__ember.scene(); const w = sc.world; const i = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'); return { heroDepth: sc.player.depth, bossDepth: sc.enemySprites[i].depth, bossAlpha: +sc.enemySprites[i].alpha.toFixed(2), ghost: !!sc.heroGhost?.visible && sc.heroGhost.depth > sc.enemySprites[i].depth }; });
     };
     const inside = await look(1);
     await page.screenshot({ path: path.join(out, 'boss-behind-430.png') });
@@ -106,6 +106,9 @@ const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     const front = await look(90);
     await page.screenshot({ path: path.join(out, 'boss-front-430.png') });
     ok(front.heroDepth > front.bossDepth && front.bossAlpha === 1, `boss: hero in front of her is drawn over her, no fade (${JSON.stringify(front)})`);
+    // Batch 16 step 5zk (new player, nmp-030-boss3.png: only a spark of the hero showed through her): behind her, a pale
+    // copy of the hero draws over her; in front, none.
+    ok(inside.ghost && !front.ghost, `boss: a pale hero copy draws over her only while behind (behind ${inside.ghost}, front ${front.ghost})`);
     await done('boss', ctx, errs);
   }
 
