@@ -52,6 +52,7 @@ import { deviceRateAsk } from './rateask';
 import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 import { quickPostNote } from './quickpost';
+import { showWinFlow } from './winflow';
 
 const el = (id: string) => document.getElementById(id)!;
 audio.install();
@@ -570,7 +571,24 @@ function runEnded(w: World): void {
   deeperCarried = rewards?.carriedEmbers ?? 0;
   hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards, sealed(hero, { tier: w.tier + DEEPER.tiers }));
   offerLowerTier(w);
-  audio.rewards(rewards);
+  // Hand-crafted UI step 1 (Steve 20 Dec, "the loot is the prize"): a won delve opens on Victory and a chest that opens
+  // on a tap (client/winflow.ts), over this end screen, which stays underneath for More about this delve. Not the
+  // opening's Home card (its own one-button card), a Boss Rush or ?stress.
+  const flow = !!rewards && w.victory && !stress && !el('end').classList.contains('home');
+  audio.rewards(rewards, !flow);
+  if (flow) {
+    const m = hd2dModule();
+    const key = (game.scene.getScene('game') as GameScene | null)?.bossTex?.() ?? null;
+    showWinFlow({
+      world: w, rewards, hero,
+      boss: key ? m?.standingFrame?.(key) ?? null : null,
+      heroArt: m?.standingFrame?.(`hero:${w.cls}`) ?? null,
+      onOpen: (p) => audio.chestOpened(p.rarity),
+      still: display.shake === 'off',
+      // The loot design's chest (sim/content/chests.ts, PR #1486): wooden, iron, gilded or hoard.
+      look: rewards?.chest?.kind,
+    });
+  }
 }
 
 /**

@@ -2955,6 +2955,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** The win screen's fallen boss (client/winflow.ts): the texture key the run's boss drew with, or null with none. */
+  bossTex(): string | null {
+    const i = this.world.enemies.findIndex((e) => e.def.rank === 'boss' && e.kind !== 'worldShadow');
+    return i < 0 ? null : this.enemyTex(this.world.enemies[i], i);
+  }
+
   /** The 2D texture enemy slot `i` draws with (the HD-2D view stands the same sheet up in 3D). */
   private enemyTex(e: Enemy, i: number): string {
     const w = this.world;
