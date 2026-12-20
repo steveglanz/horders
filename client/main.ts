@@ -1513,7 +1513,10 @@ function syncCoopBots(): void {
     const cls = bots[k];
     if (!cls) return `<div class="seat empty" aria-label="Free seat, for a friend who joins"><span>Free seat</span><span class="why">${coop?.role === 'guest' ? 'For a friend of the host' : 'For a friend: share the code'}</span></div>`;
     const ic = CLASS_ICON[cls];
-    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="Bot ${CLASSES[cls].name} fills this seat"><span class="gtile">${glyph(BOT_GLYPH, 18)}</span><span>Bot ${CLASSES[cls].name}</span></div>`;
+    // Batch 16 step 5y (5t panel, co-op duo and survivors fan: "Bot Bulwark" read as a placeholder). Design call, Steve
+    // may veto: a bot keeps its class for a name (the party rows have no other class tag), but the seat reads like a
+    // player's: the class, then what it is and does ("Bot · Tank"), as the run's rows show the class beside the bot mark.
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${glyph(BOT_GLYPH, 18)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
   }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */

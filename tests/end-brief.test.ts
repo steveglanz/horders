@@ -278,3 +278,11 @@ describe('every new skill named, and a tall phone fills its front', () => {
     expect(tall).toEqual(['Felled by Chimney Pot', 'Fell at 4:01 · Key stays +1', 'Kept your 6 embers', 'No loot this time']);
   });
 });
+
+// Batch 16 step 5y (5t panel, co-op duo: "Weekly Cache: pick yours in Wick" had no button): the line names the place.
+describe('Weekly Cache end line', () => {
+  it('names the Notice Board, where the pick waits', () => {
+    const lines = endBrief({ victory: true, cache: true } as Parameters<typeof endBrief>[0], 12);
+    expect(lines).toContain('Weekly Cache pick: Notice Board');
+  });
+});

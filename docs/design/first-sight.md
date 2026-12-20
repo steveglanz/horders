@@ -159,6 +159,19 @@ Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vit
 | Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
 | Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
 
+## Batch 16 step 5y (panel 5t, 20 Dec 2026, N3): the panel's small things, one PR
+
+Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5y.cjs <out>` (main 4 FAIL, branch ALL PASS).
+
+| Found | Fix or reason |
+|---|---|
+| The fork's two doors were "unlabelled brown arches" (min-maxer, mm-010-doors) | Cause: the door signs hid while any room was awake, and with every room a fight the room before the fork always is one, so a hand player fought beside bare arches. The signs now stand through that fight (dimmed to 0.7); the big "Two doors: pick one" line still waits for a quiet room. 3D draws the same sign objects (drawLabels3d keeps their alpha), so it had the same gap and gets the same fix; this container has no 3D to shoot it |
+| At 320 the coach tip box covers the lower-left floor (small phone) | On portrait phones at most 360 x 700 the corner tip is see-through (background 0.6, text shadow) and 12 px (13 px with Large text): 139x144 to 139x121 px at 320x568 |
+| Hub plates 30 px tall (small phone, from `look`) | Reason, no change: `look` measured the visible box. Each plate's tap area (`.town-plate::before`) is 51 px tall at 320x568, measured with elementFromPoint, on main too |
+| "Weekly Cache: pick yours in Wick" has no button (co-op duo) | The line names the place: "Weekly Cache pick: Notice Board" (34-character end line limit); the Notice Board plate in Wick already says "pick N". No button: the end footer stays three actions |
+| "Equip upgrade" gone after Main menu (casual) | Cause: the Forge plate's "+N" (itemScore gain, e.g. +46 beside the end screen's "gear +0.5") lost to a fresh browser's "New", so the Forge said "New". Now the plate says "Equip" with "Better gear to wear", outranking "New" like Upgrade/Refire; a tap opens the bags as before |
+| "Bot Bulwark" reads as a placeholder (co-op duo, survivors fan) | Design call: a bot keeps its class as its name (the party rows have no other class tag), but its Long Hall seat reads like a player's: the class, then "Bot · Tank" (its role) |
+
 ## Batch 16 step 5n (panel 20 Dec 2026, N3): the small things
 
 Each of the panel's small things got a fix or a reason; words are open to Steve's veto. Check: `node tools/smallthings5n.cjs <out>` (main fails tip, ding and names) and `tests/small-things-5n.test.ts`.

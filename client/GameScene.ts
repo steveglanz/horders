@@ -1225,14 +1225,17 @@ export class GameScene extends Phaser.Scene {
   private forkSaidFor: World | null = null;
 
   /** The Kiln run's two fork doors, while both still wait: where each sign stands, its words and colour. */
-  private forkSigns(w: World): { x: number; y: number; label: string; col: number }[] {
+  private forkSigns(w: World): { x: number; y: number; label: string; col: number; quiet: boolean }[] {
     const m = w.halls;
     if (!m || m.done) return [];
     const doors = m.packs.filter((p) => p.fork);
     if (doors.length !== 2 || doors.some((p) => p.state !== 'asleep' || p.skipped)) return [];
-    // Not over a fight: the signs come up once the room before the fork is quiet.
-    if (m.packs.some((p) => p.state === 'awake')) return [];
-    const out: { x: number; y: number; label: string; col: number }[] = [];
+    // Batch 16 step 5y (5t panel, min-maxer: "two unlabelled brown arches, I could not tell which was hard"): the signs
+    // used to hide over any fight, and with every room a fight the room before the fork is one, so a hand player saw
+    // bare arches the whole time they fought beside them. The signs now stand through it, dimmed (quiet false); the
+    // "Two doors" line still waits for a quiet room.
+    const quiet = !m.packs.some((p) => p.state === 'awake');
+    const out: { x: number; y: number; label: string; col: number; quiet: boolean }[] = [];
     for (const p of doors.sort((a, b) => (a.fork === 'hard' ? -1 : 1) - (b.fork === 'hard' ? -1 : 1))) {
       // The corridor into the fork room from the room before it (not the one on to the door guard).
       const c = m.corridors.find((q) => q.b === p.room && m.rooms[q.a] && m.rooms[q.a].main && q.a < p.room);
@@ -1247,6 +1250,7 @@ export class GameScene extends Phaser.Scene {
           ? (hard ? 'Hard door\nRare loot' : 'Easy door\nAn extra Spark')
           : hard ? `Hard door\n${ENCOUNTERS[p.enc].name} · extra rare loot` : p.job ? `Easy door\n${JOB_NAME[p.job.kind]} · an extra Spark` : 'Easy door\nLighter foes · an extra Spark',
         col: hard ? 0xffc861 : 0xd8cfc4,
+        quiet,
       });
     }
     return out;
@@ -3564,7 +3568,7 @@ export class GameScene extends Phaser.Scene {
     // Panel 12 Dec (3 testers playing by hand never noticed the fork): the first time the signs come up in a run, a big
     // mid-screen line says it is a choice and what each door gives, once the hero walks up to a sign (the signs stand
     // from the start of the run, far off).
-    if (forkSigns.length === 2 && this.forkSaidFor !== w && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
+    if (forkSigns.length === 2 && forkSigns[0].quiet && this.forkSaidFor !== w && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
       this.forkSaidFor = w;
       const easy = w.halls?.packs.find((p) => p.fork === 'easy');
       this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');
@@ -3584,7 +3588,7 @@ export class GameScene extends Phaser.Scene {
         // sign up to read at about 15 px on screen.
         const z = this.cameras.main.zoom;
         const up = Math.max(1, 15 / (13 * this.textK * z));
-        setColorIf(txt.setVisible(true).setText(sign.label), '#' + sign.col.toString(16).padStart(6, '0')).setPosition(sign.x, sign.y).setScale(up);
+        setColorIf(txt.setVisible(true).setText(sign.label), '#' + sign.col.toString(16).padStart(6, '0')).setPosition(sign.x, sign.y).setScale(up).setAlpha(sign.quiet ? 1 : 0.7);
         // Kid playtest 13 Dec (phone): a door at the room's edge ran its sign off the screen ("Easy door / eals · an
         // extra Spark"). In 2D the sign slides back in, as the Sealed Jar's does (3D clamps it in drawLabels3d).
         if (!this.bridge) {
@@ -3595,6 +3599,7 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       if (txt.scale !== 1) txt.setScale(1);
+      if (txt.alpha !== 1) txt.setAlpha(1);
       const gate = w.phase === 'choose' ? w.gates[k] : undefined;
       if (!gate) {
         if (txt.visible) { txt.setVisible(false); this.gateSprites[k]?.arch.setVisible(false); this.gateSprites[k]?.portal.setVisible(false); }
