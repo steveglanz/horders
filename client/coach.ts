@@ -79,7 +79,7 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
     const r = w.classDef.resource;
     // Batch 16 step 5q (new player, kid: "is more good or bad?"; the kid read Heat as a meter that hurts when full).
     return `${r} is fuel for your skills: more is better. The number is how much you have, up to ${MAX_HEAT}.`
-      + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard.` : '');
+      + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard; full, it burns you.` : '');
   },
   // Batch 16 step 5zp (5zl panel, small phone: tapped "Needs 30 Heat" for 10 s with no word on what builds it): the first
   // time a skill can't fire for want of the resource (Coach.resourceDenied). Every class's bar fills on its own (World's
@@ -90,6 +90,10 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
       ? 'Heat fills on its own, and faster each time your attack hits: stand still so it fires, then tap again.'
       : `${r} fills on its own as you go: wait a moment, then tap again.`;
   },
+  // Batch 16 step 5zu (5zr panel, kid: read "Overheat!" over his hero as trouble, and nothing said what to do). The first
+  // time full Heat scorches the Emberwright (World: OVERHEAT.scorch of max health, hurtBy 'Overheat'), say why and the
+  // answer. Words open to Steve's veto.
+  overheat: (w) => `Overheat: your Heat hit full and burned you. Tap ${w.abilities[0]?.name ?? 'Flame Wave'} to spend Heat before the bar fills.`,
   // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
   stopsCast: (w) => {
     const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
@@ -350,6 +354,7 @@ export class Coach {
     if (w.state !== 'running' || w.phase !== 'fight') return '';
     const p = w.player;
     if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';
+    if (not('overheat') && (p.hurtBy?.Overheat ?? 0) > 0) return 'overheat';
     if (not('shielded') && p.shieldT > 0) return 'shielded';
     if (not('gear') && gearChip(w)) return 'gear';
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';

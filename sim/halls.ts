@@ -957,6 +957,47 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
   return { x: p.x, y: p.y };
 }
 
+/**
+ * Batch 16 step 5zw (casual and kid testers: an empty start room, then a corridor before the first foe): a run starts
+ * this many world units of walking short of where its first room wakes (`lead`), on the walking line from the
+ * entrance's middle to the first main-path room, so the first foe is up in about 2-2.5 s (it was 3.9-5.2 s). A map
+ * whose first wake is closer than `lead` keeps the entrance's middle. The map itself doesn't change.
+ */
+export const HALLS_START = { lead: 400 };
+
+/** Batch 16 step 5zw: where a run's party starts on map `m` (see HALLS_START). */
+export function hallsStart(m: HallsMap): { x: number; y: number } {
+  const first = mainRooms(m)[1];
+  if (first === undefined || first < 0) return { x: 0, y: 0 };
+  const rm = m.rooms[first];
+  const goal = m.packs.find((p) => p.room === first) ?? rm;
+  const line = hallsWalkLine(m, 0, 0, goal.x, goal.y);
+  // Walk the line in 5-unit steps to the first spot a hero there would wake a pack: inside a room-wake pack's room, or
+  // within reach of any pack.
+  const wakes = (x: number, y: number) => m.packs.some((p) => (p.roomWake && roomAt(m, x, y) === p.room) || sq(p.x - x) + sq(p.y - y) <= sq(HALLS.reach));
+  const pts: { x: number; y: number; d: number }[] = [];
+  let d = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], len = dhypot(b.x - a.x, b.y - a.y);
+    for (let t = 0; t < len; t += 5) {
+      const x = a.x + ((b.x - a.x) * t) / len, y = a.y + ((b.y - a.y) * t) / len;
+      if (wakes(x, y)) {
+        const at = d + t - HALLS_START.lead;
+        if (at <= 0) return { x: 0, y: 0 };
+        // Back along the line to `at`.
+        let k = pts.length - 1;
+        while (k > 0 && pts[k].d > at) k--;
+        const p = pts[k], q = k + 1 < pts.length ? pts[k + 1] : { x, y, d: d + t };
+        const f = q.d > p.d ? Math.min(1, (at - p.d) / (q.d - p.d)) : 0;
+        return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f };
+      }
+      pts.push({ x, y, d: d + t });
+    }
+    d += len;
+  }
+  return { x: 0, y: 0 };
+}
+
 /** H2c: the walking-graph path from (x1, y1) to (x2, y2), both ends included (the checker's walking line). */
 export function hallsWalkLine(m: HallsGeo, x1: number, y1: number, x2: number, y2: number): { x: number; y: number }[] {
   const out = [{ x: x1, y: y1 }];

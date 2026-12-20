@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -488,6 +488,14 @@ export const PARTY_CARDS = {
   breathRange: 300, breathHeal: 0.04, kindleTime: 2, kindleRadius: 60, warmRadius: 260, warmRegen: 0.2,
   standTime: 1, shellRadius: 50,
 };
+
+/**
+ * Batch 16 step 5zu (5zr panel, 3 testers: "a wasted tap costs the cooldown"): Quench (Kick, Shield Toss, Hush...)
+ * pressed with no cast in reach goes on this short lockout, not half its cooldown, so a tap a beat early can be tried
+ * again before the cast lands. The small bolt casters threw on a miss is gone: no tester saw it, and a 1 s bolt would
+ * let a ranged hero shoot on the move (STRICT plant, Steve 14 Dec). Bots never press it with nothing to stop.
+ */
+export const QUENCH_MISS_CD = 1;
 
 export const GROUP_TOOLS = {
   /** Emberwright, Kindling: Combustion lifts allies within this radius by this much damage for this long. */
@@ -2247,6 +2255,12 @@ export class World {
       // Quick Delve or Boss Rush). From the map seed, so it takes nothing from the run's rng.
       if (!this.firstDelve && !this.easeIn && this.bounty === undefined && !this.rush) addVisitors(this.halls, this.seed, this.dungeonId);
       this.hallsLayouts();
+      // Batch 16 step 5zw: the party starts HALLS_START.lead short of the first room's wake (it keeps its spread round the spot).
+      const st = hallsStart(this.halls);
+      for (let h = 0; h < this.heroes.length; h++) {
+        const q = this.heroPlayer(h);
+        q.x += st.x; q.y += st.y; q.px = q.x; q.py = q.y;
+      }
       this.phase = 'cleared';
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
       const done = opts.runsDone ?? 0;
@@ -3847,6 +3861,7 @@ export class World {
   }
 
   private afterClear(_def: (typeof ENCOUNTERS)[EncounterId]): void {
+    this.douseOmenFire();
     // Co-op: heroes who went down get back up between fights.
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
     this.namedFight = false;
@@ -4145,6 +4160,7 @@ export class World {
       if (!m.packs.some((pk) => pk.state === 'awake')) {
         this.phase = 'cleared';
         this.encounter = this.hallsMain;
+        this.douseOmenFire();
       }
       this.hallsQuietT = 0;
       return;
@@ -6264,15 +6280,8 @@ export class World {
     if (this.heroes.length > 1 && this.cls === 'lumen' && this.purify()) return;
     if (this.heroes.length > 1 && this.cls === 'bulwark' && this.callOut()) return;
     if (this.heroes.length > 1 && this.cls === 'slagbinder' && this.clinkerBoss()) return;
-    // Nothing to interrupt: half the cooldown back (and a small bolt for casters).
-    p.cds[3] = this.abilityCooldown(3) / 2;
-    if (this.cls === 'duskblade') return;
-    const n = this.nearestEnemies(p.x, p.y, 1, 480)[0];
-    if (n !== undefined) {
-      const e = this.enemies[n];
-      this.damageEnemy(n, 30 * this.dmgMult, true);
-      this.events.push({ type: 'ability', slot: 3, x: e.x, y: e.y, angle: 0, r: 30 });
-    }
+    // Nothing to interrupt: only a short lockout (QUENCH_MISS_CD), so an early tap can be tried again in time.
+    p.cds[3] = QUENCH_MISS_CD;
   }
 
   /** The ally a Lumen's Purify would cleanse: the one in range with the most Slag Grip stacks. -1 if none. */
@@ -14019,6 +14028,15 @@ export class World {
     const before = this.telegraphs.find((q) => !q.alive);
     this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name);
     if (before?.alive) before.echo = true;
+  }
+
+  /**
+   * Batch 16 step 5zu (5zr panel: "Fire Circle!" for 114 in a cleared room, 786 -> 621 between rooms, 256 -> 209 after
+   * a draft): a room's last kills left Kindled Dead circles that the clear's Spark draft froze and hid, so they landed
+   * after the pick with no foe in sight. A cleared room is safe: its Omen fire goes out on the clear.
+   */
+  private douseOmenFire(): void {
+    for (const t of this.telegraphs) if (t.alive && t.owner < 0 && t.blow === OMENS.kindledDead.hit) t.alive = false;
   }
 
   private omensOnKill(e: Enemy): void {
