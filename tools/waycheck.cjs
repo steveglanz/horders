@@ -67,7 +67,7 @@ async function toUrnWarden(page) {
     return { shown: ban.classList.contains('show') ? document.getElementById('bannerTitle').textContent : '', next: document.getElementById('next').textContent, phase: window.__ember.scene().world.phase };
   });
   ok(after.shown !== 'The Urn Warden', `banner 1 s after the Urn Warden fell (game ${won.toFixed(1)} s): "${after.shown}"`);
-  ok(after.next === 'Door guard: next room', `goal line after the Urn Warden: "${after.next}" (phase ${after.phase})`);
+  ok(after.next === '1 room to the boss', `goal line after the Urn Warden: "${after.next}" (phase ${after.phase})`);
 
   // Five walks out of the Urn Warden's room (R3, room 2): from its south-west, south-east and east side, and from under the doorway.
   // The last two go straight up through the doorway off its middle, the way the bot and the panel left the room on

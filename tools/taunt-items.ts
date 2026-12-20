@@ -3,7 +3,7 @@
 import { ENEMIES } from '../sim/content/enemies';
 import { COURT_TAUNTS } from '../sim/content/court';
 import { KILN_TAUNTS } from '../sim/content/kilnmother';
-import { BOSS_VERSION, ENCOUNTERS } from '../sim/content/dungeon';
+import { BOSS_VERSION, ENCOUNTERS, bossTrickTitle } from '../sim/content/dungeon';
 import { BOSS_BRIEFS, SHORT_TIP, SHORT_TITLE } from '../client/shorttips';
 
 const items = [
@@ -15,7 +15,7 @@ const items = [
   // fights (no version) show her name, so her base line is judged beside both.
   ...BOSS_BRIEFS.flatMap((b) => {
     const name = SHORT_TITLE[b.boss] ?? ENCOUNTERS[b.boss].name;
-    const titles = b.ver ? [`${BOSS_VERSION[b.boss].v[b.ver].name} version`, ...(b.boss === 'kilnMother' && b.ver === 'cataclysm' ? [name] : [])] : [name];
+    const titles = b.ver ? [bossTrickTitle(BOSS_VERSION[b.boss].v[b.ver]), ...(b.boss === 'kilnMother' && b.ver === 'cataclysm' ? [name] : [])] : [name];
     return titles.map((title) => ({ title, text: SHORT_TIP[b.tip], brief: true, full: b.tip }));
   }),
 ];

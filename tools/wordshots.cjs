@@ -13,7 +13,7 @@ const hero = fs.readFileSync(heroFile, 'utf8');
 const dist = path.resolve('dist');
 const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.url, 'http://x').pathname); const f = fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['frame', 'heat', 'bags', 'boss'];
-const JOBS = ['Charges: step aside', 'Big hits: keep clear', 'Casts: stop its blue bar', 'Hits from afar: keep moving', 'Heals foes: break it first', 'Comes in numbers', 'Bursts: lead it away', 'Shield in front: go round'];
+const JOBS = ['Charges: step aside', 'Big hits: keep clear', 'Casts: Quench it mid-cast', 'Hits from afar: keep moving', 'Heals foes: break it first', 'Comes in numbers', 'Bursts: lead it away', 'Shield in front: go round'];
 const NAMES = ['Hound', 'Hoarfrost Weaver', 'Sluice Crawler'];
 
 (async () => {

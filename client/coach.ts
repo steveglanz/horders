@@ -53,20 +53,25 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // The resource bar ("HEAT skills spend it 77"): what the number is, and its top. The opening's cast line said "builds".
   heat: (w) => {
     const r = w.classDef.resource;
-    return `Your skills cost ${r}. The number is how much you have, up to ${MAX_HEAT}.`
+    // Batch 16 step 5q (new player, kid: "is more good or bad?"; the kid read Heat as a meter that hurts when full).
+    return `${r} is fuel for your skills: more is better. The number is how much you have, up to ${MAX_HEAT}.`
       + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard.` : '');
   },
   // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
   stopsCast: (w) => {
     const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
     // Batch 16 step 5e (co-op duo, kid: "Quench" in room banners read as a guess): the line names the verb the banners use.
-    return w.classDef.kick ? `${name} stops a cast: tap it while a foe's blue bar fills, and its move never lands.`
-      : `"Stuns": tap ${name} to stun a foe. A stun also stops its blue cast bar (the banners call that a Quench).`;
+    // Batch 16 step 5q (co-op duo, kid: "Stuns" / "Quench" / "Interrupted!" read as three things): one verb, Quench,
+    // the word on every F button's tag, every room banner and the pop.
+    if (name === 'Quench') return 'Quench stops a cast: tap it while a foe\'s blue bar fills, and its move never lands.';
+    return w.classDef.kick ? `${name} is your Quench: tap it while a foe's blue bar fills, and its move never lands.`
+      : `${name} is your Quench: tap it while a foe's blue bar fills to stun it and stop the cast.`;
   },
   // The round chips under the health bar (Omens, and the Court's Mood).
   // Batch 15 step 13e: one chip since step 3, and it can hold only the floor's mood (the kid's "clock icon" in the
   // Foundry), so the line names the chip, not "round icons" and not only Omens.
-  omens: () => 'The chip under your health holds this delve\'s extra rules. Tap it to read them.',
+  // Batch 16 step 5q (veteran, min-maxer, small phone, survivors fan: the icons stayed unread; the line came mid-fight).
+  omens: () => 'The icons under your health are Omens: this delve\'s foe tricks. Tap them to read each one.',
   // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
   shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
   planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,
@@ -148,8 +153,8 @@ export class Coach {
         if (!this.kickSince) this.kickSince = now;
         if (now - this.kickSince > 5) return this.next('done', now, w);
         // The Lumen's and Slagbinder's F is a stun (the interrupt split): it breaks the cast all the same.
-        const verb = w.classDef.kick ? 'interrupt that cast' : 'stun that caster';
-        return this.show('kick', this.touch ? `Tap to ${verb}!` : `${verb[0].toUpperCase()}${verb.slice(1)}!`, b);
+        const verb = 'Quench that cast'; // batch 16 step 5q: one verb for every class (was interrupt / stun)
+        return this.show('kick', this.touch ? `Tap to ${verb}!` : `${verb}!`, b);
       }
       if (this.kickSince) return this.next('done', now, w);
       return this.quiet(w);
@@ -254,10 +259,11 @@ export class Coach {
     const not = (id: string) => !this.seenTips.has(id);
     // Batch 16 step 5e: the Heat line also between rooms (a Halls delve walks with phase 'cleared').
     if (not('heat') && this.heatShown(w)) return 'heat';
+    // Batch 16 step 5q: the Omens line also out of a fight (walking a Halls map, an intro), so it isn't read mid-fight.
+    if (not('omens') && w.state === 'running') { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return 'omens'; }
     if (w.state !== 'running' || w.phase !== 'fight') return '';
     const p = w.player;
     if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';
-    if (not('omens')) { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return 'omens'; }
     if (not('shielded') && p.shieldT > 0) return 'shielded';
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
     return '';

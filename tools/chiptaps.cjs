@@ -1,7 +1,7 @@
 // Batch 16 step 5l (20 Dec 2026 panel, 5 testers): every HUD chip and tag answers a tap with one plain line.
 //
 // For each place (Kiln, Coldmarrow, bot-filled Ashvents) at 320x568 and 430x932 this starts a delve, then:
-//   (a) the goal line between fights ("Door guard: N rooms on" and the like) shows a line on a tap;
+//   (a) the goal line between fights ("N rooms to the boss" and the like; was "Door guard: N rooms on" before batch 16 step 5q) shows a line on a tap;
 //   (b) puts every buff chip it can on the hero (Shielded, Hot Heels, Ward, Stored dmg, a set proc, two gear powers, ...),
 //       taps each chip on the screen (the "+N" chip on a narrow phone too) and checks the tip box shows a line;
 //   (c) the Omen chip's tap lists each Omen's line;
@@ -62,12 +62,12 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
 
         // (a) the goal line between fights.
         const goal = await page.evaluate(() => { const n = document.getElementById('next'); const r = n.getBoundingClientRect(); return { text: n.textContent, tip: n.getAttribute('data-tip'), box: { x: r.x, y: r.y, width: r.width, height: r.height } }; });
-        if (run.halls && /door/i.test(goal.text)) {
+        if (run.halls && /door|boss/i.test(goal.text)) {
           await tapAt(goal.box);
           const t = await tipText();
           check(!!t && t === goal.tip, `(a) goal line "${goal.text}" answers a tap: "${t}"`);
           await hideTip();
-        } else console.log(`     (a) goal line now "${goal.text}" (no door words: skipped)`);
+        } else console.log(`     (a) goal line now "${goal.text}" (no door or boss words: skipped)`);
 
         // (b) every buff chip, with the run held still so no chip changes under the finger.
         const chips = await page.evaluate(() => {

@@ -143,3 +143,16 @@ Each of the panel's small things got a fix or a reason; words are open to Steve'
 | Bags compare: no per-stat difference (min-maxer) | Fix: "If you equip it: +2.5% damage · -12 health ..." under the worn piece (`statSwap`) |
 | Which stat Temper rerolls (min-maxer) | Fix: "Temper rerolls Power (+22.6% damage), its weakest bonus stat." on the card and the button's tip (`temperTarget`, the same pick `temperItem` makes) |
 | Ally name tags over the hero in 2D (casual, survivors fan) | Fix: an ally's name over your own hero fades back (0.3), as it already did over a foe's bar |
+
+## Batch 16 step 5q (panel 20 Dec 2026, N2): the last unread words
+
+Each word the 5o panel still couldn't read got a word change, a line or a reason; words are open to Steve's veto. Check: `node tools/words5qshots.cjs <out>` (goal line, Omens line out of a fight, F tag and pop at 320x568 and 430x932) and `tests/words-5q.test.ts`.
+
+| Found | Fix or reason |
+|---|---|
+| "Door guard: 3 rooms on" read by nobody without its tip (new player, kid, small phone, casual, min-maxer; "what guards what door?") | The line counts to the boss, which everyone knows: "4 rooms to the boss", "1 room to the boss", "Boss after this room" (in the guard's room), then "The boss door is open" (`guardLine`). The door guard keeps its name on the Map, its gold mark and the tap: "Rooms still to walk before the boss. The last one holds the door guard: win its fight and the boss door opens." The guard's room is always the last one before the door, so the count is true |
+| Omen icon row unread (small phone, veteran, min-maxer, survivors fan); the "tap the chip" line came mid-fight | The line now comes out of a fight too, as a delve starts (walking a Halls map): "The icons under your health are Omens: this delve's foe tricks. Tap them to read each one." A word under every icon does not fit 7 icons at 320 px; the chip says "Omens" from 5e |
+| Heat for a first-timer: "is more good or bad?" (new player, kid read it as a meter that hurts when full) | The opening's first cast line: "Heat is your skill fuel. It builds as you fight: tap to spend it." The word line for a saved hero: "Heat is fuel for your skills: more is better. ..." The bar keeps "skills spend it" (13e; "fuels skills" before it did no better) |
+| Quench / Stuns / Interrupted, three words for one thing (co-op duo, kid) | One verb, Quench, the word 54 room banners already use. Every F button's tag says "Quench" (was "Stops cast" or "Stuns"); the Emberwright's button is named Quench, so its tag stays "Stops cast". The pop says "Quenched!" (was "Interrupted!"); the first-cast line says "Hush is your Quench: tap it while a foe's blue bar fills ..."; the coach pulse "Tap to Quench that cast!". "Stunned" on a foe frame stays: it is the foe's state after any stun (Rim Smash, Charge too) |
+| "Cracking version" (small phone) | The short-phone boss banner title reads like the Omens' "Foe trick: Warded" beside it: "Trick: Cracking" (`bossTrickTitle`; no longer than the old one, so `tools/tauntfit.cjs` and `tools/shorttips.cjs` still pass at 320). Taller phones keep "Aunt Ebb · Surging version" with the boss's name |
+| "CASTS: STOP ITS BLUE BAR" when no blue bar was up (kid) | The caster's frame line names the verb, not a bar that may not be showing: "Casts: Quench it mid-cast" |

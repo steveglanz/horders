@@ -317,6 +317,11 @@ export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { na
  * casual tester didn't read the bare word as one.
  */
 export const versionTitle = (bossName: string, ver: { name: string }): string => `${bossName} · ${ver.name} version`;
+/**
+ * Batch 16 step 5q (small phone, 20 Dec: "Cracking version" was a name she couldn't place; the short banner drops the
+ * boss's name): the short title reads like the Omens' "Foe trick: Warded" beside it, "Trick: Cracking" (no longer than "Cracking version", so it fits at 320).
+ */
+export const bossTrickTitle = (ver: { name: string }): string => `Trick: ${ver.name}`;
 /** This boss's named version, or undefined (the Kiln Mother's only in her remade fight, `kmStage` > 0). */
 export const bossVersion = (kind: string, variant: string, kmStage: number): { name: string; does: string } | undefined =>
   kind === 'kilnMother' && !kmStage ? undefined : BOSS_VERSION[kind]?.v[variant];

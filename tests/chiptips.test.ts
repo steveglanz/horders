@@ -5,7 +5,7 @@ import { SETS } from '../sim/content/sets';
 // Batch 16 step 5l: every HUD chip's tap line (the client check is tools/chiptaps.cjs).
 describe('HUD chip tap lines', () => {
   it('names every goal line guardLine can give', () => {
-    for (const line of ['Door guard: next room', 'Door guard: 3 rooms on', 'Find the door guard', 'The boss door is open']) {
+    for (const line of ['1 room to the boss', '3 rooms to the boss', 'Boss after this room', 'The boss door is open']) {
       expect(goalTip(line).length).toBeGreaterThan(20);
     }
     expect(goalTip('Fight 2 of 5')).toBe('');

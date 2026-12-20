@@ -45,8 +45,9 @@ export const CHIP_TIPS = {
   /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */
-  doorGuard: 'The door guard keeps the boss door shut: win its fight to open the door. "Rooms on" counts the rooms still to walk to it.',
-  findGuard: 'The door guard keeps the boss door shut: win its fight to open the door.',
+  // Batch 16 step 5q: the line now counts rooms to the boss; the tip names the door guard (the Map and its gold mark do).
+  doorGuard: 'Rooms still to walk before the boss. The last one holds the door guard: win its fight and the boss door opens.',
+  findGuard: 'This room holds the door guard: win its fight and the boss door opens.',
   bossDoor: 'The door guard is beaten: walk to the boss door and through it to the boss.',
 };
 
@@ -58,8 +59,8 @@ export function setChipTip(set: SetId, piece: 0 | 1, both = false): string {
 
 /** The Halls goal line's tap tip, from the line guardLine (sim/halls.ts) gave. */
 export function goalTip(line: string): string {
-  if (line.startsWith('Door guard:')) return CHIP_TIPS.doorGuard;
-  if (line === 'Find the door guard') return CHIP_TIPS.findGuard;
+  if (/^\d+ rooms? to the boss$/.test(line)) return CHIP_TIPS.doorGuard;
+  if (line === 'Boss after this room') return CHIP_TIPS.findGuard;
   if (line === 'The boss door is open') return CHIP_TIPS.bossDoor;
   return '';
 }

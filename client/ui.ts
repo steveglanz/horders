@@ -28,7 +28,7 @@ import { roleOf } from './net/lobby';
 import { Coach, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
-import { FIRST_SIGHT, HELP, jobLine } from '../sim/content/help';
+import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
@@ -326,7 +326,10 @@ export class Hud {
       b.dataset.tipTouch = 'off';
       b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
-      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${stun ? 'Stuns' : 'Stops cast'}</span>` : ''; // plain words (12 Dec): "Kick" meant nothing to a new player
+      // Plain words (12 Dec): "Kick" meant nothing to a new player. Batch 16 step 5q (co-op duo, kid: "Stuns", "Quench" and
+      // "Interrupted!" were three words for one thing): the room banners' verb is Quench, so every F button wears it; the
+      // Emberwright's button is already named Quench, so its tag says what that does.
+      const fTag = i === INTERRUPT_SLOT ? `<span class="ftag">${quenchTag(a.name)}</span>` : '';
       // Batch 16 step 5e (new player, 19 Dec: "New skill: Blink, I never found where it went"): a skill the end screen
       // named as new wears a lit "New" tag on its button until its first press (hero.tipsSeen abNew/abSeen keys).
       const fresh = i !== INTERRUPT_SLOT && w.unlocked(i) && !!this.tipSeen?.(`abNew:${cls}:${i}`) && !this.tipSeen(`abSeen:${cls}:${i}`);
@@ -388,7 +391,7 @@ export class Hud {
       + (touch ? '' : '<div class="pabs-hint" style="grid-column:1/-1">Hover an ability for what it does.</div>');
     pabs.querySelectorAll('.pab').forEach((el, i) => {
       const a = def.abilities[i];
-      setTip(el, () => `<b>${a.name}</b><br>${a.text}<br><span class="tip-m">${[a.cost ? `${a.cost} ${def.resource}` : 'Free', `${a.cooldown}s cooldown`, i === INTERRUPT_SLOT ? 'Interrupts casts' : ''].filter(Boolean).join(' · ')}</span>`);
+      setTip(el, () => `<b>${a.name}</b><br>${a.text}<br><span class="tip-m">${[a.cost ? `${a.cost} ${def.resource}` : 'Free', `${a.cooldown}s cooldown`, i === INTERRUPT_SLOT ? 'Quench: stops casts' : ''].filter(Boolean).join(' · ')}</span>`);
       // A tap shows the whole card too, not only a long press (batch 15 step 4: the tap-every-button pass found the
       // pause menu's ability cards did nothing on a tap).
       el.addEventListener('click', () => toggleTip(el));
@@ -1303,7 +1306,8 @@ export class Hud {
    */
   interruptPop(w: World, castName: string, staggered: boolean): void {
     const what = castName ? `${castName} stopped` : 'Cast stopped';
-    this.midPop(w, 'Interrupted!', staggered ? `${what}. Staggered: double damage` : what, 1.4, '');
+    // Batch 16 step 5q: the pop says the banners' verb ("Quench its Ground Pound" -> "Quenched!"), not a third word.
+    this.midPop(w, 'Quenched!', staggered ? `${what}. Staggered: double damage` : what, 1.4, '');
   }
 
   /** A big mid-screen line with a small sub line under it, held `secs` of game time. `tone` '' is the interrupt blue, 'good' green, 'gold' the gold of a choice. */

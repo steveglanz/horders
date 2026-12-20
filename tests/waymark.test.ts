@@ -34,13 +34,13 @@ describe('finding the way after a mid-room fight', () => {
     const m = w.halls!;
     // The opening: R0, R1 (hounds), R3 (the Urn Warden), R5 (the Crock, the door guard).
     m.seen.fill(false); m.seen[0] = true;
-    expect(guardLine(m)).toBe('Door guard: 3 rooms on');
+    expect(guardLine(m)).toBe('3 rooms to the boss');
     m.seen[1] = true;
-    expect(guardLine(m)).toBe('Door guard: 2 rooms on');
+    expect(guardLine(m)).toBe('2 rooms to the boss');
     m.seen[2] = true;
-    expect(guardLine(m)).toBe('Door guard: next room');
+    expect(guardLine(m)).toBe('1 room to the boss');
     m.seen[3] = true;
-    expect(guardLine(m)).toBe('Find the door guard');
+    expect(guardLine(m)).toBe('Boss after this room');
     m.packs.find((p) => p.guard)!.state = 'cleared';
     expect(guardLine(m)).toBe('The boss door is open');
   });

@@ -219,7 +219,7 @@ describe('the opening coach', () => {
     w.player.x += 200;
     w.phase = 'fight';
     // Batch 4 step 4: the first cast line says what Heat is for.
-    expect(c.tick(w, bar, roll)).toMatchObject({ kind: 'cast', text: 'Heat builds as you fight. Tap to spend it.' });
+    expect(c.tick(w, bar, roll)).toMatchObject({ kind: 'cast', text: 'Heat is your skill fuel. It builds as you fight: tap to spend it.' });
     w.player.cds[0] = 3;
     expect(c.tick(w, bar, roll)).toBeNull();
     expect(c.step).toBe('roll');
