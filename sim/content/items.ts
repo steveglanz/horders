@@ -810,6 +810,12 @@ export interface Item {
   ringFx?: RingFxId;
   /** Batch L step L3: rolled with RING.stats times the stats (an Epic+ ring, from a chest); the Forge keeps the share. */
   strong?: true;
+  /**
+   * Batch L step L4: a Rare-or-better amulet's skill buff, set when it drops (from its id, amuletFrom) and by a Temper
+   * reroll. Amulets found before L4 have none until a Temper rolls one (so saved heroes and the gate's heroes fight as
+   * before).
+   */
+  amulet?: AmuletBuff;
 }
 
 /**
@@ -858,6 +864,59 @@ export function ringFxValue(id: RingFxId, rarity: Rarity): number {
 /** The tooltip line of a ring's effect: "Second Firing: Each kill heals you 1.5% of your health." */
 export function ringFxLine(it: Pick<Item, 'ringFx' | 'rarity'>): string {
   return it.ringFx ? `${RING_FX[it.ringFx].name}: ${RING_FX[it.ringFx].text(ringFxValue(it.ringFx, it.rarity))}` : '';
+}
+
+/**
+ * Batch L step L4 (docs/design/loot-chase.md 2f and section 11; roadmap row L4): the trinket slot is the amulet, and
+ * every Rare-or-better amulet carries one small buff to one of your skills: an action-bar slot's cooldown is shorter,
+ * or (Q and R, the slots that cost) it costs less. The buff names the slot, not the ability, so it works for whichever
+ * ability or option sits there, for every class. Higher rarity rolls the higher band (AMULET.pct). The buff comes from
+ * the item's id when it drops (no random call, so loot streams stay the same); a Temper rerolls it (Item.amulet).
+ */
+export type AmuletKind = 'cd' | 'cost';
+export interface AmuletBuff {
+  /** Action-bar slot: 0 Q, 1 E, 2 R, 3 F. */
+  slot: number;
+  kind: AmuletKind;
+  /** Percent off the cooldown or the cost (whole number). */
+  pct: number;
+}
+export const AMULET = {
+  /** Percent band by rarity, [low, high]. */
+  pct: { rare: [6, 8], epic: [8, 10], legendary: [10, 12], mythic: [12, 15] } as Partial<Record<Rarity, [number, number]>>,
+  /** The buffs an amulet can roll: every slot's cooldown, and the cost of Q and R (E and F cost nothing). */
+  buffs: [
+    { slot: 0, kind: 'cd' }, { slot: 0, kind: 'cost' }, { slot: 1, kind: 'cd' },
+    { slot: 2, kind: 'cd' }, { slot: 2, kind: 'cost' }, { slot: 3, kind: 'cd' },
+  ] as { slot: number; kind: AmuletKind }[],
+  /** Item score per percent of buff (itemScore), so a better buff reads as an upgrade. */
+  scorePerPct: 1,
+};
+export const AMULET_KEYS = ['Q', 'E', 'R', 'F'];
+
+/** A buff picked from a number: which buff, then its percent inside the rarity's band. */
+export function amuletFrom(n: number, rarity: Rarity): AmuletBuff | undefined {
+  const band = AMULET.pct[rarity];
+  if (!band) return undefined;
+  const x = Math.imul(n >>> 0, 0x9e3779b1) >>> 0;
+  const b = AMULET.buffs[x % AMULET.buffs.length];
+  return { slot: b.slot, kind: b.kind, pct: band[0] + ((x >>> 8) % (band[1] - band[0] + 1)) };
+}
+
+/** An item's amulet buff (none off the amulet slot or below Rare). */
+export function amuletBuff(it: Pick<Item, 'slot' | 'rarity' | 'amulet'>): AmuletBuff | undefined {
+  return it.slot === 'trinket' && AMULET.pct[it.rarity] ? it.amulet : undefined;
+}
+
+/** Whether a Temper on this item rolls an amulet buff: a Rare-or-better amulet, with a buff or (found before L4) not. */
+export function amuletTemper(it: Pick<Item, 'slot' | 'rarity'>): boolean {
+  return it.slot === 'trinket' && !!AMULET.pct[it.rarity];
+}
+
+/** The buff in words: "Rim Smash (Q) is ready 8% sooner." `skill` is the hero's ability in that slot, if known. */
+export function amuletLine(b: AmuletBuff, skill?: string): string {
+  const who = skill ? `${skill} (${AMULET_KEYS[b.slot]})` : `Your ${AMULET_KEYS[b.slot]} skill`;
+  return b.kind === 'cd' ? `${who} is ready ${b.pct}% sooner.` : `${who} costs ${b.pct}% less.`;
 }
 
 export type WeaponFxId =

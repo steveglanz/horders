@@ -233,3 +233,26 @@ So a strong ring about every 10 delves past the caps (section 2e's model: one ev
 Boss band with the strongest ring (`tools/matrix.ts`, Wrackline t13, hero-t13 files with the worn ring made strong, Mythic, Hot Rim; seeds 1-6, Bulwark 1-12): Emberwright 60 -> 64 s; Bulwark 96 -> 65 s (stats only 79 s, Hot Rim only 71 s). Both inside 60-90. The matrix gate's own hero files hold no strong ring, so its cells don't move from the rings themselves.
 
 Not done: the chest screen and odds don't say "may hold a ring" yet (loot win screen thread, L5 best in slot).
+
+## 11. Step L4 built (20 Dec 2026): amulets with a skill buff
+
+- **The trinket slot is the amulet.** Item cards, the Hero tab and the progress line say "Amulet". The pieces keep their names (Warm Sherd, Bosun's Whistle...): worn on a cord, as the slot icon already drew them. Renaming them all is left out (design call, open to Steve's veto).
+- **Every Rare-or-better amulet buffs one skill slot** (`AMULET`, `amuletFrom`, `amuletBuff` in sim/content/items.ts): that slot's **cooldown is shorter**, or for Q and R, the two slots that cost, it **costs less**. Six buffs: Q, E, R, F cooldown; Q, R cost. Rare 6-8%, Epic 8-10%, Legendary 10-12%, Mythic 12-15%. A Treasure amulet carries one too.
+- **Design call (open to Steve's veto): the buff names the slot, not one ability.** So it works for every class and for whichever option sits in that slot (section 2f asked for "the option you took"), and each buff is the same rule in the sim (`World.abilityCooldown`, `World.abilityCost`, after every talent and Relic). The card names the hero's own ability: "Rim Smash (Q) is ready 8% sooner." / "Sanctuary (R) costs 12% less." Section 2f's examples (burn 1 s longer, 20% wider) would each need their own code in every ability; that is a later step if the plain kinds feel flat.
+- **No random call**: the buff comes from the item's id when it drops, so loot streams, the chest rolls and the server's re-check stay the same.
+- **Temper rerolls the buff** on a Rare+ amulet (`temperAmulet` in sim/forge.ts, seeded like a stat Temper, same price): any of the six, a fresh percent in the rarity's band; the amulet's stats stay. Hub line: "Temper rerolls its skill buff: any skill, 8-10% at Epic." This is the long "right buff for my build" chase.
+- **Score**: `itemScore` adds `AMULET.scorePerPct` (1) per percent, so a better buff reads as an upgrade on the end screen and in Bags.
+- **Old saves**: amulets found before L4 have no buff (so saved heroes and the gate's hero files fight exactly as before); their first Temper rolls one ("Give it a skill buff").
+
+**Done-when.** Each buff is tested against its ability for every class, with and without every ability option (tests/amulets-l4.test.ts: only that slot's cooldown or cost moves, a cast pays the shorter cooldown and the lower cost). Boss band with the strongest buff, `tools/bossfeel.ts` solo Coldmarrow t4, hero-t4 (Emberwright) with its Mythic amulet set to each buff at 15%, PLAYER=avg, seeds 1-8:
+
+| Amulet | Wins | Boss fight median |
+|---|---|---|
+| no buff | 8/8 | 85 s |
+| Q cooldown 15% | 8/8 | 81 s |
+| R cooldown 15% | 8/8 | 84 s |
+
+Inside 60-90 s. The matrix's hero files carry no buff (old amulets), so its cells don't move. Runs: project files horders/design/loot-chase-20dec/l4/.
+
+Not measured: the loot probe's dry runs past the caps with amulet rerolls (L7 re-measures with L3 + L4 together). Temper's reroll is an ember sink, not a drop, so it doesn't count as "an upgrade from a delve" in the probe as written.
+

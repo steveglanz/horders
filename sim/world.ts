@@ -2645,6 +2645,13 @@ export class World {
 
   /** Resource cost of an action-bar slot after talents. */
   abilityCost(slot: number): number {
+    // Batch L step L4: an amulet's cost buff on this slot (amuletBuff); rounded, so a 25 cost at 8% is 23.
+    const a = this.loadout.amulet;
+    const c = this.baseCost(slot);
+    return a && a.kind === 'cost' && a.slot === slot ? Math.round(c * (1 - a.pct / 100)) : c;
+  }
+
+  private baseCost(slot: number): number {
     const alt = this.altAt(slot);
     if (alt) return alt.def.cost;
     if (this.cls === 'emberwright' && slot === 0) return Math.max(0, ABILITIES[0].cost - 6 * this.rank('rollingInferno') - TREE.tinderCost * this.tree('tinder'));
@@ -2653,9 +2660,12 @@ export class World {
   }
 
   abilityCooldown(slot: number): number {
+    // Batch L step L4: an amulet's cooldown buff on this slot (amuletBuff), after every talent and Relic.
+    const a = this.loadout.amulet;
+    const amulet = a && a.kind === 'cd' && a.slot === slot ? 1 - a.pct / 100 : 1;
     // Wet Rag (a Relic): the F slot comes back faster, the rest slower.
-    if (this.player.relic === 'wetRag') return this.baseCooldown(slot) * (slot === 3 ? RELIC.ragF : RELIC.ragOther);
-    return this.baseCooldown(slot);
+    if (this.player.relic === 'wetRag') return this.baseCooldown(slot) * (slot === 3 ? RELIC.ragF : RELIC.ragOther) * amulet;
+    return this.baseCooldown(slot) * amulet;
   }
 
   private baseCooldown(slot: number): number {
