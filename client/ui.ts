@@ -182,7 +182,8 @@ export function quickTimeLine(t: number, bestBefore?: number): string {
  * only flavour (the Kiln Mother's taunts)).
  */
 /** `oneLine`: one line on every phone, not only a short one (batch 6 step 3: a boss's arrival brief). */
-export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean; oneLine?: boolean };
+/** `stack` (batch 16 step 5zb): on a portrait phone the title always goes over the sub, whatever their length (the down banner). */
+export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean; oneLine?: boolean; stack?: boolean };
 export type BannerNext = { title: string; sub: string; next?: BannerNext } & BannerShort;
 
 /** Banner text into the pause menu's HTML. */
@@ -557,8 +558,10 @@ export class Hud {
     // Numbers only, so innerHTML is safe; the max sits in its own span so a narrow phone can drop it.
     // Batch 6 step 5: a bot on its way says who it is and about when you're up ("Cutwick: 4 s"). Names are class names.
     const coming = rev >= 0 && !noRevive ? rescuerOf(w, w.acting) : null;
-    const comingLine = coming && isBotAlly(w, coming.by) ? `${botName(w.heroes[coming.by].name)}: ${Math.max(1, Math.ceil(coming.secs))} s` : '';
-    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span><span class="hplong">Reviving </span>${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : comingLine ? `<span><span class="hplong">Down · </span>${comingLine}</span>` : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
+    // Batch 16 step 5zb (5z panel, co-op duo: a bare "54%" / "Cutwick: 5 s" on the bar while down, no word): the words
+    // "Reviving" and "Down" stay on every phone; at 340 px and under the rescuer's name drops ("Down · 5 s").
+    const comingLine = coming && isBotAlly(w, coming.by) ? `<span class="hpwho">${esc(botName(w.heroes[coming.by].name))} in </span>${Math.max(1, Math.ceil(coming.secs))} s` : '';
+    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span>Reviving ${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : comingLine ? `<span>Down · ${comingLine}</span>` : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
     // Phones show just "Down" / "45%" in the bar, so the how-to goes in a banner the moment you fall.
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
@@ -566,7 +569,9 @@ export class Hud {
     // Batch 16 step 5c (19 Dec panel: the casual went down twice without knowing which attack): the banner's title names
     // the blow the moment you fall ("Felled by Ground Pound (Morrowfang)", sim/mastery.ts blowLine); "You're down" when
     // nothing was recorded.
-    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner(downTitle(p), noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you');
+    // Batch 16 step 5zb (5z panel, co-op duo, cd-022-down2.png): the title and "Stay put: ..." ran side by side and into
+    // each other, so the down banner always stacks, title over sentence (BannerShort.stack).
+    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner(downTitle(p), noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you', false, undefined, { stack: true });
     this.wasDown = down;
     this.wasNoRevive = noRevive;
     if (hpHtml !== this.hpHtml) { this.hpHtml = hpHtml; $('hpText').innerHTML = hpHtml; }
@@ -1448,7 +1453,7 @@ export class Hud {
   private boilWarned = -1;
 
   banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
-    const { short, shortTitle, unlisted, oneLine } = brief;
+    const { short, shortTitle, unlisted, oneLine, stack } = brief;
     const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
@@ -1462,7 +1467,7 @@ export class Hud {
     const subEl = $('bannerSub');
     subEl.textContent = sub;
     subEl.style.fontSize = '';
-    this.bannerCur = { title, sub, short, shortTitle, unlisted, oneLine };
+    this.bannerCur = { title, sub, short, shortTitle, unlisted, oneLine, stack };
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
@@ -1518,6 +1523,7 @@ export class Hud {
     // Batch 16 step 5r (small phone panel, 5o, 320x568 Large text): a title beside a sub that wrapped read as two broken
     // pieces ("Foe trick: Warded | Save a big hit for the shield."). On a portrait phone a wrapped sub always goes under.
     const portrait = this.narrow.matches && window.innerHeight > window.innerWidth;
+    if (stack && portrait && line && sub && !b.classList.contains(two)) { subEl.style.fontSize = ''; b.classList.add(two); }
     if (b.classList.contains(two) && (portrait || subEl.scrollHeight > subEl.clientHeight + 1)) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
