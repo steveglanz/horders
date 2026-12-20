@@ -136,6 +136,26 @@ export function upgradeItem(h: HeroProfile, itemId: string): boolean {
   return true;
 }
 
+/** Which of `it`'s stats a Temper rerolls: the weakest bonus stat relative to what an average roll would give (index). */
+function temperSlot(it: Item): number {
+  let worst = 1;
+  let worstShare = Infinity;
+  for (let k = 1; k < it.stats.length; k++) {
+    const s = it.stats[k];
+    const share = s.value / (STATS[s.stat].perLevel * base(it.ilvl) * 0.95);
+    if (share < worstShare) { worstShare = share; worst = k; }
+  }
+  return worst;
+}
+
+/**
+ * Batch 16 step 5n (min-maxer, 20 Dec panel: "Temper doesn't say which stat it rerolls"): the stat a Temper would
+ * reroll now, or undefined when the item has no bonus stat.
+ */
+export function temperTarget(it: Item): { stat: Stat; value: number } | undefined {
+  return it.stats.length > 1 ? it.stats[temperSlot(it)] : undefined;
+}
+
 /**
  * Rerolls the weakest bonus stat (by its share of a fresh roll's average)
  * into a different stat the item doesn't have, at the item's level.
@@ -146,14 +166,7 @@ export function temperItem(h: HeroProfile, itemId: string): { from: Stat; to: St
   const check = canTemper(h, it);
   if (!check.ok) return null;
   const rng = new Rng((hashId(it.id) * 2654435761) ^ ((h.forged ?? 0) + 1) * 40503);
-  // Weakest bonus stat relative to what an average roll would give.
-  let worst = 1;
-  let worstShare = Infinity;
-  for (let k = 1; k < it.stats.length; k++) {
-    const s = it.stats[k];
-    const share = s.value / (STATS[s.stat].perLevel * base(it.ilvl) * 0.95);
-    if (share < worstShare) { worstShare = share; worst = k; }
-  }
+  const worst = temperSlot(it);
   const have = new Set(it.stats.map((s) => s.stat));
   const pool = (Object.keys(STATS) as Stat[]).filter((s) => !have.has(s));
   if (!pool.length) return null;
