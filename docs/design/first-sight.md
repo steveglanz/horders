@@ -291,3 +291,15 @@ Design calls, words open to Steve's veto. Check: `tests/words-5x.test.ts`; `tool
 | SPENT on a party row (co-op duo) | "Passed": the Flue's verb ("pass it on"); the row's tap tip unchanged |
 | Stored dmg / Ward (co-op duo), Warded (small phone, veteran): each answers a tap since 5l, nobody tapped | One first-sight line each the first time it shows in a fight (coach WORD_LINES stored / ward / warded): "Stored dmg: healing past full health is saved, and your basic attacks spend it as extra damage." / "Ward: a shield on you. The number is how much damage it takes before your health does." / "Warded: this foe has a shield. Break the shield first, then its health drops." |
 | Banked Heart's "+N" read as part of it (min-maxer, veteran) | The folded-chips chip reads "+N more" |
+
+## Batch 16 step 5zt (panel 5zr, 20 Dec 2026, N2): text that lingered over the fight
+
+Check: `npx vite build && node tools/linger5zt.cjs <outDir>` (320x568, Large text; main 4 FAIL, this step ALL PASS). Layout and timings open to Steve's veto.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Run level tip open 12 s over the Urn Warden's bar (kid) | A press held past 380 ms opens the tip by the long-press path, which swallows the tap; only the tap set the 6 s close, so nothing closed it until the next touch (reproduced with the play driver) | Every run HUD tip closes on its own after 6 s however it opened (client/tips.ts HUD_TIP_MS; the Omen chip keeps its 4-12 s by list length) |
+| "Frozen Locket to bags" toast under the Omens line at 320 (small phone) | On phones the coach's corner line and the loot toasts share the bottom corner by the stick, every size | While a line shows in that corner the toasts stand just above it (body.coachLift), and drop back when it goes |
+| "Visitors" banner fading under the foe bar at 320 (small phone) | Proven no overlap: the banner starts 8 px under the foe frame at 320 Large text, opacity 1 (sp-017 shows it whole); sp-009 caught its 0.35 s fade-out | No change |
+| Hint boxes stay after use, "Shielded" with no shield (min-maxer) | Word lines show 6 s; a roll's guard lasts a fraction of a second | Design call: a word line whose thing is over or used (shield gone, Ward gone, skill cast for the Heat line, Quench pressed for its line, no longer Planted) closes once it has been up 3 s (coach WORD_MIN / WORD_DONE) |
+| "Ground Pound!" faint behind the orange arrow (new player) | The arrow is the door guard's gold chevron, a page element over the canvas, pointing down at the Crock while the hero stood beside it; "faint" was the name's last 0.1 s of fade (look 1.5 s after the 1.6 s name) | A hit name that would touch the guard chevron or the way-on arrow moves to the nearest clear spot just above (or, with no room under the top HUD, below) it, apart from other names still up (2D) |

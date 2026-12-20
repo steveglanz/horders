@@ -201,6 +201,8 @@ interface FloatText {
   vx: number;
   /** Batch 16 step 5m: a heal number's amount and where it rose from, so heals on one spot add up into one number. */
   heal?: { amount: number; x: number; y: number };
+  /** Batch 16 step 5zt: a hit name over your hero (kept off the door guard's chevron). */
+  name?: boolean;
 }
 
 /** Characters draw a little larger than their hitboxes so they read on phones. */
@@ -2036,6 +2038,7 @@ export class GameScene extends Phaser.Scene {
               // A line's own height above it (Large text makes them taller than the old 22 px step).
             const y = up ? Math.min(w.player.y - 72, up.txt.y - up.txt.height - 2) : w.player.y - 72;
               this.bigHitFloat = this.floatText(w.player.x, y, ev.name, '#ff8a6a', 17, false, 1.6);
+              this.bigHitFloat.name = true;
             }
           }
           break;
@@ -4194,6 +4197,20 @@ export class GameScene extends Phaser.Scene {
     const gameNow = w.state === 'running' ? w.time + a * TICK : -1;
     const fdt = gameNow >= 0 && this.floatClock >= 0 ? Math.min(Math.max(0, gameNow - this.floatClock), 0.25) : dt;
     this.floatClock = gameNow;
+    // Batch 16 step 5zt (5zr panel, new player: "Ground Pound!" sat faint behind the door guard's gold chevron, a page
+    // element over this canvas): standing by the guard, the name over your head met the chevron over its head. A hit
+    // name that would touch the chevron moves up past it (2D; the 3D view draws its own names).
+    // The way-on arrow too, when a name comes while you walk.
+    const gzc = cam.zoom * ((this.canvasBox.rect.width || 1) / this.game.canvas.width);
+    const marks = this.bridge || !this.halls || !(gzc > 0) ? [] : [this.halls.guardAt, this.halls.arrowAt]
+      .filter((q) => !!q).map((q) => ({ l: cam.worldView.x + q!.l / gzc, r: cam.worldView.x + q!.r / gzc, t: cam.worldView.y + q!.t / gzc, b: cam.worldView.y + q!.b / gzc }));
+    // Up past a mark only below the top HUD (health row, chips, foe frame); with no room there, just under the mark.
+    let hudB = -Infinity;
+    if (marks.length) for (const id of ['hudTop', 'fxRow', 'target']) {
+      const e = id === 'hudTop' ? document.querySelector<HTMLElement>('#hud > .row') : document.getElementById(id);
+      const q = e && !e.hidden ? e.getBoundingClientRect() : null;
+      if (q && q.height) hudB = Math.max(hudB, cam.worldView.y + (q.bottom - this.canvasBox.rect.top) / gzc);
+    }
     for (const t of this.floats) {
       if (t.life <= 0) continue;
       t.life -= fdt;
@@ -4213,6 +4230,24 @@ export class GameScene extends Phaser.Scene {
       const flo = view.x + 4 / cam.zoom + fhw;
       const fhi = view.right - 4 / cam.zoom - fhw;
       if (flo <= fhi) t.txt.x = Math.min(fhi, Math.max(flo, t.txt.x));
+      if (t.name && marks.length) {
+        const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom, x = t.txt.x;
+        const off = (y: number, q: { l: number; r: number; t: number; b: number }) => !(x - fhw < q.r && x + fhw > q.l && y - hh < q.b && y + hh > q.t);
+        if (!marks.every((q) => off(t.txt.y, q))) {
+          // The nearest spot just above or below a mark (or another hit name still up) that touches none of them and
+          // stays under the top HUD, so two names stay apart as step 5zp stacks them.
+          const names = this.floats.filter((o) => o !== t && o.name && o.life > 0)
+            .map((o) => ({ l: o.txt.x - o.txt.displayWidth / 2, r: o.txt.x + o.txt.displayWidth / 2, t: o.txt.y - o.txt.displayHeight / 2, b: o.txt.y + o.txt.displayHeight / 2 }));
+          const all = [...marks, ...names];
+          const clear = (y: number) => all.every((q) => off(y, q));
+          let best = t.txt.y, bd = Infinity;
+          for (const q of all) for (const y of [q.t - hh - gap, q.b + hh + gap]) {
+            const d = Math.abs(y - t.txt.y) - (y < t.txt.y ? 0.5 : 0); // a tie goes up
+            if (d < bd && y - hh >= hudB && clear(y)) { bd = d; best = y; }
+          }
+          t.txt.y = best;
+        }
+      }
       t.txt.setAlpha(Math.min(1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
@@ -8923,6 +8958,7 @@ export class GameScene extends Phaser.Scene {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.heal = undefined;
+    t.name = undefined;
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;

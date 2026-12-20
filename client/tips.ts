@@ -12,12 +12,27 @@ const HOVER_MS = 260;
 const MOVE_PX = 10;
 
 const rich = new WeakMap<Element, () => string>();
+/** How long a run HUD tip stays up (setTipLife), however it opened. */
+const life = new WeakMap<Element, number>();
+/**
+ * Batch 16 step 5zt (5zr panel, kid: the Run level tip stayed over the Urn Warden's bar for 12 s): a tip over the run's
+ * HUD closes on its own after this long, whether a tap or a long press opened it. Only the tap had a timer: a press
+ * held past HOLD_MS opened the tip by the hold path and swallowed the tap, so nothing ever closed it until the next
+ * touch (a keyboard player, or a phone held still, kept it over the fight).
+ */
+const HUD_TIP_MS = 6000;
+let lifeTimer = 0;
 let box: HTMLDivElement | null = null;
 let holdTimer = 0;
 let hoverTimer = 0;
 let holdFrom: { x: number; y: number; el: Element } | null = null;
 let shownFor: Element | null = null;
 let swallowClickUntil = 0;
+
+/** A run HUD tip that stays up longer than HUD_TIP_MS (the Omen chip's list). */
+export function setTipLife(el: Element, ms: number): void {
+  life.set(el, ms);
+}
 
 /** Rich tooltip HTML for an element (game data only: never put another player's text in here). */
 export function setTip(el: Element, html: () => string): void {
@@ -53,6 +68,8 @@ function show(el: Element): void {
   box.replaceChildren(c);
   box.hidden = false;
   shownFor = el;
+  clearTimeout(lifeTimer);
+  if (life.has(el) || el.closest('#hud')) lifeTimer = window.setTimeout(() => hideTipFor(el), life.get(el) ?? HUD_TIP_MS);
   // Above the element if there's room, else below; clamped to the screen.
   const r = el.getBoundingClientRect();
   const W = window.innerWidth;

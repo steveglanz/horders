@@ -6,6 +6,8 @@ import type { DungeonId } from './dungeon';
 
 export type Slot = 'weapon' | 'head' | 'chest' | 'hands' | 'ring' | 'trinket';
 export const SLOTS: Slot[] = ['weapon', 'head', 'chest', 'hands', 'ring', 'trinket'];
+/** Batch L step L3: the slots an Epic-or-better foe, boss or chest piece can land in (an Epic+ ring is only a chest's own ring). */
+export const DROP_SLOTS: Slot[] = SLOTS.filter((s) => s !== 'ring');
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
@@ -804,6 +806,117 @@ export interface Item {
    * rise itself stops at the old piece's level or the Forge cap). Missing means 0, as on every piece raised before L2.
    */
   forged?: number;
+  /** Batch L step L3: a named ring effect (RING_FX), on every Epic-or-better ring that is not a Treasure. */
+  ringFx?: RingFxId;
+  /** Batch L step L3: rolled with RING.stats times the stats (an Epic+ ring, from a chest); the Forge keeps the share. */
+  strong?: true;
+  /**
+   * Batch L step L4: a Rare-or-better amulet's skill buff, set when it drops (from its id, amuletFrom) and by a Temper
+   * reroll. Amulets found before L4 have none until a Temper rolls one (so saved heroes and the gate's heroes fight as
+   * before).
+   */
+  amulet?: AmuletBuff;
+}
+
+/**
+ * Batch L step L3 (docs/design/loot-chase.md 2e and section 10; roadmap row L3): rings are very rare and very strong. An
+ * Epic-or-better ring no longer drops as a foe, boss or chest piece (noBigRing in sim/hero.ts); a Gilded chest holds one
+ * RING.gilded of the time and a Hoard chest always does (CHESTS[...].ring). It rolls RING.stats times the stats of
+ * another piece of its level, and one that is not a Treasure carries one RING_FX effect. Common to Rare rings still
+ * drop as before (design call, open to Steve's veto: without them the bot wore no ring for 40 delves and lost more).
+ * Effect names searched on warcraft.wiki.gg and wowpedia, exact phrase (0 hits each).
+ */
+export const RING = {
+  stats: 1.6,
+  /** A Gilded chest's chance to hold a ring (a Hoard always holds one). */
+  gilded: 0.2,
+  /** Below this share of health Thick Glaze guards. */
+  lowAt: 0.35,
+  /** At or above this share of its health a foe is "fresh" for First Score. */
+  freshAt: 0.8,
+};
+
+export type RingFxId = 'secondFiring' | 'thickGlaze' | 'firstScore' | 'hotRim';
+export const RING_FX_IDS: RingFxId[] = ['secondFiring', 'thickGlaze', 'firstScore', 'hotRim'];
+
+/**
+ * Each effect's number by rarity (Epic, Legendary, Mythic: higher rarity rolls the higher end). `text` puts the number
+ * in words. secondFiring: share of max health healed per kill; thickGlaze: damage taken cut below RING.lowAt health;
+ * firstScore: damage added on a foe at or above RING.freshAt health; hotRim: added to the crit multiplier (2 = +100%).
+ */
+export const RING_FX: Record<RingFxId, { name: string; by: [number, number, number]; text: (v: number) => string }> = {
+  secondFiring: { name: 'Second Firing', by: [0.01, 0.015, 0.02], text: (v) => `Each kill heals you ${pc(v)} of your health.` },
+  thickGlaze: { name: 'Thick Glaze', by: [0.1, 0.13, 0.16], text: (v) => `Below ${pc(RING.lowAt)} health you take ${pc(v)} less damage.` },
+  firstScore: { name: 'First Score', by: [0.1, 0.13, 0.16], text: (v) => `You hit foes above ${pc(RING.freshAt)} health ${pc(v)} harder.` },
+  hotRim: { name: 'Hot Rim', by: [0.3, 0.4, 0.5], text: (v) => `Your crits hit ${pc(v / 2)} harder.` },
+};
+
+function pc(v: number): string {
+  return `${Math.round(v * 1000) / 10}%`;
+}
+
+/** A ring effect's number on an item of `rarity` (Epic and up; lower rarities never carry one). */
+export function ringFxValue(id: RingFxId, rarity: Rarity): number {
+  const k = Math.max(0, RARITIES.indexOf(rarity) - RARITIES.indexOf('epic'));
+  return RING_FX[id].by[Math.min(2, k)];
+}
+
+/** The tooltip line of a ring's effect: "Second Firing: Each kill heals you 1.5% of your health." */
+export function ringFxLine(it: Pick<Item, 'ringFx' | 'rarity'>): string {
+  return it.ringFx ? `${RING_FX[it.ringFx].name}: ${RING_FX[it.ringFx].text(ringFxValue(it.ringFx, it.rarity))}` : '';
+}
+
+/**
+ * Batch L step L4 (docs/design/loot-chase.md 2f and section 11; roadmap row L4): the trinket slot is the amulet, and
+ * every Rare-or-better amulet carries one small buff to one of your skills: an action-bar slot's cooldown is shorter,
+ * or (Q and R, the slots that cost) it costs less. The buff names the slot, not the ability, so it works for whichever
+ * ability or option sits there, for every class. Higher rarity rolls the higher band (AMULET.pct). The buff comes from
+ * the item's id when it drops (no random call, so loot streams stay the same); a Temper rerolls it (Item.amulet).
+ */
+export type AmuletKind = 'cd' | 'cost';
+export interface AmuletBuff {
+  /** Action-bar slot: 0 Q, 1 E, 2 R, 3 F. */
+  slot: number;
+  kind: AmuletKind;
+  /** Percent off the cooldown or the cost (whole number). */
+  pct: number;
+}
+export const AMULET = {
+  /** Percent band by rarity, [low, high]. */
+  pct: { rare: [6, 8], epic: [8, 10], legendary: [10, 12], mythic: [12, 15] } as Partial<Record<Rarity, [number, number]>>,
+  /** The buffs an amulet can roll: every slot's cooldown, and the cost of Q and R (E and F cost nothing). */
+  buffs: [
+    { slot: 0, kind: 'cd' }, { slot: 0, kind: 'cost' }, { slot: 1, kind: 'cd' },
+    { slot: 2, kind: 'cd' }, { slot: 2, kind: 'cost' }, { slot: 3, kind: 'cd' },
+  ] as { slot: number; kind: AmuletKind }[],
+  /** Item score per percent of buff (itemScore), so a better buff reads as an upgrade. */
+  scorePerPct: 1,
+};
+export const AMULET_KEYS = ['Q', 'E', 'R', 'F'];
+
+/** A buff picked from a number: which buff, then its percent inside the rarity's band. */
+export function amuletFrom(n: number, rarity: Rarity): AmuletBuff | undefined {
+  const band = AMULET.pct[rarity];
+  if (!band) return undefined;
+  const x = Math.imul(n >>> 0, 0x9e3779b1) >>> 0;
+  const b = AMULET.buffs[x % AMULET.buffs.length];
+  return { slot: b.slot, kind: b.kind, pct: band[0] + ((x >>> 8) % (band[1] - band[0] + 1)) };
+}
+
+/** An item's amulet buff (none off the amulet slot or below Rare). */
+export function amuletBuff(it: Pick<Item, 'slot' | 'rarity' | 'amulet'>): AmuletBuff | undefined {
+  return it.slot === 'trinket' && AMULET.pct[it.rarity] ? it.amulet : undefined;
+}
+
+/** Whether a Temper on this item rolls an amulet buff: a Rare-or-better amulet, with a buff or (found before L4) not. */
+export function amuletTemper(it: Pick<Item, 'slot' | 'rarity'>): boolean {
+  return it.slot === 'trinket' && !!AMULET.pct[it.rarity];
+}
+
+/** The buff in words: "Rim Smash (Q) is ready 8% sooner." `skill` is the hero's ability in that slot, if known. */
+export function amuletLine(b: AmuletBuff, skill?: string): string {
+  const who = skill ? `${skill} (${AMULET_KEYS[b.slot]})` : `Your ${AMULET_KEYS[b.slot]} skill`;
+  return b.kind === 'cd' ? `${who} is ready ${b.pct}% sooner.` : `${who} costs ${b.pct}% less.`;
 }
 
 export type WeaponFxId =

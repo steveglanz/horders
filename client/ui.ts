@@ -11,17 +11,17 @@ import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
 import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
-import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
+import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
-import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
-import { hideTipFor, setTip, toggleTip } from './tips';
+import { hideTipFor, setTip, setTipLife, toggleTip } from './tips';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -29,7 +29,7 @@ import { Coach, WORD_LINES, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -95,6 +95,20 @@ export function setsWorn(h: HeroProfile): Partial<Record<string, number>> {
   return n;
 }
 
+/**
+ * Batch L step L4: the shown hero's ability in each action-bar slot (its options counted), so an amulet's buff line
+ * names the skill ("Rim Smash (Q) is ready 8% sooner"). Set wherever a hero's items are shown (hub render, end screens).
+ */
+let amuletSkills: string[] | undefined;
+export function setAmuletSkills(h: HeroProfile): void {
+  const cls = h.cls ?? 'emberwright';
+  const alts = altsOn(cls, h).map((id) => ALT_BY_ID[id]);
+  amuletSkills = CLASSES[cls].abilities.map((d, k) => alts.find((a) => a.slot === k)?.def.name ?? d.name);
+}
+
+/** Item cards say Amulet for the trinket slot (Batch L step L4). */
+const SLOT_WORD: Partial<Record<Item['slot'], string>> = { trinket: 'Amulet' };
+
 /** `worn`: the hero's set piece counts, so the card can light the bonuses already active. */
 export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, number>>): string {
   const c = RARITY[it.rarity].color;
@@ -103,6 +117,11 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // A later place's rule (court: true) is named by its Treasure, so only its text shows.
   const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].court ? '' : `${MYTHICS[it.mythic].name}: `}${MYTHICS[it.mythic].text}</div>` : '';
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
+  // Batch L step L3: a ring's named effect, with its number for the ring's rarity.
+  const ringFx = it.ringFx ? `<div class="st" style="color:${c}">${ringFxLine(it)}</div>` : '';
+  // Batch L step L4: an amulet's skill buff.
+  const ab = amuletBuff(it);
+  const amulet = ab ? `<div class="st amulet" style="color:${c}">${amuletLine(ab, amuletSkills?.[ab.slot])}</div>` : '';
   const set = it.set ? SETS[it.set] : undefined;
   // A set Treasure (CP6) lights its bonuses by rank, worn or not: rank 1 the 2-piece, rank 2 and up both.
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
@@ -111,7 +130,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
       + set.bonus.map((b, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${b}</div>`).join('')
       + '</div>'
     : '';
-  const slot = it.slot[0].toUpperCase() + it.slot.slice(1);
+  const slot = SLOT_WORD[it.slot] ?? it.slot[0].toUpperCase() + it.slot.slice(1);
   const line = ITEM_LINES[it.name] ? `<div class="st"><i>${ITEM_LINES[it.name]}</i></div>` : '';
   // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
   const t = it.treasure ? TREASURES[it.treasure] : undefined;
@@ -119,7 +138,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -224,7 +243,6 @@ export class Hud {
    * its size, and the Spark the last card taken was, so the next draft says "Pick 2 of 2" and what was just taken.
    */
   private draftRun: { level: number; of: number; took: string } | null = null;
-  private levelTipTimer = 0;
   private bannerTimer = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
   private bannerBriefAt = 0;
@@ -248,18 +266,15 @@ export class Hud {
     $('draftTitle').setAttribute('data-tip', HELP.runTalents);
     $('level').setAttribute('data-tip', HELP.runLevel);
     // Batch 15 step 13b: a tap shows what the badge is (two panel testers tapped it and nothing happened); 6 s, like an Omen chip.
-    $('level').addEventListener('click', () => {
-      clearTimeout(this.levelTipTimer);
-      if (toggleTip($('level'))) this.levelTipTimer = window.setTimeout(() => hideTipFor($('level')), 6000);
-    });
+    // Batch 16 step 5zt: the 6 s is tips.ts's own (HUD_TIP_MS), so a long press that opened it closes too.
+    $('level').addEventListener('click', () => toggleTip($('level')));
     // Batch 16 step 5l (20 Dec panel, 5 testers tapped chips and nothing happened): every HUD chip with a line answers a
     // tap the same way: the buff chips (and "+N"), the goal line ("Door guard: 2 rooms on") and the foe frame's state
     // word ("Warded"). The chips are rebuilt as they change, so one listener on each box.
     const tapTip = (box: HTMLElement, pick: (t: Element) => Element | null) => box.addEventListener('click', (e) => {
       const el = pick(e.target as Element);
       if (!el || !el.hasAttribute('data-tip')) return;
-      clearTimeout(this.chipTipTimer);
-      if (toggleTip(el)) this.chipTipTimer = window.setTimeout(() => hideTipFor(el), 6000);
+      toggleTip(el); // closes after 6 s (tips.ts HUD_TIP_MS)
     });
     tapTip($('buffs'), (t) => t.closest('.buff'));
     tapTip($('next'), (t) => t.closest('#next'));
@@ -269,8 +284,6 @@ export class Hud {
     // 5l a tap on the tag only toggled its tip, and on a phone the tag sits mid-card, where a thumb lands. A tap on the
     // tag now picks the card like a tap anywhere else on it.
   }
-
-  private chipTipTimer = 0;
 
   private barFor: string | null = null;
 
@@ -445,7 +458,6 @@ export class Hud {
    * Omens filled the row at 320. A tap lists every Omen with its one line; the next tap anywhere, or a few seconds, hides it.
    * A mouse gets it on hover too.
    */
-  private omenTipTimer = 0;
   private showOmenChips(ids: OmenId[], heat?: (typeof HEATS)[keyof typeof HEATS]): void {
     const chips = $('omenChips');
     chips.hidden = !ids.length && !heat;
@@ -464,10 +476,8 @@ export class Hud {
       .concat(heat ? [`<b>This delve: ${heat.name}</b><br>${heat.text}`] : []).join('<br>'));
     // A longer list stays up longer: 4 s for one line, +2 s for each more, at most 12 s.
     const ms = Math.min(12000, 4000 + 2000 * (ids.length + (heat ? 1 : 0) - 1));
-    btn.addEventListener('click', () => {
-      clearTimeout(this.omenTipTimer);
-      if (toggleTip(btn)) this.omenTipTimer = window.setTimeout(() => hideTipFor(btn), ms);
-    });
+    setTipLife(btn, ms);
+    btn.addEventListener('click', () => toggleTip(btn));
     this.stackDirty = true;
   }
 
@@ -1769,6 +1779,7 @@ export class Hud {
   }
 
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
+    if (hero) setAmuletSkills(hero);
     // Batch 15 step 13f (small phone panel, 19 Dec): a loss's last banner ("Phoenix Feather  You rise from the ashes")
     // stayed up under the end screen, and on the hub after it, since the HUD stops ticking when the run ends.
     this.clearBanner();
@@ -2120,6 +2131,7 @@ export class Hud {
   }
 
   showDeeperEnd(w: World, res: DeeperResult, hero: HeroProfile): void {
+    setAmuletSkills(hero);
     this.showEnd(w, undefined, hero);
     $('endDeeper').hidden = true;
     $('endTitle').textContent = res.won ? 'Deeper, and back' : 'The deep took you';

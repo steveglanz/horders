@@ -7,6 +7,8 @@ import type { RunSummary } from '../sim/world';
 
 function treasureItem(id: TreasureId, itemId: string, rarity: Item['rarity'], ilvl: number, seed = 1): Item {
   const t = TREASURES[id];
+  // Batch L step L3: a ring Treasure asked for in the ring slot is a strong chest ring; name it outright so held and copy match.
+  if (t.slot === 'ring') return makeItem(new Rng(seed), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', t.place, t);
   for (let n = seed; n < seed + 200; n++) {
     for (const slot of ['ring', 'weapon', 'head', 'chest', 'hands', 'trinket'] as const) {
       const o = makeItem(new Rng(n), itemId, slot, rarity, ilvl, t.cls ?? 'emberwright', t.place);

@@ -21,7 +21,7 @@ import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
 /** Character tree numbers, re-exported so the tools' TUNE=TREE.bulkHp=8 reaches them. */
 export { TREE };
-import { Item, LootSource, RARITIES, RARITY, Rarity, hasTreasures, treasureValue } from './content/items';
+import { Item, LootSource, RARITIES, RARITY, RING, Rarity, RingFxId, hasTreasures, treasureValue } from './content/items';
 import { CHEST } from './content/chests';
 import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
@@ -2645,6 +2645,13 @@ export class World {
 
   /** Resource cost of an action-bar slot after talents. */
   abilityCost(slot: number): number {
+    // Batch L step L4: an amulet's cost buff on this slot (amuletBuff); rounded, so a 25 cost at 8% is 23.
+    const a = this.loadout.amulet;
+    const c = this.baseCost(slot);
+    return a && a.kind === 'cost' && a.slot === slot ? Math.round(c * (1 - a.pct / 100)) : c;
+  }
+
+  private baseCost(slot: number): number {
     const alt = this.altAt(slot);
     if (alt) return alt.def.cost;
     if (this.cls === 'emberwright' && slot === 0) return Math.max(0, ABILITIES[0].cost - 6 * this.rank('rollingInferno') - TREE.tinderCost * this.tree('tinder'));
@@ -2653,9 +2660,12 @@ export class World {
   }
 
   abilityCooldown(slot: number): number {
+    // Batch L step L4: an amulet's cooldown buff on this slot (amuletBuff), after every talent and Relic.
+    const a = this.loadout.amulet;
+    const amulet = a && a.kind === 'cd' && a.slot === slot ? 1 - a.pct / 100 : 1;
     // Wet Rag (a Relic): the F slot comes back faster, the rest slower.
-    if (this.player.relic === 'wetRag') return this.baseCooldown(slot) * (slot === 3 ? RELIC.ragF : RELIC.ragOther);
-    return this.baseCooldown(slot);
+    if (this.player.relic === 'wetRag') return this.baseCooldown(slot) * (slot === 3 ? RELIC.ragF : RELIC.ragOther) * amulet;
+    return this.baseCooldown(slot) * amulet;
   }
 
   private baseCooldown(slot: number): number {
@@ -5836,6 +5846,8 @@ export class World {
       const b = this.enemies[this.bossIndex];
       if (b.alive && b.kind === 'colossus' && !this.behindColossus(b, p.x, p.y)) amount *= 1 - this.treasureNum('frontGuard');
     }
+    // Thick Glaze (a ring, L3): low on health, every hit lands lighter.
+    if (p.hp < p.maxHp * RING.lowAt) amount *= 1 - this.ringFx('thickGlaze');
     // Deepguard: stay close. Less damage with an ally near (2), and a wearer of 3 guards the allies near it.
     if (this.heroes.length > 1) amount *= this.deepguardMult();
     // Kinbound: an ally's heal leaves you Covered.
@@ -10198,6 +10210,8 @@ export class World {
     if (e.kind === 'kilnMother' && this.time < this.kmClock.vuln) dmg *= KILN_V2.stunTaken;
     let crit = false;
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
+    // First Score (a ring, L3): a fresh foe takes a harder first cut.
+    if (e.hp >= e.maxHp * RING.freshAt) dmg *= 1 + this.ringFx('firstScore');
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
     if (e.kind === 'kilnMother' && this.kilnSolo) {
       // The ease-in delves (2nd and 3rd) keep the shares from before batch 12 (KILN_EASE_IN), so they stay as gentle as they were.
@@ -10270,7 +10284,7 @@ export class World {
     // Backstab (Cutwick): a direct hit from behind always crits.
     const backstab = canCrit && !this.burnTick && this.cls === 'duskblade' && this.behindFoe(e);
     if (backstab || forceCrit || (canCrit && this.rng.chance(this.critChance))) {
-      dmg *= 2 + 0.1 * this.rank('brightWick') + TREE.glintCrit * this.tree('glint') + TREE.noondayCrit * this.tree('noonday') + (this.player.relic === 'crackleJar' ? RELIC.jarMult : 0);
+      dmg *= 2 + 0.1 * this.rank('brightWick') + TREE.glintCrit * this.tree('glint') + TREE.noondayCrit * this.tree('noonday') + (this.player.relic === 'crackleJar' ? RELIC.jarMult : 0) + this.ringFx('hotRim');
       crit = true;
       // Ignition rank 2: crits bring Flame Wave back sooner.
       if (this.rank('ignition') >= 2) this.player.cds[0] = Math.max(0, this.player.cds[0] - 0.3);
@@ -10392,6 +10406,9 @@ export class World {
     if (e.hp <= 0) {
       // Backstab: a killing blow from behind readies Rending Dash (not an option swapped onto Q).
       if (backstab && !this.isAlt(0)) this.player.cds[0] = 0;
+      // Second Firing (a ring, L3): each kill mends the hero who made it.
+      const mend = this.ringFx('secondFiring');
+      if (mend > 0 && this.player.hp > 0) this.healPlayer(this.player.maxHp * mend);
       this.killEnemy(i);
     }
   }
@@ -10528,6 +10545,11 @@ export class World {
 
   hasMythic(id: Loadout['mythics'][number]): boolean {
     return this.loadout.mythics.includes(id);
+  }
+
+  /** Batch L step L3: the acting hero's ring effect number (RING_FX), 0 when its ring has none. */
+  ringFx(id: RingFxId): number {
+    return this.loadout.ringFx?.[id] ?? 0;
   }
 
   hasWeaponFx(id: Loadout['weaponFx'][number]): boolean {

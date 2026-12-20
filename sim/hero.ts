@@ -25,7 +25,7 @@ import { SEALED_JAR } from './content/sealedjar';
 import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from './content/chests';
 import { sealed } from './content/freepart';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -312,6 +312,10 @@ export interface Loadout {
   weaponFx: WeaponFxId[];
   /** CP6: the rank of each worn Treasure's rule, by rule id (a rule worn without a Treasure counts as rank 1). */
   ranks?: Partial<Record<string, number>>;
+  /** Batch L step L3: the worn ring's named effect and its number (RING_FX, ringFxValue). */
+  ringFx?: Partial<Record<RingFxId, number>>;
+  /** Batch L step L4: the worn amulet's skill buff (amuletBuff), if it has one. */
+  amulet?: AmuletBuff;
 }
 
 export const EMPTY_LOADOUT: Loadout = {
@@ -357,6 +361,8 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
   let treePts = 0;
   for (const [id, n] of Object.entries(passives)) if (isTreeNode(id)) treePts += n ?? 0;
   const ranks = treasureRanks(items);
+  const ringFx = items.filter((i) => i.ringFx && RING_FX[i.ringFx]);
+  const amulet = items.map(amuletBuff).find((b) => !!b);
   return {
     dmgMult: (1 + t.power / 100) * (1 + 0.03 * p('might')),
     maxHpBonus: Math.round(t.vitality + 8 * p('fortitude') + TREE.bulkHp * (passives.bulk ?? 0) + TREE.hardyHp * (passives.hardy ?? 0) + TREE.warmthHp * (passives.warmth ?? 0) + TREE.sturdyHp * (passives.sturdy ?? 0) + TREE.heftHp * (passives.heft ?? 0) + TREE.pointHp * treePts),
@@ -369,6 +375,8 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
     sets: items.reduce<Partial<Record<SetId, number>>>((a, i) => (i.set ? { ...a, [i.set]: (a[i.set] ?? 0) + setPieces(i) } : a), {}),
     weaponFx: items.map((i) => i.weaponFx).filter((f): f is WeaponFxId => !!f),
     ...(Object.keys(ranks).length ? { ranks } : {}),
+    ...(ringFx.length ? { ringFx: Object.fromEntries(ringFx.map((i) => [i.ringFx, ringFxValue(i.ringFx!, i.rarity)])) } : {}),
+    ...(amulet ? { amulet } : {}),
   };
 }
 
@@ -613,7 +621,7 @@ export function rollDrop(
   if (RARITIES.indexOf(rarity) < RARITIES.indexOf(minRarity)) rarity = minRarity;
   // Top ten step 5: a cracked Sealed Jar's boss item rolls `up` rarities higher (no extra roll, capped at Mythic).
   if (up > 0) rarity = RARITIES[Math.min(RARITIES.length - 1, RARITIES.indexOf(rarity) + up)];
-  const slot = SLOTS[rng.int(SLOTS.length)];
+  const slot = noBigRing(SLOTS[rng.int(SLOTS.length)], rarity, id);
   return makeItem(rng, id, slot, rarity, Math.max(1, ilvl + rng.int(3) - 1), cls, place);
 }
 
@@ -628,6 +636,17 @@ function rollRarity(rng: Rng, luck: number, tier: number, source: LootSource): R
 }
 
 /**
+ * Batch L step L3 (loot-chase.md section 10): a plain Epic-or-better ring comes only as a chest's own ring
+ * (CHESTS[...].ring), so any other drop that rolls one goes to another slot, picked from its id (no random call, so the
+ * run's rolls stay the same); it may still turn out a ring Treasure (pickTreasure). Common to Rare rings still drop as
+ * before: without them the bot wore no ring for its first 40 delves and won 60 of delves 11-30 against 74.
+ */
+export function noBigRing(slot: Slot, rarity: Rarity, id: string): Slot {
+  if (slot !== 'ring' || RARITIES.indexOf(rarity) < RARITIES.indexOf('epic')) return slot;
+  return DROP_SLOTS[(Number(id.replace(/\D/g, '')) || 0) % DROP_SLOTS.length];
+}
+
+/**
  * `cls` names the weapon for the class that found it, and picks a Mythic from that class's pool.
  * Other slots and every stat roll are the same for all classes.
  */
@@ -637,21 +656,31 @@ export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl:
   // takes the Treasure's slot and its stats roll for that slot (every slot makes the same number of rolls).
   // Batch 7 fix step 5c: `force` names the Treasure (a sure Treasure, sureTreasure below); the rolls are the same.
   // Batch L step L2: `plain` keeps an aimed chest piece in its slot as a plain piece (no Treasure), see rollLoot.
-  const treasure = force ?? (!plain && RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined);
+  // Batch L step L3: an Epic+ ring asked for (only ever a chest's own ring, noBigRing) is a ring Treasure of the place
+  // half the time (by its id, no random call), else a plain ring with a named effect (RING_FX); either way it rolls
+  // RING.stats times the stats. A Treasure that lands in the ring slot from another slot's roll stays as before.
+  const epicUp = RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic');
+  const n = Number(id.replace(/\D/g, '')) || 0;
+  const bigRing = slot === 'ring' && epicUp;
+  const fxRing = bigRing && (Math.imul(n, 0x9e3779b1) >>> 31) === 1;
+  const treasure = force ?? (!plain && !fxRing && epicUp && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined);
   if (treasure) slot = treasure.slot;
   const main = SLOT_MAIN[slot];
-  // A flat base keeps early drops meaningful; item level still scales them.
+  // A flat base keeps early drops meaningful; item level still scales them. A ring rolls RING.stats times as much (L3).
   const lvl = ilvl + 5;
-  const stats: { stat: Stat; value: number }[] = [{ stat: main, value: round1(STATS[main].perLevel * lvl * 1.6) }];
+  const big = bigRing && slot === 'ring' ? RING.stats : 1;
+  const stats: { stat: Stat; value: number }[] = [{ stat: main, value: round1(STATS[main].perLevel * lvl * 1.6 * big) }];
   const pool = (Object.keys(STATS) as Stat[]).filter((s) => s !== main);
   for (let k = 0; k < RARITY[rarity].bonusStats && pool.length; k++) {
     const stat = pool.splice(rng.int(pool.length), 1)[0];
-    stats.push({ stat, value: round1(STATS[stat].perLevel * lvl * rng.range(0.7, 1.2)) });
+    stats.push({ stat, value: round1(STATS[stat].perLevel * lvl * rng.range(0.7, 1.2) * big) });
   }
   // Two name rolls for every item (4 choices each), so a place's written names keep the run's rolls the same.
   const a = rng.int(4);
   const b = rng.int(4);
-  const item: Item = { id, slot, rarity, ilvl, name: treasure ? treasure.name : itemName(slot, rarity, a, b, cls, place), stats };
+  // An effect ring (L3) takes a place's plain ring name: the Kiln's Epic stand-in ring name is its Treasure's.
+  const named = bigRing && place ? 'rare' : rarity;
+  const item: Item = { id, slot, rarity, ilvl, name: treasure ? treasure.name : itemName(slot, named, a, b, cls, place), stats };
   if (rarity === 'mythic') {
     // Class Mythics drop only for their own class; with no class, only the shared ones. A Treasure still makes this
     // roll (and ignores it), so the run's random stream stays the same.
@@ -659,7 +688,12 @@ export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl:
     const m = ids[rng.int(ids.length)];
     if (!treasure) item.mythic = m;
   }
+  if (big !== 1) item.strong = true;
+  // Batch L step L4: a Rare-or-better amulet (the trinket slot) buffs one skill slot, picked from its id.
+  const amulet = slot === 'trinket' ? amuletFrom(n, rarity) : undefined;
+  if (amulet) item.amulet = amulet;
   if (treasure) return { ...item, ...treasure.rule, treasure: treasure.id, rank: 1 };
+  if (bigRing) item.ringFx = RING_FX_IDS[(n >>> 1) % RING_FX_IDS.length];
   // Class weapon effect on an Epic or better weapon found by a class.
   if (slot === 'weapon' && cls && RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic')) item.weaponFx = weaponFxFor(cls, id);
   return item;
@@ -668,12 +702,15 @@ export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl:
 /** Which of `place`'s Treasures an Epic-or-better drop is: from its slot roll and its id, no random call. */
 export function pickTreasure(place: DungeonId, cls: ClassId | undefined, slot: Slot, id: string): TreasureDef | undefined {
   const n = Number(id.replace(/\D/g, '')) || 0;
+  // Batch L step L3: a chest's own ring (the only Epic+ ring roll, noBigRing) finds only ring Treasures. Any other slot
+  // can still find one, as before: the Kiln's Taster's Ring (+25% experience) from an early boss is the climb's.
+  const fit = (pool: TreasureDef[]) => (slot === 'ring' ? pool.filter((t) => t.slot === 'ring') : pool);
   // A group place: an even id is its own Treasure, an odd one comes from the solo places' (GROUP_HOARD).
   if (GROUP_HOARD.includes(place) && n % 2 === 1) {
-    const hoard = hoardPool(cls);
+    const hoard = fit(hoardPool(cls));
     if (hoard.length) return hoard[(SLOTS.indexOf(slot) + (n >> 1)) % hoard.length];
   }
-  const pool = treasurePool(place, cls);
+  const pool = fit(treasurePool(place, cls));
   if (!pool.length) return undefined;
   return pool[(SLOTS.indexOf(slot) + n) % pool.length];
 }
@@ -721,6 +758,13 @@ export function repairItemIds(hero: HeroProfile): number {
     if (!it || it.slot !== sl) { delete hero.equipped[sl]; fixed++; }
   }
   return fixed;
+}
+
+/** Batch L step L3: true when `hero` holds, at top rank, every ring Treasure a chest in `place` could give it. */
+export function ringTreasuresDone(hero: HeroProfile, place: DungeonId | undefined, cls: ClassId): boolean {
+  if (!place || !hasTreasures(place)) return false;
+  const pool = [...treasurePool(place, cls), ...(GROUP_HOARD.includes(place) ? hoardPool(cls) : [])].filter((t) => t.slot === 'ring');
+  return pool.every((t) => hero.inventory.some((i) => i.treasure === t.id && (i.rank ?? 1) >= TREASURE_MAX_RANK));
 }
 
 /** Batch L step L1: the chest a won delve opens (loot-chase.md 2a and 6; the loot win screen draws it). */
@@ -780,17 +824,25 @@ export function rollLoot(
         return !worn || RARITIES.indexOf(worn.rarity) < r;
       };
       const endSlot = (sl: Slot) => (r >= RARITIES.indexOf('epic') && s.dungeon && hasTreasures(s.dungeon) ? pickTreasure(s.dungeon, cls, sl, id)?.slot : undefined) ?? sl;
-      const good = aimed ? SLOTS.filter((sl) => beats(endSlot(sl))) : [];
-      const bare = aimed && !good.length ? SLOTS.filter(beats) : [];
+      const slots = r >= RARITIES.indexOf('epic') ? DROP_SLOTS : SLOTS;
+      const good = aimed ? slots.filter((sl) => beats(endSlot(sl))) : [];
+      const bare = aimed && !good.length ? slots.filter(beats) : [];
       if (good.length) piece(good[rng.int(good.length)], rarity);
       else if (bare.length) piece(bare[rng.int(bare.length)], rarity, true);
-      else piece(SLOTS[rng.int(SLOTS.length)], rarity);
+      else piece(noBigRing(SLOTS[rng.int(SLOTS.length)], rarity, id), rarity);
     };
     for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
       if (k === 0) aimedPiece();
-      else piece(SLOTS[rng.int(SLOTS.length)]);
+      else {
+        const slot = SLOTS[rng.int(SLOTS.length)];
+        const rarity = pickWeighted(rng, def.rarity);
+        piece(noBigRing(slot, rarity, `i${firstId + items.length}`), rarity);
+      }
     }
-    if (def.ring) piece('ring');
+    // Batch L step L3: the only Epic+ rings in the game: a Hoard's always, a Gilded's RING.gilded of the time. Once the
+    // hero holds every ring Treasure this place can give at top rank, the ring is always an effect ring: a new ring rather
+    // than one more copy.
+    if (def.ring && (def.ring >= 1 || rng.next() < def.ring)) piece('ring', undefined, ringTreasuresDone(hero, s.dungeon, cls));
     if (items.some((i) => epicUp(i.rarity))) gotEpic = true;
     return { items, pity: gotEpic ? 0 : hero.pity + 1, chest: { kind: roll.kind, items: [...items], ...(roll.bumped.length ? { bumped: roll.bumped.join(', ') } : {}) } };
   }
@@ -803,7 +855,7 @@ export function rollLoot(
     // Bad-luck protection: after enough dry runs the last drop is upgraded.
     if (k === count - 1 && !gotEpic && pity + 1 >= PITY_LIMIT && !epicUp(rarity)) rarity = 'epic';
     if (epicUp(rarity)) gotEpic = true;
-    const slot = SLOTS[rng.int(SLOTS.length)];
+    const slot = noBigRing(SLOTS[rng.int(SLOTS.length)], rarity, `i${firstId + k}`);
     const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1);
     items.push(makeItem(rng, `i${firstId + k}`, slot, rarity, ilvl, cls, s.dungeon));
   }
@@ -1706,7 +1758,8 @@ export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain
   const main = SLOT_MAIN[held.slot];
   const stats = copy.stats.map((s, k) => ({
     stat: s.stat,
-    value: k === 0 && s.stat === main ? Math.round(STATS[main].perLevel * (held.ilvl + 5) * 1.6 * 10) / 10 : Math.round(s.value * ratio * 10) / 10,
+    // Batch L step L3: a strong ring copy (a chest's ring) keeps its RING.stats share on the main stat too.
+    value: k === 0 && s.stat === main ? Math.round(STATS[main].perLevel * (held.ilvl + 5) * 1.6 * (copy.strong ? RING.stats : 1) * 10) / 10 : Math.round(s.value * ratio * 10) / 10,
   }));
   const bare = (st: Item['stats']) => itemScore({ ...held, stats: st, treasure: undefined, mythic: undefined });
   const before = bare(held.stats);
@@ -1722,6 +1775,8 @@ function takeCopy(bag: Bag, held: Item, copy: Item): void {
   held.ilvl = copy.ilvl;
   held.stats = copy.stats.map((x) => ({ ...x }));
   held.slot = copy.slot;
+  // Batch L step L3: a strong ring copy makes the held one strong (the Forge then keeps the share).
+  if (copy.strong) held.strong = true;
   if (worn && from !== held.slot) {
     delete bag.equipped[from];
     bag.equipped[held.slot] = held.id;
@@ -1767,6 +1822,7 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
     notes.push(note);
     if (roll) {
       h.stats = roll.stats;
+      if (copy.strong) h.strong = true;
       note.roll = roll.gain;
     } else if (betterCopy(copy, h)) {
       const from = h.ilvl;
@@ -1840,8 +1896,11 @@ export const EFFECT_SCORE = 25;
  */
 export function itemScore(it: Item): number {
   const w: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 1.4, reach: 0.5 };
-  const effect = it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0;
-  return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect;
+  // Batch L step L3: a ring's named effect scores like a Mythic's (a Mythic ring carries both).
+  const effect = (it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
+  // Batch L step L4: an amulet's skill buff scores by its percent, so a better buff (a Temper reroll) reads as an upgrade.
+  const buff = (amuletBuff(it)?.pct ?? 0) * AMULET.scorePerPct;
+  return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect + buff;
 }
 
 function round1(v: number): number {

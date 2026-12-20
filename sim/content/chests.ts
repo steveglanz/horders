@@ -4,7 +4,7 @@
  * their rarity. The roll itself is rollChest in sim/hero.ts (seeded like rollLoot, so the server can roll it again).
  */
 import { dpow } from '../dmath';
-import type { Rarity } from './items';
+import { RING, type Rarity } from './items';
 
 export type ChestKind = 'wooden' | 'iron' | 'gilded' | 'hoard';
 export const CHEST_KINDS: ChestKind[] = ['wooden', 'iron', 'gilded', 'hoard'];
@@ -12,8 +12,11 @@ export const CHEST_KINDS: ChestKind[] = ['wooden', 'iron', 'gilded', 'hoard'];
 export interface ChestDef {
   /** Pieces it holds (tiers up to CHEST.twoPiecesTo hold at least 2). */
   pieces: number;
-  /** A Hoard chest also holds a ring, on top of its pieces. */
-  ring?: boolean;
+  /**
+   * The chance (0-1) it also holds a ring, on top of its pieces: a Hoard always, a Gilded RING.gilded (batch L step L3).
+   * Rings come from nowhere else.
+   */
+  ring?: number;
   /** Weight at tier 1 (the four add up to 100). */
   weight: number;
   /** Rarity of each piece: weights that add up to 1. */
@@ -23,8 +26,8 @@ export interface ChestDef {
 export const CHESTS: Record<ChestKind, ChestDef> = {
   wooden: { pieces: 1, weight: 70, rarity: { uncommon: 0.6, rare: 0.4 } },
   iron: { pieces: 1, weight: 25, rarity: { rare: 0.7, epic: 0.3 } },
-  gilded: { pieces: 2, weight: 4.5, rarity: { epic: 0.75, legendary: 0.25 } },
-  hoard: { pieces: 2, ring: true, weight: 0.5, rarity: { legendary: 0.7, mythic: 0.3 } },
+  gilded: { pieces: 2, ring: RING.gilded, weight: 4.5, rarity: { epic: 0.75, legendary: 0.25 } },
+  hoard: { pieces: 2, ring: 1, weight: 0.5, rarity: { legendary: 0.7, mythic: 0.3 } },
 };
 
 export const CHEST = {
