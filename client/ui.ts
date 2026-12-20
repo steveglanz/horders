@@ -20,7 +20,8 @@ import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
-import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
+import { BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
+import { ABILITY_ROLE, ALT_ROLE, ROLE_WORD, ROLL_ROLE, roleIcon } from './roleicons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTipFor, setTip, setTipLife, toggleTip } from './tips';
 import { display } from './settings';
@@ -328,7 +329,8 @@ export class Hud {
     this.abButtons = [];
     // The ability option (ALT_ABILITIES) replaces one slot: w.abilities already holds it.
     const def = { ...CLASSES[cls], abilities: w.abilities };
-    const icons = ABILITY_GLYPH[cls].map((g, i) => { const o = w.altAt(i); return o ? ALT_GLYPH[o.id] : g; });
+    // Steve's playtest (20 Dec): one picture per KIND of move (sword attack, shield defend, ...), not one per ability.
+    const roles = ABILITY_ROLE[cls].map((r, i) => { const o = w.altAt(i); return o ? ALT_ROLE[o.id] : r; });
     bar.style.setProperty('--ac', CLASS_ICON[cls].color);
     def.abilities.forEach((a, i) => {
       const b = document.createElement('button');
@@ -338,7 +340,7 @@ export class Hud {
       b.className = i === INTERRUPT_SLOT ? (stun ? 'ab stun' : 'ab kick') : 'ab';
       b.setAttribute('aria-label', `${a.name} (${a.key})`);
       b.dataset.tipTouch = 'off';
-      b.title = `${a.name} (${a.key})${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
+      b.title = `${a.name} (${a.key}) · ${ROLE_WORD[roles[i]]}${i === INTERRUPT_SLOT ? (stun ? ' · Stun' : ' · Interrupt') : ''}${a.cost ? ` · ${a.cost} ${def.resource}` : ''}: ${a.text}${i === w.holdVerbSlot && def.verb ? ` Hold ${a.key}: ${def.verb.name}.` : ''}`;
       if (i === w.holdVerbSlot) b.classList.add('holdable');
       // Plain words (12 Dec): "Kick" meant nothing to a new player. Batch 16 step 5q (co-op duo, kid: "Stuns", "Quench" and
       // "Interrupted!" were three words for one thing): the room banners' verb is Quench, so every F button wears it; the
@@ -347,7 +349,7 @@ export class Hud {
       // Batch 16 step 5e (new player, 19 Dec: "New skill: Blink, I never found where it went"): a skill the end screen
       // named as new wears a lit "New" tag on its button until its first press (hero.tipsSeen abNew/abSeen keys).
       const fresh = i !== INTERRUPT_SLOT && w.unlocked(i) && !!this.tipSeen?.(`abNew:${cls}:${i}`) && !this.tipSeen(`abSeen:${cls}:${i}`);
-      b.innerHTML = `${glyph(icons[i], 30)}<span class="k">${a.key}</span>${fTag}${fresh ? '<span class="newtag">New</span>' : ''}<span class="n">${a.name}</span><span class="cd"></span>`;
+      b.innerHTML = `${roleIcon(roles[i], 30)}<span class="k">${a.key}</span>${fTag}${fresh ? '<span class="newtag">New</span>' : ''}<span class="n">${a.name}</span><span class="cd"></span>`;
       if (fresh) b.dataset.new = '1';
       b.addEventListener('pointerdown', (e) => {
         if (b.dataset.new) { delete b.dataset.new; b.querySelector('.newtag')?.remove(); this.markTip?.(`abSeen:${cls}:${i}`); }
@@ -376,7 +378,7 @@ export class Hud {
     rb.setAttribute('aria-label', 'Roll (Space)');
     rb.dataset.tipTouch = 'off';
     rb.title = `Roll (Space): tumble out of the way. Nothing that strikes can touch you for a moment. ${ROLL.cd}s to recharge.`;
-    rb.innerHTML = `${glyph(ROLL_GLYPH, 26)}<span class="k">␣</span><span class="n">Roll</span><span class="cd"></span>`;
+    rb.innerHTML = `${roleIcon(ROLL_ROLE, 26)}<span class="k">␣</span><span class="n">Roll</span><span class="cd"></span>`;
     rb.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -398,7 +400,7 @@ export class Hud {
     const firstLine = (t: string) => t.split(/(?<=\.)\s/)[0];
     const holdName = def.abilities[w.holdVerbSlot >= 0 ? w.holdVerbSlot : cls === 'bulwark' ? 1 : 0].name;
     const verbText = def.verb ? (touch && def.verb.touch ? def.verb.touch.replace('{hold}', `Hold ${holdName}`) : def.verb.text) : '';
-    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${glyph(icons[i], 24)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
+    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${roleIcon(roles[i], 24)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
       + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name}${touch ? '' : ` (${def.abilities[next].key})`} unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
       + (def.verb ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${verbText}</div>` : '')
       + `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${touch ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`

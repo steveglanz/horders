@@ -102,7 +102,7 @@ describe('style.ts signals (pillar 2: read it, answer it)', () => {
 });
 
 describe('style.ts sizes and animation spec', () => {
-  it('hero height lands in the 70-80 px target on the reference phone', () => {
+  it('hero height lands in the SIZE.heroPx target (56-64 px) on the reference phone', () => {
     const px = SIZE.heroUnits * pxPerUnit();
     expect(px).toBeGreaterThanOrEqual(SIZE.heroPx[0]);
     expect(px).toBeLessThanOrEqual(SIZE.heroPx[1]);

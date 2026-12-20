@@ -799,7 +799,7 @@ export class HallsView {
     // Only the goal itself, in view and walkable straight, hides the arrow: a turn on screen still needs pointing at.
     const atGoal = wp.x === goal.x && wp.y === goal.y;
     const W = f.rect.width, H = f.rect.height;
-    const inset = 52; // the arrow is 44 px long and nudges 4 px forward: keep all of it on screen
+    const inset = 36; // the arrow is 28 px long and nudges 3 px forward: keep all of it on screen
     // Phones: the action bar holds the bottom (right) of the screen. A tag or arrow under it can't be read (phone pass,
     // Smeltery Halls, 25 Nov: "Walk in" sat behind Anvil Skin), so a point there counts as off screen and the arrow
     // and tag stop just above it.
@@ -836,17 +836,17 @@ export class HallsView {
     const r = Math.min(hw / Math.abs(Math.cos(a) || 1e-6), hh / Math.abs(Math.sin(a) || 1e-6));
     let ex = W / 2 + Math.cos(a) * r, ey = H / 2 + 15 + Math.sin(a) * r;
     // Beside the bar when there's room on its left (keeps the tag off your party in the middle), else just above it.
-    if (bar && underBar(ex, ey, 26, 26)) { if (bar.l - 28 > 30) ex = bar.l - 28; else ey = bar.t - 28; }
+    if (bar && underBar(ex, ey, 18, 18)) { if (bar.l - 20 > 22) ex = bar.l - 20; else ey = bar.t - 20; }
     // Below the buff chips and the Map button, so the arrow never hides a Relic's name (they end ~92 px down on phones).
     for (const id of ['buffs', 'hallsMapBtn']) {
       const e = document.getElementById(id);
       const q = e && !e.hidden ? e.getBoundingClientRect() : null;
       if (!q || !q.height) continue;
       const qb = q.bottom - f.rect.top, ql = q.left - f.rect.left, qr = q.right - f.rect.left;
-      if (ey - 26 < qb && ex + 26 > ql && ex - 26 < qr) ey = qb + 26;
+      if (ey - 18 < qb && ex + 18 > ql && ex - 18 < qr) ey = qb + 18;
     }
     this.arrow.hidden = false;
-    this.arrowAt = { l: ex - 26, r: ex + 26, t: ey - 26, b: ey + 26 };
+    this.arrowAt = { l: ex - 18, r: ex + 18, t: ey - 18, b: ey + 18 };
     this.arrow.style.transform = `translate(${f.rect.left + ex}px, ${f.rect.top + ey}px) rotate(${a}rad)`;
     if (shut) {
       // The tag sits just inside the arrow, toward the screen's middle, kept on screen.
