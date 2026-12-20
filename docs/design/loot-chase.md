@@ -256,7 +256,7 @@ Inside 60-90 s. The matrix's hero files carry no buff (old amulets), so its cell
 
 Not measured: the loot probe's dry runs past the caps with amulet rerolls (L7 re-measures with L3 + L4 together). Temper's reroll is an ember sink, not a drop, so it doesn't count as "an upgrade from a delve" in the probe as written.
 
-## 12. Step L5 built (20 Dec 2026): best in slot on the Hero tab
+## 13. Step L5 built (20 Dec 2026): best in slot on the Hero tab
 
 - **The line.** Under each gear slot on the Hero tab: "Best: **Mythic** 43" (rarity in its colour, then the item level), or "✓ Best in slot" in green when the worn piece already is it. Empty slots show it too.
 - **A tap (or hold) on a slot** shows the worn piece's card and, under it: "Best for you: The Kiln Mother's Mitts, Mythic, iLvl 37." / "From Hoard chests in The Kiln Depths, tier 4, or very rarely a boss." / what else best asks for (Treasure rank 3; a ring: "A Hoard chest's own ring: 1.6x stats"; an amulet: "A skill buff of 12-15%") / "Still needs: Mythic, iLvl 37." or "✓ You wear your best in slot."
