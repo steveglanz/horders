@@ -404,6 +404,8 @@ export class Hud {
   /** The opening's freeze (coach.ts OpeningCoach.hold): 'roll' or 'quench' while the game waits for that press. */
   get coachHold(): CoachHold | null { return this.coach.hold; }
   coachRelease(): void { this.coach.release(); }
+  /** Batch 16 step 5zp: a skill tap short of the resource (the coach says what fills it, once). */
+  resourceDenied(w: World): void { this.coach.resourceDenied(w); }
   coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
@@ -1654,8 +1656,7 @@ export class Hud {
         r.el.classList.toggle('down', down);
         if (down) { r.el.classList.remove('fell'); void r.el.offsetWidth; r.el.classList.add('fell'); }
       }
-      // The Flue: an ally's Decree counts down on their row; Spent allies can't take one. Batch 16 step 5x (co-op duo:
-      // "SPENT" unread): the row says "Passed", the verb every Flue line uses ("pass it on").
+      // The Flue: an ally's Decree counts down on their row; Spent allies can't take one (their gear tile dims).
       const dec = w.dungeonId === 'flue' && !down ? w.regentDecree.find((d) => d.hero === r.hero) : undefined;
       const spent = w.dungeonId === 'flue' && !down && !dec && (q.spentT ?? 0) > 0;
       // The Pressworks: a Pressed ally (took the last Downstroke) can't take the next one; their row says so, in red
@@ -1667,9 +1668,11 @@ export class Hud {
       const low = !down && q.hp < q.maxHp * (r.low ? ALLY_LOW.off : ALLY_LOW.on);
       r.low = low;
       const healer = roleOf(CLASSES[w.heroes[w.acting].cls].role, w.player.stance) === 'healer';
-      const mt = dec ? `${Math.ceil(dec.t)}s` : spent ? 'Passed' : pressed ? 'Pressed' : low ? (healer ? 'Heal!' : 'Low') : '';
-      if (mt !== r.markText) {
-        r.markText = mt;
+      // Step 5zp (5zl panel, second panel the word failed: the co-op duo read "Passed" as down, and the tag cut the names
+      // to "Cut…"): a Spent ally's row carries no word, only its dimmed gear tile; the name keeps its room.
+      const mt = dec ? `${Math.ceil(dec.t)}s` : pressed ? 'Pressed' : low && !spent ? (healer ? 'Heal!' : 'Low') : '';
+      if (`${mt}|${spent}` !== r.markText) {
+        r.markText = `${mt}|${spent}`;
         r.mark.textContent = mt;
         r.el.classList.toggle('decree', !!dec);
         r.el.classList.toggle('spent', spent);

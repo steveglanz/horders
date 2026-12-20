@@ -31,7 +31,7 @@ function hero() {
 
 describe('batch 16 step 5v: a slow drain and the killing blow name themselves', () => {
   it('the numbers: half and a quarter, a window past the burst window', () => {
-    expect(DRAIN_LINES).toEqual([0.5, 0.25]);
+    expect(DRAIN_LINES).toEqual([0.5, 0.25, 0.1]);
     expect(DRAIN_WINDOW).toBeGreaterThan(BURST_WINDOW);
     expect(DRAIN_REARM).toBeGreaterThan(0);
   });
@@ -83,5 +83,14 @@ describe('batch 16 step 5v: a slow drain and the killing blow name themselves', 
     p.hp = 40;
     expect(take(0.05, 'Warded Crock', 'Ground Pound')).toBe('Ground Pound!');
     expect(p.hp).toBeLessThanOrEqual(0);
+  });
+
+  it('step 5zp: a drain that starts under a quarter names itself past a tenth (Overheat in Hold the hearth)', () => {
+    const { p, take, wait } = hero();
+    p.hp = 240;
+    const names: (string | undefined)[] = [];
+    for (let k = 0; k < 5; k++) { names.push(take(0.04, 'Overheat')); wait(1.5); }
+    // 24% -> 20% -> 16% -> 12% -> 8%: the fifth step crosses a tenth.
+    expect(names).toEqual([undefined, undefined, undefined, undefined, 'Overheat ×5!']);
   });
 });

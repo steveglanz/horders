@@ -338,6 +338,11 @@ export class GameScene extends Phaser.Scene {
   private hd2d: Hd2dView | null = null;
   /** Batch 16 step 5k: the last big hit named over the hero, and when (world time), so one name shows at a time. */
   private bigHitName = '';
+  /** Step 5zp: the acting hero's max health last frame, to say when it falls (maxHpLine). */
+  private maxHpSeen = 0;
+  private maxHpHero = -1;
+  /** Step 5zp: the float showing bigHitName, so the same source's next name retells it in place. */
+  private bigHitFloat?: FloatText;
   private bigHitAt = -99;
   private hd2dAlpha = 1;
   /** The floor bridge (3D look): a second camera drawing the floor layer top-down into the canvas's corner, copied each frame. */
@@ -676,7 +681,7 @@ export class GameScene extends Phaser.Scene {
     finishTextures(this);
     const w = this.world;
     this.firstQuenchSaid = false;
-    this.bigHitName = ''; this.bigHitAt = -99;
+    this.bigHitName = ''; this.bigHitAt = -99; this.bigHitFloat = undefined; this.maxHpSeen = 0;
     audio.theme(themeFor(w.dungeonId));
 
     this.ground = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'ground').setOrigin(0.5).setScrollFactor(0).setDepth(-10);
@@ -1478,7 +1483,12 @@ export class GameScene extends Phaser.Scene {
     }
     this.queued = { slot, until: this.time.now + 350 };
     // Batch 16 step 5x: a press that won't fire inside that wait says why over its button (cooldown, too little Heat).
-    if (slot !== ROLL_SLOT && !this.autopilot) this.noteDenied(slot, deniedNote(this.world, slot));
+    if (slot !== ROLL_SLOT && !this.autopilot) {
+      const note = deniedNote(this.world, slot);
+      this.noteDenied(slot, note);
+      // Batch 16 step 5zp: the first "Needs 30 Heat" also says what fills the bar (coach.ts WORD_LINES.heatHow).
+      if (note && note === AB_NOTES.resource(this.world.abilityCost(slot), this.world.classDef.resource)) this.hud.resourceDenied(this.world);
+    }
   }
 
   /** Batch 16 step 5x: the last "can't fire" word shown over a button, and when (game time), for tools/playdriver.cjs. */
@@ -1931,6 +1941,21 @@ export class GameScene extends Phaser.Scene {
     // the pack's banner used to land on top of it (QA 11 Dec: the seals line was never seen). The job shows first, then
     // the pack's banner, after the loop.
     let jobBanner: [string, string] | undefined;
+    // Batch 16 step 5zp (5zl panel: max health 1026 -> 872 and 565 -> 501 with no word). Two things lower it in a run: a
+    // Relic with a health cost (Spare Wick, Kiln Wash; `auto` picks them too) and a piece worn on pick-up that scores
+    // better but carries less health (a boss's item at the kill, tools/maxhpdrop.ts). Say it over
+    // the hero, with what did it.
+    const mhNow = w.player.maxHp;
+    if (this.maxHpSeen > 0 && this.maxHpHero === w.acting && mhNow < this.maxHpSeen - 0.5) {
+      let why = '';
+      for (const ev of events) {
+        if (ev.type === 'relic' && ev.picked && ev.hero === w.acting) why = RELICS[ev.id].name;
+        else if (ev.type === 'loot' && ev.equipped && (ev.hero ?? w.acting) === w.acting) why = `wore ${ev.item.name}`;
+      }
+      this.floatText(w.player.x, w.player.y - 104, maxHpLine(this.maxHpSeen, mhNow, why), '#ffd9c2', 15, false, 2.4);
+    }
+    this.maxHpSeen = mhNow;
+    this.maxHpHero = w.acting;
     for (const ev of events) {
       switch (ev.type) {
         case 'hit': {
@@ -1992,11 +2017,23 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5k: a big hit names its attack over your hero as it lands ("Ground Pound!"); one name at a time,
           // so a beam's ticks or a pack's swings don't stack it.
           // Step 5p: damage that adds up names itself too ("Lob ×3!"); a name right after another floats a line higher.
+          // Step 5zp (5zl panel: "Hound!" drawn over "Hound ×2!"): a name from the source whose name still floats takes
+          // that float's place (retold, popped again); any other name floats a line above the one still up, wherever it
+          // has risen to, so two names never share a spot.
           if (ev.name && (ev.name !== this.bigHitName || w.time - this.bigHitAt > 1.2)) {
-            const stack = w.time - this.bigHitAt < 0.6 ? 22 : 0;
+            const prev = this.bigHitFloat;
+            const up = prev && prev.life > 0 && prev.txt.text === this.bigHitName ? prev : undefined;
             this.bigHitName = ev.name;
             this.bigHitAt = w.time;
-            this.floatText(w.player.x, w.player.y - 72 - stack, ev.name, '#ff8a6a', 17, false, 1.6);
+            if (up && hitSource(up.txt.text) === hitSource(ev.name)) {
+              up.txt.setText(ev.name);
+              up.age = 0;
+              up.life = 1.6;
+            } else {
+              // A line's own height above it (Large text makes them taller than the old 22 px step).
+            const y = up ? Math.min(w.player.y - 72, up.txt.y - up.txt.height - 2) : w.player.y - 72;
+              this.bigHitFloat = this.floatText(w.player.x, y, ev.name, '#ff8a6a', 17, false, 1.6);
+            }
           }
           break;
         case 'levelUp': {
@@ -2089,7 +2126,8 @@ export class GameScene extends Phaser.Scene {
         case 'overheat':
           // Grey box: style.ts fire colours, a scorch ring on the Emberwright.
           this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: 40, angle: 0, color: 0xffa040, life: 0.4 });
-          if (ev.hero === w.acting) this.floatText(ev.x, ev.y - 34, 'Overheat!', '#ffe2a0', 16);
+          // Step 5zp: once per spot (a drain past a line already floats "Overheat!" as its hit name).
+          if (ev.hero === w.acting) this.floatOnce(ev.x, ev.y - 34, 'Overheat!', '#ffe2a0', 16);
           break;
         case 'backstab':
           if (ev.hero === w.acting) this.floatText(ev.x, ev.y - 40, 'Snip', '#d9ae82', 13);
@@ -4161,12 +4199,16 @@ export class GameScene extends Phaser.Scene {
       t.vx *= 0.92;
       // Pop in big, settle, then fade.
       t.txt.setScale(1 + Math.max(0, 1 - t.age / 0.14) * 0.7);
+      // Step 5zp (320 wide, Large text: "...ueen grows restless!" ran off the left edge): a call-out wider than the view
+      // shrinks to fit it.
+      const fitW = view.width - 12 / cam.zoom;
+      if (t.txt.displayWidth > fitW && t.txt.width > 0) t.txt.setScale(fitW / t.txt.width);
       // A long call-out ("Swallowed! Break the Craw") over a hero near the edge of a phone's view ran off it: keep it
       // whole inside the view (its origin is its centre).
       const fhw = t.txt.displayWidth / 2;
       const flo = view.x + 4 / cam.zoom + fhw;
       const fhi = view.right - 4 / cam.zoom - fhw;
-      if (flo < fhi) t.txt.x = Math.min(fhi, Math.max(flo, t.txt.x));
+      if (flo <= fhi) t.txt.x = Math.min(fhi, Math.max(flo, t.txt.x));
       t.txt.setAlpha(Math.min(1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
@@ -8888,6 +8930,16 @@ export class GameScene extends Phaser.Scene {
 }
 
 /** The Fury bosses' pronoun for the Crack call: the Iron Uncle and Cousin Stamp are "him", the rest "her". */
+/** Step 5zp: the words when max health falls in a run: "Max health 1026 → 872: Spare Wick". */
+export function maxHpLine(from: number, to: number, why: string): string {
+  return `Max health ${Math.round(from)} → ${Math.round(to)}${why ? `: ${why}` : ''}`;
+}
+
+/** Step 5zp: a hit name's source, without its count: "Hound ×2!" and "Hound!" are both "Hound". */
+export function hitSource(name: string): string {
+  return name.replace(/!$/, '').replace(/ ×\d+$/, '');
+}
+
 function bossHim(kind: string | undefined): 'him' | 'her' {
   return kind === 'ondrel' || kind === 'oskel' ? 'him' : 'her';
 }

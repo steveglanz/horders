@@ -60,6 +60,15 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
     return `${r} is fuel for your skills: more is better. The number is how much you have, up to ${MAX_HEAT}.`
       + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard.` : '');
   },
+  // Batch 16 step 5zp (5zl panel, small phone: tapped "Needs 30 Heat" for 10 s with no word on what builds it): the first
+  // time a skill can't fire for want of the resource (Coach.resourceDenied). Every class's bar fills on its own (World's
+  // per-tick drift); the Emberwright's orb hits add 4 Heat each. Words open to Steve's veto.
+  heatHow: (w) => {
+    const r = w.classDef.resource;
+    return w.cls === 'emberwright'
+      ? 'Heat fills on its own, and faster each time your attack hits: stand still so it fires, then tap again.'
+      : `${r} fills on its own as you go: wait a moment, then tap again.`;
+  },
   // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
   stopsCast: (w) => {
     const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
@@ -149,6 +158,8 @@ export class Coach {
       if (this.opening.finished && this.step !== 'done') this.next('done', w.time, w);
       return this.show(say.kind, say.text, say.anchor, !!say.hold);
     }
+    // Batch 16 step 5zp: the line on what fills the resource, asked for by a tap, shows over the basic coach's steps too.
+    if (this.tip === 'heatHow' && w.time < this.tipUntil) return this.show('tip', this.tipText(w, 'heatHow'));
     if (this.step === 'done') return this.tickTips(w);
     const p = w.player;
     const now = w.time;
@@ -262,6 +273,16 @@ export class Coach {
     this.seenTips.add(found);
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, found));
+  }
+
+  /** Batch 16 step 5zp: a skill tap that couldn't fire for want of the resource: say what fills it, once per browser. */
+  resourceDenied(w: World): void {
+    if (this.seenTips.has('heatHow') || this.tip === 'heatHow') return;
+    this.tip = 'heatHow';
+    this.tipUntil = w.time + WORD_TIME;
+    this.seenTips.add('heatHow');
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
+    this.show('tip', this.tipText(w, 'heatHow'));
   }
 
   /** Batch 16 step 5e: the resource line, said (or still showing) during the basic coach's cast step. */
