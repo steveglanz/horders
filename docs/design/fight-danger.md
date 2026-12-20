@@ -539,3 +539,47 @@ hero whatever they do; health comes back from the Lumen bot, so it costs wins, n
 done-when (fight 60-90 s, a moving player wins most runs) holds on the game's own build. Runs: project files
 `horders/classes/batch16-step5zg/`.
 
+
+## Step 5zi measured (batch 16, 20 Dec 2026): party rooms drag, and walking away stops them?
+
+The 5zf panel: Fill Ashvents t9 Firebox rooms 39 s (casual) and 57 s (survivors fan), Flue t12 Beadle + Crier 58 s
+(co-op duo), and the survivors fan saw two Fireboxes stop losing health for 8 steps while he walked off, maybe 5zb's
+FILL_LEASH pulling the bots back to him. Measured with `tools/roomfeel.ts` MODE=group OMENS=client on the panel's saves
+(kid-ember-l9 and casual-bulwark-l10 at Ashvents t9, lumen-t13 at Flue t12), 16-24 seeds, leash on vs `LEASH=0`.
+
+**Probe fix first.** roomfeel's group mode had the flaw 5zg found in bossfeel: no Halls map and the bots carried the
+player's passives. It now builds the run as client/main.ts does (halls, tier rules, botTree, unlockLevel, partySize).
+New: PLAYER=driver (acts 1 s, stands 1.5 s, the panel's play driver), PLAYER=kite (in a room fight walks straight off
+the foes for 6 s every 14 s), per room the longest stall (seconds in a row the foes lost no health), for kite the foes'
+health lost per s while the player fights vs walks off, and the share of room-fight time a bot stood over 500 from the
+player.
+
+Room length median (named-room ceiling 45 s), seeds 1-16:
+
+| save / player | leash (main) | no leash |
+|---|---|---|
+| kid-ember-l9 driver | 32 s, bots far 4%, wins 2/16 | 42 s, bots far 68%, wins 1/16, every run all bots down once |
+| kid-ember-l9 casual | 26 s, far 1%, wins 9/16 | 26 s, far 18%, wins 7/16 |
+| kid-ember-l9 kite | 36 s, bot downs 2.25/room | 29 s, bot downs 1.24/room |
+| casual-bulwark-l10 kite | 22 s | 29 s |
+| lumen-t13 Flue driver | 26 s, far 3% | 29 s, far 46% |
+| lumen-t13 Flue casual | 28 s, far 1% | 29 s, far 29% |
+| lumen-t13 Flue kite | 33 s | 30 s |
+
+**Walking off does not stop the bots.** While the kite player walks off, room foes keep losing 71-78% of the health
+per second they lose while it fights (leash on: Ember 0.74, Bulwark 0.78, Lumen 0.71; leash off 0.79 / 1.05 / 0.75):
+what stops is the player's own damage, not the bots'. Stalls of 6-11 s happen with the leash on or off; in the
+Ashvents nearly all of them are rooms where every bot was down at once ("ALL" in the VERBOSE rows), the likeliest
+reading of the survivors fan's 8 steps (he was downed and lifted twice in that room). Not proven from his log.
+
+**Tried and dropped:** a "busy" leash (no fight pull while an awake foe is within 300 of the bot). Kite rooms came
+back to the no-leash lengths (Ember 33 s, Lumen 28 s) but bots stood over 500 off again 26-38% of the time for the
+driver, most of what 5zb fixed. The leash stays as it is.
+
+**Reason, no game change (design call, Steve may veto):** every room median is inside the 45 s named ceiling with the
+leash for every player kind; the panel's 39-58 s rooms are play-driver testers doing about half a steady player's
+damage (5u, 5s), and a kiting player's own damage stopping. The one real cost of the leash is a kiting Emberwright's
+bots (more bot downs, 36 vs 29 s rooms), still inside the ceiling. Seen in passing: a kite run can sit with the player
+up and every bot down until the probe's 900 s cap (the kite driver walks off forever); probe only.
+
+Runs: project files horders/classes/batch16-step5zi/.
