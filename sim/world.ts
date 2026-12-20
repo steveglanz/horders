@@ -1666,6 +1666,13 @@ export class World {
   /** TOGETHER spread: s until every hero's mark bursts (0: none on), and the move's name (the HUD line and the loss screen). */
   tgMarkT = 0;
   tgName = '';
+  /**
+   * Batch 16 step 5za (20 Dec 2026): alone, the spread mark is planted where you stood as it showed (tgPlanted, at
+   * tgSpotX/tgSpotY) and bursts there, so stepping off it is the answer and standing still pays (TOGETHER.spread.planted).
+   */
+  tgPlanted = false;
+  tgSpotX = 0;
+  tgSpotY = 0;
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
   private csClock = { platen: 0, n: 0, restUntil: 0 };
   /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). */
@@ -11429,8 +11436,12 @@ export class World {
     if (e.kind === 'lensmother' && this.telegraphs.some((t) => t.alive && t.owner >= 0 && this.enemies[t.owner]?.kind === 'glassDouble')) return;
     this.tgT = move.every ?? TOGETHER.every;
     this.tgName = move.name;
-    if (move.kind === 'spread') this.tgMarkT = TOGETHER.spread.show;
-    else {
+    if (move.kind === 'spread') {
+      this.tgMarkT = TOGETHER.spread.show;
+      // Alone: the mark stays on the floor where you stand now (step 5za).
+      this.tgPlanted = this.heroes.length === 1;
+      if (this.tgPlanted) { this.tgSpotX = this.player.x; this.tgSpotY = this.player.y; }
+    } else {
       // Beside a living hero, square to her (so a pull to her or a push away doesn't carry them off it), kept on the floor.
       const alive: number[] = [];
       for (let k = 0; k < this.heroes.length; k++) if (this.heroPlayer(k).hp > 0) alive.push(k);
@@ -11494,9 +11505,12 @@ export class World {
   private togetherBurst(): void {
     const S = TOGETHER.spread;
     const centres: { x: number; y: number }[] = [];
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push({ x: q.x, y: q.y }); }
+    const planted = this.tgPlanted && this.heroes.length === 1;
+    this.tgPlanted = false;
+    if (planted) centres.push({ x: this.tgSpotX, y: this.tgSpotY });
+    else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push({ x: q.x, y: q.y }); }
     const boss = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
-    const each = this.heroes.length === 1 ? S.solo : ((boss && TOGETHER.moves[boss.kind]?.hit) ?? S.hit);
+    const each = planted ? S.planted : this.heroes.length === 1 ? S.solo : ((boss && TOGETHER.moves[boss.kind]?.hit) ?? S.hit);
     this.eachHero(() => {
       const q = this.player;
       let n = 0;
@@ -14789,7 +14803,9 @@ export const RAID_TOGETHER: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['grandm
 export const TOGETHER = {
   first: 8, every: 21, cap: 0.4, ringOwner: -7,
   stack: { r: 85, off: 150, show: 4, need: 2, share: 0.6, solo: 0.1, miss: 0.3, keepClear: 0.5 },
-  spread: { r: 85, show: 4, hit: 0.12, solo: 0.08, heal: 0.1 },
+  // planted (batch 16 step 5za, design call, Steve may veto): alone the mark stays where you stood and bursts there for
+  // `planted` of max health, so a still player pays it and a moving one pays nothing (it was `solo` 0.08 that followed you).
+  spread: { r: 85, show: 4, hit: 0.12, solo: 0.08, planted: 0.16, heal: 0.1 },
   moves: {
     kilnMother: { kind: 'spread', name: 'Hot Mark' },
     maelra: { kind: 'stack', name: 'Heavy Draught' },

@@ -423,6 +423,59 @@ Seen on the way, not this step's: the Kiln Mother at t15 on the hour-10 save las
 Kiln t15 rooms run 8-9 s median, also under the 15 s trash floor: an hour-10 hero far outgears the Kiln. Both belong with
 5u's sponge/length work, not deaths. Raw runs: project files `horders/classes/batch16-step5w/`.
 
+## Step 5za built (batch 16, 20 Dec 2026): what a boss costs a player who stands still
+
+The 5z panel fought each boss by hand for 30 s and lost little (small phone 30/243 at Coldmarrow t4; min-maxer
+"rewarded standing still next to her" at Kiln t15), while Smoker and Beadle bursts downed others who stood. Measured
+first with a new probe, `npx tsx tools/bossfeel.ts` (boss fight only, the player's own hero: fight length, health lost per
+fight and per 30 s, downs, every source per 30 s). Players: **still** = the autopilot's buttons with no move and no Roll
+while a foe is within 260 (STILL_R=2000: never moves in the fight), **casual** (0.5 s, misses 90% of marks), **avg**
+(0.3 s, misses 20%), **bot** (autopilot). Client Omens (week 2972) and Heat, seeds 1-12.
+
+**Before (main e4bcddb), lost per 30 s of boss fight, median:**
+
+| save, boss | still | still, never moves | casual | avg | bot | fight median still / avg |
+|---|---|---|---|---|---|---|
+| hero-t4, Coldmarrow t4 (Banked Queen) | 13% | 19% | 17% | 14% | 10% | 39 / 84 s |
+| hero-h10-keys, Kiln t15 (Kiln Mother) | 9% | 49% | 5% | 6% | 4% | 31 / 33 s |
+| casual-bulwark-l10, Fill Ashvents t9 (Cousin Fork) | 56% | | 60% | 56% | 57% | 126 / 111 s |
+| kid-ember-l9, Fill Ashvents t9 (Cousin Fork) | 43% | | 55% | 63% | 56% | 95 / 122 s |
+
+What it says: at the Banked Queen standing cost the same per 30 s as moving, and less per fight, because a planted
+ranged hero shoots the whole time and ends her in half the time. Her damage to a still hero was mostly things moving
+can't step out of: her solo Cinder Mark (TOGETHER spread) followed the hero and burst on it wherever it went (8% every
+21 s), Snuffers and Long Night. At Kiln t15 a hero who truly never moves already pays 8x a mover (Kiln Heat 35% per
+30 s), but the hour-10 save ends her in 31-35 s with 0-7% lost: she is outgeared (5u/5w), not too kind to standing. At
+Cousin Fork every player pays the same because his damage is party jobs (Bellow Slam on the tank, Scatter Embers /
+Split Flame marks that follow each hero), and the fight runs 95-126 s with 1-6 wins of 12 for every player kind.
+
+**The call (Steve may veto):** alone, the spread mark (Kiln Mother's Hot Mark, Banked Queen's Cinder Mark) is
+**planted where you stood as it showed** and bursts there 4 s later for **16% of max health** (`TOGETHER.spread.planted`,
+was 8% that followed you, `solo`). Standing pays it; a step off pays nothing. It still heals adds caught in it. The chip
+says "Cinder Mark 3s: step off the red mark!"; the rim and clock draw at the spot (`World.tgPlanted/tgSpotX/tgSpotY`).
+The bot walks off it (sim/bot.ts). Parties are unchanged (marks still follow each hero: spread out). Bursts were not
+traded for steady pressure: the Smoker/Beadle bursts are named since 5p/5v, and the planted mark is the steady ask.
+
+**After, lost per 30 s, median (Coldmarrow t4, hero-t4, seeds 1-12):** still 19% (never moves 24%), casual 17%, avg 4%,
+bot 9%; wins still 7, casual 9, avg 11, bot 12 of 12 (main 7/9/11/12). A still player now pays 2-5x a moving one.
+Kiln t15 h10: still 6% (never moves 49%), casual 2%, avg 0%, bot 1%; all 11-12 of 12 wins.
+
+**Cost to movers:** stepping off costs ranged heroes a second of shooting every 21 s. Gate seeds 1-6 read Coldmarrow t10
+Lumen 82 -> 95 s, Duskblade 85 -> 94 s; on seeds 1-24 every class is within 4 s of main (Lumen 69 -> 67, Dusk 79 -> 80,
+Ember 79 -> 83) and wins equal but Lumen 14 -> 12 / Ember 22 -> 21 (Lumen at Coldmarrow t10 is under 60% on main too).
+Seeds 1-6 Lumen is bimodal (seeds 1-12 61 vs 71 s, 13-30 74 vs 71 s). PLACE_HP coldmarrow boss 0.94 was tried and
+dropped (Lumen still 95, Slag 59). Coldmarrow baseline refreshed (UPDATE=1 PLACES=coldmarrow). Kiln and Hammerdeep gate
+pass unchanged. tests/deeper.test.ts moved to seed 4 (seed 3's Slag lost the hard room; seeds 1-16 11/12 vs 13/13).
+
+**Written reasons where still doesn't pay more:** Kiln t15 on an hour-10 hero is a fight that ends in 31-35 s, under
+pillar 3, before her moves come round; that is tier sizing far past a door (5u/5w), not this step. Cousin Fork in a Fill
+party (Ashvents t9) costs every player the same because it is role damage, and the fight is too long (95-126 s) and too
+deadly (1-6 of 12 wins with the panel's level 9-10 saves): worth its own step, measured on more seeds.
+*(Step 5zg: the Cousin Fork rows above were the probe's mistake, not the game's: see "Step 5zg" below.)*
+
+Raw runs, gate output and the before/after phone shots (planted rim at the spot, hero stepped off):
+project files `horders/classes/batch16-step5za/`.
+
 ## Step 5zb built (batch 16, 20 Dec 2026): downed and party read muddy
 
 The 5z panel (co-op duo, survivors fan) found three things. Each is fixed or measured here.
@@ -448,3 +501,41 @@ Wins on 48 seeds: 47 -> 50 at Ashvents, 137 -> 143 at the Flue. The 16-seed driv
 | Flue t12, Ember / Lumen / Dusk | 0.0 / 0.3 / 0.2 (in 1 / 9 / 7 of 48) | 0.9 / 1.8 / 2.1 (in 7 / 14 / 14 of 16) |
 
 Lifts carry most runs only for a player who stands still between moves, and that player goes down 1-3 times a run first; an average player is lifted in 0-19% of runs. The fix for "not my run" is not fewer lifts (without them the driver player's runs end in room 2) but fewer downs from standing still, which is step 5za's danger-in-spikes work. Re-measure with `tools/fillparty.ts` after 5za lands.
+
+## Step 5zg (batch 16, 20 Dec 2026): Cousin Fork in a Fill party was the probe, not the game
+
+5za's `tools/bossfeel.ts` read Cousin Fork in a Fill party at Ashvents t9 as 95-126 s with 1-6 of 12 wins for every
+player kind, while the gate's own Fill cell (`SWEEP=1 PLACES=ashvents TIERS=9 SEEDS=1-6 npx tsx tools/matrix.ts`) read
+64-81 s and 5-6 of 6 for every lead class. The probe's group mode built the run unlike the client:
+
+- no `halls: true`. client/main.ts sets it on every run that isn't ?stress (every place is played on its map), so the
+  probe fought the old arena run's boss;
+- each Fill bot got the player's own talent tree (`passives: hero.passives`) and no `unlockLevel`; the client gives each
+  bot `botTree(cls, level - 1)` and the hero's level, and sets `partySize`.
+
+Fixed in the probe (group mode now passes `halls: true`, `rules: toolRules(tier)`, `botTree`, `unlockLevel`, `partySize`).
+No game number changed.
+
+**Cousin Fork, Fill Ashvents t9, client Omens (week 2972), seeds 1-12, the panel's saves, as the client builds the run:**
+
+| save | player | reached boss | wins | fight median | lost per 30 s | top sources per 30 s |
+|---|---|---|---|---|---|---|
+| casual-bulwark-l10 | still | 12/12 | 6 | 85 s | 58% | Bellow Slam 29%, Scatter Embers 16% |
+| | casual | 12/12 | 8 | 87 s | 60% | Bellow Slam 28%, Scatter Embers 14% |
+| | avg | 12/12 | 10 | 85 s | 55% | Bellow Slam 27%, Scatter Embers 15% |
+| | bot | 12/12 | 11 | 79 s | 56% | Bellow Slam 30%, Scatter Embers 16% |
+| kid-ember-l9 | still | 6/12 | 4 | 67 s | 58% | Scatter Embers 24%, Split Flame 9% |
+| | casual | 10/12 | 7 | 64 s | 71% | Scatter Embers 31%, Cousin Fork 17% |
+| | avg | 11/12 | 10 | 84 s | 51% | Scatter Embers 30%, Split Flame 10% |
+| | bot | 11/12 | 10 | 65 s | 44% | Scatter Embers 28%, Split Flame 10% |
+
+Before the probe fix, same seeds 1-6, avg / bot: casual-bulwark 117 / 114 s, 1 / 3 wins; kid-ember 124 / 103 s,
+1 / 2 wins. After: 83 / 82 s, 6 / 6; 84 / 73 s, 6 / 6. Main and the 5za branch read the same here (5za changed solo
+marks only).
+
+What it says: the fight is inside 60-90 s and a moving player wins 10-11 of 12; a still or casual player wins 4-8. Per
+30 s every player still loses about half their health, because Bellow Slam lands on the tank and Scatter Embers on each
+hero whatever they do; health comes back from the Lumen bot, so it costs wins, not every run. No balance change: the
+done-when (fight 60-90 s, a moving player wins most runs) holds on the game's own build. Runs: project files
+`horders/classes/batch16-step5zg/`.
+
