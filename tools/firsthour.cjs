@@ -406,7 +406,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const more = e.notes.filter((n) => !/^(Fights cleared|You fell, but kept|No loot)/.test(n.t));
       // ...on a phone the notes wait behind More: the short screen's lines count too (a Key move, a level, Grit...),
       // but not what felled you, the embers kept or "No loot" (batch 6 fix step 6d: Key losses said "Key down to +5").
-      const briefMore = (e.brief ?? []).filter((l) => !/^(Felled by|Kept your \d+ ember|\+\d+ embers home|No loot)/.test(l));
+      const briefMore = (e.brief ?? []).filter((l) => !/^(Felled by|Kept (your )?\d+ ember|\+\d+ embers (home|for the Forge)|No loot)/.test(l));
       if (!more.length && !briefMore.length && !e.best && !e.loot) fail(`delve ${i} (${run.dungeon} t${run.tier}) lost and showed only embers`);
     }
     hourRow.delves++; if (run.victory) hourRow.wins++; else hourRow.losses++;

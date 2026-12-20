@@ -10,6 +10,7 @@ import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
 import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
+import { AB_NOTES, deniedNote, quenchMissed } from './abnote';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { RELICS } from '../sim/content/relics';
 import { CoopSession, SNAP_SECONDS, cleanLooks } from './net/coop';
@@ -1458,6 +1459,18 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.queued = { slot, until: this.time.now + 350 };
+    // Batch 16 step 5x: a press that won't fire inside that wait says why over its button (cooldown, too little Heat).
+    if (slot !== ROLL_SLOT && !this.autopilot) this.noteDenied(slot, deniedNote(this.world, slot));
+  }
+
+  /** Batch 16 step 5x: the last "can't fire" word shown over a button, and when (game time), for tools/playdriver.cjs. */
+  abNoteText = '';
+  abNoteAt = -99;
+  private noteDenied(slot: number, text: string): void {
+    if (!text) return;
+    this.abNoteText = text;
+    this.abNoteAt = this.world.time;
+    this.hud.abNote(slot, text);
   }
 
   /** 1.0 CP2 hold verbs (HOLD): the ability button held down, and when it went down (scene ms). */
@@ -1614,6 +1627,8 @@ export class GameScene extends Phaser.Scene {
         if (slot !== undefined && w.player.cds[slot] > cdBefore) {
           if (!this.autopilot || this.queued?.held) this.queued = null;
           this.hud.flashAbility(slot);
+          // Batch 16 step 5x (kid: "I wasted Quench twice with nothing to stop, nothing told me"): say so.
+          if (slot === INTERRUPT_SLOT && !this.autopilot && quenchMissed(w, w.events)) this.noteDenied(slot, AB_NOTES.noCast);
         }
         if (rolled && !w.rollReady && (!this.autopilot || this.queued?.held)) this.queued = null;
         this.acc -= TICK;
@@ -2658,7 +2673,7 @@ export class GameScene extends Phaser.Scene {
             ? ` Omens: ${w.omens.map((o) => `${OMENS[o].name} (${OMENS[o].tip.toLowerCase().replace(/\.$/, '')})`).join(', ')}.`
             : '';
           // L1: the first delve coaches each fight instead of the usual tip. Coach lines get the full-length banner.
-          const coach = w.firstDelve ? coachLine(ev.id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined) : undefined;
+          const coach = w.firstDelve ? coachLine(ev.id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined, PLANT.classes.includes(w.cls)) : undefined;
           // V4: the first fight also names this delve's Heat (the Court's Mood; per delve since variety V4, 12 Dec).
           const heatDef = ev.index === 0 && w.heat ? HEATS[w.heat] : undefined;
           // Kid playtest 13 Dec: a twist's floor marks (Vent Floor's soot rings) read as traps; the banner says they're only marks.

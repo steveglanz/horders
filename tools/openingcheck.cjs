@@ -184,7 +184,7 @@ const playOut = async (page, said, shot, tag) => {
   // Each freeze once, in fight 1 (stored per browser once answered).
   console.log('holds:', holds.join(', '));
   if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
-  if (!said.some((x) => x.v.includes('Your attack fires on its own. Hounds bite up close: Roll away.'))) fail('no R1 line');
+  if (!said.some((x) => /(Your|Stand and your) attack fires on its own\. Hounds bite up close: Roll away\./.test(x.v))) fail('no R1 line');
   const bite = await page.evaluate(() => window.__bite);
   const f1 = (t) => (t < 0 ? 'never' : `t=${t.toFixed(2)}s`);
   console.log(`hounds: Roll line ${f1(bite.rollAt)} ("${bite.rollLine}"), first bite wind-up ${f1(bite.biteAt)}, first hound hit ${f1(bite.hurtAt)}`);

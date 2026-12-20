@@ -127,16 +127,19 @@ export const FIRST_DELVE = {
  * button) is no longer named here since batch 16 step 5c; callers still pass it. `quench` is the interrupt or stun (action slot 4, the blue
  * button): Quench, Kick, Shield Toss, Hush or Clinker. F opens at character level 1 (SLOT_UNLOCK, #898); with `quench`
  * left out the caster's line teaches stepping out of the cast instead. `rematch`: the Forge upgrade's name in a rematch.
+ * `ranged`: a hero that shoots only while standing (PLANT classes).
  * R3's red and R5's blue lines show at the moment they're needed (client/coach.ts), so their rooms open on an empty line.
  */
-export function coachLine(encounter: EncounterId, quench?: string, _q = 'Flame Wave', rematch?: string): string | undefined {
+export function coachLine(encounter: EncounterId, quench?: string, _q = 'Flame Wave', rematch?: string, ranged = false): string | undefined {
   // Epic bosses step 2: the rematch's one line points at the Forge's new button.
   if (encounter === 'kilnMother' && rematch) return `${rematch} is lit. Tap it when she cracks.`;
   switch (encounter) {
     // Batch 16 step 5c (19 Dec panel: a new player stood still as told and the hounds took 120 -> 23; no line named
     // Roll before R3): the room's line names Roll before the first bite. Q is taught by the coach's cast line on its
     // own button (client/coach.ts castLine). Words open to Steve's veto.
-    case 'pack': return 'Your attack fires on its own. Hounds bite up close: Roll away.';
+    // Batch 16 step 5x (kid, survivors fan: this line and "Stand still to shoot" read as two rules): a ranged hero
+    // (`ranged`, PLANT) shoots only while it stands, so its line says that first.
+    case 'pack': return ranged ? 'Stand and your attack fires on its own. Hounds bite up close: Roll away.' : 'Your attack fires on its own. Hounds bite up close: Roll away.';
     case 'wardens': return '';
     case 'brute': return quench ? '' : 'The bar over the Brute is a cast. When it fills, the Brute pounds the ground: step out of the ring.';
     case 'kilnMother': return quench ? 'Roll out of the red. Quench her blue cast.' : 'Roll out of the red.';
