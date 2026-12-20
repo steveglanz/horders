@@ -25,7 +25,7 @@ import { SEALED_JAR } from './content/sealedjar';
 import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from './content/chests';
 import { sealed } from './content/freepart';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -314,6 +314,8 @@ export interface Loadout {
   ranks?: Partial<Record<string, number>>;
   /** Batch L step L3: the worn ring's named effect and its number (RING_FX, ringFxValue). */
   ringFx?: Partial<Record<RingFxId, number>>;
+  /** Batch L step L4: the worn amulet's skill buff (amuletBuff), if it has one. */
+  amulet?: AmuletBuff;
 }
 
 export const EMPTY_LOADOUT: Loadout = {
@@ -360,6 +362,7 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
   for (const [id, n] of Object.entries(passives)) if (isTreeNode(id)) treePts += n ?? 0;
   const ranks = treasureRanks(items);
   const ringFx = items.filter((i) => i.ringFx && RING_FX[i.ringFx]);
+  const amulet = items.map(amuletBuff).find((b) => !!b);
   return {
     dmgMult: (1 + t.power / 100) * (1 + 0.03 * p('might')),
     maxHpBonus: Math.round(t.vitality + 8 * p('fortitude') + TREE.bulkHp * (passives.bulk ?? 0) + TREE.hardyHp * (passives.hardy ?? 0) + TREE.warmthHp * (passives.warmth ?? 0) + TREE.sturdyHp * (passives.sturdy ?? 0) + TREE.heftHp * (passives.heft ?? 0) + TREE.pointHp * treePts),
@@ -373,6 +376,7 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
     weaponFx: items.map((i) => i.weaponFx).filter((f): f is WeaponFxId => !!f),
     ...(Object.keys(ranks).length ? { ranks } : {}),
     ...(ringFx.length ? { ringFx: Object.fromEntries(ringFx.map((i) => [i.ringFx, ringFxValue(i.ringFx!, i.rarity)])) } : {}),
+    ...(amulet ? { amulet } : {}),
   };
 }
 
@@ -685,6 +689,9 @@ export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl:
     if (!treasure) item.mythic = m;
   }
   if (big !== 1) item.strong = true;
+  // Batch L step L4: a Rare-or-better amulet (the trinket slot) buffs one skill slot, picked from its id.
+  const amulet = slot === 'trinket' ? amuletFrom(n, rarity) : undefined;
+  if (amulet) item.amulet = amulet;
   if (treasure) return { ...item, ...treasure.rule, treasure: treasure.id, rank: 1 };
   if (bigRing) item.ringFx = RING_FX_IDS[(n >>> 1) % RING_FX_IDS.length];
   // Class weapon effect on an Epic or better weapon found by a class.
@@ -1891,7 +1898,9 @@ export function itemScore(it: Item): number {
   const w: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 1.4, reach: 0.5 };
   // Batch L step L3: a ring's named effect scores like a Mythic's (a Mythic ring carries both).
   const effect = (it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
-  return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect;
+  // Batch L step L4: an amulet's skill buff scores by its percent, so a better buff (a Temper reroll) reads as an upgrade.
+  const buff = (amuletBuff(it)?.pct ?? 0) * AMULET.scorePerPct;
+  return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect + buff;
 }
 
 function round1(v: number): number {

@@ -11,12 +11,12 @@ import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, GROUP_HOARD, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX, STATS } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, GROUP_HOARD, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX, STATS, AMULET, amuletBuff, amuletTemper } from '../sim/content/items';
 import { ACHIEVEMENTS } from '../sim/content/achievements';
 import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
 import { GLOWS } from '../sim/content/season';
-import { itemHtml, setsWorn } from './ui';
+import { itemHtml, setAmuletSkills, setsWorn } from './ui';
 import { GRIT, MAX_TIER, placeFloorTier, playTop, startTier } from '../sim/content/scaling';
 import { atSeal, sealStands, sealed } from '../sim/content/freepart';
 import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sealSettingsHtml, sealSheetHtml, type SealShopView } from './sealsheet';
@@ -38,7 +38,7 @@ import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/conten
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
-import { canTemper, canUpgrade, maxForgeLevel, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
+import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { statSwap } from '../sim/content/words5n';
 import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
@@ -115,7 +115,7 @@ function readSeen(): Record<string, string[]> {
     return v && typeof v === 'object' ? v : {};
   } catch { return {}; }
 }
-const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', ring: 'Ring', trinket: 'Trinket' };
+const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', ring: 'Ring', trinket: 'Amulet' };
 
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
 function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
@@ -729,6 +729,7 @@ export class Hub {
     if (this.covered()) { this.stale = true; return; }
     this.stale = false;
     const h = this.hero();
+    setAmuletSkills(h);
     // Batch 10 step 2: a class behind the First Seal goes back to the roster (nothing in it is lost) and the free
     // Emberwright comes out. Only a save from before the Seal stood can hold one; the launch wipe clears those anyway.
     if (sealed(h, { cls: h.cls ?? 'emberwright' })) { switchClass(h, 'emberwright'); this.tier = startTier(h); this.save(); }
@@ -1783,7 +1784,7 @@ export class Hub {
     const gain = upgradeGain(it);
     const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
       // Batch 16 step 5n (min-maxer): the Temper tip names the stat it would reroll.
-      + (it.stats.length > 1 ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? `Reroll ${this.temperWord(it)} into a stat it lacks` : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
+      + (it.stats.length > 1 || amuletTemper(it) ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? (amuletTemper(it) ? (amuletBuff(it) ? 'Reroll its skill buff' : 'Give it a skill buff') : `Reroll ${this.temperWord(it)} into a stat it lacks`) : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
     return (isWorn ? '' : `<button class="sbtn eq" data-e="${it.id}" data-sfx="equip">Equip</button><button class="sbtn danger" data-s="${it.id}" data-sfx="salvage" title="Break it down for ${RARITY[it.rarity].salvage} embers">Salvage +${RARITY[it.rarity].salvage}</button>`) + forge;
   }
 
@@ -1810,6 +1811,9 @@ export class Hub {
 
   /** Batch 16 step 5n (min-maxer, 20 Dec panel): under the buttons, which stat a Temper rerolls, before you pay. */
   private temperNext(it: Item): string {
+    // Batch L step L4: an amulet's Temper rerolls its skill buff (any skill, cooldown or cost, inside its rarity's band).
+    const band = amuletTemper(it) ? AMULET.pct[it.rarity] : undefined;
+    if (band) return `<div class="hint temper-next">Temper ${amuletBuff(it) ? 'rerolls its skill buff' : 'gives it a skill buff'}: any skill, ${band[0]}-${band[1]}% at ${RARITY[it.rarity].name}.</div>`;
     return temperTarget(it) ? `<div class="hint temper-next">Temper rerolls ${this.temperWord(it)}, its weakest bonus stat.</div>` : '';
   }
 
@@ -1881,7 +1885,9 @@ export class Hub {
       return r;
     };
     act('[data-u]', 'u', (id) => forged(id, 'up', () => upgradeItem(h, id)));
-    act('[data-tm]', 'tm', (id) => forged(id, 'temper', () => temperItem(h, id)));
+    // Batch L step L4: Temper on a Rare+ amulet rerolls its skill buff.
+    const isAmulet = (id: string): boolean => { const it = h.inventory.find((i) => i.id === id); return !!it && amuletTemper(it); };
+    act('[data-tm]', 'tm', (id) => forged(id, 'temper', () => (isAmulet(id) ? temperAmulet(h, id) : temperItem(h, id))));
   }
 
   /** Forge feedback on every card showing the item: a hammer flash and sparks, the item level (Upgrade) and changed stats lit. */

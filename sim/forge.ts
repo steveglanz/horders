@@ -7,7 +7,7 @@
 import { Rng } from './rng';
 import { heroMaxLevel, type HeroProfile } from './hero';
 import { MAX_TIER } from './content/scaling';
-import { Item, RING, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
+import { AMULET, AmuletBuff, Item, RING, Rarity, SLOT_MAIN, STATS, Stat, amuletBuff, amuletTemper } from './content/items';
 import { KEYS, keyIlvl } from './content/keys';
 
 /**
@@ -86,7 +86,7 @@ export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
 
 export function canTemper(h: HeroProfile, it: Item): ForgeCheck {
   const cost = temperCost(it);
-  if (it.stats.length < 2) return { ok: false, cost, reason: 'Common items have no bonus stat to temper' };
+  if (it.stats.length < 2 && !amuletTemper(it)) return { ok: false, cost, reason: 'Common items have no bonus stat to temper' };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };
   return { ok: true, cost };
 }
@@ -201,7 +201,8 @@ function temperSlot(it: Item): number {
  * reroll now, or undefined when the item has no bonus stat.
  */
 export function temperTarget(it: Item): { stat: Stat; value: number } | undefined {
-  return it.stats.length > 1 ? it.stats[temperSlot(it)] : undefined;
+  // Batch L step L4: an amulet's Temper rerolls its skill buff, not a stat.
+  return it.stats.length > 1 && !amuletTemper(it) ? it.stats[temperSlot(it)] : undefined;
 }
 
 /**
@@ -214,6 +215,8 @@ export function temperItem(h: HeroProfile, itemId: string): { from: Stat; to: St
   const check = canTemper(h, it);
   if (!check.ok) return null;
   const rng = new Rng((hashId(it.id) * 2654435761) ^ ((h.forged ?? 0) + 1) * 40503);
+  // Batch L step L4: on an amulet a Temper rerolls the skill buff instead (temperAmulet); its stats stay.
+  if (amuletTemper(it)) return null;
   const worst = temperSlot(it);
   const have = new Set(it.stats.map((s) => s.stat));
   const pool = (Object.keys(STATS) as Stat[]).filter((s) => !have.has(s));
@@ -231,4 +234,27 @@ function hashId(id: string): number {
   let x = 2166136261;
   for (let i = 0; i < id.length; i++) x = Math.imul(x ^ id.charCodeAt(i), 16777619);
   return x >>> 0;
+}
+
+/**
+ * Batch L step L4 (loot-chase.md 2f): Temper on a Rare-or-better amulet rerolls its skill buff: any of the AMULET.buffs
+ * (the same one can come back), at a fresh percent inside the amulet's rarity band. Seeded like a stat Temper, so a
+ * server can re-check it. An amulet found before L4 has no buff yet; its first Temper rolls one. Returns the buff
+ * before (if any) and after, or null when it can't be done.
+ */
+export function temperAmulet(h: HeroProfile, itemId: string): { from?: AmuletBuff; to: AmuletBuff } | null {
+  const it = h.inventory.find((i) => i.id === itemId);
+  if (!it) return null;
+  const from = amuletBuff(it);
+  const band = AMULET.pct[it.rarity];
+  if (!amuletTemper(it) || !band) return null;
+  const check = canTemper(h, it);
+  if (!check.ok) return null;
+  const rng = new Rng((hashId(it.id) * 2654435761) ^ ((h.forged ?? 0) + 1) * 40503);
+  const b = AMULET.buffs[rng.int(AMULET.buffs.length)];
+  const to: AmuletBuff = { slot: b.slot, kind: b.kind, pct: band[0] + rng.int(band[1] - band[0] + 1) };
+  it.amulet = to;
+  h.embers -= check.cost;
+  h.forged = (h.forged ?? 0) + 1;
+  return { from, to };
 }
