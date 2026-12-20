@@ -1,0 +1,235 @@
+# Loot chase: best in slot, one chest a delve (20 Dec 2026)
+
+Steve, 20 Dec 17:40Z: make loot the key. Players chase **best in slot** (the best piece they can get at their level for that slot). One piece of loot per delve that is **likely an upgrade** should make people want to keep delving. Higher delves and levels give rarer, stronger gear. **Rings** are much stronger but very rare. **Amulets** give a small random buff to one of your skills. Delves can give **chests of different rarities** instead of single drops. 17:41Z: there could also be **talents for loot and for your delve**, not only for your character.
+
+This doc is the loot *system*. The victory splash, fallen boss, and chest shake/open animation belong to the thread "Build the loot win screen" (the UI work); this doc only says what data the chest gives it (section 6).
+
+Nothing here is built yet. **Steve picked A, one chest per won delve (20 Dec 18:18Z).** Build steps are roadmap.md batch L.
+
+## 1. What loot does today (measured)
+
+The system: 6 slots (weapon, head, chest, hands, ring, trinket) and 6 rarities (`LOOT` in sim/content/items.ts). Foes drop bags all through a delve (trash, elite, named, boss tables), plus a 1-item end chest on a win. Epic and better from a place becomes one of that place's named Treasures; copies rank it up to 3, then break down for embers. Item level = hero level + tier - 1 (+2 on a win, + Key bonus). The Forge raises a worn piece to one level above the best that can drop (`FORGE_LEVEL_LEAD`), and Refire goes past that once you are capped.
+
+Probe: the bot climbs the Kiln from a fresh hero for 100 delves, equips its best after each delve, salvages the rest and spends embers at the Forge, as tools/progression.ts does. "Upgrade" = a piece that came home and beat what that slot wore before the delve (`itemScore`). Seeds `run x 7919`.
+
+| Delves (bot play time) | Items a delve | Slots upgraded a delve | Delves with no upgrade |
+|---|---|---|---|
+| 1-10 (38 min) | 8.7 | 1.9 | 0 of 10 |
+| 11-20 (82 min) | 8.7 | 0.9 | 3 of 10 |
+| 21-30 (115 min) | 7.2 | 0.2 | 8 of 10 |
+| 31-40 (141 min) | 6.0 | 0.3 | 7 of 10 |
+| 41-50 (168 min) | 7.8 | 0.1 | 9 of 10 |
+| 51-100 (267 min) | 7.5 | **0.0** | **50 of 50** |
+
+Emberwright shown. Bulwark, Lumen and Cutwick are the same shape: 1.7-2.0 upgrades a delve in the first 10, then **0 upgrades in every delve from 41 or 51 on**. Without the Forge it is barely different (0.0-0.3 a delve after delve 40), so the Forge is not the main cause.
+
+Why it dries up:
+1. **Item level stops.** The bot reaches tier 15 by about delve 20 and level 20 by about delve 55. After that every drop has the same item level, forever (only Key runs add more).
+2. **Too many weak drops.** 7-9 items a delve, nearly all Common to Rare, while the hero already wears Mythic Treasures and Rares raised by the Forge. Hero at the end: Mythic weapon, hands and ring, Rare head, chest and trinket. Epic+ only comes as Treasures, and by then they are copies that break down for embers (about 3 a delve).
+3. **The Forge keeps worn pieces one level ahead** of anything that can drop, so a same-rarity drop can never win on item level.
+
+This is the same "none better" the min-maxer and veteran reported at hour 10 (roadmap fix 7c: 191 Key drops, 0 better than worn).
+
+Files: project files horders/design/loot-chase-20dec/ (probe `_lootprobe.ts`, model `_chestmodel.ts`, outputs). Copy a probe into tools/ to run it: `CLS=bulwark RUNS=100 npx vite-node tools/_lootprobe.ts`.
+
+## 2. The plan
+
+### 2a. One chest a won delve
+In-run bags stop giving gear and give embers instead. A won delve ends with **one chest**, opened on the loot screen. Its rarity is rolled:
+
+| Chest | Holds | Piece rarity | Tier 1 odds | Tier 15 odds |
+|---|---|---|---|---|
+| Wooden | 1 piece | Uncommon 60%, Rare 40% | 70% | 46% |
+| Iron | 1 piece | Rare 70%, Epic 30% | 25% | 37% |
+| Gilded | 2 pieces | Epic 75%, Legendary 25% | 4.5% | 15% |
+| Hoard | 2 pieces + a ring | Legendary 70%, Mythic 30% | 0.5% | 4% |
+
+Each tier above 1 multiplies a chest's weight by 1.06 for each step above Wooden (model `STEP=1.06`). Things that **raise the chest one step** (a reason to push): the Kiln fork's hard door, a won Delver's Key run (and +1 more per 10 Key levels), a cracked Sealed Jar, a no-fall win. A loss keeps its embers as today and opens no chest (today a loss also gets no end chest).
+
+### 2b. A piece aimed at you
+The first piece in a chest goes to your **weakest slot** 60% of the time (the slot whose worn piece scores lowest), otherwise a random slot. That is what makes "likely an upgrade" true without making it certain.
+
+### 2c. Best in slot you can see
+Each slot gets a **best in slot** line: the best piece you can get at your level and tier, and where it drops ("Best hands for you: The Kiln Mother's Grips, Legendary, iLvl 37, Gilded or Hoard chests in the Kiln"). It sits on the Hero tab next to each worn piece, with a mark when you wear it. Past the caps, best in slot is about **rarity and rolls**, not item level: a Mythic, the right ring, the right amulet buff.
+
+### 2d. Forge levels move to the new piece
+When you wear a new piece, it takes over the Forge levels you paid into the old one in that slot (or keeps its own, whichever is higher). So a new drop is never a step back from a Forged piece, and the Forge never makes loot pointless. Refire stays the ember sink past the caps.
+
+### 2e. Rings: very rare, very strong
+Rings stop dropping as normal loot. They come only from a **Gilded chest (20%) or a Hoard chest (always)**. A ring has **1.6 times the stats** of another piece of its level, and every Epic+ ring has a named effect. In the model (section 3) the bot found its first ring in delves 51-60 (about 3.5 hours of bot play) and 4 rings in delves 51-100, so about one every 12 delves past the caps.
+
+### 2f. Amulets: a small buff to one of your skills
+The **trinket slot becomes the amulet**. Every Rare+ amulet rolls **one small buff to one of your class's abilities**, picked at random for your class (and for the option you took in that slot). Examples:
+- Emberwright: "Ember Dart burns 1 s longer", "Flame Wave throws foes 20% further".
+- Bulwark: "Rim Smash is 15% wider", "Charge cooldown 1 s shorter".
+- Lumen: "Sunlance heals 4 more", "Sanctuary lasts 1 s longer".
+- Cutwick: "Rending Dash costs 5 less", "Kick stuns 0.3 s longer".
+- Slagbinder: "Cooling Shell lasts 1 s longer", "Molten Plating 10% thicker".
+
+About +10-15% to one thing, so it shapes play without breaking balance. Higher rarity rolls the higher end. The Forge's Temper can reroll the buff (embers), which gives the long "perfect amulet for my build" chase. Every buff line is a name check (no WoW clash) and a unit test against the ability.
+
+### 2g. Delver talents (Steve 17:41Z)
+A short **Delver's Craft** track in town, separate from the fighting tree and bought with embers, five ranks:
+1. Chest luck: +1 Iron chest in 10.
+2. Chest at the boss door: see which chest you're playing for before the boss.
+3. Steadier aim: aimed piece 60% to 75%.
+4. Hoard pity: a Hoard chest at least once in 40 won delves.
+5. Twin find: an Iron chest sometimes holds 2 pieces.
+
+These make the *delve* better, not the hero, so they never make a fight easier and never upset the 60-90 s boss bands.
+
+### 2h. Rules we keep
+- Chests are only earned, never sold (vision.md standing rule). No keys, no timers, nothing to buy.
+- The odds show in game on the chest's sheet. Apple asks for odds only on paid boxes ([PC Gamer](https://www.pcgamer.com/apple-now-requires-app-store-games-to-disclose-loot-box-odds/)), but showing them is honest and cheap.
+- Every new name (chests, rings, amulet buffs) is searched against WoW (wow-name-audit) and follows world.md.
+
+## 3. What the model says (measured on the bot, not on people)
+
+`_chestmodel.ts` plays the same 100 real delves, throws away the delve's own items, and gives the chest from 2a instead (no Treasures, no Forge, 2b aim, 2e rings, `STEP=1.06`).
+
+| Delves | Today: slots upgraded / delve | Chest, aimed 60% | Chest, not aimed |
+|---|---|---|---|
+| 1-10 | 1.9 | 0.6 | 0.9 |
+| 11-20 | 0.9 | 0.7 | 0.4 |
+| 21-30 | 0.2 | 0.4 | 0.0 |
+| 31-50 | 0.2 | 0.25 | 0.35 |
+| 51-100 | **0.0** | **0.16** | 0.20 |
+
+What this tells us:
+1. **Past the caps a chest keeps giving upgrades** (0.1-0.4 a delve, against 0.0 today), because a Gilded or Hoard chest can still beat what you wear on rarity, and rings arrive late.
+2. **Early on, one chest is too little.** Taking the bags away left the bot under-geared: it won only 6-7 of 10 in delves 11-30 (10 of 10 from delve 41 on). So the first tiers need more: either 2 pieces in every chest up to tier 5, or bags still give gear in tiers 1-5.
+3. **Aiming matters less than expected** in the model (the "weakest slot" is often already near its best). A better aim is "a slot where this rarity beats what you wear". That's a build detail.
+4. The real target, which needs real players to check: **about 1 upgrade every 1-2 delves through the climb, and about 1 every 4-6 delves past the caps, each one bigger** (a ring, a Mythic, a better amulet buff). Today's 0 past delve 50 is the thing to fix.
+
+## 4. Build steps (after Steve's pick)
+
+| Step | What | Done when |
+|---|---|---|
+| L1 | Chest in the sim: `rollChest` (seeded, server can re-check), `RunRewards.chest`, bags give embers past tier 5 | vitest; the 100-delve probe's wins in delves 11-30 match today's on the same seeds |
+| L2 | Aimed piece + Forge levels move to the new piece | probe: no delve 51-100 stretch longer than 8 with no upgrade |
+| L3 | Rings from Gilded/Hoard only, x1.6 stats, ring effects | ring rate on the bot written down; Steve's "very rare" checked against it |
+| L4 | Amulet buffs (trinket becomes amulet, 4-6 buffs a class, Temper rerolls) | each buff tested against its ability; boss bands still 60-90 s |
+| L5 | Best in slot line on the Hero tab | unit test against the drop tables |
+| L6 | Delver's Craft track in town | ember sink measured in tools/economy.ts |
+| L7 | 20-hour check on seeds 7 and 8 with chests | Key and past-caps gates still pass |
+
+The loot win screen thread builds the splash, chest shake and open from `RunRewards.chest`.
+
+## 5. Steve's call
+
+**How should a won delve give loot?** (decision card in the thread)
+- **A. One chest a won delve (recommended).** Foes' bags give embers from tier 6 on; tiers 1-5 chests hold 2 pieces so the climb doesn't stall. This is closest to what you described and gives the chest moment the most weight.
+- **B. Keep the bags, make the end chest the rarity-rolled chest.** Less change, but you still get 7-9 mostly useless items a delve and the chest is one of many.
+- **C. Chests only, every delve, a loss too (a Wooden chest).** Kinder to losing, but a loss then pays nearly what a win does.
+
+Defaults I'll build unless you say otherwise: rings rare and x1.6, the trinket becomes the amulet, Forge levels move to the new piece, the Delver's Craft track, odds shown in game.
+
+## 6. Hand-off to the loot win screen
+
+The chest the screen shows: `RunRewards.chest = { kind: 'wooden' | 'iron' | 'gilded' | 'hoard'; items: Item[]; bumped?: string }`. `bumped` says why it went up a step ("Hard door", "Key +12"). Each item says if it is an upgrade (`gearUpgrades`) and if it is your new best in slot. Until L1 lands the screen can use the current end chest's items with `kind: 'wooden'`.
+
+## 7. Step L1 built (20 Dec 2026)
+
+- `sim/content/chests.ts`: `CHESTS` (2a's table), `chestOdds(tier)` (tier 1 = 70/25/4.5/0.5, tier 15 = 46/37/15/4), `chestPieces` (2 pieces in every chest up to tier 5), `CHEST.bagEmbersFrom` 6.
+- `sim/hero.ts`: a won delve's `rollLoot` is the chest (`rollChest`, same seeded stream as the old end chest, so the server can roll it again). `RunRewards.chest = { kind, items, bumped? }` as in section 6. Item level is the old end chest's (hero level + 2 + tier - 1, give or take 1). A loss still opens no chest; the opening's win gives her item only.
+- Steps up (each says why in `bumped`): "Hard door" (the Kiln fork's hard door cleared), "Sealed Jar" (it cracked), "Key +N" (a won Key run: one step, one more every 10 Key levels). When the Epic pity is due the chest is at least Gilded ("Long wait").
+- `sim/world.ts`: from tier 6 a foe's bag still drops, but picking it up pays its item's salvage value in embers (`World.takeBag`, `RunSummary.bagEmbers`, `RunRewards.bagEmbers`, kept win or lose; the ember pick-up sound plays). The item is still rolled and the bag still walked to, so the run plays out as on main except the in-run upgrade. (A first try took the bag away at once; bots stopped walking to bags and 4 gate places moved on seeds 1-6.) **Boss items stay gear** (the first-clear ladder, a group's second item, a raid's Epic) and so does the Deeper Door's item: the roadmap row says foe bags.
+- Design calls (open to Steve's veto): the "no-fall win" step is left out, because a solo win never has a fall, so it would raise every solo chest; pity raises the chest, not one piece.
+- A Treasure keeps its own slot (treasures.md rule 1), so a Hoard's "ring" can come out as a Treasure of another slot until L3 gives rings their own rules.
+
+Done-when check, `tools/_lootprobe.ts` (project files horders/design/loot-chase-20dec/), bot Kiln climb, delves 1-30, seeds `run x 7919`:
+
+| Class | Wins in delves 11-30, main | L1 as merged (bags drop, pay embers) | First try (bags gone at once) |
+|---|---|---|---|
+| Emberwright | 19/20 | 18/20 | 18/20 |
+| Bulwark | 18/20 | 17/20 | 18/20 |
+| Lumen | 19/20 | 19/20 | 20/20 |
+| Cutwick (duskblade) | 20/20 | 20/20 | 20/20 |
+| All | 76/80 | 74/80 | 76/80 |
+
+74 against 76 is 2 delves in 80 (one climb per class, so a loss also moves the next delve's tier). Read as the same, but L7's 20-hour check should look at it again.
+
+Gate: on seeds 1-6 two cells moved (Glarewell Cutwick boss 70 -> 57 s, 6 -> 5 wins; Wrackline Lumen boss 67 -> 53 s), both one seed's difference: on seeds 1-24 they match main (Glarewell Cutwick boss 75 s both, wins 19 vs 21; Wrackline Lumen 75 vs 74 s, 18/24 both). Those two baseline cells were refreshed (`UPDATE=1 PLACES=glarewell CLASSES=duskblade`, `UPDATE=1 PLACES=wrackline CLASSES=lumen`).
+
+As expected before L2's aim, upgraded slots a delve in delves 11-30 fall (main 0.0-1.0, L1 0.0-0.4): from tier 6 the bags no longer bring 6-8 Common-Rare pieces. L2 (aimed piece, Forge levels move) is the step that fixes that.
+
+## 8. Step L2 built (20 Dec 2026): aimed piece, Forge levels move
+
+- **Aim** (`rollLoot` in sim/hero.ts, `CHEST.aim` 0.6 in sim/content/chests.ts): a chest's first piece rolls its rarity first. 60% of the time it then goes to a slot where that rarity beats what you wear (or an empty slot), otherwise to any slot. An Epic+ piece from a place with Treasures becomes a Treasure of the Treasure's own slot, so the aim looks at the slot the piece will end in. **Design call (open to Steve's veto):** when no Treasure of the place can land in a beaten slot, the aimed piece comes as a plain piece of a beaten slot (`makeItem(..., plain)`). A Kiln Emberwright's Treasures are only a ring, hands and a weapon, so without this a head, chest or trinket could never take an Epic in the Kiln.
+- **Forge levels move** (`forgeCarry`, `asWorn`, `carryForge` in sim/forge.ts; `equip` calls it): every Upgrade or Refire adds 1 to the piece's `forged`. A piece put on in a slot takes the higher of its own `forged` and the replaced piece's, and rises that many item levels (stats raised exactly as an Upgrade would), but never past the highest of its own level, the old piece's and the Forge cap. The full count goes with it even when the rise stops short, so the next piece carries it too. The old piece keeps its own levels (only one piece a slot is worn, so nothing doubles). Free.
+- **Upgrades are scored as worn**: `lootUpgrades` (Bags' badge and Equip best) and `gearUpgrades` / `gearIfEquipped` (the end screen's Equip upgrade and its gear line) score a piece with the carried levels on (`wornPreview`).
+- **Not done:** Bags and the item card still print the piece's own item level; it rises when worn. Saying so on the card ("iLvl 44 when worn") is UI, left for L5 (best in slot line). Pieces Forged before L2 have no `forged` count, so a save from before L2 carries nothing until its next Upgrade.
+
+**Done-when NOT met.** `_lootprobe.ts` (project files horders/design/loot-chase-20dec/l2/), bot Kiln climb, 100 delves, seeds `run x 7919`. "Upgrade" = a piece that came home and, as worn, beats that slot's piece from before the delve:
+
+| | Slot upgrades, delves 1-10 | 11-30 | 51-100 | Longest run of delves with none, 51-100 (target 8) | Wins 11-30 |
+|---|---|---|---|---|---|
+| main (L1) Emberwright | 15 | 2 | 1 | 25 | 18/20 |
+| main (L1) Bulwark | 19 | 3 | 1 | 25 | 17/20 |
+| L2 Emberwright | 22 | 3 | 1 | 28 | 17/20 |
+| L2 Bulwark | 17 | 4 | 1 | 28 | 18/20 |
+| L2 Lumen | 18 | 5 | 1 | 35 | 19/20 |
+| L2 Cutwick | 20 | 3 | 2 | 28 | 20/20 |
+
+L2 does give the climb a little more (11-30: 3-5 against 2-3) and ends each hero better dressed (head, chest and trinket Epic or Legendary instead of Rare, worn at 43-45), and wins hold. But past the caps it stays dry, and no aim rule fixes that. Why (DEBUG=1 on delves 51-62, Emberwright):
+1. **Every slot is Epic or better by delve 50.** After that only a Legendary or Mythic beats anything, and at tier 15 the first piece is Legendary+ about 1 delve in 15 (Gilded 15% x 25%, Hoard 4%), aimed 60%.
+2. **A chest from tier 6 holds 1 piece (Wooden, Iron) and most are Rare or Uncommon**, which beat nothing worn.
+3. **Treasure copies at rank 3 break down.** Each place has 2-3 Treasures a class; by delve 50 they are rank 3, so every Epic+ that lands on one (Gilded at delve 57 and 60: two Kiln Mother's Mitts each) pays 20 embers.
+4. Tried and dropped: aiming at a slot of the same rarity when none is beaten (new stats, levels carried): longest dry runs 15 / 40 / 25 / 25, no better on the whole (runs l2c-*.txt).
+
+What would meet it (for design, not built): a Treasure copy past rank 3 comes as a plain piece of a beaten slot instead of embers; or quality inside a rarity (a "fine" roll) so a same-rarity piece is often an upgrade; or count L3 rings and L4 amulet rolls toward the target and re-measure at L7. Section 3's own target was 1 upgrade every 4-6 delves past the caps; today it is about 1 in 25-50.
+
+## 9. Step L2b built (20 Dec 2026): a better roll from a Treasure copy
+
+**What the probe was missing.** Section 8's runs climbed the Kiln at tier 15 for ever. Past the caps a player plays Keys, and a won Key raises the chest (Key +10 makes a Wooden chest Gilded, Key +20 always a Hoard). `_lootprobe.ts KEYS=1` (a Kiln Key every other delve once at level 20 with tier 15 beaten) shows those chests are full of Epic, Legendary and Mythic pieces, and nearly all of them are copies of the class's 2-3 Kiln Treasures already at rank 3, so they broke down for 20-50 embers each (DEBUG: Key +18 Hoard = Tongs, Tongs, Mitts, Ring, all embers). Longest dry stretch, delves 51-100, with Keys: 20 for all four classes.
+
+**Built (design call, open to Steve's veto):** a Treasure copy that is not rarer or higher than the one you hold can still give it a **better roll** (`betterRoll` in sim/hero.ts, `TREASURE_ROLL.min` 0.02 in sim/content/items.ts). The copy's stats are set to the held one's item level (main stat by the level formula, the rest scaled as an Upgrade scales them); if they beat the held one's stats by 2% or more (item score of the stats alone), the held one takes them and keeps its rarity, item level, rank and Forge count. A copy needs as many bonus stats (a Legendary can reroll a Mythic, an Epic cannot). At rank 3 a copy that gives a better roll pays no embers; one that doesn't still breaks down as before. End screen: "Your Taster's Ring took a better roll: stats +6%." (short screen: "Your Taster's Ring: better roll, stats +6%"). Best in slot is now the best roll of the Treasure, not only the rarest one.
+
+**Done-when NOT met.** Same probe, KEYS=1, 4 classes, longest dry stretch delves 51-100 (target 8):
+
+| | Emberwright | Bulwark | Lumen | Cutwick |
+|---|---|---|---|---|
+| before (ROLL=0) | 20 | 20 | 20 | 20 |
+| L2b | 19 | 11 | 12 | 11 |
+| tried, dropped: Key raises the chest one step only (KEYPER=1000) | 21 | 21 | 19 | 18 |
+
+Why it stops short: a Treasure's copies come so often (the boss item plus most chest pieces) that the held one has taken the best of dozens of rolls by delve 50, and the chance a new roll beats the best of n is about 1 in n+1. Rolls per 10 delves: 1-3 in delves 21-50, 0-2 after. A roll chase is bounded by design; what is not bounded past the caps is Key item level (`KEYS.ilvlPerLevel` 0.5), and the bot only reached Key +20 by delve 100 while the Forge keeps worn pieces at its cap, so Key drops rarely beat worn item level.
+
+**What's left (for design, not built):** a second roll axis per slot (L3 rings at x1.6 and L4 amulets with a rerollable ability buff are exactly that, so re-measure at L7 with both and with more than one place, since each place has its own Treasures); or let a Treasure copy's item level count past the Forge cap. Runs: project files horders/design/loot-chase-20dec/l2b/.
+## 10. Step L3 built (20 Dec 2026): rings, very rare and very strong
+
+- **Where rings come from** (`CHESTS[...].ring` in sim/content/chests.ts, `RING` in sim/content/items.ts, `rollLoot` in sim/hero.ts): a Hoard chest always holds a ring and a Gilded chest holds one `RING.gilded` (20%) of the time, on top of its pieces. That ring is Epic or better (the chest's own rarity) and rolls **`RING.stats` (1.6) times the stats** of another piece of its level (`Item.strong`; the Forge's Upgrade, Refire and Temper keep the share).
+- **Half of those rings are a ring Treasure of the place** (picked from the item id, no random call), the other half a **plain ring with a named effect**. Once the hero holds every ring Treasure that place can give at rank 3, the chest's ring is always an effect ring (`ringTreasuresDone`), so it is a new ring rather than one more copy.
+- **No other drop is a plain Epic+ ring** (`noBigRing`): a foe, boss or chest piece that rolls one goes to another slot, picked from its id (no random call, so the run's rolls stay the same as before).
+- **Named effects** (`RING_FX`), one per effect ring, picked from its id; the number grows with rarity (Epic / Legendary / Mythic). Each name searched as an exact phrase on warcraft.wiki.gg and wowpedia: 0 hits each (a known WoW name, "Shield Slam", hits on both, so the search works). Scored like a Mythic (`EFFECT_SCORE`) for Equip best and the bots; the item card shows the line.
+
+| Effect | Text (Epic numbers) | Epic / Legendary / Mythic |
+|---|---|---|
+| Second Firing | Each kill heals you 1% of your health. | 1% / 1.5% / 2% |
+| Thick Glaze | Below 35% health you take 10% less damage. | 10% / 13% / 16% |
+| First Score | You hit foes above 80% health 10% harder. | 10% / 13% / 16% |
+| Hot Rim | Your crits hit 15% harder. | +0.3 / +0.4 / +0.5 on the crit multiplier (2) |
+
+An effect ring takes a place's plain ring name ("Clay Signet"), because the Kiln's Epic stand-in ring name is its Treasure's ("The Taster's Ring").
+
+**Design calls (open to Steve's veto):**
+1. **Common to Rare rings still drop as before.** The first build took every ring out of foe, boss and chest pieces: the bot then wore a Rare ring from its first delve to delve 40 and won 60 of delves 11-30 (main 74).
+2. **Ring Treasures still drop as before** from any Epic+ roll (pickTreasure), as well as from a chest's ring. Taking them out too cost the Kiln's Taster's Ring (+25% experience) that main finds at delve 3: the bot was 1-2 levels lower by delve 30 and won 67 of 80 (main 74). Only the new strong rings are chest-only. A ring Treasure that lands from another slot's roll keeps normal stats; one from a chest's own ring is strong.
+3. Sure Treasures (group places, `SURE_TREASURE`) can still be a ring Treasure.
+
+**Measured** (`_lootprobe.ts`, project files horders/design/loot-chase-20dec/l3/; bot Kiln climb, 100 delves, seeds `run x 7919`, one climb a class):
+
+| Class | Wins delves 11-30, main / L3 | Level at delve 30, main / L3 | Strong rings in 100 delves (first at) | In delves 51-100 | Strong rings that were an upgrade | Longest dry run 51-100, L2 / L3 |
+|---|---|---|---|---|---|---|
+| Emberwright | 17 / 19 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 19 |
+| Bulwark | 18 / 18 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 17 |
+| Lumen | 19 / 20 | 17 / 17 | 6 (delve 40) | 5 | 2 | 35 / 43 |
+| Cutwick | 20 / 20 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 17 |
+
+These runs are on main before L2b (#1489) landed; L2b changes only what a rank-3 Treasure copy does, and a strong ring copy's better roll keeps its 1.6 share (`betterRoll`). L7 re-measures both together.
+
+So a strong ring about every 10 delves past the caps (section 2e's model: one every 12), the first after about 3 hours of bot play. The chest kinds are the same for every class on these seeds, so the ring delves match; which ring (Treasure or effect) differs. The longest dry run past the caps fell for three classes (L2b's target is still 8; the Lumen's 43 is one climb, its strong rings were mostly Taster's Ring copies).
+
+Boss band with the strongest ring (`tools/matrix.ts`, Wrackline t13, hero-t13 files with the worn ring made strong, Mythic, Hot Rim; seeds 1-6, Bulwark 1-12): Emberwright 60 -> 64 s; Bulwark 96 -> 65 s (stats only 79 s, Hot Rim only 71 s). Both inside 60-90. The matrix gate's own hero files hold no strong ring, so its cells don't move from the rings themselves.
+
+Not done: the chest screen and odds don't say "may hold a ring" yet (loot win screen thread, L5 best in slot).

@@ -215,17 +215,19 @@ export class CoopSession {
   /** Host: inputs for heroes 1..n this tick (a press is used once). */
   remoteInputs(w: World): Input[] {
     return this.order.map((id, k) => {
-      const i = this.inputs.get(id) ?? { x: 0, y: 0 };
+      // steer: a guest is a person at a stick (World.doorAssist).
+      const got = this.inputs.get(id);
+      const i = got ? { x: got.x, y: got.y, steer: true } : { x: 0, y: 0 };
       const c = this.casts.get(id);
       const hold = this.holds.get(id);
-      if (!c) return hold === undefined ? { x: i.x, y: i.y } : { x: i.x, y: i.y, hold };
+      if (!c) return hold === undefined ? { x: i.x, y: i.y, steer: i.steer } : { x: i.x, y: i.y, steer: i.steer, hold };
       const q = w.heroData(k + 1).player;
       if (c.slot === ROLL_SLOT) {
         c.cd = q.rollCd ?? 0;
-        return { x: i.x, y: i.y, roll: true };
+        return { x: i.x, y: i.y, steer: i.steer, roll: true };
       }
       c.cd = q.cds[c.slot] ?? 0;
-      return hold === undefined ? { x: i.x, y: i.y, cast: c.slot } : { x: i.x, y: i.y, cast: c.slot, hold };
+      return hold === undefined ? { x: i.x, y: i.y, steer: i.steer, cast: c.slot } : { x: i.x, y: i.y, steer: i.steer, cast: c.slot, hold };
     });
   }
 

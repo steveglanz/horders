@@ -573,6 +573,8 @@ function runEnded(w: World): void {
       heroArt: m?.standingFrame?.(`hero:${w.cls}`) ?? null,
       onOpen: (p) => audio.chestOpened(p.rarity),
       still: display.shake === 'off',
+      // The loot design's chest (sim/content/chests.ts, PR #1486): wooden, iron, gilded or hoard.
+      look: rewards?.chest?.kind,
     });
   }
 }

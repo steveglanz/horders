@@ -6,6 +6,8 @@ import type { DungeonId } from './dungeon';
 
 export type Slot = 'weapon' | 'head' | 'chest' | 'hands' | 'ring' | 'trinket';
 export const SLOTS: Slot[] = ['weapon', 'head', 'chest', 'hands', 'ring', 'trinket'];
+/** Batch L step L3: the slots an Epic-or-better foe, boss or chest piece can land in (an Epic+ ring is only a chest's own ring). */
+export const DROP_SLOTS: Slot[] = SLOTS.filter((s) => s !== 'ring');
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
@@ -529,6 +531,13 @@ export interface TreasureDef {
 export const TREASURE_MAX_RANK = 3;
 
 /**
+ * Batch L step L2b (loot-chase.md section 9): a copy whose stats, set to the held one's item level, beat the held one's by
+ * at least this share (item score of the stats alone) gives it that better roll. Below it the copy ranks up or breaks
+ * down as before, so a roll a hair better never reads as an upgrade.
+ */
+export const TREASURE_ROLL = { min: 0.02 };
+
+/**
  * The 43 Treasures (treasures.md table): every solo place's (the Wrackline has 5, the rest 6), the Hammerdeep's and the
  * Strongroom's two each, and two for each later place (batch 7 step 1). The Kiln's reuse its stand-ins (kiln-items.md);
  * the others were written and searched in their pass (foundry-glarewell-items.md, coldmarrow-wrackline-items.md,
@@ -791,6 +800,64 @@ export interface Item {
   treasure?: TreasureId;
   /** A Treasure's rank, 1 to 3 (missing means 1). A second copy raises it at the end of the run. */
   rank?: number;
+  /**
+   * Batch L step L2: the Forge levels this slot has paid for, carried with the piece: each Upgrade or Refire adds one,
+   * and a piece put on takes the higher of its own and the replaced piece's (forgeCarry in sim/forge.ts; the item-level
+   * rise itself stops at the old piece's level or the Forge cap). Missing means 0, as on every piece raised before L2.
+   */
+  forged?: number;
+  /** Batch L step L3: a named ring effect (RING_FX), on every Epic-or-better ring that is not a Treasure. */
+  ringFx?: RingFxId;
+  /** Batch L step L3: rolled with RING.stats times the stats (an Epic+ ring, from a chest); the Forge keeps the share. */
+  strong?: true;
+}
+
+/**
+ * Batch L step L3 (docs/design/loot-chase.md 2e and section 10; roadmap row L3): rings are very rare and very strong. An
+ * Epic-or-better ring no longer drops as a foe, boss or chest piece (noBigRing in sim/hero.ts); a Gilded chest holds one
+ * RING.gilded of the time and a Hoard chest always does (CHESTS[...].ring). It rolls RING.stats times the stats of
+ * another piece of its level, and one that is not a Treasure carries one RING_FX effect. Common to Rare rings still
+ * drop as before (design call, open to Steve's veto: without them the bot wore no ring for 40 delves and lost more).
+ * Effect names searched on warcraft.wiki.gg and wowpedia, exact phrase (0 hits each).
+ */
+export const RING = {
+  stats: 1.6,
+  /** A Gilded chest's chance to hold a ring (a Hoard always holds one). */
+  gilded: 0.2,
+  /** Below this share of health Thick Glaze guards. */
+  lowAt: 0.35,
+  /** At or above this share of its health a foe is "fresh" for First Score. */
+  freshAt: 0.8,
+};
+
+export type RingFxId = 'secondFiring' | 'thickGlaze' | 'firstScore' | 'hotRim';
+export const RING_FX_IDS: RingFxId[] = ['secondFiring', 'thickGlaze', 'firstScore', 'hotRim'];
+
+/**
+ * Each effect's number by rarity (Epic, Legendary, Mythic: higher rarity rolls the higher end). `text` puts the number
+ * in words. secondFiring: share of max health healed per kill; thickGlaze: damage taken cut below RING.lowAt health;
+ * firstScore: damage added on a foe at or above RING.freshAt health; hotRim: added to the crit multiplier (2 = +100%).
+ */
+export const RING_FX: Record<RingFxId, { name: string; by: [number, number, number]; text: (v: number) => string }> = {
+  secondFiring: { name: 'Second Firing', by: [0.01, 0.015, 0.02], text: (v) => `Each kill heals you ${pc(v)} of your health.` },
+  thickGlaze: { name: 'Thick Glaze', by: [0.1, 0.13, 0.16], text: (v) => `Below ${pc(RING.lowAt)} health you take ${pc(v)} less damage.` },
+  firstScore: { name: 'First Score', by: [0.1, 0.13, 0.16], text: (v) => `You hit foes above ${pc(RING.freshAt)} health ${pc(v)} harder.` },
+  hotRim: { name: 'Hot Rim', by: [0.3, 0.4, 0.5], text: (v) => `Your crits hit ${pc(v / 2)} harder.` },
+};
+
+function pc(v: number): string {
+  return `${Math.round(v * 1000) / 10}%`;
+}
+
+/** A ring effect's number on an item of `rarity` (Epic and up; lower rarities never carry one). */
+export function ringFxValue(id: RingFxId, rarity: Rarity): number {
+  const k = Math.max(0, RARITIES.indexOf(rarity) - RARITIES.indexOf('epic'));
+  return RING_FX[id].by[Math.min(2, k)];
+}
+
+/** The tooltip line of a ring's effect: "Second Firing: Each kill heals you 1.5% of your health." */
+export function ringFxLine(it: Pick<Item, 'ringFx' | 'rarity'>): string {
+  return it.ringFx ? `${RING_FX[it.ringFx].name}: ${RING_FX[it.ringFx].text(ringFxValue(it.ringFx, it.rarity))}` : '';
 }
 
 export type WeaponFxId =

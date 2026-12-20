@@ -1076,7 +1076,9 @@ export class GameScene extends Phaser.Scene {
       const f = Math.min(1, w.tgMarkT / TOGETHER.spread.show), last = w.tgMarkT < 1;
       const lit = Math.ceil(12 * f), R = TOGETHER.spread.r;
       // Alone the mark is planted where you stood (step 5za): its rim and clock sit there.
-      for (const p of w.tgPlanted ? [{ x: w.tgSpotX, y: w.tgSpotY, me: false }] : heroes) {
+      // In a Fill run your own mark is planted too (FILL_PLAYER_JOB, step 5zm); the bots' marks still follow them.
+      const marks = !w.tgPlanted ? heroes : w.heroes.length > 1 ? [{ x: w.tgSpotX, y: w.tgSpotY, me: true }, ...heroes.filter((p) => !p.me)] : [{ x: w.tgSpotX, y: w.tgSpotY, me: false }];
+      for (const p of marks) {
         this.prop('paTgClock', 0, p.x, p.y, { mid: true, scale: rimK(R), alpha: last ? 0.7 + 0.3 * Math.sin(now / 40) : 0.95, depth: 2.02 });
         for (let k = 0; k < 12; k++) {
           // Twelve o'clock first; they go out clockwise as the burst nears.
@@ -1580,8 +1582,9 @@ export class GameScene extends Phaser.Scene {
     if (k.D.isDown || k.RIGHT.isDown) x += 1;
     if (k.W.isDown || k.UP.isDown) y -= 1;
     if (k.S.isDown || k.DOWN.isDown) y += 1;
-    if (x === 0 && y === 0) return { x: this.stickVec.x, y: this.stickVec.y };
-    return { x, y };
+    // steer: a person's stick (World.doorAssist slides it along a wall to the doorway; bots never set it).
+    if (x === 0 && y === 0) return { x: this.stickVec.x, y: this.stickVec.y, steer: true };
+    return { x, y, steer: true };
   }
 
   update(_time: number, deltaMs: number): void {
@@ -3567,8 +3570,9 @@ export class GameScene extends Phaser.Scene {
       const f = Math.min(1, w.tgMarkT / TOGETHER.spread.show);
       const flick = w.tgMarkT < 1.2 ? 0.5 + 0.5 * Math.sin(now / 40) : 1;
       // Alone the mark stays where you stood (step 5za): draw it there, not round your feet.
+      // In a Fill run your own mark is planted the same way (step 5zm) and the bots' marks follow them.
       if (w.tgPlanted) g.fillStyle(DANGER, (0.1 + 0.14 * (1 - f)) * flick).fillCircle(w.tgSpotX, w.tgSpotY, TOGETHER.spread.r);
-      else for (let h = 0; h < w.heroes.length; h++) {
+      if (!w.tgPlanted || w.heroes.length > 1) for (let h = w.tgPlanted ? 1 : 0; h < w.heroes.length; h++) {
         const p = h === w.acting ? w.player : w.heroData(h).player;
         if (p.hp <= 0) continue;
         // The fill shows the burst; its ember rim and clock ticks are pixel art (togetherArt).

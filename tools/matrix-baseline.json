@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "7c1256d + uncommitted changes",
+  "commit": "4ab430f + uncommitted changes",
   "date": "2026-12-20",
-  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=wrackline CLASSES=lumen npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -299,18 +299,18 @@
    "tier": 7,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
     "trash": 9,
     "named": 15,
-    "boss": 70
+    "boss": 57
    },
    "n": {
     "trash": 2,
-    "named": 16,
-    "boss": 6
+    "named": 15,
+    "boss": 5
    },
-   "delve": 158
+   "delve": 149
   },
   {
    "place": "glarewell",
@@ -519,14 +519,14 @@
    "median": {
     "trash": 23,
     "named": 30,
-    "boss": 67
+    "boss": 53
    },
    "n": {
     "trash": 2,
     "named": 12,
     "boss": 4
    },
-   "delve": 246
+   "delve": 232
   },
   {
    "place": "wrackline",

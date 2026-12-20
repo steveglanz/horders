@@ -21,7 +21,8 @@ import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
 /** Character tree numbers, re-exported so the tools' TUNE=TREE.bulkHp=8 reaches them. */
 export { TREE };
-import { Item, LootSource, RARITIES, Rarity, hasTreasures, treasureValue } from './content/items';
+import { Item, LootSource, RARITIES, RARITY, RING, Rarity, RingFxId, hasTreasures, treasureValue } from './content/items';
+import { CHEST } from './content/chests';
 import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
@@ -34,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -638,6 +639,8 @@ export interface Input {
   roll?: boolean;
   /** 1.0 CP2: the ability button (0-3) held down this tick (HOLD; Parry, charged shot). */
   hold?: number;
+  /** Batch 16 step 5zn: a person's stick or keys (client/GameScene.ts readInput, co-op guests), never a bot's: World.doorAssist. */
+  steer?: boolean;
 }
 
 export interface Enemy {
@@ -1011,6 +1014,8 @@ export interface Player {
   planted?: boolean;
   /** PLANT: seconds since this hero last moved or rolled (ranged autos wait for PLANT.settle). */
   standT?: number;
+  /** Batch 16 step 5zn: the stick angle a wall stopped and doorAssist is sliding along it (kept while it stays the same). */
+  doorSlide?: number;
   /** Co-op, while downed: seconds an ally has stood on this hero (G6 in-fight revive). */
   reviveT?: number;
   volleyT: number;
@@ -1306,6 +1311,7 @@ export interface HeroSlotData {
   shadowDamage: number;
   runDrops: Item[];
   runEquipped: string[];
+  bagEmbers?: number;
 }
 
 /** Everything that belongs to one hero; World swaps these in with use(). */
@@ -1323,6 +1329,7 @@ interface HeroSlot {
   revived: boolean;
   runDrops: Item[];
   runEquipped: string[];
+  bagEmbers: number;
   damageDealt: number;
   shadowDamage: number;
 }
@@ -1441,6 +1448,8 @@ export interface RunSummary {
   bounty?: number;
   /** Fights cleared before the run ended (a run that clears none earns no chest). */
   fightsCleared?: number;
+  /** Batch L step L1: embers this hero's foe bags paid in place of gear (tier CHEST.bagEmbersFrom and up). */
+  bagEmbers?: number;
   /** Phase 18: a Halls run (the dungeon as a map, ?halls=1). */
   halls?: boolean;
   /** P3: the key level, for a Delver's Key run. */
@@ -1518,6 +1527,8 @@ export class World {
   /** Items picked up this run and the ids auto-equipped as upgrades. */
   runDrops: Item[] = [];
   runEquipped: string[] = [];
+  /** Batch L step L1: embers foe bags paid this hero in place of gear (dropLoot, tier CHEST.bagEmbersFrom and up). */
+  bagEmbers = 0;
   nextItemId: number;
   readonly itemLevel: number;
   readonly luck: number;
@@ -2270,7 +2281,9 @@ export class World {
     const cls = !t || this.stress || boss || this.heroes.length !== 1 ? 1 : t.cls?.[this.cls] ?? 1;
     // Batch 16 step 5b: with Fill bots the rooms hurt the bots and the healer heals, which costs the party time; the room foes
     // take FILL_BOT_AIM.roomHp so the rooms keep their 15-30 s budget.
-    const fill = !boss && this.fillBots > 0 && this.fillBots < this.heroes.length ? FILL_BOT_AIM.roomHp : 1;
+    const fillRun = this.fillBots > 0 && this.fillBots < this.heroes.length;
+    // Step 5zm: Fill bots deal FILL_PLAYER_JOB.botDmg, so every foe of a Fill run takes FILL_PLAYER_JOB.hp (fights keep their length).
+    const fill = (fillRun && !boss ? FILL_BOT_AIM.roomHp : 1) * (fillRun ? FILL_PLAYER_JOB.hp : 1);
     return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * cls * fill * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
@@ -2295,7 +2308,7 @@ export class World {
     return {
       id, name, player: this.player, talents: this.talents, choices: this.choices, loadout: this.loadout,
       cls: this.cls, classDef: this.classDef, passives: this.passives, gear: this.gear, revived: this.revived,
-      runDrops: this.runDrops, runEquipped: this.runEquipped, damageDealt: this.damageDealt, shadowDamage: this.shadowDamage,
+      runDrops: this.runDrops, runEquipped: this.runEquipped, bagEmbers: this.bagEmbers, damageDealt: this.damageDealt, shadowDamage: this.shadowDamage,
     };
   }
 
@@ -2321,7 +2334,7 @@ export class World {
     if (opts.bounty === undefined) { player.level = 1; player.pendingLevels = 0; player.xpToNext = xpFor(1); }
     return {
       id: 'h' + index, name: h.name ?? 'Hero ' + (index + 1), player, talents: {}, choices: [], loadout, cls, classDef, passives, gear,
-      revived: false, runDrops: [], runEquipped: [], damageDealt: 0, shadowDamage: 0,
+      revived: false, runDrops: [], runEquipped: [], bagEmbers: 0, damageDealt: 0, shadowDamage: 0,
     };
   }
 
@@ -2331,11 +2344,11 @@ export class World {
     const cur = this.heroes[this.acting];
     cur.player = this.player; cur.talents = this.talents; cur.choices = this.choices; cur.loadout = this.loadout;
     cur.cls = this.cls; cur.classDef = this.classDef; cur.passives = this.passives; cur.gear = this.gear; cur.revived = this.revived;
-    cur.runDrops = this.runDrops; cur.runEquipped = this.runEquipped; cur.damageDealt = this.damageDealt; cur.shadowDamage = this.shadowDamage;
+    cur.runDrops = this.runDrops; cur.runEquipped = this.runEquipped; cur.bagEmbers = this.bagEmbers; cur.damageDealt = this.damageDealt; cur.shadowDamage = this.shadowDamage;
     const h = this.heroes[i];
     this.player = h.player; this.talents = h.talents; this.choices = h.choices; this.loadout = h.loadout;
     this.cls = h.cls; this.classDef = h.classDef; this.passives = h.passives; this.gear = h.gear; this.revived = h.revived;
-    this.runDrops = h.runDrops; this.runEquipped = h.runEquipped; this.damageDealt = h.damageDealt; this.shadowDamage = h.shadowDamage;
+    this.runDrops = h.runDrops; this.runEquipped = h.runEquipped; this.bagEmbers = h.bagEmbers; this.damageDealt = h.damageDealt; this.shadowDamage = h.shadowDamage;
     this.acting = i;
   }
 
@@ -2353,7 +2366,7 @@ export class World {
     const h = i === this.acting ? this : this.heroes[i];
     return {
       player: h.player, talents: h.talents, choices: h.choices, revived: h.revived,
-      damageDealt: h.damageDealt, shadowDamage: h.shadowDamage, runDrops: h.runDrops, runEquipped: h.runEquipped,
+      damageDealt: h.damageDealt, shadowDamage: h.shadowDamage, runDrops: h.runDrops, runEquipped: h.runEquipped, bagEmbers: h.bagEmbers,
     };
   }
 
@@ -2362,7 +2375,7 @@ export class World {
     const h = (i === this.acting ? this : this.heroes[i]) as { -readonly [K in keyof HeroSlotData]: HeroSlotData[K] };
     if (!h) return;
     h.player = d.player; h.talents = d.talents; h.choices = d.choices; h.revived = d.revived;
-    h.damageDealt = d.damageDealt; h.shadowDamage = d.shadowDamage; h.runDrops = d.runDrops; h.runEquipped = d.runEquipped;
+    h.damageDealt = d.damageDealt; h.shadowDamage = d.shadowDamage; h.runDrops = d.runDrops; h.runEquipped = d.runEquipped; h.bagEmbers = d.bagEmbers ?? 0;
   }
 
   /** A hero's live fields, whichever hero is swapped in. */
@@ -2563,7 +2576,8 @@ export class World {
     const guard = 1 + clinker;
     const party = this.cls !== 'slagbinder' || p.stance === 'anvil' ? 1 : this.heroes.length > 1 ? (this.dungeonId === 'flue' ? SLAG_KIT.fluePartyDmg : SLAG_KIT.partyDmg) : this.gunner ? SLAG_KIT.gunnerSoloDmg : SLAG_KIT.soloDmg;
     const hot = this.cls === 'emberwright' && p.heat >= OVERHEAT.from ? OVERHEAT.mult : 1;
-    return hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
+    const fillBot = this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots ? FILL_PLAYER_JOB.botDmg : 1;
+    return fillBot * hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
   }
   get volleyCooldown(): number {
     return (0.9 / dpow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / (1 + TREE.briskHaste * this.tree('brisk'));
@@ -3030,6 +3044,7 @@ export class World {
       dungeon: this.dungeonId,
       bounty: this.bounty,
       fightsCleared: this.encounter,
+      ...(this.bagEmbers ? { bagEmbers: this.bagEmbers } : {}),
       ...(this.halls ? { halls: true } : {}),
       time: this.time,
       kills: this.kills,
@@ -4574,7 +4589,7 @@ export class World {
       for (let h = 0; h < this.heroes.length; h++) { const q = this.heroPlayer(h); const dd = sq(q.x - d.x) + sq(q.y - d.y); if (q.hp > 0 && dd < bd) { bd = dd; best = h; } }
       this.use(best);
       d.alive = false;
-      this.pickUp(d.item);
+      this.takeBag(d.item);
       d.item = null;
     }
     this.use(at);
@@ -5202,6 +5217,36 @@ export class World {
     }
   }
 
+  /**
+   * Batch 16 step 5zn: out of a fight, a person's hero (Input.steer: bots walk the map's ways and never set it, so the
+   * bot matrix doesn't move) whose push the wall stopped slides along it to the doorway in that wall (sim/halls.ts
+   * doorAssist), so holding "up" under a room's top wall walks out of its top door.
+   */
+  private doorAssist(p: Player, ux: number, uy: number, dt: number): void {
+    if (!this.hallsOn || this.stress || this.phase === 'fight') return;
+    const want = this.moveSpeed * dt;
+    // Headway along the push. A slide starts when the wall stopped the hero (a slanted push slides along a flat wall,
+    // away from the doorway too) and goes on while the stick holds the same way and the hero still touches the wall
+    // (on a curved wall the push alone slides back away from the doorway). A hero grazing a wall on the way to a bag
+    // keeps its own way.
+    const head = ((p.x - p.px) * ux + (p.y - p.py) * uy) / want;
+    const ang = datan2(uy, ux);
+    const held = p.doorSlide !== undefined && Math.abs(angleDiff(p.doorSlide, ang)) < DOOR_ASSIST.hold;
+    p.doorSlide = undefined;
+    if (head >= (held ? DOOR_ASSIST.touch : DOOR_ASSIST.blocked)) return;
+    // A standing stone or pillar stopped the hero, not the wall: walk round it (tools/doorcheck.ts, Foundry seed 1: a
+    // stone in the guard room's doorway held a hero sliding to the doorway's axis on its crown).
+    const near = (c: { x: number; y: number; r: number }) => dhypot(p.x - c.x, p.y - c.y) - c.r - PLAYER_RADIUS < DOOR_ASSIST.hole;
+    if (this.stones.some(near) || this.pillars.some((c) => !c.cracked && near(c))) return;
+    const s = doorAssist(this.halls!, p.x, p.y, ux, uy);
+    if (!s) return;
+    p.doorSlide = ang;
+    // From where the step began, not where the wall left it: on a curved wall the two moves would cancel.
+    p.x = p.px + s.x * want;
+    p.y = p.py + s.y * want;
+    this.clampArena(p, PLAYER_RADIUS);
+  }
+
   private clampArena(o: { x: number; y: number }, r: number): void {
     if (this.stress) return;
     if (this.hallsOn) {
@@ -5421,6 +5466,7 @@ export class World {
     this.updateSets(len > 0.01, dt);
     p.standT = len > 0.01 || (p.rollT ?? 0) > 0 ? 0 : (p.standT ?? 0) + dt;
     this.clampArena(p, PLAYER_RADIUS);
+    if (input.steer && len > 0.01 && (p.rollT ?? 0) <= 0) this.doorAssist(p, input.x / len, input.y / len, dt);
     p.hp = Math.min(p.maxHp, p.hp + this.regen * this.panHeal(p) * dt);
     if (p.hurtFlash > 0) p.hurtFlash -= dt;
     if (this.stress) p.hp = p.maxHp;
@@ -5681,6 +5727,8 @@ export class World {
     amount *= this.bossFightMult * (unblockable ? 1 : this.harderHit);
     // FILL_BOT_AIM (batch 16 step 5b): outside a boss fight, a Fill bot takes room hits harder, so its frame moves.
     if (this.fillBotInRoom()) amount *= FILL_BOT_AIM.hit;
+    // FILL_PLAYER_JOB (step 5zm): at the boss a Fill bot takes hits harder, so the healer has work.
+    if (this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && this.bossUp) amount *= FILL_PLAYER_JOB.botHurt;
     // Sand Glass (a Relic): until the boss boils over, its fight hits its carrier harder.
     if (p.relic === 'sandGlass' && this.boilStart < 0 && this.encounterDef.id === this.dungeonDef.boss) amount *= RELIC.sandHit;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
@@ -5788,6 +5836,8 @@ export class World {
       const b = this.enemies[this.bossIndex];
       if (b.alive && b.kind === 'colossus' && !this.behindColossus(b, p.x, p.y)) amount *= 1 - this.treasureNum('frontGuard');
     }
+    // Thick Glaze (a ring, L3): low on health, every hit lands lighter.
+    if (p.hp < p.maxHp * RING.lowAt) amount *= 1 - this.ringFx('thickGlaze');
     // Deepguard: stay close. Less damage with an ally near (2), and a wearer of 3 guards the allies near it.
     if (this.heroes.length > 1) amount *= this.deepguardMult();
     // Kinbound: an ally's heal leaves you Covered.
@@ -10150,6 +10200,8 @@ export class World {
     if (e.kind === 'kilnMother' && this.time < this.kmClock.vuln) dmg *= KILN_V2.stunTaken;
     let crit = false;
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
+    // First Score (a ring, L3): a fresh foe takes a harder first cut.
+    if (e.hp >= e.maxHp * RING.freshAt) dmg *= 1 + this.ringFx('firstScore');
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
     if (e.kind === 'kilnMother' && this.kilnSolo) {
       // The ease-in delves (2nd and 3rd) keep the shares from before batch 12 (KILN_EASE_IN), so they stay as gentle as they were.
@@ -10222,7 +10274,7 @@ export class World {
     // Backstab (Cutwick): a direct hit from behind always crits.
     const backstab = canCrit && !this.burnTick && this.cls === 'duskblade' && this.behindFoe(e);
     if (backstab || forceCrit || (canCrit && this.rng.chance(this.critChance))) {
-      dmg *= 2 + 0.1 * this.rank('brightWick') + TREE.glintCrit * this.tree('glint') + TREE.noondayCrit * this.tree('noonday') + (this.player.relic === 'crackleJar' ? RELIC.jarMult : 0);
+      dmg *= 2 + 0.1 * this.rank('brightWick') + TREE.glintCrit * this.tree('glint') + TREE.noondayCrit * this.tree('noonday') + (this.player.relic === 'crackleJar' ? RELIC.jarMult : 0) + this.ringFx('hotRim');
       crit = true;
       // Ignition rank 2: crits bring Flame Wave back sooner.
       if (this.rank('ignition') >= 2) this.player.cds[0] = Math.max(0, this.player.cds[0] - 0.3);
@@ -10344,6 +10396,9 @@ export class World {
     if (e.hp <= 0) {
       // Backstab: a killing blow from behind readies Rending Dash (not an option swapped onto Q).
       if (backstab && !this.isAlt(0)) this.player.cds[0] = 0;
+      // Second Firing (a ring, L3): each kill mends the hero who made it.
+      const mend = this.ringFx('secondFiring');
+      if (mend > 0 && this.player.hp > 0) this.healPlayer(this.player.maxHp * mend);
       this.killEnemy(i);
     }
   }
@@ -10480,6 +10535,11 @@ export class World {
 
   hasMythic(id: Loadout['mythics'][number]): boolean {
     return this.loadout.mythics.includes(id);
+  }
+
+  /** Batch L step L3: the acting hero's ring effect number (RING_FX), 0 when its ring has none. */
+  ringFx(id: RingFxId): number {
+    return this.loadout.ringFx?.[id] ?? 0;
   }
 
   hasWeaponFx(id: Loadout['weaponFx'][number]): boolean {
@@ -11452,9 +11512,9 @@ export class World {
     this.tgName = move.name;
     if (move.kind === 'spread') {
       this.tgMarkT = TOGETHER.spread.show;
-      // Alone: the mark stays on the floor where you stand now (step 5za).
-      this.tgPlanted = this.heroes.length === 1;
-      if (this.tgPlanted) { this.tgSpotX = this.player.x; this.tgSpotY = this.player.y; }
+      // Alone, or the player in a Fill run (FILL_PLAYER_JOB, step 5zm): the mark stays on the floor where you stand now (step 5za).
+      this.tgPlanted = this.heroes.length === 1 || (FILL_PLAYER_JOB.plant > 0 && !!this.fillBots);
+      if (this.tgPlanted) { const q0 = this.heroPlayer(0); this.tgSpotX = q0.x; this.tgSpotY = q0.y; }
     } else {
       // Beside a living hero, square to her (so a pull to her or a push away doesn't carry them off it), kept on the floor.
       const alive: number[] = [];
@@ -11520,9 +11580,16 @@ export class World {
     const S = TOGETHER.spread;
     const centres: { x: number; y: number }[] = [];
     const planted = this.tgPlanted && this.heroes.length === 1;
+    const zmPlant = this.tgPlanted && this.heroes.length > 1;
     this.tgPlanted = false;
     if (planted) centres.push({ x: this.tgSpotX, y: this.tgSpotY });
-    else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push({ x: q.x, y: q.y }); }
+    else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push(k === 0 && zmPlant ? { x: this.tgSpotX, y: this.tgSpotY } : { x: q.x, y: q.y }); }
+    if (zmPlant) {
+      // FILL_PLAYER_JOB: the player's planted spot costs `plant` to whoever stands in it (the bots' marks follow them as before).
+      const c0 = centres[0];
+      this.eachHero(() => { const q = this.player; if (dist2(q.x, q.y, c0.x, c0.y) <= sq(S.r + PLAYER_RADIUS)) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, FILL_PLAYER_JOB.plant) * this.tgScale(), -1, true, this.tgName); });
+      centres.shift();
+    }
     const boss = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
     const each = planted ? S.planted : this.heroes.length === 1 ? S.solo : ((boss && TOGETHER.moves[boss.kind]?.hit) ?? S.hit);
     this.eachHero(() => {
@@ -14095,7 +14162,7 @@ export class World {
     const item = this.makeItem(source);
     const d = this.drops.find((q) => !q.alive);
     if (!d) {
-      this.pickUp(item);
+      this.takeBag(item);
       return;
     }
     // M5 QA, 27 Nov: a foe that dies pressed against a Halls wall can leave its bag just past it, where a bot never
@@ -14103,6 +14170,17 @@ export class World {
     if (this.hallsOn) { const q = { x, y }; clampHalls(this.halls!, q, PLAYER_RADIUS); x = q.x; y = q.y; }
     Object.assign(d, { alive: true, x, y, item });
     this.events.push({ type: 'drop', x, y, rarity: item.rarity });
+  }
+
+  /**
+   * Batch L step L1 (loot-chase.md 2a): a foe's bag picked up. From tier CHEST.bagEmbersFrom on, a won delve's chest is
+   * the gear, so the bag pays its item's salvage value in embers (bagEmbers) instead. The bag still drops and its item
+   * is still rolled, so the run plays out as before; only the in-run upgrade is gone.
+   */
+  private takeBag(item: Item): void {
+    if (this.tier < CHEST.bagEmbersFrom) { this.pickUp(item); return; }
+    this.bagEmbers += RARITY[item.rarity].salvage;
+    this.events.push({ type: 'emberPick', x: this.player.x, y: this.player.y, hero: this.acting });
   }
 
   /**
@@ -14137,7 +14215,7 @@ export class World {
       if (!d.alive || !d.item) continue;
       if (dist2(p.x, p.y, d.x, d.y) <= 46 * 46) {
         d.alive = false;
-        this.pickUp(d.item);
+        this.takeBag(d.item);
         d.item = null;
       }
     }
@@ -14565,6 +14643,19 @@ export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, r
  * on and wakes the next room alone; in a room fight a bot more than `fight` units off is pulled back, harder the further
  * it is (full `pull` at `fight` + `ramp`). `fight` sits inside the Lumen's heal reach (LUMEN_RANGE 500). 0 turns a part off.
  */
+/**
+ * FILL_PLAYER_JOB (batch 16 step 5zm, Steve's pick 20 Dec 2026 "all three together"): seven panels said a Fill party
+ * kills and tanks whatever the player does, the healer is never needed and standing at a party boss costs nothing.
+ * In a run with Fill bots: the boss's spread mark on the player stays where they stood and bursts there for `plant` of
+ * max health (as alone, TOGETHER.spread.planted); Fill bots deal `botDmg` of their damage everywhere, so the player's
+ * damage leads; in a boss fight Fill bots take `botHurt` of each hit, so their frames move and heals matter; and every
+ * foe of a Fill run carries `hp` of its health, so fights keep their length. As first measured (bots x0.8 damage, x1.6
+ * hurt, foes full health) Ashvents t9 wins fell to 1-2 of 8 for every player; botHurt 1.3 + hp 0.85 keep a moving player's
+ * wins (avg Ember 8/8, Bulwark 7/8, Flue Lumen 8/8) while a still one loses more on screen in the first 30 s (Ember
+ * 22 -> 57%, Bulwark 16 -> 26%, Lumen 9 -> 14%). Measured with tools/bossfeel.ts STILL_BOSS=1 and roomfeel, seeds 1-8
+ * (project files horders/classes/batch16-step5zm/).
+ */
+export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85 };
 export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };

@@ -15,7 +15,7 @@ import { CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { hideWinFlow } from './winflow';
-import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
@@ -104,6 +104,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // A later place's rule (court: true) is named by its Treasure, so only its text shows.
   const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].court ? '' : `${MYTHICS[it.mythic].name}: `}${MYTHICS[it.mythic].text}</div>` : '';
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
+  // Batch L step L3: a ring's named effect, with its number for the ring's rarity.
+  const ringFx = it.ringFx ? `<div class="st" style="color:${c}">${ringFxLine(it)}</div>` : '';
   const set = it.set ? SETS[it.set] : undefined;
   // A set Treasure (CP6) lights its bonuses by rank, worn or not: rank 1 the 2-piece, rank 2 and up both.
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
@@ -120,7 +122,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${ringFx}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -970,7 +972,7 @@ export class Hud {
     }
     if (soak) out.push(`<span class="buff debuff"${tipAttr(press ? CHIP_TIPS.pressed : CHIP_TIPS.soak)}>${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
     // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
-    if (w.tgMarkT > 0) out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.heroes.length > 1 ? 'spread out, away from allies and adds!' : w.tgPlanted ? 'step off the red mark!' : 'step away from the adds!'}</span>`);
+    if (w.tgMarkT > 0) out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.tgPlanted ? (w.heroes.length > 1 ? 'step off your red mark, away from allies!' : 'step off the red mark!') : w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
     // Batch 16 step 5l (20 Dec panel, 5 testers): every chip carries a one-line tip (data-tip, sim/content/chiptips.ts);
     // a tap on #buffs shows it (UI constructor), a hold or hover too.
     const abText = (name: string) => w.abilities.find((a) => a.name === name)?.text ?? w.classDef.abilities.find((a) => a.name === name)?.text ?? '';
@@ -1839,9 +1841,11 @@ export class Hud {
       // says where it is.
       const wornT = (n: { treasure: keyof typeof TREASURES }) => Object.values(hero?.equipped ?? {}).some((id) => hero?.inventory.find((it) => it.id === id)?.treasure === n.treasure);
       // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
-      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.embers === undefined)
-        .map((n) => n.ilvl ? `${wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
-      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl).map((n) => ({ name: tName(n), embers: n.embers! }));
+      // Batch L step L2b: a copy that gave the held one a better roll says so (it pays no embers when the Treasure is maxed).
+      const where = (n: { treasure: keyof typeof TREASURES }) => wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`;
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.roll || n.embers === undefined)
+        .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `${where(n)}: better roll, stats +${n.roll}%` : `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
