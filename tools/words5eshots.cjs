@@ -95,7 +95,7 @@ const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['omens', 'draf
       ok(/Find another copy/.test(lines[0]) && /Top rank/.test(lines[1]), `(${tag}) Treasure rank lines ${JSON.stringify([...new Set(lines)])}`);
     } else if (kind === 'heat') {
       await startRun();
-      const r = await page.waitForFunction(() => { const c = document.getElementById('coach'); const w = window.__ember.scene().world; return c && !c.hidden && /Your skills cost/.test(c.textContent) ? { text: c.textContent, t: Math.round(w.time) } : false; }, null, { timeout: 60000, polling: 200 }).then((x) => x.jsonValue()).catch(() => null);
+      const r = await page.waitForFunction(() => { const c = document.getElementById('coach'); const w = window.__ember.scene().world; return c && !c.hidden && /is fuel for your skills/.test(c.textContent) ? { text: c.textContent, t: Math.round(w.time) } : false; }, null, { timeout: 60000, polling: 200 }).then((x) => x.jsonValue()).catch(() => null);
       await shot();
       ok(!!r && r.t <= 40, `(${tag}) Heat line on a saved hero: ${JSON.stringify(r)}`);
     }

@@ -220,7 +220,7 @@ const playOut = async (page, said, shot, tag) => {
   if (off.length) fail(`coach lines off the screen: ${[...new Set(off)].join(', ')}`);
   const pops = await page.evaluate(() => window.__pops);
   console.log('Quench pops:', JSON.stringify(pops));
-  if (!pops.some((t) => /^Interrupted!.+stopped\. Staggered: double damage$/.test(t))) fail('no Interrupted! pop with the stagger on a Quenched caster');
+  if (!pops.some((t) => /^Quenched!.+stopped\. Staggered: double damage$/.test(t))) fail('no Quenched! pop with the stagger on a Quenched caster');
   console.log('first Quench banner:', said.some((x) => x.v.startsWith('It fears water. Of course it does.')));
 
   // PR 4 Home: the end card, then the hub after it (Delve and the Forge only), then Delve again is Kiln tier 1.

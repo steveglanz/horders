@@ -30,13 +30,16 @@ export const FIRST_SIGHT = {
 export const JOB_LINE: Record<string, string> = {
   Charger: 'Charges: step aside',
   Brute: 'Big hits: keep clear',
-  Caster: 'Casts: stop its blue bar',
+  Caster: 'Casts: Quench it mid-cast', // batch 16 step 5q (kid: "which blue bar?" when none was up)
   Spitter: 'Hits from afar: keep moving',
   Mender: 'Heals foes: break it first',
   Swarm: 'Comes in numbers',
   Bomber: 'Bursts: lead it away',
   Shielder: 'Shield in front: go round',
 };
+/** Batch 16 step 5q: the F button's tag. One verb for stopping a cast, the one every room banner uses ("Quench its
+ *  Ground Pound"); the Emberwright's button is already named Quench, so its tag says what that does. */
+export const quenchTag = (name: string): string => (name === 'Quench' ? 'Stops cast' : 'Quench');
 /** A foe's frame line: its job's plain line, or its own title when that already says what to do ("Break it first"). */
 export const jobLine = (title: string | undefined): string | undefined => (title ? JOB_LINE[title] ?? title : undefined);
 

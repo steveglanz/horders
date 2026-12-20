@@ -1125,7 +1125,9 @@ export function guardLine(m: HallsMap): string {
   let far = 0;
   main.forEach((r, i) => { if (m.seen[r]) far = i; });
   const n = main.indexOf(guard.room) - far;
-  return n === 1 ? 'Door guard: next room' : n > 1 ? `Door guard: ${n} rooms on` : 'Find the door guard';
+  // Batch 16 step 5q (5o panel: 6 of 8 never read "Door guard: N rooms on" without its tip; "what guards what door?"):
+  // the line counts to the thing everyone knows, the boss. The guard's room is the last one before the boss door.
+  return n === 1 ? '1 room to the boss' : n > 1 ? `${n} rooms to the boss` : 'Boss after this room';
 }
 
 /** The arrow's last way point and the goal it led to (arrowWay's memory, one per walker or view). */

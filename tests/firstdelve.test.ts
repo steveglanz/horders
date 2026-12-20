@@ -68,7 +68,7 @@ describe('L1: the first delve', () => {
       OPENING_LINES.draft, OPENING_LINES.draftHold, OPENING_LINES.draftHover, OPENING_LINES.cast('Heat'), OPENING_LINES.castKeys('Heat', 'Q')];
     for (const l of lines) expect(l.split(/\s+/).length, l).toBeLessThanOrEqual(20);
     expect(OPENING_LINES.draft).toMatch(/^Sparks are /);
-    expect(OPENING_LINES.cast('Heat')).toMatch(/^Heat builds/);
+    expect(OPENING_LINES.cast('Heat')).toMatch(/^Heat is your skill fuel/);
     expect(OPENING_LINES.roll).toMatch(/flick the stick/);
     expect(coachLine('maelra', 'Kick')).toBeUndefined();
   });

@@ -56,7 +56,7 @@ const overlap = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && 
         return { texts, pop: pop && !pop.hidden ? pop.innerText.replace(/\n/g, ' / ') : '' };
       });
       await shot();
-      ok = r.texts === 0 && /^Interrupted!/.test(r.pop);
+      ok = r.texts === 0 && /^Quenched!/.test(r.pop);
       note = `pop "${r.pop}", floats saying Interrupted: ${r.texts}`;
     } else if (kind === 'deeper') {
       await startRun();

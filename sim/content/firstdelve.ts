@@ -168,8 +168,9 @@ export const OPENING_LINES = {
    * The opening's first "cast" line, on the first button once the hero can pay for it (batch 4 step 4: "HEAT, 0 to 45
    * with no clear goal"). `res` is the class's resource (Heat for the Emberwright).
    */
-  cast: (res: string) => `${res} builds as you fight. Tap to spend it.`,
-  castKeys: (res: string, key: string) => `${res} builds as you fight. Press ${key} to spend it.`,
+  // Batch 16 step 5q (new player, kid: "is more Heat good or bad?"): the line says it is fuel.
+  cast: (res: string) => `${res} is your skill fuel. It builds as you fight: tap to spend it.`,
+  castKeys: (res: string, key: string) => `${res} is your skill fuel. It builds as you fight: press ${key} to spend it.`,
   /** Fight 1, at half her health (FIRST_DELVE.midFire): the Forge's upgrade lights, and the game freezes on its button. */
   fire: (name: string) => `${name} is lit! Tap it for a big hit.`,
   fireKeys: (name: string, key: string) => `${name} is lit! Press ${key} for a big hit.`,

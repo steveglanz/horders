@@ -21,7 +21,7 @@ const VERSION_TIPS: [string, D.EncounterId][] = [
 const versionShortTitle = (tip: string, boss: D.EncounterId): string => {
   const brief = BOSS_BRIEFS.find((b) => b.tip === tip && b.boss === boss);
   const ver = brief?.ver ? D.BOSS_VERSION[boss]?.v[brief.ver] : undefined;
-  return ver ? `${ver.name} version` : E[boss].name;
+  return ver ? D.bossTrickTitle(ver) : E[boss].name;
 };
 const VARIANTS: [string, string][] = VERSION_TIPS.map(([tip, boss]) => [tip, versionShortTitle(tip, boss)]);
 const items = [
