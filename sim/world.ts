@@ -2270,7 +2270,9 @@ export class World {
     const cls = !t || this.stress || boss || this.heroes.length !== 1 ? 1 : t.cls?.[this.cls] ?? 1;
     // Batch 16 step 5b: with Fill bots the rooms hurt the bots and the healer heals, which costs the party time; the room foes
     // take FILL_BOT_AIM.roomHp so the rooms keep their 15-30 s budget.
-    const fill = !boss && this.fillBots > 0 && this.fillBots < this.heroes.length ? FILL_BOT_AIM.roomHp : 1;
+    const fillRun = this.fillBots > 0 && this.fillBots < this.heroes.length;
+    // Step 5zm: Fill bots deal FILL_PLAYER_JOB.botDmg, so every foe of a Fill run takes FILL_PLAYER_JOB.hp (fights keep their length).
+    const fill = (fillRun && !boss ? FILL_BOT_AIM.roomHp : 1) * (fillRun ? FILL_PLAYER_JOB.hp : 1);
     return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * cls * fill * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
@@ -2563,8 +2565,8 @@ export class World {
     const guard = 1 + clinker;
     const party = this.cls !== 'slagbinder' || p.stance === 'anvil' ? 1 : this.heroes.length > 1 ? (this.dungeonId === 'flue' ? SLAG_KIT.fluePartyDmg : SLAG_KIT.partyDmg) : this.gunner ? SLAG_KIT.gunnerSoloDmg : SLAG_KIT.soloDmg;
     const hot = this.cls === 'emberwright' && p.heat >= OVERHEAT.from ? OVERHEAT.mult : 1;
-    const zmBot = this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots ? ZM.botDmg : 1;
-    return zmBot * hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
+    const fillBot = this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots ? FILL_PLAYER_JOB.botDmg : 1;
+    return fillBot * hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
   }
   get volleyCooldown(): number {
     return (0.9 / dpow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / (1 + TREE.briskHaste * this.tree('brisk'));
@@ -5682,7 +5684,8 @@ export class World {
     amount *= this.bossFightMult * (unblockable ? 1 : this.harderHit);
     // FILL_BOT_AIM (batch 16 step 5b): outside a boss fight, a Fill bot takes room hits harder, so its frame moves.
     if (this.fillBotInRoom()) amount *= FILL_BOT_AIM.hit;
-    if (ZM.botHurt !== 1 && this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && this.bossUp) amount *= ZM.botHurt;
+    // FILL_PLAYER_JOB (step 5zm): at the boss a Fill bot takes hits harder, so the healer has work.
+    if (this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && this.bossUp) amount *= FILL_PLAYER_JOB.botHurt;
     // Sand Glass (a Relic): until the boss boils over, its fight hits its carrier harder.
     if (p.relic === 'sandGlass' && this.boilStart < 0 && this.encounterDef.id === this.dungeonDef.boss) amount *= RELIC.sandHit;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
@@ -11454,8 +11457,8 @@ export class World {
     this.tgName = move.name;
     if (move.kind === 'spread') {
       this.tgMarkT = TOGETHER.spread.show;
-      // Alone: the mark stays on the floor where you stand now (step 5za).
-      this.tgPlanted = this.heroes.length === 1 || (ZM.plant > 0 && !!this.fillBots);
+      // Alone, or the player in a Fill run (FILL_PLAYER_JOB, step 5zm): the mark stays on the floor where you stand now (step 5za).
+      this.tgPlanted = this.heroes.length === 1 || (FILL_PLAYER_JOB.plant > 0 && !!this.fillBots);
       if (this.tgPlanted) { const q0 = this.heroPlayer(0); this.tgSpotX = q0.x; this.tgSpotY = q0.y; }
     } else {
       // Beside a living hero, square to her (so a pull to her or a push away doesn't carry them off it), kept on the floor.
@@ -11527,9 +11530,9 @@ export class World {
     if (planted) centres.push({ x: this.tgSpotX, y: this.tgSpotY });
     else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push(k === 0 && zmPlant ? { x: this.tgSpotX, y: this.tgSpotY } : { x: q.x, y: q.y }); }
     if (zmPlant) {
-      // ZM: the player's planted spot costs ZM.plant to whoever stands in it (the bots' marks as before).
+      // FILL_PLAYER_JOB: the player's planted spot costs `plant` to whoever stands in it (the bots' marks follow them as before).
       const c0 = centres[0];
-      this.eachHero(() => { const q = this.player; if (dist2(q.x, q.y, c0.x, c0.y) <= sq(S.r + PLAYER_RADIUS)) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, ZM.plant) * this.tgScale(), -1, true, this.tgName); });
+      this.eachHero(() => { const q = this.player; if (dist2(q.x, q.y, c0.x, c0.y) <= sq(S.r + PLAYER_RADIUS)) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, FILL_PLAYER_JOB.plant) * this.tgScale(), -1, true, this.tgName); });
       centres.shift();
     }
     const boss = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
@@ -14574,7 +14577,19 @@ export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, r
  * on and wakes the next room alone; in a room fight a bot more than `fight` units off is pulled back, harder the further
  * it is (full `pull` at `fight` + `ramp`). `fight` sits inside the Lumen's heal reach (LUMEN_RANGE 500). 0 turns a part off.
  */
-export const ZM = { plant: Number(globalThis.process?.env?.ZM_PLANT ?? 0), botDmg: Number(globalThis.process?.env?.ZM_BOTDMG ?? 1), botHurt: Number(globalThis.process?.env?.ZM_BOTHURT ?? 1) };
+/**
+ * FILL_PLAYER_JOB (batch 16 step 5zm, Steve's pick 20 Dec 2026 "all three together"): seven panels said a Fill party
+ * kills and tanks whatever the player does, the healer is never needed and standing at a party boss costs nothing.
+ * In a run with Fill bots: the boss's spread mark on the player stays where they stood and bursts there for `plant` of
+ * max health (as alone, TOGETHER.spread.planted); Fill bots deal `botDmg` of their damage everywhere, so the player's
+ * damage leads; in a boss fight Fill bots take `botHurt` of each hit, so their frames move and heals matter; and every
+ * foe of a Fill run carries `hp` of its health, so fights keep their length. As first measured (bots x0.8 damage, x1.6
+ * hurt, foes full health) Ashvents t9 wins fell to 1-2 of 8 for every player; botHurt 1.3 + hp 0.85 keep a moving player's
+ * wins (avg Ember 8/8, Bulwark 7/8, Flue Lumen 8/8) while a still one loses more on screen in the first 30 s (Ember
+ * 22 -> 57%, Bulwark 16 -> 26%, Lumen 9 -> 14%). Measured with tools/bossfeel.ts STILL_BOSS=1 and roomfeel, seeds 1-8
+ * (project files horders/classes/batch16-step5zm/).
+ */
+export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85 };
 export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
