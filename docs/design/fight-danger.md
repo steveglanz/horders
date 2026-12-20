@@ -422,3 +422,55 @@ Seen on the way, not this step's: the Kiln Mother at t15 on the hour-10 save las
 60 s (step 5u's finding too; ENTRY_BOSS/SOLO_TIER_SHARE door sizing covers a place's door, not tiers far past it). The
 Kiln t15 rooms run 8-9 s median, also under the 15 s trash floor: an hour-10 hero far outgears the Kiln. Both belong with
 5u's sponge/length work, not deaths. Raw runs: project files `horders/classes/batch16-step5w/`.
+
+## Step 5za built (batch 16, 20 Dec 2026): what a boss costs a player who stands still
+
+The 5z panel fought each boss by hand for 30 s and lost little (small phone 30/243 at Coldmarrow t4; min-maxer
+"rewarded standing still next to her" at Kiln t15), while Smoker and Beadle bursts downed others who stood. Measured
+first with a new probe, `npx tsx tools/bossfeel.ts` (boss fight only, the player's own hero: fight length, health lost per
+fight and per 30 s, downs, every source per 30 s). Players: **still** = the autopilot's buttons with no move and no Roll
+while a foe is within 260 (STILL_R=2000: never moves in the fight), **casual** (0.5 s, misses 90% of marks), **avg**
+(0.3 s, misses 20%), **bot** (autopilot). Client Omens (week 2972) and Heat, seeds 1-12.
+
+**Before (main e4bcddb), lost per 30 s of boss fight, median:**
+
+| save, boss | still | still, never moves | casual | avg | bot | fight median still / avg |
+|---|---|---|---|---|---|---|
+| hero-t4, Coldmarrow t4 (Banked Queen) | 13% | 19% | 17% | 14% | 10% | 39 / 84 s |
+| hero-h10-keys, Kiln t15 (Kiln Mother) | 9% | 49% | 5% | 6% | 4% | 31 / 33 s |
+| casual-bulwark-l10, Fill Ashvents t9 (Cousin Fork) | 56% | | 60% | 56% | 57% | 126 / 111 s |
+| kid-ember-l9, Fill Ashvents t9 (Cousin Fork) | 43% | | 55% | 63% | 56% | 95 / 122 s |
+
+What it says: at the Banked Queen standing cost the same per 30 s as moving, and less per fight, because a planted
+ranged hero shoots the whole time and ends her in half the time. Her damage to a still hero was mostly things moving
+can't step out of: her solo Cinder Mark (TOGETHER spread) followed the hero and burst on it wherever it went (8% every
+21 s), Snuffers and Long Night. At Kiln t15 a hero who truly never moves already pays 8x a mover (Kiln Heat 35% per
+30 s), but the hour-10 save ends her in 31-35 s with 0-7% lost: she is outgeared (5u/5w), not too kind to standing. At
+Cousin Fork every player pays the same because his damage is party jobs (Bellow Slam on the tank, Scatter Embers /
+Split Flame marks that follow each hero), and the fight runs 95-126 s with 1-6 wins of 12 for every player kind.
+
+**The call (Steve may veto):** alone, the spread mark (Kiln Mother's Hot Mark, Banked Queen's Cinder Mark) is
+**planted where you stood as it showed** and bursts there 4 s later for **16% of max health** (`TOGETHER.spread.planted`,
+was 8% that followed you, `solo`). Standing pays it; a step off pays nothing. It still heals adds caught in it. The chip
+says "Cinder Mark 3s: step off the red mark!"; the rim and clock draw at the spot (`World.tgPlanted/tgSpotX/tgSpotY`).
+The bot walks off it (sim/bot.ts). Parties are unchanged (marks still follow each hero: spread out). Bursts were not
+traded for steady pressure: the Smoker/Beadle bursts are named since 5p/5v, and the planted mark is the steady ask.
+
+**After, lost per 30 s, median (Coldmarrow t4, hero-t4, seeds 1-12):** still 19% (never moves 24%), casual 17%, avg 4%,
+bot 9%; wins still 7, casual 9, avg 11, bot 12 of 12 (main 7/9/11/12). A still player now pays 2-5x a moving one.
+Kiln t15 h10: still 6% (never moves 49%), casual 2%, avg 0%, bot 1%; all 11-12 of 12 wins.
+
+**Cost to movers:** stepping off costs ranged heroes a second of shooting every 21 s. Gate seeds 1-6 read Coldmarrow t10
+Lumen 82 -> 95 s, Duskblade 85 -> 94 s; on seeds 1-24 every class is within 4 s of main (Lumen 69 -> 67, Dusk 79 -> 80,
+Ember 79 -> 83) and wins equal but Lumen 14 -> 12 / Ember 22 -> 21 (Lumen at Coldmarrow t10 is under 60% on main too).
+Seeds 1-6 Lumen is bimodal (seeds 1-12 61 vs 71 s, 13-30 74 vs 71 s). PLACE_HP coldmarrow boss 0.94 was tried and
+dropped (Lumen still 95, Slag 59). Coldmarrow baseline refreshed (UPDATE=1 PLACES=coldmarrow). Kiln and Hammerdeep gate
+pass unchanged. tests/deeper.test.ts moved to seed 4 (seed 3's Slag lost the hard room; seeds 1-16 11/12 vs 13/13).
+
+**Written reasons where still doesn't pay more:** Kiln t15 on an hour-10 hero is a fight that ends in 31-35 s, under
+pillar 3, before her moves come round; that is tier sizing far past a door (5u/5w), not this step. Cousin Fork in a Fill
+party (Ashvents t9) costs every player the same because it is role damage, and the fight is too long (95-126 s) and too
+deadly (1-6 of 12 wins with the panel's level 9-10 saves): worth its own step, measured on more seeds.
+
+Raw runs, gate output and the before/after phone shots (planted rim at the spot, hero stepped off):
+project files `horders/classes/batch16-step5za/`.

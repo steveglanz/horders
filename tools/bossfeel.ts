@@ -1,0 +1,125 @@
+// Batch 16 step 5za (20 Dec 2026): does a boss ask anything of a player who stands still? The 5z panel fought each boss
+// by hand for 30 s and lost little (small phone 30/243 at Coldmarrow t4, min-maxer "rewarded standing still next to
+// her" at Kiln t15). This plays the panel's saves through the boss fight and books, for the player's own hero only:
+// the fight's length, health lost over the fight and per 30 s, downs, and what took it (World.noteHurt by attack name or
+// foe), split into hits a moving player can step out of (a mark or a cast: the hit carries an attack name) and the rest.
+//
+//   PLAYER=still|casual|avg|bot (default all four)
+//     still   the autopilot's buttons, but no move and no Roll while a foe is within 260 (stands and presses buttons)
+//     casual  reactBot 0.5 s, forgets 90% of marks (the softest player the floor is set for)
+//     avg     reactBot 0.3 s, forgets 20% (a player who moves out of marks)
+//     bot     the client's autopilot (botInput)
+//   MODE=solo DUNGEON=coldmarrow TIER=4 HERO=tools/heroes/hero-t4.json OMENS=client WEEK=2972 HEAT=client SEEDS=1,..,12
+//   MODE=group DUNGEON=ashvents TIER=9 HERO=<save.json> (Fill bots as the game gives them)
+//   VERBOSE=1 prints each seed; TOP=4 sources per player.
+import { readFileSync } from 'fs';
+import { World } from '../sim/world';
+import { botChoose, botInput, reactBot } from '../sim/bot';
+import { equippedItems, HeroProfile } from '../sim/hero';
+import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
+import type { ClassId } from '../sim/content/emberwright';
+import type { Input } from '../sim/world';
+import { toolOmens, toolRules } from './omenopt';
+import { heatForRun } from '../sim/content/heat';
+
+const mode = process.env.MODE ?? 'solo';
+const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10,11,12').split(',').map(Number);
+const players = (process.env.PLAYER ?? 'still,casual,avg,bot').split(',');
+const STILL_R = Number(process.env.STILL_R ?? 260);
+const TOP = Number(process.env.TOP ?? 6);
+const hero: (HeroProfile & { cls?: ClassId; runs?: number }) | null = process.env.HERO ? JSON.parse(readFileSync(process.env.HERO, 'utf8')) : null;
+const cls = (process.env.CLS ?? hero?.cls ?? 'emberwright') as ClassId;
+const dungeon = process.env.DUNGEON ?? (mode === 'group' ? 'ashvents' : 'coldmarrow');
+const tier = Number(process.env.TIER ?? (mode === 'group' ? 9 : 4));
+
+function driver(player: string, seed: number): (w: World) => Input {
+  if (player === 'casual') return reactBot(0.5, 0.5, { forget: 0.9, stepErr: 0.5, salt: seed });
+  if (player === 'avg') return reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed });
+  if (player === 'bot') return (w) => botInput(w, 1);
+  return (w) => {
+    const inp = botInput(w, 1);
+    const p = w.player;
+    const near = w.enemies.some((e) => e.alive && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < STILL_R ** 2);
+    return near ? { ...inp, x: 0, y: 0, roll: false } : inp;
+  };
+}
+
+function makeWorld(seed: number): World {
+  const gear = hero ? { gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId } : { heroLevel: Number(process.env.LVL ?? 9) };
+  if (mode === 'group') {
+    const bots = fillClasses([{ cls }]) as ClassId[];
+    return new World({
+      seed, dungeon, tier, omens: toolOmens(tier, seed), cls, ...gear,
+      party: bots.map((b, k) => ({ cls: b, name: `${b}${k + 1}`, ...(hero ? { gear: standInGear(equippedItems(hero), BOT_FILL.gearScale), passives: hero.passives } : {}) })),
+      fillBots: bots.length,
+    } as never);
+  }
+  return new World({
+    seed, dungeon, tier, cls, halls: true, omens: toolOmens(tier, seed), rules: toolRules(tier), ...gear,
+    ...(process.env.HEAT ? { heat: process.env.HEAT === 'client' ? heatForRun(hero?.runs ?? 0, dungeon as 'coldmarrow') : process.env.HEAT } : {}),
+    ...(process.env.HEAT === 'client' && hero ? { unlockLevel: hero.level, runsDone: hero.runs ?? 0 } : {}),
+  } as never);
+}
+
+interface Fight { seed: number; reached: boolean; win: boolean; len: number; lost: number; downs: number; low: number; named: number; src: Map<string, number> }
+
+function play(player: string, seed: number): Fight {
+  const w = makeWorld(seed);
+  const drive = driver(player, seed);
+  const p0 = w.heroPlayer(0);
+  const f: Fight = { seed, reached: false, win: false, len: 0, lost: 0, downs: 0, low: 1, named: 0, src: new Map() };
+  let inBoss = false, t0 = 0, wasUp = true;
+  const W = w as unknown as { noteHurt: (p: unknown, a: number, c: string, b: string) => void };
+  const note = W.noteHurt.bind(w);
+  W.noteHurt = (p, a, c, b) => {
+    if (inBoss && p === p0 && a > 0) {
+      const share = a / p0.maxHp;
+      f.lost += share;
+      if (b) f.named += share;
+      const k = b ? `${b} (${c})` : c;
+      f.src.set(k, (f.src.get(k) ?? 0) + share);
+    }
+    note(p, a, c, b);
+  };
+  const n = w.heroes.length;
+  while (w.state !== 'ended' && w.time < 900) {
+    if (w.state === 'draft') {
+      const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0));
+      w.use(h);
+      const pick = botChoose(w);
+      w.use(0);
+      w.choose(pick, h);
+      continue;
+    }
+    const inputs = w.heroes.map((_, i) => { w.use(i); const inp = i === 0 ? drive(w) : botInput(w, 1); w.use(0); return inp; });
+    w.step(n > 1 ? inputs : inputs[0]);
+    const boss = w.encounterDef.id === w.dungeonDef.boss && w.enemies.some((e) => e.alive && e.def.rank === 'boss');
+    if (boss && !inBoss) { inBoss = true; f.reached = true; t0 = w.time; }
+    if (inBoss) {
+      f.len = w.time - t0;
+      f.low = Math.min(f.low, Math.max(0, p0.hp) / p0.maxHp);
+      const up = p0.hp > 0;
+      if (wasUp && !up) f.downs++;
+      wasUp = up;
+    }
+  }
+  f.win = w.summary().victory;
+  return f;
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
+console.log(`\n## bossfeel ${mode} ${dungeon} t${tier} ${cls}${process.env.HERO ? ` (${process.env.HERO.split('/').pop()})` : ''} omens ${process.env.OMENS ?? 'none'} seeds ${seeds.length}`);
+console.log('| player | reached boss | wins | fight median | lost per fight median | lost per 30 s median | named share of lost | downs in fight | low median | top sources (lost per 30 s, pooled) |');
+console.log('|---|---|---|---|---|---|---|---|---|---|');
+for (const pl of players) {
+  const fs = seeds.map((s) => play(pl, s));
+  const r = fs.filter((x) => x.reached && x.len > 1);
+  const all = new Map<string, number>();
+  let tot = 0, named = 0, secs = 0;
+  for (const x of r) { for (const [k, v] of x.src) all.set(k, (all.get(k) ?? 0) + v); tot += x.lost; named += x.named; secs += x.len; }
+  // Each source as health lost per 30 s of boss fight (all reached fights pooled), so still and moving compare per source.
+  const tops = [...all.entries()].sort((a, b) => b[1] - a[1]).slice(0, TOP).map(([k, v]) => `${k} ${pct((v / (secs || 1)) * 30)}`).join(', ');
+  console.log(`| ${pl} | ${r.length}/${fs.length} | ${fs.filter((x) => x.win).length} | ${med(r.map((x) => x.len)).toFixed(0)} s | ${pct(med(r.map((x) => x.lost)))} | ${pct(med(r.map((x) => (x.lost / x.len) * 30)))} | ${pct(named / (tot || 1))} | ${r.reduce((s, x) => s + x.downs, 0)} | ${pct(med(r.map((x) => x.low)))} | ${tops} |`);
+  if (process.env.VERBOSE) for (const x of r) console.log(`   seed ${x.seed} ${x.win ? 'WIN ' : 'LOSS'} ${x.len.toFixed(0)} s lost ${pct(x.lost)} (${pct((x.lost / x.len) * 30)}/30 s) low ${pct(x.low)} downs ${x.downs}`);
+}
