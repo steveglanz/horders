@@ -90,3 +90,38 @@ each new skill (the tag on the button answers "where did it go" without another 
 ## Batch 16 step 5k (panel 20 Dec 2026, N1/N2): a big hit names its attack as it lands
 
 5c named the blow only when you go down and on the end screen. Now a hit that takes 15% of max health or more (`BIG_HIT_SHARE`, sim/mastery.ts) floats its name over your own hero for 1.6 s, in the hurt colour, one name at a time: the attack's own name when it had one ("Ground Pound!", the same `Telegraph.blow` / `lastBlow` 5c keeps), else the foe or hazard ("Smolderhusk!", "Kiln Heat!"). Smaller hits stay quiet; allies' hits don't show on your screen. Design calls open to Steve's veto: the 15% line, the bare name with "!" (not "Hit by ..."), foe name when the attack has none. Check `node tools/bighitcheck.cjs <out>` (320x568 and 430x932).
+
+## Batch 16 step 5l (panel 20 Dec 2026, W1): every HUD chip and tag answers a tap
+
+Five testers tapped a chip in a fight and nothing happened (playtesters/reports/2026-12-20-batch16-5i/SUMMARY.md). Every
+chip now answers a tap (and a hold, and a hover) with one plain line, as the run badge does: 6 s, or the next tap. Words in
+`sim/content/chiptips.ts`, each read from the rule in the sim, not from the chip's name. Design calls made without Steve;
+every line is open to his veto. Check: `node tools/chiptaps.cjs` (Kiln, Coldmarrow, Fill Ashvents at 320x568 and
+430x932: goal line, every buff chip, "+N", Omen chip, foe frame Warded, Blueprint tag); `tests/chiptips.test.ts`.
+
+| Chip | Tap line |
+| --- | --- |
+| Shielded | Shielded: most hits can't touch you for a moment. |
+| Hot Heels | Hot Heels: you run 30% faster for a moment. |
+| Anvil Skin, Sanctuary, Canopy | The ability's own card line ("Anvil Skin: For 6s take 60% less damage...") |
+| Stored dmg +N | Stored damage: healing past full health stores it. Your basic attacks spend it as extra damage. (+ High Noon's sunbeam spends all of it at once, when taken) |
+| Ward N | Ward: a shield that takes the next N damage before your health does. |
+| (ability) ready | (Name) is ready: you have the (Heat/Fury/...) for it and it is off cooldown. |
+| Kilnstopper +10%, Planted, Tidewalker, Glarewarden, Covered, Kinbound, Relayer, Crawsplitter, Handover | "(Set) set: " and the set bonus that chip shows (Planted with 3 pieces: both lines) |
+| Warmth | Its old hover line (Warmth n of 5: +x% damage...) |
+| A gear power (Banked Heart, Giant's Bane...) | (Name) (from your gear): its card line |
+| "+N" (narrow phones) | "More effects on you now:" and each folded chip's line |
+| Gold circle chips (Kiln Brand, vents, Tithe, rings) | Gold circles hit hard when they land without enough heroes inside. Standing in one is safe. |
+| Pressed / Downstroke | Pressed: you took the last Downstroke. Stay out of the next one. |
+| Decree / Spent / Swallowed / spread mark / Summons / islands | One line each on what happens if you don't (chiptips.ts) |
+| OMENS chip | Unchanged: lists each Omen with its line (batch 15 step 3) |
+| Foe frame "Warded" / "Shield up" | Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar. |
+| Foe frame "Mirrored" | Mirrored: part of every hit you land on it comes back at you while this lasts. |
+| "Door guard: N rooms on" / "next room" | The door guard keeps the boss door shut: win its fight to open the door. "Rooms on" counts the rooms still to walk to it. |
+| "Find the door guard" / "The boss door is open" | The same without the count / The door guard is beaten: walk to the boss door and through it to the boss. |
+| BLUEPRINT (or New) tag on a draft card | The 5e Blueprint line / "New: a card you found in a delve. It can come up in every delve now." A tap on the tag picks no card; a tap anywhere else on the card picks it. |
+
+Two layout fixes came with it: the gear chips (Mythic and Treasure powers) now come before the timed set chips, so on a
+narrow phone a set proc folds into "+N" and no longer takes the gear chip's place ("Banked Heart" turning into
+"Planted"); and in the Halls the chips that would run under the Map button fold into "+N" (at 430x932 the Map button
+covered "+7", so it took no tap).

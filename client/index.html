@@ -220,6 +220,13 @@
   .buff.warmth.full .em i.on { background: #fff0c0; box-shadow: 0 0 6px #ffb347; }
   @keyframes warmGlow { from { box-shadow: 0 0 6px rgba(255,138,42,.45); } to { box-shadow: 0 0 14px rgba(255,160,60,.85); } }
   .buff.debuff { --bc: var(--gold); animation: pulse 0.5s infinite alternate; }
+  /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/ui.ts tapTip). The chips are 18 px tall; the
+     invisible ::before gives each a taller target without moving anything (the Omen chip's trick). */
+  #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
+  #buffs .buff[data-tip]::before { content: ''; position: absolute; inset: -8px -2px; }
+  #next[data-tip]::before, #tPhase[data-tip]::before { content: ''; position: absolute; inset: -6px -4px; }
+  .card .bpm { position: relative; }
+  .card .bpm::before { content: ''; position: absolute; inset: -10px -8px; }
 
   #quests { position: fixed; right: max(12px, env(safe-area-inset-right)); top: 70px; z-index: 10; pointer-events: none; width: 200px; font-size: 12px; text-shadow: 0 1px 3px #000; }
   #quests h3 { margin: 0 0 4px; font-family: var(--serif); font-size: 13px; color: var(--gold); font-weight: 600; }

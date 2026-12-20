@@ -1,0 +1,65 @@
+/**
+ * Batch 16 step 5l (20 Dec 2026 panel, 5 testers): every HUD chip and tag answers a tap with one plain line. The run
+ * badge's tap tip (batch 15 step 13b) is the model. Kept here (no DOM) so tests can read them. Words open to Steve's veto
+ * (docs/design/first-sight.md "Batch 16 step 5l").
+ *
+ * Each line says what the chip means for you now, from the rule in the sim (sim/world.ts), not from the chip's name.
+ */
+import { SETS, type SetId } from './sets';
+
+export const CHIP_TIPS = {
+  /** p.shieldT: a Roll's guard, Flicker after Blink, a Relic's shield and the like (hurtPlayer skips blockable hits). */
+  shielded: 'Shielded: most hits can\'t touch you for a moment.',
+  /** p.hasteT (Hot Heels, after Blink): moveSpeed x1.3. */
+  hotHeels: 'Hot Heels: you run 30% faster for a moment.',
+  /** p.brilliance (Lumen): healing past full stores it; each basic attack spends up to 10 of it as extra damage. */
+  stored: 'Stored damage: healing past full health stores it. Your basic attacks spend it as extra damage.',
+  /** ...and High Noon's sunbeam spends all of it. */
+  storedNoon: ' High Noon\'s sunbeam spends all of it at once.',
+  /** p.ward: a shield that soaks damage before your health. */
+  ward: (n: number) => `Ward: a shield that takes the next ${n} damage before your health does.`,
+  /** An ability that has its cost and is off cooldown. */
+  ready: (name: string, resource: string) => `${name} is ready: you have the ${resource} for it and it is off cooldown.`,
+  /** Pressworks: Pressed (was the chip's title). */
+  pressed: 'Pressed: you took the last Downstroke. Stay out of the next one.',
+  /** A soak circle (Kiln Brand, vents, Tithe, a TOGETHER ring): hurts when it lands without enough heroes inside. */
+  soak: 'Gold circles hit hard when they land without enough heroes inside. Standing in one is safe.',
+  /** The Hoard's Craw. */
+  swallowed: 'A swallowed hero can\'t act. The others free them by breaking the Craw.',
+  /** The Flue's Decree. */
+  decree: 'A Decree burns you and anyone near you. Walk into an ally to pass it on.',
+  spent: 'You just passed a Decree, so you can\'t take another for a few seconds.',
+  /** TOGETHER spread marks. */
+  spread: 'Your mark bursts on anyone near you when it ends, and feeds the boss\'s adds.',
+  /** The Furnace Regent's Summons. */
+  summons: 'When the count ends, anyone outside his gold ring takes a big hit.',
+  /** The Brimming's islands. */
+  islands: 'The pit burns anyone off the cooling islands. Each island sinks when its count ends.',
+  /** A Mythic power or a Treasure's power from worn gear (MYTHICS[m].text follows). */
+  gear: (name: string, text: string) => `${name} (from your gear): ${text}`,
+  /** The "+N" chip on a narrow phone: the chips that didn't fit, one line each. */
+  more: 'More effects on you now:',
+  /** Foe frame states. */
+  warded: 'Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar.',
+  mirrored: 'Mirrored: part of every hit you land on it comes back at you while this lasts.',
+  /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
+  newCard: 'New: a card you found in a delve. It can come up in every delve now.',
+  /** The Halls goal line (guardLine). */
+  doorGuard: 'The door guard keeps the boss door shut: win its fight to open the door. "Rooms on" counts the rooms still to walk to it.',
+  findGuard: 'The door guard keeps the boss door shut: win its fight to open the door.',
+  bossDoor: 'The door guard is beaten: walk to the boss door and through it to the boss.',
+};
+
+/** A verb set's live chip ("Kilnstopper +10%", "Planted"): the set's name and the bonus that chip shows (`both`: the
+ *  2-piece line that says what the state is, then the 3-piece line it adds, as Planted with 3 pieces). */
+export function setChipTip(set: SetId, piece: 0 | 1, both = false): string {
+  return `${SETS[set].name} set: ${both ? SETS[set].bonus.join(' ') : SETS[set].bonus[piece]}`;
+}
+
+/** The Halls goal line's tap tip, from the line guardLine (sim/halls.ts) gave. */
+export function goalTip(line: string): string {
+  if (line.startsWith('Door guard:')) return CHIP_TIPS.doorGuard;
+  if (line === 'Find the door guard') return CHIP_TIPS.findGuard;
+  if (line === 'The boss door is open') return CHIP_TIPS.bossDoor;
+  return '';
+}
