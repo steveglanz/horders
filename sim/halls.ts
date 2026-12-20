@@ -745,6 +745,48 @@ export function clampHalls(m: HallsGeo, o: { x: number; y: number }, r: number):
   o.y = by;
 }
 
+/**
+ * Batch 16 step 5zn (20 Dec panel, co-op duo Flue t12 + survivors fan Ashvents t9: "move up does nothing" under a
+ * square room's top wall, its way out up and off to one side). Out of a fight, a hero whose stick pushes into a wall
+ * that holds a doorway is slid along it to that doorway. `blocked`: a step whose headway along the push is under this
+ * share of it was stopped by a wall, and a slide starts. `touch`: once sliding, it goes on while the headway stays under
+ * this share and the stick within `hold` radians of where it was (on a curved wall, a twin's halves, the push alone
+ * slid back away from the doorway at any lower share, and cancelled the slide). `align`: the corridor must leave the room within ~53 degrees of the push
+ * (cos). `reach`: the doorway's axis may be this far along the wall (900: a twin's far half). `done`: within this of
+ * the axis the push itself walks in. `hole`: within this of a ring's island or a cross's pillar, no slide.
+ */
+export const DOOR_ASSIST = { blocked: 0.35, touch: 0.9, hold: 0.1, align: 0.6, reach: 900, done: 4, hole: 20 };
+
+/**
+ * The unit direction to slide a hero at (x, y) pushing (ux, uy) (unit) into a wall toward the doorway in that wall:
+ * along the wall (square to the push) toward the axis of the room's corridor that leaves the way of the push. Null when
+ * the hero isn't in a room, no corridor leaves that way, or the hero already stands on its axis.
+ */
+export function doorAssist(m: HallsGeo, x: number, y: number, ux: number, uy: number): { x: number; y: number } | null {
+  const ri = roomAt(m, x, y);
+  if (ri < 0) return null;
+  // Stopped by a ring's island or a cross's pillar, not the room's wall: a hero walks round those (the arrow shows how).
+  const rm = m.rooms[ri];
+  if (rm.holes?.some((h) => -partGap(h, x, y) < DOOR_ASSIST.hole)) return null;
+  let best: { x: number; y: number } | null = null, bd = Infinity;
+  for (const c of m.corridors) {
+    if (c.a !== ri && c.b !== ri) continue;
+    const e = corridorEnds(m, c);
+    const [ex, ey, ox, oy] = c.a === ri ? [e.x1, e.y1, e.x2, e.y2] : [e.x2, e.y2, e.x1, e.y1];
+    const dl = dhypot(ox - ex, oy - ey) || 1, dx = (ox - ex) / dl, dy = (oy - ey) / dl;
+    if (dx * ux + dy * uy < DOOR_ASSIST.align) continue;
+    // Where the corridor's axis meets the line through the hero square to the push: slide along that line to it.
+    const t = ((x - ex) * ux + (y - ey) * uy) / (dx * ux + dy * uy);
+    const ax = ex + dx * t, ay = ey + dy * t;
+    const lx = ax - x, ly = ay - y, l = dhypot(lx, ly);
+    if (l > DOOR_ASSIST.reach || l >= bd) continue;
+    if (l < DOOR_ASSIST.done) return null;
+    bd = l;
+    best = { x: lx / l, y: ly / l };
+  }
+  return best;
+}
+
 /** Whether the straight walk from (x1, y1) to (x2, y2) stays inside the map (sampled every 40 units). */
 export function clearWalk(m: HallsGeo, x1: number, y1: number, x2: number, y2: number, pad = 0, step = 40): boolean {
   const d = dhypot(x2 - x1, y2 - y1);

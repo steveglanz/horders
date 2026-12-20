@@ -34,7 +34,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -638,6 +638,8 @@ export interface Input {
   roll?: boolean;
   /** 1.0 CP2: the ability button (0-3) held down this tick (HOLD; Parry, charged shot). */
   hold?: number;
+  /** Batch 16 step 5zn: a person's stick or keys (client/GameScene.ts readInput, co-op guests), never a bot's: World.doorAssist. */
+  steer?: boolean;
 }
 
 export interface Enemy {
@@ -1011,6 +1013,8 @@ export interface Player {
   planted?: boolean;
   /** PLANT: seconds since this hero last moved or rolled (ranged autos wait for PLANT.settle). */
   standT?: number;
+  /** Batch 16 step 5zn: the stick angle a wall stopped and doorAssist is sliding along it (kept while it stays the same). */
+  doorSlide?: number;
   /** Co-op, while downed: seconds an ally has stood on this hero (G6 in-fight revive). */
   reviveT?: number;
   volleyT: number;
@@ -5205,6 +5209,36 @@ export class World {
     }
   }
 
+  /**
+   * Batch 16 step 5zn: out of a fight, a person's hero (Input.steer: bots walk the map's ways and never set it, so the
+   * bot matrix doesn't move) whose push the wall stopped slides along it to the doorway in that wall (sim/halls.ts
+   * doorAssist), so holding "up" under a room's top wall walks out of its top door.
+   */
+  private doorAssist(p: Player, ux: number, uy: number, dt: number): void {
+    if (!this.hallsOn || this.stress || this.phase === 'fight') return;
+    const want = this.moveSpeed * dt;
+    // Headway along the push. A slide starts when the wall stopped the hero (a slanted push slides along a flat wall,
+    // away from the doorway too) and goes on while the stick holds the same way and the hero still touches the wall
+    // (on a curved wall the push alone slides back away from the doorway). A hero grazing a wall on the way to a bag
+    // keeps its own way.
+    const head = ((p.x - p.px) * ux + (p.y - p.py) * uy) / want;
+    const ang = datan2(uy, ux);
+    const held = p.doorSlide !== undefined && Math.abs(angleDiff(p.doorSlide, ang)) < DOOR_ASSIST.hold;
+    p.doorSlide = undefined;
+    if (head >= (held ? DOOR_ASSIST.touch : DOOR_ASSIST.blocked)) return;
+    // A standing stone or pillar stopped the hero, not the wall: walk round it (tools/doorcheck.ts, Foundry seed 1: a
+    // stone in the guard room's doorway held a hero sliding to the doorway's axis on its crown).
+    const near = (c: { x: number; y: number; r: number }) => dhypot(p.x - c.x, p.y - c.y) - c.r - PLAYER_RADIUS < DOOR_ASSIST.hole;
+    if (this.stones.some(near) || this.pillars.some((c) => !c.cracked && near(c))) return;
+    const s = doorAssist(this.halls!, p.x, p.y, ux, uy);
+    if (!s) return;
+    p.doorSlide = ang;
+    // From where the step began, not where the wall left it: on a curved wall the two moves would cancel.
+    p.x = p.px + s.x * want;
+    p.y = p.py + s.y * want;
+    this.clampArena(p, PLAYER_RADIUS);
+  }
+
   private clampArena(o: { x: number; y: number }, r: number): void {
     if (this.stress) return;
     if (this.hallsOn) {
@@ -5424,6 +5458,7 @@ export class World {
     this.updateSets(len > 0.01, dt);
     p.standT = len > 0.01 || (p.rollT ?? 0) > 0 ? 0 : (p.standT ?? 0) + dt;
     this.clampArena(p, PLAYER_RADIUS);
+    if (input.steer && len > 0.01 && (p.rollT ?? 0) <= 0) this.doorAssist(p, input.x / len, input.y / len, dt);
     p.hp = Math.min(p.maxHp, p.hp + this.regen * this.panHeal(p) * dt);
     if (p.hurtFlash > 0) p.hurtFlash -= dt;
     if (this.stress) p.hp = p.maxHp;
