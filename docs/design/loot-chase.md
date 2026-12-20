@@ -200,4 +200,17 @@ An effect ring takes a place's plain ring name ("Clay Signet"), because the Kiln
 2. **Ring Treasures still drop as before** from any Epic+ roll (pickTreasure), as well as from a chest's ring. Taking them out too cost the Kiln's Taster's Ring (+25% experience) that main finds at delve 3: the bot was 1-2 levels lower by delve 30 and won 67 of 80 (main 74). Only the new strong rings are chest-only. A ring Treasure that lands from another slot's roll keeps normal stats; one from a chest's own ring is strong.
 3. Sure Treasures (group places, `SURE_TREASURE`) can still be a ring Treasure.
 
+**Measured** (`_lootprobe.ts`, project files horders/design/loot-chase-20dec/l3/; bot Kiln climb, 100 delves, seeds `run x 7919`, one climb a class):
+
+| Class | Wins delves 11-30, main / L3 | Level at delve 30, main / L3 | Strong rings in 100 delves (first at) | In delves 51-100 | Strong rings that were an upgrade | Longest dry run 51-100, L2 / L3 |
+|---|---|---|---|---|---|---|
+| Emberwright | 17 / 19 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 19 |
+| Bulwark | 18 / 18 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 17 |
+| Lumen | 19 / 20 | 17 / 17 | 6 (delve 40) | 5 | 2 | 35 / 43 |
+| Cutwick | 20 / 20 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 17 |
+
+So a strong ring about every 10 delves past the caps (section 2e's model: one every 12), the first after about 3 hours of bot play. The chest kinds are the same for every class on these seeds, so the ring delves match; which ring (Treasure or effect) differs. The longest dry run past the caps fell for three classes (L2b's target is still 8; the Lumen's 43 is one climb, its strong rings were mostly Taster's Ring copies).
+
+Boss band with the strongest ring (`tools/matrix.ts`, Wrackline t13, hero-t13 files with the worn ring made strong, Mythic, Hot Rim; seeds 1-6, Bulwark 1-12): Emberwright 60 -> 64 s; Bulwark 96 -> 65 s (stats only 79 s, Hot Rim only 71 s). Both inside 60-90. The matrix gate's own hero files hold no strong ring, so its cells don't move from the rings themselves.
+
 Not done: the chest screen and odds don't say "may hold a ring" yet (loot win screen thread, L5 best in slot).
