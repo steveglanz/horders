@@ -1466,7 +1466,9 @@ export class Hud {
     if (!one && over()) { subEl.style.fontSize = ''; b.classList.add(two); full = true; }
     // Playtest 11 Dec (phone): two lines beside the title still cut a long sub ("Named: Grist,..."). Then the title
     // goes above and the sub takes the banner's whole width, up to four lines.
-    if (line && b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
+    // Batch 16 step 5m (small phone panel, 320x568 with Large text): a warning too ("Thin Ice!  The river cracks. Stay off
+    // open water. She's stuck and takes..." lost its end, 2 of 2 boss warnings).
+    if (b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
     this.bannerNextAt = 0;
@@ -1970,6 +1972,15 @@ export class Hud {
    */
   deeperCard(w: World, rewards?: RunRewards, pastSeal = false): void {
     const box = $('endDeeper');
+    // Batch 16 step 5m (small phone panel, 320x568: the end screen's first view showed the door card and one loot line,
+    // the rest under the sticky buttons). Design call (Steve may veto): on a short portrait phone the loot comes first and
+    // the door's card right under it; elsewhere the card stays above, loot beside it.
+    const grid = document.querySelector('#end .end-grid');
+    if (grid) {
+      const after = this.shortPhone();
+      if (after && grid.nextElementSibling !== box) grid.after(box);
+      else if (!after && box.nextElementSibling !== $('stats')) $('stats').before(box);
+    }
     box.hidden = !w.deeperOpen || !rewards;
     if (box.hidden) { box.innerHTML = ''; return; }
     const carried = rewards!.carriedEmbers ?? 0;
