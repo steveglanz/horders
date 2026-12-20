@@ -41,6 +41,7 @@ import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '.
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { statSwap } from '../sim/content/words5n';
 import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
+import { bestInSlot, bisGaps, bisLine, type BestInSlot } from '../sim/bis';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootTop } from '../sim/progressline';
 import { telemetry } from './telemetry';
@@ -116,6 +117,14 @@ function readSeen(): Record<string, string[]> {
   } catch { return {}; }
 }
 const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', ring: 'Ring', trinket: 'Amulet' };
+
+/** Batch L step L5: the best-in-slot block of a Hero tab slot's tip: which piece, where it drops, what is missing. */
+function bisTipHtml(b: BestInSlot, slotWord: string): string {
+  const gaps = bisGaps(b);
+  return `<div class="info bis-tip" style="--rc:${RARITY[b.rarity].color}"><div class="st"><b>${bisLine(b, slotWord)}</b></div>`
+    + `<div class="st">From ${b.where}.</div>${b.needs ? `<div class="st">${b.needs}.</div>` : ''}`
+    + `<div class="st ${b.met ? 'bis-ok' : 'bis-gap'}">${b.met ? '✓ You wear your best in slot.' : `Still needs: ${gaps.join(', ')}.`}</div></div>`;
+}
 
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
 function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
@@ -753,11 +762,17 @@ export class Hub {
 
     // Hero card: level and XP, the six gear slots, and talent points.
     const items = equippedItems(h);
+    // Batch L step L5 (loot-chase.md 2c): under each slot, the best piece this hero can get there (sim/bis.ts), or a mark
+    // when the worn piece already is it. A tap or hold on the slot says which piece, where it drops and what is missing.
+    const bis = Object.fromEntries(SLOTS.map((slot) => [slot, bestInSlot(h, slot, this.dungeon)])) as Record<Slot, BestInSlot>;
+    const bisRow = (b: BestInSlot) => b.met
+      ? `<div class="bis met"><i aria-hidden="true">✓</i> Best in slot</div>`
+      : `<div class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b> ${b.ilvl}</div>`;
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<div class="slot" data-slot="${slot}" style="--rc:${RARITY[it.rarity].color}"><div class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></div><div class="nm">${it.name}</div></div>`
-        : `<div class="slot empty"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div></div>`;
+        ? `<div class="slot" data-slot="${slot}" style="--rc:${RARITY[it.rarity].color}"><div class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></div><div class="nm">${it.name}</div>${bisRow(bis[slot])}</div>`
+        : `<div class="slot empty" data-slot="${slot}"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div>${bisRow(bis[slot])}</div>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
     const nodes = treeOf(cls);
@@ -810,8 +825,10 @@ export class Hub {
       b.addEventListener('click', () => toggleTip(b));
     });
     $('heroCard').querySelectorAll<HTMLElement>('.slot[data-slot]').forEach((el) => {
-      const it = items.find((i) => i.slot === el.dataset.slot);
-      if (it) setTip(el, () => itemHtml(it, '', worn2));
+      const slot = el.dataset.slot as Slot;
+      const it = items.find((i) => i.slot === slot);
+      setTip(el, () => (it ? itemHtml(it, '', worn2) : '') + bisTipHtml(bis[slot], SLOT_LABEL[slot]));
+      el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.
     $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 22)}</span>`
