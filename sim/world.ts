@@ -36,7 +36,7 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, bigHitLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
@@ -5572,6 +5572,37 @@ export class World {
     return t.cause || 'red marks on the floor';
   }
 
+  /** Batch 16 step 5p: each hero's hits in the last BURST_WINDOW seconds (share of max health, big-hit line). */
+  private burstLog: { t: number; a: number; k: string }[][] = [];
+
+  /**
+   * Batch 16 step 5p: damage that adds up. Books this hit on the acting hero; once BURST_SHARE of max health has gone
+   * inside BURST_WINDOW seconds, returns the burst's words (sim/mastery.ts burstLine: what took most of it) and starts
+   * the count again, so the next name needs a fresh BURST_SHARE. A hit that named itself (`named`) also starts it again.
+   */
+  private burstName(share: number, line: string, named: boolean): string {
+    const log = this.burstLog[this.acting] ?? (this.burstLog[this.acting] = []);
+    if (named) { log.length = 0; return ''; }
+    log.push({ t: this.time, a: share, k: line });
+    while (log.length && log[0].t < this.time - BURST_WINDOW) log.shift();
+    let sum = 0;
+    for (const h of log) sum += h.a;
+    if (sum < BURST_SHARE) return '';
+    const by = new Map<string, { a: number; n: number }>();
+    for (const h of log) {
+      if (!h.k) continue;
+      const v = by.get(h.k) ?? { a: 0, n: 0 };
+      v.a += h.a;
+      v.n++;
+      by.set(h.k, v);
+    }
+    log.length = 0;
+    let top = '';
+    let best = { a: 0, n: 0 };
+    for (const [k, v] of by) if (v.a > best.a) { top = k; best = v; }
+    return burstLine(top, best.n);
+  }
+
   /**
    * `src` is the enemy that dealt the hit, when known (Bulwark thorns and reflects go back to it). `cause` names a hit
    * with no `src` for the loss screen's "what hurt most" line (noteHurt); left out, the hit is put down to `src`.
@@ -5764,8 +5795,12 @@ export class World {
     p.hurtFlash = 0.15;
     p.stirHurt = (p.stirHurt ?? 0) + amount / p.maxHp;
     if (p.hp <= 0) this.fightDown = true;
-    // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt).
-    const big = amount >= p.maxHp * BIG_HIT_SHARE ? bigHitLine(hurtCause, hurtBlow) : '';
+    // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
+    // so does damage that adds up (burstName).
+    const line = bigHitLine(hurtCause, hurtBlow);
+    const single = amount >= p.maxHp * BIG_HIT_SHARE ? line : '';
+    const burst = this.burstName(amount / p.maxHp, line, !!single);
+    const big = single || burst;
     this.events.push(big ? { type: 'playerHurt', amount, hero: this.acting, name: big } : { type: 'playerHurt', amount, hero: this.acting });
     // Steady Breath: once per fight, a melee hero knocked low catches its breath. The Emberwright gets it too: a novice
     // one lost every tier-3 career run at the Kiln Mother, to many different hits rather than one (skills, 23 Nov).

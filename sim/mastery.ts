@@ -123,9 +123,29 @@ export const BIG_HIT_SHARE = 0.15;
  * Words open to Steve's veto.
  */
 export function bigHitLine(cause: string | undefined, blow?: string): string {
-  const name = blow || (cause ? short(cause) : '');
+  // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
+  const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
   return `${name[0].toUpperCase()}${name.slice(1)}!`;
+}
+
+/**
+ * Batch 16 step 5p (20 Dec panel, 5 testers: 565 -> 219 in 4 s, 217 -> 39 in a Smoker ring, 566 -> 437 in one step, all
+ * with no name). Damage that adds up names itself too: when this share of max health goes inside BURST_WINDOW seconds,
+ * from one hit or many, what took most of it floats over the hero like a big hit (World.hurtPlayer). tools/burstfeel.ts
+ * measured the drops: a pack (several foes at once), a source ticking (Mirror Ward reflections, a Beadle's swings, Lob
+ * after Lob) and single hits just under BIG_HIT_SHARE. 12% so the veteran's 13.6% step counts; quiet in hour-10 Kiln t15
+ * rooms (about 2 a run, tools/burstfeel.ts). Words and numbers open to Steve's veto.
+ */
+export const BURST_SHARE = 0.12;
+export const BURST_WINDOW = 2;
+/** Past this many hits from one source the count stops helping ("Lava ×38!"): a pool or ring floats its bare name. */
+export const BURST_COUNT_MAX = 6;
+
+/** The words for a burst: the biggest source's big-hit line, with its hit count when it hit 2 to BURST_COUNT_MAX times ("Lob ×3!"). */
+export function burstLine(line: string, hits: number): string {
+  if (!line) return '';
+  return hits >= 2 && hits <= BURST_COUNT_MAX ? `${line.slice(0, -1)} ×${hits}!` : line;
 }
 
 /** An Omen's blow teaches its rule: "Kindled Dead: tough foes ... die. Step away after a kill." */

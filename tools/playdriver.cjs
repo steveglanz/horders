@@ -7,7 +7,7 @@
 //                                   [--out <dir>] [--port 7811] [--2d|--flat] [--live] [--query "localparty=1&seed=5"]
 //   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
-//   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes)
+//   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes, run.lastHitName)
 //   node tools/playdriver.cjs tap "<button text>" | tap css:<selector> | tap xy:<x>,<y>
 //   node tools/playdriver.cjs move <up|down|left|right|up-left|...> <ms>   hold WASD for ms of GAME time (stops early on a draft or the end)
 //   node tools/playdriver.cjs stick <dir> <ms>    drag the on-screen joystick (phones) for ms
@@ -185,7 +185,7 @@ async function server() {
       const w = s.world; const p = w.player;
       const foes = w.enemies.filter((e) => e.alive).map((e) => ({ name: e.def?.name || e.kind, rank: e.def?.rank, hp: `${Math.round(e.hp)}/${Math.round(e.maxHp)}`, dist: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), dir: (() => { const dx = e.x - p.x, dy = e.y - p.y; const v = Math.abs(dy) > Math.abs(dx) * 0.5 ? (dy < 0 ? 'up' : 'down') : ''; const h = Math.abs(dx) > Math.abs(dy) * 0.5 ? (dx < 0 ? 'left' : 'right') : ''; return [v, h].filter(Boolean).join('-'); })() }))
         .sort((x, y) => x.dist - y.dist);
-      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, draft: w.choices?.length ? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
+      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, lastHitName: s.bigHitName ? { name: s.bigHitName, at: +s.bigHitAt.toFixed(1), secondsAgo: +(w.time - s.bigHitAt).toFixed(1) } : null, draft: w.choices?.length ? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
     }
     const heading = [...document.querySelectorAll('h1, h2, .eyebrow')].filter(vis).map(txt).filter(Boolean).slice(0, 6);
     return { overlays, heading, banner, toasts, run, buttons };
@@ -225,7 +225,9 @@ async function server() {
       const file = path.join(out, `${String(++shotN).padStart(3, '0')}-${(name || 'look').replace(/[^a-z0-9-]/gi, '_')}.png`);
       await page.screenshot({ path: file });
       const st = await state();
-      await log(`look -> ${path.basename(file)}`);
+      // Batch 16 step 5p: the last hit name floated over your hero (1.6 s on screen) and when, since looks often fall after it.
+      const hn = st.run?.lastHitName;
+      await log(`look -> ${path.basename(file)}${hn ? ` | last hit name "${hn.name}" at game ${hn.at}s` : ''}`);
       return withHold({ screenshot: file, ...st });
     },
     state: async () => withHold(await state()),
