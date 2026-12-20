@@ -178,3 +178,21 @@ L2 does give the climb a little more (11-30: 3-5 against 2-3) and ends each hero
 4. Tried and dropped: aiming at a slot of the same rarity when none is beaten (new stats, levels carried): longest dry runs 15 / 40 / 25 / 25, no better on the whole (runs l2c-*.txt).
 
 What would meet it (for design, not built): a Treasure copy past rank 3 comes as a plain piece of a beaten slot instead of embers; or quality inside a rarity (a "fine" roll) so a same-rarity piece is often an upgrade; or count L3 rings and L4 amulet rolls toward the target and re-measure at L7. Section 3's own target was 1 upgrade every 4-6 delves past the caps; today it is about 1 in 25-50.
+
+## 9. Step L2b built (20 Dec 2026): a better roll from a Treasure copy
+
+**What the probe was missing.** Section 8's runs climbed the Kiln at tier 15 for ever. Past the caps a player plays Keys, and a won Key raises the chest (Key +10 makes a Wooden chest Gilded, Key +20 always a Hoard). `_lootprobe.ts KEYS=1` (a Kiln Key every other delve once at level 20 with tier 15 beaten) shows those chests are full of Epic, Legendary and Mythic pieces, and nearly all of them are copies of the class's 2-3 Kiln Treasures already at rank 3, so they broke down for 20-50 embers each (DEBUG: Key +18 Hoard = Tongs, Tongs, Mitts, Ring, all embers). Longest dry stretch, delves 51-100, with Keys: 20 for all four classes.
+
+**Built (design call, open to Steve's veto):** a Treasure copy that is not rarer or higher than the one you hold can still give it a **better roll** (`betterRoll` in sim/hero.ts, `TREASURE_ROLL.min` 0.02 in sim/content/items.ts). The copy's stats are set to the held one's item level (main stat by the level formula, the rest scaled as an Upgrade scales them); if they beat the held one's stats by 2% or more (item score of the stats alone), the held one takes them and keeps its rarity, item level, rank and Forge count. A copy needs as many bonus stats (a Legendary can reroll a Mythic, an Epic cannot). At rank 3 a copy that gives a better roll pays no embers; one that doesn't still breaks down as before. End screen: "Your Taster's Ring took a better roll: stats +6%." (short screen: "Your Taster's Ring: better roll, stats +6%"). Best in slot is now the best roll of the Treasure, not only the rarest one.
+
+**Done-when NOT met.** Same probe, KEYS=1, 4 classes, longest dry stretch delves 51-100 (target 8):
+
+| | Emberwright | Bulwark | Lumen | Cutwick |
+|---|---|---|---|---|
+| before (ROLL=0) | 20 | 20 | 20 | 20 |
+| L2b | 19 | 11 | 12 | 11 |
+| tried, dropped: Key raises the chest one step only (KEYPER=1000) | 21 | 21 | 19 | 18 |
+
+Why it stops short: a Treasure's copies come so often (the boss item plus most chest pieces) that the held one has taken the best of dozens of rolls by delve 50, and the chance a new roll beats the best of n is about 1 in n+1. Rolls per 10 delves: 1-3 in delves 21-50, 0-2 after. A roll chase is bounded by design; what is not bounded past the caps is Key item level (`KEYS.ilvlPerLevel` 0.5), and the bot only reached Key +20 by delve 100 while the Forge keeps worn pieces at its cap, so Key drops rarely beat worn item level.
+
+**What's left (for design, not built):** a second roll axis per slot (L3 rings at x1.6 and L4 amulets with a rerollable ability buff are exactly that, so re-measure at L7 with both and with more than one place, since each place has its own Treasures); or let a Treasure copy's item level count past the Forge cap. Runs: project files horders/design/loot-chase-20dec/l2b/.

@@ -25,7 +25,7 @@ import { SEALED_JAR } from './content/sealedjar';
 import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from './content/chests';
 import { sealed } from './content/freepart';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -1633,11 +1633,17 @@ export interface TreasureNote {
    * Past the caps this is how a drop beats worn gear (a Treasure copy over the worn one's iLvl), so it gets its own line.
    */
   ilvl?: [number, number];
+  /**
+   * Batch L step L2b: the held one took this copy's better roll (betterRoll): how much its stats' item score rose, in
+   * whole percent. A copy of a rank-3 one that gives a better roll pays no embers.
+   */
+  roll?: number;
 }
 
 /** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
 export function treasureLine(n: TreasureNote): string {
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+  if (n.roll) return `Your ${name} took a better roll: stats +${n.roll}%${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
   if (n.ilvl) return `Your ${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
@@ -1652,7 +1658,7 @@ export function treasureLines(notes: readonly TreasureNote[]): string[] {
   const out: string[] = [];
   const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
   for (const n of notes) {
-    if (n.embers === undefined || n.ilvl) { out.push(treasureLine(n)); continue; }
+    if (n.embers === undefined || n.ilvl || n.roll) { out.push(treasureLine(n)); continue; }
     const g = maxed.get(n.treasure);
     if (g) { g.n++; g.embers += n.embers; continue; }
     maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
@@ -1685,6 +1691,27 @@ function fillSlot(bag: Bag, slot: Slot): void {
   const worn = new Set(Object.values(bag.equipped));
   const best = bag.inventory.filter((i) => i.slot === slot && !worn.has(i.id)).sort((x, y) => itemScore(y) - itemScore(x))[0];
   if (best) bag.equipped[slot] = best.id;
+}
+
+/**
+ * Batch L step L2b (loot-chase.md section 9): the copy's stats set to `held`'s item level (main stat by the level's
+ * formula, the rest scaled as an Upgrade scales them), when they beat `held`'s by TREASURE_ROLL.min or more and the copy
+ * is as rare (as many bonus stats); otherwise undefined. Past the caps every slot is Epic or better and each place has
+ * 2-3 Treasures a class, so copies of rank-3 Treasures are most of what a chest holds: a better roll keeps them worth
+ * finding (best in slot is the best roll, not only the rarest piece).
+ */
+export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain: number } | undefined {
+  if (RARITY[copy.rarity].bonusStats < RARITY[held.rarity].bonusStats || copy.slot !== held.slot) return undefined;
+  const ratio = (held.ilvl + 5) / (copy.ilvl + 5);
+  const main = SLOT_MAIN[held.slot];
+  const stats = copy.stats.map((s, k) => ({
+    stat: s.stat,
+    value: k === 0 && s.stat === main ? Math.round(STATS[main].perLevel * (held.ilvl + 5) * 1.6 * 10) / 10 : Math.round(s.value * ratio * 10) / 10,
+  }));
+  const bare = (st: Item['stats']) => itemScore({ ...held, stats: st, treasure: undefined, mythic: undefined });
+  const before = bare(held.stats);
+  const after = bare(stats);
+  return before > 0 && after >= before * (1 + TREASURE_ROLL.min) ? { stats, gain: Math.round((after / before - 1) * 100) } : undefined;
 }
 
 /** The held Treasure takes a better copy's rarity, item level, stats and slot; if it was worn, it stays worn. */
@@ -1724,16 +1751,24 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
     hero.inventory.splice(hero.inventory.indexOf(copy), 1);
     if (worn) delete hero.equipped[copy.slot];
     let note: TreasureNote;
+    // Batch L step L2b: a copy no rarer and no higher than the held one can still give it a better roll (betterRoll).
+    const roll = betterCopy(copy, h) ? undefined : betterRoll(copy, h);
     if ((h.rank ?? 1) >= TREASURE_MAX_RANK) {
-      const embers = RARITY[copy.rarity].salvage;
-      hero.embers += embers;
-      note = { treasure: copy.treasure, rank: TREASURE_MAX_RANK, embers };
+      note = { treasure: copy.treasure, rank: TREASURE_MAX_RANK };
+      if (!roll) {
+        const embers = RARITY[copy.rarity].salvage;
+        hero.embers += embers;
+        note.embers = embers;
+      }
     } else {
       h.rank = (h.rank ?? 1) + 1;
       note = { treasure: copy.treasure, rank: h.rank };
     }
     notes.push(note);
-    if (betterCopy(copy, h)) {
+    if (roll) {
+      h.stats = roll.stats;
+      note.roll = roll.gain;
+    } else if (betterCopy(copy, h)) {
       const from = h.ilvl;
       takeCopy(hero, h, copy);
       if (h.ilvl > from) note.ilvl = [from, h.ilvl];
