@@ -5323,7 +5323,7 @@ export class World {
     if (this.threat.length) this.threat[idx] = newThreat();
     e.x = e.px = x;
     e.y = e.py = y;
-    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : kind === 'hessa' && !this.stress ? BOSS_FURY.hp.hessa : kind === 'ondrel' && !this.stress ? BOSS_FURY.hp.ondrel : kind === 'oskel' && !this.stress ? BOSS_FURY.hp.oskel : kind === 'ysmeret' && !this.stress ? BOSS_FURY.hp.ysmeret : 1) * this.placeHp(def.rank === 'boss');
+    e.maxHp = e.hp = def.hp * scale * (kind === 'kilnMother' ? this.kilnT1BossHp() : kind === 'maelra' && !this.stress ? (FOUNDRY_BOSS_HP[this.tier] ?? 1) * BOSS_FURY.hp.maelra : kind === 'lensmother' && !this.stress ? BOSS_FURY.hp.lensmother : kind === 'nhevra' && !this.stress ? BOSS_FURY.hp.nhevra : kind === 'hessa' && !this.stress ? BOSS_FURY.hp.hessa : kind === 'ondrel' && !this.stress ? BOSS_FURY.hp.ondrel : kind === 'oskel' && !this.stress ? BOSS_FURY.hp.oskel : kind === 'ysmeret' && !this.stress ? BOSS_FURY.hp.ysmeret : 1) * this.placeHp(def.rank === 'boss') * (this.stress ? 1 : PLACE_HP[this.dungeonId]?.kinds?.[kind] ?? 1);
     e.touchCd = 0;
     e.swingT = 0;
     e.orbitCd = 0;
@@ -15095,7 +15095,7 @@ export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: num
   return { hp, hit: Math.min(1, TIER_BOSS_HIT / dpow(hp, t.hitK ?? 1)), cls };
 }
 
-export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; cls?: Partial<Record<ClassId, number>> }>> = {
+export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; cls?: Partial<Record<ClassId, number>>; kinds?: Partial<Record<EnemyKind, number>> }>> = {
   // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
   // quick borrowed ones (the Wall Crack, Spouts, Kettles): Emberwright trash read 33 s and Lumen's Glass Heir 97 s on the
   // gate seeds 1-6; now 29 s and 78 s.
@@ -15124,6 +15124,14 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; c
   // Strongroom 12 58 -> 38, Smeltery 12 58 -> 40, Flue 12 57 -> 41; trash 28-30 -> 18-23 s; wins 10 -> 11/20, 20/20,
   // 17 -> 16/20, 19 -> 18/20. Bosses keep ENTRY_BOSS (boss share unchanged).
   pressworks: { foes: 0.8, boss: 1 },
+  // Batch 16 step 5j (docs/design/fight-danger.md "Step 5j"): one foe kind's own share (`kinds`, on top of `foes`). The
+  // Ashvents' Firebox and Chimney Pot fight as the Cinder Brute and Ember Spitter with their stats (variety.test), so the
+  // place takes the cut, not the foe list. With the panel's saves (casual-bulwark-l10, kid-ember-l9, Fill t9, seeds 1-10,
+  // tools/roomfeel.ts) Two Fireboxes ran 32-41 s median and up to 66 s, and the Chimney Pot rooms (they keep their
+  // distance) 25-42 s median and up to 52 s: the casual tester's 1:08 Firebox room "with no risk". After: Two Fireboxes
+  // 25-31 s, Chimney Pot trash 23-25 s, every room kind's median inside 15-30 s; the hand-played hero loses about what it
+  // lost (rooms cost the same per second, they end sooner).
+  ashvents: { foes: 1, boss: 1, kinds: { firebox: 0.83, chimneyPot: 0.71 } },
   hoard: { foes: 0.6, boss: 0.2 },
   smeltery: { foes: 0.65, boss: 0.3 },
   flue: { foes: 0.65, boss: 0.3 },

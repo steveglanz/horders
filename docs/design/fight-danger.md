@@ -216,3 +216,66 @@ cells (wins, trash / named / boss s): Ashvents 5/6 28/27/62, Pressworks 4/6 27/3
 18/30/62, Smeltery 4/6 19/35/63, Flue 6/6 22/43/67; Hammerdeep's cells are solo and unchanged. The Pressworks boss is
 bimodal: main itself reads 84 / 76 / 106 s on seeds 1-6 / 7-12 / 13-18, and this step with roomHp 0.85 read 102 / 89 / 94;
 0.9 (shipped, the Ashvents rooms still inside budget) reads 90 on seeds 1-6. Seeds 7-18 were not re-run at 0.9. Tests: tests/fill-aim.test.ts (FILL_BOT_AIM).
+
+## Step 5j built (batch 16, 20 Dec 2026): fights that ask something, measured with the panel's saves
+
+The 20 Dec panel (5i) said the fights ask nothing for long stretches and then hurt fast: the kid never left 120/120 by
+hand in delve 1, the survivors fan stood still 40 s in a Fill run and lost 6 health, and the casual sat through a 30 s
+Smoker room and a 1:08 Firebox room "with no risk", then went 379 -> 107 in about 7 s in room 3 with all three bots down.
+Measured first with a new probe, `tools/roomfeel.ts`: per room (a trash, named or hard encounter in a group place, an
+awake pack on a Halls map) its length, the health the player's own hero lost in it, the worst 7 s of it, Fill-bot downs,
+and runs where every bot was down at once before the boss door. Saves: the panel's `casual-bulwark-l10` and
+`kid-ember-l9` (project files playtesters/reports/2026-12-19-batch16/heroes/) in Fill Ashvents t9, seeds 1-10; the kid's
+fresh save as `MODE=delve1|2|3` (Emberwright, seeds 1-8). Players: avg, casual, still (as dmgtaken) and `bot`, the
+client's autopilot (botInput), which the panel used for most rooms.
+
+**What the numbers say (main 999a28e).**
+
+1. **Played by hand, the Ashvents rooms already ask.** The first room costing 15%+ of the hero's health is room 1 (median
+   run) for every hand-played player on main; a casual Bulwark loses a median 54% in a trash room, a stand-still
+   Emberwright 33% (trash) and about 100% (named). **On autopilot they ask little**: 0-7% median lost a room, 22-83% of
+   rooms (by kind) without a single hit on the hero. The panel's "asks nothing" stretches were autopilot stretches (casual: rooms
+   1-2 on autopilot; survivors fan run 2 "hands off"; kid: Urn Warden and Crock on autopilot). Autopilot is a full-skill
+   bot on purpose, so that is not a fight bug; the panel must play rooms by hand to judge them (5o).
+2. **Two room kinds run long.** Two Fireboxes: median 32-41 s, up to 66 s; the Chimney Pot rooms (the Pots keep their
+   distance): median 25-42 s, up to 52 s. That is the casual's 1:08 Firebox room.
+3. **The "hurts fast" is standing in a Firebox or Smoker.** dmgtaken's blow log (VERBOSE, 10 seeds) puts over 90% of room
+   damage on the Firebox and the Smoker; a stand-still hero loses up to its whole bar in 7 s in Two Fireboxes. Tried and
+   reverted: a stagger so two Ground Pounds never start within 2.5 s of each other. The worst 7 s did not move (casual
+   Bulwark Two Fireboxes 27% -> 38%, stand-still Emberwright 91% -> 102%; 10 seeds), because only one Firebox of a pair
+   goes for the player (FILL_BOT_AIM sends the other at a bot). What is missing is seeing the blow coming and its name:
+   that is step 5k.
+4. **Bots all down before the boss: 0-1 run in 10** for every save and player (done-when met already, after 5b).
+5. **The kid's Kiln delves 2-3 rooms are short and gentle**: median 8-10 s a room (pillar 3 says 15-30 s), an average
+   Emberwright loses 0% a room, a stand-still one 0-3%. Tried and reverted: full FOE_PACE in the ease-in (`easeIn` 0.5 ->
+   1): the same numbers to the percent on 8 seeds, because the Emberwright's fire drops Kiln t1 trash before it walks in.
+   Delve 1 is 13a1's (casual and stand-still heroes end its rooms near half health).
+
+**The call (Steve may veto).**
+
+- **The two long Ashvents rooms are cut, not made harder**: the Firebox carries 0.83 and the Chimney Pot 0.71 of their
+  health in the Ashvents (`PLACE_HP.ashvents.kinds`, a new per-kind share; the foe list keeps their Cinder Brute and Ember
+  Spitter stats, variety.test). A room costs about what it cost per second, and ends sooner.
+- **No new damage anywhere.** Played by hand the rooms already cost health from room 1; the spike is 5k's to name.
+- **Kiln delves 2-3 stay as they are** (13a's reasons: they are the soft step after the opening and the climb from delve
+  4 is steep). The short 8-10 s rooms are below pillar 3's floor but under the ease-in's smaller packs on purpose; a
+  later step can look at it with the next panel's kid if it still says "nothing to do".
+- **The 5o panel plays the rooms by hand** (no `auto` inside a room), so Fun and Q7 judge the fights, not the autopilot.
+
+`tools/roomfeel.ts`, Fill Ashvents t9, seeds 1-10, median room length, main -> this step:
+
+| save, player | Two Fireboxes | Firebox + Chimney Pots | Screen + Chimney Pots | trash rooms (all) | named rooms (all) | hero lost a trash room | wins |
+|---|---|---|---|---|---|---|---|
+| casual Bulwark, casual | 39 -> 25 s | 23 -> 21 s | 25 -> 23 s | 21 -> 21 s | 24 -> 21 s | 54% -> 54% | 2 -> 0 |
+| casual Bulwark, still | 32 -> 30 s | 29 -> 24 s | 29 -> 25 s | 24 -> 22 s | 30 -> 24 s | 41% -> 35% | 1 -> 1 |
+| casual Bulwark, autopilot | 36 -> 29 s | 24 -> 22 s | 27 -> 25 s | 27 -> 25 s | 24 -> 22 s | 6% -> 3% | 5 -> 9 |
+| kid Emberwright, avg | 35 -> 28 s | 28 -> 25 s | 30 -> 25 s | 30 -> 25 s | 32 -> 28 s | 20% -> 13% | 3 -> 4 |
+| kid Emberwright, still | 37 -> 32 s | 30 -> 25 s | 30 -> 25 s | 25 -> 22 s | 29 -> 26 s | 33% -> 33% | 6 -> 4 |
+| kid Emberwright, autopilot | 41 -> 27 s | 28 -> 24 s | 29 -> 24 s | 28 -> 24 s | 30 -> 26 s | 0% -> 0% | 1 -> 5 |
+
+Every room kind's median is now inside 15-30 s (named packs here run 21-28 s, under the 30 s named floor, as before).
+Single rooms still run 45-57 s on some seeds (Two Smokers, the Smoker with Chimney Pots); not cut, the Smoker's ring is
+the room's job. Wins move only at the boss, and Fill boss results are noisy (5b: judge on ~96 seeds); on the merge gate's
+24 seeds the Lumen-led Ashvents reads boss 62 -> 63 s, wins 19 -> 20, delve 3:36 -> 3:21. Gate `CHECK=1` passes (the
+6-seed Ashvents cell: trash 28 -> 23, named 27 -> 26, boss 62 -> 68 s). Raw runs: project files
+horders/classes/batch16-step5j/.
