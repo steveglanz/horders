@@ -490,11 +490,18 @@ class AudioEngine {
   }
 
   /** Chimes for what a finished run unlocked (achievements, titles, rewards), after the victory or defeat sting. */
-  rewards(r: RunRewards | undefined): void {
+  rewards(r: RunRewards | undefined, loot = true): void {
     for (const c of rewardCues(r)) setTimeout(() => this.play(c.id), c.at * 1000);
-    // The loot cards' flicks follow the end screen's deal-in animation, which reduced motion turns off.
+    // The loot cards' flicks follow the end screen's deal-in animation, which reduced motion turns off. A win's loot
+    // waits in the chest (client/winflow.ts) instead: chestOpened plays when it is tapped open.
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for (const c of lootCues(r, reduced)) setTimeout(() => this.play(c.id, c.id === 'lootDeal' ? 0.8 : 1, 0.05), c.at * 1000);
+    if (loot) for (const c of lootCues(r, reduced)) setTimeout(() => this.play(c.id, c.id === 'lootDeal' ? 0.8 : 1, 0.05), c.at * 1000);
+  }
+
+  /** The win screen's chest burst open: the loot flick, and the shine for an Epic piece or better. */
+  chestOpened(rarity?: string): void {
+    this.play('lootDeal');
+    if (rarity === 'epic' || rarity === 'legendary' || rarity === 'mythic') setTimeout(() => this.play('lootShine'), 350);
   }
 
   /** Boss Rush's end screen: its embers and a new best time, after the last leg's sting (rushCues). */

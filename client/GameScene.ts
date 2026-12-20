@@ -245,6 +245,8 @@ export interface SceneData {
   opts: WorldOptions;
   hud: Hud;
   onEnd: (w: World) => void;
+  /** Batch L step L6 (Door Peek): called once, as the run's first boss comes up. */
+  onBoss?: (w: World) => void;
   /** Co-op: the party session (host steps the World, guest mirrors it). */
   coop?: CoopSession;
   /** P2: the season glow the hero wears (GLOWS id), drawn under them. Looks only. */
@@ -296,6 +298,8 @@ export class GameScene extends Phaser.Scene {
   world!: World;
   hud!: Hud;
   private onEnd!: (w: World) => void;
+  private onBoss?: (w: World) => void;
+  private bossTold = false;
   private acc = 0;
   private paused = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -583,6 +587,8 @@ export class GameScene extends Phaser.Scene {
     this.botPings = new BotPings();
     this.hud = data.hud;
     this.onEnd = data.onEnd;
+    this.onBoss = data.onBoss;
+    this.bossTold = false;
     this.acc = 0;
     this.paused = false;
     this.queued = null;
@@ -2691,6 +2697,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'bossSpawn':
           this.shake = 0.6;
+          if (!this.bossTold) { this.bossTold = true; this.onBoss?.(w); }
           break;
         case 'tideTurn':
           // V8: Maelra's Sluicetide changes course (visuals draw the current).
@@ -2966,6 +2973,12 @@ export class GameScene extends Phaser.Scene {
       if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1]);
       else this.hud.banner(jobBanner[0], jobBanner[1]);
     }
+  }
+
+  /** The win screen's fallen boss (client/winflow.ts): the texture key the run's boss drew with, or null with none. */
+  bossTex(): string | null {
+    const i = this.world.enemies.findIndex((e) => e.def.rank === 'boss' && e.kind !== 'worldShadow');
+    return i < 0 ? null : this.enemyTex(this.world.enemies[i], i);
   }
 
   /** The 2D texture enemy slot `i` draws with (the HD-2D view stands the same sheet up in 3D). */

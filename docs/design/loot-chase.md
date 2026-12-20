@@ -256,3 +256,31 @@ Inside 60-90 s. The matrix's hero files carry no buff (old amulets), so its cell
 
 Not measured: the loot probe's dry runs past the caps with amulet rerolls (L7 re-measures with L3 + L4 together). Temper's reroll is an ember sink, not a drop, so it doesn't count as "an upgrade from a delve" in the probe as written.
 
+## 12. Step L6 built (20 Dec 2026): Delver's Craft
+
+Five ranks bought in order with embers on the Forge (`CRAFT_RANKS` in sim/content/craft.ts). Each makes the delve's chest better and never the hero, so no fight, boss band or gate cell moves (a save with no rank rolls exactly what main rolls: tests/craft-l6.test.ts).
+
+| Rank | Name | What it does | Embers |
+|---|---|---|---|
+| 1 | Chest Luck | 1 chest in 10 that would be Wooden is Iron (`CRAFT.luck`, same one rng call) | 400 |
+| 2 | Door Peek | As the run's first boss comes up: "Playing for an Iron chest" (`peekChest`) | 800 |
+| 3 | Gap Finder | The aimed first piece 60% -> 75% (`CRAFT.aim`) | 1,600 |
+| 4 | Hoard Promise | A Hoard at least once every 40 won delves (`HeroProfile.hoardDry`, bump "Hoard Promise") | 3,200 |
+| 5 | Twin Find | A one-piece Iron chest holds a second piece 1 time in 4 (`CRAFT.twin`, rolled last) | 6,400 |
+
+- **Account-wide** (`HeroProfile.craft`, like the ember purse): every class shares the ranks. `hoardDry` counts every won delve's chest whether or not the rank is held, so buying Hoard Promise late can pay at once.
+- **Door Peek is honest**: it is the end chest's own first roll (same seed, tier and bumps earned so far), without the Epic pity's "Long wait" step, which can only raise the chest. So a win opens the peeked chest or better (test over 2,000 seeds). Solo and Fill runs only (not a Quick Delve, a hosted party, or the opening).
+- **Where it shows**: a "Delver's Craft" section on the Forge (Bags & Forge), under the Forge line, from the moment the Notice Board lights (3 finished delves). Held ranks as chips (tap for the line), then the next rank and its Learn button. Later ranks are not listed (unlock-curve rule: nothing locked is labelled).
+- **Names**: searched as exact phrases against WoW (warcraft.wiki.gg): no hits for Chest Luck, Door Peek, Gap Finder, Hoard Promise, Twin Find, Delver's Craft. Section 2g's "Steadier aim" was close to "Steady Aim" (a WoW Hunter talent), so rank 3 is Gap Finder. Note WoW has a "Delver's" family of names for its own delves (Delver's Journey, Delver's Bounty); our Delver's Key already sits beside it.
+- **Design calls (open to Steve's veto)**: it lives on the Forge, not a new building (no new art); prices double each rank; ranks are account-wide.
+
+**Ember sink** (`tools/economy.ts`, Emberwright, Kiln climb, 30 days x 3 delves + the daily bounty, seed offset 0; runs in project files horders/design/loot-chase-20dec/l6/):
+
+| Policy | Craft bought (delve) | Forge spend | Left |
+|---|---|---|---|
+| forge (main's spending) | none | 21,423 | 251 |
+| craft (buy a rank as soon as affordable, Forge the rest) | ranks 1-3 at delves 24, 29, 42; ranks 4-5 never (Refire takes every ember first) | 19,100 | 5 |
+| craftsave (as craft, but past the caps save for the next rank instead of Refiring) | 24, 29, 42, 53, 78 | 9,402 | 120 |
+
+So rank 1 lands around the climb's middle (tier 16, level 15), and the whole track is about 12,400 embers, roughly 35-45 delves of income past the caps, where Refire was the only sink. It is a real choice against Refire, not a side purchase. A Key-playing hero earns more (8 embers a Key level a win), so finishes sooner. L7's 20-hour check should look at both together.
+

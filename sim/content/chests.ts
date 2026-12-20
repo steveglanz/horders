@@ -8,6 +8,8 @@ import { RING, type Rarity } from './items';
 
 export type ChestKind = 'wooden' | 'iron' | 'gilded' | 'hoard';
 export const CHEST_KINDS: ChestKind[] = ['wooden', 'iron', 'gilded', 'hoard'];
+/** Batch L step L6: each kind's name with its article, for lines such as Door Peek's ("playing for an Iron chest"). */
+export const CHEST_A: Record<ChestKind, string> = { wooden: 'a Wooden chest', iron: 'an Iron chest', gilded: 'a Gilded chest', hoard: 'a Hoard chest' };
 
 export interface ChestDef {
   /** Pieces it holds (tiers up to CHEST.twoPiecesTo hold at least 2). */
