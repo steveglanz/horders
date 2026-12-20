@@ -139,13 +139,15 @@ The chest the screen shows: `RunRewards.chest = { kind: 'wooden' | 'iron' | 'gil
 
 Done-when check, `tools/_lootprobe.ts` (project files horders/design/loot-chase-20dec/), bot Kiln climb, delves 1-30, seeds `run x 7919`:
 
-| Class | Wins in delves 11-30, main | With L1 |
-|---|---|---|
-| Emberwright | 19/20 | 18/20 |
-| Bulwark | 18/20 | 18/20 |
-| Lumen | 19/20 | 20/20 |
-| Cutwick (duskblade) | 20/20 | 20/20 |
-| All | 76/80 | 76/80 |
+| Class | Wins in delves 11-30, main | L1 as merged (bags drop, pay embers) | First try (bags gone at once) |
+|---|---|---|---|
+| Emberwright | 19/20 | 18/20 | 18/20 |
+| Bulwark | 18/20 | 17/20 | 18/20 |
+| Lumen | 19/20 | 19/20 | 20/20 |
+| Cutwick (duskblade) | 20/20 | 20/20 | 20/20 |
+| All | 76/80 | 74/80 | 76/80 |
+
+74 against 76 is 2 delves in 80 (one climb per class, so a loss also moves the next delve's tier). Read as the same, but L7's 20-hour check should look at it again.
 
 Gate: on seeds 1-6 two cells moved (Glarewell Cutwick boss 70 -> 57 s, 6 -> 5 wins; Wrackline Lumen boss 67 -> 53 s), both one seed's difference: on seeds 1-24 they match main (Glarewell Cutwick boss 75 s both, wins 19 vs 21; Wrackline Lumen 75 vs 74 s, 18/24 both). Those two baseline cells were refreshed (`UPDATE=1 PLACES=glarewell CLASSES=duskblade`, `UPDATE=1 PLACES=wrackline CLASSES=lumen`).
 
