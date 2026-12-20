@@ -190,7 +190,9 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.grit) out.push(gritShort(r.grit));
   // Batch 7 fix 9b: a maxed Treasure only pays embers, so it waits behind the Key and the built-up fire it once pushed off.
   out.push(...maxedLines(r.maxed ?? []));
-  if (r.carried) out.push(r.victory ? `+${r.carried} embers home` : `Kept your ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'}`);
+  // Batch 16 step 5x (new player, kid: "45 embers, is that money?"): the line says what embers are for, as the Weekly
+  // Cache's ember pick does ("For the Forge").
+  if (r.carried) out.push(r.victory ? `+${r.carried} embers for the Forge` : `Kept ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'} for the Forge`);
   for (const f of r.finds ?? []) out.push(`${f} found`);
   if (r.quickTime) out.push(`Quick Delve: ${r.quickTime}`);
   if (r.cache) out.push('Weekly Cache: pick yours in Wick');

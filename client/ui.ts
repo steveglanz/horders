@@ -6,7 +6,7 @@ import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
 import { rescuerOf } from '../sim/bot';
 import { downstrokeLine, downTitle } from './downline';
-import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER } from '../sim/world';
+import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER, PLANT, OVERHEAT } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
@@ -25,7 +25,7 @@ import { hideTipFor, setTip, toggleTip } from './tips';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
-import { Coach, type CoachHold } from './coach';
+import { Coach, WORD_LINES, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
@@ -480,6 +480,32 @@ export class Hud {
     b.classList.add('flash');
   }
 
+  /**
+   * Batch 16 step 5x: a press that can't fire floats a short word over its button ("Ready in 3 s", "Needs 80 Heat",
+   * "No cast to stop") and gives it a small shake, 1.4 s. A new note on the same button replaces the old one.
+   */
+  abNote(slot: number, text: string): void {
+    const b = this.abButtons[slot];
+    if (!b || !text) return;
+    // Fixed on the page, not inside the tile: the tile clips its rounded cooldown sweep (overflow hidden).
+    document.querySelector(`.abnote[data-slot="${slot}"]`)?.remove();
+    const n = document.createElement('span');
+    n.className = 'abnote';
+    n.dataset.slot = String(slot);
+    n.setAttribute('role', 'status');
+    n.textContent = text;
+    document.body.appendChild(n);
+    const r = b.getBoundingClientRect();
+    const wd = n.offsetWidth;
+    n.style.left = `${Math.round(Math.max(4, Math.min(innerWidth - wd - 4, r.left + r.width / 2 - wd / 2)))}px`;
+    // On the tile's own middle: above it the note covered the next tile's name (320 px, 2x2 bar).
+    n.style.top = `${Math.round(r.top + r.height / 2 - n.offsetHeight / 2)}px`;
+    b.classList.remove('denied');
+    void b.offsetWidth;
+    b.classList.add('denied');
+    setTimeout(() => { n.remove(); b.classList.remove('denied'); }, 1400);
+  }
+
   bindRun(h: RunHandlers): void {
     this.handlers = h;
   }
@@ -504,6 +530,12 @@ export class Hud {
     this.showOmens(w);
     this.buildParty(w);
     $('heat').dataset.cls = w.cls;
+    // Batch 16 step 5x (casual: "Resolve, skills spend it" still unread; new player: "is more Heat good?" until 80): the
+    // bar answers a tap with the coach's own line (fuel, more is better, and the Emberwright's x2 from 80), and the
+    // Emberwright's bar wears a notch where Overheat starts.
+    setTip($('heat'), () => esc(WORD_LINES.heat(w)));
+    $('heatMark').hidden = w.cls !== 'emberwright';
+    $('heatMark').style.left = `${(100 * OVERHEAT.from) / MAX_HEAT}%`;
     this.draftShownFor = -1;
     this.draftRun = null;
     this.questKey = '';
@@ -906,7 +938,7 @@ export class Hud {
       const done = i < w.encounter;
       const now = i === w.encounter;
       // L1: the first delve's coach line replaces the fight's tip here too.
-      const tip = (w.firstDelve ? coachLine(id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined) : undefined) ?? def.tip;
+      const tip = (w.firstDelve ? coachLine(id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined, PLANT.classes.includes(w.cls)) : undefined) ?? def.tip;
       return `<div class="q${done ? ' done' : ''}${now ? ' now' : ''}"><div class="qn">${def.name}</div>${now ? `<div class="qp">${tip}</div>` : ''}</div>`;
     }).join('');
   }
@@ -1026,7 +1058,8 @@ export class Hud {
       folded.unshift(kids[i].textContent ?? '');
       tips.unshift(kids[i].getAttribute('data-tip') || (kids[i].textContent ?? ''));
       kids[i].remove();
-      more.textContent = `+${folded.length}`;
+      // Batch 16 step 5x (min-maxer, veteran: "+1" beside Banked Heart read as Banked Heart's own count): "+N more".
+      more.textContent = `+${folded.length} more`;
     }
     more.setAttribute('aria-label', folded.join(', '));
     // Batch 16 step 5l (veteran, 3 of 3: the "+N" chip did nothing on a tap): it lists each folded chip's line.
@@ -1612,7 +1645,8 @@ export class Hud {
         r.el.classList.toggle('down', down);
         if (down) { r.el.classList.remove('fell'); void r.el.offsetWidth; r.el.classList.add('fell'); }
       }
-      // The Flue: an ally's Decree counts down on their row; Spent allies can't take one.
+      // The Flue: an ally's Decree counts down on their row; Spent allies can't take one. Batch 16 step 5x (co-op duo:
+      // "SPENT" unread): the row says "Passed", the verb every Flue line uses ("pass it on").
       const dec = w.dungeonId === 'flue' && !down ? w.regentDecree.find((d) => d.hero === r.hero) : undefined;
       const spent = w.dungeonId === 'flue' && !down && !dec && (q.spentT ?? 0) > 0;
       // The Pressworks: a Pressed ally (took the last Downstroke) can't take the next one; their row says so, in red
@@ -1624,7 +1658,7 @@ export class Hud {
       const low = !down && q.hp < q.maxHp * (r.low ? ALLY_LOW.off : ALLY_LOW.on);
       r.low = low;
       const healer = roleOf(CLASSES[w.heroes[w.acting].cls].role, w.player.stance) === 'healer';
-      const mt = dec ? `${Math.ceil(dec.t)}s` : spent ? 'Spent' : pressed ? 'Pressed' : low ? (healer ? 'Heal!' : 'Low') : '';
+      const mt = dec ? `${Math.ceil(dec.t)}s` : spent ? 'Passed' : pressed ? 'Pressed' : low ? (healer ? 'Heal!' : 'Low') : '';
       if (mt !== r.markText) {
         r.markText = mt;
         r.mark.textContent = mt;

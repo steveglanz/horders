@@ -257,6 +257,9 @@
   #heatFill { height: 100%; width: 0; background: linear-gradient(90deg, #a8351a, var(--ember), #ffd27a); }
   /* 1.0 CP2 grey box, Overheat: style.ts fire[4] white-hot edge while the Emberwright's fire does double. */
   #heat.over { border-color: #ffe2a0; box-shadow: 0 0 10px #ffa040; }
+  /* Batch 16 step 5x: where the Emberwright's Overheat (fire hits x2) starts on the bar. */
+  #heatMark { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #ffe2a0; box-shadow: 0 0 4px #ffa040; pointer-events: none; }
+  #heatMark[hidden] { display: none; }
   #heatText { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   /* Clarity pass (12 Dec): what the bar is for, in small plain words after its name. */
   #heatText i { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; margin-left: 6px; }
@@ -292,6 +295,12 @@
   .ab.holdable::after { content: ''; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid var(--ac, var(--ember)); opacity: 0.8; }
   .ab.flash { animation: abflash 0.25s; }
   @keyframes abflash { from { transform: scale(0.9); } to { transform: scale(1); } }
+  /* Batch 16 step 5x: a press that can't fire says why over its button (UI.abNote), with a small shake. */
+  .abnote { position: fixed; z-index: 14; white-space: nowrap; pointer-events: none; font-size: 12px; font-weight: 800; line-height: 1.2; padding: 2px 6px; border-radius: 4px; background: rgba(14,11,10,0.92); color: #ffe2a0; border: 1px solid rgba(255,226,160,0.6); text-shadow: none; animation: abNote 1.4s ease-out forwards; }
+  @keyframes abNote { 0% { opacity: 0; transform: scale(0.85); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  .ab.denied { animation: abDenied 0.3s; }
+  @keyframes abDenied { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  @media (prefers-reduced-motion: reduce) { .ab.denied { animation: none; } }
 
   #toasts { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: 120px; z-index: 12; pointer-events: none; display: flex; flex-direction: column; gap: 6px; max-width: min(70vw, 320px); }
   .toast { background: rgba(12,7,6,0.85); border: 1px solid var(--rc); border-left: 4px solid var(--rc); border-radius: 8px; padding: 6px 10px; font-size: 13px; animation: toastIn 0.25s ease-out; }
@@ -2093,7 +2102,7 @@
   <div id="ding"></div>
 </div>
 <div id="actionbar" hidden>
-  <div id="heat"><div id="heatFill"></div><span id="heatText"></span></div>
+  <div id="heat"><div id="heatFill"></div><i id="heatMark" hidden></i><span id="heatText"></span></div>
   <div id="abilities"></div>
 </div>
 <div id="perf" hidden></div>

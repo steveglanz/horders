@@ -28,7 +28,8 @@ const TIPS: Record<string, string> = {
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
-  plant: 'Stand still to shoot. You glow.',
+  // Batch 16 step 5x: the same words as the move line ("Stop, and your attack fires on its own"); the glow is the shot's.
+  plant: 'Stand still to shoot: your attack fires only while you stop. You glow when it does.',
   // Batch 14 step 3 (CP2 panel, 27 Nov: a veteran tapped E three times and got Charge): the Bulwark's Parry is a hold on
   // the Charge button, and only the pause help said so. Said once per browser, the first time a red mark lands on a
   // Bulwark after the red-circle line. `{b}` is the button's name ("Charge"), `{k}` its key.
@@ -74,8 +75,21 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   omens: () => 'The icons under your health are Omens: this delve\'s foe tricks. Tap them to read each one.',
   // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
   shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
+  // Batch 16 step 5x (5t panel: co-op duo "Stored dmg" / "Ward", small phone and veteran "Warded"; each chip answers a
+  // tap since 5l, but nobody tapped): one line the first time each shows in a fight.
+  stored: () => 'Stored dmg: healing past full health is saved, and your basic attacks spend it as extra damage.',
+  ward: () => 'Ward: a shield on you. The number is how much damage it takes before your health does.',
+  warded: () => 'Warded: this foe has a shield. Break the shield first, then its health drops.',
   planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,
 };
+/**
+ * The basic coach's first line. Batch 16 step 5x (kid, survivors fan, both Emberwright: "Your attack fires on its own"
+ * then "Stand still to shoot" read as two rules): a ranged hero (PLANT) shoots only while standing, so its line says so.
+ */
+export function moveLine(touch: boolean, ranged: boolean): string {
+  const move = touch ? 'Drag anywhere to move.' : 'WASD to move.';
+  return `${move} ${ranged ? 'Stop, and your attack fires on its own.' : 'Your attack fires on its own.'}`;
+}
 /** Plant to shoot's line: said up to this many times per browser (one key each), the later ones after PLANT_AGAIN s held. */
 export const PLANT_KEYS = ['plant', 'plant2', 'plant3'] as const;
 export const PLANT_AGAIN = 6;
@@ -132,7 +146,7 @@ export class Coach {
     if (this.step === 'move') {
       const moved = Math.hypot(p.x - this.start.x, p.y - this.start.y) > 90;
       if (moved || now - this.stepAt > 20) return this.next('cast', now, w);
-      return this.show('move', this.touch ? 'Drag anywhere to move. Your attack fires on its own.' : 'WASD to move. Your attack fires on its own.');
+      return this.show('move', moveLine(this.touch, PLANT.classes.includes(w.cls)));
     }
     // Batch 16 step 5e (min-maxer: the Heat line reached a saved hero at 2:06): once the move line is done, the
     // resource line comes before "Tap to cast", since that tap spends it.
@@ -266,6 +280,9 @@ export class Coach {
     if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';
     if (not('shielded') && p.shieldT > 0) return 'shielded';
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
+    if (not('stored') && p.brilliance >= 1) return 'stored';
+    if (not('ward') && p.ward > 0.5) return 'ward';
+    if (not('warded') && w.enemies.some((e) => e.alive && e.ward > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 420)) return 'warded';
     return '';
   }
 
