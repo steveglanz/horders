@@ -34,9 +34,9 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, bigHitLine, burstLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
@@ -3886,6 +3886,13 @@ export class World {
         }
       }
     }
+    // Batch 16 step 5zc: a job room's embers and brazier never lie in its lava or on a pillar (clearJobSpots).
+    for (const pk of m.packs) {
+      const job = pk.job;
+      if (!job || job.kind === 'seals' || !rolled.has(pk.room)) continue;
+      const spots = job.kind === 'ember' ? [...job.embers, job.brazier] : [job.brazier];
+      clearJobSpots(m.rooms[pk.room], spots, this.lava.filter((c) => c.room === pk.room), this.stones);
+    }
     // H2d: each room's theme, matched to the layout it rolled.
     hallsThemes(m, this.seed, (r) => rolled.get(r), this.dungeonId);
   }
@@ -5576,15 +5583,18 @@ export class World {
   private burstLog: { t: number; a: number; k: string }[][] = [];
   /** Batch 16 step 5v: per hero, which DRAIN_LINES have named a drain and wait to re-arm. */
   private drainSpent: boolean[][] = [];
+  /** Batch 16 step 5zc: per hero, when a hazard last named itself (HAZARD_NAME). */
+  private hazardNamed: number[] = [];
 
   /**
    * Batch 16 step 5p: damage that adds up. Books this hit on the acting hero; once BURST_SHARE of max health has gone
    * inside BURST_WINDOW seconds, returns the burst's words (sim/mastery.ts burstLine: what took most of it) and starts
    * the count again, so the next name needs a fresh BURST_SHARE. A hit that named itself (`named`) also starts it again.
    * Step 5v: a slow drain too: a hit that takes health (`before` -> `after`, shares of max) past one of DRAIN_LINES names
-   * what took most of the last DRAIN_WINDOW seconds.
+   * what took most of the last DRAIN_WINDOW seconds. Step 5zc: a `hazard` you stand in names itself every
+   * HAZARD_NAME.every s while health is under HAZARD_NAME.under.
    */
-  private burstName(share: number, line: string, named: boolean, before: number, after: number): string {
+  private burstName(share: number, line: string, named: boolean, before: number, after: number, hazard = false): string {
     const log = this.burstLog[this.acting] ?? (this.burstLog[this.acting] = []);
     const spent = this.drainSpent[this.acting] ?? (this.drainSpent[this.acting] = DRAIN_LINES.map(() => false));
     let crossed = false;
@@ -5598,7 +5608,12 @@ export class World {
     let sum = 0;
     for (const h of log) if (h.t >= this.time - BURST_WINDOW) sum += h.a;
     const burst = sum >= BURST_SHARE;
-    if (!burst && !crossed) return '';
+    if (!burst && !crossed) {
+      if (!hazard || !line || after >= HAZARD_NAME.under || this.time - (this.hazardNamed[this.acting] ?? -99) < HAZARD_NAME.every) return '';
+      this.hazardNamed[this.acting] = this.time;
+      return line;
+    }
+    if (hazard) this.hazardNamed[this.acting] = this.time;
     const by = new Map<string, { a: number; n: number }>();
     for (const h of log) {
       if (burst && h.t < this.time - BURST_WINDOW) continue;
@@ -5814,7 +5829,7 @@ export class World {
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
-    const burst = this.burstName(amount / p.maxHp, line, !!single, hpBefore, p.hp / p.maxHp);
+    const burst = this.burstName(amount / p.maxHp, line, !!single, hpBefore, p.hp / p.maxHp, src < 0 && unblockable && HAZARD_NAME.causes.includes(hurtCause));
     const big = single || burst;
     this.events.push(big ? { type: 'playerHurt', amount, hero: this.acting, name: big } : { type: 'playerHurt', amount, hero: this.acting });
     // Steady Breath: once per fight, a melee hero knocked low catches its breath. The Emberwright gets it too: a novice
