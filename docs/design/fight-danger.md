@@ -471,6 +471,7 @@ pass unchanged. tests/deeper.test.ts moved to seed 4 (seed 3's Slag lost the har
 pillar 3, before her moves come round; that is tier sizing far past a door (5u/5w), not this step. Cousin Fork in a Fill
 party (Ashvents t9) costs every player the same because it is role damage, and the fight is too long (95-126 s) and too
 deadly (1-6 of 12 wins with the panel's level 9-10 saves): worth its own step, measured on more seeds.
+*(Step 5zg: the Cousin Fork rows above were the probe's mistake, not the game's: see "Step 5zg" below.)*
 
 Raw runs, gate output and the before/after phone shots (planted rim at the spot, hero stepped off):
 project files `horders/classes/batch16-step5za/`.
@@ -500,3 +501,41 @@ Wins on 48 seeds: 47 -> 50 at Ashvents, 137 -> 143 at the Flue. The 16-seed driv
 | Flue t12, Ember / Lumen / Dusk | 0.0 / 0.3 / 0.2 (in 1 / 9 / 7 of 48) | 0.9 / 1.8 / 2.1 (in 7 / 14 / 14 of 16) |
 
 Lifts carry most runs only for a player who stands still between moves, and that player goes down 1-3 times a run first; an average player is lifted in 0-19% of runs. The fix for "not my run" is not fewer lifts (without them the driver player's runs end in room 2) but fewer downs from standing still, which is step 5za's danger-in-spikes work. Re-measure with `tools/fillparty.ts` after 5za lands.
+
+## Step 5zg (batch 16, 20 Dec 2026): Cousin Fork in a Fill party was the probe, not the game
+
+5za's `tools/bossfeel.ts` read Cousin Fork in a Fill party at Ashvents t9 as 95-126 s with 1-6 of 12 wins for every
+player kind, while the gate's own Fill cell (`SWEEP=1 PLACES=ashvents TIERS=9 SEEDS=1-6 npx tsx tools/matrix.ts`) read
+64-81 s and 5-6 of 6 for every lead class. The probe's group mode built the run unlike the client:
+
+- no `halls: true`. client/main.ts sets it on every run that isn't ?stress (every place is played on its map), so the
+  probe fought the old arena run's boss;
+- each Fill bot got the player's own talent tree (`passives: hero.passives`) and no `unlockLevel`; the client gives each
+  bot `botTree(cls, level - 1)` and the hero's level, and sets `partySize`.
+
+Fixed in the probe (group mode now passes `halls: true`, `rules: toolRules(tier)`, `botTree`, `unlockLevel`, `partySize`).
+No game number changed.
+
+**Cousin Fork, Fill Ashvents t9, client Omens (week 2972), seeds 1-12, the panel's saves, as the client builds the run:**
+
+| save | player | reached boss | wins | fight median | lost per 30 s | top sources per 30 s |
+|---|---|---|---|---|---|---|
+| casual-bulwark-l10 | still | 12/12 | 6 | 85 s | 58% | Bellow Slam 29%, Scatter Embers 16% |
+| | casual | 12/12 | 8 | 87 s | 60% | Bellow Slam 28%, Scatter Embers 14% |
+| | avg | 12/12 | 10 | 85 s | 55% | Bellow Slam 27%, Scatter Embers 15% |
+| | bot | 12/12 | 11 | 79 s | 56% | Bellow Slam 30%, Scatter Embers 16% |
+| kid-ember-l9 | still | 6/12 | 4 | 67 s | 58% | Scatter Embers 24%, Split Flame 9% |
+| | casual | 10/12 | 7 | 64 s | 71% | Scatter Embers 31%, Cousin Fork 17% |
+| | avg | 11/12 | 10 | 84 s | 51% | Scatter Embers 30%, Split Flame 10% |
+| | bot | 11/12 | 10 | 65 s | 44% | Scatter Embers 28%, Split Flame 10% |
+
+Before the probe fix, same seeds 1-6, avg / bot: casual-bulwark 117 / 114 s, 1 / 3 wins; kid-ember 124 / 103 s,
+1 / 2 wins. After: 83 / 82 s, 6 / 6; 84 / 73 s, 6 / 6. Main and the 5za branch read the same here (5za changed solo
+marks only).
+
+What it says: the fight is inside 60-90 s and a moving player wins 10-11 of 12; a still or casual player wins 4-8. Per
+30 s every player still loses about half their health, because Bellow Slam lands on the tank and Scatter Embers on each
+hero whatever they do; health comes back from the Lumen bot, so it costs wins, not every run. No balance change: the
+done-when (fight 60-90 s, a moving player wins most runs) holds on the game's own build. Runs: project files
+`horders/classes/batch16-step5zg/`.
+

@@ -21,6 +21,7 @@ import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
 import { toolOmens, toolRules } from './omenopt';
 import { heatForRun } from '../sim/content/heat';
+import { botTree } from '../sim/content/trees';
 
 const mode = process.env.MODE ?? 'solo';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10,11,12').split(',').map(Number);
@@ -49,9 +50,12 @@ function makeWorld(seed: number): World {
   if (mode === 'group') {
     const bots = fillClasses([{ cls }]) as ClassId[];
     return new World({
-      seed, dungeon, tier, omens: toolOmens(tier, seed), cls, ...gear,
-      party: bots.map((b, k) => ({ cls: b, name: `${b}${k + 1}`, ...(hero ? { gear: standInGear(equippedItems(hero), BOT_FILL.gearScale), passives: hero.passives } : {}) })),
-      fillBots: bots.length,
+      // halls + tier rules as the client plays every place with a map (main.ts; the gate plays the same).
+      seed, dungeon, tier, cls, halls: true, omens: toolOmens(tier, seed), rules: toolRules(tier), ...gear,
+      // As client/main.ts builds Fill with bots: stand-in gear, each bot its own talent tree (botTree) and the hero's level
+      // as unlockLevel (which skills a bot has), partySize set.
+      party: bots.map((b, k) => ({ cls: b, name: `${b}${k + 1}`, ...(hero ? { gear: standInGear(equippedItems(hero), BOT_FILL.gearScale), passives: botTree(b, hero.level - 1), unlockLevel: hero.level } : {}) })),
+      partySize: 1 + bots.length, fillBots: bots.length, ...(hero ? { unlockLevel: hero.level } : {}),
     } as never);
   }
   return new World({
