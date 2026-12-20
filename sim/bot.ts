@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -1478,6 +1478,15 @@ function botMove(w: World, skill = 1): Input {
       fy += (dy / d) * 0.08 * skill;
     }
   }
+  // FILL_LEASH (batch 16 step 5zb): in a room fight a Fill bot keeps within reach of the player (the co-op duo's healer
+  // found them 500-1,000 units off, out of heal reach and off screen): past `fight` units, a pull back that grows to
+  // `pull` over `ramp` more.
+  const leash = FILL_LEASH.fight > 0 && w.phase === 'fight' ? w.fillLeashTo() : null;
+  if (leash && leash.d > FILL_LEASH.fight) {
+    const k = FILL_LEASH.pull * Math.min(1, (leash.d - FILL_LEASH.fight) / FILL_LEASH.ramp) * skill;
+    fx += (leash.dx / leash.d) * k;
+    fy += (leash.dy / leash.d) * k;
+  }
   // 1.0 CP2 Spark Haven: a Lumen who caught it steps back into its Sanctuary while the ground lasts and a big foe is near
   // (a gentle pull, BOT_VERBS.havenPull, on top of the rest of the steering).
   if (w.cls === 'lumen' && w.rank('haven') > 0 && p.sanctT > 0.5 && w.enemies.some((e) => e.alive && e.def.rank !== 'normal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(500))) {
@@ -2247,6 +2256,15 @@ function hallsForkEnv(): 'hard' | 'easy' | undefined {
 function hallsWalk(w: World): Input {
   const m = w.halls!;
   const p = w.player;
+  // FILL_LEASH (batch 16 step 5zb): a Fill bot doesn't walk on ahead of the player and wake the next room alone. Past
+  // `walk` units it waits; past `walk` x `back` it walks back to the player along the corridors.
+  const leash = FILL_LEASH.walk > 0 ? w.fillLeashTo() : null;
+  if (leash && leash.d > FILL_LEASH.walk) {
+    if (leash.d <= FILL_LEASH.walk * FILL_LEASH.back) return { x: 0, y: 0 };
+    const wp = hallsWay(m, p.x, p.y, p.x + leash.dx, p.y + leash.dy, BOT_WALK_STEP, true);
+    const dx = wp.x - p.x, dy = wp.y - p.y, l = dhypot(dx, dy) || 1;
+    return { x: dx / l, y: dy / l };
+  }
   let bag: { x: number; y: number } | null = null, bd = Infinity;
   for (const d of w.drops) {
     if (!d.alive) continue;

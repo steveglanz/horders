@@ -548,6 +548,41 @@ export function emberJobSpots(m: HallsGeo, room: number): Extract<HallsJob, { ki
   return { kind: 'ember', embers, brazier };
 }
 
+/**
+ * Batch 16 step 5zc (20 Dec panel, veteran at Kiln t15: "two embers sat in the lava column", a quit risk): a job room's
+ * spots never lie in a hazard. The room's layout (lava, pillars) is rolled after its spots (World.hallsLayouts), so each
+ * ember or brazier that stands within `lava` of a channel's edge, or `stone` of a pillar's, moves to the nearest clear
+ * floor (rings out from where it was, `step` apart), still `pad` inside the room. `lava` is past EMBER_JOB.pickR (44),
+ * so a hero picks every ember up without setting foot in the lava.
+ */
+export const JOB_SPOT_CLEAR = { lava: 60, stone: 40, pad: 70, step: 20, rings: 16, around: 16 };
+export function clearJobSpots(
+  rm: HallsRoom,
+  spots: { x: number; y: number }[],
+  lava: { x1: number; y1: number; x2: number; y2: number; w: number }[],
+  stones: { x: number; y: number; r: number }[],
+): number {
+  const C = JOB_SPOT_CLEAR;
+  const clear = (x: number, y: number) => {
+    if (roomGap(rm, x, y) < C.pad - 0.5) return false;
+    for (const c of lava) { const q = segClosest(x, y, c.x1, c.y1, c.x2, c.y2); if (dhypot(x - q.x, y - q.y) < c.w / 2 + C.lava) return false; }
+    for (const s of stones) if (dhypot(x - s.x, y - s.y) < s.r + C.stone) return false;
+    return true;
+  };
+  let moved = 0;
+  for (const p of spots) {
+    if (clear(p.x, p.y)) continue;
+    search: for (let k = 1; k <= C.rings; k++) {
+      for (let a = 0; a < C.around; a++) {
+        const t = (a * 2 * Math.PI) / C.around;
+        const x = Math.round(p.x + dcos(t) * k * C.step), y = Math.round(p.y + dsin(t) * k * C.step);
+        if (clear(x, y)) { p.x = x; p.y = y; moved++; break search; }
+      }
+    }
+  }
+  return moved;
+}
+
 // ---------------------------------------------------------------- geometry
 
 function segClosest(px: number, py: number, x1: number, y1: number, x2: number, y2: number): { x: number; y: number } {

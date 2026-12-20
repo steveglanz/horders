@@ -1721,6 +1721,24 @@ export class GameScene extends Phaser.Scene {
     // The fire stands in the bowl's mouth (art row 8 of 24), bigger with each ember set.
     if (lit > 0) this.prop('paFlame', Math.floor(now / 110) % 3, bx, by + 24 - 15 * PROP_PX * up, { up: true, scale: 0.55 + 0.6 * lit, depth: 2.11 });
     if (!job) return;
+    // Batch 16 step 5zc (20 Dec panel, veteran: "the brazier is a grey tripod I only found by walking around for ~25 s"):
+    // the goal is marked like every stand-here spot, a gold ring the size of the set reach with four chevrons pulsing
+    // in, brighter while you hold an ember (and the room arrow points at it then, client/hallsview.ts drawArrow).
+    const mine = w.carrying(w.acting);
+    const gold = hexNum(MASTER.signal[1]);
+    const R = EMBER_JOB.setR, beat = (now / 900) % 1;
+    g.fillStyle(gold, (mine ? 0.14 : 0.07) + 0.05 * Math.sin(now / 160)).fillCircle(bx, by, R);
+    g.lineStyle(mine ? 6 : 4, gold, mine ? 0.95 : 0.7).strokeCircle(bx, by, R);
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2, d = R + 34 - 22 * beat, s = 13;
+      const cx = bx + Math.cos(a) * d, cy = by + Math.sin(a) * d, px = -Math.sin(a), py = Math.cos(a);
+      g.lineStyle(5, gold, (mine ? 0.95 : 0.7) * (1 - 0.5 * beat));
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * s + px * s, cy + Math.sin(a) * s + py * s);
+      g.lineTo(cx, cy);
+      g.lineTo(cx + Math.cos(a) * s - px * s, cy + Math.sin(a) * s - py * s);
+      g.strokePath();
+    }
     // How far along: one notch per ember round the bowl's rim, lit once set.
     for (let k = 0; k < total; k++) {
       const a = Math.PI / 2 + (k - (total - 1) / 2) * 0.45;
@@ -1731,7 +1749,7 @@ export class GameScene extends Phaser.Scene {
       const pulse = 0.5 + 0.5 * Math.sin(now / 200 + k * 2.1);
       if (m.carrier >= 0) {
         const q = w.heroData(m.carrier).player;
-        g.lineStyle(2, hexNum(MASTER.fire[3]), 0.25).lineBetween(q.x, q.y, bx, by);
+        g.lineStyle(3, hexNum(MASTER.signal[1]), m.carrier === w.acting ? 0.55 : 0.3).lineBetween(q.x, q.y, bx, by);
         // On the floor, so the 3D view shows it too: a warm glow and a bright ring round the carrier's feet.
         g.fillStyle(hexNum(MASTER.fire[2]), 0.2 + 0.12 * pulse).fillCircle(q.x, q.y, 40);
         g.lineStyle(4, hexNum(MASTER.fire[4]), 0.85).strokeCircle(q.x, q.y, 40 + 3 * pulse);
@@ -2764,7 +2782,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'emberJob':
           // Carry the ember (EMBER_JOB): one line when the room wakes, a count as each ember goes in, the flare at the end.
-          if (ev.stage === 'start') jobBanner = ['Carry the ember', this.hud.compact ? `Take ${ev.left} embers to the brazier. Hands full: no auto-attack.` : `Carry the ${ev.left} embers to the brazier by the far door. While you hold one you walk slower and can't auto-attack, and the room's foes come for you.`];
+          if (ev.stage === 'start') jobBanner = ['Carry the ember', this.hud.compact ? `Take ${ev.left} embers to the gold ring. Holding one: no auto-attack, but skills and Roll work.` : `Carry the ${ev.left} embers to the brazier in the gold ring. While you hold one you walk slower and can't auto-attack, but your skills and Roll still work. The room's foes come for you.`];
           else if (ev.stage === 'set') this.hud.ding(`Ember set · ${ev.left} left`);
           else if (ev.stage === 'lit') this.hud.ding('The brazier roars!');
           else if (ev.stage === 'drop') this.hud.ding('Ember dropped');

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMBER_JOB, World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { EMBER_SPOTS, JOB_ROLL, roomGap } from '../sim/halls';
+import { EMBER_SPOTS, JOB_ROLL, JOB_SPOT_CLEAR, roomGap } from '../sim/halls';
 
 JOB_ROLL.force = 'ember';
 
@@ -62,4 +62,27 @@ describe('Carry the ember (top ten step 4)', () => {
       expect(w.summary().victory).toBe(true);
     }
   }, 60_000);
+
+  it('batch 16 step 5zc: no ember or brazier lies in the room\'s lava or on a pillar (Kiln t15 seeds where lava rolls)', () => {
+    const seg = (x: number, y: number, c: { x1: number; y1: number; x2: number; y2: number }) => {
+      const vx = c.x2 - c.x1, vy = c.y2 - c.y1, l = vx * vx + vy * vy || 1;
+      const t = Math.max(0, Math.min(1, ((x - c.x1) * vx + (y - c.y1) * vy) / l));
+      return Math.hypot(x - c.x1 - vx * t, y - c.y1 - vy * t);
+    };
+    let lavaRooms = 0;
+    for (const seed of [2, 10, 28, 30, 32, 38, 47, 1, 3, 4]) {
+      const w = new World({ seed, dungeon: 'kiln', tier: 15, cls: 'emberwright', halls: true, omens: [] });
+      const pk = w.halls!.packs.find((p) => p.job?.kind === 'ember')!;
+      if (pk.job?.kind !== 'ember') throw new Error('no ember job');
+      const lava = w.lava.filter((c) => c.room === pk.room);
+      if (lava.length) lavaRooms++;
+      for (const q of [...pk.job.embers, pk.job.brazier]) {
+        for (const c of lava) expect(seg(q.x, q.y, c), `seed ${seed}`).toBeGreaterThanOrEqual(c.w / 2 + EMBER_JOB.pickR);
+        for (const st of w.stones) expect(Math.hypot(q.x - st.x, q.y - st.y), `seed ${seed}`).toBeGreaterThanOrEqual(st.r + JOB_SPOT_CLEAR.stone - 1);
+        expect(roomGap(w.halls!.rooms[pk.room], q.x, q.y)).toBeGreaterThan(40);
+      }
+    }
+    // Seeds 2, 10, 28, 30, 32, 38 and 47 roll lava in the ember room (each had a spot in it before 5zc).
+    expect(lavaRooms).toBeGreaterThanOrEqual(7);
+  });
 });
