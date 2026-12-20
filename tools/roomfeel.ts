@@ -5,6 +5,7 @@
 //
 //   MODE=group DUNGEON=ashvents TIER=9 HERO=<save.json> PLAYER=avg|casual|still|bot (bot = the client's autopilot) SEEDS=1,...,10 npx tsx tools/roomfeel.ts
 //   MODE=delve1|delve2|delve3 CLS=emberwright (a fresh save's first three Kiln delves, as tools/dmgtaken.ts)
+//   MODE=solo DUNGEON=coldmarrow TIER=3 HERO=<save.json> (a solo place on its Halls map, no party; step 5s, 20 Dec)
 //   VERBOSE=1 prints every room.
 //
 // Summary per run set: room length median and longest by kind (trash / named / hard), rooms that hurt the hero
@@ -17,7 +18,7 @@ import { equippedItems, HeroProfile } from '../sim/hero';
 import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
-import { toolOmens } from './omenopt';
+import { toolOmens, toolRules } from './omenopt';
 
 const mode = process.env.MODE ?? 'group';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number);
@@ -60,6 +61,13 @@ function makeWorld(seed: number): World {
       ...(hero ? { gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId } : { heroLevel: Number(process.env.LVL ?? 9) }),
       party: bots.map((b, k) => ({ cls: b, name: `${b}${k + 1}`, ...(hero ? { gear: standInGear(equippedItems(hero), BOT_FILL.gearScale), passives: hero.passives } : {}) })),
       fillBots: bots.length,
+    } as never);
+  }
+  if (mode === 'solo') {
+    const tier = Number(process.env.TIER ?? 3);
+    return new World({
+      seed, dungeon: (process.env.DUNGEON ?? 'coldmarrow') as 'coldmarrow', tier, cls, halls: true, omens: toolOmens(tier, seed), rules: toolRules(tier),
+      ...(hero ? { gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId } : { heroLevel: Number(process.env.LVL ?? 4) }),
     } as never);
   }
   const runsDone = mode === 'delve1' ? 0 : mode === 'delve2' ? 1 : 2;
@@ -107,6 +115,12 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       if (!open.has(key)) { const r: Room = { id: w.encounterDef.id, kind: kindOf(w, w.encounterDef.id), t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [] }; open.set(key, r); rooms.push(r); }
       open.get(key)!.t1 = w.time;
     }
+    // The boss fight as its own row (step 5s: "never hurt in 4 rooms and the boss").
+    if (!live.length && inBoss && w.encounterDef.id === boss && w.enemies.some((e) => e.alive)) {
+      if (!open.has('boss')) { const r: Room = { id: boss, kind: 'boss', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [] }; open.set('boss', r); rooms.push(r); }
+      open.get('boss')!.t1 = w.time;
+      live.push('boss');
+    }
     const cur = live.length ? open.get(live[0]) : undefined;
     if (!cur) continue;
     if (w.halls) cur.t1 = w.time;
@@ -129,7 +143,7 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       wasUp[k] = up;
       if (!up) botsDown++;
     }
-    if (n > 1 && botsDown === n - 1) { cur.allDown = true; allDownBeforeBoss = true; }
+    if (n > 1 && botsDown === n - 1) { cur.allDown = true; if (cur.kind !== 'boss') allDownBeforeBoss = true; }
   }
   return { rooms, win: w.summary().victory, t: w.time, allDownBeforeBoss };
 }
@@ -146,18 +160,18 @@ for (const seed of seeds) {
   if (r.win) wins++;
   if (r.allDownBeforeBoss) wipes++;
   all.push(...r.rooms);
-  const fh = r.rooms.findIndex((x) => x.lost >= ASK);
+  const fh = r.rooms.findIndex((x) => x.kind !== 'boss' && x.lost >= ASK);
   firstHurt.push(fh < 0 ? 99 : fh + 1);
   if (process.env.VERBOSE) {
     console.log(`seed ${seed}: ${r.win ? 'WIN' : 'LOSS'} t=${r.t.toFixed(0)} rooms=${r.rooms.length}${r.allDownBeforeBoss ? ' ALL BOTS DOWN' : ''}`);
     for (const x of r.rooms) console.log(`   ${x.kind.padEnd(5)} ${x.id.padEnd(18)} ${(x.t1 - x.t0).toFixed(0).padStart(3)} s  lost ${pct(x.lost).padStart(4)} low ${pct(x.low).padStart(4)} hits ${String(x.hits).padStart(3)} burst ${pct(x.burst).padStart(4)} downs ${x.downs}${x.allDown ? ' ALL' : ''}`);
   }
 }
-console.log(`\n## ${mode} ${mode === 'group' ? `${process.env.DUNGEON ?? 'ashvents'} t${process.env.TIER ?? 9}` : 'kiln t1'} ${cls} (player ${player}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
+console.log(`\n## ${mode} ${mode === 'group' || mode === 'solo' ? `${process.env.DUNGEON ?? (mode === 'solo' ? 'coldmarrow' : 'ashvents')} t${process.env.TIER ?? (mode === 'solo' ? 3 : 9)}` : 'kiln t1'} ${cls} (player ${player}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
 console.log(`wins ${wins}/${seeds.length} | runs with every bot down at once before the boss ${wipes}/${seeds.length} | first room costing >= ${pct(ASK)} (median room #) ${med(firstHurt)}`);
 console.log(`| kind | rooms | length median | longest | lost median | rooms costing >= ASK | rooms with no hit | hero low median | worst ${BURST} s median | worst ${BURST} s max | bot downs / room |`);
 console.log('|---|---|---|---|---|---|---|---|---|---|---|');
-for (const kind of ['trash', 'named', 'hard']) {
+for (const kind of ['trash', 'named', 'hard', 'boss']) {
   const rs = all.filter((x) => x.kind === kind);
   if (!rs.length) continue;
   const len = rs.map((x) => x.t1 - x.t0);
