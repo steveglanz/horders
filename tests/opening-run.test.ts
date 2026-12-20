@@ -327,7 +327,10 @@ describe('the opening ends at home', () => {
     expect(isHome(w)).toBe(false);
     expect(w.summary().victory).toBe(true);
     const r = applyRun(h, 1, w.summary(), w.eliteKilled, w.runDrops, w.runEquipped);
-    expect(r.items.length).toBe(w.runDrops.length + 1);
+    // Batch L step L1: the end chest is the won delve's chest (2 pieces at tiers 1-5).
+    expect(r.chest).toBeDefined();
+    expect(r.chest!.items.length).toBeGreaterThanOrEqual(2);
+    expect(r.items.length).toBe(w.runDrops.length + r.chest!.items.length);
   });
 });
 

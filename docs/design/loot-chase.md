@@ -127,3 +127,24 @@ Defaults I'll build unless you say otherwise: rings rare and x1.6, the trinket b
 ## 6. Hand-off to the loot win screen
 
 The chest the screen shows: `RunRewards.chest = { kind: 'wooden' | 'iron' | 'gilded' | 'hoard'; items: Item[]; bumped?: string }`. `bumped` says why it went up a step ("Hard door", "Key +12"). Each item says if it is an upgrade (`gearUpgrades`) and if it is your new best in slot. Until L1 lands the screen can use the current end chest's items with `kind: 'wooden'`.
+
+## 7. Step L1 built (20 Dec 2026)
+
+- `sim/content/chests.ts`: `CHESTS` (2a's table), `chestOdds(tier)` (tier 1 = 70/25/4.5/0.5, tier 15 = 46/37/15/4), `chestPieces` (2 pieces in every chest up to tier 5), `CHEST.bagEmbersFrom` 6.
+- `sim/hero.ts`: a won delve's `rollLoot` is the chest (`rollChest`, same seeded stream as the old end chest, so the server can roll it again). `RunRewards.chest = { kind, items, bumped? }` as in section 6. Item level is the old end chest's (hero level + 2 + tier - 1, give or take 1). A loss still opens no chest; the opening's win gives her item only.
+- Steps up (each says why in `bumped`): "Hard door" (the Kiln fork's hard door cleared), "Sealed Jar" (it cracked), "Key +N" (a won Key run: one step, one more every 10 Key levels). When the Epic pity is due the chest is at least Gilded ("Long wait").
+- `sim/world.ts`: from tier 6 a foe's bag pays its item's salvage value in embers (`RunSummary.bagEmbers`, `RunRewards.bagEmbers`, kept win or lose). The item is still rolled, so every other roll in the run stays the same. **Boss items stay gear** (the first-clear ladder, a group's second item, a raid's Epic) and so does the Deeper Door's item: the roadmap row says foe bags.
+- Design calls (open to Steve's veto): the "no-fall win" step is left out, because a solo win never has a fall, so it would raise every solo chest; pity raises the chest, not one piece.
+- A Treasure keeps its own slot (treasures.md rule 1), so a Hoard's "ring" can come out as a Treasure of another slot until L3 gives rings their own rules.
+
+Done-when check, `tools/_lootprobe.ts` (project files horders/design/loot-chase-20dec/), bot Kiln climb, delves 1-30, seeds `run x 7919`:
+
+| Class | Wins in delves 11-30, main | With L1 |
+|---|---|---|
+| Emberwright | 19/20 | 18/20 |
+| Bulwark | 18/20 | 18/20 |
+| Lumen | 19/20 | 20/20 |
+| Cutwick (duskblade) | 20/20 | 20/20 |
+| All | 76/80 | 76/80 |
+
+As expected before L2's aim, upgraded slots a delve in delves 11-30 fall (main 0.0-1.0, L1 0.0-0.4): from tier 6 the bags no longer bring 6-8 Common-Rare pieces. L2 (aimed piece, Forge levels move) is the step that fixes that.
