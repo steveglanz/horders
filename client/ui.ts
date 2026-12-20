@@ -210,6 +210,9 @@ const FLICK = { from: 0.35, ms: 110, held: 0.6 };
 
 /** The resource bar's small words (batch 15 step 13e; was "fuels skills"). */
 export const HEAT_BAR_LINE = 'skills spend it';
+/** Batch 16 step 5zk: an 8-letter resource word (Momentum) leaves no room on a phone for HEAT_BAR_LINE: "skill fuel", as
+ *  the Spark cards call it. */
+export const HEAT_BAR_SHORT = 'skill fuel';
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -261,16 +264,10 @@ export class Hud {
     tapTip($('buffs'), (t) => t.closest('.buff'));
     tapTip($('next'), (t) => t.closest('#next'));
     tapTip($('tPhase'), (t) => t.closest('#tPhase'));
-    // The BLUEPRINT (or New) tag on a draft card: a tap on the tag says what it is and does not pick the card (capture,
-    // so the card's own click never runs). A tap anywhere else on the card picks it, as ever.
-    $('cards').addEventListener('click', (e) => {
-      const m = (e.target as Element).closest('.bpm');
-      if (!m) return;
-      e.stopPropagation();
-      e.preventDefault();
-      clearTimeout(this.chipTipTimer);
-      if (toggleTip(m)) this.chipTipTimer = window.setTimeout(() => hideTipFor(m), 6000);
-    }, true);
+    // The BLUEPRINT (or New) tag on a draft card says what it is on a hold (tips.ts, like the card itself) or a mouse
+    // hover. Batch 16 step 5zk (veteran, 5zf panel: 4 of 4 taps on the Blueprint card "Cinder Skin" did nothing): since
+    // 5l a tap on the tag only toggled its tip, and on a phone the tag sits mid-card, where a thumb lands. A tap on the
+    // tag now picks the card like a tap anywhere else on it.
   }
 
   private chipTipTimer = 0;
@@ -633,7 +630,7 @@ export class Hud {
     // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
     // Batch 15 step 13e (5 of 6 testers still asked what Heat and its number were): "skills spend it" says the number is
     // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
-    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : HEAT_BAR_LINE}</i></span><b>${Math.floor(p.heat)}</b>`);
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : w.classDef.resource.length > 7 ? HEAT_BAR_SHORT : HEAT_BAR_LINE}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -1222,7 +1219,9 @@ export class Hud {
       $('draftLevel').insertAdjacentHTML('beforeend', `<br>Took ${run!.took}. ${pending > 1 ? `${pending} more Sparks.` : 'One more Spark.'}`);
     }
     // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
-    if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${OPENING_LINES.draft}`);
+    // Batch 16 step 5zk (new player, 5zf panel: "RUN LEVEL 2: A SPARK SPARKS ARE POWER-UPS..." read as one run-on line,
+    // nmp-009-draft1.png): the opening's line is plain words under the caps, like the reset note.
+    if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${OPENING_LINES.draft}</span>`);
     // Batch 16 step 5n (new player, 20 Dec panel): "Back to level 1 next delve" read as odd at that moment; say whose
     // level starts over.
     // Batch 16 step 5r (small phone panel, 5o, 320 Large text: "three lines of small green caps" over the title): the
@@ -1829,9 +1828,13 @@ export class Hud {
       if (bpName) bi.blueprint = { name: bpName, relic: bpRelic };
       // Batch 7 fix 9b: rank-ups and maxed copies go to the short screen apart, so endbrief.ts can merge the maxed ones.
       const tName = (n: { treasure: keyof typeof TREASURES }) => (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
+      // Batch 16 step 5zk (min-maxer, 5zf panel: "Your Kiln Mother's Mitts: iLvl 27 to 33" while the Bags showed gloves at
+      // 47): the Mitts sat in the bag and the hero wore other gloves (The Bargee's Gloves, iLvl 47). A Treasure not worn
+      // says where it is.
+      const wornT = (n: { treasure: keyof typeof TREASURES }) => Object.values(hero?.equipped ?? {}).some((id) => hero?.inventory.find((it) => it.id === id)?.treasure === n.treasure);
       // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
       bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.embers === undefined)
-        .map((n) => n.ilvl ? `Your ${tName(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
+        .map((n) => n.ilvl ? `${wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
@@ -1909,6 +1912,10 @@ export class Hud {
     // worn piece ("Next: Key +22 here drops iLvl 48"). Read from the fold's own words, so it follows whatever counts it.
     const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
     if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
+    if (lootFold && chase && this.tipSeen && this.markTip && !this.tipSeen('keyWord')) {
+      this.markTip('keyWord');
+      lootFold.insertAdjacentHTML('afterend', `<div class="firstSight">${FIRST_SIGHT.key}</div>`);
+    }
     lootFold?.addEventListener('click', () => {
       const rows = $('rewards').querySelector<HTMLElement>('.lootRows');
       if (rows) rows.hidden = !rows.hidden;

@@ -206,7 +206,9 @@ export const HOME_HUB_LINES = {
   town: 'Your win woke the Forge. Delve again, and more of Wick wakes.',
   /** Batch 14 fix 7g (panel: the new player tapped the hero chip twice and nothing happened): her answer on a tap.
    *  Batch 15 step 5: no "Delve again!" (world.md voice rule 8: she never cheers; 16 words was also over her 15). */
-  heroChip: 'Your hero page opens after your next delve, with the other classes.',
+  // Batch 16 step 5zk (new player, 5zf panel: the end screen said "New skill: Blink" and the chip did not say where it
+  // lives): new skills are on the delve's action bar.
+  heroChip: 'New skills sit on your bar. Your hero page opens after your next delve.',
 } as const;
 
 /** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */

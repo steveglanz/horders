@@ -248,8 +248,6 @@
   #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
   #buffs .buff[data-tip]::before { content: ''; position: absolute; inset: -8px -2px; }
   #next[data-tip]::before, #tPhase[data-tip]::before { content: ''; position: absolute; inset: -6px -4px; }
-  .card .bpm { position: relative; }
-  .card .bpm::before { content: ''; position: absolute; inset: -10px -8px; }
 
   #quests { position: fixed; right: max(12px, env(safe-area-inset-right)); top: 70px; z-index: 10; pointer-events: none; width: 200px; font-size: 12px; text-shadow: 0 1px 3px #000; }
   #quests h3 { margin: 0 0 4px; font-family: var(--serif); font-size: 13px; color: var(--gold); font-weight: 600; }
@@ -1263,6 +1261,12 @@
     #heat { width: calc(var(--ab) * 2 + var(--abgap)); height: 12px; }
     #heatText { font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
     #heatText b { font-size: calc(var(--ab) * 0.16); }
+    /* Batch 16 step 5zk (casual, 5zf panel: "RESOLVE skills spend it100", cas-008-stuck.png): a 7-letter resource word
+       filled the bar's width, so the number touched the words and ran 7 px past the bar. Tighter caps, a gap kept
+       before the number, and the words give way (cut) before the number ever leaves the bar. */
+    #heatText { gap: 5px; letter-spacing: 0.04em; }
+    #heatText > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #heatText i { margin-left: 4px; font-size: 0.88em; }
     #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
     .ab { width: var(--ab); height: var(--ab); }
     .ab svg { top: calc(var(--ab) * 0.1); width: calc(var(--ab) * 0.36); height: calc(var(--ab) * 0.36); }

@@ -7,7 +7,8 @@
 //   (c) the Omen chip's tap lists each Omen's line;
 //   (d) the foe frame's "Warded" answers a tap (a ward put on the nearest foe, which is then targeted);
 //   (e) a gear chip is not pushed out by a set proc ("Banked Heart" turning into "Planted").
-// The Blueprint tag on a draft card is checked by tapping it on a stubbed draft: the tip shows and no card is picked.
+// The Blueprint tag on a draft card, on a stubbed draft: a hold shows its line and picks nothing; a tap picks the card
+// (batch 16 step 5zk; 5l had a tap only show the line, and 4 of 4 taps on a Blueprint card picked nothing).
 // Words: sim/content/chiptips.ts (tests/chiptips.test.ts).
 //
 //   npx vite build && node tools/chiptaps.cjs [hero.json]
@@ -88,7 +89,7 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
           await tapAt(c.box);
           const t = await tipText();
           const lines = c.more ? await page.evaluate(() => (document.getElementById('tip')?.innerHTML.match(/<br>/g) || []).length) : 1;
-          check(t.length > 12 && (c.more ? lines === Number(c.text.slice(1)) : t === c.tip), `(b) "${c.text}" -> ${c.more ? `${lines} lines: ` : ''}"${t.slice(0, 110)}${t.length > 110 ? '...' : ''}"`);
+          check(t.length > 12 && (c.more ? lines === parseInt(c.text.slice(1), 10) : t === c.tip), `(b) "${c.text}" -> ${c.more ? `${lines} lines: ` : ''}"${t.slice(0, 110)}${t.length > 110 ? '...' : ''}"`);
           await hideTip();
         }
         if (W <= 360) check(list.some((c) => c.more), '(b) the narrow phone folds chips into "+N" (tapped above)');
@@ -168,10 +169,23 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
             let picked = false;
             await page.exposeFunction('__picked5l', () => { picked = true; });
             await page.evaluate(() => { const ui = window.__ember.scene().hud; const h = ui.handlers; ui.handlers = { ...h, onPick: () => window.__picked5l() }; });
-            await tapAt(r.box);
-            const t = await tipText();
-            check(!!t && t === r.tip && !picked, `(f) the BLUEPRINT tag answers a tap ("${t}") and picks no card (picked ${picked})`);
+            // Batch 16 step 5zk (veteran, 5zf panel: 4 of 4 taps on a Blueprint card did nothing): a tap on the tag picks
+            // the card like a tap anywhere on it; a hold says what the tag is (tips.ts) and picks nothing.
+            const hold = await page.evaluate(async () => {
+              const m = document.querySelector('#cards .bpm'); const b = m.getBoundingClientRect();
+              const o = { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+              m.dispatchEvent(new PointerEvent('pointerdown', o));
+              await new Promise((res) => setTimeout(res, 600));
+              m.dispatchEvent(new PointerEvent('pointerup', o));
+              const t = document.getElementById('tip');
+              return t && !t.hidden ? t.textContent.trim() : '';
+            });
+            check(!!hold && hold === r.tip && !picked, `(f) a hold on the BLUEPRINT tag says what it is ("${hold}") and picks no card (picked ${picked})`);
             await hideTip();
+            await page.waitForTimeout(1300); // tips.ts swallows the click that ends a hold (1.2 s); a real hold ends in one
+            await tapAt(r.box);
+            await page.waitForTimeout(200);
+            check(picked, `(f) a tap on the BLUEPRINT tag picks its card (picked ${picked})`);
           } else check(false, `(f) could not stub a draft with a Blueprint tag (${JSON.stringify(r)})`);
         }
         check(!errs.length, `no page errors ${errs.length ? JSON.stringify(errs.slice(0, 3)) : ''}`);
