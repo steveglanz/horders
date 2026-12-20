@@ -110,6 +110,24 @@ export function blowLine(cause: string, blow?: string): string {
   return blow === foe || both.length > BLOW_MAX ? `Felled by ${blow}` : both;
 }
 
+/**
+ * Batch 16 step 5k (20 Dec panel: a new player went 37 -> 6 health and a casual 379 -> 107 with only a number and the red
+ * edge to show for it). A hit that takes at least this share of the hero's max health names its attack by the hero as it
+ * lands; smaller hits stay quiet. The world puts the line on its playerHurt event (World.hurtPlayer).
+ */
+export const BIG_HIT_SHARE = 0.15;
+
+/**
+ * The words for a big hit, short enough to float over a hero on a 320 px phone: the attack's own name when it had one
+ * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
+ * Words open to Steve's veto.
+ */
+export function bigHitLine(cause: string | undefined, blow?: string): string {
+  const name = blow || (cause ? short(cause) : '');
+  if (!name || name === 'the dungeon') return '';
+  return `${name[0].toUpperCase()}${name.slice(1)}!`;
+}
+
 /** An Omen's blow teaches its rule: "Kindled Dead: tough foes ... die. Step away after a kill." */
 function omenLesson(cause: string): string | undefined {
   const o = OMEN_BY_NAME.get(cause);
