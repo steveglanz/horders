@@ -80,6 +80,13 @@ export class HallsView {
   private arrow: HTMLDivElement;
   /** Batch 8 step 5 (kid words): the room arrow's gold chevron, pointing down at the door guard while you look for it. */
   private guardMark: HTMLDivElement;
+  /**
+   * Batch 16 step 5zt: the door guard's chevron on screen (px in the canvas box, as HallsFrame.project gives), or null.
+   * GameScene keeps a hit name off it (5zr panel, new player: "Ground Pound!" sat behind the chevron).
+   */
+  guardAt: { l: number; r: number; t: number; b: number } | null = null;
+  /** Batch 16 step 5zt: the way-on arrow's box the same way (44 x 40 px turned any way: 26 px round its point), or null. */
+  arrowAt: { l: number; r: number; t: number; b: number } | null = null;
   /** H2b: the "Sealed" tag beside the arrow while you're shut out of a sealed room ("Walk in" on its grate in co-op). */
   private tag: HTMLDivElement;
   private fadeEl: HTMLDivElement;
@@ -183,6 +190,8 @@ export class HallsView {
     this.arrow.hidden = true;
     this.tag.hidden = true;
     this.guardMark.hidden = true;
+    this.guardAt = null;
+    this.arrowAt = null;
   }
 
   private fadeStep(dt: number): void {
@@ -766,6 +775,7 @@ export class HallsView {
    * arrow at all; tools/doorcheck.ts walks it.
    */
   private drawArrow(m: HallsMap, f: HallsFrame): void {
+    this.arrowAt = null;
     // H2b co-op: shut out of a sealed room (the grates dropped with you outside), the arrow turns grey with a "Sealed"
     // tag and points at that room, so you know where your party is and why you can't reach it yet.
     const shut = this.shutOut(m, f.px, f.py);
@@ -836,6 +846,7 @@ export class HallsView {
       if (ey - 26 < qb && ex + 26 > ql && ex - 26 < qr) ey = qb + 26;
     }
     this.arrow.hidden = false;
+    this.arrowAt = { l: ex - 26, r: ex + 26, t: ey - 26, b: ey + 26 };
     this.arrow.style.transform = `translate(${f.rect.left + ex}px, ${f.rect.top + ey}px) rotate(${a}rad)`;
     if (shut) {
       // The tag sits just inside the arrow, toward the screen's middle, kept on screen.
@@ -856,6 +867,7 @@ export class HallsView {
     const k = m.packs.findIndex((p) => p.guard);
     const g = m.packs[k];
     const el = this.guardMark;
+    this.guardAt = null;
     if (!g || g.state === 'cleared' || g.skipped) { el.hidden = true; return; }
     let lead: { x: number; y: number } | null = null;
     if (g.state === 'asleep') {
@@ -884,6 +896,8 @@ export class HallsView {
     if (!at || at.x < 20 || at.x > W - 20 || at.y < top || at.y > H - 10) { el.hidden = true; return; }
     // No room above (a foe just under the target frame): it sits under the foe's feet pointing up instead.
     const up = y - 30 < top;
+    // The chevron's box (its ::before is 30 x 28 px, turned to point down or up; it bobs 4 px), for GameScene's hit names.
+    this.guardAt = up ? { l: at.x - 18, r: at.x + 18, t: at.y + 22 - 8, b: at.y + 22 + 30 } : { l: at.x - 18, r: at.x + 18, t: y - 30, b: y + 8 };
     el.hidden = false;
     el.style.transform = `translate(${f.rect.left + at.x}px, ${f.rect.top + (up ? at.y + 22 : y)}px) rotate(${up ? -90 : 90}deg)`;
   }
