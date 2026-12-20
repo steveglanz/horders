@@ -242,7 +242,7 @@ const playOut = async (page, said, shot, tag) => {
   if (!home.home || home.title !== 'Victory') fail('the opening did not end on the Home card');
   const kept = await page.evaluate(() => ({ fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }));
   if (!kept.fire || kept.losses) fail(`the won fight 1 did not keep Combustion, or counted a loss: ${JSON.stringify(kept)}`);
-  if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
+  if (!/^You carried home \d+ embers?\. The Forge turns them into stronger gear\.$/.test(home.embers) || !home.embers.startsWith(`You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`)) fail('the embers line is wrong');
   if (!/Dodge rolls \d+/.test(home.tiles) || !/Blue casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Blue casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
   if (home.items !== 1) fail(`the opening gave ${home.items} items, not 1`);

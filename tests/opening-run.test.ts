@@ -288,7 +288,7 @@ describe('the opening ends at home', () => {
     expect(['rare', 'epic', 'legendary', 'mythic']).toContain(r.items[0].rarity);
     expect(r.embersGained).toBe(h.embers - before);
     expect(r.embersGained).toBeGreaterThan(0);
-    expect(HOME_LINES.embers(r.embersGained!)).toBe(`You carried home ${r.embersGained} embers.`);
+    expect(HOME_LINES.embers(r.embersGained!)).toBe(`You carried home ${r.embersGained} embers. The Forge turns them into stronger gear.`);
     // The hub after it is Delve and the Forge only, until the second delve.
     expect(savedRuns(h)).toBe(1);
     expect(homeHub(h)).toBe(true);

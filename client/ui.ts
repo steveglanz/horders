@@ -17,7 +17,7 @@ import { keyPar } from '../sim/content/keys';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, STATS, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
-import { CHIP_TIPS, goalTip, setChipTip } from '../sim/content/chiptips';
+import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
@@ -1624,7 +1624,11 @@ export class Hud {
         this.revState = st;
         this.revChip.hidden = st === '';
         this.revChip.classList.toggle('used', st === 'used');
-        this.revChip.querySelector('.rvt')!.textContent = st === 'used' ? 'Boss revive used' : `Boss: ${left} revive`;
+        // Batch 16 step 5ze (5z panel, casual: "Boss: 3 revive" was unclear): the count reads as what is left, and a tap
+        // says what a revive is. Words open to Steve's veto.
+        this.revChip.querySelector('.rvt')!.textContent = st === 'used' ? 'Boss revive used' : `${left} boss ${left === 1 ? 'revive' : 'revives'} left`;
+        const chip = this.revChip;
+        setTip(chip, () => (chip.classList.contains('used') ? REVIVE_TIP.used : REVIVE_TIP.left));
         // The moment the pick-up is spent, the chip flashes once.
         if (st === 'used' && was !== '') { this.revChip.classList.remove('spent'); void this.revChip.offsetWidth; this.revChip.classList.add('spent'); }
       }
@@ -1839,7 +1843,7 @@ export class Hud {
       bi.seal = !!rewards.sealReached;
       // Batch 10 fix 9a: a button to the Seal's sheet (main.ts), not a line that only says "in Wick".
       if (rewards.sealReached) notes.push(sealEndButton());
-      bi.finds = (rewards.collectionRewards ?? []).map((r) => r.name);
+      bi.finds = (rewards.collectionRewards ?? []).map((r) => ({ name: r.name, embers: r.embers }));
       bi.deeds = (rewards.achievements ?? []).map((a) => a.name);
       // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's
       // rank for the day fills #qdRank once the time is posted (main.ts submitBounty).

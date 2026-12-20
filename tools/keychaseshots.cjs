@@ -1,5 +1,5 @@
 // Batch 14 fix 7c (18 Dec 2026): a capped hero's Key win whose loot is "none better", and the Key sheet's loot line, on a
-// phone (320x568 and 430x932). The end screen's loot fold should carry "Win Key +N here for better gear" under it.
+// phone (320x568 and 430x932). The end screen's loot fold should carry "Win at Key +N here: better gear" under it.
 // Usage: npx vite build && node tools/keychaseshots.cjs <hero.json> <outDir>   (the batch 14 panel's h10-broken.json)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');

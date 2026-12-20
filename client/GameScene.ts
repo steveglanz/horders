@@ -58,6 +58,7 @@ import { themeFor } from './audio/music';
 import { drawKm2d } from './kilnmother2d';
 import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
+import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 
 // World units visible on the screen's short side: a little closer on phones.
 const viewFor = (shortSide: number) => (shortSide < 500 ? 500 : 640);
@@ -3082,6 +3083,10 @@ export class GameScene extends Phaser.Scene {
     this.growPools(eEnd, liveEnd(w.orbs), liveEnd(w.gems));
     const eLoop = Math.min(w.enemies.length, Math.max(eEnd, this.shownEnd.enemies));
     this.shownEnd.enemies = eEnd;
+    // Batch 16 step 5ze (5z panel, new player and kid: "the hero is drawn exactly on top of the boss" in melee): your
+    // hero stood over every foe (depth 6 vs 4), so at the boss's body it sat on her chest. Against a boss it now sorts by
+    // feet, as 3D does: behind her when your feet are above hers, and then she fades so you still see yourself.
+    let behindBoss = false;
     for (let i = 0; i < eLoop; i++) {
       const e = w.enemies[i];
       const s = this.enemySprites[i];
@@ -3134,6 +3139,12 @@ export class GameScene extends Phaser.Scene {
       const arc = leapF >= 0 ? 4 * leapF * (1 - leapF) : 0;
       s.setVisible(true).setPosition(x, y - arc * e.def.radius * 1.6).setFlipX(e.kind === 'colossus' ? Math.cos(w.colFacing) < 0 : !e.def.stationary && x > px).setScale(BASE * k * (1 + hit) * (e.kind === 'worldShadow' ? shadowScale : 1), BASE * k * (1 - hit) * (e.kind === 'worldShadow' ? shadowScale : 1));
       const r = e.def.radius;
+      if (e.def.rank === 'boss') {
+        const behind = heroBehindBoss(px, py, x, y, s.displayWidth, s.displayHeight, r);
+        if (behind) behindBoss = true;
+        const al = (e.kind === 'worldShadow' ? 0.85 : 1) * (behind ? BEHIND_BOSS_ALPHA : 1);
+        if (s.alpha !== al) s.setAlpha(al);
+      }
       if (cheap && e.def.rank === 'normal') { if (sh.visible) sh.setVisible(false); } else sh.setVisible(true).setPosition(x, y + r * 0.85).setScale((r * 2.5 * k * (1 - 0.25 * arc)) / 32, (r * 0.9 * k * (1 - 0.25 * arc)) / 32);
       if (like(e.kind) === 'rift' && e.kind !== 'scrapBin' && e.kind !== 'mould' && e.kind !== 'spillPan') s.setRotation(now / 900); // the Scrap Bin is a tub: it stands still (so do the Mould and the Spill Pan; the Flywheel turns)
       else s.setRotation(e.stunT > 0 ? Math.sin(now / 60) * 0.15 : 0);
@@ -3159,6 +3170,9 @@ export class GameScene extends Phaser.Scene {
       else if (e.named >= 0 && AFFIX_TINT[AFFIXES[e.affix]]) s.setTint(AFFIX_TINT[AFFIXES[e.affix]]).setTintMode(Phaser.TintModes.MULTIPLY);
       else s.clearTint();
     }
+
+    const heroDepth = behindBoss ? 3.95 : 6;
+    if (this.player.depth !== heroDepth) this.player.setDepth(heroDepth);
 
     const oEnd = liveEnd(w.orbs);
     const oLoop = Math.min(w.orbs.length, Math.max(oEnd, this.shownEnd.orbs));
@@ -3617,6 +3631,7 @@ export class GameScene extends Phaser.Scene {
     this.propUsed = 0;
     this.sealedJarDraw(g, now);
     this.hallsChestDraw(g, now);
+    let firstSign: SignBox | null = null;
     this.gateTexts.forEach((txt, k) => {
       const sign = signsUp ? forkSigns[k] : undefined;
       if (sign) {
@@ -3631,6 +3646,10 @@ export class GameScene extends Phaser.Scene {
           const v = this.cameras.main.worldView;
           const half = (txt.width * up) / 2 + 6 / z;
           if (v.width > 2 * half) txt.x = Math.min(Math.max(sign.x, v.x + half), v.right - half);
+          // Batch 16 step 5ze: both slid to one edge printed over each other ("Easy doorard door"): the second moves beside.
+          const box: SignBox = { x: txt.x, y: txt.y, half: half - 6 / z, h: txt.height * up };
+          if (firstSign) { const q = placeBeside(firstSign, box, v.x, v.right, 6 / z); txt.setPosition(q.x, q.y); }
+          else firstSign = box;
         }
         return;
       }
@@ -5788,6 +5807,7 @@ export class GameScene extends Phaser.Scene {
     // playtest: "68" three times over), and the 3D tilt squashes the gap between them, so a number that would sit on
     // another steps up above it.
     const nums: { l: number; r: number; t: number; b: number }[] = [];
+    let firstSign3d: SignBox | null = null;
     for (const { t, head, float } of texts) {
       if (!t || !t.visible || !t.text || t.alpha <= 0) continue;
       // A name sits on its foe's bar: project the foe's own floor point (the bar record just below it) and lift.
@@ -5836,6 +5856,12 @@ export class GameScene extends Phaser.Scene {
       if (t === this.jarText || this.gateTexts.includes(t)) {
         const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 6;
         if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
+        // Batch 16 step 5ze: the two fork signs slid to one edge stand side by side, not over each other.
+        if (this.gateTexts.includes(t)) {
+          const box: SignBox = { x: p.x, y: p.y, half: half - 6, h: lines.length * lh };
+          if (firstSign3d) p = placeBeside(firstSign3d, box, 0, W, 6);
+          else firstSign3d = box;
+        }
       }
       lines.forEach((line, i) => {
         const ly = p!.y - (lines.length - 1 - i) * lh * (t.originY >= 1 ? 1 : 0) + i * lh * (t.originY >= 1 ? 0 : 1);
@@ -7194,9 +7220,12 @@ export class GameScene extends Phaser.Scene {
    * already placed moves up just clear of it.
    */
   private unstackLabels(): void {
-    if (this.allies.length < 2) return;
+    if (!this.allies.length) return;
     const order = [...this.allies].sort((a, b) => b.label.y - a.label.y);
     const placed: { l: number; r: number; t: number; b: number }[] = [];
+    // Batch 16 step 5ze (5z panel, survivors fan sf-014-boss.png: "the Lumen/Bulwark tags stack on my hero"): an ally's
+    // name sat on your own green arrow (drawn 58 over your hero, 22 wide). It now steps up past it, as 3D's names do.
+    if (!this.bridge) placed.push({ l: this.player.x - 13, r: this.player.x + 13, t: this.player.y - 58 - 12, b: this.player.y - 58 + 13 });
     for (const al of order) {
       const lb = al.label;
       const w2 = lb.displayWidth / 2;
@@ -7204,7 +7233,7 @@ export class GameScene extends Phaser.Scene {
       const h = lb.displayHeight;
       // A bot's mark sits left of its name, so it takes room too.
       const l = lb.x - w2 - (al.mark ? h * 0.78 + 4 : 0);
-      for (let pass = 0; pass < 4; pass++) {
+      for (let pass = 0; pass < placed.length + 1; pass++) {
         const hit = placed.find((q) => l < q.r && lb.x + w2 > q.l && bottom - h < q.b && bottom > q.t);
         if (!hit) break;
         bottom = hit.t - 1;

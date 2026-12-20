@@ -82,7 +82,7 @@ describe('past-caps loot fold line', () => {
 describe('short end screen lines', () => {
   const busyWin = {
     victory: true, level: { level: 10, skills: ['Combustion'] }, blueprint: { name: 'Cinder Tide', relic: false },
-    deeds: ['Twice-Burned'], key: { from: 2, to: 3 }, carried: 18, finds: ['Kilnstopper set'], cache: true,
+    deeds: ['Twice-Burned'], key: { from: 2, to: 3 }, carried: 18, finds: [{ name: 'Kilnstopper set', embers: 80 }], cache: true,
   };
   it('a busy win shows two lines, the level first', () => {
     expect(endBrief(busyWin)).toEqual(['Level 10! New skill: Combustion', 'New Spark: Cinder Tide']);

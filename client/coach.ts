@@ -15,6 +15,8 @@
 import { OVERHEAT, PLANT, PLAYER_RADIUS, type World } from '../sim/world';
 import { MAX_HEAT } from '../sim/content/emberwright';
 import { SET_TUNING } from '../sim/content/sets';
+import { MYTHICS } from '../sim/content/items';
+import { CHIP_TIPS } from '../sim/content/chiptips';
 import { INTERRUPT_SLOT } from './icons';
 import { CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
@@ -80,8 +82,16 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   stored: () => 'Stored dmg: healing past full health is saved, and your basic attacks spend it as extra damage.',
   ward: () => 'Ward: a shield on you. The number is how much damage it takes before your health does.',
   warded: () => 'Warded: this foe has a shield. Break the shield first, then its health drops.',
+  // Batch 16 step 5ze (5z panel: "Phoenix Feather" chip for the small phone and the casual, "Banked Heart" for the
+  // veteran, never tapped): the first gear-power chip says it is a power on your gear and what it does, once.
+  gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text) : ''; },
   planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,
 };
+/** The first gear power standing as a chip under the health bar (client/ui.ts buffs), if any. */
+export function gearChip(w: World): keyof typeof MYTHICS | undefined {
+  return w.loadout.mythics.find((m) => !MYTHICS[m].court && !(m === 'phoenixFeather' && w.revived));
+}
+
 /**
  * The basic coach's first line. Batch 16 step 5x (kid, survivors fan, both Emberwright: "Your attack fires on its own"
  * then "Stand still to shoot" read as two rules): a ranged hero (PLANT) shoots only while standing, so its line says so.
@@ -143,6 +153,9 @@ export class Coach {
     const p = w.player;
     const now = w.time;
     if (!this.start) { this.start = { x: p.x, y: p.y }; this.stepAt = now; }
+    // Batch 16 step 5ze (5z panel, new player: the bar went 8 -> 29 while walking before any word said whether more is
+    // good): the resource line comes first, before the move line, as the fight starts.
+    if (this.step === 'move' && this.heatFirst(w)) return;
     if (this.step === 'move') {
       const moved = Math.hypot(p.x - this.start.x, p.y - this.start.y) > 90;
       if (moved || now - this.stepAt > 20) return this.next('cast', now, w);
@@ -263,9 +276,12 @@ export class Coach {
     return true;
   }
 
-  /** The resource bar has something to read: running, outside the intro and draft (rooms walked between count too). */
+  /**
+   * The resource bar is up: running, outside the intro and draft (rooms walked between count too). Batch 16 step 5ze:
+   * no longer waits for 10 on the bar, so the line comes before the bar first moves.
+   */
   private heatShown(w: World): boolean {
-    return w.state === 'running' && (w.phase === 'fight' || w.phase === 'cleared') && !!w.classDef.resource && w.player.heat >= 10;
+    return w.state === 'running' && (w.phase === 'fight' || w.phase === 'cleared') && !!w.classDef.resource;
   }
 
   /** Fix 7f: the first word on screen that has had no line yet (WORD_LINES), or ''. Fights only, never the opening. */
@@ -279,6 +295,7 @@ export class Coach {
     const p = w.player;
     if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';
     if (not('shielded') && p.shieldT > 0) return 'shielded';
+    if (not('gear') && gearChip(w)) return 'gear';
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
     if (not('stored') && p.brilliance >= 1) return 'stored';
     if (not('ward') && p.ward > 0.5) return 'ward';

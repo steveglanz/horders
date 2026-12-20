@@ -129,13 +129,18 @@ export function retryCard(h: HeroProfile, upgradeName: string): RetryCard | unde
  * CP3 opening, PR 4 (opening.md beat 3:50, "Home"): the lines on the opening's end card. Game voice and the
  * Hearthkeeper's, from the spec; only the opening's seven words (rule 5).
  */
+/** What embers are for, said once on the opening's Victory card. */
+export const EMBERS_BUY = 'The Forge turns them into stronger gear.';
+
 export const HOME_LINES = {
   /** Batch 15 step 13c (19 Dec panel: "no Victory" on a boss win): the Home card's title; Back in Wick moved to `sub`. */
   title: 'Victory',
   sub: 'The Kiln Mother falls. Back in Wick, the Forge lights.',
   /** Batch 15 step 13c: the level the opening reached, over the skills delve 2 gains. */
   level: (n: number) => `Hero level ${n}!`,
-  embers: (n: number) => `You carried home ${n} ${n === 1 ? 'ember' : 'embers'}.`,
+  // Batch 16 step 5ze (5z panel, new player: "45 embers ... Bring more." said nothing of what embers do; the Forge sheet
+  // told him later): the line says what they buy. Words open to Steve's veto.
+  embers: (n: number) => `You carried home ${n} ${n === 1 ? 'ember' : 'embers'}. ${EMBERS_BUY}`,
   keeper: 'Bring more.',
 } as const;
 

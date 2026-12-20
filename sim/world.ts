@@ -12111,7 +12111,9 @@ export class World {
       if (away >= YSMERETV2.flareAfter * lash) {
         away = 0;
         this.events.push({ type: 'ysFlare', x: f.x, y: f.y });
-        this.eachHero(() => { if (this.player.hp > 0) this.hurtPlayer(YSMERET.ventBlast * YSMERETV2.flareMult * this.tierDamage, j, false, 'a lone flame'); }, true);
+        // Batch 16 step 5ze (5z panel, survivors fan: "Felled by a lone flame" told him nothing): the blow names the gold
+        // vent nobody stood in, as her tip says ("Someone in each gold vent"). Words open to Steve's veto.
+        this.eachHero(() => { if (this.player.hp > 0) this.hurtPlayer(YSMERET.ventBlast * YSMERETV2.flareMult * this.tierDamage, j, false, 'Empty Vent Flare'); }, true);
       }
       if (slot) this.ysAway1 = away; else this.ysAway0 = away;
       if (reel) continue;
