@@ -377,3 +377,48 @@ health a room at t9 (by kind: Bulwark 19-100%, Emberwright 43-118%), so the room
   (Emberwright) in 40 seeds.
 
 Raw runs, the kinds.py summariser and a README: project files horders/classes/batch16-step5u/.
+
+## Step 5w built (batch 16, 20 Dec 2026): deaths at a door tier with mid and late saves
+
+The 5t panel had three deaths or near-deaths in the first rooms: the small phone tester (`tools/heroes/hero-t4.json`,
+Emberwright Lv 3, 259 health) at Coldmarrow t4, where its autopilot died in fight 1 and its hand play fell to 4/259 to six
+Rimehounds (Phoenix Feather saved it); and the min-maxer and veteran (`tools/heroes/hero-h10-keys.json`, Emberwright Lv 20,
+946 health) at Kiln t15, both dead by hand at 0:55 (room 3; the Crock room). Measured with `tools/roomfeel.ts` MODE=solo
+on both saves against the 60% floor and pillar 3.
+
+**First, roomfeel now plays what the game gives a save.** Unset, a MODE=solo run had no Omens and no Heat (the 5s
+numbers above), but the testers had this week's Omens (Kiln t15: Shared Pain, Kindled Dead, Twice Fired, Close Ranks,
+Quickened; Coldmarrow t4: Shared Pain), the delve's Heat and the save's unlock level. `OMENS=client WEEK=2972 HEAT=client`
+adds them (HEAT=client: `heatForRun(hero.runs)` as client/main.ts, plus `unlockLevel` and `runsDone`). Health matches the
+client (946 and 259, the testers' own numbers), and the hour-10 save's tree passives load the same through `toTree`.
+
+**Results, client Omens + Heat (week 2972), wins and rooms:**
+
+| save, place, tier | player | seeds | wins | room length median / longest | rooms costing 15%+ | worst 7 s max | boss median / longest | boss: health lost median |
+|---|---|---|---|---|---|---|---|---|
+| hero-t4, Coldmarrow t4 | casual | 96 | **84 (88%)** | 13 / 73 s | 23% | 62% | 81 / 177 s | 56% |
+| hero-t4, Coldmarrow t4 | bot (autopilot) | 96 | **90 (94%)** | 14 / 75 s | 14% | 115% | 79 / 221 s | 34% |
+| hero-t4, Coldmarrow t4 | avg | 24 | 23 | 13 / 59 s | 16% | 34% | 83 / 124 s | 29% |
+| hero-t4, Coldmarrow t4 | still | 24 | **16 (67%)** | 13 / 64 s | 35% | 119% | 40 / 71 s | 24% |
+| hero-h10-keys, Kiln t15 | casual | 24 | 24 | 9 / 25 s | 30% | 44% | 35 / 58 s | 7% |
+| hero-h10-keys, Kiln t15 | avg / bot | 24 each | 24 / 24 | 9 / 25-28 s | 2-3% | 19-21% | 10-33 / 57-68 s | 4% |
+| hero-h10-keys, Kiln t15 | still | 96 | **95 (99%)** | 8 / 48 s | 22% | 74% | 31 / 46 s | 4% |
+
+Both saves are over the 60% floor for every player kind, including a player who stands still among foes (67% at the
+Coldmarrow door, 99% at Kiln t15). The Coldmarrow t4 door asks: a casual's first room is the one that costs 15%+ (median
+room 1), and a Rimehound pack can take 62-119% in 7 s, which is the small phone's 4/259; a death there is the door doing
+its job on about 1 run in 8 for a casual (12/96) and 1 in 16 on autopilot (6/96). The panel's single autopilot death sits
+inside that. The Coldmarrow boss median 79-83 s is inside pillar 3.
+
+**Why the hour-10 testers died when no bot does.** At Kiln t15 every sim player wins 24 of 24 or better, even standing
+still, and the client's own autopilot agreed in the same panel (veteran and min-maxer: `auto 60 4 boss` reached the boss
+at 993/993 health). So the client and the sim play the same fight; what differed was the hand play. The play driver
+freezes the game between commands and each `move`, `wait` or `cast` runs a fixed stretch of game time blind (playdriver.cjs
+header): the veteran's `wait 2500` at 83 health beside the Crock and the min-maxer's Blink into the Warden pack are 1-2.5 s
+of no reaction under five Omens (Kindled Dead and Twice Fired are both damage Omens). That is slower than the casual
+model (0.5 s reaction), the softest player the floor is set for. **No numbers changed.**
+
+Seen on the way, not this step's: the Kiln Mother at t15 on the hour-10 save lasts 10-35 s (median), under pillar 3's
+60 s (step 5u's finding too; ENTRY_BOSS/SOLO_TIER_SHARE door sizing covers a place's door, not tiers far past it). The
+Kiln t15 rooms run 8-9 s median, also under the 15 s trash floor: an hour-10 hero far outgears the Kiln. Both belong with
+5u's sponge/length work, not deaths. Raw runs: project files `horders/classes/batch16-step5w/`.

@@ -90,7 +90,7 @@ describe('short end screen lines', () => {
   });
   it('a loss leads with what felled you, then the Key in words', () => {
     expect(endBrief({ victory: false, blow: 'Felled by Cousin Fork', key: { from: 1, to: 1 }, carried: 6 })).toEqual(['Felled by Cousin Fork', 'Key kept at +1']);
-    expect(endBrief({ victory: false, carried: 1, grit: 2 })).toEqual(['Grit: next try here, 10% stronger', 'Kept your 1 ember']);
+    expect(endBrief({ victory: false, carried: 1, grit: 2 })).toEqual(['Grit: next try here, 10% stronger', 'Kept 1 ember for the Forge']);
   });
   it('a short loss shows the Grit it built, not only embers (batch 6 fix step 6b)', () => {
     expect(endBrief({ victory: false, blow: 'Felled by Aunt Ebb', carried: 5, grit: 1 })).toEqual(['Felled by Aunt Ebb', 'Grit: next try here, 5% stronger']);
@@ -275,7 +275,7 @@ describe('every new skill named, and a tall phone fills its front', () => {
     expect(END_BRIEF_TALL).toBeGreaterThan(END_BRIEF_LINES);
     const tall = endBrief(loss, END_BRIEF_TALL);
     expect(tall.slice(0, END_BRIEF_LINES)).toEqual(endBrief(loss));
-    expect(tall).toEqual(['Felled by Chimney Pot', 'Fell at 4:01 · Key stays +1', 'Kept your 6 embers', 'No loot this time']);
+    expect(tall).toEqual(['Felled by Chimney Pot', 'Fell at 4:01 · Key stays +1', 'Kept 6 embers for the Forge', 'No loot this time']);
   });
 });
 

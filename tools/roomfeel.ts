@@ -6,6 +6,9 @@
 //   MODE=group DUNGEON=ashvents TIER=9 HERO=<save.json> PLAYER=avg|casual|still|bot (bot = the client's autopilot) SEEDS=1,...,10 npx tsx tools/roomfeel.ts
 //   MODE=delve1|delve2|delve3 CLS=emberwright (a fresh save's first three Kiln delves, as tools/dmgtaken.ts)
 //   MODE=solo DUNGEON=coldmarrow TIER=3 HERO=<save.json> (a solo place on its Halls map, no party; step 5s, 20 Dec)
+//   MODE=solo ... OMENS=client WEEK=2972 HEAT=client plays what the game gives that save (step 5w, 20 Dec): the week's
+//   Omens (toolOmens), the delve's Heat from the save's run count (heatForRun, as client/main.ts) and its unlock level.
+//   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
 //   VERBOSE=1 prints every room.
 //
 // Summary per run set: room length median and longest by kind (trash / named / hard), rooms that hurt the hero
@@ -19,6 +22,7 @@ import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
 import { toolOmens, toolRules } from './omenopt';
+import { heatForRun } from '../sim/content/heat';
 
 const mode = process.env.MODE ?? 'group';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number);
@@ -68,6 +72,8 @@ function makeWorld(seed: number): World {
     return new World({
       seed, dungeon: (process.env.DUNGEON ?? 'coldmarrow') as 'coldmarrow', tier, cls, halls: true, omens: toolOmens(tier, seed), rules: toolRules(tier),
       ...(hero ? { gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId } : { heroLevel: Number(process.env.LVL ?? 4) }),
+      ...(process.env.HEAT ? { heat: process.env.HEAT === 'client' ? heatForRun(hero?.runs ?? 0, (process.env.DUNGEON ?? 'coldmarrow') as 'coldmarrow') : process.env.HEAT } : {}),
+      ...(process.env.HEAT === 'client' && hero ? { unlockLevel: hero.level, runsDone: hero.runs ?? 0 } : {}),
     } as never);
   }
   const runsDone = mode === 'delve1' ? 0 : mode === 'delve2' ? 1 : 2;
