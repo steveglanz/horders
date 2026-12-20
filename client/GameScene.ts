@@ -239,6 +239,8 @@ export interface SceneData {
   opts: WorldOptions;
   hud: Hud;
   onEnd: (w: World) => void;
+  /** Batch L step L6 (Door Peek): called once, as the run's first boss comes up. */
+  onBoss?: (w: World) => void;
   /** Co-op: the party session (host steps the World, guest mirrors it). */
   coop?: CoopSession;
   /** P2: the season glow the hero wears (GLOWS id), drawn under them. Looks only. */
@@ -290,6 +292,8 @@ export class GameScene extends Phaser.Scene {
   world!: World;
   hud!: Hud;
   private onEnd!: (w: World) => void;
+  private onBoss?: (w: World) => void;
+  private bossTold = false;
   private acc = 0;
   private paused = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -577,6 +581,8 @@ export class GameScene extends Phaser.Scene {
     this.botPings = new BotPings();
     this.hud = data.hud;
     this.onEnd = data.onEnd;
+    this.onBoss = data.onBoss;
+    this.bossTold = false;
     this.acc = 0;
     this.paused = false;
     this.queued = null;
@@ -2671,6 +2677,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'bossSpawn':
           this.shake = 0.6;
+          if (!this.bossTold) { this.bossTold = true; this.onBoss?.(w); }
           break;
         case 'tideTurn':
           // V8: Maelra's Sluicetide changes course (visuals draw the current).

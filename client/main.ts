@@ -17,7 +17,8 @@ import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
-import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { CHEST_A } from '../sim/content/chests';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -545,7 +546,18 @@ function startRun(bounty = false, key = false): void {
     coop: hosting ? coop! : undefined,
     log: runLog ?? undefined,
     onEnd: runEnded,
+    onBoss: bounty || hosting || runOpts.firstDelve ? undefined : doorPeek,
   });
+}
+
+/**
+ * Batch L step L6, Door Peek (Delver's Craft rank 2): as the boss comes up, say which chest a win opens. It is the end
+ * chest's own first roll (peekChest), so a win opens it or better. Solo and Fill runs only: the run's seed is the loot's.
+ */
+function doorPeek(w: World): void {
+  const s = w.summary();
+  const kind = peekChest(runSeed, s, hero);
+  if (kind) hud.ding(`Playing for ${CHEST_A[kind]}`);
 }
 
 function runEnded(w: World): void {
@@ -707,7 +719,7 @@ function resumeDelve(r: SavedRun): void {
       if (!hd2dWanted() || !hd2dMounted()) screen.hidden = true;
     });
     liveOpts = r.opts;
-    game.scene.start('game', { opts: r.opts, world: w, log: runLog, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: runEnded });
+    game.scene.start('game', { opts: r.opts, world: w, log: runLog, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: runEnded, onBoss: r.bounty || r.opts.firstDelve ? undefined : doorPeek });
   };
   if (game.isBooted && game.scene.getScene('game')) void go();
   else game.events.once(Phaser.Core.Events.READY, () => void go());
