@@ -87,6 +87,9 @@ Not chosen: renaming "Quench" (the game's verb in about 50 room lines and the Em
 each new skill (the tag on the button answers "where did it go" without another line to read).
 
 
+## Batch 16 step 5k (panel 20 Dec 2026, N1/N2): a big hit names its attack as it lands
+
+5c named the blow only when you go down and on the end screen. Now a hit that takes 15% of max health or more (`BIG_HIT_SHARE`, sim/mastery.ts) floats its name over your own hero for 1.6 s, in the hurt colour, one name at a time: the attack's own name when it had one ("Ground Pound!", the same `Telegraph.blow` / `lastBlow` 5c keeps), else the foe or hazard ("Smolderhusk!", "Kiln Heat!"). Smaller hits stay quiet; allies' hits don't show on your screen. Design calls open to Steve's veto: the 15% line, the bare name with "!" (not "Hit by ..."), foe name when the attack has none. Check `node tools/bighitcheck.cjs <out>` (320x568 and 430x932).
 ## Batch 16 step 5l (panel 20 Dec 2026, W1): every HUD chip and tag answers a tap
 
 Five testers tapped a chip in a fight and nothing happened (playtesters/reports/2026-12-20-batch16-5i/SUMMARY.md). Every

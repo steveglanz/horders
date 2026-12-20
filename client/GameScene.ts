@@ -327,6 +327,9 @@ export class GameScene extends Phaser.Scene {
   private ground!: Phaser.GameObjects.TileSprite;
   /** HD-2D look test (?hd2d=1): the 3D view drawn over this scene, when its module has loaded (client/hd2d/api.ts). */
   private hd2d: Hd2dView | null = null;
+  /** Batch 16 step 5k: the last big hit named over the hero, and when (world time), so one name shows at a time. */
+  private bigHitName = '';
+  private bigHitAt = -99;
   private hd2dAlpha = 1;
   /** The floor bridge (3D look): a second camera drawing the floor layer top-down into the canvas's corner, copied each frame. */
   private bridge: { cam: Phaser.Cameras.Scene2D.Camera; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; n: number; span: number; stamp: number; blank: boolean; cx: number; cy: number } | null = null;
@@ -661,6 +664,7 @@ export class GameScene extends Phaser.Scene {
     finishTextures(this);
     const w = this.world;
     this.firstQuenchSaid = false;
+    this.bigHitName = ''; this.bigHitAt = -99;
     audio.theme(themeFor(w.dungeonId));
 
     this.ground = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'ground').setOrigin(0.5).setScrollFactor(0).setDepth(-10);
@@ -1917,6 +1921,13 @@ export class GameScene extends Phaser.Scene {
           if (ev.hero !== undefined && ev.hero !== w.acting) break;
           this.shake = Math.max(this.shake, FEEL[ev.amount >= 20 ? 'hurtBig' : 'hurt'].shake);
           this.pulseVignette(ev.amount >= 20 ? 'hurt big' : 'hurt');
+          // Batch 16 step 5k: a big hit names its attack over your hero as it lands ("Ground Pound!"); one name at a time,
+          // so a beam's ticks or a pack's swings don't stack it.
+          if (ev.name && (ev.name !== this.bigHitName || w.time - this.bigHitAt > 1.2)) {
+            this.bigHitName = ev.name;
+            this.bigHitAt = w.time;
+            this.floatText(w.player.x, w.player.y - 72, ev.name, '#ff8a6a', 17, false, 1.6);
+          }
           break;
         case 'levelUp': {
           // Co-op: the pillar of light rises on whoever levelled.
@@ -8696,14 +8707,15 @@ export class GameScene extends Phaser.Scene {
     this.floatText(x, y - 40, `+${Math.round(amount)}`, '#7dffb0', 18, true);
   }
 
-  private floatText(x: number, y: number, s: string, color: string, size: number, heal = false): void {
+  private floatText(x: number, y: number, s: string, color: string, size: number, heal = false, life?: number): void {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;
     t.vx = heal ? 0 : (Math.random() - 0.5) * 60;
-    t.life = color === '#ffffff' || color === '#ffe08a' ? 0.7 : 1.1;
+    t.life = life ?? (color === '#ffffff' || color === '#ffe08a' ? 0.7 : 1.1);
+    t.vx = life ? 0 : t.vx;
   }
 }
 
