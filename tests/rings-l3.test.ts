@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World, RunSummary } from '../sim/world';
-import { EFFECT_SCORE, itemScore, loadoutFrom, makeItem, newHero, noBigRing, ringTreasuresDone, rollDrop, rollLoot } from '../sim/hero';
+import { EFFECT_SCORE, itemScore, loadoutFrom, makeItem, newHero, betterRoll, noBigRing, ringTreasuresDone, rollDrop, rollLoot } from '../sim/hero';
 import { Rng } from '../sim/rng';
 import { CHESTS } from '../sim/content/chests';
 import { TREASURES, RING, RING_FX, RING_FX_IDS, RingFxId, STATS, SLOT_MAIN, ringFxLine, ringFxValue } from '../sim/content/items';
@@ -74,6 +74,18 @@ describe('rings (batch L step L3)', () => {
       expect(ring.ringFx).toBeDefined();
     }
     expect(rings).toBe(20);
+  });
+
+  it('a better roll from a strong ring copy keeps the 1.6 share on the main stat', () => {
+    const held = { ...makeItem(new Rng(1), 'i1', 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), rank: 3 };
+    let hit = 0;
+    for (let k = 2; k < 80; k++) {
+      const r = betterRoll(makeItem(new Rng(k), `i${k}`, 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), held);
+      if (!r) continue;
+      hit++;
+      expect(r.stats[0].value).toBe(held.stats[0].value);
+    }
+    expect(hit).toBeGreaterThan(0);
   });
 
   it('a ring rolls 1.6 times the stats, and the Forge keeps the share', () => {

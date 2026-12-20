@@ -1838,9 +1838,11 @@ export class Hud {
       // says where it is.
       const wornT = (n: { treasure: keyof typeof TREASURES }) => Object.values(hero?.equipped ?? {}).some((id) => hero?.inventory.find((it) => it.id === id)?.treasure === n.treasure);
       // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
-      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.embers === undefined)
-        .map((n) => n.ilvl ? `${wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : `Your ${tName(n)} is now rank ${n.rank}`);
-      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl).map((n) => ({ name: tName(n), embers: n.embers! }));
+      // Batch L step L2b: a copy that gave the held one a better roll says so (it pays no embers when the Treasure is maxed).
+      const where = (n: { treasure: keyof typeof TREASURES }) => wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`;
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.roll || n.embers === undefined)
+        .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `${where(n)}: better roll, stats +${n.roll}%` : `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');

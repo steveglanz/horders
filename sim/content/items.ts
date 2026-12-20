@@ -531,6 +531,13 @@ export interface TreasureDef {
 export const TREASURE_MAX_RANK = 3;
 
 /**
+ * Batch L step L2b (loot-chase.md section 9): a copy whose stats, set to the held one's item level, beat the held one's by
+ * at least this share (item score of the stats alone) gives it that better roll. Below it the copy ranks up or breaks
+ * down as before, so a roll a hair better never reads as an upgrade.
+ */
+export const TREASURE_ROLL = { min: 0.02 };
+
+/**
  * The 43 Treasures (treasures.md table): every solo place's (the Wrackline has 5, the rest 6), the Hammerdeep's and the
  * Strongroom's two each, and two for each later place (batch 7 step 1). The Kiln's reuse its stand-ins (kiln-items.md);
  * the others were written and searched in their pass (foundry-glarewell-items.md, coldmarrow-wrackline-items.md,
@@ -806,7 +813,7 @@ export interface Item {
 }
 
 /**
- * Batch L step L3 (docs/design/loot-chase.md 2e and section 9; roadmap row L3): rings are very rare and very strong. An
+ * Batch L step L3 (docs/design/loot-chase.md 2e and section 10; roadmap row L3): rings are very rare and very strong. An
  * Epic-or-better ring no longer drops as a foe, boss or chest piece (noBigRing in sim/hero.ts); a Gilded chest holds one
  * RING.gilded of the time and a Hoard chest always does (CHESTS[...].ring). It rolls RING.stats times the stats of
  * another piece of its level, and one that is not a Treasure carries one RING_FX effect. Common to Rare rings still
