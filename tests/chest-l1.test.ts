@@ -52,11 +52,14 @@ describe('rollLoot gives a won delve one chest', () => {
       const def = CHESTS[chest!.kind];
       seen.add(chest!.kind);
       expect(chest!.items).toEqual(items);
-      expect(items.length).toBe(chestPieces(chest!.kind, 10) + (def.ring ? 1 : 0));
+      // Batch L step L3: a Hoard always holds a ring, a Gilded sometimes, the others never; the ring comes last.
+      const rings = items.length - chestPieces(chest!.kind, 10);
+      expect(rings).toBe(def.ring === 1 ? 1 : def.ring ? rings : 0);
+      expect(rings === 0 || rings === 1).toBe(true);
       for (const it of items) expect(Object.keys(def.rarity)).toContain(it.rarity);
-      // A Treasure takes its own slot (treasures.md rule 1), so only a plain piece shows the ring slot (rings get their own rules in L3).
-      const last = items[items.length - 1];
-      if (def.ring && !last.treasure) expect(last.slot).toBe('ring');
+      // A strong ring is only ever the chest's own ring (a piece may still be a Common to Rare ring or a ring Treasure).
+      const big = (it: (typeof items)[number]) => !!it.strong;
+      items.forEach((it, k) => { if (k < items.length - rings) expect(big(it)).toBe(false); else expect(it.slot).toBe('ring'); });
       // Item level as the old end chest: hero level + 2 + tier - 1, give or take 1.
       for (const it of items) expect(Math.abs(it.ilvl - (12 + 2 + 9))).toBeLessThanOrEqual(1);
     }

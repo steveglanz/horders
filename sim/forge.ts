@@ -7,7 +7,7 @@
 import { Rng } from './rng';
 import { heroMaxLevel, type HeroProfile } from './hero';
 import { MAX_TIER } from './content/scaling';
-import { Item, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
+import { Item, RING, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
 import { KEYS, keyIlvl } from './content/keys';
 
 /**
@@ -106,7 +106,7 @@ export function raisedStats(it: Item): Item['stats'] {
   const main = SLOT_MAIN[it.slot];
   return it.stats.map((s, k) =>
     k === 0 && s.stat === main
-      ? { stat: s.stat, value: round1(STATS[main].perLevel * base(it.ilvl + 1) * 1.6) }
+      ? { stat: s.stat, value: round1(STATS[main].perLevel * base(it.ilvl + 1) * 1.6 * (it.strong ? RING.stats : 1)) }
       : { stat: s.stat, value: round1(s.value * ratio) });
 }
 
@@ -220,7 +220,8 @@ export function temperItem(h: HeroProfile, itemId: string): { from: Stat; to: St
   if (!pool.length) return null;
   const from = it.stats[worst].stat;
   const to = pool[rng.int(pool.length)];
-  it.stats[worst] = { stat: to, value: round1(STATS[to].perLevel * base(it.ilvl) * rng.range(0.85, 1.2)) };
+  // Batch L step L3: a strong ring's new stat keeps its RING.stats share.
+  it.stats[worst] = { stat: to, value: round1(STATS[to].perLevel * base(it.ilvl) * rng.range(0.85, 1.2) * (it.strong ? RING.stats : 1)) };
   h.embers -= check.cost;
   h.forged = (h.forged ?? 0) + 1;
   return { from, to };
