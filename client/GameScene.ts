@@ -1933,10 +1933,12 @@ export class GameScene extends Phaser.Scene {
           this.pulseVignette(ev.amount >= 20 ? 'hurt big' : 'hurt');
           // Batch 16 step 5k: a big hit names its attack over your hero as it lands ("Ground Pound!"); one name at a time,
           // so a beam's ticks or a pack's swings don't stack it.
+          // Step 5p: damage that adds up names itself too ("Lob ×3!"); a name right after another floats a line higher.
           if (ev.name && (ev.name !== this.bigHitName || w.time - this.bigHitAt > 1.2)) {
+            const stack = w.time - this.bigHitAt < 0.6 ? 22 : 0;
             this.bigHitName = ev.name;
             this.bigHitAt = w.time;
-            this.floatText(w.player.x, w.player.y - 72, ev.name, '#ff8a6a', 17, false, 1.6);
+            this.floatText(w.player.x, w.player.y - 72 - stack, ev.name, '#ff8a6a', 17, false, 1.6);
           }
           break;
         case 'levelUp': {
