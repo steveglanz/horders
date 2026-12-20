@@ -124,6 +124,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
 const BOIL_SHOW = 30;
+/** Batch 16 step 5r: an ally row turns "low" under `on` of their max health and clears over `off` (no flicker at the line). */
+export const ALLY_LOW = { on: 0.35, off: 0.45 };
 function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: string): string {
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
@@ -1182,7 +1184,9 @@ export class Hud {
     if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${OPENING_LINES.draft}`);
     // Batch 16 step 5n (new player, 20 Dec panel): "Back to level 1 next delve" read as odd at that moment; say whose
     // level starts over.
-    if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', `<br>${RUN_LEVEL_RESET}`);
+    // Batch 16 step 5r (small phone panel, 5o, 320 Large text: "three lines of small green caps" over the title): the
+    // note is plain words under the caps, one line.
+    if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${RUN_LEVEL_RESET}</span>`);
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
@@ -1474,7 +1478,10 @@ export class Hud {
     // goes above and the sub takes the banner's whole width, up to four lines.
     // Batch 16 step 5m (small phone panel, 320x568 with Large text): a warning too ("Thin Ice!  The river cracks. Stay off
     // open water. She's stuck and takes..." lost its end, 2 of 2 boss warnings).
-    if (b.classList.contains(two) && subEl.scrollHeight > subEl.clientHeight + 1) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
+    // Batch 16 step 5r (small phone panel, 5o, 320x568 Large text): a title beside a sub that wrapped read as two broken
+    // pieces ("Foe trick: Warded | Save a big hit for the shield."). On a portrait phone a wrapped sub always goes under.
+    const portrait = this.narrow.matches && window.innerHeight > window.innerWidth;
+    if (b.classList.contains(two) && (portrait || subEl.scrollHeight > subEl.clientHeight + 1)) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
     // A follow-up shows once this banner times out, unless another banner takes its place first.
     this.bannerNext = next;
     this.bannerNextAt = 0;
@@ -1499,7 +1506,7 @@ export class Hud {
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
-  private partyRows: { hero: number; el: HTMLElement; fill: HTMLElement; tag: HTMLElement; mark: HTMLElement; markText: string; down: boolean; reviving: boolean; hp: number; heal: HTMLElement }[] = [];
+  private partyRows: { hero: number; el: HTMLElement; fill: HTMLElement; tag: HTMLElement; mark: HTMLElement; markText: string; down: boolean; reviving: boolean; hp: number; heal: HTMLElement; low?: boolean }[] = [];
 
   private buildParty(w: World): void {
     const box = $('party');
@@ -1599,6 +1606,7 @@ export class Hud {
       if (down !== r.down) {
         r.down = down;
         r.el.classList.toggle('down', down);
+        if (down) { r.el.classList.remove('fell'); void r.el.offsetWidth; r.el.classList.add('fell'); }
       }
       // The Flue: an ally's Decree counts down on their row; Spent allies can't take one.
       const dec = w.dungeonId === 'flue' && !down ? w.regentDecree.find((d) => d.hero === r.hero) : undefined;
@@ -1606,13 +1614,20 @@ export class Hud {
       // The Pressworks: a Pressed ally (took the last Downstroke) can't take the next one; their row says so, in red
       // (no seconds: the name keeps its room, and the mark by the hero runs down the time).
       const pressed = w.dungeonId === 'pressworks' && !down && (q.pressedT ?? 0) > 0;
-      const mt = dec ? `${Math.ceil(dec.t)}s` : spent ? 'Spent' : pressed ? 'Pressed' : '';
+      // Batch 16 step 5r (co-op duo, 5o panel: as the Lumen, "Cutwick down, noticed after"): an ally under
+      // ALLY_LOW.on of their health has a red, pulsing row, marked "Heal!" when you're the party's healer ("Low"
+      // otherwise); it clears over ALLY_LOW.off. Going down flashes the row once (the allyDown/roleDown sound plays too).
+      const low = !down && q.hp < q.maxHp * (r.low ? ALLY_LOW.off : ALLY_LOW.on);
+      r.low = low;
+      const healer = roleOf(CLASSES[w.heroes[w.acting].cls].role, w.player.stance) === 'healer';
+      const mt = dec ? `${Math.ceil(dec.t)}s` : spent ? 'Spent' : pressed ? 'Pressed' : low ? (healer ? 'Heal!' : 'Low') : '';
       if (mt !== r.markText) {
         r.markText = mt;
         r.mark.textContent = mt;
         r.el.classList.toggle('decree', !!dec);
         r.el.classList.toggle('spent', spent);
         r.el.classList.toggle('pressed', pressed);
+        r.el.classList.toggle('low', low && !dec && !spent && !pressed);
       }
       const reviving = rev > 0;
       if (reviving !== r.reviving) {

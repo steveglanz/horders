@@ -1794,7 +1794,7 @@ export class Hub {
 
   /**
    * Batch 16 step 5n (co-op duo, 20 Dec panel: the Forge's lower half sat empty under "Equip best", with "no obvious
-   * upgrade action" while the hub badge said Upgrade gear): on phones, under the bag, the Forge's own line: the
+   * upgrade action" while the hub badge said Upgrade gear): on phones, above the bag grid (5r), the Forge's own line: the
    * cheapest next raise of a worn piece, as a button that opens its card, or what it waits on.
    */
   private forgeHere(h: HeroProfile): string {
@@ -1810,7 +1810,7 @@ export class Hub {
     // The button names the piece and the level; its card (one tap) lists what the raise adds.
     const what = `${verb} your ${SLOT_LABEL[best.it.slot].toLowerCase()} to iLvl ${best.it.ilvl + 1}`;
     const body = best.ok
-      ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost">${best.cost}</span></button>`
+      ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost fcost" aria-label="${best.cost} embers"><i class="coin"></i>${best.cost}</span></button>`
       : `<div class="muted small">${/^Needs|needs/.test(best.reason ?? '') ? `Next: ${what}${gain ? ` (${gain})` : ''}, ${best.cost} embers (you have ${h.embers.toLocaleString()}).` : best.reason ?? ''}</div>`;
     return `<div class="sec-h"><span>Forge</span><span class="muted">Tap a piece to Upgrade or Temper it</span></div>${body}`;
   }
@@ -1969,9 +1969,11 @@ export class Hub {
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
         + hint + this.equipBestBtn(h)
         + (wornItems.length ? `<div class="igrid">${wornItems.map(tile).join('')}</div>` : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
+        // Batch 16 step 5r (min-maxer, 5o panel: the Forge line sat under 580 bag tiles, so nobody scrolled to it):
+        // the Forge's line goes right under what you wear, above the bag grid.
+        + this.forgeHere(h)
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
-        + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>')
-        + this.forgeHere(h);
+        + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
       $('bagList').querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
         const it = h.inventory.find((i) => i.id === b.dataset.i)!;

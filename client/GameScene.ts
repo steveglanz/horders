@@ -3103,6 +3103,10 @@ export class GameScene extends Phaser.Scene {
       // Colossus is the same dark cinder, so he gets it too, and so does the Furnace Regent's black iron. Grandmother
       // Slag's raid pot is dark iron too: the soft flash turned her flat beige a third of the fight (tools/slagflashshots.cjs).
       if (e.flash > 0 && (e.kind === 'vorhulm' || e.kind === 'colossus' || e.kind === 'regent' || e.kind === 'grandmotherSlag')) s.setTint(0x1c0c04).setTintMode(Phaser.TintModes.ADD);
+      // Batch 16 step 5r (casual, 5o panel: a Clinker drawn as a white silhouette at 100% health, 2 of 6 looks): hits
+      // soaked by a ward (a Warded named foe, a Court Ward) leave its health full, and three bots' autos kept the solid
+      // white flash on nonstop. A warded foe's hit brightens it a little, cool, like a ward's shimmer.
+      else if (e.flash > 0 && e.ward > 0 && !idleRank(e)) s.setTint(0x4a5a6a).setTintMode(Phaser.TintModes.SCREEN);
       else if (e.flash > 0) s.setTint(idleRank(e) ? (e.kind === 'ondrel' ? 0x3a2e26 : 0x6a5a4a) : 0xffffff).setTintMode(idleRank(e) ? Phaser.TintModes.SCREEN : Phaser.TintModes.FILL);
       else if (e.stunT > 0) s.setTint(0x8fd8ff).setTintMode(Phaser.TintModes.MULTIPLY);
       else if (e.burnT > 0) s.setTint(0xffa060).setTintMode(Phaser.TintModes.MULTIPLY);
@@ -5216,7 +5220,7 @@ export class GameScene extends Phaser.Scene {
   /** CSS px of the screen's top that the HUD covers (the top row, party frames' first row, boss panel, hints), refreshed
    * twice a second: reading the layout every frame would force a reflow. `banner` is the cast banner's box while it
    * shows (CSS px), or undefined. */
-  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
+  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
 
   /** The party frames' box in world units, if they are showing (refreshed with clearView's HUD read). */
   private partyBox(): { l: number; r: number; t: number; b: number } | undefined {
@@ -6290,7 +6294,17 @@ export class GameScene extends Phaser.Scene {
       const top0 = Math.max(this.hudCover.px, this.hudCover.row) - rect.top;
       const bn = this.hudCover.banner;
       const withBanner = bn && bn.bottom - rect.top < bar - 2 * HERO_BAND - 60 ? Math.max(top0, bn.bottom - rect.top) : top0;
-      const lo = withBanner + HERO_BAND, hi = bar - HERO_BAND;
+      // Batch 16 step 5r (survivors fan, 5o panel: in 2D the hero stood half under the fight banner or the coach tip
+      // over the action bar): a banner or coach tip in the lower half, across the hero's column, is the band's floor
+      // too, while the band keeps room for the hero.
+      const cx = (view ? (view.project(px, py)?.x ?? rect.width / 2) : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0)) * zc) + rect.left;
+      let floor = bar;
+      for (const c of [bn, this.hudCover.coach]) {
+        if (!c || c.left > cx + 24 || c.right < cx - 24) continue;
+        const t = c.top - rect.top;
+        if (t > (top0 + bar) / 2 && t - HERO_BAND - (withBanner + HERO_BAND) > 20) floor = Math.min(floor, t);
+      }
+      const lo = withBanner + HERO_BAND, hi = floor - HERO_BAND;
       if (hy !== null && hi - lo > 20) {
         want = this.bandY;
         if (hy > hi) want += (hy - hi) / k;
@@ -6331,6 +6345,9 @@ export class GameScene extends Phaser.Scene {
       const pe = document.getElementById('party');
       const pr = pe && !pe.hidden ? pe.getBoundingClientRect() : undefined;
       this.hudCover.party = pr && pr.width > 0 && pr.height > 0 ? pr : undefined;
+      const co = document.getElementById('coach');
+      const cr = co && !co.hidden && co.childElementCount ? co.getBoundingClientRect() : undefined;
+      this.hudCover.coach = cr && cr.width > 0 && cr.height > 0 ? cr : undefined;
     }
     const ch = this.game.canvas.getBoundingClientRect().height || 1;
     // Never take more than 40% of the view, so a tall panel can't push arrows down into the fight.

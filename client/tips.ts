@@ -63,7 +63,15 @@ function show(el: Element): void {
   let x = r.left + r.width / 2 - b.width / 2;
   x = Math.max(8, Math.min(W - b.width - 8, x));
   let y = r.top - b.height - 10;
-  if (y < 8) y = Math.min(H - b.height - 8, r.bottom + 10);
+  if (y < 8) {
+    y = r.bottom + 10;
+    // Batch 16 step 5r (veteran, 5o panel: the Door guard line's tip hid the run's chip row, so the Omens strip read as
+    // one icon): a run HUD line's tip that drops below goes under the chip row too, unless that's off the screen.
+    const fx = el.closest('#hud') && !el.closest('#fxRow') ? document.getElementById('fxRow') : null;
+    const fr = fx?.getClientRects().length ? fx.getBoundingClientRect() : null;
+    if (fr && fr.height > 0 && fr.bottom + 8 + b.height < H) y = Math.max(y, fr.bottom + 8);
+    y = Math.min(H - b.height - 8, y);
+  }
   box.style.left = `${Math.round(x)}px`;
   box.style.top = `${Math.round(Math.max(8, y))}px`;
 }

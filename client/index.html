@@ -191,6 +191,14 @@
   @keyframes decreePulse { from { box-shadow: 0 0 4px rgba(255,138,61,0.35); } to { box-shadow: 0 0 12px rgba(255,138,61,0.75); } }
   @media (prefers-reduced-motion: reduce) { .pf.decree { animation: none; } }
   .pf.down .pfn i { display: inline; }
+  /* Batch 16 step 5r: an ally low on health (ui.ts ALLY_LOW) pulses red with "Heal!" (you heal) or "Low"; a fall flashes once. */
+  .pf.low { border-color: rgba(255,77,61,0.85); animation: pfLow 0.8s ease-in-out infinite alternate; }
+  .pf.low .pfd { color: #fff2ee; background: #c42a2a; }
+  .pf.low .pfr { display: none; }
+  .pf.fell { animation: pfFell 0.9s ease-out; }
+  @keyframes pfLow { from { box-shadow: 0 0 0 rgba(255,77,61,0); } to { box-shadow: 0 0 12px rgba(255,77,61,0.75); } }
+  @keyframes pfFell { 0% { box-shadow: 0 0 16px rgba(255,77,61,0.95); border-color: #ff4d3d; } 100% { box-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { .pf.low, .pf.fell { animation: none; } .pf.low { box-shadow: 0 0 8px rgba(255,77,61,0.6); } }
   /* The buff chips sit on one line with this delve's Omens (30 Nov playtest: Omens were never shown in play).
      Each Omen is a small glyph chip; a tap (or hover) shows its name and what it does. */
   #fxRow { display: flex; gap: 5px; margin: 6px 0 0 48px; }
@@ -996,6 +1004,8 @@
   #heatText b { font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
   #quests .q.now { display: inline-block; padding: 5px 10px; border-radius: 10px; background: rgba(28,18,16,0.85); border: 1px solid var(--line); }
   .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--xp); }
+  /* Batch 16 step 5r: a once-only note under a caps eyebrow reads as plain words, one line at 320. */
+  .eyebrow .eb-note { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 0.9; }
   #draft h2 { font-size: clamp(26px, 6vw, 34px); margin-top: 4px; text-shadow: none; }
   #draft .panel { background: radial-gradient(ellipse at top, rgba(79,227,193,0.08), transparent 55%), var(--panel); }
   .card { border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--branch) 10%, transparent), rgba(0,0,0,0.3) 60%); border-top-width: 3px; }
@@ -1207,6 +1217,20 @@
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
     #pause .snd-panel input[type=range] { min-height: 40px; }
     #pause .panel button { min-height: 48px; }
+  }
+  /* Batch 16 step 5r (small phone panel, 5o, 320x568 Large text: "4 of 5 items are visible and the fifth is hidden
+     under the buttons"): on a short portrait phone a loot row is one line, the name then its iLvl at the right (the
+     rarity is the row's colour; slot, flavour line and stats are a hold away, in the full card). A long name wraps
+     whole rather than losing its end. */
+  @media (max-width: 560px) and (max-height: 700px) and (orientation: portrait) {
+    #rewards .item { padding: 6px 10px; }
+    #rewards .item + .item { margin-top: 4px; }
+    #rewards .item .info { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+    #rewards .item .info > .st { display: none; }
+    #rewards .item .info > .st:has(.il) { display: block; flex: none; margin: 0 0 0 auto; font-size: 0; white-space: nowrap; }
+    #rewards .item .info > .st .il { font-size: 12px; }
+    /* And the loot comes before the Hero XP box (the headline already says "Level N!"; the bar is a scroll away). */
+    #end:not(.home, .rush, .deeper, .openloss) #rewards { order: -1; }
   }
   /* Portrait phones, 12 Dec (Steve: "the buttons are very small and things are hard to read"): the ability tiles grow
      with the phone, 72 px at 320 wide up to 92 px on an iPhone 15 Pro Max (430), and every word on them grows with the
@@ -1949,6 +1973,9 @@
   .sbtn.ebest .gain { color: #6fe39a; font-weight: 700; margin-left: 8px; font-size: 12px; }
   .sbtn.sall { min-height: 32px; padding: 0 12px; font-size: 12px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
   .sbtn.sall .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
+  /* Batch 16 step 5r: the Forge line's cost reads apart from the iLvl, with the ember coin ("iLvl 48197" was glued). */
+  .forge-go .fcost { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: var(--ember); font-weight: 700; }
+  .forge-go .fcost .coin { width: 11px; height: 11px; flex: none; }
   body.tabs .sbtn.sall { min-height: 44px; }
   .sa-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
   .sa-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; margin: 2px 0 10px; }
