@@ -105,6 +105,8 @@ export function felledBy(cause: string): string {
  */
 export function blowLine(cause: string, blow?: string): string {
   if (!blow || blow === cause) return felledBy(cause);
+  // Batch 16 step 5zj: an Omen's own mark says it is an Omen: "Felled by Fire Circle (an Omen)".
+  if (OMEN_BY_NAME.has(cause) && `Felled by ${blow} (an Omen)`.length <= BLOW_MAX) return `Felled by ${blow} (an Omen)`;
   const foe = short(cause);
   const both = `Felled by ${blow} (${foe})`;
   return blow === foe || both.length > BLOW_MAX ? `Felled by ${blow}` : both;
