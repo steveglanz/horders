@@ -11518,7 +11518,8 @@ export class World {
     if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
     // The Glass Heir: not while a Glass Double's beam is up (RESTLESS; one answer on screen at a time, #1086).
     if (e.kind === 'lensmother' && this.telegraphs.some((t) => t.alive && t.owner >= 0 && this.enemies[t.owner]?.kind === 'glassDouble')) return;
-    this.tgT = move.every ?? TOGETHER.every;
+    // FILL_PLAYER_JOB.every (step 5zs): in a Fill run every boss's party move comes this often (Cousins and raid bosses were 30 s).
+    this.tgT = this.fillBots ? FILL_PLAYER_JOB.every : (move.every ?? TOGETHER.every);
     this.tgName = move.name;
     if (move.kind === 'spread') {
       this.tgMarkT = TOGETHER.spread.show;
@@ -14664,8 +14665,12 @@ export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, r
  * wins (avg Ember 8/8, Bulwark 7/8, Flue Lumen 8/8) while a still one loses more on screen in the first 30 s (Ember
  * 22 -> 57%, Bulwark 16 -> 26%, Lumen 9 -> 14%). Measured with tools/bossfeel.ts STILL_BOSS=1 and roomfeel, seeds 1-8
  * (project files horders/classes/batch16-step5zm/).
+ * `every` (batch 16 step 5zs, Steve's pick 20 Dec 2026 "Both"): in a Fill run every boss's party move (TOGETHER) comes
+ * every 21 s; the Cousins and raid bosses were 30 s, so a 30 s window by hand met 0-1 marks (Flue t12: 0 of 8). At 21 s
+ * every 10-40 s window met one (8/8 on Ash Bulwark, Ash Ember, Flue Lumen), a still Lumen lost 15 -> 25% on screen in it
+ * and a moving player's wins held (avg 7/8/8 -> 7/7/8). Seeds 1-8, project files horders/classes/batch16-step5zs/.
  */
-export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85 };
+export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85, every: 21 };
 export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };
