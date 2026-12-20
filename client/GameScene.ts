@@ -8615,7 +8615,9 @@ export class GameScene extends Phaser.Scene {
         mix: rank === 'normal' || rank === 'elite' ? FLASH_MIX[rank] : 0,
       };
     }
-    if (f.num && (mine || size !== 'tap')) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
+    // Batch 16 step 5zd (small phone panel, 20 Dec: "0 0" over a Warded foe): a hit its ward soaked whole shows no number;
+    // the ward's ring and the shield on its frame say why.
+    if (f.num && amount > 0 && (mine || size !== 'tap')) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
     if (!mine) return;
     if (f.stopMs > 0 && !this.coop && this.time.now - this.lastCritStop > STOP_GAP_MS) {
       this.lastCritStop = this.time.now;

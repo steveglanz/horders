@@ -112,9 +112,17 @@ export const HEARTH_AT = { x: 64, y: 106 };
  */
 export const HEARTH_PLATE = { px: 62, py: 104, name: 'Hearth', does: 'Pick a delve' };
 
-/** The whole-number scale that fits the scene in a box (town.md: 390x844 gives x3, 320x568 gives x2). */
-export function townScale(boxW: number, boxH: number): number {
-  return Math.max(1, Math.floor(Math.min(boxW / TOWN_W, boxH / TOWN_H)));
+/**
+ * Batch 16 step 5zd (small phone panel, 20 Dec, 320x568 with Large text): a two-row Hearthkeeper line or a "New" place
+ * pill made the foot ~16 px taller, the box fell to 309 px (x2 needs 320) and the scene dropped to x1, where the six
+ * name plates sat on each other. On a phone held upright the scene may lose up to this many logical px of night sky off
+ * its top (the Long Hall's roof starts at y 30) to keep the bigger scale; the box clips the sky (clay.css #town).
+ */
+export const SKY_CROP = 26;
+/** The whole-number scale that fits the scene in a box (town.md: 390x844 gives x3, 320x568 gives x2). `crop`: logical
+ * px of sky the box may cut off the scene's top (SKY_CROP on an upright phone, 0 elsewhere). */
+export function townScale(boxW: number, boxH: number, crop = 0): number {
+  return Math.max(1, Math.floor(Math.min(boxW / TOWN_W, boxH / (TOWN_H - crop))));
 }
 
 // Glaze ramps (tools/kit/glaze.py RAMPS), only the steps the town uses.
