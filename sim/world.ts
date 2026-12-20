@@ -2563,7 +2563,8 @@ export class World {
     const guard = 1 + clinker;
     const party = this.cls !== 'slagbinder' || p.stance === 'anvil' ? 1 : this.heroes.length > 1 ? (this.dungeonId === 'flue' ? SLAG_KIT.fluePartyDmg : SLAG_KIT.partyDmg) : this.gunner ? SLAG_KIT.gunnerSoloDmg : SLAG_KIT.soloDmg;
     const hot = this.cls === 'emberwright' && p.heat >= OVERHEAT.from ? OVERHEAT.mult : 1;
-    return hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
+    const zmBot = this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots ? ZM.botDmg : 1;
+    return zmBot * hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
   }
   get volleyCooldown(): number {
     return (0.9 / dpow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / (1 + TREE.briskHaste * this.tree('brisk'));
@@ -5681,6 +5682,7 @@ export class World {
     amount *= this.bossFightMult * (unblockable ? 1 : this.harderHit);
     // FILL_BOT_AIM (batch 16 step 5b): outside a boss fight, a Fill bot takes room hits harder, so its frame moves.
     if (this.fillBotInRoom()) amount *= FILL_BOT_AIM.hit;
+    if (ZM.botHurt !== 1 && this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && this.bossUp) amount *= ZM.botHurt;
     // Sand Glass (a Relic): until the boss boils over, its fight hits its carrier harder.
     if (p.relic === 'sandGlass' && this.boilStart < 0 && this.encounterDef.id === this.dungeonDef.boss) amount *= RELIC.sandHit;
     // Fire Brick (a Relic): less from every hit while standing still, more while moving.
@@ -11439,8 +11441,8 @@ export class World {
     if (move.kind === 'spread') {
       this.tgMarkT = TOGETHER.spread.show;
       // Alone: the mark stays on the floor where you stand now (step 5za).
-      this.tgPlanted = this.heroes.length === 1;
-      if (this.tgPlanted) { this.tgSpotX = this.player.x; this.tgSpotY = this.player.y; }
+      this.tgPlanted = this.heroes.length === 1 || (ZM.plant > 0 && !!this.fillBots);
+      if (this.tgPlanted) { const q0 = this.heroPlayer(0); this.tgSpotX = q0.x; this.tgSpotY = q0.y; }
     } else {
       // Beside a living hero, square to her (so a pull to her or a push away doesn't carry them off it), kept on the floor.
       const alive: number[] = [];
@@ -11506,9 +11508,16 @@ export class World {
     const S = TOGETHER.spread;
     const centres: { x: number; y: number }[] = [];
     const planted = this.tgPlanted && this.heroes.length === 1;
+    const zmPlant = this.tgPlanted && this.heroes.length > 1;
     this.tgPlanted = false;
     if (planted) centres.push({ x: this.tgSpotX, y: this.tgSpotY });
-    else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push({ x: q.x, y: q.y }); }
+    else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push(k === 0 && zmPlant ? { x: this.tgSpotX, y: this.tgSpotY } : { x: q.x, y: q.y }); }
+    if (zmPlant) {
+      // ZM: the player's planted spot costs ZM.plant to whoever stands in it (the bots' marks as before).
+      const c0 = centres[0];
+      this.eachHero(() => { const q = this.player; if (dist2(q.x, q.y, c0.x, c0.y) <= sq(S.r + PLAYER_RADIUS)) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, ZM.plant) * this.tgScale(), -1, true, this.tgName); });
+      centres.shift();
+    }
     const boss = this.bossIndex >= 0 ? this.enemies[this.bossIndex] : undefined;
     const each = planted ? S.planted : this.heroes.length === 1 ? S.solo : ((boss && TOGETHER.moves[boss.kind]?.hit) ?? S.hit);
     this.eachHero(() => {
@@ -14551,6 +14560,7 @@ export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, r
  * on and wakes the next room alone; in a room fight a bot more than `fight` units off is pulled back, harder the further
  * it is (full `pull` at `fight` + `ramp`). `fight` sits inside the Lumen's heal reach (LUMEN_RANGE 500). 0 turns a part off.
  */
+export const ZM = { plant: Number(globalThis.process?.env?.ZM_PLANT ?? 0), botDmg: Number(globalThis.process?.env?.ZM_BOTDMG ?? 1), botHurt: Number(globalThis.process?.env?.ZM_BOTHURT ?? 1) };
 export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };

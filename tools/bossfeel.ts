@@ -27,6 +27,7 @@ const mode = process.env.MODE ?? 'solo';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10,11,12').split(',').map(Number);
 const players = (process.env.PLAYER ?? 'still,casual,avg,bot').split(',');
 const STILL_R = Number(process.env.STILL_R ?? 260);
+const STILL_BOSS = process.env.STILL_BOSS === '1';
 const TOP = Number(process.env.TOP ?? 6);
 const hero: (HeroProfile & { cls?: ClassId; runs?: number }) | null = process.env.HERO ? JSON.parse(readFileSync(process.env.HERO, 'utf8')) : null;
 const cls = (process.env.CLS ?? hero?.cls ?? 'emberwright') as ClassId;
@@ -40,7 +41,8 @@ function driver(player: string, seed: number): (w: World) => Input {
   return (w) => {
     const inp = botInput(w, 1);
     const p = w.player;
-    const near = w.enemies.some((e) => e.alive && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < STILL_R ** 2);
+    // STILL_BOSS=1: once the boss is up, never move at any range (the panel's ranged heroes stood well back from her).
+    const near = (STILL_BOSS && w.bossUp) || w.enemies.some((e) => e.alive && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < STILL_R ** 2);
     return near ? { ...inp, x: 0, y: 0, roll: false } : inp;
   };
 }
