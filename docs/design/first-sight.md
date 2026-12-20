@@ -97,6 +97,17 @@ each new skill (the tag on the button answers "where did it go" without another 
 
 Design call (open to Steve's veto): when **12% of max health goes inside 2 s** (`BURST_SHARE`, `BURST_WINDOW`, sim/mastery.ts), from one hit or many, what took most of it floats over your hero like a big hit, with its hit count from 2 to 6: "Lob ×3!", "Beadle ×2!"; a ring or pool with more ticks floats its bare name ("Lava!"). Then the count starts again, so the next name needs a fresh 12%. A single hit of 15%+ still names itself at once (5k). "its Mirror Ward" floats as "Mirror Ward!". A name within 0.6 s of another floats a line higher. After: every burst in the four runs above is named; hour-10 Kiln t15 floats about 1 name a run. Play driver `look` now reports `run.lastHitName` (name, game time, seconds ago) and actions.log notes it. Checks: `node tools/bighitcheck.cjs <out>` (adds "Lob ×3!"), `tests/burst-hit.test.ts`.
 
+## Batch 16 step 5v (panel 5t, 20 Dec 2026, N2): the damage name reaches the screen
+
+The 5t panel's `look` had "Kindled Dead ×2!" and "Kettle ×5!" 0.2-0.6 s of game time after the hit, but no name in the screenshot; the veteran's slow drains (338 -> 27 over ~30 s, 974 -> 330 in the boss) and his killing blow were never named.
+
+- **Why the shots had no name (proven):** floats aged on the real clock (`render`'s frame time), while tools/playdriver.cjs freezes the game between commands (warp 0). A tester's next `look` comes seconds of real time later, at the same game time, so the 1.6 s name had faded. On main, `node tools/hitnamecheck.cjs` with `DIST=<main build>`: after 2.5 s of real time at 0.00 s of game time, no name. A real phone frame longer than the sim's 0.25 s cap (and pause, the opening's holds) did the same. **Not the float pool:** a probe of real pack fights at warp 1 (2D, hour-10 Kiln t15 perfect and average bot, Fill Ashvents t9) peaked at 8-12 of the 28 floats live; and with 40 numbers poured over a fresh name, the name (1.6 s, the longest life) outlives the numbers, so it is still drawn 0.5 s later on main too.
+- **Fix:** while a run runs, floats age on the game's clock (`w.time` plus the frame's tick fraction, client/GameScene.ts `floatClock`); outside a run, the real clock as before.
+- **Design call (open to Steve's veto), a slow drain:** as the hero's health falls past **half** and past **a quarter** (`DRAIN_LINES`, sim/mastery.ts), what took most of it in the last **10 s** (`DRAIN_WINDOW`) floats over the hero like a burst ("Warded Crock ×4!"). Each line names once and re-arms when health is back 10% above it (`DRAIN_REARM`), so at most two drain names per heal. Chosen over "25% in 8 s" because the veteran's drains ran at about 1-2% of max health a second, under any window short enough to mean "just now". Measured with tools/burstfeel.ts (4 seeds): hour-10 Kiln t15 casual 5 -> 5 names in 4 runs, still player 1 -> 1 in 3 runs (both never fell past half unnamed); Fill Ashvents t9 casual Bulwark (0/4 wins) 54 -> 65 names in 4 runs.
+- **Design call, the killing blow:** the hit that downs the hero names itself as it lands, whatever its size (the end screen and the down banner already name it), so `look`'s lastHitName and the float carry it.
+
+Checks: `node tools/hitnamecheck.cjs <out>` (320x568, 430x932, 2D: frozen 2.5 s, pack of 40 numbers, drain past half at hit 4, killing blow) ALL PASS (main fails frozen, drain and blow); `tests/hit-name-5v.test.ts`; bighitcheck and openingcheck ALL PASS; vitest 2174 pass.
+
 ## Batch 16 step 5l (panel 20 Dec 2026, W1): every HUD chip and tag answers a tap
 
 Five testers tapped a chip in a fight and nothing happened (playtesters/reports/2026-12-20-batch16-5i/SUMMARY.md). Every
@@ -147,6 +158,19 @@ Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vit
 | 2D Clinker drawn as a white silhouette at 100% (casual) | Cause: hits soaked by a ward (Warded Omen, a Warded named foe, a Court Ward) leave health full, and three bots' autos kept the solid white hit flash on. A warded foe's hit now brightens it a little, cool grey-blue (forced-ward probe: main 4-16 white samples, branch 0). 3D unchanged |
 | Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
 | Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
+
+## Batch 16 step 5y (panel 5t, 20 Dec 2026, N3): the panel's small things, one PR
+
+Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5y.cjs <out>` (main 4 FAIL, branch ALL PASS).
+
+| Found | Fix or reason |
+|---|---|
+| The fork's two doors were "unlabelled brown arches" (min-maxer, mm-010-doors) | Cause: the door signs hid while any room was awake, and with every room a fight the room before the fork always is one, so a hand player fought beside bare arches. The signs now stand through that fight (dimmed to 0.7); the big "Two doors: pick one" line still waits for a quiet room. 3D draws the same sign objects (drawLabels3d keeps their alpha), so it had the same gap and gets the same fix; this container has no 3D to shoot it |
+| At 320 the coach tip box covers the lower-left floor (small phone) | On portrait phones at most 360 x 700 the corner tip is see-through (background 0.6, text shadow) and 12 px (13 px with Large text): 139x144 to 139x121 px at 320x568 |
+| Hub plates 30 px tall (small phone, from `look`) | Reason, no change: `look` measured the visible box. Each plate's tap area (`.town-plate::before`) is 51 px tall at 320x568, measured with elementFromPoint, on main too |
+| "Weekly Cache: pick yours in Wick" has no button (co-op duo) | The line names the place: "Weekly Cache pick: Notice Board" (34-character end line limit); the Notice Board plate in Wick already says "pick N". No button: the end footer stays three actions |
+| "Equip upgrade" gone after Main menu (casual) | Cause: the Forge plate's "+N" (itemScore gain, e.g. +46 beside the end screen's "gear +0.5") lost to a fresh browser's "New", so the Forge said "New". Now the plate says "Equip" with "Better gear to wear", outranking "New" like Upgrade/Refire; a tap opens the bags as before |
+| "Bot Bulwark" reads as a placeholder (co-op duo, survivors fan) | Design call: a bot keeps its class as its name (the party rows have no other class tag), but its Long Hall seat reads like a player's: the class, then "Bot · Tank" (its role) |
 
 ## Batch 16 step 5n (panel 20 Dec 2026, N3): the small things
 

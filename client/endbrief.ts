@@ -193,7 +193,9 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.carried) out.push(r.victory ? `+${r.carried} embers home` : `Kept your ${r.carried} ${r.carried === 1 ? 'ember' : 'embers'}`);
   for (const f of r.finds ?? []) out.push(`${f} found`);
   if (r.quickTime) out.push(`Quick Delve: ${r.quickTime}`);
-  if (r.cache) out.push('Weekly Cache: pick yours in Wick');
+  // Batch 16 step 5y (5t panel, co-op duo: "pick yours in Wick" with no button): the line names where the pick waits;
+  // the Notice Board plate says "pick N" in Wick.
+  if (r.cache) out.push('Weekly Cache pick: Notice Board');
   if (r.noLoot) out.push('No loot this time');
   return out.slice(0, max);
 }

@@ -329,6 +329,55 @@ between commands (about 25 s of casting took the Firebox from 16.2k to 7.9k, hal
 there). 5j's cut (Firebox 0.83) stays. Seen on the way, not this step's: the casual Bulwark wins the Fill Ashvents boss
 0 of 10 (5j read 2 -> 0; Fill boss results need ~96 seeds, 5b).
 
+## Step 5u measured (batch 16, 20 Dec 2026): the "sponge rooms" at tiers 9 and 15 are inside budget; no change
+
+The 5t panel (set route, rooms by hand) named three long rooms: the casual's Two Smokers (Lv 10 Bulwark, Fill Ashvents
+t9; 10.6k each, still at 6.9k and 2.4k after 36 s), the survivors fan's Split Pots (38 s for 3 foes) and Firebox +
+Chimney Pots (~90 s, partly autopilot) (Lv 9 Emberwright, Fill Ashvents t9), and the veteran's lone Warded Crock at Kiln
+t15 (hour-10 Emberwright, 19.6k health, healed by Shared Pain, ~35 s of kiting until it died). Measured with
+`tools/roomfeel.ts PLAYER=casual` on the same saves (`casual-bulwark-l10`, `kid-ember-l9`, `tools/heroes/hero-h10-keys.json`
+with `MODE=solo DUNGEON=kiln TIER=15`), main 79e768f. **New here: `OMENS=client`** (this week's Omens, which the panel
+played: t9 Shared Pain, Kindled Dead, Twice Fired; t15 adds Close Ranks and Quickened). `roomfeel`'s default plays no
+Omens, which is how 5j and 5s measured; the Omens move the t9 trash median by 1-2 s (all trash rooms, seeds 1-10 without
+Omens -> seeds 1-20 with: Bulwark 21 -> 23 s, Emberwright 25 -> 26 s), single kinds by up to about 6 s. Tier rules are the tier's own in every run (t15's Named Ward is the Warded shield).
+
+Median room length by kind, seeds 1-40 (Ashvents) and 1-20 (Kiln), casual player, client Omens:
+
+| room (kind) | casual Bulwark Lv 10 | kid Emberwright Lv 9 | budget |
+|---|---|---|---|
+| Two Smokers (named) | 21 s (n 27, longest 35) | 32 s (n 22, longest 49) | 30-45 s |
+| Two Fireboxes (named) | 30 s (n 17, longest 53) | 30 s (n 19, longest 58) | 30-45 s |
+| Firebox + Chimney Pots (named) | 25 s (n 17) | 29 s (n 20) | 30-45 s |
+| Firebox + Screen (hard) | 29 s (n 12) | 27 s (n 12) | 30-45 s |
+| Split Pots + Screen (hard) | 27 s (n 20) | 28 s (n 15) | 30-45 s |
+| Split Pots + Clinkers (trash) | 22 s (n 12) | 27 s (n 9) | 15-30 s |
+| Screen + Clinkers (trash) | 25 s (n 12) | 30 s (n 9) | 15-30 s |
+| Screen + Chimney Pots (trash) | 28 s (n 14) | 26 s (n 13) | 15-30 s |
+| Smoker + Chimney Pots (trash) | 28 s (n 6) | 27 s (n 6) | 15-30 s |
+| Smoker + Clinkers (trash) | 18 s (n 8) | 23 s (n 7) | 15-30 s |
+| Kiln t15, every pack (hour-10 Emberwright) | | | 15-30 s |
+| ... Crock + hounds | 6 s (n 3) | | |
+| ... all 10 pack kinds | 4-15 s, longest 25 s (n 80) | | |
+
+**Every room kind these saves meet has its median inside its ceiling** (trash 30 s, named and hard 45 s); several
+named rooms sit under the 30 s named floor, as before (floors are not gated). A casual loses a median 19-100% of its
+health a room at t9 (by kind: Bulwark 19-100%, Emberwright 43-118%), so the rooms ask. **No numbers change.** Why the testers' rooms ran long:
+
+- **A play-driver tester deals much less damage than a steady player.** It casts in bursts between commands and waits
+  between looks (5s measured about half a steady casual's damage in the Firebox room). The casual's Two Smokers lost
+  about 11.9k health in 36 s with three bots helping; the same room is a median 21 s for a casual bot. The survivors fan's
+  Split Pots (38 s) is near the longest of the kid's 9 Split Pot rooms (median 27 s, longest 40 s); its Firebox room's ~90 s includes
+  autopilot and walking.
+- **The Crock at Kiln t15 was one room played at low health.** The casual hour-10 Emberwright clears every Kiln t15 pack
+  in 4-25 s (Crock + hounds 6 s) and loses a median 7% a room; the veteran entered the Crock room at 338/946 after a room
+  that cost 790 in 11 s, so it kited instead of casting. That is 5w's question (deaths at a door tier with late saves),
+  not a sponge. Seen on the way, for 5w: the casual hour-10 Emberwright wins Kiln t15 20 of 20 and the Kiln Mother runs
+  35 s there (median, 56 s longest), under the 60 s boss floor.
+- **5j's open item (Two Smokers 45-57 s on some seeds)** is still a tail, not a median: longest 35 s (Bulwark) and 49 s
+  (Emberwright) in 40 seeds.
+
+Raw runs, the kinds.py summariser and a README: project files horders/classes/batch16-step5u/.
+
 ## Step 5w built (batch 16, 20 Dec 2026): deaths at a door tier with mid and late saves
 
 The 5t panel had three deaths or near-deaths in the first rooms: the small phone tester (`tools/heroes/hero-t4.json`,

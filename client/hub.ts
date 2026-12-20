@@ -543,7 +543,10 @@ export class Hub {
     // Batch 4 step 6a (hours 1-5 run, 15 Dec: embers piled up 740 -> 2848 because only the home hub pointed at the Forge):
     // the Forge says "Upgrade" whenever embers can raise a worn piece. Better gear to wear ("+N") comes first in Wick.
     const buy = homeForgeBuy(h);
-    const wear = n.up > 0 ? `+${n.up > 99 ? 99 : n.up}` : '';
+    // Batch 16 step 5y (5t panel, casual: "Equip upgrade ... vanished when I went to Main menu"): the "+N" was the
+    // itemScore gain (+46 beside the end screen's "gear +0.5"), and a fresh browser's "New" outranked it, so the Forge
+    // said "New". Now a plain "Equip", which outranks "New" like Upgrade/Refire, and opens the bags as before.
+    const wear = n.up > 0 ? 'Equip' : '';
     // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
     // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
     const refire = !!buy && !!forgeReady(h)?.refire;
@@ -562,7 +565,7 @@ export class Hub {
     if (st.lit.journal && !readFlag(JOURNAL_READ_KEY)) badge.journal = 'New';
     const s = this.townScaleNow || 1;
     // The home hub's Upgrade pointer outranks the Forge's first-light "New".
-    const tagOf = (b: Building): string => badge[b] === 'Upgrade' || badge[b] === 'Refire' ? badge[b]! : this.townNew.has(b) ? 'New' : badge[b] ?? '';
+    const tagOf = (b: Building): string => badge[b] === 'Upgrade' || badge[b] === 'Refire' || badge[b] === 'Equip' ? badge[b]! : this.townNew.has(b) ? 'New' : badge[b] ?? '';
     // Batch 16 step 5g (19 Dec panel, casual: "New" on all five buildings, so nothing stood out): one "New" tag at a
     // time, on the first new building in the order they open; the next shows once that one is visited. The others still
     // light up (fresh), and keep any other badge they have (the board's "+N" embers).
@@ -571,7 +574,7 @@ export class Hub {
       const sp = TOWN_SPOTS[b];
       const tag = tagOf(b);
       const bd = tag !== 'New' || b === firstNew ? tag : b === 'board' ? boardRest : '';
-      const does = b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
+      const does = b === 'forge' && badge.forge === 'Equip' ? 'Better gear to wear' : b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
         + `<span class="tn">${BUILDING_NAME[b]}<small${does !== BUILDING_DOES[b] ? ' class="ready"' : ''}>${does}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
