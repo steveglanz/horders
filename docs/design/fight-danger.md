@@ -625,3 +625,13 @@ Party places are unchanged: there the spread mark follows each hero (spread out 
 numbers above already cost a still player more over the fight, or the same for every player (role damage).
 
 Gate `CHECK=1` (seeds 1-6): kiln and coldmarrow rows identical to main, hammerdeep pass. vitest together + deeper pass. Raw runs: project files `horders/classes/batch16-step5zh/`.
+
+## Step 5zo (batch 16, 20 Dec 2026): the Kiln t15 boss in 6.5 s was a skipped kiln stage
+
+The 5zl panel's min-maxer killed the Kiln Mother 6.5 s after engaging at Kiln t15 on the hour-10 Emberwright (hero-h10-keys, Loose Lid). Measured with a probe (project files horders/classes/batch16-step5zo/, `_zo.ts`) on the same save, client Omens and Heat, seeds 1-8:
+
+- **The fight is bimodal.** Bot: 4 of 8 fights 4.8-7.7 s, the rest 31-35 s. bossfeel VERBOSE: casual 2 of 8 and avg 4 of 8 fights 5-7 s. The short fights never reach stage 2 (`kmStage` stays 1). Loose Lid isn't the cause: Spare Wick seeds were short too.
+- **Cause: her 80% Crack.** Her walk into the kiln (stage 2 at `KILN_V2.stage2At` 60%) is started by `runKilnV2` on her next tick, but `runBoss` returns while she reels (`furyCrackUntil`, 2 s, hits count double). This hero takes 43-86% of her health in 3 s (Emberwright orbs, 75-97% of her damage), so in the reel she fell past 60%, then 40% (a new Crack) and 20%, and died without a kiln stage. Even in the long fights she entered the kiln at 40-56%, not 60%.
+- **Fix (no numbers changed):** in the remade fight's stage 1, once her kiln step is crossed she holds at 60%, her reel ends, and her next tick walks her in; a hit that would kill her in stage 1 is checked too. After: bot 28-35 s in 8 of 8, she enters the kiln at 60% every seed; casual 29-51 s, avg 28-40 s, all wins. A player who stands still through the kiln (probe `PLAYER=still`, no move once she is up) now meets the kiln heat every fight: 5 of 8 wins (was 7 of 8). Kiln t1 gate pass (boss 65-76 s); full vitest pass with the taunt test killing her in stage 3; tests/kiln-step-hold.test.ts.
+- **Still true:** the hour-10 hero is far past Kiln t15. Her two damage windows last ~6-10 s together; the rest is the kiln stage. That is the tier row working (a beaten tier is a farm), not a bug.
+- **Found, not changed:** the Key run's boss is smaller than the plain tier-15 boss. Kiln Mother health on this save: plain t15 149,332 (TIER_BOSS), Key +11 (the Key it offers) 60,824, Key +22 96,618, because #1374 takes Key runs off TIER_BOSS. Key difficulty is judged by Key win rate on the 20-hour runs, so this is a note for whoever next tunes Keys, not a fix here.
