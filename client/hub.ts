@@ -38,6 +38,7 @@ import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/conten
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
+import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { statSwap } from '../sim/content/words5n';
 import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
@@ -1867,6 +1868,24 @@ export class Hub {
     return `<div class="sec-h"><span>Forge</span><span class="muted">Tap a piece to Upgrade or Temper it</span></div>${body}`;
   }
 
+  /**
+   * Batch L step L6 (loot-chase.md 2g): Delver's Craft, five ranks bought in order with embers, each one making the
+   * delve's chest better (never the hero). Shown on the Forge from the moment the Notice Board lights (3 finished
+   * delves), so it never lands with the opening's first sights. Only the ranks held and the next one show: nothing
+   * further is labelled (unlock-curve rule).
+   */
+  private craftHtml(h: HeroProfile): string {
+    if (!boardOpen(h)) return '';
+    const held = craftRank(h);
+    const next = nextCraft(h);
+    const done = held ? `<div class="craft-held small">${CRAFT_RANKS.slice(0, held).map((r, i) => `<span class="craft-chip" data-crafted="${i}">\u2713 ${r.name}</span>`).join(' ')}</div>` : '';
+    const buy = next
+      ? `<div class="craft-next"><div><b>Rank ${held + 1}: ${next.name}</b><div class="muted small">${next.text}</div></div>`
+        + `<button class="sbtn" data-craft data-sfx="forge" ${h.embers >= next.cost ? '' : 'disabled'} title="${h.embers >= next.cost ? 'Learn it' : `Needs ${next.cost} embers`}">Learn<span class="cost fcost" aria-label="${next.cost} embers"><i class="coin"></i>${next.cost.toLocaleString()}</span></button></div>`
+      : '<div class="muted small">All five ranks learned.</div>';
+    return `<div class="sec-h"><span>Delver's Craft</span><span class="muted">Better chests, not a stronger hero</span></div>${done}${buy}`;
+  }
+
   /** Wires item action buttons under root; after() runs once the hero changed. */
   private bindActs(root: HTMLElement, after: (id: string, gone: boolean) => void): void {
     const h = this.hero();
@@ -2026,6 +2045,7 @@ export class Hub {
         // Batch 16 step 5r (min-maxer, 5o panel: the Forge line sat under 580 bag tiles, so nobody scrolled to it):
         // the Forge's line goes right under what you wear, above the bag grid.
         + this.forgeHere(h)
+        + this.craftHtml(h)
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
         + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
@@ -2036,7 +2056,7 @@ export class Hub {
       });
     } else {
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
-        + this.equipBestBtn(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
+        + this.equipBestBtn(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
         return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
@@ -2056,6 +2076,15 @@ export class Hub {
       });
     }
     $('bagList').querySelector<HTMLButtonElement>('[data-sall]')?.addEventListener('click', () => this.openSalvageAll());
+    $('bagList').querySelector<HTMLButtonElement>('[data-craft]')?.addEventListener('click', () => {
+      if (!buyCraft(h)) return;
+      this.save();
+      this.openBag();
+    });
+    $('bagList').querySelectorAll<HTMLElement>('[data-crafted]').forEach((el) => {
+      const r = CRAFT_RANKS[Number(el.dataset.crafted)];
+      setTip(el, () => `<b>${r.name}</b><br>${r.text}`);
+    });
     $('bagList').querySelector<HTMLButtonElement>('[data-ebest]')?.addEventListener('click', () => {
       const before = gearScore(h);
       const { items } = equipBest(h);

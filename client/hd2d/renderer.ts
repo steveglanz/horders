@@ -192,6 +192,23 @@ const DIMHORN_CALL = SIM.dimhornCall;
 const RING: Record<string, string> = { bulwark: '#d6dde4', duskblade: '#ff5fa2', emberwright: '#ff8a3d', lumen: '#ffc861', slagbinder: '#ff9b4a' };
 const ART: Record<string, string> = { bulwark: 'bw', duskblade: 'db', emberwright: 'ew', lumen: 'lu', slagbinder: 'sb' };
 
+/** The last mounted view's foe and boss pixel sets (mount fills it), for the win screen's fallen boss. */
+let pixNow: Record<string, Record<string, { m: HTMLCanvasElement }>> | null = null;
+
+/**
+ * The win screen (client/winflow.ts, hand-crafted UI step 1, 20 Dec 2026): a foe's standing frame from the 3D look's own
+ * pixel sets, by its 2D texture key (GameScene.bossTex), or a hero's by class (`hero:emberwright`). Null when the
+ * view never drew that set (the 2D look, or a key with no pixel set): the screen then draws without it.
+ */
+export function standingFrame(key: string): HTMLCanvasElement | null {
+  if (key.startsWith('hero:')) {
+    const f = (artFrames(true) as Record<string, Record<string, { m: HTMLCanvasElement } | undefined>>)[ART[key.slice(5)] ?? 'ew'];
+    return (f?.idle0 ?? f?.idle ?? f?.[0])?.m ?? null;
+  }
+  const s = pixNow?.[key];
+  return (s?.[0] ?? s?.idle0)?.m ?? null;
+}
+
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -2148,6 +2165,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   Object.assign(PIX, reglazeSets(PIX as never)); // batch 5 step 1: the Ashvents' and the Pressworks' re-glazed foes
   Object.assign(PIX, pressSets()); // the Pressworks' own clay press tools (press48.ts) over their re-glazed sets
   fillFrames(PIX as never); // batch 14 fix 6c: a set with no drawn hit frames recoils from its own pixels; one with no idle breathes (framefill.ts)
+  pixNow = PIX; // the win screen's fallen boss (standingFrame below)
   const foeCanvas = (key: string, n: number | string): HTMLCanvasElement | null => PIX[key] ? PIX[key][n]?.m ?? PIX[key][0].m : typeof n === 'number' ? A.frame(key, n) : null;
   /** How many frames of each pose a pixel set has: walk '0'..'n-1', and idle0.., wind0.., atk0.., hit0.. (0 = none). */
   const poseN = new Map<string, { walk: number; idle: number; wind: number; atk: number; hit: number }>();

@@ -24,6 +24,7 @@ import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from '
 import { SEALED_JAR } from './content/sealedjar';
 import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from './content/chests';
 import { sealed } from './content/freepart';
+import { CRAFT, hasCraft } from './content/craft';
 import {
   Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
@@ -158,6 +159,13 @@ export interface HeroProfile {
    * Read only through sealed() (sim/content/freepart.ts), which ignores it while the Seal doesn't stand.
    */
   sealBroken?: boolean;
+  /**
+   * Batch L step L6 (loot-chase.md 2g): Delver's Craft ranks bought (0-5, sim/content/craft.ts). An account field like the
+   * ember purse, shared by every class; it changes chests only, never a fight.
+   */
+  craft?: number;
+  /** Batch L step L6: won delves in a row whose chest was not a Hoard (any class), for Hoard Promise. */
+  hoardDry?: number;
 }
 
 /** What belongs to one class's character. The rest (class choice, item ids, Forge seed, daily bounty) is shared. */
@@ -800,7 +808,7 @@ export function rollLoot(
   // Batch L step L1: a won delve opens one chest (the opening's win gives her item only, opening.md beat 3:50).
   if (s.victory) {
     if (s.firstDelve) return { items: [], pity: gotEpic ? 0 : hero.pity + 1 };
-    const roll = rollChest(rng, s, !gotEpic && hero.pity + 1 >= PITY_LIMIT);
+    const roll = rollChest(rng, s, !gotEpic && hero.pity + 1 >= PITY_LIMIT, hero);
     const def = CHESTS[roll.kind];
     const items: Item[] = [];
     const piece = (slot: Slot, rarity: Rarity = pickWeighted(rng, def.rarity), plain = false) => {
@@ -816,7 +824,7 @@ export function rollLoot(
     // upgrade in 25 delves running (loot-chase.md section 8).
     const aimedPiece = () => {
       const rarity = pickWeighted(rng, def.rarity);
-      const aimed = rng.next() < CHEST.aim;
+      const aimed = rng.next() < (hasCraft(hero, 'aim') ? CRAFT.aim : CHEST.aim);
       const id = `i${firstId + items.length}`;
       const r = RARITIES.indexOf(rarity);
       const beats = (out: Slot) => {
@@ -843,6 +851,13 @@ export function rollLoot(
     // hero holds every ring Treasure this place can give at top rank, the ring is always an effect ring: a new ring rather
     // than one more copy.
     if (def.ring && (def.ring >= 1 || rng.next() < def.ring)) piece('ring', undefined, ringTreasuresDone(hero, s.dungeon, cls));
+    // Batch L step L6, Twin Find: a one-piece Iron chest sometimes holds a second piece (rolled last, so every roll
+    // before it is the same as without the rank).
+    if (roll.kind === 'iron' && chestPieces('iron', tier) < 2 && hasCraft(hero, 'twin') && rng.next() < CRAFT.twin) {
+      const slot = SLOTS[rng.int(SLOTS.length)];
+      const rarity = pickWeighted(rng, def.rarity);
+      piece(noBigRing(slot, rarity, `i${firstId + items.length}`), rarity);
+    }
     if (items.some((i) => epicUp(i.rarity))) gotEpic = true;
     return { items, pity: gotEpic ? 0 : hero.pity + 1, chest: { kind: roll.kind, items: [...items], ...(roll.bumped.length ? { bumped: roll.bumped.join(', ') } : {}) } };
   }
@@ -870,8 +885,13 @@ export function rollLoot(
  * better. Design calls (open to Steve's veto): the "no-fall win" bump in loot-chase.md 2a is left out, because a solo
  * win never has a fall, so it would raise every solo chest; pity raises the chest instead of one piece.
  */
-export function rollChest(rng: Rng, s: Pick<RunSummary, 'tier' | 'forkHard' | 'jar' | 'keyLevel' | 'victory'>, pityDue = false): { kind: ChestKind; bumped: string[] } {
+export function rollChest(
+  rng: Rng, s: Pick<RunSummary, 'tier' | 'forkHard' | 'jar' | 'keyLevel' | 'victory'>, pityDue = false,
+  craft: Pick<HeroProfile, 'craft' | 'hoardDry'> = {},
+): { kind: ChestKind; bumped: string[] } {
   const odds = chestOdds(s.tier ?? 1);
+  // Batch L step L6, Chest Luck: CRAFT.luck of every chest moves from Wooden to Iron (same one rng call below).
+  if (hasCraft(craft, 'luck')) { const m = Math.min(CRAFT.luck, odds.wooden); odds.wooden -= m; odds.iron += m; }
   let at = CHEST_KINDS.indexOf(pickWeighted(rng, odds));
   const bumped: string[] = [];
   const up = (n: number, why: string) => { if (at < CHEST_KINDS.length - 1) { at = Math.min(CHEST_KINDS.length - 1, at + n); bumped.push(why); } };
@@ -880,7 +900,20 @@ export function rollChest(rng: Rng, s: Pick<RunSummary, 'tier' | 'forkHard' | 'j
   if (s.victory && s.keyLevel) up(1 + Math.floor(s.keyLevel / CHEST.keyPer), `Key +${s.keyLevel}`);
   const gilded = CHEST_KINDS.indexOf('gilded');
   if (pityDue && at < gilded) { at = gilded; bumped.push('Long wait'); }
+  // Batch L step L6, Hoard Promise: the CRAFT.promise-th won delve in a row with no Hoard opens one.
+  const hoard = CHEST_KINDS.length - 1;
+  if (at < hoard && hasCraft(craft, 'promise') && (craft.hoardDry ?? 0) + 1 >= CRAFT.promise) { at = hoard; bumped.push('Hoard Promise'); }
   return { kind: CHEST_KINDS[at], bumped };
+}
+
+/**
+ * Batch L step L6, Door Peek: the chest this delve is playing for, as the boss comes up. It is rollLoot's own first roll
+ * (same seed, same tier, the bumps already earned), so a win opens this chest or better: the Epic pity's "Long wait" is
+ * left out here (a boss item can still cancel it) and only ever raises the chest. Undefined without the rank.
+ */
+export function peekChest(seed: number, s: Pick<RunSummary, 'tier' | 'forkHard' | 'jar' | 'keyLevel'>, hero: Pick<HeroProfile, 'craft' | 'hoardDry'>): ChestKind | undefined {
+  if (!hasCraft(hero, 'peek')) return undefined;
+  return rollChest(new Rng(seed ^ 0x9e3779b9), { ...s, victory: true }, false, hero).kind;
 }
 
 /** One key of `w` by its weight (one rng call; keys in the object's order). */
@@ -1067,6 +1100,8 @@ export function applyRun(
   const newBest = !!bk && s.victory && (bestBefore === undefined || s.time < bestBefore);
   if (newBest) hero.bestClear = { ...(hero.bestClear ?? {}), [bk]: Math.round(s.time * 10) / 10 };
   hero.pity = loot.pity;
+  // Batch L step L6: Hoard Promise counts every chest, rank held or not.
+  if (loot.chest) hero.hoardDry = loot.chest.kind === 'hoard' ? 0 : (hero.hoardDry ?? 0) + 1;
   hero.nextItemId += loot.items.length;
   hero.inventory.push(...loot.items);
   // Batch 7 fix step 5c: a won run in a group place or raid whose door says "N Treasures left" brings one of those
