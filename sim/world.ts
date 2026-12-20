@@ -13874,7 +13874,9 @@ export class World {
   private omensOnKill(e: Enemy): void {
     if (e.def.rank === 'boss' || this.stress) return;
     if (this.hasOmen('kindledDead') && e.def.rank !== 'normal') {
-      this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage, 'hit', -1, OMENS.kindledDead.name);
+      const t = this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage, 'hit', -1, OMENS.kindledDead.name);
+      // Batch 16 step 5zj: the hit is named for the fire ("Fire Circle!"); the cause stays the Omen for the loss lesson.
+      if (t) t.blow = OMENS.kindledDead.hit;
     }
     if (this.hasOmen('sharedPain') && e.def.rank !== 'normal') {
       for (const o of this.enemies) {

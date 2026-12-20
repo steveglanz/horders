@@ -159,6 +159,18 @@ Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vit
 | Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
 | Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
 
+## Batch 16 step 5zj (panel 5zf, 20 Dec 2026, N2): the Kindled Dead fire names itself
+
+Three testers (casual, survivors fan, co-op duo) lost a big chunk to "Kindled Dead!" and could not say what it was: the float named the Omen, not the fire circle a tough foe leaves where it dies. Words open to Steve's veto. Check: `npx vite build && node tools/firecirclecheck.cjs <out>` (main d2b65f3 6 FAIL, branch ALL PASS) and `tests/fire-circle-5zj.test.ts`.
+
+| Where | Was | Now |
+|---|---|---|
+| Float over the hero when the fire hits (big hit, burst, drain or killing blow) | "Kindled Dead!" | "Fire Circle!" (the mark's blow, `OMENS.kindledDead.hit`) |
+| Loss screen blow | "Felled by Kindled Dead (an Omen)" | "Felled by Fire Circle (an Omen)" (any Omen mark with its own name says "(an Omen)" when it fits one 320 px line) |
+| Omen chip tip, run banner, hub, loss lesson (the Omen's text) | "...leave a fire circle where they die." | "...leave a Fire Circle where they die.", so the tip ties the hit's name to the Omen |
+
+The hit is still put down to the Omen (`lastHurtBy` "Kindled Dead", "what hurt most" and the loss lesson unchanged). "Fire Circle" is the Omen's own plain words ("leave a fire circle"), not a new coined name.
+
 ## Batch 16 step 5ze (panel 5z, 20 Dec 2026, N1/N2): the panel's small things, one PR
 
 Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5ze.cjs <out>` (main 4 FAIL, branch ALL PASS) and `tests/small-5ze.test.ts`.
