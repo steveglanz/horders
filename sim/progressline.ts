@@ -22,7 +22,7 @@ import { KEYS, keyIlvl, keyTier } from './content/keys';
 export const PROGRESS_LINE_MAX = 34;
 
 /** A worn piece's slot in a word, for names too long for one line. */
-const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest', hands: 'gloves', ring: 'ring', trinket: 'trinket' };
+const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest', hands: 'gloves', ring: 'ring', trinket: 'amulet' };
 
 /** The worn piece whose next Forge raise the hero can pay for now, cheapest first (as the home hub's Forge pointer). */
 export function forgeReady(h: HeroProfile): { item: Item; cost: number; refire: boolean } | undefined {
