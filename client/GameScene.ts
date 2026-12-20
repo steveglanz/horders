@@ -1580,8 +1580,9 @@ export class GameScene extends Phaser.Scene {
     if (k.D.isDown || k.RIGHT.isDown) x += 1;
     if (k.W.isDown || k.UP.isDown) y -= 1;
     if (k.S.isDown || k.DOWN.isDown) y += 1;
-    if (x === 0 && y === 0) return { x: this.stickVec.x, y: this.stickVec.y };
-    return { x, y };
+    // steer: a person's stick (World.doorAssist slides it along a wall to the doorway; bots never set it).
+    if (x === 0 && y === 0) return { x: this.stickVec.x, y: this.stickVec.y, steer: true };
+    return { x, y, steer: true };
   }
 
   update(_time: number, deltaMs: number): void {

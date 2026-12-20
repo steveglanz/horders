@@ -10,7 +10,8 @@
  *
  * Ops, in play order:
  * - a step run: [n, x, y, flags], the same Input n ticks in a row (run-length, so standing still is one op).
- *   flags = (cast + 1) | (roll ? 8 : 0) | ((hold + 1) << 4).
+ *   flags = (cast + 1) | (roll ? 8 : 0) | ((hold + 1) << 4) | (steer ? 128 : 0) (batch 16 step 5zn: a person's stick,
+ *   World.doorAssist; 255 is still the Quick Delve check's top flag).
  * - a pick: [-1, index, hero].
  */
 import { botInput } from './bot';
@@ -32,18 +33,20 @@ export function quantize(input: Input): Input {
   if (input.cast !== undefined) out.cast = input.cast;
   if (input.roll) out.roll = true;
   if (input.hold !== undefined) out.hold = input.hold;
+  if (input.steer) out.steer = true;
   return out;
 }
 
 function flagsOf(i: Input): number {
-  return (i.cast !== undefined ? i.cast + 1 : 0) | (i.roll ? 8 : 0) | (i.hold !== undefined ? (i.hold + 1) << 4 : 0);
+  return (i.cast !== undefined ? i.cast + 1 : 0) | (i.roll ? 8 : 0) | (i.hold !== undefined ? (i.hold + 1) << 4 : 0) | (i.steer ? 128 : 0);
 }
 
 function inputOf(x: number, y: number, f: number): Input {
   const out: Input = { x, y };
   if (f & 7) out.cast = (f & 7) - 1;
   if (f & 8) out.roll = true;
-  if (f >> 4) out.hold = (f >> 4) - 1;
+  if ((f >> 4) & 7) out.hold = ((f >> 4) & 7) - 1;
+  if (f & 128) out.steer = true;
   return out;
 }
 
