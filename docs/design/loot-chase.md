@@ -4,7 +4,7 @@ Steve, 20 Dec 17:40Z: make loot the key. Players chase **best in slot** (the bes
 
 This doc is the loot *system*. The victory splash, fallen boss, and chest shake/open animation belong to the thread "Build the loot win screen" (the UI work); this doc only says what data the chest gives it (section 6).
 
-Nothing here is built yet. Section 5 has the one call for Steve.
+Nothing here is built yet. **Steve picked A, one chest per won delve (20 Dec 18:18Z).** Build steps are roadmap.md batch L.
 
 ## 1. What loot does today (measured)
 
