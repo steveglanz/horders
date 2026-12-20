@@ -187,11 +187,17 @@ function mixRgb(a: number, b: number, t: number): number {
   return m(16) | m(8) | m(0);
 }
 
+/** Batch 16 step 5m: heals within this many world units of a rising heal number, and under this age (s), join it. */
+const HEAL_MERGE_DIST = 60;
+const HEAL_MERGE_AGE = 0.5;
+
 interface FloatText {
   txt: Phaser.GameObjects.Text;
   life: number;
   age: number;
   vx: number;
+  /** Batch 16 step 5m: a heal number's amount and where it rose from, so heals on one spot add up into one number. */
+  heal?: { amount: number; x: number; y: number };
 }
 
 /** Characters draw a little larger than their hitboxes so they read on phones. */
@@ -2063,7 +2069,7 @@ export class GameScene extends Phaser.Scene {
           const we = w.enemies[ev.index];
           if (we) {
             this.ring(we.x, we.y, we.def.radius + 30, 0xcfe6ff, 0.4);
-            this.floatText(we.x, we.y - we.def.radius - 30, 'Warded!', '#dfeeff', 16);
+            this.floatOnce(we.x, we.y - we.def.radius - 30, 'Warded!', '#dfeeff', 16);
           }
           break;
         }
@@ -8704,18 +8710,39 @@ export class GameScene extends Phaser.Scene {
    * numbers stand upright and drift aside. 3D draws the same text style (drawLabels3d reads fontStyle).
    */
   healText(x: number, y: number, amount: number): void {
-    this.floatText(x, y - 40, `+${Math.round(amount)}`, '#7dffb0', 18, true);
+    // Batch 16 step 5m (small phone panel, 20 Dec, 320x568 with Large text: "+14" five times piled on the hounds' "Warded!"
+    // and none could be read). A heal landing where one is still rising (same spot, under half a second old) adds to it:
+    // one "+42" that pops again, not a stack of "+14".
+    const sy = y - 40;
+    const live = this.floats.find((f) => f.life > 0 && f.heal && f.age < HEAL_MERGE_AGE && Math.abs(f.heal.x - x) < HEAL_MERGE_DIST && Math.abs(f.heal.y - sy) < HEAL_MERGE_DIST);
+    if (live?.heal) {
+      live.heal.amount += amount;
+      live.txt.setText(`+${Math.round(live.heal.amount)}`).setPosition(live.heal.x, live.heal.y).setAlpha(1).setScale(1.7);
+      live.age = 0;
+      live.life = 1.1;
+      return;
+    }
+    const t = this.floatText(x, sy, `+${Math.round(amount)}`, '#7dffb0', 18, true);
+    t.heal = { amount, x, y: sy };
   }
 
-  private floatText(x: number, y: number, s: string, color: string, size: number, heal = false, life?: number): void {
+  /** Batch 16 step 5m: one call-out per spot (a pack's wards all firing together put "Warded!" five times in one place). */
+  private floatOnce(x: number, y: number, s: string, color: string, size: number): void {
+    if (this.floats.some((f) => f.life > 0 && f.age < 0.8 && f.txt.text === s && Math.abs(f.txt.x - x) < 90 && Math.abs(f.txt.y - y) < 90)) return;
+    this.floatText(x, y, s, color, size);
+  }
+
+  private floatText(x: number, y: number, s: string, color: string, size: number, heal = false, life?: number): FloatText {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
+    t.heal = undefined;
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;
     t.vx = heal ? 0 : (Math.random() - 0.5) * 60;
     t.life = life ?? (color === '#ffffff' || color === '#ffe08a' ? 0.7 : 1.1);
     t.vx = life ? 0 : t.vx;
+    return t;
   }
 }
 

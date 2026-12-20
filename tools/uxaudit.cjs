@@ -7,7 +7,8 @@
 //   npm run build && node tools/uxaudit.cjs <outDir> [p320 p390 p430 l568 l932 ...]
 //   (HERO=<save.json> the capped hour-10 save; SEALHERO=<save.json> a tier-6 save for the Seal sheet;
 //    RUN=0 skips the run screens; NOGL=1 runs with WebGL off, the 2D fallback;
-//    HOMEHERO=<save.json> the home hub just after the first win, HOMEHERO=0 skips it)
+//    HOMEHERO=<save.json> the home hub just after the first win, HOMEHERO=0 skips it;
+//    TEXT=large turns Settings' Large text on, CB=1 Colour-blind danger colours, as the small phone panel plays)
 //
 // Each screen is shot (PNG, deviceScaleFactor 2) and checked; a check fails on:
 //   cut     text clipped or ellipsed inside its box;
@@ -145,11 +146,13 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
 }, { roots, blocks });
 
 const HUD_ROOTS = ['#hud', '#actionbar'];
-const HUD_BLOCKS = ['#level', '#hud .row .hp', '#hud .row .stat', '#pauseBtn', '#omenChips > *', '#buffs > *', '#party', '#quests', '#target', '#actionbar', '#banner'];
+const HUD_BLOCKS = ['#level', '#hud .row .hp', '#hud .row .stat', '#pauseBtn', '#omenChips > *', '#buffs > *', '#party', '#quests', '#target', '#actionbar', '#banner', '#hallsMapBtn'];
+// Batch 16 step 5m: Settings' display choices, set before the page loads (the small phone panel plays Large text + CB).
+const DISPLAY = { ...(process.env.TEXT ? { text: process.env.TEXT } : {}), ...(process.env.CB === '1' ? { palette: 'colorblind' } : {}) };
 
 async function newPage(browser, vp, hero, query) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
-  await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { if (h) localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
+  await ctx.addInitScript(([h, d]) => { if (!sessionStorage.getItem('seeded')) { if (h) localStorage.setItem('horders.hero.v1', h); if (d) localStorage.setItem('horders.display.v1', d); sessionStorage.setItem('seeded', '1'); } }, [hero, Object.keys(DISPLAY).length ? JSON.stringify(DISPLAY) : null]);
   await ctx.addInitScript(HELPERS);
   await ctx.addInitScript(RESET_HOOK);
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
