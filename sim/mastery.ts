@@ -139,6 +139,17 @@ export function bigHitLine(cause: string | undefined, blow?: string): string {
  */
 export const BURST_SHARE = 0.12;
 export const BURST_WINDOW = 2;
+/**
+ * Batch 16 step 5v (20 Dec panel: the veteran went 338 -> 27 of 946 over about 30 s in a Crock room and 974 -> 330 in the
+ * boss fight with no name; every hit was under BURST_SHARE in BURST_WINDOW, about 1-2% of max health a second). A slow
+ * drain names itself when it matters: as the hero's health falls past half and past a quarter, what took most of it in
+ * the last DRAIN_WINDOW seconds floats over the hero ("Warded Crock ×4!"). Each line names once, then waits until health
+ * is back DRAIN_REARM above it, so a fight floats at most two drain names per heal. Words and numbers open to Steve's veto.
+ */
+export const DRAIN_LINES = [0.5, 0.25];
+export const DRAIN_WINDOW = 10;
+export const DRAIN_REARM = 0.1;
+
 /** Past this many hits from one source the count stops helping ("Lava ×38!"): a pool or ring floats its bare name. */
 export const BURST_COUNT_MAX = 6;
 

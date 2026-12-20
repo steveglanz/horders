@@ -538,6 +538,8 @@ export class GameScene extends Phaser.Scene {
   private frost: HTMLElement | null = null;
   private laceShown = false;
   private floats: FloatText[] = [];
+  /** Batch 16 step 5v: the game time (with the frame's tick fraction) the floats last moved at; -1 outside a run. */
+  private floatClock = -1;
   private shapes: Shape[] = [];
   private shake = 0;
 
@@ -651,6 +653,7 @@ export class GameScene extends Phaser.Scene {
     this.bossFell = false;
     this.dropBorn = [];
     this.floats = [];
+    this.floatClock = -1;
     this.shapes = [];
     this.enemySprites = [];
     this.enemyKinds = [];
@@ -4050,12 +4053,18 @@ export class GameScene extends Phaser.Scene {
     this.stepFx(this.smoke, dt);
     this.shardsDraw();
     for (const tr of this.trails) this.stepFx(tr.fx, dt);
+    // Batch 16 step 5v: a float lives on the game's clock while a run runs, so a frozen or slowed game (pause, the
+    // opening's holds, the test driver between commands, a slow phone frame past the sim's 0.25 s cap) keeps a big-hit
+    // name up for its whole 1.6 s of play. On the real clock the 20 Dec panel's names had faded before the next look.
+    const gameNow = w.state === 'running' ? w.time + a * TICK : -1;
+    const fdt = gameNow >= 0 && this.floatClock >= 0 ? Math.min(Math.max(0, gameNow - this.floatClock), 0.25) : dt;
+    this.floatClock = gameNow;
     for (const t of this.floats) {
       if (t.life <= 0) continue;
-      t.life -= dt;
-      t.age += dt;
-      t.txt.y -= 34 * dt;
-      t.txt.x += t.vx * dt;
+      t.life -= fdt;
+      t.age += fdt;
+      t.txt.y -= 34 * fdt;
+      t.txt.x += t.vx * fdt;
       t.vx *= 0.92;
       // Pop in big, settle, then fade.
       t.txt.setScale(1 + Math.max(0, 1 - t.age / 0.14) * 0.7);

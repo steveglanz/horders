@@ -36,7 +36,7 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, bigHitLine, burstLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
@@ -5572,24 +5572,36 @@ export class World {
     return t.cause || 'red marks on the floor';
   }
 
-  /** Batch 16 step 5p: each hero's hits in the last BURST_WINDOW seconds (share of max health, big-hit line). */
+  /** Batch 16 step 5p: each hero's hits in the last DRAIN_WINDOW seconds (share of max health, big-hit line). */
   private burstLog: { t: number; a: number; k: string }[][] = [];
+  /** Batch 16 step 5v: per hero, which DRAIN_LINES have named a drain and wait to re-arm. */
+  private drainSpent: boolean[][] = [];
 
   /**
    * Batch 16 step 5p: damage that adds up. Books this hit on the acting hero; once BURST_SHARE of max health has gone
    * inside BURST_WINDOW seconds, returns the burst's words (sim/mastery.ts burstLine: what took most of it) and starts
    * the count again, so the next name needs a fresh BURST_SHARE. A hit that named itself (`named`) also starts it again.
+   * Step 5v: a slow drain too: a hit that takes health (`before` -> `after`, shares of max) past one of DRAIN_LINES names
+   * what took most of the last DRAIN_WINDOW seconds.
    */
-  private burstName(share: number, line: string, named: boolean): string {
+  private burstName(share: number, line: string, named: boolean, before: number, after: number): string {
     const log = this.burstLog[this.acting] ?? (this.burstLog[this.acting] = []);
+    const spent = this.drainSpent[this.acting] ?? (this.drainSpent[this.acting] = DRAIN_LINES.map(() => false));
+    let crossed = false;
+    DRAIN_LINES.forEach((l, i) => {
+      if (spent[i] && before >= l + DRAIN_REARM) spent[i] = false;
+      if (!spent[i] && before >= l && after < l) { spent[i] = true; crossed = true; }
+    });
     if (named) { log.length = 0; return ''; }
     log.push({ t: this.time, a: share, k: line });
-    while (log.length && log[0].t < this.time - BURST_WINDOW) log.shift();
+    while (log.length && log[0].t < this.time - DRAIN_WINDOW) log.shift();
     let sum = 0;
-    for (const h of log) sum += h.a;
-    if (sum < BURST_SHARE) return '';
+    for (const h of log) if (h.t >= this.time - BURST_WINDOW) sum += h.a;
+    const burst = sum >= BURST_SHARE;
+    if (!burst && !crossed) return '';
     const by = new Map<string, { a: number; n: number }>();
     for (const h of log) {
+      if (burst && h.t < this.time - BURST_WINDOW) continue;
       if (!h.k) continue;
       const v = by.get(h.k) ?? { a: 0, n: 0 };
       v.a += h.a;
@@ -5791,6 +5803,7 @@ export class World {
     const hurtCause = cause ?? (src >= 0 ? this.enemies[src]?.def.name : undefined) ?? 'the dungeon';
     const hurtBlow = blow ?? (cause === undefined ? this.blowFor(src) : '');
     this.noteHurt(p, Math.min(amount, Math.max(0, p.hp)), hurtCause, hurtBlow);
+    const hpBefore = p.hp / p.maxHp;
     p.hp -= amount;
     p.hurtFlash = 0.15;
     p.stirHurt = (p.stirHurt ?? 0) + amount / p.maxHp;
@@ -5798,8 +5811,10 @@ export class World {
     // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
     // so does damage that adds up (burstName).
     const line = bigHitLine(hurtCause, hurtBlow);
-    const single = amount >= p.maxHp * BIG_HIT_SHARE ? line : '';
-    const burst = this.burstName(amount / p.maxHp, line, !!single);
+    // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
+    // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
+    const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
+    const burst = this.burstName(amount / p.maxHp, line, !!single, hpBefore, p.hp / p.maxHp);
     const big = single || burst;
     this.events.push(big ? { type: 'playerHurt', amount, hero: this.acting, name: big } : { type: 'playerHurt', amount, hero: this.acting });
     // Steady Breath: once per fight, a melee hero knocked low catches its breath. The Emberwright gets it too: a novice
