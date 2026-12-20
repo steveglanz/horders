@@ -152,3 +152,29 @@ Done-when check, `tools/_lootprobe.ts` (project files horders/design/loot-chase-
 Gate: on seeds 1-6 two cells moved (Glarewell Cutwick boss 70 -> 57 s, 6 -> 5 wins; Wrackline Lumen boss 67 -> 53 s), both one seed's difference: on seeds 1-24 they match main (Glarewell Cutwick boss 75 s both, wins 19 vs 21; Wrackline Lumen 75 vs 74 s, 18/24 both). Those two baseline cells were refreshed (`UPDATE=1 PLACES=glarewell CLASSES=duskblade`, `UPDATE=1 PLACES=wrackline CLASSES=lumen`).
 
 As expected before L2's aim, upgraded slots a delve in delves 11-30 fall (main 0.0-1.0, L1 0.0-0.4): from tier 6 the bags no longer bring 6-8 Common-Rare pieces. L2 (aimed piece, Forge levels move) is the step that fixes that.
+
+## 8. Step L2 built (20 Dec 2026): aimed piece, Forge levels move
+
+- **Aim** (`rollLoot` in sim/hero.ts, `CHEST.aim` 0.6 in sim/content/chests.ts): a chest's first piece rolls its rarity first. 60% of the time it then goes to a slot where that rarity beats what you wear (or an empty slot), otherwise to any slot. An Epic+ piece from a place with Treasures becomes a Treasure of the Treasure's own slot, so the aim looks at the slot the piece will end in. **Design call (open to Steve's veto):** when no Treasure of the place can land in a beaten slot, the aimed piece comes as a plain piece of a beaten slot (`makeItem(..., plain)`). A Kiln Emberwright's Treasures are only a ring, hands and a weapon, so without this a head, chest or trinket could never take an Epic in the Kiln.
+- **Forge levels move** (`forgeCarry`, `asWorn`, `carryForge` in sim/forge.ts; `equip` calls it): every Upgrade or Refire adds 1 to the piece's `forged`. A piece put on in a slot takes the higher of its own `forged` and the replaced piece's, and rises that many item levels (stats raised exactly as an Upgrade would), but never past the highest of its own level, the old piece's and the Forge cap. The full count goes with it even when the rise stops short, so the next piece carries it too. The old piece keeps its own levels (only one piece a slot is worn, so nothing doubles). Free.
+- **Upgrades are scored as worn**: `lootUpgrades` (Bags' badge and Equip best) and `gearUpgrades` / `gearIfEquipped` (the end screen's Equip upgrade and its gear line) score a piece with the carried levels on (`wornPreview`).
+- **Not done:** Bags and the item card still print the piece's own item level; it rises when worn. Saying so on the card ("iLvl 44 when worn") is UI, left for L5 (best in slot line). Pieces Forged before L2 have no `forged` count, so a save from before L2 carries nothing until its next Upgrade.
+
+**Done-when NOT met.** `_lootprobe.ts` (project files horders/design/loot-chase-20dec/l2/), bot Kiln climb, 100 delves, seeds `run x 7919`. "Upgrade" = a piece that came home and, as worn, beats that slot's piece from before the delve:
+
+| | Slot upgrades, delves 1-10 | 11-30 | 51-100 | Longest run of delves with none, 51-100 (target 8) | Wins 11-30 |
+|---|---|---|---|---|---|
+| main (L1) Emberwright | 15 | 2 | 1 | 25 | 18/20 |
+| main (L1) Bulwark | 19 | 3 | 1 | 25 | 17/20 |
+| L2 Emberwright | 22 | 3 | 1 | 28 | 17/20 |
+| L2 Bulwark | 17 | 4 | 1 | 28 | 18/20 |
+| L2 Lumen | 18 | 5 | 1 | 35 | 19/20 |
+| L2 Cutwick | 20 | 3 | 2 | 28 | 20/20 |
+
+L2 does give the climb a little more (11-30: 3-5 against 2-3) and ends each hero better dressed (head, chest and trinket Epic or Legendary instead of Rare, worn at 43-45), and wins hold. But past the caps it stays dry, and no aim rule fixes that. Why (DEBUG=1 on delves 51-62, Emberwright):
+1. **Every slot is Epic or better by delve 50.** After that only a Legendary or Mythic beats anything, and at tier 15 the first piece is Legendary+ about 1 delve in 15 (Gilded 15% x 25%, Hoard 4%), aimed 60%.
+2. **A chest from tier 6 holds 1 piece (Wooden, Iron) and most are Rare or Uncommon**, which beat nothing worn.
+3. **Treasure copies at rank 3 break down.** Each place has 2-3 Treasures a class; by delve 50 they are rank 3, so every Epic+ that lands on one (Gilded at delve 57 and 60: two Kiln Mother's Mitts each) pays 20 embers.
+4. Tried and dropped: aiming at a slot of the same rarity when none is beaten (new stats, levels carried): longest dry runs 15 / 40 / 25 / 25, no better on the whole (runs l2c-*.txt).
+
+What would meet it (for design, not built): a Treasure copy past rank 3 comes as a plain piece of a beaten slot instead of embers; or quality inside a rarity (a "fine" roll) so a same-rarity piece is often an upgrade; or count L3 rings and L4 amulet rolls toward the target and re-measure at L7. Section 3's own target was 1 upgrade every 4-6 delves past the caps; today it is about 1 in 25-50.

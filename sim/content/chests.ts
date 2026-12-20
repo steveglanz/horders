@@ -36,6 +36,11 @@ export const CHEST = {
   bagEmbersFrom: 6,
   /** A won Key run raises the chest one step, and one more for every `keyPer` Key levels. */
   keyPer: 10,
+  /**
+   * Batch L step L2 (loot-chase.md 2b): the first piece goes this often to a slot where its rarity beats what you wear
+   * there (or an empty slot), otherwise to any slot. Makes "likely an upgrade" true without making it certain.
+   */
+  aim: 0.6,
 };
 
 /** Each kind's chance (0-1) on a tier, in CHEST_KINDS order. */

@@ -131,9 +131,57 @@ export function upgradeItem(h: HeroProfile, itemId: string): boolean {
   if (!check.ok) return false;
   it.stats = raisedStats(it);
   it.ilvl++;
+  it.forged = (it.forged ?? 0) + 1;
   h.embers -= check.cost;
   h.forged = (h.forged ?? 0) + 1;
   return true;
+}
+
+/**
+ * Batch L step L2 (loot-chase.md 2d): Forge levels move to the new piece. A piece put on in a slot keeps the higher of
+ * its own Forge levels and those of the piece it replaces there, so a fresh drop is never a step back from a Forged
+ * piece and the Forge never makes loot pointless. The rise stops at the highest of the piece's own item level, the old
+ * piece's and the Forge cap (maxForgeLevel), so it never lifts a piece past what the old one reached. The old piece
+ * keeps its own levels (only one piece a slot is worn, so nothing doubles). Free, no embers.
+ * Returns the item levels `it` would gain if worn now (0 when it is already worn or the slot's piece has fewer).
+ */
+export function forgeCarry(h: HeroProfile, it: Item): number {
+  const wornId = h.equipped[it.slot];
+  if (!wornId || wornId === it.id) return 0;
+  const old = h.inventory.find((i) => i.id === wornId);
+  if (!old) return 0;
+  const want = (old.forged ?? 0) - (it.forged ?? 0);
+  if (want <= 0) return 0;
+  const top = Math.max(it.ilvl, old.ilvl, maxForgeLevel(h));
+  return Math.max(0, Math.min(want, top - it.ilvl));
+}
+
+function wornForged(h: HeroProfile, it: Item): number {
+  const old = h.inventory.find((i) => i.id === h.equipped[it.slot]);
+  return old && old.id !== it.id ? old.forged ?? 0 : 0;
+}
+
+/** `it` as it would be worn: a copy raised by forgeCarry's levels (`it` itself when there are none). */
+export function asWorn(h: HeroProfile, it: Item): Item {
+  const n = forgeCarry(h, it);
+  if (!n && wornForged(h, it) <= (it.forged ?? 0)) return it;
+  const out: Item = { ...it, stats: it.stats.map((s) => ({ ...s })) };
+  for (let k = 0; k < n; k++) { out.stats = raisedStats(out); out.ilvl++; }
+  // The slot's Forge levels go on with it in full, even when the rise stopped short, so the next piece carries them too.
+  out.forged = Math.max(it.forged ?? 0, wornForged(h, it));
+  return out;
+}
+
+/** Puts forgeCarry's levels on `it` in place (equip calls it just before the piece goes on). */
+export function carryForge(h: HeroProfile, it: Item): number {
+  const raised = asWorn(h, it);
+  if (raised === it) return 0;
+  const n = raised.ilvl - it.ilvl;
+  // (n can be 0: the piece already sat at the old one's level, but it still takes the slot's Forge levels to pass on.)
+  it.stats = raised.stats;
+  it.ilvl = raised.ilvl;
+  it.forged = raised.forged;
+  return n;
 }
 
 /** Which of `it`'s stats a Temper rerolls: the weakest bonus stat relative to what an average roll would give (index). */

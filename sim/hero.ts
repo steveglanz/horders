@@ -12,7 +12,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { keyForgeLead, refireOpen } from './forge';
+import { asWorn, carryForge, keyForgeLead, refireOpen } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
 import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
@@ -631,12 +631,13 @@ function rollRarity(rng: Rng, luck: number, tier: number, source: LootSource): R
  * `cls` names the weapon for the class that found it, and picks a Mythic from that class's pool.
  * Other slots and every stat roll are the same for all classes.
  */
-export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl: number, cls?: ClassId, place?: DungeonId, force?: TreasureDef): Item {
+export function makeItem(rng: Rng, id: string, slot: Slot, rarity: Rarity, ilvl: number, cls?: ClassId, place?: DungeonId, force?: TreasureDef, plain = false): Item {
   // CP6 Treasures (treasures.md rule 1): an Epic-or-better drop from a place with Treasures is one of that place's
   // Treasures this class can find, picked from the slot roll and the item's id, so no new random call is made. The item
   // takes the Treasure's slot and its stats roll for that slot (every slot makes the same number of rolls).
   // Batch 7 fix step 5c: `force` names the Treasure (a sure Treasure, sureTreasure below); the rolls are the same.
-  const treasure = force ?? (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined);
+  // Batch L step L2: `plain` keeps an aimed chest piece in its slot as a plain piece (no Treasure), see rollLoot.
+  const treasure = force ?? (!plain && RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && place && hasTreasures(place) ? pickTreasure(place, cls, slot, id) : undefined);
   if (treasure) slot = treasure.slot;
   const main = SLOT_MAIN[slot];
   // A flat base keeps early drops meaningful; item level still scales them.
@@ -758,12 +759,37 @@ export function rollLoot(
     const roll = rollChest(rng, s, !gotEpic && hero.pity + 1 >= PITY_LIMIT);
     const def = CHESTS[roll.kind];
     const items: Item[] = [];
-    const piece = (slot: Slot) => {
-      const rarity = pickWeighted(rng, def.rarity);
+    const piece = (slot: Slot, rarity: Rarity = pickWeighted(rng, def.rarity), plain = false) => {
       const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1);
-      items.push(makeItem(rng, `i${firstId + items.length}`, slot, rarity, ilvl, cls, s.dungeon));
+      items.push(makeItem(rng, `i${firstId + items.length}`, slot, rarity, ilvl, cls, s.dungeon, undefined, plain));
     };
-    for (let k = 0; k < chestPieces(roll.kind, tier); k++) piece(SLOTS[rng.int(SLOTS.length)]);
+    // Batch L step L2 (loot-chase.md 2b): the first piece's rarity is rolled first; CHEST.aim of the time it then goes
+    // to a slot where that rarity beats what the hero wears (or an empty slot). An Epic+ piece from a place with
+    // Treasures becomes a Treasure of its own slot (makeItem), so the aim first looks for a slot the piece will END in.
+    // Design call (open to Steve's veto): when no Treasure of this place can land in a beaten slot (a Kiln Emberwright's
+    // Treasures are only a ring, hands and a weapon, so a head, chest or trinket could never take an Epic there), the
+    // aimed piece is a plain piece of a beaten slot instead. Without it the bot's Kiln climb past the caps found no
+    // upgrade in 25 delves running (loot-chase.md section 8).
+    const aimedPiece = () => {
+      const rarity = pickWeighted(rng, def.rarity);
+      const aimed = rng.next() < CHEST.aim;
+      const id = `i${firstId + items.length}`;
+      const r = RARITIES.indexOf(rarity);
+      const beats = (out: Slot) => {
+        const worn = hero.equipped[out] ? hero.inventory.find((i) => i.id === hero.equipped[out]) : undefined;
+        return !worn || RARITIES.indexOf(worn.rarity) < r;
+      };
+      const endSlot = (sl: Slot) => (r >= RARITIES.indexOf('epic') && s.dungeon && hasTreasures(s.dungeon) ? pickTreasure(s.dungeon, cls, sl, id)?.slot : undefined) ?? sl;
+      const good = aimed ? SLOTS.filter((sl) => beats(endSlot(sl))) : [];
+      const bare = aimed && !good.length ? SLOTS.filter(beats) : [];
+      if (good.length) piece(good[rng.int(good.length)], rarity);
+      else if (bare.length) piece(bare[rng.int(bare.length)], rarity, true);
+      else piece(SLOTS[rng.int(SLOTS.length)], rarity);
+    };
+    for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
+      if (k === 0) aimedPiece();
+      else piece(SLOTS[rng.int(SLOTS.length)]);
+    }
     if (def.ring) piece('ring');
     if (items.some((i) => epicUp(i.rarity))) gotEpic = true;
     return { items, pity: gotEpic ? 0 : hero.pity + 1, chest: { kind: roll.kind, items: [...items], ...(roll.bumped.length ? { bumped: roll.bumped.join(', ') } : {}) } };
@@ -1388,7 +1414,19 @@ export function gritFor(hero: HeroProfile, dungeon: string, tier: number): numbe
 
 export function equip(hero: HeroProfile, itemId: string): void {
   const it = hero.inventory.find((i) => i.id === itemId);
-  if (it) hero.equipped[it.slot] = it.id;
+  if (!it) return;
+  // Batch L step L2: the new piece takes over the Forge levels of the one it replaces (forgeCarry), before it goes on.
+  carryForge(hero, it);
+  hero.equipped[it.slot] = it.id;
+}
+
+/**
+ * Batch L step L2: the hero with each of `items` shown as it would be worn (asWorn: the slot's Forge levels carried
+ * over), for scoring upgrades. Pieces already worn, and pieces with nothing to carry, are the same objects.
+ */
+export function wornPreview(hero: HeroProfile, items: readonly Item[]): HeroProfile {
+  const ids = new Set(items.map((i) => i.id));
+  return { ...hero, inventory: hero.inventory.map((i) => (ids.has(i.id) ? asWorn(hero, i) : i)) };
 }
 
 export function salvage(hero: HeroProfile, itemId: string): number {
@@ -1436,7 +1474,8 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
     if (worn.has(it.id) || !hero.inventory.some((i) => i.id === it.id)) continue;
     const curId = hero.equipped[it.slot];
     const cur = curId ? hero.inventory.find((i) => i.id === curId) : undefined;
-    const gain = itemScore(it) - (cur ? itemScore(cur) : 0);
+    // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
+    const gain = itemScore(asWorn(hero, it)) - (cur ? itemScore(cur) : 0);
     if (gain <= 0) continue;
     const had = best.get(it.slot);
     if (!had || gain > had.gain) best.set(it.slot, { item: it, gain });
@@ -1458,10 +1497,12 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
     return id ? hero.inventory.find((i) => i.id === id)?.ilvl : undefined;
   };
   const ups = lootUpgrades(hero, items);
-  const swaps = ups.filter((u) => wornIlvl(u) !== undefined).sort((a, b) => (b.item.ilvl - wornIlvl(b)!) - (a.item.ilvl - wornIlvl(a)!));
-  const fills = ups.filter((u) => wornIlvl(u) === undefined).sort((a, b) => b.item.ilvl - a.item.ilvl);
+  // Batch L step L2: a piece's item level as it would be worn (the slot's Forge levels carried over).
+  const ilvlOf = (u: { item: Item }) => asWorn(hero, u.item).ilvl;
+  const swaps = ups.filter((u) => wornIlvl(u) !== undefined).sort((a, b) => (ilvlOf(b) - wornIlvl(b)!) - (ilvlOf(a) - wornIlvl(a)!));
+  const fills = ups.filter((u) => wornIlvl(u) === undefined).sort((a, b) => ilvlOf(b) - ilvlOf(a));
   const kept: { item: Item; gain: number }[] = [];
-  const trial = { ...hero, equipped: { ...hero.equipped } };
+  const trial = { ...wornPreview(hero, items), equipped: { ...hero.equipped } };
   let score = gearScore(trial);
   for (const u of [...swaps, ...fills]) {
     const was = trial.equipped[u.item.slot];
