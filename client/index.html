@@ -183,14 +183,13 @@
   .pf.decree { border-color: rgba(255,138,61,0.85); box-shadow: 0 0 10px rgba(255,138,61,0.5); animation: decreePulse 0.9s ease-in-out infinite alternate; }
   .pf.decree .pfd { color: #1a0d06; background: #ffa24a; }
   .pf.decree .pfd::before { content: ''; width: 7px; height: 7px; border-radius: 50%; border: 2px solid #1a0d06; box-sizing: border-box; }
-  .pf.spent .pfd { color: #c9b8b0; background: rgba(255,255,255,0.1); text-transform: uppercase; letter-spacing: 0.05em; font-size: 9px; }
   .pf.spent .gtile { opacity: 0.55; }
   .pf.pressed .pfd { color: #ffe3e0; background: #b3263a; }
   .pf.pressed { border-color: rgba(255,77,61,0.7); }
   /* Phone pass 25 Nov: role chip plus "Pressed" squeezed the name out of the row; for its 20 s the chip gives way. */
   .pf.pressed .pfr { display: none; }
   /* The badge takes the role chip's place, so the name stays readable. */
-  .pf:is(.decree, .spent) .pfr { display: none; }
+  .pf.decree .pfr { display: none; }
   @keyframes decreePulse { from { box-shadow: 0 0 4px rgba(255,138,61,0.35); } to { box-shadow: 0 0 12px rgba(255,138,61,0.75); } }
   @media (prefers-reduced-motion: reduce) { .pf.decree { animation: none; } }
   .pf.down .pfn i { display: inline; }
@@ -601,6 +600,8 @@
   body.text-large #title #townSay:not([hidden]) { font-size: 14px; }
   body.text-large #townSay .kp-who { font-size: 11px; }
   body.text-large #title #heroChip { font-size: 16px; }
+  /* Batch 16 step 5zp: the hero page isn't open yet (client/hub.ts). */
+  #heroChip.shut { opacity: 0.62; border-style: dashed; filter: saturate(0.5); }
   body.text-large :is(.dg b, .dg-info b) { font-size: 17px; }
   body.text-large :is(.dg .lock, .dg-info > span:not(.style), .keeper-line, .homenext p, .opt-row, .sheet p, .sheet li) { font-size: 15px; }
   /* Display options (pause menu and main menu): segmented choices. */
@@ -1227,9 +1228,11 @@
     #stats span { font-size: 11px; letter-spacing: 0.04em; }
     #endTitle { margin-top: 8px; }
     #rewards .item { padding: 8px 10px; }
-    /* One line: a long name ("Furnace-Kept Greatshield") gives way, the "▲ +124" or "to bags" always shows. */
-    .toast { display: flex; align-items: baseline; white-space: nowrap; overflow: hidden; }
-    .toast b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    /* One line, the "▲ +124" or "to bags" always shows. Batch 16 step 5zp (5zl panel, 320 Large text: "Ear-… to bags"):
+       a long name ("Furnace-Kept Greatshield") wraps between its words instead of losing its end, and the short word
+       drops under it, right-aligned. */
+    .toast { display: flex; flex-wrap: wrap; align-items: baseline; white-space: nowrap; overflow: hidden; }
+    .toast b { min-width: 0; white-space: normal; }
     .toast .tr, .toast .tl { display: none; }
     .toast .ts { display: inline; flex: none; margin-left: auto; padding-left: 6px; font-weight: 700; }
     #rewards .item .info > .st ~ .st { display: none; }
@@ -1989,8 +1992,8 @@
     .pfn i { margin-left: 0; font-size: 9px; }
     .pf.down .pfn b { display: none; }
     /* A Decree or Spent badge gets its room from the name, which ellipses. */
-    .pf:is(.decree, .spent) .pfn { max-width: 92px; }
-    .pf:is(.decree, .spent) .pfbar { min-width: 12px; }
+    .pf.decree .pfn { max-width: 92px; }
+    .pf.decree .pfbar { min-width: 12px; }
     .pfd { font-size: 9px; padding: 0 4px 0 2px; }
     .pfr { display: none; }
     .pfbar { flex: 1; min-width: 24px; height: 4px; margin-top: 0; }
