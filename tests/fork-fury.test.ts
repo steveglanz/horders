@@ -45,7 +45,8 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('FORK_FURY on Cousin Fork', () => {
-  const r = fight('bulwark', 3);
+  // Seed 4 (was 3): step 5zw's nearer start moved every seeded run, and seed 3's party now loses before her last Fury.
+  const r = fight('bulwark', 4);
   it('four Cracks over her whole health (both flames), and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(FORK_FURY.names);

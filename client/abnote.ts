@@ -12,7 +12,7 @@ export const AB_NOTE_WAIT = 0.35;
 export const AB_NOTES = {
   cooldown: (s: number) => `Ready in ${s} s`,
   resource: (n: number, res: string) => `Needs ${n} ${res}`,
-  /** Quench (or Kick, Shield Toss...) fired with no foe's cast in reach: half its cooldown comes back (World.quench). */
+  /** Quench (or Kick, Shield Toss...) fired with no foe's cast in reach: a 1 s lockout (QUENCH_MISS_CD, World.quench). */
   noCast: 'No cast to stop',
 };
 
@@ -32,8 +32,8 @@ export function deniedNote(w: World, slot: number): string {
 }
 
 /**
- * True when this tick's press of the Quench slot found no cast to stop (it only threw its small bolt and kept half its
- * cooldown). In a party the Lumen, Bulwark and Slagbinder use the slot for a group tool then, so it is never "nothing".
+ * True when this tick's press of the Quench slot found no cast to stop (it only took the short
+ * QUENCH_MISS_CD lockout). In a party the Lumen, Bulwark and Slagbinder use the slot for a group tool then, so it is never "nothing".
  */
 export function quenchMissed(w: World, events: readonly { type: string }[]): boolean {
   if (w.heroes.length > 1 && (w.cls === 'lumen' || w.cls === 'bulwark' || w.cls === 'slagbinder')) return false;
