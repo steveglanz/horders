@@ -48,6 +48,8 @@ describe('the Kiln Mother\'s taunts (CP3 remake)', () => {
     run(KILN_V2.sayDelay + 1);
     expect(says.map((s) => s.say)).toEqual(['enter']);
     expect(says[0].at).toBeGreaterThanOrEqual(KILN_V2.sayDelay - 0.1);
+    // Batch 16 step 5zo: in stage 1 she holds at her kiln step, so the killing hit lands in stage 3.
+    (w as unknown as { kmStage: number }).kmStage = 3;
     q.damageEnemy(b, 1e9, false);
     run(0.2);
     expect(says.map((s) => s.say)).toEqual(['enter', 'sheFalls']);
