@@ -583,3 +583,45 @@ bots (more bot downs, 36 vs 29 s rooms), still inside the ceiling. Seen in passi
 up and every bot down until the probe's 900 s cap (the kite driver walks off forever); probe only.
 
 Runs: project files horders/classes/batch16-step5zi/.
+
+
+## Step 5zh (batch 16, 20 Dec 2026): bosses by hand cost a still player little
+
+**The gap, explained.** The 5zf panel's still small phone (hero-t4 Emberwright, Coldmarrow t4, Banked Queen) read 266 ->
+266 over 33 s, while 5za's bossfeel said a still player loses 19% per 30 s there. Both were right; they measured different
+things. `tools/bossfeel.ts` now also books what the screen shows: health healed, the net change over the fight's first
+30 s, damage per 15 s of the fight and the first 30 s's sources (VERBOSE=1).
+- bossfeel's 19% is **gross damage per 30 s over the whole fight**; it grows after the 80/60/40% Fury steps. Over the
+  **first 30 s** the still player's net on screen was 13% median (9-37%, seeds 1-12), from one Cinder Mark at 8 s (7%:
+  the planted 16% after the Emberwright's ward and Soot cuts) plus Snuffers.
+- The panel tester's fight was fast (boss 41251 -> 9134 in 33 s, buttons pressed all the way) and the lowest health was
+  247 = 19 hp = 7.1%: the size of **one Cinder Mark** (the tester did not name it; with Colour-blind on, marks draw
+  reddish purple, client/settings.ts palette()). Health back to 266 by the end: source not in the report.
+- Co-op duo, Flue t12 (Lumen t13 + 3 bots, Furnace Regent): the first 30 s are quiet for everyone (net 4% still, 0% avg,
+  seeds 1-6); over the whole fight still loses 50% per 30 s gross vs avg 20% (2.5x, 4 downs vs 0). The panel's 30 s
+  window was the quiet opening.
+- Casual Bulwark, Ashvents t9 Fill (Cousin Fork): still 61% / casual 61% / avg 53% per 30 s gross; it is the tank's
+  role damage (Bellow Slam on the tank), same for every player kind (5zg). The panel's window was 14 s.
+
+**Design call (Steve may veto):** alone, the planted spread mark (Hot Mark, Cinder Mark, Red Iron) bursts for 28% of max
+health (`TOGETHER.spread.planted` 0.16 -> 0.28). Same clock (first at 8 s, then every 21 s), so a player who stands
+through the first 30 s meets two. A moving player and the bots step off and pay nothing, so no fight got longer.
+Marks every 15 s alone (and 22%) was tried first and dropped: stepping off more often cost the Coldmarrow t10 Emberwright
+gate cell 107 -> 133 s (seeds 1-6).
+
+**After (Coldmarrow t4, hero-t4, seeds 1-12, Omens + Heat as the client):**
+
+| player | wins | fight | lost per 30 s (was) | net on screen, first 30 s (was) |
+|---|---|---|---|---|
+| still | 7 | 39 s | 27% (19%) | 18% (13%) |
+| casual | 9 | 90 s | 17% (17%) | 5% (5%) |
+| avg | 11 | 87 s | 4% (4%) | 4% (4%) |
+| bot | 12 | 75 s | 9% (9%) | 3% (3%) |
+
+Still pays 6.8x avg and 3x the bot per 30 s, 1.6x casual. **Written reason for the casual line:** bossfeel's casual
+forgets 90% of marks but walks anyway, so it never stands on a planted mark; its 17% is Snuffers and the Long Night over
+a 90 s fight, the floor the place is set for. Raising casual's cost would lower the 60% floor, not reward moving.
+Party places are unchanged: there the spread mark follows each hero (spread out from allies), and the Flue and Ashvents
+numbers above already cost a still player more over the fight, or the same for every player (role damage).
+
+Gate `CHECK=1` (seeds 1-6): kiln and coldmarrow rows identical to main, hammerdeep pass. vitest together + deeper pass. Raw runs: project files `horders/classes/batch16-step5zh/`.
