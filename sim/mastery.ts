@@ -149,6 +149,14 @@ export const BURST_WINDOW = 2;
 export const DRAIN_LINES = [0.5, 0.25];
 export const DRAIN_WINDOW = 10;
 export const DRAIN_REARM = 0.1;
+/**
+ * Batch 16 step 5zc (20 Dec panel: the veteran stood in Kiln lava at 161 -> 113 -> 66 of 946 over ~3 s with no name; both
+ * DRAIN_LINES had already named it, and lava's ~3% a second never makes BURST_SHARE). A floor hazard that ticks while you
+ * stand in it (`causes`, as World.hurtPlayer is told them: lava, open water, being Frozen, the Tide) names itself again
+ * every `every` seconds while your health is under `under` ("Lava!"), however small each tick. Design call, open to
+ * Steve's veto.
+ */
+export const HAZARD_NAME = { under: 0.5, every: 2, causes: ['lava', 'open water', 'being Frozen', 'the Tide'] as string[] };
 
 /** Past this many hits from one source the count stops helping ("Lava ×38!"): a pool or ring floats its bare name. */
 export const BURST_COUNT_MAX = 6;

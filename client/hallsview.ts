@@ -761,7 +761,9 @@ export class HallsView {
     // H2b co-op: shut out of a sealed room (the grates dropped with you outside), the arrow turns grey with a "Sealed"
     // tag and points at that room, so you know where your party is and why you can't reach it yet.
     const shut = this.shutOut(m, f.px, f.py);
-    const goal = shut ?? (this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py));
+    // Batch 16 step 5zc: holding an ember (Carry the ember), the arrow points at the brazier, fight or not.
+    const job = this.world.emberJob, carry = !shut && !!job && this.world.carrying(this.world.acting);
+    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py));
     // Grates let heroes in, never out (#731, co-op only): shut out of your party's room, the arrow and tag turn green
     // (green is good) and say "Walk in", since the red bars alone read as a wall (phone pass, Hammerdeep Halls, 25 Nov).
     const walkIn = !!shut && this.world.heroes.length > 1;
@@ -774,7 +776,7 @@ export class HallsView {
     if (this.tag.textContent !== label) this.tag.textContent = label;
     this.tag.hidden = true;
     if (!goal) { this.arrow.hidden = true; return; }
-    const wp = arrowWay(m, f.px, f.py, goal, this.arrowMemo);
+    const wp = carry ? goal : arrowWay(m, f.px, f.py, goal, this.arrowMemo);
     const at = f.project(wp.x, wp.y);
     // Only the goal itself, in view and walkable straight, hides the arrow: a turn on screen still needs pointing at.
     const atGoal = wp.x === goal.x && wp.y === goal.y;
