@@ -196,3 +196,40 @@ What would meet it (for design, not built): a Treasure copy past rank 3 comes as
 Why it stops short: a Treasure's copies come so often (the boss item plus most chest pieces) that the held one has taken the best of dozens of rolls by delve 50, and the chance a new roll beats the best of n is about 1 in n+1. Rolls per 10 delves: 1-3 in delves 21-50, 0-2 after. A roll chase is bounded by design; what is not bounded past the caps is Key item level (`KEYS.ilvlPerLevel` 0.5), and the bot only reached Key +20 by delve 100 while the Forge keeps worn pieces at its cap, so Key drops rarely beat worn item level.
 
 **What's left (for design, not built):** a second roll axis per slot (L3 rings at x1.6 and L4 amulets with a rerollable ability buff are exactly that, so re-measure at L7 with both and with more than one place, since each place has its own Treasures); or let a Treasure copy's item level count past the Forge cap. Runs: project files horders/design/loot-chase-20dec/l2b/.
+## 10. Step L3 built (20 Dec 2026): rings, very rare and very strong
+
+- **Where rings come from** (`CHESTS[...].ring` in sim/content/chests.ts, `RING` in sim/content/items.ts, `rollLoot` in sim/hero.ts): a Hoard chest always holds a ring and a Gilded chest holds one `RING.gilded` (20%) of the time, on top of its pieces. That ring is Epic or better (the chest's own rarity) and rolls **`RING.stats` (1.6) times the stats** of another piece of its level (`Item.strong`; the Forge's Upgrade, Refire and Temper keep the share).
+- **Half of those rings are a ring Treasure of the place** (picked from the item id, no random call), the other half a **plain ring with a named effect**. Once the hero holds every ring Treasure that place can give at rank 3, the chest's ring is always an effect ring (`ringTreasuresDone`), so it is a new ring rather than one more copy.
+- **No other drop is a plain Epic+ ring** (`noBigRing`): a foe, boss or chest piece that rolls one goes to another slot, picked from its id (no random call, so the run's rolls stay the same as before).
+- **Named effects** (`RING_FX`), one per effect ring, picked from its id; the number grows with rarity (Epic / Legendary / Mythic). Each name searched as an exact phrase on warcraft.wiki.gg and wowpedia: 0 hits each (a known WoW name, "Shield Slam", hits on both, so the search works). Scored like a Mythic (`EFFECT_SCORE`) for Equip best and the bots; the item card shows the line.
+
+| Effect | Text (Epic numbers) | Epic / Legendary / Mythic |
+|---|---|---|
+| Second Firing | Each kill heals you 1% of your health. | 1% / 1.5% / 2% |
+| Thick Glaze | Below 35% health you take 10% less damage. | 10% / 13% / 16% |
+| First Score | You hit foes above 80% health 10% harder. | 10% / 13% / 16% |
+| Hot Rim | Your crits hit 15% harder. | +0.3 / +0.4 / +0.5 on the crit multiplier (2) |
+
+An effect ring takes a place's plain ring name ("Clay Signet"), because the Kiln's Epic stand-in ring name is its Treasure's ("The Taster's Ring").
+
+**Design calls (open to Steve's veto):**
+1. **Common to Rare rings still drop as before.** The first build took every ring out of foe, boss and chest pieces: the bot then wore a Rare ring from its first delve to delve 40 and won 60 of delves 11-30 (main 74).
+2. **Ring Treasures still drop as before** from any Epic+ roll (pickTreasure), as well as from a chest's ring. Taking them out too cost the Kiln's Taster's Ring (+25% experience) that main finds at delve 3: the bot was 1-2 levels lower by delve 30 and won 67 of 80 (main 74). Only the new strong rings are chest-only. A ring Treasure that lands from another slot's roll keeps normal stats; one from a chest's own ring is strong.
+3. Sure Treasures (group places, `SURE_TREASURE`) can still be a ring Treasure.
+
+**Measured** (`_lootprobe.ts`, project files horders/design/loot-chase-20dec/l3/; bot Kiln climb, 100 delves, seeds `run x 7919`, one climb a class):
+
+| Class | Wins delves 11-30, main / L3 | Level at delve 30, main / L3 | Strong rings in 100 delves (first at) | In delves 51-100 | Strong rings that were an upgrade | Longest dry run 51-100, L2 / L3 |
+|---|---|---|---|---|---|---|
+| Emberwright | 17 / 19 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 19 |
+| Bulwark | 18 / 18 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 17 |
+| Lumen | 19 / 20 | 17 / 17 | 6 (delve 40) | 5 | 2 | 35 / 43 |
+| Cutwick | 20 / 20 | 16 / 16 | 6 (delve 40) | 5 | 4 | 28 / 17 |
+
+These runs are on main before L2b (#1489) landed; L2b changes only what a rank-3 Treasure copy does, and a strong ring copy's better roll keeps its 1.6 share (`betterRoll`). L7 re-measures both together.
+
+So a strong ring about every 10 delves past the caps (section 2e's model: one every 12), the first after about 3 hours of bot play. The chest kinds are the same for every class on these seeds, so the ring delves match; which ring (Treasure or effect) differs. The longest dry run past the caps fell for three classes (L2b's target is still 8; the Lumen's 43 is one climb, its strong rings were mostly Taster's Ring copies).
+
+Boss band with the strongest ring (`tools/matrix.ts`, Wrackline t13, hero-t13 files with the worn ring made strong, Mythic, Hot Rim; seeds 1-6, Bulwark 1-12): Emberwright 60 -> 64 s; Bulwark 96 -> 65 s (stats only 79 s, Hot Rim only 71 s). Both inside 60-90. The matrix gate's own hero files hold no strong ring, so its cells don't move from the rings themselves.
+
+Not done: the chest screen and odds don't say "may hold a ring" yet (loot win screen thread, L5 best in slot).

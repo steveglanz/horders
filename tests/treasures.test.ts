@@ -15,6 +15,8 @@ const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'sla
 /** A Treasure as makeItem makes it, at `rarity` and item level `ilvl`. */
 function treasureItem(id: TreasureId, itemId: string, rarity: Item['rarity'] = 'epic', ilvl = 10): Item {
   const t = TREASURES[id];
+  // Batch L step L3: a ring Treasure comes only as a chest's ring, so name it outright (same rolls as a found one).
+  if (t.slot === 'ring') return makeItem(new Rng(1), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', t.place, t);
   for (let n = 0; n < 50; n++) {
     const it = makeItem(new Rng(n + 1), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', t.place);
     if (it.treasure === id) return it;
