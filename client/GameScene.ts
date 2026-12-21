@@ -4213,6 +4213,7 @@ export class GameScene extends Phaser.Scene {
       b.fillStyle(hex(col), 1).fillRect(e.x - bw / 2, top, bw * hp, 4);
     }
     names.sort((a, c) => a.y - c.y);
+    const hudBoxes = this.hudTopBoxes();
     const shown: typeof names = [];
     for (const n of names) {
       const base = n.text.replace(/ \u00d7\d+$/, '');
@@ -4225,8 +4226,13 @@ export class GameScene extends Phaser.Scene {
         // near a side of the screen keeps its whole name on it.
         const hw = t.displayWidth / 2, view = this.cameras.main.worldView;
         const x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
-        t.setPosition(x, n.y - 2);
-        foeBoxes.push({ l: x - hw, r: x + hw, t: n.y - 2 - t.displayHeight, b: n.y - 2 });
+        // Batch 16 step 5zz (small phone, 5zv panel, sp-015-r2b.png: "Frost Jar" / "Hoarfrost Warden" printed over the
+        // clock and the pause button at 320 px): a name that would print over the HUD's top row or its chip row is left
+        // off (its bar stays; a name dropped under them printed over the chips and the next name).
+        const y = n.y - 2, top = y - t.displayHeight;
+        if (hudBoxes.some((q) => x + hw > q.l && x - hw < q.r && y > q.t && top < q.b)) { t.setVisible(false); plate--; shown.pop(); continue; }
+        t.setPosition(x, y);
+        foeBoxes.push({ l: x - hw, r: x + hw, t: top, b: y });
       }
     }
     for (; plate < this.plates.length; plate++) if (this.plates[plate].visible) this.plates[plate].setVisible(false);
@@ -5464,7 +5470,23 @@ export class GameScene extends Phaser.Scene {
   /** CSS px of the screen's top that the HUD covers (the top row, party frames' first row, boss panel, hints), refreshed
    * twice a second: reading the layout every frame would force a reflow. `banner` is the cast banner's box while it
    * shows (CSS px), or undefined. */
-  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
+  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect; fx?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
+
+  /**
+   * Batch 16 step 5zz: the HUD's top row (level, health, clock, pause; full width) and its chip row (Omens, gear chips)
+   * in world units, for the 2D foe names. Read with clearView's HUD read (every 500 ms).
+   */
+  private hudTopBoxes(): { l: number; r: number; t: number; b: number }[] {
+    this.clearView();
+    const c = this.game.canvas.getBoundingClientRect(), v = this.cameras.main.worldView;
+    if (!c.width || !c.height) return [];
+    const wx = (px: number) => v.x + ((px - c.left) / c.width) * v.width, wy = (py: number) => v.y + ((py - c.top) / c.height) * v.height;
+    const out: { l: number; r: number; t: number; b: number }[] = [];
+    if (this.hudCover.row) out.push({ l: -Infinity, r: Infinity, t: -Infinity, b: wy(this.hudCover.row) });
+    const fx = this.hudCover.fx;
+    if (fx) out.push({ l: wx(fx.left), r: wx(fx.right), t: wy(fx.top), b: wy(fx.bottom) });
+    return out;
+  }
 
   /** The party frames' box in world units, if they are showing (refreshed with clearView's HUD read). */
   private partyBox(): { l: number; r: number; t: number; b: number } | undefined {
@@ -6599,6 +6621,9 @@ export class GameScene extends Phaser.Scene {
       const co = document.getElementById('coach');
       const cr = co && !co.hidden && co.childElementCount ? co.getBoundingClientRect() : undefined;
       this.hudCover.coach = cr && cr.width > 0 && cr.height > 0 ? cr : undefined;
+      const fe = document.getElementById('fxRow');
+      const fr = fe && !fe.hidden && fe.getClientRects().length ? fe.getBoundingClientRect() : undefined;
+      this.hudCover.fx = fr && fr.width > 0 && fr.height > 0 ? fr : undefined;
     }
     const ch = this.game.canvas.getBoundingClientRect().height || 1;
     // Never take more than 40% of the view, so a tall panel can't push arrows down into the fight.
