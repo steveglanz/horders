@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -2262,6 +2262,14 @@ export class World {
         q.x += st.x; q.y += st.y; q.px = q.x; q.py = q.y;
       }
       this.phase = 'cleared';
+      // Fewer, bigger fights (Steve, 21 Dec 2026): the Kiln run is two rooms before the boss, so each hero picks
+      // KILN_RUN.startSparks Sparks at the entrance (the first room is the fork, a job room or a named foe, for a level 1 hero).
+      if (this.halls.packs.some((pk) => pk.fork) && !this.firstDelve && !this.rematch && !this.rush && this.bounty === undefined) {
+        for (let h = 0; h < this.heroes.length; h++) {
+          const q = this.heroPlayer(h);
+          q.level += KILN_RUN.startSparks; q.pendingLevels += KILN_RUN.startSparks; q.xpToNext = xpFor(q.level);
+        }
+      }
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
       const done = opts.runsDone ?? 0;
       const guard = this.halls.packs.findIndex((pk) => pk.guard);
@@ -4288,7 +4296,7 @@ export class World {
       const i = this.spawn(f.kind, f.x, f.y);
       if (i < 0) return;
       const e = this.enemies[i];
-      if (pk.trash) e.maxHp = e.hp = e.maxHp * KILNTRASH.hp;
+      if (pk.trash || f.trash) e.maxHp = e.hp = e.maxHp * KILNTRASH.hp;
       // The opening: each room's foe at its own health (FIRST_DELVE.kindHp); R1's hounds bigger and slower.
       else if (this.firstDelve) {
         e.maxHp = e.hp = e.maxHp * (FIRST_DELVE.kindHp[f.kind] ?? 1);
@@ -15174,7 +15182,13 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * 67/65/65, 65/68/62 s; wins 22/20/19, 22/20/17, 23/20/22, 24/23/15 of 24 (main 23/23/22, 23/19/20, 23/23/22,
  * 21/15/12; Bulwark's t3 losses are rooms). A value is one share, or one per tier 1-3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.62 };
+/*
+ * Fewer, bigger fights (Steve, 21 Dec 2026): the Kiln run is two rooms before the boss, with one Spark at the entrance, so
+ * a hero reaches her at level 4, not 5. tools: horders/design/fewer-fights-21dec/kilnrun.ts (geared heroes, average skill,
+ * Omens rotated): Emberwright 0.36 -> 0.45 (her fight had grown to 90-117 s), Bulwark t3 0.8 -> 0.95 (88 s, 28/36 wins
+ * -> 78 s, 33/36). The other classes stayed inside 60-90 s with wins within noise of main.
+ */
+export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.45, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: [0.8, 0.8, 0.95], duskblade: 0.62 };
 /**
  * Batch 12 step 1: every hit on a lone hero in the remade Kiln Mother's fight (her blows, Hot Mark, Last Firing, her
  * hounds) at the KILN_BOSS_HP tiers, by class. Tuned with KILN_SOLO above: a cut alone that brought the fight to 60-90 s
@@ -15189,9 +15203,11 @@ export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.
  * and 3), while geared heroes at tiers 1-3 already end at 45-84%. Emberwright 0.6 -> 0.5 and Lumen 1 -> 0.8 (a little more
  * fighting), and KILN_EASE_IN_HIT on her hits: average Emberwright 57-72% left (wins 14-15/16), Lumen 69-75% (16/16).
  */
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.5, lumen: 0.8, bulwark: 0.6, duskblade: 0.8 };
+// Fewer, bigger fights (21 Dec 2026): with a Spark fewer at her, the ease-in Emberwright won 10 of 16 (main 14) and fell to
+// 28% health in her fight; 0.5 -> 0.6 and her hits 1.3 -> 1.1 (KILN_EASE_IN_HIT): 15/16 on both ease-in delves, low 49-54%.
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.8, bulwark: 0.6, duskblade: 0.8 };
 /** Steve's 20 Dec playtest: her hits on the ease-in, by class (melee already take HARDER and end at 54-80%). */
-export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.3, lumen: 1.6 };
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.1, lumen: 1.6 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class

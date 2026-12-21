@@ -3,7 +3,7 @@ import { bedSamples, ROOM_BED_FADE, ROOM_BED_VOL, ROOM_BEDS, THEMES } from '../c
 import { phoneShare } from '../tools/mixcheck';
 import { readFileSync } from 'node:fs';
 import { World } from '../sim/world';
-import { DOOR_ROOM } from '../sim/halls';
+import { doorRoom } from '../sim/halls';
 import { ROOM_THEME_BED, roomBedFor } from '../client/audio/cues';
 
 const R = 24000;
@@ -137,7 +137,7 @@ describe('which room bed plays where (roomBedFor)', () => {
   });
 
   it('a corridor, the boss door alcove and anywhere off the map are quiet', () => {
-    const d = m.rooms[DOOR_ROOM];
+    const d = m.rooms[doorRoom(m)];
     expect(roomBedFor(m, d.x, d.y)).toBeNull();
     expect(roomBedFor(m, 1e6, 1e6)).toBeNull();
     expect(roomBedFor(undefined, 0, 0)).toBeNull();
