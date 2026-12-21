@@ -24,8 +24,9 @@ describe('door assist (5zn)', () => {
     const m = make(959, 'flue').halls as HallsMap;
     const r3 = m.rooms.findIndex((r) => r.id === 'R3');
     expect(m.rooms[r3].shape).toBe('cross');
-    // Pressed up under the top wall, left of the doorway: the slide is to the right.
-    const o = { x: -200, y: -3000 };
+    // Pressed up under the top wall, left of the doorway: the slide is to the right. Batch F step F8: the raid's map lost
+    // R1, so R3 moved; the start is taken from R3's middle (it was (-200, -3000) with R3 at (45, -2658)).
+    const o = { x: m.rooms[r3].x - 245, y: m.rooms[r3].y - 342 };
     for (let k = 0; k < 20; k++) { o.y -= 8; clampHalls(m, o, PLAYER_RADIUS); }
     expect(doorAssist(m, o.x, o.y, 0, -1)).toEqual({ x: 1, y: 0 });
     // Not for a push away from every doorway (down into the room is open floor anyway; sideways has no doorway).

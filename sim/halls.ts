@@ -330,8 +330,10 @@ export const KILN_ESCORT = { of: { E: 1 } as Partial<Record<PackRole, number>>, 
  * as an escort (KILN_ESCORT's size and spread), B stays the job room at every tier (no tier 4+ named gate on the path:
  * the named or shrine gate stays in the optional side room S), and each hero picks a Spark at the entrance
  * (KILN_RUN.startSparks). One place per step: F1 the Foundry.
+ * F8 the raids (genRaid): no R1 (A), so R0, R3 (B, the named gate) and R5 (C, the named door guard, with route[0]'s
+ * whole pack as its escort); S hangs off R0.
  */
-export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep', 'pressworks', 'ashvents'];
+export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep', 'pressworks', 'ashvents', 'crucible', 'hoard', 'smeltery', 'flue'];
 /**
  * Per place on a TWO_FIGHTS map: `sparks` at the entrance (default KILN_RUN.startSparks), the door guard's `escort`
  * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
@@ -368,6 +370,15 @@ export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort
   // as it is, and Cousin Fork's ENTRY_BOSS rows x0.85 (with the map alone wins were 81/90, every loss in her fight). Wins
   // 87/90 (main 89), time to the boss 54-82 s (main 110-164), boss 48-80 s.
   ashvents: { sparks: 2, namedB: true, escortFull: true },
+  // F8 the raids (21 Dec 2026; probe as F7, each lead's bot party, hero-t13, t12, seeds 1-6, Crucible and Smeltery 1-12):
+  // a raid had three fights (A, B named, C the named door guard), so dropping A leaves two; the door guard brings
+  // route[0]'s whole pack. One entrance Spark, not two: three clears made a hero level 4 at the boss and so do one Spark
+  // and two clears (2 Sparks = level 5, every boss fight under 60 s). Boss shares unchanged. Wins 102/120 vs main 107
+  // (Crucible and Smeltery on 12 seeds 100/120 vs 103), time to the boss 86-123 s -> 63-93 s, boss fights as main.
+  crucible: { sparks: 1, namedB: true, escortFull: true },
+  hoard: { sparks: 1, namedB: true, escortFull: true },
+  smeltery: { sparks: 1, namedB: true, escortFull: true },
+  flue: { sparks: 1, namedB: true, escortFull: true },
 };
 /**
  * Whether a built map is two fights before the boss: the Kiln run (its fork) or a TWO_FIGHTS place's map (a B and no A).
@@ -471,7 +482,7 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     // Batch F: a TWO_FIGHTS map's door guard brings route[0]'s trash (the dropped A's).
     // TWO_FIGHT_TUNE escortFull (a place with no trash packs, the Hammerdeep): the escort is route[0]'s whole pack at full health.
     const full = !run && !trashFor(dungeon) && !!TWO_FIGHT_TUNE[dungeon]?.escortFull;
-    const esc = !tutorial && KILN_ESCORT.size > 0 && (trashFor(dungeon) || full) ? (run ? KILN_ESCORT.of[s.role] : two && s.role === 'E' ? 0 : undefined) : undefined;
+    const esc = !tutorial && KILN_ESCORT.size > 0 && (trashFor(dungeon) || full) ? (run ? KILN_ESCORT.of[s.role] : two && (s.role === 'E' || s.guard) ? 0 : undefined) : undefined;
     if (esc !== undefined && DUNGEONS[dungeon].openers.includes(route[esc])) {
       const n = (run ? KILN_ESCORT.size : TWO_FIGHT_TUNE[dungeon]?.escort ?? KILN_ESCORT.size) * (trashFoes === KILNTRASH.foes ? 1 : trashFoes / KILNTRASH.foes);
       const ring = packFoes(seed, k + 50, route[esc], x, y, !full, undefined, n);
@@ -1367,7 +1378,7 @@ const ANY_SHAPES: Partial<Record<DungeonId, RoomShape[]>> = { glarewell: ['round
 const QUAY_DUNGEONS: DungeonId[] = ['wrackline'];
 
 function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
-  if (DUNGEONS[dungeon].raid) return genRaid(rnd);
+  if (DUNGEONS[dungeon].raid) return genRaid(rnd, TWO_FIGHTS.includes(dungeon));
   if (dungeon === 'kiln') return genKilnRun(rnd);
   // Fewer, bigger fights (batch F, TWO_FIGHTS): no R1 (A) or R6 (C), so the walk is R0, R3 (B), R5 (E).
   const two = TWO_FIGHTS.includes(dungeon);
@@ -1463,7 +1474,7 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
  * door alcove: no D room, no E room, no R6. Every room is big enough for four heroes: Round at least radius
  * HALLS_GEN.raidRound[0], a Hall at least raidWide[0] wide (Cross and Ring are wider already); no Twin.
  */
-function genRaid(rnd: () => number): GenMap {
+function genRaid(rnd: () => number, two = false): GenMap {
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
   const sgn = () => (rnd() < 0.5 ? -1 : 1);
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
@@ -1475,23 +1486,42 @@ function genRaid(rnd: () => number): GenMap {
   const r5 = genRoom('R5', true, pick(any), rnd, { ...big, spotSide: sgn() });
   const sSide = sgn();
   const r2 = genRoom('R2', false, pick(any), rnd, { r: [G.raidRound[0], 500], wide: G.raidWide, spotSide: sSide });
-  const chain = [r0, r1, r3, r5];
+  // Batch F step F8 (TWO_FIGHTS): no R1 (A), so the walk is R0, R3 (B), R5 (C, the door guard) and S hangs off R0.
+  const chain = two ? [r0, r3, r5] : [r0, r1, r3, r5];
   for (let k = 1; k < chain.length; k++) {
     const a = chain[k - 1], b = chain[k];
     const gap = len(G.corridor);
     const drift = (rnd() * 2 - 1) * gap * G.drift;
     shiftRoom(b, a.ax + drift, a.ay - a.ext.n - gap - b.ext.s);
   }
+  const sFrom = two ? r0 : r1;
   {
     const gap = len(G.sideCorridor);
-    const out = sSide > 0 ? r1.ext.e : r1.ext.w, back = sSide > 0 ? r2.ext.w : r2.ext.e;
-    shiftRoom(r2, r1.ax + sSide * (out + gap + back), r1.ay);
+    const out = sSide > 0 ? sFrom.ext.e : sFrom.ext.w, back = sSide > 0 ? r2.ext.w : r2.ext.e;
+    shiftRoom(r2, sFrom.ax + sSide * (out + gap + back), sFrom.ay);
   }
   const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
   const alcove: HallsRoom = { id: 'door', main: true, shape: 'round', x: r5.ax, y: doorY, r: G.alcove, edge: [loop(r5.ax, doorY, G.alcove, 24)], nav: [[r5.ax, doorY]] };
-  const rooms = [r0.room, r1.room, r2.room, r3.room, r5.room, alcove];
   const cor = (a: number, b: number, pa: [number, number], pb: [number, number]): HallsCorridor => ({ a, b, ax: pa[0], ay: pa[1], bx: pb[0], by: pb[1] });
   const sideOut: Side = sSide > 0 ? 'e' : 'w', sideIn: Side = sSide > 0 ? 'w' : 'e';
+  if (two) {
+    // Indexes 0 R0, 1 R2 (S), 2 R3 (B), 3 R5 (C, the door guard), 4 the door alcove.
+    const rooms = [r0.room, r2.room, r3.room, r5.room, alcove];
+    const corridors = [
+      cor(0, 2, port(r0, 'n'), port(r3, 's')),
+      cor(0, 1, port(r0, sideOut), port(r2, sideIn)),
+      cor(2, 3, port(r3, 'n'), port(r5, 's')),
+      cor(3, 4, port(r5, 'n'), [r5.ax, doorY]),
+    ];
+    const spots: Spot[] = [
+      { role: 'S', room: 1, x: r2.spot[0], y: r2.spot[1] },
+      { role: 'B', room: 2, x: r3.spot[0], y: r3.spot[1] },
+      { role: 'C', room: 3, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn, guard: true },
+    ];
+    for (const s of spots) { s.x = Math.round(s.x); s.y = Math.round(s.y); }
+    return { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms: [{ room: 2, slot: 1 }, { room: 3, slot: 2 }], tries: 0 };
+  }
+  const rooms = [r0.room, r1.room, r2.room, r3.room, r5.room, alcove];
   const corridors = [
     cor(0, 1, port(r0, 'n'), port(r1, 's')),
     cor(1, 3, port(r1, 'n'), port(r3, 's')),
