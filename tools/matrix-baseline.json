@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "7a890e2 + uncommitted changes",
+  "commit": "0d41917 + uncommitted changes",
   "date": "2026-12-21",
-  "command": "UPDATE=1 PLACES=foundry npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=glarewell npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -281,18 +281,18 @@
    "tier": 7,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
-    "trash": 19,
-    "named": 15,
-    "boss": 92
+    "trash": null,
+    "named": 29,
+    "boss": 79
    },
    "n": {
-    "trash": 2,
-    "named": 11,
-    "boss": 4
+    "trash": 0,
+    "named": 5,
+    "boss": 5
    },
-   "delve": 228
+   "delve": 207
   },
   {
    "place": "glarewell",
@@ -301,70 +301,70 @@
    "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 8,
-    "named": 16,
-    "boss": 83
+    "trash": null,
+    "named": 24,
+    "boss": 89
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 5,
     "boss": 5
    },
-   "delve": 174
+   "delve": 144
   },
   {
    "place": "glarewell",
    "tier": 7,
    "cls": "bulwark",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
-    "trash": 11,
-    "named": 11,
-    "boss": 78
+    "trash": null,
+    "named": 17,
+    "boss": 57
    },
    "n": {
-    "trash": 2,
-    "named": 16,
-    "boss": 6
+    "trash": 0,
+    "named": 6,
+    "boss": 5
    },
-   "delve": 161
+   "delve": 103
   },
   {
    "place": "glarewell",
    "tier": 7,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 4,
+   "wins": 6,
    "median": {
-    "trash": 15,
-    "named": 17,
-    "boss": 68
+    "trash": null,
+    "named": 47,
+    "boss": 85
    },
    "n": {
-    "trash": 2,
-    "named": 10,
-    "boss": 4
+    "trash": 0,
+    "named": 6,
+    "boss": 6
    },
-   "delve": 182
+   "delve": 173
   },
   {
    "place": "glarewell",
    "tier": 7,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
-    "trash": 8,
-    "named": 11,
-    "boss": 73
+    "trash": null,
+    "named": 21,
+    "boss": 80
    },
    "n": {
-    "trash": 2,
-    "named": 16,
-    "boss": 6
+    "trash": 0,
+    "named": 6,
+    "boss": 5
    },
-   "delve": 151
+   "delve": 144
   },
   {
    "place": "coldmarrow",

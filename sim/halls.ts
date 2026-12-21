@@ -331,7 +331,22 @@ export const KILN_ESCORT = { of: { E: 1 } as Partial<Record<PackRole, number>>, 
  * the named or shrine gate stays in the optional side room S), and each hero picks a Spark at the entrance
  * (KILN_RUN.startSparks). One place per step: F1 the Foundry.
  */
-export const TWO_FIGHTS: DungeonId[] = ['foundry'];
+export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell'];
+/**
+ * Per place on a TWO_FIGHTS map: `sparks` at the entrance (default KILN_RUN.startSparks), the door guard's `escort`
+ * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
+ * `heal` is the share of max health each room clear gives back (default 0.3, clearEncounterFor); `escortSkip` foe kinds
+ * never join the escort.
+ * F2 the Glarewell (21 Dec 2026, probe in project files horders/design/fewer-fights-21dec/glarewell/, geared heroes,
+ * average skill, Omens rotated, 5 classes at t3/7/12): with 1 Spark a hero met the Lens Mother at level 4 (main 5) and
+ * her fight ran 99-129 s for the Emberwright and Slagbinder, so 2 Sparks (level 5 at her, as on main). The door guard
+ * killed a Duskblade most: the visitors joined its escort (11 foes; visitB moves them to B), an escort Lampeye's Searing
+ * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
+ * and the guard a melee hero walked in at ~50% health (heal 0.6).
+ */
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean }>> = {
+  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
+};
 /**
  * Whether a built map is two fights before the boss: the Kiln run (its fork) or a TWO_FIGHTS place's map (a B and no A).
  * The opening, Quick Delve and raids all have an A.
@@ -434,9 +449,10 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     // Batch F: a TWO_FIGHTS map's door guard brings route[0]'s trash (the dropped A's).
     const esc = !tutorial && KILN_ESCORT.size > 0 && trashFor(dungeon) ? (run ? KILN_ESCORT.of[s.role] : two && s.role === 'E' ? 0 : undefined) : undefined;
     if (esc !== undefined && DUNGEONS[dungeon].openers.includes(route[esc])) {
-      const n = KILN_ESCORT.size * (trashFoes === KILNTRASH.foes ? 1 : trashFoes / KILNTRASH.foes);
+      const n = (run ? KILN_ESCORT.size : TWO_FIGHT_TUNE[dungeon]?.escort ?? KILN_ESCORT.size) * (trashFoes === KILNTRASH.foes ? 1 : trashFoes / KILNTRASH.foes);
       const ring = packFoes(seed, k + 50, route[esc], x, y, true, undefined, n);
-      for (const f of ring) foes.push({ kind: f.kind, x: x + (f.x - x) * KILN_ESCORT.out, y: y + (f.y - y) * KILN_ESCORT.out, trash: true });
+      const skip = run ? undefined : TWO_FIGHT_TUNE[dungeon]?.escortSkip;
+      for (const f of ring) if (!skip?.includes(f.kind)) foes.push({ kind: f.kind, x: x + (f.x - x) * KILN_ESCORT.out, y: y + (f.y - y) * KILN_ESCORT.out, trash: true });
     }
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
@@ -470,7 +486,9 @@ export function addVisitors(m: HallsMap, seed: number, dungeon: DungeonId): Visi
   const list = PLACE_VISITORS[dungeon];
   if (!list?.length) return undefined;
   // Fewer, bigger fights (21 Dec 2026): the Kiln run has no A or B, so its visitors join the door guard's escort (KILN_ESCORT).
-  const at = m.packs.filter((p) => (p.trash && p.main && !p.fork && (p.role === 'A' || p.role === 'B')) || (p.role === 'E' && p.foes.some((f) => f.trash)));
+  // TWO_FIGHT_TUNE visitB (the Glarewell): never the door guard's escort while B's trash room is there.
+  const vb = TWO_FIGHT_TUNE[dungeon]?.visitB;
+  const at = m.packs.filter((p) => (p.trash && p.main && !p.fork && (p.role === 'A' || p.role === 'B')) || (!vb && p.role === 'E' && p.foes.some((f) => f.trash)));
   if (!at.length) return undefined;
   const h = hash(seed ^ 0x56697369, 1), h2 = hash(seed ^ 0x56697369, 2);
   const id = VISIT.force || list[(h >>> 8) % list.length];

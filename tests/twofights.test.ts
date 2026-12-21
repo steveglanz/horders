@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { HALLS_GEN, KILN_RUN, TWO_FIGHTS, doorRoom, genFaults, genHalls, mainRooms, twoFightMap } from '../sim/halls';
+import { HALLS_GEN, KILN_RUN, TWO_FIGHTS, TWO_FIGHT_TUNE, doorRoom, genFaults, genHalls, mainRooms, twoFightMap } from '../sim/halls';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { harderOff } from './harderoff';
 
@@ -54,8 +54,9 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
 
     it(`${place}: each hero picks KILN_RUN.startSparks Sparks at the entrance, and a bot walks both fights to the boss`, () => {
       const w = mk(place, 3, DUNGEONS[place].unlockTier);
-      expect(w.player.level).toBe(1 + KILN_RUN.startSparks);
-      expect(w.player.pendingLevels).toBe(KILN_RUN.startSparks);
+      const n = TWO_FIGHT_TUNE[place]?.sparks ?? KILN_RUN.startSparks;
+      expect(w.player.level).toBe(1 + n);
+      expect(w.player.pendingLevels).toBe(n);
       while (w.state !== 'ended' && w.time < 600 && !w.enemies.some((e) => e.alive && e.kind === DUNGEONS[place].boss)) {
         if (w.state === 'draft') w.choose(botChoose(w));
         else w.step(botInput(w));
@@ -64,4 +65,27 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
       expect(w.halls!.packs.filter((p) => p.main && p.state === 'cleared').map((p) => p.role).sort()).toEqual(['B', 'E']);
     });
   }
+
+  // F2 the Glarewell (TWO_FIGHT_TUNE): 2 Sparks at the entrance, visitors in B, no Lampeye in the escort, a 60% heal on a
+  // clear, and the door guard pays the rare roll the dropped named fight used to.
+  it('the Glarewell: visitors join B, the escort has no Lampeye', () => {
+    expect(TWO_FIGHTS).toContain('glarewell');
+    const T = TWO_FIGHT_TUNE.glarewell!;
+    expect(T.sparks).toBe(2);
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = mk('glarewell', seed, 7);
+      const E = pack(w, 'E')!;
+      expect(E.foes.filter((f) => f.trash).some((f) => f.kind === 'lampeye'), `seed ${seed}`).toBe(false);
+      if (w.halls!.packs.some((p) => p.visit)) expect(pack(w, 'B')!.visit, `seed ${seed}`).toBeDefined();
+      expect(E.visit).toBeUndefined();
+    }
+  });
+
+  it('the Glarewell: a room clear gives back TWO_FIGHT_TUNE.heal of max health', () => {
+    const w = mk('glarewell', 5, 7);
+    const p = w.player;
+    p.hp = p.maxHp * 0.1;
+    (w as unknown as { clearEncounterFor: (d: unknown) => void }).clearEncounterFor({ id: 'lensbearer' });
+    expect(p.hp / p.maxHp).toBeCloseTo(0.1 + TWO_FIGHT_TUNE.glarewell!.heal!, 2);
+  });
 });
