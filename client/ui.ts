@@ -636,10 +636,11 @@ export class Hud {
       next = guardLine(w.halls!);
     } else if (w.hallsOn) next = ''; // In a fight the target frame says it all; the room's grates say why you can't leave.
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
-    else if (w.phase === 'intro') next = `Fight ${w.encounter + 1} of ${w.route.length} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
+    // Step 5zx: count the fights the map holds (fightTally), not the route's slots (a two-fight map said "Fight 5 of 5").
+    else if (w.phase === 'intro') next = `Fight ${w.fightNow()} of ${w.fightTally().of} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
     else if (w.boilSteps > 0) next = 'Finish the boss!';
-    else next = `Fight ${w.encounter + 1} of ${w.route.length}`;
+    else next = `Fight ${w.fightNow()} of ${w.fightTally().of}`;
     setText($('next'), next);
     // Batch 16 step 5l (5 testers did not know "Door guard"): the goal line answers a tap with what it means.
     const goal = w.hallsOn && w.phase !== 'fight' && !w.stress && !w.rush ? goalTip(next) : '';
@@ -1241,7 +1242,8 @@ export class Hud {
     const more = !!run && run.level === w.player.level && pending >= 1 && pending < run.of;
     if (!more) this.draftRun = pending > 1 ? { level: w.player.level, of: pending, took: '' } : null;
     const of = this.draftRun?.of ?? 1;
-    const pickWord = of > 1 ? ` · Pick ${of - pending + 1} of ${of}` : '';
+    // Step 5zx (5zv panel, casual: "PICK 1 OF 2" over three cards read as a card count): it counts Sparks, so it says so.
+    const pickWord = of > 1 ? ` · Spark ${of - pending + 1} of ${of}` : '';
     cards.classList.remove('again');
     if (more) { void cards.offsetWidth; cards.classList.add('again'); }
     // The once-only "Run level N: a Spark" line waits for a single pick (a run of picks counts them instead).
@@ -1853,8 +1855,9 @@ export class Hud {
       const pct = atCap ? 100 : (100 * hero.xp) / need;
       // The run ends on the boss's killing blow, before the clear is counted; the
       // world boss's shadow fight is a bonus, not one of the delve's fights.
-      const fights = w.route.filter((r) => r !== 'worldShadow').length;
-      const notes = [`Fights cleared: ${s.victory ? fights : Math.min(w.encounter, fights)} of ${fights}`];
+      // Step 5zx: the fights the map holds (fightTally), as the goal line counted them.
+      const tally = w.fightTally();
+      const notes = [`Fights cleared: ${s.victory ? tally.of : tally.cleared} of ${tally.of}`];
       if (rewards.levelsGained) {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
@@ -2004,7 +2007,7 @@ export class Hud {
         // names who did the damage ("Hurt most by Ashbuck"). The headline says where; the line below says who.
         // Batch 6 fix step 6b: one line on a 320 px phone (the second sentence made a first-fight loss 4 lines; the Grit
         // line below says what the loss kept).
-        : `You fell in fight ${Math.min(w.encounter + 1, w.route.filter((r) => r !== 'worldShadow').length)} of ${w.route.filter((r) => r !== 'worldShadow').length}.`;
+        : `You fell in fight ${w.fightNow()} of ${w.fightTally().of}.`;
     // What took this hero's health in the fight they fell in, so a loss says what to watch for next time.
     // 1.0 CP2 mastery card. applyRun has already stored a new best, so the old one comes from the rewards.
     const bk = hero ? bestKey(s) : '';

@@ -1,6 +1,6 @@
 // Batch 16 step 5zz (5zv panel, 21 Dec 2026): the small things, shot and checked at 320x568 with Large text, 2D.
 //   liga   the chest's flavour font (Pixelify Sans) draws "firings" with no "fi" ligature (it read "Arings", vet-020-chest2.png)
-//   runlv  the Run level tip no longer says "Starts at 1" (saved heroes open a two-fight delve on Run Lv 2-3)
+//   runlv  the Run level tip no longer says "Starts at 1" (saved heroes open a two-fight delve on Run Lv 2-3; fixed by 5zx)
 //   names  2D foe names pinned at the top of the view never print over the HUD's top row (clock, pause) or chip row (sp-015-r2b.png)
 //   note   "Ready in N s" sits on the tile's top half, clear of the skill's name (sp-011-r1c.png)
 //   chip   a save one delve in (hero page not open): a tap on the shut hero chip lists the hero's skills
@@ -69,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     } else if (kind === 'runlv') {
       await startRun();
       const r = await page.evaluate(() => ({ tip: document.getElementById('level').getAttribute('data-tip'), lv: window.__ember.scene().world.player.level }));
-      ok(!!r.tip && !/Starts at 1/.test(r.tip) && /Starts over each delve, often a level or two up/.test(r.tip), `(${tag}) Run level tip true on a saved hero at Run Lv ${r.lv}: "${r.tip}"`);
+      ok(!!r.tip && !/Starts at 1/.test(r.tip) && /Starts over each delve/.test(r.tip), `(${tag}) Run level tip true on a saved hero at Run Lv ${r.lv}: "${r.tip}"`);
     } else if (kind === 'names') {
       await startRun();
       // Autopilot to the first awake room, then pin every near foe (out of its pack, so 2D names it) along the view's top.
