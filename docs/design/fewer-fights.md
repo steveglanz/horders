@@ -220,3 +220,31 @@ named 28-39 s). Never-lose Hammerdeep is left to CI.
 Open: t10 has no ENTRY_BOSS row, and the Iron Uncle there dies in 25-32 s on main (12 seeds) and 37-52 s on this change (the Slagbinder's party, no Emberwright, 87 s),
 under the 60 s floor; not in the gate (it plays t4). t6 wins 25/30 vs 29 on six seeds. F6/F7 (Pressworks, Ashvents) have
 no trash packs either: start from this tune.
+
+## F6: the Pressworks (batch F, 21 Dec 2026, group)
+Same as F5: `TWO_FIGHTS` gets the Pressworks and `TWO_FIGHT_TUNE.pressworks` is the Hammerdeep's set as it is
+(`sparks: 2`, `namedB`, `escortFull`). So the two fights are the tier 10+ named room (B) and the door guard with the
+dropped opener's whole pack round it; side rooms stay optional.
+
+- **Boss share:** with the map alone Oskel's fight ran 92-102 s at t10 and the party lost more at him (no room deaths
+  either way), so every ENTRY_BOSS pressworks row's health is x0.8 (t10-13 1, 0.75, 0.72, 0.85 /1.3 -> 0.8, 0.6, 0.576,
+  0.68 /1.3; t14-16 0.75 -> 0.6). x0.9 at t13-16 only won 39/60 there (x0.8: 50/60), so one factor for every tier.
+
+Measured (each lead with the party `tools/matrix.ts` gives it, average skill, Omens rotated, seeds 1-6, t10/13/16; probe
+hdrun.ts with D=pressworks, runs in project files horders/design/fewer-fights-21dec/pressworks/). Wins out of 90:
+
+| Try | Wins (t10 / t13 / t16) | Boss fight (median) |
+|---|---|---|
+| main | 74 (28 / 26 / 20) | t10 78-100, t13 55-107, t16 50-108 s |
+| map + Hammerdeep tune, old share | 63 (25 / 20 / 18) | t10 92-102, t13 53-72, t16 72-115 s |
+| + x0.8 t10-12, x0.9 t13-16 | t13/16 39/60 | t13 56-64, t16 65-108 s |
+| **as built** (x0.8 every tier) | **76 (26 / 27 / 23)** | t10 67-77, t13 46-64, t16 58-82 s |
+
+Median seconds from the start to the boss, main -> as built: t10 144-179 -> 79-103, t13 146-184 -> 74-92, t16 182-213 ->
+93-117. Whole run t10 226-282 -> 151-180 s.
+
+Gate: `CHECK=1 PLACES=pressworks tools/matrix.ts` passes on the old baseline (t10 Lumen lead 3/6, baseline 2/6; boss 63 s,
+was 85; delve 2:42, was 4:04). Never-lose Pressworks is left to CI.
+
+Open: t13 Oskel 46-64 s (main 55-107), under the 60 s floor for four of five leads; not in the gate (it plays t10).
+Six seeds per cell, so a cell's 3/6 vs 5/6 is noise-sized.

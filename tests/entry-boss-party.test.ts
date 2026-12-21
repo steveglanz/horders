@@ -30,7 +30,8 @@ describe('ENTRY_BOSS party share at every group tier', () => {
     // t9: 21 Dec 2026, the Emberwright's on-screen reach (EMBER_REACH 340) sped her party's boss up, so her share there
     // rose 1.46 -> 1.52 and that party meets more health than before.
     ashvents: { 7: 2, 8: 1.75, 9: 1.55 * 1.52 / 1.46, 10: 1.2, 11: 1.25, 12: 1.3, 13: 1.35, 14: 1.35, 15: 1.35, 16: 1.35 },
-    pressworks: { 10: 1, 11: 0.75, 12: 0.72, 13: 0.85 },
+    // Batch F step F6: two fights before Oskel, every Pressworks row x0.8.
+    pressworks: { 10: 0.8, 11: 0.6, 12: 0.576, 13: 0.68 },
   };
   const hp = (place: 'hammerdeep' | 'ashvents' | 'pressworks', tier: number, cls: ClassId) =>
     new World({ seed: 1, cls, dungeon: place, tier, halls: true, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })) }).entryBoss!.hp;

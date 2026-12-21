@@ -15361,7 +15361,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // lost half their runs, every loss in Cousin Stamp's fight: wins 14/24, 12/24, 17/48 (seeds 1-6, 1-12 at t12). Softer
   // hits (t12 also 10% less health): 34/48, 36/48, 40/48 on seeds 1-12, boss median 81 / 67 / 77 s; Slagbinder's party
   // 11-12 of 12, 74 / 59 / 70 s. Probe: tools/pt/gp.ts (project files horders/classes/batch13-step3b/).
-  pressworks: { 10: { hp: 1 / 1.3, hit: 0.72, party: { emberwright: 1.3 } }, 11: { hp: 0.75 / 1.3, hit: 0.75, party: { emberwright: 1.3 } }, 12: { hp: 0.72 / 1.3, hit: 0.68, party: { emberwright: 1.3 } }, 13: { hp: 0.85 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
+  // Batch F step F6 (21 Dec 2026, fewer-fights.md "F6"): two fights before Oskel (TWO_FIGHT_TUNE.pressworks), so every
+  // tier's health share x0.8 (was 1, 0.75, 0.72, 0.85 /1.3 at t10-13 and 0.75 at t14-16): at the old share the party won
+  // 63/90 (main 74) on seeds 1-6 at t10/13/16; x0.9 at t13-16 39/60 there (x0.8 50/60); x0.8 everywhere 76/90.
+  pressworks: { 10: { hp: 0.8 / 1.3, hit: 0.72, party: { emberwright: 1.3 } }, 11: { hp: 0.6 / 1.3, hit: 0.75, party: { emberwright: 1.3 } }, 12: { hp: 0.576 / 1.3, hit: 0.68, party: { emberwright: 1.3 } }, 13: { hp: 0.68 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 14: { hp: 0.6, hit: 0.92 }, 15: { hp: 0.6, hit: 0.8 }, 16: { hp: 0.6, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
   // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill
@@ -15492,7 +15495,9 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; c
   // (lumen lead + fill bots, hero-t10 / hero-t13). Named before -> after, seeds 1-20: Pressworks 10 56 -> 42 s,
   // Strongroom 12 58 -> 38, Smeltery 12 58 -> 40, Flue 12 57 -> 41; trash 28-30 -> 18-23 s; wins 10 -> 11/20, 20/20,
   // 17 -> 16/20, 19 -> 18/20. Bosses keep ENTRY_BOSS (boss share unchanged).
-  pressworks: { foes: 0.8, boss: 1 },
+  // 21 Dec 2026: with the Emberwright bot's on-screen reach (EMBER_REACH 340) the Lumen's party's named rooms ran 41 -> 46 s
+  // after F6 (seeds 1-6); foes 0.8 -> 0.72: named 36 s, boss 87 s, wins 2/6 (main 3/6).
+  pressworks: { foes: 0.72, boss: 1 },
   // Batch 16 step 5j (docs/design/fight-danger.md "Step 5j"): one foe kind's own share (`kinds`, on top of `foes`). The
   // Ashvents' Firebox and Chimney Pot fight as the Cinder Brute and Ember Spitter with their stats (variety.test), so the
   // place takes the cut, not the foe list. With the panel's saves (casual-bulwark-l10, kid-ember-l9, Fill t9, seeds 1-10,
