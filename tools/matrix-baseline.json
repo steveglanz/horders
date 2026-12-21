@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "e805ff5 + uncommitted changes",
+  "commit": "277ac94 + uncommitted changes",
   "date": "2026-12-21",
-  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=wrackline npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -463,16 +463,16 @@
    "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 23,
-    "named": 19,
-    "boss": 78
+    "trash": null,
+    "named": 22,
+    "boss": 90
    },
    "n": {
-    "trash": 2,
-    "named": 14,
+    "trash": 0,
+    "named": 5,
     "boss": 5
    },
-   "delve": 198
+   "delve": 143
   },
   {
    "place": "wrackline",
@@ -481,52 +481,52 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 13,
-    "named": 18,
-    "boss": 81
+    "trash": null,
+    "named": 28,
+    "boss": 74
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 6,
     "boss": 6
    },
-   "delve": 191
+   "delve": 140
   },
   {
    "place": "wrackline",
    "tier": 13,
    "cls": "bulwark",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
-    "trash": 16,
-    "named": 19,
-    "boss": 69
+    "trash": null,
+    "named": 23,
+    "boss": 74
    },
    "n": {
-    "trash": 2,
-    "named": 14,
-    "boss": 4
+    "trash": 0,
+    "named": 5,
+    "boss": 5
    },
-   "delve": 179
+   "delve": 133
   },
   {
    "place": "wrackline",
    "tier": 13,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 4,
+   "wins": 5,
    "median": {
-    "trash": 24,
-    "named": 30,
-    "boss": 73
+    "trash": null,
+    "named": 42,
+    "boss": 87
    },
    "n": {
-    "trash": 2,
-    "named": 11,
-    "boss": 4
+    "trash": 0,
+    "named": 5,
+    "boss": 5
    },
-   "delve": 229
+   "delve": 172
   },
   {
    "place": "wrackline",
@@ -535,16 +535,16 @@
    "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 12,
-    "named": 20,
+    "trash": null,
+    "named": 25,
     "boss": 69
    },
    "n": {
-    "trash": 2,
-    "named": 14,
+    "trash": 0,
+    "named": 5,
     "boss": 5
    },
-   "delve": 174
+   "delve": 149
   },
   {
    "place": "ashvents",
