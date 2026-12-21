@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "0d41917 + uncommitted changes",
+  "commit": "e805ff5 + uncommitted changes",
   "date": "2026-12-21",
-  "command": "UPDATE=1 PLACES=glarewell npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -371,36 +371,36 @@
    "tier": 10,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
-    "trash": 14,
-    "named": 18,
-    "boss": 55
+    "trash": null,
+    "named": 21,
+    "boss": 73
    },
    "n": {
-    "trash": 2,
-    "named": 13,
-    "boss": 5
+    "trash": 0,
+    "named": 6,
+    "boss": 6
    },
-   "delve": 161
+   "delve": 136
   },
   {
    "place": "coldmarrow",
    "tier": 10,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
-    "trash": 10,
-    "named": 16,
-    "boss": 91
+    "trash": null,
+    "named": 18,
+    "boss": 77
    },
    "n": {
-    "trash": 2,
-    "named": 16,
-    "boss": 6
+    "trash": 0,
+    "named": 5,
+    "boss": 5
    },
-   "delve": 181
+   "delve": 130
   },
   {
    "place": "coldmarrow",
@@ -409,52 +409,52 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 9,
-    "named": 12,
-    "boss": 92
+    "trash": null,
+    "named": 15,
+    "boss": 81
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 6,
     "boss": 6
    },
-   "delve": 177
+   "delve": 132
   },
   {
    "place": "coldmarrow",
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 2,
+   "wins": 6,
    "median": {
-    "trash": 11,
-    "named": 31,
-    "boss": 131
+    "trash": null,
+    "named": 27,
+    "boss": 81
    },
    "n": {
-    "trash": 2,
-    "named": 8,
-    "boss": 2
+    "trash": 0,
+    "named": 6,
+    "boss": 6
    },
-   "delve": 264
+   "delve": 155
   },
   {
    "place": "coldmarrow",
    "tier": 10,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 4,
+   "wins": 6,
    "median": {
-    "trash": 12,
+    "trash": null,
     "named": 19,
-    "boss": 68
+    "boss": 76
    },
    "n": {
-    "trash": 2,
-    "named": 11,
-    "boss": 4
+    "trash": 0,
+    "named": 6,
+    "boss": 6
    },
-   "delve": 172
+   "delve": 136
   },
   {
    "place": "wrackline",
