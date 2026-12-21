@@ -583,7 +583,10 @@ class WinFlow {
     this.q('.wf-loot').hidden = false;
     this.fill();
     this.fit();
-    this.root.setAttribute('aria-label', 'Your chest');
+    // Batch L step L7c: the kind is drawn over the chest (CHEST_WORD); a screen reader and the play driver hear it too.
+    const kind = CHEST_WORD[this.input?.look ?? 'wooden'].toLowerCase().replace(/^./, (ch) => ch.toUpperCase());
+    this.root.setAttribute('aria-label', `Your ${kind}`);
+    this.q('.wf-chest').setAttribute('aria-label', `Open your ${kind}`);
     // Not focused here: a focus ring round the art on a tap reads as a bug. Enter or Space on the layer opens it.
     this.q<HTMLButtonElement>('.wf-chest').hidden = false;
   }

@@ -2,6 +2,7 @@ import type { Player } from './world';
 import type { TryMark } from './hero';
 import { ENEMIES } from './content/enemies';
 import { OMENS } from './content/omens';
+import { MAX_TIER } from './content/scaling';
 
 /**
  * 1.0 Checkpoint 2, piece 10 (docs/design/checkpoint-2-grey-box.md): the mastery card on every end screen. It shows how
@@ -208,8 +209,14 @@ export function mastery(m: MasteryInput): Mastery {
     lesson = total > 0
       ? `Watch ${short(by[0][0])}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
       : LESSON_CARRY;
-  } else if (tiles.length && tiles.every((t) => t.clean)) lesson = 'Clean run. Try the next tier.';
-  else lesson = 'Win the next tier for better loot.';
+  } else {
+    // Batch L step L7c (21 Dec panel): at tier 15 there is no next tier ("Tier 15 is the top"), and a Key win's next
+    // step is the next Key, so a win past the tiers points at Delver's Keys instead.
+    const clean = tiles.length > 0 && tiles.every((t) => t.clean);
+    if (m.key) lesson = clean ? 'Clean run. Try a higher Key.' : 'Win a higher Key for better loot.';
+    else if (m.tier >= MAX_TIER) lesson = clean ? `Clean run. Tier ${MAX_TIER} is the top: Delver's Keys go on.` : `Tier ${MAX_TIER} is the top. Delver's Keys go on, with better loot.`;
+    else lesson = clean ? 'Clean run. Try the next tier.' : 'Win the next tier for better loot.';
+  }
 
   // Top ten step 13: a run with Dares says so; a won one reads as a clean tile. After the lesson, so it never changes it.
   if (m.dares) tiles.push({ label: m.dares === 1 ? 'Dare' : 'Dares', value: m.victory ? `${m.dares} met` : `${m.dares}`, clean: m.victory });
