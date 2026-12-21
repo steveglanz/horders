@@ -115,4 +115,22 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
     }
     expect(seen).toBeGreaterThan(0);
   });
+  // F4 the Wrackline (TWO_FIGHT_TUNE): the Coldmarrow's set, with no Conchblower (its twist) in the escort.
+  it('the Wrackline: 2 Sparks, no Conchblower in the escort, a bigger heal and the rare roll', () => {
+    expect(TWO_FIGHTS).toContain('wrackline');
+    const T = TWO_FIGHT_TUNE.wrackline!;
+    expect(T.visitB).toBe(true);
+    expect(T.sparks).toBe(2);
+    expect(T.heal).toBe(0.6);
+    expect(T.guardRare).toBe(true);
+    let seen = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = mk('wrackline', seed, 13);
+      const E = pack(w, 'E')!;
+      const esc = E.foes.filter((f) => f.trash);
+      seen += esc.length;
+      expect(esc.some((f) => f.kind === 'conchblower'), `seed ${seed}`).toBe(false);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
 });

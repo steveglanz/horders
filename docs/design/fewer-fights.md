@@ -149,6 +149,40 @@ allows, into the 60-90 band), so the Coldmarrow's five baseline cells were refre
 Open: boss fights over 90 s on the probe at t13 (Duskblade 102, Lumen 101; main 97 and 112) and t10 Lumen 94 (main 83).
 Never-lose Coldmarrow is left to CI.
 
+## F4: the Wrackline (batch F, 21 Dec 2026)
+
+- **The map:** the Wrackline joins `TWO_FIGHTS`: R0, R3 (B, the trash room with its job), R5 (E, the door guard and its
+  escort), then Aunt Ebb. The trash room A and the named fight C are gone from the run.
+- **Per-place tuning** (`TWO_FIGHT_TUNE.wrackline`): the Glarewell's whole set, with the Conchblower (the place's twist)
+  kept out of the escort: `sparks: 2`, `heal: 0.6`, `visitB`, `escortSkip: ['conchblower']`, `guardRare`.
+  - First try (the Coldmarrow's set, visitors in the escort): wins 110/120 (main 109), but 4 of the 8 room deaths were at the
+    door guard with the visitors (Kettles, `ashbuck`) in its escort, and the gate cell's Bulwark and Lumen bosses ran 100 and
+    98 s. With `visitB` (the visitors join B instead): wins 112/120, 6 room deaths (main 11), 2 at the guard.
+- **Boss share:** `ENTRY_BOSS.wrackline[13].cls.lumen` 0.8 -> 0.74. With 0.8 the gate cell's Lumen boss ran 108 s (main 73).
+  This knob is steep on the fast gate (0.8: 108 s, 0.76: 92, 0.74: 87, 0.72: 65, 0.65: 41); 0.74 puts it at 87 s on the gate
+  and 65 s on the probe (seeds 1-12, 10/12 wins, main 92 s and 10/12).
+
+Measured (geared heroes, average skill, Omens rotated, seeds 1-8, tiers 5/10/13; probe project files
+horders/design/fewer-fights-21dec/glarewell/gwrun.ts with D=wrackline). Median seconds from the start to the boss, main ->
+this change, and the boss fight (average) main -> this change (Lumen t13 here is before the 0.74 share):
+
+| Class | to boss t5 | t10 | t13 | boss fight t5 / t10 / t13 |
+|---|---|---|---|---|
+| Bulwark | 87 -> 49 | 101 -> 58 | 121 -> 62 | 60 -> 76 / 64 -> 66 / 77 -> 80 |
+| Duskblade | 78 -> 48 | 92 -> 62 | 104 -> 62 | 91 -> 83 / 70 -> 68 / 70 -> 78 |
+| Emberwright | 100 -> 53 | 108 -> 58 | 110 -> 63 | 78 -> 73 / 72 -> 72 / 77 -> 78 |
+| Lumen | 110 -> 66 | 153 -> 90 | 149 -> 80 | 93 -> 91 / 74 -> 73 / 84 -> 71 |
+| Slagbinder | 80 -> 50 | 105 -> 56 | 102 -> 62 | 66 -> 64 / 65 -> 63 / 66 -> 77 |
+
+Wins t5/10/13 (120 runs): main 109 (11 room deaths), this change 112 (6 room deaths). Gate cell (`CHECK=1 PLACES=wrackline`,
+t13, seeds 1-6), this change: wins 26/30, bosses Ember 90, Dusk 74, Bul 74, Lumen 87, Slag 69 s (main Ember 78). Seeds churn
+on the new map, so the Wrackline's five baseline cells were refreshed with `UPDATE=1 PLACES=wrackline` (no other place's cells
+changed); full `CHECK=1` passes. `tests/ebb-restless.test.ts` moved from seed 4 to 6 (seed 4's bot fight now has a Flood
+Tide of 10 circles, under the test's 11).
+
+Open: the gate's Emberwright boss sits at 90 s, the top of the band; Lumen t5 boss 91 s on the probe (main 93). Never-lose
+Wrackline is left to CI.
+
 ## F5: the Hammerdeep (batch F, 21 Dec 2026, group)
 The first group place. Same map as F1 (`TWO_FIGHTS`: R0, R3 (B), R5 (E), side rooms S and D optional), with what a place
 without trash packs needs (`TWO_FIGHT_TUNE.hammerdeep`):
