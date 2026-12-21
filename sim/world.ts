@@ -9980,7 +9980,7 @@ export class World {
       }
       return;
     }
-    // Stage 2: in the kiln. The bellows come with her; break all 3 and she falls out stunned, or after kilnMax s she
+    // Stage 2: in the kiln. The bellows come with her; break both and she falls out stunned, or after kilnMax s she
     // comes out on her own. Either way stage 3 starts.
     if (!this.kmInKiln) return;
     if (c.kiln === 0) {
@@ -10069,9 +10069,13 @@ export class World {
         h.safe = (h.safe + 1) % 4;
         h.warn = this.kmShow(K.heatWarn);
         h.on = false;
-        if (c.bellows < K.bellowsN) {
+        const a = (h.safe * Math.PI) / 2;
+        const standing = this.enemies.find((o) => o.alive && o.kind === 'kilnBellows');
+        if (standing) {
+          // A bellows still standing moves with the cool quarter, so a melee hero can always reach it safely.
+          standing.x = dcos(a) * K.bellowsRing; standing.y = dsin(a) * K.bellowsRing;
+        } else if (c.bellows < K.bellowsN) {
           c.bellows++;
-          const a = (h.safe * Math.PI) / 2;
           this.spawn('kilnBellows', dcos(a) * K.bellowsRing, dsin(a) * K.bellowsRing);
         }
       }
@@ -15110,7 +15114,7 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * 67/65/65, 65/68/62 s; wins 22/20/19, 22/20/17, 23/20/22, 24/23/15 of 24 (main 23/23/22, 23/19/20, 23/23/22,
  * 21/15/12; Bulwark's t3 losses are rooms). A value is one share, or one per tier 1-3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.8 };
+export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.62 };
 /**
  * Batch 12 step 1: every hit on a lone hero in the remade Kiln Mother's fight (her blows, Hot Mark, Last Firing, her
  * hounds) at the KILN_BOSS_HP tiers, by class. Tuned with KILN_SOLO above: a cut alone that brought the fight to 60-90 s
@@ -15394,9 +15398,13 @@ export const KILN_V2 = {
   mouthIn: 80,
   /** heatWarn 2.5 -> 3.5 (full-build playtest 13 Dec): a melee hero at her kiln needs the time to reach the green quarter. */
   heatEvery: 9, heatWarn: 3.5, heatTick: 0.5, heatShare: 0.04,
-  /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool. */
-  bellowsRing: 380, bellowsN: 3,
-  kilnMax: 40, stun: 8, stunTaken: 2,
+  /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool.
+   * Steve's 20 Dec playtest ("the green/red stand-on takes way too long; boss still easy"): the kiln stage, where she
+   * can't be hit, ran ~25 s of a ~43 s fight and her 8 s fall-out stun ate most of stage 3. Now 2 bellows (was 3), a
+   * bellows still standing at a heat step moves to the new cool quarter (no melee hero stuck to the cap), kilnMax 40 -> 25
+   * and stun 8 -> 6: kiln stage ~15 s. */
+  bellowsRing: 380, bellowsN: 2,
+  kilnMax: 25, stun: 6, stunTaken: 2,
   /** Fallen out, she lands this far in front of her kiln spot. Engineering's pick. */
   fallOut: 90,
   /** Stage 3: her first signature and first Kiln Brand come this many s in. Engineering's picks. */
