@@ -864,6 +864,9 @@ export function sealStep(w: World): { dx: number; dy: number } | null {
   let close = 0;
   for (const e of w.enemies) if (e.alive && e.kind !== 'courtSeal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_SEAL.closeR)) close++;
   if (close > BOT_SEAL.crowd && s.castT / (s.castDur || 1) < BOT_SEAL.late) return null;
+  // Fewer, bigger fights (21 Dec 2026): a Wall Crack in the room keeps spilling Ashlings, so close it first unless a Ward
+  // is late (running seal to seal past it, a fresh level-1 Emberwright died in 4 of 6 seal rooms with a crack).
+  if (s.castT / (s.castDur || 1) < BOT_SEAL.late && w.enemies.some((e) => e.alive && like(e.kind) === 'rift' && e.pack === job.pack)) return null;
   const wp = w.halls ? hallsWay(w.halls, p.x, p.y, s.x, s.y, BOT_WALK_STEP, true) : { x: s.x, y: s.y };
   const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
   const st = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
-import { KILNTRASH, KILNTRASH_ONE, TRASH_ON, kilnPackSize, packFoes } from '../sim/halls';
+import { KILN_RUN, KILNTRASH, KILNTRASH_ONE, TRASH_ON, kilnPackSize, packFoes } from '../sim/halls';
 import { DUNGEONS, ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 
 // KILNTRASH (design 25 Nov, /mnt/project-files/horders/design/halls/kiln-trash-plan.md): the Kiln map's opener packs are
@@ -34,7 +34,8 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
         expect(p.enc).toBe(q.enc);
         const want = p.gate !== 'named' && DUNGEONS.kiln.openers.includes(p.enc);
         expect(!!p.trash, `seed ${seed} pack ${k} ${p.enc}`).toBe(want);
-        if (!want) { expect(p.foes.length).toBe(q.foes.length); return; }
+        // The door guard's escort (KILN_ESCORT, fewer bigger fights 21 Dec 2026) comes with the trash and is trash itself.
+        if (!want) { expect(p.foes.filter((f) => !f.trash).length).toBe(q.foes.length); return; }
         trash++;
         for (const sp of ENCOUNTERS[p.enc].spawns) {
           const n = p.foes.filter((f) => f.kind === sp.kind).length;
@@ -43,7 +44,7 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
         }
       });
     }
-    expect(trash).toBeGreaterThan(30);
+    expect(trash).toBeGreaterThanOrEqual(20);
     // The Rift stays one; its hounds double.
     expect(packFoes(1, 0, 'riftfall', 0, 0, true).map((f) => f.kind).sort()).toEqual(['cinderhound', 'cinderhound', 'cinderhound', 'cinderhound', 'rift']);
   });
@@ -68,12 +69,13 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const w = kiln(seed, true);
       const m = w.halls!;
-      for (const k of (['A', 'B', 'C', 'E'] as const).map((r) => m.packs.findIndex((p) => p.role === r))) {
+      // Fewer, bigger fights (21 Dec 2026): C, F and E, after the entrance's Spark (KILN_RUN.startSparks).
+      for (const k of (['C', 'F', 'E'] as const).map((r) => m.packs.findIndex((p) => p.role === r))) {
         const before = w.player.level;
         (w as unknown as Q).hallsClear(k);
         expect(w.player.level - before, `seed ${seed} ${m.packs[k].role}`).toBe(1);
       }
-      expect(w.player.level).toBe(5);
+      expect(w.player.level).toBe(1 + KILN_RUN.startSparks + 3);
     }
   });
 
@@ -116,7 +118,8 @@ describe('Trash rollout: the Drowned Foundry', () => {
         expect(p.enc).toBe(q.enc);
         const want = p.gate !== 'named' && DUNGEONS.foundry.openers.includes(p.enc);
         expect(!!p.trash, `seed ${seed} pack ${k} ${p.enc}`).toBe(want);
-        if (!want) { expect(p.foes.length).toBe(q.foes.length); return; }
+        // The door guard's escort (KILN_ESCORT, fewer bigger fights 21 Dec 2026) comes with the trash and is trash itself.
+        if (!want) { expect(p.foes.filter((f) => !f.trash).length).toBe(q.foes.length); return; }
         trash++;
         seen.add(p.enc);
         for (const sp of ENCOUNTERS[p.enc].spawns) {
