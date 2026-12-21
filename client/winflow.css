@@ -35,13 +35,18 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 
 #winflow .wf-voice { margin-top: 10px; font-size: 21px; text-shadow: 0 3px 0 #140f12; }
 #winflow .wf-hint { margin-top: 14px; font: 400 15px 'Silkscreen', monospace; color: #ddb255; letter-spacing: 0.02em; animation: wfBlink 1.6s steps(2, end) infinite; }
-#winflow .wf-loot { width: 100%; display: flex; flex-direction: column; align-items: center; flex: 1 0 auto; }
+#winflow .wf-loot { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; flex: 1 0 auto; }
 #winflow .wf-loot[hidden], #winflow .wf-splash[hidden] { display: none; }
-#winflow.opened .wf-taphint { display: none; }
+/* The tap hint floats over the piece's place, so the piece and the ways on are laid out (hidden) from the start: the art
+   is sized once for all of it (WinFlow.fit) and nothing jumps when the chest opens. */
+#winflow .wf-taphint { position: absolute; top: 0; left: 0; right: 0; margin-top: 10px; }
+#winflow.opening .wf-taphint { display: none; }
 
 /* The piece: its kind, its name big, its line, what it does for you. Fades in as it rises. */
-#winflow .wf-item { display: none; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
-#winflow.opened .wf-item { display: flex; animation: wfIn 0.45s 0.35s both steps(4, end); }
+#winflow .wf-item { display: flex; visibility: hidden; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
+#winflow.opened .wf-item { visibility: visible; animation: wfIn 0.45s 0.35s both steps(4, end); }
+/* The name lands like a stamp. */
+#winflow.opened .wf-name { animation: wfSlam 0.32s 0.3s both steps(5, end); }
 #winflow .wf-kind { font: 400 15px 'Silkscreen', monospace; color: var(--rc, #ddb255); }
 #winflow .wf-name { font: 400 clamp(30px, 9vw, 40px)/1 'Jersey 10', monospace; color: #f6e19a; text-shadow: 0 3px 0 #4f2417; max-width: 100%; overflow-wrap: anywhere; }
 #winflow .wf-name::after { content: ''; display: block; height: 3px; margin: 4px auto 0; width: 60%; background: var(--rc, #ddb255); clip-path: polygon(0 0, 100% 0, 96% 100%, 3% 100%); opacity: 0.85; }
@@ -58,8 +63,15 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-wear[hidden] { display: none; }
 
 /* The run's numbers, then the ways on. */
-#winflow .wf-after { display: none; width: 100%; flex-direction: column; align-items: center; margin-top: auto; padding-top: 12px; }
-#winflow.after .wf-after { display: flex; animation: wfIn 0.4s both steps(4, end); }
+#winflow .wf-after { display: flex; visibility: hidden; width: 100%; flex-direction: column; align-items: center; margin-top: auto; padding-top: 12px; }
+#winflow.after .wf-after { visibility: visible; animation: wfIn 0.4s both steps(4, end); }
+#winflow.skipped :is(.wf-item, .wf-name, .wf-after) { animation-delay: 0s; animation-duration: 0.15s; }
+
+/* The burst: a flash of light over everything, and the art jolts. Epic and better flash brighter. */
+#winflow::before { content: ''; position: fixed; inset: 0; background: #fff6c8; opacity: 0; pointer-events: none; z-index: 1; }
+#winflow.flash::before { animation: wfFlash 0.34s ease-out both; }
+#winflow.flashbig::before { animation-name: wfFlashBig; }
+#winflow.flash .wf-art { animation: wfJolt 0.3s steps(6, end); }
 #winflow .wf-ledger {
   display: flex; justify-content: space-around; width: 100%; padding: 8px 6px 6px;
   background: #241b1f; border: 3px solid #140f12; box-shadow: inset 0 3px 0 #4a4044;
@@ -89,10 +101,16 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 
 @keyframes wfIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes wfBlink { 50% { opacity: 0.55; } }
+@keyframes wfSlam { from { opacity: 0; transform: scale(1.9); } 70% { opacity: 1; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes wfFlash { from { opacity: 0.45; } to { opacity: 0; } }
+@keyframes wfFlashBig { from { opacity: 0.8; } to { opacity: 0; } }
+@keyframes wfJolt { 0% { transform: translate(0, 4px); } 33% { transform: translate(-3px, -2px); } 66% { transform: translate(3px, 1px); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  #winflow .wf-hint, #winflow.opened .wf-item, #winflow.after .wf-after { animation: none; }
+  #winflow .wf-hint, #winflow.opened .wf-item, #winflow.opened .wf-name, #winflow.after .wf-after, #winflow.flash .wf-art { animation: none; }
+  #winflow.flash::before { animation: none; }
 }
-#winflow.still :is(.wf-hint, .wf-item, .wf-after) { animation: none !important; }
+#winflow.still :is(.wf-hint, .wf-item, .wf-name, .wf-after, .wf-art) { animation: none !important; }
+#winflow.still::before { animation: none !important; }
 
 /* Text size Large (Settings): the small print grows. */
 body.text-large #winflow :is(.wf-kind, .wf-line, .wf-moreitems, .wf-hint, .wf-cell span, .wf-row button) { font-size: 18px; }

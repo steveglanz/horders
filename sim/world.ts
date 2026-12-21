@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -489,6 +489,14 @@ export const PARTY_CARDS = {
   standTime: 1, shellRadius: 50,
 };
 
+/**
+ * Batch 16 step 5zu (5zr panel, 3 testers: "a wasted tap costs the cooldown"): Quench (Kick, Shield Toss, Hush...)
+ * pressed with no cast in reach goes on this short lockout, not half its cooldown, so a tap a beat early can be tried
+ * again before the cast lands. The small bolt casters threw on a miss is gone: no tester saw it, and a 1 s bolt would
+ * let a ranged hero shoot on the move (STRICT plant, Steve 14 Dec). Bots never press it with nothing to stop.
+ */
+export const QUENCH_MISS_CD = 1;
+
 export const GROUP_TOOLS = {
   /** Emberwright, Kindling: Combustion lifts allies within this radius by this much damage for this long. */
   kindleRadius: 320, kindleMult: 1.1, kindleTime: 6,
@@ -503,6 +511,14 @@ export const GROUP_TOOLS = {
 };
 /** Health each Sunmote hit gives the Lumen. */
 const SUNMOTE_HEAL = 1;
+/**
+ * Batch 16 step 5zs part 2 (5zr panel, co-op duo: "make the healer matter: let me heal a friend"). The Lumen taps a party
+ * row to aim at that friend: her next Radiant Burst or Sunlance also sends a bolt of light to them, wherever they stand
+ * within her reach, and heals `share` of their max health (Radiant Burst's 15 is 15% of a level-1 hero; at tier 12 it is
+ * about 2% of a friend). Until then her Sunmote heals go to them too. The aim waits while the friend is full or out of
+ * reach, and goes when it lands, the friend goes down, or the row is tapped again. Numbers open to Steve's veto.
+ */
+export const HEAL_AIM = { share: 0.15 };
 /** Shield Sweep damage multiplier against elites and bosses. */
 const SWEEP_BIG_MULT = 1.15;
 /** Duskblade Open Wounds: how long a swing's cut halves the foe's healing. */
@@ -641,6 +657,11 @@ export interface Input {
   hold?: number;
   /** Batch 16 step 5zn: a person's stick or keys (client/GameScene.ts readInput, co-op guests), never a bot's: World.doorAssist. */
   steer?: boolean;
+  /**
+   * Batch 16 step 5zs part 2: the healer tapped a party row. The hero index whose row was tapped aims the healer's next
+   * heal at them (HEAL_AIM); -1 takes the aim off. Only the Lumen in a party uses it; bots never set it.
+   */
+  aim?: number;
 }
 
 export interface Enemy {
@@ -877,6 +898,8 @@ export interface Lance {
 }
 
 export interface Player {
+  /** Batch 16 step 5zs part 2: the Lumen's aimed friend (a hero index), set by Input.aim, until the aimed heal lands (HEAL_AIM). */
+  healAim?: number;
   /** The Coldmarrow: Hearthcoal warmth (0 to 1), its light radius in world units, and Chill stacks (frozen at COLD.frozenAt). */
   coal?: number;
   coalR?: number;
@@ -1202,6 +1225,8 @@ export type SimEvent =
   | { type: 'volley'; x: number; y: number; n: number; hero: number }
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
+  /** Batch 16 step 5zs part 2: the Lumen's aimed heal (HEAL_AIM) flew from her to hero `hero`. */
+  | { type: 'aimHeal'; hero: number; x1: number; y1: number; x2: number; y2: number; amount: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
   | { type: 'lob'; x1: number; y1: number; x2: number; y2: number }
   /** The Slagbinder gunner's Cannon shot: from the hero (x1, y1) along its line to (x2, y2). */
@@ -2230,6 +2255,12 @@ export class World {
       // Quick Delve or Boss Rush). From the map seed, so it takes nothing from the run's rng.
       if (!this.firstDelve && !this.easeIn && this.bounty === undefined && !this.rush) addVisitors(this.halls, this.seed, this.dungeonId);
       this.hallsLayouts();
+      // Batch 16 step 5zw: the party starts HALLS_START.lead short of the first room's wake (it keeps its spread round the spot).
+      const st = hallsStart(this.halls);
+      for (let h = 0; h < this.heroes.length; h++) {
+        const q = this.heroPlayer(h);
+        q.x += st.x; q.y += st.y; q.px = q.x; q.py = q.y;
+      }
       this.phase = 'cleared';
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
       const done = opts.runsDone ?? 0;
@@ -3296,7 +3327,8 @@ export class World {
     const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
     const quick = inBoss && this.quickBoss() > 1 ? QUICK_RUN.bossHit : 1;
     // Batch 12 step 1: a class whose remade Kiln Mother fight KILN_SOLO lengthened takes softer hits in it (KILN_SOLO_HIT).
-    const kiln = inBoss && this.kilnSolo && !this.easeIn ? KILN_SOLO_HIT[this.cls] ?? 1 : 1;
+    // Steve's 20 Dec playtest ("boss still easy"): the ease-in delves take KILN_EASE_IN_HIT in her fight.
+    const kiln = inBoss && this.kilnSolo ? (this.easeIn ? KILN_EASE_IN_HIT[this.cls] : KILN_SOLO_HIT[this.cls]) ?? 1 : 1;
     return this.boilMult * open * entry * quick * kiln * (hit !== undefined && inBoss ? hit : 1);
   }
 
@@ -3830,6 +3862,7 @@ export class World {
   }
 
   private afterClear(_def: (typeof ENCOUNTERS)[EncounterId]): void {
+    this.douseOmenFire();
     // Co-op: heroes who went down get back up between fights.
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
     this.namedFight = false;
@@ -4128,6 +4161,7 @@ export class World {
       if (!m.packs.some((pk) => pk.state === 'awake')) {
         this.phase = 'cleared';
         this.encounter = this.hallsMain;
+        this.douseOmenFire();
       }
       this.hallsQuietT = 0;
       return;
@@ -5460,6 +5494,7 @@ export class World {
     const len = dhypot(input.x, input.y);
     if ((p.rollCd ?? 0) > 0) p.rollCd = Math.max(0, (p.rollCd ?? 0) - dt);
     if (input.roll && (p.rollCd ?? 0) <= 0 && (p.rollT ?? 0) <= 0 && p.hp > 0) this.startRoll(input);
+    if (input.aim !== undefined) this.setHealAim(input.aim);
     this.updateHold(input, dt);
     if ((p.rollT ?? 0) > 0) {
       // Rolling: the roll carries the hero, whatever the stick says.
@@ -6246,15 +6281,8 @@ export class World {
     if (this.heroes.length > 1 && this.cls === 'lumen' && this.purify()) return;
     if (this.heroes.length > 1 && this.cls === 'bulwark' && this.callOut()) return;
     if (this.heroes.length > 1 && this.cls === 'slagbinder' && this.clinkerBoss()) return;
-    // Nothing to interrupt: half the cooldown back (and a small bolt for casters).
-    p.cds[3] = this.abilityCooldown(3) / 2;
-    if (this.cls === 'duskblade') return;
-    const n = this.nearestEnemies(p.x, p.y, 1, 480)[0];
-    if (n !== undefined) {
-      const e = this.enemies[n];
-      this.damageEnemy(n, 30 * this.dmgMult, true);
-      this.events.push({ type: 'ability', slot: 3, x: e.x, y: e.y, angle: 0, r: 30 });
-    }
+    // Nothing to interrupt: only a short lockout (QUENCH_MISS_CD), so an early tap can be tried again in time.
+    p.cds[3] = QUENCH_MISS_CD;
   }
 
   /** The ally a Lumen's Purify would cleanse: the one in range with the most Slag Grip stacks. -1 if none. */
@@ -6486,9 +6514,12 @@ export class World {
       const lance = this.lances.find((l) => !l.alive);
       if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2: e.x, y2: e.y, life: 0.25 });
       this.damageEnemy(t, ALT_KIT.sunlanceDamage * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult, true);
-      const ally = this.woundedAlly(this.lumenRange);
-      if (ally >= 0) this.healAllies(this.heroes[ally].player.x, this.heroes[ally].player.y, 1, ALT_KIT.sunlanceHeal, ally);
-      else this.healPlayer(ALT_KIT.sunlanceHeal);
+      // Batch 16 step 5zs part 2: an aimed friend takes the heal (HEAL_AIM) in place of the most hurt.
+      if (!this.aimedHeal()) {
+        const ally = this.woundedAlly(this.lumenRange);
+        if (ally >= 0) this.healAllies(this.heroes[ally].player.x, this.heroes[ally].player.y, 1, ALT_KIT.sunlanceHeal, ally);
+        else this.healPlayer(ALT_KIT.sunlanceHeal);
+      }
       this.events.push({ type: 'ability', alt: true, hero: this.acting, slot, x: e.x, y: e.y, angle: p.facing, r: 30 });
       return;
     }
@@ -7187,6 +7218,41 @@ export class World {
     return total;
   }
 
+  /** Batch 16 step 5zs part 2: aims the acting Lumen's next heal at hero `k` (HEAL_AIM); anything else takes the aim off. */
+  setHealAim(k: number): void {
+    const p = this.player;
+    const ok = this.cls === 'lumen' && Number.isInteger(k) && k >= 0 && k < this.heroes.length && k !== this.acting && this.heroPlayer(k).hp > 0;
+    p.healAim = ok ? k : undefined;
+  }
+
+  /**
+   * The acting Lumen's aimed friend (HEAL_AIM) when they are hurt and within `r`, else -1. A friend who went down takes
+   * the aim off.
+   */
+  private aimedAlly(r: number): number {
+    const p = this.player;
+    const k = p.healAim;
+    if (k === undefined) return -1;
+    const a = this.heroPlayer(k);
+    if (a.hp <= 0) {
+      p.healAim = undefined;
+      return -1;
+    }
+    return a.hp < a.maxHp && dist2(p.x, p.y, a.x, a.y) <= r * r ? k : -1;
+  }
+
+  /** The aimed heal (HEAL_AIM): a bolt of light to the aimed friend in reach that heals `share` of their health; spends the aim. */
+  private aimedHeal(): boolean {
+    const k = this.aimedAlly(this.lumenRange);
+    if (k < 0) return false;
+    const p = this.player;
+    const a = this.heroPlayer(k);
+    this.player.healAim = undefined;
+    const healed = this.healAllies(a.x, a.y, 1, a.maxHp * HEAL_AIM.share, k);
+    this.events.push({ type: 'aimHeal', hero: k, x1: p.x, y1: p.y, x2: a.x, y2: a.y, amount: healed });
+    return true;
+  }
+
   /** Co-op: the living hero within `r` with the lowest share of health, or -1 when that's the acting hero. */
   private woundedAlly(r: number): number {
     if (this.heroes.length === 1) return -1;
@@ -7309,8 +7375,9 @@ export class World {
       const noonfire = e.def.rank !== 'normal' && this.rank('noonfire') > 0 ? CAPSTONES_2.noonfireMult : 1;
       this.damageEnemy(i, dmg * k * noonfire * (e.castId && this.hasWeaponFx('rebukingLight') ? this.treasureNum('rebukingLight') : 1), true);
       this.addHeat(3);
-      // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included.
-      const ally = this.woundedAlly(this.lumenRange);
+      // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included (her aimed friend first).
+      const aimed = this.aimedAlly(this.lumenRange);
+      const ally = aimed >= 0 ? aimed : this.woundedAlly(this.lumenRange);
       const who = ally >= 0 ? this.heroes[ally].player : p;
       // Tender Light: double on a hero below half health.
       const heal = SUNMOTE_HEAL * (who.hp < who.maxHp * 0.5 && this.hasWeaponFx('tenderLight') ? this.treasureNum('tenderLight') : 1);
@@ -7364,6 +7431,8 @@ export class World {
     const burstHeal = (eclipse ? 7.5 : 15) * (1 + 0.1 * this.rank('daybreakPulse'));
     this.healPlayer(burstHeal);
     this.healAllies(p.x, p.y, this.burstRadius, burstHeal * (1 + PARTY_CARDS.wideDawn * this.rank('wideDawn')));
+    // Batch 16 step 5zs part 2: and a bolt to the aimed friend (HEAL_AIM), wherever they stand in her reach.
+    this.aimedHeal();
     const aegis = this.rank('aegisOfLight');
     if (aegis > 0) p.ward = Math.max(p.ward, p.maxHp * ONE_THING.gleamShield * aegis);
     const r = this.burstRadius;
@@ -9971,7 +10040,7 @@ export class World {
       }
       return;
     }
-    // Stage 2: in the kiln. The bellows come with her; break all 3 and she falls out stunned, or after kilnMax s she
+    // Stage 2: in the kiln. The bellows come with her; break both and she falls out stunned, or after kilnMax s she
     // comes out on her own. Either way stage 3 starts.
     if (!this.kmInKiln) return;
     if (c.kiln === 0) {
@@ -10060,9 +10129,13 @@ export class World {
         h.safe = (h.safe + 1) % 4;
         h.warn = this.kmShow(K.heatWarn);
         h.on = false;
-        if (c.bellows < K.bellowsN) {
+        const a = (h.safe * Math.PI) / 2;
+        const standing = this.enemies.find((o) => o.alive && o.kind === 'kilnBellows');
+        if (standing) {
+          // A bellows still standing moves with the cool quarter, so a melee hero can always reach it safely.
+          standing.x = dcos(a) * K.bellowsRing; standing.y = dsin(a) * K.bellowsRing;
+        } else if (c.bellows < K.bellowsN) {
           c.bellows++;
-          const a = (h.safe * Math.PI) / 2;
           this.spawn('kilnBellows', dcos(a) * K.bellowsRing, dsin(a) * K.bellowsRing);
         }
       }
@@ -13962,6 +14035,15 @@ export class World {
     if (before?.alive) before.echo = true;
   }
 
+  /**
+   * Batch 16 step 5zu (5zr panel: "Fire Circle!" for 114 in a cleared room, 786 -> 621 between rooms, 256 -> 209 after
+   * a draft): a room's last kills left Kindled Dead circles that the clear's Spark draft froze and hid, so they landed
+   * after the pick with no foe in sight. A cleared room is safe: its Omen fire goes out on the clear.
+   */
+  private douseOmenFire(): void {
+    for (const t of this.telegraphs) if (t.alive && t.owner < 0 && t.blow === OMENS.kindledDead.hit) t.alive = false;
+  }
+
   private omensOnKill(e: Enemy): void {
     if (e.def.rank === 'boss' || this.stress) return;
     if (this.hasOmen('kindledDead') && e.def.rank !== 'normal') {
@@ -15092,7 +15174,7 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * 67/65/65, 65/68/62 s; wins 22/20/19, 22/20/17, 23/20/22, 24/23/15 of 24 (main 23/23/22, 23/19/20, 23/23/22,
  * 21/15/12; Bulwark's t3 losses are rooms). A value is one share, or one per tier 1-3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.8 };
+export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.62 };
 /**
  * Batch 12 step 1: every hit on a lone hero in the remade Kiln Mother's fight (her blows, Hot Mark, Last Firing, her
  * hounds) at the KILN_BOSS_HP tiers, by class. Tuned with KILN_SOLO above: a cut alone that brought the fight to 60-90 s
@@ -15100,8 +15182,16 @@ export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = {
  * early ones to the Fury and Restless hounds (Lumen 0.68 alone: t3 15/24).
  */
 export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.6, slagbinder: 0.8 };
-/** The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT. */
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
+/**
+ * The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT.
+ * Steve's 20 Dec playtest (solo Emberwright, fresh hero: "boss still easy"): on the ease-in an average Emberwright ended her
+ * fight at 85-91% health and a Lumen at 85-87% (tools: horders/classes/kiln-stage-20dec/kmstage.ts, seeds 1-16, delves 2
+ * and 3), while geared heroes at tiers 1-3 already end at 45-84%. Emberwright 0.6 -> 0.5 and Lumen 1 -> 0.8 (a little more
+ * fighting), and KILN_EASE_IN_HIT on her hits: average Emberwright 57-72% left (wins 14-15/16), Lumen 69-75% (16/16).
+ */
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.5, lumen: 0.8, bulwark: 0.6, duskblade: 0.8 };
+/** Steve's 20 Dec playtest: her hits on the ease-in, by class (melee already take HARDER and end at 54-80%). */
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.3, lumen: 1.6 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -15376,9 +15466,13 @@ export const KILN_V2 = {
   mouthIn: 80,
   /** heatWarn 2.5 -> 3.5 (full-build playtest 13 Dec): a melee hero at her kiln needs the time to reach the green quarter. */
   heatEvery: 9, heatWarn: 3.5, heatTick: 0.5, heatShare: 0.04,
-  /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool. */
-  bellowsRing: 380, bellowsN: 3,
-  kilnMax: 40, stun: 8, stunTaken: 2,
+  /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool.
+   * Steve's 20 Dec playtest ("the green/red stand-on takes way too long; boss still easy"): the kiln stage, where she
+   * can't be hit, ran ~25 s of a ~43 s fight and her 8 s fall-out stun ate most of stage 3. Now 2 bellows (was 3), a
+   * bellows still standing at a heat step moves to the new cool quarter (no melee hero stuck to the cap), kilnMax 40 -> 25
+   * and stun 8 -> 6: kiln stage ~15 s. */
+  bellowsRing: 380, bellowsN: 2,
+  kilnMax: 25, stun: 6, stunTaken: 2,
   /** Fallen out, she lands this far in front of her kiln spot. Engineering's pick. */
   fallOut: 90,
   /** Stage 3: her first signature and first Kiln Brand come this many s in. Engineering's picks. */

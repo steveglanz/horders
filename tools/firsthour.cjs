@@ -222,7 +222,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const bkey = `town:badge:${p.b}:${p.badge.replace(/\d+/g, 'N')}`;
       if (p.fresh && firstTime(`thing:${p.b}`)) { n.push(`${p.b} lit`); if (p.badge && p.badge !== 'New') firstTime(bkey); }
       else if (p.badge === 'New' && firstTime(`town:new:${p.b}`)) n.push(`${p.b} "New"`);
-      else if (p.badge && !/^\+?\d/.test(p.badge) && p.badge !== 'New' && firstTime(bkey)) n.push(`${p.b} "${p.badge}"`);
+      // Batch L step L7: batch 16 step 5y renamed the Forge's "+N" (better gear in the bag) to "Equip"; "+N" was never
+      // counted as new, so "Equip" isn't either (with one chest of 2 pieces, delve 1 often leaves a bag upgrade).
+      else if (p.badge && !/^\+?\d/.test(p.badge) && p.badge !== 'New' && p.badge !== 'Equip' && firstTime(bkey)) n.push(`${p.b} "${p.badge}"`);
     }
     if (t.next && firstTime('town:next')) n.push('next-step box');
     if (t.sheet && firstTime(`town:sheet:${t.sheet.slice(0, 20)}`)) n.push(`sheet open: ${t.sheet.slice(0, 40)}`);
@@ -262,6 +264,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       open: [...document.querySelectorAll('#tiers [data-d]')].filter((b) => !b.disabled && !b.classList.contains('locked')).map((b) => b.dataset.d),
       chips: [...document.querySelectorAll('#tiers [data-prep]')].map((b) => b.dataset.prep),
       tiers: document.querySelectorAll('#tiers [data-t]').length,
+      // Batch L step L7: since batch 16 step 5s (#1458) a place's tier row starts at its door, so the row's length is not
+      // the top tier (the driver sat on Wrackline t5 for hours); read the highest number.
+      top: Math.max(0, ...[...document.querySelectorAll('#tiers [data-t]')].map((b) => Number(b.dataset.t))),
       hints: [...document.querySelectorAll('#tiers .hint')].map((e) => e.textContent.trim()).filter(Boolean),
     }));
     return d;
@@ -365,6 +370,10 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const run = await playRun();
     clock += run.time + run.drafts * TIME.draft;
     const after = await heroState();
+    // Batch L step L7: since #1487 a win opens the Victory + chest layer (#winflow) over the end screen and hides it
+    // (#end.flowing), so the driver read no "Equip upgrade" on any win. A player taps through it ("Wear it" presses the
+    // same .eqUp); lift the layer as its own close() does (without opening More) and read the end screen as before.
+    if (await page.evaluate(() => { const f = document.getElementById('winflow'); if (!f || f.hidden) return false; f.hidden = true; document.getElementById('end')?.classList.remove('flowing'); document.body.classList.remove('wf-on'); return true; })) await page.waitForTimeout(150);
     const e = await endSnap();
     const eNew = endNew(e, before, after);
     clock += TIME.end;
@@ -495,7 +504,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       if (n) { row.talents = n; console.log(`  spent ${n} talent point${n > 1 ? 's' : ''} (Trade Hall "${tb}")`); }
     }
     const fb = t.plates.find((p) => p.b === 'forge')?.badge ?? '';
-    if (/^\+\d/.test(fb)) {
+    // Batch L step L7: batch 16 step 5y renamed this badge "+N" -> "Equip"; the driver missed it, never wore bag
+    // upgrades, and the badge (it outranks "Upgrade") stopped every Forge Upgrade too.
+    if (/^\+\d/.test(fb) || fb === 'Equip') {
       const g0 = (await heroState()).gear;
       await page.evaluate(() => {
         document.querySelector('#townPlates [data-b="forge"]')?.click();
@@ -589,7 +600,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       // The curious player: the newest open launch place, at the top tier (the sheet's line: "Win your top tier to open
       // the next"). The hub's own pick is logged: after the opening it stays on tier 1.
       place = [...PLACES].reverse().find((p) => d.open.includes(p)) || 'kiln';
-      tier = d.tiers;
+      tier = d.top || d.tiers;
       // The curious player tries what the Notice Board offers, once each, the first time it is there.
       const board = d.chips.includes('board');
       if (board && hs.maxTier >= RUSH_OPEN && !tried.rush) { tried.rush = true; nextMode = 'rush'; }

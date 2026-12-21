@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, GROUP_TOOLS } from '../sim/world';
+import { World, GROUP_TOOLS, QUENCH_MISS_CD } from '../sim/world';
 import { botCast } from '../sim/bot';
 import type { ClassId } from '../sim/content/emberwright';
 
@@ -82,8 +82,8 @@ describe('group tools (G1)', () => {
       for (const e of w.enemies) e.alive = false;
       const inner = w as unknown as Inner;
       inner.quench();
-      // Nothing to interrupt: half the cooldown back, as before.
-      expect(w.player.cds[3]).toBe(w.abilityCooldown(3) / 2);
+      // Nothing to interrupt: the short lockout (batch 16 step 5zu).
+      expect(w.player.cds[3]).toBe(QUENCH_MISS_CD);
       expect(w.bossTarget).toBe(-1);
       expect(w.tauntCue).toBe(false);
       expect(w.purifyTarget()).toBe(-1);
