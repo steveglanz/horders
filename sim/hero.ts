@@ -846,21 +846,56 @@ export function rollLoot(
     // piece worn there; a copy of that piece's Treasure when it is one (takeCopy then raises the worn one), else a plain
     // piece of the slot that competes on its roll, ring effect or amulet buff. Same rng calls as aimedPiece up to the slot.
     // Design call, open to Steve's veto.
+    // Batch L step L7e (loot-chase.md section 18): the lowest worn slot is not always one a piece can beat. On the L7d
+    // hour-15 save it was a strong ring (Hot Rim) every time, a fresh plain ring lost to its roll and nothing else raised
+    // it, so every Key win read "none better" (keyups: 1%). So each slot is tried from the lowest worn item level up (the
+    // lowest ties in random order, as before, then the rest in SLOTS order) and the piece goes to the first slot where it
+    // would be an upgrade: a copy of the worn Treasure there that is higher (takeCopy raises it), a plain piece that
+    // scores more than the worn one as it would be worn (Forge levels carried, asWorn), or an empty slot. A trial is made
+    // on a copy of the random stream, so the piece kept is the same as one made straight for that slot. When no slot can
+    // be beaten, it goes to the lowest slot as in L7b. Design call, open to Steve's veto.
     const keyPiece = () => {
       pickWeighted(rng, def.rarity);
       const wornIn = (sl: Slot) => (hero.equipped[sl] ? hero.inventory.find((i) => i.id === hero.equipped[sl]) : undefined);
       const lv = (sl: Slot) => wornIn(sl)?.ilvl ?? 0;
       const low = Math.min(...SLOTS.map(lv));
       const pool = SLOTS.filter((sl) => lv(sl) === low);
-      const slot = pool[rng.int(pool.length)];
-      const w = wornIn(slot);
-      const force = w?.treasure ? TREASURES[w.treasure] : undefined;
-      const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1, (w?.ilvl ?? 0) + KEYS.lootOver);
-      const it = makeItem(rng, `i${firstId + items.length}`, slot, 'mythic', ilvl, cls, s.dungeon, force, !force);
-      // A Treasure worn out of its own slot (a Cork Ring worn as the amulet) keeps that slot: the copy takes the worn
-      // slot too, so takeCopy raises it where it is instead of moving it (and keeps the better roll of the two).
-      if (force) it.slot = slot;
-      items.push(it);
+      const first = pool[rng.int(pool.length)];
+      const id = `i${firstId + items.length}`;
+      const make = (r: Rng, slot: Slot) => {
+        const w = wornIn(slot);
+        const force = w?.treasure ? TREASURES[w.treasure] : undefined;
+        const ilvl = Math.max(1, baseIlvl + r.int(3) - 1, (w?.ilvl ?? 0) + KEYS.lootOver);
+        const it = makeItem(r, id, slot, 'mythic', ilvl, cls, s.dungeon, force, !force);
+        // A Treasure worn out of its own slot (a Cork Ring worn as the amulet) keeps that slot: the copy takes the worn
+        // slot too, so takeCopy raises it where it is instead of moving it (and keeps the better roll of the two).
+        if (force) it.slot = slot;
+        return it;
+      };
+      // The trial runs the run end's own Treasure steps on a copy of the bags: a copy raises (or rerolls) the held
+      // Treasure, and a plain piece loses a Mythic power that a held Treasure already carries (convertBag).
+      // It is judged against the same bags run through the same steps with no new piece (an old unconverted bag scores
+      // the same either side).
+      const bags = (extra: Item[]): HeroProfile => {
+        const trial: HeroProfile = { ...hero, inventory: [...hero.inventory.map(cloneItem), ...extra], equipped: { ...hero.equipped } };
+        rankUpTreasures(trial, extra);
+        convertBag(trial);
+        return trial;
+      };
+      const wornScore = (b: HeroProfile, slot: Slot) => {
+        const now = b.inventory.find((i) => i.id === b.equipped[slot]);
+        return now ? itemScore(now) : 0;
+      };
+      let base: HeroProfile | undefined;
+      const beats = (slot: Slot) => {
+        if (!wornIn(slot)) return true;
+        const it = make(new Rng(rng.state), slot);
+        const trial = bags([it]);
+        const after = Math.max(wornScore(trial, slot), trial.inventory.includes(it) ? itemScore(asWorn(trial, it)) : 0);
+        return after > wornScore((base ??= bags([])), slot);
+      };
+      const order = [first, ...[...SLOTS].filter((sl) => sl !== first).sort((a, b) => lv(a) - lv(b))];
+      items.push(make(rng, order.find(beats) ?? first));
     };
     const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && refireOpen(hero);
     for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
@@ -1832,6 +1867,11 @@ export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain
   return before > 0 && after >= before * (1 + TREASURE_ROLL.min) ? { stats, gain: Math.round((after / before - 1) * 100) } : undefined;
 }
 
+/** A copy of an item with its own stats list, for trials that must not touch the hero's bags. */
+function cloneItem(it: Item): Item {
+  return { ...it, stats: it.stats.map((x) => ({ ...x })) };
+}
+
 /** The held Treasure takes a better copy's rarity, item level, stats and slot; if it was worn, it stays worn. */
 function takeCopy(bag: Bag, held: Item, copy: Item): void {
   const from = held.slot;
@@ -1839,7 +1879,9 @@ function takeCopy(bag: Bag, held: Item, copy: Item): void {
   // Batch L step L7b: a copy of the same rarity that is only higher keeps the held one's roll (raised to the copy's
   // level, as an Upgrade would) when that roll is better, so a higher copy never lowers what the hero wears.
   let stats = copy.stats;
-  if (copy.rarity === held.rarity && copy.ilvl > held.ilvl && !!copy.strong === !!held.strong) {
+  // Batch L step L7e: a held strong piece (a strong ring copy made it strong) keeps its raised roll against a copy that
+  // isn't strong too; before, a plain copy's stats replaced the strong roll and lowered it (the L7d save's Shawl).
+  if (copy.rarity === held.rarity && copy.ilvl > held.ilvl && (!copy.strong || !!held.strong)) {
     const up: Item = { ...held, stats: held.stats.map((x) => ({ ...x })) };
     while (up.ilvl < copy.ilvl) { up.stats = raisedStats(up); up.ilvl++; }
     if (itemScore(up) > itemScore({ ...held, ilvl: copy.ilvl, stats: copy.stats })) stats = up.stats;
