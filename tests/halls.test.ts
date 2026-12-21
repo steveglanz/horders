@@ -1,7 +1,7 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { World, FOE_PACE, FOE_SWING } from '../sim/world';
 import { botChoose, botInput, hallsOrder } from '../sim/bot';
-import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, clearWalk, layoutFrame, genRoll, mainRooms, KILN_SCALE, buildHalls, clampGrates, clampHalls, corridorEnds, genHalls, grateCut, hallsCheck, hallsThemes, hallsWay, hallsWalkLine, inside, roomAt, roomGap, roomPath, packFoes } from '../sim/halls';
+import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, clearWalk, layoutFrame, genRoll, mainRooms, KILN_SCALE, buildHalls, clampGrates, clampHalls, corridorEnds, genHalls, grateCut, hallsCheck, hallsThemes, hallsWay, hallsWalkLine, inside, roomAt, roomGap, roomPath, packFoes, roomIx, TWO_FIGHTS } from '../sim/halls';
 import { DUNGEONS, EncounterId } from '../sim/content/dungeon';
 import { readFileSync } from 'node:fs';
 import { equippedItems } from '../sim/hero';
@@ -19,6 +19,14 @@ const tmpl = (seed = 2, more: Partial<ConstructorParameters<typeof World>[0]> = 
  * The shared generated map, as every dungeon but the Kiln rolls it. Since 1.0 CP2 (27 Nov) the Kiln rolls its own 5-room
  * run with a fork (genKilnRun; tests/kilnrun.test.ts), so the tests of the shared generator use the Foundry's.
  */
+/*
+ * Fewer, bigger fights (roadmap batch F, 21 Dec 2026): a TWO_FIGHTS place (the Foundry first) rolls the shared generator
+ * without R1 and R6 (tests/twofights.test.ts). This file tests the full map, which the group dungeons still roll, so it
+ * empties TWO_FIGHTS while it runs (vitest gives each test file its own modules).
+ */
+const twoKeep = [...TWO_FIGHTS];
+beforeAll(() => { TWO_FIGHTS.length = 0; });
+afterAll(() => { TWO_FIGHTS.push(...twoKeep); });
 const gen = (seed = 2, more: Partial<ConstructorParameters<typeof World>[0]> = {}) => halls(seed, { dungeon: 'foundry', ...more });
 const clampGratesOf = (m: Parameters<typeof clampGrates>[0], o: { x: number; y: number }) => clampGrates(m, o, 14);
 const ROUTE = ['pack', 'wardens', 'brute', 'acolytes', 'kilnMother'] as EncounterId[];
@@ -94,7 +102,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     clampHalls(m, q, 14);
     expect(q).toEqual({ x: 10, y: K(-900) });
     // The hero can't walk out of R0 at all.
-    const w = halls(2);
+    const w = gen(2);
     run(w, () => false, 4, () => ({ x: 1, y: 0.2 }));
     expect(roomAt(w.halls!, w.player.x, w.player.y)).toBe(0);
   });
@@ -148,6 +156,9 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
 
   it('keeps the boss door shut until the door guard falls, then moves the party into today\'s Kiln arena', () => {
     const w = halls(2);
+    // Fewer, bigger fights (21 Dec 2026): the Kiln run opens on a Spark pick (KILN_RUN.startSparks) at the first step.
+    w.step(idle);
+    while (w.state === 'draft') w.choose(0);
     const m = w.halls!;
     // E stands in the doorway: its ring spans the corridor where it leaves R5, so the way to the door goes through it.
     const e = pack(w, 'E');
@@ -178,7 +189,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
   it('bots walk the main path, skip the side rooms by default, and reach the boss', () => {
     // A Duskblade, invulnerable: this checks the walk, not whether a seed's fights are won (Burnout still lands through
     // invulnerable, and a slow-killing seed can run into it).
-    const w = halls(2, { invulnerable: true, cls: 'duskblade' });
+    const w = gen(2, { invulnerable: true, cls: 'duskblade' });
     run(w, () => w.bossSpawned, 600);
     expect(w.bossSpawned).toBe(true);
     for (const r of ['A', 'B', 'C', 'E']) expect(pack(w, r).state).toBe('cleared');
@@ -249,7 +260,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     expect(w!.inLava({ ...w!.player, x: mx, y: my })).toBe(false);
   });
   it('catches its breath on the map: after 3 s with nothing awake, 1% hp a second and faster Heat, never in a fight', () => {
-    const w = halls(2);
+    const w = gen(2);
     const p = w.player;
     p.hp = p.maxHp * 0.5;
     p.heat = 0;
@@ -275,7 +286,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     expect(arena.hallsResting).toBe(false);
   });
   it('H2b: a room seals 1 s after its pack wakes, keeps heroes and foes in, and opens once the pack is cleared', () => {
-    const w = halls(2, { invulnerable: true });
+    const w = gen(2, { invulnerable: true });
     const m = w.halls!;
     const a = pack(w, 'A');
     const rm = m.rooms[1];
@@ -359,7 +370,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
     const moves: [string, string][] = [['emberwright', 'blink'], ['lumen', 'glimmerStep'], ['slagbinder', 'interpose'], ['duskblade', 'sidestep']];
     for (const [cls, fn] of moves) {
       for (const out of [true, false]) {
-        const w = halls(2, { invulnerable: true, cls: cls as never });
+        const w = gen(2, { invulnerable: true, cls: cls as never });
         const m = w.halls!;
         const a = pack(w, 'A');
         const rm = m.rooms[roomAt(m, a.x, a.y)];
@@ -388,7 +399,7 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
 
   it('H2a: heroes and foes move 1.25x faster on a Halls run, resting or not (no travel run); arena runs are unchanged', () => {
     const arena = new World({ seed: 2, tier: 2 });
-    const w = halls(2);
+    const w = gen(2);
     expect(arena.moveScale).toBe(1);
     expect(w.moveScale).toBe(HALLS.moveScale);
     expect(w.moveSpeed / arena.moveSpeed).toBeCloseTo(HALLS.moveScale, 5);
@@ -525,8 +536,10 @@ describe('Phase 18 Halls H1: the Kiln map', () => {
       for (const c of m.corridors) expect(m.rooms[c.a].theme, `seed ${seed}`).not.toBe(m.rooms[c.b].theme);
       // The Kiln run (1.0 CP2) has one side room since variety V6 part 2, the chest room R2, and it takes the shrine look.
       expect(m.rooms.filter((r) => r.theme === 'shrine').map((r) => r.id)).toEqual(m.chest ? ['R2'] : []);
-      expect(m.rooms[5].theme).toBe('slag');
-      for (const l of w.lava) if (l.room !== 5 && m.rooms[l.room!].theme === 'slag') matched++;
+      // Fewer, bigger fights (21 Dec 2026): the door guard's room R5 is index 3 on the Kiln run now.
+      const g5 = roomIx(m, 'R5');
+      expect(m.rooms[g5].theme).toBe('slag');
+      for (const l of w.lava) if (l.room !== g5 && m.rooms[l.room!].theme === 'slag') matched++;
       for (const v of m.vents) if (m.rooms[v.room].theme === 'cooling') matched++;
       // Same seed, same themes.
       expect(halls(seed).halls!.rooms.map((r) => r.theme)).toEqual(m.rooms.map((r) => r.theme));
@@ -602,8 +615,8 @@ describe('H3a: the Drowned Foundry on the Halls map', () => {
 
   it('the Kiln\'s themes are unchanged by the per-dungeon kits', () => {
     for (let seed = 1; seed <= 40; seed++) {
-      const R = halls(seed).halls!.rooms;
-      expect(R[5].theme).toBe('slag');
+      const m = halls(seed).halls!, R = m.rooms;
+      expect(R[roomIx(m, 'R5')].theme).toBe('slag');
       for (const r of R) expect(['ash', 'bellows', 'slag', 'cooling', 'shrine']).toContain(r.theme);
     }
   });
@@ -1209,7 +1222,7 @@ describe('H3: every dungeon\'s fight clock runs on a Halls map too', () => {
 
 describe('H2b: hero shots stop at sealed grates', () => {
   it('an orb crossing a sealed room\'s rim dies; inside the room, or with the room open, it flies on', () => {
-    const w = halls(2);
+    const w = gen(2);
     const m = w.halls!;
     const a = pack(w, 'A');
     const rm = m.rooms[a.room];
@@ -1244,7 +1257,7 @@ describe('H2b: hero shots stop at sealed grates', () => {
 
 describe('H3 plan: a pack waking runs the same fight setup as an arena fight', () => {
   it('hallsWake and startEncounter share fightSetup, so a dungeon\'s per-fight setup runs when a pack wakes', () => {
-    const w = halls(2);
+    const w = gen(2);
     w.player.haloUsed = true;
     w.player.windUsed = true;
     const a = pack(w, 'A');
@@ -1283,7 +1296,7 @@ describe('Halls: one pack per room (design, 25 Nov)', () => {
   });
 
   it('the checker refuses two packs in one room', () => {
-    const g = genRoll(5, 0);
+    const g = genRoll(5, 0, 'foundry');
     const c = g.spots.find((p) => p.role === 'C')!, b = g.spots.find((p) => p.role === 'B')!;
     const faults = hallsCheck({ rooms: g.rooms, corridors: g.corridors, door: g.door, packs: g.spots.map((p) => (p === c ? { ...c, room: b.room } : p)), layoutRooms: g.layoutRooms });
     expect(faults).toContain(`room R3 holds 2 packs`);
@@ -1291,7 +1304,7 @@ describe('Halls: one pack per room (design, 25 Nov)', () => {
 
   it('a woken B seals only its own room: C sleeps on in the next room', () => {
     for (const seed of [2, 3, 4]) {
-      const w = halls(seed);
+      const w = gen(seed);
       const b = pack(w, 'B'), c = pack(w, 'C');
       put(w, b.x, b.y);
       w.step(idle);
@@ -1319,7 +1332,7 @@ describe('Halls: grates let heroes in, never out (design, 25 Nov)', () => {
   }
 
   it('in co-op a hero shut outside walks in through a grate, and then can\'t walk out; foes still can\'t cross', () => {
-    const w = halls(2, { invulnerable: true, cls: 'bulwark', party: [{ cls: 'lumen' }] });
+    const w = gen(2, { invulnerable: true, cls: 'bulwark', party: [{ cls: 'lumen' }] });
     const { rm, px, py, ux, uy, t } = sealed(w);
     const q = w.heroData(1).player;
     q.x = q.px = px + ux * (t + 250); q.y = q.py = py + uy * (t + 250);
@@ -1340,7 +1353,7 @@ describe('Halls: grates let heroes in, never out (design, 25 Nov)', () => {
   });
 
   it('foes in a sealed room only go after heroes inside it, and hold with nobody inside (QA and design, 25 Nov)', () => {
-    const w = halls(2, { invulnerable: true, cls: 'bulwark', party: [{ cls: 'lumen' }] });
+    const w = gen(2, { invulnerable: true, cls: 'bulwark', party: [{ cls: 'lumen' }] });
     const { rm, px, py, ux, uy, t } = sealed(w);
     const q = w.heroData(1).player;
     q.x = q.px = px + ux * (t + 250); q.y = q.py = py + uy * (t + 250);
@@ -1374,7 +1387,7 @@ describe('Halls: grates let heroes in, never out (design, 25 Nov)', () => {
   });
 
   it('solo play doesn\'t change: a sealed grate keeps the hero out', () => {
-    const w = halls(2, { invulnerable: true });
+    const w = gen(2, { invulnerable: true });
     const { rm, px, py, ux, uy, t } = sealed(w);
     w.step(idle);
     rm.lock = HALLS.lockDelay + 1; // sealed (solo, the hero is never outside a seal, so set it by hand)
@@ -1605,13 +1618,15 @@ describe('H5d: the Flue on the Halls map (design, h5-plan.md)', () => {
 
 describe('every room is a fight (Steve, 11 Dec 2026)', () => {
   const idle = { mx: 0, my: 0, cast: [false, false, false, false] } as unknown as Parameters<World['step']>[0];
-  const maps: [string, World][] = [
-    ['foundry', gen(3)],
-    ['hammerdeep group', halls(3, { dungeon: 'hammerdeep' })],
-    ['the opening', new World({ seed: 3, dungeon: 'kiln', tier: 1, halls: true, firstDelve: true, unlockLevel: 1 })],
+  // Built inside each test, after beforeAll empties TWO_FIGHTS (the full map's A room).
+  const maps: [string, () => World][] = [
+    ['foundry', () => gen(3)],
+    ['hammerdeep group', () => halls(3, { dungeon: 'hammerdeep' })],
+    ['the opening', () => new World({ seed: 3, dungeon: 'kiln', tier: 1, halls: true, firstDelve: true, unlockLevel: 1 })],
   ];
-  for (const [name, w] of maps) {
+  for (const [name, mk] of maps) {
     it(`${name}: every pack wakes when a hero steps into its room, far outside its old ring`, () => {
+      const w = mk();
       const m = w.halls!;
       expect(m.packs.length).toBeGreaterThan(0);
       expect(m.packs.every((p) => p.roomWake)).toBe(true);

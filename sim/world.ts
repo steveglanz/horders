@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -519,6 +519,14 @@ export const GROUP_TOOLS = {
 };
 /** Health each Sunmote hit gives the Lumen. */
 const SUNMOTE_HEAL = 1;
+/**
+ * Batch 16 step 5zs part 2 (5zr panel, co-op duo: "make the healer matter: let me heal a friend"). The Lumen taps a party
+ * row to aim at that friend: her next Radiant Burst or Sunlance also sends a bolt of light to them, wherever they stand
+ * within her reach, and heals `share` of their max health (Radiant Burst's 15 is 15% of a level-1 hero; at tier 12 it is
+ * about 2% of a friend). Until then her Sunmote heals go to them too. The aim waits while the friend is full or out of
+ * reach, and goes when it lands, the friend goes down, or the row is tapped again. Numbers open to Steve's veto.
+ */
+export const HEAL_AIM = { share: 0.15 };
 /** Shield Sweep damage multiplier against elites and bosses. */
 const SWEEP_BIG_MULT = 1.15;
 /** Duskblade Open Wounds: how long a swing's cut halves the foe's healing. */
@@ -657,6 +665,11 @@ export interface Input {
   hold?: number;
   /** Batch 16 step 5zn: a person's stick or keys (client/GameScene.ts readInput, co-op guests), never a bot's: World.doorAssist. */
   steer?: boolean;
+  /**
+   * Batch 16 step 5zs part 2: the healer tapped a party row. The hero index whose row was tapped aims the healer's next
+   * heal at them (HEAL_AIM); -1 takes the aim off. Only the Lumen in a party uses it; bots never set it.
+   */
+  aim?: number;
 }
 
 export interface Enemy {
@@ -893,6 +906,8 @@ export interface Lance {
 }
 
 export interface Player {
+  /** Batch 16 step 5zs part 2: the Lumen's aimed friend (a hero index), set by Input.aim, until the aimed heal lands (HEAL_AIM). */
+  healAim?: number;
   /** The Coldmarrow: Hearthcoal warmth (0 to 1), its light radius in world units, and Chill stacks (frozen at COLD.frozenAt). */
   coal?: number;
   coalR?: number;
@@ -1218,6 +1233,8 @@ export type SimEvent =
   | { type: 'volley'; x: number; y: number; n: number; hero: number }
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
+  /** Batch 16 step 5zs part 2: the Lumen's aimed heal (HEAL_AIM) flew from her to hero `hero`. */
+  | { type: 'aimHeal'; hero: number; x1: number; y1: number; x2: number; y2: number; amount: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
   | { type: 'lob'; x1: number; y1: number; x2: number; y2: number }
   /** The Slagbinder gunner's Cannon shot: from the hero (x1, y1) along its line to (x2, y2). */
@@ -2253,6 +2270,15 @@ export class World {
         q.x += st.x; q.y += st.y; q.px = q.x; q.py = q.y;
       }
       this.phase = 'cleared';
+      // Fewer, bigger fights (Steve, 21 Dec 2026): the Kiln run is two rooms before the boss, so each hero picks
+      // KILN_RUN.startSparks Sparks at the entrance (the first room is the fork, a job room or a named foe, for a level 1 hero).
+      // Batch F: a TWO_FIGHTS place's map (two fights before the boss) too.
+      if (twoFightMap(this.halls) && !this.firstDelve && !this.rematch && !this.rush && this.bounty === undefined) {
+        for (let h = 0; h < this.heroes.length; h++) {
+          const q = this.heroPlayer(h);
+          const n = TWO_FIGHT_TUNE[this.dungeonId]?.sparks ?? KILN_RUN.startSparks; q.level += n; q.pendingLevels += n; q.xpToNext = xpFor(q.level);
+        }
+      }
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
       const done = opts.runsDone ?? 0;
       const guard = this.halls.packs.findIndex((pk) => pk.guard);
@@ -3318,7 +3344,8 @@ export class World {
     const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
     const quick = inBoss && this.quickBoss() > 1 ? QUICK_RUN.bossHit : 1;
     // Batch 12 step 1: a class whose remade Kiln Mother fight KILN_SOLO lengthened takes softer hits in it (KILN_SOLO_HIT).
-    const kiln = inBoss && this.kilnSolo && !this.easeIn ? KILN_SOLO_HIT[this.cls] ?? 1 : 1;
+    // Steve's 20 Dec playtest ("boss still easy"): the ease-in delves take KILN_EASE_IN_HIT in her fight.
+    const kiln = inBoss && this.kilnSolo ? (this.easeIn ? KILN_EASE_IN_HIT[this.cls] : KILN_SOLO_HIT[this.cls]) ?? 1 : 1;
     return this.boilMult * open * entry * quick * kiln * (hit !== undefined && inBoss ? hit : 1);
   }
 
@@ -3837,7 +3864,8 @@ export class World {
     p.pendingLevels++;
     this.events.push({ type: 'levelUp', level: p.level, hero: this.acting });
     // Lean Clears (a tier rule): half the heal.
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3 * (this.hasRule('leanClears') ? TIER_RULE_TUNING.clearHeal : 1));
+    // Batch F: a TWO_FIGHTS place may give back more on a clear (TWO_FIGHT_TUNE heal; no room between B and the door guard).
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (this.halls && twoFightMap(this.halls) ? TWO_FIGHT_TUNE[this.dungeonId]?.heal ?? 0.3 : 0.3) * (this.hasRule('leanClears') ? TIER_RULE_TUNING.clearHeal : 1));
     if (def.id === 'shrine') {
       p.hp = p.maxHp;
     } else {
@@ -4278,7 +4306,7 @@ export class World {
       const i = this.spawn(f.kind, f.x, f.y);
       if (i < 0) return;
       const e = this.enemies[i];
-      if (pk.trash) e.maxHp = e.hp = e.maxHp * KILNTRASH.hp;
+      if (pk.trash || f.trash) e.maxHp = e.hp = e.maxHp * KILNTRASH.hp;
       // The opening: each room's foe at its own health (FIRST_DELVE.kindHp); R1's hounds bigger and slower.
       else if (this.firstDelve) {
         e.maxHp = e.hp = e.maxHp * (FIRST_DELVE.kindHp[f.kind] ?? 1);
@@ -4549,6 +4577,8 @@ export class World {
     const forkPay = () => {
       // 1.0 CP2 (checkpoint-2-grey-box.md): the hard door pays an extra roll on the rare loot table, the easy door an extra Spark.
       if (pk.fork === 'hard') this.dropLoot(this.player.x, this.player.y - 40, 'rare');
+      // Batch F (TWO_FIGHT_TUNE guardRare): a TWO_FIGHTS map has no named fight on its path, so the door guard pays that roll.
+      if (pk.guard && !pk.fork && TWO_FIGHT_TUNE[this.dungeonId]?.guardRare && twoFightMap(m)) this.dropLoot(this.player.x, this.player.y - 40, 'rare');
       if (pk.fork === 'easy') this.player.pendingLevels++;
     };
     // 1.0 CP2: the door guard falls, and each hero picks 1 of 2 Relics (after this clear's Spark).
@@ -5484,6 +5514,7 @@ export class World {
     const len = dhypot(input.x, input.y);
     if ((p.rollCd ?? 0) > 0) p.rollCd = Math.max(0, (p.rollCd ?? 0) - dt);
     if (input.roll && (p.rollCd ?? 0) <= 0 && (p.rollT ?? 0) <= 0 && p.hp > 0) this.startRoll(input);
+    if (input.aim !== undefined) this.setHealAim(input.aim);
     this.updateHold(input, dt);
     if ((p.rollT ?? 0) > 0) {
       // Rolling: the roll carries the hero, whatever the stick says.
@@ -6503,9 +6534,12 @@ export class World {
       const lance = this.lances.find((l) => !l.alive);
       if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2: e.x, y2: e.y, life: 0.25 });
       this.damageEnemy(t, ALT_KIT.sunlanceDamage * (1 + TREE.pulseBurst * this.tree('pulse')) * this.dmgMult, true);
-      const ally = this.woundedAlly(this.lumenRange);
-      if (ally >= 0) this.healAllies(this.heroes[ally].player.x, this.heroes[ally].player.y, 1, ALT_KIT.sunlanceHeal, ally);
-      else this.healPlayer(ALT_KIT.sunlanceHeal);
+      // Batch 16 step 5zs part 2: an aimed friend takes the heal (HEAL_AIM) in place of the most hurt.
+      if (!this.aimedHeal()) {
+        const ally = this.woundedAlly(this.lumenRange);
+        if (ally >= 0) this.healAllies(this.heroes[ally].player.x, this.heroes[ally].player.y, 1, ALT_KIT.sunlanceHeal, ally);
+        else this.healPlayer(ALT_KIT.sunlanceHeal);
+      }
       this.events.push({ type: 'ability', alt: true, hero: this.acting, slot, x: e.x, y: e.y, angle: p.facing, r: 30 });
       return;
     }
@@ -7204,6 +7238,41 @@ export class World {
     return total;
   }
 
+  /** Batch 16 step 5zs part 2: aims the acting Lumen's next heal at hero `k` (HEAL_AIM); anything else takes the aim off. */
+  setHealAim(k: number): void {
+    const p = this.player;
+    const ok = this.cls === 'lumen' && Number.isInteger(k) && k >= 0 && k < this.heroes.length && k !== this.acting && this.heroPlayer(k).hp > 0;
+    p.healAim = ok ? k : undefined;
+  }
+
+  /**
+   * The acting Lumen's aimed friend (HEAL_AIM) when they are hurt and within `r`, else -1. A friend who went down takes
+   * the aim off.
+   */
+  private aimedAlly(r: number): number {
+    const p = this.player;
+    const k = p.healAim;
+    if (k === undefined) return -1;
+    const a = this.heroPlayer(k);
+    if (a.hp <= 0) {
+      p.healAim = undefined;
+      return -1;
+    }
+    return a.hp < a.maxHp && dist2(p.x, p.y, a.x, a.y) <= r * r ? k : -1;
+  }
+
+  /** The aimed heal (HEAL_AIM): a bolt of light to the aimed friend in reach that heals `share` of their health; spends the aim. */
+  private aimedHeal(): boolean {
+    const k = this.aimedAlly(this.lumenRange);
+    if (k < 0) return false;
+    const p = this.player;
+    const a = this.heroPlayer(k);
+    this.player.healAim = undefined;
+    const healed = this.healAllies(a.x, a.y, 1, a.maxHp * HEAL_AIM.share, k);
+    this.events.push({ type: 'aimHeal', hero: k, x1: p.x, y1: p.y, x2: a.x, y2: a.y, amount: healed });
+    return true;
+  }
+
   /** Co-op: the living hero within `r` with the lowest share of health, or -1 when that's the acting hero. */
   private woundedAlly(r: number): number {
     if (this.heroes.length === 1) return -1;
@@ -7326,8 +7395,9 @@ export class World {
       const noonfire = e.def.rank !== 'normal' && this.rank('noonfire') > 0 ? CAPSTONES_2.noonfireMult : 1;
       this.damageEnemy(i, dmg * k * noonfire * (e.castId && this.hasWeaponFx('rebukingLight') ? this.treasureNum('rebukingLight') : 1), true);
       this.addHeat(3);
-      // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included.
-      const ally = this.woundedAlly(this.lumenRange);
+      // Co-op: the mote's heal goes to whoever is lowest on health nearby, the Lumen included (her aimed friend first).
+      const aimed = this.aimedAlly(this.lumenRange);
+      const ally = aimed >= 0 ? aimed : this.woundedAlly(this.lumenRange);
       const who = ally >= 0 ? this.heroes[ally].player : p;
       // Tender Light: double on a hero below half health.
       const heal = SUNMOTE_HEAL * (who.hp < who.maxHp * 0.5 && this.hasWeaponFx('tenderLight') ? this.treasureNum('tenderLight') : 1);
@@ -7381,6 +7451,8 @@ export class World {
     const burstHeal = (eclipse ? 7.5 : 15) * (1 + 0.1 * this.rank('daybreakPulse'));
     this.healPlayer(burstHeal);
     this.healAllies(p.x, p.y, this.burstRadius, burstHeal * (1 + PARTY_CARDS.wideDawn * this.rank('wideDawn')));
+    // Batch 16 step 5zs part 2: and a bolt to the aimed friend (HEAL_AIM), wherever they stand in her reach.
+    this.aimedHeal();
     const aegis = this.rank('aegisOfLight');
     if (aegis > 0) p.ward = Math.max(p.ward, p.maxHp * ONE_THING.gleamShield * aegis);
     const r = this.burstRadius;
@@ -9989,7 +10061,7 @@ export class World {
       }
       return;
     }
-    // Stage 2: in the kiln. The bellows come with her; break all 3 and she falls out stunned, or after kilnMax s she
+    // Stage 2: in the kiln. The bellows come with her; break both and she falls out stunned, or after kilnMax s she
     // comes out on her own. Either way stage 3 starts.
     if (!this.kmInKiln) return;
     if (c.kiln === 0) {
@@ -10078,9 +10150,13 @@ export class World {
         h.safe = (h.safe + 1) % 4;
         h.warn = this.kmShow(K.heatWarn);
         h.on = false;
-        if (c.bellows < K.bellowsN) {
+        const a = (h.safe * Math.PI) / 2;
+        const standing = this.enemies.find((o) => o.alive && o.kind === 'kilnBellows');
+        if (standing) {
+          // A bellows still standing moves with the cool quarter, so a melee hero can always reach it safely.
+          standing.x = dcos(a) * K.bellowsRing; standing.y = dsin(a) * K.bellowsRing;
+        } else if (c.bellows < K.bellowsN) {
           c.bellows++;
-          const a = (h.safe * Math.PI) / 2;
           this.spawn('kilnBellows', dcos(a) * K.bellowsRing, dsin(a) * K.bellowsRing);
         }
       }
@@ -10236,7 +10312,10 @@ export class World {
       const k = (this.easeIn ? KILN_EASE_IN[this.cls] : KILN_SOLO[this.cls]) ?? 1;
       dmg *= typeof k === 'number' ? k : k[this.tier - 1] ?? 1;
     }
-    if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
+    if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) {
+      const k = MAELRA_SOLO[this.cls] ?? 1;
+      dmg *= typeof k === 'number' ? k : k[this.tier] ?? 1;
+    }
     dmg *= MELEE_DMG[this.cls] ?? 1;
     // LUMEN_SNUFF: the Lumen's light (and the Emberwright's fire, LUMEN_SNUFF.cls) burns a Snuffer (a thief of light) harder.
     if (e.kind === 'snuffer') dmg *= this.cls === 'lumen' ? LUMEN_SNUFF.dmg : LUMEN_SNUFF.cls[this.cls] ?? 1;
@@ -15119,7 +15198,13 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * 67/65/65, 65/68/62 s; wins 22/20/19, 22/20/17, 23/20/22, 24/23/15 of 24 (main 23/23/22, 23/19/20, 23/23/22,
  * 21/15/12; Bulwark's t3 losses are rooms). A value is one share, or one per tier 1-3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.8 };
+/*
+ * Fewer, bigger fights (Steve, 21 Dec 2026): the Kiln run is two rooms before the boss, with one Spark at the entrance, so
+ * a hero reaches her at level 4, not 5. tools: horders/design/fewer-fights-21dec/kilnrun.ts (geared heroes, average skill,
+ * Omens rotated): Emberwright 0.36 -> 0.45 (her fight had grown to 90-117 s), Bulwark t3 0.8 -> 0.95 (88 s, 28/36 wins
+ * -> 78 s, 33/36). The other classes stayed inside 60-90 s with wins within noise of main.
+ */
+export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.45, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: [0.8, 0.8, 0.95], duskblade: 0.62 };
 /**
  * Batch 12 step 1: every hit on a lone hero in the remade Kiln Mother's fight (her blows, Hot Mark, Last Firing, her
  * hounds) at the KILN_BOSS_HP tiers, by class. Tuned with KILN_SOLO above: a cut alone that brought the fight to 60-90 s
@@ -15127,8 +15212,18 @@ export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = {
  * early ones to the Fury and Restless hounds (Lumen 0.68 alone: t3 15/24).
  */
 export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.6, slagbinder: 0.8 };
-/** The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT. */
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
+/**
+ * The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT.
+ * Steve's 20 Dec playtest (solo Emberwright, fresh hero: "boss still easy"): on the ease-in an average Emberwright ended her
+ * fight at 85-91% health and a Lumen at 85-87% (tools: horders/classes/kiln-stage-20dec/kmstage.ts, seeds 1-16, delves 2
+ * and 3), while geared heroes at tiers 1-3 already end at 45-84%. Emberwright 0.6 -> 0.5 and Lumen 1 -> 0.8 (a little more
+ * fighting), and KILN_EASE_IN_HIT on her hits: average Emberwright 57-72% left (wins 14-15/16), Lumen 69-75% (16/16).
+ */
+// Fewer, bigger fights (21 Dec 2026): with a Spark fewer at her, the ease-in Emberwright won 10 of 16 (main 14) and fell to
+// 28% health in her fight; 0.5 -> 0.6 and her hits 1.3 -> 1.1 (KILN_EASE_IN_HIT): 15/16 on both ease-in delves, low 49-54%.
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.8, bulwark: 0.6, duskblade: 0.8 };
+/** Steve's 20 Dec playtest: her hits on the ease-in, by class (melee already take HARDER and end at 54-80%). */
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.1, lumen: 1.6 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -15137,7 +15232,17 @@ export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6
  */
 export const FOUNDRY_BOSS_HP: Record<number, number> = { 2: 1.7, 3: 1.3, 4: 1.4, 5: 1.3, 6: 1.15 };
 /** Solo hits on the Dowager Bellows at the FOUNDRY_BOSS_HP tiers, on top of SOLO_BOSS (the Emberwright ran ~10 s shorter than the rest). */
-export const MAELRA_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.85 };
+/*
+ * Fewer, bigger fights (batch F step F1, 21 Dec 2026): the Foundry is two fights before the boss, with a Spark at the
+ * entrance, so a hero meets her at level 4, not 5. A value is one share, or one per tier. tools: project files
+ * horders/design/fewer-fights-21dec/foundry/ (geared heroes, average skill, Omens rotated, seeds 1-12, t2-6).
+ */
+export const MAELRA_SOLO: Partial<Record<ClassId, number | Record<number, number>>> = {
+  emberwright: { 2: 1.35, 3: 1.28, 4: 1.23, 5: 1.19, 6: 0.95 },
+  slagbinder: { 2: 1.5, 5: 1.45, 6: 1.15 },
+  lumen: { 3: 1.3, 5: 1.1, 6: 1.2 },
+  bulwark: { 3: 1.1, 4: 1.2 },
+};
 /**
  * CP4 pacing (design, 27 Nov 2026): a place's own health share, on top of the tier's, for every foe but its boss
  * (`foes`: trash, named and hard fights, the rare, adds) and for its boss. The Glarewell is the first place past tier 4
@@ -15214,17 +15319,23 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * Slagbinder ~400-500, the rest ~200-400. So his health is sized for a party without one and an Emberwright brings the rest.
  */
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> }>>> = {
-  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
+  // Foundry t4 Emberwright 0.8 -> 0.6 (21 Dec 2026): with the shorter reach (EMBER_REACH) on F1's two-fight map her boss ran
+  // 95 s (main 65); 0.6 runs 70 s, fast matrix seeds 1-6.
+  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.6, slagbinder: 0.8, lumen: 1.1 } } },
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
-  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.8 }, clsHit: { emberwright: 0.65 } } },
+  // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
+  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.74 }, clsHit: { emberwright: 0.65 } } },
   // Batch 13 step 3 (18 Dec 2026): t5-6 the same way as t4. The Slagbinder's Fill party (Bulwark, Lumen, Duskblade) ran
   // 106 s at t5 and 95-121 s at t6 (its long fights lost before; seeds 1-6); now 86 / 79 s, 6/6 wins each. The other four
   // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
+  // Batch F step F5 (21 Dec 2026, two fights before the boss): t4-6 hp x0.77 (1.1/1.0/0.96 before); with fewer rooms
+  // the party met him ~20 s slower to kill (84-106 s); now 66-90 s (seeds 1-6, each lead's party).
   // 21 Dec 2026: the Emberwright's orbs now reach only what is on screen (EMBER_REACH 340, was 650), so a party holding
-  // one does less to the Iron Uncle (Emberwright lead 68 -> 94 s at t4, fast matrix seeds 1-6); its share x0.88 at
-  // t4-5 (t4 gate passes: leads 61-77 s) and x0.95 at t6 (x0.88 ran 59 s there; SWEEP seeds 1-6).
-  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.52 } }, 5: { hp: 1.0, hit: 0.56, party: { emberwright: 1.59 } }, 6: { hp: 0.96, hit: 0.57, party: { emberwright: 1.9 } } },
+  // one does less to the Iron Uncle. After F5's map, at t4 her share 1.72 ran the Lumen's party 53-55 s (a lost run pulls
+  // the median down) and 1.87 runs every lead 69-85 s, 5-6 of 6 wins (fast matrix seeds 1-6; the Lumen cell flips with
+  // one loss, so its baseline was refreshed). t5-6 keep F5's shares, not re-measured with the shorter reach.
+  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.87 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
@@ -15408,9 +15519,13 @@ export const KILN_V2 = {
   mouthIn: 80,
   /** heatWarn 2.5 -> 3.5 (full-build playtest 13 Dec): a melee hero at her kiln needs the time to reach the green quarter. */
   heatEvery: 9, heatWarn: 3.5, heatTick: 0.5, heatShare: 0.04,
-  /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool. */
-  bellowsRing: 380, bellowsN: 3,
-  kilnMax: 40, stun: 8, stunTaken: 2,
+  /** CP3 remake: bellowsN bellows, one at each of the first bellowsN heat steps, in the quarter that just turned cool.
+   * Steve's 20 Dec playtest ("the green/red stand-on takes way too long; boss still easy"): the kiln stage, where she
+   * can't be hit, ran ~25 s of a ~43 s fight and her 8 s fall-out stun ate most of stage 3. Now 2 bellows (was 3), a
+   * bellows still standing at a heat step moves to the new cool quarter (no melee hero stuck to the cap), kilnMax 40 -> 25
+   * and stun 8 -> 6: kiln stage ~15 s. */
+  bellowsRing: 380, bellowsN: 2,
+  kilnMax: 25, stun: 6, stunTaken: 2,
   /** Fallen out, she lands this far in front of her kiln spot. Engineering's pick. */
   fallOut: 90,
   /** Stage 3: her first signature and first Kiln Brand come this many s in. Engineering's picks. */

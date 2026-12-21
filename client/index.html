@@ -200,6 +200,13 @@
   .pf.low .pfd { color: #fff2ee; background: #c42a2a; }
   .pf.low .pfr { display: none; }
   .pf.fell { animation: pfFell 0.9s ease-out; }
+  /* Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal; ui.ts AIM_WORDS). The hit area reaches a few
+     px past the row so a thin phone row is still easy to hit; the aimed row wears a light-green ring and an "Aimed" tag. */
+  #hud .pf.tap { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .pf.tap::after { content: ''; position: absolute; inset: -2px -6px; }
+  #hud .pf.aimed { border-color: #b8ffc8; box-shadow: 0 0 0 1px #b8ffc8, 0 0 10px rgba(184,255,200,0.55); animation: none; }
+  .pf.aimed .pfd { color: #0e2414; background: #b8ffc8; }
+  .pf.aimed .pfr { display: none; }
   @keyframes pfLow { from { box-shadow: 0 0 0 rgba(255,77,61,0); } to { box-shadow: 0 0 12px rgba(255,77,61,0.75); } }
   @keyframes pfFell { 0% { box-shadow: 0 0 16px rgba(255,77,61,0.95); border-color: #ff4d3d; } 100% { box-shadow: none; } }
   @media (prefers-reduced-motion: reduce) { .pf.low, .pf.fell { animation: none; } .pf.low { box-shadow: 0 0 8px rgba(255,77,61,0.6); } }
@@ -2009,6 +2016,10 @@
     .pfrev .rvg { width: 13px; height: 13px; font-size: 11px; }
     .pfrev.used .rvg::after { top: 5.5px; }
     #party.under { opacity: 0.28; }
+    /* Batch 16 step 5zs part 2: the "Aimed" word would cut the name ("Bu…", as 5zp's tags did), so a phone row shows a
+       green + in the tag and the ring; the tap's ding says the word. */
+    .pf.aimed .pfd { font-size: 0; padding: 0 3px; }
+    .pf.aimed .pfd::before { content: '+'; font-size: 12px; font-weight: 800; line-height: 14px; }
   }
 
   /* Salvage all (bag): the button, the confirm sheet and the purse gain. */

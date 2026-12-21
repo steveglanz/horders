@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { DOOR_ROOM, KILN_PACK_SIZE, KILNTRASH_ONE, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
+import { HALLS_GEN, KILN_ESCORT, KILN_PACK_SIZE, KILN_RUN, KILNTRASH_ONE, doorRoom, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
 import { ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { RELICS, RELIC, RELIC_IDS } from '../sim/content/relics';
@@ -18,15 +18,15 @@ const run = (w: World, done: () => boolean, max: number) => {
   }
 };
 
-describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)', () => {
-  it('every seed rolls a map that passes the checker: R0, A, B, the fork (hard C, easy F), the door guard E, the door', () => {
+describe('1.0 CP2: the Kiln run with one fork (fewer, bigger fights since 21 Dec 2026: two rooms before the boss)', () => {
+  it('every seed rolls a map that passes the checker: R0, the fork (hard C, easy F), the door guard E, the door', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const g = genHalls(seed, 'kiln');
       expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
       expect(genFaults(g), `seed ${seed}`).toEqual([]);
       // V6 part 2: the chest room R2 comes after the door alcove when it fits (every seed so far).
-      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door', ...(g.chest ? ['R2'] : [])]);
-      expect(g.spots.map((s) => s.role)).toEqual(['A', 'B', 'C', 'F', 'E']);
+      expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R6', 'R4', 'R5', 'door', ...(g.chest ? ['R2'] : [])]);
+      expect(g.spots.map((s) => s.role)).toEqual(['C', 'F', 'E']);
       expect(g.spots.filter((s) => s.fork).map((s) => s.fork)).toEqual(['hard', 'easy']);
     }
     // Most first rolls pass too (the generator rerolls the rest from the seed).
@@ -35,71 +35,80 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
     expect(ok).toBeGreaterThan(10);
   });
 
-  it('variety (design, 29 Nov 2026): the entrance and each fork room roll Round or Hall, so the Kiln has more than one map', () => {
-    const maps = new Set<string>();
-    for (let seed = 1; seed <= 60; seed++) {
-      const g = genHalls(seed, 'kiln');
-      expect(g.rooms[1].shape ?? 'round', 'A stays round').toBe('round');
-      expect(g.rooms[2].shape ?? 'round', 'R3 stays round').toBe('round');
-      expect(g.rooms[5].shape ?? 'round', 'R5 stays round').toBe('round');
-      maps.add(g.rooms.map((r) => r.shape ?? 'round').join(','));
+  it('two fights before the boss: the walk to the boss door is shorter than any other solo map\'s (HALLS_GEN.runWalk)', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      // Batch F: the Foundry (TWO_FIGHTS) is two fights too now, and the Hammerdeep (F5); the Pressworks still rolls the full map.
+      const k = genHalls(seed, 'kiln'), f = genHalls(seed, 'pressworks');
+      const main = (g: typeof k) => g.rooms.filter((r) => r.main).length;
+      expect(main(k)).toBeLessThan(main(f));
     }
-    expect(maps.size).toBeGreaterThanOrEqual(6);
+    expect(HALLS_GEN.runWalk[1]).toBeLessThanOrEqual(HALLS_GEN.walk[0] + 200);
   });
 
-  it('V6 (12 Dec 2026): the entrance rolls Round/Hall/Cross/Twin and each fork room Round/Hall/Twin, 30+ maps in 200 seeds', () => {
+  it('variety: the entrance and R5 stay Round (two doorways in one curved wall), each fork room rolls Round/Hall/Twin', () => {
     const maps = new Set<string>(), seen = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
       const g = genHalls(seed, 'kiln');
       expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
+      expect(g.rooms[0].shape ?? 'round', 'R0 stays round').toBe('round');
+      expect(g.rooms[3].shape ?? 'round', 'R5 stays round').toBe('round');
       maps.add(g.rooms.map((r) => r.shape ?? 'round').join(','));
-      seen.add(`R0:${g.rooms[0].shape}`); seen.add(`fork:${g.rooms[3].shape}`); seen.add(`fork:${g.rooms[4].shape}`);
+      seen.add(`fork:${g.rooms[1].shape}`); seen.add(`fork:${g.rooms[2].shape}`);
       // A fork Twin's pack stands in the half on the path, and its second half points away from the other fork room.
-      for (const [i, role] of [[3, 'C'], [4, 'F']] as [number, string][]) {
+      for (const [i, role] of [[1, 'C'], [2, 'F']] as [number, string][]) {
         const rm = g.rooms[i];
         if (rm.shape !== 'twin') continue;
         const sp = g.spots.find((s) => s.role === role)!;
-        const other = g.rooms[i === 3 ? 4 : 3];
+        const other = g.rooms[i === 1 ? 2 : 1];
         expect(roomAt(g, sp.x, sp.y, 30)).toBe(i);
         expect(Math.sign(rm.x - sp.x)).toBe(Math.sign(sp.x - other.x));
       }
     }
-    for (const k of ['R0:round', 'R0:hall', 'R0:cross', 'R0:twin', 'fork:round', 'fork:hall', 'fork:twin']) expect(seen, k).toContain(k);
-    expect(maps.size).toBeGreaterThanOrEqual(30);
+    for (const k of ['fork:round', 'fork:hall', 'fork:twin']) expect(seen, k).toContain(k);
+    expect(maps.size).toBeGreaterThanOrEqual(6);
   });
 
-  it('variety (design, 29 Nov 2026): A and B are one small and one big pack, or two usual ones; F any size; the special foe stays one', () => {
-    const sizes = new Set<string>();
-    for (let seed = 1; seed <= 60; seed++) {
-      const a = kilnPackSize(seed, 'A'), b = kilnPackSize(seed, 'B');
-      expect(a + b).toBe(4);
+  it('bigger fights: F rolls any KILN_PACK_SIZE size, the door guard brings route[1]\'s trash as an escort (KILN_ESCORT); the special foe stays one', () => {
+    for (let seed = 1; seed <= 30; seed++) {
       expect(KILN_PACK_SIZE.sizes).toContain(kilnPackSize(seed, 'F'));
-      sizes.add(`${a}/${b}`);
       const w = kiln(seed);
-      const A = pack(w, 'A');
-      const want = ENCOUNTERS[A.enc].spawns.reduce((n, sp) => n + (KILNTRASH_ONE.includes(sp.kind) ? sp.n : Math.round(sp.n * a)), 0);
-      // Variety V5: a visitor pair may join A (VISITORS).
-      expect(A.foes.length, `seed ${seed}`).toBe(want + (A.visit ? VISITORS[A.visit].n : 0));
+      const E = pack(w, 'E');
+      const esc = E.foes.filter((f) => f.trash).length - (E.visit ? VISITORS[E.visit].n : 0);
+      const want = ENCOUNTERS[w.route[KILN_ESCORT.of.E!]].spawns.reduce((n, sp) => n + (KILNTRASH_ONE.includes(sp.kind) ? sp.n : Math.round(sp.n * KILN_ESCORT.size)), 0);
+      expect(esc, `seed ${seed}`).toBe(want);
+      expect(E.foes.length).toBe(ENCOUNTERS[E.enc].spawns.reduce((n, sp) => n + sp.n, 0) + esc + (E.visit ? VISITORS[E.visit].n : 0));
     }
-    expect(sizes.size).toBe(3);
+    // The escort's foes are at trash health.
+    const w = kiln(3);
+    const E = pack(w, 'E');
+    (w as unknown as { hallsWake(k: number): void }).hallsWake(w.halls!.packs.indexOf(E));
+    const k = w.halls!.packs.indexOf(E);
+    const woke = w.enemies.filter((e) => e.alive && e.pack === k);
+    expect(woke.length).toBe(E.foes.length);
     // The ease-in (2nd and 3rd delve) keeps its own small packs.
-    const w = kiln(5, { tier: 1, runsDone: 1 });
-    expect(w.easeIn).toBeGreaterThan(0);
-    for (const p of w.halls!.packs.filter((q) => q.trash)) expect(p.foes.length).toBeLessThanOrEqual(ENCOUNTERS[p.enc].spawns.reduce((n, sp) => n + sp.n, 0));
+    const e = kiln(5, { tier: 1, runsDone: 1 });
+    expect(e.easeIn).toBeGreaterThan(0);
+    for (const p of e.halls!.packs.filter((q) => q.trash)) expect(p.foes.length).toBeLessThanOrEqual(ENCOUNTERS[p.enc].spawns.reduce((n, sp) => n + sp.n, 0));
   });
 
-  it('the packs: A and B trash from the route, C the named foe, F a trash opener not on the route, E the door guard; no side rooms', () => {
+  it('a Spark at the entrance (KILN_RUN.startSparks): not on the opening', () => {
+    const w = kiln(4);
+    expect(w.player.level).toBe(1 + KILN_RUN.startSparks);
+    expect(w.player.pendingLevels).toBe(KILN_RUN.startSparks);
+    const first = new World({ seed: 4, tier: 1, halls: true, firstDelve: true });
+    expect(first.player.level).toBe(1);
+  });
+
+  it('the packs: C the named foe, F a trash opener not on the route, E the door guard; no side rooms', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const w = kiln(seed);
-      expect(w.halls!.packs.map((p) => p.role)).toEqual(['A', 'B', 'C', 'F', 'E']);
-      expect(pack(w, 'A').enc).toBe(w.route[0]);
-      expect(pack(w, 'B').enc).toBe(w.route[1]);
+      expect(w.halls!.packs.map((p) => p.role)).toEqual(['C', 'F', 'E']);
       expect(pack(w, 'C').enc).toBe(w.route[2]);
       expect(pack(w, 'E').enc).toBe(w.route[3]);
       expect(pack(w, 'E').guard).toBe(true);
       expect(DUNGEONS.kiln.openers).toContain(pack(w, 'F').enc);
       expect(w.route).not.toContain(pack(w, 'F').enc);
-      expect(pack(w, 'A').trash && pack(w, 'B').trash && pack(w, 'F').trash).toBe(true);
+      expect(pack(w, 'F').trash).toBe(true);
       expect(pack(w, 'C').trash).toBeFalsy();
       expect(w.halls!.packs.every((p) => p.main && p.roomWake)).toBe(true);
     }
@@ -108,7 +117,7 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
   it('a pack wakes as soon as a hero steps into its room, so no pull can be walked round', () => {
     const w = kiln(3);
     const m = w.halls!;
-    const a = pack(w, 'A');
+    const a = pack(w, 'E');
     const rm = m.rooms[a.room];
     // Just inside the room, well outside the old 200 reach.
     put(w, rm.x, rm.y + rm.r - 30);
@@ -124,7 +133,6 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const m = w.halls!;
       const mine = m.packs.find((p) => p.fork === fork)!;
       const other = m.packs.find((p) => p.fork && p.fork !== fork)!;
-      for (const r of ['A', 'B']) { pack(w, r).state = 'cleared'; }
       const rm = m.rooms[mine.room];
       const p0 = w.player.pendingLevels;
       put(w, rm.x, rm.y);
@@ -168,7 +176,7 @@ describe('1.0 CP2: the 5-room Kiln run with one fork (checkpoint-2-grey-box.md)'
       const w = kiln(seed, { invulnerable: true, cls: 'duskblade' });
       run(w, () => w.bossSpawned, 400);
       expect(w.bossSpawned, `seed ${seed}`).toBe(true);
-      expect(w.halls!.seen[DOOR_ROOM]).toBe(true);
+      expect(w.halls!.seen[doorRoom(w.halls!)]).toBe(true);
       // Odd seeds take the hard door, even ones the easy door.
       const taken = w.halls!.packs.find((p) => p.fork && !p.skipped)!;
       expect(taken.fork).toBe(seed & 1 ? 'hard' : 'easy');
