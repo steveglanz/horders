@@ -423,3 +423,23 @@ Each trial runs the run end's own Treasure steps (`rankUpTreasures`, `convertBag
 On the L7d save the piece now goes to the chest (Dowager's Shawl copy, 81%) or the head (a plain Mythic that beats the worn one, 19%), the same in all 5 places; never the ring. Done-when (50%+ and the L7 save 60%+) met.
 
 **Cost, not measured here:** every Key win past the caps now lifts a worn piece by at least one item level, so past-cap gear grows faster than with L7b (already ~2x on pastcaps). L7f retunes the Key band on top of this with a 20-hour run, and the two testers judge whether "a worn piece went up" every win reads as a real upgrade. Probe: project files horders/design/loot-chase-20dec/l7e/ (slot counts per place).
+
+## 20. Step L7f built (21 Dec 2026): the Key band on the faster delves
+
+**The change (design call, open to Steve's veto).** Key foes grow +18.5% health and +9.25% damage a Key level (`KEYS.hpPerLevel` 0.185, `dmgPerLevel` 0.0925; were 0.13 / 0.065). Batch F's shorter runs (24-35% more delves an hour), L7b and L7e (every Key win past the caps lifts a worn piece) grew gear faster than the Key ladder: L7d read 82% / 86% Key wins in hours 14-20 and Key +99 by hour 20.
+
+**Measured.** Full 20-hour runs on main c6c71ce with only the two numbers changed (`SEED=s MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, own git worktree and build per value; smoke `DELVES=10` passed first). Key wins hours 14-20 counted as L7d did (`l7a/kw.py`, from minute 780):
+
+| Health / damage a level | Seed 7: Key wins, top Key at h20, fails | Seed 8: same |
+|---|---|---|
+| 0.13 / 0.065 (main, L7d before L7e) | 82%, +99, 0 | 86%, +99, 0 |
+| 0.17 / 0.085 | 85%, +99, 5 dry stretches once at +99 | 66%, +66, 0 |
+| **0.185 / 0.0925 (built)** | **74%, +89, 0** | **70%, +50, 0** |
+| 0.20 / 0.10 | 63%, +64, 12 dry stretches | 48%, +53, 3 dry stretches |
+| 0.26 / 0.13 | about 40% by hour 16 (stopped) | not run |
+
+Gear at hour 20 with 0.185: 115.8 / 90.3 (L7d 125.7 / 135.7). Done-when (55-75% on both seeds, top Key under +99): met, seed 7 at the top of the band.
+
+**What the misses taught.** Harder Keys cost visible upgrades before they cost wins: a lower Key pays fewer embers (8 a level), so fewer Refires, and `firsthour` counts Forge buys as most past-cap upgrades (L7e's Treasure raises seldom move the shown gear score). At 0.20 delves with a Forge buy from hour 14 fell by more than half (55-60 of 160-168, L7d 120-133 of 175-177) and 3-delve dry stretches came back. At 0.17 seed 7 reached +99 at hour 15.5 and went dry from hour 18 (nothing left to climb). `tools/pastcaps.ts` from the L7d hour-15 save could not pick a value: it won 93-99% at 0.13-0.19 and stalled at 0.35 (its save's Keys were built on 0.13).
+
+**Not done:** the two panel testers (min-maxer, veteran) were not re-run on a fresh hour-15 save. Files: project files horders/design/loot-chase-20dec/l7f/ (reports and logs per value and seed, pastcaps outputs).
