@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { HALLS_GEN, KILN_ESCORT, KILN_PACK_SIZE, KILN_RUN, KILNTRASH_ONE, doorRoom, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
+import { HALLS_GEN, TWO_FIGHTS, KILN_ESCORT, KILN_PACK_SIZE, KILN_RUN, KILNTRASH_ONE, doorRoom, genHalls, genFaults, genRoll, kilnPackSize, mainRooms, roomAt } from '../sim/halls';
 import { ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { RELICS, RELIC, RELIC_IDS } from '../sim/content/relics';
@@ -37,8 +37,11 @@ describe('1.0 CP2: the Kiln run with one fork (fewer, bigger fights since 21 Dec
 
   it('two fights before the boss: the walk to the boss door is shorter than any other solo map\'s (HALLS_GEN.runWalk)', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      // Batch F: the Foundry (TWO_FIGHTS) is two fights too now, and the Hammerdeep (F5); the Pressworks still rolls the full map.
-      const k = genHalls(seed, 'kiln'), f = genHalls(seed, 'pressworks');
+      // Batch F: every solo and group place joins TWO_FIGHTS one by one, so the full map is the Pressworks' with the list emptied.
+      const k = genHalls(seed, 'kiln');
+      const saved = TWO_FIGHTS.splice(0);
+      const f = genHalls(seed, 'pressworks');
+      TWO_FIGHTS.push(...saved);
       const main = (g: typeof k) => g.rooms.filter((r) => r.main).length;
       expect(main(k)).toBeLessThan(main(f));
     }

@@ -331,7 +331,7 @@ export const KILN_ESCORT = { of: { E: 1 } as Partial<Record<PackRole, number>>, 
  * the named or shrine gate stays in the optional side room S), and each hero picks a Spark at the entrance
  * (KILN_RUN.startSparks). One place per step: F1 the Foundry.
  */
-export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep'];
+export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep', 'pressworks'];
 /**
  * Per place on a TWO_FIGHTS map: `sparks` at the entrance (default KILN_RUN.startSparks), the door guard's `escort`
  * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
@@ -361,6 +361,9 @@ export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort
   // `escortFull` brings route[0]'s whole pack (not trash) round the door guard, 2 Sparks as F2/F3. ENTRY_BOSS t4-6 hp
   // x0.77 (his fight ran 84-106 s). Wins 82/90 (main 87), time to the boss 72-96 s (main 135-210), boss 66-90 s at t4-6.
   hammerdeep: { sparks: 2, namedB: true, escortFull: true },
+  // F6 the Pressworks (group, 21 Dec 2026, probe as F5 at t10/13/16): the Hammerdeep's set as it is; with it Oskel's
+  // fight ran 92-102 s at t10 and the party won 63/90 (main 74), so ENTRY_BOSS pressworks hp x0.8 at every tier: 76/90.
+  pressworks: { sparks: 2, namedB: true, escortFull: true },
 };
 /**
  * Whether a built map is two fights before the boss: the Kiln run (its fork) or a TWO_FIGHTS place's map (a B and no A).
