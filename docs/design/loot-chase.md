@@ -358,3 +358,27 @@ Seed 7 hung at delve 424 (minute 1163, a Kiln Key win was the last line; no new 
 **The cost: gear past the caps grows about twice as fast** in the probe (+8 to +17.5 over 150 runs), because a lifted piece is a free item level on top of the Refires (Refires slow a little: a piece further over the cap costs more, so more embers sit unspent). pastcaps wins every run either way, so it can't say what this does to the Key band (55-75%); a steeper Refire (`REFIRE.step` 0.5, 1, 2) took gear back to 87-89 but brought the dry stretches back (11-16), so it is left alone. **Roadmap L7d** re-runs the 20-hour check on seeds 7 and 8 and the two testers on a fresh hour-15 save; if Key wins go over 75%, the next lever is Key foe growth (`KEYS.hpPerLevel`/`dmgPerLevel`) or a lift on every other Key win, not the lift itself.
 
 Runs and probe: project files horders/design/loot-chase-20dec/l7b/.
+
+## 17. Step L7d run (21 Dec 2026): 20 hours with L7b, and the panel again
+
+Build: main 6081bdc (L7a #1508, L7b #1510, batch F fewer fights in the Kiln, Foundry, Glarewell, Coldmarrow, Wrackline and Hammerdeep). `firsthour DELVES=10` smoke first: all pass (wears, tier climb, Forge Upgrades). Runs, the hour-15 save and the README: project files horders/design/loot-chase-20dec/l7d/. Panel: playtesters/reports/2026-12-21-batchL-l7d/.
+
+**Done-when not met on either half.**
+
+| | Seed 7, L7a | Seed 7, L7d | Seed 8, L7a | Seed 8, L7d |
+|---|---|---|---|---|
+| Key wins, hours 14-20 (band 55-75%) | 65% (to h19.4) | **82%** (84/103) | 71% | **86%** (89/103) |
+| Fails / dry stretches | run hung at delve 424 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Top Key at hour 20 | +77 (h19.4) | **+99** (the Key cap) | +52 | **+99** |
+| Gear score at hour 20 | 105 (h19.4) | 125.7 | 84.3 | 135.7 |
+| Delves by hour 19.3 | 421 | 523 | 374 | 506 |
+| Built-up fire, delves 150+ | | 104 takes, 25.9k | 65 takes, 9.6k | 90 takes, 24.4k |
+
+**Why the Key band moved up again.** Not the L7b lift (it fired about once a run, see below). Batch F's shorter runs mean 24-35% more delves an hour, and every delve past the caps pays embers that go into Refires, so gear and Key level both outgrow Key foe growth (built-up fire pays half a best-Key win, and best Keys are higher now). Both seeds reach the top Key (+99, `KEYS.maxLevel`) by hour 20.
+
+**Why both testers still read "none better" (min-maxer 5 of 5 wins, veteran 3 of 3; loot pull 3/10 and 4/10).** On the fresh hour-15 save (seed 7, worn iLvl 99-101), the slot with the lowest worn item level is the ring (a plain Mythic Shell Ring with Hot Rim, iLvl 99). L7b's Key piece goes to the lowest slot, so it is a new plain Mythic ring at iLvl 100 every time, and it loses to the worn ring's roll (the veteran's compare: gear score +0.2 but -70.8% attack speed). Nothing else lifts the ring, so it stays lowest and every Key piece goes there. `tools/keyups.ts` on this save at Key +65: 4 of 500 wins better a worn slot with the lift and without it (1%); the L7 save at +43 had a Treasure as its lowest slot and got 70%. Other reads from the panel:
+- The chest's headline piece was a Treasure already at rank 3 on every win (Cork Ring 4 times for the min-maxer, Kiln Mother's Mitts and Stoker's Last Tongs for the veteran), so it broke down for 20-35 embers.
+- The Deeper Door promised "a Rare or better item" and once paid "No item this time" (veteran, vet-end2-deeper-door.png).
+- No best-in-slot line, and Hero-tab tile taps did nothing: expected, L5 (#1496) is not on main.
+
+**Next (roadmap rows L7e-L7g):** aim the Key piece at a slot it can actually beat (L7e), then bring the Key band back to 55-75% on the faster delves (L7f, judged by a new 20-hour run, since L7e adds gear), and stop the rank-3 headline duplicates and the empty Deeper Door (L7g).
