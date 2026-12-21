@@ -28,8 +28,8 @@ describe('ENTRY_BOSS party share', () => {
 describe('ENTRY_BOSS party share at every group tier', () => {
   const before: Record<'ashvents' | 'pressworks', Record<number, number>> = {
     // t9: 21 Dec 2026, the Emberwright's on-screen reach (EMBER_REACH 340) sped her party's boss up, so her share there
-    // rose 1.46 -> 1.52 and that party meets more health than before.
-    ashvents: { 7: 2, 8: 1.75, 9: 1.55 * 1.52 / 1.46, 10: 1.2, 11: 1.25, 12: 1.3, 13: 1.35, 14: 1.35, 15: 1.35, 16: 1.35 },
+    // rose 1.46 -> 1.54 and that party meets more health than before.
+    ashvents: { 7: 2, 8: 1.75, 9: 1.55 * 1.54 / 1.46, 10: 1.2, 11: 1.25, 12: 1.3, 13: 1.35, 14: 1.35, 15: 1.35, 16: 1.35 },
     // Batch F step F6: two fights before Oskel, every Pressworks row x0.8.
     pressworks: { 10: 0.8, 11: 0.6, 12: 0.576, 13: 0.68 },
   };
@@ -38,8 +38,10 @@ describe('ENTRY_BOSS party share at every group tier', () => {
 
   it('an Emberwright party keeps the old health; the Slagbinder\'s party gets less', () => {
     for (const place of ['ashvents', 'pressworks'] as const) for (const [t, old] of Object.entries(before[place])) {
-      expect(hp(place, Number(t), 'lumen'), `${place} t${t}`).toBeCloseTo(old, 6);
-      expect(hp(place, Number(t), 'slagbinder'), `${place} t${t}`).toBeLessThan(old * 0.8);
+      // Batch F step F7 (21 Dec 2026): the Ashvents' two-fight map took 15% off every row (two fights before the boss).
+      const was = old * (place === 'ashvents' ? 0.85 : 1);
+      expect(hp(place, Number(t), 'lumen'), `${place} t${t}`).toBeCloseTo(was, 6);
+      expect(hp(place, Number(t), 'slagbinder'), `${place} t${t}`).toBeLessThan(was * 0.8);
     }
   });
 

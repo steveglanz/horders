@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "e7121f2 + uncommitted changes",
+  "commit": "c21cb4d + uncommitted changes",
   "date": "2026-12-21",
-  "command": "UPDATE=1 PLACES=foundry CLASSES=emberwright npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=ashvents npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -553,16 +553,16 @@
    "seeds": 6,
    "wins": 3,
    "median": {
-    "trash": 24,
-    "named": 25,
-    "boss": 66
+    "trash": 17,
+    "named": 31,
+    "boss": 76
    },
    "n": {
-    "trash": 8,
-    "named": 16,
+    "trash": 2,
+    "named": 10,
     "boss": 3
    },
-   "delve": 204
+   "delve": 151
   },
   {
    "place": "pressworks",
