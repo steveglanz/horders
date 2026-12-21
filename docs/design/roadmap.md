@@ -876,7 +876,7 @@ Steve's 20 Dec playtest: "Why are we killing anything in the dungeon? What does 
 
 | Step | What | Team | Done when |
 |---|---|---|---|
-| F1 | **The Foundry: two fights before the boss.** Cut its main path to two packs (keep the job room and the door guard; the dropped trash comes back as the guard's escort, KILN_ESCORT style), side rooms stay optional, retune FOUNDRY_BOSS_HP / MAELRA_SOLO if her fight leaves 60-90 s | design + classes | time to the boss shorter at t2-6 (5 classes, seeds 1-12); wins within noise of main; `CHECK=1 PLACES=foundry tools/matrix.ts` passes (baseline refreshed with UPDATE=1 if seeds churn); never-lose foundry passes |
+| F1 | **Built (21 Dec 2026, fewer-fights.md "F1"; shared `TWO_FIGHTS` list in sim/halls.ts: F2-F4 add their place to it).** **The Foundry: two fights before the boss.** Cut its main path to two packs (keep the job room and the door guard; the dropped trash comes back as the guard's escort, KILN_ESCORT style), side rooms stay optional, retune FOUNDRY_BOSS_HP / MAELRA_SOLO if her fight leaves 60-90 s | design + classes | time to the boss shorter at t2-6 (5 classes, seeds 1-12); wins within noise of main; `CHECK=1 PLACES=foundry tools/matrix.ts` passes (baseline refreshed with UPDATE=1 if seeds churn); never-lose foundry passes |
 | F2 | **The Glarewell**, as F1 (its job room and Glass Heir share) | design + classes | as F1, PLACES=glarewell |
 | F3 | **The Coldmarrow**, as F1 (Rimehound room bot fix stays; Banked Queen share) | design + classes | as F1, PLACES=coldmarrow |
 | F4 | **The Wrackline**, as F1 (rafts and the Ebb; Aunt Ebb share) | design + classes | as F1, PLACES=wrackline |

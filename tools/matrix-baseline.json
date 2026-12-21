@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "03aace2 + uncommitted changes",
-  "date": "2026-12-20",
-  "command": "UPDATE=1 PLACES=flue npx tsx tools/matrix.ts"
+  "commit": "7a890e2 + uncommitted changes",
+  "date": "2026-12-21",
+  "command": "UPDATE=1 PLACES=foundry npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -103,34 +103,34 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 18,
-    "named": 14,
-    "boss": 67
+    "trash": null,
+    "named": 29,
+    "boss": 65
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 6,
     "boss": 6
    },
-   "delve": 168
+   "delve": 146
   },
   {
    "place": "foundry",
    "tier": 4,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
-    "trash": 9,
-    "named": 21,
-    "boss": 67
+    "trash": null,
+    "named": 26,
+    "boss": 68
    },
    "n": {
-    "trash": 2,
-    "named": 13,
-    "boss": 5
+    "trash": 0,
+    "named": 6,
+    "boss": 6
    },
-   "delve": 178
+   "delve": 130
   },
   {
    "place": "foundry",
@@ -139,16 +139,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 11,
-    "named": 14,
-    "boss": 80
+    "trash": null,
+    "named": 21,
+    "boss": 72
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 6,
     "boss": 6
    },
-   "delve": 184
+   "delve": 129
   },
   {
    "place": "foundry",
@@ -157,16 +157,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 10,
-    "named": 18,
-    "boss": 67
+    "trash": null,
+    "named": 34,
+    "boss": 85
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 6,
     "boss": 6
    },
-   "delve": 174
+   "delve": 156
   },
   {
    "place": "foundry",
@@ -175,16 +175,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 9,
-    "named": 12,
-    "boss": 62
+    "trash": null,
+    "named": 20,
+    "boss": 79
    },
    "n": {
-    "trash": 2,
-    "named": 16,
+    "trash": 0,
+    "named": 6,
     "boss": 6
    },
-   "delve": 154
+   "delve": 139
   },
   {
    "place": "hammerdeep",

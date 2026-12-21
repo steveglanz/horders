@@ -5,9 +5,11 @@ import { botChoose, botInput } from '../sim/bot';
 import { equippedItems, toTreasures, type HeroProfile } from '../sim/hero';
 
 /** Epic bosses step 4 (BELLOWS_FURY): the Dowager Bellows Cracks and gets furious at 80/60/40/20% of her health. */
-function fight(cls: 'emberwright' | 'duskblade') {
+// Seed 3 -> 4 (batch F step F1, 21 Dec 2026: the Foundry's two-fight map rolls every seed's fight anew; seed 3's
+// shorter fight skipped Inhale; seeds 4-7 show every move).
+function fight(cls: 'emberwright' | 'duskblade', seed = 4) {
   const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL(`../tools/heroes/matrix/${cls}/hero-t4.json`, import.meta.url), 'utf8')));
-  const w = new World({ seed: 3, dungeon: 'foundry', tier: 4, omens: [], cls, halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+  const w = new World({ seed, dungeon: 'foundry', tier: 4, omens: [], cls, halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
   let bossAt = 0, maxWalk = 0;
   const cracks: number[] = [], furies: string[] = [], casts = new Set<string>();
   while (w.state !== 'ended' && w.time < 900) {

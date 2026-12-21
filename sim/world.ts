@@ -10300,7 +10300,10 @@ export class World {
       const k = (this.easeIn ? KILN_EASE_IN[this.cls] : KILN_SOLO[this.cls]) ?? 1;
       dmg *= typeof k === 'number' ? k : k[this.tier - 1] ?? 1;
     }
-    if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
+    if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) {
+      const k = MAELRA_SOLO[this.cls] ?? 1;
+      dmg *= typeof k === 'number' ? k : k[this.tier] ?? 1;
+    }
     dmg *= MELEE_DMG[this.cls] ?? 1;
     // LUMEN_SNUFF: the Lumen's light (and the Emberwright's fire, LUMEN_SNUFF.cls) burns a Snuffer (a thief of light) harder.
     if (e.kind === 'snuffer') dmg *= this.cls === 'lumen' ? LUMEN_SNUFF.dmg : LUMEN_SNUFF.cls[this.cls] ?? 1;
@@ -15217,7 +15220,17 @@ export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright:
  */
 export const FOUNDRY_BOSS_HP: Record<number, number> = { 2: 1.7, 3: 1.3, 4: 1.4, 5: 1.3, 6: 1.15 };
 /** Solo hits on the Dowager Bellows at the FOUNDRY_BOSS_HP tiers, on top of SOLO_BOSS (the Emberwright ran ~10 s shorter than the rest). */
-export const MAELRA_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.85 };
+/*
+ * Fewer, bigger fights (batch F step F1, 21 Dec 2026): the Foundry is two fights before the boss, with a Spark at the
+ * entrance, so a hero meets her at level 4, not 5. A value is one share, or one per tier. tools: project files
+ * horders/design/fewer-fights-21dec/foundry/ (geared heroes, average skill, Omens rotated, seeds 1-12, t2-6).
+ */
+export const MAELRA_SOLO: Partial<Record<ClassId, number | Record<number, number>>> = {
+  emberwright: { 2: 1.35, 3: 1.28, 4: 1.23, 5: 1.19, 6: 0.95 },
+  slagbinder: { 2: 1.5, 5: 1.45, 6: 1.15 },
+  lumen: { 3: 1.3, 5: 1.1, 6: 1.2 },
+  bulwark: { 3: 1.1, 4: 1.2 },
+};
 /**
  * CP4 pacing (design, 27 Nov 2026): a place's own health share, on top of the tier's, for every foe but its boss
  * (`foes`: trash, named and hard fights, the rare, adds) and for its boss. The Glarewell is the first place past tier 4
