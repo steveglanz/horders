@@ -401,3 +401,25 @@ Build: main 6081bdc (L7a #1508, L7b #1510, batch F fewer fights in the Kiln, Fou
 | Plain t15, 200 wins: same | 299 / 0.30 / 0.84 | 292 / 0.01 / 1.15 |
 
 **Left.** The Key headline is now "The ring you wear is better" on all 20 wins: that is L7e (the Key piece aims at the ring it can't beat). About 0.12 copies a Key win still break down (a later copy after an earlier one raised the held Treasure); they are never the headline while the chest has a piece. Ember income past the caps is about 5% lower (Key) and 2% lower (plain t15).
+
+## 19. Step L7e built (21 Dec 2026): the Key piece aims at a slot it can beat
+
+**The rule (design call, open to Steve's veto).** Past the caps a won Key run's first chest piece is still a Mythic made for a worn slot, `KEYS.lootOver` item levels over the piece worn there (L7b). It no longer always goes to the lowest slot. Slots are tried from the lowest worn item level up (the lowest ties in random order as before, the rest in slot order), and the piece goes to the first slot where it would really be an upgrade once the run ends:
+- a copy of the worn Treasure there that the run end raises (`takeCopy`) or rerolls (`betterRoll`),
+- a plain piece that scores more than the worn one as it would be worn (Forge levels carried, `asWorn`), after `convertBag` (a plain piece loses a Mythic power that a held Treasure already carries: on the L7d save most fresh heads lost "Giant's Bane" this way and scored under the worn head),
+- or an empty slot.
+
+Each trial runs the run end's own Treasure steps (`rankUpTreasures`, `convertBag`) on a copy of the bags, with a copy of the random stream, so the piece kept is exactly the one tried. It is judged against the same bags put through the same steps with no new piece. When no slot can be beaten, the piece goes to the lowest slot as in L7b.
+
+**Fix found on the way.** A Treasure copy that is not strong replaced a strong worn Treasure's roll with its own (the L7d save's Dowager's Shawl is strong: a strong ring copy made it so), lowering it; the L7b "keep the better roll" check skipped strong-versus-plain. `takeCopy` now keeps the held strong roll (raised to the copy's level) when it scores more. That happens on any copy, not only Key pieces.
+
+**Measured** (`HERO=... KEY=... LIFTS=1 npx vite-node tools/keyups.ts`, 5 places x 100 seeds):
+
+| Save | Before (main) | After |
+|---|---|---|
+| L7d hour-15 save, Key +65 (project files l7d/hero-h15.json) | 4/500 (1%) | **500/500 (100%)**: a better piece in the chest 95, a worn Treasure raised 406 |
+| L7 hour-15 save, Key +43 (l7/hero-h15.json) | 351/500 (70%) | **500/500 (100%)** (all Treasure raises) |
+
+On the L7d save the piece now goes to the chest (Dowager's Shawl copy, 81%) or the head (a plain Mythic that beats the worn one, 19%), the same in all 5 places; never the ring. Done-when (50%+ and the L7 save 60%+) met.
+
+**Cost, not measured here:** every Key win past the caps now lifts a worn piece by at least one item level, so past-cap gear grows faster than with L7b (already ~2x on pastcaps). L7f retunes the Key band on top of this with a 20-hour run, and the two testers judge whether "a worn piece went up" every win reads as a real upgrade. Probe: project files horders/design/loot-chase-20dec/l7e/ (slot counts per place).

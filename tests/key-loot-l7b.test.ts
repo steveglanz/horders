@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { KEYS } from '../sim/content/keys';
 import { SLOTS, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
-import { applyRun, equippedItems, itemScore, makeItem, newHero, rollLoot, type HeroProfile } from '../sim/hero';
+import { applyRun, equippedItems, gearUpgrades, itemScore, makeItem, newHero, rollLoot, type HeroProfile } from '../sim/hero';
 import { lootFoldLine } from '../client/endbrief';
 import { Rng } from '../sim/rng';
 import type { RunSummary } from '../sim/world';
@@ -65,12 +65,48 @@ describe('a Key chest past the caps can beat Refired gear (L7b)', () => {
     const h = capped();
     // Lowest is now the head, a plain Mythic.
     equippedItems(h).find((i) => i.slot === 'hands')!.ilvl = 80;
-    equippedItems(h).find((i) => i.slot === 'head')!.ilvl = 70;
+    const head = equippedItems(h).find((i) => i.slot === 'head')!;
+    head.ilvl = 70;
+    // L7e: a weak roll, so the piece made for the head always beats it there (else it aims at another slot).
+    head.stats = head.stats.slice(0, 1);
+    delete head.mythic;
     for (let seed = 1; seed <= 20; seed++) {
       const first = rollLoot(seed, keyWin(), h, false).items[0];
       expect(first.slot).toBe('head');
       expect(first.treasure).toBeUndefined();
       expect(first.ilvl).toBe(71);
+    }
+  });
+
+  it('L7e: skips a lowest slot it cannot beat (a strong ring roll) and lifts another worn piece', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const h = capped();
+      const ring = equippedItems(h).find((i) => i.slot === 'ring')!;
+      ring.ilvl = 70;
+      ring.strong = true;
+      ring.ringFx = 'hotRim';
+      delete ring.mythic;
+      ring.stats = ring.stats.map((x) => ({ ...x, value: x.value * 10 }));
+      const scores = new Map(equippedItems(h).map((i) => [i.slot, itemScore(i)]));
+      const first = rollLoot(seed, keyWin(), h, false).items[0];
+      expect(first.slot).not.toBe('ring');
+      const rw = applyRun(h, seed, keyWin(), false);
+      expect(rw.items!.length).toBeGreaterThan(0);
+      expect(equippedItems(h).some((i) => itemScore(i) > (scores.get(i.slot) ?? Infinity))
+        || gearUpgrades(h, rw.items!).length > 0).toBe(true);
+    }
+  });
+
+  it('L7e: a copy that is not strong never lowers a strong worn Treasure', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const h = capped();
+      const mitts = equippedItems(h).find((i) => i.slot === 'hands')!;
+      mitts.strong = true;
+      // A strong roll: its other stats well over a plain copy's (the main stat follows the item level, raisedStats).
+      mitts.stats = mitts.stats.map((x, k) => ({ ...x, value: k ? x.value * 3 : x.value }));
+      const before = itemScore(mitts);
+      applyRun(h, seed, keyWin(), false);
+      expect(itemScore(mitts)).toBeGreaterThanOrEqual(before);
     }
   });
 
