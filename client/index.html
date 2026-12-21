@@ -252,6 +252,9 @@
   .buff.warmth.full .em i.on { background: #fff0c0; box-shadow: 0 0 6px #ffb347; }
   @keyframes warmGlow { from { box-shadow: 0 0 6px rgba(255,138,42,.45); } to { box-shadow: 0 0 14px rgba(255,160,60,.85); } }
   .buff.debuff { --bc: var(--gold); animation: pulse 0.5s infinite alternate; }
+  /* Batch 16 step 5zzd (5zza panel, survivors fan at 430: "Split Flame 4s: step off your red mark, away f..." cut at the
+     right edge, sf-011-boss2.png): the mark's how-to chip wraps inside the row instead of running past it. */
+  #buffs > .buff.debuff { white-space: normal; max-width: 100%; border-radius: 10px; }
   /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/ui.ts tapTip). The chips are 18 px tall; the
      invisible ::before gives each a taller target without moving anything (the Omen chip's trick). */
   #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
@@ -323,6 +326,8 @@
   #toasts { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: 120px; z-index: 12; pointer-events: none; display: flex; flex-direction: column; gap: 6px; max-width: min(70vw, 320px); }
   /* Batch 16 step 5zt: on phones a coach line in the bottom corner lifts the loot toasts just above it (client/coach.ts liftToasts). */
   body.coachLift #hud #toasts { bottom: var(--coachLift) !important; }
+  /* Batch 16 step 5zzd (5zza panel, small phone: loot toasts showed through the Spark draft): they wait while it is up. */
+  body:has(#draft:not([hidden])) #toasts { visibility: hidden; }
   .toast { background: rgba(12,7,6,0.85); border: 1px solid var(--rc); border-left: 4px solid var(--rc); border-radius: 8px; padding: 6px 10px; font-size: 13px; animation: toastIn 0.25s ease-out; }
   .toast b { color: var(--rc); }
   .toast .sub { font-size: 11px; color: var(--muted); }
@@ -662,6 +667,8 @@
   .omen.dare .dare-st { flex: none; font: 700 11px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); text-align: right; line-height: 1.3; }
   .omen.dare.on .dare-st { color: #ff7a6a; }
   .prep-chip.dare-chip .star { color: #ff7a6a; }
+  /* Batch 16 step 5zzd: "No Key here" on group places and raids, dim but tappable (its sheet says why). */
+  .prep-chip.off { opacity: 0.62; border-style: dashed; }
   .grit { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,200,97,0.35); color: var(--gold); font-size: 13px; }
   .bounty { margin-top: 12px; border-color: rgba(255,200,97,0.35); }
   .lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
@@ -766,6 +773,10 @@
   .bag-top { display: flex; align-items: center; gap: 12px; }
   .bag-top > div:nth-child(2) { flex: 1; }
   .bag-top h2 { font-size: 24px; }
+  /* Batch 16 step 5zzd (5zza panel, 320 Large text: "Bags &amp; / Forge" on two lines, half under an open gear sheet,
+     sp-048-forge2.png): the title stays one line, a little smaller on a narrow screen. */
+  .bag-top h2 { white-space: nowrap; }
+  @media (max-width: 360px) { .bag-top h2 { font-size: 21px; } .bag-top { gap: 8px; } }
   .bag-top .small { margin: 2px 0 0; }
   .bag-help { margin: 10px 0 12px; }
   #bagList { display: flex; flex-direction: column; gap: 8px; text-align: left; }
@@ -1114,6 +1125,9 @@
        opened. A slot not yet open keeps its grid cell (unseen, untouchable), so every tile sits where it will stay. */
     #abilities .ab[hidden]:not(.roll) { display: block !important; visibility: hidden; pointer-events: none; }
     #toasts { bottom: max(14px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - 190px); }
+    /* Batch 16 step 5zzd (5zza panel, 320 Large text: "Bed Warmer to bags" sat over the skill tiles, sp-026-d3.png): a
+       Large-text toast is zoomed 1.18, so its own width comes down by as much to stay left of the tiles. */
+    body.text-large #toasts > * { max-width: calc((100vw - 190px) / 1.18); }
     .toast { font-size: 12px; padding: 5px 8px; }
     .toast:nth-child(n+3) { display: none; }
     .stat { font-size: 12px; }
@@ -1264,6 +1278,9 @@
     #rewards .item .info > .st { display: none; }
     #rewards .item .info > .st:has(.il) { display: block; flex: none; margin: 0 0 0 auto; font-size: 0; white-space: nowrap; }
     #rewards .item .info > .st .il { font-size: 12px; }
+    /* Batch 16 step 5zzd (5zza panel, small phone with Colour-blind on: rarity only by colour in the loot list): the
+       rarity word comes back beside the iLvl. */
+    body.cb #rewards .item .info > .st .rn { font-size: 12px; margin-left: 6px; }
     /* And the loot comes before the Hero XP box (the headline already says "Level N!"; the bar is a scroll away). */
     #end:not(.home, .rush, .deeper, .openloss) #rewards { order: -1; }
   }

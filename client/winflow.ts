@@ -269,7 +269,7 @@ function drawFigure(c: Ctx, src: HTMLCanvasElement, cx: number, foot: number, ma
 // ---------------------------------------------------------------- what the chest holds
 
 /** The words for a slot ("Your ring goes up", "a Rare helm"). */
-export const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest piece', hands: 'gloves', ring: 'ring', trinket: 'trinket' };
+export const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest piece', hands: 'gloves', ring: 'ring', trinket: 'amulet' };
 
 export interface ChestPick {
   /** The hand-lettered word over the chest: TREASURE, the rarity, or EMBERS when the chest holds only embers. */
@@ -290,16 +290,24 @@ export interface ChestPick {
   more: number;
   /** Of `more`, the pieces foes dropped during the delve (not from the chest). */
   foes?: number;
+  /**
+   * Batch 16 step 5zzd (5zza panel: chest "8 more from the chest" while the end screen's Loot said "2 items"): Treasure
+   * copies (other than the one shown) that went into a Treasure you hold, so they are not pieces in the Bags.
+   */
+  copies?: number;
 }
 
 /** The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". */
 export function moreLine(p: ChestPick): string {
   const foes = p.foes ?? 0;
   const fromChest = p.more - foes;
+  const copies = p.copies ?? 0;
   const bits: string[] = [];
   if (fromChest > 0) bits.push(`${fromChest} more from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
-  return bits.length ? `Also in your Bags: ${bits.join(', ')}` : '';
+  const copyLine = copies > 0 ? `${copies} ${copies === 1 ? 'copy' : 'copies'} of Treasures you hold` : '';
+  if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
+  return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
 
 /** "is" or "are" for a slot's word (gloves are). */
@@ -312,7 +320,6 @@ const be = (slot: Slot) => (slot === 'hands' ? 'are' : 'is');
 export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | undefined): ChestPick {
   const all = rewards?.items ?? [];
   const notes = rewards?.treasures ?? [];
-  const total = all.length + notes.length;
   // Batch L: the chest shows what came out of the chest. Pieces foes dropped on the way (tiers 1-5) wait in the Bags and
   // are counted apart, so the piece rising out of the chest is never one picked up mid-run.
   const inChest = new Set((rewards?.chest?.items ?? []).map((i) => i.id));
@@ -342,7 +349,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: t ? `Treasure ${SLOT_WORD[it.slot]}` : `${rare} ${SLOT_WORD[it.slot]}`,
       name: it.name, icon: it.slot, rarity: it.rarity, line: ITEM_LINES[it.name], up,
-      wear: upgrade && !(w && w.id === it.id) ? ups.length : undefined, more: total - 1, foes,
+      wear: upgrade && !(w && w.id === it.id) ? ups.length : undefined, more: all.length - 1, foes, copies: notes.length,
     };
   };
   const fromNote = (n: TreasureNote): ChestPick => {
@@ -359,7 +366,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       : n.roll ? `Yours took a better roll: stats +${n.roll}%`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : `A second copy: yours is now rank ${n.rank}`;
-    return { heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: total - 1, foes };
+    return { heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: all.length, foes, copies: notes.length - 1 };
   };
   const newTreasure = items.find((i) => i.treasure);
   if (newTreasure) return fromItem(newTreasure);

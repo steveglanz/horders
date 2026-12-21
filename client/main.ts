@@ -35,6 +35,7 @@ import { startTextures } from './textures';
 import { makePropArtLater } from './propart';
 import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
+import { setCbWords } from './cbwords';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
 import { DEEPER, World, WorldOptions } from '../sim/world';
@@ -216,6 +217,9 @@ const applyDisplay = () => {
   document.body.classList.toggle('text-large', display.text === 'large');
   // Batch 9 step 7: Shake and flashes Off also stops the screen-wide flashes (client/index.html body.calm-fx).
   document.body.classList.toggle('calm-fx', display.shake === 'off');
+  // Batch 16 step 5zzd: with the colour-blind palette, lines that say "red mark" say "pink mark" (client/cbwords.ts).
+  setCbWords(display.palette === 'colorblind');
+  document.body.classList.toggle('cb', display.palette === 'colorblind');
   const next = fullDpr();
   if (next !== DPR) {
     DPR = next;

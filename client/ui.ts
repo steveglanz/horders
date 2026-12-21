@@ -34,7 +34,7 @@ import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, bl
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, frontTip, homeSkills, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -141,7 +141,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -637,10 +637,10 @@ export class Hud {
     } else if (w.hallsOn) next = ''; // In a fight the target frame says it all; the room's grates say why you can't leave.
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
     // Step 5zx: count the fights the map holds (fightTally), not the route's slots (a two-fight map said "Fight 5 of 5").
-    else if (w.phase === 'intro') next = `Fight ${w.fightNow()} of ${w.fightTally().of} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
+    else if (w.phase === 'intro') next = `${fightWord(w.fightNow(), w.fightTally().of)} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
     else if (w.boilSteps > 0) next = 'Finish the boss!';
-    else next = `Fight ${w.fightNow()} of ${w.fightTally().of}`;
+    else next = fightWord(w.fightNow(), w.fightTally().of);
     setText($('next'), next);
     // Batch 16 step 5l (5 testers did not know "Door guard"): the goal line answers a tap with what it means.
     const goal = w.hallsOn && w.phase !== 'fight' && !w.stress && !w.rush ? goalTip(next) : '';
@@ -1267,6 +1267,10 @@ export class Hud {
     // Batch 16 step 5r (small phone panel, 5o, 320 Large text: "three lines of small green caps" over the title): the
     // note is plain words under the caps, one line.
     if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${RUN_LEVEL_RESET}</span>`);
+    // Batch 16 step 5zzd (5zza panel, new player: Blink came at level 2, and delve 2 opened on a Spark draft before the
+    // bar's "New" tag was read): the first draft after a new skill says what it is, once (seen-key abTold).
+    const told = this.newSkillNote(w);
+    if (told) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${esc(told)}</span>`);
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
@@ -1283,6 +1287,23 @@ export class Hud {
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;
+  }
+
+  /**
+   * Batch 16 step 5zzd: "New skill on your bar: Blink. <its first sentence>" for the first new skill (end screen named it,
+   * not pressed yet) this draft hasn't told; marks it told. '' when there is none.
+   */
+  private newSkillNote(w: World): string {
+    if (!this.tipSeen || !this.markTip) return '';
+    const cls = w.cls;
+    for (let i = 0; i < w.abilities.length; i++) {
+      if (i === INTERRUPT_SLOT || !w.unlocked(i)) continue;
+      if (!this.tipSeen(`abNew:${cls}:${i}`) || this.tipSeen(`abSeen:${cls}:${i}`) || this.tipSeen(`abTold:${cls}:${i}`)) continue;
+      this.markTip(`abTold:${cls}:${i}`);
+      const a = w.abilities[i];
+      return newSkillLine(a.name, a.text);
+    }
+    return '';
   }
 
   /** Batch 16 step 5e: the skills an end screen just named as new wear a "New" tag on the next run's bar (buildBar). */
@@ -1904,7 +1925,7 @@ export class Hud {
         .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `${where(n)}: better roll, stats +${n.roll}%` : `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
-      for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
+      for (const l of treasureLines(rewards.treasures ?? [], hero)) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
@@ -1935,13 +1956,15 @@ export class Hud {
       if (rewards.forgeEmbers) notes.push(`<b>Toward the Forge: +${rewards.forgeEmbers} embers</b>`);
       bi.forge = rewards.forgeEmbers;
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
-        const d = rewards.keyTo - rewards.keyFrom;
+        // Batch 16 step 5zzd: the Key the next delve here is played at (the floor can hold a lost Key up).
+        const keyTo = rewards.keyNext ?? rewards.keyTo;
+        const d = keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
         // "+1 → +1", which the 15 Dec casual couldn't parse after a loss. Batch 12 step 6: with the time against par.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, rewards.keyTo, s.victory, keyPar(s.dungeon)).full}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest).full}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
-        bi.key = { from: rewards.keyFrom, to: rewards.keyTo, time: s.time, par: keyPar(s.dungeon) };
+        bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon) };
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
       // the notes stay (#endXp.capped hides the empty box on the short phone screen, where the notes wait behind More).
@@ -2028,7 +2051,9 @@ export class Hud {
     // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
     bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
-    else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
+    // Batch 16 step 5zzd (5zza panel: "Your closest try here yet" on a 0:09 loss in room 1 with no damage dealt): only a
+    // try that got somewhere (cleared a fight or hurt the boss) is news.
+    else if (!s.victory && rewards?.newTry && (rewards.tryNow?.p ?? 0) > 0) bi.best = 'Your closest try here yet';
     // Batch 15 step 13c: a tall phone shows END_BRIEF_TALL lines; the ones past END_BRIEF_LINES carry .tall, and
     // index.html shows them only from 700 px high, so a 320x568 screen stays at two.
     const lines = endBrief(bi, END_BRIEF_TALL);

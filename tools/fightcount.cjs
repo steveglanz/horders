@@ -3,7 +3,7 @@
 // route's old length) while the goal line said "2 rooms to the boss". For every place (the 8 dungeons and 4 raids,
 // group places with Fill bots), at 390x844 and 320x568, 2D, god mode, the bot at high warp:
 //   - the goal line at the entrance says "N rooms to the boss";
-//   - the boss bar says "Fight N+1 of N+1" once the boss is up;
+//   - the boss bar says "Boss fight" once the boss is up (batch 16 step 5zzd; it said "Fight N+1 of N+1");
 //   - the end screen says "Fights cleared: N+1 of N+1" and its chip "Rooms: N+1".
 // The loss line ("You fell in fight 2 of 3") and the opening's counts are covered by tests/fight-tally-5zx.test.ts.
 //
@@ -70,7 +70,8 @@ async function one(browser, p, vp) {
     // One frame for the HUD's line.
     await page.waitForTimeout(300);
     const bar = await page.evaluate(() => document.getElementById('next')?.textContent ?? '');
-    check(bar === `Fight ${n + 1} of ${n + 1}` || bar === 'Finish the boss!', `${tag}: boss bar "${bar}" (want "Fight ${n + 1} of ${n + 1}")`);
+    // Batch 16 step 5zzd: the boss's own fight says "Boss fight" (fightWord in client/ui.ts).
+    check(bar === 'Boss fight' || bar === 'Finish the boss!', `${tag}: boss bar "${bar}" (want "Boss fight")`);
     await page.waitForFunction(() => window.__ember.scene().world.state === 'ended' && !document.getElementById('end').hidden, null, { timeout: 400000, polling: 250 });
     await page.waitForTimeout(800);
     const end = await page.evaluate(() => ({

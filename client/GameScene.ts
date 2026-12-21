@@ -4276,6 +4276,19 @@ export class GameScene extends Phaser.Scene {
       const q = e && !e.hidden ? e.getBoundingClientRect() : null;
       if (q && q.height) hudB = Math.max(hudB, cam.worldView.y + (q.bottom - this.canvasBox.rect.top) / gzc);
     }
+    // Batch 16 step 5zzd (5zza panel, 320 Large text: "Snuffer Hunt!" over the boss sat under the boss frame, and under
+    // the "Cinder Mark!" banner, sp-033-b4.png): a call-out that would print under the top HUD (top row, chip row, foe
+    // frame) drops just under it, and one under the fight banner steps below it (or above it, with no room below). 2D;
+    // HUD boxes from clearView's read (every 500 ms).
+    const hudClear = this.bridge || !(gzc > 0) || !this.floats.some((t) => t.life > 0) ? undefined : (() => {
+      this.clearView();
+      const top = this.canvasBox.rect.top, wy = (py: number) => cam.worldView.y + (py - top) / gzc;
+      const left = this.canvasBox.rect.left, wx = (px: number) => cam.worldView.x + (px - left) / gzc;
+      const fx = this.hudCover.fx;
+      const under = Math.max(this.hudCover.px, this.hudCover.row, fx && fx.width < this.canvasBox.rect.width * 0.5 ? 0 : fx?.bottom ?? 0);
+      const bn = this.hudCover.banner;
+      return { b: under > 0 ? wy(under) : -Infinity, banner: bn ? { l: wx(bn.left), r: wx(bn.right), t: wy(bn.top), b: wy(bn.bottom) } : undefined };
+    })();
     for (const t of this.floats) {
       if (t.life <= 0) continue;
       t.life -= fdt;
@@ -4295,6 +4308,15 @@ export class GameScene extends Phaser.Scene {
       const flo = view.x + 4 / cam.zoom + fhw;
       const fhi = view.right - 4 / cam.zoom - fhw;
       if (flo <= fhi) t.txt.x = Math.min(fhi, Math.max(flo, t.txt.x));
+      if (hudClear) {
+        const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom;
+        if (t.txt.y - hh < hudClear.b + gap && hudClear.b + gap + 2 * hh < view.bottom) t.txt.y = hudClear.b + gap + hh;
+        const q = hudClear.banner;
+        if (q && t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
+          const below = q.b + gap + hh, above = q.t - gap - hh;
+          t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
+        }
+      }
       if (t.name && marks.length) {
         const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom, x = t.txt.x;
         const off = (y: number, q: { l: number; r: number; t: number; b: number }) => !(x - fhw < q.r && x + fhw > q.l && y - hh < q.b && y + hh > q.t);

@@ -14,7 +14,7 @@
 import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
 import type { Item, Slot } from './content/items';
-import { keyLevelOf } from './hero';
+import { keyLevelOf, topKeyWon } from './hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyIlvl, keyTier } from './content/keys';
 
@@ -147,6 +147,23 @@ export function noteProgress(h: HeroProfile, victory: boolean, r: Pick<RunReward
  */
 export function keyLootTop(h: Pick<HeroProfile, 'level' | 'maxTier'>, keyLevel: number): number {
   return Math.max(1, h.level + keyTier(h.maxTier) - 1) + keyIlvl(keyLevel) + 3;
+}
+
+/**
+ * Batch 16 step 5zzd (5zza panel): past the caps a won Key's first chest piece is made KEYS.lootOver item levels over a
+ * piece the hero wears (batch L step L7b, rollLoot keyPiece), so the Key sheet's "Loot here: up to iLvl N" must say so.
+ */
+export function keyUpgradePiece(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
+  return KEYS.lootOver >= 0 && refireOpen(h);
+}
+
+/**
+ * Batch 16 step 5zzd: whether a loss at Key `level` here leaves the next Key at `level`, because the floor (KEYS.floorGap
+ * under the best Key won anywhere, keyLevelOf) holds it up. The 5zza panel's min-maxer read "-1 on a loss" and "Key -1
+ * to +64", then met +65 again.
+ */
+export function keyLossHeld(h: Pick<HeroProfile, 'keyBest'>, _place: DungeonId, level: number): boolean {
+  return KEYS.floorGap > 0 && level > 1 && topKeyWon(h) - KEYS.floorGap >= level;
 }
 
 /**
