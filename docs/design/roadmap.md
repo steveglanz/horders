@@ -868,6 +868,22 @@ Steve, 20 Dec 17:40Z: make loot the key, a best-in-slot chase with about one lik
 
 **Order:** L1 first. L2-L4 after L1, in parallel. L2b after L2 (it may wait for L3/L4 to re-measure with rings and amulets). L5 after L2-L4. L6 any time after L1. L7 last.
 
+### Fewer, bigger fights everywhere (21 Dec 2026): batch F
+Steve's 20 Dec playtest: "Why are we killing anything in the dungeon? What does it get us?" He picked **Fewer, bigger fights** (card, 21 Dec 01:00Z): two harder rooms before the boss instead of four, each still a Spark and a heal, so runs get shorter. The pick covers the whole game. The Kiln run went first (PR #1504, docs/design/fewer-fights.md: fork room + door guard with an escort, a Spark at the entrance, boss shares retuned). Each step below is one place in its own thread, using the Kiln's recipe and its probes (project files horders/design/fewer-fights-21dec/). Most of these places share `genOnce` in sim/halls.ts (R0, R1 A, R2 S, R3 B, R4 D, R5 E, R6 C), so a step changes only its own place's branch of the generator (or adds a per-place option), never the shared map for every place at once.
+
+| Step | What | Team | Done when |
+|---|---|---|---|
+| F1 | **The Foundry: two fights before the boss.** Cut its main path to two packs (keep the job room and the door guard; the dropped trash comes back as the guard's escort, KILN_ESCORT style), side rooms stay optional, retune FOUNDRY_BOSS_HP / MAELRA_SOLO if her fight leaves 60-90 s | design + classes | time to the boss shorter at t2-6 (5 classes, seeds 1-12); wins within noise of main; `CHECK=1 PLACES=foundry tools/matrix.ts` passes (baseline refreshed with UPDATE=1 if seeds churn); never-lose foundry passes |
+| F2 | **The Glarewell**, as F1 (its job room and Glass Heir share) | design + classes | as F1, PLACES=glarewell |
+| F3 | **The Coldmarrow**, as F1 (Rimehound room bot fix stays; Banked Queen share) | design + classes | as F1, PLACES=coldmarrow |
+| F4 | **The Wrackline**, as F1 (rafts and the Ebb; Aunt Ebb share) | design + classes | as F1, PLACES=wrackline |
+| F5 | **The Hammerdeep (group)**, as F1 with Fill parties | design + classes | as F1, PLACES=hammerdeep, Fill party cells in band |
+| F6 | **The Pressworks (group)**, as F5 | design + classes | as F5, PLACES=pressworks |
+| F7 | **The Ashvents (group)**, as F5 | design + classes | as F5, PLACES=ashvents |
+| F8 | **Raids (Crucible, Hoard, Smeltery, Flue):** their maps are already A, B, C (the named guard at the door). Design checks whether two fights fit a raid and either builds it per raid or writes why raids keep three | design | a written call in fewer-fights.md; any raid changed passes its fight-budget gate |
+
+**Order:** F1-F4 one at a time or side by side (they touch different places, but all edit sim/halls.ts: merge main in before each PR). F5-F7 after F1 (same recipe on a group map). F8 last.
+
 ### The vision in one page
 - **Pitch:** *A dungeon party in your pocket: steal fire from a furnace full of greedy kings, in boss fights you read and beat a few minutes at a time.* We lead with what only we have (tank, healer and damage roles, cast bars, interrupts, bots that fill your party), not "portrait boss fights", which Archero already owns.
 - **World:** the surface has gone cold. The **Furnace Court**, a family of fire-kings, pulled every flame down into one mountain-sized furnace, **the Hoard**, and sealed themselves in. Above, the last town huddles round one dying hearth. You are a delver from that town; you go down, steal fire from the Court and carry it home as **embers**. Each dungeon is a layer of the Hoard; each boss is a member of the Court; each class is one of the town's fire trades. Embers, Heat, Quench and the Coldmarrow's coal all gain a meaning with no new code. The name "Horders" fits (the Court are the hoarders) but gets a store check (decision 3).

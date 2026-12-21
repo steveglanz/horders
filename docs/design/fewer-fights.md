@@ -2,7 +2,7 @@
 
 Steve's 20 Dec playtest asked "Why are we killing anything in the dungeon? What does it get us?". On the decision card
 (21 Dec) he picked **Fewer, bigger fights**: two harder rooms before the boss instead of four, each still a Spark and a
-heal, so runs get shorter. This applies to the Kiln run (delve 2 on). Other places keep their maps for now.
+heal, so runs get shorter. The pick covers the whole game: the Kiln run (delve 2 on) went first, and every other place follows one at a time (roadmap.md batch F).
 
 ## What changed
 
