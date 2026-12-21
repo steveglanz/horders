@@ -12,7 +12,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { asWorn, carryForge, keyForgeLead, refireOpen } from './forge';
+import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
 import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
@@ -839,8 +839,32 @@ export function rollLoot(
       else if (bare.length) piece(bare[rng.int(bare.length)], rarity, true);
       else piece(noBigRing(SLOTS[rng.int(SLOTS.length)], rarity, id), rarity);
     };
+    // Batch L step L7b (loot-chase.md section 16): past the caps a Refire lifts worn pieces over every drop (hour-15 save:
+    // worn iLvl 76-77, Key +43 drops 54-56, every Key win "none better"), and an item level more alone never beat a worn
+    // Treasure (its named effect outscores ten levels of stats). So a won Key run's first piece is made for what the hero
+    // wears: a Mythic for the slot with the lowest worn item level (random among ties), KEYS.lootOver levels over the
+    // piece worn there; a copy of that piece's Treasure when it is one (takeCopy then raises the worn one), else a plain
+    // piece of the slot that competes on its roll, ring effect or amulet buff. Same rng calls as aimedPiece up to the slot.
+    // Design call, open to Steve's veto.
+    const keyPiece = () => {
+      pickWeighted(rng, def.rarity);
+      const wornIn = (sl: Slot) => (hero.equipped[sl] ? hero.inventory.find((i) => i.id === hero.equipped[sl]) : undefined);
+      const lv = (sl: Slot) => wornIn(sl)?.ilvl ?? 0;
+      const low = Math.min(...SLOTS.map(lv));
+      const pool = SLOTS.filter((sl) => lv(sl) === low);
+      const slot = pool[rng.int(pool.length)];
+      const w = wornIn(slot);
+      const force = w?.treasure ? TREASURES[w.treasure] : undefined;
+      const ilvl = Math.max(1, baseIlvl + rng.int(3) - 1, (w?.ilvl ?? 0) + KEYS.lootOver);
+      const it = makeItem(rng, `i${firstId + items.length}`, slot, 'mythic', ilvl, cls, s.dungeon, force, !force);
+      // A Treasure worn out of its own slot (a Cork Ring worn as the amulet) keeps that slot: the copy takes the worn
+      // slot too, so takeCopy raises it where it is instead of moving it (and keeps the better roll of the two).
+      if (force) it.slot = slot;
+      items.push(it);
+    };
+    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && refireOpen(hero);
     for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
-      if (k === 0) aimedPiece();
+      if (k === 0) (keyMade ? keyPiece : aimedPiece)();
       else {
         const slot = SLOTS[rng.int(SLOTS.length)];
         const rarity = pickWeighted(rng, def.rarity);
@@ -1812,9 +1836,17 @@ export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain
 function takeCopy(bag: Bag, held: Item, copy: Item): void {
   const from = held.slot;
   const worn = bag.equipped[from] === held.id;
+  // Batch L step L7b: a copy of the same rarity that is only higher keeps the held one's roll (raised to the copy's
+  // level, as an Upgrade would) when that roll is better, so a higher copy never lowers what the hero wears.
+  let stats = copy.stats;
+  if (copy.rarity === held.rarity && copy.ilvl > held.ilvl && !!copy.strong === !!held.strong) {
+    const up: Item = { ...held, stats: held.stats.map((x) => ({ ...x })) };
+    while (up.ilvl < copy.ilvl) { up.stats = raisedStats(up); up.ilvl++; }
+    if (itemScore(up) > itemScore({ ...held, ilvl: copy.ilvl, stats: copy.stats })) stats = up.stats;
+  }
   held.rarity = copy.rarity;
   held.ilvl = copy.ilvl;
-  held.stats = copy.stats.map((x) => ({ ...x }));
+  held.stats = stats.map((x) => ({ ...x }));
   held.slot = copy.slot;
   // Batch L step L3: a strong ring copy makes the held one strong (the Forge then keeps the share).
   if (copy.strong) held.strong = true;

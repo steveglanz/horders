@@ -3,13 +3,15 @@
 // prints the drops' item levels and rarities, the worn item levels, and how many drops beat what is worn
 // (lootUpgrades, the end screen's "none better" test).
 // Also the Treasure notes (rank ups, rank-3 copies broken down, copies that raised the held one's iLvl) and new Treasures.
-//   HERO=path/to/save.json LEVELS=10,12,15 SEEDS=2 npx vite-node tools/keyloot.ts
+//   HERO=path/to/save.json LEVELS=10,12,15 SEEDS=2 [LIFT=-1] npx vite-node tools/keyloot.ts
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { applyRun, equippedItems, HeroProfile, lootUpgrades } from '../sim/hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from '../sim/content/dungeon';
-import { keyOmens, keyTier } from '../sim/content/keys';
+import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
+// Batch L step L7b: LIFT=n sets KEYS.lootOver (-1 = before L7b).
+if (process.env.LIFT !== undefined) KEYS.lootOver = Number(process.env.LIFT);
 import { maxForgeLevel } from '../sim/forge';
 
 const raw = readFileSync(process.env.HERO!, 'utf8');

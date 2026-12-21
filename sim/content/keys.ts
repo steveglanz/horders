@@ -102,6 +102,14 @@ export const KEYS = {
    * 18 Dec 2026: 3. On main the floored places won ~95% of their Keys in hours 13-20 on seeds 7 and 8 (top place ~80%).
    */
   floorGap: 3,
+  /**
+   * Batch L step L7b (21 Dec 2026): past the caps (refireOpen) a Refire lifts worn pieces over every drop (hour-15 save:
+   * worn iLvl 76-77, Key +43 drops 54-56), so every Key win read "none better". A won Key run's first chest piece now
+   * arrives this many item levels over the piece worn in the slot it lands in (when its own roll is lower), so it
+   * competes: a Legendary or plain piece can beat a Refired Mythic Treasure, and a Treasure copy raises the held one
+   * (takeCopy). -1 = off (main before L7b). Design call, open to Steve's veto: see docs/design/loot-chase.md section 16.
+   */
+  lootOver: 1,
 };
 
 /** Extra item levels on a key run's loot. */
