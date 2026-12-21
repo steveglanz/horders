@@ -124,6 +124,9 @@
   #tNotches i.next { width: 3px; margin-left: -2px; background: var(--gold); box-shadow: 0 0 0 1px #0c0706; }
   #tNext { margin-top: 3px; font-family: var(--sans); font-size: 11px; color: #ffb59a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
   #tNext b { color: var(--gold); font-weight: 700; }
+  /* Batch 16 step 5zz part 2: the Kiln Mother in her kiln can't be hurt: her bar greys over and the line is bigger, gold. */
+  #target.kilnLock #tFill { filter: grayscale(1) brightness(0.75); }
+  #target.kilnLock #tNext { font-size: 12.5px; color: var(--gold); }
   #tPct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   /* Batch 16 step 5zd (small phone panel, 20 Dec: the boss's "48%" was struck by her shield's light stripes and its white
      edge, which start where her health ends, right under the number). The number sits on its own dark tab. */

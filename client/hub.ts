@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keysOpen, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -285,11 +285,16 @@ export class Hub {
     return h.inventory.filter((i) => !set.has(i.id)).length;
   }
 
-  /** The gear score gain of the unseen items that beat what you wear (0 when none does). */
+  /**
+   * The item-score gain of the unseen items that beat what you wear (0 when none does). Batch 16 step 5zz part 2: "beat"
+   * is the one gear verdict (gearUpgrades: stronger AND a higher gear score), so the Forge's "Better gear to wear" never
+   * lights for a piece the chest called "stronger stats, but lower iLvl" (it said "Better gear" beside the chest's
+   * "The ring you wear is better").
+   */
   private newUpgradeGain(): number {
     const h = this.hero();
     const set = new Set(this.seen[h.cls ?? 'emberwright'] ?? h.inventory.map((i) => i.id));
-    return Math.round(lootUpgrades(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
+    return Math.round(gearUpgrades(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
   }
 
   private markSeen(): void {
@@ -705,7 +710,7 @@ export class Hub {
     $('heroBadge').hidden = pts === 0;
     $('heroBadge').title = pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'} to spend` : '';
     const fresh = $('bag').hidden ? this.newItems() : 0;
-    // Design (23 Nov): an unseen item that beats what you wear (the end screen's "Equip upgrade", lootUpgrades) marks
+    // Design (23 Nov): an unseen item that beats what you wear (the end screen's "Equip upgrade", gearUpgrades, the one gear verdict) marks
     // the tab with its gear score gain instead of a plain count, until it is worn or the bags are opened.
     const up = fresh ? this.newUpgradeGain() : 0;
     $('bagBadge').hidden = fresh === 0;

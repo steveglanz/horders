@@ -162,7 +162,10 @@ export const DRAIN_REARM = 0.1;
  * every `every` seconds while your health is under `under` ("Lava!"), however small each tick. Design call, open to
  * Steve's veto.
  */
-export const HAZARD_NAME = { under: 0.5, every: 2, causes: ['lava', 'open water', 'being Frozen', 'the Tide'] as string[] };
+export const HAZARD_NAME = { under: 0.5, every: 2, causes: ['lava', 'open water', 'being Frozen', 'the Tide'] as string[],
+  /** Batch 16 step 5zz part 2 (5zv veteran at Kiln t15: 674 -> 554 in 6 s outside the green, no name): a room rule's
+   * burn names itself at any health, at most once every `every` s, while it ticks. */
+  always: ['Kiln Heat'] as string[] };
 
 /** Past this many hits from one source the count stops helping ("Lava ×38!"): a pool or ring floats its bare name. */
 export const BURST_COUNT_MAX = 6;

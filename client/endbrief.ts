@@ -38,14 +38,16 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
 /**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
  * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
- * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b).
+ * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).
  */
-export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0): string {
+export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0, stronger = 0): string {
   const pieces = `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   if (better > 0) return `${pieces}, ${n === 1 ? 'better than yours' : `${better} better than yours`}`;
   if (equipped > 0) return `${pieces}, ${n === 1 ? 'now equipped' : `${equipped} equipped`}`;
   // Batch L step L7b: a Key chest's copy of a worn Treasure raised it (the copy itself is not among the pieces).
   if (raised > 0) return `${pieces} · ${raised === 1 ? 'a worn piece' : `${raised} worn pieces`} went up`;
+  // Batch 16 step 5zz part 2: stronger stats at a lower item level (statUpgrades) is neither better nor worse.
+  if (stronger > 0) return `${pieces}, ${n === 1 ? 'stronger stats, lower iLvl' : `${stronger} stronger stats, lower iLvl`}`;
   return `${pieces}, ${n === 1 ? 'not better than yours' : 'none better'}`;
 }
 
