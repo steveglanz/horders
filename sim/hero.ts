@@ -1708,6 +1708,21 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
 }
 
 /**
+ * Batch 16 step 5zz part 2 (5zv panel: the chest said "The ring you wear is better" while the compare card showed +14.3%
+ * damage and the hub said "Better gear to wear"). One gear verdict, used by the chest, the end screen and the hub:
+ * - "better" (gearUpgrades): stronger by item score AND it raises gear score. Only these are called better or upgrades,
+ *   get the Equip upgrade / Wear it buttons and the hub's "Better gear to wear".
+ * - "stronger stats" (this): stronger by item score as worn (the score Bags and Equip best use), but a lower item level,
+ *   so wearing it lowers gear score. Never called better and never "the one you wear is better": the words say both
+ *   halves ("Stronger stats than your worn ring, but iLvl 47 to 45").
+ * - anything else: the worn piece is better.
+ */
+export function statUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  const better = new Set(gearUpgrades(hero, items).map((u) => u.item.id));
+  return lootUpgrades(hero, items).filter((u) => !better.has(u.item.id) && !!hero.equipped[u.item.slot]);
+}
+
+/**
  * Bags' "Equip best" (Steve, 25 Nov: "an auto equip or equip best button that puts on your highest gear score"): in
  * every slot, wears the bag's highest gear-score piece (itemScore, the score Bags shows and the end screen's Equip
  * upgrade uses) when it beats what is worn there or the slot is empty. Gear score only: it doesn't weigh set bonuses.

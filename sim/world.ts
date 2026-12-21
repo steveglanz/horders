@@ -5747,7 +5747,7 @@ export class World {
    * what took most of the last DRAIN_WINDOW seconds. Step 5zc: a `hazard` you stand in names itself every
    * HAZARD_NAME.every s while health is under HAZARD_NAME.under.
    */
-  private burstName(share: number, line: string, named: boolean, before: number, after: number, hazard = false): string {
+  private burstName(share: number, line: string, named: boolean, before: number, after: number, hazard = false, always = false): string {
     const log = this.burstLog[this.acting] ?? (this.burstLog[this.acting] = []);
     const spent = this.drainSpent[this.acting] ?? (this.drainSpent[this.acting] = DRAIN_LINES.map(() => false));
     let crossed = false;
@@ -5762,11 +5762,16 @@ export class World {
     for (const h of log) if (h.t >= this.time - BURST_WINDOW) sum += h.a;
     const burst = sum >= BURST_SHARE;
     if (!burst && !crossed) {
+      // Batch 16 step 5zz part 2: a room rule's burn (Kiln Heat) names itself at any health, once every HAZARD_NAME.every s.
+      if (always && line && this.time - (this.hazardNamed[this.acting] ?? -99) >= HAZARD_NAME.every) {
+        this.hazardNamed[this.acting] = this.time;
+        return line;
+      }
       if (!hazard || !line || after >= HAZARD_NAME.under || this.time - (this.hazardNamed[this.acting] ?? -99) < HAZARD_NAME.every) return '';
       this.hazardNamed[this.acting] = this.time;
       return line;
     }
-    if (hazard) this.hazardNamed[this.acting] = this.time;
+    if (hazard || always) this.hazardNamed[this.acting] = this.time;
     const by = new Map<string, { a: number; n: number }>();
     for (const h of log) {
       if (burst && h.t < this.time - BURST_WINDOW) continue;
@@ -5986,7 +5991,7 @@ export class World {
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
-    const burst = this.burstName(amount / p.maxHp, line, !!single, hpBefore, p.hp / p.maxHp, src < 0 && unblockable && HAZARD_NAME.causes.includes(hurtCause));
+    const burst = this.burstName(amount / p.maxHp, line, !!single, hpBefore, p.hp / p.maxHp, src < 0 && unblockable && HAZARD_NAME.causes.includes(hurtCause), src < 0 && HAZARD_NAME.always.includes(hurtCause));
     const big = single || burst;
     this.events.push(big ? { type: 'playerHurt', amount, hero: this.acting, name: big } : { type: 'playerHurt', amount, hero: this.acting });
     // Steady Breath: once per fight, a melee hero knocked low catches its breath. The Emberwright gets it too: a novice

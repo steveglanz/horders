@@ -18,7 +18,8 @@
  */
 import './winflow.css';
 import type { World } from '../sim/world';
-import { gearUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { asWorn } from '../sim/forge';
+import { gearUpgrades, statUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { ITEM_LINES, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 
@@ -328,10 +329,15 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const rare = RARITY[it.rarity].name;
     const w = worn(it.slot);
     const upgrade = ups.find((u) => u.item.id === it.id);
+    // Batch 16 step 5zz part 2: one gear verdict (sim/hero.ts statUpgrades). A piece with stronger stats but a lower item
+    // level is not "better" (it would lower gear score) and the worn one is not better either: the line says both.
+    const stronger = !upgrade && w && w.id !== it.id && hero && statUpgrades(hero, [it]).length > 0;
+    const asIlvl = stronger && hero ? asWorn(hero, it).ilvl : it.ilvl;
     const up = w && w.id === it.id ? `You are wearing it: iLvl ${it.ilvl}`
       : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${it.ilvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
-          : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
+          : stronger && w ? `Stronger stats than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
+            : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
     return {
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: t ? `Treasure ${SLOT_WORD[it.slot]}` : `${rare} ${SLOT_WORD[it.slot]}`,
@@ -344,7 +350,12 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const held = hero?.inventory.find((i) => i.treasure === n.treasure);
     const name = held?.name ?? t?.name ?? 'Treasure';
     const slot = t?.slot ?? 'trinket';
-    const up = n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
+    // Batch 16 step 5zz part 2 (veteran: "Your gloves go up: iLvl 27 to 33" while the Hero tab's worn gloves read 47): a
+    // raised Treasure you hold but don't wear is the spare one, and the line names what you wear.
+    const wornId = hero?.equipped[slot];
+    const spare = !!held && !!wornId && wornId !== held.id ? hero?.inventory.find((i) => i.id === wornId) : undefined;
+    const up = n.ilvl && spare ? `Your spare ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]} (you wear ${spare.ilvl})`
+      : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
       : n.roll ? `Yours took a better roll: stats +${n.roll}%`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : `A second copy: yours is now rank ${n.rank}`;
