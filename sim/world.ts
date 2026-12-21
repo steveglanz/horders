@@ -1512,6 +1512,8 @@ export interface RunSummary {
    */
   bossLeft?: number;
   fights?: number;
+  /** Step 5zx: fights won as the player counts them (World.fightTally; fightsCleared counts route slots for embers). */
+  fightsMet?: number;
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -3084,6 +3086,31 @@ export class World {
     this.victory = true;
   }
 
+  /**
+   * Batch 16 step 5zx (5zv panel, 6 testers: the boss bar said "Fight 5 of 5" while the goal line said "2 rooms to the
+   * boss"): the delve's fights as the player counts them, the boss and a Deeper Door fight included, the world boss's
+   * shadow left out. A Halls map counts its main-path packs (the fork's two doors as one) and the boss, so a two-fight
+   * map is 3 fights; `route` keeps the old length there (pack slots and run embers read it, so it stays as is).
+   * `cleared` is the fights won so far (all of them on a win).
+   */
+  fightTally(): { of: number; cleared: number } {
+    const m = this.halls;
+    if (!m) {
+      const of = this.route.filter((r) => r !== 'worldShadow').length;
+      return { of, cleared: this.victory ? of : Math.min(this.encounter, of) };
+    }
+    const main = m.packs.filter((p) => p.main && !p.fork).length + (m.packs.some((p) => p.main && p.fork) ? 1 : 0);
+    const deeper = this.deeper ? 1 : 0;
+    const of = main + 1 + deeper;
+    return { of, cleared: this.victory ? of : m.done ? main + deeper : Math.min(this.hallsMain, main) };
+  }
+
+  /** Step 5zx: the fight under way (or the next one, between fights), 1 to fightTally().of. */
+  fightNow(): number {
+    const t = this.fightTally();
+    return Math.min(t.cleared + 1, t.of);
+  }
+
   summary(): RunSummary {
     return {
       victory: this.victory,
@@ -3118,7 +3145,9 @@ export class World {
       ...(this.player.relic ? { relic: this.player.relic } : {}),
       ...(this.jar?.result ? { jar: this.jar.result } : {}),
       ...(this.dares.length ? { dares: [...this.dares] } : {}),
-      fights: this.route.filter((r) => r !== 'worldShadow').length,
+      // Step 5zx: the fights the player met, as the HUD and end screen count them (fightTally), for the best-try mark.
+      fights: this.fightTally().of,
+      fightsMet: this.fightTally().cleared,
       ...(!this.victory && this.bossSpawned ? { bossLeft: this.bossLeft() } : {}),
     };
   }
