@@ -1,7 +1,7 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { World, FOE_PACE, FOE_SWING } from '../sim/world';
 import { botChoose, botInput, hallsOrder } from '../sim/bot';
-import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, clearWalk, layoutFrame, genRoll, mainRooms, KILN_SCALE, buildHalls, clampGrates, clampHalls, corridorEnds, genHalls, grateCut, hallsCheck, hallsThemes, hallsWay, hallsWalkLine, inside, roomAt, roomGap, roomPath, packFoes, roomIx } from '../sim/halls';
+import { BOT_WALK_STEP, C_ROOM, doorRoom, HALLS_ON, TRASH_ON, DOOR_ROOM, HALLS, clearWalk, layoutFrame, genRoll, mainRooms, KILN_SCALE, buildHalls, clampGrates, clampHalls, corridorEnds, genHalls, grateCut, hallsCheck, hallsThemes, hallsWay, hallsWalkLine, inside, roomAt, roomGap, roomPath, packFoes, roomIx, TWO_FIGHTS } from '../sim/halls';
 import { DUNGEONS, EncounterId } from '../sim/content/dungeon';
 import { readFileSync } from 'node:fs';
 import { equippedItems } from '../sim/hero';
@@ -19,6 +19,14 @@ const tmpl = (seed = 2, more: Partial<ConstructorParameters<typeof World>[0]> = 
  * The shared generated map, as every dungeon but the Kiln rolls it. Since 1.0 CP2 (27 Nov) the Kiln rolls its own 5-room
  * run with a fork (genKilnRun; tests/kilnrun.test.ts), so the tests of the shared generator use the Foundry's.
  */
+/*
+ * Fewer, bigger fights (roadmap batch F, 21 Dec 2026): a TWO_FIGHTS place (the Foundry first) rolls the shared generator
+ * without R1 and R6 (tests/twofights.test.ts). This file tests the full map, which the group dungeons still roll, so it
+ * empties TWO_FIGHTS while it runs (vitest gives each test file its own modules).
+ */
+const twoKeep = [...TWO_FIGHTS];
+beforeAll(() => { TWO_FIGHTS.length = 0; });
+afterAll(() => { TWO_FIGHTS.push(...twoKeep); });
 const gen = (seed = 2, more: Partial<ConstructorParameters<typeof World>[0]> = {}) => halls(seed, { dungeon: 'foundry', ...more });
 const clampGratesOf = (m: Parameters<typeof clampGrates>[0], o: { x: number; y: number }) => clampGrates(m, o, 14);
 const ROUTE = ['pack', 'wardens', 'brute', 'acolytes', 'kilnMother'] as EncounterId[];
@@ -1610,13 +1618,15 @@ describe('H5d: the Flue on the Halls map (design, h5-plan.md)', () => {
 
 describe('every room is a fight (Steve, 11 Dec 2026)', () => {
   const idle = { mx: 0, my: 0, cast: [false, false, false, false] } as unknown as Parameters<World['step']>[0];
-  const maps: [string, World][] = [
-    ['foundry', gen(3)],
-    ['hammerdeep group', halls(3, { dungeon: 'hammerdeep' })],
-    ['the opening', new World({ seed: 3, dungeon: 'kiln', tier: 1, halls: true, firstDelve: true, unlockLevel: 1 })],
+  // Built inside each test, after beforeAll empties TWO_FIGHTS (the full map's A room).
+  const maps: [string, () => World][] = [
+    ['foundry', () => gen(3)],
+    ['hammerdeep group', () => halls(3, { dungeon: 'hammerdeep' })],
+    ['the opening', () => new World({ seed: 3, dungeon: 'kiln', tier: 1, halls: true, firstDelve: true, unlockLevel: 1 })],
   ];
-  for (const [name, w] of maps) {
+  for (const [name, mk] of maps) {
     it(`${name}: every pack wakes when a hero steps into its room, far outside its old ring`, () => {
+      const w = mk();
       const m = w.halls!;
       expect(m.packs.length).toBeGreaterThan(0);
       expect(m.packs.every((p) => p.roomWake)).toBe(true);

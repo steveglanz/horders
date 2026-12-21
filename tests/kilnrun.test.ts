@@ -37,7 +37,8 @@ describe('1.0 CP2: the Kiln run with one fork (fewer, bigger fights since 21 Dec
 
   it('two fights before the boss: the walk to the boss door is shorter than any other solo map\'s (HALLS_GEN.runWalk)', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const k = genHalls(seed, 'kiln'), f = genHalls(seed, 'foundry');
+      // Batch F: the Foundry (TWO_FIGHTS) is two fights too now; a group dungeon still rolls the full map.
+      const k = genHalls(seed, 'kiln'), f = genHalls(seed, 'hammerdeep');
       const main = (g: typeof k) => g.rooms.filter((r) => r.main).length;
       expect(main(k)).toBeLessThan(main(f));
     }

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
-import { KILN_RUN, KILNTRASH, KILNTRASH_ONE, TRASH_ON, kilnPackSize, packFoes } from '../sim/halls';
+import { KILN_RUN, KILNTRASH, KILNTRASH_ONE, TRASH_ON, TWO_FIGHTS, kilnPackSize, packFoes } from '../sim/halls';
 import { DUNGEONS, ENCOUNTERS, VISITORS } from '../sim/content/dungeon';
 
 // KILNTRASH (design 25 Nov, /mnt/project-files/horders/design/halls/kiln-trash-plan.md): the Kiln map's opener packs are
@@ -98,6 +98,11 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
 // with the Kiln's numbers (grid: engineering/foundry-trash-grid.md). Its single special foes stay at one. On for every
 // run since Steve's "Nothing should be a switch" (25 Nov).
 describe('Trash rollout: the Drowned Foundry', () => {
+  // Fewer, bigger fights (batch F): the Foundry's map is two fights now (tests/twofights.test.ts); this block checks the
+  // trash rule on the full four-fight map, which the shared generator still rolls without TWO_FIGHTS.
+  const twoKeep = [...TWO_FIGHTS];
+  beforeAll(() => { TWO_FIGHTS.length = 0; });
+  afterAll(() => { TWO_FIGHTS.push(...twoKeep); });
   const foundry = (seed: number, trash = true) => {
     const make = () => new World({ seed, dungeon: 'foundry', tier: 4, halls: true, cls: 'duskblade' });
     return trash ? make() : bare(make);

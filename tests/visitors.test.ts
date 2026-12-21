@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
+import { TWO_FIGHTS } from '../sim/halls';
 import { PLACE_VISITORS, VISITORS, visitorBanner, visitorLine, type DungeonId, type VisitorId } from '../sim/content/dungeon';
 import { ENEMIES } from '../sim/content/enemies';
 
@@ -15,7 +16,9 @@ describe('V5 variety: visitors', () => {
         const packs = run(s, place).halls!.packs.filter((p) => p.visit);
         expect(packs.length).toBe(1);
         const p = packs[0];
+        // Fewer, bigger fights (batch F): a TWO_FIGHTS place's visitors join B's trash room or the door guard's escort.
         if (place === 'kiln') expect(p.role === 'E' && p.foes.some((f) => f.trash)).toBe(true);
+        else if (TWO_FIGHTS.includes(place)) expect((p.role === 'B' && p.trash) || (p.role === 'E' && p.foes.some((f) => f.trash))).toBe(true);
         else expect(p.trash && p.main && (p.role === 'A' || p.role === 'B')).toBe(true);
         const v = VISITORS[p.visit!];
         expect(p.foes.filter((f) => f.kind === v.kind).length).toBeGreaterThanOrEqual(v.n);
