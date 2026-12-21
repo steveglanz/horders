@@ -335,6 +335,14 @@ export const OVERHEAT = { from: 80, mult: 2, scorch: 0.04, vent: 55 };
  */
 export const EMBER_SPARKS = { quickHaste: 1.5, extraOrbDmg: 0.65, burnDps: 10 };
 /**
+ * How far the Emberwright's orbs reach for a target (Steve's playtest, 20 Dec 2026: "mage has unlimited range it seems,
+ * should not be able to fire off the screen"). The volley reached 650 and a boss 480, while a 390x844 phone shows about
+ * 320 to either side of your hero (client/hd2d/renderer.ts VIEW 640), so orbs flew at foes nobody could see. `reach` is
+ * the half-width of that view plus a little, and applies to every target the volley picks; a boss's body counts, so
+ * one standing at the edge with its middle just off screen is still in reach.
+ */
+export const EMBER_REACH = { reach: 340 };
+/**
  * 1.0 CP2 signature verb, Cutwick (duskblade) Snip (id backstab; "Backstab" is a WoW Rogue ability, rename-map section 4): its direct hits on a foe from behind (outside `front` radians of
  * the way the foe faces) always crit, and a killing blow from behind readies Rending Dash at once. Foes face the way
  * they move, else their target, turning at `turn` rad/s (`bossTurn` for bosses), so a dash through a pack lands behind it.
@@ -6389,7 +6397,7 @@ export class World {
     // PLANT: on the move the volley waits, ready, and looses the moment the hero plants.
     if (p.volleyT <= 0 && this.shotMul() <= 0) {
       p.volleyT = 0;
-      if (this.nearestEnemies(p.x, p.y, 1, 650).length) this.movingShotAt[this.acting] = this.time;
+      if (this.nearestEnemies(p.x, p.y, 1, EMBER_REACH.reach).length) this.movingShotAt[this.acting] = this.time;
     }
     else if (p.volleyT <= 0) {
       // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
@@ -8020,13 +8028,14 @@ export class World {
   private fireVolley(): boolean {
     const p = this.player;
     const n = this.orbCount;
-    const targets = this.nearestEnemies(p.x, p.y, n, 650);
+    const R = EMBER_REACH.reach;
+    const targets = this.nearestEnemies(p.x, p.y, n, R);
     // Bosses pull focus: the first orb always goes to a boss in range.
     if (this.bossIndex >= 0) {
       const b = this.enemies[this.bossIndex];
-      if (b.alive && b.def.rank === 'boss' && !(this.kmStage === 2 && b.kind === 'kilnMother') && dist2(p.x, p.y, b.x, b.y) < 480 * 480) targets.unshift(this.bossIndex);
+      if (b.alive && b.def.rank === 'boss' && !(this.kmStage === 2 && b.kind === 'kilnMother') && dist2(p.x, p.y, b.x, b.y) < sq(R + b.def.radius)) targets.unshift(this.bossIndex);
     }
-    if (this.crawIn(480) >= 0) targets.unshift(this.crawIn(480));
+    if (this.crawIn(R) >= 0) targets.unshift(this.crawIn(R));
     if (!targets.length) return false;
     this.events.push({ type: 'volley', x: p.x, y: p.y, n, hero: this.acting });
     for (let k = 0; k < n; k++) {
@@ -15212,7 +15221,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Batch 13 step 3 (18 Dec 2026): t5-6 the same way as t4. The Slagbinder's Fill party (Bulwark, Lumen, Duskblade) ran
   // 106 s at t5 and 95-121 s at t6 (its long fights lost before; seeds 1-6); now 86 / 79 s, 6/6 wins each. The other four
   // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
-  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 1.0, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.96, hit: 0.57, party: { emberwright: 2.0 } } },
+  // 21 Dec 2026: the Emberwright's orbs now reach only what is on screen (EMBER_REACH 340, was 650), so a party holding
+  // one does less to the Iron Uncle (Emberwright lead 68 -> 94 s at t4, fast matrix seeds 1-6); its share x0.88 at
+  // t4-5 (t4 gate passes: leads 61-77 s) and x0.95 at t6 (x0.88 ran 59 s there; SWEEP seeds 1-6).
+  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.52 } }, 5: { hp: 1.0, hit: 0.56, party: { emberwright: 1.59 } }, 6: { hp: 0.96, hit: 0.57, party: { emberwright: 1.9 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).

@@ -26,6 +26,9 @@ function circle(w: World, r: number, secs: number): { lane: number; toHero: numb
     const k = (r - d) / 60;
     const x = -dy / d + (dx / d) * k, y = dx / d + (dy / d) * k, l = Math.hypot(x, y) || 1;
     w.step({ x: x / l, y: y / l });
+    // Only while the run goes more round her than out (|k| < 1): since the Emberwright's on-screen reach (EMBER_REACH,
+    // 21 Dec 2026) the bot leaves the hero nearer her, and her first rush came while the hero still walked straight out.
+    if (Math.abs(k) >= 1) continue;
     if (w.events.some((ev) => ev.type === 'bossRush')) {
       const lane = w.telegraphs.find((t) => t.alive && t.owner === w.bossIndex && t.shape === 'cone' && t.arc < 0.6)!;
       const toHero = Math.atan2(w.player.y - b.y, w.player.x - b.x);
@@ -40,7 +43,7 @@ function circle(w: World, r: number, secs: number): { lane: number; toHero: numb
 describe('BOSS_RUSH (combat pass step 2)', () => {
   it('the opening Kiln Mother rushes a hero who circles out of her reach, aimed ahead of their run', () => {
     const w = openingBoss();
-    const r = circle(w, BOSS_RUSH.farOpen + 100, 15);
+    const r = circle(w, BOSS_RUSH.farOpen + 100, 20);
     expect(r).toBeDefined();
     const diff = Math.abs(Math.atan2(Math.sin(r!.lane - r!.toHero), Math.cos(r!.lane - r!.toHero)));
     expect(diff).toBeGreaterThan(0.15); // led, not at where the hero stood
