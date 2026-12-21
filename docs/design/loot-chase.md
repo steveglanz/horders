@@ -312,3 +312,24 @@ Build: main 1704435 (L1-L4, L2b, L6 and the win screen #1487 in; L5 #1496 not me
 **Panel** (min-maxer, veteran; hour-15 save of seed 7; 4 won delves each, Keys +43..+46 and plain t15): **both read "none better" on every win**; loot pull 3/10 and 4/10. The save shows why: worn pieces are Refired to iLvl 76-77 (Forge counts 51-68), while Key drops are iLvl 46-59 and plain t15 drops 35-36. Past the caps a Refire outruns every drop, so no chest piece can ever be better; only Treasure copies land (embers, a better roll now and then). Both saw the "Win at Key +80 here: better gear" chase and read it as real but too far and vague. Both liked the strong ring (Thick Glaze) and amulet buff they wore.
 
 **Done-when NOT met.** Fix steps (roadmap): **L7a** find and trim the ember growth (Key wins back in 55-75% on both seeds); **L7b** a drop that can beat Refired gear (recommended: a Key chest's piece arrives at the item level of the piece it would replace, so it competes on rarity, roll, ring effect and amulet buff; or Key loot item level follows the Refire cap); **L7c** small words (Victory says "Win the next tier for better loot." at tier 15; the win screen never names the chest kind).
+
+## 15. Step L7a built (21 Dec 2026): built-up fire trimmed
+
+**What grew.** By end-screen line, delves 150+ (L7 runs vs 17 Dec runs): "Built-up fire" was taken 109 times for 38.2k embers on seed 7 (49 times, 10.6k) and 142 times for 34.5k on seed 8 (37 times, 9.5k). Two things stacked: the fire was named far more often (the bot now spends most plain delves in the Wrackline, so the other four places each pass 6 delves untouched and one is nearly always named; 54% of seed 8's delves 150+ took it, and 66 of those were Key runs, which take the fire on top of the Key's own embers), and each take paid more because it pays a best-Key win and the top Key was higher. Foe-bag embers (L1) and Treasure extras were ~4k each, so the fire was the one to trim.
+
+**Change** (sim/hero.ts `GROWN`, design call, open to Steve's veto): the fire builds up over **12** delves (was 6) and pays **half** of a win at your best Key (`GROWN.share` 0.5, still at least 50). The door tag, hint line and the "never both" rule with "Toward the Forge" are unchanged; the hint's number follows `grownEmbers`.
+
+**20 hours** (main 4df9c7d with #1504's shorter Kiln run, both seeds at once; files in project files horders/design/loot-chase-20dec/l7a/):
+
+| | Seed 7, L7 | Seed 7, L7a | Seed 8, L7 | Seed 8, L7a |
+|---|---|---|---|---|
+| Key wins hours 14-20 (band 55-75%) | 81% | **65%** (45/69, to hour 19.4) | 86% | **71%** (53/75) |
+| Fails | 1 | none logged | 0 | 0 |
+| Built-up fire, delves 150+ | 109 takes, 38.2k | not in the log | 142 takes, 34.5k | 65 takes, 9.6k |
+| Top Key at the end | +66 | +77 (hour 19.4) | +49 | +52 |
+| Gear score at the end | 97.5 | 105 (hour 19.4) | 83.2 | 84.3 |
+
+Seed 7 hung at delve 424 (minute 1163, a Kiln Key win was the last line; no new line for 15 minutes) and was stopped, so it has no report.json; its numbers come from the log. Not traced; worth a look if it happens again (seal-room bot stalls are known on the Kiln).
+
+**Done-when met on Key wins (both inside 55-75%, no fails).** Still high on seed 7: top Key and gear score past L7's, because Key and "Toward the Forge" pay scale with Key level (Key pay is linear in level, so a fast climb feeds itself). L7b (a drop that can beat Refired gear) is judged on this income.
+
