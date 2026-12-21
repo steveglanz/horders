@@ -60,6 +60,12 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, BEHIND_GHOST_ALPHA, BEHIND_GHOST_TINT, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 
+/** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
+export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
+
+/** Relic names, to tell a Relic's max-health cost from a worn piece's (step 5zu). */
+const RELIC_NAMES = new Set(Object.values(RELICS).map((r) => r.name));
+
 // World units visible on the screen's short side: a little closer on phones.
 const viewFor = (shortSide: number) => (shortSide < 500 ? 500 : 640);
 // Telegraph colours come from the display palette (client/settings.ts): standard or colour-blind.
@@ -239,6 +245,8 @@ export interface SceneData {
   opts: WorldOptions;
   hud: Hud;
   onEnd: (w: World) => void;
+  /** Batch L step L6 (Door Peek): called once, as the run's first boss comes up. */
+  onBoss?: (w: World) => void;
   /** Co-op: the party session (host steps the World, guest mirrors it). */
   coop?: CoopSession;
   /** P2: the season glow the hero wears (GLOWS id), drawn under them. Looks only. */
@@ -290,12 +298,16 @@ export class GameScene extends Phaser.Scene {
   world!: World;
   hud!: Hud;
   private onEnd!: (w: World) => void;
+  private onBoss?: (w: World) => void;
+  private bossTold = false;
   private acc = 0;
   private paused = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private stickVec = { x: 0, y: 0 };
   /** A pressed ability waits briefly for the global cooldown, like an MMO spell queue. */
   private queued: { slot: number; until: number; held?: boolean } | null = null;
+  /** Batch 16 step 5zs part 2: a party-row tap waiting for the next tick (Input.aim). */
+  private aimNext?: number;
   /** Test hooks: autopilot plays the run; warp runs extra ticks per frame. */
   autopilot = false;
   /** Ashvents vents with nobody in them this frame (for the edge arrows). */
@@ -577,6 +589,8 @@ export class GameScene extends Phaser.Scene {
     this.botPings = new BotPings();
     this.hud = data.hud;
     this.onEnd = data.onEnd;
+    this.onBoss = data.onBoss;
+    this.bossTold = false;
     this.acc = 0;
     this.paused = false;
     this.queued = null;
@@ -646,6 +660,8 @@ export class GameScene extends Phaser.Scene {
     this.trails = [];
     this.raftImgs = [];
     this.drainImg = undefined;
+    // The behind-the-boss ghost (5zk) died with the last scene; a stale one crashed the next delve's render.
+    this.heroGhost = undefined;
     this.plantK = 0;
     this.gateSprites = [];
     // The gate labels are rebuilt in create(), like the gate sprites: the old ones were destroyed
@@ -684,6 +700,8 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     this.firstQuenchSaid = false;
     this.bigHitName = ''; this.bigHitAt = -99; this.bigHitFloat = undefined; this.maxHpSeen = 0;
+    // Batch 16 step 5zu: last run's button note and max-health line don't carry into this one (the driver read them with a negative secondsAgo).
+    this.abNoteText = ''; this.abNoteAt = -99; this.maxHpNoteText = ''; this.maxHpNoteAt = -99;
     audio.theme(themeFor(w.dungeonId));
 
     this.ground = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'ground').setOrigin(0.5).setScrollFactor(0).setDepth(-10);
@@ -894,6 +912,7 @@ export class GameScene extends Phaser.Scene {
       onCast: (slot) => this.cast(slot),
       onPress: (slot) => this.press(slot),
       onRelease: (slot) => this.release(slot),
+      onAim: (hero) => this.aim(hero),
     });
     // Phones: the HUD fades the party frames while a boss, elite or the Craw stands under them.
     // In 3D the tilted camera puts a foe somewhere else on screen than the 2D view would (Hoard raid phone pass, 25 Nov:
@@ -1478,6 +1497,21 @@ export class GameScene extends Phaser.Scene {
     this.hud.banner(b.title, b.sub);
   }
 
+  /**
+   * Batch 16 step 5zs part 2: the healer tapped a party row. The next tick aims her next heal at that friend (HEAL_AIM);
+   * tapping the aimed row again takes the aim off. The HUD names what will happen, once per tap.
+   */
+  aim(hero: number): void {
+    const w = this.world;
+    if (this.paused && !this.coop) return;
+    if (w.state !== 'running' || w.heroes[w.acting].cls !== 'lumen' || w.player.hp <= 0) return;
+    const off = w.player.healAim === hero;
+    const k = off ? -1 : hero;
+    if (this.coop?.role === 'guest') this.coop.sendAim(k);
+    else this.aimNext = k;
+    this.hud.aimNote(w, k);
+  }
+
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */
   cast(slot: number): void {
     if (this.paused || this.world.state !== 'running') return;
@@ -1498,6 +1532,9 @@ export class GameScene extends Phaser.Scene {
   /** Batch 16 step 5x: the last "can't fire" word shown over a button, and when (game time), for tools/playdriver.cjs. */
   abNoteText = '';
   abNoteAt = -99;
+  /** Batch 16 step 5zu: the last "Max health a → b: why" line (step 5zp) and when (game time), for tools/playdriver.cjs. */
+  maxHpNoteText = '';
+  maxHpNoteAt = -99;
   private noteDenied(slot: number, text: string): void {
     if (!text) return;
     this.abNoteText = text;
@@ -1642,6 +1679,7 @@ export class GameScene extends Phaser.Scene {
           if (input.cast === FIRST_DELVE.upgrade.slot && w.kmLoseFight && this.hud.coachOwes('fire')) input.cast = undefined;
         }
         if (!this.autopilot && this.holding) input.hold = this.holding.slot;
+        if (this.aimNext !== undefined) { input.aim = this.aimNext; this.aimNext = undefined; }
         if (this.queued && (!this.autopilot || this.queued.held)) {
           if (this.time.now > this.queued.until) this.queued = null;
           else if (this.queued.slot === ROLL_SLOT) input.roll = true;
@@ -1951,13 +1989,20 @@ export class GameScene extends Phaser.Scene {
     // better but carries less health (a boss's item at the kill, tools/maxhpdrop.ts). Say it over
     // the hero, with what did it.
     const mhNow = w.player.maxHp;
+    let relicHpLine = '';
     if (this.maxHpSeen > 0 && this.maxHpHero === w.acting && mhNow < this.maxHpSeen - 0.5) {
       let why = '';
       for (const ev of events) {
         if (ev.type === 'relic' && ev.picked && ev.hero === w.acting) why = RELICS[ev.id].name;
         else if (ev.type === 'loot' && ev.equipped && (ev.hero ?? w.acting) === w.acting) why = `wore ${ev.item.name}`;
       }
-      this.floatText(w.player.x, w.player.y - 104, maxHpLine(this.maxHpSeen, mhNow, why), '#ffd9c2', 15, false, 2.4);
+      const line = maxHpLine(this.maxHpSeen, mhNow, why);
+      this.floatText(w.player.x, w.player.y - 104, line, '#ffd9c2', 15, false, 2.4);
+      // Batch 16 step 5zu (5zr panel: veteran 986 -> 872, small phone 259 -> 220 seen only on the end screen): the
+      // Relic's pick-up line says it too, and the driver's `look` reports it (maxHpNote), for 10 s.
+      this.maxHpNoteText = line;
+      this.maxHpNoteAt = w.time;
+      if (why && RELIC_NAMES.has(why)) relicHpLine = line;
     }
     this.maxHpSeen = mhNow;
     this.maxHpHero = w.acting;
@@ -2098,6 +2143,11 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'mote':
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xfff2b0, life: 0.12 });
+          break;
+        case 'aimHeal':
+          // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
+          this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xb8ffc8, life: 0.3 });
+          this.addShape({ kind: 'ring', x: ev.x2, y: ev.y2, x2: 0, y2: 0, r: 34, angle: 0, color: 0xb8ffc8, life: 0.4 });
           break;
         case 'lob':
           this.slagLob(ev.x1, ev.y1, ev.x2, ev.y2);
@@ -2312,7 +2362,9 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Stamp') this.hud.warn('Stamp!', 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now');
           else if (ev.name === 'Scatter Embers') this.hud.warn('Scatter Embers!', 'Spread out: keep your ring off everyone else');
           else if (ev.name === 'Snuff') this.hud.warn('Snuff!', `${w.abilities[3].name} it, or every Hearthcoal dims`);
-          else if (ev.name === 'Long Night') this.hud.warn('The Long Night!', w.heroes.length > 1 ? "It can't be stopped. Huddle up in the brightest light: every ally close by takes some of the cold" : "It can't be stopped. Get into the brightest light you can");
+          // Batch 16 step 5zu (5zr small phone: "the brightest light" not findable at 320): solo there is no spot to find. The
+          // only light is your own coal, which walks with you (World.warmthAt reads heroes' coals only), so say what counts.
+          else if (ev.name === 'Long Night') this.hud.warn('The Long Night!', w.heroes.length > 1 ? "It can't be stopped. Huddle up in the brightest light: every ally close by takes some of the cold" : LONG_NIGHT_SOLO);
           else if (ev.name === 'Dark Call') this.hud.warn('Dark Call!', "Get your coal's light on the Dimhorn");
           else if (ev.name === 'Snuffer Tide') this.hud.warn('Snuffer Tide!', 'Kill the Snuffers before they drink your light');
           else if (ev.name === 'Thin Ice') this.hud.warn('Thin Ice!', "The river cracks. Stay off open water. She's stuck and takes more damage.");
@@ -2458,7 +2510,7 @@ export class GameScene extends Phaser.Scene {
         case 'relic':
           if (ev.hero !== w.acting) break;
           // 1.0 CP2: a Relic picked up (a short line), or the Spare Wick catching a fatal blow (the old Rising Draught's gold column).
-          if (ev.picked) { this.hud.ding(RELICS[ev.id].name); break; }
+          if (ev.picked) { this.hud.ding(relicHpLine ? `${RELICS[ev.id].name} · ${relicHpLine.replace(/: .*$/, '')}` : RELICS[ev.id].name); break; }
           // CP4 Kiln Wash: a blow turned aside (a small line, like a Parry; it can come every 8 s).
           if (ev.id === 'kilnWash') {
             this.floatText(ev.x, ev.y - 34, 'Washed off', '#5fe0c8', 16);
@@ -2671,6 +2723,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'bossSpawn':
           this.shake = 0.6;
+          if (!this.bossTold) { this.bossTold = true; this.onBoss?.(w); }
           break;
         case 'tideTurn':
           // V8: Maelra's Sluicetide changes course (visuals draw the current).
@@ -2946,6 +2999,12 @@ export class GameScene extends Phaser.Scene {
       if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1]);
       else this.hud.banner(jobBanner[0], jobBanner[1]);
     }
+  }
+
+  /** The win screen's fallen boss (client/winflow.ts): the texture key the run's boss drew with, or null with none. */
+  bossTex(): string | null {
+    const i = this.world.enemies.findIndex((e) => e.def.rank === 'boss' && e.kind !== 'worldShadow');
+    return i < 0 ? null : this.enemyTex(this.world.enemies[i], i);
   }
 
   /** The 2D texture enemy slot `i` draws with (the HD-2D view stands the same sheet up in 3D). */

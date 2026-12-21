@@ -291,7 +291,12 @@ async function leave(page, what) {
 
   // A delve: back pauses, keeps paused, keeps a Spark pick up, and the end screen goes to the town.
   await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 1; h.render(); document.getElementById('startBtn').click(); });
-  await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 30, null, { timeout: 120000 }).catch(async (e) => {
+  // The Kiln run opens on a Spark pick at the entrance (KILN_RUN.startSparks, 21 Dec 2026): take it, as a player would.
+  await page.waitForFunction(() => {
+    const sc = window.__ember.scene(), w = sc?.world;
+    if (w?.state === 'draft' && w.tick < 30 && w.choices.length) sc.pick(0);
+    return w?.state === 'running' && w.tick > 30;
+  }, null, { timeout: 120000, polling: 250 }).catch(async (e) => {
     // Say why: a disabled Delve (a party, a seal) or a run that never got going.
     console.log('     delve did not start:', JSON.stringify(await page.evaluate(() => {
       const b = document.getElementById('startBtn'); const w = window.__ember.scene()?.world;

@@ -256,3 +256,170 @@ Inside 60-90 s. The matrix's hero files carry no buff (old amulets), so its cell
 
 Not measured: the loot probe's dry runs past the caps with amulet rerolls (L7 re-measures with L3 + L4 together). Temper's reroll is an ember sink, not a drop, so it doesn't count as "an upgrade from a delve" in the probe as written.
 
+## 12. Step L6 built (20 Dec 2026): Delver's Craft
+
+Five ranks bought in order with embers on the Forge (`CRAFT_RANKS` in sim/content/craft.ts). Each makes the delve's chest better and never the hero, so no fight, boss band or gate cell moves (a save with no rank rolls exactly what main rolls: tests/craft-l6.test.ts).
+
+| Rank | Name | What it does | Embers |
+|---|---|---|---|
+| 1 | Chest Luck | 1 chest in 10 that would be Wooden is Iron (`CRAFT.luck`, same one rng call) | 400 |
+| 2 | Door Peek | As the run's first boss comes up: "Playing for an Iron chest" (`peekChest`) | 800 |
+| 3 | Gap Finder | The aimed first piece 60% -> 75% (`CRAFT.aim`) | 1,600 |
+| 4 | Hoard Promise | A Hoard at least once every 40 won delves (`HeroProfile.hoardDry`, bump "Hoard Promise") | 3,200 |
+| 5 | Twin Find | A one-piece Iron chest holds a second piece 1 time in 4 (`CRAFT.twin`, rolled last) | 6,400 |
+
+- **Account-wide** (`HeroProfile.craft`, like the ember purse): every class shares the ranks. `hoardDry` counts every won delve's chest whether or not the rank is held, so buying Hoard Promise late can pay at once.
+- **Door Peek is honest**: it is the end chest's own first roll (same seed, tier and bumps earned so far), without the Epic pity's "Long wait" step, which can only raise the chest. So a win opens the peeked chest or better (test over 2,000 seeds). Solo and Fill runs only (not a Quick Delve, a hosted party, or the opening).
+- **Where it shows**: a "Delver's Craft" section on the Forge (Bags & Forge), under the Forge line, from the moment the Notice Board lights (3 finished delves). Held ranks as chips (tap for the line), then the next rank and its Learn button. Later ranks are not listed (unlock-curve rule: nothing locked is labelled).
+- **Names**: searched as exact phrases against WoW (warcraft.wiki.gg): no hits for Chest Luck, Door Peek, Gap Finder, Hoard Promise, Twin Find, Delver's Craft. Section 2g's "Steadier aim" was close to "Steady Aim" (a WoW Hunter talent), so rank 3 is Gap Finder. Note WoW has a "Delver's" family of names for its own delves (Delver's Journey, Delver's Bounty); our Delver's Key already sits beside it.
+- **Design calls (open to Steve's veto)**: it lives on the Forge, not a new building (no new art); prices double each rank; ranks are account-wide.
+
+**Ember sink** (`tools/economy.ts`, Emberwright, Kiln climb, 30 days x 3 delves + the daily bounty, seed offset 0; runs in project files horders/design/loot-chase-20dec/l6/):
+
+| Policy | Craft bought (delve) | Forge spend | Left |
+|---|---|---|---|
+| forge (main's spending) | none | 21,423 | 251 |
+| craft (buy a rank as soon as affordable, Forge the rest) | ranks 1-3 at delves 24, 29, 42; ranks 4-5 never (Refire takes every ember first) | 19,100 | 5 |
+| craftsave (as craft, but past the caps save for the next rank instead of Refiring) | 24, 29, 42, 53, 78 | 9,402 | 120 |
+
+So rank 1 lands around the climb's middle (tier 16, level 15), and the whole track is about 12,400 embers, roughly 35-45 delves of income past the caps, where Refire was the only sink. It is a real choice against Refire, not a side purchase. A Key-playing hero earns more (8 embers a Key level a win), so finishes sooner. L7's 20-hour check should look at both together.
+
+
+## 14. Step L7 run (21 Dec 2026): 20 hours with chests, and the panel
+
+Build: main 1704435 (L1-L4, L2b, L6 and the win screen #1487 in; L5 #1496 not merged) plus two fixes in the L7 PR. Runs, probe and the hour-15 save: project files horders/design/loot-chase-20dec/l7/. Panel: playtesters/reports/2026-12-21-batchL-l7/SUMMARY.md.
+
+**First, two things on main stopped the 20-hour check from measuring anything:**
+- **A crash on every delve after the first** (`setTexture` of undefined): the behind-the-boss hero ghost (batch 16 step 5zk) is a scene field that outlived its scene. Fixed: `GameScene.init` clears `heroGhost` like the other per-scene images.
+- **tools/firsthour.cjs had drifted from the game in four places** since 19-20 Dec: it read the tier row's length as the top tier (since 5s a place's row starts at its door, so the bot sat on Wrackline t5 for hours); the Victory/chest layer (#1487) hides the end screen, so it never saw "Equip upgrade"; and the Forge's "+N" badge became "Equip" (5y), which the driver neither counted as not-new (delve 1 failed "3 new things at once") nor tapped, and because "Equip" outranks "Upgrade" no Forge Upgrade ever ran. All four fixed in the driver; no game rule changed.
+
+**20 hours, seeds 7 and 8** (`SEED=s MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, `brief.py` from classes/key-ladder-5e; 17 Dec = batch 11 step 4 on 9341b6e):
+
+| | Seed 7, 17 Dec | Seed 7, L7 | Seed 8, 17 Dec | Seed 8, L7 |
+|---|---|---|---|---|
+| Delves | 373 | 395 | 327 | 412 |
+| Fails | 0 | 1 (3-delve dry stretch, delves 76-78, hour 6) | 0 | 0 |
+| Key wins hours 14-20 (band 55-75%) | 69% | **81%** | 75% | **86%** |
+| Top Key at hour 20 | +37 | +66 | +43 | +49 |
+| Gear score at hour 20 | 73.3 | 97.5 | 74.2 | 83.2 |
+| Embers earned in 20 h | 76,721 | 135,071 | 72,647 | 117,992 |
+| Hours with no first | none | none | none | hour 18 |
+
+**Key gate fails on both seeds** (above the band), and the cause is embers: 1.6-1.8x the income, all turned into Refires, so gear score climbs ~4 a hour past the caps and Keys get easier. Delves 150+ of seed 7 by end-screen line: "Built-up fire" 38.2k embers (17 Dec 10.6k), "Toward the Forge" 8.2k (3.2k), foe bags' "+N embers for the Forge" (L1) 4.4k (new), Treasure extras/copies ~4k (was 75). The Built-up fire share is not from batch L as far as I can tell (not traced: roadmap L7a).
+
+**Loot probe** (`_lootprobe.ts KEYS=1`, Kiln only, one climb a class, 100 delves): longest dry stretch delves 51-100 Emberwright 28, Bulwark 13, Lumen 11, Cutwick 11 (L2b: 19/11/12/11). Upgraded slots a delve past the caps 0.0-0.3. Rings and amulet buffs did not move it: worn pieces are Mythic by delve 50 and the probe doesn't count Temper rerolls.
+
+**Panel** (min-maxer, veteran; hour-15 save of seed 7; 4 won delves each, Keys +43..+46 and plain t15): **both read "none better" on every win**; loot pull 3/10 and 4/10. The save shows why: worn pieces are Refired to iLvl 76-77 (Forge counts 51-68), while Key drops are iLvl 46-59 and plain t15 drops 35-36. Past the caps a Refire outruns every drop, so no chest piece can ever be better; only Treasure copies land (embers, a better roll now and then). Both saw the "Win at Key +80 here: better gear" chase and read it as real but too far and vague. Both liked the strong ring (Thick Glaze) and amulet buff they wore.
+
+**Done-when NOT met.** Fix steps (roadmap): **L7a** find and trim the ember growth (Key wins back in 55-75% on both seeds); **L7b** a drop that can beat Refired gear (recommended: a Key chest's piece arrives at the item level of the piece it would replace, so it competes on rarity, roll, ring effect and amulet buff; or Key loot item level follows the Refire cap); **L7c** small words (Victory says "Win the next tier for better loot." at tier 15; the win screen never names the chest kind).
+
+## 15. Step L7a built (21 Dec 2026): built-up fire trimmed
+
+**What grew.** By end-screen line, delves 150+ (L7 runs vs 17 Dec runs): "Built-up fire" was taken 109 times for 38.2k embers on seed 7 (49 times, 10.6k) and 142 times for 34.5k on seed 8 (37 times, 9.5k). Two things stacked: the fire was named far more often (the bot now spends most plain delves in the Wrackline, so the other four places each pass 6 delves untouched and one is nearly always named; 54% of seed 8's delves 150+ took it, and 66 of those were Key runs, which take the fire on top of the Key's own embers), and each take paid more because it pays a best-Key win and the top Key was higher. Foe-bag embers (L1) and Treasure extras were ~4k each, so the fire was the one to trim.
+
+**Change** (sim/hero.ts `GROWN`, design call, open to Steve's veto): the fire builds up over **12** delves (was 6) and pays **half** of a win at your best Key (`GROWN.share` 0.5, still at least 50). The door tag, hint line and the "never both" rule with "Toward the Forge" are unchanged; the hint's number follows `grownEmbers`.
+
+**20 hours** (main 4df9c7d with #1504's shorter Kiln run, both seeds at once; files in project files horders/design/loot-chase-20dec/l7a/):
+
+| | Seed 7, L7 | Seed 7, L7a | Seed 8, L7 | Seed 8, L7a |
+|---|---|---|---|---|
+| Key wins hours 14-20 (band 55-75%) | 81% | **65%** (45/69, to hour 19.4) | 86% | **71%** (53/75) |
+| Fails | 1 | none logged | 0 | 0 |
+| Built-up fire, delves 150+ | 109 takes, 38.2k | not in the log | 142 takes, 34.5k | 65 takes, 9.6k |
+| Top Key at the end | +66 | +77 (hour 19.4) | +49 | +52 |
+| Gear score at the end | 97.5 | 105 (hour 19.4) | 83.2 | 84.3 |
+
+Seed 7 hung at delve 424 (minute 1163, a Kiln Key win was the last line; no new line for 15 minutes) and was stopped, so it has no report.json; its numbers come from the log. Not traced; worth a look if it happens again (seal-room bot stalls are known on the Kiln).
+
+**Done-when met on Key wins (both inside 55-75%, no fails).** Still high on seed 7: top Key and gear score past L7's, because Key and "Toward the Forge" pay scale with Key level (Key pay is linear in level, so a fast climb feeds itself). L7b (a drop that can beat Refired gear) is judged on this income.
+
+
+## 16. Step L7b built (21 Dec 2026): a Key chest piece that can beat Refired gear
+
+**Why nothing could beat it.** On the L7 hour-15 save (Emberwright, worn iLvl 76-77, five of six slots Mythic or Legendary Treasures at rank 3, the ring a strong Mythic), a Key +43 chest held pieces at iLvl 54-58. Neither of the two options in the roadmap row was enough on its own:
+- *A piece at the item level of the one it replaces* already happens: since L2 a new piece takes the slot's Forge levels when you wear it, and the score that says "better" counts it as worn (`asWorn`). Still 0 better pieces.
+- *Key loot at the Refire cap, or one level over what you wear*: measured with a raise of +1, +2, +3 and +5 item levels, still 0 better pieces in 500 Key wins. A worn Treasure's named effect outscores about ten item levels of stats, and most Epic+ drops past the caps are copies of Treasures you hold at rank 3 (they break down for embers).
+
+**Built (design call, open to Steve's veto).** Past the caps (`refireOpen`), a **won Key run's first chest piece is made for what you wear**: a **Mythic** for the **slot with your lowest worn item level** (random among ties), arriving **`KEYS.lootOver` = 1 item level over** the piece worn there.
+- If you wear a **Treasure** there, the piece is a copy of it, so it **raises your Treasure** ("Your gloves go up: iLvl 76 to 77" on the chest, "a worn piece went up" on the end screen's loot line). A Treasure worn out of its own slot (a Cork Ring worn as the amulet) keeps its slot.
+- Otherwise it is a **plain piece of that slot** that competes on its roll, ring effect or amulet buff (it can lose to a best-of-dozens roll).
+- **A higher copy of the same rarity never lowers what you wear**: it keeps whichever roll is better, the copy's or yours raised to its level (`takeCopy`; this applies to every Treasure copy, not only Key ones).
+- The rest of the chest, and everything below the caps, plain wins, Quick Delve and Boss Rush, roll as before. `KEYS.lootOver` -1 switches it off.
+
+**Measured.**
+
+| | Before (lootOver -1) | After (lootOver 1) |
+|---|---|---|
+| Hour-15 save, 500 Key +43 wins (`tools/keyups.ts`): a worn slot got better | 3 (1%) | 351 (70%); the other 30% are the strong ring, whose roll is hard to beat |
+| Loot probe (`_lootprobe.ts KEYS=1`, Kiln climb, 100 delves) longest dry stretch, delves 51-100: Emberwright / Bulwark / Lumen / Cutwick | 13 / 13 / 13 / 13 | **3 / 5 / 3 / 1** (target 8 or under) |
+| Upgraded slots a delve, delves 51-100 | 0.0-0.4 | 0.3-0.7 |
+| Past-caps probe (`pastcaps.ts` AVG=1 MIX=1 FIRE=1, hour-15 save, 150 runs, 2 seeds): gear score at the end (start 76.5) | 84.7 / 84.5 | **94.0 / 94.0** |
+
+**The cost: gear past the caps grows about twice as fast** in the probe (+8 to +17.5 over 150 runs), because a lifted piece is a free item level on top of the Refires (Refires slow a little: a piece further over the cap costs more, so more embers sit unspent). pastcaps wins every run either way, so it can't say what this does to the Key band (55-75%); a steeper Refire (`REFIRE.step` 0.5, 1, 2) took gear back to 87-89 but brought the dry stretches back (11-16), so it is left alone. **Roadmap L7d** re-runs the 20-hour check on seeds 7 and 8 and the two testers on a fresh hour-15 save; if Key wins go over 75%, the next lever is Key foe growth (`KEYS.hpPerLevel`/`dmgPerLevel`) or a lift on every other Key win, not the lift itself.
+
+Runs and probe: project files horders/design/loot-chase-20dec/l7b/.
+
+## 17. Step L7d run (21 Dec 2026): 20 hours with L7b, and the panel again
+
+Build: main 6081bdc (L7a #1508, L7b #1510, batch F fewer fights in the Kiln, Foundry, Glarewell, Coldmarrow, Wrackline and Hammerdeep). `firsthour DELVES=10` smoke first: all pass (wears, tier climb, Forge Upgrades). Runs, the hour-15 save and the README: project files horders/design/loot-chase-20dec/l7d/. Panel: playtesters/reports/2026-12-21-batchL-l7d/.
+
+**Done-when not met on either half.**
+
+| | Seed 7, L7a | Seed 7, L7d | Seed 8, L7a | Seed 8, L7d |
+|---|---|---|---|---|
+| Key wins, hours 14-20 (band 55-75%) | 65% (to h19.4) | **82%** (84/103) | 71% | **86%** (89/103) |
+| Fails / dry stretches | run hung at delve 424 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Top Key at hour 20 | +77 (h19.4) | **+99** (the Key cap) | +52 | **+99** |
+| Gear score at hour 20 | 105 (h19.4) | 125.7 | 84.3 | 135.7 |
+| Delves by hour 19.3 | 421 | 523 | 374 | 506 |
+| Built-up fire, delves 150+ | | 104 takes, 25.9k | 65 takes, 9.6k | 90 takes, 24.4k |
+
+**Why the Key band moved up again.** Not the L7b lift (it fired about once a run, see below). Batch F's shorter runs mean 24-35% more delves an hour, and every delve past the caps pays embers that go into Refires, so gear and Key level both outgrow Key foe growth (built-up fire pays half a best-Key win, and best Keys are higher now). Both seeds reach the top Key (+99, `KEYS.maxLevel`) by hour 20.
+
+**Why both testers still read "none better" (min-maxer 5 of 5 wins, veteran 3 of 3; loot pull 3/10 and 4/10).** On the fresh hour-15 save (seed 7, worn iLvl 99-101), the slot with the lowest worn item level is the ring (a plain Mythic Shell Ring with Hot Rim, iLvl 99). L7b's Key piece goes to the lowest slot, so it is a new plain Mythic ring at iLvl 100 every time, and it loses to the worn ring's roll (the veteran's compare: gear score +0.2 but -70.8% attack speed). Nothing else lifts the ring, so it stays lowest and every Key piece goes there. `tools/keyups.ts` on this save at Key +65: 4 of 500 wins better a worn slot with the lift and without it (1%); the L7 save at +43 had a Treasure as its lowest slot and got 70%. Other reads from the panel:
+- The chest's headline piece was a Treasure already at rank 3 on every win (Cork Ring 4 times for the min-maxer, Kiln Mother's Mitts and Stoker's Last Tongs for the veteran), so it broke down for 20-35 embers.
+- The Deeper Door promised "a Rare or better item" and once paid "No item this time" (veteran, vet-end2-deeper-door.png).
+- No best-in-slot line, and Hero-tab tile taps did nothing: expected, L5 (#1496) is not on main.
+
+**Next (roadmap rows L7e-L7g):** aim the Key piece at a slot it can actually beat (L7e), then bring the Key band back to 55-75% on the faster delves (L7f, judged by a new 20-hour run, since L7e adds gear), and stop the rank-3 headline duplicates and the empty Deeper Door (L7g).
+
+## 18. Step L7g (21 Dec 2026): no empty chest headline, and the Deeper Door pays its item
+
+**Cause (L7d save, hero-h15.json).** Past the caps every Epic+ chest piece from a place with Treasures is one of that place's Treasures, and the hero holds them all at rank 3, so most copies break down for 20-35 embers. Two things made that the headline: the win screen's chest (client/winflow.ts `chestPick`) showed any Treasure note before a real piece, broken-down copies included; and the chest kept rolling those copies. The Deeper Door's one item (an elite-table Rare or better) was such a copy about half the time, so a won room said "No item this time".
+
+**Built (design call, open to Steve's veto).**
+- `liveCopies` (sim/hero.ts): a copy that would only break down (held Treasure at top rank, counting copies ahead of it, and the copy neither rarer, nor higher, nor a better roll) is made over as a plain piece of the same slot, rarity and item level: a ring keeps its strong roll and gets a ring effect, an amulet its skill buff, a weapon its class effect. It rolls on its own stream (from the item's id), so the rest of the chest is the same. Used on every won chest (`rollLoot`) and on the Deeper Door's item (`applyDeeper`, which now takes the place). Copies that rank up, raise or reroll the held Treasure are untouched (keyups on the L7d save: 4/500 before and after).
+- `chestPick`: a broken-down copy is the headline only when the chest holds nothing else; a better-roll copy now says "Yours took a better roll: stats +N%" (it said "A second copy: rank 3").
+
+**Measured** (L7d hero-h15.json, no fights, applyRun on won summaries, probe project files horders/design/loot-chase-20dec/l7g/):
+
+| | Before | After |
+|---|---|---|
+| Key +65 wins, 5 places x 4 seeds: headline a broken-down rank-3 copy | 20/20 | **0/20** |
+| Deeper Door wins (stand-in Rare+ roll, 20): no item | 11/20 | **0/20** |
+| Key +65, 200 wins: embers a win / broken-down copies a win / pieces to Bags a win | 637 / 0.94 / 2.00 | 605 / 0.12 / 2.83 |
+| Plain t15, 200 wins: same | 299 / 0.30 / 0.84 | 292 / 0.01 / 1.15 |
+
+**Left.** The Key headline is now "The ring you wear is better" on all 20 wins: that is L7e (the Key piece aims at the ring it can't beat). About 0.12 copies a Key win still break down (a later copy after an earlier one raised the held Treasure); they are never the headline while the chest has a piece. Ember income past the caps is about 5% lower (Key) and 2% lower (plain t15).
+
+## 19. Step L7e built (21 Dec 2026): the Key piece aims at a slot it can beat
+
+**The rule (design call, open to Steve's veto).** Past the caps a won Key run's first chest piece is still a Mythic made for a worn slot, `KEYS.lootOver` item levels over the piece worn there (L7b). It no longer always goes to the lowest slot. Slots are tried from the lowest worn item level up (the lowest ties in random order as before, the rest in slot order), and the piece goes to the first slot where it would really be an upgrade once the run ends:
+- a copy of the worn Treasure there that the run end raises (`takeCopy`) or rerolls (`betterRoll`),
+- a plain piece that scores more than the worn one as it would be worn (Forge levels carried, `asWorn`), after `convertBag` (a plain piece loses a Mythic power that a held Treasure already carries: on the L7d save most fresh heads lost "Giant's Bane" this way and scored under the worn head),
+- or an empty slot.
+
+Each trial runs the run end's own Treasure steps (`rankUpTreasures`, `convertBag`) on a copy of the bags, with a copy of the random stream, so the piece kept is exactly the one tried. It is judged against the same bags put through the same steps with no new piece. When no slot can be beaten, the piece goes to the lowest slot as in L7b.
+
+**Fix found on the way.** A Treasure copy that is not strong replaced a strong worn Treasure's roll with its own (the L7d save's Dowager's Shawl is strong: a strong ring copy made it so), lowering it; the L7b "keep the better roll" check skipped strong-versus-plain. `takeCopy` now keeps the held strong roll (raised to the copy's level) when it scores more. That happens on any copy, not only Key pieces.
+
+**Measured** (`HERO=... KEY=... LIFTS=1 npx vite-node tools/keyups.ts`, 5 places x 100 seeds):
+
+| Save | Before (main) | After |
+|---|---|---|
+| L7d hour-15 save, Key +65 (project files l7d/hero-h15.json) | 4/500 (1%) | **500/500 (100%)**: a better piece in the chest 95, a worn Treasure raised 406 |
+| L7 hour-15 save, Key +43 (l7/hero-h15.json) | 351/500 (70%) | **500/500 (100%)** (all Treasure raises) |
+
+On the L7d save the piece now goes to the chest (Dowager's Shawl copy, 81%) or the head (a plain Mythic that beats the worn one, 19%), the same in all 5 places; never the ring. Done-when (50%+ and the L7 save 60%+) met.
+
+**Cost, not measured here:** every Key win past the caps now lifts a worn piece by at least one item level, so past-cap gear grows faster than with L7b (already ~2x on pastcaps). L7f retunes the Key band on top of this with a 20-hour run, and the two testers judge whether "a worn piece went up" every win reads as a real upgrade. Probe: project files horders/design/loot-chase-20dec/l7e/ (slot counts per place).

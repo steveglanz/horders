@@ -56,7 +56,9 @@ describe('ABILITY_IMPACT (combat pass step 1)', () => {
     const w = new World({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'emberwright', halls: true });
     const peek = w as unknown as Peek;
     let quiet = 0;
-    for (let k = 0; k < 120 && w.state === 'running'; k++) {
+    for (let k = 0; k < 120 && w.state !== 'ended'; k++) {
+      // The Kiln run opens on a Spark pick (KILN_RUN.startSparks, fewer bigger fights 21 Dec 2026).
+      if (w.state === 'draft') { w.choose(0); k--; continue; }
       w.step({ x: 0, y: 0 });
       const p = w.player;
       if (w.enemies.some((e) => e.alive && Math.hypot(e.x - p.x, e.y - p.y) < 700)) continue;

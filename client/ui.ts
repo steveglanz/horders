@@ -14,6 +14,7 @@ import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpar
 import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
+import { hideWinFlow } from './winflow';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
@@ -86,6 +87,8 @@ export interface RunHandlers {
   /** 1.0 CP2 hold verbs: an ability button went down / came up (the scene decides tap or hold). */
   onPress?: (slot: number) => void;
   onRelease?: (slot: number) => void;
+  /** Batch 16 step 5zs part 2: the healer tapped an ally's party row (hero index). */
+  onAim?: (hero: number) => void;
 }
 
 /** How many pieces of each verb set a hero wears. */
@@ -145,6 +148,17 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
 const BOIL_SHOW = 30;
 /** Batch 16 step 5r: an ally row turns "low" under `on` of their max health and clears over `off` (no flicker at the line). */
 export const ALLY_LOW = { on: 0.35, off: 0.45 };
+/**
+ * Batch 16 step 5zs part 2: words for the healer's party-row tap (HEAL_AIM in sim/world.ts). `mark` is the aimed row's
+ * tag, `on`/`off` the line a tap shows, `hint` the one-time banner the first time a friend's row says "Heal!". Words open
+ * to Steve's veto.
+ */
+export const AIM_WORDS = {
+  mark: 'Aimed',
+  on: (ability: string, name: string) => `Next ${ability} heals ${name}`,
+  off: 'Heal aim off',
+  hint: (name: string) => ({ title: `Tap ${name}'s row`, sub: 'Your next heal flies to them' }),
+};
 function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: string): string {
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
@@ -1095,6 +1109,13 @@ export class Hud {
     setTimeout(() => el.remove(), 4500);
   }
 
+  /** Batch 16 step 5zs part 2: the line a party-row tap shows (hero `k`, or -1 for the aim taken off). */
+  aimNote(w: World, k: number): void {
+    if (k < 0) return this.ding(AIM_WORDS.off);
+    const name = isBotAlly(w, k) ? botName(w.heroes[k].name) : w.heroes[k].name;
+    this.ding(AIM_WORDS.on(w.abilities[0].name, name));
+  }
+
   ding(text: string): void {
     const d = $('ding');
     d.textContent = text;
@@ -1566,6 +1587,8 @@ export class Hud {
     const box = $('party');
     this.partyRows = [];
     const rows: string[] = [];
+    // Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal at that friend).
+    const aims = w.heroes[w.acting].cls === 'lumen' && w.heroes.length > 1;
     for (let j = 0; j < w.heroes.length; j++) {
       if (j === w.acting) continue;
       const h = w.heroes[j];
@@ -1576,7 +1599,7 @@ export class Hud {
       // Fill with bots: a bot's class tile wears the bot mark on its corner instead of "(bot)" after the name,
       // so the name and role chip keep the row's room on a phone.
       const bot = isBotAlly(w, j) ? `<span class="pfbot" title="Bot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      rows.push(`<div class="pf${bot ? ' bot' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
+      rows.push(`<div class="pf${bot ? ' bot' : ''}${aims ? ' tap' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
     }
     // G6: in a boss fight the party shares one pick-up; this chip shows whether it's still there.
     if (rows.length) rows.push('<div class="pfrev" hidden><span class="rvg">+</span><span class="rvt"></span></div>');
@@ -1588,6 +1611,15 @@ export class Hud {
       const hero = Number(el.dataset.h);
       el.querySelector('b')!.textContent = isBotAlly(w, hero) ? botName(w.heroes[hero].name) : w.heroes[hero].name;
       const q = w.heroData(hero).player;
+      if (aims) {
+        el.title = 'Tap: your next heal flies to them';
+        el.dataset.tipTouch = 'off';
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.handlers?.onAim?.(hero);
+        });
+      }
       this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false, hp: q.hp, heal: el.querySelector('.pfh') as HTMLElement });
     });
   }
@@ -1680,9 +1712,18 @@ export class Hud {
       const healer = roleOf(CLASSES[w.heroes[w.acting].cls].role, w.player.stance) === 'healer';
       // Step 5zp (5zl panel, second panel the word failed: the co-op duo read "Passed" as down, and the tag cut the names
       // to "Cut…"): a Spent ally's row carries no word, only its dimmed gear tile; the name keeps its room.
-      const mt = dec ? `${Math.ceil(dec.t)}s` : pressed ? 'Pressed' : low && !spent ? (healer ? 'Heal!' : 'Low') : '';
-      if (`${mt}|${spent}` !== r.markText) {
-        r.markText = `${mt}|${spent}`;
+      // Batch 16 step 5zs part 2: the friend the healer aimed at says so until the aimed heal lands.
+      const aimed = !down && w.player.healAim === r.hero;
+      const mt = dec ? `${Math.ceil(dec.t)}s` : pressed ? 'Pressed' : aimed ? AIM_WORDS.mark : low && !spent ? (healer ? 'Heal!' : 'Low') : '';
+      // The first time a friend's row says "Heal!" to a Lumen, a slim line says the row takes a tap (once a hero).
+      if (low && !spent && !aimed && healer && w.heroes[w.acting].cls === 'lumen' && this.tipSeen && !this.tipSeen('aimRow')) {
+        this.markTip?.('aimRow');
+        const h = AIM_WORDS.hint(isBotAlly(w, r.hero) ? botName(w.heroes[r.hero].name) : w.heroes[r.hero].name);
+        this.warn(h.title, h.sub);
+      }
+      if (`${mt}|${spent}|${aimed}` !== r.markText) {
+        r.markText = `${mt}|${spent}|${aimed}`;
+        r.el.classList.toggle('aimed', aimed);
         r.mark.textContent = mt;
         r.el.classList.toggle('decree', !!dec);
         r.el.classList.toggle('spent', spent);
@@ -1779,6 +1820,8 @@ export class Hud {
   }
 
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
+    // A fresh end screen belongs to a fresh result: the win screen of the last one (main.ts runEnded) comes off it.
+    hideWinFlow();
     if (hero) setAmuletSkills(hero);
     // Batch 15 step 13f (small phone panel, 19 Dec): a loss's last banner ("Phoenix Feather  You rise from the ashes")
     // stayed up under the end screen, and on the hub after it, since the HUD stops ticking when the run ends.
@@ -1911,13 +1954,15 @@ export class Hud {
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
       const fold = n > 0 && refireOpen(hero);
+      // Batch L step L7b: worn Treasures a copy raised this run (their copies are not in rewards.items).
+      const raisedWorn = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}</span></div>`;
       // Batch 14 fix 7f (18 Dec panel: "iLvl" and "Gear score" with no line): the first loot rows a hero sees say what
       // the number on them is, once (tipsSeen ilvl).
       const ilvlLine = n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length, 0, raisedWorn)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
         : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');

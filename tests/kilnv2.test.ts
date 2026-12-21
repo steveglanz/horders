@@ -153,14 +153,14 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     expect(w.kmEggs.some((g) => g.alive)).toBe(false);
   });
 
-  it('CP3 remake: brings 3 bellows on a 380 ring one at a time, each in the quarter that just turned cool (east, south, west)', () => {
+  it('CP3 remake: brings 2 bellows (3 until Steve\'s 20 Dec playtest) on a 380 ring one at a time, each in the quarter that just turned cool (east, south)', () => {
     const { w, q, b } = mother();
     intoKiln(w, q, b);
     one(w);
     const live = () => w.enemies.filter((e) => e.alive && e.kind === 'kilnBellows');
     const seen: number[] = [];
     const met = new Set<string>(); // enemies are pooled: a broken bellows' slot is reused
-    for (let n = 0; n < 30 * (KILN_V2.heatEvery * 3 + 2); n++) {
+    for (let n = 0; n < 30 * (KILN_V2.heatEvery * 2 + 2); n++) {
       w.player.hp = w.player.maxHp;
       for (const o of live()) {
         const id = `${w.enemies.indexOf(o)}@${o.spawnedAt}`;
@@ -174,10 +174,26 @@ describe('BOSSV2 stage 2: into the kiln', () => {
       expect(live().length).toBeLessThanOrEqual(seen.length);
       one(w);
     }
-    expect(seen).toEqual([0, 1, 2]);
-    // Unbroken, she stays in the kiln.
-    expect(w.kmStage).toBe(2);
+    expect(seen).toEqual([0, 1]);
+    // The test's Emberwright shoots both down: she falls out (no third bellows comes).
     expect(w.kmQuarter(KM_MOUTH.x, KM_MOUTH.y)).toBe(3);
+  });
+
+  it('20 Dec: a bellows still standing at a heat step moves to the new cool quarter, so a melee hero can always reach it', () => {
+    const { w, q, b } = mother({ cls: 'bulwark' });
+    intoKiln(w, q, b);
+    one(w);
+    const live = () => w.enemies.filter((e) => e.alive && e.kind === 'kilnBellows');
+    for (let n = 0; n < 30 * 2 && live().length === 0; n++) one(w);
+    expect(live().length).toBe(1);
+    const first = w.kmHeat.safe;
+    // Wait out the next heat step without breaking it (the Bulwark stands in the middle, out of reach).
+    for (let n = 0; n < 30 * (KILN_V2.heatEvery + 1) && w.kmHeat.safe === first; n++) { w.player.hp = w.player.maxHp; w.player.x = 0; w.player.y = 0; one(w); }
+    expect(w.kmHeat.safe).toBe((first + 1) % 4);
+    expect(live().length).toBe(1);
+    const o = live()[0];
+    expect(w.kmQuarter(o.x, o.y)).toBe(w.kmHeat.safe);
+    expect(Math.hypot(o.x, o.y)).toBeCloseTo(380, 6);
   });
 
   it('heats 3 quarters every 9 s after a 3.5 s warning (2.5 until playtest 13 Dec) (design, 25 Nov: a slow melee hero can walk from the middle of a quarter to safety), the safe one stepping clockwise; the safe quarter takes nothing', () => {
@@ -211,7 +227,7 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     expect(w.player.hp).toBeLessThan(before);
   });
 
-  it('break all 3 bellows: she falls out stunned for 8 s taking double damage, and stage 3 starts', () => {
+  it('break both bellows: she falls out stunned for 6 s (8 until 20 Dec) taking double damage, and stage 3 starts', () => {
     const { w, q, b } = mother();
     intoKiln(w, q, b);
     one(w);
@@ -220,12 +236,12 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     const e = w.enemies[b];
     expect(w.kmStage).toBe(3);
     expect(w.kmInKiln).toBe(false);
-    expect(e.stunT).toBeGreaterThan(7.5);
+    expect(e.stunT).toBeGreaterThan(KILN_V2.stun - 0.5);
     const hp = e.hp;
     q.damageEnemy(b, 100, false);
     // The test hero is a solo Emberwright, whose hits on her are scaled by KILN_SOLO (CP4).
     expect(hp - e.hp).toBeCloseTo(200 * kilnSolo('emberwright', 2), 0);
-    step(w, 8.2);
+    step(w, KILN_V2.stun + 0.2);
     const hp2 = e.hp;
     q.damageEnemy(b, 100, false);
     expect(hp2 - e.hp).toBeLessThan(150);
@@ -245,10 +261,11 @@ describe('BOSSV2 stage 2: into the kiln', () => {
     expect(hit(4, 'emberwright') / hit(4, 'lumen')).toBeCloseTo(1 / lumen, 2);
   });
 
-  it('after 40 s she comes out on her own, not stunned, and the bellows go', () => {
-    const { w, q, b } = mother();
+  it('after kilnMax s (25, 40 until 20 Dec) she comes out on her own, not stunned, and the bellows go', () => {
+    // A Bulwark standing in the middle: no ranged shot to break a bellows.
+    const { w, q, b } = mother({ cls: 'bulwark' });
     intoKiln(w, q, b);
-    for (let n = 0; n < 30 * 41 && w.kmStage === 2; n++) { w.player.hp = w.player.maxHp; one(w); }
+    for (let n = 0; n < 30 * (KILN_V2.kilnMax + 1) && w.kmStage === 2; n++) { w.player.hp = w.player.maxHp; w.player.x = 0; w.player.y = 0; one(w); }
     expect(w.kmStage).toBe(3);
     expect(w.enemies[b].stunT).toBe(0);
     expect(w.enemies.some((o) => o.alive && o.kind === 'kilnBellows')).toBe(false);

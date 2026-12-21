@@ -198,6 +198,13 @@
   .pf.low .pfd { color: #fff2ee; background: #c42a2a; }
   .pf.low .pfr { display: none; }
   .pf.fell { animation: pfFell 0.9s ease-out; }
+  /* Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal; ui.ts AIM_WORDS). The hit area reaches a few
+     px past the row so a thin phone row is still easy to hit; the aimed row wears a light-green ring and an "Aimed" tag. */
+  #hud .pf.tap { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .pf.tap::after { content: ''; position: absolute; inset: -2px -6px; }
+  #hud .pf.aimed { border-color: #b8ffc8; box-shadow: 0 0 0 1px #b8ffc8, 0 0 10px rgba(184,255,200,0.55); animation: none; }
+  .pf.aimed .pfd { color: #0e2414; background: #b8ffc8; }
+  .pf.aimed .pfr { display: none; }
   @keyframes pfLow { from { box-shadow: 0 0 0 rgba(255,77,61,0); } to { box-shadow: 0 0 12px rgba(255,77,61,0.75); } }
   @keyframes pfFell { 0% { box-shadow: 0 0 16px rgba(255,77,61,0.95); border-color: #ff4d3d; } 100% { box-shadow: none; } }
   @media (prefers-reduced-motion: reduce) { .pf.low, .pf.fell { animation: none; } .pf.low { box-shadow: 0 0 8px rgba(255,77,61,0.6); } }
@@ -2003,6 +2010,10 @@
     .pfrev .rvg { width: 13px; height: 13px; font-size: 11px; }
     .pfrev.used .rvg::after { top: 5.5px; }
     #party.under { opacity: 0.28; }
+    /* Batch 16 step 5zs part 2: the "Aimed" word would cut the name ("Bu…", as 5zp's tags did), so a phone row shows a
+       green + in the tag and the ring; the tap's ding says the word. */
+    .pf.aimed .pfd { font-size: 0; padding: 0 3px; }
+    .pf.aimed .pfd::before { content: '+'; font-size: 12px; font-weight: 800; line-height: 14px; }
   }
 
   /* Salvage all (bag): the button, the confirm sheet and the purse gain. */
@@ -2014,6 +2025,13 @@
   /* Batch 16 step 5r: the Forge line's cost reads apart from the iLvl, with the ember coin ("iLvl 48197" was glued). */
   .forge-go .fcost { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; color: var(--ember); font-weight: 700; }
   .forge-go .fcost .coin { width: 11px; height: 11px; flex: none; }
+  /* Batch L step L6: Delver's Craft on the Forge (held ranks as small chips, the next rank with its Learn button). */
+  .craft-held { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+  .craft-chip { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--ember); color: var(--ember); font-size: 12px; }
+  .craft-next { display: flex; align-items: center; gap: 10px; text-align: left; }
+  .craft-next > div { flex: 1; min-width: 0; }
+  .craft-next .fcost { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--ember); font-weight: 700; }
+  .craft-next .fcost .coin { width: 11px; height: 11px; flex: none; }
   body.tabs .sbtn.sall { min-height: 44px; }
   .sa-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
   .sa-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; margin: 2px 0 10px; }
@@ -2267,7 +2285,7 @@
       </div>
       <div id="rewards" class="box loot"></div>
     </div>
-    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false" data-short="More" aria-label="More about this delve">More about this delve</button><button class="ghost" id="menuBtn" data-short="Menu" aria-label="Main menu">Main menu</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
+    <div class="end-foot"><button class="ghost" id="endMore" aria-expanded="false" data-short="More" aria-label="More about this delve">More about this delve</button><button class="ghost" id="menuBtn" data-short="Town" aria-label="Back to town">Back to town</button><button class="ghost" id="lowerBtn" hidden>Try tier 1</button><button class="primary" id="againBtn">Delve again</button></div>
   </div>
 </div>
 

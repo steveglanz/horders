@@ -169,7 +169,8 @@ export interface HallsPack {
    */
   job?: HallsJob;
   /** Where each foe stands while asleep (spawned there when the pack wakes). */
-  foes: { kind: EnemyKind; x: number; y: number }[];
+  /** `trash`: an escort foe (KILN_ESCORT) at trash health in a pack that is not itself trash. */
+  foes: { kind: EnemyKind; x: number; y: number; trash?: true }[];
 }
 
 export interface HallsMap {
@@ -314,6 +315,77 @@ export const EASE_IN_FOES = [1, 1.5];
  * stay as measured). The easy door's pack (F) rolls any one of `sizes`. A pack's special foe (KILNTRASH_ONE) stays one.
  */
 export const KILN_PACK_SIZE = { pairs: [[1.5, 2.5], [2.5, 1.5], [2, 2]] as [number, number][], sizes: [1.5, 2, 2.5] };
+/**
+ * Fewer, bigger fights (Steve, 21 Dec 2026: "two harder rooms before the boss instead of four, each still a Spark and a
+ * heal"): on the Kiln run the hard door's named fight (C) and the door guard's fight (E) each bring an escort, the trash
+ * pack of a room the run no longer walks through (`of`: C takes route[0]'s, E route[1]'s), `size` times its foes (as
+ * KILN_PACK_SIZE) at trash health, standing `out` times further out than the pack's own foes. The easy door's trash pack
+ * (F) grows instead (KILN_PACK_SIZE.sizes). The ease-in delves scale the escort as their trash.
+ */
+export const KILN_ESCORT = { of: { E: 1 } as Partial<Record<PackRole, number>>, size: 1, out: 1.5 };
+/**
+ * Fewer, bigger fights everywhere (roadmap batch F, 21 Dec 2026): the solo places whose map is two fights before the
+ * boss, as the Kiln run is. genOnce drops R1 (A) and R6 (C): the walk is R0, R3 (B, the trash room with the place's job)
+ * and R5 (E, the door guard); S hangs off R0 and D stays off R3. The door guard brings route[0]'s trash (the dropped A)
+ * as an escort (KILN_ESCORT's size and spread), B stays the job room at every tier (no tier 4+ named gate on the path:
+ * the named or shrine gate stays in the optional side room S), and each hero picks a Spark at the entrance
+ * (KILN_RUN.startSparks). One place per step: F1 the Foundry.
+ * F8 the raids (genRaid): no R1 (A), so R0, R3 (B, the named gate) and R5 (C, the named door guard, with route[0]'s
+ * whole pack as its escort); S hangs off R0.
+ */
+export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep', 'pressworks', 'ashvents', 'crucible', 'hoard', 'smeltery', 'flue'];
+/**
+ * Per place on a TWO_FIGHTS map: `sparks` at the entrance (default KILN_RUN.startSparks), the door guard's `escort`
+ * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
+ * `heal` is the share of max health each room clear gives back (default 0.3, clearEncounterFor); `escortSkip` foe kinds
+ * never join the escort. `namedB` keeps the tier 4+ named gate on the path in B (the S side room keeps the steady fight);
+ * `escortFull` gives a place with no trash packs (trashFor false) the escort too, as route[0]'s whole pack at full health.
+ * F2 the Glarewell (21 Dec 2026, probe in project files horders/design/fewer-fights-21dec/glarewell/, geared heroes,
+ * average skill, Omens rotated, 5 classes at t3/7/12): with 1 Spark a hero met the Lens Mother at level 4 (main 5) and
+ * her fight ran 99-129 s for the Emberwright and Slagbinder, so 2 Sparks (level 5 at her, as on main). The door guard
+ * killed a Duskblade most: the visitors joined its escort (11 foes; visitB moves them to B), an escort Lampeye's Searing
+ * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
+ * and the guard a melee hero walked in at ~50% health (heal 0.6).
+ */
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean }>> = {
+  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
+  // F3 the Coldmarrow (21 Dec 2026, probe as F2, t4/10/13): with 1 Spark a hero met the Banked Queen at level 4 and 13 of 180
+  // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
+  // Glarewell's set minus visitB (its visitors stay in the escort): wins 177/180 (main 160), gate bosses all 73-81 s.
+  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true },
+  // F4 the Wrackline (21 Dec 2026, probe as F3, t5/10/13, seeds 1-8): the Coldmarrow's set with no Conchblower (its twist)
+  // in the escort. With the visitors (Kettles/Spouts) in the escort, 3 runs died at the guard; visitB put them in B:
+  // wins 112/120 (main 109), room deaths 6 (main 11), time to boss 25-90 s shorter.
+  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true },
+  // F5 the Hammerdeep (group, 21 Dec 2026; probe as F2 with each lead's party as tools/matrix.ts plays it, t4/6/10, seeds
+  // 1-6): it has no trash packs, so B is a full pack. With B a plain opener the party met the Iron Uncle 1-2 drafts short
+  // (no Brute chests) and won 28/90 at 1 Spark, 46/90 at 2; `namedB` keeps the tier 4+ named gate on the path (B, as its full map),
+  // `escortFull` brings route[0]'s whole pack (not trash) round the door guard, 2 Sparks as F2/F3. ENTRY_BOSS t4-6 hp
+  // x0.77 (his fight ran 84-106 s). Wins 82/90 (main 87), time to the boss 72-96 s (main 135-210), boss 66-90 s at t4-6.
+  hammerdeep: { sparks: 2, namedB: true, escortFull: true },
+  // F6 the Pressworks (group, 21 Dec 2026, probe as F5 at t10/13/16): the Hammerdeep's set as it is; with it Oskel's
+  // fight ran 92-102 s at t10 and the party won 63/90 (main 74), so ENTRY_BOSS pressworks hp x0.8 at every tier: 76/90.
+  pressworks: { sparks: 2, namedB: true, escortFull: true },
+  // F7 the Ashvents (group, 21 Dec 2026; probe as F5, t7/10/13, seeds 1-6): no trash packs either, so the Hammerdeep's tune
+  // as it is, and Cousin Fork's ENTRY_BOSS rows x0.85 (with the map alone wins were 81/90, every loss in her fight). Wins
+  // 87/90 (main 89), time to the boss 54-82 s (main 110-164), boss 48-80 s.
+  ashvents: { sparks: 2, namedB: true, escortFull: true },
+  // F8 the raids (21 Dec 2026; probe as F7, each lead's bot party, hero-t13, t12, seeds 1-6, Crucible and Smeltery 1-12):
+  // a raid had three fights (A, B named, C the named door guard), so dropping A leaves two; the door guard brings
+  // route[0]'s whole pack. One entrance Spark, not two: three clears made a hero level 4 at the boss and so do one Spark
+  // and two clears (2 Sparks = level 5, every boss fight under 60 s). Boss shares unchanged. Wins 102/120 vs main 107
+  // (Crucible and Smeltery on 12 seeds 100/120 vs 103), time to the boss 86-123 s -> 63-93 s, boss fights as main.
+  crucible: { sparks: 1, namedB: true, escortFull: true },
+  hoard: { sparks: 1, namedB: true, escortFull: true },
+  smeltery: { sparks: 1, namedB: true, escortFull: true },
+  flue: { sparks: 1, namedB: true, escortFull: true },
+};
+/**
+ * Whether a built map is two fights before the boss: the Kiln run (its fork) or a TWO_FIGHTS place's map (a B and no A).
+ * The opening, Quick Delve and raids all have an A.
+ */
+export const twoFightMap = (m: { packs: { role: PackRole; fork?: unknown }[] }): boolean =>
+  m.packs.some((p) => p.fork) || (!m.packs.some((p) => p.role === 'A') && m.packs.some((p) => p.role === 'B'));
 /** How many times its foes the Kiln run's trash pack in role `role` has on seed `seed` (KILN_PACK_SIZE). */
 export function kilnPackSize(seed: number, role: PackRole): number {
   const h = hash(seed ^ 0x5061636b, 0);
@@ -380,7 +452,9 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
   // Tiers 1-3 are the novice tiers (noviceAid) and keep it in the side room (a Kiln t2 Emberwright lost 8 of 80 to it).
   // H5: a raid's map follows the same rule (design, 25 Nov: without it the Crucible's party met Grandmother Slag with
   // 0.8 fewer elite chests than in the arena, engineering/h5a-crucible-grid.md); C, its named fight, guards the door.
-  const onPath = !quick && side.kind === 'named' && tier >= 4;
+  // Fewer, bigger fights (batch F): a TWO_FIGHTS map has no A, so B stays the trash job room and the gate stays in S.
+  const two = twoFightMap({ packs: spots });
+  const onPath = !quick && (!two || !!TWO_FIGHT_TUNE[dungeon]?.namedB) && side.kind === 'named' && tier >= 4;
   // 1.0 CP2, the Kiln run (KILN_RUN): the fork's easy door is an opener this route doesn't already have. Rolled only on
   // a map with a fork, so every other map takes the run's rng as before.
   const run = spots.some((s) => s.fork);
@@ -402,11 +476,23 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     // The opening (tutorial): no trash packs, and its own foe counts (FIRST_DELVE.counts: three hounds, one slammer).
     const trash = !tutorial && trashFor(dungeon) && p.gate !== 'named' && DUNGEONS[dungeon].openers.includes(p.enc) && (!run || s.role !== 'C');
     const size = trash && run && trashFoes === KILNTRASH.foes ? kilnPackSize(seed, s.role) : trashFoes;
-    const foes = packFoes(seed, k, p.enc, x, y, trash, tutorial ? FIRST_DELVE.counts : undefined, size);
+    const foes: HallsPack['foes'] = packFoes(seed, k, p.enc, x, y, trash, tutorial ? FIRST_DELVE.counts : undefined, size);
+    // Fewer, bigger fights (21 Dec 2026): on the Kiln run the hard door (C) and the door guard (E) bring the trash of the
+    // two rooms the run no longer has (route[0], route[1]) as an escort round them, at trash health.
+    // Batch F: a TWO_FIGHTS map's door guard brings route[0]'s trash (the dropped A's).
+    // TWO_FIGHT_TUNE escortFull (a place with no trash packs, the Hammerdeep): the escort is route[0]'s whole pack at full health.
+    const full = !run && !trashFor(dungeon) && !!TWO_FIGHT_TUNE[dungeon]?.escortFull;
+    const esc = !tutorial && KILN_ESCORT.size > 0 && (trashFor(dungeon) || full) ? (run ? KILN_ESCORT.of[s.role] : two && (s.role === 'E' || s.guard) ? 0 : undefined) : undefined;
+    if (esc !== undefined && DUNGEONS[dungeon].openers.includes(route[esc])) {
+      const n = (run ? KILN_ESCORT.size : TWO_FIGHT_TUNE[dungeon]?.escort ?? KILN_ESCORT.size) * (trashFoes === KILNTRASH.foes ? 1 : trashFoes / KILNTRASH.foes);
+      const ring = packFoes(seed, k + 50, route[esc], x, y, !full, undefined, n);
+      const skip = run ? undefined : TWO_FIGHT_TUNE[dungeon]?.escortSkip;
+      for (const f of ring) if (!skip?.includes(f.kind)) foes.push({ kind: f.kind, x: x + (f.x - x) * KILN_ESCORT.out, y: y + (f.y - y) * KILN_ESCORT.out, ...(full ? {} : { trash: true }) });
+    }
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
       ...(trash ? { trash } : {}), ...(s.fork ? { fork: s.fork } : {}), roomWake: true,
-      ...(s.fork === 'easy' && dungeon === 'kiln' && !tutorial ? { job: jobFor({ rooms, corridors }, s.room, jobRoll(seed, dungeon)) } : {}),
+      ...(s.fork === 'easy' && dungeon === 'kiln' && !tutorial ? { job: jobFor({ rooms, corridors }, s.room, jobRoll(seed, dungeon), true) } : {}),
     };
   });
   // Top ten step 11 part 3: every other solo place (JOB_ROLL) has no fork, so its job goes on a main-path trash room:
@@ -434,7 +520,10 @@ export const VISIT = { out: 1.6, force: '' as VisitorId | '' };
 export function addVisitors(m: HallsMap, seed: number, dungeon: DungeonId): VisitorId | undefined {
   const list = PLACE_VISITORS[dungeon];
   if (!list?.length) return undefined;
-  const at = m.packs.filter((p) => p.trash && p.main && !p.fork && (p.role === 'A' || p.role === 'B'));
+  // Fewer, bigger fights (21 Dec 2026): the Kiln run has no A or B, so its visitors join the door guard's escort (KILN_ESCORT).
+  // TWO_FIGHT_TUNE visitB (the Glarewell): never the door guard's escort while B's trash room is there.
+  const vb = TWO_FIGHT_TUNE[dungeon]?.visitB;
+  const at = m.packs.filter((p) => (p.trash && p.main && !p.fork && (p.role === 'A' || p.role === 'B')) || (!vb && p.role === 'E' && p.foes.some((f) => f.trash)));
   if (!at.length) return undefined;
   const h = hash(seed ^ 0x56697369, 1), h2 = hash(seed ^ 0x56697369, 2);
   const id = VISIT.force || list[(h >>> 8) % list.length];
@@ -444,7 +533,7 @@ export function addVisitors(m: HallsMap, seed: number, dungeon: DungeonId): Visi
   for (let j = 0; j < v.n; j++) {
     const a = turn + (j * 2 * Math.PI) / v.n;
     const r = HALLS.spread * VISIT.out;
-    pk.foes.push({ kind: v.kind, x: pk.x + dcos(a) * r, y: pk.y + dsin(a) * r });
+    pk.foes.push({ kind: v.kind, x: pk.x + dcos(a) * r, y: pk.y + dsin(a) * r, ...(pk.trash ? {} : { trash: true as const }) });
   }
   pk.visit = id;
   return id;
@@ -480,9 +569,9 @@ export function jobRoll(seed: number, dungeon: DungeonId): JobKind {
   return list[(Math.imul(seed | 0, 0x9e3779b1) >>> 20) % list.length];
 }
 /** Room `room`'s job of kind `kind`, with its spots. */
-export function jobFor(m: HallsGeo, room: number, kind: JobKind): HallsJob {
+export function jobFor(m: HallsGeo, room: number, kind: JobKind, half = false): HallsJob {
   if (kind === 'hearth') return { kind: 'hearth', brazier: hearthSpot(m, room) };
-  if (kind === 'seals') return { kind: 'seals', seals: sealSpots(m, room) };
+  if (kind === 'seals') return { kind: 'seals', seals: sealSpots(m, room, half) };
   return emberJobSpots(m, room);
 }
 /**
@@ -491,15 +580,18 @@ export function jobFor(m: HallsGeo, room: number, kind: JobKind): HallsJob {
  * the room between them while the pack follows.
  */
 export const SEAL_SPOTS = { out: 0.58, pad: 70 };
-export function sealSpots(m: HallsGeo, room: number): { x: number; y: number }[] {
+export function sealSpots(m: HallsGeo, room: number, half = false): { x: number; y: number }[] {
   const rm = m.rooms[room];
+  // Fewer, bigger fights (21 Dec 2026): `half` (the Kiln run's fork rooms) rings the seals round a Twin's first half, where
+  // the pack stands: a seal in the far half left bots shooting a Rift's Ashlings at the neck for minutes (seeds 6, 94).
+  const f = half && rm.shape === 'twin' ? layoutFrame(rm) : { x: rm.x, y: rm.y, r: rm.r };
   const c = m.corridors.find((q) => q.a === room);
   let a = 0;
-  if (c) { const e = corridorEnds(m, c); a = datan2(e.y1 - rm.y, e.x1 - rm.x); }
+  if (c) { const e = corridorEnds(m, c); a = datan2(e.y1 - f.y, e.x1 - f.x); }
   const out: { x: number; y: number }[] = [];
   for (let k = 0; k < 3; k++) {
     const t = a + (k * 2 * Math.PI) / 3;
-    const q = roomClamp(rm, rm.x + dcos(t) * rm.r * SEAL_SPOTS.out, rm.y + dsin(t) * rm.r * SEAL_SPOTS.out, SEAL_SPOTS.pad);
+    const q = roomClamp(rm, f.x + dcos(t) * f.r * SEAL_SPOTS.out, f.y + dsin(t) * f.r * SEAL_SPOTS.out, SEAL_SPOTS.pad);
     out.push({ x: Math.round(q.x), y: Math.round(q.y) });
   }
   return out;
@@ -957,6 +1049,47 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
   return { x: p.x, y: p.y };
 }
 
+/**
+ * Batch 16 step 5zw (casual and kid testers: an empty start room, then a corridor before the first foe): a run starts
+ * this many world units of walking short of where its first room wakes (`lead`), on the walking line from the
+ * entrance's middle to the first main-path room, so the first foe is up in about 2-2.5 s (it was 3.9-5.2 s). A map
+ * whose first wake is closer than `lead` keeps the entrance's middle. The map itself doesn't change.
+ */
+export const HALLS_START = { lead: 400 };
+
+/** Batch 16 step 5zw: where a run's party starts on map `m` (see HALLS_START). */
+export function hallsStart(m: HallsMap): { x: number; y: number } {
+  const first = mainRooms(m)[1];
+  if (first === undefined || first < 0) return { x: 0, y: 0 };
+  const rm = m.rooms[first];
+  const goal = m.packs.find((p) => p.room === first) ?? rm;
+  const line = hallsWalkLine(m, 0, 0, goal.x, goal.y);
+  // Walk the line in 5-unit steps to the first spot a hero there would wake a pack: inside a room-wake pack's room, or
+  // within reach of any pack.
+  const wakes = (x: number, y: number) => m.packs.some((p) => (p.roomWake && roomAt(m, x, y) === p.room) || sq(p.x - x) + sq(p.y - y) <= sq(HALLS.reach));
+  const pts: { x: number; y: number; d: number }[] = [];
+  let d = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], len = dhypot(b.x - a.x, b.y - a.y);
+    for (let t = 0; t < len; t += 5) {
+      const x = a.x + ((b.x - a.x) * t) / len, y = a.y + ((b.y - a.y) * t) / len;
+      if (wakes(x, y)) {
+        const at = d + t - HALLS_START.lead;
+        if (at <= 0) return { x: 0, y: 0 };
+        // Back along the line to `at`.
+        let k = pts.length - 1;
+        while (k > 0 && pts[k].d > at) k--;
+        const p = pts[k], q = k + 1 < pts.length ? pts[k + 1] : { x, y, d: d + t };
+        const f = q.d > p.d ? Math.min(1, (at - p.d) / (q.d - p.d)) : 0;
+        return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f };
+      }
+      pts.push({ x, y, d: d + t });
+    }
+    d += len;
+  }
+  return { x: 0, y: 0 };
+}
+
 /** H2c: the walking-graph path from (x1, y1) to (x2, y2), both ends included (the checker's walking line). */
 export function hallsWalkLine(m: HallsGeo, x1: number, y1: number, x2: number, y2: number): { x: number; y: number }[] {
   const out = [{ x: x1, y: y1 }];
@@ -1045,6 +1178,10 @@ export const HALLS_GEN = {
   guardIn: 156,
   /** Design's checker (h2-plan.md, H2c "Rules"). */
   walk: [3600, 5600] as [number, number],
+  /** The Kiln run's walk (entrance, a fork room, the door guard's room): fewer, bigger fights, 21 Dec 2026. */
+  runWalk: [2800, 3800] as [number, number],
+  /** A TWO_FIGHTS place's walk (R0, R3, R5): fewer, bigger fights, batch F. */
+  twoWalk: [2600, 4000] as [number, number],
   roomGap: 80,
   cOff: 260,
   packApart: 700,
@@ -1241,8 +1378,10 @@ const ANY_SHAPES: Partial<Record<DungeonId, RoomShape[]>> = { glarewell: ['round
 const QUAY_DUNGEONS: DungeonId[] = ['wrackline'];
 
 function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
-  if (DUNGEONS[dungeon].raid) return genRaid(rnd);
+  if (DUNGEONS[dungeon].raid) return genRaid(rnd, TWO_FIGHTS.includes(dungeon));
   if (dungeon === 'kiln') return genKilnRun(rnd);
+  // Fewer, bigger fights (batch F, TWO_FIGHTS): no R1 (A) or R6 (C), so the walk is R0, R3 (B), R5 (E).
+  const two = TWO_FIGHTS.includes(dungeon);
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
   const sgn = () => (rnd() < 0.5 ? -1 : 1);
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
@@ -1252,20 +1391,20 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
   // The fight rooms on the walk keep their shapes, so the Wrackline's fight budgets don't move.
   const r0 = genRoom('R0', true, pick<RoomShape>(quay ? ['round', 'twin'] : ['round', 'round', 'hall']), rnd, { r: [390, 450] });
   // Design, 25 Nov: A's room is Round or Ring, so the first sealed fight is in a simple room.
-  const r1 = genRoom('R1', true, pick<RoomShape>(quay ? ['round'] : ['round', 'ring']), rnd, { spotSide: sgn() });
+  const r1 = two ? undefined : genRoom('R1', true, pick<RoomShape>(quay ? ['round'] : ['round', 'ring']), rnd, { spotSide: sgn() });
   // B's room: any shape; a twin keeps both halves, with B in the half on the walk.
   const bs = sgn();
   const r3 = genRoom('R3', true, pick<RoomShape>([...anyShape, 'twin']), rnd, { cSide: bs, spotSide: sgn() });
   // C's room: a round one big enough for C to stand 260 off the walk with floor round its foes, or a twin (C in the far half).
   const cs = sgn();
-  const r6 = genRoom('R6', true, pick<RoomShape>(['round', 'twin']), rnd, { r: [470, 510], cSide: cs });
+  const r6 = two ? undefined : genRoom('R6', true, pick<RoomShape>(['round', 'twin']), rnd, { r: [470, 510], cSide: cs });
   const r5 = genRoom('R5', true, pick(anyShape), rnd, { spotSide: sgn() });
   const sSide = sgn();
   const sideShape: RoomShape[] = quay ? ['round', 'twin'] : anyShape;
   const r2 = genRoom('R2', false, pick(sideShape), rnd, { r: [390, 500], spotSide: sSide });
   const r4 = genRoom('R4', false, pick(sideShape), rnd, { r: [390, 500], spotSide: -bs });
   // The main path, south to north (north is -y), each room's axis drifting a little from the last.
-  const chain = [r0, r1, r3, r6, r5];
+  const chain = r1 && r6 ? [r0, r1, r3, r6, r5] : [r0, r3, r5];
   for (let k = 1; k < chain.length; k++) {
     const a = chain[k - 1], b = chain[k];
     const gap = len(G.corridor);
@@ -1278,14 +1417,33 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
     const out = side > 0 ? parent.ext.e : parent.ext.w, back = side > 0 ? child.ext.w : child.ext.e;
     shiftRoom(child, parent.ax + side * (out + gap + back), parent.ay);
   };
-  branch(r1, r2, sSide);
+  branch(r1 ?? r0, r2, sSide);
   branch(r3, r4, -bs);
   const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
   const alcove: HallsRoom = { id: 'door', main: true, shape: 'round', x: r5.ax, y: doorY, r: G.alcove, edge: [loop(r5.ax, doorY, G.alcove, 24)], nav: [[r5.ax, doorY]] };
-  const rooms = [r0.room, r1.room, r2.room, r3.room, r4.room, r5.room, alcove, r6.room];
   const cor = (a: number, b: number, pa: [number, number], pb: [number, number]): HallsCorridor => ({ a, b, ax: pa[0], ay: pa[1], bx: pb[0], by: pb[1] });
   const sideOut: Side = sSide > 0 ? 'e' : 'w', sideIn: Side = sSide > 0 ? 'w' : 'e';
   const dOut: Side = -bs > 0 ? 'e' : 'w', dIn: Side = -bs > 0 ? 'w' : 'e';
+  if (!r1 || !r6) {
+    // Batch F (TWO_FIGHTS): indexes 0 R0, 1 R2 (S, off R0), 2 R3 (B), 3 R4 (D), 4 R5 (E), 5 the door alcove (doorRoom finds it by id).
+    const rooms2 = [r0.room, r2.room, r3.room, r4.room, r5.room, alcove];
+    const corridors2 = [
+      cor(0, 2, port(r0, 'n'), port(r3, 's')),
+      cor(0, 1, port(r0, sideOut), port(r2, sideIn)),
+      cor(2, 3, port(r3, dOut), port(r4, dIn)),
+      cor(2, 4, port(r3, 'n'), port(r5, 's')),
+      cor(4, 5, port(r5, 'n'), [r5.ax, doorY]),
+    ];
+    const spots2: Spot[] = [
+      { role: 'S', room: 1, x: r2.spot[0], y: r2.spot[1] },
+      { role: 'B', room: 2, x: r3.spot[0], y: r3.spot[1] },
+      { role: 'D', room: 3, x: r4.spot[0], y: r4.spot[1] },
+      { role: 'E', room: 4, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn },
+    ];
+    for (const s of spots2) { s.x = Math.round(s.x); s.y = Math.round(s.y); }
+    return { rooms: rooms2, corridors: corridors2, spots: spots2, door: { x: r5.ax, y: doorY }, layoutRooms: [{ room: 2, slot: 1 }, { room: 4, slot: 3 }], tries: 0 };
+  }
+  const rooms = [r0.room, r1.room, r2.room, r3.room, r4.room, r5.room, alcove, r6.room];
   const corridors = [
     cor(0, 1, port(r0, 'n'), port(r1, 's')),
     cor(1, 3, port(r1, 'n'), port(r3, 's')),
@@ -1316,7 +1474,7 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
  * door alcove: no D room, no E room, no R6. Every room is big enough for four heroes: Round at least radius
  * HALLS_GEN.raidRound[0], a Hall at least raidWide[0] wide (Cross and Ring are wider already); no Twin.
  */
-function genRaid(rnd: () => number): GenMap {
+function genRaid(rnd: () => number, two = false): GenMap {
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
   const sgn = () => (rnd() < 0.5 ? -1 : 1);
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
@@ -1328,23 +1486,42 @@ function genRaid(rnd: () => number): GenMap {
   const r5 = genRoom('R5', true, pick(any), rnd, { ...big, spotSide: sgn() });
   const sSide = sgn();
   const r2 = genRoom('R2', false, pick(any), rnd, { r: [G.raidRound[0], 500], wide: G.raidWide, spotSide: sSide });
-  const chain = [r0, r1, r3, r5];
+  // Batch F step F8 (TWO_FIGHTS): no R1 (A), so the walk is R0, R3 (B), R5 (C, the door guard) and S hangs off R0.
+  const chain = two ? [r0, r3, r5] : [r0, r1, r3, r5];
   for (let k = 1; k < chain.length; k++) {
     const a = chain[k - 1], b = chain[k];
     const gap = len(G.corridor);
     const drift = (rnd() * 2 - 1) * gap * G.drift;
     shiftRoom(b, a.ax + drift, a.ay - a.ext.n - gap - b.ext.s);
   }
+  const sFrom = two ? r0 : r1;
   {
     const gap = len(G.sideCorridor);
-    const out = sSide > 0 ? r1.ext.e : r1.ext.w, back = sSide > 0 ? r2.ext.w : r2.ext.e;
-    shiftRoom(r2, r1.ax + sSide * (out + gap + back), r1.ay);
+    const out = sSide > 0 ? sFrom.ext.e : sFrom.ext.w, back = sSide > 0 ? r2.ext.w : r2.ext.e;
+    shiftRoom(r2, sFrom.ax + sSide * (out + gap + back), sFrom.ay);
   }
   const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
   const alcove: HallsRoom = { id: 'door', main: true, shape: 'round', x: r5.ax, y: doorY, r: G.alcove, edge: [loop(r5.ax, doorY, G.alcove, 24)], nav: [[r5.ax, doorY]] };
-  const rooms = [r0.room, r1.room, r2.room, r3.room, r5.room, alcove];
   const cor = (a: number, b: number, pa: [number, number], pb: [number, number]): HallsCorridor => ({ a, b, ax: pa[0], ay: pa[1], bx: pb[0], by: pb[1] });
   const sideOut: Side = sSide > 0 ? 'e' : 'w', sideIn: Side = sSide > 0 ? 'w' : 'e';
+  if (two) {
+    // Indexes 0 R0, 1 R2 (S), 2 R3 (B), 3 R5 (C, the door guard), 4 the door alcove.
+    const rooms = [r0.room, r2.room, r3.room, r5.room, alcove];
+    const corridors = [
+      cor(0, 2, port(r0, 'n'), port(r3, 's')),
+      cor(0, 1, port(r0, sideOut), port(r2, sideIn)),
+      cor(2, 3, port(r3, 'n'), port(r5, 's')),
+      cor(3, 4, port(r5, 'n'), [r5.ax, doorY]),
+    ];
+    const spots: Spot[] = [
+      { role: 'S', room: 1, x: r2.spot[0], y: r2.spot[1] },
+      { role: 'B', room: 2, x: r3.spot[0], y: r3.spot[1] },
+      { role: 'C', room: 3, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn, guard: true },
+    ];
+    for (const s of spots) { s.x = Math.round(s.x); s.y = Math.round(s.y); }
+    return { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms: [{ room: 2, slot: 1 }, { room: 3, slot: 2 }], tries: 0 };
+  }
+  const rooms = [r0.room, r1.room, r2.room, r3.room, r5.room, alcove];
   const corridors = [
     cor(0, 1, port(r0, 'n'), port(r1, 's')),
     cor(1, 3, port(r1, 'n'), port(r3, 's')),
@@ -1441,6 +1618,11 @@ export function genQuick(): GenMap {
 }
 
 /**
+ * Fewer, bigger fights (Steve, 21 Dec 2026, after "why are we killing anything in the dungeon?"): R1 and R3 are gone.
+ * The entrance R0 (always Round now) opens straight onto the fork, so the run is two fights before the boss, the fork room
+ * and the door guard (with its escort, KILN_ESCORT), and each hero picks a Spark at the entrance (KILN_RUN.startSparks).
+ * The text below tells the map as it was before that.
+ *
  * 1.0 CP2, the Kiln run (docs/design/checkpoint-2-grey-box.md, "The run"): 5 rooms with one fork, short corridors, no
  * side rooms and no pull that can be walked round (each pack wakes when a hero steps into its room). South to north:
  * R0 entrance, R1 (A, trash), R3 (B, trash), then two doors out of R3's north wall, both in sight: R6 (C, the hard door: a
@@ -1467,18 +1649,22 @@ export const KILN_RUN = {
   forkWide: [420, 480] as [number, number], forkLen: [700, 820] as [number, number],
   /** A twin's first half (the one on the path) in a fork room: small enough to stay 80 from the other fork room. */
   forkTwin: [360, 390] as [number, number],
-  /** V6 part 2: the chest room, a small round room off R1 or R0 (either side), on a side corridor. */
+  /** V6 part 2: the chest room, a small round room off R0 (either side), on a side corridor. */
   chestR: [250, 290] as [number, number],
+  /** Fewer, bigger fights (21 Dec 2026): the entrance's radius (Round, the fork's two doors in its north wall). */
+  entranceR: [380, 420] as [number, number],
+  /** Sparks each hero picks at the entrance (World), since the first room (the fork) meets a level 1 hero otherwise. */
+  startSparks: 1,
 };
 function genKilnRun(rnd: () => number): GenMap {
   const K = KILN_RUN;
   const len = (lh: [number, number]) => lh[0] + (lh[1] - lh[0]) * rnd();
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
   const sgn = () => (rnd() < 0.5 ? -1 : 1);
-  // V6 (12 Dec 2026): the entrance may be a Cross or a Twin too (its second half off to one side, off the walk).
-  const r0 = genRoom('R0', true, pick(K.entrance), rnd, { r: [360, 400], cSide: sgn() });
-  const r1 = genRoom('R1', true, 'round', rnd, { r: K.round });
-  const r3 = genRoom('R3', true, 'round', rnd, { r: K.round });
+  // Fewer, bigger fights (Steve, 21 Dec 2026): the fork's two doors open straight out of the entrance, so the entrance is
+  // Round (its two doorways stand in one curved wall, rimDoor) and the run is two fights before the boss: the fork room
+  // and the door guard. R1 (A) and R3 (B) are gone.
+  const r0 = genRoom('R0', true, 'round', rnd, { r: K.entranceR });
   const r5 = genRoom('R5', true, 'round', rnd, { r: K.round });
   const hardSide = sgn();
   const forkRoom = (id: string, side: number) => {
@@ -1487,7 +1673,7 @@ function genKilnRun(rnd: () => number): GenMap {
     if (shape === 'twin') return genRoom(id, true, 'twin', rnd, { twinR: K.forkTwin, cSide: side });
     if (shape !== 'hall') return genRoom(id, true, shape, rnd, { r: K.forkR });
     const g = genRoom(id, true, 'hall', rnd, { wide: K.forkWide });
-    // A fork Hall's length: shorter than a plain Hall's, so the walk stays inside the checker's 3,600-5,600.
+    // A fork Hall's length: shorter than a plain Hall's, so the walk stays inside the checker's range.
     const hy = Math.round(len(K.forkLen) / 2), hx = g.ext.e;
     g.room.parts = [{ b: [0, 0, hx, hy] }]; g.room.edge = [[-hx, -hy, hx, -hy, hx, hy, -hx, hy]]; g.room.r = dhypot(hx, hy);
     g.ext = { n: hy, s: hy, e: hx, w: hx };
@@ -1495,50 +1681,39 @@ function genKilnRun(rnd: () => number): GenMap {
   };
   const rh = forkRoom('R6', hardSide);
   const re = forkRoom('R4', -hardSide);
-  const chain = [r0, r1, r3];
-  for (let k = 1; k < chain.length; k++) {
-    const a = chain[k - 1], b = chain[k];
-    const gap = len(K.corridor);
-    const drift = (rnd() * 2 - 1) * gap * G.drift * 0.5;
-    shiftRoom(b, a.ax + drift, a.ay - a.ext.n - gap - b.ext.s);
-  }
-  // A doorway in a round room's north (or south) wall (R3 and R5 are always round), `dx` east of its axis, `G.port` inside the wall.
+  // A doorway in a round room's north (or south) wall (R0 and R5 are always round), `dx` east of its axis, `G.port` inside the wall.
   const rimDoor = (g: GenRoom, dx: number, north: boolean): [number, number] => {
     const r = g.room.r - G.port;
     return [g.ax + dx, g.ay + (north ? -1 : 1) * Math.sqrt(r * r - dx * dx)];
   };
-  const out3 = rimDoor(r3, 0, true)[1];
+  const out0 = rimDoor(r0, 0, true)[1];
   const runA = len(K.forkCorridor);
-  for (const [g, side] of [[rh, hardSide], [re, -hardSide]] as [GenRoom, number][]) shiftRoom(g, r3.ax + side * K.forkX, out3 - runA - (g.ext.s - G.port));
-  // R5 above the fork, its south doorways as far north of the fork rooms' north doorways as R3's are south of theirs.
+  for (const [g, side] of [[rh, hardSide], [re, -hardSide]] as [GenRoom, number][]) shiftRoom(g, r0.ax + side * K.forkX, out0 - runA - (g.ext.s - G.port));
+  // R5 above the fork, its south doorways as far north of the fork rooms' north doorways as R0's are south of theirs.
   const forkTop = Math.min(rh.ay - (rh.ext.n - G.port), re.ay - (re.ext.n - G.port));
   const runB = len(K.forkCorridor);
-  shiftRoom(r5, r3.ax, forkTop - runB - (r5.ext.s - G.port));
+  shiftRoom(r5, r0.ax, forkTop - runB - (r5.ext.s - G.port));
   const doorY = r5.ay - r5.ext.n - G.alcoveGap - G.alcove;
   const alcove: HallsRoom = { id: 'door', main: true, shape: 'round', x: r5.ax, y: doorY, r: G.alcove, edge: [loop(r5.ax, doorY, G.alcove, 24)], nav: [[r5.ax, doorY]] };
-  // Indexes: 0 R0, 1 R1, 2 R3, 3 R6 (hard), 4 R4 (easy), 5 R5, 6 the door alcove (DOOR_ROOM, as on every map).
-  const rooms = [r0.room, r1.room, r3.room, rh.room, re.room, r5.room, alcove];
+  // Indexes: 0 R0, 1 R6 (hard), 2 R4 (easy), 3 R5, 4 the door alcove (doorRoom finds it by id).
+  const rooms = [r0.room, rh.room, re.room, r5.room, alcove];
   const cor = (a: number, b: number, pa: [number, number], pb: [number, number]): HallsCorridor => ({ a, b, ax: pa[0], ay: pa[1], bx: pb[0], by: pb[1] });
   const corridors = [
-    cor(0, 1, port(r0, 'n'), port(r1, 's')),
-    cor(1, 2, port(r1, 'n'), port(r3, 's')),
-    cor(2, 3, rimDoor(r3, hardSide * K.door, true), port(rh, 's')),
-    cor(2, 4, rimDoor(r3, -hardSide * K.door, true), port(re, 's')),
-    cor(3, 5, port(rh, 'n'), rimDoor(r5, hardSide * K.door, false)),
-    cor(4, 5, port(re, 'n'), rimDoor(r5, -hardSide * K.door, false)),
-    cor(5, 6, port(r5, 'n'), [r5.ax, doorY]),
+    cor(0, 1, rimDoor(r0, hardSide * K.door, true), port(rh, 's')),
+    cor(0, 2, rimDoor(r0, -hardSide * K.door, true), port(re, 's')),
+    cor(1, 3, port(rh, 'n'), rimDoor(r5, hardSide * K.door, false)),
+    cor(2, 3, port(re, 'n'), rimDoor(r5, -hardSide * K.door, false)),
+    cor(3, 4, port(r5, 'n'), [r5.ax, doorY]),
   ];
   const spots: Spot[] = [
-    { role: 'A', room: 1, x: r1.ax, y: r1.ay },
-    { role: 'B', room: 2, x: r3.ax, y: r3.ay },
-    { role: 'C', room: 3, x: rh.ax, y: rh.ay, fork: 'hard' },
-    { role: 'F', room: 4, x: re.ax, y: re.ay, fork: 'easy' },
-    { role: 'E', room: 5, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn },
+    { role: 'C', room: 1, x: rh.ax, y: rh.ay, fork: 'hard' },
+    { role: 'F', room: 2, x: re.ax, y: re.ay, fork: 'easy' },
+    { role: 'E', room: 3, x: r5.ax, y: r5.ay - r5.ext.n + G.guardIn },
   ];
   for (const sp of spots) { sp.x = Math.round(sp.x); sp.y = Math.round(sp.y); }
-  const layoutRooms = [{ room: 1, slot: 0 }, { room: 2, slot: 1 }, { room: 3, slot: 2 }, { room: 4, slot: 2 }, { room: 5, slot: 3 }];
+  const layoutRooms = [{ room: 1, slot: 2 }, { room: 2, slot: 2 }, { room: 3, slot: 3 }];
   const base: GenMap = { rooms, corridors, spots, door: { x: r5.ax, y: doorY }, layoutRooms, tries: 0 };
-  return withChestRoom(base, [[r1, 1], [r0, 0]], rnd);
+  return withChestRoom(base, [[r0, 0]], rnd);
 }
 
 /**
@@ -1668,7 +1843,10 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
   const pk = (role: PackRole) => m.packs.find((p) => p.role === role)!;
   // Batch 8 fix 6a: Quick Delve's map (genQuick) is a full main path now (A, B, C, E), so every map walks G.walk.
   const C = m.packs.some((p) => p.role === 'C') ? pk('C') : undefined;
-  if (walk < G.walk[0] || walk > G.walk[1]) out.push(`the walk is ${Math.round(walk)}`);
+  // Fewer, bigger fights (21 Dec 2026): the Kiln run (the map with a fork) is two rooms long, so it walks less.
+  // Batch F: a TWO_FIGHTS place's map (R0, R3, R5) walks HALLS_GEN.twoWalk.
+  const wk = m.packs.some((p) => p.fork) ? G.runWalk : twoFightMap(m) ? G.twoWalk : G.walk;
+  if (walk < wk[0] || walk > wk[1]) out.push(`the walk is ${Math.round(walk)}`);
   let off = Infinity;
   if (C) for (let k = 1; k < line.length; k++) { const q = segClosest(C.x, C.y, line[k - 1].x, line[k - 1].y, line[k].x, line[k].y); off = Math.min(off, dhypot(C.x - q.x, C.y - q.y)); }
   // H5: on a raid's map C is the door guard, so it stands on the walk.
@@ -1716,8 +1894,8 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
     if (across < G.minAcross) out.push(`layout room ${rm.id} is ${Math.round(across)} across`);
   }
   if (roomAt(m, start.x, start.y, 30) !== 0) out.push('the entrance has no floor at its centre');
-  const aRoom = R[pk('A').room];
-  if (aRoom.shape && aRoom.shape !== 'round' && aRoom.shape !== 'ring') out.push(`A's room is a ${aRoom.shape}`);
+  const aRoom = m.packs.some((p) => p.role === 'A') ? R[pk('A').room] : undefined;
+  if (aRoom?.shape && aRoom.shape !== 'round' && aRoom.shape !== 'ring') out.push(`A's room is a ${aRoom.shape}`);
   return out;
 }
 

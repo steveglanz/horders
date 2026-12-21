@@ -11,6 +11,7 @@
 // Batch 7 fix step 5d: FLOOR=n tries another KEYS.floorGap (0 = off, main before 5d).
 // Batch 8 step 4: each run prints the win screen's progress line and SUMMARY counts wins that showed one.
 // Batch 9 fix 2b: PLAIN=n tries another KEYS.plainShare (0 = main before 2b).
+// Batch L step L7b: LIFT=n tries another KEYS.lootOver (-1 = off, main before L7b).
 // Batch 8 fix 9b: SUMMARY also counts lines by kind; HOLD=1 never spends at the Forge (a player who saves embers).
 // SKILL=0.6 makes the bot roll late more often (botInput's skill). BEFORE=1 plays the same runs with key loot and the Key Forge lead switched off (main before 6a). PER=1 tries another KEYS.ilvlPerLevel.
 //   HERO=tools/heroes/matrix/emberwright/hero-t13.json RUNS=20 DUNGEON=kiln npx vite-node tools/pastcaps.ts
@@ -35,6 +36,7 @@ if (process.env.REFIRE) REFIRE.step = Number(process.env.REFIRE); // 5b: 1e9 = n
 if (process.env.FLOOR) KEYS.floorGap = Number(process.env.FLOOR); // 5d: Key floor under the best Key won
 if (process.env.OTHER) KEYS.otherForgePerLevel = Number(process.env.OTHER);
 if (process.env.PLAIN) KEYS.plainShare = Number(process.env.PLAIN); // batch 9 fix 2b: 0 = plain wins pay nothing extra (main before 2b)
+if (process.env.LIFT !== undefined) KEYS.lootOver = Number(process.env.LIFT); // batch L step L7b: -1 = main before L7b
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
 const home = (process.env.DUNGEON ?? 'kiln') as DungeonId;

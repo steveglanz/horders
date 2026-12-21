@@ -111,6 +111,8 @@ export interface Hd2dModule {
    * square, for the hub's world boss card. False for a name it doesn't know.
    */
   drawBossPortrait?(ctx: CanvasRenderingContext2D, px: number, name: string): boolean;
+  /** The win screen's fallen boss and hero (renderer.ts standingFrame): a pixel set's standing frame, or null. */
+  standingFrame?(key: string): HTMLCanvasElement | null;
   /** Batch 16 step 2: the shared renderer's live geometries, textures and programs (tools/soakcheck.cjs reads it in town). */
   memory?(): { geometries: number; textures: number; programs: number } | null;
 }

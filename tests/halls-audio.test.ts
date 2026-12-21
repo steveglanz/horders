@@ -56,7 +56,8 @@ describe('Sound for Halls (Phase 18)', () => {
       const r = restCue(st, w.hallsResting, w.halls!.packs);
       if (r) { heard.push(r.id); expect(w.halls!.packs.some((pk) => pk.state === 'cleared')).toBe(true); expect(w.halls!.packs.some((pk) => pk.state === 'awake') || w.aliveEnemies > 0).toBe(false); }
     }
-    expect(heard.filter((id) => id.startsWith('packWake')).length).toBeGreaterThanOrEqual(3);
+    // The Kiln run is two fights before the boss since 21 Dec 2026 (fewer, bigger fights).
+    expect(heard.filter((id) => id.startsWith('packWake')).length).toBeGreaterThanOrEqual(2);
     expect(heard).toContain('catchBreath');
     expect(heard.at(-1)).toBe('doorSeal');
     // A fresh delve opens with a wake, never with Catch breath.
