@@ -23,6 +23,9 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
   background: linear-gradient(rgba(30, 10, 10, 0.7), rgba(18, 12, 14, 0.94) 38%, #120c0e 60%);
   color: #efe5d6; font: 400 17px/1.3 'Pixelify Sans', var(--sans, sans-serif); text-align: center;
   outline: none; user-select: none; -webkit-user-select: none;
+  /* Pixelify Sans's own "fi" ligature reads as an A ("firings" -> "Arings", 5zv panel): no ligatures. font-feature-settings
+     inherits and the font shorthand below doesn't reset it, unlike font-variant-ligatures. */
+  font-feature-settings: 'liga' 0, 'clig' 0;
 }
 #winflow[hidden] { display: none; }
 #winflow p { margin: 0; }

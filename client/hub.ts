@@ -400,6 +400,9 @@ export class Hub {
       if (townState(this.hero()).lit.trade) { this.go(this.tab === 'hero' ? 'town' : 'hero'); return; }
       // Batch 14 fix 7g: on the home hub the chip did nothing (new player, 2 taps of 2). The Hearthkeeper says when it opens.
       this.keeperSays(HOME_HUB_LINES.heroChip);
+      // Batch 16 step 5zz (new player, kid, 5zv panel: "I tapped it to see my new skill and got nothing"): the shut chip
+      // also lists the hero's skills (heroSkillsTip) under it, so the tap shows something of the hero.
+      toggleTip($('heroChip'));
     });
     $('townCanvas').addEventListener('click', (e) => {
       const s = this.townScaleNow;
@@ -531,6 +534,8 @@ export class Hub {
     // Batch 16 step 5zp (5zl panel, new player: "the chip looks tappable and gives no tap feedback"): until the hero page
     // opens the chip is drawn shut (dimmed, dashed edge); a tap still has the Hearthkeeper say when it opens.
     $('heroChip').classList.toggle('shut', !st.lit.trade);
+    if (st.lit.trade) $('heroChip').removeAttribute('data-tip');
+    else setTip($('heroChip'), () => heroSkillsTip(this.hero()));
     $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? (this.tab === 'hero' ? '. Back to Wick' : '. Open the Trade Hall') : '. Your hero page opens after your next delve'}`);
     // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
@@ -2304,4 +2309,15 @@ export class Hub {
 export function firstSentence(t: string): string {
   const i = t.indexOf('. ');
   return i < 0 ? t : t.slice(0, i + 1);
+}
+
+/**
+ * Batch 16 step 5zz: the shut hero chip's tip (before the hero page opens): the skills the hero's bar holds, in bar
+ * order. Game data only.
+ */
+export function heroSkillsTip(h: HeroProfile): string {
+  const cls = h.cls ?? 'emberwright';
+  const extra = bonusSlots(h) ?? [];
+  const rows = CLASSES[cls].abilities.filter((_, i) => slotOpen(i, h.level) || extra.includes(i)).map((a) => a.name);
+  return `<b>${CLASSES[cls].name}'s skills</b><br>${rows.join(' · ')}<br><span class="tip-m">They sit on your bar in a delve.</span>`;
 }

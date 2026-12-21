@@ -522,8 +522,9 @@ export class Hud {
     const r = b.getBoundingClientRect();
     const wd = n.offsetWidth;
     n.style.left = `${Math.round(Math.max(4, Math.min(innerWidth - wd - 4, r.left + r.width / 2 - wd / 2)))}px`;
-    // On the tile's own middle: above it the note covered the next tile's name (320 px, 2x2 bar).
-    n.style.top = `${Math.round(r.top + r.height / 2 - n.offsetHeight / 2)}px`;
+    // On the tile's own top half: above it the note covered the next tile's name (320 px, 2x2 bar), and on the middle it
+    // hid this tile's own name ("Ready in 3 s" over Flame Wave, 5zv small phone; batch 16 step 5zz). The name sits low.
+    n.style.top = `${Math.round(r.top + Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight)))}px`;
     b.classList.remove('denied');
     void b.offsetWidth;
     b.classList.add('denied');
