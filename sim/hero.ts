@@ -498,10 +498,11 @@ export interface TryMark {
 export const BEST_TRY = { step: 0.01 };
 
 /** How close a lost run came (see TryMark), or undefined for a win or a run with no fights. */
-export function tryMark(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'fights' | 'bossLeft'>): TryMark | undefined {
+export function tryMark(s: Pick<RunSummary, 'victory' | 'fightsCleared' | 'fights' | 'bossLeft' | 'fightsMet'>): TryMark | undefined {
   const of = s.fights ?? 0;
   if (s.victory || of <= 0) return undefined;
-  const cleared = Math.max(0, Math.min(of, s.fightsCleared ?? 0));
+  // Step 5zx: fightsMet counts the fights as the player does (a two-fight map is 3), fightsCleared route slots (5).
+  const cleared = Math.max(0, Math.min(of, s.fightsMet ?? s.fightsCleared ?? 0));
   const boss = s.bossLeft !== undefined ? Math.max(0, Math.min(1, s.bossLeft)) : undefined;
   const p = (cleared + (boss !== undefined && cleared >= of - 1 ? 1 - boss : 0)) / of;
   return { p: Math.round(p * 1000) / 1000, fight: Math.min(of, cleared + 1), of, ...(boss !== undefined && cleared >= of - 1 ? { boss: Math.round(boss * 100) } : {}) };

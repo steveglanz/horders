@@ -2,7 +2,7 @@
 //
 //   (a) Omens: the place pill counts the world boss's Omen once its status arrives (was "5 Omens" on a fresh load,
 //       "6" after any other screen). The boss status is stubbed (no backend here): cloud.online and cloud.bossStatus.
-//   (b) Two drafts back to back: the first says "Pick 1 of 2", the second "Pick 2 of 2" and the Spark just taken.
+//   (b) Two drafts back to back: the first says "Spark 1 of 2", the second "Spark 2 of 2" (step 5zx; was "Pick") and the Spark just taken.
 //   (c) Town: one "New" tag at a time when every building is new at once (casual: five at once).
 //   (d) Bags: the "Wearing now" line says the gear score change (average item level of worn gear), not the stat gap.
 //   (e) 3D Flue chimneys: covered by tests/flue-stack.test.ts; Main menu keeps the place played: tools/againcheck.cjs.
@@ -100,10 +100,10 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
     // Exactly two levels at once (the loadout's XP bonus divided out, a level at a time).
     await page.evaluate(() => { const w = window.__ember.scene().world, p = w.player, to = p.level + 2; for (let k = 0; k < 20 && p.level < to; k++) w.gainXp(((p.xpToNext - p.xp) * 1.01) / (w.loadout.xpMult || 1)); });
     const d1 = await page.waitForFunction(() => { const d = document.getElementById('draft'); return !d.hidden && document.querySelectorAll('#cards .card').length ? document.getElementById('draftLevel').innerText : null; }, null, { timeout: 30000 }).then((h) => h.jsonValue(), () => '');
-    check(/Pick 1 of [23]/i.test(d1), `(b) first draft: "${d1.replace(/\n/g, ' / ')}"`);
+    check(/Spark 1 of [23]/i.test(d1), `(b) first draft: "${d1.replace(/\n/g, ' / ')}"`);
     const name = await page.evaluate(() => { const c = document.querySelector('#cards .card'); const n = c.querySelector('.name')?.firstChild?.textContent ?? ''; c.click(); return n; });
-    const d2 = await page.waitForFunction(() => { const d = document.getElementById('draft'); const t = document.getElementById('draftLevel').innerText; return !d.hidden && /Pick 2/i.test(t) ? t : null; }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => '');
-    check(/Pick 2 of [23]/i.test(d2) && d2.toLowerCase().includes(`took ${name}`.toLowerCase()), `(b) second draft: "${d2.replace(/\n/g, ' / ')}" (took ${name})`);
+    const d2 = await page.waitForFunction(() => { const d = document.getElementById('draft'); const t = document.getElementById('draftLevel').innerText; return !d.hidden && /Spark 2 of/i.test(t) ? t : null; }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => '');
+    check(/Spark 2 of [23]/i.test(d2) && d2.toLowerCase().includes(`took ${name}`.toLowerCase()), `(b) second draft: "${d2.replace(/\n/g, ' / ')}" (took ${name})`);
     check(!errs.length, `no page errors ${errs.length ? JSON.stringify(errs.slice(0, 3)) : ''}`);
     await ctx.close();
   } finally { await browser.close(); srv.close(); }

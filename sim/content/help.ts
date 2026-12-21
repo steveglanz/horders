@@ -58,9 +58,12 @@ export const HELP = {
   /** The run HUD's level badge (batch 14 fix 7b): the run's own level, not the hero's Lv, not a run count and not a floor;
    *  since batch 16 step 5a it says "Run Lv" over the number and fills with XP, and a tap shows this.
    *  Batch 16 step 5n (20 Dec panel): 4 lines on a phone was long (kid), and "each new level brings a Spark" read as
-   *  "no Spark at level 2" when that level came mid-fight (co-op duo, veteran): the draft opens once the fight ends. */
+   *  "no Spark at level 2" when that level came mid-fight (co-op duo, veteran): the draft opens once the fight ends.
+   *  Batch 16 step 5zx (5zv panel, 5 testers): "Starts at 1" was untrue once the entrance Sparks (KILN_RUN.startSparks,
+   *  TWO_FIGHT_TUNE sparks) put a hero at Run Lv 2-3 before the first fight; "starts over" is true either way (and the
+   *  draft's reset note says the same words, RUN_LEVEL_RESET). Under 140 characters (5n). */
   runLevel:
-    'Run level: your level for this run only, not your hero\'s. Each level brings a Spark once the fight ends. Starts at 1 every delve.',
+    'Run level: your level for this run only, not your hero\'s. Each level brings a Spark once the fight ends. Starts over each delve.',
   /** Under talent-card tooltips: damage figures are base numbers. */
   cardNumbers: 'Damage numbers on Sparks are before your damage bonuses from gear, Might and level.',
   /** Draft tip on the pick that reaches a plain Spark's last rank (MAXED_SPARK). */
