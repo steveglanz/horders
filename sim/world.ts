@@ -1512,6 +1512,8 @@ export interface RunSummary {
    */
   bossLeft?: number;
   fights?: number;
+  /** Step 5zx: fights won as the player counts them (World.fightTally; fightsCleared counts route slots for embers). */
+  fightsMet?: number;
 }
 
 function pool<T>(n: number, make: () => T): T[] {
@@ -3084,6 +3086,31 @@ export class World {
     this.victory = true;
   }
 
+  /**
+   * Batch 16 step 5zx (5zv panel, 6 testers: the boss bar said "Fight 5 of 5" while the goal line said "2 rooms to the
+   * boss"): the delve's fights as the player counts them, the boss and a Deeper Door fight included, the world boss's
+   * shadow left out. A Halls map counts its main-path packs (the fork's two doors as one) and the boss, so a two-fight
+   * map is 3 fights; `route` keeps the old length there (pack slots and run embers read it, so it stays as is).
+   * `cleared` is the fights won so far (all of them on a win).
+   */
+  fightTally(): { of: number; cleared: number } {
+    const m = this.halls;
+    if (!m) {
+      const of = this.route.filter((r) => r !== 'worldShadow').length;
+      return { of, cleared: this.victory ? of : Math.min(this.encounter, of) };
+    }
+    const main = m.packs.filter((p) => p.main && !p.fork).length + (m.packs.some((p) => p.main && p.fork) ? 1 : 0);
+    const deeper = this.deeper ? 1 : 0;
+    const of = main + 1 + deeper;
+    return { of, cleared: this.victory ? of : m.done ? main + deeper : Math.min(this.hallsMain, main) };
+  }
+
+  /** Step 5zx: the fight under way (or the next one, between fights), 1 to fightTally().of. */
+  fightNow(): number {
+    const t = this.fightTally();
+    return Math.min(t.cleared + 1, t.of);
+  }
+
   summary(): RunSummary {
     return {
       victory: this.victory,
@@ -3118,7 +3145,9 @@ export class World {
       ...(this.player.relic ? { relic: this.player.relic } : {}),
       ...(this.jar?.result ? { jar: this.jar.result } : {}),
       ...(this.dares.length ? { dares: [...this.dares] } : {}),
-      fights: this.route.filter((r) => r !== 'worldShadow').length,
+      // Step 5zx: the fights the player met, as the HUD and end screen count them (fightTally), for the best-try mark.
+      fights: this.fightTally().of,
+      fightsMet: this.fightTally().cleared,
       ...(!this.victory && this.bossSpawned ? { bossLeft: this.bossLeft() } : {}),
     };
   }
@@ -11606,7 +11635,8 @@ export class World {
     if (e.kind === 'vorhulm' && (this.swallowed >= 0 || this.inhaleStage > 0)) return;
     // The Glass Heir: not while a Glass Double's beam is up (RESTLESS; one answer on screen at a time, #1086).
     if (e.kind === 'lensmother' && this.telegraphs.some((t) => t.alive && t.owner >= 0 && this.enemies[t.owner]?.kind === 'glassDouble')) return;
-    this.tgT = move.every ?? TOGETHER.every;
+    // FILL_PLAYER_JOB.every (step 5zs): in a Fill run every boss's party move comes this often (Cousins and raid bosses were 30 s).
+    this.tgT = this.fillBots ? FILL_PLAYER_JOB.every : (move.every ?? TOGETHER.every);
     this.tgName = move.name;
     if (move.kind === 'spread') {
       this.tgMarkT = TOGETHER.spread.show;
@@ -14761,8 +14791,12 @@ export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, r
  * wins (avg Ember 8/8, Bulwark 7/8, Flue Lumen 8/8) while a still one loses more on screen in the first 30 s (Ember
  * 22 -> 57%, Bulwark 16 -> 26%, Lumen 9 -> 14%). Measured with tools/bossfeel.ts STILL_BOSS=1 and roomfeel, seeds 1-8
  * (project files horders/classes/batch16-step5zm/).
+ * `every` (batch 16 step 5zs, Steve's pick 20 Dec 2026 "Both"): in a Fill run every boss's party move (TOGETHER) comes
+ * every 21 s; the Cousins and raid bosses were 30 s, so a 30 s window by hand met 0-1 marks (Flue t12: 0 of 8). At 21 s
+ * every 10-40 s window met one (8/8 on Ash Bulwark, Ash Ember, Flue Lumen), a still Lumen lost 15 -> 25% on screen in it
+ * and a moving player's wins held (avg 7/8/8 -> 7/7/8). Seeds 1-8, project files horders/classes/batch16-step5zs/.
  */
-export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85 };
+export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85, every: 21 };
 export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };

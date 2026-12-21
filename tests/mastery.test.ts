@@ -94,6 +94,16 @@ describe('1.0 CP2 mastery card: the lines', () => {
     expect(mastery({ ...base, victory: true, player: { tells: 4, dodges: 4 } }).lesson).toBe('Clean run. Try the next tier.');
   });
 
+  it('a win at the top tier or on a Key points at Keys, not a next tier (batch L step L7c)', () => {
+    const win = { ...base, victory: true };
+    expect(mastery(win).lesson).toBe('Win the next tier for better loot.');
+    expect(mastery({ ...win, tier: 15 }).lesson).toBe("Tier 15 is the top. Delver's Keys go on, with better loot.");
+    expect(mastery({ ...win, tier: 16 }).lesson).not.toMatch(/next tier/);
+    expect(mastery({ ...win, tier: 15, player: { tells: 2, dodges: 2 } }).lesson).toBe("Clean run. Tier 15 is the top: Delver's Keys go on.");
+    expect(mastery({ ...win, tier: 15, key: 44 }).lesson).toBe('Win a higher Key for better loot.');
+    expect(mastery({ ...win, tier: 15, key: 44, player: { tells: 2, dodges: 2 } }).lesson).toBe('Clean run. Try a higher Key.');
+  });
+
   it('a stun class gets no Kick tile; a run that sets no best time gets no best line', () => {
     const m = mastery({ ...base, kick: false, timed: false, player: { castsMissed: 3, interrupts: 3 } });
     expect(m.tiles).toEqual([]);
@@ -111,6 +121,7 @@ describe('1.0 CP2 mastery card: the lines', () => {
     const lines = [
       mastery(base), mastery({ ...base, soaks: 1 }), mastery({ ...base, player: { tells: 9 } }), mastery({ ...base, player: { castsMissed: 9 } }),
       mastery({ ...base, victory: true }), mastery({ ...base, victory: true, player: { tells: 1, dodges: 1 } }),
+      mastery({ ...base, victory: true, tier: 15 }), mastery({ ...base, victory: true, tier: 15, player: { tells: 1, dodges: 1 } }), mastery({ ...base, victory: true, key: 9 }),
     ].flatMap((m) => [m.lesson, m.best, m.blow]);
     for (const l of lines) {
       expect(l).not.toMatch(/[!—…]/);
