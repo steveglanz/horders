@@ -12986,7 +12986,9 @@ export class World {
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
           if (q.hp <= 0) continue;
-          this.addTelegraph('circle', q.x, q.y, REGENT.ashRadius, 0, 0, REGENT.ashCast, dmg, 'hit', i);
+          // Batch 16 step 5zzc: named, so the big-hit float and "Felled by" say Ash Fall (it drew with no cast, so had no name).
+          const t = this.addTelegraph('circle', q.x, q.y, REGENT.ashRadius, 0, 0, REGENT.ashCast, dmg, 'hit', i);
+          if (t) t.blow = 'Ash Fall';
         }
       }
     }
