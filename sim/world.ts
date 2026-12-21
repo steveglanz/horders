@@ -3310,7 +3310,8 @@ export class World {
     const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
     const quick = inBoss && this.quickBoss() > 1 ? QUICK_RUN.bossHit : 1;
     // Batch 12 step 1: a class whose remade Kiln Mother fight KILN_SOLO lengthened takes softer hits in it (KILN_SOLO_HIT).
-    const kiln = inBoss && this.kilnSolo && !this.easeIn ? KILN_SOLO_HIT[this.cls] ?? 1 : 1;
+    // Steve's 20 Dec playtest ("boss still easy"): the ease-in delves take KILN_EASE_IN_HIT in her fight.
+    const kiln = inBoss && this.kilnSolo ? (this.easeIn ? KILN_EASE_IN_HIT[this.cls] : KILN_SOLO_HIT[this.cls]) ?? 1 : 1;
     return this.boilMult * open * entry * quick * kiln * (hit !== undefined && inBoss ? hit : 1);
   }
 
@@ -15122,8 +15123,16 @@ export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = {
  * early ones to the Fury and Restless hounds (Lumen 0.68 alone: t3 15/24).
  */
 export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.6, slagbinder: 0.8 };
-/** The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT. */
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
+/**
+ * The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT.
+ * Steve's 20 Dec playtest (solo Emberwright, fresh hero: "boss still easy"): on the ease-in an average Emberwright ended her
+ * fight at 85-91% health and a Lumen at 85-87% (tools: horders/classes/kiln-stage-20dec/kmstage.ts, seeds 1-16, delves 2
+ * and 3), while geared heroes at tiers 1-3 already end at 45-84%. Emberwright 0.6 -> 0.5 and Lumen 1 -> 0.8 (a little more
+ * fighting), and KILN_EASE_IN_HIT on her hits: average Emberwright 57-72% left (wins 14-15/16), Lumen 69-75% (16/16).
+ */
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.5, lumen: 0.8, bulwark: 0.6, duskblade: 0.8 };
+/** Steve's 20 Dec playtest: her hits on the ease-in, by class (melee already take HARDER and end at 54-80%). */
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.3, lumen: 1.6 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
