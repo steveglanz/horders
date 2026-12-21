@@ -88,4 +88,21 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
     (w as unknown as { clearEncounterFor: (d: unknown) => void }).clearEncounterFor({ id: 'lensbearer' });
     expect(p.hp / p.maxHp).toBeCloseTo(0.1 + TWO_FIGHT_TUNE.glarewell!.heal!, 2);
   });
+  // F3 the Coldmarrow (TWO_FIGHT_TUNE): as the Glarewell, but its visitors stay in the escort and no Dimhorn joins it.
+  it('the Coldmarrow: 2 Sparks, no Dimhorn in the escort, a bigger heal and the rare roll', () => {
+    expect(TWO_FIGHTS).toContain('coldmarrow');
+    const T = TWO_FIGHT_TUNE.coldmarrow!;
+    expect(T.sparks).toBe(2);
+    expect(T.heal).toBe(0.6);
+    expect(T.guardRare).toBe(true);
+    let seen = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = mk('coldmarrow', seed, 10);
+      const E = pack(w, 'E')!;
+      const esc = E.foes.filter((f) => f.trash);
+      seen += esc.length;
+      expect(esc.some((f) => f.kind === 'dimhorn'), `seed ${seed}`).toBe(false);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
 });

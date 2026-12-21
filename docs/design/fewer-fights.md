@@ -112,3 +112,39 @@ were refreshed with `UPDATE=1 PLACES=glarewell`; gate pass. Never-lose Glarewell
 Open: the Duskblade is the one class below main at the Glarewell (t7 15/24 vs 21/24 on 24 seeds); its losses are the door
 guard's Lens and Shades and the boss. If a later check finds it under the 60% floor, a Duskblade boss share or a smaller
 escort for the Glarewell (`TWO_FIGHT_TUNE.escort`) is the knob.
+
+## F3: the Coldmarrow (batch F, 21 Dec 2026)
+
+- **The map:** the Coldmarrow joins `TWO_FIGHTS`: R0, R3 (B, the trash room with its job), R5 (E, the door guard and its
+  escort), then the Banked Queen. The trash room A and the named fight C are gone from the run.
+- **Per-place tuning** (`TWO_FIGHT_TUNE.coldmarrow`): the Glarewell's set without `visitB` (the Coldmarrow's visitors,
+  Hounds and Spouts, stay in the door guard's escort).
+  - `sparks: 2`: with one (first try, TWO_FIGHTS alone), heroes met the Banked Queen at level 4 (main 5), wins t4/10/13 fell
+    160 -> 153 of 180 and 13 runs died in a room (main 17).
+  - `escortSkip: ['dimhorn']`: in that first try the Dimhorn (the place's twist, a charging brute) came with the escort, and
+    4 of the 13 room deaths (Lumen, Slagbinder) were at the door guard with a Dimhorn in it.
+  - `heal: 0.6` and `guardRare`: as the Glarewell (no room between B and the guard; no named fight on the path to drop gear).
+    Not measured one by one: with 2 Sparks alone wins were 175/180, but the gate cell's Bulwark and Lumen bosses ran 91 and
+    101 s; with the whole set every gate boss was 73-81 s.
+- **Boss shares:** unchanged.
+
+Measured (geared heroes, average skill, Omens rotated, seeds 1-12; probe project files
+horders/design/fewer-fights-21dec/glarewell/gwrun.ts with D=coldmarrow). Median seconds from the start to the boss, main ->
+this change, and the boss fight (average) main -> this change:
+
+| Class | to boss t4 | t10 | t13 | boss fight t4 / t10 / t13 |
+|---|---|---|---|---|
+| Bulwark | 73 -> 47 | 85 -> 51 | 97 -> 55 | 52 -> 64 / 73 -> 79 / 74 -> 78 |
+| Duskblade | 74 -> 45 | 91 -> 52 | 89 -> 53 | 69 -> 67 / 80 -> 87 / 97 -> 102 |
+| Emberwright | 87 -> 52 | 104 -> 57 | 99 -> 58 | 99 -> 96 / 72 -> 80 / 71 -> 72 |
+| Lumen | 91 -> 54 | 114 -> 65 | 113 -> 60 | 77 -> 78 / 83 -> 94 / 112 -> 101 |
+| Slagbinder | 82 -> 53 | 96 -> 60 | 97 -> 57 | 70 -> 79 / 89 -> 80 / 72 -> 71 |
+
+Wins t4/10/13 (180 runs): main 160 (17 room deaths), this change 177 (1 room death). Gate cell (`CHECK=1 PLACES=coldmarrow`,
+t10, seeds 1-6): main wins 23/30, bosses Ember 55, Dusk 91, Bul 92, Lumen 131 (Lumen 2/6, under the floor), Slag 68 s;
+this change wins 29/30, bosses 73 / 77 / 81 / 81 / 76 s. The Emberwright boss moved 55 -> 73 s (more than the 20% rule 4
+allows, into the 60-90 band), so the Coldmarrow's five baseline cells were refreshed with `UPDATE=1 PLACES=coldmarrow`
+(no other place's cells changed); `CHECK=1 PLACES=foundry,glarewell,coldmarrow` passes.
+
+Open: boss fights over 90 s on the probe at t13 (Duskblade 102, Lumen 101; main 97 and 112) and t10 Lumen 94 (main 83).
+Never-lose Coldmarrow is left to CI.
