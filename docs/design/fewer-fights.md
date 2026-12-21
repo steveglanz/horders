@@ -73,3 +73,42 @@ tools/matrix.ts`: the t4 Lumen and Slagbinder boss cells (85 and 79 s, inside 60
 baseline (67 and 62 s: the hero now meets her a level lower), so the Foundry's baseline cells were refreshed with
 `UPDATE=1 PLACES=foundry` (only the Foundry's five cells changed; door-guard fight 20-34 s, was 12-21 s; whole delve
 129-156 s, was 154-184 s); gate pass.
+
+## F2: the Glarewell (batch F, 21 Dec 2026)
+
+- **The map:** the Glarewell joins `TWO_FIGHTS` (F1's shared shape): R0, R3 (B, the trash room with its job), R5 (E, the
+  door guard and its escort), then the Lens Mother. The named fight C and the trash room A are gone from the run.
+- **Per-place tuning** (`TWO_FIGHT_TUNE`, sim/halls.ts; the Foundry uses none of it). Each one fixed a measured loss:
+  - `sparks: 2` at the entrance (not 1): with one, a hero met the Lens Mother at level 4 and her fight ran 99-129 s for
+    the Emberwright and Slagbinder; with two the levels at the door guard (4) and the boss (5) are main's.
+  - `visitB`: the visitors join B, never the door guard's escort. With them in the escort the guard was 11 foes (Lens and
+    four Shades, the escort, two visitors) and a Duskblade died there in 6 of 12 runs at t12.
+  - `escortSkip: ['lampeye']`: an escort Lampeye stood behind the Lens and Shades and its Searing Look hit a melee hero for
+    ~200 (40% of their health) a cast, while they couldn't reach it.
+  - `heal: 0.6`: a room clear gives back 60% of max health, not 30%. With no room between B and the door guard, a melee hero
+    walked into the guard at about half health (main: full, after A and C).
+  - `guardRare`: the door guard pays one extra roll on the rare loot table (as the Kiln's hard door does). On main the
+    named fight on the path (C, and B from tier 4) dropped gear mid-run; without it the Duskblade lost the boss on seeds it
+    won on main (gate cell 11/24 -> 15/24 with this).
+- **Boss shares:** unchanged (2 Sparks keep the boss level at 5).
+
+Measured (geared heroes, average skill, Omens rotated, seeds 1-12; probe project files
+horders/design/fewer-fights-21dec/glarewell/gwrun.ts). Median seconds from the start to the boss, main -> this change:
+
+| Class | t3 | t7 | t12 | boss fight t3 / t7 / t12 |
+|---|---|---|---|---|
+| Bulwark | 73 -> 44 | 88 -> 53 | 97 -> 58 | 61 / 65 / 65 |
+| Duskblade | 64 -> 40 | 89 -> 57 | 93 -> 66 | 72 / 71 / 70 |
+| Emberwright | 89 -> 69 | 116 -> 69 | 116 -> 74 | 71 / 106 (main 117) / 88 |
+| Lumen | 86 -> 74 | 118 -> 88 | 135 -> 106 | 92 / 83 / 88 |
+| Slagbinder | 74 -> 54 | 85 -> 51 | 90 -> 57 | 82 / 71 / 80 |
+
+Wins t3/7/12 (all classes, 180 runs): main 171, this change 171 (Duskblade 24 vs 28, Emberwright 32 vs 30, Lumen 35 vs 35).
+`PLACES=glarewell SEEDS=1-24 tools/matrix.ts` (the gate cell, t7): wins main 99/120, this change 104/120 (Emberwright
+13 -> 20, Lumen 18 -> 24, Duskblade 21 -> 15, Bulwark 23 -> 23, Slagbinder 24 -> 22). The fast gate's 6 seeds then read
+the Bulwark boss 57 s and the Lumen door guard 47 s (24-seed medians 67 and 38 s), so the Glarewell's five baseline cells
+were refreshed with `UPDATE=1 PLACES=glarewell`; gate pass. Never-lose Glarewell boss kill: pass.
+
+Open: the Duskblade is the one class below main at the Glarewell (t7 15/24 vs 21/24 on 24 seeds); its losses are the door
+guard's Lens and Shades and the boss. If a later check finds it under the 60% floor, a Duskblade boss share or a smaller
+escort for the Glarewell (`TWO_FIGHT_TUNE.escort`) is the knob.
