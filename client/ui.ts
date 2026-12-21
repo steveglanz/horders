@@ -1954,13 +1954,15 @@ export class Hud {
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
       const fold = n > 0 && refireOpen(hero);
+      // Batch L step L7b: worn Treasures a copy raised this run (their copies are not in rewards.items).
+      const raisedWorn = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${worn ? ` · ${worn} equipped` : ''}</span></div>`;
       // Batch 14 fix 7f (18 Dec panel: "iLvl" and "Gear score" with no line): the first loot rows a hero sees say what
       // the number on them is, once (tipsSeen ilvl).
       const ilvlLine = n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length, 0, raisedWorn)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
         : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');

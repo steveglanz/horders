@@ -333,3 +333,28 @@ Seed 7 hung at delve 424 (minute 1163, a Kiln Key win was the last line; no new 
 
 **Done-when met on Key wins (both inside 55-75%, no fails).** Still high on seed 7: top Key and gear score past L7's, because Key and "Toward the Forge" pay scale with Key level (Key pay is linear in level, so a fast climb feeds itself). L7b (a drop that can beat Refired gear) is judged on this income.
 
+
+## 16. Step L7b built (21 Dec 2026): a Key chest piece that can beat Refired gear
+
+**Why nothing could beat it.** On the L7 hour-15 save (Emberwright, worn iLvl 76-77, five of six slots Mythic or Legendary Treasures at rank 3, the ring a strong Mythic), a Key +43 chest held pieces at iLvl 54-58. Neither of the two options in the roadmap row was enough on its own:
+- *A piece at the item level of the one it replaces* already happens: since L2 a new piece takes the slot's Forge levels when you wear it, and the score that says "better" counts it as worn (`asWorn`). Still 0 better pieces.
+- *Key loot at the Refire cap, or one level over what you wear*: measured with a raise of +1, +2, +3 and +5 item levels, still 0 better pieces in 500 Key wins. A worn Treasure's named effect outscores about ten item levels of stats, and most Epic+ drops past the caps are copies of Treasures you hold at rank 3 (they break down for embers).
+
+**Built (design call, open to Steve's veto).** Past the caps (`refireOpen`), a **won Key run's first chest piece is made for what you wear**: a **Mythic** for the **slot with your lowest worn item level** (random among ties), arriving **`KEYS.lootOver` = 1 item level over** the piece worn there.
+- If you wear a **Treasure** there, the piece is a copy of it, so it **raises your Treasure** ("Your gloves go up: iLvl 76 to 77" on the chest, "a worn piece went up" on the end screen's loot line). A Treasure worn out of its own slot (a Cork Ring worn as the amulet) keeps its slot.
+- Otherwise it is a **plain piece of that slot** that competes on its roll, ring effect or amulet buff (it can lose to a best-of-dozens roll).
+- **A higher copy of the same rarity never lowers what you wear**: it keeps whichever roll is better, the copy's or yours raised to its level (`takeCopy`; this applies to every Treasure copy, not only Key ones).
+- The rest of the chest, and everything below the caps, plain wins, Quick Delve and Boss Rush, roll as before. `KEYS.lootOver` -1 switches it off.
+
+**Measured.**
+
+| | Before (lootOver -1) | After (lootOver 1) |
+|---|---|---|
+| Hour-15 save, 500 Key +43 wins (`tools/keyups.ts`): a worn slot got better | 3 (1%) | 351 (70%); the other 30% are the strong ring, whose roll is hard to beat |
+| Loot probe (`_lootprobe.ts KEYS=1`, Kiln climb, 100 delves) longest dry stretch, delves 51-100: Emberwright / Bulwark / Lumen / Cutwick | 13 / 13 / 13 / 13 | **3 / 5 / 3 / 1** (target 8 or under) |
+| Upgraded slots a delve, delves 51-100 | 0.0-0.4 | 0.3-0.7 |
+| Past-caps probe (`pastcaps.ts` AVG=1 MIX=1 FIRE=1, hour-15 save, 150 runs, 2 seeds): gear score at the end (start 76.5) | 84.7 / 84.5 | **94.0 / 94.0** |
+
+**The cost: gear past the caps grows about twice as fast** in the probe (+8 to +17.5 over 150 runs), because a lifted piece is a free item level on top of the Refires (Refires slow a little: a piece further over the cap costs more, so more embers sit unspent). pastcaps wins every run either way, so it can't say what this does to the Key band (55-75%); a steeper Refire (`REFIRE.step` 0.5, 1, 2) took gear back to 87-89 but brought the dry stretches back (11-16), so it is left alone. **Roadmap L7d** re-runs the 20-hour check on seeds 7 and 8 and the two testers on a fresh hour-15 save; if Key wins go over 75%, the next lever is Key foe growth (`KEYS.hpPerLevel`/`dmgPerLevel`) or a lift on every other Key win, not the lift itself.
+
+Runs and probe: project files horders/design/loot-chase-20dec/l7b/.
