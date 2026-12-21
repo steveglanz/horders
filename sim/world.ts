@@ -15318,7 +15318,9 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Batch 13 step 3 (18 Dec 2026): t5-6 the same way as t4. The Slagbinder's Fill party (Bulwark, Lumen, Duskblade) ran
   // 106 s at t5 and 95-121 s at t6 (its long fights lost before; seeds 1-6); now 86 / 79 s, 6/6 wins each. The other four
   // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
-  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 1.0, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.96, hit: 0.57, party: { emberwright: 2.0 } } },
+  // Batch F step F5 (21 Dec 2026, two fights before the boss): t4-6 hp x0.77 (1.1/1.0/0.96 before); with fewer rooms
+  // the party met him ~20 s slower to kill (84-106 s); now 66-90 s (seeds 1-6, each lead's party).
+  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
