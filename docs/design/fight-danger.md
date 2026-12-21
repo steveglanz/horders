@@ -635,3 +635,35 @@ The 5zl panel's min-maxer killed the Kiln Mother 6.5 s after engaging at Kiln t1
 - **Fix (no numbers changed):** in the remade fight's stage 1, once her kiln step is crossed she holds at 60%, her reel ends, and her next tick walks her in; a hit that would kill her in stage 1 is checked too. After: bot 28-35 s in 8 of 8, she enters the kiln at 60% every seed; casual 29-51 s, avg 28-40 s, all wins. A player who stands still through the kiln (probe `PLAYER=still`, no move once she is up) now meets the kiln heat every fight: 5 of 8 wins (was 7 of 8). Kiln t1 gate pass (boss 65-76 s); full vitest pass with the taunt test killing her in stage 3; tests/kiln-step-hold.test.ts.
 - **Still true:** the hour-10 hero is far past Kiln t15. Her two damage windows last ~6-10 s together; the rest is the kiln stage. That is the tier row working (a beaten tier is a farm), not a bug.
 - **Found, not changed:** the Key run's boss is smaller than the plain tier-15 boss. Kiln Mother health on this save: plain t15 149,332 (TIER_BOSS), Key +11 (the Key it offers) 60,824, Key +22 96,618, because #1374 takes Key runs off TIER_BOSS. Key difficulty is judged by Key win rate on the 20-hour runs, so this is a note for whoever next tunes Keys, not a fix here.
+
+## Step 5zzc (batch 16, 21 Dec 2026): the party healer falls first
+
+The 5zza co-op duo's Lumen (Flue t12, Fill bots) sank to 53/565 in fight 1 and went 206 -> 0 in 2 s in fight 2, then
+the party wiped. Measured with new `tools/healerfirst.ts` (one hand-played hero + Fill bots as the client fills them,
+`HERO_FILE=hero-t13.json`, seeds 1-16, Flue t12). It books who goes down first in each fight, how often the player is
+the lowest living hero by share of health, and heals that reach the player from another hero.
+
+| player | wins | runs where the player went down first | player lowest | heals on player from others |
+| --- | --- | --- | --- | --- |
+| Lumen casual | 10/16 | 8/16 | 31-32% | 0 |
+| Lumen driver (panel-like) | 5/16 | 9/16 | 32-37% | 0 |
+| Lumen avg | 10/16 | 2/16 | 23-24% | 0 |
+| Lumen bot (8 seeds) | 8/8 | 0/8 | 26% | 0 |
+| Emberwright casual | 13/16 | 5/16 | 44-52% | 2,210-2,556 |
+| Duskblade casual (8 seeds) | 0/8 | 4/8 | 40% | 1,175 |
+
+(Lowest share: 1 in 4 heroes = 25% if even.) Rooms had no downs in any run; every down was in the Furnace Regent fight.
+
+- **Every fall of the player Lumen is Ash Fall** (Regent phase 2: a red circle under every hero every 6 s, ~244 a hit
+  at t12 = 43% of her 565). The casual and driver forget to step out; two circles in a row fell her. Bots step out.
+- **No heal ever reaches her (0 in every run).** A Fill party around a Lumen has no other healer (Bulwark, Duskblade,
+  Emberwright), so only her own Sunmote (when she is lowest) and Radiant Burst heal her: 3.4-10.3k a run.
+- **She does not fall first in most runs:** 8/16 casual, 9/16 driver, 2/16 avg, 0/8 bot. A casual Emberwright with a
+  bot healer behind him falls first 5/16 and is the lowest hero more often than the Lumen (44-52%). The gap a healer
+  pays for having no healer is ~3-4 runs in 16, at a dodgeable move.
+- **Written reason, no balance change:** the row's rule was "fix only if she falls first in most runs"; she doesn't,
+  and what fells her is standing in Ash Fall, the fight's must-move, not a missing bot heal. A bot heal for the healer
+  would also make Ash Fall free to stand in for the one class that already heals itself.
+- **Fixed, small:** Ash Fall drew with no cast, so its hit had no attack name: the big-hit float and the down/end line
+  said only "The Furnace Regent". Its circles now carry the blow name "Ash Fall" ("Felled by Ash Fall"). No numbers
+  changed (names only, no seeded change). Check: `tests/flue.test.ts` (Edict / Ash Fall test).
