@@ -331,7 +331,7 @@ export const KILN_ESCORT = { of: { E: 1 } as Partial<Record<PackRole, number>>, 
  * the named or shrine gate stays in the optional side room S), and each hero picks a Spark at the entrance
  * (KILN_RUN.startSparks). One place per step: F1 the Foundry.
  */
-export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow'];
+export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'wrackline'];
 /**
  * Per place on a TWO_FIGHTS map: `sparks` at the entrance (default KILN_RUN.startSparks), the door guard's `escort`
  * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
@@ -350,6 +350,10 @@ export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort
   // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
   // Glarewell's set minus visitB (its visitors stay in the escort): wins 177/180 (main 160), gate bosses all 73-81 s.
   coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true },
+  // F4 the Wrackline (21 Dec 2026, probe as F3, t5/10/13, seeds 1-8): the Coldmarrow's set with no Conchblower (its twist)
+  // in the escort. With the visitors (Kettles/Spouts) in the escort, 3 runs died at the guard; visitB put them in B:
+  // wins 112/120 (main 109), room deaths 6 (main 11), time to boss 25-90 s shorter.
+  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true },
 };
 /**
  * Whether a built map is two fights before the boss: the Kiln run (its fork) or a TWO_FIGHTS place's map (a B and no A).
