@@ -52,7 +52,7 @@ describe('live copies (L7g)', () => {
         h.inventory.push(it);
       }
       const rw = applyRun(h, s * 31 + 7, { victory: true, tier: 15, dungeon: 'kiln', fightsCleared: 3, time: 200 } as never, false, [], []);
-      if (/already rank 3/.test(chestPick(rw, h).up)) dead++;
+      if (/already rank 3/.test(chestPick(rw, h).up ?? '')) dead++;
     }
     expect(dead).toBe(0);
   });
