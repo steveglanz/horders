@@ -284,3 +284,31 @@ Five ranks bought in order with embers on the Forge (`CRAFT_RANKS` in sim/conten
 
 So rank 1 lands around the climb's middle (tier 16, level 15), and the whole track is about 12,400 embers, roughly 35-45 delves of income past the caps, where Refire was the only sink. It is a real choice against Refire, not a side purchase. A Key-playing hero earns more (8 embers a Key level a win), so finishes sooner. L7's 20-hour check should look at both together.
 
+
+## 14. Step L7 run (21 Dec 2026): 20 hours with chests, and the panel
+
+Build: main 1704435 (L1-L4, L2b, L6 and the win screen #1487 in; L5 #1496 not merged) plus two fixes in the L7 PR. Runs, probe and the hour-15 save: project files horders/design/loot-chase-20dec/l7/. Panel: playtesters/reports/2026-12-21-batchL-l7/SUMMARY.md.
+
+**First, two things on main stopped the 20-hour check from measuring anything:**
+- **A crash on every delve after the first** (`setTexture` of undefined): the behind-the-boss hero ghost (batch 16 step 5zk) is a scene field that outlived its scene. Fixed: `GameScene.init` clears `heroGhost` like the other per-scene images.
+- **tools/firsthour.cjs had drifted from the game in four places** since 19-20 Dec: it read the tier row's length as the top tier (since 5s a place's row starts at its door, so the bot sat on Wrackline t5 for hours); the Victory/chest layer (#1487) hides the end screen, so it never saw "Equip upgrade"; and the Forge's "+N" badge became "Equip" (5y), which the driver neither counted as not-new (delve 1 failed "3 new things at once") nor tapped, and because "Equip" outranks "Upgrade" no Forge Upgrade ever ran. All four fixed in the driver; no game rule changed.
+
+**20 hours, seeds 7 and 8** (`SEED=s MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, `brief.py` from classes/key-ladder-5e; 17 Dec = batch 11 step 4 on 9341b6e):
+
+| | Seed 7, 17 Dec | Seed 7, L7 | Seed 8, 17 Dec | Seed 8, L7 |
+|---|---|---|---|---|
+| Delves | 373 | 395 | 327 | 412 |
+| Fails | 0 | 1 (3-delve dry stretch, delves 76-78, hour 6) | 0 | 0 |
+| Key wins hours 14-20 (band 55-75%) | 69% | **81%** | 75% | **86%** |
+| Top Key at hour 20 | +37 | +66 | +43 | +49 |
+| Gear score at hour 20 | 73.3 | 97.5 | 74.2 | 83.2 |
+| Embers earned in 20 h | 76,721 | 135,071 | 72,647 | 117,992 |
+| Hours with no first | none | none | none | hour 18 |
+
+**Key gate fails on both seeds** (above the band), and the cause is embers: 1.6-1.8x the income, all turned into Refires, so gear score climbs ~4 a hour past the caps and Keys get easier. Delves 150+ of seed 7 by end-screen line: "Built-up fire" 38.2k embers (17 Dec 10.6k), "Toward the Forge" 8.2k (3.2k), foe bags' "+N embers for the Forge" (L1) 4.4k (new), Treasure extras/copies ~4k (was 75). The Built-up fire share is not from batch L as far as I can tell (not traced: roadmap L7a).
+
+**Loot probe** (`_lootprobe.ts KEYS=1`, Kiln only, one climb a class, 100 delves): longest dry stretch delves 51-100 Emberwright 28, Bulwark 13, Lumen 11, Cutwick 11 (L2b: 19/11/12/11). Upgraded slots a delve past the caps 0.0-0.3. Rings and amulet buffs did not move it: worn pieces are Mythic by delve 50 and the probe doesn't count Temper rerolls.
+
+**Panel** (min-maxer, veteran; hour-15 save of seed 7; 4 won delves each, Keys +43..+46 and plain t15): **both read "none better" on every win**; loot pull 3/10 and 4/10. The save shows why: worn pieces are Refired to iLvl 76-77 (Forge counts 51-68), while Key drops are iLvl 46-59 and plain t15 drops 35-36. Past the caps a Refire outruns every drop, so no chest piece can ever be better; only Treasure copies land (embers, a better roll now and then). Both saw the "Win at Key +80 here: better gear" chase and read it as real but too far and vague. Both liked the strong ring (Thick Glaze) and amulet buff they wore.
+
+**Done-when NOT met.** Fix steps (roadmap): **L7a** find and trim the ember growth (Key wins back in 55-75% on both seeds); **L7b** a drop that can beat Refired gear (recommended: a Key chest's piece arrives at the item level of the piece it would replace, so it competes on rarity, roll, ring effect and amulet buff; or Key loot item level follows the Refire cap); **L7c** small words (Victory says "Win the next tier for better loot." at tier 15; the win screen never names the chest kind).

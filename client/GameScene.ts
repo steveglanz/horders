@@ -652,6 +652,8 @@ export class GameScene extends Phaser.Scene {
     this.trails = [];
     this.raftImgs = [];
     this.drainImg = undefined;
+    // The behind-the-boss ghost (5zk) died with the last scene; a stale one crashed the next delve's render.
+    this.heroGhost = undefined;
     this.plantK = 0;
     this.gateSprites = [];
     // The gate labels are rebuilt in create(), like the gate sprites: the old ones were destroyed
