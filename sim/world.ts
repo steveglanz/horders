@@ -15333,10 +15333,12 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Slagbinder's party (none) ran 106-128 s at t7-9 and is now 66-83 s at t7-13. From t10 the bot party lost half its
   // fights to Cousin Fork (wins 6/12 t11, 5/12 t13, every loss in his fight), so his hits are softer there: 11/12 each.
   // Measured t7, t9, t11, t13 (seeds 1-3 per lead); t8, t10, t12 and t14-16 sit between or repeat t13.
+  // Batch F step F7 (21 Dec 2026, two fights before the boss): every row x0.85 (the `0.85 *`); with the map alone the
+  // parties lost 9 of 90 runs in her fight (t7/10/13, seeds 1-6), now 3 (main 1).
   ashvents: {
-    7: { hp: 2 / 1.56, hit: 0.93, party: { emberwright: 1.56 } }, 8: { hp: 1.75 / 1.5, hit: 0.89, party: { emberwright: 1.5 } }, 9: { hp: 1.55 / 1.46, hit: 0.85, party: { emberwright: 1.46 } },
-    10: { hp: 1.2 / 1.4, hit: 0.92, party: { emberwright: 1.4 } }, 11: { hp: 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.39 } }, 12: { hp: 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
-    13: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 14: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
+    7: { hp: 0.85 * 2 / 1.56, hit: 0.93, party: { emberwright: 1.56 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 0.89, party: { emberwright: 1.5 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 0.85, party: { emberwright: 1.46 } },
+    10: { hp: 0.85 * 1.2 / 1.4, hit: 0.92, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.39 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
+    13: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
   },
   // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
   // unchanged (hp x party). t14-15 measured 66-67 s for both parties, no change.

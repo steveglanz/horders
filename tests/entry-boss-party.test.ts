@@ -35,8 +35,10 @@ describe('ENTRY_BOSS party share at every group tier', () => {
 
   it('an Emberwright party keeps the old health; the Slagbinder\'s party gets less', () => {
     for (const place of ['ashvents', 'pressworks'] as const) for (const [t, old] of Object.entries(before[place])) {
-      expect(hp(place, Number(t), 'lumen'), `${place} t${t}`).toBeCloseTo(old, 6);
-      expect(hp(place, Number(t), 'slagbinder'), `${place} t${t}`).toBeLessThan(old * 0.8);
+      // Batch F step F7 (21 Dec 2026): the Ashvents' two-fight map took 15% off every row (two fights before the boss).
+      const was = old * (place === 'ashvents' ? 0.85 : 1);
+      expect(hp(place, Number(t), 'lumen'), `${place} t${t}`).toBeCloseTo(was, 6);
+      expect(hp(place, Number(t), 'slagbinder'), `${place} t${t}`).toBeLessThan(was * 0.8);
     }
   });
 

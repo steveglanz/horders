@@ -220,3 +220,34 @@ named 28-39 s). Never-lose Hammerdeep is left to CI.
 Open: t10 has no ENTRY_BOSS row, and the Iron Uncle there dies in 25-32 s on main (12 seeds) and 37-52 s on this change (the Slagbinder's party, no Emberwright, 87 s),
 under the 60 s floor; not in the gate (it plays t4). t6 wins 25/30 vs 29 on six seeds. F6/F7 (Pressworks, Ashvents) have
 no trash packs either: start from this tune.
+
+## F7: the Ashvents (batch F, 21 Dec 2026, group)
+The Hammerdeep's tune as it is (`TWO_FIGHT_TUNE.ashvents = { sparks: 2, namedB: true, escortFull: true }`): the Ashvents
+has no trash packs or job rooms either, opens at tier 7 (so B is the named gate at every tier it offers, S the steady
+fight), and the door guard brings route[0]'s whole pack. Boss share: every ENTRY_BOSS ashvents row (t7-16) x0.85.
+
+Measured (each lead with the party `tools/matrix.ts` gives it, average skill, Omens rotated, seeds 1-6, t7/10/13, hero-t10
+at t7 as the matrix plays it, hero-t10/13 above; probe project files horders/design/fewer-fights-21dec/ashvents/). Wins
+out of 90:
+
+| Try | Wins | Boss fight (median) |
+|---|---|---|
+| main | 89 | t7 72-82, t10 57-75, t13 63-74 s |
+| Hammerdeep's tune, boss as main | 81 | t7 75-94, t10 53-79, t13 57-87 s |
+| + boss x0.85 t7-9, x0.92 t10+ | 55/60 at t10/13 | t10 53-70, t13 57-79 s |
+| **as built** (boss x0.85 every tier) | **87** | t7 58-80, t10 48-68, t13 60-69 s |
+
+Every loss was in Cousin Fork's fight; no room deaths either way. Median seconds from the start to the boss, main -> as
+built: t7 110-119 -> 54-66, t10 128-164 -> 62-82, t13 130-147 -> 68-78. Whole run 185-241 s -> 120-148 s.
+
+Gate: `CHECK=1 PLACES=ashvents tools/matrix.ts` passes on the old baseline (t9 Lumen bot-fill cell 4/6 wins vs 3/6, boss
+68 s vs 66, delve 2:11 vs 3:24). Never-lose Ashvents is left to CI.
+
+Tests moved by the new map: tests/twofights.test.ts (the gearless solo walk uses seed 5 at the Ashvents: a level-1 hero
+alone dies at the door guard on seed 3, and on 4 of seeds 1-8 of the full map too), tests/door-assist-5zn.test.ts (an
+Ashvents run opens on the entrance Sparks after a tick, and seed 2268's entrance room is no longer a hall: seed 2),
+tests/fork-fury.test.ts (seed 4 -> 6; its hero-t6 party is under the door's level and loses some seeds),
+tests/entry-boss-party.test.ts (Ashvents rows x0.85).
+
+Open: Emberwright t10 boss median 48 s and Duskblade t10 53 s (main 64 / 57), under the 60 s floor; not in the gate (it
+plays t9).
