@@ -768,6 +768,38 @@ export function repairItemIds(hero: HeroProfile): number {
   return fixed;
 }
 
+/**
+ * Batch L step L7g (loot-chase.md section 18): `copies` with every Treasure copy that would do nothing but break down for
+ * embers made over as a plain piece of the same slot, rarity and item level (a ring keeps its strong roll and gets a ring
+ * effect, an amulet its skill buff, a weapon its class effect). A copy is dead when the hero holds that Treasure at top
+ * rank (counting the copies in `ahead` and earlier in `copies`, which rank it up first) and the copy is neither rarer nor
+ * higher (takeCopy) nor a better roll (betterRoll). L7d save: every Key win's chest headline was such a copy ("Cork Ring,
+ * already rank 3: 35 embers", four wins running), and a Deeper Door win's one item was one about half the time, so the
+ * room promising "a Rare or better item" showed "No item this time". The remake rolls on its own stream (from the
+ * item's id), so every other roll of the chest is the same. Design call, open to Steve's veto.
+ */
+export function liveCopies(hero: Pick<HeroProfile, 'inventory'>, copies: readonly Item[], cls: ClassId | undefined, place: DungeonId | undefined, ahead: readonly Item[] = []): Item[] {
+  const held = new Map<TreasureId, Item>();
+  for (const it of hero.inventory) if (it.treasure && !held.has(it.treasure)) held.set(it.treasure, it);
+  const rank = new Map<TreasureId, number>();
+  for (const [t, h] of held) rank.set(t, h.rank ?? 1);
+  const count = (it: Item) => { if (it.treasure && held.has(it.treasure)) rank.set(it.treasure, Math.min(TREASURE_MAX_RANK, rank.get(it.treasure)! + 1)); };
+  ahead.forEach(count);
+  return copies.map((it) => {
+    const h = it.treasure ? held.get(it.treasure) : undefined;
+    if (!h) {
+      // A Treasure new to the hero: later copies of it in this batch rank this one up.
+      if (it.treasure) { held.set(it.treasure, it); rank.set(it.treasure, 1); }
+      return it;
+    }
+    const top = rank.get(h.treasure!)! >= TREASURE_MAX_RANK;
+    count(it);
+    if (!top || betterCopy(it, h) || betterRoll(it, h)) return it;
+    const n = Number(it.id.replace(/\D/g, '')) || 0;
+    return makeItem(new Rng((Math.imul(n, 0x9e3779b1) ^ 0x1767) >>> 0), it.id, it.slot, it.rarity, it.ilvl, cls, place, undefined, true);
+  });
+}
+
 /** Batch L step L3: true when `hero` holds, at top rank, every ring Treasure a chest in `place` could give it. */
 export function ringTreasuresDone(hero: HeroProfile, place: DungeonId | undefined, cls: ClassId): boolean {
   if (!place || !hasTreasures(place)) return false;
@@ -846,7 +878,7 @@ export function rollLoot(
     // piece worn there; a copy of that piece's Treasure when it is one (takeCopy then raises the worn one), else a plain
     // piece of the slot that competes on its roll, ring effect or amulet buff. Same rng calls as aimedPiece up to the slot.
     // Design call, open to Steve's veto.
-    // Batch L step L7e (loot-chase.md section 18): the lowest worn slot is not always one a piece can beat. On the L7d
+    // Batch L step L7e (loot-chase.md section 19): the lowest worn slot is not always one a piece can beat. On the L7d
     // hour-15 save it was a strong ring (Hot Rim) every time, a fresh plain ring lost to its roll and nothing else raised
     // it, so every Key win read "none better" (keyups: 1%). So each slot is tried from the lowest worn item level up (the
     // lowest ties in random order, as before, then the rest in SLOTS order) and the piece goes to the first slot where it
@@ -917,6 +949,8 @@ export function rollLoot(
       const rarity = pickWeighted(rng, def.rarity);
       piece(noBigRing(slot, rarity, `i${firstId + items.length}`), rarity);
     }
+    // Batch L step L7g: a chest never holds a copy that would only break down for embers (liveCopies).
+    items.splice(0, items.length, ...liveCopies(hero, items, cls, s.dungeon, runDrops));
     if (items.some((i) => epicUp(i.rarity))) gotEpic = true;
     return { items, pity: gotEpic ? 0 : hero.pity + 1, chest: { kind: roll.kind, items: [...items], ...(roll.bumped.length ? { bumped: roll.bumped.join(', ') } : {}) } };
   }
@@ -1041,8 +1075,11 @@ export interface DeeperResult {
  * The Deeper Door's room is over. A win pays the stake back plus the run's carried embers again, and banks the room's
  * finds (`drops`, the World's runDrops after deeperFrom; given this hero's next item ids here, after the run's chest).
  */
-export function applyDeeper(hero: HeroProfile, won: boolean, carried: number, stake: number, drops: Item[]): DeeperResult {
+export function applyDeeper(hero: HeroProfile, won: boolean, carried: number, stake: number, drops: Item[], place?: DungeonId): DeeperResult {
   if (!won) return { won, embers: 0, lost: stake, items: [] };
+  // Batch L step L7g: the door promised "a Rare or better item"; a copy of a top-rank Treasure would break down and the
+  // room showed "No item this time", so such a copy comes home as a plain piece instead (liveCopies).
+  drops = liveCopies(hero, drops, hero.cls, place);
   const embers = stake + Math.max(0, carried) * (DEEPER_EMBERS.win - 1);
   hero.embers += embers;
   const { drops: items } = rekeyDrops(hero, drops, []);

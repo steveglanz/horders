@@ -383,7 +383,26 @@ Build: main 6081bdc (L7a #1508, L7b #1510, batch F fewer fights in the Kiln, Fou
 
 **Next (roadmap rows L7e-L7g):** aim the Key piece at a slot it can actually beat (L7e), then bring the Key band back to 55-75% on the faster delves (L7f, judged by a new 20-hour run, since L7e adds gear), and stop the rank-3 headline duplicates and the empty Deeper Door (L7g).
 
-## 18. Step L7e built (21 Dec 2026): the Key piece aims at a slot it can beat
+## 18. Step L7g (21 Dec 2026): no empty chest headline, and the Deeper Door pays its item
+
+**Cause (L7d save, hero-h15.json).** Past the caps every Epic+ chest piece from a place with Treasures is one of that place's Treasures, and the hero holds them all at rank 3, so most copies break down for 20-35 embers. Two things made that the headline: the win screen's chest (client/winflow.ts `chestPick`) showed any Treasure note before a real piece, broken-down copies included; and the chest kept rolling those copies. The Deeper Door's one item (an elite-table Rare or better) was such a copy about half the time, so a won room said "No item this time".
+
+**Built (design call, open to Steve's veto).**
+- `liveCopies` (sim/hero.ts): a copy that would only break down (held Treasure at top rank, counting copies ahead of it, and the copy neither rarer, nor higher, nor a better roll) is made over as a plain piece of the same slot, rarity and item level: a ring keeps its strong roll and gets a ring effect, an amulet its skill buff, a weapon its class effect. It rolls on its own stream (from the item's id), so the rest of the chest is the same. Used on every won chest (`rollLoot`) and on the Deeper Door's item (`applyDeeper`, which now takes the place). Copies that rank up, raise or reroll the held Treasure are untouched (keyups on the L7d save: 4/500 before and after).
+- `chestPick`: a broken-down copy is the headline only when the chest holds nothing else; a better-roll copy now says "Yours took a better roll: stats +N%" (it said "A second copy: rank 3").
+
+**Measured** (L7d hero-h15.json, no fights, applyRun on won summaries, probe project files horders/design/loot-chase-20dec/l7g/):
+
+| | Before | After |
+|---|---|---|
+| Key +65 wins, 5 places x 4 seeds: headline a broken-down rank-3 copy | 20/20 | **0/20** |
+| Deeper Door wins (stand-in Rare+ roll, 20): no item | 11/20 | **0/20** |
+| Key +65, 200 wins: embers a win / broken-down copies a win / pieces to Bags a win | 637 / 0.94 / 2.00 | 605 / 0.12 / 2.83 |
+| Plain t15, 200 wins: same | 299 / 0.30 / 0.84 | 292 / 0.01 / 1.15 |
+
+**Left.** The Key headline is now "The ring you wear is better" on all 20 wins: that is L7e (the Key piece aims at the ring it can't beat). About 0.12 copies a Key win still break down (a later copy after an earlier one raised the held Treasure); they are never the headline while the chest has a piece. Ember income past the caps is about 5% lower (Key) and 2% lower (plain t15).
+
+## 19. Step L7e built (21 Dec 2026): the Key piece aims at a slot it can beat
 
 **The rule (design call, open to Steve's veto).** Past the caps a won Key run's first chest piece is still a Mythic made for a worn slot, `KEYS.lootOver` item levels over the piece worn there (L7b). It no longer always goes to the lowest slot. Slots are tried from the lowest worn item level up (the lowest ties in random order as before, the rest in slot order), and the piece goes to the first slot where it would really be an upgrade once the run ends:
 - a copy of the worn Treasure there that the run end raises (`takeCopy`) or rerolls (`betterRoll`),

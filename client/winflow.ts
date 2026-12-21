@@ -345,13 +345,14 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const name = held?.name ?? t?.name ?? 'Treasure';
     const slot = t?.slot ?? 'trinket';
     const up = n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
+      : n.roll ? `Yours took a better roll: stats +${n.roll}%`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : `A second copy: yours is now rank ${n.rank}`;
     return { heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: total - 1, foes };
   };
   const newTreasure = items.find((i) => i.treasure);
   if (newTreasure) return fromItem(newTreasure);
-  const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined) ?? notes[0];
+  const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined);
   if (raised) return fromNote(raised);
   // The upgrades come from every piece the run found (Wear it puts them all on), but the one shown is the chest's.
   const up = ups.find((u) => items.some((i) => i.id === u.item.id));
@@ -359,6 +360,9 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
   const best = [...items].sort((a, b) => order.indexOf(b.rarity) - order.indexOf(a.rarity) || b.ilvl - a.ilvl)[0];
   if (best) return fromItem(best);
+  // Batch L step L7g (L7d panel: "the big reveal is the bit that does nothing"): a copy that only broke down for embers
+  // is the headline only when the chest holds nothing else.
+  if (notes[0]) return fromNote(notes[0]);
   const n = rewards?.embersGained ?? 0;
   return { heading: 'EMBERS', kind: 'No gear this time', name: `${n} ${n === 1 ? 'ember' : 'embers'}`, icon: 'flame', up: 'Embers buy upgrades at the Forge in town', more: 0 };
 }
