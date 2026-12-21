@@ -678,7 +678,7 @@ function deeperEnded(w: World): void {
   deeperRun = null;
   telemetry.deeperEnd(w, w.deeperWon);
   if (!d) return;
-  const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom));
+  const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom), w.dungeonId);
   save();
   hub.render();
   hud.showDeeperEnd(w, res, hero);
