@@ -26,14 +26,35 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
         const g = genHalls(seed, place);
         expect(g.tries, `seed ${seed}`).toBeGreaterThanOrEqual(0);
         expect(genFaults(g), `seed ${seed}`).toEqual([]);
-        expect(g.rooms.map((r) => r.id)).toEqual(['R0', 'R2', 'R3', 'R4', 'R5', 'door']);
-        expect(g.spots.map((s) => s.role)).toEqual(['S', 'B', 'D', 'E']);
+        // F8 a raid's map (genRaid) had no D or E room: R0, S, R3 (B), R5 (C, the door guard), the door.
+        const raid = !!DUNGEONS[place].raid;
+        expect(g.rooms.map((r) => r.id)).toEqual(raid ? ['R0', 'R2', 'R3', 'R5', 'door'] : ['R0', 'R2', 'R3', 'R4', 'R5', 'door']);
+        expect(g.spots.map((s) => s.role)).toEqual(raid ? ['S', 'B', 'C'] : ['S', 'B', 'D', 'E']);
         expect(twoFightMap({ packs: g.spots })).toBe(true);
       }
       expect(HALLS_GEN.twoWalk[1]).toBeLessThan(HALLS_GEN.walk[0] + 500);
     });
 
-    it(`${place}: B is the trash job room at every tier, E the door guard with route[0]'s trash as an escort, the gate in S`, () => {
+    if (DUNGEONS[place].raid) {
+      it(`${place} (raid, F8): B is the named gate, C the door guard with route[0]'s whole pack as an escort, the steady fight in S`, () => {
+        for (const tier of [DUNGEONS[place].unlockTier, 12, 15]) {
+          for (let seed = 1; seed <= 8; seed++) {
+            const w = mk(place, seed, tier);
+            const m = w.halls!;
+            const B = pack(w, 'B')!, C = pack(w, 'C')!, S = pack(w, 'S')!;
+            expect(pack(w, 'A')).toBeUndefined();
+            expect(pack(w, 'E')).toBeUndefined();
+            expect(C.guard && C.main && C.enc === w.route[2]).toBe(true);
+            expect(S.main).toBe(false);
+            if (S.gate === 'steady') expect(B.gate).toBe('named');
+            expect(B.main).toBe(true);
+            expect(C.foes.length, `${place} t${tier} seed ${seed}: the escort`).toBeGreaterThan(packFoes(seed, 0, w.route[2], 0, 0).length);
+            expect(C.foes.some((f) => f.trash)).toBe(false);
+            expect(mainRooms(m)).toEqual([0, B.room, C.room, doorRoom(m)]);
+          }
+        }
+      });
+    } else it(`${place}: B is the trash job room at every tier, E the door guard with route[0]'s trash as an escort, the gate in S`, () => {
       for (const tier of [2, 4, 6]) {
         for (let seed = 1; seed <= 12; seed++) {
           const w = mk(place, seed, tier);
@@ -74,7 +95,7 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
         else w.step(botInput(w));
       }
       expect(w.enemies.some((e) => e.alive && e.kind === DUNGEONS[place].boss)).toBe(true);
-      expect(w.halls!.packs.filter((p) => p.main && p.state === 'cleared').map((p) => p.role).sort()).toEqual(['B', 'E']);
+      expect(w.halls!.packs.filter((p) => p.main && p.state === 'cleared').map((p) => p.role).sort()).toEqual(DUNGEONS[place].raid ? ['B', 'C'] : ['B', 'E']);
     });
   }
 
