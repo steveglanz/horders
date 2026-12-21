@@ -437,6 +437,12 @@ export interface RunRewards {
   /** P3: a key run's key level before and after, and the embers it paid. */
   keyFrom?: number;
   keyTo?: number;
+  /**
+   * Batch 16 step 5zzd (5zza panel: "Key -1 to +64" but the next Key was still +65): the Key the next delve here is
+   * really played at (keyLevelOf), and the best Key won anywhere when the floor (KEYS.floorGap) lifted it over keyTo.
+   */
+  keyNext?: number;
+  keyFloorBest?: number;
   keyEmbers?: number;
   /** Batch 6 fix step 6c: embers this win took from built-up fire (grownPlace), on top of the run's own. */
   fireEmbers?: number;
@@ -1138,7 +1144,7 @@ export function applyRun(
   hero.embers += bagEmbers;
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
-  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
+  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
   let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
@@ -1515,7 +1521,7 @@ function keyTry(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'tryNow' | '
 }
 
 /** P3: moves the key for a key run's dungeon and pays a win (and, batch 7 fix step 5e, a share on a loss). */
-function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> {
+function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
   const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time, from, hero.keyBest?.[d], keyPar(d))));
@@ -1527,7 +1533,9 @@ function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' 
   const capUp = keyForgeLead(hero) - capBefore;
   const embers = keyEmbers(from, s.victory);
   hero.embers += embers;
-  return { keyFrom: from, keyTo: to, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}), ...(newBest ? { keyNewBest: true } : {}) };
+  const next = keyLevelOf(hero, d);
+  const floor = next > to ? { keyNext: next, keyFloorBest: topKeyWon(hero) } : {};
+  return { keyFrom: from, keyTo: to, ...floor, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}), ...(newBest ? { keyNewBest: true } : {}) };
 }
 
 /**
@@ -1846,10 +1854,15 @@ export interface TreasureNote {
 }
 
 /** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
-export function treasureLine(n: TreasureNote): string {
+export function treasureLine(n: TreasureNote, bag?: Bag): string {
+  // Batch 16 step 5zzd (5zza panel: "Your Taster's Ring took a better copy: iLvl 44 to 69" about a ring in the Bags while
+  // the worn rings were 99): a held Treasure that isn't worn is the spare one, as the chest line says since 5zz part 2.
+  const held = bag?.inventory.find((i) => i.treasure === n.treasure);
+  const spare = !!held && !Object.values(bag?.equipped ?? {}).includes(held.id);
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
-  if (n.roll) return `Your ${name} took a better roll: stats +${n.roll}%${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
-  if (n.ilvl) return `Your ${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
+  const sp = spare ? 'spare ' : '';
+  if (n.roll) return `Your ${sp}${name} took a better roll: stats +${n.roll}%${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
+  if (n.ilvl) return `Your ${sp}${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
 }
@@ -1859,11 +1872,11 @@ export function treasureLine(n: TreasureNote): string {
  * merge (batch 10 fix 9e, 17 Dec panel: "Your Taster's Ring is at its best. 20 embers instead." twice read as a repeat):
  * "Your Taster's Ring is at its best. 2 copies: 40 embers instead." Rank-ups stay one line each, in the order found.
  */
-export function treasureLines(notes: readonly TreasureNote[]): string[] {
+export function treasureLines(notes: readonly TreasureNote[], bag?: Bag): string[] {
   const out: string[] = [];
   const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
   for (const n of notes) {
-    if (n.embers === undefined || n.ilvl || n.roll) { out.push(treasureLine(n)); continue; }
+    if (n.embers === undefined || n.ilvl || n.roll) { out.push(treasureLine(n, bag)); continue; }
     const g = maxed.get(n.treasure);
     if (g) { g.n++; g.embers += n.embers; continue; }
     maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
