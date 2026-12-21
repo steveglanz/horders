@@ -659,7 +659,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'slagGrip': return { id: 'slag', vol: 0.55 + 0.1 * ev.stacks, jitter: 0.06 };
     case 'cleanse': return { id: 'cleanse' };
     case 'castDone':
-      // BOSSV2's Kiln Mother (design 25 Nov: reuse only). An egg hatching spits like a Rift; break all three bellows and she
+      // BOSSV2's Kiln Mother (design 25 Nov: reuse only). An egg hatching spits like a Rift; break both bellows and she
       // falls out stunned, the "hit it now" surge; out on her own, her phase sting for stage 3.
       if (ev.id === 'kmEggHatch') return { id: 'riftSpit' };
       if (ev.id === 'kmFallen') return { id: 'surgeReady' };
