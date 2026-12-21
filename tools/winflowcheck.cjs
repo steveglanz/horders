@@ -6,13 +6,15 @@
 //  - nothing runs off the screen sideways, the three pixel fonts loaded from the app itself (no font CDN);
 //  - More about this delve lifts the layer and shows the whole end screen; reduced motion skips the shake and the wait;
 //  - Back to town lands in the town with the layer gone; no page errors.
-// Usage: npm run build && node tools/winflowcheck.cjs <outDir>     (VPS=390x844,320x568,568x320 SEED=4 LARGE=1 REDUCED=1)
+// Usage: npm run build && node tools/winflowcheck.cjs <outDir>     (VPS=390x844,396x740,393x690,375x553,320x568,568x320 SEED=4 LARGE=1 REDUCED=1)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'tools/shots/winflow');
 fs.mkdirSync(out, { recursive: true });
 const dist = path.resolve('dist');
-const VPS = (process.env.VPS || '390x844,320x568,568x320').split(',').map((v) => v.split('x').map(Number));
+// 396x740, 393x690 and 375x553: an iPhone 15 and an iPhone SE inside the browser, its address bar and toolbar showing (Steve's
+// 20 Dec playtest was in the browser, not from the Home Screen).
+const VPS = (process.env.VPS || '390x844,396x740,393x690,375x553,320x568,568x320').split(',').map((v) => v.split('x').map(Number));
 const SEED = process.env.SEED || '4';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.css': 'text/css' };
 const srv = http.createServer((q, r) => {
@@ -118,6 +120,8 @@ const look = (page) => page.evaluate(() => {
     console.log(tag, 'loot:', JSON.stringify({ kind: C.kind, name: C.name, up: C.up, go: C.goText, scroll: C.scroll, off: C.off, small: C.small, tiny: C.tiny, fonts: C.fonts }));
     check(`${tag} the piece is named`, !!C.name && !!C.kind && !!C.up);
     check(`${tag} Delve again, Back to town, More all on screen without a scroll`, C.go && C.back && C.more);
+    // Steve's 20 Dec iPhone playtest: he had to scroll to reach Back to town. The layer itself must not scroll at all.
+    check(`${tag} the loot screen does not scroll (${C.scroll} px over)`, C.scroll <= 1);
     check(`${tag} nothing off screen sideways`, !C.off.length);
     check(`${tag} every button 44 px or taller (${C.small.join(',')})`, !C.small.length);
     check(`${tag} no text under 15 px (${C.tiny.join(',')})`, !C.tiny.length);
