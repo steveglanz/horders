@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
-import { HALLS_GEN, KILN_RUN, TWO_FIGHTS, TWO_FIGHT_TUNE, doorRoom, genFaults, genHalls, mainRooms, twoFightMap } from '../sim/halls';
+import { HALLS_GEN, KILN_RUN, TWO_FIGHTS, TWO_FIGHT_TUNE, doorRoom, genFaults, genHalls, mainRooms, packFoes, twoFightMap } from '../sim/halls';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { harderOff } from './harderoff';
 
@@ -41,12 +41,22 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
           const B = pack(w, 'B')!, E = pack(w, 'E')!, S = pack(w, 'S')!;
           expect(pack(w, 'A')).toBeUndefined();
           expect(pack(w, 'C')).toBeUndefined();
+          expect(E.guard && E.enc === w.route[3]).toBe(true);
+          expect(S.main).toBe(false);
+          if (TWO_FIGHT_TUNE[place]?.namedB) {
+            // F5 the Hammerdeep (no trash packs): from tier 4 B is the named gate as on its full map (its Brutes' chests are
+            // drafts the party needs), S keeps the steady fight; the door guard brings route[0]'s whole pack (escortFull).
+            if (tier >= 4 && S.gate === 'steady') expect(B.gate).toBe('named');
+            else expect(B.enc).toBe(w.route[1]);
+            expect(B.main).toBe(true);
+            expect(E.foes.length, `${place} t${tier} seed ${seed}: the escort`).toBeGreaterThan(packFoes(seed, 0, w.route[3], 0, 0).length);
+            expect(E.foes.some((f) => f.trash)).toBe(false);
+            continue;
+          }
           expect(B.enc).toBe(w.route[1]);
           expect(B.trash && B.main && !B.gate).toBe(true);
           expect(B.job, `${place} t${tier} seed ${seed}: B holds the job`).toBeDefined();
-          expect(E.guard && E.enc === w.route[3]).toBe(true);
           expect(E.foes.filter((f) => f.trash).length).toBeGreaterThan(0);
-          expect(S.main).toBe(false);
           expect(mainRooms(m)).toEqual([0, B.room, E.room, doorRoom(m)]);
         }
       }

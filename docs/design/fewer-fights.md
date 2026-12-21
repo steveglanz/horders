@@ -148,3 +148,41 @@ allows, into the 60-90 band), so the Coldmarrow's five baseline cells were refre
 
 Open: boss fights over 90 s on the probe at t13 (Duskblade 102, Lumen 101; main 97 and 112) and t10 Lumen 94 (main 83).
 Never-lose Coldmarrow is left to CI.
+
+## F5: the Hammerdeep (batch F, 21 Dec 2026, group)
+The first group place. Same map as F1 (`TWO_FIGHTS`: R0, R3 (B), R5 (E), side rooms S and D optional), with what a place
+without trash packs needs (`TWO_FIGHT_TUNE.hammerdeep`):
+
+- **No trash, so B is a full pack.** The Hammerdeep's packs are its own encounters (hammerdeep-foes.md), not trash, and it
+  has no job rooms. With B a plain opener (the F1 rule) the party lost most boss fights: from tier 4 its full map puts the
+  named gate on the path, and the Anvil Guards' Brute chests are free drafts for every hero. Without them each hero met the
+  Iron Uncle 1-2 drafts short (Slagbinder t10, seeds 1-6: 5-8 drafts against main's 7-9).
+- `namedB`: from tier 4 B stays the named gate (as on the full map); S keeps the steady fight.
+- `escortFull` (new): the door guard brings route[0]'s whole pack (the dropped A) at full health, since there is no trash
+  to bring. So the two fights are the Brute room and a doubled door guard.
+- `sparks: 2` at the entrance, as F2/F3 (level 5 at the boss, as on main).
+- **Boss share:** ENTRY_BOSS hammerdeep t4-6 hp 1.1/1.0/0.96 -> 0.85/0.78/0.75 (x0.77): with the map alone his fight ran
+  84-106 s.
+
+Measured (each lead with the party `tools/matrix.ts` gives it, average skill, Omens rotated, seeds 1-6, t4/6/10; probe
+project files horders/design/fewer-fights-21dec/hammerdeep/hdrun.ts). Wins out of 90:
+
+| Try | Wins | Boss fight (median) |
+|---|---|---|
+| main | 87 | t4 68-82, t6 69-95, t10 31-77 s |
+| map only (1 Spark) | 28 | t4 92-175 s |
+| + 2 Sparks | 46 | t4 100-130 s |
+| + 2 Sparks + a bag and rare roll per room (dropped) | 48 | t4 87-133 s |
+| + 2 Sparks + namedB | 64 | t4 84-106 s |
+| + boss x0.77 (t4-6 only) | 55/60 at t4-6 | 66-97 s |
+| **as built** (+ escortFull) | **82** | t4 71-82, t6 69-90, t10 37-87 s |
+
+Median seconds from the start to the boss, main -> as built: t4 135-156 -> 72-77, t6 161-210 -> 75-96, t10 138-194 ->
+72-95. Wins by tier, main -> as built: t4 29 -> 29, t6 29 -> 25, t10 29 -> 28 (of 30). No room deaths either way.
+
+Gate: `CHECK=1 PLACES=hammerdeep tools/matrix.ts` passes with the baseline as it is (t4 bosses 66-82 s, wins 29/30,
+named 28-39 s). Never-lose Hammerdeep is left to CI.
+
+Open: t10 has no ENTRY_BOSS row, and the Iron Uncle there dies in 25-32 s on main (12 seeds) and 37-52 s on this change (the Slagbinder's party, no Emberwright, 87 s),
+under the 60 s floor; not in the gate (it plays t4). t6 wins 25/30 vs 29 on six seeds. F6/F7 (Pressworks, Ashvents) have
+no trash packs either: start from this tune.

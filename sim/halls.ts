@@ -331,12 +331,13 @@ export const KILN_ESCORT = { of: { E: 1 } as Partial<Record<PackRole, number>>, 
  * the named or shrine gate stays in the optional side room S), and each hero picks a Spark at the entrance
  * (KILN_RUN.startSparks). One place per step: F1 the Foundry.
  */
-export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow'];
+export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'hammerdeep'];
 /**
  * Per place on a TWO_FIGHTS map: `sparks` at the entrance (default KILN_RUN.startSparks), the door guard's `escort`
  * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
  * `heal` is the share of max health each room clear gives back (default 0.3, clearEncounterFor); `escortSkip` foe kinds
- * never join the escort.
+ * never join the escort. `namedB` keeps the tier 4+ named gate on the path in B (the S side room keeps the steady fight);
+ * `escortFull` gives a place with no trash packs (trashFor false) the escort too, as route[0]'s whole pack at full health.
  * F2 the Glarewell (21 Dec 2026, probe in project files horders/design/fewer-fights-21dec/glarewell/, geared heroes,
  * average skill, Omens rotated, 5 classes at t3/7/12): with 1 Spark a hero met the Lens Mother at level 4 (main 5) and
  * her fight ran 99-129 s for the Emberwright and Slagbinder, so 2 Sparks (level 5 at her, as on main). The door guard
@@ -344,12 +345,18 @@ export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow'];
  * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
  * and the guard a melee hero walked in at ~50% health (heal 0.6).
  */
-export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean }>> = {
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean }>> = {
   glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
   // F3 the Coldmarrow (21 Dec 2026, probe as F2, t4/10/13): with 1 Spark a hero met the Banked Queen at level 4 and 13 of 180
   // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
   // Glarewell's set minus visitB (its visitors stay in the escort): wins 177/180 (main 160), gate bosses all 73-81 s.
   coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true },
+  // F5 the Hammerdeep (group, 21 Dec 2026; probe as F2 with each lead's party as tools/matrix.ts plays it, t4/6/10, seeds
+  // 1-6): it has no trash packs, so B is a full pack. With B a plain opener the party met the Iron Uncle 1-2 drafts short
+  // (no Brute chests) and won 28/90 at 1 Spark, 46/90 at 2; `namedB` keeps the tier 4+ named gate on the path (B, as its full map),
+  // `escortFull` brings route[0]'s whole pack (not trash) round the door guard, 2 Sparks as F2/F3. ENTRY_BOSS t4-6 hp
+  // x0.77 (his fight ran 84-106 s). Wins 82/90 (main 87), time to the boss 72-96 s (main 135-210), boss 66-90 s at t4-6.
+  hammerdeep: { sparks: 2, namedB: true, escortFull: true },
 };
 /**
  * Whether a built map is two fights before the boss: the Kiln run (its fork) or a TWO_FIGHTS place's map (a B and no A).
@@ -425,7 +432,7 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
   // 0.8 fewer elite chests than in the arena, engineering/h5a-crucible-grid.md); C, its named fight, guards the door.
   // Fewer, bigger fights (batch F): a TWO_FIGHTS map has no A, so B stays the trash job room and the gate stays in S.
   const two = twoFightMap({ packs: spots });
-  const onPath = !quick && !two && side.kind === 'named' && tier >= 4;
+  const onPath = !quick && (!two || !!TWO_FIGHT_TUNE[dungeon]?.namedB) && side.kind === 'named' && tier >= 4;
   // 1.0 CP2, the Kiln run (KILN_RUN): the fork's easy door is an opener this route doesn't already have. Rolled only on
   // a map with a fork, so every other map takes the run's rng as before.
   const run = spots.some((s) => s.fork);
@@ -451,12 +458,14 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     // Fewer, bigger fights (21 Dec 2026): on the Kiln run the hard door (C) and the door guard (E) bring the trash of the
     // two rooms the run no longer has (route[0], route[1]) as an escort round them, at trash health.
     // Batch F: a TWO_FIGHTS map's door guard brings route[0]'s trash (the dropped A's).
-    const esc = !tutorial && KILN_ESCORT.size > 0 && trashFor(dungeon) ? (run ? KILN_ESCORT.of[s.role] : two && s.role === 'E' ? 0 : undefined) : undefined;
+    // TWO_FIGHT_TUNE escortFull (a place with no trash packs, the Hammerdeep): the escort is route[0]'s whole pack at full health.
+    const full = !run && !trashFor(dungeon) && !!TWO_FIGHT_TUNE[dungeon]?.escortFull;
+    const esc = !tutorial && KILN_ESCORT.size > 0 && (trashFor(dungeon) || full) ? (run ? KILN_ESCORT.of[s.role] : two && s.role === 'E' ? 0 : undefined) : undefined;
     if (esc !== undefined && DUNGEONS[dungeon].openers.includes(route[esc])) {
       const n = (run ? KILN_ESCORT.size : TWO_FIGHT_TUNE[dungeon]?.escort ?? KILN_ESCORT.size) * (trashFoes === KILNTRASH.foes ? 1 : trashFoes / KILNTRASH.foes);
-      const ring = packFoes(seed, k + 50, route[esc], x, y, true, undefined, n);
+      const ring = packFoes(seed, k + 50, route[esc], x, y, !full, undefined, n);
       const skip = run ? undefined : TWO_FIGHT_TUNE[dungeon]?.escortSkip;
-      for (const f of ring) if (!skip?.includes(f.kind)) foes.push({ kind: f.kind, x: x + (f.x - x) * KILN_ESCORT.out, y: y + (f.y - y) * KILN_ESCORT.out, trash: true });
+      for (const f of ring) if (!skip?.includes(f.kind)) foes.push({ kind: f.kind, x: x + (f.x - x) * KILN_ESCORT.out, y: y + (f.y - y) * KILN_ESCORT.out, ...(full ? {} : { trash: true }) });
     }
     return {
       role: s.role, room: s.room, x, y, enc: p.enc, slot: p.slot, main: p.main, guard: s.guard ?? s.role === 'E', gate: p.gate, bags: p.bags, state: 'asleep', foes,
