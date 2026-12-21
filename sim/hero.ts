@@ -1325,13 +1325,13 @@ export function firstWinPlaces(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'be
  * the Wrackline from hour 7: every older place had paid its first win and nothing named one worth a visit. Now the
  * fire builds up again in a solo place you leave alone. Once tier 15 is beaten and no first win is left to take, the
  * open solo place won longest ago (at least GROWN.after delves back) is named on the Delve sheet ("Fire built up" on its
- * door, one hint line). A win there at the best beaten tier, or with a Delver's Key there, takes the fire: it pays what a
- * win at your best Key pays (keyEmbers, at least GROWN.minEmbers) on top of the run's own embers. Past the caps embers
+ * door, one hint line). A win there at the best beaten tier, or with a Delver's Key there, takes the fire: it pays
+ * GROWN.share of a win at your best Key (keyEmbers, at least GROWN.minEmbers) on top of the run's own embers. Past the caps embers
  * are what the Forge needs (6a raised its cap with the Key ladder), so the pointer pays in the thing that turns into a
  * visible upgrade. One place at a time; it moves on as soon as that place is won, so it never asks for more than one
  * detour. Design call, open to Steve's veto.
  */
-export const GROWN = { after: 6, minEmbers: 50 };
+export const GROWN = { after: 12, minEmbers: 50, share: 0.5 };
 
 /** The best Delver's Key this character has won in any place (0 if none). */
 export function topKeyWon(hero: Pick<HeroProfile, 'keyBest'>): number {
@@ -1351,9 +1351,15 @@ export function grownPlace(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'bestCl
   return pick;
 }
 
-/** What built-up fire pays for a win there: what a win at the best Key pays, at least GROWN.minEmbers. */
+/**
+ * What built-up fire pays for a win there: GROWN.share of what a win at the best Key pays, at least GROWN.minEmbers.
+ * Batch L step L7a (21 Dec 2026): was the whole Key win every 6 delves. The 20-hour check with chests (L7) took the
+ * fire on 54% of delves past delve 150 (a Key run in the named place takes it too, on top of the Key's own embers) and
+ * it paid 38k embers on seed 7 (17 Dec: 10.6k), all turned into Refires, so Key wins in hours 14-20 rose to 81-86%
+ * (band 55-75). Now the fire builds up over 12 delves and pays half.
+ */
 export function grownEmbers(hero: Pick<HeroProfile, 'keyBest'>): number {
-  return Math.max(GROWN.minEmbers, keyEmbers(topKeyWon(hero), true));
+  return Math.max(GROWN.minEmbers, Math.floor(GROWN.share * keyEmbers(topKeyWon(hero), true)));
 }
 
 /**
