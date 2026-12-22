@@ -58,7 +58,8 @@ import { themeFor } from './audio/music';
 import { drawKm2d } from './kilnmother2d';
 import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
-import { BEHIND_BOSS_ALPHA, BEHIND_GHOST_ALPHA, BEHIND_GHOST_TINT, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
+import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
+import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
 export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
@@ -675,8 +676,9 @@ export class GameScene extends Phaser.Scene {
     this.trails = [];
     this.raftImgs = [];
     this.drainImg = undefined;
-    // The behind-the-boss ghost (5zk) died with the last scene; a stale one crashed the next delve's render.
-    this.heroGhost = undefined;
+    // The line round your hero died with the last scene; a stale image crashed the next delve's render.
+    this.heroEdgeImg = undefined;
+    this.heroEdge = new HeroEdge();
     this.plantK = 0;
     this.gateSprites = [];
     // The gate labels are rebuilt in create(), like the gate sprites: the old ones were destroyed
@@ -1058,6 +1060,49 @@ export class GameScene extends Phaser.Scene {
   }
 
 
+  /** Your own mark (batch 6 step 4): a green rim just outside a mark of radius r that targets you, over the other heroes' marks. */
+  private youRim(x: number, y: number, r: number): void {
+    if (!this.youGfx) this.youGfx = this.add.graphics().setDepth(2.06);
+    this.youGfx.lineStyle(YOU_RIM.width, 0x120d0b, 0.6).strokeCircle(x, y, r + YOU_RIM.gap);
+    this.youGfx.lineStyle(YOU_RIM.width * 0.6, ALLY_GREEN, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
+  }
+
+  /** The line round your hero, at strength k (0 hides it), just under the hero. */
+  private drawHeroEdge(k: number): void {
+    const me = this.player;
+    if (k <= 0) { if (this.heroEdgeImg?.visible) this.heroEdgeImg.setVisible(false); return; }
+    const key = this.heroEdgeTex(me.texture.key);
+    const g = this.heroEdgeImg ??= this.add.image(0, 0, key, me.frame.name).setDepth(5.95);
+    if (g.texture.key !== key || g.frame.name !== me.frame.name) g.setTexture(key, me.frame.name);
+    g.setVisible(me.visible).setAlpha(k * me.alpha).setFlipX(me.flipX).setScale(me.scaleX, me.scaleY).setPosition(me.x, me.y);
+  }
+
+  /** The line's own sheet for a hero sheet, made once: ALLY_GREEN round the solid pixels (not a staff's soft glow), same frames. */
+  private heroEdgeTex(key: string): string {
+    const ek = `edge:${key}`;
+    if (this.textures.exists(ek)) return ek;
+    const src = this.textures.get(key), img = src.getSourceImage() as HTMLCanvasElement;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height), out = g.createImageData(c.width, c.height);
+    const t = Math.max(1, Math.round(HERO_EDGE.px2d / BASE));
+    const frames = src.getFrameNames().map((n) => ({ n, f: src.get(n) }));
+    for (const { f } of frames) {
+      const x1 = f.cutX + f.cutWidth, y1 = f.cutY + f.cutHeight;
+      const solid = (x: number, y: number) => x >= f.cutX && x < x1 && y >= f.cutY && y < y1 && px.data[(y * c.width + x) * 4 + 3] > 127;
+      for (let y = f.cutY; y < y1; y++) for (let x = f.cutX; x < x1; x++) {
+        if (solid(x, y)) continue;
+        let near = false;
+        for (let dy = -t; dy <= t && !near; dy++) for (let dx = -t; dx <= t && !near; dx++) near = dx * dx + dy * dy <= t * t + 0.5 && solid(x + dx, y + dy);
+        if (near) out.data.set([ALLY_GREEN >> 16, (ALLY_GREEN >> 8) & 255, ALLY_GREEN & 255, 255], (y * c.width + x) * 4);
+      }
+    }
+    g.putImageData(out, 0, 0);
+    const tex = this.textures.addCanvas(ek, c)!;
+    for (const { n, f } of frames) tex.add(n, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
+    return ek;
+  }
+
   /**
    * Art for the together-or-apart moves (sim/world.ts TOGETHER, all 12 bosses; client/propart.ts paTg*), on the floor
    * layer like the Fury art so the 3D view needs no new draw. Stack: a gold rim stamped round the ring, gold chevrons
@@ -1066,13 +1111,6 @@ export class GameScene extends Phaser.Scene {
    * an ember rim the size of the burst with twelve clock ticks that go out one by one as the burst nears, white-hot in
    * the last second.
    */
-  /** Your own mark (batch 6 step 4): a green rim just outside a mark of radius r that targets you, over the other heroes' marks. */
-  private youRim(x: number, y: number, r: number): void {
-    if (!this.youGfx) this.youGfx = this.add.graphics().setDepth(2.06);
-    this.youGfx.lineStyle(YOU_RIM.width, 0x120d0b, 0.6).strokeCircle(x, y, r + YOU_RIM.gap);
-    this.youGfx.lineStyle(YOU_RIM.width * 0.6, ALLY_GREEN, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
-  }
-
   private togetherArt(now: number): void {
     const w = this.world, g = this.gfx;
     if (this.bossFell) return;
@@ -1452,8 +1490,9 @@ export class GameScene extends Phaser.Scene {
     return top < r.bottom && top + h > r.top;
   }
 
-  /** Batch 16 step 5zk: a pale copy of the hero drawn over a boss the hero stands behind. */
-  private heroGhost?: Phaser.GameObjects.Image;
+  /** Batch 16 step 5zzf: the green line round your hero while bodies cover it (heroedge.ts). */
+  private heroEdgeImg?: Phaser.GameObjects.Image;
+  private heroEdge = new HeroEdge();
   /** Worn season trails, ours and each ally's: colour, stage, the hero, its own mote pool and spawn clock. */
   private trails: { hero: number; color: number; stage: number; fx: Fx[]; acc: number; style: TrailStyle }[] = [];
   /** Our own worn trail from the start data, made into a pool in create(). */
@@ -3226,9 +3265,10 @@ export class GameScene extends Phaser.Scene {
     const eLoop = Math.min(w.enemies.length, Math.max(eEnd, this.shownEnd.enemies));
     this.shownEnd.enemies = eEnd;
     // Batch 16 step 5ze (5z panel, new player and kid: "the hero is drawn exactly on top of the boss" in melee): your
-    // hero stood over every foe (depth 6 vs 4), so at the boss's body it sat on her chest. Against a boss it now sorts by
-    // feet, as 3D does: behind her when your feet are above hers, and then she fades so you still see yourself.
-    let behindBoss = false;
+    // hero stood over every foe (depth 6 vs 4), so at the boss's body it sat on her chest. Behind her (your feet above
+    // hers) she fades. Batch 16 step 5zzf: your hero still draws over her, as in 3D (SELF_LIFT), not under her.
+    const heroBox: BodyBox = { x: px, y: py, w: this.player.displayWidth * HERO_EDGE.bodyW, h: this.player.displayHeight * HERO_EDGE.bodyH };
+    let cover = 0;
     for (let i = 0; i < eLoop; i++) {
       const e = w.enemies[i];
       const s = this.enemySprites[i];
@@ -3281,9 +3321,9 @@ export class GameScene extends Phaser.Scene {
       const arc = leapF >= 0 ? 4 * leapF * (1 - leapF) : 0;
       s.setVisible(true).setPosition(x, y - arc * e.def.radius * 1.6).setFlipX(e.kind === 'colossus' ? Math.cos(w.colFacing) < 0 : !e.def.stationary && x > px).setScale(BASE * k * (1 + hit) * (e.kind === 'worldShadow' ? shadowScale : 1), BASE * k * (1 - hit) * (e.kind === 'worldShadow' ? shadowScale : 1));
       const r = e.def.radius;
+      cover += coverOf(heroBox, { x: s.x, y: s.y, w: s.displayWidth * HERO_EDGE.bodyW, h: s.displayHeight * HERO_EDGE.bodyH });
       if (e.def.rank === 'boss') {
         const behind = heroBehindBoss(px, py, x, y, s.displayWidth, s.displayHeight, r);
-        if (behind) behindBoss = true;
         const al = (e.kind === 'worldShadow' ? 0.85 : 1) * (behind ? BEHIND_BOSS_ALPHA : 1);
         if (s.alpha !== al) s.setAlpha(al);
       }
@@ -3313,17 +3353,8 @@ export class GameScene extends Phaser.Scene {
       else s.clearTint();
     }
 
-    const heroDepth = behindBoss ? 3.95 : 6;
-    if (this.player.depth !== heroDepth) this.player.setDepth(heroDepth);
-    // Batch 16 step 5zk (new player, 5zf panel: standing on the Kiln Mother, only a spark of the hero showed through her
-    // faded body, nmp-030-boss3.png): behind a boss, a pale see-through copy of the hero draws over her too, so you
-    // always find yourself; she still draws in front, as 5ze wants.
-    if (behindBoss) {
-      const g = this.heroGhost ??= this.add.image(0, 0, this.player.texture.key, this.player.frame.name).setDepth(6).setTintMode(Phaser.TintModes.FILL);
-      if (g.texture.key !== this.player.texture.key || g.frame.name !== this.player.frame.name) g.setTexture(this.player.texture.key, this.player.frame.name);
-      g.setVisible(true).setPosition(this.player.x, this.player.y).setFlipX(this.player.flipX).setScale(this.player.scaleX, this.player.scaleY)
-        .setTint(BEHIND_GHOST_TINT).setAlpha(BEHIND_GHOST_ALPHA);
-    } else if (this.heroGhost?.visible) this.heroGhost.setVisible(false);
+    for (const al of this.allies) cover += coverOf(heroBox, { x: al.img.x, y: al.img.y, w: al.img.displayWidth * HERO_EDGE.bodyW, h: al.img.displayHeight * HERO_EDGE.bodyH });
+    this.drawHeroEdge(this.heroEdge.step(p.hp > 0 && !this.hd2d ? cover : 0, dt));
 
     const oEnd = liveEnd(w.orbs);
     const oLoop = Math.min(w.orbs.length, Math.max(oEnd, this.shownEnd.orbs));

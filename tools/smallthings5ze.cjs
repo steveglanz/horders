@@ -44,7 +44,8 @@ const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
   };
   const run = async (page, place, tier, bots = false) => {
     await page.evaluate(([pl, t, fb]) => { const hb = window.__ember.hub(); hb.dungeon = pl; hb.tier = t; hb.fillBots = fb; hb.render(); document.getElementById('startBtn').click(); }, [place, tier, bots]);
-    await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 20, null, { timeout: 120000 });
+    // Two-fight places open on a Spark pick (batch F): pick it.
+    await page.waitForFunction(() => { const w = window.__ember.scene()?.world; if (w?.state === 'draft' && w.choicesOf(0).length) w.choose(0); return w?.state === 'running' && w.tick > 20; }, null, { timeout: 60000, polling: 200 });
   };
   const done = async (tag, ctx, errs) => { ok(!errs.length, `${tag}: no page errors ${errs.slice(0, 2).join(' | ')}`); await ctx.close(); };
   // Freeze the sim (warp 0: the scene still draws) and put heroes where we want them.
@@ -98,17 +99,16 @@ const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     const look = async (dy) => {
       await freezeAt(page, (dy) => { const w = window.__ember.scene().world; const e = w.enemies.find((q) => q.alive && q.def.rank === 'boss'); w.player.x = w.player.px = e.x; w.player.y = w.player.py = e.y + dy; }, dy);
       await page.waitForTimeout(400);
-      return page.evaluate(() => { const sc = window.__ember.scene(); const w = sc.world; const i = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'); return { heroDepth: sc.player.depth, bossDepth: sc.enemySprites[i].depth, bossAlpha: +sc.enemySprites[i].alpha.toFixed(2), ghost: !!sc.heroGhost?.visible && sc.heroGhost.depth > sc.enemySprites[i].depth }; });
+      return page.evaluate(() => { const sc = window.__ember.scene(); const w = sc.world; const i = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'); return { heroDepth: sc.player.depth, bossDepth: sc.enemySprites[i].depth, bossAlpha: +sc.enemySprites[i].alpha.toFixed(2), line: !!sc.heroEdgeImg?.visible && sc.heroEdgeImg.depth > sc.enemySprites[i].depth }; });
     };
     const inside = await look(1);
     await page.screenshot({ path: path.join(out, 'boss-behind-430.png') });
-    ok(inside.heroDepth < inside.bossDepth && inside.bossAlpha < 1, `boss: hero 1 unit into her sorts behind and she fades (${JSON.stringify(inside)})`);
+    ok(inside.heroDepth > inside.bossDepth && inside.bossAlpha < 1, `boss: hero 1 unit into her draws over her and she fades (${JSON.stringify(inside)})`);
     const front = await look(90);
     await page.screenshot({ path: path.join(out, 'boss-front-430.png') });
     ok(front.heroDepth > front.bossDepth && front.bossAlpha === 1, `boss: hero in front of her is drawn over her, no fade (${JSON.stringify(front)})`);
-    // Batch 16 step 5zk (new player, nmp-030-boss3.png: only a spark of the hero showed through her): behind her, a pale
-    // copy of the hero draws over her; in front, none.
-    ok(inside.ghost && !front.ghost, `boss: a pale hero copy draws over her only while behind (behind ${inside.ghost}, front ${front.ghost})`);
+    // Batch 16 step 5zzf: inside her body a green line runs round your hero, over her (it replaced 5zk's pale copy).
+    ok(inside.line, `boss: a green line runs round the hero inside her (${inside.line})`);
     await done('boss', ctx, errs);
   }
 
