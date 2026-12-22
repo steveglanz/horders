@@ -565,6 +565,16 @@ So the effects are far apart, and one flat number is wrong for them.
 
 **Found, not changed: item score undervalues move speed and overvalues pickup range.** The same ring with 42% move speed in place of 123% pickup range did 8-13% more damage (Kiln +44, Glarewell +40, 40 seeds each) and its median win was 6-8 s faster. Its weight moves every slot and every seeded run, so it needs its own step.
 
-**Also found, not changed: a bag piece's card ignores the Forge levels it would take over.** Bent Nail Ring's card says "If you equip it: -21.9% damage" and "Gear score -4.5" at iLvl 58, but putting it on carries the slot's Forge levels over (`asWorn`), to iLvl 85 and +7.8% damage.
+**Also found, not changed: a bag piece's card ignores the Forge levels it would take over.** Bent Nail Ring's card says "If you equip it: -21.9% damage" and "Gear score -4.5" at iLvl 58, but putting it on carries the slot's Forge levels over (`asWorn`), to iLvl 85 and +7.8% damage. **Fixed in section 25.**
 
 One class, one bot. Checks: tests/ring-score-5zzy.test.ts; `npm run build && node tools/equipbest5zzy.cjs <out>` (430, and 320 with Large text; main fails, branch ALL PASS).
+
+## 25. Step 5zzzc (22 Dec 2026): the item card compares a piece as it would be worn
+
+**Cause.** Equip carries the slot's Forge levels onto the new piece (`carryForge`), but the card's "If you equip it" line and its gear score change compared the piece as it lies in the bags. On the hour-15 save, Bent Nail Ring read "-21.9% damage" and "Gear score -4.5"; Equip gives +7.8% damage and the same gear score.
+
+**Built (words open to Steve's veto).** Both numbers now come from the piece as Equip leaves it (`equipPreview`, sim/hero.ts). When levels carry over, one line says so, since the piece's own stats above are still its bag stats: "Your Forge levels carry over to it: iLvl 58 to 85". The chest's "Better than your worn ring: iLvl A to B" had the same fault and now names the level the piece goes on at. No fight, drop or Equip best number changes.
+
+**Found, not changed: an Upgrade on a spare piece is spent for nothing when the worn piece has more Forge levels.** The spare already takes those levels over, so the paid one is swallowed: Bent Nail Ring goes on at iLvl 85 with or without a 160-ember Upgrade first.
+
+Checks: tests/item-compare-5zzzc.test.ts (every spare piece in five saves: the preview is what Equip does); `node tools/equipbest5zzy.cjs <out>` presses Equip and compares it with the card.

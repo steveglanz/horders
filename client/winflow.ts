@@ -378,11 +378,12 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     // Batch 16 step 5zz part 2: one gear verdict (sim/hero.ts statUpgrades). A piece with stronger stats but a lower item
     // level is not "better" (it would lower gear score) and the worn one is not better either: the line says both.
     const stronger = !upgrade && w && w.id !== it.id && hero && statUpgrades(hero, [it]).length > 0;
-    const asIlvl = stronger && hero ? asWorn(hero, it).ilvl : it.ilvl;
+    // Batch 16 step 5zzzc: the "better" line too names the level it goes on at (it said the level before Forge levels carry over).
+    const asIlvl = (stronger || upgrade) && hero ? asWorn(hero, it).ilvl : it.ilvl;
     // Batch 16 step 5zzn: a piece the run put on says what it replaced, both ways when its item level is lower.
     const from = rewards?.wornInRun?.find((x) => x.id === it.id)?.from;
     const up = w && w.id === it.id ? `You are wearing it: ${from === undefined ? '' : from > it.ilvl ? `stronger stats, iLvl ${from} to ` : from < it.ilvl ? `iLvl ${from} to ` : 'stronger stats, same '}${from !== undefined && from !== it.ilvl ? it.ilvl : `iLvl ${it.ilvl}`}`
-      : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${it.ilvl}`
+      : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
           : stronger && w ? `Stronger stats than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
             : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
