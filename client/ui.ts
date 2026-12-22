@@ -526,7 +526,8 @@ export class Hud {
    */
   private showOmenChips(ids: OmenId[], heat?: (typeof HEATS)[keyof typeof HEATS]): void {
     const chips = $('omenChips');
-    chips.hidden = !ids.length && !heat;
+    this.hasOmens = ids.length > 0 || !!heat;
+    chips.hidden = !this.hasOmens;
     if (chips.hidden) { chips.innerHTML = ''; this.stackDirty = true; return; }
     const names = ids.map((id) => OMENS[id].name);
     const label = [names.length ? `${names.length === 1 ? 'Omen' : 'Omens'}: ${names.join(', ')}` : '', heat ? `This delve: ${heat.name}` : '']
@@ -545,6 +546,20 @@ export class Hud {
     const ms = Math.min(12000, 4000 + 2000 * (ids.length + (heat ? 1 : 0) - 1));
     setTipLife(btn, ms);
     btn.addEventListener('click', () => toggleTip(btn));
+    this.stackDirty = true;
+  }
+
+  private hasOmens = false;
+  /**
+   * Batch 16 step 5zzo (three 5zzl testers would take the Omens row off a fight; Steve, 22 Dec 2026: "keep the ui tight"):
+   * the chip shows between fights only. The pause menu lists the Omens at any time.
+   */
+  private tickOmens(fight: boolean): void {
+    const chips = $('omenChips'), hide = !this.hasOmens || fight;
+    if (chips.hidden === hide) return;
+    chips.hidden = hide;
+    const btn = chips.querySelector<HTMLElement>('button');
+    if (hide && btn) hideTipFor(btn);
     this.stackDirty = true;
   }
 
@@ -742,6 +757,7 @@ export class Hud {
     // The door choice ("Two doors: pick one") goes too: the door is picked, and it hid the room's own banner.
     if (fight && !this.wasFight) { hideTip(); if (document.getElementById('ipop')?.classList.contains('gold')) this.hidePop(); }
     this.wasFight = fight;
+    this.tickOmens(fight);
     this.coach.runs = this.heroRuns?.() ?? 0;
     this.coach.busy = this.speaking !== undefined && this.speaking !== 'coach';
     if (!$('pause').hidden || !$('draft').hidden) this.coach.hide();
@@ -1480,6 +1496,7 @@ export class Hud {
    */
   warn(title: string, sub: string, next?: BannerNext): void {
     this.warnNext = this.compact;
+    this.warnSaid = this.compact && !!sub && this.onCastBar(title);
     this.warnFrom = true;
     this.banner(title, sub, false, next);
   }
@@ -1497,7 +1514,18 @@ export class Hud {
     this.warn(title, sub, cur && cur.title !== title ? cur : undefined);
   }
 
+  /**
+   * Batch 16 step 5zzo (casual, 5zzl panel, would take off "the mid-screen banner that repeats the top warning"): true
+   * while the target frame's cast bar already names this attack, so a phone's warning says only what to do about it.
+   */
+  onCastBar(title: string): boolean {
+    const w = this.world, i = w ? this.targetIndex(w) : -1;
+    const e = i >= 0 ? w!.enemies[i] : undefined;
+    return !!e?.castId && e.castName === title.replace(/!$/, '');
+  }
+
   private warnNext = false;
+  private warnSaid = false;
   /** The banner on screen came from warn() (on a big screen a warning has no .warn class to tell it by). */
   private lastWarn = false;
   private warnFrom = false;
@@ -1626,7 +1654,9 @@ export class Hud {
     const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
+    $('banner').classList.toggle('said', this.warnSaid);
     this.warnNext = false;
+    this.warnSaid = false;
     this.warnFrom = false;
     // Vision v2 (CP2): every banner that isn't a phone warning is one line above the action bar (placeBanner), so the
     // intro and fight banners no longer sit over the fight. Title and sub side by side, the sub shrunk to fit.

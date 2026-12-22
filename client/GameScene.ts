@@ -305,6 +305,12 @@ function namedLine(affix: keyof typeof AFFIX_TIP): string {
 
 /** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 70-80 px tall at 390x844, SIZE.heroPx). */
 const HERO_BAND = 48;
+/**
+ * bossInView: how far away (world units) a tough foe or gold circle still counts as in the fight, and the stretch after
+ * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
+ * than the hit circle); px for the "Stand here" words under a circle; px of HERO_BAND your hero gives up for them.
+ */
+const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16 };
 
 export class GameScene extends Phaser.Scene {
   world!: World;
@@ -474,7 +480,7 @@ export class GameScene extends Phaser.Scene {
   private homeLie: Phaser.GameObjects.Graphics | null = null;
   /** World.time of the boss's last echoed cast, for the 3D view's ghost (Hd2dAdapter.echoAt). */
   private echoAt = -Infinity;
-  /** Camera focus offset in world y (see bossInView): 0 except when it slides to keep a boss clear of the bottom HUD. */
+  /** Camera focus offset in world y (see bossInView): 0 except when it slides to keep a boss clear of the HUD. */
   private focusY = 0;
   private focusX = 0;
   /** Phase 18 Halls H1: the map's floor, sleepers, camera rule, corner map and arrow (client/hallsview.ts). */
@@ -2412,6 +2418,8 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
           // The opening (opening.md rule 5): no words it hasn't taught.
           else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother'));
+          // (Step 5zzo: on a phone the cast bar says "Fire Rings · tap Quench!"; a line saying it again is left off.)
+          else if (ev.name === 'Fire Rings' && this.hud.compact && this.hud.onCastBar(ev.name)) { /* said */ }
           else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
           else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Healers: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Healers: heal them');
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', 'The whole party is hit. Healers: get ready');
@@ -6535,13 +6543,6 @@ export class GameScene extends Phaser.Scene {
     g.globalAlpha = 1;
   }
 
-  /**
-   * Phones (QA playtest, 23 Nov): the camera centres on your hero, so a boss far below you sat under the ability
-   * buttons or the loot toasts (the Lensmother in phase 3, Nhevra). In a boss fight the camera slides along y, a
-   * little at a time, until the boss is back between the top panels and the action bar, as long as your hero stays
-   * in that band too. When the band is too short for both, it also slides sideways so the boss clears the action
-   * bar (which covers only the right side). The 3D view follows the same offsets (Hd2dAdapter.focus).
-   */
   /** Batch 8 fix 9a: the gold chevrons over the Kiln Mother's live bellows (client/kilnhint.ts), either look. */
   private bellowsMarks(): void {
     const w = this.world;
@@ -6576,60 +6577,96 @@ export class GameScene extends Phaser.Scene {
     for (const p of this.edgeProps) { p.img.setVisible(!onMap); p.light?.setVisible(!onMap); }
   }
 
+  /**
+   * Phones: in a fight the camera slides so what matters stays out from under the bars (QA playtest, 23 Nov; batch 16
+   * step 5zzo: the 5zzl testers lost the boss, a Crock and a "Stand here" circle under the buttons or the top bars). Your
+   * hero comes first (heroLimits), then the boss, or the tough foe the target frame shows, then the nearest gold circle.
+   * It slides along y; what still reaches under the action bar (which covers only the right side) moves it sideways.
+   * The body counts, head to feet, not just the spot it stands on. The 3D view follows the same offsets
+   * (Hd2dAdapter.focus). While it runs, heroBand rests.
+   */
   private bossInView(dt: number, px: number, py: number): void {
     const w = this.world;
-    const boss = this.hud.compact && w.phase === 'fight' ? w.enemies.find((e) => e.alive && e.def.rank === 'boss') : undefined;
+    const fight = this.hud.compact && w.phase === 'fight';
+    const near = (x: number, y: number): number => Math.max(0, Math.min(1, (WATCH.reach + WATCH.fade - Math.hypot(x - px, y - py)) / WATCH.fade));
+    const shown = this.hud.targetShown;
+    const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
+    let ring: World['telegraphs'][number] | undefined;
+    if (fight) {
+      let best = Infinity;
+      for (const t of w.telegraphs) {
+        if (!t.alive || t.kind !== 'soak' || !near(t.x, t.y)) continue;
+        // The one already in view keeps the camera until another is clearly nearer.
+        const d = Math.hypot(t.x - px, t.y - py) - (t === this.watchRing ? 40 : 0);
+        if (d < best) { best = d; ring = t; }
+      }
+    }
+    this.watchRing = ring;
+    this.watching = foe >= 0 || !!ring;
     let wantY = 0, wantX = 0;
-    if (boss) {
+    if (this.watching) {
       this.clearView();
       const rect = this.game.canvas.getBoundingClientRect();
       const view = this.hd2d;
       const cam = this.cameras.main;
       const zc = cam.zoom * ((rect.width || 1) / this.game.canvas.width);
-      // Screen point (CSS px from the canvas top left) of world point (x, y) with the camera offset by (ox, oy).
-      const at = (x: number, y: number, ox: number, oy: number): { x: number; y: number } | null => {
-        if (view) {
-          const q = view.project(x, y);
-          return q ? { x: q.x + (this.focusX - ox) * this.pxPerUnitX, y: q.y + (this.focusY - oy) * this.pxPerUnit } : null;
-        }
-        return { x: rect.width / 2 + (x - px - ox) * zc, y: rect.height / 2 + (y - py - oy) * zc };
-      };
       if (view) {
         const a = view.project(px, py), b = view.project(px, py + 40), c = view.project(px + 40, py);
         if (a && b && b.y - a.y > 1) this.pxPerUnit = (b.y - a.y) / 40;
         if (a && c && c.x - a.x > 1) this.pxPerUnitX = (c.x - a.x) / 40;
       } else this.pxPerUnit = this.pxPerUnitX = zc;
       const k = this.pxPerUnit, kx = this.pxPerUnitX;
-      const top = Math.max(this.hudCover.px, this.hudCover.row) - rect.top + 24;
-      const bottom = (this.hudCover.bar || rect.bottom) - rect.top - 24;
-      const barLeft = (this.hudCover.barL || rect.right) - rect.left - 24;
-      const b = at(boss.x, boss.y, this.focusX, this.focusY);
-      const h = at(px, py, 0, 0);
-      if (b && h && bottom - top > 120) {
-        wantY = this.focusY;
-        if (b.y > bottom) wantY += (b.y - bottom) / k;
-        else if (b.y < top) wantY -= (top - b.y) / k;
-        else wantY -= Math.sign(wantY) * Math.min(Math.abs(wantY), Math.max(0, (wantY > 0 ? bottom - b.y : b.y - top) - 8) / k);
-        // Never so far that your hero leaves the band (at least 40 px inside it).
-        const lo = (h.y - (bottom - 40)) / k, hi = (h.y - (top + 40)) / k;
-        wantY = lo > hi ? 0 : Math.max(lo, Math.min(hi, wantY));
-        // Still under the bar's top edge once that offset is reached: slide sideways until the boss is left of it.
-        wantX = this.focusX;
-        const yThen = b.y + (this.focusY - wantY) * k;
-        // (Its right edge, not its feet: a boss sprite is wide.)
-        const edge = barLeft - (boss.def.radius ?? 30) * 1.2 * kx;
-        if (yThen > bottom && b.x > edge) wantX += (b.x - edge) / kx;
-        else if (wantX > 0) wantX -= Math.min(wantX, Math.max(0, edge - b.x - 8) / kx);
+      // Screen point (CSS px from the canvas top left) of world point (x, y) as it would be with no slide.
+      const at = (x: number, y: number): { x: number; y: number } | null => {
+        if (!view) return { x: rect.width / 2 + (x - px - (this.halls?.leadX ?? 0)) * zc, y: rect.height / 2 + (y - py - (this.halls?.leadY ?? 0) - this.bandY) * zc };
+        const q = view.project(x, y);
+        return q ? { x: q.x + this.focusX * kx, y: q.y + this.focusY * k } : null;
+      };
+      type Box = { l: number; r: number; t: number; b: number; near: number };
+      const boxes: Box[] = []; // least pressing first: each later one may move the camera again
+      if (ring) {
+        const l = at(ring.x - ring.r, ring.y), r = at(ring.x + ring.r, ring.y), t = at(ring.x, ring.y - ring.r), b = at(ring.x, ring.y + ring.r);
+        if (l && r && t && b) boxes.push({ l: l.x, r: r.x, t: t.y, b: b.y + WATCH.label, near: near(ring.x, ring.y) });
+      }
+      if (foe >= 0) {
+        const e = w.enemies[foe], rad = e.def.radius ?? 30;
+        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
+        const head = view?.foeHead?.(foe), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
+        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
+      }
+      const h = at(px, py);
+      if (h && boxes.length) {
+        const top = Math.max(this.hudCover.px, this.hudCover.row) - rect.top + WATCH.gap;
+        const bottom = (this.hudCover.bar || rect.bottom) - rect.top - WATCH.gap;
+        const barLeft = (this.hudCover.barL || rect.right) - rect.left - WATCH.gap;
+        const clamp = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+        const lim = this.heroLimits(rect, h.x - this.focusX * kx);
+        const room = rect.height > rect.width; // a phone on its side is too short to slide along y: sideways only
+        if (room) {
+          wantY = clamp(wantY, (h.y - lim.hi) / k, (h.y - lim.lo) / k);
+          for (const q of boxes) wantY = clamp(wantY, (q.b - bottom) / k, (q.t - top) / k);
+          // Your hero may give up a little of that room (WATCH.give) for the boss, never more.
+          wantY = clamp(wantY, (h.y - lim.hi - WATCH.give) / k, (h.y - lim.lo + WATCH.give) / k);
+        }
+        for (const q of boxes) {
+          // Past the screen's edge, or still under the bar's top edge after the slide along y: then left of the bar.
+          const under = Math.max(0, Math.min(1, (q.b - wantY * k - bottom) / 16));
+          const lo = Math.max((q.r - (rect.width - WATCH.gap)) / kx, under ? ((q.r - barLeft) / kx) * under : -Infinity);
+          wantX += (clamp(wantX, lo, Math.max(lo, (q.l - WATCH.gap) / kx)) - wantX) * q.near;
+        }
         // Your hero stays at least 40 px from either side.
-        wantX = Math.max(0, Math.min((h.x - 40) / kx, wantX));
+        wantX = clamp(wantX, (h.x - (rect.width - 40)) / kx, (h.x - 40) / kx);
       }
     }
     const f = Math.min(1, dt * 4);
     this.focusY += (wantY - this.focusY) * f;
     this.focusX += (wantX - this.focusX) * f;
-    if (!boss && Math.abs(this.focusY) < 0.05) this.focusY = 0;
-    if (!boss && Math.abs(this.focusX) < 0.05) this.focusX = 0;
+    if (!this.watching && Math.abs(this.focusY) < 0.05) this.focusY = 0;
+    if (!this.watching && Math.abs(this.focusX) < 0.05) this.focusX = 0;
   }
+  /** bossInView has something to keep in view this frame, so it owns the camera offset and heroBand rests. */
+  private watching = false;
+  private watchRing?: World['telegraphs'][number];
   private pxPerUnit = 1;
   private pxPerUnitX = 1;
 
@@ -6641,13 +6678,12 @@ export class GameScene extends Phaser.Scene {
    * lead (HALLS.lead, which looks ahead along your way) pushed them lower still when walking up. On phones the camera
    * now keeps your hero between the top HUD (top row, target frame, a banner) and the action bar's top edge, with
    * `HERO_BAND` px to spare above and below. A banner only counts while the band left under it still fits the hero.
-   * Measured from where the hero is drawn (2D camera or the 3D view), so both views get it. Boss fights keep
-   * bossInView's own band.
+   * Measured from where the hero is drawn (2D camera or the 3D view), so both views get it. While
+   * bossInView has something to keep in view, it does this itself.
    */
   private heroBand(dt: number, px: number, py: number): void {
     let want = 0;
-    const boss = this.hud.compact && this.world.phase === 'fight' && this.world.enemies.some((e) => e.alive && e.def.rank === 'boss');
-    if (this.hud.compact && !boss) {
+    if (this.hud.compact && !this.watching) {
       this.clearView();
       const rect = this.game.canvas.getBoundingClientRect();
       const view = this.hd2d;
@@ -6659,21 +6695,7 @@ export class GameScene extends Phaser.Scene {
         const a = view.project(px, py), b = view.project(px, py + 40);
         if (a && b && b.y - a.y > 1) { k = (b.y - a.y) / 40; hy = a.y; }
       } else hy = rect.height / 2 - off * zc;
-      const bar = (this.hudCover.bar || rect.bottom) - rect.top;
-      const top0 = Math.max(this.hudCover.px, this.hudCover.row) - rect.top;
-      const bn = this.hudCover.banner;
-      const withBanner = bn && bn.bottom - rect.top < bar - 2 * HERO_BAND - 60 ? Math.max(top0, bn.bottom - rect.top) : top0;
-      // Batch 16 step 5r (survivors fan, 5o panel: in 2D the hero stood half under the fight banner or the coach tip
-      // over the action bar): a banner or coach tip in the lower half, across the hero's column, is the band's floor
-      // too, while the band keeps room for the hero.
-      const cx = (view ? (view.project(px, py)?.x ?? rect.width / 2) : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0)) * zc) + rect.left;
-      let floor = bar;
-      for (const c of [bn, this.hudCover.coach]) {
-        if (!c || c.left > cx + 24 || c.right < cx - 24) continue;
-        const t = c.top - rect.top;
-        if (t > (top0 + bar) / 2 && t - HERO_BAND - (withBanner + HERO_BAND) > 20) floor = Math.min(floor, t);
-      }
-      const lo = withBanner + HERO_BAND, hi = floor - HERO_BAND;
+      const { lo, hi } = this.heroLimits(rect, view ? view.project(px, py)?.x ?? rect.width / 2 : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0)) * zc);
       if (hy !== null && hi - lo > 20) {
         want = this.bandY;
         if (hy > hi) want += (hy - hi) / k;
@@ -6684,6 +6706,25 @@ export class GameScene extends Phaser.Scene {
     }
     this.bandY += (want - this.bandY) * Math.min(1, dt * 6);
     if (Math.abs(this.bandY) < 0.05 && want === 0) this.bandY = 0;
+  }
+
+  /** The band (CSS px from the canvas top) your hero's middle keeps to, `HERO_BAND` clear of the HUD above and below; x is where the hero stands. */
+  private heroLimits(rect: DOMRect, x: number): { lo: number; hi: number } {
+    const bar = (this.hudCover.bar || rect.bottom) - rect.top;
+    const top0 = Math.max(this.hudCover.px, this.hudCover.row) - rect.top;
+    const bn = this.hudCover.banner;
+    const withBanner = bn && bn.bottom - rect.top < bar - 2 * HERO_BAND - 60 ? Math.max(top0, bn.bottom - rect.top) : top0;
+    // Batch 16 step 5r (survivors fan, 5o panel: in 2D the hero stood half under the fight banner or the coach tip
+    // over the action bar): a banner or coach tip in the lower half, across the hero's column, is the band's floor
+    // too, while the band keeps room for the hero.
+    const cx = x + rect.left;
+    let floor = bar;
+    for (const c of [bn, this.hudCover.coach]) {
+      if (!c || c.left > cx + 24 || c.right < cx - 24) continue;
+      const t = c.top - rect.top;
+      if (t > (top0 + bar) / 2 && t - HERO_BAND - (withBanner + HERO_BAND) > 20) floor = Math.min(floor, t);
+    }
+    return { lo: withBanner + HERO_BAND, hi: floor - HERO_BAND };
   }
 
   private clearView(): { x: number; y: number; right: number; bottom: number; width: number; height: number; centerX: number; centerY: number } {
