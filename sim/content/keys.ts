@@ -38,8 +38,8 @@ export const KEYS = {
    * for the Forge); 0.26 about 40% by hour 16. One seed swings ~10 points: judge on both. docs/design/loot-chase.md
    * section 20.
    */
-  hpPerLevel: 0.185,
-  dmgPerLevel: 0.0925,
+  hpPerLevel: 0.215,
+  dmgPerLevel: 0.1075,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
