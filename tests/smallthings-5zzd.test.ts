@@ -83,7 +83,9 @@ describe('Treasure copies', () => {
     const notes = Array.from({ length: 7 }, () => ({ treasure: t.id, rank: 3, embers: 20 }));
     notes[0] = { treasure: t.id, rank: 3, ilvl: [44, 45] } as never;
     const p = chestPick({ heroXp: 1, items: [a, b], levelsGained: 0, treasures: notes, chest: { kind: 'hoard', items: [a, b] } } as unknown as RunRewards, h);
-    expect(moreLine(p)).toBe('Also in your Bags: 2 more from the chest. 6 copies of Treasures you hold');
+    // Batch 16 step 5zzn: the better of the two is named over this line, so the count leaves it out.
+    expect(p.also).toMatch(/^Better than yours: /);
+    expect(moreLine(p)).toBe('Also in your Bags: 1 more from the chest. 6 copies of Treasures you hold');
   });
 });
 
