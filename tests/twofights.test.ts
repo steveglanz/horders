@@ -66,7 +66,8 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
           expect(S.main).toBe(false);
           if (TWO_FIGHT_TUNE[place]?.namedB) {
             // F5 the Hammerdeep (no trash packs): from tier 4 B is the named gate as on its full map (its Brutes' chests are
-            // drafts the party needs), S keeps the steady fight; the door guard brings route[0]'s whole pack (escortFull).
+            // drafts the party needs), S keeps the steady fight; the door guard brings route[0]'s whole pack (escortFull), or
+            // its last escortLast foes.
             if (tier >= 4 && S.gate === 'steady') expect(B.gate).toBe('named');
             else expect(B.enc).toBe(w.route[1]);
             expect(B.main).toBe(true);
@@ -84,9 +85,9 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
     });
 
     it(`${place}: each hero picks KILN_RUN.startSparks Sparks at the entrance, and a bot walks both fights to the boss`, () => {
-      // F7 the Ashvents: a gearless level-1 hero alone is no Ashvents case (the door opens at level 9 for a party; on its
-      // full map such a hero dies on 4 of seeds 1-8 too), and seed 3 dies at the door guard: seed 5 walks it.
-      const w = mk(place, place === 'ashvents' ? 5 : 3, DUNGEONS[place].unlockTier);
+      // F7 the Ashvents: a gearless level-1 hero alone is no Ashvents case (the door opens at level 9 for a party) and dies
+      // at the door guard on some seeds (4 of 1-12 since batch 16 step 5zzi); seed 3 walks every place.
+      const w = mk(place, 3, DUNGEONS[place].unlockTier);
       const n = TWO_FIGHT_TUNE[place]?.sparks ?? KILN_RUN.startSparks;
       expect(w.player.level).toBe(1 + n);
       expect(w.player.pendingLevels).toBe(n);

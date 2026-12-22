@@ -277,6 +277,9 @@ Ashvents run opens on the entrance Sparks after a tick, and seed 2268's entrance
 tests/fork-fury.test.ts (seed 4 -> 6; its hero-t6 party is under the door's level and loses some seeds),
 tests/entry-boss-party.test.ts (Ashvents rows x0.85).
 
+Batch 16 step 5zzi (22 Dec 2026): the door guard now brings one foe of route[0]'s pack (`escortLast: 1`), not the whole
+pack, because it ended most runs played by hand (fight-danger.md, "Step 5zzi").
+
 Open: Emberwright t10 boss median 48 s and Duskblade t10 53 s (main 64 / 57), under the 60 s floor; not in the gate (it
 plays t9).
 
