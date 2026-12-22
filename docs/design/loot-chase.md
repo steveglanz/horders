@@ -575,6 +575,16 @@ One class, one bot. Checks: tests/ring-score-5zzy.test.ts; `npm run build && nod
 
 **Built (words open to Steve's veto).** Both numbers now come from the piece as Equip leaves it (`equipPreview`, sim/hero.ts). When levels carry over, one line says so, since the piece's own stats above are still its bag stats: "Your Forge levels carry over to it: iLvl 58 to 85". The chest's "Better than your worn ring: iLvl A to B" had the same fault and now names the level the piece goes on at. No fight, drop or Equip best number changes.
 
-**Found, not changed: an Upgrade on a spare piece is spent for nothing when the worn piece has more Forge levels.** The spare already takes those levels over, so the paid one is swallowed: Bent Nail Ring goes on at iLvl 85 with or without a 160-ember Upgrade first.
+**Found, not changed: an Upgrade on a spare piece is spent for nothing when the worn piece has more Forge levels.** The spare already takes those levels over, so the paid one is swallowed: Bent Nail Ring goes on at iLvl 85 with or without a 160-ember Upgrade first. **Fixed in section 26.**
 
 Checks: tests/item-compare-5zzzc.test.ts (every spare piece in five saves: the preview is what Equip does); `node tools/equipbest5zzy.cjs <out>` presses Equip and compares it with the card.
+
+## 26. Step 5zzzd (22 Dec 2026): no paying for a Forge level that Equip gives for free
+
+**Confirmed.** While the worn piece has more Forge levels than a spare, the spare takes over the difference on Equip (`forgeCarry`). Each Upgrade paid on the spare makes that difference one smaller, so it goes on at the same item level.
+
+**Built (words open to Steve's veto).** On such a spare the Upgrade button is off and the line under it says "Equip it before you Upgrade it: your Forge levels carry over, so an Upgrade now would be wasted." Once equipped, it can be raised as before. The rule is in `canUpgrade` (sim/forge.ts), so no path can take the embers. The phone card's switched-off Forge buttons, this one and any you can't afford, are now drawn dim, as the wide screen's list already did. A spare that takes nothing over is raised as before, and Temper is unchanged. No cost, cap, drop or fight number changes; bots only raise worn pieces.
+
+**Not covered:** embers already spent this way are not refunded.
+
+Checks: tests/equip-first-5zzzd.test.ts (every spare in five saves: a raise is refused exactly when Equip would swallow it); `node tools/equipbest5zzy.cjs <out>` presses the button.
