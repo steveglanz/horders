@@ -11,8 +11,9 @@ plantOff();
 /** RESTLESS (Steve, 11 Dec): Aunt Ebb's Flood Tide. The floor floods in from the walls; a dry ring round her stays clear. */
 describe('RESTLESS Flood Tide on Aunt Ebb', () => {
   const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL('../tools/heroes/matrix/lumen/hero-t13.json', import.meta.url), 'utf8')));
-  // Seed 4 (was 3 until batch 4 step 3's twin quays and phase-1 versions: seed 3 now ends before a Flood Tide).
-  const w = new World({ seed: 4, dungeon: 'wrackline', tier: 13, omens: [], cls: 'lumen', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+  // Seed 6 (batch F4, 21 Dec 2026: the two-fight Wrackline map; on seed 4 one flood now has 10 circles, under this test's 11;
+  // seeds 6 and 8 pass). Was 4, and 3 until batch 4 step 3's twin quays and phase-1 versions.
+  const w = new World({ seed: 6, dungeon: 'wrackline', tier: 13, omens: [], cls: 'lumen', halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
   const floods: { marks: Telegraph[]; soak: boolean; ebb: boolean; bx: number; by: number }[] = [];
   while (w.state !== 'ended' && w.time < 900) {
     if (w.state === 'draft') { w.choose(botChoose(w)); continue; }

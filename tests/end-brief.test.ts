@@ -160,7 +160,7 @@ describe('past-the-caps progress line', () => {
   it('Refire ready names the cheapest worn piece, by slot when its name is too long', () => {
     const { h, ring, helm } = capped(0);
     // Batch 9 step 2: nothing ready says how close the next Refire is instead of nothing.
-    expect(pastCapsLine(h, true, { items: [] })).toMatch(/^Refire (ring|helm): 0 of \d+ embers$/);
+    expect(pastCapsLine(h, true, { items: [] })).toMatch(/^(Ring|Helm) to iLvl \d+: 0 of \d+ embers$/);
     h.embers = forgeCost(h, helm) + forgeCost(h, ring);
     const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
     expect(forgeReady(h)?.item.id).toBe(cheap.id);
@@ -205,7 +205,7 @@ describe('past-the-caps progress line', () => {
     const second = noteProgress(h, true, { items: [] });
     expect(second).not.toMatch(/ready/);
     expect(second).toBe(forgeNextLine(h, { item: dear, cost: forgeCost(h, dear), refire: true }));
-    expect(second).toMatch(/^Refire (ring|helm): \d+ of \d+ embers$/);
+    expect(second).toMatch(/^(Ring|Helm) to iLvl \d+: \d+ of \d+ embers$/);
     // A loss that wasn't a Key says nothing and remembers nothing.
     expect(noteProgress(h, false, { items: [] })).toBeUndefined();
     // Batch 9 fix 2a: a lost Key says how close the next Refire is (its half pay went there)...
@@ -215,7 +215,7 @@ describe('past-the-caps progress line', () => {
     h.embers = forgeCost(h, cheap);
     expect(noteProgress(h, false, { items: [], keyFrom: 48 })).toMatch(/^Refire ready: /);
     h.embers = 0;
-    expect(noteProgress(h, false, { items: [], keyFrom: 48 })).toMatch(/^Refire (ring|helm): \d+ of \d+ embers$/);
+    expect(noteProgress(h, false, { items: [], keyFrom: 48 })).toMatch(/^(Ring|Helm) to iLvl \d+: \d+ of \d+ embers$/);
   });
 
   it('the win after a Refire says the gear score it moved, then a new Refire ready is news again', () => {
@@ -237,8 +237,8 @@ describe('past-the-caps progress line', () => {
     h.embers = 3;
     const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
     expect(pastCapsLine(h, true, { items: [] })).toBe(forgeNextLine(h, { item: cheap, cost: forgeCost(h, cheap), refire: true }));
-    expect(forgeNextLine({ embers: 123456 }, { item: ring, cost: 234567, refire: true })).toBe('Refire: 123456 of 234567 embers');
-    expect(forgeNextLine({ embers: 340 }, { item: ring, cost: 520, refire: true })).toBe('Refire ring: 340 of 520 embers');
+    expect(forgeNextLine({ embers: 123456 }, { item: ring, cost: 234567, refire: true })).toBe(`iLvl ${ring.ilvl + 1}: 123456 of 234567 embers`);
+    expect(forgeNextLine({ embers: 340 }, { item: ring, cost: 520, refire: true })).toBe(`Ring to iLvl ${ring.ilvl + 1}: 340 of 520 embers`);
   });
 });
 

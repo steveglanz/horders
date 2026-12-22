@@ -11,6 +11,7 @@
 import { CLASSES, SLAG_GUNNER } from './content/classes';
 import type { ClassId } from './content/emberwright';
 import { TREE, TREE_NODES, type TreeNodeId } from './content/trees';
+import type { Item } from './content/items';
 import { HeroProfile, loadoutFrom, equippedItems } from './hero';
 import { SLAG_KIT } from './world';
 
@@ -69,10 +70,17 @@ export function critMult(h: Pick<HeroProfile, 'passives'>): number {
   return CRIT_MULT + CRIT_KEYS.reduce((a, k) => a + k.step * (h.passives[k.id] ?? 0), 0);
 }
 
+/**
+ * A class's own health, before gear and the tree. The Slagbinder plays as the gunner (SLAG_GUNNER), who carries less
+ * (sim/world.ts SLAG_KIT.gunnerHp).
+ */
+export function classHp(cls: ClassId): number {
+  return CLASSES[cls].baseHp - (cls === 'slagbinder' && SLAG_GUNNER ? SLAG_KIT.gunnerHp : 0);
+}
+
 /** The hero's stat sheet, in the order the Hero tab lists it. */
 export function heroSheet(h: HeroProfile): SheetRow[] {
   const cls: ClassId = h.cls ?? 'emberwright';
-  const def = CLASSES[cls];
   const items = equippedItems(h);
   const lo = loadoutFrom(h.passives, items);
   const gearOnly = loadoutFrom({}, items);
@@ -81,8 +89,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
     ({ id, name, value, total, does, parts: parts.filter((p) => p.from === 'Class' || p.from === 'Base' || p.value !== 0) });
 
   // Health: the class's base plus every health point gear and the tree give (the run starts at full).
-  // The Slagbinder plays as the gunner (SLAG_GUNNER), who carries less health (sim/world.ts SLAG_KIT.gunnerHp).
-  const base = def.baseHp - (cls === 'slagbinder' && SLAG_GUNNER ? SLAG_KIT.gunnerHp : 0);
+  const base = classHp(cls);
   const talentHp = loadoutFrom(h.passives, []).maxHpBonus;
   const gearHp = lo.maxHpBonus - talentHp;
   const hp = base + lo.maxHpBonus;
@@ -117,7 +124,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: pct(gearHaste), value: r1(gearHaste) },
       { from: 'Talents', text: pct(haste - gearHaste), value: r1(haste - gearHaste) },
     ]),
-    row('crit', 'Crit chance', r1(crit), `${(Math.round(crit * 10) / 10).toFixed(1)}%`, `Chance a hit lands as a crit, for ${critMult(h).toFixed(1).replace(/\.0$/, '')} times the damage.`, [
+    row('crit', 'Crit chance', r1(crit), `${(Math.round(crit * 10) / 10).toFixed(1)}%`, `Chance a hit lands as a crit, for ${critMult(h).toFixed(1).replace(/\.0$/, '')} times the damage.${crit >= 100 ? ' At 100% every hit already crits, so more adds nothing.' : ''}`, [
       { from: 'Base', text: `${BASE_CRIT * 100}%`, value: BASE_CRIT * 100 },
       { from: 'Gear', text: pct(gearCrit), value: r1(gearCrit) },
       { from: 'Talents', text: pct(treeCrit), value: r1(treeCrit) },
@@ -130,6 +137,12 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: pct(reach), value: r1(reach) },
     ]),
   ];
+}
+
+/** True when every hit of this hero already crits (100% or more) with `it` worn in its slot, so more crit adds nothing. */
+export function critFull(h: HeroProfile, it: Item): boolean {
+  const worn = { ...h, equipped: { ...h.equipped, [it.slot]: it.id } };
+  return (heroSheet(worn).find((r) => r.id === 'crit')?.value ?? 0) >= 100;
 }
 
 /** The sheet's foot line: what grows inside a delve and isn't counted above. */

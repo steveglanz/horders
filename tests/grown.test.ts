@@ -41,26 +41,26 @@ describe('built-up fire (batch 6 fix 6c)', () => {
     expect(grownPlace(h)).toBe('foundry');
   });
 
-  it('a win there at tier 15 pays what the best Key pays and moves the pointer on; a loss or a low tier does not', () => {
+  it('a win there at tier 15 pays GROWN.share of what the best Key pays and moves the pointer on; a loss or a low tier does not', () => {
     const h = capped();
     h.keyBest = { wrackline: 20 };
-    h.runs = 110;
+    h.runs = 100 + GROWN.after;
     h.fireTaken = { kiln: 100, foundry: 101, glarewell: 102, coldmarrow: 103, wrackline: 110 };
     expect(grownPlace(h)).toBe('kiln');
-    expect(grownEmbers(h)).toBe(keyEmbers(20, true));
+    expect(grownEmbers(h)).toBe(Math.floor(GROWN.share * keyEmbers(20, true)));
     expect(applyRun(h, 1, win('kiln', { victory: false, fightsCleared: 2 }), false).fireEmbers).toBeUndefined();
     expect(applyRun(h, 2, win('kiln', { tier: 9 }), false).fireEmbers).toBeUndefined();
     expect(grownPlace(h)).toBe('kiln');
     const embers = h.embers;
     const r = applyRun(h, 3, win('kiln'), false);
-    expect(r.fireEmbers).toBe(keyEmbers(20, true));
+    expect(r.fireEmbers).toBe(Math.floor(GROWN.share * keyEmbers(20, true)));
     expect(h.embers - embers).toBe((r.carriedEmbers ?? 0) + r.fireEmbers! + (r.collectionRewards ?? []).reduce((a, c) => a + c.embers, 0) + (r.achievements ?? []).reduce((a, c) => a + c.embers, 0));
     expect(grownPlace(h)).toBe('foundry');
   });
 
   it('a Key win there takes it too, a Quick Delve never does, and with no Key won it pays the floor', () => {
     const h = capped();
-    h.runs = 110;
+    h.runs = 100 + GROWN.after;
     expect(grownEmbers(h)).toBe(GROWN.minEmbers);
     expect(applyRun(h, 1, win('kiln', { bounty: 5 }), false).fireEmbers).toBeUndefined();
     expect(grownPlace(h)).toBe('kiln');

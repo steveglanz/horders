@@ -2,6 +2,7 @@ import type { Player } from './world';
 import type { TryMark } from './hero';
 import { ENEMIES } from './content/enemies';
 import { OMENS } from './content/omens';
+import { MAX_TIER } from './content/scaling';
 
 /**
  * 1.0 Checkpoint 2, piece 10 (docs/design/checkpoint-2-grey-box.md): the mastery card on every end screen. It shows how
@@ -11,7 +12,7 @@ import { OMENS } from './content/omens';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow' | 'lastSwing'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
@@ -62,6 +63,15 @@ const LESSON_MIN = 2;
 const FELLED_LESSON: Record<string, string> = {
   'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
 };
+
+/**
+ * Batch 16 step 5zzs (5zzr small phone: felled by Rimehound swings, told that red ground lands where it shows): a foe's
+ * plain swing has its own answer (World.runSwing: out of reach or out of its arc as it lands, and it misses).
+ */
+export function swingLesson(cause: string): string {
+  const n = short(cause);
+  return `${n[0].toUpperCase()}${n.slice(1)}'s swings: step back or roll as it winds up.`;
+}
 
 /** A loss's lesson when nothing hurt you on record: no tip in it, so the short end screen leaves it behind More (endbrief.ts frontTip). */
 export const LESSON_CARRY = 'Your gear and levels carry into the next delve.';
@@ -124,11 +134,12 @@ export const BIG_HIT_SHARE = 0.15;
  * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
  * Words open to Steve's veto.
  */
-export function bigHitLine(cause: string | undefined, blow?: string): string {
+export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
   // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
   const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
-  return `${name[0].toUpperCase()}${name.slice(1)}!`;
+  // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.
+  return `${name[0].toUpperCase()}${name.slice(1)}${swing && !blow ? "'s swing" : ''}!`;
 }
 
 /**
@@ -161,7 +172,10 @@ export const DRAIN_REARM = 0.1;
  * every `every` seconds while your health is under `under` ("Lava!"), however small each tick. Design call, open to
  * Steve's veto.
  */
-export const HAZARD_NAME = { under: 0.5, every: 2, causes: ['lava', 'open water', 'being Frozen', 'the Tide'] as string[] };
+export const HAZARD_NAME = { under: 0.5, every: 2, causes: ['lava', 'open water', 'being Frozen', 'the Tide'] as string[],
+  /** Batch 16 step 5zz part 2 (5zv veteran at Kiln t15: 674 -> 554 in 6 s outside the green, no name): a room rule's
+   * burn names itself at any health, at most once every `every` s, while it ticks. */
+  always: ['Kiln Heat'] as string[] };
 
 /** Past this many hits from one source the count stops helping ("Lava ×38!"): a pool or ring floats its bare name. */
 export const BURST_COUNT_MAX = 6;
@@ -197,7 +211,7 @@ export function mastery(m: MasteryInput): Mastery {
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) : undefined;
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
   if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';
@@ -208,8 +222,14 @@ export function mastery(m: MasteryInput): Mastery {
     lesson = total > 0
       ? `Watch ${short(by[0][0])}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
       : LESSON_CARRY;
-  } else if (tiles.length && tiles.every((t) => t.clean)) lesson = 'Clean run. Try the next tier.';
-  else lesson = 'Win the next tier for better loot.';
+  } else {
+    // Batch L step L7c (21 Dec panel): at tier 15 there is no next tier ("Tier 15 is the top"), and a Key win's next
+    // step is the next Key, so a win past the tiers points at Delver's Keys instead.
+    const clean = tiles.length > 0 && tiles.every((t) => t.clean);
+    if (m.key) lesson = clean ? 'Clean run. Try a higher Key.' : 'Win a higher Key for better loot.';
+    else if (m.tier >= MAX_TIER) lesson = clean ? `Clean run. Tier ${MAX_TIER} is the top: Delver's Keys go on.` : `Tier ${MAX_TIER} is the top. Delver's Keys go on, with better loot.`;
+    else lesson = clean ? 'Clean run. Try the next tier.' : 'Win the next tier for better loot.';
+  }
 
   // Top ten step 13: a run with Dares says so; a won one reads as a clean tile. After the lesson, so it never changes it.
   if (m.dares) tiles.push({ label: m.dares === 1 ? 'Dare' : 'Dares', value: m.victory ? `${m.dares} met` : `${m.dares}`, clean: m.victory });

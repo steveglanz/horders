@@ -283,7 +283,26 @@ async function server() {
       await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
     },
     key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return withHold({ ok: true }); },
-    wait: async ([ms]) => { await run(ms || 1000); await log(`wait ${ms || 1000}ms`); return withHold({ ok: true, run: (await state()).run }); },
+    // Batch 16 step 5zz (kid, 5zv panel: `wait 2000` three times at game 98.6 s said ok with the clock stuck): a wait
+    // that moved no game time says why, so a tester doesn't read a frozen game as a quiet one.
+    wait: async ([ms]) => {
+      const t1 = await gameTime();
+      await run(ms || 1000); await log(`wait ${ms || 1000}ms`);
+      const t2 = await gameTime();
+      const res = await withHold({ ok: true, run: (await state()).run });
+      if (!res.note && t1 != null && t2 != null && t2 - t1 < 0.05) {
+        const why = await page.evaluate(() => {
+          const w = window.__ember?.scene()?.world; const shown = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+          if (!w) return 'no fight is running';
+          if (w.state === 'ended') return 'the delve has ended';
+          if (shown('draft') || w.state === 'draft') return 'a Spark draft is open: tap a card';
+          if (shown('pause')) return 'the pause menu is open';
+          return `game state "${w.state}"`;
+        }).catch(() => 'unknown');
+        res.note = `game time did not move (still ${t2.toFixed(1)} s): ${why}`;
+      }
+      return res;
+    },
     auto: async ([sec, warp, until]) => {
       // `auto 60 4 boss`: hand the controls back the moment a boss is up, so a tester plays the boss fight by hand
       // (14 Dec panel: three testers' autos ran straight through the boss room).

@@ -1,11 +1,14 @@
 // Batch 14 fix 7c (18 Dec 2026): a capped hero's Key win whose loot is "none better", and the Key sheet's loot line, on a
-// phone (320x568 and 430x932). The end screen's loot fold should carry "Win at Key +N here: better gear" under it.
+// phone (320x568 and 430x932). The end screen's loot fold should carry "Win at Key +N here: better gear" under it, N the
+// Key the sheet shows; with PICK=<n> (a lower Key) "Win Key +n: P% for better gear", P the sheet's own share (step 5zzh).
 // Usage: npx vite build && node tools/keychaseshots.cjs <hero.json> <outDir>   (the batch 14 panel's h10-broken.json)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const heroFile = process.argv[2]; const out = path.resolve(process.argv[3] || 'tools/shots');
 fs.mkdirSync(out, { recursive: true });
-const hero = fs.readFileSync(heroFile, 'utf8');
+const saved = JSON.parse(fs.readFileSync(heroFile, 'utf8'));
+if (process.env.PICK) saved.keyPick = { kiln: Number(process.env.PICK) };
+const hero = JSON.stringify(saved);
 const dist = path.resolve('dist');
 const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.url, 'http://x').pathname); const f = fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 (async () => {
@@ -25,6 +28,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.render(); document.querySelector('[data-prep="key"]')?.click(); });
     await page.waitForTimeout(500);
     const hint = await page.evaluate(() => [...document.querySelectorAll('.box.key .hint')].map((e) => e.innerText).join(' | '));
+    const key = await page.evaluate(() => document.querySelector('.box.key .key-badge b')?.textContent ?? '');
     await page.screenshot({ path: path.join(out, `${tag}-key.png`) });
     await page.keyboard.press('Escape');
     await page.evaluate(() => document.querySelector('.sheet .close, [data-close]')?.click());
@@ -46,7 +50,9 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.evaluate(() => document.getElementById('endMore')?.click()); await page.waitForTimeout(400);
     await page.evaluate(() => document.querySelector('#rewards')?.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: path.join(out, `${tag}-end.png`) });
-    const ok = !!res.chase && !res.cut && !errs.length && hint.includes('iLvl');
+    const pct = hint.match(/about (\d+)% of wins/)?.[1];
+    const want = pct ? `Win Key ${key}: ${pct}% for better gear` : `Win at Key ${key} here: better gear`;
+    const ok = res.chase === want && !res.cut && !errs.length && hint.includes('iLvl');
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: key sheet "${hint}" | fold "${res.fold.replace(/\n/g, ' / ')}"${res.cut ? ' CUT' : ''}${errs.length ? ` ERR ${errs[0]}` : ''}`);
     await ctx.close();

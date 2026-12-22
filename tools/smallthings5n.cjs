@@ -136,7 +136,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
       });
       await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(out, `temper-${tg}.png`) });
-      ok(/^Temper rerolls (Power|Vitality|Haste|Precision|Swiftness|Reach) \(\+[\d.]+%? [a-z ]+\), its weakest bonus stat\.$/.test(t.line), `compare (${tg}): a worn piece's card says which stat Temper rerolls: "${t.line}"`);
+      ok(/^Temper swaps (Power|Vitality|Haste|Precision|Swiftness|Reach) \(\+[\d.]+%? [a-z ]+\), its weakest bonus stat, for a random other one\.$/.test(t.line), `compare (${tg}): a worn piece's card says which stat Temper rerolls: "${t.line}"`);
       ok(/^(Reroll (Power|Vitality|Haste|Precision|Swiftness|Reach) \(|Needs)/.test(t.tip), `compare (${tg}): the Temper button's tip names it too: "${t.tip}"`);
       ok(!errs.length, `compare (${tg}): no page errors ${errs.join(' | ')}`);
       await ctx.close();

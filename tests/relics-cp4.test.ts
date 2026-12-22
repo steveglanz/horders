@@ -16,8 +16,10 @@ const carry = (w: World, relic: RelicId) => (w as unknown as Inner).takePick({ i
 const inner = (w: World) => w as unknown as Inner;
 /** A living foe to hit, put at full health with no ward. */
 const foe = (w: World) => {
-  for (let k = 0; k < 600 && !w.enemies.some((e) => e.alive); k++) w.step(botInput(w));
-  return w.enemies.findIndex((e) => e.alive);
+  // (The Kiln run opens on a Spark pick, KILN_RUN.startSparks: take it.)
+  for (let k = 0; k < 600 && !w.enemies.some((e) => e.alive); k++) { if (w.state === 'draft') w.choose(0); else w.step(botInput(w)); }
+  // (Not one that stands still, as a Wall Crack or a Court Seal: those can't be slowed.)
+  return w.enemies.findIndex((e) => e.alive && !e.def.stationary && e.kind !== 'courtSeal');
 };
 
 describe('CP4: twelve Relics', () => {

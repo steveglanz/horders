@@ -4,6 +4,8 @@
 // door and the camera stands at the arena centre and 8 points just inside its rim with the boss up.
 // Usage: npm run build && node docs/art/rim-draws/sweep.cjs <dist> <outDir> [dungeon,dungeon...]
 // Env: WAIT=ms per point (default 900), ARENA_ONLY=1 skips the map, SHOTS=1 saves a shot of each dungeon's worst arena point.
+// CHECK=1 (art-nightly.yml, batch 12 step 4): exit 1 if any point is over 96 draws, a place has no Halls map, its
+// boss fight never starts, or the page throws.
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const dist = process.argv[2]; const out = process.argv[3]; fs.mkdirSync(out, { recursive: true });
@@ -29,7 +31,7 @@ const srv = http.createServer((q, r) => { const p = new URL(q.url, 'http://x').p
     const p = w.heroData(0).player; p.x = p.px = x; p.y = p.py = y;
     for (let k = 1; k < w.heroes.length; k++) { const q = w.heroData(k).player; const a = k * 2.1; q.x = q.px = x + Math.cos(a) * 70; q.y = q.py = y + Math.sin(a) * 50; }
     if (kill) for (const e of w.enemies) e.alive = false; }, [x, y, kill]);
-  const summary = [];
+  const summary = []; const bad = [];
   for (const dungeon of LIST) {
     const group = GROUP.has(dungeon);
     await page.evaluate(([dungeon, group]) => { const s = window.__ember.scene(); s.warp = 1;
@@ -48,11 +50,11 @@ const srv = http.createServer((q, r) => { const p = new URL(q.url, 'http://x').p
       m.corridors.forEach((c, i) => { const A = m.rooms[c.a], B = m.rooms[c.b]; const ax = c.ax ?? A.x, ay = c.ay ?? A.y, bx = c.bx ?? B.x, by = c.by ?? B.y; o.push([`c${i}-mid`, (ax + bx) / 2, (ay + by) / 2]); });
       o.push(['door', m.door.x, m.door.y + 120]); return o; });
     const rows = [];
-    if (!pts) console.log(dungeon, 'no Halls map');
+    if (!pts) { console.log(dungeon, 'no Halls map'); bad.push(`${dungeon}: no Halls map`); }
     else if (!process.env.ARENA_ONLY) for (const [name, x, y] of pts) { await stand(x, y, true); await page.waitForTimeout(WAIT); rows.push([name, await calls()]); }
     // Through the boss door: the arena, boss up.
     await page.evaluate(() => { const s = window.__ember.scene(), w = s.world, m = w.halls; s.warp = 1; if (m) { for (const pk of m.packs) pk.state = 'cleared'; const p = w.heroData(0).player; p.x = p.px = m.door.x; p.y = p.py = m.door.y; } });
-    try { await page.waitForFunction(() => { const w = window.__ember.scene().world; return w.phase === 'fight' && w.bossSpawned; }, null, { timeout: 240000 }); } catch { console.log(dungeon, 'boss fight did not start; phase', await page.evaluate(() => window.__ember.scene().world.phase)); }
+    try { await page.waitForFunction(() => { const w = window.__ember.scene().world; return w.phase === 'fight' && w.bossSpawned; }, null, { timeout: 240000 }); } catch { console.log(dungeon, 'boss fight did not start; phase', await page.evaluate(() => window.__ember.scene().world.phase)); bad.push(`${dungeon}: boss fight did not start`); }
     const R = await page.evaluate(() => window.__ember.scene().world.arenaR);
     const arena = [['arena-centre', 0, 0], ['arena-south', 0, R * 0.8]];
     for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * Math.PI; arena.push([`arena-rim${k}`, Math.cos(a) * (R - 60), Math.sin(a) * (R - 60)]); }
@@ -61,6 +63,7 @@ const srv = http.createServer((q, r) => { const p = new URL(q.url, 'http://x').p
     const centres = rows.filter((r) => /centre/.test(r[0])).map((r) => r[1]);
     const over = rows.filter((r) => r[1] > 96);
     console.log(`${dungeon} (${group ? 4 : 1} heroes): max ${worst[1]} at ${worst[0]}; centres max ${Math.max(...centres)}; over 96: ${over.map((r) => r.join('=')).join(', ') || 'none'}`);
+    if (over.length) bad.push(`${dungeon}: over 96 at ${over.map((r) => r.join('=')).join(', ')}`);
     fs.writeFileSync(path.join(out, `${dungeon}.json`), JSON.stringify(rows));
     summary.push({ dungeon, heroes: group ? 4 : 1, max: worst[1], at: worst[0], centreMax: Math.max(...centres), over: over.length });
     if (process.env.SHOTS) { const aw = rows.filter((r) => r[0].startsWith('arena')).reduce((a, r) => (r[1] > a[1] ? r : a), ['', -1]); const p = arena.find((q) => q[0] === aw[0]);
@@ -69,4 +72,10 @@ const srv = http.createServer((q, r) => { const p = new URL(q.url, 'http://x').p
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(summary, null, 1));
   console.log(errs.slice(0, 5).join(' | ') || 'no errors');
   await b.close(); srv.close();
-})();
+  if (process.env.CHECK) {
+    if (errs.length) bad.push(`page errors: ${errs.slice(0, 3).join(' | ')}`);
+    for (const x of bad) console.log(`FAIL ${x}`);
+    console.log(bad.length ? 'SOME FAILED' : 'ALL PASS');
+    process.exitCode = bad.length ? 1 : 0;
+  }
+})().catch((e) => { console.error(e); process.exit(1); });

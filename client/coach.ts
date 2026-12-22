@@ -15,6 +15,7 @@
 import { OVERHEAT, PLANT, PLAYER_RADIUS, type World } from '../sim/world';
 import { MAX_HEAT } from '../sim/content/emberwright';
 import { SET_TUNING } from '../sim/content/sets';
+import { HEATS } from '../sim/content/heat';
 import { MYTHICS } from '../sim/content/items';
 import { CHIP_TIPS } from '../sim/content/chiptips';
 import { INTERRUPT_SLOT } from './icons';
@@ -30,8 +31,9 @@ const TIPS: Record<string, string> = {
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
-  // Batch 16 step 5x: the same words as the move line ("Stop, and your attack fires on its own"); the glow is the shot's.
-  plant: 'Stand still to shoot: your attack fires only while you stop. You glow when it does.',
+  // Batch 16 step 5zzv (kid, 5zzr panel: "Stand still" and "Roll away" read as two orders): it says when to do which,
+  // as the opening's first room does (coachLine).
+  plant: 'Stand still to shoot: your attack fires only while you stop. Roll out of trouble, then stand again.',
   // Batch 14 step 3 (CP2 panel, 27 Nov: a veteran tapped E three times and got Charge): the Bulwark's Parry is a hold on
   // the Charge button, and only the pause help said so. Said once per browser, the first time a red mark lands on a
   // Bulwark after the red-circle line. `{b}` is the button's name ("Charge"), `{k}` its key.
@@ -109,6 +111,8 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // Foundry), so the line names the chip, not "round icons" and not only Omens.
   // Batch 16 step 5q (veteran, min-maxer, small phone, survivors fan: the icons stayed unread; the line came mid-fight).
   omens: () => 'The icons under your health are Omens: this delve\'s foe tricks. Tap them to read each one.',
+  // Batch 16 step 5zzv (small phone, 5zzr panel: the Omens line on a delve whose chip said "Twist", a bonus).
+  twist: (w) => `The icon under your health is this delve's twist${w.heat && HEATS[w.heat] ? `, ${HEATS[w.heat].name}` : ''}. Tap it to read what it does.`,
   // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
   shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
   // Batch 16 step 5x (5t panel: co-op duo "Stored dmg" / "Ward", small phone and veteran "Warded"; each chip answers a
@@ -143,6 +147,17 @@ function loadTips(): Set<string> {
   if (q.has('seed') || q.has('god') || q.has('stress')) return new Set(q.get('tips') === '1' ? [] : [...Object.keys(TIPS), ...PLANT_KEYS, ...Object.keys(WORD_LINES)]);
   try { return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
+/**
+ * Batch 16 step 5zzj (Steve, 22 Dec: keep the UI tight; 3 of 8 testers would take the tip box off first; a hero with 372
+ * delves was told what Heat is). Tips wait for the fight to end (Coach.queue), and a hero with this many delves gets no
+ * beginner lines and no "Drag to move" steps, whatever browser it is on. The rest (gear powers, Ward, stored damage...)
+ * can first turn up later, so they still show once.
+ */
+export const PAST_RUNS = 10;
+export const BEGINNER: ReadonlySet<string> = new Set(['red', 'gold', 'parry', ...PLANT_KEYS, 'heat', 'heatHow', 'overheat', 'stopsCast', 'omens', 'twist', 'shielded']);
+/** At most this many tips in one quiet stretch between fights. */
+export const TIPS_PER_GAP = 2;
+const askedFor = (k: string) => new URLSearchParams(location.search).get(k) === '1';
 type Step = 'move' | 'cast' | 'kick' | 'done';
 
 function loadDone(): boolean {
@@ -158,6 +173,25 @@ export class Coach {
   private stepAt = 0;
   private el: HTMLDivElement | null = null;
   private touch = matchMedia('(pointer: coarse)').matches;
+
+  /** Delves this hero has played (Hud.heroRuns): past PAST_RUNS there are no beginner lines. */
+  runs = 0;
+  /** Something more pressing is on screen (Hud.oneMessage): the opening's "stand still" line waits for a quiet moment. */
+  busy = false;
+  /** Tips whose moment came in a fight, said once it ends, oldest first, with the class they came up for. */
+  private queue: { id: string; cls: string }[] = [];
+  private gapTips = 0;
+  private forceTips = askedFor('tips');
+  private forceSteps = askedFor('coach');
+
+  /** What the line on screen is, for Hud.oneMessage; undefined while none shows. */
+  get voice(): 'hold' | 'urgent' | 'coach' | undefined {
+    if (!this.el || this.el.hidden) return undefined;
+    if (this.hold) return 'hold';
+    return ['roll', 'quench', 'fire', 'kick'].includes(this.el.dataset.kind ?? '') ? 'urgent' : 'coach';
+  }
+  /** Hides the line's words while something more pressing speaks; the lit button stays lit. */
+  mute(on: boolean): void { this.el?.classList.toggle('mute', on); }
 
   private opening: OpeningCoach | null = null;
   private openingWorld: World | null = null;
@@ -184,8 +218,9 @@ export class Coach {
       return this.show(say.kind, say.text, say.anchor, !!say.hold);
     }
     // Batch 16 step 5zp: the line on what fills the resource, asked for by a tap, shows over the basic coach's steps too.
+    this.fightCuts(w);
     if (this.tip === 'heatHow' && this.tipDue(w)) return this.show('tip', this.tipText(w, 'heatHow'));
-    if (this.step === 'done') return this.tickTips(w);
+    if (this.step === 'done' || (this.runs >= PAST_RUNS && !this.forceSteps)) return this.tickTips(w);
     const p = w.player;
     const now = w.time;
     if (!this.start) { this.start = { x: p.x, y: p.y }; this.stepAt = now; }
@@ -226,10 +261,9 @@ export class Coach {
 
   /**
    * A basic-coach step with nothing to say (the kick step can wait up to 120 s for a hot interrupt): the plant-to-shoot
-   * line may show meanwhile, so a hero from a save on a new browser isn't kept from it until the coach is done.
+   * and word lines may show meanwhile (tickTips), so a hero from a save on a new browser isn't kept from them.
    */
   private quiet(w: World): void {
-    if (this.plantTip(w)) return this.show('tip', TIPS.plant);
     // Batch 16 step 5e (min-maxer, 19 Dec: on a saved hero in a new browser the Heat line came at 2:06, as the boss
     // died): the basic coach's cast and kick steps can wait up to 160 s, and the word lines waited behind them. They
     // now speak in those quiet moments too, so the resource line lands in the first fight.
@@ -243,9 +277,16 @@ export class Coach {
   /** When the tip on screen came, and the hero's cooldowns then (WORD_DONE). */
   private tipAt = 0;
   private tipCds: number[] = [];
+  /** What TIPS_KEY keeps for it (the "stand still" line has three keys). */
+  private tipKey = '';
+  /** Its moment was in the last fight: the thing it names is over by now, so WORD_DONE doesn't close it. */
+  private tipLate = false;
   /** Starts tip `id` now, for `secs`. */
-  private startTip(w: World, id: string, secs: number): void {
+  private startTip(w: World, id: string, secs: number, late = false): void {
     this.tip = id;
+    this.tipLate = late;
+    this.tipKey = id === 'plant' ? this.plantKey() : id;
+    this.markSeen(this.tipKey);
     this.tipAt = w.time;
     this.tipUntil = w.time + secs;
     this.tipCds = w.player.cds.slice();
@@ -253,7 +294,7 @@ export class Coach {
   /** Batch 16 step 5zt: the tip on screen is still due (a word line whose thing is over closes after WORD_MIN s). */
   private tipDue(w: World): boolean {
     if (!this.tip || w.time >= this.tipUntil) return false;
-    const done = WORD_DONE[this.tip];
+    const done = this.tipLate ? undefined : WORD_DONE[this.tip];
     if (done && w.time - this.tipAt >= WORD_MIN && done(w, this.tipCds)) { this.tipUntil = w.time; return false; }
     return true;
   }
@@ -273,6 +314,17 @@ export class Coach {
       this.plantUntil = 0;
       return false;
     }
+    if (this.busy || !this.plantDue(w)) return false;
+    this.plantUntil = w.time + TIP_TIME;
+    this.markSeen(this.plantKey());
+    return true;
+  }
+
+  /** The next "stand still" telling not said yet on this browser. */
+  private plantKey(): string { return PLANT_KEYS.find((k) => !this.seenTips.has(k)) ?? PLANT_KEYS[0]; }
+
+  /** The hero has kept moving with its shot held long enough for the "stand still" line. */
+  private plantDue(w: World): boolean {
     // Batch 14 step 4c (batch 12 panel, kid): one line once was not enough. The kid circled the opening's Crock for ~50 s
     // with no shot landing. So the line comes back, up to PLANT_SAYS times per browser, each later time only after the
     // hero has kept moving PLANT_AGAIN s with the shot held (a player who stands now and then never sees it again).
@@ -284,54 +336,98 @@ export class Coach {
     this.lastMovingShot = at;
     if (at - this.heldSince < (said === 0 ? 1 : PLANT_AGAIN)) return false;
     this.heldSince = -1;
-    this.plantUntil = w.time + TIP_TIME;
-    this.seenTips.add(PLANT_KEYS[said]);
-    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     return true;
   }
 
-  /** L1: one line the first time a red hit circle lands near the hero, or a gold soak circle appears. */
+  private markSeen(id: string): void {
+    this.seenTips.add(id);
+    this.saveSeen();
+  }
+  private saveSeen(): void {
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
+  }
+  /** Tip `id` has been said, waits its turn, or is a beginner's line for a hero past them. */
+  private known(id: string): boolean {
+    return this.seenTips.has(id) || this.queued(id) || this.past(id);
+  }
+  private queued(id: string): boolean { return this.queue.some((q) => q.id === id); }
+  private past(id: string): boolean { return BEGINNER.has(id) && this.runs >= PAST_RUNS && !this.forceTips; }
+  private holdForLater(w: World, id: string): void {
+    if (!this.queued(id)) this.queue.push({ id, cls: w.cls });
+  }
+  /** A fight starts: the tip on screen goes. One cut off before it could be read (WORD_MIN) is said again after the fight. */
+  private fightCuts(w: World): void {
+    if (w.phase !== 'fight') return;
+    this.gapTips = 0;
+    if (!this.tip) return;
+    const id = this.tip;
+    this.tip = '';
+    if (w.time - this.tipAt < WORD_MIN && w.time < this.tipUntil) {
+      this.seenTips.delete(this.tipKey);
+      this.saveSeen();
+      this.queue.unshift({ id, cls: w.cls });
+    }
+  }
+
+  /**
+   * L1: one line the first time a red hit circle lands near the hero, a gold soak circle appears, or a new word shows.
+   * Batch 16 step 5zzj: a tip whose moment comes in a fight is held until the fight is won.
+   */
   private tickTips(w: World): void {
     if (this.tipDue(w)) return this.show('tip', this.tipText(w, this.tip));
     this.tip = '';
+    const found = this.findTip(w);
+    if (w.state === 'running' && w.phase === 'fight') {
+      if (found) this.holdForLater(w, found);
+      return this.hide();
+    }
+    if (w.state !== 'running' || w.victory || this.gapTips >= TIPS_PER_GAP) return this.hide();
+    let id = found, late = false;
+    while (!id && this.queue.length) {
+      const q = this.queue.shift()!;
+      if (q.cls === w.cls && this.tipText(w, q.id)) { id = q.id; late = true; }
+    }
+    if (!id) return this.hide();
+    this.gapTips++;
+    this.startTip(w, id, WORD_LINES[id] ? WORD_TIME : TIP_TIME, late);
+    this.show('tip', this.tipText(w, id));
+  }
+
+  /** The first tip whose moment is now and that is still to be said, or ''. */
+  private findTip(w: World): string {
     const p = w.player;
-    let found = this.plantTip(w) ? 'plant' : '';
-    if (found) return this.show('tip', TIPS.plant);
+    // (Said up to three times per browser, so known('plant') alone would stop the later ones: plantDue counts them.)
+    if (!this.past('plant') && !this.queued('plant') && this.plantDue(w)) return 'plant';
     for (const t of w.telegraphs) {
       if (!t.alive) continue;
-      if (t.kind === 'soak' && !this.seenTips.has('gold')) { found = 'gold'; break; }
-      if (t.kind === 'hit' && !this.seenTips.has('red') && Math.hypot(t.x - p.x, t.y - p.y) < t.r + 60) { found = 'red'; break; }
+      if (t.kind === 'soak' && !this.known('gold')) return 'gold';
+      if (t.kind === 'hit' && !this.known('red') && Math.hypot(t.x - p.x, t.y - p.y) < t.r + 60) return 'red';
     }
     // The Bulwark's Parry (a hold on its Charge button), the first time a red mark is on it after the red line was said.
-    if (!found && !this.seenTips.has('parry') && this.seenTips.has('red') && w.cls === 'bulwark' && w.holdVerbSlot >= 0
-      && w.telegraphs.some((t) => t.alive && t.kind === 'hit' && Math.hypot(t.x - p.x, t.y - p.y) < t.r + PLAYER_RADIUS)) found = 'parry';
+    if (!this.known('parry') && this.known('red') && w.cls === 'bulwark' && w.holdVerbSlot >= 0
+      && w.telegraphs.some((t) => t.alive && t.kind === 'hit' && Math.hypot(t.x - p.x, t.y - p.y) < t.r + PLAYER_RADIUS)) return 'parry';
     // A party with no true interrupter, the first time a boss starts a cast that someone could otherwise stop.
-    if (!found && !this.seenTips.has('nokick') && w.heroes.length > 1 && !w.heroes.some((h) => CLASSES[h.cls].kick)
-      && w.enemies.some((e) => e.alive && e.def.rank === 'boss' && e.castId && e.interruptible)) found = 'nokick';
-    if (!found) found = this.firstSight(w);
-    if (!found) return this.hide();
-    this.startTip(w, found, WORD_LINES[found] ? WORD_TIME : TIP_TIME);
-    this.seenTips.add(found);
-    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
-    this.show('tip', this.tipText(w, found));
+    if (!this.known('nokick') && w.heroes.length > 1 && !w.heroes.some((h) => CLASSES[h.cls].kick)
+      && w.enemies.some((e) => e.alive && e.def.rank === 'boss' && e.castId && e.interruptible)) return 'nokick';
+    return this.firstSight(w);
   }
 
   /** Batch 16 step 5zp: a skill tap that couldn't fire for want of the resource: say what fills it, once per browser. */
   resourceDenied(w: World): void {
-    if (this.seenTips.has('heatHow') || this.tip === 'heatHow') return;
+    if (this.known('heatHow') || this.tip === 'heatHow') return;
+    // The tile itself says "Needs 30 Heat" at once; how it fills can wait for the fight to end (5zzj).
+    if (w.phase === 'fight' || w.firstDelve) return this.holdForLater(w, 'heatHow');
     this.startTip(w, 'heatHow', WORD_TIME);
-    this.seenTips.add('heatHow');
-    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, 'heatHow'));
   }
 
   /** Batch 16 step 5e: the resource line, said (or still showing) during the basic coach's cast step. */
   private heatFirst(w: World): boolean {
     if (this.tip === 'heat' && this.tipDue(w)) { this.show('tip', this.tipText(w, 'heat')); return true; }
-    if (this.seenTips.has('heat') || !this.heatShown(w)) return false;
+    if (this.known('heat') || !this.heatShown(w)) return false;
+    if (w.phase === 'fight') { this.holdForLater(w, 'heat'); return false; }
+    this.gapTips++;
     this.startTip(w, 'heat', WORD_TIME);
-    this.seenTips.add('heat');
-    try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
     this.show('tip', this.tipText(w, 'heat'));
     return true;
   }
@@ -346,11 +442,12 @@ export class Coach {
 
   /** Fix 7f: the first word on screen that has had no line yet (WORD_LINES), or ''. Fights only, never the opening. */
   private firstSight(w: World): string {
-    const not = (id: string) => !this.seenTips.has(id);
+    const not = (id: string) => !this.known(id);
     // Batch 16 step 5e: the Heat line also between rooms (a Halls delve walks with phase 'cleared').
     if (not('heat') && this.heatShown(w)) return 'heat';
     // Batch 16 step 5q: the Omens line also out of a fight (walking a Halls map, an intro), so it isn't read mid-fight.
-    if (not('omens') && w.state === 'running') { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return 'omens'; }
+    const id = w.omens.length ? 'omens' : 'twist';
+    if (not(id) && w.state === 'running') { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return id; }
     if (w.state !== 'running' || w.phase !== 'fight') return '';
     const p = w.player;
     if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';

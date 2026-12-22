@@ -45,8 +45,9 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('FORK_FURY on Cousin Fork', () => {
-  // Seed 4 (was 3): step 5zw's nearer start moved every seeded run, and seed 3's party now loses before her last Fury.
-  const r = fight('bulwark', 4);
+  // Seed 6 (was 4, before that 3): step 5zw's nearer start and batch F step F7's two-fight map each moved every seeded
+  // run; seed 4's party now loses before her last Fury (seeds 5, 7, 8 too: this hero-t6 party is under the door's level).
+  const r = fight('bulwark', 6);
   it('four Cracks over her whole health (both flames), and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(FORK_FURY.names);

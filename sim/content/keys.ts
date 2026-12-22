@@ -31,9 +31,15 @@ export const KEYS = {
    * 0.12/0.06 70%, none with a 3-delve dry stretch (pastcaps reads 20-30 points easier than the 20-hour run here).
    * 18 Dec 2026 (after #1374 took Keys off the TIER_BOSS curve): 0.13/0.065 with `floorGap` 3. Main read 84% (seed 7)
    * and 88% (seed 8); floorGap 3 alone 70%/75%; 0.13/0.065 + floorGap 3 72%/62%, top Key +41/+31 at hour 20.
+   * Batch L step L7f (21 Dec 2026): 0.185/0.0925. Batch F's shorter runs (24-35% more delves an hour), L7b and L7e (every
+   * past-cap Key win lifts a worn piece) grew gear past 0.13: L7d read 82%/86% Key wins in hours 14-20, top Key +99.
+   * Full 20-hour runs (tools/firsthour.cjs, seeds 7 / 8), Key wins hours 14-20: 0.17 85% (+99, then 5 dry stretches) /
+   * 66%; 0.185 74% / 70%, top Key +89 / +50, 0 fails; 0.20 63% / 48% (12 / 3 dry stretches: lower Keys pay fewer embers
+   * for the Forge); 0.26 about 40% by hour 16. One seed swings ~10 points: judge on both. docs/design/loot-chase.md
+   * section 20.
    */
-  hpPerLevel: 0.13,
-  dmgPerLevel: 0.065,
+  hpPerLevel: 0.185,
+  dmgPerLevel: 0.0925,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
@@ -102,6 +108,14 @@ export const KEYS = {
    * 18 Dec 2026: 3. On main the floored places won ~95% of their Keys in hours 13-20 on seeds 7 and 8 (top place ~80%).
    */
   floorGap: 3,
+  /**
+   * Batch L step L7b (21 Dec 2026): past the caps (refireOpen) a Refire lifts worn pieces over every drop (hour-15 save:
+   * worn iLvl 76-77, Key +43 drops 54-56), so every Key win read "none better". A won Key run's first chest piece now
+   * arrives this many item levels over the piece worn in the slot it lands in (when its own roll is lower), so it
+   * competes: a Legendary or plain piece can beat a Refired Mythic Treasure, and a Treasure copy raises the held one
+   * (takeCopy). -1 = off (main before L7b). Design call, open to Steve's veto: see docs/design/loot-chase.md section 16.
+   */
+  lootOver: 1,
 };
 
 /** Extra item levels on a key run's loot. */
@@ -141,6 +155,26 @@ export function keyStep(victory: boolean, time: number, level?: number, best?: n
   if (time <= par * KEYS.fast) return KEYS.newGroundStep && level !== undefined && level >= (best ?? 0) ? 1 : 2;
   if (time <= par) return 1;
   return 0;
+}
+
+/**
+ * Batch 16 step 5zzb: how often a won Key's first chest piece is the one made over a worn piece (`lootOver`), when the
+ * player picked a Key under their own (`own`, keyLevelOf). Embers, loot item levels and chest steps already grow with
+ * the Key level, but that piece does not: without this a +1 win gave the same sure upgrade as a +46 win. So it falls in
+ * proportion, as the embers do: +23 of +46 is half the wins. Always at the own Key, so bots are untouched. Design call,
+ * open to Steve's veto.
+ */
+export function keyPieceShare(level: number, own: number): number {
+  return level >= own ? 1 : Math.max(0, level) / own;
+}
+
+/**
+ * Batch 16 step 5zzp: the lower Key a loss at Key `level` offers beside "Key +N again" (0 = none, at +1). Three quarters
+ * of it: on the hour-15 save a casual player model wins 0 of 8 Kiln Keys at +46, 5 of 8 at +30 and 7 of 8 at +20
+ * (loot-chase.md section 21), so one level less would lose the same way. Design call, open to Steve's veto.
+ */
+export function easierKey(level: number): number {
+  return level > 1 ? Math.max(1, Math.floor(level * 0.75)) : 0;
 }
 
 export function keyEmbers(level: number, victory: boolean): number {

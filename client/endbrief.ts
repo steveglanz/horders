@@ -26,24 +26,48 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
  * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
  * keyLine words, then the time and par (or when you fell). Batch 12 fix 9b: `parTime` is the place's par (keyPar).
  */
-export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par): { short: string; full: string } {
+export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par, floorBest?: number, own?: number): { short: string; full: string } {
   const d = to - from;
   const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
   const par = clock(parTime);
+  // Batch 16 step 5zzd (5zza panel: "Key -1 to +64" while the next Key was still +65): `to` is the Key the next delve
+  // here is played at (keyNext when the floor held it), and the full line says why it stayed.
+  if (!victory && floorBest !== undefined && d === 0) {
+    return { short: `Fell at ${clock(time)} · ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}) · fell at ${clock(time)}` };
+  }
+  // Batch 16 step 5zzp (5zzl min-maxer: a lost +40 pick said "Key -1 to +39", read as the own +46 lost): a lower picked
+  // Key's loss says the own Key (`own`) stays; the full line calls the Key that moved the picked one.
+  const picked = own !== undefined && own > to;
+  if (!victory && picked) return { short: `Fell at ${clock(time)} · own Key stays +${own}`, full: `${keyLine(from, to, false).full.replace("Delver's Key", 'Picked Key')} · fell at ${clock(time)}` };
   if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
-  const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)');
+  const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)').replace("Delver's Key", picked ? 'Picked Key' : "Delver's Key");
   return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
 }
 
 /**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
- * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button).
+ * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
+ * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).
  */
-export function lootFoldLine(n: number, better: number, equipped = 0): string {
+export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0, stronger = 0): string {
   const pieces = `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   if (better > 0) return `${pieces}, ${n === 1 ? 'better than yours' : `${better} better than yours`}`;
   if (equipped > 0) return `${pieces}, ${n === 1 ? 'now equipped' : `${equipped} equipped`}`;
+  // Batch L step L7b: a Key chest's copy of a worn Treasure raised it (the copy itself is not among the pieces).
+  if (raised > 0) return `${pieces} · ${raised === 1 ? 'a worn piece' : `${raised} worn pieces`} went up`;
+  // Batch 16 step 5zz part 2: stronger stats at a lower item level (statUpgrades) is neither better nor worse.
+  if (stronger > 0) return `${pieces}, ${n === 1 ? 'stronger stats, lower iLvl' : `${stronger} stronger stats, lower iLvl`}`;
   return `${pieces}, ${n === 1 ? 'not better than yours' : 'none better'}`;
+}
+
+/**
+ * Batch 16 step 5zzv: the unfolded loot list's head, after "3 items": " · 1 better", " · 1 equipped", " · none better",
+ * or nothing when a piece has stronger stats at a lower item level (neither better nor worse, as above).
+ */
+export function lootVerdict(n: number, better: number, equipped: number, stronger: number): string {
+  const said = [better ? `${better} better` : '', equipped ? `${equipped} equipped` : ''].filter(Boolean);
+  if (said.length) return ` · ${said.join(' · ')}`;
+  return stronger > 0 || n === 0 ? '' : n === 1 ? ' · not better' : ' · none better';
 }
 
 export interface EndBriefInput {
@@ -65,8 +89,9 @@ export interface EndBriefInput {
   /** Batch 7 fix 9b: copies of a Treasure already at its top rank, salvaged for embers (one entry per copy). */
   maxed?: { name: string; embers: number }[];
   deeds?: string[];
+  /** Batch 16 step 5zzp: `own` is the hero's own Key here when a lower picked one was played. */
   /** Batch 12 step 6: with `time` (the delve's time) the line is keyParLine's, the time against par (fix 9b: `par`, the place's). */
-  key?: { from: number; to: number; time?: number; par?: number };
+  key?: { from: number; to: number; time?: number; par?: number; own?: number };
   /** Batch 6 fix step 6c: embers from a place's built-up fire. */
   fire?: number;
   /** Batch 9 fix 2b: past the caps, embers a plain win paid toward the Forge. */
@@ -78,6 +103,22 @@ export interface EndBriefInput {
   cache?: boolean;
   quickTime?: string;
   noLoot?: boolean;
+  /** Batch 16 step 5zy: a party run's "Your share" line (shareLine). */
+  share?: string;
+}
+
+/**
+ * Batch 16 step 5zy (Steve's pick, 22 Dec 2026; 5zv panel: "the bots killed things whether I played or not"): a party
+ * run's end line with your share of the party's damage, and of its healing when you gave any. `me` is your hero's index
+ * in World.partyShare's lists. '' solo or when nobody dealt damage. "Your share: 57% of the damage" / "Your share: 28%
+ * damage, 100% healing" (one line at 320 px: longer words ran past it).
+ */
+export function shareLine(share: { dmg: number[]; heal: number[] }, me: number): string {
+  if (share.dmg.length < 2) return '';
+  const pc = (a: number[]) => { const t = a.reduce((s, x) => s + x, 0); return t > 0 ? Math.round((a[me] / t) * 100) : -1; };
+  const d = pc(share.dmg), h = (share.heal[me] ?? 0) > 0 ? pc(share.heal) : -1;
+  if (d < 0) return '';
+  return h >= 0 ? `Your share: ${d}% damage, ${h}% healing` : `Your share: ${d}% of the damage`;
 }
 
 /** The short screen's Grit line: "Grit: next try here, 10% stronger" (until a win here). */
@@ -167,12 +208,15 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (!r.victory && r.blow) out.push(r.blow);
   // Batch 12 fix 9a (17 Dec panel): a lost Key's line comes right after what felled you. Behind level/best/progress the
   // two-line screen dropped it ("Felled by Hound / Your closest try here yet"), so a loss never said the Key went down.
-  const keyShort = r.key?.time !== undefined ? keyParLine(r.key.time, r.key.from, r.key.to, r.victory, r.key.par).short : undefined;
+  const keyShort = r.key?.time !== undefined ? keyParLine(r.key.time, r.key.from, r.key.to, r.victory, r.key.par, undefined, r.key.own).short : undefined;
   if (!r.victory && keyShort) out.push(keyShort);
   if (r.level) out.push(`Level ${r.level.level}!${levelSkills(r.level.skills ?? [])}`);
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
   // level, so it is always on the short screen. One plain line, no price, no button: the Seal row in Wick says the rest.
   if (r.seal) out.push(SEAL_END_LINE);
+  // Batch 16 step 5zy: in a party run your share comes right after a level (and a lost run's blow and Key), so the
+  // short phone screen shows it.
+  if (r.share) out.push(r.share);
   if (r.best) out.push(r.best);
   // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.
@@ -205,4 +249,18 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.cache) out.push('Weekly Cache pick: Notice Board');
   if (r.noLoot) out.push('No loot this time');
   return out.slice(0, max);
+}
+
+/**
+ * The boss bar's fight count. Batch 16 step 5zzd (5zza panel, new player: "3 rooms to the boss" on the map, then "Fight 4
+ * of 4" at the boss read as an extra fight): the last fight is the boss, so it says "Boss fight".
+ */
+export function fightWord(now: number, of: number): string {
+  return now >= of ? 'Boss fight' : `Fight ${now} of ${of}`;
+}
+
+/** Batch 16 step 5zzd: the draft's one-time line for a skill new on the bar: its name and its text's first sentence. */
+export function newSkillLine(name: string, text: string): string {
+  const first = (/^.*?[.!?](\s|$)/.exec(text)?.[0] ?? text).trim();
+  return `New skill on your bar: ${name}. ${first}`;
 }

@@ -2,8 +2,8 @@
 import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
-  achievementView, collectionOf, keyLevelOf, keysOpen, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
+  achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -37,14 +37,14 @@ import { clock } from '../sim/mastery';
 import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
-import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
+import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { statSwap } from '../sim/content/words5n';
-import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
+import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bestInSlot, bisGaps, bisLine, type BestInSlot } from '../sim/bis';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
-import { forgeReady, keyLootTop } from '../sim/progressline';
+import { forgeReady, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
@@ -63,7 +63,12 @@ const CACHE_READ_KEY = 'horders.ui.cache';
 const BOARD_READ_KEY = 'horders.ui.board';
 /** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
 const KEEPER_KEY = 'horders.ui.keeper';
-type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'dares';
+/** Batch 16 step 5zzd: why a place shows no Key chip (the dim "No Key here" chip's sheet). */
+export const NO_KEY_HERE = (party: boolean): string => party
+  ? "Delver's Keys are played alone. Leave the party, then pick a solo place to use your Key."
+  : `Delver's Keys open only in the solo places (${DUNGEON_IDS.filter((d) => DUNGEONS[d].style === 'solo').map((d) => DUNGEONS[d].name).join(', ')}), not in group places or raids. Pick one of those to use your Key.`;
+
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'dares' | 'nokey';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -294,11 +299,16 @@ export class Hub {
     return h.inventory.filter((i) => !set.has(i.id)).length;
   }
 
-  /** The gear score gain of the unseen items that beat what you wear (0 when none does). */
+  /**
+   * The item-score gain of the unseen items that beat what you wear (0 when none does). Batch 16 step 5zz part 2: "beat"
+   * is the one gear verdict (gearUpgrades: stronger AND a higher gear score), so the Forge's "Better gear to wear" never
+   * lights for a piece the chest called "stronger stats, but lower iLvl" (it said "Better gear" beside the chest's
+   * "The ring you wear is better").
+   */
   private newUpgradeGain(): number {
     const h = this.hero();
     const set = new Set(this.seen[h.cls ?? 'emberwright'] ?? h.inventory.map((i) => i.id));
-    return Math.round(lootUpgrades(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
+    return Math.round(gearUpgrades(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
   }
 
   private markSeen(): void {
@@ -409,6 +419,9 @@ export class Hub {
       if (townState(this.hero()).lit.trade) { this.go(this.tab === 'hero' ? 'town' : 'hero'); return; }
       // Batch 14 fix 7g: on the home hub the chip did nothing (new player, 2 taps of 2). The Hearthkeeper says when it opens.
       this.keeperSays(HOME_HUB_LINES.heroChip);
+      // Batch 16 step 5zz (new player, kid, 5zv panel: "I tapped it to see my new skill and got nothing"): the shut chip
+      // also lists the hero's skills (heroSkillsTip) under it, so the tap shows something of the hero.
+      toggleTip($('heroChip'));
     });
     $('townCanvas').addEventListener('click', (e) => {
       const s = this.townScaleNow;
@@ -540,6 +553,8 @@ export class Hub {
     // Batch 16 step 5zp (5zl panel, new player: "the chip looks tappable and gives no tap feedback"): until the hero page
     // opens the chip is drawn shut (dimmed, dashed edge); a tap still has the Hearthkeeper say when it opens.
     $('heroChip').classList.toggle('shut', !st.lit.trade);
+    if (st.lit.trade) $('heroChip').removeAttribute('data-tip');
+    else setTip($('heroChip'), () => heroSkillsTip(this.hero()));
     $('heroChip').setAttribute('aria-label', `${CLASSES[cls].name}, level ${h.level}${st.lit.trade ? (this.tab === 'hero' ? '. Back to Wick' : '. Open the Trade Hall') : '. Your hero page opens after your next delve'}`);
     // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
@@ -709,7 +724,7 @@ export class Hub {
     $('heroBadge').hidden = pts === 0;
     $('heroBadge').title = pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'} to spend` : '';
     const fresh = $('bag').hidden ? this.newItems() : 0;
-    // Design (23 Nov): an unseen item that beats what you wear (the end screen's "Equip upgrade", lootUpgrades) marks
+    // Design (23 Nov): an unseen item that beats what you wear (the end screen's "Equip upgrade", gearUpgrades, the one gear verdict) marks
     // the tab with its gear score gain instead of a plain count, until it is worn or the bags are opened.
     const up = fresh ? this.newUpgradeGain() : 0;
     $('bagBadge').hidden = fresh === 0;
@@ -767,13 +782,13 @@ export class Hub {
     // when the worn piece already is it. A tap or hold on the slot says which piece, where it drops and what is missing.
     const bis = Object.fromEntries(SLOTS.map((slot) => [slot, bestInSlot(h, slot, this.dungeon)])) as Record<Slot, BestInSlot>;
     const bisRow = (b: BestInSlot) => b.met
-      ? `<div class="bis met"><i aria-hidden="true">✓</i> Best in slot</div>`
-      : `<div class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b> ${b.ilvl}</div>`;
+      ? `<span class="bis met"><i aria-hidden="true">✓</i> Best in slot</span>`
+      : `<span class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b> ${b.ilvl}</span>`;
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<div class="slot" data-slot="${slot}" style="--rc:${RARITY[it.rarity].color}"><div class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></div><div class="nm">${it.name}</div>${bisRow(bis[slot])}</div>`
-        : `<div class="slot empty" data-slot="${slot}"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div>${bisRow(bis[slot])}</div>`;
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
+        : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
     const nodes = treeOf(cls);
@@ -808,7 +823,7 @@ export class Hub {
         <div class="gear">${gear}</div>
         <div class="sec-h"><span>Stats</span><span class="muted">As you start a delve</span></div>
         <div class="hstats">${sheet.map((r) => `<button class="hstat" data-st="${r.id}" data-sfx="click"><span class="sn">${r.name}</span><b>${r.total}</b>`
-          + `<span class="sp">${r.parts.length ? r.parts.map((p) => `${p.from} ${p.text}`).join(' · ') : 'Gear and talents add to it'}</span></button>`).join('')}</div>
+          + `<span class="sp">${r.parts.length ? r.parts.map((p) => `${p.from} ${p.text}`).join(' · ') + (r.id === 'crit' && r.value >= 100 ? '. Past 100% adds nothing' : '') : 'Gear and talents add to it'}</span></button>`).join('')}</div>
         <div class="tal-help stats-foot">${SHEET_FOOT}</div>
         </div><div>
         <div class="sec-h"><span>Talents</span><span class="${pts ? 'gold' : 'muted'}">${pts ? `${pts} unspent` : `${h.wins} wins / ${h.runs} delves`}</span></div>
@@ -829,6 +844,8 @@ export class Hub {
       const slot = el.dataset.slot as Slot;
       const it = items.find((i) => i.slot === slot);
       setTip(el, () => (it ? itemHtml(it, '', worn2) : '') + bisTipHtml(bis[slot], SLOT_LABEL[slot]));
+      // Batch 16 step 5zzv (min-maxer, 5zzr panel: "tapping a gear tile showed nothing"): a tap shows its card, as the
+      // stats and talents beside it do. Batch L step L5: and under it the slot's best in slot, an empty slot too.
       el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.
@@ -1014,8 +1031,8 @@ export class Hub {
     const nOmens = this.carriedOmens(omens).length;
     $('tiers').innerHTML = `<div class="dungeons${home ? '' : ' rows'}">${dungeons}</div>`
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
-      + `<div class="${h.maxTier === 1 ? 'solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
-      + `<div class="tierrow">${tiers.join('')}</div>` + this.tierRuleLine()
+      + `<div class="tiersec${h.maxTier === 1 ? ' solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
+      + `<div class="tierbar"><span class="dg-rowh" aria-hidden="true">Tier</span><div class="tierrow">${tiers.join('')}</div></div>` + this.tierRuleLine()
       // Batch 6 fix step 6c: one line naming the place worth going back to (its door says "Fire built up").
       + (grown ? `<div class="hint firstwin-hint">Fire has built up in ${DUNGEONS[grown].name.replace(/^The /, 'the ')}: win there${fireNow ? '' : ` at tier ${keyTier(h.maxTier)}`} or with a Key for +${grownEmbers(h)} embers.</div>` : '')
       + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
@@ -1095,7 +1112,7 @@ export class Hub {
       }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
     root.querySelector<HTMLButtonElement>('[data-rush]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onRush(); });
-    root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
+    this.bindKey(root);
     root.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) =>
       b.addEventListener('click', () => {
         const kind = b.dataset.wear as 'title' | 'glow' | 'trail';
@@ -1105,6 +1122,44 @@ export class Hub {
           this.render();
         }
       }));
+  }
+
+  /** The Key sheet: the Key slider and its −/+ (batch 16 step 5zzb), and Use the key, which the slider redraws. */
+  private bindKey(root: HTMLElement): void {
+    const h = this.hero();
+    const use = () => root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
+    const slider = root.querySelector<HTMLInputElement>('[data-key-pick]');
+    const info = root.querySelector<HTMLElement>('[data-key-info]');
+    if (!slider || !info) return use();
+    const steps = root.querySelectorAll<HTMLButtonElement>('[data-key-step]');
+    const show = () => {
+      slider.setAttribute('aria-valuetext', `Key +${slider.value}`);
+      steps.forEach((b) => { b.disabled = b.dataset.keyStep === '1' ? slider.value === slider.max : slider.value === slider.min; });
+    };
+    // The sheet hangs from the bottom of the screen, so a shorter text would move the slider under the finger: hold the
+    // tallest text's height (the own Key's, the one under it, the middle and +1 between them show every line there is).
+    const own = Number(slider.max);
+    const now = info.innerHTML;
+    info.style.minHeight = `${Math.max(...[own, own - 1, Math.ceil(own / 2), 1].map((k) => { info.innerHTML = this.keyInfo(k); return info.offsetHeight; }))}px`;
+    info.innerHTML = now;
+    use();
+    const pick = () => { pickKey(h, this.dungeon, Number(slider.value)); info.innerHTML = this.keyInfo(); use(); show(); };
+    // On a wide screen this box sits in the hub, which render() redraws: put the keyboard back where it was.
+    const keep = () => {
+      const at = document.activeElement as HTMLElement | null;
+      const sel = at === slider ? '[data-key-pick]' : at?.dataset.keyStep ? `[data-key-step="${at.dataset.keyStep}"]` : '';
+      this.save();
+      this.render();
+      if (sel && !at?.isConnected) $('tiers').querySelector<HTMLElement>(sel)?.focus();
+    };
+    show();
+    slider.addEventListener('input', pick);
+    slider.addEventListener('change', keep);
+    steps.forEach((b) => b.addEventListener('click', () => {
+      slider.value = String(Number(slider.value) + Number(b.dataset.keyStep));
+      pick();
+      keep();
+    }));
   }
 
   /** Tab mode: Omens and the bounty fold into one row of chips that open sheets. */
@@ -1136,7 +1191,11 @@ export class Hub {
     }
     if (this.keyOpen()) {
       chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">⚿</span>`
-        + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
+        + `<span>Key <b>+${keyPlayed(h, this.dungeon)}</b></span></button>`);
+    } else if (keysOpen(h)) {
+      // Batch 16 step 5zzd (5zza panel: on the Pressworks the Key chip was gone with no word, and Delve started a plain
+      // delve when the tester meant a Key): a dim chip says why there is no Key here.
+      chips.push(`<button class="prep-chip off" data-prep="nokey" data-sfx="open" aria-label="No Key here"><span class="star" aria-hidden="true">⚿</span><span>No Key here</span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
     // Seasons are off at launch (roadmap "Next batch" step 5): no season chip, sheet or In season badge.
@@ -1149,11 +1208,12 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
+    const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares', nokey: "Delver's Key" };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this place for one delve. Each place has its own, and you get a new one every delve.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
-      : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
+      : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true)
+      : kind === 'nokey' ? `<div class="hint">${NO_KEY_HERE(this.partyClasses.length > 1)}</div>` : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
@@ -1244,7 +1304,22 @@ export class Hub {
   private keyLine(): string {
     if (!this.keyOpen()) return '';
     const h = this.hero();
-    const level = keyLevelOf(h, this.dungeon);
+    const best = h.keyBest?.[this.dungeon];
+    const own = keyLevelOf(h, this.dungeon);
+    // Batch 16 step 5zzb (Steve's pick, 22 Dec 2026): any lower Key can be picked. The slider stays put while it is
+    // dragged; only [data-key-info] redraws (bindPrep).
+    const pick = own < 2 ? '' : `<div class="key-pick"><button type="button" class="sbtn" data-key-step="-1" aria-label="One Key lower">−</button>`
+      + `<input type="range" min="1" max="${own}" step="1" value="${keyPlayed(h, this.dungeon)}" data-key-pick aria-label="Pick your Key">`
+      + `<button type="button" class="sbtn" data-key-step="1" aria-label="One Key higher">+</button></div>`;
+    return `<div class="box key"><div class="lbl">Delver's Key${best ? `<span class="key-best">Best +${best}</span>` : ''}</div>${pick}`
+      + `<div data-key-info>${this.keyInfo()}</div>${this.keyBoardHtml()}</div>`;
+  }
+
+  /** The Key sheet's part that follows the picked Key: the run it opens, what it adds, pays and does to the Key. */
+  private keyInfo(level = keyPlayed(this.hero(), this.dungeon)): string {
+    const h = this.hero();
+    const own = keyLevelOf(h, this.dungeon);
+    const lower = level < own;
     const tier = keyTier(h.maxTier);
     // Batch 14 fix 7e: the Omens the Key run carries, the world boss's too (as the run's chips count them), and where they come from.
     const mk = omenMakeup(tier, keyOmens(tier, weekOf(Date.now()), level), this.bossOmen(tier));
@@ -1257,21 +1332,22 @@ export class Hub {
     const par = clock(parT);
     const fast = clock(parT * KEYS.fast);
     // A key badge with its level, the run it opens, what each level adds, and how the key moves.
-    return `<div class="box key"><div class="lbl">Delver's Key${best ? `<span class="key-best">Best +${best}</span>` : ''}</div>`
-      + `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
+    return `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div>${from ? `<div class="key-from">${from}</div>` : ''}</div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
+      // Batch 16 step 5zzp: the loot promise comes first, against what you wear (keyLootLine).
+      + `<div class="hint key-loot"><b>${keyLootLine(h, this.dungeon, level)}</b></div>`
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
       // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
       // higher" as higher than what he wore, which was 7+ above every drop).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
-      + (level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
-      + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
+      + (lower ? `<div class="hint">Easier than your own +${own}, and pays less. Your +${own} stays where it is.</div>` : own > 1 ? '<div class="hint">Too hard? Slide to a lower Key: easier, and it pays less.</div>' : '')
+      + (!lower && level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
+      + (lower && level <= (best ?? 0) ? '' : '<div class="hint">A new best Key here lets the Forge go higher too.</div>')
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
-      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span><span class="dn">▼ −1 on a loss</span></div>`
-      + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
-      + `${this.keyBoardHtml()}</div>`;
+      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${!lower && keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
+      + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Start Key +${level}</button></div>`;
   }
 
   /** P6: every achievement with its progress, title and embers; shared by every class. */
@@ -1799,7 +1875,7 @@ export class Hub {
     const up = canUpgrade(h, it);
     const tm = canTemper(h, it);
     // Batch 16 step 5h: the button's tip says what the raise adds before you pay ("+0.5% damage").
-    const gain = upgradeGain(it);
+    const gain = upgradeGain(it, critFull(h, it));
     const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
       // Batch 16 step 5n (min-maxer): the Temper tip names the stat it would reroll.
       + (it.stats.length > 1 || amuletTemper(it) ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? (amuletTemper(it) ? (amuletBuff(it) ? 'Reroll its skill buff' : 'Give it a skill buff') : `Reroll ${this.temperWord(it)} into a stat it lacks`) : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
@@ -1815,7 +1891,7 @@ export class Hub {
   private forgeNext(it: Item): string {
     const h = this.hero();
     const up = canUpgrade(h, it);
-    const gain = upgradeGain(it);
+    const gain = upgradeGain(it, critFull(h, it));
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
       + (up.refire ? `. Refire is an Upgrade past your Forge cap (iLvl ${maxForgeLevel(h)}); each level past costs more.` : '') + '</div>';
@@ -1832,7 +1908,7 @@ export class Hub {
     // Batch L step L4: an amulet's Temper rerolls its skill buff (any skill, cooldown or cost, inside its rarity's band).
     const band = amuletTemper(it) ? AMULET.pct[it.rarity] : undefined;
     if (band) return `<div class="hint temper-next">Temper ${amuletBuff(it) ? 'rerolls its skill buff' : 'gives it a skill buff'}: any skill, ${band[0]}-${band[1]}% at ${RARITY[it.rarity].name}.</div>`;
-    return temperTarget(it) ? `<div class="hint temper-next">Temper rerolls ${this.temperWord(it)}, its weakest bonus stat.</div>` : '';
+    return temperTarget(it) ? `<div class="hint temper-next">Temper swaps ${this.temperWord(it)}, its weakest bonus stat, for a random other one.</div>` : '';
   }
 
   /**
@@ -1840,8 +1916,13 @@ export class Hub {
    * swap changes stat by stat, gains first: "+12 health · +0.8% damage · -1.5% crit chance".
    */
   private swapStats(it: Item, cur: Item): string {
-    const d = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
-    if (!d.length) return '';
+    // Batch 16 step 5zzv (5zzu's words): crit that is past 100% either way is no gain and no loss, so it isn't listed.
+    const h = this.hero();
+    const full = critFull(h, it) && critFull(h, cur);
+    const all = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
+    const d = full ? all.filter((x) => x.stat !== 'crit') : all;
+    if (!all.length) return '';
+    if (!d.length) return '<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>';
     return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>`;
   }
 
@@ -1859,7 +1940,7 @@ export class Hub {
     }
     if (!best) return '';
     const verb = best.refire ? 'Refire' : 'Upgrade';
-    const gain = upgradeGain(best.it);
+    const gain = upgradeGain(best.it, critFull(h, best.it));
     // The button names the piece and the level; its card (one tap) lists what the raise adds.
     const what = `${verb} your ${SLOT_LABEL[best.it.slot].toLowerCase()} to iLvl ${best.it.ilvl + 1}`;
     const body = best.ok
@@ -2003,7 +2084,7 @@ export class Hub {
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${FIRST_SIGHT.forge}</div>`
-        : '<div class="hint">Upgrade raises item level. Temper rerolls the weakest bonus stat. Salvage breaks spare gear into embers.</div>');
+        : '<div class="hint">Upgrade raises item level. Temper swaps the weakest bonus stat for a random other one. Salvage breaks spare gear into embers.</div>');
     openSheet(SLOT_LABEL[it.slot], body);
     $('sheet').dataset.item = it.id;
     this.bindActs($('sheetBody'), (done, gone) => {
@@ -2034,7 +2115,10 @@ export class Hub {
       // Phones: icon tiles, tap one for its card and actions (docs/design/mobile-ux.md §3.4).
       const tile = (it: Item) => this.bagTile(it, worn.has(it.id));
       const wornItems = sorted.filter((i) => worn.has(i.id));
-      const spare = sorted.filter((i) => !worn.has(i.id));
+      // Batch 16 step 5zzd (5zza panel, min-maxer: ~600 tiles, almost all rings, and no way to find the new pieces):
+      // pieces new since the last look come first in the bag, under their own line.
+      const spare = sorted.filter((i) => !worn.has(i.id) && this.freshIds.has(i.id)).concat(sorted.filter((i) => !worn.has(i.id) && !this.freshIds.has(i.id)));
+      const freshN = spare.filter((i) => this.freshIds.has(i.id)).length;
       // Batch 15 step 13e (kid, new player, min-maxer: "Gear score", "iLvl" and the tile icons unexplained): the first
       // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
       if (!h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
@@ -2047,6 +2131,7 @@ export class Hub {
         + this.forgeHere(h)
         + this.craftHtml(h)
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
+        + (freshN && freshN < spare.length ? `<div class="muted small bag-new">New since your last look: ${freshN}, first below (gold mark)</div>` : '')
         + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
       $('bagList').querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
@@ -2321,4 +2406,15 @@ export class Hub {
 export function firstSentence(t: string): string {
   const i = t.indexOf('. ');
   return i < 0 ? t : t.slice(0, i + 1);
+}
+
+/**
+ * Batch 16 step 5zz: the shut hero chip's tip (before the hero page opens): the skills the hero's bar holds, in bar
+ * order. Game data only.
+ */
+export function heroSkillsTip(h: HeroProfile): string {
+  const cls = h.cls ?? 'emberwright';
+  const extra = bonusSlots(h) ?? [];
+  const rows = CLASSES[cls].abilities.filter((_, i) => slotOpen(i, h.level) || extra.includes(i)).map((a) => a.name);
+  return `<b>${CLASSES[cls].name}'s skills</b><br>${rows.join(' · ')}<br><span class="tip-m">They sit on your bar in a delve.</span>`;
 }

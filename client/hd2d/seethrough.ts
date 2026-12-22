@@ -1,0 +1,54 @@
+/**
+ * Batch 16 step 5zzm (22 Dec 2026, 5zzl panel: a Flue chimney hid a tester's hero for 3.6 s): scenery that stands between
+ * the camera and your hero opens a round window over it. A material that goes through seeThrough() drops its pixels inside
+ * an ellipse round your hero, but only those nearer the camera than your hero is drawn, so a pot behind you stays whole.
+ * The window's rim is dithered (whole pixels, no fade: the material stays opaque and costs no extra draw).
+ */
+import * as THREE from 'three';
+
+export const SEE = {
+  /** The window's half width and half height, in heights of your hero's figure. */
+  w: 0.62, h: 0.78,
+  /** The share of the way out where the dither starts. */
+  soft: 0.72,
+};
+
+/** Shared by every material: your hero's middle on screen (x, y in -1..1), its half sizes there, and the depth it is drawn at (0: no window). */
+const at = { value: new THREE.Vector4(0, 0, 1, 1) }, depth = { value: 0 };
+
+const foot = new THREE.Vector3(), top = new THREE.Vector3(), fwd = new THREE.Vector3();
+/**
+ * Puts the window over the figure from `feet` to `head` (3D units), drawn `lift` nearer the camera than it stands. Call
+ * once a frame with the camera in place; without a figure (your hero is down or swallowed) there is no window.
+ */
+export function seeAt(camera: THREE.PerspectiveCamera, feet?: THREE.Vector3, head?: THREE.Vector3, lift = 0): void {
+  if (!feet || !head) { depth.value = 0; return; }
+  camera.updateMatrixWorld();
+  depth.value = Math.max(0, top.addVectors(feet, head).multiplyScalar(0.5).sub(camera.position).dot(camera.getWorldDirection(fwd)) - lift);
+  foot.copy(feet).project(camera); top.copy(head).project(camera);
+  const h = Math.abs(top.y - foot.y);
+  at.value.set((foot.x + top.x) / 2, (foot.y + top.y) / 2, (h * SEE.w) / camera.aspect, h * SEE.h);
+}
+
+/** Gives `mat` the window (after any onBeforeCompile of its own). */
+export function seeThrough<M extends THREE.Material>(mat: M): M {
+  // The key is read now: the default one is onBeforeCompile's source, which is this wrapper's for every material from here on.
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    s.uniforms.seeAt = at; s.uniforms.seeDepth = depth;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vSee;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSee = gl_Position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSee; uniform vec4 seeAt; uniform float seeDepth;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (vSee.w < seeDepth) {
+          float sd = length((vSee.xy / vSee.w - seeAt.xy) / seeAt.zw);
+          // A 2 x 2 step pattern, two device pixels to a step.
+          vec2 sq = mod(floor(gl_FragCoord.xy / 2.0), 2.0);
+          float st = (sq.x + 2.0 * abs(sq.x - sq.y) + 0.5) / 4.0;
+          if (sd < mix(${SEE.soft.toFixed(2)}, 1.0, st)) discard;
+        }`);
+  };
+  mat.customProgramCacheKey = () => key + '|see';
+  return mat;
+}
