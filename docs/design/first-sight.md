@@ -424,6 +424,19 @@ Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minu
 | Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
 | Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |
 
+## Batch 16 step 5zzz (22 Dec 2026): fewer words and numbers on your hero
+
+Checks: `npm run build && node tools/heroclear5zzz.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `KINDS=crowd,join,ward,restless,quench`, `VIEWS=`, `SIZES=`; about 40 s; main fails every kind, branch ALL PASS) and `tests/heroclear-5zzz.test.ts`. Drawing only: the sim is untouched. Everything here is open to Steve's veto; the design calls are marked (call). Nothing adds a line to the fight screen.
+
+| Finding (5zzw panel, all 3 testers lost their hero in the second room) | Change |
+|---|---|
+| "Warded!" on the hero and under the numbers | (call) No word floats up. The bubble (2D), the pale end of the foe's bar and the frame's word say it. A small foe with no bar of its own shows a small one while its shield lasts |
+| Damage numbers piled on the hero and on each other | (call) Hits on one foe within 0.3 s are one number, their sum. Numbers keep clear of each other, foes' names, hit names, the buttons and your hero. The biggest take their spots first; one with no clear spot within 90 px of its hit is left off |
+| Foe names across the hero ("Cinderveil, Split Pot") and under a hit's name | (call) A name that only brushes your figure steps beside it (24 px at most). Any other, or one under a hit's name, is left off; the foe's bar stays |
+| A hit's name on the hero in 3D | It goes over your head when there is room |
+| "The Banked Queen grows restless!" under "Cracked!" (3D, 320) | (call) A HUD line under the one-message rule. It shows only when nothing else speaks and never waits, as her move lands 1.5 s later; it goes as the move lands. In 3D, floating words now keep off the banner and the top bars, as in 2D |
+| "No cast to stop" over the button's "Stops cast" | The note takes the tag's place for its 1.4 s |
+
 ## Batch 16 step 5zzt (22 Dec 2026): no words on top of words
 
 Check: `npm run build && node tools/textover5zzt.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `VIEWS=`, `SIZES=` and `KINDS=` split it up, about a minute for one view and size). Main fails every row below at one of the sizes or more, the branch passes all. Words and places are open to Steve's veto. Nothing here adds a line to the fight screen.
@@ -483,3 +496,16 @@ Checks: `npm run build && node tools/smallthings5zzv.cjs <out>` (`KINDS=under,nu
 | "Combustion is lit!" never showed (opening check, once) | Fire Rings starting on the same tick cleared the banner queue. Replayed on main's real HUD | It now follows the Fire Rings warning (`warnFirst`, client/GameScene.ts) |
 
 Not changed, with the reason: the small phone met the "stand still" tip only after a death, because tips wait for the fight's end on purpose (5zzj).
+
+## Batch 16 step 5zzza (22 Dec 2026): small things from the 5zzw panel
+
+Checks: `npm run build && node tools/smallthings5zzza.cjs <out>` (`KINDS=ward,pain,mark,key,heat`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS) and `tests/smallthings-5zzza.test.ts`. Words are open to Steve's veto, and so is the design call marked (call).
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| "Warded: this foe has a shield" in an empty corridor (casual, veteran) | Tips wait for the fight's end (5zzj), and by then the shield is gone | The tip is gone. While the shield is up the foe's frame says "Break its shield" (was "Warded" / "Shield up"); its job line steps aside then, unless it is casting. A tap on the words still explains them |
+| A named foe's bar went from 55% to 70% with no reason (casual) | Shared Pain: the mechanism gives that jump exactly in a test (55% to 70%), and the tester's numbers fit it (9156 to 11628 of 16641, +14.9%, while it was being hit). That run itself was not replayed | Its heal floats "Shared Pain +15%" in place of a bare number, for 2 s, once for foes standing together |
+| "Key +40 again" after losing at +41 (veteran) | A lost lower Key steps down one, on purpose | "Down to Key +40"; after a win that climbs, "On to Key +44"; "again" only for the same Key |
+| Your green rim round the red mark you must leave read as safe (casual) | On purpose since batch 6, to tell your mark from three others | (call) Yours has a solid line in the danger colour; friends' marks have only the dashed rim. Green is left for you, friends and safe ground. The Glarewell's gold Brand, which you carry, keeps the green |
+| "1 copy of Treasures you hold" (small phone) | One phrase for one and many | "1 copy of a Treasure you already have" / "3 copies of Treasures you already have" |
+| "Needs 30 Heat" doesn't say what builds Heat (small phone) | The coach's line on it waits for the fight's end | For 2.5 s after such a tap the bar's own small words read "hits build it" (every class's basic attack feeds its bar). The coach's line now says so for every class, not only the Emberwright |

@@ -43,7 +43,7 @@ const MINE = '#ffd27a', OTHER = '#b9aea4', AIM = '#b8ffc8';
       window.__seen = [];
       window.__samp = setInterval(() => {
         const w = s.world; if (w.state === 'draft' && w.choicesOf(0).length) w.choose(0);
-        for (const f of s.floats) if (f.life > 0 && /^\d+$/.test(f.txt.text)) window.__seen.push({ t: f.txt.text, c: f.txt.style.color, a: f.dim ?? 1, px: parseFloat(f.txt.style.fontSize) / s.textK });
+        for (const f of s.floats) if (f.life > 0 && /^\d+$/.test(f.txt.text)) window.__seen.push({ mine: !!f.num?.mine, t: f.txt.text, c: f.txt.style.color, a: f.dim ?? 1, px: parseFloat(f.txt.style.fontSize) / s.textK });
       }, 60);
     });
     // Wait for 12 of your numbers (bots fight beside you the whole time).
@@ -51,10 +51,11 @@ const MINE = '#ffd27a', OTHER = '#b9aea4', AIM = '#b8ffc8';
     await page.evaluate(() => window.__ember.scene().scene.pause());
     await page.screenshot({ path: path.join(out, `hits-${vp.width}.png`) });
     await page.evaluate(() => window.__ember.scene().scene.resume());
-    const h = await page.evaluate(() => { clearInterval(window.__samp); const s = window.__seen; const by = (c) => s.filter((x) => x.c === c); return { n: s.length, mine: by('#ffd27a').length, mineMinPx: Math.min(...by('#ffd27a').map((x) => x.px)), other: by('#b9aea4').length, otherMaxA: Math.max(0, ...by('#b9aea4').map((x) => x.a)), otherMaxPx: Math.max(0, ...by('#b9aea4').map((x) => x.px)), plainWhite: s.filter((x) => x.c !== '#ffd27a' && x.c !== '#b9aea4' && x.a === 1).length }; });
+    const h = await page.evaluate(() => { clearInterval(window.__samp); const s = window.__seen; const by = (c) => s.filter((x) => x.c === c); return { n: s.length, mine: by('#ffd27a').length, mineMinPx: Math.min(...by('#ffd27a').map((x) => x.px)), other: by('#b9aea4').length, otherMaxA: Math.max(0, ...by('#b9aea4').map((x) => x.a)), otherMaxPx: Math.max(0, ...by('#b9aea4').map((x) => x.px)), bots: s.filter((x) => !x.mine).length }; });
     ok(h.mine > 0 && h.mineMinPx >= 12.5, `${tag}: your hits draw gold, at least 13 px ${JSON.stringify(h)}`);
+    // (Step 5zzz: by whose hit it was. By colour, your own crits counted as a bot's.)
     // Steve, 22 Dec 07:05Z: no bot damage numbers at all.
-    ok(h.other === 0 && h.plainWhite === 0, `${tag}: no bot damage numbers (grey ${h.other}, other ${h.plainWhite})`);
+    ok(h.other === 0 && h.bots === 0, `${tag}: no bot damage numbers (grey ${h.other}, not yours ${h.bots})`);
 
     // 2. The aimed heal floats big on the friend (no foes from here, so nothing else moves health).
     await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = false; for (const e of s.world.enemies) e.alive = false; });
