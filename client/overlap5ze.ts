@@ -1,8 +1,8 @@
 /**
  * Batch 16 step 5ze (5z panel, small things): two pure layout rules the 2D (and 3D, for signs) view uses.
  *
- * - heroBehindBoss: your hero in a boss's body, with your feet above hers on screen, sorts behind her (as the 3D view's
- *   depth does), and she fades to BEHIND_BOSS_ALPHA so you still see yourself.
+ * - heroBehindBoss: your hero in a boss's body, with your feet above hers on screen, is behind her: she fades to
+ *   BEHIND_BOSS_ALPHA. Your hero still draws over her, with a green line round it (heroedge.ts, step 5zzf).
  * - placeBeside: the fork's two door signs, each slid in from the screen edge it would run off, could land on the same
  *   edge and print over each other ("Easy doorard door", min-maxer, mm-015-d3-doors.png). The second sign moves beside
  *   the first, or above it when the screen has no room for both side by side.
@@ -10,10 +10,6 @@
 
 /** How see-through a boss is drawn while your hero stands behind her. */
 export const BEHIND_BOSS_ALPHA = 0.55;
-
-/** Batch 16 step 5zk: behind a boss, a pale copy of your hero draws over her at this alpha, so you never lose yourself. */
-export const BEHIND_GHOST_ALPHA = 0.6;
-export const BEHIND_GHOST_TINT = 0xfff0c8;
 
 /**
  * True when the hero (sprite centre hx, hy; feet 22 below) stands inside the boss's drawn body (centre bx, by; size
