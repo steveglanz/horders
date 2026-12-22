@@ -382,4 +382,4 @@ Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, br
 | "Crock!" names the foe, not the attack (4 testers) | A plain swing floats "Crock's swing!"; named attacks keep their names |
 | 3D: the Ashvents' entrance vents wash out the whole party (5zzf's check) | The jets, fume and stacks dim while your hero is beside them (`VENT_FADE`, client/hd2d/landmarks.ts) and draw before the heroes. Near-white pixels round the party 37% -> 11%, no extra draw |
 
-Not changed: a crit card is still offered past 100% crit, where it adds nothing (it would change every seeded draft; needs its own step).
+Crit cards past 100% crit were left for their own step, built the same day (PR #1538): drafts stop offering them there, except a last rank, which adds the Maxed +5% damage.
