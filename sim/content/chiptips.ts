@@ -27,6 +27,8 @@ export const CHIP_TIPS = {
   /** The Hoard's Craw. */
   /** Carry the ember (World.weaponsTick, moveSpeed): what holding one costs, and what still works. */
   ember: 'While you hold an ember you walk slower and your basic attack is off. Skills and Roll still work. The gold line leads to the ring where you set it down.',
+  /** Hold the hearth (HEARTH_JOB): what the clock counts, and what stops it. */
+  hearth: 'The room clears when the count ends. It runs by itself while the hearth burns. Foes that reach the fire put it out; stand by it to light it again.',
   swallowed: 'A swallowed hero can\'t act. The others free them by breaking the Craw.',
   /** The Flue's Decree. */
   decree: 'A Decree burns you and anyone near you. Walk into an ally to pass it on.',

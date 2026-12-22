@@ -46,7 +46,8 @@ describe('ENTRY_BOSS party share at every group tier', () => {
   });
 
   // Group bosses 60-90 s (22 Dec 2026): the Iron Uncle ran 30-58 s at t10-15 with no row; rows there carry the share too.
-  it('the Hammerdeep\'s t4-6 and t10-15 rows all carry the share', () => {
-    for (const t of [4, 5, 6, 10, 11, 12, 13, 14, 15]) expect(hp('hammerdeep', t, 'bulwark') / hp('hammerdeep', t, 'slagbinder')).toBeGreaterThan(1.5);
+  // Fair test heroes (same day): t7-9 as well, once the sweep played a hero a player has there.
+  it('the Hammerdeep\'s t4-15 rows all carry the share', () => {
+    for (const t of [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(hp('hammerdeep', t, 'bulwark') / hp('hammerdeep', t, 'slagbinder')).toBeGreaterThan(1.5);
   });
 });
