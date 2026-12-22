@@ -24,6 +24,11 @@ listeners, the renderer's GPU geometries, textures or shader programs, or the me
 with the build. First run 16 Dec 2026 (roadmap batch 8 step 3): GPU textures grew about 70 a delve (360 -> 920), fixed in
 client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/.
 
+Also before each store build: the latest **Phone checks nightly** run (`.github/workflows/phone-checks-nightly.yml`,
+every night at 04:41 UTC on main, or run it by hand) is green. It builds dist/ once and runs the phone screen checks
+side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`) and
+`keeperfit`; each job's shots and log are the `phone-<check>` artifact, and any FAIL turns the run red.
+
 ## Art checks: where each runs
 
 Batch 12 step 4 (roadmap G4, 17 Dec 2026). Every art and look tool with a pass/fail, its time on main d9f78dd in this
@@ -41,7 +46,7 @@ for the build), and where it runs. "PR" = a job in .github/workflows/ci.yml, so 
 | `tools/lightcheck.cjs` (Graphics: Light) | see the tool | ~2 min | PR, `never-lose (kiln)` |
 | `tools/openingcheck.cjs`, `tools/shellcheck.cjs` | see the tools | ~2.5 + ~2 min | PR, `never-lose (coop-rejoin)` |
 | `CHECK=1 node docs/art/rim-draws/sweep.cjs dist <out> <place>` (draw calls, cost bar 96 at 320x568, 4 heroes in group places) | any point over 96 draws, no Halls map, the boss fight never starting, a page error | 82-103 s a place (group places, 4 heroes; all 12 under 96, worst Flue 87), ~20 min for all 12 one after the other | nightly, one job a place |
-| `node tools/a11yshots.cjs <out>` (colour-blind, large text, no shake, 3D) | see the tool | ~6 min | thread (too slow for a PR; a candidate for batch 11 step 2's nightly list) |
+| `node tools/a11yshots.cjs <out>` (colour-blind, large text, no shake, 3D) | see the tool | ~6 min | nightly, Phone checks nightly (above; too slow for a PR) |
 | `node tools/soakcheck.cjs` (30-minute 3D session) | growth delve over delve | ~11 min | before each store build (above) |
 | `node tools/coldstart.cjs` | report only (no GPU on the runner) | ~1 min | PR, `never-lose (kiln)`, never fails |
 | `tools/artsheet.cjs`, `tools/fxperf.cjs`, `tools/hubperf.cjs`, `tools/killperf.cjs`, `tools/partyperf.cjs`, every `tools/*shots.cjs` and `docs/art/*/shots.cjs` | nothing: shots and numbers for a person to judge | varies | thread |

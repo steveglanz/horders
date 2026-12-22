@@ -170,7 +170,7 @@ words.
 | F4 | Ship `SAVE_WIPE.epoch = 1` (sim/savewipe.ts) in the closed-test build, so saves only on a phone are wiped too | us, one PR | | 10 min |
 | F5 | **Deploy the web build** with the same commit (privacy pages with the contact email, the same Seal, "Get it on the App Store / Google Play" where the buy button is) | **Steve's "deploy"**, then us | Netlify, locked site: Publish in Steve's Chrome (never `netlify deploy --prod`, it unlocks the site) | 15 min |
 | F6 | Optional, Steve's call: turn on the Quick Delve server check (migration 0011 + `quick-delve` function) so the closed test's board is checked | **Steve's go**, then us | quick-delve.md | 15 min |
-| F7 | Before each store build: `node tools/soakcheck.cjs` (30-min 3D session flat), `node tools/offlinecheck.cjs` (offline solo), the CI never-lose and art jobs green, the last Art nightly green (docs/store/README.md "Art checks: where each runs") | us | docs/store/README.md | ~15 min wall |
+| F7 | Before each store build: `node tools/soakcheck.cjs` (30-min 3D session flat), `node tools/offlinecheck.cjs` (offline solo), the CI never-lose and art jobs green, the last Art nightly and Phone checks nightly green (docs/store/README.md "Art checks: where each runs") | us | docs/store/README.md | ~15 min wall |
 
 ## Phase G: put the build in testers' hands
 

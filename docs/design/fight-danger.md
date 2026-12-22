@@ -717,3 +717,31 @@ wins as before (19 -> 19 of 32); room 2's median goes 36 -> 22-24 s for that pla
 named median over the 45 s line (baseline 33, main today 41). On 48 seeds it is luck: per-6-seed medians average 42.8 s on
 main and 43.5 s here, wins 15 vs 12 of 48. Its baseline cell and the Ashvents' are refreshed. That 25-31% win rate for an
 average Pressworks t10 party is on main too, and is worth its own look.
+
+## A tester who can fight (batch 17 step 9, 22 Dec 2026)
+
+The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs
+fight <seconds> [orders]` now takes standing orders ("stay near the Crock, press 3 then 1 when lit, step off red marks")
+and gives the controls back at each new danger, a low bar, a Spark pick or the end of the room, with a log of what it did.
+The hands are not sim/bot.ts: they follow only the orders, and see and miss things as roomfeel's players do (`hands:casual`
+0.5 s late and 9 of 10 marks missed, the default; `hands:average` 0.3 s, 1 in 5). A mark they stop at counts as seen.
+
+Delver's Key at the Kiln, Emberwright, hour-15 save (h15new.json, batch16-step5zzb), 20 seeds in the sim
+(`tools/fightorders.ts`, the same hands; a job room is answered with `stay:job`):
+
+| Key | roomfeel casual | `fight`, default orders | roomfeel average | `fight hands:average` |
+|---|---|---|---|---|
+| +20 | 19 | 16 | 19 | 18 |
+| +35 | 6 | 4 | 19 | 18 |
+| +46 | 2 | 0 | 17 | 13 |
+
+In the real build (2D, phone view, random seeds) the default orders won **8 of 10** at Key +20, about 20 orders a run; the
+game's bot walked between rooms and took the Sparks. One more run at +20 was played with every step, card and order by hand:
+won.
+
+Orders matter: with no dodging, no kicks and no gold rings the hands won 0 of 20 at +20. But standing still
+with no skills, only dodging and kicking, won 15 of 20: at a Key this far under the save the basic attack is enough.
+
+Limits: other classes at Kiln tier 11 (hero-t13 saves, 20 seeds, `fight` / casual): Bulwark 16 / 15, Lumen 16 / 19,
+Cutwick 13 / 15, **Slagbinder 10 / 18**, so don't read a Slagbinder tester's losses as the game's fault without a check. Raid mechanics (the Decree, the
+Ebb's rafts, the Glare's shade) have no order; step there by `move` or `stay:x,y`. Party runs were only smoke-tested.

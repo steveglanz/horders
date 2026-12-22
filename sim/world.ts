@@ -139,6 +139,8 @@ export const JOB_RUNNER: Partial<Record<DungeonId, EnemyKind>> = { glarewell: 's
 export const jobRunner = (d: DungeonId): EnemyKind => JOB_RUNNER[d] ?? 'cinderhound';
 
 export const SHADOW_TIME = 60;
+/** How near a hero has to be to take a loot bag (px), before pickup range. */
+export const BAG_REACH = 46;
 /** Chance that a normal enemy drops an item. */
 const TRASH_DROP = 1 / 800;
 export const PLAYER_RADIUS = 12;
@@ -2653,8 +2655,12 @@ export class World {
     // Crackle Jar (a Relic): crits half as often (and three times as hard, in damageEnemy).
     return (0.05 + 0.12 * (this.rank('searingFocus') + this.rank('precision')) + 0.08 * this.rank('brightWick') + TREE.whetCrit * this.tree('whet') + TREE.sparkCrit * this.tree('spark') + TREE.dazzleCrit * this.tree('dazzle') + this.loadout.critBonus) * (this.player.relic === 'crackleJar' ? RELIC.jarChance : 1);
   }
+  /** Pickup range: gear's Reach times Ember Pull or Nimble. It stretches how far off a loot bag flies to you (updateDrops). */
+  get pickupRange(): number {
+    return (1 + 0.4 * (this.rank('magnetism') + this.rank('nimble'))) * this.loadout.pickupMult;
+  }
   get pickupRadius(): number {
-    return 80 * (1 + 0.4 * (this.rank('magnetism') + this.rank('nimble'))) * this.loadout.pickupMult;
+    return 80 * this.pickupRange;
   }
   get moveSpeed(): number {
     const boost = this.player.hasteT > 0 ? 1.3 : 1;
@@ -14433,11 +14439,13 @@ export class World {
     this.events.push({ type: 'loot', item, equipped, delta, hero: this.acting });
   }
 
+  /** Batch 16 step 5zzzf: pickup range stretches BAG_REACH (it used to move only the stress test's XP gems). */
   private updateDrops(): void {
     const p = this.player;
+    const r2 = sq(BAG_REACH * this.pickupRange);
     for (const d of this.drops) {
       if (!d.alive || !d.item) continue;
-      if (dist2(p.x, p.y, d.x, d.y) <= 46 * 46) {
+      if (dist2(p.x, p.y, d.x, d.y) <= r2) {
         d.alive = false;
         this.takeBag(d.item);
         d.item = null;
@@ -15452,8 +15460,13 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Group bosses 60-90 s (22 Dec 2026, thread "Fix group bosses dying too fast"): with no row at t10-15 the Iron Uncle died
   // in 30-58 s (tools/matrix.ts SWEEP=1 PLACES=hammerdeep, seeds 1-12, parties with an Emberwright). Rows there carry the
   // Emberwright share and much softer hits (0.6: at full hits the longer fight lost about half the runs): 55-93 s, wins
-  // 288 -> 332 of 360. t7-9 left alone (hero-t6 files, under-geared there: short fights AND lost runs).
+  // 288 -> 332 of 360.
+  // Fair test heroes at t7-9 (22 Dec 2026): the sweep played hero-t6 there; with a hero a player has at each tier
+  // (tools/heroes/matrix hero-t7/t8/t9) he died in 29-44 s to a party with an Emberwright, and the Slagbinder's party lost
+  // 24 of 36. The t10 rows' shape, seeds 1-12: lead medians 57-81 s, wins 144 -> 175 of
+  // 180. Hits 0.48, not t10's 0.6: with Fill with bots 0.6 cost the parties with an Emberwright runs (76 -> 61 of 144; 0.48: 89).
   hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } },
+    7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.98 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
     10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.75 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.8 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.8 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
@@ -15560,13 +15573,18 @@ export const TIER_BOSS_HIT = 0.9;
  * Table: docs/design/balance.md "Bosses 60-90 s at every solo tier, tier by tier".
  * Batch 16 step 3: tiers 2-3 re-fitted for a hero a player has there (tools/heroes/matrix hero-t2/hero-t3, not gearless):
  * docs/design/balance.md "A hero a player has at tiers 2-3".
+ * Batch 13 fix step 4a (22 Dec 2026): 75 cells re-fitted after "fewer, bigger fights" (batch F, 21 Dec). A solo hero now
+ * meets the Kiln Mother and the Dowager Bellows a level lower, and only Kiln t1-3 and Foundry t2-6 were re-fitted then.
+ * Tiers 7-9 are fitted to the hero-t7/8/9 files (they played hero-t6, up to three tiers behind on gear, and the bosses
+ * fell in 17-55 s to the new ones), so the Emberwright's shares there go past 2.
+ * Table: docs/design/balance.md "Solo bosses after two fights before the boss".
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
-  kiln: { emberwright: { 2: 1.25, 3: 1.32, 5: 1.58, 7: 0.72, 10: 1.6, 11: 1.09, 14: 1.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 12: 0.62, 13: 1.38 }, slagbinder: { 2: 1.18, 3: 1.6, 12: 0.6, 15: 0.72 } },
-  foundry: { emberwright: { 2: 0.97, 3: 0.92, 6: 0.81, 7: 1.23, 10: 1.26, 11: 1.12, 13: 1.1 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 8: 0.86, 14: 0.81 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 0.94, 10: 1.51, 12: 0.85, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 1.18, 12: 0.87, 15: 1.18 } },
-  glarewell: { emberwright: { 3: 0.74, 4: 1.18, 8: 1.2, 10: 1.43, 13: 1.31, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.18, 9: 1.65, 10: 1.36, 11: 1.21 }, lumen: { 3: 1.01, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26 } },
-  coldmarrow: { emberwright: { 4: 1.6, 10: 0.78 }, duskblade: { 13: 1.29 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 0.8, 8: 0.66, 9: 0.53, 10: 0.88, 11: 0.93, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 15: 1.19 } },
-  wrackline: { emberwright: { 9: 1.2, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.66, 9: 1.48, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, slagbinder: { 6: 1.17, 7: 1.18, 14: 1.27, 15: 1.21 } },
+  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.78, 12: 0.6, 13: 0.74, 14: 0.7, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 12: 0.62, 13: 0.99 }, slagbinder: { 2: 1.18, 3: 1.6, 12: 0.6, 15: 0.72 } },
+  foundry: { emberwright: { 2: 0.97, 3: 0.92, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.6, 13: 0.86, 14: 0.8, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.83, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 12: 0.84, 13: 0.79, 14: 0.74, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 0.85, 14: 0.8, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.73, 12: 0.72, 15: 0.84 } },
+  glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 1.2, 13: 1.1, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 11: 1.21 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26, 14: 1.24 } },
+  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78 }, duskblade: { 8: 1.23, 9: 1.4, 13: 1.07 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 0.74, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.81, 15: 0.93 } },
+  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 11: 0.86 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 14: 1.27, 15: 1.21 } },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
 export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);

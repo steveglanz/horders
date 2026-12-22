@@ -781,20 +781,23 @@ export class HallsView {
     const shut = this.shutOut(m, f.px, f.py);
     // Batch 16 step 5zc: holding an ember (Carry the ember), the arrow points at the brazier, fight or not.
     const job = this.world.emberJob, carry = !shut && !!job && this.world.carrying(this.world.acting);
-    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py));
+    // Batch 16 step 5zzx: a job room's goal that is off screen is pointed at too, with its name on a tag (jobGoal).
+    const named = shut || carry ? null : this.jobGoal(f);
+    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : named ?? (this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py)));
     // Grates let heroes in, never out (#731, co-op only): shut out of your party's room, the arrow and tag turn green
     // (green is good) and say "Walk in", since the red bars alone read as a wall (phone pass, Hammerdeep Halls, 25 Nov).
     const walkIn = !!shut && this.world.heroes.length > 1;
     this.arrow.classList.toggle('sealed', !!shut && !walkIn);
     this.arrow.classList.toggle('in', walkIn);
     this.tag.classList.toggle('in', walkIn);
+    this.tag.classList.toggle('job', !!named);
     // Batch 15 step 13e (survivors fan): a bare "Walk in" by the door read as a debug label stuck on a foe. It says whose
     // fight is in there; the grate still lets you in.
-    const label = walkIn ? WALK_IN_LABEL : 'Sealed';
+    const label = named ? named.name : walkIn ? WALK_IN_LABEL : 'Sealed';
     if (this.tag.textContent !== label) this.tag.textContent = label;
     this.tag.hidden = true;
     if (!goal) { this.arrow.hidden = true; return; }
-    const wp = carry ? goal : arrowWay(m, f.px, f.py, goal, this.arrowMemo);
+    const wp = carry || named ? goal : arrowWay(m, f.px, f.py, goal, this.arrowMemo);
     const at = f.project(wp.x, wp.y);
     // Only the goal itself, in view and walkable straight, hides the arrow: a turn on screen still needs pointing at.
     const atGoal = wp.x === goal.x && wp.y === goal.y;
@@ -826,7 +829,7 @@ export class HallsView {
         return;
       }
     }
-    if (atGoal && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
+    if (!named && atGoal && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
     const me = f.project(f.px, f.py) ?? { x: W / 2, y: H / 2 };
     // Screen direction from your hero to the way point (a point behind the camera still gives the right side).
     let dx: number, dy: number;
@@ -837,20 +840,23 @@ export class HallsView {
     let ex = W / 2 + Math.cos(a) * r, ey = H / 2 + 15 + Math.sin(a) * r;
     // Beside the bar when there's room on its left (keeps the tag off your party in the middle), else just above it.
     if (bar && underBar(ex, ey, 26, 26)) { if (bar.l - 28 > 30) ex = bar.l - 28; else ey = bar.t - 28; }
-    // Below the buff chips and the Map button, so the arrow never hides a Relic's name (they end ~92 px down on phones).
-    for (const id of ['buffs', 'hallsMapBtn']) {
+    // Below the buff chips and the Map button (in a job room's fight, the foe frame and banner too), so the arrow never hides a Relic's name (they end ~92 px down on phones).
+    for (const id of carry || named ? ['buffs', 'hallsMapBtn', 'target', 'banner'] : ['buffs', 'hallsMapBtn']) {
       const e = document.getElementById(id);
-      const q = e && !e.hidden ? e.getBoundingClientRect() : null;
-      if (!q || !q.height) continue;
+      const q = e && !e.hidden && (id !== 'banner' || bannerUp(e)) ? e.getBoundingClientRect() : null;
+      // A phone's banner can stand low, over the action bar: only one up top pushes the arrow down.
+      if (!q || !q.height || (id === 'banner' && q.bottom - f.rect.top > H / 2)) continue;
       const qb = q.bottom - f.rect.top, ql = q.left - f.rect.left, qr = q.right - f.rect.left;
       if (ey - 26 < qb && ex + 26 > ql && ex - 26 < qr) ey = qb + 26;
     }
     this.arrow.hidden = false;
     this.arrowAt = { l: ex - 26, r: ex + 26, t: ey - 26, b: ey + 26 };
     this.arrow.style.transform = `translate(${f.rect.left + ex}px, ${f.rect.top + ey}px) rotate(${a}rad)`;
-    if (shut) {
+    if (shut || named) {
       // The tag sits just inside the arrow, toward the screen's middle, kept on screen.
       let tx = Math.max(34, Math.min(W - 34, ex - Math.cos(a) * 46)), ty = Math.max(14, Math.min(H - 14, ey - Math.sin(a) * 34));
+      // A job's arrow pointing up or down has its tag beside it: above or below, on a small phone, is your own hero.
+      if (named && Math.abs(Math.sin(a)) > 0.7) { ty = ey; tx = ex + (ex + 90 < W && !(bar && underBar(ex + 56, ey, 32, 14)) ? 56 : -56); }
       if (bar && underBar(tx, ty, 36, 14)) { if (bar.l - 40 >= 34) tx = bar.l - 40; else ty = Math.min(ey, bar.t) - 30; }
       this.tag.hidden = false;
       this.tag.style.transform = `translate(${f.rect.left + tx}px, ${f.rect.top + ty}px) translate(-50%, -50%)`;
@@ -902,6 +908,38 @@ export class HallsView {
     el.style.transform = `translate(${f.rect.left + at.x}px, ${f.rect.top + (up ? at.y + 22 : y)}px) rotate(${up ? -90 : 90}deg)`;
   }
 
+  /**
+   * Batch 16 step 5zzx (5zzw small phone: 50 s in a Hold the hearth room without finding the hearth): what the job room
+   * you are in is about, while none of it is in sight: the hearth; the nearest loose ember while your hands are empty;
+   * the nearest Court Seal still up (it never moves, so the foes' red edge arrows leave it out). Words open to Steve's veto.
+   */
+  private jobGoal(f: HallsFrame): { x: number; y: number; name: string } | null {
+    const w = this.world;
+    if (w.player.hp <= 0) return null;
+    let name = '', spots: { x: number; y: number }[] = [];
+    if (w.hearthJob) { name = 'Hearth'; spots = [{ x: w.hearthJob.bx, y: w.hearthJob.by }]; }
+    else if (w.emberJob) { name = 'Ember'; spots = w.emberJob.embers.filter((e) => !e.set && e.carrier < 0); }
+    else if (w.sealJob) { name = 'Seal'; spots = w.sealJob.seals.map((i) => w.enemies[i]).filter((e) => e?.alive && e.kind === 'courtSeal'); }
+    if (!spots.length || spots.some((s) => this.inSight(f, s))) return null;
+    const d = (s: { x: number; y: number }) => Math.hypot(s.x - f.px, s.y - f.py);
+    const s = spots.reduce((a, b) => (d(b) < d(a) ? b : a));
+    return { x: s.x, y: s.y, name };
+  }
+
+  /** Whether a spot on the floor can be seen: on screen, and not under the action bar the foe frame or a banner. */
+  private inSight(f: HallsFrame, s: { x: number; y: number }): boolean {
+    const at = f.project(s.x, s.y);
+    if (!at || at.x < 20 || at.x > f.rect.width - 20 || at.y < 60 || at.y > f.rect.height - 20) return false;
+    const x = f.rect.left + at.x, y = f.rect.top + at.y;
+    for (const id of ['actionbar', 'target', 'banner']) {
+      const e = document.getElementById(id), q = e?.getBoundingClientRect();
+      if (!e || !q?.height || (id === 'banner' && !bannerUp(e))) continue;
+      // What stands on the spot rises about 30 px above it: all of it has to be clear.
+      if (x > q.left && x < q.right && y > q.top && y - 30 < q.bottom) return false;
+    }
+    return true;
+  }
+
   /** A sealed room (grates down) that your living hero stands outside of, or null. */
   private shutOut(m: HallsMap, x: number, y: number): { x: number; y: number; i: number } | null {
     if (this.world.player.hp <= 0) return null;
@@ -914,6 +952,9 @@ export class HallsView {
     return null;
   }
 }
+
+/** The banner's element stays laid out while hidden: whether it is showing (ui.ts oneMessage hushes it). */
+const bannerUp = (e: HTMLElement) => e.classList.contains('show') && !e.classList.contains('hush');
 
 /** H2c: a room's outline loops (flat x, y lists, outer wall first, then islands), or undefined for H1's circles. */
 function edgeOf(r: HallsRoom): number[][] | undefined {

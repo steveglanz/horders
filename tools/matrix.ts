@@ -64,7 +64,7 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
   { place: 'kiln', tier: 1 },
   { place: 'foundry', tier: 4, hero: 'hero-t4' },
   { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
-  { place: 'glarewell', tier: 7, hero: 'hero-t6' },
+  { place: 'glarewell', tier: 7, hero: 'hero-t7' },
   { place: 'coldmarrow', tier: 10, hero: 'hero-t10' },
   { place: 'wrackline', tier: 13, hero: 'hero-t13' },
   { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen' },
@@ -77,14 +77,17 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
 /**
  * Batch 13 step 2: the tier sweep. The gate plays one tier per place; a solo door offers every tier from the place's
  * unlock tier to MAX_TIER. The sweep plays the five solo places (not the group/bot-party ones) at each of those tiers
- * with the nearest matrix hero file at or under the tier (hero-t2/t3/t4/t6/t10/t13; tier 1 is the opening's gearless
+ * with the nearest matrix hero file at or under the tier (hero-t2/t3/t4/t6/t7/t8/t9/t10/t13; tier 1 is the opening's gearless
  * hero).
  * Batch 16 step 3: hero-t2 and hero-t3 are a hero a player has there, not a gearless one. The Emberwright's are real
  * saves of the built game (tools/firsthour.cjs SAVE_DIR=... SEED=7, average-skill autopilot): go-2 entering the Foundry
  * at tier 2, go-4 entering Glarewell at tier 3. The other classes are a second character (switchClass: own level and
  * gear, starts at the Kiln tier 1 with nothing): tools/progression.ts SNAP=2,3, the way the t4-t13 files were made.
+ * 22 Dec 2026: hero-t7/8/9 too (tiers 7-9 played hero-t6, up to three tiers behind on gear). The Emberwright's are real
+ * saves (tools/firsthour.cjs SAVE_DIR=... SEED=8: go-10, go-11, go-12, unworn items dropped), the other classes'
+ * tools/progression.ts SNAP=7,8,9. The Hammerdeep's rows and the solo places' shares at tiers 7-9 are fitted to them.
  */
-export const SWEEP_HEROES = [2, 3, 4, 6, 10, 13];
+export const SWEEP_HEROES = [2, 3, 4, 6, 7, 8, 9, 10, 13];
 export const sweepHero = (tier: number): string | undefined => {
   const h = [...SWEEP_HEROES].reverse().find((t) => t <= tier);
   return h ? `hero-t${h}` : undefined;
