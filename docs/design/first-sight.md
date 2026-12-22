@@ -424,6 +424,19 @@ Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minu
 | Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
 | Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |
 
+## Batch 16 step 5zzz (22 Dec 2026): fewer words and numbers on your hero
+
+Checks: `npm run build && node tools/heroclear5zzz.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `KINDS=crowd,join,ward,restless,quench`, `VIEWS=`, `SIZES=`; about 40 s; main fails every kind, branch ALL PASS) and `tests/heroclear-5zzz.test.ts`. Drawing only: the sim is untouched. Everything here is open to Steve's veto; the design calls are marked (call). Nothing adds a line to the fight screen.
+
+| Finding (5zzw panel, all 3 testers lost their hero in the second room) | Change |
+|---|---|
+| "Warded!" on the hero and under the numbers | (call) No word floats up. The bubble (2D), the pale end of the foe's bar and the frame's word say it. A small foe with no bar of its own shows a small one while its shield lasts |
+| Damage numbers piled on the hero and on each other | (call) Hits on one foe within 0.3 s are one number, their sum. Numbers keep clear of each other, foes' names, hit names, the buttons and your hero. The biggest take their spots first; one with no clear spot within 90 px of its hit is left off |
+| Foe names across the hero ("Cinderveil, Split Pot") and under a hit's name | (call) A name that only brushes your figure steps beside it (24 px at most). Any other, or one under a hit's name, is left off; the foe's bar stays |
+| A hit's name on the hero in 3D | It goes over your head when there is room |
+| "The Banked Queen grows restless!" under "Cracked!" (3D, 320) | (call) A HUD line under the one-message rule. It shows only when nothing else speaks and never waits, as her move lands 1.5 s later; it goes as the move lands. In 3D, floating words now keep off the banner and the top bars, as in 2D |
+| "No cast to stop" over the button's "Stops cast" | The note takes the tag's place for its 1.4 s |
+
 ## Batch 16 step 5zzt (22 Dec 2026): no words on top of words
 
 Check: `npm run build && node tools/textover5zzt.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `VIEWS=`, `SIZES=` and `KINDS=` split it up, about a minute for one view and size). Main fails every row below at one of the sizes or more, the branch passes all. Words and places are open to Steve's veto. Nothing here adds a line to the fight screen.

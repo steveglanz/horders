@@ -40,3 +40,24 @@ export function besideHero(x: number, half: number, t: number, b: number, hero: 
   if (x + half <= hero.l || x - half >= hero.r || b <= hero.t || t >= hero.b) return x;
   return x < (hero.l + hero.r) / 2 ? hero.l - half - gap : hero.r + half + gap;
 }
+
+export function overlaps(a: Box, b: Box): boolean {
+  return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+}
+
+/**
+ * Batch 16 step 5zzz: the middle height for a word that must not print on any of `taken`: its own when it is clear, else the
+ * nearest clear spot above or below one of them, between `top` and `bottom`. Undefined when there is no such spot.
+ */
+export function clearY(m: Box, taken: readonly Box[], top: number, bottom: number, gap: number): number | undefined {
+  const y0 = (m.t + m.b) / 2, hh = (m.b - m.t) / 2;
+  const near = taken.filter((q) => m.l < q.r && m.r > q.l);
+  const clear = (y: number) => near.every((q) => y + hh <= q.t || y - hh >= q.b);
+  if (clear(y0)) return y0;
+  let best: number | undefined, far = Infinity;
+  for (const q of near) for (const y of [q.t - hh - gap, q.b + hh + gap]) {
+    const d = Math.abs(y - y0);
+    if (d < far && y - hh >= top && y + hh <= bottom && clear(y)) { far = d; best = y; }
+  }
+  return best;
+}
