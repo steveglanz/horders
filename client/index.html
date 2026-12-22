@@ -163,9 +163,11 @@
   .pf .pfh { position: absolute; right: 6px; top: -3px; font: 800 12px var(--sans); color: #8dffab; text-shadow: 0 0 3px #000, 0 1px 2px #000; opacity: 0; pointer-events: none; }
   .pf.healed { animation: pfHealGlow 0.7s ease-out; }
   .pf.healed .pfh { animation: pfHealUp 1s ease-out; }
+  /* Batch 16 step 5zzk: an aimed heal that missed says why ("Too far") in the same spot, in gold and a little longer. */
+  .pf.missed .pfh { color: var(--gold); animation: pfHealUp 1.6s ease-out; }
   @keyframes pfHealGlow { 0% { box-shadow: 0 0 0 0 rgba(111,224,138,0.95), inset 0 0 12px rgba(111,224,138,0.6); } 100% { box-shadow: 0 0 0 7px rgba(111,224,138,0), inset 0 0 12px rgba(111,224,138,0); } }
   @keyframes pfHealUp { 0% { opacity: 0; transform: translateY(4px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-  @media (prefers-reduced-motion: reduce) { .pf.healed .pfh { animation-name: pfHealFade; } @keyframes pfHealFade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
+  @media (prefers-reduced-motion: reduce) { .pf:is(.healed, .missed) .pfh { animation-name: pfHealFade; } @keyframes pfHealFade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
   .pfbar { height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(0,0,0,0.6); overflow: hidden; }
   .pfbar div { height: 100%; width: 100%; background: linear-gradient(90deg, #3fa86a, #6fe08a); transition: width 0.12s; }
   /* Downed: the name and icon grey out, the bar turns into the revive meter. */
@@ -221,6 +223,15 @@
      "Phoenix Feather", every room; fitBuffs folds only when there are two chips or more). While the Halls Map button is
      up, the chip row ends short of it (its 56 px and a gap), so a lone chip wraps inside the row instead of under it. */
   body:has(#hallsMapBtn:not([hidden])) #fxRow { margin-right: calc(var(--mapw, 56px) + 6px); }
+  /* Batch 16 step 5zzk (5zze veteran, 430: the one chip "Wanderer's Wake" ran under the Map button; fitBuffs folds only
+     two or more): a chip never runs past the row, its words end in "..." (a tap still says the whole line). Clipped
+     sideways only, so its taller tap target stays. */
+  #buffs > .buff { max-width: 100%; overflow-x: clip; text-overflow: ellipsis; }
+  /* Batch 16 step 5zzq (5zzl: "Wanderer's ..." and "Combustion ..." beside the Map button, 3 testers): between fights a
+     chip may take two lines, the Omen chip gives up its word if that is still too narrow, and a chip that can't show
+     its words even then is left off until the Map button goes (ui.ts fitBuffs). No chip ends in "...". */
+  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; }
+  #fxRow.tight .omen-word { display: none; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
   /* Batch 15 step 3 (polish.md S2): every Omen glyph sits in ONE chip, at least 44 px wide; an unseen edge makes it
@@ -257,6 +268,8 @@
   /* Batch 16 step 5zzd (5zza panel, survivors fan at 430: "Split Flame 4s: step off your red mark, away f..." cut at the
      right edge, sf-011-boss2.png): the mark's how-to chip wraps inside the row instead of running past it. */
   #buffs > .buff.debuff { white-space: normal; max-width: 100%; border-radius: 10px; }
+  #buffs > .buff.felled { --bc: #ff9a8a; white-space: normal; border-radius: 10px; }
+  #buffs > .buff.ember { --bc: var(--gold); white-space: normal; border-radius: 10px; }
   /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/ui.ts tapTip). The chips are 18 px tall; the
      invisible ::before gives each a taller target without moving anything (the Omen chip's trick). */
   #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
@@ -343,6 +356,8 @@
 
   #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 12; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.35s; }
   #banner.show { opacity: 1; transform: none; }
+  /* Batch 16 step 5zzj: one message at a time in a fight (client/onemsg.ts). Placed and timed as usual, just not drawn. */
+  #banner.hush, #coach.mute, #ipop.bare span { visibility: hidden; }
   #bannerTitle { font-family: var(--serif); font-size: clamp(22px, 5vw, 38px); color: #ffe2c2; text-shadow: 0 2px 12px #000, 0 0 24px rgba(255,90,40,0.6); }
   #bannerSub { margin-top: 6px; color: var(--gold); text-shadow: 0 1px 4px #000; }
   /* Vision v2 (CP2): one line just above the action bar (UI.placeBanner sets bottom), so it never covers the fight.
@@ -479,7 +494,9 @@
   .gear { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .slot { min-height: 58px; padding: 7px 9px; border-radius: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.05); border-left: 3px solid var(--rc, rgba(255,255,255,0.08)); font-size: 12px; line-height: 1.3; }
   .slot .sl { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
-  .slot .nm { color: var(--rc); font-weight: 600; }
+  .slot .nm { display: block; color: var(--rc); font-weight: 600; }
+  /* Batch 16 step 5zzv: a worn piece answers a tap (its card, hub.ts). */
+  button.slot { display: block; width: 100%; min-width: 0; margin: 0; font-family: inherit; text-align: left; color: var(--ink); cursor: pointer; }
   .slot.empty .nm { color: var(--muted); font-weight: 400; }
   /* Batch 16 step 5h: the stat sheet under the gear (sim/statsheet.ts): the total big, where it comes from small. */
   .hstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -812,6 +829,7 @@
   .item .acts .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
   .item .acts button:disabled { opacity: 0.45; cursor: default; }
   .item .acts .eq { background: var(--btn); color: #2a0f05; border: 0; }
+  .tagE.tagB { color: var(--gold); border-color: var(--gold); }
   .tagE { font-size: 11px; color: #7fd67a; border: 1px solid #7fd67a; border-radius: 999px; padding: 1px 7px; margin-left: 6px; font-family: var(--sans); font-weight: 600; vertical-align: 2px; }
 
   /* End of run. */
@@ -915,6 +933,16 @@
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn) { order: 0; flex: 0 0 auto; min-height: 52px; padding: 0 14px; font-size: 0; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn)::after { content: attr(data-short); font-size: 15px; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { flex: 1 1 auto; max-width: none; }
+  }
+  /* Batch 16 step 5zzk (5zze small phone, 320 with Large text: "Back to town" cut to "Back to towr" beside "Try tier 3"):
+     on a narrow phone the three-button row says "Town", the word the row without "Try tier N" already uses. */
+  @media (max-width: 359px) and (orientation: portrait) {
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn { font-size: 0; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn::after { content: attr(data-short); font-size: 14px; }
+    /* Batch 16 step 5zzp: "Try Key +30" and "Key +39 again" side by side: Town takes only its word. */
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #menuBtn { flex: 0 0 auto; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) :is(#lowerBtn, #againBtn) { flex: 1 1 auto; padding: 0 4px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #againBtn { font-size: 15px; }
   }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
@@ -1239,7 +1267,10 @@
        fight while it runs (design, 25 Nov). UI.banner shrinks the sub to fit, down to 10px. */
     #banner.warn { display: flex; align-items: baseline; gap: 8px; max-width: calc(100vw - 16px); padding: 3px 12px 4px; border-radius: 10px; background: rgba(14,8,7,0.82); white-space: nowrap; }
     #banner.warn #bannerTitle { flex: none; font-size: 16px; }
+    /* Batch 16 step 5zzo: the cast bar already names the attack; the line says only what to do. */
+    #banner.warn.said #bannerTitle { display: none; }
     #banner.warn #bannerSub { display: block; min-width: 0; margin-top: 0; font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #banner.warn.said #bannerSub { font-size: 14px; }
     #banner.warn.warn2 { align-items: center; white-space: normal; }
     #banner.warn.warn2 #bannerSub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 11px; line-height: 1.25; text-align: left; white-space: normal; }
     /* Batch 16 step 5m (small phone panel, Large text at 320: "Stay off open water. She's stuck and takes..."): a warning
@@ -1302,14 +1333,18 @@
     html { --ab: clamp(60px, 16vw, 68px); --abgap: clamp(5px, 1.6vw, 8px); }
     #actionbar { gap: 8px; }
     #heat { width: calc(var(--ab) * 2 + var(--abgap)); height: 12px; }
-    #heatText { font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
+    /* Batch 16 step 5zzo (5zzl panel, 3 testers: "HEAT fire hits x2!" read as struck out): the bar grew to 12 px under
+       words placed for a 6 px one, so its frame ran through them. They stand on the bar now, clear of Overheat's 3 px
+       ring, on a dark strip (orange words on the Kiln's orange floor were hard to read), and the margin holds them, so they count as part of the action bar. */
+    #heat { margin-top: calc(var(--ab) * 0.16 + 9px); }
+    #heatText { bottom: calc(100% + 4px); line-height: 1; padding: 2px 4px; background: rgba(12,9,11,0.72); font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
     #heatText b { font-size: calc(var(--ab) * 0.16); }
     /* Batch 16 step 5zk (casual, 5zf panel: "RESOLVE skills spend it100", cas-008-stuck.png): a 7-letter resource word
        filled the bar's width, so the number touched the words and ran 7 px past the bar. Tighter caps, a gap kept
        before the number, and the words give way (cut) before the number ever leaves the bar. */
-    #heatText { gap: 5px; letter-spacing: 0.04em; }
+    #heatText { gap: 5px; letter-spacing: 0.03em; }
     #heatText > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    #heatText i { margin-left: 4px; font-size: 0.88em; }
+    #heatText i { margin-left: 4px; font-size: 0.88em; opacity: 1; }
     #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
     .ab { width: var(--ab); height: var(--ab); }
     .ab svg { top: calc(var(--ab) * 0.09); width: calc(var(--ab) * 0.4); height: calc(var(--ab) * 0.4); }
@@ -1340,7 +1375,8 @@
     #pause .panel { max-width: min(94vw, 680px) !important; width: 100%; display: flex; flex-direction: column; }
     #pause .panel h2 { margin: 0; order: -2; }
     #pause #resumeBtn { order: -1; margin-top: 8px; }
-    #pause .panel > button { align-self: center; min-width: 240px; }
+    #pause .pausefoot { display: contents; }
+    #pause .pausefoot > button { align-self: center; min-width: 240px; }
     #pause .pomens:not(.prun) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #pause .po-h { grid-column: 1 / -1; }
     #quests { width: 180px; font-size: 11px; }
@@ -1555,6 +1591,13 @@
   #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; }
   #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
+  /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */
+  /* Batch 16 step 5zzt: beside the party frames on a short phone (Hud.placePop). */
+  #ipop.beside b { font-size: 20px; line-height: 1.1; }
+  @media (max-width: 560px) { #ipop b { animation-name: ipopInPhone; transform-origin: 50% 0; } #ipop.beside b { animation: none; } }
+  @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
+  #ipop.beside span { max-width: 100%; font-size: 12px; }
+  body.hallsMapOpen #ipop { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }
@@ -1640,6 +1683,7 @@
   [data-key-info] { display: flex; flex-direction: column; }
   .key [data-key-info] .key-ladder { margin-bottom: 12px; }
   .key [data-key-info] .row2 { margin-top: auto; }
+  .key .key-loot b { color: var(--ink); }
   .key-head { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
   .key-badge { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; align-content: center; background: radial-gradient(circle at 50% 30%, rgba(200,160,255,0.35), rgba(60,30,90,0.6)); border: 1px solid rgba(200,160,255,0.55); box-shadow: 0 0 16px rgba(170,110,255,0.25), inset 0 1px 0 rgba(255,255,255,0.15); }
   .key-badge .kg { font-size: 20px; line-height: 1; color: #e6d4ff; }
@@ -1880,6 +1924,16 @@
   .dungeons.rows .dg.locked > span.lock { display: block; color: var(--muted); }
   .dungeons.rows .dg .lock.new { color: var(--gold); }
   body.tabs .dungeons.rows .dg, body.tabs .dungeons.rows .dg.locked { min-height: 44px; padding: 6px 6px 6px 7px; flex: none; }
+  /* Batch 16 step 5zzq (5zzl small phone, sp-026: at 320 the tier row sat below the fold and nothing said so). On a
+     phone held upright the tiers are one more row of the picker ("Tier", as "Solo" and "Raid"), and that row stays at
+     the sheet's bottom edge until you scroll to its own place, so it is in sight for every hero and text size. */
+  .tierbar > .dg-rowh { display: none; }
+  @media (max-width: 560px) and (orientation: portrait) {
+    body.tabs .hub:not(.home1) .tiersec:not(.solo-tier) { display: contents; }
+    body.tabs .hub:not(.home1) .tiersec > .sec-h { display: none; }
+    body.tabs .hub:not(.home1) .tierbar { position: sticky; bottom: -14px; z-index: 2; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 6px; margin: 2px 0 0; padding: 6px 0; background: var(--ink1); }
+    body.tabs .hub:not(.home1) .tierbar > .dg-rowh { display: block; padding: 0; }
+  }
   .jr-soon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
   .jr-soon li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
   .jr-soon li span { color: var(--muted); text-align: right; }
@@ -2047,6 +2101,11 @@
     .pfrev { padding: 2px 6px 2px 2px; gap: 4px; font-size: 9px; border-radius: 8px; }
     .pfrev .rvg { width: 13px; height: 13px; font-size: 11px; }
     .pfrev.used .rvg::after { top: 5.5px; }
+    /* Batch 16 step 5zzq (5zzl co-op duo: "Embe…", "Bul…", "Cut…" beside "Heal!"): a row with a word on it grows to
+       fit the name and the word; the others stay thin. */
+    .pf:is(.low, .pressed, .decree):not(.aimed) { width: max-content; min-width: 100%; }
+    .pf:is(.low, .pressed, .decree):not(.aimed) .pfn { flex: none; max-width: 150px; }
+    .pf:is(.low, .pressed, .decree):not(.aimed) .pfbar { min-width: 24px; }
     #party.under { opacity: 0.28; }
     /* Batch 16 step 5zs part 2: the "Aimed" word would cut the name ("Bu…", as 5zp's tags did), so a phone row shows a
        green + in the tag and the ring; the tap's ding says the word. */
@@ -2146,6 +2205,9 @@
   #end:not([hidden]) #stats > div:nth-child(2) { animation-delay: 0.06s; }
   #end:not([hidden]) #stats > div:nth-child(3) { animation-delay: 0.12s; }
   #end:not([hidden]) #stats > div:nth-child(4) { animation-delay: 0.18s; }
+  /* Batch 16 step 5zzt (min-maxer, 5zzr panel: Resume and Quit run cut off under a Key's long Omens list): the two
+     buttons stay at the bottom of the screen while the sheet scrolls behind them. */
+  .pausefoot { position: sticky; bottom: -16px; z-index: 2; margin: 10px -16px -16px; padding: 10px 16px 16px; background: var(--ink1); box-shadow: 0 -8px 12px -6px rgba(0,0,0,0.6); }
   @media (prefers-reduced-motion: reduce) { #pause .panel, #end #stats > div { animation: none !important; } }
 </style>
 </head>
@@ -2298,8 +2360,10 @@
     <div id="pauseOmens" class="pomens" hidden></div>
     <div id="pauseLog" class="pomens prun" hidden></div>
     <details class="psettings"><summary>Settings</summary><div id="pauseSettings"><div class="opts" id="pauseOpts"></div><div class="credits" id="pauseCredits"></div></div></details>
-    <button class="primary" id="resumeBtn">Resume</button>
-    <button class="ghost" id="quitBtn">Quit run</button>
+    <div class="pausefoot">
+      <button class="primary" id="resumeBtn">Resume</button>
+      <button class="ghost" id="quitBtn">Quit run</button>
+    </div>
   </div>
 </div>
 
@@ -2376,7 +2440,7 @@
       <div><h2>Bags &amp; Forge</h2><div class="muted small" id="bagSub"></div></div>
       <div class="pill ember"><i class="coin"></i><span id="bagEmbers">0</span></div>
     </header>
-    <div class="muted small bag-help">Salvage spare gear for embers, then spend them at the Forge: Upgrade raises item level, Temper rerolls the weakest bonus stat.</div>
+    <div class="muted small bag-help">Salvage spare gear for embers, then spend them at the Forge: Upgrade raises item level, Temper swaps the weakest bonus stat for a random other one.</div>
     <div id="bagList"></div>
     <div class="bag-foot"><button class="primary" id="bagClose">Done</button></div>
   </div>

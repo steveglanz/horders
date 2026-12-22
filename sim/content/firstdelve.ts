@@ -110,8 +110,9 @@ export const FIRST_DELVE = {
   /**
    * `quiet` (batch 15 step 13a1): her lines wait this many s after it lights, so none of them takes the banner from
    * "Combustion is lit!" (a stage line due on the same tick replaced it once the rooms changed how runs reach her).
+   * `heatTop`: the most Heat the hero holds as it lights, so an Overheat can't vent it before the press.
    */
-  midFire: { at: 0.5, quiet: 3 },
+  midFire: { at: 0.5, quiet: 3, heatTop: 90 },
   /** The one lit upgrade on the Forge after fight 1 (or after winning it anyway): this action-bar slot opens early. */
   upgrade: { slot: 2 },
   /** Her lines in the opening (opening.md), in place of the seed's pick from sim/content/kilnmother.ts. */
@@ -139,7 +140,9 @@ export function coachLine(encounter: EncounterId, quench?: string, _q = 'Flame W
     // own button (client/coach.ts castLine). Words open to Steve's veto.
     // Batch 16 step 5x (kid, survivors fan: this line and "Stand still to shoot" read as two rules): a ranged hero
     // (`ranged`, PLANT) shoots only while it stands, so its line says that first.
-    case 'pack': return ranged ? 'Stand and your attack fires on its own. Hounds bite up close: Roll away.' : 'Your attack fires on its own. Hounds bite up close: Roll away.';
+    // Batch 16 step 5zzv (kid, 5zzr panel: "Stand still" against "Roll away"): one order with its exception, in the
+    // tip's own words.
+    case 'pack': return ranged ? 'Stand still to shoot. If a hound gets close, Roll, then stand again.' : 'Your attack fires on its own. Hounds bite up close: Roll away.';
     case 'wardens': return '';
     case 'brute': return quench ? '' : 'The bar over the Brute is a cast. When it fills, the Brute pounds the ground: step out of the ring.';
     case 'kilnMother': return quench ? 'Roll out of the red. Quench her blue cast.' : 'Roll out of the red.';

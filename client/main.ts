@@ -1,7 +1,7 @@
 import { weekOf } from '../sim/content/omens';
 import { applyFeelParams } from './feel';
 import './clay.css';
-import { keyOmens, keyTier } from '../sim/content/keys';
+import { easierKey, keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
 import { placeFloorTier, playTop, startTier } from '../sim/content/scaling';
@@ -18,7 +18,7 @@ import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyPlayed, keysOpen, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -84,6 +84,7 @@ const save = () => {
   queueCloudSave(() => hero);
 };
 hud.onGearChange = save;
+hud.heroRuns = () => hero.runs ?? 0;
 hud.tipSeen = (id) => !!hero.tipsSeen?.includes(id);
 // 1.0 CP4 step 2: a held Blueprint's draft card is marked until it has been picked once (applyRun records picks).
 hud.bpMark = (id) => blueprintMark(hero, id);
@@ -765,9 +766,18 @@ function resumeDelve(r: SavedRun): void {
  * CP2 Kiln panel (27 Nov): after a loss, players either quit or replayed the same tier out of spite. A loss above tier 1
  * now offers the tier below beside "Delve again" (plain delves only: keys and bounties have their own ladders).
  * Batch 16 step 5zzg: never below the place's door (placeFloorTier): the hub would start the door tier again.
+ * Batch 16 step 5zzp: a lost Key offers a lower one the same way (easierKey); it only picks, so the own Key stays.
  */
 function offerLowerTier(w: World): void {
   const b = el('lowerBtn') as HTMLButtonElement;
+  delete b.dataset.key;
+  if (lastKey && !lastBounty) {
+    const k = easierKey(w.summary().keyLevel ?? 1);
+    b.hidden = w.summary().victory || !k || !keysOpen(hero) || coop?.role === 'guest';
+    b.textContent = `Try Key +${k}`;
+    b.dataset.key = String(k);
+    return;
+  }
   const t = w.summary().tier ?? hub.tier;
   b.hidden = w.summary().victory || t <= placeFloorTier(hero, DUNGEONS[w.dungeonId].unlockTier) || lastBounty || lastKey || coop?.role === 'guest';
   b.textContent = `Try tier ${t - 1}`;
@@ -973,7 +983,15 @@ el('againBtn').addEventListener('click', () => {
   }
 });
 el('lowerBtn').addEventListener('click', (e) => {
-  backToLast(Math.max(1, Number((e.currentTarget as HTMLElement).dataset.t) || 1));
+  const { t, key } = (e.currentTarget as HTMLElement).dataset;
+  if (key) {
+    pickKey(hero, againPlace(), Number(key));
+    save();
+    backToLast();
+    startRun(false, true);
+    return;
+  }
+  backToLast(Math.max(1, Number(t) || 1));
   startRun();
 });
 // A claimed world boss reward is an Epic: the hub's biggest chime (it respects mute like every sound).

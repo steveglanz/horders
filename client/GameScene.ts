@@ -47,7 +47,8 @@ import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
 import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
-import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
+import { spreadLine } from './downline';
+import { SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -60,6 +61,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
+import { BESIDE, besideHero, sideOf, stepAside, type Box } from './besidehero';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
 export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
@@ -212,6 +214,8 @@ interface FloatText {
   name?: boolean;
   /** Batch 16 step 5zy: the number's alpha at most this (another hero's hit in a party, PARTY_NUM.otherAlpha). */
   dim?: number;
+  /** Batch 16 step 5zzv: a hit's damage number, kept off your own hero (numbersOffHero). */
+  num?: boolean;
 }
 
 /**
@@ -305,6 +309,14 @@ function namedLine(affix: keyof typeof AFFIX_TIP): string {
 
 /** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 56-64 px tall at 390x844, SIZE.heroPx). */
 const HERO_BAND = 48;
+/** How far (px, past half its width) a foe's name may slide out from under the party frames; further, it is left off. */
+const NAME_SLIDE = 40;
+/**
+ * bossInView: how far away (world units) a tough foe or gold circle still counts as in the fight, and the stretch after
+ * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
+ * than the hit circle); px for the "Stand here" words under a circle; px of HERO_BAND your hero gives up for them.
+ */
+const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16 };
 
 export class GameScene extends Phaser.Scene {
   world!: World;
@@ -474,7 +486,7 @@ export class GameScene extends Phaser.Scene {
   private homeLie: Phaser.GameObjects.Graphics | null = null;
   /** World.time of the boss's last echoed cast, for the 3D view's ghost (Hd2dAdapter.echoAt). */
   private echoAt = -Infinity;
-  /** Camera focus offset in world y (see bossInView): 0 except when it slides to keep a boss clear of the bottom HUD. */
+  /** Camera focus offset in world y (see bossInView): 0 except when it slides to keep a boss clear of the HUD. */
   private focusY = 0;
   private focusX = 0;
   /** Phase 18 Halls H1: the map's floor, sleepers, camera rule, corner map and arrow (client/hallsview.ts). */
@@ -1739,6 +1751,10 @@ export class GameScene extends Phaser.Scene {
           else if (this.queued.slot === ROLL_SLOT) input.roll = true;
           else input.cast = this.queued.slot;
         }
+        // Combustion has just lit (World.midFireAt) and the freeze on its button comes with the next HUD tick: a skill that
+        // spends Heat in between left too little for it, so the press the freeze asks for did nothing. Nor one that starts
+        // the shared wait between skills, which a slow phone's frames could outlast the press with.
+        if (input.cast !== undefined && w.firstDelve && w.midFireAt >= 0 && !this.queued?.held && (w.abilityCost(input.cast) > 0 || !w.abilities[input.cast]?.offGcd) && this.hud.coachOwes('fire')) input.cast = undefined;
         const rolled = !!input.roll && w.rollReady;
         const slot = input.cast;
         const cdBefore = slot !== undefined ? w.player.cds[slot] : 0;
@@ -1873,7 +1889,9 @@ export class GameScene extends Phaser.Scene {
       const pulse = 0.5 + 0.5 * Math.sin(now / 200 + k * 2.1);
       if (m.carrier >= 0) {
         const q = w.heroData(m.carrier).player;
-        g.lineStyle(3, hexNum(MASTER.signal[1]), m.carrier === w.acting ? 0.55 : 0.3).lineBetween(q.x, q.y, bx, by);
+        // Batch 16 step 5zzs: your own line is the one the HUD says to follow, so it is the brighter.
+        const own = m.carrier === w.acting;
+        g.lineStyle(own ? 5 : 3, hexNum(MASTER.signal[1]), own ? 0.85 : 0.3).lineBetween(q.x, q.y, bx, by);
         // On the floor, so the 3D view shows it too: a warm glow and a bright ring round the carrier's feet.
         g.fillStyle(hexNum(MASTER.fire[2]), 0.2 + 0.12 * pulse).fillCircle(q.x, q.y, 40);
         g.lineStyle(4, hexNum(MASTER.fire[4]), 0.85).strokeCircle(q.x, q.y, 40 + 3 * pulse);
@@ -2201,6 +2219,9 @@ export class GameScene extends Phaser.Scene {
         case 'mote':
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xfff2b0, life: 0.12 });
           break;
+        case 'aimMiss':
+          if (ev.by === w.acting) this.hud.aimMiss(ev.hero, ev.full);
+          break;
         case 'aimHeal':
           // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xb8ffc8, life: 0.3 });
@@ -2292,16 +2313,16 @@ export class GameScene extends Phaser.Scene {
         }
         case 'castDone':
           if (ev.id === 'together') {
-            // TOGETHER (top ten 9-10): her together-or-apart move. Its name over her; the HUD line says what to do.
+            // TOGETHER (top ten 9-10): her together-or-apart move. The HUD line names it and says what to do (5zzj: its name
+            // no longer floats over her as well).
             const stack = TOGETHER.moves[w.enemies[w.bossIndex]?.kind]?.kind === 'stack';
             this.ring(ev.x, ev.y, 140, stack ? SOAK : DANGER, 0.5);
-            this.floatText(ev.x, ev.y - 70, ev.name, '#ffe2b0', 20);
             // Panel 12 Dec (co-op): the last banner (Anvilfall's) stayed up while Red Iron was the live threat, and the
             // spread line was only a small chip. Its own warning replaces whatever banner is up.
             const party = w.heroes.length > 1;
-            this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : party ? 'Spread out, away from allies and adds' : 'It bursts round you: keep adds out of it');
+            this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : spreadLine(w.tgPlanted, party));
           } else if (ev.id === 'kmCrack') {
-            // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and a pop over her head.
+            // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and the warning line.
             this.burst(ev.x, ev.y, 22);
             // Clay flies off her as she cracks (the floor splits under her: crackArt; she reels: crackReel).
             const be = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
@@ -2312,14 +2333,14 @@ export class GameScene extends Phaser.Scene {
             this.pulseVignette('crack');
             if (!this.coop) this.stop(FURY_FEEL.crack.stopMs / 1000);
             audio.haptics.buzz(FURY_FEEL.crack.buzz);
-            this.floatText(ev.x, ev.y - 90, `Cracked: hit ${bossHim(be?.kind)} now`, '#ffe2b0', 22);
+            // Batch 16 step 5zzj (new player: "Cracked" twice at once): the warning line says it, not a float as well.
+            if (!events.some((x) => x.type === 'castDone' && x.id === 'kmFury')) this.hud.warn(`Cracked! Hit ${bossHim(be?.kind)} now`, `Double damage for ${BOSS_FURY.crack} s`);
             this.crackedAt = w.time;
           } else if (ev.id === 'kmFury') {
             // ...then gets furious: a red ring, a pulse, and the step's name, in the slim warning line (with the Crack's
             // call to hit her when it came with one).
             this.ring(ev.x, ev.y, 160, 0xff5a3a, 0.6);
             if (this.crackedAt !== w.time) { this.pulseVignette('hurt'); this.shakeBy(FURY_FEEL.fury.shake); audio.haptics.buzz(FURY_FEEL.fury.buzz); }
-            this.floatText(ev.x, ev.y - 60, ev.name, '#ff8a6a', 20);
             // His or hers (the Iron Uncle and Cousin Stamp are men), and the Kiln Mother's plain "Fury" steps aren't named twice.
             const fk = w.enemies[w.bossIndex]?.kind;
             const his = bossHim(fk) === 'him' ? 'his' : 'her';
@@ -2408,7 +2429,10 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Brand' || ev.name === 'Twin Brand') this.hud.warn(ev.name === 'Twin Brand' ? 'Twin Brand!' : 'Branded!', 'Get clear of pillars and enemies before it bursts');
           else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
           // The opening (opening.md rule 5): no words it hasn't taught.
-          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother'));
+          // Batch 16 step 5zzv (CI, #1547): "Combustion is lit!" comes back after it too, when both land on one tick.
+          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother') || t.endsWith(' is lit!'));
+          // (Step 5zzo: on a phone the cast bar says "Fire Rings · tap Quench!"; a line saying it again is left off.)
+          else if (ev.name === 'Fire Rings' && this.hud.compact && this.hud.onCastBar(ev.name)) { /* said */ }
           else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
           else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Healers: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Healers: heal them');
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', 'The whole party is hit. Healers: get ready');
@@ -2889,7 +2913,7 @@ export class GameScene extends Phaser.Scene {
             const key = `visit:${ev.visit}`;
             const vb = visitorBanner(ev.visit, ev.id, !(this.hud.tipSeen?.(key) ?? false));
             if (vb.tipShown) this.hud.markTip?.(key);
-            visitNext = { title: vb.title, sub: vb.sub, short: vb.short };
+            visitNext = { title: vb.title, sub: vb.sub, short: vb.short, oneLine: true };
           }
           // Puts the visitors' banner at the end of a banner chain.
           const withVisit = (n?: BannerNext): BannerNext | undefined => n ? { ...n, next: withVisit(n.next) } : visitNext;
@@ -2915,7 +2939,8 @@ export class GameScene extends Phaser.Scene {
           // name where the full one leaves no room. The full tip goes to the pause menu's "Recent messages".
           // Batch 4 step 3: a version boss's short title is just "Creeping version" (her frame names her), so the tip still fits.
           // Batch 6 step 3 (15 Dec 2026): a boss's arrival brief is one line on every phone (oneLine), not only a short one.
-          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: BRIEF_BOSSES.has(ev.id) };
+          // Batch 16 step 5zzj (kid: the big middle room banner is what they'd take off): so is every room's, and what follows it.
+          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).
@@ -2932,18 +2957,18 @@ export class GameScene extends Phaser.Scene {
               ? (this.hud.compact ? `Named: ${named.name} (${named.affix}).` : `${named.name}: ${namedLine(named.affix).replace(/^A named/, 'a named')}`) : '']
               .map((l) => l.trim()).filter(Boolean);
             if (met && ground.trim()) lines.unshift(ground.trim());
-            this.hud.banner(title, lines.join(' '), false, withVisit(), met ? { shortTitle: brief.shortTitle } : brief);
+            this.hud.banner(title, lines.join(' '), false, withVisit(), met ? { shortTitle: brief.shortTitle, short: !ground.trim() && named?.type === 'namedSpawn' ? `Named: ${named.affix}.` : undefined, oneLine: true } : brief);
           } else if (this.hud.compact && coach === undefined && (omens || heat)) {
             // Phones: the fight tip and floor line first, then the Omens and Heat on a banner of their own,
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
             // Kid playtest 13 Dec ("what's Warded? what's an Omen?"): up to two Omens get a banner each saying what they
             // do, then the Heat its own with its line. Three or more (tier 9+, players who know them) are named only.
             // Small-phone recheck 13 Dec: each also carries a few plain words for a short phone's one-line banner.
-            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, unlisted: true, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
+            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, unlisted: true, oneLine: true, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
             const next: BannerNext | undefined = !omens ? heatNext
               : w.omens.length <= 2
-                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, short: OMENS[o].tip, next: n }), heatNext)
-                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', unlisted: true, short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
+                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, oneLine: true, short: OMENS[o].tip, next: n }), heatNext)
+                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', unlisted: true, oneLine: true, short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
             // A named foe's line comes first, then the Omens and Heat (they used to be dropped when a named foe stepped out).
             this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ? { ...namedNext, next } : next), brief);
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
@@ -2997,7 +3022,8 @@ export class GameScene extends Phaser.Scene {
         case 'encounterClear':
           // Batch 16 step 5d: the won fight's banner goes with it (the opening's rooms are titled by FIRST_DELVE.names).
           if (w.hallsOn) this.hud.endFightBanner([ENCOUNTERS[ev.id].name, ...(w.firstDelve && FIRST_DELVE.names[ev.id] ? [FIRST_DELVE.names[ev.id]!] : [])]);
-          this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : 'Cleared!');
+          // Batch 16 step 5zzk (5zze casual: a side room's fight didn't move "1 room to the boss", and nothing said it was extra).
+          this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : w.halls?.packs.some((p) => !p.main && p.state === 'cleared' && !p.skipped && p.slot === ev.index && p.enc === ev.id) ? 'Bonus cleared!' : 'Cleared!');
           break;
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
@@ -3006,7 +3032,7 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5c: while you lie down in a party, the down banner (what felled you, who is coming) keeps the
           // line; a taunt is flavour and would hide it (downblowcheck saw "You're cooling, little thief" replace it).
           if (w.player.hp <= 0 && w.heroes.length > 1) break;
-          this.hud.banner(ev.who ?? 'The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
+          this.hud.taunt(ev.who ?? 'The Kiln Mother', ev.line, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
           // Top ten step 6: the Deeper Door's room, and its heat (sim DEEPER).
@@ -3040,7 +3066,12 @@ export class GameScene extends Phaser.Scene {
             break;
           }
           if (w.cls === 'lumen' && w.player.haloUsed && w.player.hp <= 1) this.hud.banner("Martyr's Halo", 'The killing blow is turned aside');
-          else this.hud.banner('Phoenix Feather', 'You rise from the ashes');
+          else {
+            // Batch 16 step 5zzk (5zze survivors fan: "it never saved me", though it had): big and mid-screen, with the
+            // pick-up's own ring, in place of the slim banner a party fight buried.
+            this.ring(w.player.x, w.player.y, REVIVE_RADIUS * 2.2, REVIVE, 0.55);
+            this.hud.midPop(w, 'You rise again!', 'Phoenix Feather: once a run', 2, 'gold');
+          }
           break;
         case 'chest':
           this.burst(ev.x, ev.y, 30);
@@ -3058,8 +3089,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (jobBanner) {
-      if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1]);
-      else this.hud.banner(jobBanner[0], jobBanner[1]);
+      if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1], { oneLine: true });
+      else this.hud.banner(jobBanner[0], jobBanner[1], false, undefined, { oneLine: true });
     }
   }
 
@@ -3235,7 +3266,7 @@ export class GameScene extends Phaser.Scene {
       const lk = pingLook(pr.t, now / 1000);
       const lb = al.label;
       if (al.ping.texture.key !== `ping:${pr.kind}`) al.ping.setTexture(`ping:${pr.kind}`);
-      al.ping.setVisible(lb.visible).setScale(0.5 * lk.scale).setAlpha(lk.alpha).setPosition(lb.x, lb.y - lb.displayHeight - 16);
+      al.ping.setVisible(lb.visible || this.tagOff(al.hero)).setScale(0.5 * lk.scale).setAlpha(lk.alpha).setPosition(lb.x, lb.y - lb.displayHeight - 16);
     }
     this.hideCoveredLabels();
 
@@ -3311,6 +3342,7 @@ export class GameScene extends Phaser.Scene {
       }
       const hit = e.flash > 0 ? 0.12 : 0;
       // CP2 feel kit: a normal foe is pushed back a little from the hit (drawn only), then settles.
+      this.standAside(i, e, s, x - px, y - py, dt);
       const kfx = this.hitFx(i);
       if (kfx) { x += kfx.x; y += kfx.y; }
       // Every shadow shows at the size Grandmother Slag's 128-unit sheet always did, whatever its sheet's size.
@@ -3801,7 +3833,8 @@ export class GameScene extends Phaser.Scene {
     // Panel 12 Dec (3 testers playing by hand never noticed the fork): the first time the signs come up in a run, a big
     // mid-screen line says it is a choice and what each door gives, once the hero walks up to a sign (the signs stand
     // from the start of the run, far off).
-    if (forkSigns.length === 2 && forkSigns[0].quiet && this.forkSaidFor !== w && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
+    // Batch 16 step 5zzk (5zze new player): not over the open Map; it comes once the map closes.
+    if (forkSigns.length === 2 && forkSigns[0].quiet && this.forkSaidFor !== w && !document.body.classList.contains('hallsMapOpen') && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
       this.forkSaidFor = w;
       const easy = w.halls?.packs.find((p) => p.fork === 'easy');
       this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');
@@ -4192,8 +4225,9 @@ export class GameScene extends Phaser.Scene {
       if (!onScreen(e.x, e.y)) continue;
       // Warded: a bubble on the body (the shield segment goes on the bar below).
       if (e.ward > 0) {
-        g.lineStyle(2, 0xcfe6ff, 0.55 + 0.2 * Math.sin(now / 120)).strokeCircle(e.x, e.y, e.def.radius + 8);
-        g.fillStyle(0xcfe6ff, 0.08).fillCircle(e.x, e.y, e.def.radius + 8);
+        const bx = e.x + this.asideOf(e);
+        g.lineStyle(2, 0xcfe6ff, 0.55 + 0.2 * Math.sin(now / 120)).strokeCircle(bx, e.y, e.def.radius + 8);
+        g.fillStyle(0xcfe6ff, 0.08).fillCircle(bx, e.y, e.def.radius + 8);
       }
       // Kiln trash (design, 25 Nov): an opener-pack foe gets a small bar right on it, only once it has been hit, and
       // trash bars never stack or lift. Doubled packs stacked 6-8 full bars into a column ~100 px above the clump.
@@ -4242,13 +4276,14 @@ export class GameScene extends Phaser.Scene {
     for (const pk of packs) {
       if (pk.length < PACK_MIN) {
         for (const e of pk) {
+          const ex = e.x + this.asideOf(e);
           const top = e.y - e.def.radius - 14;
-          drawBar(e, e.hp, e.maxHp, e.ward, e.castId ? e : undefined, e.x, top);
+          drawBar(e, e.hp, e.maxHp, e.ward, e.castId ? e : undefined, ex, top);
           if (e.named >= 0) this.namedMark(g, b, e, top, now);
           // Phones (keep it simple): the foe in the target frame doesn't repeat its name over its head; its bar stays.
           if (this.hud.compact && w.enemies.indexOf(e) === this.hud.targetShown) continue;
           // C2: a named elite shows its title in the rare colour.
-          names.push({ x: e.x, y: top, text: e.named >= 0 ? w.namedName(w.enemies.indexOf(e)) : e.def.name, color: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank] });
+          names.push({ x: ex, y: top, text: e.named >= 0 ? w.namedName(w.enemies.indexOf(e)) : e.def.name, color: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank] });
         }
         continue;
       }
@@ -4261,13 +4296,19 @@ export class GameScene extends Phaser.Scene {
       names.push({ x, y: top, text: `${e.def.name} \u00d7${pk.length}`, color: NAME_COLOR[e.def.rank] });
     }
     for (const e of trash) {
+      const ex = e.x + this.asideOf(e);
       const bw = 30, top = e.y - e.def.radius - 7, hp = Math.max(0, e.hp) / e.maxHp, col = NAME_COLOR[e.def.rank];
       if (this.hd2d) this.barRecs.push({ i: w.enemies.indexOf(e), pack: false, trash: true, sx: 0, sy: 0, x: e.x, y: e.y, top, bw, hp, col, cast: -1, castCol: '', ward: 0 });
-      b.fillStyle(0x000000, 0.6).fillRect(e.x - bw / 2, top, bw, 4);
-      b.fillStyle(hex(col), 1).fillRect(e.x - bw / 2, top, bw * hp, 4);
+      b.fillStyle(0x000000, 0.6).fillRect(ex - bw / 2, top, bw, 4);
+      b.fillStyle(hex(col), 1).fillRect(ex - bw / 2, top, bw * hp, 4);
     }
     names.sort((a, c) => a.y - c.y);
     const hudBoxes = this.hudTopBoxes();
+    // Batch 16 step 5zzt (casual, 5zzr panel: "Fire Screen" cut to "creen" by the party frames): a name that would print
+    // under the frames slides out to their right, still by its foe; where it can't, only its bar shows. (The 3D view
+    // draws its names at its own spots: drawLabels3d does the same there.)
+    const frames = this.hd2d ? undefined : this.partyBox();
+    const slid: { t: Phaser.GameObjects.Text; l: number; r: number; top: number; b: number }[] = [];
     const shown: typeof names = [];
     for (const n of names) {
       const base = n.text.replace(/ \u00d7\d+$/, '');
@@ -4279,16 +4320,24 @@ export class GameScene extends Phaser.Scene {
         // Batch 16 step 5zk (small phone, 5zf panel: "st Weaver" cut at the left edge at 320, sp 014-room3.png): a foe
         // near a side of the screen keeps its whole name on it.
         const hw = t.displayWidth / 2, view = this.cameras.main.worldView;
-        const x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
+        let x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
         // Batch 16 step 5zz (small phone, 5zv panel, sp-015-r2b.png: "Frost Jar" / "Hoarfrost Warden" printed over the
         // clock and the pause button at 320 px): a name that would print over the HUD's top row or its chip row is left
         // off (its bar stays; a name dropped under them printed over the chips and the next name).
         const y = n.y - 2, top = y - t.displayHeight;
         if (hudBoxes.some((q) => x + hw > q.l && x - hw < q.r && y > q.t && top < q.b)) { t.setVisible(false); plate--; shown.pop(); continue; }
+        if (frames && x + hw > frames.l && x - hw < frames.r && y > frames.t && top < frames.b) {
+          const to = frames.r + hw + 4;
+          if (to - n.x > hw + NAME_SLIDE || to + hw > view.right) { t.setVisible(false); plate--; shown.pop(); continue; }
+          x = to;
+          slid.push({ t, l: x - hw, r: x + hw, top, b: y });
+        }
         t.setPosition(x, y);
         foeBoxes.push({ l: x - hw, r: x + hw, t: top, b: y });
       }
     }
+    // A slid name gives way to one that stands at its own foe.
+    for (const s of slid) if (this.plates.some((q, i) => i < plate && q !== s.t && q.visible && q.x - q.displayWidth / 2 < s.r && q.x + q.displayWidth / 2 > s.l && q.y > s.top && q.y - q.displayHeight < s.b)) s.t.setVisible(false);
     for (; plate < this.plates.length; plate++) if (this.plates[plate].visible) this.plates[plate].setVisible(false);
     // An ally's name over an enemy's bar or name (the tank's, nearly always, since it stands in melee) hid the enemy's
     // health. The foe's plate matters more mid-fight and the class ring still says who the ally is, so the name fades
@@ -4340,8 +4389,9 @@ export class GameScene extends Phaser.Scene {
       const left = this.canvasBox.rect.left, wx = (px: number) => cam.worldView.x + (px - left) / gzc;
       const fx = this.hudCover.fx;
       const under = Math.max(this.hudCover.px, this.hudCover.row, fx && fx.width < this.canvasBox.rect.width * 0.5 ? 0 : fx?.bottom ?? 0);
-      const bn = this.hudCover.banner;
-      return { b: under > 0 ? wy(under) : -Infinity, banner: bn ? { l: wx(bn.left), r: wx(bn.right), t: wy(bn.top), b: wy(bn.bottom) } : undefined };
+      // (Step 5zzt: and the big mid-screen pop, "You rise again!".)
+      const words = [this.hudCover.banner, this.hud.popBox].filter((q) => !!q).map((q) => ({ l: wx(q!.left), r: wx(q!.right), t: wy(q!.top), b: wy(q!.bottom) }));
+      return { b: under > 0 ? wy(under) : -Infinity, words, frames: this.partyBox() };
     })();
     for (const t of this.floats) {
       if (t.life <= 0) continue;
@@ -4365,8 +4415,8 @@ export class GameScene extends Phaser.Scene {
       if (hudClear) {
         const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom;
         if (t.txt.y - hh < hudClear.b + gap && hudClear.b + gap + 2 * hh < view.bottom) t.txt.y = hudClear.b + gap + hh;
-        const q = hudClear.banner;
-        if (q && t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
+        // (A hit's name keeps out from under the party frames too; a number may pass behind them.)
+        for (const q of t.name && hudClear.frames ? [...hudClear.words, hudClear.frames] : hudClear.words) if (t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
           const below = q.b + gap + hh, above = q.t - gap - hh;
           t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
         }
@@ -4392,6 +4442,8 @@ export class GameScene extends Phaser.Scene {
       t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
+    if (!this.bridge) this.numbersOffHero(2 / cam.zoom);
+    if (!this.bridge) this.numbersOffNames(hudClear?.b ?? -Infinity, view.bottom, 2 / cam.zoom);
     // Ambient embers drift up through the camera view and wrap around it.
     for (const m of this.motes) {
       const img = m.img;
@@ -5582,6 +5634,14 @@ export class GameScene extends Phaser.Scene {
    * hidden: the boss panel is see-through, so a name under it shows as a smear across the boss's name, and names
    * over the banner's text make both unreadable on a phone. Their health bars and edge arrows stay.
    */
+  /**
+   * Batch 16 step 5zzj (casual: the bots' name tags are what they'd take off the fight): in a fight a bot has no name
+   * over its head; its class ring and colour, and the party rows, say who it is. Friends (co-op) keep theirs.
+   */
+  private tagOff(hero: number): boolean {
+    return this.world.phase === 'fight' && isBotAlly(this.world, hero);
+  }
+
   private hideCoveredLabels(): void {
     const v = this.clearView();
     const full = this.cameras.main.worldView;
@@ -5597,7 +5657,7 @@ export class GameScene extends Phaser.Scene {
       const top = lb.y - lb.displayHeight * lb.originY;
       const hw = lb.displayWidth / 2;
       const behind = !!bw && lb.x + hw > bw.l && lb.x - hw < bw.r && top + lb.displayHeight > bw.t && top < bw.b;
-      const show = top >= v.y && !behind;
+      const show = top >= v.y && !behind && !this.tagOff(al.hero);
       if (lb.visible !== show) lb.setVisible(show);
       if (al.tag && al.tag.visible !== show) al.tag.setVisible(show);
       if (al.mark && al.mark.visible !== show) al.mark.setVisible(show);
@@ -5925,6 +5985,7 @@ export class GameScene extends Phaser.Scene {
     const GAP = 2;
     const list: { al: { hero: number; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Image; name: string }; x: number; y: number; tw: number; mw: number; size: number; text: string }[] = [];
     for (const al of this.allies) {
+      if (this.tagOff(al.hero)) continue;
       const p = view.heroHead(al.hero);
       if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
       const lb = al.label;
@@ -6015,6 +6076,11 @@ export class GameScene extends Phaser.Scene {
     // small to read a cast on (QA playtest, 23 Nov: the first delve's coach line points at the Brute's cast bar).
     const zb = Math.max(z, 1);
     const placed: { l: number; r: number; t: number; b: number }[] = [];
+    // Batch 16 step 5zzv: your own figure on screen, so a damage number stands beside it, as in 2D (numbersOffHero).
+    const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
+    const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
+    const me: Box | null = hh && tall ? { l: hh.x - tall * 0.3, r: hh.x + tall * 0.3, t: hh.y, b: hh.y + tall } : null;
+    const dmgTexts = new Set(this.floats.filter((f) => f.life > 0 && f.num).map((f) => f.txt));
     for (const r of this.barRecs) {
       r.sx = r.sy = NaN;
       const p = view.project(r.x, r.y);
@@ -6065,21 +6131,23 @@ export class GameScene extends Phaser.Scene {
       if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(x, y - 3 * zb, bw * r.ward, 3 * zb); }
     }
     g.globalAlpha = 1;
-    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean }[] = [
+    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean; name?: boolean }[] = [
       ...this.plates.map((t) => ({ t, head: true })),
-      ...this.floats.filter((f) => f.life > 0).map((f) => ({ t: f.txt, head: false, float: true })),
+      ...this.floats.filter((f) => f.life > 0).map((f) => ({ t: f.txt, head: false, float: true, name: f.name })),
       ...this.gateTexts.map((t) => ({ t, head: false })),
       { t: this.soakText, head: false },
       { t: this.reviveText, head: false },
       { t: this.jarText, head: false },
     ];
     const heads: { l: number; r: number; t: number; b: number; text: string }[] = [];
+    // Batch 16 step 5zzt: names keep out from under the party frames, and hit names off the mid-screen pop, as in 2D.
+    const cr = this.game.canvas.getBoundingClientRect(), pr = this.hudCover.party, pop = this.hud.popBox;
     // Combat numbers already drawn this frame: one hit on a tight pack lands the same number on the same spot (QA
     // playtest: "68" three times over), and the 3D tilt squashes the gap between them, so a number that would sit on
     // another steps up above it.
     const nums: { l: number; r: number; t: number; b: number }[] = [];
     let firstSign3d: SignBox | null = null;
-    for (const { t, head, float } of texts) {
+    for (const { t, head, float, name } of texts) {
       if (!t || !t.visible || !t.text || t.alpha <= 0) continue;
       // A name sits on its foe's bar: project the foe's own floor point (the bar record just below it) and lift.
       let p: { x: number; y: number } | null;
@@ -6106,17 +6174,29 @@ export class GameScene extends Phaser.Scene {
       if (head) {
         const tw = g.measureText(t.text).width;
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size, b: p.y };
+        if (pr && box.l < pr.right - cr.left && box.r > pr.left - cr.left && box.t < pr.bottom - cr.top && box.b > pr.top - cr.top) {
+          const x = pr.right - cr.left + 4 + tw / 2;
+          if (x - p.x > tw / 2 + NAME_SLIDE || x + tw / 2 > W) continue;
+          box.l = x - tw / 2; box.r = x + tw / 2; p = { x, y: p.y };
+          if (heads.some((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
+        }
         if (heads.some((q) => q.text === t.text && q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
         heads.push({ ...box, text: t.text });
       }
       if (float) {
         const tw = g.measureText(t.text).width;
+        if (me && dmgTexts.has(t as Phaser.GameObjects.Text)) p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, me, 2), y: p.y };
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size / 2, b: p.y + size / 2 };
         for (let k = 0; k < 6; k++) {
           const hit = nums.find((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b);
           if (!hit) break;
           const dy = box.b - hit.t + 1;
           box.t -= dy; box.b -= dy;
+        }
+        for (const q of [pop, name ? pr : undefined]) {
+          if (!q || box.l >= q.right - cr.left || box.r <= q.left - cr.left || box.t >= q.bottom - cr.top || box.b <= q.top - cr.top) continue;
+          const dy = q.bottom - cr.top + 2 - box.t;
+          box.t += dy; box.b += dy;
         }
         nums.push(box);
         p = { x: p.x, y: (box.t + box.b) / 2 };
@@ -6515,13 +6595,6 @@ export class GameScene extends Phaser.Scene {
     g.globalAlpha = 1;
   }
 
-  /**
-   * Phones (QA playtest, 23 Nov): the camera centres on your hero, so a boss far below you sat under the ability
-   * buttons or the loot toasts (the Lensmother in phase 3, Nhevra). In a boss fight the camera slides along y, a
-   * little at a time, until the boss is back between the top panels and the action bar, as long as your hero stays
-   * in that band too. When the band is too short for both, it also slides sideways so the boss clears the action
-   * bar (which covers only the right side). The 3D view follows the same offsets (Hd2dAdapter.focus).
-   */
   /** Batch 8 fix 9a: the gold chevrons over the Kiln Mother's live bellows (client/kilnhint.ts), either look. */
   private bellowsMarks(): void {
     const w = this.world;
@@ -6556,60 +6629,100 @@ export class GameScene extends Phaser.Scene {
     for (const p of this.edgeProps) { p.img.setVisible(!onMap); p.light?.setVisible(!onMap); }
   }
 
+  /**
+   * Phones: in a fight the camera slides so what matters stays out from under the bars (QA playtest, 23 Nov; batch 16
+   * step 5zzo: the 5zzl testers lost the boss, a Crock and a "Stand here" circle under the buttons or the top bars). Your
+   * hero comes first (heroLimits), then the boss, or the tough foe the target frame shows, then the nearest gold circle.
+   * It slides along y; what still reaches under the action bar (which covers only the right side) moves it sideways.
+   * The body counts, head to feet, not just the spot it stands on. The 3D view follows the same offsets
+   * (Hd2dAdapter.focus). While it runs, heroBand rests.
+   */
   private bossInView(dt: number, px: number, py: number): void {
     const w = this.world;
-    const boss = this.hud.compact && w.phase === 'fight' ? w.enemies.find((e) => e.alive && e.def.rank === 'boss') : undefined;
+    const fight = this.hud.compact && w.phase === 'fight';
+    // Batch 16 step 5zzt (small phone, 5zzr panel: the Dimhorn "Get your coal's light on" named stood under the Heat bar):
+    // a Dimhorn mid Dark Call counts too, and comes before the foe in the frame: it is what the warning sends you to.
+    const near = (x: number, y: number): number => Math.max(0, Math.min(1, (WATCH.reach + WATCH.fade - Math.hypot(x - px, y - py)) / WATCH.fade));
+    const shown = this.hud.targetShown;
+    const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
+    const caller = !fight ? -1 : w.enemies.findIndex((e, i) => i !== foe && e.alive && e.castId === 'darkCall' && near(e.x, e.y) > 0);
+    let ring: World['telegraphs'][number] | undefined;
+    if (fight) {
+      let best = Infinity;
+      for (const t of w.telegraphs) {
+        if (!t.alive || t.kind !== 'soak' || !near(t.x, t.y)) continue;
+        // The one already in view keeps the camera until another is clearly nearer.
+        const d = Math.hypot(t.x - px, t.y - py) - (t === this.watchRing ? 40 : 0);
+        if (d < best) { best = d; ring = t; }
+      }
+    }
+    this.watchRing = ring;
+    this.watching = foe >= 0 || caller >= 0 || !!ring;
     let wantY = 0, wantX = 0;
-    if (boss) {
+    if (this.watching) {
       this.clearView();
       const rect = this.game.canvas.getBoundingClientRect();
       const view = this.hd2d;
       const cam = this.cameras.main;
       const zc = cam.zoom * ((rect.width || 1) / this.game.canvas.width);
-      // Screen point (CSS px from the canvas top left) of world point (x, y) with the camera offset by (ox, oy).
-      const at = (x: number, y: number, ox: number, oy: number): { x: number; y: number } | null => {
-        if (view) {
-          const q = view.project(x, y);
-          return q ? { x: q.x + (this.focusX - ox) * this.pxPerUnitX, y: q.y + (this.focusY - oy) * this.pxPerUnit } : null;
-        }
-        return { x: rect.width / 2 + (x - px - ox) * zc, y: rect.height / 2 + (y - py - oy) * zc };
-      };
       if (view) {
         const a = view.project(px, py), b = view.project(px, py + 40), c = view.project(px + 40, py);
         if (a && b && b.y - a.y > 1) this.pxPerUnit = (b.y - a.y) / 40;
         if (a && c && c.x - a.x > 1) this.pxPerUnitX = (c.x - a.x) / 40;
       } else this.pxPerUnit = this.pxPerUnitX = zc;
       const k = this.pxPerUnit, kx = this.pxPerUnitX;
-      const top = Math.max(this.hudCover.px, this.hudCover.row) - rect.top + 24;
-      const bottom = (this.hudCover.bar || rect.bottom) - rect.top - 24;
-      const barLeft = (this.hudCover.barL || rect.right) - rect.left - 24;
-      const b = at(boss.x, boss.y, this.focusX, this.focusY);
-      const h = at(px, py, 0, 0);
-      if (b && h && bottom - top > 120) {
-        wantY = this.focusY;
-        if (b.y > bottom) wantY += (b.y - bottom) / k;
-        else if (b.y < top) wantY -= (top - b.y) / k;
-        else wantY -= Math.sign(wantY) * Math.min(Math.abs(wantY), Math.max(0, (wantY > 0 ? bottom - b.y : b.y - top) - 8) / k);
-        // Never so far that your hero leaves the band (at least 40 px inside it).
-        const lo = (h.y - (bottom - 40)) / k, hi = (h.y - (top + 40)) / k;
-        wantY = lo > hi ? 0 : Math.max(lo, Math.min(hi, wantY));
-        // Still under the bar's top edge once that offset is reached: slide sideways until the boss is left of it.
-        wantX = this.focusX;
-        const yThen = b.y + (this.focusY - wantY) * k;
-        // (Its right edge, not its feet: a boss sprite is wide.)
-        const edge = barLeft - (boss.def.radius ?? 30) * 1.2 * kx;
-        if (yThen > bottom && b.x > edge) wantX += (b.x - edge) / kx;
-        else if (wantX > 0) wantX -= Math.min(wantX, Math.max(0, edge - b.x - 8) / kx);
+      // Screen point (CSS px from the canvas top left) of world point (x, y) as it would be with no slide.
+      const at = (x: number, y: number): { x: number; y: number } | null => {
+        if (!view) return { x: rect.width / 2 + (x - px - (this.halls?.leadX ?? 0)) * zc, y: rect.height / 2 + (y - py - (this.halls?.leadY ?? 0) - this.bandY) * zc };
+        const q = view.project(x, y);
+        return q ? { x: q.x + this.focusX * kx, y: q.y + this.focusY * k } : null;
+      };
+      type Box = { l: number; r: number; t: number; b: number; near: number };
+      const boxes: Box[] = []; // least pressing first: each later one may move the camera again
+      if (ring) {
+        const l = at(ring.x - ring.r, ring.y), r = at(ring.x + ring.r, ring.y), t = at(ring.x, ring.y - ring.r), b = at(ring.x, ring.y + ring.r);
+        if (l && r && t && b) boxes.push({ l: l.x, r: r.x, t: t.y, b: b.y + WATCH.label, near: near(ring.x, ring.y) });
+      }
+      for (const foeI of [foe, caller]) {
+        if (foeI < 0) continue;
+        const e = w.enemies[foeI], rad = e.def.radius ?? 30;
+        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
+        const head = view?.foeHead?.(foeI), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
+        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
+      }
+      const h = at(px, py);
+      if (h && boxes.length) {
+        const top = Math.max(this.hudCover.px, this.hudCover.row) - rect.top + WATCH.gap;
+        const bottom = (this.hudCover.bar || rect.bottom) - rect.top - WATCH.gap;
+        const barLeft = (this.hudCover.barL || rect.right) - rect.left - WATCH.gap;
+        const clamp = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+        const lim = this.heroLimits(rect, h.x - this.focusX * kx);
+        const room = rect.height > rect.width; // a phone on its side is too short to slide along y: sideways only
+        if (room) {
+          wantY = clamp(wantY, (h.y - lim.hi) / k, (h.y - lim.lo) / k);
+          for (const q of boxes) wantY = clamp(wantY, (q.b - bottom) / k, (q.t - top) / k);
+          // Your hero may give up a little of that room (WATCH.give) for the boss, never more.
+          wantY = clamp(wantY, (h.y - lim.hi - WATCH.give) / k, (h.y - lim.lo + WATCH.give) / k);
+        }
+        for (const q of boxes) {
+          // Past the screen's edge, or still under the bar's top edge after the slide along y: then left of the bar.
+          const under = Math.max(0, Math.min(1, (q.b - wantY * k - bottom) / 16));
+          const lo = Math.max((q.r - (rect.width - WATCH.gap)) / kx, under ? ((q.r - barLeft) / kx) * under : -Infinity);
+          wantX += (clamp(wantX, lo, Math.max(lo, (q.l - WATCH.gap) / kx)) - wantX) * q.near;
+        }
         // Your hero stays at least 40 px from either side.
-        wantX = Math.max(0, Math.min((h.x - 40) / kx, wantX));
+        wantX = clamp(wantX, (h.x - (rect.width - 40)) / kx, (h.x - 40) / kx);
       }
     }
     const f = Math.min(1, dt * 4);
     this.focusY += (wantY - this.focusY) * f;
     this.focusX += (wantX - this.focusX) * f;
-    if (!boss && Math.abs(this.focusY) < 0.05) this.focusY = 0;
-    if (!boss && Math.abs(this.focusX) < 0.05) this.focusX = 0;
+    if (!this.watching && Math.abs(this.focusY) < 0.05) this.focusY = 0;
+    if (!this.watching && Math.abs(this.focusX) < 0.05) this.focusX = 0;
   }
+  /** bossInView has something to keep in view this frame, so it owns the camera offset and heroBand rests. */
+  private watching = false;
+  private watchRing?: World['telegraphs'][number];
   private pxPerUnit = 1;
   private pxPerUnitX = 1;
 
@@ -6621,13 +6734,12 @@ export class GameScene extends Phaser.Scene {
    * lead (HALLS.lead, which looks ahead along your way) pushed them lower still when walking up. On phones the camera
    * now keeps your hero between the top HUD (top row, target frame, a banner) and the action bar's top edge, with
    * `HERO_BAND` px to spare above and below. A banner only counts while the band left under it still fits the hero.
-   * Measured from where the hero is drawn (2D camera or the 3D view), so both views get it. Boss fights keep
-   * bossInView's own band.
+   * Measured from where the hero is drawn (2D camera or the 3D view), so both views get it. While
+   * bossInView has something to keep in view, it does this itself.
    */
   private heroBand(dt: number, px: number, py: number): void {
     let want = 0;
-    const boss = this.hud.compact && this.world.phase === 'fight' && this.world.enemies.some((e) => e.alive && e.def.rank === 'boss');
-    if (this.hud.compact && !boss) {
+    if (this.hud.compact && !this.watching) {
       this.clearView();
       const rect = this.game.canvas.getBoundingClientRect();
       const view = this.hd2d;
@@ -6639,21 +6751,7 @@ export class GameScene extends Phaser.Scene {
         const a = view.project(px, py), b = view.project(px, py + 40);
         if (a && b && b.y - a.y > 1) { k = (b.y - a.y) / 40; hy = a.y; }
       } else hy = rect.height / 2 - off * zc;
-      const bar = (this.hudCover.bar || rect.bottom) - rect.top;
-      const top0 = Math.max(this.hudCover.px, this.hudCover.row) - rect.top;
-      const bn = this.hudCover.banner;
-      const withBanner = bn && bn.bottom - rect.top < bar - 2 * HERO_BAND - 60 ? Math.max(top0, bn.bottom - rect.top) : top0;
-      // Batch 16 step 5r (survivors fan, 5o panel: in 2D the hero stood half under the fight banner or the coach tip
-      // over the action bar): a banner or coach tip in the lower half, across the hero's column, is the band's floor
-      // too, while the band keeps room for the hero.
-      const cx = (view ? (view.project(px, py)?.x ?? rect.width / 2) : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0)) * zc) + rect.left;
-      let floor = bar;
-      for (const c of [bn, this.hudCover.coach]) {
-        if (!c || c.left > cx + 24 || c.right < cx - 24) continue;
-        const t = c.top - rect.top;
-        if (t > (top0 + bar) / 2 && t - HERO_BAND - (withBanner + HERO_BAND) > 20) floor = Math.min(floor, t);
-      }
-      const lo = withBanner + HERO_BAND, hi = floor - HERO_BAND;
+      const { lo, hi } = this.heroLimits(rect, view ? view.project(px, py)?.x ?? rect.width / 2 : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0)) * zc);
       if (hy !== null && hi - lo > 20) {
         want = this.bandY;
         if (hy > hi) want += (hy - hi) / k;
@@ -6664,6 +6762,25 @@ export class GameScene extends Phaser.Scene {
     }
     this.bandY += (want - this.bandY) * Math.min(1, dt * 6);
     if (Math.abs(this.bandY) < 0.05 && want === 0) this.bandY = 0;
+  }
+
+  /** The band (CSS px from the canvas top) your hero's middle keeps to, `HERO_BAND` clear of the HUD above and below; x is where the hero stands. */
+  private heroLimits(rect: DOMRect, x: number): { lo: number; hi: number } {
+    const bar = (this.hudCover.bar || rect.bottom) - rect.top;
+    const top0 = Math.max(this.hudCover.px, this.hudCover.row) - rect.top;
+    const bn = this.hudCover.banner;
+    const withBanner = bn && bn.bottom - rect.top < bar - 2 * HERO_BAND - 60 ? Math.max(top0, bn.bottom - rect.top) : top0;
+    // Batch 16 step 5r (survivors fan, 5o panel: in 2D the hero stood half under the fight banner or the coach tip
+    // over the action bar): a banner or coach tip in the lower half, across the hero's column, is the band's floor
+    // too, while the band keeps room for the hero.
+    const cx = x + rect.left;
+    let floor = bar;
+    for (const c of [bn, this.hudCover.coach]) {
+      if (!c || c.left > cx + 24 || c.right < cx - 24) continue;
+      const t = c.top - rect.top;
+      if (t > (top0 + bar) / 2 && t - HERO_BAND - (withBanner + HERO_BAND) > 20) floor = Math.min(floor, t);
+    }
+    return { lo: withBanner + HERO_BAND, hi: floor - HERO_BAND };
   }
 
   private clearView(): { x: number; y: number; right: number; bottom: number; width: number; height: number; centerX: number; centerY: number } {
@@ -8928,11 +9045,12 @@ export class GameScene extends Phaser.Scene {
     // 07:05Z: "I don't think we should see bot damage numbers ... keep the ui tight": a bot's hit draws no number (their
     // heals still do, over HEAL_SMALL).
     if (f.num && amount > 0 && (mine || size !== 'tap') && !(this.hitParty && this.hitBot && !mine)) {
-      if (!this.hitParty) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
-      else if (mine) this.floatText(x, y - 10, amount.toString(), size === 'tap' ? PARTY_NUM.mine : f.num.color, f.num.size + PARTY_NUM.mineUp);
+      if (!this.hitParty) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size).num = true;
+      else if (mine) this.floatText(x, y - 10, amount.toString(), size === 'tap' ? PARTY_NUM.mine : f.num.color, f.num.size + PARTY_NUM.mineUp).num = true;
       else {
         const t = this.floatText(x, y - 10, amount.toString(), PARTY_NUM.other, f.num.size - PARTY_NUM.otherDown);
         t.dim = PARTY_NUM.otherAlpha;
+        t.num = true;
         t.txt.setAlpha(t.dim);
       }
     }
@@ -8945,6 +9063,24 @@ export class GameScene extends Phaser.Scene {
     audio.haptics.buzz(f.buzz);
   }
 
+  /** Batch 16 step 5zzv: how far foe slot i is drawn off its spot so your hero doesn't hide it (besidehero.ts), eased. */
+  private asides: { x: number; side: number; born: number }[] = [];
+  private standAside(i: number, e: World['enemies'][number], s: Phaser.GameObjects.Image, dx: number, dy: number, dt: number): void {
+    let a = this.asides[i];
+    if (!a || a.born !== e.spawnedAt) a = this.asides[i] = { x: 0, side: 0, born: e.spawnedAt };
+    // A boss keeps its spot (your hero fades behind her, heroBehindBoss), and so does what is built into the floor.
+    const still = e.def.rank === 'boss' || e.def.stationary || this.world.player.hp <= 0;
+    const rx = ((this.player.displayWidth + s.displayWidth) * HERO_EDGE.bodyW) / 2, ry = ((this.player.displayHeight + s.displayHeight) * HERO_EDGE.bodyH) / 2;
+    a.side = sideOf(dx, a.side);
+    const to = still || rx <= 0 || ry <= 0 ? 0 : stepAside(dx, dy, rx, ry, a.side);
+    a.x += (to - a.x) * Math.min(1, dt / BESIDE.ease);
+  }
+  /** The same for its bar and name in 2D (3D hangs them on the drawn head). */
+  private asideOf(e: World['enemies'][number]): number {
+    const a = this.hd2d ? undefined : this.asides[this.world.enemies.indexOf(e)];
+    return a && a.born === e.spawnedAt ? a.x : 0;
+  }
+
   /** Foe slot i's feel this frame: its push (world units) and white flash (0 to 1), or null when it has none. */
   hitFx(i: number): { x: number; y: number; flash: number } | null {
     const k = this.knocks[i], e = this.world.enemies[i];
@@ -8953,11 +9089,14 @@ export class GameScene extends Phaser.Scene {
       const reel = this.crackReel(e);
       if (reel) return reel;
     }
-    if (!k || !e || !e.alive || k.born !== e.spawnedAt) return null;
+    const a = this.asides[i];
+    const off = e?.alive && a && a.born === e.spawnedAt && Math.abs(a.x) > 0.1 ? a.x : 0;
+    const rest = off ? { x: off, y: 0, flash: 0 } : null;
+    if (!k || !e || !e.alive || k.born !== e.spawnedAt) return rest;
     const age = this.time.now - k.at;
-    if (age >= Math.max(k.ms, k.flashMs)) { this.knocks[i] = undefined; return null; }
+    if (age >= Math.max(k.ms, k.flashMs)) { this.knocks[i] = undefined; return rest; }
     const c = k.ms > 0 ? knockCurve(age / k.ms) * k.amp : 0;
-    return { x: k.ux * c, y: k.uy * c, flash: age < k.flashMs ? k.mix : 0 };
+    return { x: k.ux * c + off, y: k.uy * c, flash: age < k.flashMs ? k.mix : 0 };
   }
 
   /** A kill breaks into clay shards that fly out and stay on the floor (the 3D view, or the 2D look's own). */
@@ -9126,12 +9265,46 @@ export class GameScene extends Phaser.Scene {
     this.floatText(x, y, s, color, size);
   }
 
+  /**
+   * Batch 16 step 5zzq (5zzl small phone, sp-035: "125" printed over "Ground Pound!"): a number or call-out that would
+   * print on a hit name steps to the nearest clear spot above or below it, between the top HUD (`top`) and the view's
+   * `bottom` (world units). 2D only: the 3D view already stacks its floats (drawLabels3d).
+   */
+  private numbersOffNames(top: number, bottom: number, gap: number): void {
+    const box = (o: FloatText) => ({ l: o.txt.x - o.txt.displayWidth / 2, r: o.txt.x + o.txt.displayWidth / 2, t: o.txt.y - o.txt.displayHeight / 2, b: o.txt.y + o.txt.displayHeight / 2 });
+    const names = this.floats.filter((o) => o.name && o.life > 0).map(box);
+    if (!names.length) return;
+    for (const f of this.floats) {
+      if (f.name || f.life <= 0) continue;
+      const m = box(f), hh = (m.b - m.t) / 2;
+      const near = names.filter((q) => m.l < q.r && m.r > q.l);
+      const clear = (y: number) => near.every((q) => y + hh <= q.t || y - hh >= q.b);
+      if (clear(f.txt.y)) continue;
+      const spots = near.flatMap((q) => [q.t - hh - gap, q.b + hh + gap]).filter((y) => y - hh >= top && y + hh <= bottom && clear(y));
+      if (spots.length) f.txt.y = spots.reduce((a, b) => (Math.abs(b - f.txt.y) < Math.abs(a - f.txt.y) ? b : a));
+    }
+  }
+
+  /** Batch 16 step 5zzv (3 testers: the numbers hide my hero): a damage number that would land on your figure stands beside it. */
+  private numbersOffHero(gap: number): void {
+    const p = this.player;
+    if (!p.visible) return;
+    const w = (p.displayWidth * HERO_EDGE.bodyW) / 2, h = (p.displayHeight * HERO_EDGE.bodyH) / 2;
+    const hero = { l: p.x - w, r: p.x + w, t: p.y - h, b: p.y + h };
+    for (const f of this.floats) {
+      if (!f.num || f.life <= 0) continue;
+      const hh = f.txt.displayHeight / 2;
+      f.txt.x = besideHero(f.txt.x, f.txt.displayWidth / 2, f.txt.y - hh, f.txt.y + hh, hero, gap);
+    }
+  }
+
   private floatText(x: number, y: number, s: string, color: string, size: number, heal = false, life?: number): FloatText {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.heal = undefined;
     t.name = undefined;
     t.dim = undefined;
+    t.num = undefined;
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;

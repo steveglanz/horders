@@ -12,7 +12,7 @@ import { MAX_TIER } from './content/scaling';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow' | 'lastSwing'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
@@ -63,6 +63,15 @@ const LESSON_MIN = 2;
 const FELLED_LESSON: Record<string, string> = {
   'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
 };
+
+/**
+ * Batch 16 step 5zzs (5zzr small phone: felled by Rimehound swings, told that red ground lands where it shows): a foe's
+ * plain swing has its own answer (World.runSwing: out of reach or out of its arc as it lands, and it misses).
+ */
+export function swingLesson(cause: string): string {
+  const n = short(cause);
+  return `${n[0].toUpperCase()}${n.slice(1)}'s swings: step back or roll as it winds up.`;
+}
 
 /** A loss's lesson when nothing hurt you on record: no tip in it, so the short end screen leaves it behind More (endbrief.ts frontTip). */
 export const LESSON_CARRY = 'Your gear and levels carry into the next delve.';
@@ -125,11 +134,12 @@ export const BIG_HIT_SHARE = 0.15;
  * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
  * Words open to Steve's veto.
  */
-export function bigHitLine(cause: string | undefined, blow?: string): string {
+export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
   // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
   const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
-  return `${name[0].toUpperCase()}${name.slice(1)}!`;
+  // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.
+  return `${name[0].toUpperCase()}${name.slice(1)}${swing && !blow ? "'s swing" : ''}!`;
 }
 
 /**
@@ -201,7 +211,7 @@ export function mastery(m: MasteryInput): Mastery {
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) : undefined;
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
   if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';

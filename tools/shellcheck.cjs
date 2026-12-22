@@ -154,7 +154,10 @@ async function openHero(browser, hero) {
   page.on('pageerror', (e) => ok(false, `page error: ${e.message}`));
   page.on('console', (m) => { if (/Content Security Policy|Refused to (load|connect|execute|evaluate|apply|frame|create)/.test(m.text())) ok(false, `csp: ${m.text().slice(0, 300)}`); });
   page.on('response', (r) => { if (r.url().startsWith(base()) && r.status() >= 400) ok(false, `404s: ${r.status()} ${r.url()}`); });
-  page.on('requestfailed', (r) => { if (r.url().startsWith(base())) ok(false, `404s: request failed ${r.url()} (${r.failure()?.errorText})`); });
+  // Changing the song (client/audio/tracks.ts sets a new src) makes the browser drop the old song's download if it is
+  // still loading: that is ERR_ABORTED on /music/, not a dead link. A missing song still fails, on its 404 above.
+  const songSwap = (r) => r.failure()?.errorText === 'net::ERR_ABORTED' && new URL(r.url()).pathname.startsWith('/music/');
+  page.on('requestfailed', (r) => { if (r.url().startsWith(base()) && !songSwap(r)) ok(false, `404s: request failed ${r.url()} (${r.failure()?.errorText})`); });
   await page.goto(`${base()}/?seed=${SEED}${process.env.SEAL === '1' ? '&seal=1' : ''}`);
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(800);

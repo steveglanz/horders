@@ -87,6 +87,8 @@ export interface Hd2dView {
   sounds?(): RoomSound[];
   /** How tall your own hero's figure shows on screen this frame, CSS px (the camera rule, client/camera.ts). */
   heroPx?(): number;
+  /** The live three.js scene and camera (check tools only: tools/bossroomcheck.cjs casts rays at the scenery). */
+  inspect?(): { scene: unknown; camera: unknown };
   /** CP2 feel kit: a kill at world (x, y) breaks into n clay shards that fly out and stay on the floor (r: the foe's radius). */
   shatter?(x: number, y: number, n: number, r: number): void;
   /**

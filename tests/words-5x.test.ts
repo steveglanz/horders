@@ -30,7 +30,7 @@ describe('batch 16 step 5x', () => {
   });
 
   it('a ranged hero\'s hound line says it shoots while it stands; melee keeps the old line', () => {
-    expect(coachLine('pack', 'Quench', 'Flame Wave', undefined, true)).toMatch(/^Stand and your attack fires on its own/);
+    expect(coachLine('pack', 'Quench', 'Flame Wave', undefined, true)).toMatch(/^Stand still to shoot\./);
     expect(coachLine('pack', 'Kick', 'Rending Dash')).toBe('Your attack fires on its own. Hounds bite up close: Roll away.');
   });
 

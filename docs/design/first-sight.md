@@ -342,3 +342,144 @@ Words and design calls open to Steve's veto. Checks: `tests/smallthings-5zzd.tes
 | 320 Large text: loot toasts over the skill tiles and through the Spark draft (small phone) | Large text zooms toasts 1.18 past their width cap; nothing hid them for the draft | The cap is divided by the zoom; toasts wait while the draft is up |
 | 320 Large text: "Bags & / Forge" on two lines, half under an open gear sheet (small phone) | A five-figure purse pill took the title's room | The title stays one line, 21 px under 360 wide |
 | Not changed | | Taster deaths on delve 2 (measured in 5zz part 2: 0/20 for avg/casual/novice, drive-style play); kid's driver "Paused" box (tooling); red-tinted hero in a telegraph (not in this row) |
+
+## Batch 16 step 5zzj (panel 5zze, 22 Dec 2026, N2): one message at a time in a fight
+
+Steve, 22 Dec: "We need to keep the ui tight and the focus on the screen if possible, it's hard to not overcrowd it." 7 of 8 testers called the fight crowded. Design calls below are open to Steve's veto. Checks: `tests/onemsg-5zzj.test.ts`, and `npx vite build && node tools/onemsg5zzj.cjs <out>` (430x932 and 320x568; main 25 FAIL, branch ALL PASS). It samples every frame of a fight and counts the banner, a big mid-screen order, the coach line and the boss-order chips.
+
+| Finding (tester) | Change |
+|---|---|
+| Two or three texts at once: tip box, banner, chip, mid-screen line (7 of 8) | In a fight only the most pressing one shows (`client/onemsg.ts`): the opening's freeze, a mid-screen order ("Get to the green!"), a warning, a Roll or Quench line, a boss-order chip, any other banner, any other coach line. A room or stage banner waits up to 6 s for its turn, then goes; a warning doesn't wait, it would be stale. "Quenched!" still pops beside a message, as the one word |
+| The tip box in the corner is what to take off (min-maxer, survivors fan, small phone) | No tip box in a fight. A tip whose moment comes in a fight is said after it, at most 2 between two fights; one cut short by a fight comes back. The opening's own lines stay: that is the tutorial |
+| Beginner tips on a hero with 372 delves (veteran) | From 10 delves with that hero (`PAST_RUNS`) no beginner lines (Heat, Omens, Quench, red, gold, stand still, Parry, Shielded, Overheat) and no "Drag to move" steps. Lines for things that first turn up later (gear powers, Ward, stored damage, set bonuses) still show once |
+| Bot name tags (casual) | In a fight a bot has no name over its head, 2D and 3D; its class ring and the party rows say who it is. Co-op friends keep theirs |
+| "Cracked" twice (new player) | Said once, by the warning line. The Fury step's and Split Flame's names no longer float over the boss as well: the same line names them |
+| The big middle room banner (kid) | One line on every phone, with the short tip a small phone already had. The full text is in the pause menu's Recent messages |
+| Two boss orders at once (casual: "Vents open" and "Split Flame") | One order chip at a time: where to stand now, then what is on you, then the gold circles, which the floor marks as well |
+| "Two doors: pick one" stayed up into the fight and hid the room's banner (seen in the check) | It goes when the fight starts, and so does a chip's tip left open (small phone, sp-011) |
+
+Not counted as messages: marks on the floor ("Stand here 3.1"), names over foes, damage numbers, the foe frame's own line.
+
+## Batch 16 step 5zzk (22 Dec 2026): the 5zze panel's small things
+
+Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, branch ALL PASS, under a minute) and tests/smallthings-5zzk.test.ts. Words are open to Steve's veto. Nothing here adds a line to the fight screen: each word replaces one or goes where a number already floats.
+
+| Finding (tester) | Change |
+|---|---|
+| Party rows jump ~23 px when a cast bar shows, so a tap aims at the wrong friend (co-op duo) | On portrait phones the rows leave the cast bar's room under a foe frame, and in one fight only ever move down |
+| An aimed heal at a full friend, or one out of reach, says nothing (co-op duo) | The friend's row floats "Full health" or "Too far" where "+84" would; the row stays aimed |
+| "Back to town" cut at 320 with Large text (small phone) | Under 360 px wide, beside "Try tier N", it says "Town" |
+| "Red ground" and "Red hits dodged" with Colour-blind on (small phone) | They say pink (client/cbwords.ts) |
+| "Two doors" over the open Map (new player); over the hero at 320x568 (5zzf's check) | The open Map hides it, and it waits for the map to close; on a short phone it goes up under the chips |
+| A gear chip under the Map button (veteran) | A chip ends in "..." at the row's end; its tap still says the whole line |
+| A cleared side room doesn't count, and nothing says so (casual) | "Bonus cleared!", and the rooms line's tip says a side room is a bonus |
+| "Use the key" starts the delve (both Key testers) | "Start Key +46" |
+| What crit over 100% does (min-maxer) | The Crit tile says "Past 100% adds nothing": every hit already crits (World.critChance) |
+| Phoenix Feather's rise unseen in a party (survivors fan) | "You rise again!" mid-screen with the pick-up's ring, in place of the slim banner |
+| "MOOD" (3 testers) | "Twist", the word its tip uses |
+| "Refire ring: 237 of 855 embers" (both Key testers) | "Ring to iLvl 48: 237 of 855 embers" |
+| "Temper rerolls Power" (kid) | "Temper swaps Power (+x), its weakest bonus stat, for a random other one" |
+| "Crock!" names the foe, not the attack (4 testers) | A plain swing floats "Crock's swing!"; named attacks keep their names |
+| 3D: the Ashvents' entrance vents wash out the whole party (5zzf's check) | The jets, fume and stacks dim while your hero is beside them (`VENT_FADE`, client/hd2d/landmarks.ts) and draw before the heroes. Near-white pixels round the party 37% -> 11%, no extra draw |
+
+Crit cards past 100% crit were left for their own step, built the same day (PR #1538): drafts stop offering them there, except a last rank, which adds the Maxed +5% damage.
+
+## Batch 16 step 5zzn (panel 5zzl, 22 Dec 2026, N1 and N2): the win screen names the best thing you won
+
+All 3 party testers: the chest said "The helm you wear is better. Also in your Bags: 1 found on foes" while the better Epic was that find, already on them (2) or waiting under More (1). Which piece leads, and the words, are design calls open to Steve's veto. No loot rule changed. Checks: `tests/winflow.test.ts`, and `npx vite build && node tools/bestfind5zzn.cjs <out>` (430x932 and 320x568; main fails, branch ALL PASS; `LARGE=1` for Large text).
+
+| Finding | Change |
+|---|---|
+| The chest showed its own piece even when you won't wear it | The chest's own piece still leads when it is a Treasure or one for you. When it is neither, the best find that is for you rises instead: one ready to wear, or one the run already put on. Its kind line says "found on a foe" |
+| A better find went unnamed when another piece led | It is named under it: "Also on you: The Sweep's Ring (Epic ring)" or "Better than yours: Cousin Fork's Hood (Epic helm)", and the Wear button is there too ("Wear the helm" when it isn't the piece shown) |
+| "In your Bags" counted pieces already worn | It counts only new pieces that are neither worn nor named |
+| "You are wearing it: iLvl 45" didn't say it was an upgrade | "You are wearing it: iLvl 30 to 45"; with a lower item level, "stronger stats, iLvl 47 to 45" |
+| Max health fell 565 to 427 from a ring worn mid-run, with no word (co-op duo) | "Max health 565 to 427", the Hero tab's own numbers, when the pieces the run put on lowered it (`RunRewards.wornHp`). Said in the ring's own line when another piece leads |
+| Room for it on small phones | A short phone drops the piece's flavour line when these lines show; landscape, and Large text on a short phone, also leave time/slain/damage to More when there is a Wear button |
+
+Order kept on purpose: a Treasure from the chest leads even when you won't wear it (it is the rarest thing in the game and goes in the Journal); the find for you is then the line under it.
+
+## Batch 16 step 5zzm (22 Dec 2026, N1 and N2): 3D boss rooms, see yourself and see the boss
+
+Check: `npm run build && node tools/bossroomcheck.cjs <out>` (`PLACES=flue,crucible,smeltery` for a part). It walks your hero over 145 spots in each of the 12 boss rooms, finds the ones with scenery in front, and reads off the picture that at least half the figure shows. Before: hidden at 6 spots at the Flue, 8 at the Crucible, 3 at the Smeltery. Now: none in any room.
+
+| Finding (5zzl panel) | Cause | Change |
+|---|---|---|
+| The Flue's chimney hid the hero for 3.6 s (co-op duo) | The boss room's quiet-motion ticks were called without the hero's spot, so `flueStackHides` never ran there; it did on the map | They get it (renderer.ts `life`). The chimney's foot, the Crucible's pot, the Smeltery's legs, the Ashvents' stacks, pillars and standing stones open a dithered window over your hero when they stand in front of it (client/hd2d/seethrough.ts), in map rooms too |
+| Every friend had your green glow at the feet (3 testers) | One colour for every hero's ring | Green is yours alone; a friend's ring is a dim pale steel (`FRIEND_RING`) |
+| The Kiln Mother and Cousin Fork melt into the floor (4 testers) | Free-pack bosses had no edge at all | Design call: every boss has a thin line of warm firelight with a dark line outside it (`BOSS_LINE`). A red line was tried and was lost on the Kiln's brick |
+
+Draws at 320x568 with four heroes at the six group and raid bosses measured: 72 at most (bar 96), at most 1 more than before. New standing scenery a hero can walk behind should go through `seeThrough()`.
+
+## Batch 16 step 5zzq (22 Dec 2026): small phone and small things from the 5zzl panel
+
+Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minute; main fails every row below, branch ALL PASS) and tests/smallphone-5zzq.test.ts. Words and layout are open to Steve's veto. Nothing here adds a line to the fight screen.
+
+| Finding (tester) | Change |
+|---|---|
+| 320 px: the tier row is below the fold of the delve chooser and nothing says so (small phone) | On a phone held upright the tiers are one more row of the picker ("Tier", like "Solo" and "Raid"). It stays at the sheet's bottom edge until you scroll to its own place, for every hero and text size. The "Difficulty / Tier 4 · 1 Omen" heading over it goes: the Delve button says the tier and the Omens chip the count |
+| "125" printed over "Ground Pound!" (small phone) | A number that would land on a hit name steps to the nearest clear spot above or below it, never under the foe frame. 2D only: 3D already stacks its numbers |
+| "Wanderer's ..." and "Combustion ..." beside the Map button (small phone; both Key testers at 430) | Between fights a chip may take two lines; if that is still too narrow, "Omens" gives up its word (its icons stay). A chip that still can't show its words whole is left off until the Map button goes |
+| "Cut... Heal!", "Bul..." in the party rows (co-op duo) | A row with "Heal!", "Low", "Pressed" or a Decree on it grows to fit the name and the word; the others stay thin |
+| Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
+| Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |
+
+## Batch 16 step 5zzt (22 Dec 2026): no words on top of words
+
+Check: `npm run build && node tools/textover5zzt.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `VIEWS=`, `SIZES=` and `KINDS=` split it up, about a minute for one view and size). Main fails every row below at one of the sizes or more, the branch passes all. Words and places are open to Steve's veto. Nothing here adds a line to the fight screen.
+
+| Finding (5zzr panel) | Change |
+|---|---|
+| "Two doors: pick one" over "Took Conflagration" (small phone) | A banner waits while a big mid-screen order is up, between fights as in one, and has its turn after (`Hud.oneMessage`) |
+| "You rise again!" over the foe's bar (small phone) | The mid-screen pop keeps clear of the foe frame, the route line, a banner and the party frames, and is placed again every tick, as a cast bar can open under it (`Hud.placePop`). On a short phone in a party it stands beside the frames in smaller words. Hit names step off it, and out from under the party frames, in 2D and 3D |
+| A boss's warning over "RESOLVE" (casual) | In a party the warning stands on the action bar's real top edge. At 320 with Large text its words shrink to stay on two lines, clear of the party frames |
+| "RESOLVE skills spen..." at 100 (casual) | "RESOLVE skill fuel", the words Momentum already used (`heatBarLine`) |
+| "Fire Screen" cut to "creen" by the party rows (casual) | A foe's name slides out to the right of the frames when that keeps it by its foe; where it can't, or would land on another name, only the bar shows. 2D and 3D |
+| The Dimhorn under the Heat bar at 320 (small phone) | While it makes its Dark Call, the phone camera keeps it clear of the bars, before the foe in the frame (`bossInView`). At 320 the bars covered all of it in 2D and half in 3D; now 0% in the 12 spots measured. Other foes that are neither in the frame nor calling can still pass under the buttons: the camera can't follow everyone |
+| Resume and Quit run cut off on a long pause sheet (min-maxer) | On a phone held upright and on big screens the two buttons stay at the bottom of the screen while the sheet scrolls behind them. A phone on its side already has Resume at the top |
+
+## Batch 16 step 5zzo (22 Dec 2026): nothing important under the bars and buttons
+
+Check: `npm run build && node tools/bossclear5zzo.cjs <out>` (2D and 3D, 430x932 and 320x568; `VIEWS=`, `SIZES=` and `KINDS=` split it up). It stands a boss, a Crock and a "Stand here" circle at 8 bearings round your hero, 110 to 220 away, and measures how much of each the bars cover. Open to Steve's veto.
+
+3D, looked at first: at 430 it was mostly fine (a boss at most 20% off the side). At 320x568 it was as bad as 2D: the boss camera switched itself off there, because it wanted 120 px between the bars and had 109. Your hero's feet stood on the buttons and a boss was up to half covered.
+
+| Finding (tester) | Change |
+|---|---|
+| Cousin Fork under Heat and the buttons (survivors fan) | In a fight the phone's camera slides to keep the boss's whole body, head to feet, between the bars, at every size. What can't clear the buttons going up slides left of them (`bossInView`, client/GameScene.ts) |
+| The Crock behind the health bar (kid) | The same for the tough foe the target frame shows, within 340 of you (`WATCH.reach`) |
+| "Stand here" half under Rim Smash (casual) | The same for the nearest gold circle and its words. Your hero comes first, then the boss, then the circle |
+| "HEAT fire hits x2!" struck out by its own bar (3 testers) | The words stand clear of the bar and its white-hot frame, on a dark strip. On portrait phones the action bar is about 4 px taller for it |
+| Take off the Omens row (3 testers) | No Omens chip in a fight. It shows between fights, and pause lists the Omens at any time |
+| Take off the line that repeats the cast bar (casual) | On phones, when the cast bar names the attack, the warning says only what to do ("Spread out: ..."). "Fire Rings" says nothing more when the cast bar already says to tap Quench |
+
+Measured, most of a body covered: at 430, 0% in every spot in both views. At 320, at most 3%, except something straight above you, which can still go part under the foe frame (3D: a boss 35% at 220 away, a Crock 0%; 2D: 65%). The written reason: that phone has about 180 px between its bars, a boss a cast away and your hero need more, and your hero comes first. In 25 s of a real Cousin Fork fight in 2D, he was over a third covered in 10 to 21% of frames at 430 (now under 1% in every run), and 28 to 31% at 320 (now 3 to 19%, by how the fight goes). A phone on its side only slides sideways.
+
+## Batch 16 step 5zzs (22 Dec 2026): say it while you hold an ember
+
+Checks: `npm run build && node tools/embercarry5zzs.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text, Kiln and Coldmarrow; `VIEWS=`, `SIZES=`, `PLACES=` split it up; main fails, branch ALL PASS) and `tests/ember-line-5zzs.test.ts`. Words are open to Steve's veto.
+
+| Finding (5zzr panel, small phone) | Cause | Change |
+|---|---|---|
+| Stood by Rimehounds for about 20 s with an ember in hand, dealing nothing, and never knew why | Only the start banner's second sentence said the attack is off, and phones drop it: at 430 as well as at 320 | For as long as you hold an ember, one chip under your health says "Holding ember: basic attack off. Follow the gold line". It takes the other chips' place, so the fight screen gets no extra line. While something more pressing speaks (a warning, a mid-screen order) it keeps only "Holding ember: basic attack off". A tap says what still works |
+| "I never knew which ring was the gold one" | In the Coldmarrow your own light is a gold ring too | The line from you to the brazier is thicker and brighter, and the chip points at the line, not the ring |
+| Felled by hound swings, told "Red ground lands where it shows" | The loss tip looked at red marks missed all run, not at the last blow | A death to a plain swing says "Rimehound's swings: step back or roll as it winds up." Hazards and Omens keep their own tips; other deaths are unchanged |
+
+## Batch 16 step 5zzv (22 Dec 2026): small things from the 5zzr panel, and 5zzu's words
+
+Checks: `npm run build && node tools/smallthings5zzv.cjs <out>` (`KINDS=under,nums,tile,refire,loss,twist,lit`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS) and `tests/smallthings-5zzv.test.ts`. Words are open to Steve's veto, and so are the design calls marked (call).
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| A red circle outlives the room, 133 to 69 health (survivors fan) | Proven by replaying 63 clears: a cast that ends lets go of its marks, so Twice Fired's second Ground Pound landed after the Crock died. Dead foes' Blooms, vents and a Vengeful burst did the same | (call) Every mark goes out when a room is cleared (`douseMarks`, sim/world.ts) |
+| Omens tip on a delve that has only a Twist | One tip served both | A Twist has its own tip |
+| A lost delve's loot list doesn't say if a piece beats yours | Only the won screen said it | Each row that beats yours is tagged "Better", and the heading says how many do |
+| "+136 embers" with no label (a Key delve) | It ran into the loot line | "The Key paid +136 embers", as its own note |
+| Hero tab gear tiles answer only to a hold | They weren't buttons | A tap opens the piece's card, a second tap closes it |
+| "Stand still to shoot" against "Roll away" (kid) | Two lines, two orders | "Stand still to shoot. If a hound gets close, Roll, then stand again." for a ranged hero; the tip says the same |
+| The Crock hidden under your hero (kid) | Foes may stand on your spot | (call) A foe on your spot is drawn up to 28 px to the side. Where it really stands, and what it hits, don't change. Clear of your hero: Crock 75% (main 44-45%), hound 57% (main 0%). Bosses keep their spot: your hero already fades behind them |
+| Damage numbers over your own hero (3 testers) | They rose from the foe, across you | (call) A number that would cross your hero moves beside it (main: over the hero in 391 of 422 frames) |
+| Refire leads with crit at 228.7% (5zzu, both Key testers) | The line listed every stat it raised | Once every hit crits, crit is left out. A piece that would gain only crit says "nothing more, every hit already crits". The item score still counts it: that is 5zzu's numbers |
+| "Combustion is lit!" never showed (opening check, once) | Fire Rings starting on the same tick cleared the banner queue. Replayed on main's real HUD | It now follows the Fire Rings warning (`warnFirst`, client/GameScene.ts) |
+
+Not changed, with the reason: the small phone met the "stand still" tip only after a death, because tips wait for the fight's end on purpose (5zzj).

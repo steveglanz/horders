@@ -15,7 +15,7 @@ import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
-import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -930,6 +930,8 @@ export interface Player {
    * screen name it (sim/mastery.ts blowLine). Cleared with hurtBy.
    */
   lastBlow?: string;
+  /** Batch 16 step 5zzs: the last blow was a foe's plain swing (runSwing), so the loss tip is about swings, not red ground. */
+  lastSwing?: boolean;
   /** Hammerdeep: Slag Grip stacks (an ally's heal clears them) and Sundered time left. */
   slag?: number;
   /** P1 weekly quests: casts this hero interrupted this run. */
@@ -1242,6 +1244,8 @@ export type SimEvent =
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
   /** Batch 16 step 5zs part 2: the Lumen's aimed heal (HEAL_AIM) flew from her to hero `hero`. */
+  /** Batch 16 step 5zzk: hero `by`'s aimed heal went off without healing the aimed friend: `full` health, else out of reach. */
+  | { type: 'aimMiss'; by: number; hero: number; full: boolean }
   | { type: 'aimHeal'; hero: number; x1: number; y1: number; x2: number; y2: number; amount: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
   | { type: 'lob'; x1: number; y1: number; x2: number; y2: number }
@@ -3482,7 +3486,7 @@ export class World {
   private fightSetup(def: EncounterDef): void {
     this.phase = 'fight';
     this.fightStartedAt = this.time;
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; }
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; }
     if (this.dungeonId === 'coldmarrow') {
       // Every fight starts with a full Hearthcoal and no Chill.
       for (let k = 0; k < this.heroes.length; k++) {
@@ -3927,7 +3931,7 @@ export class World {
   }
 
   private afterClear(_def: (typeof ENCOUNTERS)[EncounterId]): void {
-    this.douseOmenFire();
+    this.douseMarks();
     // Co-op: heroes who went down get back up between fights.
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
     this.namedFight = false;
@@ -4260,7 +4264,7 @@ export class World {
       if (!m.packs.some((pk) => pk.state === 'awake')) {
         this.phase = 'cleared';
         this.encounter = this.hallsMain;
-        this.douseOmenFire();
+        this.douseMarks();
       }
       this.hallsQuietT = 0;
       return;
@@ -5766,6 +5770,7 @@ export class World {
     by[cause] = (by[cause] ?? 0) + amount;
     p.lastHurtBy = cause;
     p.lastBlow = blow;
+    p.lastSwing = this.swinging && !blow;
   }
 
   /**
@@ -5791,6 +5796,9 @@ export class World {
     if (t.owner >= 0 && this.enemies[t.owner]) return this.enemies[t.owner].def.name;
     return t.cause || 'red marks on the floor';
   }
+
+  /** Batch 16 step 5zzk: true while a foe's plain swing (runSwing) lands, so its float says "Crock's swing!". */
+  private swinging = false;
 
   /** Batch 16 step 5p: each hero's hits in the last DRAIN_WINDOW seconds (share of max health, big-hit line). */
   private burstLog: { t: number; a: number; k: string }[][] = [];
@@ -6047,7 +6055,7 @@ export class World {
     if (p.hp <= 0) this.fightDown = true;
     // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
     // so does damage that adds up (burstName).
-    const line = bigHitLine(hurtCause, hurtBlow);
+    const line = bigHitLine(hurtCause, hurtBlow, this.swinging);
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
@@ -7355,9 +7363,13 @@ export class World {
 
   /** The aimed heal (HEAL_AIM): a bolt of light to the aimed friend in reach that heals `share` of their health; spends the aim. */
   private aimedHeal(): boolean {
-    const k = this.aimedAlly(this.lumenRange);
-    if (k < 0) return false;
     const p = this.player;
+    const k = this.aimedAlly(this.lumenRange);
+    if (k < 0) {
+      // Batch 16 step 5zzk (5zze co-op duo: the burst fired, the row stayed aimed and nothing said why).
+      if (p.healAim !== undefined) this.events.push({ type: 'aimMiss', by: this.acting, hero: p.healAim, full: this.heroPlayer(p.healAim).hp >= this.heroPlayer(p.healAim).maxHp });
+      return false;
+    }
     const a = this.heroPlayer(k);
     this.player.healAim = undefined;
     this.aiming = true;
@@ -8627,7 +8639,9 @@ export class World {
       if (p.hp <= 0 || dx * dx + dy * dy > reach * reach || Math.abs(angleDiff(datan2(dy, dx), e.swingA)) > FOE_SWING.arc / 2) return;
       const boss = e.def.rank === 'boss';
       const mult = boss && this.bossEnraged ? 2.5 : 1;
+      this.swinging = true;
       this.hurtPlayer(e.def.damage * (boss ? FOE_SWING.bossHit : FOE_SWING.hit * this.paceShare(FOE_PACE.swingHit)) * mult * this.tierDamage, i);
+      this.swinging = false;
       if (e.kind === 'snuffer' && p.coal !== undefined) p.coal = Math.max(0, p.coal - COLD.snufferDim);
       return;
     }
@@ -10025,8 +10039,10 @@ export class World {
       if (!this.unlocked(slot)) {
         p.bonusSlots = [...(p.bonusSlots ?? []), slot];
         p.cds[slot] = 0;
-        // Ready to press the moment it lights: at least its cost in Heat (not full: full Heat is an Overheat).
-        p.heat = Math.max(p.heat, this.abilityCost(slot));
+        // Ready to press the moment it lights: at least its cost in Heat (not near full: a moment later full Heat vents to
+        // less than it costs), and no wait left from the skill that brought her to half health.
+        p.heat = Math.min(Math.max(p.heat, this.abilityCost(slot)), FIRST_DELVE.midFire.heatTop);
+        p.gcd = 0;
       }
       this.events.push({ type: 'slotLit', slot });
       // Her lines already waiting hold off until the lit banner has been read (FIRST_DELVE.midFire.quiet).
@@ -14160,9 +14176,12 @@ export class World {
    * Batch 16 step 5zu (5zr panel: "Fire Circle!" for 114 in a cleared room, 786 -> 621 between rooms, 256 -> 209 after
    * a draft): a room's last kills left Kindled Dead circles that the clear's Spark draft froze and hid, so they landed
    * after the pick with no foe in sight. A cleared room is safe: its Omen fire goes out on the clear.
+   * Batch 16 step 5zzv (5zzr panel, survivors fan: 133 -> 69 in a cleared room): so does every other mark. A cast that
+   * ends lets go of its marks (finishCast), so Twice Fired's second Ground Pound outlived the Crock, and so did a dead
+   * foe's Blooms and a Vengeful burst.
    */
-  private douseOmenFire(): void {
-    for (const t of this.telegraphs) if (t.alive && t.owner < 0 && t.blow === OMENS.kindledDead.hit) t.alive = false;
+  private douseMarks(): void {
+    for (const t of this.telegraphs) t.alive = false;
   }
 
   private omensOnKill(e: Enemy): void {
@@ -14591,6 +14610,14 @@ export class World {
     return d.ability === undefined || (!this.isAlt(d.ability) && this.unlocked(d.ability));
   }
 
+  /**
+   * A card that only raises crit chance does nothing once every hit crits (World.critChance at 100%), so the draft
+   * leaves it out. Its last rank stays: reaching it adds the MAXED_SPARK damage, like any plain Spark.
+   */
+  private deadCrit(id: TalentId): boolean {
+    return CRIT_ONLY.includes(id) && this.critChance >= 1 - 1e-9 && this.rank(id) + 1 < TALENTS[id].maxRank;
+  }
+
   rollDraft(): DraftOption[] {
     const out: DraftOption[] = [];
     const sp = sparkPool(this.cls, this.player.blueprints);
@@ -14600,7 +14627,7 @@ export class World {
     // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
     // a part, so this only happens once that card's slot is free.
     const fusion = changed ? FUSIONS[this.cls].find((f) => this.rank(f) === 0 && ok(f) && TALENTS[f].fusion!.every((id) => this.rank(id) > 0)) : undefined;
-    const open = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank);
+    const open = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank && !this.deadCrit(id));
     // Every class has one branch with a single plain Spark, so the one-card-per-branch rule showed it in nearly every
     // draft. A plain card passed on last draft rests for this one; rested cards only fill places nothing else can.
     // The first delve (and its rematch) keeps the old draw: its lose-then-rematch beat is tuned on it.

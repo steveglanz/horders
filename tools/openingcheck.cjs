@@ -95,6 +95,9 @@ const playOut = async (page, said, shot, tag) => {
       if (ban && !said.some((x) => x.k === 'banner' && x.v === ban)) { said.push({ k: 'banner', v: ban, t: st.t }); console.log(`  t=${st.t}s banner (on the freeze): ${ban}`); }
       await checkHold(page, hold, tag, holds);
     }
+    // Her fight runs at true speed: banners stay up for real seconds, so at warp 3 each one lasts 10 game seconds, and a
+    // line of hers that waits its turn behind a warning (batch 16 step 5zzj) can miss it, as it can't for a player.
+    if (st.km && tag !== 're-') await page.evaluate(() => { window.__ember.scene().warp = 1; });
     if (st.state === 'draft' && tag !== 're-') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
     if (st.end || st.state === 'ended') break;
     await page.waitForTimeout(150);
@@ -188,7 +191,7 @@ const playOut = async (page, said, shot, tag) => {
   // Each freeze once, in fight 1 (stored per browser once answered).
   console.log('holds:', holds.join(', '));
   if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
-  if (!said.some((x) => /(Your|Stand and your) attack fires on its own\. Hounds bite up close: Roll away\./.test(x.v))) fail('no R1 line');
+  if (!said.some((x) => /Your attack fires on its own\. Hounds bite up close: Roll away\.|Stand still to shoot\. If a hound gets close, Roll, then stand again\./.test(x.v))) fail('no R1 line');
   const bite = await page.evaluate(() => window.__bite);
   const f1 = (t) => (t < 0 ? 'never' : `t=${t.toFixed(2)}s`);
   console.log(`hounds: Roll line ${f1(bite.rollAt)} ("${bite.rollLine}"), first bite wind-up ${f1(bite.biteAt)}, first hound hit ${f1(bite.hurtAt)}`);

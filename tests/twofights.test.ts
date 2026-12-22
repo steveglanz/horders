@@ -12,8 +12,7 @@ harderOff();
  * of four"). A TWO_FIGHTS place rolls the shared generator without R1 (A) and R6 (C): R0, R3 (B, the job room), R5 (E,
  * the door guard with route[0]'s trash as an escort); the side rooms S (off R0) and D (off R3) stay optional.
  */
-// Seed 3 walks every place but the Crucible since EMBER_REACH 340 (21 Dec, the Emberwright's orbs reach only what is on screen).
-const WALK_SEED: Partial<Record<(typeof TWO_FIGHTS)[number], number>> = { crucible: 1 };
+const WALK_SEED: Partial<Record<(typeof TWO_FIGHTS)[number], number>> = { crucible: 1, flue: 3 };
 const mk = (dungeon: (typeof TWO_FIGHTS)[number], seed: number, tier: number) => new World({ seed, tier, dungeon, halls: true, runsDone: 5 });
 const pack = (w: World, role: string) => w.halls!.packs.find((p) => p.role === role);
 
@@ -88,8 +87,11 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
 
     it(`${place}: each hero picks KILN_RUN.startSparks Sparks at the entrance, and a bot walks both fights to the boss`, () => {
       // F7 the Ashvents: a gearless level-1 hero alone is no Ashvents case (the door opens at level 9 for a party) and dies
-      // at the door guard on some seeds (4 of 1-12 since batch 16 step 5zzi); seed 3 walks every place but the Crucible (WALK_SEED).
-      const w = mk(place, WALK_SEED[place] ?? 3, DUNGEONS[place].unlockTier);
+      // at the door guard on some seeds (4 of 1-12 since batch 16 step 5zzi); seed 2 walks every place.
+      // (Seed 3 did until step 5zzv put out every mark on a clear: it now falls in the Crucible, where 11 of seeds 1-16
+      // reach the boss, 10 before.) Since EMBER_REACH 340 (the Emberwright's orbs reach only what is on screen) seed 2 falls in
+      // the Crucible and the Flue: WALK_SEED.
+      const w = mk(place, WALK_SEED[place] ?? 2, DUNGEONS[place].unlockTier);
       const n = TWO_FIGHT_TUNE[place]?.sparks ?? KILN_RUN.startSparks;
       expect(w.player.level).toBe(1 + n);
       expect(w.player.pendingLevels).toBe(n);

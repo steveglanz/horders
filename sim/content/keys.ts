@@ -168,6 +168,15 @@ export function keyPieceShare(level: number, own: number): number {
   return level >= own ? 1 : Math.max(0, level) / own;
 }
 
+/**
+ * Batch 16 step 5zzp: the lower Key a loss at Key `level` offers beside "Key +N again" (0 = none, at +1). Three quarters
+ * of it: on the hour-15 save a casual player model wins 0 of 8 Kiln Keys at +46, 5 of 8 at +30 and 7 of 8 at +20
+ * (loot-chase.md section 21), so one level less would lose the same way. Design call, open to Steve's veto.
+ */
+export function easierKey(level: number): number {
+  return level > 1 ? Math.max(1, Math.floor(level * 0.75)) : 0;
+}
+
 export function keyEmbers(level: number, victory: boolean): number {
   const win = KEYS.emberPerLevel * Math.max(1, level);
   return victory ? win : Math.floor(win * KEYS.lossEmberShare);
