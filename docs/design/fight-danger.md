@@ -742,7 +742,8 @@ off the Cutwick still won only 3 and 5 of 16.
 
 **Design call (Steve may veto):** `HARDER.early` hit 1.4 -> 1.15 at Foundry t2 and 1.5 -> 1.2 at Glarewell t3, and a new
 class share `cls` there: Cutwick 0.6 in both, Bulwark 0.8 at the Foundry. Foe health, foe counts and every other tier
-are unchanged. The extra hits stay above 1, so the places are still harder than before Steve's 12 Dec "harder" ask.
+are unchanged. Steve's 12 Dec "harder" ask stays for the classes it was about: with everything multiplied the Cutwick
+still takes x1.5 a hit at both doors and the Bulwark x2.0 at the Foundry (x3.1 before; 1 = before that ask).
 
 **After**, casual wins of 32 (seeds 1-16, then 17-32, which no number was picked on for the Foundry; the Glarewell
 Cutwick went 0.7 -> 0.6 after both sets):
