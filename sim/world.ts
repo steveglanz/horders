@@ -922,6 +922,8 @@ export interface Player {
    * screen name it (sim/mastery.ts blowLine). Cleared with hurtBy.
    */
   lastBlow?: string;
+  /** Batch 16 step 5zzs: the last blow was a foe's plain swing (runSwing), so the loss tip is about swings, not red ground. */
+  lastSwing?: boolean;
   /** Hammerdeep: Slag Grip stacks (an ally's heal clears them) and Sundered time left. */
   slag?: number;
   /** P1 weekly quests: casts this hero interrupted this run. */
@@ -3476,7 +3478,7 @@ export class World {
   private fightSetup(def: EncounterDef): void {
     this.phase = 'fight';
     this.fightStartedAt = this.time;
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; }
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; }
     if (this.dungeonId === 'coldmarrow') {
       // Every fight starts with a full Hearthcoal and no Chill.
       for (let k = 0; k < this.heroes.length; k++) {
@@ -5760,6 +5762,7 @@ export class World {
     by[cause] = (by[cause] ?? 0) + amount;
     p.lastHurtBy = cause;
     p.lastBlow = blow;
+    p.lastSwing = this.swinging && !blow;
   }
 
   /**

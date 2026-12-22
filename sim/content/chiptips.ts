@@ -25,6 +25,8 @@ export const CHIP_TIPS = {
   /** A soak circle (Kiln Brand, vents, Tithe, a TOGETHER ring): hurts when it lands without enough heroes inside. */
   soak: 'Gold circles hit hard when they land without enough heroes inside. Standing in one is safe.',
   /** The Hoard's Craw. */
+  /** Carry the ember (World.weaponsTick, moveSpeed): what holding one costs, and what still works. */
+  ember: 'While you hold an ember you walk slower and your basic attack is off. Skills and Roll still work. The gold line leads to the ring where you set it down.',
   swallowed: 'A swallowed hero can\'t act. The others free them by breaking the Craw.',
   /** The Flue's Decree. */
   decree: 'A Decree burns you and anyone near you. Walk into an ally to pass it on.',

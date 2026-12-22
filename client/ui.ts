@@ -235,6 +235,15 @@ function tipAttr(t: string): string {
   return t ? ` data-tip="${esc(t)}"` : '';
 }
 
+/**
+ * Batch 16 step 5zzs (5zzr small phone: stood by Rimehounds for 20 s with an ember in hand, dealing nothing, and never
+ * knew why). For as long as you hold an ember one chip takes the other chips' place: what is off, always; where to take
+ * it, unless something more pressing is speaking (oneMessage). Words open to Steve's veto.
+ */
+function emberChip(where: boolean): string {
+  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>Holding ember: basic attack off${where ? '. Follow the gold line' : ''}</span>`;
+}
+
 /** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
 function firstSentence(s: string): string {
   const m = /^.*?[.!?](?=\s|$)/.exec(s.trim());
@@ -452,6 +461,8 @@ export class Hud {
   /** The boss-order chip this tick ('' for none), and the other chips. */
   private orderHtml = '';
   private chipsHtml = '';
+  /** Batch 16 step 5zzs: holding an ember (Carry the ember), so its line stands in the chips' place. */
+  private ember = false;
   /** How long the banner on screen has waited behind something more pressing, ms. */
   private hushedMs = 0;
   /** What is speaking now (tools/onemsg5zzj.cjs). */
@@ -469,7 +480,7 @@ export class Hud {
     const banUp = ban.classList.contains('show');
     const popUp = !!pop && !pop.hidden, order = popUp && pop.className !== '' && !pop.classList.contains('cheer');
     const cv = this.coach.voice;
-    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml, banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
+    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || this.ember, banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
     this.speaking = say;
     // Batch 16 step 5zzt (small phone, 5zzr panel: "Two doors: pick one" printed over "Took Conflagration"): between
     // fights too, a banner waits for a big mid-screen order. One that is already fading goes at once.
@@ -477,7 +488,8 @@ export class Hud {
     // "Quenched!" is a cheer, not an order: it shows with the others, but as the one word.
     if (popUp && !order) pop.classList.toggle('bare', !!say);
     this.coach.mute(fight && !!cv && cv !== say);
-    this.drawBuffs((!fight || say === 'order' ? this.orderHtml : '') + this.chipsHtml);
+    const mine = !fight || say === 'order';
+    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(mine && !this.orderHtml) : this.chipsHtml));
   }
 
   /** A boss's taunt: flavour, so it never wipes a live warning or a banner still waiting its turn; it comes right after (if nothing else is queued). Her newest line wins. */
@@ -1170,6 +1182,7 @@ export class Hud {
     }
     // Down, there is nothing to dodge: the down banner says who is coming.
     this.orderHtml = p.hp > 0 ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
+    this.ember = p.hp > 0 && w.carrying(w.acting);
     // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
     // (or a warning holds it back), one chip says what felled you until you are up. It takes the other chips' place:
     // nothing they say matters while you are down.
