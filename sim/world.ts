@@ -1270,7 +1270,7 @@ export type SimEvent =
   | { type: 'chargedShot'; x1: number; y1: number; x2: number; y2: number; c: number; hero: number }
   | { type: 'shatter'; x: number; y: number; hero: number }
   | { type: 'castDone'; x: number; y: number; id: string; name: string }
-  | { type: 'heal'; x: number; y: number; amount: number; /** Batch 16 step 5zy: a heal on another hero: who (healAllies). */ to?: number; /** ...under HEAL_SMALL of their max health: the client draws no number (the 5zv co-op duo read the Sunmote ticks' "+1 / +2" as the heal). */ small?: true; /** ...the aimed heal (HEAL_AIM): the client draws it big from the aimHeal event instead. */ aim?: true }
+  | { type: 'heal'; x: number; y: number; amount: number; /** Batch 16 step 5zy: a heal on another hero: who (healAllies). */ to?: number; /** ...under HEAL_SMALL of their max health: the client draws no number (the 5zv co-op duo read the Sunmote ticks' "+1 / +2" as the heal). */ small?: true; /** ...the aimed heal (HEAL_AIM): the client draws it big from the aimHeal event instead. */ aim?: true; /** Batch 16 step 5zzza: the Omen that healed a foe, and the share of its max health: the client names it ("Shared Pain +15%"). */ omen?: string; share?: number }
   | { type: 'ward'; index: number; amount: number }
   | { type: 'fork'; gates: Gate[] }
   /** Carry the ember (EMBER_JOB): the job starts, an ember is picked up, set in the brazier, dropped, or the last one lights it. */
@@ -14189,7 +14189,7 @@ export class World {
         const amount = Math.min(o.maxHp - o.hp, o.maxHp * OMEN_TUNING.sharedPainHeal * this.healTakenMult(o));
         if (amount <= 0) continue;
         o.hp += amount;
-        this.events.push({ type: 'heal', x: o.x, y: o.y, amount });
+        this.events.push({ type: 'heal', x: o.x, y: o.y, amount, omen: OMENS.sharedPain.name, share: amount / o.maxHp });
       }
     }
   }

@@ -88,9 +88,8 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // per-tick drift); the Emberwright's orb hits add 4 Heat each. Words open to Steve's veto.
   heatHow: (w) => {
     const r = w.classDef.resource;
-    return w.cls === 'emberwright'
-      ? 'Heat fills on its own, and faster each time your attack hits: stand still so it fires, then tap again.'
-      : `${r} fills on its own as you go: wait a moment, then tap again.`;
+    // Batch 16 step 5zzza: every class's basic attack feeds its bar, not only the Emberwright's.
+    return `${r} fills on its own, and faster each time your attack hits: ${PLANT.classes.includes(w.cls) ? 'stand still so it fires' : 'keep hitting foes'}, then tap again.`;
   },
   // Batch 16 step 5zu (5zr panel, kid: read "Overheat!" over his hero as trouble, and nothing said what to do). The first
   // time full Heat scorches the Emberwright (World: OVERHEAT.scorch of max health, hurtBy 'Overheat'), say why and the
@@ -115,11 +114,11 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   twist: (w) => `The icon under your health is this delve's twist${w.heat && HEATS[w.heat] ? `, ${HEATS[w.heat].name}` : ''}. Tap it to read what it does.`,
   // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
   shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
-  // Batch 16 step 5x (5t panel: co-op duo "Stored dmg" / "Ward", small phone and veteran "Warded"; each chip answers a
-  // tap since 5l, but nobody tapped): one line the first time each shows in a fight.
+  // Batch 16 step 5x (5t panel: co-op duo "Stored dmg" / "Ward", each chip answers a tap since 5l, but nobody
+  // tapped): one line the first time each shows in a fight. ("Warded" had one too, but lines wait for the fight to end,
+  // so it spoke of a shield in an empty corridor: since step 5zzza the foe's own frame says what to do, Hud.updateTarget.)
   stored: () => 'Stored dmg: healing past full health is saved, and your basic attacks spend it as extra damage.',
   ward: () => 'Ward: a shield on you. The number is how much damage it takes before your health does.',
-  warded: () => 'Warded: this foe has a shield. Break the shield first, then its health drops.',
   // Batch 16 step 5ze (5z panel: "Phoenix Feather" chip for the small phone and the casual, "Banked Heart" for the
   // veteran, never tapped): the first gear-power chip says it is a power on your gear and what it does, once.
   gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text) : ''; },
@@ -457,7 +456,6 @@ export class Coach {
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
     if (not('stored') && p.brilliance >= 1) return 'stored';
     if (not('ward') && p.ward > 0.5) return 'ward';
-    if (not('warded') && w.enemies.some((e) => e.alive && e.ward > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 420)) return 'warded';
     return '';
   }
 

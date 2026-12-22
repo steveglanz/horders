@@ -314,7 +314,7 @@ export function moreLine(p: ChestPick): string {
   const bits: string[] = [];
   if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
-  const copyLine = copies > 0 ? `${copies} ${copies === 1 ? 'copy' : 'copies'} of Treasures you hold` : '';
+  const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
   if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
   return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
