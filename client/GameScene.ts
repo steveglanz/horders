@@ -1740,6 +1740,9 @@ export class GameScene extends Phaser.Scene {
           else if (this.queued.slot === ROLL_SLOT) input.roll = true;
           else input.cast = this.queued.slot;
         }
+        // Combustion has just lit (World.midFireAt) and the freeze on its button comes with the next HUD tick: a skill that
+        // spends Heat in between left too little for it, so the press the freeze asks for did nothing.
+        if (input.cast !== undefined && w.firstDelve && w.midFireAt >= 0 && !this.queued?.held && w.abilityCost(input.cast) > 0 && this.hud.coachOwes('fire')) input.cast = undefined;
         const rolled = !!input.roll && w.rollReady;
         const slot = input.cast;
         const cdBefore = slot !== undefined ? w.player.cds[slot] : 0;
