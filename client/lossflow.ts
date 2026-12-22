@@ -205,12 +205,12 @@ class LossFlow {
   show(input: LossFlowInput): void {
     this.input = input;
     setShakeOff(!!input.still);
-    this.foe = input.foe ? figure(input.foe, 88, 100, { mirror: input.mirror }) : null;
+    this.foe = input.foe ? figure(input.foe, 104, 124, { mirror: input.mirror }) : null;
     this.down = input.heroArt ? figure(input.heroArt, 84, 50, { lay: input.lay }) : null;
     const v = lossView(input);
     this.word = v.word;
     this.cv.width = this.foe && this.foe.width + Math.min(40, this.down?.width ?? 0) <= NEAR_W - 8 && this.foe.height <= 72 ? NEAR_W : ART_W;
-    this.top = FLOOR - Math.min(FLOOR, Math.max(this.foe?.height ?? 62, this.down?.height ?? 0) + 12);
+    this.top = FLOOR - Math.max(this.foe?.height ?? 62, this.down?.height ?? 0) - 12;
     this.cv.height = FLOOR - this.top + UNDER + LINE_H * (v.word.length - 1);
     this.ctx.imageSmoothingEnabled = false;
     this.root.setAttribute('aria-label', input.title);

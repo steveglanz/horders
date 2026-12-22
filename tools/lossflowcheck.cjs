@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'tools/shots/lossflow');
 fs.mkdirSync(out, { recursive: true });
-const dist = path.resolve('dist');
+const dist = path.resolve(process.env.DIST || 'dist');
 const VPS = (process.env.VPS || '390x844,430x932,393x690,375x553,320x568,568x320').split(',').map((v) => v.split('x').map(Number));
 const FLAT = process.env.LOOK === '2d';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.css': 'text/css' };
