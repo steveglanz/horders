@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
-import { LANDMARK, SOLID, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
+import { LANDMARK, SOLID, VENT_FADE, ventFade, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import { withEmberCracks } from './kilncracks';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
@@ -432,7 +432,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const propGeo = new Map<ThemeId, THREE.BufferGeometry>();
   type Props = { mesh: THREE.InstancedMesh; id: ThemeId; at: THREE.Matrix4[]; ch: Chunk };
   const props: Props[] = [];
-  const steamAt: { x: number; z: number; y: number; ch: Chunk; ph: number }[] = [];
+  const steamAt: { x: number; z: number; y: number; ch: Chunk; ph: number; lm?: { x: number; z: number; size: number } }[] = [];
   m.rooms.forEach((_, i) => {
     const th = themes[i];
     const pick = themeSpots(m, i, o.corridor / 2, o.doorRoom);
@@ -482,27 +482,44 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     if (sm) group.add(sm);
     if (lm) {
       group.add(lm.mesh);
-      lm.smoke.forEach((v, k) => { const a = at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05 + (solid ? solid.ventH * a.size : 0), ch: roomChunk[a.room], ph: k * 1.1 }); });
+      lm.smoke.forEach((v, k) => { const a = at[Math.floor(k / Math.max(1, lm.smoke.length / at.length))]; steamAt.push({ x: v.x, z: v.z, y: v.y - FLOOR + 0.05 + (solid ? solid.ventH * a.size : 0), ch: roomChunk[a.room], ph: k * 1.1, ...(o.place === 'ashvents' ? { lm: a } : {}) }); });
       // Batch 6 fixes 7f/7g: the Ashvents' flame jets, the Flue's smoke column and stack (fix 7p; landmarkDressing, shared with the boss rooms).
       const d = landmarkDressing(o.place!, at, lm.smoke, o.saver, FLOOR);
+      // Batch 16 step 5zzk: the Ashvents' jets draw before the heroes and foes, as in its boss room (renderer.ts).
+      if (d && o.place === 'ashvents') d.group.traverse((x) => { x.renderOrder = -0.5; });
       if (d) { group.add(d.group); dressTick = d.tick; }
+      // ...and its stacks darken with them: your hero's own lamp lit the pale sulphur lips white, and the bloom spread it.
+      if (o.place === 'ashvents' && sm) {
+        const shade = new THREE.Color();
+        const dim = (hx: number, hz: number) => { at.forEach((p, i) => sm.setColorAt(i, shade.setScalar(ventFade(p, hx, hz, VENT_FADE.stack)))); sm.instanceColor!.needsUpdate = true; };
+        dim(1e6, 1e6); // the colours are there before the first draw, so the shader compiles once
+        const jets = dressTick;
+        let wasX = 1e6, wasZ = 1e6;
+        dressTick = (t, hx, hz) => {
+          jets?.(t, hx, hz);
+          if (hx === undefined || hz === undefined || Math.hypot(hx - wasX, hz - wasZ) < 0.03) return;
+          wasX = hx; wasZ = hz; dim(hx, hz);
+        };
+      }
     }
   }
   // Cooling yard steam: a few soft wisps rising off each post and fading (one batch for the map).
   const STEAM_PER = 4;
   const steamPos = new Float32Array(Math.max(1, steamAt.length * STEAM_PER) * 3);
   const steamGeo = new THREE.BufferGeometry(); steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
+  // Batch 16 step 5zzk: each puff's own opacity (colour stays the material's), so an Ashvents fume thins beside your hero.
+  const steamCol = new Float32Array((steamPos.length / 3) * 4).fill(1); steamGeo.setAttribute('color', new THREE.BufferAttribute(steamCol, 4));
   const steamTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d')!;
     const g = k.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(235,245,255,0.55)'); g.addColorStop(1, 'rgba(235,245,255,0)');
     k.fillStyle = g; k.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   // Batch 6 fix 7g: the Ashvents' fume is sulphur yellow.
-  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ map: steamTex, size: 0.9, transparent: true, depthWrite: false, opacity: 0.5, color: o.place === 'ashvents' ? '#ffe46a' : '#ffffff' }));
+  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ map: steamTex, vertexColors: true, size: 0.9, transparent: true, depthWrite: false, opacity: 0.5, color: o.place === 'ashvents' ? '#ffe46a' : '#ffffff' }));
   steam.frustumCulled = false; steam.visible = false; if (steamAt.length) group.add(steam);
   const sw1 = new THREE.Matrix4(), sw2 = new THREE.Matrix4();
   const pm = new THREE.Matrix4(), ps = new THREE.Vector3(), pp = new THREE.Vector3(), pq = new THREE.Quaternion(), pr2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
-  const roomLife = (t: number) => {
+  const roomLife = (t: number, hx: number, hz: number) => {
     for (const tx of waterTex) { tx.offset.x = (t * 0.012) % 1; tx.offset.y = (t * 0.007) % 1; }
     for (const pr of props) {
       if (!pr.ch.g.visible || !MOVING.has(pr.id)) continue;
@@ -520,12 +537,14 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     let any = false;
     steamAt.forEach((s0, k) => {
       const on = s0.ch.g.visible; any ||= on;
+      const a = s0.lm ? ventFade(s0.lm, hx, hz) : 1;
       for (let j = 0; j < STEAM_PER; j++) {
         const u = ((t * 0.35 + s0.ph + j / STEAM_PER) % 1), o3 = (k * STEAM_PER + j) * 3;
         steamPos[o3] = s0.x + Math.sin(u * 5 + s0.ph) * 0.12; steamPos[o3 + 1] = on ? FLOOR + s0.y + u * 1.6 : -50; steamPos[o3 + 2] = s0.z + u * 0.1;
+        steamCol[(k * STEAM_PER + j) * 4 + 3] = a;
       }
     });
-    steam.visible = any; if (any) steamGeo.attributes.position.needsUpdate = true;
+    steam.visible = any; if (any) { steamGeo.attributes.position.needsUpdate = true; steamGeo.attributes.color.needsUpdate = true; }
   };
 
   // The boss door: a brick frame in the alcove's north side. Sealed while the door guard lives (dark iron, a dull red
@@ -627,7 +646,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       panel.visible = openK < 0.99; panel.scale.x = 1 - openK; bar.visible = !open;
       glowMat.opacity = openK * (0.9 + 0.1 * Math.sin(t * 3));
       drawGrates(mm, t);
-      roomLife(t);
+      roomLife(t, hx * S, hy * S);
       dressTick?.(t, hx * S, hy * S);
       mm.packs.forEach((p, k) => {
         const near = Math.hypot(hx - p.x, hy - p.y) < SIM.hallsShowRing;

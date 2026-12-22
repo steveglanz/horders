@@ -161,9 +161,11 @@
   .pf .pfh { position: absolute; right: 6px; top: -3px; font: 800 12px var(--sans); color: #8dffab; text-shadow: 0 0 3px #000, 0 1px 2px #000; opacity: 0; pointer-events: none; }
   .pf.healed { animation: pfHealGlow 0.7s ease-out; }
   .pf.healed .pfh { animation: pfHealUp 1s ease-out; }
+  /* Batch 16 step 5zzk: an aimed heal that missed says why ("Too far") in the same spot, in gold and a little longer. */
+  .pf.missed .pfh { color: var(--gold); animation: pfHealUp 1.6s ease-out; }
   @keyframes pfHealGlow { 0% { box-shadow: 0 0 0 0 rgba(111,224,138,0.95), inset 0 0 12px rgba(111,224,138,0.6); } 100% { box-shadow: 0 0 0 7px rgba(111,224,138,0), inset 0 0 12px rgba(111,224,138,0); } }
   @keyframes pfHealUp { 0% { opacity: 0; transform: translateY(4px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
-  @media (prefers-reduced-motion: reduce) { .pf.healed .pfh { animation-name: pfHealFade; } @keyframes pfHealFade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
+  @media (prefers-reduced-motion: reduce) { .pf:is(.healed, .missed) .pfh { animation-name: pfHealFade; } @keyframes pfHealFade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } } }
   .pfbar { height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(0,0,0,0.6); overflow: hidden; }
   .pfbar div { height: 100%; width: 100%; background: linear-gradient(90deg, #3fa86a, #6fe08a); transition: width 0.12s; }
   /* Downed: the name and icon grey out, the bar turns into the revive meter. */
@@ -219,6 +221,10 @@
      "Phoenix Feather", every room; fitBuffs folds only when there are two chips or more). While the Halls Map button is
      up, the chip row ends short of it (its 56 px and a gap), so a lone chip wraps inside the row instead of under it. */
   body:has(#hallsMapBtn:not([hidden])) #fxRow { margin-right: calc(var(--mapw, 56px) + 6px); }
+  /* Batch 16 step 5zzk (5zze veteran, 430: the one chip "Wanderer's Wake" ran under the Map button; fitBuffs folds only
+     two or more): a chip never runs past the row, its words end in "..." (a tap still says the whole line). Clipped
+     sideways only, so its taller tap target stays. */
+  #buffs > .buff { max-width: 100%; overflow-x: clip; text-overflow: ellipsis; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
   /* Batch 15 step 3 (polish.md S2): every Omen glyph sits in ONE chip, at least 44 px wide; an unseen edge makes it
@@ -341,6 +347,8 @@
 
   #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 12; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.35s; }
   #banner.show { opacity: 1; transform: none; }
+  /* Batch 16 step 5zzj: one message at a time in a fight (client/onemsg.ts). Placed and timed as usual, just not drawn. */
+  #banner.hush, #coach.mute, #ipop.bare span { visibility: hidden; }
   #bannerTitle { font-family: var(--serif); font-size: clamp(22px, 5vw, 38px); color: #ffe2c2; text-shadow: 0 2px 12px #000, 0 0 24px rgba(255,90,40,0.6); }
   #bannerSub { margin-top: 6px; color: var(--gold); text-shadow: 0 1px 4px #000; }
   /* Vision v2 (CP2): one line just above the action bar (UI.placeBanner sets bottom), so it never covers the fight.
@@ -913,6 +921,12 @@
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn) { order: 0; flex: 0 0 auto; min-height: 52px; padding: 0 14px; font-size: 0; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn)::after { content: attr(data-short); font-size: 15px; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { flex: 1 1 auto; max-width: none; }
+  }
+  /* Batch 16 step 5zzk (5zze small phone, 320 with Large text: "Back to town" cut to "Back to towr" beside "Try tier 3"):
+     on a narrow phone the three-button row says "Town", the word the row without "Try tier N" already uses. */
+  @media (max-width: 359px) and (orientation: portrait) {
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn { font-size: 0; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn::after { content: attr(data-short); font-size: 14px; }
   }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
@@ -1549,6 +1563,8 @@
   #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; }
   #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
+  /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */
+  body.hallsMapOpen #ipop { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }
@@ -2370,7 +2386,7 @@
       <div><h2>Bags &amp; Forge</h2><div class="muted small" id="bagSub"></div></div>
       <div class="pill ember"><i class="coin"></i><span id="bagEmbers">0</span></div>
     </header>
-    <div class="muted small bag-help">Salvage spare gear for embers, then spend them at the Forge: Upgrade raises item level, Temper rerolls the weakest bonus stat.</div>
+    <div class="muted small bag-help">Salvage spare gear for embers, then spend them at the Forge: Upgrade raises item level, Temper swaps the weakest bonus stat for a random other one.</div>
     <div id="bagList"></div>
     <div class="bag-foot"><button class="primary" id="bagClose">Done</button></div>
   </div>

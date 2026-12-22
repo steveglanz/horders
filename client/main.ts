@@ -84,6 +84,7 @@ const save = () => {
   queueCloudSave(() => hero);
 };
 hud.onGearChange = save;
+hud.heroRuns = () => hero.runs ?? 0;
 hud.tipSeen = (id) => !!hero.tipsSeen?.includes(id);
 // 1.0 CP4 step 2: a held Blueprint's draft card is marked until it has been picked once (applyRun records picks).
 hud.bpMark = (id) => blueprintMark(hero, id);

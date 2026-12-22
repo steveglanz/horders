@@ -4,7 +4,7 @@
 // every line: the lines are written in many places (coach, banners, buff chips, room tips, Omen text).
 
 /** "red mark", "Red on the floor", "Roll through the red!": red as the danger colour, not in other words. */
-const RED = /\b([Rr])ed\b(?=( on the floor| marks?\b| rings?\b| lines?\b| lanes?\b| circles?\b| cones?\b| zones?\b| dash(es)?\b|!))/g;
+const RED = /\b([Rr])ed\b(?=( on the floor| ground\b| hits?\b| marks?\b| rings?\b| lines?\b| lanes?\b| circles?\b| cones?\b| zones?\b| dash(es)?\b|!))/g;
 
 /** The words with the colour-blind palette's danger colour in place of red. Pure, so tests/cbwords.test.ts checks it. */
 export function cbWords(text: string): string {

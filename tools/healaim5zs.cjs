@@ -33,7 +33,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
     await page.waitForTimeout(800);
     await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'ashvents'; hb.tier = 9; hb.fillBots = true; hb.render(); document.getElementById('startBtn').click(); });
-    await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 20, null, { timeout: 120000 });
+    await page.waitForFunction(() => { const w = window.__ember.scene()?.world; if (w?.state === 'draft' && w.choicesOf(0).length) w.choose(0); return w?.state === 'running' && w.tick > 20; }, null, { timeout: 120000, polling: 200 });
     // A friend at 40%, out of Radiant Burst's reach but inside the Lumen's; no foes, so nothing else moves health.
     const j = await page.evaluate(() => {
       const w = window.__ember.scene().world;
