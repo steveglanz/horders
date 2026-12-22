@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { STAT_SCORE, equipBest, itemScore, newHero } from '../sim/hero';
 import { STATS, type Item, type Stat } from '../sim/content/items';
 
-// Batch 16 step 5zzze (loot-chase.md section 27): move speed scored for too little and pickup range, which changes
-// nothing in a delve, scored at all.
+// Batch 16 step 5zzze (loot-chase.md section 27): move speed scored for too little and pickup range, which wins
+// no delves, scored at all.
 const ring = (id: string, bonus: Stat, rolls = 1): Item => ({
   id, slot: 'ring', rarity: 'uncommon', ilvl: 40, name: id,
   stats: [{ stat: 'crit', value: 20 }, { stat: bonus, value: STATS[bonus].perLevel * 45 * rolls }],

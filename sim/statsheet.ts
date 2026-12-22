@@ -114,7 +114,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: pct(gearSpeed), value: r1(gearSpeed) },
       { from: 'Talents', text: pct(speed - gearSpeed), value: r1(speed - gearSpeed) },
     ]),
-    row('reach', 'Pickup range', r1(reach), pct(reach), 'How far away dropped XP flies to you.', [
+    row('reach', 'Pickup range', r1(reach), pct(reach), 'How far away a loot bag on the floor flies to you.', [
       { from: 'Gear', text: pct(reach), value: r1(reach) },
     ]),
   ];
