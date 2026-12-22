@@ -8,6 +8,9 @@
 //   young    the same save at level 14 / tier 10 (under the caps): XP bar and loot rows as before, par line still shown
 // Prints the short screen's lines and the loot box's text; fails on a cut line, a page error, an XP bar past the caps
 // or a missing one before them, and loot not folded past the caps.
+// Batch 12 fixes 9a-9c: par is the place's (Kiln 3:45); the loss's Key line must be on the short screen; kind keyrun
+// starts a real Key from the hub (onKey), checks the run HUD names the Key ("Key +N"), ends it as a win and checks the
+// end button names the next Key ("Key +M again").
 // Usage: npx vite build && node tools/keyparshots.cjs <hero.json> <outDir>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -19,7 +22,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
 (async () => {
   const b = await chromium.launch();
   let bad = 0;
-  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const kind of ['key', 'keyslow', 'keyloss', 'plain', 'opened', 'young']) {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const kind of (process.env.KINDS ? process.env.KINDS.split(',') : ['key', 'keyslow', 'keyloss', 'plain', 'opened', 'young', 'keyrun'])) {
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
@@ -28,6 +31,24 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=5&hd2d=0`);
     await page.waitForFunction(() => !!window.__ember?.hub());
     await page.waitForTimeout(600);
+    if (kind === 'keyrun') {
+      await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.render(); h.onKey(); });
+      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 30, null, { timeout: 20000 });
+      const tag = `${viewport.width}x${viewport.height}-keyrun`;
+      const hud = await page.evaluate(() => ({ timer: document.getElementById("timer").innerText, hp: document.querySelector("#hud .hp").getBoundingClientRect().width, next: document.getElementById("next").innerText, level: window.__ember.scene().world.keyLevel }));
+      await page.screenshot({ path: path.join(out, `${tag}-hud.png`) });
+      await page.evaluate(() => { const w = window.__ember.scene().world; w.victory = true; w.time = 120; });
+      await page.waitForFunction(() => !document.getElementById('end').hidden, null, { timeout: 10000 });
+      await page.waitForTimeout(800);
+      const again = await page.evaluate(() => ({ text: document.getElementById('againBtn').innerText, key: window.__ember.hero().keys?.kiln }));
+      await page.evaluate(() => document.querySelector('#end').scrollTo(0, 1e4));
+      await page.screenshot({ path: path.join(out, `${tag}-end.png`) });
+      const ok = hud.level > 0 && hud.timer.startsWith(`Key +${hud.level} · `) && again.text === `Key +${again.key} again` && !errs.length;
+      if (!ok) bad++;
+      console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: HUD "${hud.timer}" over "${hud.next}", health bar ${Math.round(hud.hp)} px (Key +${hud.level}) | end button "${again.text}" (Key now +${again.key})${errs.length ? ` ERR ${errs[0]}` : ''}`);
+      await ctx.close();
+      continue;
+    }
     await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 10; h.render(); document.getElementById('startBtn').click(); });
     await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 20000 });
     const res = await page.evaluate((kind) => {
@@ -58,7 +79,8 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.evaluate(() => document.querySelector('#end').scrollTo(0, 0));
     await page.screenshot({ path: path.join(out, `${tag}.png`) });
     const capped = kind !== 'young';
-    const par = kind.startsWith('key') || kind === 'young' ? res.brief.some((l) => /par 8:00 · Key|^Fell at/.test(l)) : true;
+    const par = kind === 'keyloss' ? res.brief.some((l) => /^Fell at \d+:\d\d · Key -1 to \+9$/.test(l))
+      : kind.startsWith('key') || kind === 'young' ? res.brief.some((l) => /par 3:45 · Key/.test(l)) : true;
     const ok = !res.cut.length && !errs.length && par && res.bar === !capped
       && (!res.items || (capped ? (kind === 'opened' ? res.rows === res.items : !!res.fold && res.rows === 0) : res.rows === res.items && !res.fold));
     if (!ok) bad++;

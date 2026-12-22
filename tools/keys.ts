@@ -5,7 +5,8 @@ import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { readFileSync } from 'fs';
 import { equippedItems, HeroProfile } from '../sim/hero';
-import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
+import { KEYS, keyOmens, keyPar, keyTier } from '../sim/content/keys';
+const par = keyPar((process.env.DUNGEON ?? 'kiln') as 'kiln'); // batch 12 fix 9b: the place's par
 
 const hero: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const levels = (process.env.LEVELS ?? '1,3,5,7').split(',').map(Number);
@@ -13,7 +14,7 @@ const seeds = (process.env.SEEDS ?? Array.from({ length: 20 }, (_, i) => i + 1).
 const week = Number(process.env.WEEK ?? 2900);
 const tier = keyTier(hero.maxTier);
 for (const level of levels) {
-  let wins = 0, par = 0, fast = 0, time = 0;
+  let wins = 0, inPar = 0, fast = 0, time = 0;
   for (const seed of seeds) {
     const w = new World({
       seed, cls: (process.env.CLS ?? hero.cls) as 'emberwright', dungeon: (process.env.DUNGEON ?? 'kiln') as 'kiln', tier, week,
@@ -25,7 +26,7 @@ for (const level of levels) {
       w.step(botInput(w, 1));
     }
     const s = w.summary();
-    if (s.victory) { wins++; time += s.time; if (s.time <= KEYS.par) par++; if (s.time <= KEYS.par * KEYS.fast) fast++; }
+    if (s.victory) { wins++; time += s.time; if (s.time <= par) inPar++; if (s.time <= par * KEYS.fast) fast++; }
   }
-  console.log(`tier ${tier} key ${level} (${keyOmens(tier, week, level).length} Omens): wins ${wins}/${seeds.length}, inside par ${par}, fast ${fast}, avg win ${wins ? (time / wins).toFixed(0) : '-'} s`);
+  console.log(`tier ${tier} key ${level} (${keyOmens(tier, week, level).length} Omens): wins ${wins}/${seeds.length}, inside par ${inPar}, fast ${fast}, avg win ${wins ? (time / wins).toFixed(0) : '-'} s`);
 }

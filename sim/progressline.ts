@@ -11,15 +11,18 @@
  * field is hero.pastSeen (what the line last said).
  * No new system. Pure (no DOM), so tests/end-brief.test.ts checks it and tools/pastcaps.ts counts it.
  */
-import { equippedItems, gearScore, gearText, lootUpgrades, type HeroProfile, type RunRewards } from './hero';
+import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
-import type { Item, Slot } from './content/items';
+import { SLOTS, type Item, type Slot } from './content/items';
+import { keyLevelOf, keyPlayed, topKeyWon } from './hero';
+import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
+import { KEYS, keyIlvl, keyPieceShare, keyTier } from './content/keys';
 
 /** The longest line the short end screen holds on one line at 320 px (tests/end-brief.test.ts). */
 export const PROGRESS_LINE_MAX = 34;
 
 /** A worn piece's slot in a word, for names too long for one line. */
-const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest', hands: 'gloves', ring: 'ring', trinket: 'trinket' };
+const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest', hands: 'gloves', ring: 'ring', trinket: 'amulet' };
 
 /** The worn piece whose next Forge raise the hero can pay for now, cheapest first (as the home hub's Forge pointer). */
 export function forgeReady(h: HeroProfile): { item: Item; cost: number; refire: boolean } | undefined {
@@ -38,11 +41,11 @@ export function forgeReadyLine(r: { item: Item; refire: boolean }): string {
   return head.length + name.length <= PROGRESS_LINE_MAX ? head + name : `${head}your ${SLOT_WORD[r.item.slot]}`;
 }
 
-/** Gear score with the run's better pieces worn (what the end screen's "Equip upgrade" button would give). */
+/** Gear score with the run's better pieces worn (what the end screen's "Equip upgrade" button would give: gearUpgrades, so never lower). */
 export function gearIfEquipped(h: HeroProfile, items: Item[]): number {
-  const ups = lootUpgrades(h, items);
+  const ups = gearUpgrades(h, items);
   if (!ups.length) return gearScore(h);
-  const swapped = { ...h, equipped: { ...h.equipped } };
+  const swapped = { ...wornPreview(h, items), equipped: { ...h.equipped } };
   for (const u of ups) swapped.equipped[u.item.slot] = u.item.id;
   return gearScore(swapped);
 }
@@ -69,7 +72,7 @@ export function forgeGainLine(r: { item: Item; refire: boolean }): string {
   return fit(`${head}${itemWord(r.item)}, ${gain}`, `${head}${SLOT_WORD[r.item.slot]}, ${gain}`, forgeReadyLine(r));
 }
 
-/** The cheapest Forge raise on a worn piece the embers held don't cover yet (batch 9 step 2's "Refire: N of M embers"). */
+/** The cheapest Forge raise on a worn piece the embers held don't cover yet (batch 9 step 2's embers line). */
 export function forgeNext(h: HeroProfile): { item: Item; cost: number; refire: boolean } | undefined {
   let best: { item: Item; cost: number; refire: boolean } | undefined;
   for (const item of equippedItems(h)) {
@@ -79,11 +82,15 @@ export function forgeNext(h: HeroProfile): { item: Item; cost: number; refire: b
   return best;
 }
 
-/** "Refire ring: 340 of 520 embers", or without the slot word when the numbers are long. */
+/**
+ * "Ring to iLvl 48: 340 of 520 embers", or without the slot word when the numbers are long. It names what the embers buy:
+ * "Refire ring" meant nothing outside the Forge (5zze panel, both Key testers; batch 16 step 5zzk).
+ */
 export function forgeNextLine(h: Pick<HeroProfile, 'embers'>, r: { item: Item; cost: number; refire: boolean }): string {
-  const verb = r.refire ? 'Refire' : 'Upgrade';
+  const to = `iLvl ${r.item.ilvl + 1}`;
   const nums = `${Math.floor(h.embers)} of ${r.cost} embers`;
-  return fit(`${verb} ${SLOT_WORD[r.item.slot]}: ${nums}`, `${verb}: ${nums}`);
+  const slot = SLOT_WORD[r.item.slot];
+  return fit(`${slot[0].toUpperCase()}${slot.slice(1)} to ${to}: ${nums}`, `${slot[0].toUpperCase()}${slot.slice(1)} ${to}: ${nums}`, `${to}: ${nums}`, nums);
 }
 
 const forgeKey = (r: { item: Item; cost: number }) => `${r.item.id}:${r.item.ilvl}:${r.cost}`;
@@ -96,7 +103,7 @@ const forgeKey = (r: { item: Item; cost: number }) => `${r.item.id}:${r.item.ilv
  *   2. gear score up since the last past-caps win showed it (a Refire or an Upgrade in between): "Gear score A to B",
  *   3. the run's loot raises gear score once worn: "Equip: gear A to B",
  *   4. a Forge raise the embers now cover, once per item and cost: "Refire ready: Quilt, iLvl 47 to 48",
- *   5. else how close the next raise is: "Refire ring: 340 of 520 embers" (batch 9 step 2).
+ *   5. else how close the next raise is: "Ring to iLvl 48: 340 of 520 embers" (batch 9 step 2).
  */
 export function pastCapsLine(h: HeroProfile, victory: boolean, r: Pick<RunRewards, 'items' | 'keyFrom' | 'keyNewBest'>): string | undefined {
   return progressOf(h, victory, r)?.line;
@@ -136,4 +143,74 @@ export function noteProgress(h: HeroProfile, victory: boolean, r: Pick<RunReward
   // A best-Key line keeps the old gear mark, so a Refire made before it still shows on the next win.
   h.pastSeen = { forge: p.forge ?? h.pastSeen?.forge, gear: p.gear };
   return p.line;
+}
+
+/**
+ * Batch 14 fix 7c (18 Dec 2026): the highest item level a won Key run at `keyLevel` can drop for this hero: run drops roll
+ * at hero level + (Key tier - 1) + keyIlvl (World.itemLevel) and the win's end chest 2 higher (rollLoot), each +-1.
+ */
+export function keyLootTop(h: Pick<HeroProfile, 'level' | 'maxTier'>, keyLevel: number): number {
+  return Math.max(1, h.level + keyTier(h.maxTier) - 1) + keyIlvl(keyLevel) + 3;
+}
+
+/**
+ * Batch 16 step 5zzd (5zza panel): past the caps a won Key's first chest piece is made KEYS.lootOver item levels over a
+ * piece the hero wears (batch L step L7b, rollLoot keyPiece), so the Key sheet's "Loot here: up to iLvl N" must say so.
+ */
+export function keyUpgradePiece(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
+  return KEYS.lootOver >= 0 && refireOpen(h);
+}
+
+/**
+ * Batch 16 step 5zzp (5zzl panel, both Key testers: "up to iLvl 52" read as wrong beside worn iLvl 85): the Key sheet's
+ * one loot promise. Past the caps it is the piece made over worn gear, and how often it comes; what the other pieces can
+ * roll is said only when that beats something worn (or a slot is empty). Below the caps: the best drop, as before.
+ */
+export function keyLootLine(h: HeroProfile, place: DungeonId, level: number): string {
+  const top = keyLootTop(h, level);
+  const drops = keyIlvl(level) ? `up to iLvl ${top}` : '';
+  if (!keyUpgradePiece(h)) return drops ? `Loot here: ${drops}.` : 'Higher Keys drop better loot.';
+  const odds = keyUpgradeOdds(h, place, level);
+  const worn = equippedItems(h);
+  const useful = worn.length < SLOTS.length || worn.some((i) => i.ilvl < top);
+  return `${odds >= 100 ? 'Every win' : `About ${odds} in 100 wins`}: a piece ${KEYS.lootOver} iLvl over one you wear.${useful && drops ? ` Other loot: ${drops}.` : ''}`;
+}
+
+/**
+ * Batch 16 step 5zzd: whether a loss at Key `level` here leaves the next Key at `level`, because the floor (KEYS.floorGap
+ * under the best Key won anywhere, keyLevelOf) holds it up. The 5zza panel's min-maxer read "-1 on a loss" and "Key -1
+ * to +64", then met +65 again.
+ */
+export function keyLossHeld(h: Pick<HeroProfile, 'keyBest'>, _place: DungeonId, level: number): boolean {
+  return KEYS.floorGap > 0 && level > 1 && topKeyWon(h) - KEYS.floorGap >= level;
+}
+
+/**
+ * Batch 16 step 5zzh: how many of 100 wins at Key `level` in `place` give the chest piece made over worn gear (above):
+ * all of them at the hero's own Key, fewer on a lower picked one (keyPieceShare). The Key sheet and the end screen both
+ * read it here, so they can't disagree. 0 below the caps.
+ */
+export function keyUpgradeOdds(h: HeroProfile, place: DungeonId, level: number): number {
+  return keyUpgradePiece(h) ? Math.max(1, Math.round(100 * keyPieceShare(level, keyLevelOf(h, place)))) : 0;
+}
+
+/**
+ * The chase past the caps, for a run that brought nothing better (batch 14 fix 7c): the Key the next Key run here is
+ * played at, and how many of 100 wins there bring better gear. Until batch 16 step 5zzh it searched for the lowest Key
+ * whose ordinary drops pass the lowest worn piece and left out the chest piece made over worn gear, so an hour-15 save
+ * read "Win at Key +98 here" while every win at its own +46 bettered a worn slot (tools/keyups.ts KEY=own: 500 of 500 on
+ * three saves). Undefined below the caps, outside a place with a Key, or with nothing worn.
+ */
+export function keyChase(h: HeroProfile, place: DungeonId | undefined): { key: number; odds: number } | undefined {
+  if (!place || !keyUpgradePiece(h) || !SOLO_DUNGEON_IDS.includes(place) || !equippedItems(h).length) return undefined;
+  const key = keyPlayed(h, place);
+  return { key, odds: keyUpgradeOdds(h, place, key) };
+}
+
+/**
+ * "Win at Key +46 here: better gear", or on a lower picked Key "Win Key +20: 43% for better gear" (one line at 320 px,
+ * PROGRESS_LINE_MAX). It says what to do and what it brings (batch 16 steps 5e and 5ze).
+ */
+export function keyChaseLine(c: { key: number; odds: number }): string {
+  return c.odds >= 100 ? `Win at Key +${c.key} here: better gear` : `Win Key +${c.key}: ${c.odds}% for better gear`;
 }

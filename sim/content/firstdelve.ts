@@ -36,6 +36,13 @@ export const FIRST_DELVE = {
   hp: 0.85,
   dmg: 0.5,
   /**
+   * Batch 15 step 13a1 (docs/design/fight-danger.md): the rooms hit for real. They can't be lost (the 1-health floor,
+   * opening.md rule 1), so in the rooms only, every hit on the hero is `hit` x (on top of `dmg`) and walking foes walk
+   * `walk` x faster (FOE_PACE's walk), R1's hounds `houndWalk` x (so they stay slower than a normal pack's). The Kiln Mother's fight keeps its own
+   * numbers, and the hero walks through her door at full health (`doorHeal`), so what the rooms take doesn't carry in.
+   */
+  room: { hit: 3, walk: 2.4, houndWalk: 1.4, doorHeal: true },
+  /**
    * The Kiln Mother's health share in the opening (with `hp` on top), tuned so her short fight lasts about 60-90 s.
    * 2.7 -> 2.5 (27 Nov 2026, CP3 panel: 2 of 3 testers called her a sponge with a dead last 15 s): tools/kmfight.ts
    * FIRST=1 ULVL=1, 20 seeds, median 71 -> 65 s at average skill, 70 -> 65 s at novice, range 58-81 s.
@@ -100,7 +107,11 @@ export const FIRST_DELVE = {
    * ready to press, and the game freezes on its button once (client OpeningCoach hold 'fire'). A loss still goes to the
    * rematch at her door, Combustion in hand.
    */
-  midFire: { at: 0.5 },
+  /**
+   * `quiet` (batch 15 step 13a1): her lines wait this many s after it lights, so none of them takes the banner from
+   * "Combustion is lit!" (a stage line due on the same tick replaced it once the rooms changed how runs reach her).
+   */
+  midFire: { at: 0.5, quiet: 3 },
   /** The one lit upgrade on the Forge after fight 1 (or after winning it anyway): this action-bar slot opens early. */
   upgrade: { slot: 2 },
   /** Her lines in the opening (opening.md), in place of the seed's pick from sim/content/kilnmother.ts. */
@@ -112,17 +123,23 @@ export const FIRST_DELVE = {
 };
 
 /**
- * The opening's banner line for each room, in place of the fight's usual tip (opening.md coach lines). `q` is the
- * hero's first button (Flame Wave for the Emberwright). `quench` is the interrupt or stun (action slot 4, the blue
+ * The opening's banner line for each room, in place of the fight's usual tip (opening.md coach lines). `_q` (the hero's first
+ * button) is no longer named here since batch 16 step 5c; callers still pass it. `quench` is the interrupt or stun (action slot 4, the blue
  * button): Quench, Kick, Shield Toss, Hush or Clinker. F opens at character level 1 (SLOT_UNLOCK, #898); with `quench`
  * left out the caster's line teaches stepping out of the cast instead. `rematch`: the Forge upgrade's name in a rematch.
+ * `ranged`: a hero that shoots only while standing (PLANT classes).
  * R3's red and R5's blue lines show at the moment they're needed (client/coach.ts), so their rooms open on an empty line.
  */
-export function coachLine(encounter: EncounterId, quench?: string, q = 'Flame Wave', rematch?: string): string | undefined {
+export function coachLine(encounter: EncounterId, quench?: string, _q = 'Flame Wave', rematch?: string, ranged = false): string | undefined {
   // Epic bosses step 2: the rematch's one line points at the Forge's new button.
   if (encounter === 'kilnMother' && rematch) return `${rematch} is lit. Tap it when she cracks.`;
   switch (encounter) {
-    case 'pack': return `Your attack fires on its own. Tap ${q} when they bunch up.`;
+    // Batch 16 step 5c (19 Dec panel: a new player stood still as told and the hounds took 120 -> 23; no line named
+    // Roll before R3): the room's line names Roll before the first bite. Q is taught by the coach's cast line on its
+    // own button (client/coach.ts castLine). Words open to Steve's veto.
+    // Batch 16 step 5x (kid, survivors fan: this line and "Stand still to shoot" read as two rules): a ranged hero
+    // (`ranged`, PLANT) shoots only while it stands, so its line says that first.
+    case 'pack': return ranged ? 'Stand and your attack fires on its own. Hounds bite up close: Roll away.' : 'Your attack fires on its own. Hounds bite up close: Roll away.';
     case 'wardens': return '';
     case 'brute': return quench ? '' : 'The bar over the Brute is a cast. When it fills, the Brute pounds the ground: step out of the ring.';
     case 'kilnMother': return quench ? 'Roll out of the red. Quench her blue cast.' : 'Roll out of the red.';
@@ -154,8 +171,9 @@ export const OPENING_LINES = {
    * The opening's first "cast" line, on the first button once the hero can pay for it (batch 4 step 4: "HEAT, 0 to 45
    * with no clear goal"). `res` is the class's resource (Heat for the Emberwright).
    */
-  cast: (res: string) => `${res} builds as you fight. Tap to spend it.`,
-  castKeys: (res: string, key: string) => `${res} builds as you fight. Press ${key} to spend it.`,
+  // Batch 16 step 5q (new player, kid: "is more Heat good or bad?"): the line says it is fuel.
+  cast: (res: string) => `${res} is your skill fuel. It builds as you fight: tap to spend it.`,
+  castKeys: (res: string, key: string) => `${res} is your skill fuel. It builds as you fight: press ${key} to spend it.`,
   /** Fight 1, at half her health (FIRST_DELVE.midFire): the Forge's upgrade lights, and the game freezes on its button. */
   fire: (name: string) => `${name} is lit! Tap it for a big hit.`,
   fireKeys: (name: string, key: string) => `${name} is lit! Press ${key} for a big hit.`,

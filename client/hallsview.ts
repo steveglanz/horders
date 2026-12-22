@@ -53,6 +53,14 @@ export interface HallsFrame {
   zoomMax: number;
 }
 
+/**
+ * The green tag on a sealed room's grate while your party fights inside (co-op and Fill with bots). Batch 16 step 5g
+ * (19 Dec panel, survivors fan + co-op duo): "Join your party", standing inside the room among the party, read as an
+ * invite or a nameplate on a hero. It says what to do now, and stands on your side of the bars (design call, Steve may
+ * veto the words).
+ */
+export const WALK_IN_LABEL = 'Walk in to help';
+
 export class HallsView {
   /** How much more than today's view the camera shows (1 = today, >1 zooms out): the room fit. */
   zoomK = 1;
@@ -67,9 +75,18 @@ export class HallsView {
   private mapBox: HTMLDivElement;
   private mapCanvas: HTMLCanvasElement;
   private mapBtn: HTMLButtonElement;
+  /** The Map button's label when its width was last measured for the chip row (batch 16 step 5zd); '' while hidden. */
+  private mapWKey = '';
   private arrow: HTMLDivElement;
   /** Batch 8 step 5 (kid words): the room arrow's gold chevron, pointing down at the door guard while you look for it. */
   private guardMark: HTMLDivElement;
+  /**
+   * Batch 16 step 5zt: the door guard's chevron on screen (px in the canvas box, as HallsFrame.project gives), or null.
+   * GameScene keeps a hit name off it (5zr panel, new player: "Ground Pound!" sat behind the chevron).
+   */
+  guardAt: { l: number; r: number; t: number; b: number } | null = null;
+  /** Batch 16 step 5zt: the way-on arrow's box the same way (44 x 40 px turned any way: 26 px round its point), or null. */
+  arrowAt: { l: number; r: number; t: number; b: number } | null = null;
   /** H2b: the "Sealed" tag beside the arrow while you're shut out of a sealed room ("Walk in" on its grate in co-op). */
   private tag: HTMLDivElement;
   private fadeEl: HTMLDivElement;
@@ -154,6 +171,7 @@ export class HallsView {
     this.floor.destroy();
     this.rings.destroy();
     for (const s of this.sleepers) s.destroy();
+    document.body.classList.remove('hallsMapOpen');
     this.mapBox.remove();
     this.mapBtn.remove();
     this.arrow.remove();
@@ -168,9 +186,12 @@ export class HallsView {
     for (const s of this.sleepers) s.setVisible(false);
     this.mapBox.hidden = true;
     this.mapBtn.hidden = true;
+    document.body.classList.remove('hallsMapOpen');
     this.arrow.hidden = true;
     this.tag.hidden = true;
     this.guardMark.hidden = true;
+    this.guardAt = null;
+    this.arrowAt = null;
   }
 
   private fadeStep(dt: number): void {
@@ -531,8 +552,17 @@ export class HallsView {
     const show = !f.compact || this.open;
     this.mapBox.hidden = !show;
     this.mapBtn.hidden = !f.compact || fighting;
-    this.mapBtn.textContent = this.open ? 'Close' : 'Map';
+    const label = this.open ? 'Close' : 'Map';
+    if (this.mapBtn.textContent !== label) this.mapBtn.textContent = label;
+    // Batch 16 step 5zd (small phone panel, 20 Dec, 320 px with Large text: "Combustion ready" ran under "Close", which
+    // is wider than "Map"): the chip row ends short of the button's own width (index.html #fxRow --mapw).
+    const wKey = this.mapBtn.hidden ? '' : label;
+    if (wKey && wKey !== this.mapWKey) document.body.style.setProperty('--mapw', `${Math.ceil(this.mapBtn.getBoundingClientRect().width)}px`);
+    this.mapWKey = wKey;
     this.mapBox.classList.toggle('big', f.compact && this.open);
+    // Batch 16 step 5d: the opened map is centred over the action bar's place (out of a fight only), so the bar and the
+    // room arrow step aside while it is open (index.html body.hallsMapOpen).
+    document.body.classList.toggle('hallsMapOpen', f.compact && this.open);
     if (!show) return;
     // The map's bounds in world units (H2c rooms by their outline, H1's by their circle), cached: the map never moves.
     this.bounds ??= mapBounds(m);
@@ -544,16 +574,13 @@ export class HallsView {
     let boxW = 128, boxH = 128;
     let place: { left: number; top: number } | null = null;
     if (big) {
-      // A phone's opened map takes the larger of two clear areas: above the action bar (full width), or beside it
-      // (landscape: the bar holds the bottom right). Both start under the Map button, so the top row stays readable.
+      // A phone's opened map takes the screen under the Map button, centred, over the action bar (it opens only out of a
+      // fight, and a tap on it closes it). Batch 16 step 5d (19 Dec panel, new player and veteran: "a narrow column
+      // pushed to the left, not centred"): it used to take the larger of the areas above or beside the bar, and a tall
+      // map always won the strip beside it, which on a portrait phone is the left half.
       const W = window.innerWidth, H = window.innerHeight, g = 8;
       const top = (this.mapBtn.getBoundingClientRect().bottom || 98) + g;
-      const bar = document.getElementById('actionbar')?.getBoundingClientRect();
-      const barTop = bar && bar.height ? bar.top : H, barLeft = bar && bar.width ? bar.left : W;
-      let areas = [
-        { left: 12, top, w: W - 24, h: barTop - g - top },
-        { left: 12, top, w: barLeft - g - 12, h: H - 12 - top },
-      ];
+      let areas = [{ left: 12, top, w: W - 24, h: H - 12 - top }];
       // Party frames win (design, 25 Nov: health keeps a party alive): an area that would cover them gives way to the
       // part of it beside the frames or below them, whichever fits the map bigger.
       const pe = document.getElementById('party');
@@ -572,7 +599,9 @@ export class HallsView {
       place = a;
     }
     const fit = Math.min(boxW / (x1 - x0), boxH / (y1 - y0));
-    const cw = Math.max(64, Math.round(Math.min(boxW, (x1 - x0) * fit + 16))), chh = Math.max(64, Math.round(Math.min(boxH, (y1 - y0) * fit + 16)));
+    // Batch 16 step 5d: a phone's opened map is a sheet as wide as its area, the map centred in it, so the marks' words
+    // fit beside a tall map (the opening's is five times taller than wide) and it no longer reads as a thin column.
+    const cw = big ? boxW : Math.max(64, Math.round(Math.min(boxW, (x1 - x0) * fit + 16))), chh = Math.max(64, Math.round(Math.min(boxH, (y1 - y0) * fit + 16)));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     // Redrawn about 6 times a second (enough for dots walking), or at once when something changed.
     const locks = m.rooms.map((r) => { const l = lockOf(r); return l < 0 ? '-' : l < GRATE_WARN ? 'w' : 's'; }).join('');
@@ -581,8 +610,10 @@ export class HallsView {
     this.mapStamp = stamp;
     // Centred in its clear area (inline, so the stylesheet's centring is only the fallback).
     if (place) {
-      this.mapBox.style.left = `${Math.round(place.left + (boxW - cw) / 2)}px`;
-      this.mapBox.style.top = `${Math.round(place.top + (boxH - chh) / 2)}px`;
+      // The box's own border counts (it sat 4 px right of centre).
+      const bw = this.mapBox.offsetWidth - this.mapBox.clientWidth, bh = this.mapBox.offsetHeight - this.mapBox.clientHeight;
+      this.mapBox.style.left = `${Math.round(place.left + (boxW - cw - bw) / 2)}px`;
+      this.mapBox.style.top = `${Math.round(place.top + (boxH - chh - bh) / 2)}px`;
       this.mapBox.style.transform = 'none';
       this.mapBox.style.bottom = 'auto';
     } else this.mapBox.style.left = this.mapBox.style.top = this.mapBox.style.transform = this.mapBox.style.bottom = '';
@@ -678,9 +709,14 @@ export class HallsView {
       else if (pk.state === 'asleep') mark(X(pk.x), Y(pk.y), half, '#ff4d3d');
       else mark(X(pk.x), Y(pk.y), half, MAP_GLAZE.room, '#ff4d3d');
     }
+    const guard = m.packs.find((p) => p.guard);
+    // Batch 16 step 5d (19 Dec panel: "no labels or legend, just brown circles"): the door guard is marked wherever it
+    // stands, seen or not, with the gold ring of its chevron (#hallsGuard), until it falls.
+    const guardUp = !!guard && guard.state !== 'cleared' && !guard.skipped;
+    if (guardUp && !m.seen[guard.room]) mark(X(guard.x), Y(guard.y), Math.max(3 * px, 60 * sc), MAP_GLAZE.dark, GOLD);
+    else if (guardUp) { const h = Math.max(3 * px, 60 * sc) + 2 * px; ctx.strokeStyle = GOLD; ctx.lineWidth = 2 * px; ctx.strokeRect(Math.round(X(guard.x)) - h, Math.round(Y(guard.y)) - h, 2 * h, 2 * h); }
     // The boss door: always marked (gold once open), so the goal is never a mystery. A slab with an ink outline and a
     // light lip on top.
-    const guard = m.packs.find((p) => p.guard);
     const dx = Math.round(X(m.door.x) - 9 * px), dy = Math.round(Y(m.door.y) - 4 * px);
     ctx.fillStyle = ink; ctx.fillRect(dx - px, dy - px, 18 * px + 2 * px, 8 * px + 2 * px);
     ctx.fillStyle = guard?.state === 'cleared' ? GOLD : MAP_GLAZE.door;
@@ -700,6 +736,35 @@ export class HallsView {
       }
       else mark(X(q.x), Y(q.y), 3 * px, '#5fe07a');
     }
+    // Batch 16 step 5d: the opened map says what its three marks are, in words beside them: you, the door guard (until
+    // it falls) and the boss door. tools/waycheck.cjs reads data-marks.
+    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean }[] = [];
+    if (big) {
+      const me = this.world.heroData(this.world.acting).player;
+      if (me.hp > 0) marks.push({ x: X(me.x), y: Y(me.y), half: 6 * px, text: 'You', col: '#5fe07a', left: true });
+      if (guardUp) marks.push({ x: X(guard.x), y: Y(guard.y), half: Math.max(3 * px, 60 * sc) + 2 * px, text: 'Door guard', col: GOLD });
+      marks.push({ x: X(m.door.x), y: Y(m.door.y), half: 9 * px, text: guard?.state === 'cleared' ? 'Boss door: open' : 'Boss door', col: guard?.state === 'cleared' ? GOLD : MAP_GLAZE.doorLip });
+      ctx.font = `700 ${12 * px}px ${getComputedStyle(this.mapBox).fontFamily || 'sans-serif'}`;
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      const placed: { y: number; left: boolean }[] = [];
+      for (const k of marks) {
+        const tw = ctx.measureText(k.text).width, gap = 5 * px;
+        // Its own side (you on the left, so you and the guard don't share a line), the other side when a word already
+        // sits there at its height (a short map puts the guard just under the door), else the side with room.
+        let left = !!k.left;
+        if (placed.some((q) => q.left === left && Math.abs(q.y - k.y) < 15 * px)) left = !left;
+        if (left && k.x - k.half - gap - tw < 2 * px) left = false;
+        else if (!left && k.x + k.half + gap + tw > SW - 2 * px) left = true;
+        placed.push({ y: k.y, left });
+        ctx.textAlign = left ? 'right' : 'left';
+        const tx = left ? k.x - k.half - gap : k.x + k.half + gap;
+        ctx.strokeStyle = ink; ctx.lineWidth = 3 * px; ctx.strokeText(k.text, tx, k.y);
+        ctx.fillStyle = k.col; ctx.fillText(k.text, tx, k.y);
+      }
+    }
+    const said = marks.map((k) => k.text).join(',');
+    if (this.mapBox.dataset.marks !== said) this.mapBox.dataset.marks = said;
   }
 
   /**
@@ -710,21 +775,26 @@ export class HallsView {
    * arrow at all; tools/doorcheck.ts walks it.
    */
   private drawArrow(m: HallsMap, f: HallsFrame): void {
+    this.arrowAt = null;
     // H2b co-op: shut out of a sealed room (the grates dropped with you outside), the arrow turns grey with a "Sealed"
     // tag and points at that room, so you know where your party is and why you can't reach it yet.
     const shut = this.shutOut(m, f.px, f.py);
-    const goal = shut ?? (this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py));
+    // Batch 16 step 5zc: holding an ember (Carry the ember), the arrow points at the brazier, fight or not.
+    const job = this.world.emberJob, carry = !shut && !!job && this.world.carrying(this.world.acting);
+    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py));
     // Grates let heroes in, never out (#731, co-op only): shut out of your party's room, the arrow and tag turn green
     // (green is good) and say "Walk in", since the red bars alone read as a wall (phone pass, Hammerdeep Halls, 25 Nov).
     const walkIn = !!shut && this.world.heroes.length > 1;
     this.arrow.classList.toggle('sealed', !!shut && !walkIn);
     this.arrow.classList.toggle('in', walkIn);
     this.tag.classList.toggle('in', walkIn);
-    const label = walkIn ? 'Walk in' : 'Sealed';
+    // Batch 15 step 13e (survivors fan): a bare "Walk in" by the door read as a debug label stuck on a foe. It says whose
+    // fight is in there; the grate still lets you in.
+    const label = walkIn ? WALK_IN_LABEL : 'Sealed';
     if (this.tag.textContent !== label) this.tag.textContent = label;
     this.tag.hidden = true;
     if (!goal) { this.arrow.hidden = true; return; }
-    const wp = arrowWay(m, f.px, f.py, goal, this.arrowMemo);
+    const wp = carry ? goal : arrowWay(m, f.px, f.py, goal, this.arrowMemo);
     const at = f.project(wp.x, wp.y);
     // Only the goal itself, in view and walkable straight, hides the arrow: a turn on screen still needs pointing at.
     const atGoal = wp.x === goal.x && wp.y === goal.y;
@@ -746,8 +816,10 @@ export class HallsView {
         const d = Math.hypot(gr.x - f.px, gr.y - f.py);
         if (d < bd) { bd = d; best = gr; }
       }
-      const gp = best ? f.project(best.x + best.ux * 120, best.y + best.uy * 120) : null; // inside, past the bars: clear of them and your hero
-      if (gp && gp.x > 30 && gp.x < W - 30 && gp.y > 60 && gp.y < H - 14 && !underBar(gp.x, gp.y, 36, 14)) {
+      // Your side of the bars, between you and them (batch 16 step 5g: inside, it stood among the party like a nameplate).
+      const out = Math.min(70, bd / 2);
+      const gp = best ? f.project(best.x - best.ux * out, best.y - best.uy * out) : null;
+      if (gp && gp.x > 56 && gp.x < W - 56 && gp.y > 60 && gp.y < H - 14 && !underBar(gp.x, gp.y, 56, 14)) {
         this.arrow.hidden = true;
         this.tag.hidden = false;
         this.tag.style.transform = `translate(${f.rect.left + gp.x}px, ${f.rect.top + gp.y}px) translate(-50%, -50%)`;
@@ -774,6 +846,7 @@ export class HallsView {
       if (ey - 26 < qb && ex + 26 > ql && ex - 26 < qr) ey = qb + 26;
     }
     this.arrow.hidden = false;
+    this.arrowAt = { l: ex - 26, r: ex + 26, t: ey - 26, b: ey + 26 };
     this.arrow.style.transform = `translate(${f.rect.left + ex}px, ${f.rect.top + ey}px) rotate(${a}rad)`;
     if (shut) {
       // The tag sits just inside the arrow, toward the screen's middle, kept on screen.
@@ -794,6 +867,7 @@ export class HallsView {
     const k = m.packs.findIndex((p) => p.guard);
     const g = m.packs[k];
     const el = this.guardMark;
+    this.guardAt = null;
     if (!g || g.state === 'cleared' || g.skipped) { el.hidden = true; return; }
     let lead: { x: number; y: number } | null = null;
     if (g.state === 'asleep') {
@@ -822,6 +896,8 @@ export class HallsView {
     if (!at || at.x < 20 || at.x > W - 20 || at.y < top || at.y > H - 10) { el.hidden = true; return; }
     // No room above (a foe just under the target frame): it sits under the foe's feet pointing up instead.
     const up = y - 30 < top;
+    // The chevron's box (its ::before is 30 x 28 px, turned to point down or up; it bobs 4 px), for GameScene's hit names.
+    this.guardAt = up ? { l: at.x - 18, r: at.x + 18, t: at.y + 22 - 8, b: at.y + 22 + 30 } : { l: at.x - 18, r: at.x + 18, t: y - 30, b: y + 8 };
     el.hidden = false;
     el.style.transform = `translate(${f.rect.left + at.x}px, ${f.rect.top + (up ? at.y + 22 : y)}px) rotate(${up ? -90 : 90}deg)`;
   }

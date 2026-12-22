@@ -16,8 +16,9 @@
  * Kept free of the DOM so tests can check the lit set; the hub owns the canvas, the plates and the timers.
  */
 import { HeroProfile } from '../sim/hero';
-import { boardOpen } from '../sim/noticeboard';
-import { journalOpen } from '../sim/journal';
+import { savedRuns } from '../sim/hero';
+import { boardOpen, NOTICE_BOARD_RUNS } from '../sim/noticeboard';
+import { bossesFelled, JOURNAL_BOSSES, journalOpen } from '../sim/journal';
 import { homeHub } from './opening';
 import { TOWN_PAL, TOWN_SPRITES } from './townkit';
 
@@ -58,6 +59,30 @@ export function townState(h: HeroProfile): TownState {
   };
 }
 
+/**
+ * Batch 15 step 13d (panel: the new player tapped the place pill twice, the kid tapped the board and the houses, and
+ * nothing happened). A dark building still looks like a house you can tap, so a tap on one gets the Hearthkeeper's
+ * line on when it opens, as the hero chip does on the home hub (batch 14 fix 7g). Her voice: no "!", 15 words at most.
+ */
+export function darkLine(b: Building, h: HeroProfile): string {
+  if (b === 'board') {
+    const n = Math.max(1, NOTICE_BOARD_RUNS - savedRuns(h));
+    return `The Notice Board opens after ${n} more ${n === 1 ? 'delve' : 'delves'}. It posts daily runs.`;
+  }
+  if (b === 'journal') {
+    const n = Math.max(1, JOURNAL_BOSSES - bossesFelled(h).length);
+    return `The Journal opens when you fell ${n === 1 ? 'one more boss' : `${n} more bosses`}.`;
+  }
+  if (b === 'trade') return 'The Trade Hall opens after your next delve, with the other classes.';
+  if (b === 'long') return 'The Long Hall opens after your next delve. Friends delve with you there.';
+  return 'The Forge is open. Tap its sign.';
+}
+/** The Hearthkeeper's answers on the home hub, where the place pill and the Hearth don't open the Delve sheet yet. */
+export const HOME_TAP_LINES = {
+  pill: 'More places and tiers open after your next delve. Tap Delve to go down.',
+  hearth: 'The Hearth picks your delve once Wick wakes. For now, tap Delve.',
+};
+
 /** Each building's logical rect (the tap area) and where its name plate's top-centre sits. */
 export interface Spot { x: number; y: number; w: number; h: number; px: number; py: number }
 export const TOWN_SPOTS: Record<Building, Spot> = {
@@ -87,9 +112,17 @@ export const HEARTH_AT = { x: 64, y: 106 };
  */
 export const HEARTH_PLATE = { px: 62, py: 104, name: 'Hearth', does: 'Pick a delve' };
 
-/** The whole-number scale that fits the scene in a box (town.md: 390x844 gives x3, 320x568 gives x2). */
-export function townScale(boxW: number, boxH: number): number {
-  return Math.max(1, Math.floor(Math.min(boxW / TOWN_W, boxH / TOWN_H)));
+/**
+ * Batch 16 step 5zd (small phone panel, 20 Dec, 320x568 with Large text): a two-row Hearthkeeper line or a "New" place
+ * pill made the foot ~16 px taller, the box fell to 309 px (x2 needs 320) and the scene dropped to x1, where the six
+ * name plates sat on each other. On a phone held upright the scene may lose up to this many logical px of night sky off
+ * its top (the Long Hall's roof starts at y 30) to keep the bigger scale; the box clips the sky (clay.css #town).
+ */
+export const SKY_CROP = 26;
+/** The whole-number scale that fits the scene in a box (town.md: 390x844 gives x3, 320x568 gives x2). `crop`: logical
+ * px of sky the box may cut off the scene's top (SKY_CROP on an upright phone, 0 elsewhere). */
+export function townScale(boxW: number, boxH: number, crop = 0): number {
+  return Math.max(1, Math.floor(Math.min(boxW / TOWN_W, boxH / (TOWN_H - crop))));
 }
 
 // Glaze ramps (tools/kit/glaze.py RAMPS), only the steps the town uses.

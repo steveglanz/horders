@@ -3,7 +3,8 @@
 // coach and banner lines as they show, the first draft line, the short Kiln Mother's lines and moves (PR 3), and the end; then a second fresh save quits mid-opening and
 // must land back on the wake screen with no run counted. PR 4 (Home): checks the end card, the hub after it (Delve and the Forge
 // only, reached by the Home card's one button) and that its Delve starts a normal Kiln tier 1 run. Also: no coach line runs off the
-// screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone)
+// screen, and a Quenched caster shows the Interrupted! pop with the stagger. node tools/openingcheck.cjs [outDir]   (after npm run build; VP=320x568 for a small phone;
+// SAVE_OUT=<file> writes the save on the home hub just after the first win)
 // The freezes (Steve 12 Dec): fight 1 must stop once for the roll and once for Quench; the check taps the lit button
 // (the roll freeze is answered by a push of the stick instead, batch 4 step 4).
 // Fight 1's turn (Steve 14 Dec, FIRST_DELVE.midFire): Combustion lights at half her health, the game freezes on it once
@@ -72,11 +73,15 @@ const playOut = async (page, said, shot, tag) => {
       const s = window.__ember.scene(); const w = s?.world;
       const q = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
       const ban = document.querySelector('#banner');
-      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', hint: q('#draft') && document.querySelector('#draftHint').classList.contains('lit') ? q('#draftHint') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
+      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', hint: q('#draft') && document.querySelector('#draftHint').classList.contains('lit') ? q('#draftHint') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], queued: (() => { const n = s?.hud?.pendingBanner?.(); return n ? `${n.title} | ${n.sub}` : ''; })(), km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
     });
     for (const [k, v] of [['coach', st.coach], ['banner', st.banner], ['draft', st.draft], ['hint', st.hint]]) {
       if (v && !said.some((x) => x.k === k && x.v === v)) { said.push({ k, v, t: st.t }); console.log(`  t=${st.t}s ${k}: ${v}`); }
     }
+    // 22 Dec: a banner's 3 s are real seconds, but the game runs at warp 3 here. Her line put back behind the "Fire Rings"
+    // warning (Hud.warnFirst) can be replaced by "Beat her in 30 s" 4 game seconds later, 1.3 s real, before its turn (CI,
+    // PR 1533); at the speed players play it has 4 s. So a line of hers waiting its turn is noted as well.
+    if (st.queued && !said.some((x) => x.k === 'queued' && x.v === st.queued)) { said.push({ k: 'queued', v: st.queued, t: st.t }); console.log(`  t=${st.t}s queued: ${st.queued}`); }
     // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
     const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' || st.kind === 'fire' ? st.kind : st.hounds.length ? 'hounds' : '';
     if (key && !shot.has(key)) { shot.add(key); await page.screenshot({ path: `${out}/2-${tag}${key}.png` }); }
@@ -90,6 +95,9 @@ const playOut = async (page, said, shot, tag) => {
       if (ban && !said.some((x) => x.k === 'banner' && x.v === ban)) { said.push({ k: 'banner', v: ban, t: st.t }); console.log(`  t=${st.t}s banner (on the freeze): ${ban}`); }
       await checkHold(page, hold, tag, holds);
     }
+    // Her fight runs at true speed: banners stay up for real seconds, so at warp 3 each one lasts 10 game seconds, and a
+    // line of hers that waits its turn behind a warning (batch 16 step 5zzj) can miss it, as it can't for a player.
+    if (st.km && tag !== 're-') await page.evaluate(() => { window.__ember.scene().warp = 1; });
     if (st.state === 'draft' && tag !== 're-') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
     if (st.end || st.state === 'ended') break;
     await page.waitForTimeout(150);
@@ -148,6 +156,25 @@ const playOut = async (page, said, shot, tag) => {
     })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   });
+  // Batch 16 step 5c: a line naming Roll must show before the hounds' first bite (a swing winding up) or first hit. The
+  // swing winds up 0.3 s, so this looks every animation frame (warp 3: about 2 game ticks a frame).
+  await page.evaluate(() => {
+    window.__bite = { rollAt: -1, rollLine: '', biteAt: -1, hurtAt: -1 };
+    const vis = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
+    const look = () => {
+      const w = window.__ember.scene()?.world;
+      if (w && w.firstDelve) {
+        const b = window.__bite;
+        const ban = document.querySelector('#banner')?.classList.contains('show') ? `${vis('#bannerTitle')} | ${vis('#bannerSub')}` : '';
+        for (const line of [vis('#coach'), ban]) if (b.rollAt < 0 && /\bRoll\b/.test(line)) { b.rollAt = w.time; b.rollLine = line; }
+        if (b.biteAt < 0 && w.enemies.some((e) => e.alive && e.kind === 'cinderhound' && e.swingT > 0)) b.biteAt = w.time;
+        if (b.hurtAt < 0 && Object.keys(w.player.hurtBy ?? {}).some((k) => /hound/i.test(k))) b.hurtAt = w.time;
+        if (b.biteAt >= 0 && b.hurtAt >= 0) return;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   const said = [];
   const shot = new Set();
   // Fight 1's turn (14 Dec): Combustion lights at half her health (with its freeze), and the bot wins fight 1.
@@ -164,9 +191,16 @@ const playOut = async (page, said, shot, tag) => {
   // Each freeze once, in fight 1 (stored per browser once answered).
   console.log('holds:', holds.join(', '));
   if (holds.join() !== 'roll,quench,fire') fail(`expected one roll, one quench, then one fire hold in fight 1, got: ${holds.join(', ') || 'none'}`);
-  if (!said.some((x) => x.v.includes('Your attack fires on its own. Tap Flame Wave'))) fail('no R1 line');
+  if (!said.some((x) => /(Your|Stand and your) attack fires on its own\. Hounds bite up close: Roll away\./.test(x.v))) fail('no R1 line');
+  const bite = await page.evaluate(() => window.__bite);
+  const f1 = (t) => (t < 0 ? 'never' : `t=${t.toFixed(2)}s`);
+  console.log(`hounds: Roll line ${f1(bite.rollAt)} ("${bite.rollLine}"), first bite wind-up ${f1(bite.biteAt)}, first hound hit ${f1(bite.hurtAt)}`);
+  const firstBite = [bite.biteAt, bite.hurtAt].filter((t) => t >= 0).sort((a, b) => a - b)[0] ?? -1;
+  if (bite.rollAt < 0) fail('no line named Roll in the opening');
+  else if (firstBite >= 0 && bite.rollAt > firstBite) fail(`the Roll line came after the hounds' first bite (${f1(bite.rollAt)} > ${f1(firstBite)})`);
   if (!said.some((x) => x.v === 'Red on the floor is a hit coming. Tap Roll or flick the stick to get out.')) fail('no roll line');
-  if (!said.some((x) => x.k === 'draft' && x.v === 'Sparks are power-ups for this delve. Pick one.')) fail('no draft line');
+  // Batch 16 step 5a: the first draft's header says the run level and what it brings, over the Spark line.
+  if (!said.some((x) => x.k === 'draft' && /^Run level \d+: a SparkSparks are power-ups for this delve\. Pick one\.$/.test(x.v))) fail('no draft line');
   // Batch 4 step 4: the first draft says to hold a card (lit). (The first cast line, which says what Heat is for, is gone
   // before a poll sees it: the bot casts on the tick it can. tests/opening-run.test.ts checks its words.)
   if (!said.some((x) => x.k === 'hint' && x.v === 'Hold a card to read more about it.')) fail('no lit "hold a card" line on the first draft');
@@ -186,14 +220,14 @@ const playOut = async (page, said, shot, tag) => {
     // A short portrait phone (height <= 700) shows one-line banners: her first sentence (small-phone recheck 13 Dec).
     const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
     const want = vw <= 560 && vh <= 700 && vh > vw ? line.replace(/^(.*?[.!?])\s.*$/, '$1') : line;
-    if (!said.some((x) => x.k === 'banner' && x.v === `The Kiln Mother | ${want}`)) fail(`her line did not show: ${want}`);
+    if (!said.some((x) => (x.k === 'banner' && x.v === `The Kiln Mother | ${want}`) || (x.k === 'queued' && x.v === `The Kiln Mother | ${line}`))) fail(`her line did not show: ${want}`);
   }
   if (said.some((x) => /Stage 2|Phase 2/.test(x.v))) fail('a stage title showed in the short Kiln Mother');
   const off = await page.evaluate(() => window.__coachOff);
   if (off.length) fail(`coach lines off the screen: ${[...new Set(off)].join(', ')}`);
   const pops = await page.evaluate(() => window.__pops);
   console.log('Quench pops:', JSON.stringify(pops));
-  if (!pops.some((t) => /^Interrupted!.+stopped\. Staggered: double damage$/.test(t))) fail('no Interrupted! pop with the stagger on a Quenched caster');
+  if (!pops.some((t) => /^Quenched!.+stopped\. Staggered: double damage$/.test(t))) fail('no Quenched! pop with the stagger on a Quenched caster');
   console.log('first Quench banner:', said.some((x) => x.v.startsWith('It fears water. Of course it does.')));
 
   // PR 4 Home: the end card, then the hub after it (Delve and the Forge only), then Delve again is Kiln tier 1.
@@ -212,10 +246,10 @@ const playOut = async (page, said, shot, tag) => {
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/5-home.png` });
   console.log('home card:', JSON.stringify(home));
-  if (!home.home || home.title !== 'Back in Wick') fail('the opening did not end on the Home card');
+  if (!home.home || home.title !== 'Victory') fail('the opening did not end on the Home card');
   const kept = await page.evaluate(() => ({ fire: !!window.__ember.hero().openingFire, losses: window.__ember.hero().openingLosses ?? 0 }));
   if (!kept.fire || kept.losses) fail(`the won fight 1 did not keep Combustion, or counted a loss: ${JSON.stringify(kept)}`);
-  if (!/^You carried home \d+ embers?\.$/.test(home.embers) || home.embers !== `You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`) fail('the embers line is wrong');
+  if (!/^You carried home \d+ embers?\. The Forge turns them into stronger gear\.$/.test(home.embers) || !home.embers.startsWith(`You carried home ${home.purse} ${home.purse === 1 ? 'ember' : 'embers'}.`)) fail('the embers line is wrong');
   if (!/Dodge rolls \d+/.test(home.tiles) || !/Blue casts stopped \d+/.test(home.tiles)) fail('Dodge rolls / Blue casts stopped missing');
   if (home.keeper !== 'Bring more.') fail('no "Bring more."');
   if (home.items !== 1) fail(`the opening gave ${home.items} items, not 1`);
@@ -234,6 +268,8 @@ const playOut = async (page, said, shot, tag) => {
       pill: document.querySelector('#placePill').textContent.trim(), say: document.querySelector('#townSay').hidden ? '' : document.querySelector('#townSay').textContent };
   }, `(${shown})`);
   await page.screenshot({ path: `${out}/6-hub.png` });
+  // SAVE_OUT=<file> (batch 15 step 13d): keep this fresh save, just after the first win, for uxaudit's HOMEHERO.
+  if (process.env.SAVE_OUT) fs.writeFileSync(process.env.SAVE_OUT, await page.evaluate(() => localStorage.getItem('horders.hero.v1')));
   if (!(await page.evaluate(() => document.querySelector('#end').hidden))) fail('the end screen still shows over the hub');
   console.log('hub after:', JSON.stringify(hub));
   // The town of Wick (docs/design/town.md): the home hub is the scene with only the Forge lit (its plate says Upgrade),

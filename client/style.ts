@@ -121,7 +121,8 @@ export const SIGNAL_CLEARANCE = 25;
 export const CAMERA = { pitchDeg: 55, fovDeg: 30, unitsAcross: 9, refWidthPx: 390, refHeightPx: 844 } as const;
 
 export const SIZE = {
-  /** Hero height in world units, and its target on screen. */
+  /** Hero height in world units, and its target on screen: THE hero-height number (polish.md F5). The 3D build
+   * measures it with tools/heroheight.cjs at 390x844; the camera's room-fit floor is its top (client/camera.ts). */
   heroUnits: 1.8,
   heroPx: [70, 80] as const,
   /** Smallest trash foe on screen. */

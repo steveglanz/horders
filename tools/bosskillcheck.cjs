@@ -9,6 +9,7 @@
 // Steady on every phone (top ten step 15): first, STEADY_S (60) seconds of real-speed play from the moment the run
 // is drawn, the bot walking the first rooms and fighting them as a player would; a frame there fails on the same rule
 // as the kill window (over FRAME_MS and over HITCH_X times that window's median).
+// The window starts once the run's late shader warm-up (renderer.ts warmLater) is done: see the note at tLoad below.
 // The rest of the trip to the boss runs at high warp (frames there aren't judged: warp packs many ticks into one frame).
 //
 //   npm run build && node tools/bosskillcheck.cjs              every launch place, seeds 1-3
@@ -90,8 +91,17 @@ async function one(browser, p, seed) {
         return r;
       };
     } };
-    for (const G of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) wrap(G, ['linkProgram', 'texImage2D', 'texSubImage2D', 'bufferData']);
+    for (const G of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) wrap(G, ['linkProgram', 'texImage2D', 'texSubImage2D', 'bufferData',
+      'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'getProgramParameter', 'getUniformLocation', 'getActiveUniform', 'readPixels', 'clear']);
     wrap(window.CanvasRenderingContext2D, ['drawImage', 'getImageData', 'putImageData']);
+    // Batch 16 step 1: which callback a slow frame spent its time in (rAF, idle, timers over 40 ms, with the caller).
+    const cb = window.__cb = [];
+    const wrapCb = (name) => { const o = window[name]; if (!o) return; window[name] = function (fn, ...a) {
+      if (typeof fn !== 'function') return o.call(this, fn, ...a);
+      const from = (new Error().stack.split('\n')[2] || '').trim().replace(/^at /, '').replace(/\(.*/, '').trim().slice(0, 40);
+      return o.call(this, function (...b) { const t = performance.now(); try { return fn.apply(this, b); } finally { const d = performance.now() - t; if (d > 40) cb.push([name, t, Math.round(d), from]); } }, ...a);
+    }; };
+    for (const n of ['requestAnimationFrame', 'requestIdleCallback', 'setTimeout']) wrapCb(n);
   });
   const page = await ctx.newPage();
   const errs = [];
@@ -111,8 +121,34 @@ async function one(browser, p, seed) {
     await page.evaluate(() => document.getElementById('startBtn').click());
     await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && window.__ember.look3d(), null, { timeout: 240000 });
     const tLoad = Date.now();
-    // Steady window: the bot plays at warp 1 for STEADY_S seconds of wall time, rAF deltas kept in the page. The first
-    // frames after the run is first drawn are the load itself (the loading card), so 3 settle frames aren't judged.
+    // Batch 16 step 1 (the never-lose flake): a run started straight from the hub, as here, has no warm-up from the
+    // title (client/prewarm3d.ts), so once it has drawn WARM_LATE_FRAMES frames its view builds the ~30 shader programs
+    // its first frame didn't, one at a time between frames (renderer.ts warmLater). On a phone's GPU a link is a few ms;
+    // on CI's software GPU (SwiftShader) each is about a second of GPU time, and in 18 CI windows on 19 Dec every frame
+    // over 3x the median came while those links ran (20-45 s of the 60 s window), the window's worst frame 1.0-1.9 s
+    // against limits of 1.1-1.9 s. So the bot plays at real speed until that warm-up is done and the steady window
+    // starts after it, judging play, not the software GPU's compiles; the warm-up's frames are printed, not judged.
+    // WARM_MAX_S caps the wait: a warm-up that never ends fails.
+    const WARM_MAX_S = Number(process.env.WARM_MAX_S || 150);
+    const warm = await page.evaluate((maxS) => new Promise((done) => {
+      const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 1;
+      const ds = [], t0 = performance.now(), l0 = (window.__slow || []).filter((e) => e[0] === 'linkProgram').length;
+      let last = t0;
+      const tick = (now) => {
+        ds.push(Math.round(now - last)); last = now;
+        const w = s.world, warming = !!s.hd2d?.stats().warming;
+        if (!warming || w.state === 'ended' || w.bossSpawned || now - t0 > maxS * 1000) {
+          const sorted = [...ds].sort((a, b) => a - b);
+          done({ warming, s: Math.round((now - t0) / 100) / 10, frames: ds.length, median: sorted[sorted.length >> 1] || 0, worst: sorted[sorted.length - 1] || 0,
+            links: (window.__slow || []).filter((e) => e[0] === 'linkProgram').length - l0, game: Math.round(w.time * 10) / 10 });
+        } else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }), WARM_MAX_S);
+    console.log(`${tag}: shader warm-up ${warm.warming ? 'NOT DONE' : 'done'} after ${warm.s} s real time (game ${warm.game} s), ${warm.links} program link(s), ${warm.frames} frames, median ${warm.median} ms, worst ${warm.worst} ms (not judged)`);
+    if (warm.warming && STEADY_S > 0) fail(`${tag}: the run's shader warm-up wasn't done after ${WARM_MAX_S} s`);
+    // Steady window: the bot plays at warp 1 for STEADY_S seconds of wall time, rAF deltas kept in the page, from the end
+    // of the warm-up above. 3 settle frames aren't judged.
     let steady = null;
     if (STEADY_S > 0) {
       steady = await page.evaluate((secs) => new Promise((done) => {
@@ -132,7 +168,19 @@ async function one(browser, p, seed) {
             const links = (window.__slow || []).filter((e) => e[0] === 'linkProgram' && e[1] >= m.t0).length;
             const worst = `at ${((start - m.t0) / 1000).toFixed(1)} s (game ${((m.gt[i] ?? 0) - m.game0).toFixed(1)} s): ${inIt.filter((e) => e[0] === 'linkProgram').length} program link(s)` +
               inIt.filter((e) => e[0] !== 'linkProgram').map((e) => `, ${e[0]} ${e[2]} ms in ${e[3] || '?'}`).join('') + `; ${links} link(s) in the window`;
-            done({ ds: m.ds, game: Math.round(w.time - m.game0), worst });
+            // Batch 16 step 1: every frame over 3x the window's median (at most 6), with what ran in it, and when the
+            // window's program links came (seconds from its start), so a flake names its cause in the CI log.
+            const med = [...m.ds].sort((a, b) => a - b)[m.ds.length >> 1] || 0;
+            const big = m.ds.map((d, j) => [d, j]).filter(([d]) => d > 3 * med).slice(0, 6).map(([d, j]) => {
+              const e = m.ts[j], s0 = e - d;
+              const cbs = (window.__cb || []).filter((c) => c[1] >= s0 - 1 && c[1] <= e).map((c) => `${c[0]} ${c[2]} ms from ${c[3] || '?'}`);
+              const sl = (window.__slow || []).filter((c) => c[1] >= s0 && c[1] <= e && (c[0] !== 'linkProgram' || c[2] > 30)).map((c) => `${c[0]} ${c[2]} ms in ${c[3] || '?'}`);
+              const lk = (window.__slow || []).filter((c) => c[0] === 'linkProgram' && c[1] >= s0 && c[1] <= e).length;
+              return `\n    ${d} ms at ${((s0 - m.t0) / 1000).toFixed(1)} s (game ${((m.gt[j] ?? 0) - m.game0).toFixed(1)} s): ${lk} link(s)` + [...cbs, ...sl].map((x) => '; ' + x).join('');
+            });
+            const at = (window.__slow || []).filter((e) => e[0] === 'linkProgram' && e[1] >= m.t0).map((e) => ((e[1] - m.t0) / 1000).toFixed(1));
+            const span = at.length ? ` (links from ${at[0]} to ${at[at.length - 1]} s)` : '';
+            done({ ds: m.ds, game: Math.round(w.time - m.game0), worst: worst + span + big.join('') });
           }
           else requestAnimationFrame(tick);
         };

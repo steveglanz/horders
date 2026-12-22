@@ -127,9 +127,27 @@ export function pixelFloorCanvas(color: string, cracked = false, ramps?: string[
 }
 const FLOOR_PAINTED = new Map<string, HTMLCanvasElement>();
 
+/**
+ * Batch 15 step 10 (cold start): every floor look paints its stones from the same seeds, so its three noise terms at a
+ * texel (wear, grit, soot, already scaled) are the same in every floor. The go tap paints five floor looks for the
+ * Kiln run (~60-130 ms each at 4x CPU, most of it this noise); work each texel's terms out once, by the same sums, and
+ * read them back (same values, so the same pixels). Stones start up to one tile out, so x runs to 2S; y stays in S.
+ */
+const FLOOR_S = 208, FLOOR_TERMS = new Float64Array(FLOOR_S * 2 * FLOOR_S * 3).fill(NaN);
+let floorNoise: [(x: number, y: number) => number, (x: number, y: number) => number, (x: number, y: number) => number] | undefined;
+/** The texel's offset in FLOOR_TERMS (wear x 1.1, grit x 0.5, soot's dark part x 2.2), worked out on first ask. */
+function floorTerms(): (x: number, y: number) => number {
+  const [wear, grit, soot] = floorNoise ??= [noise(FLOOR_S, 26, 3), noise(FLOOR_S, 8, 5), noise(FLOOR_S, 52, 7)];
+  return (x, y) => {
+    const o = (y * FLOOR_S * 2 + x) * 3;
+    if (Number.isNaN(FLOOR_TERMS[o])) { FLOOR_TERMS[o] = wear(x, y) * 1.1; FLOOR_TERMS[o + 1] = grit(x, y) * 0.5; FLOOR_TERMS[o + 2] = Math.min(0, soot(x, y) + 0.12) * 2.2; }
+    return o;
+  };
+}
+
 function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefined, shift: number): HTMLCanvasElement {
   const S = 208, ramp = nearestRamp(color, ramps), base = Math.max(shift < 0 ? 1 : 2, Math.min(4, stepOf(ramp, color) + shift)), r = rng(11);
-  const P = rampPainter(S, S, ramp), wear = noise(S, 26, 3), grit = noise(S, 8, 5), soot = noise(S, 52, 7);
+  const P = rampPainter(S, S, ramp), terms = floorTerms();
   const rows = [24, 30, 22, 28, 26, 32, 20, 26];
   let y0 = 0;
   for (const rh of rows) {
@@ -143,7 +161,8 @@ function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefin
         const L = lx === 1 || ly === 1, R = lx === sw - 1 || ly === rh - 1;
         const cx = lx <= 2 ? 0 : lx >= sw - 2 ? 1 : -1, cy = ly <= 2 ? 0 : ly >= rh - 2 ? 1 : -1;
         if (cx >= 0 && cy >= 0 && chip[cy * 2 + cx] && (lx === 1 || lx === sw - 1 || ly === 1 || ly === rh - 1)) { P.set(x, y, Math.max(0, base - 3)); continue; }
-        let v = lv + 0.25 + wear(x, y) * 1.1 + grit(x, y) * 0.5 + Math.min(0, soot(x, y) + 0.12) * 2.2;
+        const t = terms(x, y);
+        let v = lv + 0.25 + FLOOR_TERMS[t] + FLOOR_TERMS[t + 1] + FLOOR_TERMS[t + 2];
         if (L) v += 0.9; if (R) v -= 1.1;
         P.set(x, y, dith(v, x, y));
       }
@@ -354,6 +373,36 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   // Batch 6 fix 7d: soot-black floors and sooted firebrick.
   flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
 };
+
+/**
+ * Batch 14 fix 6b (Coldmarrow, 18 Dec 2026): a worldMapped material whose texture shows only where a geometry's `stone`
+ * attribute is 1 (0 = plain vertex colour: snow, ice, charred logs, ash). Lets one prop geometry mix dressed stone with
+ * plain parts in one material, so a room's props stay one draw. Every geometry drawn with it needs a `stone` attribute.
+ * Batch 14 fix 6b (Hammerdeep): with `wood`, parts marked 2 take that texture instead (world mapped at its own
+ * `unitsPerRepeat`), so iron and oak can share the one material too.
+ */
+export function stoneMasked(mat: THREE.MeshStandardMaterial, wood?: { tex: THREE.Texture; unitsPerRepeat: number }): THREE.MeshStandardMaterial {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stone; varying float vStone;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStone = stone;');
+    if (!wood) {
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStone;')
+        .replace('diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= mix(vec4(1.0), sampledDiffuseColor, vStone);');
+      return;
+    }
+    s.uniforms.woodMap = { value: wood.tex };
+    s.uniforms.woodScale = { value: 1 / wood.unitsPerRepeat };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vStone; uniform sampler2D woodMap; uniform float woodScale;')
+      .replace('diffuseColor *= sampledDiffuseColor;', `
+        vec4 stoneTex = vStone > 1.5 ? texture2D(woodMap, wuv * woodScale) : sampledDiffuseColor;
+        diffuseColor *= mix(vec4(1.0), stoneTex, clamp(vStone, 0.0, 1.0));`);
+  };
+  mat.customProgramCacheKey = () => key + (wood ? 'stoneWood' : 'stone');
+  mat.needsUpdate = true;
+  return mat;
+}
 
 /** Pixel timber for the chunky posts: planks with grain and knots. */
 export function pixelWoodCanvas(): HTMLCanvasElement {
@@ -634,7 +683,7 @@ export type Shaft = { top: THREE.Vector3; yaw: number; h: number; w: number; gai
  * one shadow draw), glow sprites (flames, fire, cracks, light pools and shafts; one draw), smoke from the mouths, dust
  * in the shafts and the drifting smoke shadow (one draw each). `tick(t)` runs the flicker and drift.
  */
-export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Vector3[]; shafts: Shaft[]; bounds: { w: number; d: number; cx: number; cz: number; y: number }; saver: boolean; noShadow?: boolean }): { group: THREE.Group; tick: (t: number) => void } {
+export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Vector3[]; shafts: Shaft[]; bounds: { w: number; d: number; cx: number; cz: number; y: number }; saver: boolean; noShadow?: boolean }): { group: THREE.Group; tick: (t: number) => void; setGain: (i: number, k: number) => void } {
   const { dressKit, glowKit } = kits();
   const group = new THREE.Group();
   const uT = { value: 0 };
@@ -649,10 +698,16 @@ export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Ve
   }
   const ticks: ((t: number) => void)[] = [];
   if (o.lit.length) { const lm = kitMesh(dressKit, o.lit, false, uT); lm.castShadow = !o.saver; lm.receiveShadow = true; group.add(lm); }
-  if (glow.length) group.add(kitMesh(glowKit, glow, true, uT));
+  const gm = glow.length ? kitMesh(glowKit, glow, true, uT) : null;
+  if (gm) group.add(gm);
   if (o.puffs.length) { const s = smokePuffs(o.puffs); group.add(s.pts); ticks.push(s.tick); }
   if (shaftAt.length) { const d = shaftDust(shaftAt, o.shafts.every((x) => x.cool)); group.add(d.pts); ticks.push(d.tick); }
   // Batch 6 fixes 7f/7g reuse the glow sprites and shafts in other places, without the Kiln's drifting smoke shadow.
   if (!o.noShadow) { const sh = smokeShadow(o.bounds.w, o.bounds.d, o.bounds.cx, o.bounds.cz, o.bounds.y); group.add(sh.mesh); ticks.push(sh.tick); }
-  return { group, tick: (t) => { uT.value = t; for (const f of ticks) f(t); } };
+  // Glow `i` (in the order given) at `k` of its own strength (batch 16 step 5zzk: the Ashvents' jets near the hero).
+  const setGain = (i: number, k: number) => {
+    const a = gm!.geometry.getAttribute('aFx') as THREE.InstancedBufferAttribute;
+    a.setZ(i, (glow[i].gain ?? 1) * k); a.needsUpdate = true;
+  };
+  return { group, setGain, tick: (t) => { uT.value = t; for (const f of ticks) f(t); } };
 }

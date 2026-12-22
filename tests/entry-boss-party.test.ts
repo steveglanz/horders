@@ -21,3 +21,29 @@ describe('ENTRY_BOSS party share', () => {
     expect(new World({ seed: 1, cls: 'emberwright', dungeon: 'hammerdeep', tier: 4, halls: true, omens: [] }).entryBoss!.hp).toBeCloseTo(row.hp, 6);
   });
 });
+
+// Batch 13 step 3: every tier of the group places a lead's Fill party meets has the same split, and a party with an
+// Emberwright meets the health the rows had before (batch 5 step 1b), so only the Slagbinder's party changes there.
+// Batch 13 step 3b took 10% off Pressworks t12 for every party (0.8 -> 0.72) along with softer hits.
+describe('ENTRY_BOSS party share at every group tier', () => {
+  const before: Record<'ashvents' | 'pressworks', Record<number, number>> = {
+    ashvents: { 7: 2, 8: 1.75, 9: 1.55, 10: 1.2, 11: 1.25, 12: 1.3, 13: 1.35, 14: 1.35, 15: 1.35, 16: 1.35 },
+    // Batch F step F6: two fights before Oskel, every Pressworks row x0.8.
+    pressworks: { 10: 0.8, 11: 0.6, 12: 0.576, 13: 0.68 },
+  };
+  const hp = (place: 'hammerdeep' | 'ashvents' | 'pressworks', tier: number, cls: ClassId) =>
+    new World({ seed: 1, cls, dungeon: place, tier, halls: true, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })) }).entryBoss!.hp;
+
+  it('an Emberwright party keeps the old health; the Slagbinder\'s party gets less', () => {
+    for (const place of ['ashvents', 'pressworks'] as const) for (const [t, old] of Object.entries(before[place])) {
+      // Batch F step F7 (21 Dec 2026): the Ashvents' two-fight map took 15% off every row (two fights before the boss).
+      const was = old * (place === 'ashvents' ? 0.85 : 1);
+      expect(hp(place, Number(t), 'lumen'), `${place} t${t}`).toBeCloseTo(was, 6);
+      expect(hp(place, Number(t), 'slagbinder'), `${place} t${t}`).toBeLessThan(was * 0.8);
+    }
+  });
+
+  it('the Hammerdeep\'s t4-6 rows all carry the share', () => {
+    for (const t of [4, 5, 6]) expect(hp('hammerdeep', t, 'bulwark') / hp('hammerdeep', t, 'slagbinder')).toBeGreaterThan(1.5);
+  });
+});

@@ -9,6 +9,7 @@
  */
 import { Party, Member, partyCode } from './party';
 import { Signal, localSignal, supabaseSignal } from './signal';
+import { realtimeToken } from '../cloud';
 import { Input, ROLL_SLOT, SimEvent, World, WorldOptions, HeroOptions, HeroLooks, TICK } from '../../sim/world';
 import { GLOWS, TRAILS } from '../../sim/content/season';
 import { Snapshot, heardEvents, snapshot, trimRecent, withHeard } from '../../sim/netsync';
@@ -75,6 +76,8 @@ type Msg =
   | { t: 'cast'; slot: number }
   /** 1.0 CP2 hold verbs: a guest's ability button went down (on) or came up. */
   | { t: 'hold'; slot: number; on: boolean }
+  /** Batch 16 step 5zs part 2: a guest healer tapped a party row (Input.aim: a hero index, or -1 to take the aim off). */
+  | { t: 'aim'; hero: number }
   | { t: 'pick'; i: number }
   | { t: 'snap'; s: Snapshot }
   | { t: 'menu' };
@@ -95,7 +98,7 @@ export interface CoopEvents {
 
 export function makeSignal(code: string, url: string, key: string): Signal {
   // ?localparty=1: same-browser tabs (and automated checks) without the network.
-  return new URLSearchParams(location.search).has('localparty') ? localSignal(code) : supabaseSignal(url, key, code);
+  return new URLSearchParams(location.search).has('localparty') ? localSignal(code) : supabaseSignal(url, key, code, 8000, realtimeToken);
 }
 
 export class CoopSession {
@@ -113,6 +116,8 @@ export class CoopSession {
   private casts = new Map<string, { slot: number; ticks: number; cd: number }>();
   /** 1.0 CP2 hold verbs: the ability button each guest is holding down. */
   private holds = new Map<string, number>();
+  /** Batch 16 step 5zs part 2: each guest's party-row tap not yet stepped (Input.aim, used once). */
+  private aims = new Map<string, number>();
   private picks: { id: string; i: number }[] = [];
   private gone = new Set<string>();
   /** Host: each member's player id (kept after they leave, so a rejoin can be matched). */
@@ -200,6 +205,7 @@ export class CoopSession {
     this.inputs.clear();
     this.casts.clear();
     this.holds.clear();
+    this.aims.clear();
     this.picks = [];
     this.gone.clear();
     this.events = [];
@@ -214,18 +220,28 @@ export class CoopSession {
   /** Host: inputs for heroes 1..n this tick (a press is used once). */
   remoteInputs(w: World): Input[] {
     return this.order.map((id, k) => {
-      const i = this.inputs.get(id) ?? { x: 0, y: 0 };
-      const c = this.casts.get(id);
-      const hold = this.holds.get(id);
-      if (!c) return hold === undefined ? { x: i.x, y: i.y } : { x: i.x, y: i.y, hold };
-      const q = w.heroData(k + 1).player;
-      if (c.slot === ROLL_SLOT) {
-        c.cd = q.rollCd ?? 0;
-        return { x: i.x, y: i.y, roll: true };
-      }
-      c.cd = q.cds[c.slot] ?? 0;
-      return hold === undefined ? { x: i.x, y: i.y, cast: c.slot } : { x: i.x, y: i.y, cast: c.slot, hold };
+      const inp = this.remoteInput(w, id, k);
+      const aim = this.aims.get(id);
+      if (aim === undefined) return inp;
+      this.aims.delete(id);
+      return { ...inp, aim };
     });
+  }
+
+  private remoteInput(w: World, id: string, k: number): Input {
+    // steer: a guest is a person at a stick (World.doorAssist).
+    const got = this.inputs.get(id);
+    const i = got ? { x: got.x, y: got.y, steer: true } : { x: 0, y: 0 };
+    const c = this.casts.get(id);
+    const hold = this.holds.get(id);
+    if (!c) return hold === undefined ? { x: i.x, y: i.y, steer: i.steer } : { x: i.x, y: i.y, steer: i.steer, hold };
+    const q = w.heroData(k + 1).player;
+    if (c.slot === ROLL_SLOT) {
+      c.cd = q.rollCd ?? 0;
+      return { x: i.x, y: i.y, steer: i.steer, roll: true };
+    }
+    c.cd = q.cds[c.slot] ?? 0;
+    return hold === undefined ? { x: i.x, y: i.y, steer: i.steer, cast: c.slot } : { x: i.x, y: i.y, steer: i.steer, cast: c.slot, hold };
   }
 
   /** Host: after each step, keep the tick's events for the next snapshot. */
@@ -271,6 +287,7 @@ export class CoopSession {
     this.inputs.delete(old);
     this.casts.delete(old);
     this.holds.delete(old);
+    this.aims.delete(old);
     this.party.send(id, 'rel', { t: 'start', opts: this.runOpts, order: this.order } satisfies Msg);
     // A snapshot right away, so the returning guest's mirror catches up at once.
     this.lastSnapTick = -1;
@@ -297,6 +314,11 @@ export class CoopSession {
 
   sendCast(slot: number): void {
     this.party.broadcast('rel', { t: 'cast', slot } satisfies Msg);
+  }
+
+  /** Batch 16 step 5zs part 2: guest healer's party-row tap (a hero index, or -1). */
+  sendAim(hero: number): void {
+    this.party.broadcast('rel', { t: 'aim', hero } satisfies Msg);
   }
 
   sendHold(slot: number, on: boolean): void {
@@ -331,6 +353,7 @@ export class CoopSession {
     this.heroes.delete(id);
     this.gone.add(id);
     this.holds.delete(id);
+    this.aims.delete(id);
     this.inputs.delete(id);
     this.shareRoster();
     this.events_.onRoster?.();
@@ -380,6 +403,9 @@ export class CoopSession {
       case 'hold':
         if (!m.on) this.holds.delete(from);
         else if (Number.isInteger(m.slot) && m.slot >= 0 && m.slot < 4) this.holds.set(from, m.slot);
+        break;
+      case 'aim':
+        if (Number.isInteger(m.hero) && m.hero >= -1 && m.hero < 16) this.aims.set(from, m.hero);
         break;
       case 'pick':
         if (Number.isInteger(m.i) && m.i >= 0 && m.i < 3) this.picks.push({ id: from, i: m.i });

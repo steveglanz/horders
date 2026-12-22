@@ -1,5 +1,8 @@
 import type { Player } from './world';
 import type { TryMark } from './hero';
+import { ENEMIES } from './content/enemies';
+import { OMENS } from './content/omens';
+import { MAX_TIER } from './content/scaling';
 
 /**
  * 1.0 Checkpoint 2, piece 10 (docs/design/checkpoint-2-grey-box.md): the mastery card on every end screen. It shows how
@@ -9,7 +12,7 @@ import type { TryMark } from './hero';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
@@ -61,6 +64,9 @@ const FELLED_LESSON: Record<string, string> = {
   'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
 };
 
+/** A loss's lesson when nothing hurt you on record: no tip in it, so the short end screen leaves it behind More (endbrief.ts frontTip). */
+export const LESSON_CARRY = 'Your gear and levels carry into the next delve.';
+
 export function clock(t: number): string {
   const s = Math.max(0, Math.floor(t));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -68,6 +74,114 @@ export function clock(t: number): string {
 
 /** A boss's full title is long for a phone: the name before the comma ("Smolderhusk, the Kiln Mother" -> "Smolderhusk"). */
 const short = (n: string) => n.split(',')[0].replace(/^The /, 'the ');
+
+/**
+ * Batch 15 step 13e (panel 19 Dec: "Felled by Spout" and "Kindled Dead" named things the player never saw named in the
+ * fight). A plain foe's blow says what kind of foe it was, and an Omen's says it is an Omen; its lesson is the Omen's
+ * own rule and answer. Bosses and named foes are named on screen already. Words open to Steve's veto.
+ */
+const JOB_WHAT: Record<string, string> = {
+  Charger: 'a charging foe', Brute: 'a heavy foe', Caster: 'a casting foe', Spitter: 'a ranged foe',
+  Mender: 'a healing foe', Swarm: 'a swarm foe', Bomber: 'a bursting foe', Shielder: 'a shield foe',
+};
+/** The short end screen's line length (tests/end-brief.test.ts): past it the blow keeps only the name. */
+const BLOW_MAX = 34;
+const FOE_JOB = new Map<string, string>();
+for (const d of Object.values(ENEMIES)) if (d.title && JOB_WHAT[d.title] && !FOE_JOB.has(d.name)) FOE_JOB.set(d.name, d.title);
+const OMEN_BY_NAME = new Map(Object.values(OMENS).map((o) => [o.name, o] as const));
+
+/** "Felled by Spout, a ranged foe", "Felled by Kindled Dead (an Omen)", "Felled by the Kiln Mother". */
+export function felledBy(cause: string): string {
+  const job = FOE_JOB.get(cause);
+  const name = `Felled by ${short(cause)}`;
+  const what = OMEN_BY_NAME.has(cause) ? ' (an Omen)' : job ? `, ${JOB_WHAT[job]}` : '';
+  return (name + what).length <= BLOW_MAX ? name + what : name;
+}
+
+/**
+ * Batch 16 step 5c (19 Dec panel: the casual fell twice "without knowing which attack"; the end screen named only the
+ * foe, after the fact). The blow by its attack's name when it had one: "Felled by Ground Pound (Morrowfang)", or just
+ * "Felled by Ground Pound" past the short line's length; else the foe or hazard as felledBy says it. The down banner
+ * (client/ui.ts) and the end screen use it. Words open to Steve's veto.
+ */
+export function blowLine(cause: string, blow?: string): string {
+  if (!blow || blow === cause) return felledBy(cause);
+  // Batch 16 step 5zj: an Omen's own mark says it is an Omen: "Felled by Fire Circle (an Omen)".
+  if (OMEN_BY_NAME.has(cause) && `Felled by ${blow} (an Omen)`.length <= BLOW_MAX) return `Felled by ${blow} (an Omen)`;
+  const foe = short(cause);
+  const both = `Felled by ${blow} (${foe})`;
+  return blow === foe || both.length > BLOW_MAX ? `Felled by ${blow}` : both;
+}
+
+/**
+ * Batch 16 step 5k (20 Dec panel: a new player went 37 -> 6 health and a casual 379 -> 107 with only a number and the red
+ * edge to show for it). A hit that takes at least this share of the hero's max health names its attack by the hero as it
+ * lands; smaller hits stay quiet. The world puts the line on its playerHurt event (World.hurtPlayer).
+ */
+export const BIG_HIT_SHARE = 0.15;
+
+/**
+ * The words for a big hit, short enough to float over a hero on a 320 px phone: the attack's own name when it had one
+ * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
+ * Words open to Steve's veto.
+ */
+export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
+  // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
+  const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
+  if (!name || name === 'the dungeon') return '';
+  // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.
+  return `${name[0].toUpperCase()}${name.slice(1)}${swing && !blow ? "'s swing" : ''}!`;
+}
+
+/**
+ * Batch 16 step 5p (20 Dec panel, 5 testers: 565 -> 219 in 4 s, 217 -> 39 in a Smoker ring, 566 -> 437 in one step, all
+ * with no name). Damage that adds up names itself too: when this share of max health goes inside BURST_WINDOW seconds,
+ * from one hit or many, what took most of it floats over the hero like a big hit (World.hurtPlayer). tools/burstfeel.ts
+ * measured the drops: a pack (several foes at once), a source ticking (Mirror Ward reflections, a Beadle's swings, Lob
+ * after Lob) and single hits just under BIG_HIT_SHARE. 12% so the veteran's 13.6% step counts; quiet in hour-10 Kiln t15
+ * rooms (about 2 a run, tools/burstfeel.ts). Words and numbers open to Steve's veto.
+ */
+export const BURST_SHARE = 0.12;
+export const BURST_WINDOW = 2;
+/**
+ * Batch 16 step 5v (20 Dec panel: the veteran went 338 -> 27 of 946 over about 30 s in a Crock room and 974 -> 330 in the
+ * boss fight with no name; every hit was under BURST_SHARE in BURST_WINDOW, about 1-2% of max health a second). A slow
+ * drain names itself when it matters: as the hero's health falls past half and past a quarter, what took most of it in
+ * the last DRAIN_WINDOW seconds floats over the hero ("Warded Crock ×4!"). Each line names once, then waits until health
+ * is back DRAIN_REARM above it, so a fight floats at most two drain names per heal. Words and numbers open to Steve's veto.
+ */
+// Step 5zp (5zl panel: the veteran went 238 -> 67 of 986 in "Hold the hearth" with no name: under a quarter already, so
+// no line was left to cross; tools/hearthdrain.ts: a hero holding the hearth with no foe near loses health only to its
+// own Overheat): a tenth is a third line, so a drain that starts under a quarter still names itself once before the end.
+export const DRAIN_LINES = [0.5, 0.25, 0.1];
+export const DRAIN_WINDOW = 10;
+export const DRAIN_REARM = 0.1;
+/**
+ * Batch 16 step 5zc (20 Dec panel: the veteran stood in Kiln lava at 161 -> 113 -> 66 of 946 over ~3 s with no name; both
+ * DRAIN_LINES had already named it, and lava's ~3% a second never makes BURST_SHARE). A floor hazard that ticks while you
+ * stand in it (`causes`, as World.hurtPlayer is told them: lava, open water, being Frozen, the Tide) names itself again
+ * every `every` seconds while your health is under `under` ("Lava!"), however small each tick. Design call, open to
+ * Steve's veto.
+ */
+export const HAZARD_NAME = { under: 0.5, every: 2, causes: ['lava', 'open water', 'being Frozen', 'the Tide'] as string[],
+  /** Batch 16 step 5zz part 2 (5zv veteran at Kiln t15: 674 -> 554 in 6 s outside the green, no name): a room rule's
+   * burn names itself at any health, at most once every `every` s, while it ticks. */
+  always: ['Kiln Heat'] as string[] };
+
+/** Past this many hits from one source the count stops helping ("Lava ×38!"): a pool or ring floats its bare name. */
+export const BURST_COUNT_MAX = 6;
+
+/** The words for a burst: the biggest source's big-hit line, with its hit count when it hit 2 to BURST_COUNT_MAX times ("Lob ×3!"). */
+export function burstLine(line: string, hits: number): string {
+  if (!line) return '';
+  return hits >= 2 && hits <= BURST_COUNT_MAX ? `${line.slice(0, -1)} ×${hits}!` : line;
+}
+
+/** An Omen's blow teaches its rule: "Kindled Dead: tough foes ... die. Step away after a kill." */
+function omenLesson(cause: string): string | undefined {
+  const o = OMEN_BY_NAME.get(cause);
+  return o ? `${o.name}: ${o.text}${o.tip ? ` ${o.tip}` : ''}` : undefined;
+}
 
 export function mastery(m: MasteryInput): Mastery {
   const p = m.player;
@@ -81,14 +195,14 @@ export function mastery(m: MasteryInput): Mastery {
   if (casts > 0) tiles.push({ label: 'Blue casts stopped', value: `${kicks} of ${casts}`, clean: kicks === casts });
   if (m.soaks > 0) tiles.push({ label: 'Gold circles stood in', value: `${m.soaksMade} of ${m.soaks}`, clean: m.soaksMade === m.soaks });
 
-  const blow = !m.victory && p.lastHurtBy ? `Felled by ${short(p.lastHurtBy)}` : '';
+  const blow = !m.victory && p.lastHurtBy ? blowLine(p.lastHurtBy, p.lastBlow) : '';
 
   // One lesson, the most useful first: a hazard that felled you, a missed gold circle, then red blows, then casts, then what took the most health.
   const missedSoaks = m.soaks - m.soaksMade;
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] : undefined;
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) : undefined;
   if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';
@@ -98,9 +212,15 @@ export function mastery(m: MasteryInput): Mastery {
     const total = by.reduce((s, [, v]) => s + v, 0);
     lesson = total > 0
       ? `Watch ${short(by[0][0])}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
-      : 'Your gear and levels carry into the next delve.';
-  } else if (tiles.length && tiles.every((t) => t.clean)) lesson = 'Clean run. Try the next tier.';
-  else lesson = 'Win the next tier for better loot.';
+      : LESSON_CARRY;
+  } else {
+    // Batch L step L7c (21 Dec panel): at tier 15 there is no next tier ("Tier 15 is the top"), and a Key win's next
+    // step is the next Key, so a win past the tiers points at Delver's Keys instead.
+    const clean = tiles.length > 0 && tiles.every((t) => t.clean);
+    if (m.key) lesson = clean ? 'Clean run. Try a higher Key.' : 'Win a higher Key for better loot.';
+    else if (m.tier >= MAX_TIER) lesson = clean ? `Clean run. Tier ${MAX_TIER} is the top: Delver's Keys go on.` : `Tier ${MAX_TIER} is the top. Delver's Keys go on, with better loot.`;
+    else lesson = clean ? 'Clean run. Try the next tier.' : 'Win the next tier for better loot.';
+  }
 
   // Top ten step 13: a run with Dares says so; a won one reads as a clean tile. After the lesson, so it never changes it.
   if (m.dares) tiles.push({ label: m.dares === 1 ? 'Dare' : 'Dares', value: m.victory ? `${m.dares} met` : `${m.dares}`, clean: m.victory });

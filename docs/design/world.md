@@ -144,6 +144,7 @@ One word, one meaning (vision rule 5). Each system has a reason to exist in the 
 | **Heat** | The Emberwright's resource: fire you are holding. (The daily twist that was also called Heat becomes the Court's Mood.) |
 | **Quench** | Water thrown on a cast. The Court fears water, so it breaks their spells. |
 | **Sparks** *(new; were in-run talent cards)* | Little fires you catch as you level in a delve. Gone when the delve ends. |
+| **Run level** *(batch 16 step 5a; was "Delve level")* | Your level for this run only: the badge top left and the end screen tile say "Run Lv"; the badge fills with XP. Starts over each delve (any Sparks at the entrance raise it before the first fight); each new one brings a Spark. "Lv" alone is always the hero's level. |
 | **Talents** | Your trade's permanent tree. Nothing else is called a talent. |
 | **Relics** | One thing of the Court's you pick up after the door guard (1 of 2). Lasts the delve. |
 | **Blueprints** | Plans you steal from bosses and named foes. Each adds a Spark, Relic or Fusion to your pool for good. |

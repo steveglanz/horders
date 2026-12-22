@@ -25,8 +25,6 @@ export interface Hd2dAdapter {
   frames(key: string): number;
   /** World units per texture pixel (GameScene BASE), so a foe stands at its 2D size. */
   texScale: number;
-  /** The name shown over hero `i` (allies only). */
-  heroName(i: number): string;
   /**
    * The floor bridge: the 2D scene's floor layer (every floor tell the 3D view doesn't draw yet: rafts, vents, the
    * Glarewell's light, coals, wave marks, boss tells), drawn top-down into a square canvas `span` world units across,
@@ -58,7 +56,7 @@ export interface Hd2dAdapter {
   warmedAhead?(): boolean;
 }
 
-export interface Hd2dStats { calls: number; triangles: number; /** The shared renderer's live GPU geometries, textures and shader programs (it outlives runs: tools/soakcheck.cjs watches them grow). */ geometries: number; textures: number; programs: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number }
+export interface Hd2dStats { calls: number; triangles: number; /** The shared renderer's live GPU geometries, textures and shader programs (it outlives runs: tools/soakcheck.cjs watches them grow). */ geometries: number; textures: number; programs: number; ms: number; fx: boolean; pixelRatio: number; /** Graphics: Light is drawing (from the mount or switched mid-run, lighten). */ light: boolean; /** Attacks your hero has started this run (the attack pose). */ attacks: number; /** Foe attacks (lunges) started this run. */ foeAttacks: number; /** Smears (blow crescents, muzzle bursts) drawn this frame. */ smears: number; /** Your hero's figure height on screen, CSS px. */ heroPx: number; /** The run's late shader warm-up (warmLater) is waiting to start or still building programs. */ warming: boolean }
 
 export interface Hd2dView {
   /** Draws one frame from the world as it is now. `dt` is seconds since the last frame. */
@@ -78,12 +76,19 @@ export interface Hd2dView {
    */
   foeHead?(i: number): { x: number; y: number } | null;
   /**
+   * Where the name over hero i goes on screen this frame (just over the figure's head; CSS px, as project), or null when
+   * the hero was not drawn. The overlay prints allies' names here (batch 15 step 11).
+   */
+  heroHead?(i: number): { x: number; y: number } | null;
+  /**
    * What the room did since the last call that sound can follow (client/audio/cues.ts roomCues): drips landing,
    * forge chains at the end of a sway, and foe lunges starting. Drains the list.
    */
   sounds?(): RoomSound[];
   /** How tall your own hero's figure shows on screen this frame, CSS px (the camera rule, client/camera.ts). */
   heroPx?(): number;
+  /** The live three.js scene and camera (check tools only: tools/bossroomcheck.cjs casts rays at the scenery). */
+  inspect?(): { scene: unknown; camera: unknown };
   /** CP2 feel kit: a kill at world (x, y) breaks into n clay shards that fly out and stay on the floor (r: the foe's radius). */
   shatter?(x: number, y: number, n: number, r: number): void;
   /**
@@ -103,6 +108,15 @@ export interface Hd2dView {
 export interface Hd2dModule {
   /** `saver`: Graphics: Light (client/gfxauto.ts lightNow; the name is from its Battery saver days). */
   mount(host: HTMLElement, a: Hd2dAdapter, opts: { fx: boolean; saver: boolean }): Hd2dView;
+  /**
+   * Batch 13 step 6c: draws a world boss (by its server name) from the 3D look's own pixel set into a 2D canvas `px`
+   * square, for the hub's world boss card. False for a name it doesn't know.
+   */
+  drawBossPortrait?(ctx: CanvasRenderingContext2D, px: number, name: string): boolean;
+  /** The win screen's fallen boss and hero (renderer.ts standingFrame): a pixel set's standing frame, or null. */
+  standingFrame?(key: string): HTMLCanvasElement | null;
+  /** Batch 16 step 2: the shared renderer's live geometries, textures and programs (tools/soakcheck.cjs reads it in town). */
+  memory?(): { geometries: number; textures: number; programs: number } | null;
 }
 
 const params = new URLSearchParams(location.search);
@@ -175,12 +189,22 @@ export function hideHd2dLoading(): void {
 export const hd2dModule = (): Hd2dModule | null => mod;
 
 let fetching: Promise<Hd2dModule | null> | null = null;
+let waiting: ((m: Hd2dModule | null) => void)[] = [];
+const tellLoaded = (m: Hd2dModule | null): void => { const w = waiting; waiting = []; w.forEach((f) => f(m)); };
+/**
+ * Calls `f` with the renderer once it has loaded (at once if it has), or with null if the load fails. It starts no
+ * load of its own (the title's quiet prefetch or a Delve does), so the title's cold start is untouched.
+ */
+export function whenHd2dModule(f: (m: Hd2dModule | null) => void): void {
+  if (mod) f(mod);
+  else waiting.push(f);
+}
 const fetchModule = (): Promise<Hd2dModule | null> => {
   if (!fetching) {
     const url = new URL('hd2d.js', document.baseURI).href;
     fetching = (import(/* @vite-ignore */ url) as Promise<Hd2dModule>)
-      .then((m) => { mod = m; return m; })
-      .catch((err: unknown) => { console.warn('HD-2D look failed to load, playing in 2D', err); fetching = null; return null; });
+      .then((m) => { mod = m; tellLoaded(m); return m; })
+      .catch((err: unknown) => { console.warn('HD-2D look failed to load, playing in 2D', err); fetching = null; tellLoaded(null); return null; });
   }
   return fetching;
 };

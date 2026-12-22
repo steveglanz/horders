@@ -152,7 +152,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   damper: { id: 'damper', name: 'Damper', hp: 620, speed: 62, damage: 10, radius: 16, xp: 5, rank: 'elite', title: 'Break both together' },
   hessa: { id: 'hessa', name: 'Aunt Ebb', hp: 3400, speed: 0, damage: 9, radius: 44, xp: 0, rank: 'boss', title: 'Boss' },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', hp: 3800, speed: 30, damage: 25, radius: 42, xp: 0, rank: 'boss', title: 'Boss' },
-  /** BOSSV2 (design, 25 Nov): the Kiln Mother's stage 2 bellows. They don't attack; break all 3 and she falls out stunned. */
+  /** BOSSV2 (design, 25 Nov): the Kiln Mother's stage 2 bellows. They don't attack; break both and she falls out stunned. */
   /**
    * Top ten step 11 (docs/design/top-ten.md idea 6), "Break the seals": a fired-clay Court seal on a plinth. It never moves
    * or hits; it casts a slow Court Ward that can't be stopped (SEAL_JOB in sim/world.ts). Break all three before one lands.

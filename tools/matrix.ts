@@ -14,7 +14,9 @@
  *   BOSSSLOW=1.3                                 test only: every boss has 1.3x health (a slower boss), same purpose
  *   SWEEP=1 [TIERS=4-15]                         batch 13 step 2: every tier a solo door offers (unlock tier to MAX_TIER,
  *                                                or TIERS), five classes, the nearest hero file at or under the tier; prints
- *                                                a place x tier x class table of boss medians and wins (no gate, no baseline)
+ *                                                a place x tier x class table of boss medians and wins (no gate, no baseline);
+ *                                                PLACES=hammerdeep,ashvents,... adds group places, each class leading its own
+ *                                                Fill party (batch 13 step 3)
  *
  * Average skill is reactBot(0.3 s, skill 1, forget 0.2, stepErr 0.5) for every hero (design.md), Halls maps (what
  * players get), Omens as the client rolls them (one week per seed), gear from tools/heroes/matrix (the skills team's
@@ -73,18 +75,39 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
 /**
  * Batch 13 step 2: the tier sweep. The gate plays one tier per place; a solo door offers every tier from the place's
  * unlock tier to MAX_TIER. The sweep plays the five solo places (not the group/bot-party ones) at each of those tiers
- * with the nearest matrix hero file at or under the tier (hero-t4/t6/t10/t13; none under 4, a gearless hero).
+ * with the nearest matrix hero file at or under the tier (hero-t2/t3/t4/t6/t10/t13; tier 1 is the opening's gearless
+ * hero).
+ * Batch 16 step 3: hero-t2 and hero-t3 are a hero a player has there, not a gearless one. The Emberwright's are real
+ * saves of the built game (tools/firsthour.cjs SAVE_DIR=... SEED=7, average-skill autopilot): go-2 entering the Foundry
+ * at tier 2, go-4 entering Glarewell at tier 3. The other classes are a second character (switchClass: own level and
+ * gear, starts at the Kiln tier 1 with nothing): tools/progression.ts SNAP=2,3, the way the t4-t13 files were made.
  */
-export const SWEEP_HEROES = [4, 6, 10, 13];
+export const SWEEP_HEROES = [2, 3, 4, 6, 10, 13];
 export const sweepHero = (tier: number): string | undefined => {
   const h = [...SWEEP_HEROES].reverse().find((t) => t <= tier);
   return h ? `hero-t${h}` : undefined;
 };
-export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: DungeonId; tier: number; hero?: string }[] {
-  const out: { place: DungeonId; tier: number; hero?: string }[] = [];
+/**
+ * A door that opens by hero level (openLevel: the Ashvents at 9, the Pressworks at 12, the raids 15-18) never sees a hero
+ * under that level, so its sweep never plays a file under the gate row's own (hero-t10 for the Ashvents at t7-9, whose
+ * hero-t6 files are level 4-5).
+ */
+const lateHero = (tier: number, floor?: string): string | undefined => {
+  const t = sweepHero(tier);
+  const n = (h?: string) => Number(h?.slice(6) ?? 0);
+  return n(floor) > n(t) ? floor : t;
+};
+/**
+ * Batch 13 step 3: a group place joins the sweep only when PLACES names it. Each class then leads its own party as the
+ * gate plays that place: the Hammerdeep with the classes fillClasses gives it, each in its own hero file; a bot-party
+ * place (a `lead` row: Ashvents, Pressworks, raids) with Fill with bots (`bots`).
+ */
+export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: DungeonId; tier: number; hero?: string; bots?: boolean }[] {
+  const out: { place: DungeonId; tier: number; hero?: string; bots?: boolean }[] = [];
   for (const p of PLACES) {
-    if (p.lead || DUNGEONS[p.place].style === 'group' || (only && !only.includes(p.place))) continue;
-    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: sweepHero(t) });
+    const group = !!p.lead || DUNGEONS[p.place].style === 'group';
+    if (only ? !only.includes(p.place) : group) continue;
+    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : sweepHero(t), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
 }
@@ -346,7 +369,7 @@ function main(): void {
     const cells: Cell[] = [];
     const t0 = Date.now();
     for (const p of sweepCells(env.TIERS ? range(env.TIERS) : undefined, env.PLACES ? (env.PLACES.split(',') as DungeonId[]) : undefined)) for (const cls of classes) {
-      const c = playCell(p.place, p.tier, cls, seeds, p.hero);
+      const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.bots);
       cells.push(c);
       console.error(`${p.place} t${p.tier} ${cls} (${p.hero ?? 'no gear'}): ${c.wins}/${c.seeds} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     }

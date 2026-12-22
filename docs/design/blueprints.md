@@ -28,6 +28,8 @@ Six per class, in this order. The first is always a play-changer, so the first B
 | Lumen | Chorus | Lampglow Care | Noon Flash | Martyr's Halo | Long Note | Steady Halo |
 | Slagbinder | Cinder Hail | Searing Shell | Slag Scales | Clinker Heart | Deep Coat | Wide Spatter |
 
+Searing Focus and Precision only add crit chance, so the draft leaves them out for a hero already at 100% crit (22 Dec 2026, `CRIT_ONLY`). Their last rank is still offered, because reaching it adds the Maxed +5% damage.
+
 Left out because they did nothing for today's kits (tools/bpdead.ts, Foundry t4, seeds 1-2): Shrapnel, Fast Ladle, Dense Glob (Slag Lob cards; the Slagbinder fires a cannon now), Plough Through and Blessed Ground (the bots never used the ability). Martyr's Halo reads "DEAD" there only because no killing blow landed in those runs; it is kept.
 
 **What the player sees.** The end screen says "A new Spark for your pool: Cinder Tide". From the second Blueprint on it says "Blueprint found: Ember Rain, a new Spark for your pool" (the word arrives with the second one, unlock-curve.md). The opening's home card shows the same line under the embers. The new card then turns up in drafts like any other Spark.

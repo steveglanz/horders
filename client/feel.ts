@@ -60,8 +60,12 @@ export const BUZZ_INTERRUPT = [20, 40, 35];
 /** How white the flash is by foe rank, 0 to 1. Rares and bosses brighten instead (GameScene, renderer): hit nonstop, a white boss would hide its tells. */
 export const FLASH_MIX: Record<'normal' | 'elite', number> = { normal: 0.8, elite: 0.6 };
 
-/** Only normal foes are pushed: an elite plants its feet, a boss never moves. */
-export const KNOCK_RANKS: ReadonlySet<string> = new Set(['normal']);
+/**
+ * How far a hit pushes a foe, by rank, as a share of the hit's `knock`. Batch 15 step 9c (polish.md F7): most Halls trash
+ * is `elite`, so with only normal foes pushed no foe in the five solo places ever moved on a hit. An elite now gives half
+ * a normal's push (it still mostly plants its feet); rares and bosses never move. Display only: the sim never moves them.
+ */
+export const KNOCK_SHARE: Readonly<Record<string, number>> = { normal: 1, elite: 0.5 };
 
 /** The shortest gap between two heavy-hit stops (ms), so a flurry of crits never stutters the fight. */
 export const STOP_GAP_MS = 350;

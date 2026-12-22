@@ -60,15 +60,29 @@ export const EVENT_NAME: Record<ArenaEventId, string> = {
 };
 
 
+/** Step 5zx: a Halls run's fights by name, as World.fightTally counts them (main-path packs, the boss, a Deeper fight). */
+function hallsFights(w: World): EncounterId[] {
+  const order = ['A', 'S', 'B', 'C', 'F', 'D', 'E'];
+  const main = w.halls!.packs.filter((p) => p.main).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  const fork = main.find((p) => p.fork && !p.skipped);
+  const ids = main.filter((p) => !p.fork || p === fork).map((p) => p.enc);
+  ids.push(w.dungeonDef.boss);
+  if (w.deeper) ids.push(w.route[w.route.length - 1]);
+  return ids;
+}
+
 export function runShape(w: World): ShapeChip[] {
   const out: ShapeChip[] = [];
   // The world boss's shadow is a bonus fight after the delve, not part of its route.
   const fights = w.route.map((id, k) => ({ id, k })).filter((f) => f.id !== 'worldShadow');
   const name = (id: EncounterId) => ENCOUNTERS[id]?.name.split(',')[0] ?? id;
 
-  if (fights.length) {
+  // Batch 16 step 5zx (5zv panel: "Rooms: 5" on a two-fight map whose goal line said "2 rooms to the boss"): a Halls
+  // map's rooms are its main-path packs in path order (the fork door taken, or the first while neither is), then the boss.
+  const rooms = w.halls ? hallsFights(w) : fights.map((f) => f.id);
+  if (rooms.length) {
     // Step 4 of the 11 Dec batch (plain words): "Route" read as jargon to a new player; a delve is rooms.
-    out.push({ kind: 'route', label: `Rooms: ${fights.length}`, tip: `Your rooms this delve: ${fights.map((f) => name(f.id)).join(' › ')}` });
+    out.push({ kind: 'route', label: `Rooms: ${rooms.length}`, tip: `Your rooms this delve: ${rooms.map(name).join(' › ')}` });
   }
 
   // 1.0 CP2, the Kiln run (panel 27 Nov): the fork door taken and the Relic picked, so the run's two choices leave a trace.

@@ -1,4 +1,4 @@
-// Screenshots the in-run Omen chips and the Court's Mood chip (next to the buff chips) and the tips a tap opens.
+// Screenshots the in-run Omen chip (every Omen glyph and the Court's Mood in one chip, next to the buff chips) and the tip a tap opens.
 // The opening's title overlay (a fresh save) is hidden so the tap reaches the chip.
 // Usage: npm run build && node tools/omenchipshots.cjs <outDir> [pro|small|desk]
 const { chromium, devices } = require('playwright');
@@ -31,22 +31,24 @@ const CTX = {
   });
   await page.waitForTimeout(1500);
   await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 0; const wk = document.getElementById('wake'); if (wk) wk.hidden = true; });
-  const n = await page.evaluate(() => document.querySelectorAll('#omenChips button').length);
-  if (n !== 4) errs.push(`chips: ${n}`);
+  // Batch 15 step 3: one chip holds every glyph (3 Omens + the Court's Mood = 4 glyphs), at least 44x44 to a finger.
+  const m = await page.evaluate(() => {
+    const bs = document.querySelectorAll('#omenChips button');
+    const r = bs[0]?.getBoundingClientRect();
+    const pre = bs[0] && getComputedStyle(bs[0], '::before');
+    return { buttons: bs.length, glyphs: document.querySelectorAll('#omenChips button > span').length, w: r ? Math.round(r.width) : 0,
+      h: r ? Math.round(r.height - parseFloat(pre.top) - parseFloat(pre.bottom)) : 0, label: bs[0]?.getAttribute('aria-label') };
+  });
+  if (m.buttons !== 1 || m.glyphs !== 4) errs.push(`chips: ${JSON.stringify(m)}`);
+  if (m.w < 44 || m.h < 44) errs.push(`tap ${m.w}x${m.h}`);
   await page.screenshot({ path: path.join(out, `${size}-1-chips.png`) });
   if (size === 'desk') await page.click('#omenChips button');
   else await page.tap('#omenChips button');
   await page.waitForTimeout(300);
   const tip = await page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
-  if (!tip.includes('Warded')) errs.push(`tip: "${tip}"`);
+  for (const want of ['Warded', 'Quickened', 'Twice Fired', 'This delve:']) if (!tip.includes(want)) errs.push(`tip lacks ${want}: "${tip}"`);
   await page.screenshot({ path: path.join(out, `${size}-2-tap.png`) });
-  // The last chip is the Court's Mood.
-  if (size === 'desk') await page.click('#omenChips [data-heat]');
-  else await page.tap('#omenChips [data-heat]');
-  await page.waitForTimeout(300);
-  const tip2 = await page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
-  if (!tip2.includes('This delve:')) errs.push(`mood tip: "${tip2}"`);
-  await page.screenshot({ path: path.join(out, `${size}-3-mood.png`) });
-  console.log(size, 'tip:', tip, '| mood:', tip2, errs.length ? errs.join('\n') : 'no errors');
+  const tip2 = `${m.w}x${m.h} | ${m.label}`;
+  console.log(size, 'tip:', tip, '| chip:', tip2, errs.length ? errs.join('\n') : 'no errors');
   await b.close(); srv.close();
 })();

@@ -129,9 +129,18 @@ export function retryCard(h: HeroProfile, upgradeName: string): RetryCard | unde
  * CP3 opening, PR 4 (opening.md beat 3:50, "Home"): the lines on the opening's end card. Game voice and the
  * Hearthkeeper's, from the spec; only the opening's seven words (rule 5).
  */
+/** What embers are for, said once on the opening's Victory card. */
+export const EMBERS_BUY = 'The Forge turns them into stronger gear.';
+
 export const HOME_LINES = {
-  sub: 'The hearth roars, and the Forge lights.',
-  embers: (n: number) => `You carried home ${n} ${n === 1 ? 'ember' : 'embers'}.`,
+  /** Batch 15 step 13c (19 Dec panel: "no Victory" on a boss win): the Home card's title; Back in Wick moved to `sub`. */
+  title: 'Victory',
+  sub: 'The Kiln Mother falls. Back in Wick, the Forge lights.',
+  /** Batch 15 step 13c: the level the opening reached, over the skills delve 2 gains. */
+  level: (n: number) => `Hero level ${n}!`,
+  // Batch 16 step 5ze (5z panel, new player: "45 embers ... Bring more." said nothing of what embers do; the Forge sheet
+  // told him later): the line says what they buy. Words open to Steve's veto.
+  embers: (n: number) => `You carried home ${n} ${n === 1 ? 'ember' : 'embers'}. ${EMBERS_BUY}`,
   keeper: 'Bring more.',
 } as const;
 
@@ -195,6 +204,11 @@ export const HOME_HUB_LINES = {
   spent: 'Embers raise item levels at the Forge. Delves bring more.',
   /** The town of Wick (docs/design/town.md): the Hearthkeeper's line on the home hub, by the Hearth. */
   town: 'Your win woke the Forge. Delve again, and more of Wick wakes.',
+  /** Batch 14 fix 7g (panel: the new player tapped the hero chip twice and nothing happened): her answer on a tap.
+   *  Batch 15 step 5: no "Delve again!" (world.md voice rule 8: she never cheers; 16 words was also over her 15). */
+  // Batch 16 step 5zk (new player, 5zf panel: the end screen said "New skill: Blink" and the chip did not say where it
+  // lives): new skills are on the delve's action bar.
+  heroChip: 'New skills sit on your bar. Your hero page opens after your next delve.',
 } as const;
 
 /** The worn item the home hub points at: the cheapest one the hero can Upgrade right now, or none. */

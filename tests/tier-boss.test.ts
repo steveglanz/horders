@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENTRY_BOSS, KILN_BOSS_HP, TIER_BOSS, TIER_BOSS_HIT, World, tierBoss } from '../sim/world';
+import { ENTRY_BOSS, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS, TIER_BOSS_HIT, World, soloTierHit, tierBoss } from '../sim/world';
 import { DUNGEONS, DungeonId } from '../sim/content/dungeon';
 import { MAX_TIER } from '../sim/content/scaling';
 
@@ -24,7 +24,7 @@ describe('TIER_BOSS: bosses sized at every solo tier', () => {
     expect(f.hit).toBeCloseTo(Math.min(1, TIER_BOSS_HIT / f.hp));
     expect(tierBoss('kiln', 2)).toBeUndefined();
     const w = new World({ seed: 1, dungeon: 'coldmarrow', tier: 10, cls: 'lumen' });
-    expect(w.entryBoss!.hp).toBeCloseTo(ENTRY_BOSS.coldmarrow![10].hp * (ENTRY_BOSS.coldmarrow![10].cls?.lumen ?? 1));
+    expect(w.entryBoss!.hp).toBeCloseTo(ENTRY_BOSS.coldmarrow![10].hp * (ENTRY_BOSS.coldmarrow![10].cls?.lumen ?? 1) * (SOLO_TIER_SHARE.coldmarrow?.lumen?.[10] ?? 1));
   });
 
   it('a solo hero takes its class share; a party does not', () => {
@@ -47,6 +47,51 @@ describe('TIER_BOSS band: a class share per gear band', () => {
     expect(tierBoss('kiln', 8)!.cls!.emberwright).toBe(TIER_BOSS.kiln!.cls!.emberwright);
     expect(TIER_BOSS.coldmarrow!.cls!.lumen).toBe(0.78);
     const w = new World({ seed: 1, dungeon: 'coldmarrow', tier: 8, cls: 'lumen' });
-    expect(w.entryBoss!.hp).toBeCloseTo(t.hp[8] * t.cls!.lumen! * t.band!.lumen![6]);
+    expect(w.entryBoss!.hp).toBeCloseTo(t.hp[8] * t.cls!.lumen! * t.band!.lumen![6] * (SOLO_TIER_SHARE.coldmarrow?.lumen?.[8] ?? 1));
+  });
+});
+
+// 18 Dec 2026: a Delver's Key run keeps its own growth (KEYS per level); the TIER_BOSS curve stays off it.
+describe('TIER_BOSS stays off Key runs', () => {
+  it('a Key run at a curve tier has no tier boss share; the plain run at that tier does', () => {
+    const plain = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright' });
+    expect(plain.entryBoss!.hp).toBeGreaterThan(1);
+    const key = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright', keyLevel: 20 });
+    expect(key.entryBoss).toBeUndefined();
+  });
+});
+
+// Batch 15 step 7: a solo class's share at one tier (SOLO_TIER_SHARE), on the row or alone; a longer fight hits softer.
+describe('SOLO_TIER_SHARE: a solo class share at one tier', () => {
+  it('multiplies a curve row, an ENTRY_BOSS row, or stands alone on a tier with no row; never a party or a Key run', () => {
+    const sh = SOLO_TIER_SHARE;
+    // A curve tier (Glarewell 10 Bulwark: longer, so softer hits).
+    const g = new World({ seed: 1, dungeon: 'glarewell', tier: 10, cls: 'bulwark' });
+    const row = tierBoss('glarewell', 10)!;
+    expect(sh.glarewell!.bulwark![10]).toBeGreaterThan(1);
+    expect(g.entryBoss!.hp).toBeCloseTo(row.hp * row.cls!.bulwark! * sh.glarewell!.bulwark![10]);
+    expect(g.entryBoss!.hit).toBeCloseTo(row.hit * soloTierHit(sh.glarewell!.bulwark![10]));
+    // An ENTRY_BOSS row (Foundry 4 Lumen, the gate cell: shorter, hits unchanged).
+    const f = new World({ seed: 1, dungeon: 'foundry', tier: 4, cls: 'lumen' });
+    const e = ENTRY_BOSS.foundry![4];
+    expect(f.entryBoss!.hp).toBeCloseTo(e.hp * e.cls!.lumen! * sh.foundry!.lumen![4]);
+    expect(f.entryBoss!.hit).toBeCloseTo(e.hit);
+    // No row at all (Kiln 3): the share alone.
+    const k = new World({ seed: 1, dungeon: 'kiln', tier: 3, cls: 'bulwark' });
+    expect(k.entryBoss).toEqual({ hp: sh.kiln!.bulwark![3], hit: soloTierHit(sh.kiln!.bulwark![3]) });
+    // A class with no share at a tier with no row: none (Kiln 3 Duskblade has one, so ask a tier-1 Kiln run).
+    expect(new World({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'slagbinder' }).entryBoss).toBeUndefined();
+    // A party, and a Key run, keep the row without it.
+    const party = new World({ seed: 1, dungeon: 'glarewell', tier: 10, cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }] });
+    expect(party.entryBoss!.hp).toBeCloseTo(row.hp);
+    expect(new World({ seed: 1, dungeon: 'kiln', tier: 3, cls: 'bulwark', keyLevel: 5 }).entryBoss).toBeUndefined();
+  });
+
+  it('every share sits in 0.5-2 and on a tier a solo door offers', () => {
+    for (const [p, byCls] of Object.entries(SOLO_TIER_SHARE)) for (const tiers of Object.values(byCls!)) for (const [t, v] of Object.entries(tiers!)) {
+      expect(v).toBeGreaterThanOrEqual(0.5);
+      expect(v).toBeLessThanOrEqual(2);
+      expect(Number(t)).toBeGreaterThanOrEqual(DUNGEONS[p as DungeonId].unlockTier);
+    }
   });
 });

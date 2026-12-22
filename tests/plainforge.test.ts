@@ -60,7 +60,7 @@ describe('plain wins past the caps pay toward the Forge (batch 9 fix 2b)', () =>
 
   it('never pays on top of the built-up fire', () => {
     const h = capped();
-    h.runs = 110;
+    h.runs = 112;
     h.fireTaken = { kiln: 100, foundry: 105, glarewell: 106, coldmarrow: 107, wrackline: 108 };
     expect(grownPlace(h)).toBe('kiln');
     const r = applyRun(h, 1, win('kiln'), false);

@@ -28,8 +28,9 @@ describe('V6 part 2: the Kiln chest room', () => {
   it('the main path is the same with or without the chest room (it only appends a room and a corridor)', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const g = genHalls(seed, 'kiln');
-      expect(g.rooms.slice(0, 7).map((r) => r.id)).toEqual(['R0', 'R1', 'R3', 'R6', 'R4', 'R5', 'door']);
-      expect(g.corridors.slice(0, 7).every((k) => k.a < 7 && k.b < 7)).toBe(true);
+      // Fewer, bigger fights (21 Dec 2026): the Kiln run's main path is R0, the fork (R6, R4), R5 and the door.
+      expect(g.rooms.slice(0, 5).map((r) => r.id)).toEqual(['R0', 'R6', 'R4', 'R5', 'door']);
+      expect(g.corridors.slice(0, 5).every((k) => k.a < 5 && k.b < 5)).toBe(true);
     }
   });
 
@@ -39,6 +40,8 @@ describe('V6 part 2: the Kiln chest room', () => {
     expect(c.open).toBe(false);
     w.step({ mx: 0, my: 0 } as never);
     expect(c.open).toBe(false);
+    // The Kiln run opens on a Spark pick (KILN_RUN.startSparks).
+    while (w.state === 'draft') w.choose(0);
     // The bag lands at the hero's feet, so it may be picked up on the same step: count bags and haul together.
     const bags = () => w.drops.filter((d) => d.alive).length + w.runDrops.length;
     const before = bags();
