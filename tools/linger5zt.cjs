@@ -2,12 +2,14 @@
 //   leveltip  a long press on the Run Lv badge (held past the 380 ms hold) opens its tip; it closes on its own within ~6 s
 //             (main: the hold path swallowed the tap, so nothing closed it: the kid's tip stayed 12 s over the Urn Warden)
 //   toast     a loot toast while a coach line shows in the bottom corner stands above the line, not under it
-//   hint      the "Shielded" line closes 3 s after the shield is gone (was its full 6 s), and still shows at 2 s
+//   hint      the Heat line closes 3 s in once a skill has spent Heat (was its full 6 s), and still shows at 2 s. (It was
+//             the "Shielded" line; since batch 16 step 5zzj a line met in a fight is said after it, for its full time.)
 //   name      a hit name over your hero moves up past the door guard's gold chevron (and the way-on arrow) instead of sitting behind it
 //   banner    a room banner in a fight starts below the foe frame (the panel's faded "Visitors" was mid fade-out)
 // Fails on a page error or a check below. Usage: npx vite build && node tools/linger5zt.cjs <outDir>
 //   (KINDS=leveltip,toast,...  SIZE=320x568  TEXT=large|normal)
 const { chromium } = require('playwright');
+const { runStarted, holdPhase } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/linger5zt');
 fs.mkdirSync(out, { recursive: true });
@@ -42,7 +44,7 @@ const hit = (a, b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t <
     const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag}${n}.png`) });
     const startRun = async (tier = 15) => {
       await page.evaluate((t) => { const hb = window.__ember.hub(); hb.dungeon = 'kiln'; hb.tier = t; hb.render(); document.getElementById('startBtn').click(); }, tier);
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 });
+      await runStarted(page);
       await page.evaluate(() => {
         const w = window.__ember.scene().world; const step = w.step.bind(w); window.__inj = [];
         w.step = (...a) => { const r = step(...a); if (window.__inj.length) for (const f of window.__inj.splice(0)) f(w); return r; };
@@ -88,21 +90,20 @@ const hit = (a, b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t <
       ok(!lifted, `(${tag}) the lift goes with the line`);
     } else if (kind === 'hint') {
       await startRun(15);
-      // Word lines come in a fight: walk into the first room's.
-      await page.evaluate(() => { window.__ember.scene().autopilot = true; });
-      await page.waitForFunction(() => window.__ember.scene().world.phase === 'fight', null, { timeout: 30000 });
-      await page.evaluate(() => { window.__ember.scene().autopilot = false; });
-      await onlyTip('shielded');
-      await inject('w.player.shieldT = 0.3');
-      await page.waitForFunction(() => /Shielded/.test(document.getElementById('coach')?.textContent ?? '') && !document.getElementById('coach').hidden, null, { timeout: 20000 });
+      // Between fights, where a line met there closes early once its thing is done (coach.ts WORD_DONE).
+      await holdPhase(page, 'cleared');
+      await onlyTip('heat');
+      const line = () => page.evaluate(() => !document.getElementById('coach').hidden && /Heat is fuel/.test(document.getElementById('coach').textContent));
+      await page.waitForFunction(() => /Heat is fuel/.test(document.getElementById('coach')?.textContent ?? '') && !document.getElementById('coach').hidden, null, { timeout: 20000 });
+      await inject('w.player.cds[0] = 9'); // the first skill is cast: the Heat the line is about is spent
       await gameWait(2);
-      const at2 = await page.evaluate(() => !document.getElementById('coach').hidden && /Shielded/.test(document.getElementById('coach').textContent));
+      const at2 = await line();
       await shot('-2s');
       await gameWait(1.5);
-      const at35 = await page.evaluate(() => !document.getElementById('coach').hidden && /Shielded/.test(document.getElementById('coach').textContent));
+      const at35 = await line();
       await shot('-3.5s');
-      ok(at2, `(${tag}) "Shielded" line still up 2 s in (time to read)`);
-      ok(!at35, `(${tag}) "Shielded" line gone 3.5 s in, the shield long over (was 6 s)`);
+      ok(at2, `(${tag}) the Heat line still up 2 s in (time to read)`);
+      ok(!at35, `(${tag}) the Heat line gone 3.5 s in, a skill cast since (was 6 s)`);
     } else if (kind === 'name') {
       await startRun(15);
       // The guard's chevron, as hallsview.ts places it over a foe's head, put right where your hit name floats.

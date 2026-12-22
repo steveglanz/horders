@@ -70,8 +70,12 @@ async function one(b, view, size) {
     await page.evaluate(() => {
       const s = window.__ember.scene(), w = s.world;
       const X = w.player.x, Y = w.player.y; window.__mine = [];
-      window.__hold = setInterval(() => { w.phase = 'fight'; w.player.x = w.player.px = X; w.player.y = w.player.py = Y; w.enemies.forEach((q, i) => { const m = window.__mine.find((o) => o.i === i); if (m) { q.x = q.px = X + m.dx; q.y = q.py = Y + m.dy; q.stunT = 9; q.hp = m.hp ?? q.hp; } else if (q.alive) q.alive = false; }); }, 8);
-      window.__put = (kind, dx, dy, o = {}) => { const i = w.spawn(kind, X + dx, Y + dy), e = w.enemies[i]; e.maxHp = 1e6; e.spawnedAt -= 9; Object.assign(e, o); window.__mine.push({ i, dx, dy, hp: 7e5 }); return i; };
+      // No room of the map is awake, so each step of the sim ends the fight again: put it back after every step, before the
+      // HUD looks (on a timer alone the HUD saw the fight stop and start, 22 Dec 2026).
+      const pin = () => { w.phase = 'fight'; w.player.x = w.player.px = X; w.player.y = w.player.py = Y; w.enemies.forEach((q, i) => { const m = window.__mine.find((o) => o.i === i); if (m) { q.x = q.px = X + m.dx; q.y = q.py = Y + m.dy; q.stunT = 9; q.hp = m.hp ?? q.hp; } else if (q.alive) q.alive = false; }); };
+      const step = w.step.bind(w); w.step = (...a) => { const r = step(...a); pin(); return r; };
+      window.__hold = setInterval(pin, 8);
+      window.__put = (kind, dx, dy, o = {}) => { const i = w.spawn(kind, X + dx, Y + dy), e = w.enemies[i]; e.maxHp = 1e6; e.spawnedAt -= 9; Object.assign(e, o); window.__mine.push({ i, dx, dy, hp: o.hp ?? 7e5 }); return i; };
       s.hud.clearBanner();
     });
     for (const kind of KINDS) {
@@ -87,7 +91,8 @@ async function one(b, view, size) {
         const r = await page.evaluate(async (v3) => {
           const T = window.__t, s = window.__ember.scene(), w = s.world, p = w.player, bad = {}; let nums = 0, names = 0, frames = 0, most = 0, n = 0, next = 0, named = 0;
           const t0 = performance.now();
-          while (performance.now() - t0 < (v3 ? 9000 : 6000) && frames < 90) {
+          // (A slow machine draws few frames in that time: go on until there are 20 to judge.)
+          while ((performance.now() - t0 < (v3 ? 9000 : 6000) || (frames < 20 && performance.now() - t0 < 40000)) && frames < 90) {
             const now = performance.now() - t0;
             // About 14 hits a second over six foes, a crit in four.
             if (now >= next && (next = now + 140)) for (const m of [window.__mine[n % 6], window.__mine[(n + 1) % 6]]) { const e = w.enemies[m.i]; s.feelHit(w, e.x, e.y, n % 4 ? 'tap' : 'crit', true, 200 + n * 7, m.i); }
@@ -130,14 +135,14 @@ async function one(b, view, size) {
       }
       if (kind === 'restless') {
         const r = await page.evaluate(async (v3) => {
-          const T = window.__t, s = window.__ember.scene(), h = s.hud, i = window.__put('nhevra', 40, -90);
+          const T = window.__t, s = window.__ember.scene(), h = s.hud, i = window.__put('nhevra', 40, -90, { hp: 1e6 }); // full health: at 70% she Cracks for real, a second banner in the middle of this one
           const ban = () => { const e = document.getElementById('banner'), t = document.getElementById('bannerTitle'); if (!e.classList.contains('show') || e.classList.contains('hush')) return ''; const q = t.getBoundingClientRect(), c = document.createRange(); c.selectNodeContents(t); const z = c.getBoundingClientRect(); return { s: t.textContent, whole: z.width <= q.width + 1 && z.left >= 0 && z.right <= innerWidth, h: Math.round(q.height) }; };
           const ev = (stage) => s.handleEvents([{ type: 'bossRestless', index: i, name: 'Coal Brood', stage, count: 1 }]);
-          await T.wait(500); h.clearBanner(); h.warn('Cracked! Hit her now', 'Double damage for 2 s, then her Fury: Coal Brood'); await T.frames(3);
+          await T.wait(500); h.clearBanner(); h.warn('Cracked! Hit her now', 'Double damage for 2 s, then her Fury: Coal Brood'); h.bannerTimer = performance.now() + 60000; await T.frames(3); // held up: it runs on the real clock, and a slow machine took longer than its few seconds to get to the reads below
           ev('warn'); let drawn = 0; for (let k = 0; k < 5; k++) if ((await T.words(v3)).some((q) => /restless/.test(q.s))) drawn++;
-          const under = ban(); await window.__snap('restless-cracked'); await T.wait(800); ev('go');
+          const under = ban(); await window.__snap('restless-cracked'); await T.wait(800); await T.frames(2); ev('go'); // (the game reads where the banner is twice a second)
           // Its name as the move lands is a float: clear of the warning.
-          const e = document.getElementById('banner').getBoundingClientRect(), go = []; for (let k = 0; k < 4; k++) { await T.wait(60); go.push(...(await T.words(v3)).filter((q) => /Coal Brood/.test(q.s))); }
+          const e = document.getElementById('banner').getBoundingClientRect(), go = []; for (let k = 0; k < 40 && go.length < 4; k++) { await T.wait(60); go.push(...(await T.words(v3)).filter((q) => /Coal Brood/.test(q.s))); }
           const onBanner = go.filter((q) => T.over(q, { l: e.left, r: e.right, t: e.top, b: e.bottom })).length;
           h.clearBanner(); for (const f of s.floats) { f.life = 0; f.txt.setVisible(false); } for (let k = 0; k < 40 && (k < 4 || h.speaking); k++) await T.wait(100);
           ev('warn'); await T.wait(350); const alone = ban(); await window.__snap('restless-alone'); ev('go'); await T.wait(700); const after = ban();
