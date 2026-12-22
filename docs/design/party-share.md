@@ -51,3 +51,25 @@ Side finding, not this step's: Fill Ashvents t9 wins on these saves are low (Bul
 4. All three (recommended: display only, no balance change, each answers a different tester).
 
 Build only Steve's pick.
+
+## Built (22 Dec 2026): Steve picked "All three"
+
+Steve, 22 Dec 07:05Z, while it was being built: "I don't think we should see bot damage numbers. Maybe only if they're
+healing. We need to keep the ui tight." So option 3 became: your hits stand out, bots' hits draw no number.
+
+- **Your share at the end.** `World.partyShare()` gives each hero's damage and effective healing to others
+  (`Player.healDone`, counted in `healAllies`). The end screen's short lines carry `shareLine` right after a level (and
+  a loss's blow and Key): "Your share: 57% of the damage", or with healing "Your share: 28% damage, 100% healing" (the
+  longer "of the damage, 100% of the healing" was cut at 320 px). More shows a bar of the party's damage, a part per
+  hero in its class colour, yours first and outlined, "You N% · Party", and each friend's share on its button.
+- **The aimed heal drawn big.** Its number floats 30 px (`AIM_HEAL_NUM`, the bolt's green) over the friend from the
+  `aimHeal` event; its own `heal` event (`aim: true`) draws nothing so it isn't doubled. A heal on another hero under
+  `HEAL_SMALL` (1%) of their max health draws no number (`small: true`): the +1 / +2 Sunmote ticks. Heals still apply.
+- **Your hits in your colour.** In a party run your damage numbers draw in `PARTY_NUM.mine` (gold #ffd27a, clear of the
+  SIGNAL colours), 2 px larger. A Fill bot's hits draw no number. A co-op friend's crits draw 3 px smaller, ash grey at
+  0.55 alpha (their taps drew none already).
+- No balance or seeded change: event fields and a counter only.
+
+Check: `tools/partyshare5zy.cjs` (Lumen + Fill bots at Ashvents t9, 390x844 and 320x568): your numbers gold, no bot
+numbers, the aimed heal +60 at 30 px, the share line on the short end screen uncut, the bar in More. ALL PASS. Shots:
+project files horders/design/party-share-5zy/shots/. Unit tests: tests/party-share-5zy.test.ts.

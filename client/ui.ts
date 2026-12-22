@@ -34,7 +34,7 @@ import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, bl
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -2056,6 +2056,8 @@ export class Hud {
     else if (!s.victory && rewards?.newTry && (rewards.tryNow?.p ?? 0) > 0) bi.best = 'Your closest try here yet';
     // Batch 15 step 13c: a tall phone shows END_BRIEF_TALL lines; the ones past END_BRIEF_LINES carry .tall, and
     // index.html shows them only from 700 px high, so a 320x568 screen stays at two.
+    // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a party run says your share of its damage and healing.
+    bi.share = shareLine(w.partyShare(), w.acting) || undefined;
     const lines = endBrief(bi, END_BRIEF_TALL);
     $('endBrief').innerHTML = lines.map((l, k) => {
       const tall = k >= END_BRIEF_LINES ? ' class="tall"' : '';
@@ -2123,10 +2125,18 @@ export class Hud {
         .map((id) => ({ name: TALENTS[id].name, n: d.talents[id] ?? 0, maxRank: TALENTS[id].maxRank, color: BRANCH_COLOR[TALENTS[id].branch] }));
       return { name: bot ? botName(slot.name) : slot.name, cls: slot.cls, level: d.player.level, gear: slot.gear, stance: d.player.stance, bot, sparks };
     };
-    box.innerHTML = '<span class="ep-h">Party</span>' + others.map((j) => {
+    // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a bar of the party's damage, a part per hero in its class colour, yours
+    // first and outlined, and each hero's share on its button.
+    const sh = w.partyShare();
+    const tot = sh.dmg.reduce((a, x) => a + x, 0);
+    const pc = (j: number) => (tot > 0 ? Math.round((sh.dmg[j] / tot) * 100) : 0);
+    const order = [w.acting, ...others];
+    const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(shareLine(sh, w.acting))}">${order.map((j) =>
+      `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
+    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}% · ` : ''}Party</span>` + others.map((j) => {
       const ic = CLASS_ICON[w.heroes[j].cls];
       const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b></button>`;
+      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
     }).join('');
     box.querySelectorAll<HTMLButtonElement>('.ep').forEach((b) => {
       const j = Number(b.dataset.h);

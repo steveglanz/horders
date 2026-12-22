@@ -88,6 +88,22 @@ export interface EndBriefInput {
   cache?: boolean;
   quickTime?: string;
   noLoot?: boolean;
+  /** Batch 16 step 5zy: a party run's "Your share" line (shareLine). */
+  share?: string;
+}
+
+/**
+ * Batch 16 step 5zy (Steve's pick, 22 Dec 2026; 5zv panel: "the bots killed things whether I played or not"): a party
+ * run's end line with your share of the party's damage, and of its healing when you gave any. `me` is your hero's index
+ * in World.partyShare's lists. '' solo or when nobody dealt damage. "Your share: 57% of the damage" / "Your share: 28%
+ * damage, 100% healing" (one line at 320 px: longer words ran past it).
+ */
+export function shareLine(share: { dmg: number[]; heal: number[] }, me: number): string {
+  if (share.dmg.length < 2) return '';
+  const pc = (a: number[]) => { const t = a.reduce((s, x) => s + x, 0); return t > 0 ? Math.round((a[me] / t) * 100) : -1; };
+  const d = pc(share.dmg), h = (share.heal[me] ?? 0) > 0 ? pc(share.heal) : -1;
+  if (d < 0) return '';
+  return h >= 0 ? `Your share: ${d}% damage, ${h}% healing` : `Your share: ${d}% of the damage`;
 }
 
 /** The short screen's Grit line: "Grit: next try here, 10% stronger" (until a win here). */
@@ -183,6 +199,9 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
   // level, so it is always on the short screen. One plain line, no price, no button: the Seal row in Wick says the rest.
   if (r.seal) out.push(SEAL_END_LINE);
+  // Batch 16 step 5zy: in a party run your share comes right after a level (and a lost run's blow and Key), so the
+  // short phone screen shows it.
+  if (r.share) out.push(r.share);
   if (r.best) out.push(r.best);
   // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.
