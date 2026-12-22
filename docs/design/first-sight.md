@@ -450,3 +450,22 @@ Checks: `npm run build && node tools/embercarry5zzs.cjs <out>` (2D and 3D, 430x9
 | Stood by Rimehounds for about 20 s with an ember in hand, dealing nothing, and never knew why | Only the start banner's second sentence said the attack is off, and phones drop it: at 430 as well as at 320 | For as long as you hold an ember, one chip under your health says "Holding ember: basic attack off. Follow the gold line". It takes the other chips' place, so the fight screen gets no extra line. While something more pressing speaks (a warning, a mid-screen order) it keeps only "Holding ember: basic attack off". A tap says what still works |
 | "I never knew which ring was the gold one" | In the Coldmarrow your own light is a gold ring too | The line from you to the brazier is thicker and brighter, and the chip points at the line, not the ring |
 | Felled by hound swings, told "Red ground lands where it shows" | The loss tip looked at red marks missed all run, not at the last blow | A death to a plain swing says "Rimehound's swings: step back or roll as it winds up." Hazards and Omens keep their own tips; other deaths are unchanged |
+
+## Batch 16 step 5zzv (22 Dec 2026): small things from the 5zzr panel, and 5zzu's words
+
+Checks: `npm run build && node tools/smallthings5zzv.cjs <out>` (`KINDS=under,nums,tile,refire,loss,twist,lit`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS) and `tests/smallthings-5zzv.test.ts`. Words are open to Steve's veto, and so are the design calls marked (call).
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| A red circle outlives the room, 133 to 69 health (survivors fan) | Proven by replaying 63 clears: a cast that ends lets go of its marks, so Twice Fired's second Ground Pound landed after the Crock died. Dead foes' Blooms, vents and a Vengeful burst did the same | (call) Every mark goes out when a room is cleared (`douseMarks`, sim/world.ts) |
+| Omens tip on a delve that has only a Twist | One tip served both | A Twist has its own tip |
+| A lost delve's loot list doesn't say if a piece beats yours | Only the won screen said it | Each row that beats yours is tagged "Better", and the heading says how many do |
+| "+136 embers" with no label (a Key delve) | It ran into the loot line | "The Key paid +136 embers", as its own note |
+| Hero tab gear tiles answer only to a hold | They weren't buttons | A tap opens the piece's card, a second tap closes it |
+| "Stand still to shoot" against "Roll away" (kid) | Two lines, two orders | "Stand still to shoot. If a hound gets close, Roll, then stand again." for a ranged hero; the tip says the same |
+| The Crock hidden under your hero (kid) | Foes may stand on your spot | (call) A foe on your spot is drawn up to 28 px to the side. Where it really stands, and what it hits, don't change. Clear of your hero: Crock 75% (main 44-45%), hound 57% (main 0%). Bosses keep their spot: your hero already fades behind them |
+| Damage numbers over your own hero (3 testers) | They rose from the foe, across you | (call) A number that would cross your hero moves beside it (main: over the hero in 391 of 422 frames) |
+| Refire leads with crit at 228.7% (5zzu, both Key testers) | The line listed every stat it raised | Once every hit crits, crit is left out. A piece that would gain only crit says "nothing more, every hit already crits". The item score still counts it: that is 5zzu's numbers |
+| "Combustion is lit!" never showed (opening check, once) | Fire Rings starting on the same tick cleared the banner queue. Replayed on main's real HUD | It now follows the Fire Rings warning (`warnFirst`, client/GameScene.ts) |
+
+Not changed, with the reason: the small phone met the "stand still" tip only after a death, because tips wait for the fight's end on purpose (5zzj).
