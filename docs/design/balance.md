@@ -684,17 +684,22 @@ the same as F1. F1 made the Foundry two fights before the boss with one Spark at
 Bellows at level 4, not 5, and re-fitted only tiers 2-6. The Kiln run (#1504) did the same and re-fitted only tiers 1-3:
 Kiln Emberwright wins at t5 / 8 / 10 / 12 went 33 -> 10 of 48 at that commit, and at tiers 4-15 from 117 of 144 (19 Dec) to 45.
 
-**The fix.** 38 cells of `SOLO_TIER_SHARE` (sim/world.ts). A second entrance Spark at the Foundry was tried at t7-15 and
+**The fix.** 74 cells of `SOLO_TIER_SHARE` (sim/world.ts). A second entrance Spark at the Foundry was tried at t7-15 and
 not taken: 24 of 45 cells inside, tiers 13-14 too short. Fitted on seeds 1-12, only where both halves agree or the 12-seed
 median is past 55 / 97 s. The first fit was then played on fresh seeds 13-24 with tiers 7-9 still in it: 40 of 55 cells
 inside against 19 without it, wins 539 against 466 of 660.
 
-**Tiers 7-9 are not re-fitted.** The sweep plays hero-t6 there, up to three tiers behind on gear. The group bosses thread
-reports that with hero-t7/8/9 files (not on main yet) those fights run much shorter, so a cut fitted on hero-t6 could make
-them too short for a player. **Open:** switch the solo sweep to those files, then re-fit tiers 7-9.
+**Tiers 7-9 play fair heroes now.** The sweep played hero-t6 there, up to three tiers behind on gear; it now plays the
+hero-t7/8/9 files in the solo places too (#1559 made them for the Hammerdeep). On them the unchanged bosses were mostly too
+short, not too long: 40 of 75 cells inside on 12 seeds, the Emberwright at 17-49 s outside the Kiln. Re-fitted on seeds 1-12
+(35 cells; the Kiln needed none), then played on seeds 1-24: 73 of 75 inside, wins 1721 of 1800. The two left are Foundry
+Lumen t9 (56 s) and Wrackline Slagbinder t9 (54 s). (Glarewell Emberwright t7 and Lumen t8 were then
+eased a little, 1.45 -> 1.35 and 1.48 -> 1.4.) The Emberwright's shares there go up to 2.5, so the test's limit went
+from 2 to 2.6; hits soften by the square root as before. The gate's Glarewell t7 row plays hero-t7 too, and its five
+baseline cells were refreshed (Bulwark boss 57 -> 69 s, the reason the old baseline failed).
 
 **Result**, tiers 1-6 and 10-15, 250 cells, average skill. "Before" was played on e8a42c2, "after" on 9036a193 plus this
-change; other merges in between also moved some cells this change does not touch.
+change (Coldmarrow Emberwright t6 went to 0.94 after it); other merges in between also moved some cells this change does not touch.
 
 | | before | after |
 |---|---|---|
@@ -709,9 +714,11 @@ The 22 left on the 12-seed median run 51-59 s or 91-97 s. They were left alone b
 is a few seconds, inside what the seeds swing. The one cell past 50-100 s on seeds 1-6 is Coldmarrow Emberwright t6 (106 s;
 72 s on seeds 7-12, 75 s on all twelve).
 
-**The nightly plays seeds 1-6, not 1-2.** Cells outside 50-100 s after this change, by seeds played: 2 seeds 39, 3 seeds 24,
-4 seeds 13, 6 seeds 1. Seeds 1-2 run long for the Lumen in every place, so two or three seeds stay red on fights that are fine.
-Tiers 7-9 still miss, so the solo nightly stays red until they are re-fitted.
+**The nightly plays seeds 1-6, not 1-2.** Cells outside 50-100 s in those 250 after the re-fit, by seeds played: 2 seeds 39,
+3 seeds 24, 4 seeds 13, 6 seeds 1. Seeds 1-2 run long for the Lumen in every place, so two or three seeds stay red on fights
+that are fine. With everything in, the nightly's own report over the five solo places (325 cells, seeds 1-6) passes: **0
+outside 50-100 s**, 33 listed outside 60-90 s (54-99 s; one 6-seed median swings that much, see above) and 11 classes
+under the 60% win floor at one tier (3 of 6 or 2 of 6 wins). **Open:** those low-win cells, on more seeds.
 
 ## Bosses 60-90 s at every solo tier, tier by tier (roadmap batch 15 step 7, 19 Dec 2026)
 

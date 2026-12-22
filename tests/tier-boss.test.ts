@@ -87,10 +87,10 @@ describe('SOLO_TIER_SHARE: a solo class share at one tier', () => {
     expect(new World({ seed: 1, dungeon: 'kiln', tier: 3, cls: 'bulwark', keyLevel: 5 }).entryBoss).toBeUndefined();
   });
 
-  it('every share sits in 0.5-2 and on a tier a solo door offers', () => {
+  it('every share sits in 0.5-2.6 and on a tier a solo door offers', () => {
     for (const [p, byCls] of Object.entries(SOLO_TIER_SHARE)) for (const tiers of Object.values(byCls!)) for (const [t, v] of Object.entries(tiers!)) {
       expect(v).toBeGreaterThanOrEqual(0.5);
-      expect(v).toBeLessThanOrEqual(2);
+      expect(v).toBeLessThanOrEqual(2.6);
       expect(Number(t)).toBeGreaterThanOrEqual(DUNGEONS[p as DungeonId].unlockTier);
     }
   });
