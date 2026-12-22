@@ -825,7 +825,7 @@
   .item .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .item .acts button { min-height: 36px; }
   .item .acts .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
-  .item .acts button:disabled { opacity: 0.45; cursor: default; }
+  :is(.item .acts button, .sheet-acts .sbtn):disabled { opacity: 0.45; cursor: default; }
   .item .acts .eq { background: var(--btn); color: #2a0f05; border: 0; }
   .tagE.tagB { color: var(--gold); border-color: var(--gold); }
   .tagE { font-size: 11px; color: #7fd67a; border: 1px solid #7fd67a; border-radius: 999px; padding: 1px 7px; margin-left: 6px; font-family: var(--sans); font-weight: 600; vertical-align: 2px; }

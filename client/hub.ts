@@ -1876,6 +1876,7 @@ export class Hub {
   private forgeNext(it: Item): string {
     const h = this.hero();
     const up = canUpgrade(h, it);
+    if (!up.ok && up.equipFirst) return `<div class="hint forge-next">${up.reason}.</div>`;
     const gain = upgradeGain(it, critFull(h, it));
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`

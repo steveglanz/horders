@@ -42,6 +42,17 @@ async function view(b, [w, hgt], large) {
   ok(card.text === 'You lose Hot Rim: Your crits hit 25% harder', `${tag}: the card names the effect you'd lose: "${card.text}"`);
   ok(card.fits, `${tag}: the line fits the sheet`);
   await page.screenshot({ path: path.join(out, `lose-${w}.png`) });
+  // Step 5zzzd: Upgrade on this spare would be paid for nothing, so it is off, takes no embers, and a line says why.
+  const up = await page.evaluate(() => {
+    const h = window.__ember.hero(), btn = document.querySelector('#sheetBody [data-u="i1516"]'), el = document.querySelector('#sheetBody .forge-next');
+    const embers = h.embers; h.embers = 1e6; btn.click(); const spent = 1e6 - h.embers; h.embers = embers;
+    el?.scrollIntoView({ block: 'center' });
+    const r = el?.getBoundingClientRect();
+    return { off: btn.disabled, dim: +getComputedStyle(btn).opacity < 1, spent, text: el?.textContent ?? '', fits: !!r && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight };
+  });
+  ok(up.off && up.dim && up.spent === 0, `${tag}: Upgrade on the spare is off, drawn dim, and takes ${up.spent} embers`);
+  ok(/^Equip it before you Upgrade it/.test(up.text) && up.fits, `${tag}: "${up.text}"`);
+  await page.screenshot({ path: path.join(out, `equipfirst-${w}.png`) });
   // Step 5zzzc: the card's numbers are what Equip then does (Forge levels carried over), read off the Hero tab's sheet rule.
   const cmp = await page.evaluate(() => {
     const h = window.__ember.hero(), q = (s) => document.querySelector(`#sheetBody ${s}`);
