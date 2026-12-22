@@ -2112,8 +2112,8 @@ export class Hud {
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
     const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
-    // Batch 14 fix 7c: when the fold says none better, it names the chase: the Key here whose loot passes your lowest
-    // worn piece ("Next: Key +22 here drops iLvl 48"). Read from the fold's own words, so it follows whatever counts it.
+    // Batch 14 fix 7c: when the fold says none better, it names the chase: the next Key here and what a win at it
+    // brings (batch 16 step 5zzh: "Win at Key +46 here: better gear"). Read from the fold's own words, so it follows whatever counts it.
     const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
     if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
     if (lootFold && chase && this.tipSeen && this.markTip && !this.tipSeen('keyWord')) {
