@@ -6059,6 +6059,11 @@ export class GameScene extends Phaser.Scene {
     // small to read a cast on (QA playtest, 23 Nov: the first delve's coach line points at the Brute's cast bar).
     const zb = Math.max(z, 1);
     const placed: { l: number; r: number; t: number; b: number }[] = [];
+    // Batch 16 step 5zzv: your own figure on screen, so a damage number stands beside it, as in 2D (numbersOffHero).
+    const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
+    const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
+    const me: Box | null = hh && tall ? { l: hh.x - tall * 0.3, r: hh.x + tall * 0.3, t: hh.y, b: hh.y + tall } : null;
+    const dmgTexts = new Set(this.floats.filter((f) => f.life > 0 && f.num).map((f) => f.txt));
     for (const r of this.barRecs) {
       r.sx = r.sy = NaN;
       const p = view.project(r.x, r.y);
@@ -6109,9 +6114,9 @@ export class GameScene extends Phaser.Scene {
       if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(x, y - 3 * zb, bw * r.ward, 3 * zb); }
     }
     g.globalAlpha = 1;
-    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean; num?: boolean }[] = [
+    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean }[] = [
       ...this.plates.map((t) => ({ t, head: true })),
-      ...this.floats.filter((f) => f.life > 0).map((f) => ({ t: f.txt, head: false, float: true, num: f.num })),
+      ...this.floats.filter((f) => f.life > 0).map((f) => ({ t: f.txt, head: false, float: true })),
       ...this.gateTexts.map((t) => ({ t, head: false })),
       { t: this.soakText, head: false },
       { t: this.reviveText, head: false },
@@ -6123,11 +6128,7 @@ export class GameScene extends Phaser.Scene {
     // another steps up above it.
     const nums: { l: number; r: number; t: number; b: number }[] = [];
     let firstSign3d: SignBox | null = null;
-    // Batch 16 step 5zzv: your own figure on screen, so a damage number stands beside it, as in 2D (numbersOffHero).
-    const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
-    const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
-    const me: Box | null = hh && tall ? { l: hh.x - tall * 0.3, r: hh.x + tall * 0.3, t: hh.y, b: hh.y + tall } : null;
-    for (const { t, head, float, num } of texts) {
+    for (const { t, head, float } of texts) {
       if (!t || !t.visible || !t.text || t.alpha <= 0) continue;
       // A name sits on its foe's bar: project the foe's own floor point (the bar record just below it) and lift.
       let p: { x: number; y: number } | null;
@@ -6159,7 +6160,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (float) {
         const tw = g.measureText(t.text).width;
-        if (num && me) p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, me, 2), y: p.y };
+        if (me && dmgTexts.has(t as Phaser.GameObjects.Text)) p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, me, 2), y: p.y };
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size / 2, b: p.y + size / 2 };
         for (let k = 0; k < 6; k++) {
           const hit = nums.find((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b);
