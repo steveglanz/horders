@@ -54,6 +54,7 @@ import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 import { quickPostNote } from './quickpost';
 import { showWinFlow } from './winflow';
+import { keyButton } from './endbrief';
 
 const el = (id: string) => document.getElementById(id)!;
 audio.install();
@@ -287,6 +288,8 @@ let runSeed = 0;
 let runApplied = true;
 let lastBounty = false;
 let lastKey = false;
+/** The Key that run was played at (keyButton). */
+let lastKeyLevel = 1;
 /**
  * Batch 16 step 4a (19 Dec panel): the place the last plain or Key delve was in, so "Delve again" goes back there. The
  * hub's once-only "New" pick of a place (hub.tellNewPlace) hands the Delve button back to the player's own pick as soon
@@ -581,6 +584,7 @@ function doorPeek(w: World): void {
 }
 
 function runEnded(w: World): void {
+  lastKeyLevel = w.summary().keyLevel ?? 1;
   const rewards = finishRun(w);
   hud.showEnd(w, rewards, hero);
   // finishRun's hub.render labelled the button while #end still had a Boss Rush's class (QA 11 Dec: a delve after a
@@ -1598,8 +1602,8 @@ function coopButton(): void {
   if (el('end').classList.contains('openloss')) return;
   if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
   // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
-  // result just moved it to (startRun asks keyPlayed the same way).
-  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyPlayed(hero, againPlace())} again` : 'Delve again';
+  // result just moved it to (startRun asks keyPlayed the same way). Batch 16 step 5zzza: "again" only when it didn't move.
+  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? keyButton(lastKeyLevel, keyPlayed(hero, againPlace())) : 'Delve again';
   again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);

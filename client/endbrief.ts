@@ -45,6 +45,16 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
 }
 
 /**
+ * The end screen's main button after a Key played at `played`, when the next one here is `next` (hero.ts keyPlayed).
+ * Batch 16 step 5zzza (5zzw veteran: a lost +41 offered "Key +40 again"): "again" only for the same Key; one that moved
+ * says which way. Words open to Steve's veto.
+ */
+export function keyButton(played: number, next: number): string {
+  if (next === played) return `Key +${next} again`;
+  return next > played ? `On to Key +${next}` : `Down to Key +${next}`;
+}
+
+/**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
  * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
  * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).

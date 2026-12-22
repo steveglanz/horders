@@ -88,7 +88,7 @@ const srv = http.createServer((q, r) => {
     await page.waitForTimeout(1500);
     const f = await page.evaluate(() => ({ again: document.getElementById('againBtn').textContent, note: document.querySelector('#endXp .keynote')?.textContent.trim(), pick: window.__ember.hero().keyPick?.kiln, own: window.__ember.hero().keys?.kiln }));
     await shot('end');
-    ok(lvl === d.value && f.own === 10 && f.pick > d.value && f.again === `Key +${f.pick} again` && /your own Key here stays \+11/.test(f.note ?? ''), `(${tag}) played +${lvl}, then ${JSON.stringify(f)}`);
+    ok(lvl === d.value && f.own === 10 && f.pick > d.value && f.again === `On to Key +${f.pick}` && /your own Key here stays \+11/.test(f.note ?? ''), `(${tag}) played +${lvl}, then ${JSON.stringify(f)}`);
     ok(!errs.length, `(${tag}) no page error ${errs[0] ?? ''}`);
     await ctx.close();
   }

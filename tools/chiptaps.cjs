@@ -5,7 +5,7 @@
 //   (b) puts every buff chip it can on the hero (Shielded, Hot Heels, Ward, Stored dmg, a set proc, two gear powers, ...),
 //       taps each chip on the screen (the "+N" chip on a narrow phone too) and checks the tip box shows a line;
 //   (c) the Omen chip's tap lists each Omen's line;
-//   (d) the foe frame's "Warded" answers a tap (a ward put on the nearest foe, which is then targeted);
+//   (d) the foe frame's "Break its shield" answers a tap (a ward put on the nearest foe, which is then targeted);
 //   (e) a gear chip is not pushed out by a set proc ("Banked Heart" turning into "Planted").
 // The Blueprint tag on a draft card, on a stubbed draft: a hold shows its line and picks nothing; a tap picks the card
 // (batch 16 step 5zk; 5l had a tap only show the line, and 4 of 4 taps on a Blueprint card picked nothing).
@@ -132,13 +132,13 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
         await page.waitForTimeout(500);
         if (process.env.DEBUG) console.log('     dbg', JSON.stringify(await page.evaluate(() => { const s = window.__ember.scene(), w = s.world, p = w.player; return { paused: s.scene.isPaused(), state: w.state, n: w.enemies.filter((e) => e.alive).length, near: w.enemies.filter((e) => e.alive && e.ward > 0).map((e) => [e.kind, e.def.rank, Math.round(Math.hypot(e.x - p.x, e.y - p.y))]), boss: w.bossIndex, hidden: document.getElementById('target').hidden }; })));
         const fr = await page.evaluate(() => { const t = document.getElementById('target'); const e = document.getElementById('tPhase'); if (t.hidden) return null; const r = e.getBoundingClientRect(); return { text: e.textContent, tip: e.getAttribute('data-tip'), box: { x: r.x, y: r.y, width: r.width, height: r.height } }; });
-        if (ward && fr && /Warded/.test(fr.text)) {
+        if (ward && fr && /Break its shield/.test(fr.text)) {
           await page.evaluate(() => window.__ember.scene().scene.pause());
           await tapAt(fr.box);
           const t = await tipText();
           check(!!t && t === fr.tip, `(d) foe frame "${fr.text}" answers a tap: "${t}"`);
           await hideTip();
-        } else check(false, `(d) no foe frame with Warded up (${fr ? `"${fr.text}"` : 'frame hidden'})`);
+        } else check(false, `(d) no foe frame with "Break its shield" (${fr ? `"${fr.text}"` : 'frame hidden'})`);
 
         // The Blueprint tag on a draft card, once per size (Kiln): a tap shows its line and picks nothing.
         if (place === 'kiln') {
