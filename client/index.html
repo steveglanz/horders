@@ -704,6 +704,11 @@
   #endParty { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   #endParty:empty { display: none; }
   #endParty .ep-h { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  /* Batch 16 step 5zy: the party's damage as one bar, a part per hero in its class colour, yours outlined. */
+  #endParty .ep-bar { display: flex; flex: 1 0 100%; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(0,0,0,0.3); }
+  #endParty .ep-bar i { display: block; min-width: 2px; background: var(--gc); opacity: 0.55; }
+  #endParty .ep-bar i.me { opacity: 1; box-shadow: inset 0 0 0 2px #fff6dc; }
+  #endParty .ep s { text-decoration: none; color: var(--muted); font-variant-numeric: tabular-nums; }
   #endParty .ep { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px 4px 4px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--gc); background: rgba(0,0,0,0.22); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; max-width: 46%; }
   #endParty .ep b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
   #endParty .ep .gtile { width: 28px; height: 28px; position: relative; flex: none; }

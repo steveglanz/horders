@@ -519,6 +519,12 @@ const SUNMOTE_HEAL = 1;
  * reach, and goes when it lands, the friend goes down, or the row is tapped again. Numbers open to Steve's veto.
  */
 export const HEAL_AIM = { share: 0.15 };
+/**
+ * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a heal on another hero under this share of their max health is still
+ * applied, but its event is marked small and draws no number. Measured: 92-94% of a Lumen's heals on friends (Sunmote
+ * ticks on nearly full friends) were +1 / +2, under 1% (docs/design/party-share.md).
+ */
+export const HEAL_SMALL = 0.01;
 /** Shield Sweep damage multiplier against elites and bosses. */
 const SWEEP_BIG_MULT = 1.15;
 /** Duskblade Open Wounds: how long a swing's cut halves the foe's healing. */
@@ -922,6 +928,8 @@ export interface Player {
   interrupts?: number;
   /** Heals this hero landed on another hero (healAllies); the client's bot pings read it (client/botpings.ts). */
   healsGiven?: number;
+  /** Batch 16 step 5zy: effective healing this hero gave other heroes this run (healAllies), for the end screen's share. */
+  healDone?: number;
   /**
    * 1.0 CP2 mastery card (sim/mastery.ts): red blows aimed at this hero (it stood in the tell when it appeared, or when it
    * landed) and the ones it walked or rolled out of; casts it could have Kicked (a kick class with F open) that went off.
@@ -1258,7 +1266,7 @@ export type SimEvent =
   | { type: 'chargedShot'; x1: number; y1: number; x2: number; y2: number; c: number; hero: number }
   | { type: 'shatter'; x: number; y: number; hero: number }
   | { type: 'castDone'; x: number; y: number; id: string; name: string }
-  | { type: 'heal'; x: number; y: number; amount: number }
+  | { type: 'heal'; x: number; y: number; amount: number; /** Batch 16 step 5zy: a heal on another hero: who (healAllies). */ to?: number; /** ...under HEAL_SMALL of their max health: the client draws no number (the 5zv co-op duo read the Sunmote ticks' "+1 / +2" as the heal). */ small?: true; /** ...the aimed heal (HEAL_AIM): the client draws it big from the aimHeal event instead. */ aim?: true }
   | { type: 'ward'; index: number; amount: number }
   | { type: 'fork'; gates: Gate[] }
   /** Carry the ember (EMBER_JOB): the job starts, an ember is picked up, set in the brazier, dropped, or the last one lights it. */
@@ -2404,6 +2412,16 @@ export class World {
   }
 
   /** Co-op snapshot: hero `i`'s changing state. */
+  /**
+   * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): each hero's damage this run and effective healing given to other
+   * heroes, by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
+   */
+  partyShare(): { dmg: number[]; heal: number[] } {
+    const dmg = this.heroes.map((_, k) => (k === this.acting ? this.damageDealt : this.heroes[k].damageDealt));
+    const heal = this.heroes.map((_, k) => this.heroPlayer(k).healDone ?? 0);
+    return { dmg, heal };
+  }
+
   heroData(i: number): HeroSlotData {
     const h = i === this.acting ? this : this.heroes[i];
     return {
@@ -7254,12 +7272,15 @@ export class World {
       }
       over += amt - eff;
       if (eff > 0) {
-        this.events.push({ type: 'heal', x: a.x, y: a.y, amount: eff });
+        this.events.push({ type: 'heal', x: a.x, y: a.y, amount: eff, to: k, ...(eff < a.maxHp * HEAL_SMALL ? { small: true as const } : {}), ...(this.aiming ? { aim: true as const } : {}) });
         this.kinCover(k);
       }
     }
     if (this.threat.length && total > 0) healThreat(this.threat.filter((_, i) => this.enemies[i].alive), this.heroes[this.acting].id, total);
-    if (total > 0) p.healsGiven = (p.healsGiven ?? 0) + 1;
+    if (total > 0) {
+      p.healsGiven = (p.healsGiven ?? 0) + 1;
+      p.healDone = (p.healDone ?? 0) + total;
+    }
     if (this.cls === 'lumen' && over > 0) p.brilliance = Math.min(this.maxBrilliance, p.brilliance + over * (1 + 0.3 * this.rank('kindledLight')));
     return total;
   }
@@ -7287,6 +7308,9 @@ export class World {
     return a.hp < a.maxHp && dist2(p.x, p.y, a.x, a.y) <= r * r ? k : -1;
   }
 
+  /** Batch 16 step 5zy: true while the aimed heal (HEAL_AIM) lands, so its heal event says so. */
+  private aiming = false;
+
   /** The aimed heal (HEAL_AIM): a bolt of light to the aimed friend in reach that heals `share` of their health; spends the aim. */
   private aimedHeal(): boolean {
     const k = this.aimedAlly(this.lumenRange);
@@ -7294,7 +7318,9 @@ export class World {
     const p = this.player;
     const a = this.heroPlayer(k);
     this.player.healAim = undefined;
+    this.aiming = true;
     const healed = this.healAllies(a.x, a.y, 1, a.maxHp * HEAL_AIM.share, k);
+    this.aiming = false;
     this.events.push({ type: 'aimHeal', hero: k, x1: p.x, y1: p.y, x2: a.x, y2: a.y, amount: healed });
     return true;
   }

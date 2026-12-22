@@ -209,7 +209,18 @@ interface FloatText {
   heal?: { amount: number; x: number; y: number };
   /** Batch 16 step 5zt: a hit name over your hero (kept off the door guard's chevron). */
   name?: boolean;
+  /** Batch 16 step 5zy: the number's alpha at most this (another hero's hit in a party, PARTY_NUM.otherAlpha). */
+  dim?: number;
 }
+
+/**
+ * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): damage numbers in a party run (2+ heroes). Yours: an ordinary hit in
+ * MINE (a warm gold, clear of every SIGNAL colour and of the bone-white solo number), every size MINE_UP px larger. A
+ * co-op friend's: crits only, as before, OTHER_DOWN px smaller, ash grey at OTHER_ALPHA. A Fill bot's: none (Steve).
+ */
+export const PARTY_NUM = { mine: '#ffd27a', mineUp: 2, other: '#b9aea4', otherDown: 3, otherAlpha: 0.55 };
+/** Batch 16 step 5zy: the aimed heal's number on the friend: the bolt's green, twice a heal number's 18 px. */
+export const AIM_HEAL_NUM = { color: '#b8ffc8', size: 30 };
 
 /** Characters draw a little larger than their hitboxes so they read on phones. */
 const BASE = 1.15 / SPRITE_RES;
@@ -515,6 +526,10 @@ export class GameScene extends Phaser.Scene {
   private steamAt = 0;
   private facing = 1;
   private hitSparks = 0;
+  /** Batch 16 step 5zy: the hit being drawn is in a party run (PARTY_NUM). */
+  private hitParty = false;
+  /** Batch 16 step 5zy: the hit being drawn is a Fill bot's (no number, Steve 22 Dec). */
+  private hitBot = false;
   private hitStop = 0;
   /** CP2 feel kit (client/feel.ts): your average hit this run, so a heavy hit is heavy for your hero at this tier. */
   private hitScale = new HitScale();
@@ -2016,6 +2031,9 @@ export class GameScene extends Phaser.Scene {
           // CP2 feel kit (client/feel.ts): flash, push, number, stop, shake and buzz by the size of the hit.
           // ABILITY_IMPACT: your own pressed ability landing on a boss always feels heavy (stop, shake, buzz).
           const mine = ev.hero === undefined || ev.hero === w.acting;
+          // Batch 16 step 5zy: in a party, whose hit it is changes how its number looks (feelHit); a bot's draws none.
+          this.hitParty = w.heroes.length > 1;
+          this.hitBot = ev.hero !== undefined && isBotAlly(w, ev.hero);
           const size = mine ? this.hitScale.size(ev.amount, ev.crit) : ev.crit ? 'crit' : 'tap';
           this.feelHit(w, ev.x, ev.y, mine && ev.press ? 'heavy' : size, mine, Math.round(ev.amount), ev.foe);
           break;
@@ -2148,6 +2166,8 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xb8ffc8, life: 0.3 });
           this.addShape({ kind: 'ring', x: ev.x2, y: ev.y2, x2: 0, y2: 0, r: 34, angle: 0, color: 0xb8ffc8, life: 0.4 });
+          // Batch 16 step 5zy (Steve's pick, 22 Dec 2026; 5zv co-op duo: aimed heals read "+1 / +2"): its number big on the friend.
+          if (ev.amount > 0) this.floatText(ev.x2, ev.y2 - 56, `+${Math.round(ev.amount)}`, AIM_HEAL_NUM.color, AIM_HEAL_NUM.size, true, 1.4);
           break;
         case 'lob':
           this.slagLob(ev.x1, ev.y1, ev.x2, ev.y2);
@@ -2551,6 +2571,9 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'heal':
+          // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a friend's heal under HEAL_SMALL of their health draws no number
+          // (the +1 / +2 Sunmote ticks), and the aimed heal draws big from its aimHeal event.
+          if (ev.small || ev.aim) break;
           this.healText(ev.x, ev.y, ev.amount);
           break;
         case 'phase':
@@ -4335,7 +4358,7 @@ export class GameScene extends Phaser.Scene {
           t.txt.y = best;
         }
       }
-      t.txt.setAlpha(Math.min(1, t.life * 2.5));
+      t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
     // Ambient embers drift up through the camera view and wrap around it.
@@ -8869,7 +8892,19 @@ export class GameScene extends Phaser.Scene {
     }
     // Batch 16 step 5zd (small phone panel, 20 Dec: "0 0" over a Warded foe): a hit its ward soaked whole shows no number;
     // the ward's ring and the shield on its frame say why.
-    if (f.num && amount > 0 && (mine || size !== 'tap')) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
+    // Batch 16 step 5zy (Steve's pick, 22 Dec 2026; 5zv panel: "the bots killed things whether I played or not"): in a party
+    // your numbers draw in your own colour and larger (PARTY_NUM), a co-op friend's smaller and dimmer. Steve, 22 Dec
+    // 07:05Z: "I don't think we should see bot damage numbers ... keep the ui tight": a bot's hit draws no number (their
+    // heals still do, over HEAL_SMALL).
+    if (f.num && amount > 0 && (mine || size !== 'tap') && !(this.hitParty && this.hitBot && !mine)) {
+      if (!this.hitParty) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
+      else if (mine) this.floatText(x, y - 10, amount.toString(), size === 'tap' ? PARTY_NUM.mine : f.num.color, f.num.size + PARTY_NUM.mineUp);
+      else {
+        const t = this.floatText(x, y - 10, amount.toString(), PARTY_NUM.other, f.num.size - PARTY_NUM.otherDown);
+        t.dim = PARTY_NUM.otherAlpha;
+        t.txt.setAlpha(t.dim);
+      }
+    }
     if (!mine) return;
     if (f.stopMs > 0 && !this.coop && this.time.now - this.lastCritStop > STOP_GAP_MS) {
       this.lastCritStop = this.time.now;
@@ -9065,6 +9100,7 @@ export class GameScene extends Phaser.Scene {
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.heal = undefined;
     t.name = undefined;
+    t.dim = undefined;
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;
