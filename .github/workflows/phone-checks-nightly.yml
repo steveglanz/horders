@@ -50,7 +50,8 @@ jobs:
   check:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The longest check takes about 20 min; the Chromium install once took 22 on a slow runner (22 Dec).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
