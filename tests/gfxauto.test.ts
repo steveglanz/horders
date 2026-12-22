@@ -33,13 +33,48 @@ describe('Graphics: Auto drop to Light (gfxauto)', () => {
     expect(hit).toBe(false);
   });
 
-  it('starts over after a paused or hidden tab (a frame over a second)', () => {
+  it('trips on a device so slow that frames take over a second (App shell run 51183489204)', () => {
+    const w = new SlowWatch();
+    w.reset(0);
+    const r = feed(w, 0, 1200, 60);
+    expect(r.tripped).toBeGreaterThan(0);
+    expect(r.tripped).toBeLessThanOrEqual(12000);
+    // The same with frames on both sides of a second, as the emulator draws them.
+    const v = new SlowWatch();
+    v.reset(0);
+    let t = 0, hit = false;
+    for (let i = 0; i < 20 && !hit; i++) { t += [900, 1217, 2650, 700, 4717][i % 5]; hit = v.frame(t); }
+    expect(hit).toBe(true);
+  });
+
+  it('two freezes in a row on a fast phone do not trip it', () => {
+    const w = new SlowWatch();
+    w.reset(0);
+    const a = feed(w, 0, 16.7, 10);
+    expect(w.frame(a.t + 3000)).toBe(false);
+    expect(w.frame(a.t + 6000)).toBe(false);
+    expect(feed(w, a.t + 6000, 16.7, 20).tripped).toBe(-1);
+  });
+
+  it('starts over after a short trip to the background', () => {
+    const w = new SlowWatch();
+    w.reset(0);
+    const a = feed(w, 0, 40, 5);
+    w.away();
+    w.frame(a.t + 40); // a frame drawn on the way out
+    w.frame(a.t + 2040); // back after 2 s
+    const b = feed(w, a.t + 2040, 40, 6.9);
+    expect(b.tripped).toBe(-1);
+    expect(feed(w, b.t, 40, 1).tripped).toBeGreaterThan(0);
+  });
+
+  it('starts over after the device slept (a frame over 5 s)', () => {
     const w = new SlowWatch();
     w.reset(0);
     const a = feed(w, 0, 40, 5); // 2 s settle + 3 s slow: not yet
     expect(a.tripped).toBe(-1);
-    w.frame(a.t + 5000); // the tab came back
-    const b = feed(w, a.t + 5000, 40, 6.9);
+    w.frame(a.t + 6000); // awake again
+    const b = feed(w, a.t + 6000, 40, 6.9);
     expect(b.tripped).toBe(-1);
     expect(feed(w, b.t, 40, 1).tripped).toBeGreaterThan(0);
   });
