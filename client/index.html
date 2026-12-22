@@ -225,6 +225,11 @@
      two or more): a chip never runs past the row, its words end in "..." (a tap still says the whole line). Clipped
      sideways only, so its taller tap target stays. */
   #buffs > .buff { max-width: 100%; overflow-x: clip; text-overflow: ellipsis; }
+  /* Batch 16 step 5zzq (5zzl: "Wanderer's ..." and "Combustion ..." beside the Map button, 3 testers): between fights a
+     chip may take two lines, the Omen chip gives up its word if that is still too narrow, and a chip that can't show
+     its words even then is left off until the Map button goes (ui.ts fitBuffs). No chip ends in "...". */
+  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; }
+  #fxRow.tight .omen-word { display: none; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
   /* Batch 15 step 3 (polish.md S2): every Omen glyph sits in ONE chip, at least 44 px wide; an unseen edge makes it
@@ -261,6 +266,7 @@
   /* Batch 16 step 5zzd (5zza panel, survivors fan at 430: "Split Flame 4s: step off your red mark, away f..." cut at the
      right edge, sf-011-boss2.png): the mark's how-to chip wraps inside the row instead of running past it. */
   #buffs > .buff.debuff { white-space: normal; max-width: 100%; border-radius: 10px; }
+  #buffs > .buff.felled { --bc: #ff9a8a; white-space: normal; border-radius: 10px; }
   /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/ui.ts tapTip). The chips are 18 px tall; the
      invisible ::before gives each a taller target without moving anything (the Omen chip's trick). */
   #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
@@ -1895,6 +1901,16 @@
   .dungeons.rows .dg.locked > span.lock { display: block; color: var(--muted); }
   .dungeons.rows .dg .lock.new { color: var(--gold); }
   body.tabs .dungeons.rows .dg, body.tabs .dungeons.rows .dg.locked { min-height: 44px; padding: 6px 6px 6px 7px; flex: none; }
+  /* Batch 16 step 5zzq (5zzl small phone, sp-026: at 320 the tier row sat below the fold and nothing said so). On a
+     phone held upright the tiers are one more row of the picker ("Tier", as "Solo" and "Raid"), and that row stays at
+     the sheet's bottom edge until you scroll to its own place, so it is in sight for every hero and text size. */
+  .tierbar > .dg-rowh { display: none; }
+  @media (max-width: 560px) and (orientation: portrait) {
+    body.tabs .hub:not(.home1) .tiersec:not(.solo-tier) { display: contents; }
+    body.tabs .hub:not(.home1) .tiersec > .sec-h { display: none; }
+    body.tabs .hub:not(.home1) .tierbar { position: sticky; bottom: -14px; z-index: 2; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 6px; margin: 2px 0 0; padding: 6px 0; background: var(--ink1); }
+    body.tabs .hub:not(.home1) .tierbar > .dg-rowh { display: block; padding: 0; }
+  }
   .jr-soon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
   .jr-soon li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
   .jr-soon li span { color: var(--muted); text-align: right; }
@@ -2062,6 +2078,11 @@
     .pfrev { padding: 2px 6px 2px 2px; gap: 4px; font-size: 9px; border-radius: 8px; }
     .pfrev .rvg { width: 13px; height: 13px; font-size: 11px; }
     .pfrev.used .rvg::after { top: 5.5px; }
+    /* Batch 16 step 5zzq (5zzl co-op duo: "Embe…", "Bul…", "Cut…" beside "Heal!"): a row with a word on it grows to
+       fit the name and the word; the others stay thin. */
+    .pf:is(.low, .pressed, .decree):not(.aimed) { width: max-content; min-width: 100%; }
+    .pf:is(.low, .pressed, .decree):not(.aimed) .pfn { flex: none; max-width: 150px; }
+    .pf:is(.low, .pressed, .decree):not(.aimed) .pfbar { min-width: 24px; }
     #party.under { opacity: 0.28; }
     /* Batch 16 step 5zs part 2: the "Aimed" word would cut the name ("Bu…", as 5zp's tags did), so a phone row shows a
        green + in the tag and the ring; the tap's ding says the word. */
