@@ -423,6 +423,13 @@ export interface RunRewards {
   /** Batch L step L1: embers foe bags paid in place of gear (tier CHEST.bagEmbersFrom and up); also in embersGained. */
   bagEmbers?: number;
   items: Item[];
+  /**
+   * Batch 16 step 5zzn (5zzl panel: the win screen called a ring already on you "in your Bags"): pieces the run itself put
+   * on that are still worn, with the item level each replaced (none: the slot was empty).
+   */
+  wornInRun?: { id: string; from?: number }[];
+  /** Batch 16 step 5zzn: gear and tree health (Loadout.maxHpBonus, over the class's classHp) before and after the pieces the run put on, only when it fell; `by`: the id of the worn piece that cost most. */
+  wornHp?: { from: number; to: number; by: string };
   levelsGained: number;
   /** Every ember this run put in the purse, from all sources (the opening's end card: "You carried home N embers."). */
   embersGained?: number;
@@ -1105,6 +1112,33 @@ export function applyDeeper(hero: HeroProfile, won: boolean, carried: number, st
 }
 
 /**
+ * Batch 16 step 5zzn: puts on the pieces the run wore (`ids`, in the order it wore them) and says what changed: the last
+ * piece worn in each slot with the item level it replaced, and max health if the lot of them lowered it.
+ */
+function wearFromRun(hero: HeroProfile, ids: string[]): { worn: { id: string; slot: Slot; from?: number }[]; hp?: { from: number; to: number; by: string } } {
+  const health = () => loadoutFor(hero).maxHpBonus;
+  const before = { ...hero.equipped };
+  const ilvl = (id: string | undefined) => (id ? hero.inventory.find((i) => i.id === id)?.ilvl : undefined);
+  const start = health();
+  let last = start;
+  const cost = new Map<Slot, number>();
+  const worn = new Map<Slot, { id: string; slot: Slot; from?: number }>();
+  for (const id of ids) {
+    equip(hero, id);
+    const it = hero.inventory.find((i) => i.id === id);
+    if (!it) continue;
+    worn.set(it.slot, { id, slot: it.slot, from: ilvl(before[it.slot]) });
+    const now = health();
+    cost.set(it.slot, (cost.get(it.slot) ?? 0) + last - now);
+    last = now;
+  }
+  const all = [...worn.values()];
+  if (last >= start) return { worn: all };
+  const most = all.reduce((a, b) => (cost.get(b.slot)! > cost.get(a.slot)! ? b : a));
+  return { worn: all, hp: { from: start, to: last, by: most.id } };
+}
+
+/**
  * Applies a finished run to the hero and returns what was earned.
  * `runDrops` are items picked up during the run (ids from `runItemIds`);
  * `runEquipped` are the ids the run auto-equipped as upgrades.
@@ -1137,7 +1171,7 @@ export function applyRun(
   // P6: a save from before achievements starts from what it records, read before this run counts.
   const deedsBefore = hero.deeds ?? backfillDeeds(hero);
   hero.inventory.push(...runDrops);
-  for (const id of runEquipped) equip(hero, id);
+  const put = wearFromRun(hero, runEquipped);
   hero.nextItemId = nextIdAfter(hero, runDrops);
   const runsBefore = savedRuns(hero);
   // Batch 6 fix step 6c: read before this run moves the tier, the Key or the place's own mark.
@@ -1236,6 +1270,7 @@ export function applyRun(
   const fresh = [...runDrops, ...loot.items];
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
+  const stillOn = put.worn.filter((w) => hero.equipped[w.slot] === w.id).map(({ id, from }) => ({ id, ...(from !== undefined ? { from } : {}) }));
   const collection = applyCollection(hero, known);
   // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
   // applySeason stays for Season 1, which calls it here again.
@@ -1250,7 +1285,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**

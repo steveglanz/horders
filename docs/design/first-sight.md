@@ -384,6 +384,21 @@ Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, br
 
 Crit cards past 100% crit were left for their own step, built the same day (PR #1538): drafts stop offering them there, except a last rank, which adds the Maxed +5% damage.
 
+## Batch 16 step 5zzn (panel 5zzl, 22 Dec 2026, N1 and N2): the win screen names the best thing you won
+
+All 3 party testers: the chest said "The helm you wear is better. Also in your Bags: 1 found on foes" while the better Epic was that find, already on them (2) or waiting under More (1). Which piece leads, and the words, are design calls open to Steve's veto. No loot rule changed. Checks: `tests/winflow.test.ts`, and `npx vite build && node tools/bestfind5zzn.cjs <out>` (430x932 and 320x568; main fails, branch ALL PASS; `LARGE=1` for Large text).
+
+| Finding | Change |
+|---|---|
+| The chest showed its own piece even when you won't wear it | The chest's own piece still leads when it is a Treasure or one for you. When it is neither, the best find that is for you rises instead: one ready to wear, or one the run already put on. Its kind line says "found on a foe" |
+| A better find went unnamed when another piece led | It is named under it: "Also on you: The Sweep's Ring (Epic ring)" or "Better than yours: Cousin Fork's Hood (Epic helm)", and the Wear button is there too ("Wear the helm" when it isn't the piece shown) |
+| "In your Bags" counted pieces already worn | It counts only new pieces that are neither worn nor named |
+| "You are wearing it: iLvl 45" didn't say it was an upgrade | "You are wearing it: iLvl 30 to 45"; with a lower item level, "stronger stats, iLvl 47 to 45" |
+| Max health fell 565 to 427 from a ring worn mid-run, with no word (co-op duo) | "Max health 565 to 427", the Hero tab's own numbers, when the pieces the run put on lowered it (`RunRewards.wornHp`). Said in the ring's own line when another piece leads |
+| Room for it on small phones | A short phone drops the piece's flavour line when these lines show; landscape, and Large text on a short phone, also leave time/slain/damage to More when there is a Wear button |
+
+Order kept on purpose: a Treasure from the chest leads even when you won't wear it (it is the rarest thing in the game and goes in the Journal); the find for you is then the line under it.
+
 ## Batch 16 step 5zzq (22 Dec 2026): small phone and small things from the 5zzl panel
 
 Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minute; main fails every row below, branch ALL PASS) and tests/smallphone-5zzq.test.ts. Words and layout are open to Steve's veto. Nothing here adds a line to the fight screen.
