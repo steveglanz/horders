@@ -140,6 +140,9 @@ describe('raid 4: the Furnace Regent in the Flue (B1)', () => {
     expect(w.telegraphs.filter((t) => t.alive && t.owner === b && t.shape === 'circle')).toHaveLength(4);
     // Ash Fall is scaled by tier once, when it lands, like every telegraph (it used to be scaled twice).
     for (const t of w.telegraphs.filter((t) => t.alive && t.owner === b && t.shape === 'circle')) expect(t.dmg).toBe(REGENT.ashDamage);
+    // Batch 16 step 5zzc: a circle that lands on you is named, so "Felled by" and the big-hit float say Ash Fall.
+    inner.updatePartyTelegraphs(REGENT.ashCast + 0.01);
+    expect(w.heroes[0].player.lastBlow).toBe('Ash Fall');
   });
 
   it('Abdication (phase 3): the Decrees lapse and Embers of Office pulses grow', () => {

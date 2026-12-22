@@ -121,6 +121,14 @@ body.text-large #winflow .wf-voice { font-size: 24px; }
 
 /* Short phones (320x568): the art and the plates give up a little height so the ways on fit without a scroll. */
 @media (max-width: 360px) { #winflow .wf-row button { font-size: 15px; padding: 0 2px; } }
+/* Batch 16 step 5zzd (5zza panel, 320 Large text: "Go deeper, or see mor" cut at the right edge): at 320 the two ways
+   may wrap onto two lines each, inside the screen, rather than run past it. */
+@media (max-width: 360px) {
+  #winflow .wf-row { gap: 10px; }
+  #winflow .wf-row button { white-space: normal; min-width: 0; line-height: 1.15; }
+  #winflow .wf-row .wf-more { text-align: right; }
+  body.text-large #winflow .wf-row button { font-size: 16px; }
+}
 @media (orientation: portrait) and (max-height: 700px) {
   #winflow { padding-top: max(6px, env(safe-area-inset-top)); }
   #winflow .wf-stage { margin-top: 0; }
