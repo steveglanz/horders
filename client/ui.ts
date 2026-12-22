@@ -1258,7 +1258,13 @@ export class Hud {
     const row = $('fxRow');
     row.classList.remove('tight');
     if (!mapUp) return;
-    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => c.scrollWidth > c.clientWidth + 1);
+    // The words' own box, not scrollWidth: that counts a chip's tap area (::before, 2 px past its sides) as cut words, so
+    // every chip was left off between fights.
+    const words = document.createRange();
+    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => {
+      words.selectNodeContents(c);
+      return words.getBoundingClientRect().right > c.getBoundingClientRect().right + 1;
+    });
     if (!cut().length) return;
     row.classList.add('tight');
     cut().forEach((c) => c.remove());
