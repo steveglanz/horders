@@ -443,3 +443,25 @@ Gear at hour 20 with 0.185: 115.8 / 90.3 (L7d 125.7 / 135.7). Done-when (55-75% 
 **What the misses taught.** Harder Keys cost visible upgrades before they cost wins: a lower Key pays fewer embers (8 a level), so fewer Refires, and `firsthour` counts Forge buys as most past-cap upgrades (L7e's Treasure raises seldom move the shown gear score). At 0.20 delves with a Forge buy from hour 14 fell by more than half (55-60 of 160-168, L7d 120-133 of 175-177) and 3-delve dry stretches came back. At 0.17 seed 7 reached +99 at hour 15.5 and went dry from hour 18 (nothing left to climb). `tools/pastcaps.ts` from the L7d hour-15 save could not pick a value: it won 93-99% at 0.13-0.19 and stalled at 0.35 (its save's Keys were built on 0.13).
 
 **Not done:** the two panel testers (min-maxer, veteran) were not re-run on a fresh hour-15 save. Files: project files horders/design/loot-chase-20dec/l7f/ (reports and logs per value and seed, pastcaps outputs).
+
+## 21. Step 5zzb measured (21 Dec 2026): Key rooms by hand, and no way down after a loss
+
+The 5zza panel's veteran and min-maxer died in room 1 of Key +65 five times of five (9-12 s) on `l7d/hero-h15.json`, while the bot won the same Keys. That save predates L7f, so its Key foes are about 38% tougher than the Keys it climbed. So this step measured both that save and a fresh one played on main after L7f (0de2b8b + #1523's game code: `SEED=8 MINUTES=930 WARP=60 SAVE_DIR=... node tools/firsthour.cjs`, save before delve 388, hour 15.5, level 20, Key best Wrackline +49, Kiln own +44 lifted by the floor to +46).
+
+Probe: `tools/roomfeel.ts` now plays a Key run as client/main.ts starts one (`MODE=solo KEY=client|<n> HERO=<save> DUNGEON=<place>`: keyLevelOf, keyTier, the week's Key Omens, no Heat or Grit). Players: `avg` = firsthour's average bot (the Key band is tuned on it), `casual` = reactBot 0.5 s, forgets 90%, `driver` = casual acting 1 s then standing 1.5 s (the play driver). 8 seeds each, Emberwright.
+
+| Save, place, Key | avg wins | casual wins | driver wins | casual/driver dead in room 1 |
+|---|---|---|---|---|
+| Old h15 (pre-L7f), Kiln +65 (floored) | 7/8 | 0/8 | 0/8 | 4/8, 6/8 |
+| Old h15, Glarewell +65 (floored) | 8/8 | 2/8 | 0/8 | 5/8, 7/8 |
+| Fresh h10 (post-L7f), Wrackline +29 (top) | 5/8 | 1/8 | not run | 4/8 |
+| Fresh h15.5, Kiln +46 (floored) | 7/8 | 0/8 | 0/8 | 2/8, 7/8 |
+| Fresh h15.5, Wrackline +49 (top) | 6/8 | 0/8 | 1/8 | 4/8, 7/8 |
+
+Where the casual wins on the fresh h15.5 save (Kiln): +20 7/8, +30 5/8, +38 3/8, +46 0/8. On the fresh h10 save (Wrackline): +12 7/8, +20 2/8, +29 1/8. Old save (Kiln): +35 5/8, +45 5/8, +55 0/8. Room fights cost the casual 75-91% of max health (median) at its own Key against 13-32% for the average bot; bosses are not the problem (the casual rarely reaches one).
+
+**Finding: real, and not only the old save.** The Key band is tuned so the average bot wins about 70% (L7f), and a hand player a step below it (casual) loses room 1 or 2 almost every time at the Key the game gives it, from about hour 10 on. A casual's own Key on the fresh hour-15 save is about +30, 16 levels under what the game hands it.
+
+**No step down.** `keyLevelOf` (sim/hero.ts) is `max(own, best anywhere - floorGap 3)`. A loss steps `keys[place]` down 1, but in a floored place the floor holds the shown Key where it was (Kiln own +44 -> +43, still +46). Even unfloored, -1 a loss takes ~16 losses to reach a casual's level. The loss line "Key -1 to +64" while the next Key still says +65 is a words fix in 5zzd.
+
+**No game change here:** the fix changes the Key ladder, so it is Steve's pick (card in thread "Check Key rooms on a fresh save"). Files: project files horders/design/batch16-step5zzb/ (probe outputs, both saves).

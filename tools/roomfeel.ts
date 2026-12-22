@@ -9,6 +9,7 @@
 //   MODE=solo ... OMENS=client WEEK=2972 HEAT=client plays what the game gives that save (step 5w, 20 Dec): the week's
 //   Omens (toolOmens), the delve's Heat from the save's run count (heatForRun, as client/main.ts) and its unlock level.
 //   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
+//   MODE=solo KEY=client|<n> HERO=<save.json> DUNGEON=kiln: a Delver's Key run (batch 16 step 5zzb, 21 Dec).
 //   VERBOSE=1 prints every room.
 //   Step 5zi (20 Dec): MODE=group now builds the run as client/main.ts does (halls: true, tier rules, each Fill bot its
 //   own botTree and the hero's level as unlockLevel, partySize), as tools/bossfeel.ts after 5zg; before it the group
@@ -25,7 +26,9 @@
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
-import { equippedItems, HeroProfile } from '../sim/hero';
+import { equippedItems, HeroProfile, keyLevelOf } from '../sim/hero';
+import { keyOmens, keyTier } from '../sim/content/keys';
+import type { DungeonId } from '../sim/content/dungeon';
 import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
@@ -98,6 +101,18 @@ function makeWorld(seed: number): World {
       unlockLevel: lvl,
       party: bots.map((b, k) => ({ cls: b, name: `${b}${k + 1}`, passives: botTree(b, lvl - 1), unlockLevel: lvl, ...(hero ? { gear: standInGear(equippedItems(hero), BOT_FILL.gearScale) } : {}) })),
       partySize: 1 + bots.length, fillBots: bots.length,
+    } as never);
+  }
+  if (mode === 'solo' && process.env.KEY && hero) {
+    // Batch 16 step 5zzb (21 Dec): a Delver's Key run as client/main.ts starts it: KEY=client is the save's own
+    // keyLevelOf, KEY=<n> a set level; tier keyTier(maxTier), the week's Key Omens, no Heat, no Grit.
+    const d = (process.env.DUNGEON ?? 'kiln') as DungeonId;
+    const level = process.env.KEY === 'client' ? keyLevelOf(hero, d) : Number(process.env.KEY);
+    const tier = keyTier(hero.maxTier);
+    return new World({
+      seed, dungeon: d, tier, cls, halls: true, omens: keyOmens(tier, Number(process.env.WEEK ?? 2972), level), rules: toolRules(tier),
+      keyLevel: level, grit: 0, firstClear: false,
+      gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId, unlockLevel: hero.level, runsDone: hero.runs ?? 0,
     } as never);
   }
   if (mode === 'solo') {
@@ -230,7 +245,7 @@ for (const seed of seeds) {
     for (const x of r.rooms) console.log(`   ${x.kind.padEnd(5)} ${x.id.padEnd(18)} ${(x.t1 - x.t0).toFixed(0).padStart(3)} s  lost ${pct(x.lost).padStart(4)} low ${pct(x.low).padStart(4)} hits ${String(x.hits).padStart(3)} burst ${pct(x.burst).padStart(4)} downs ${x.downs}${x.allDown ? ' ALL' : ''} stall ${x.stall.toFixed(1)} s`);
   }
 }
-console.log(`\n## ${mode} ${mode === 'group' || mode === 'solo' ? `${process.env.DUNGEON ?? (mode === 'solo' ? 'coldmarrow' : 'ashvents')} t${process.env.TIER ?? (mode === 'solo' ? 3 : 9)}` : 'kiln t1'} ${cls} (player ${player}${process.env.LEASH === '0' ? ', no leash' : process.env.LEASH === 'walk' ? ', walk leash only' : ''}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
+console.log(`\n## ${mode} ${mode === 'group' || mode === 'solo' ? `${process.env.DUNGEON ?? (mode === 'solo' ? 'coldmarrow' : 'ashvents')} ${process.env.KEY ? `Key ${process.env.KEY}` : `t${process.env.TIER ?? (mode === 'solo' ? 3 : 9)}`}` : 'kiln t1'} ${cls} (player ${player}${process.env.LEASH === '0' ? ', no leash' : process.env.LEASH === 'walk' ? ', walk leash only' : ''}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
 console.log(`wins ${wins}/${seeds.length} | runs with every bot down at once before the boss ${wipes}/${seeds.length} | first room costing >= ${pct(ASK)} (median room #) ${med(firstHurt)}`);
 console.log(`| kind | rooms | length median | longest | lost median | rooms costing >= ASK | rooms with no hit | hero low median | worst ${BURST} s median | worst ${BURST} s max | bot downs / room | longest stall median | longest stall max |`);
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
