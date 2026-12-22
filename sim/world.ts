@@ -33,7 +33,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, EASE_IN_FOES, HallsMap, addVisitors, doorwaySlide, buildHalls, clampGrates, clampHalls, clearWalk, corridorAt, grateCut, hallsFor, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
@@ -5179,6 +5179,13 @@ export class World {
     this.updateSets(len > 0.01, dt);
     p.standT = len > 0.01 || (p.rollT ?? 0) > 0 ? 0 : (p.standT ?? 0) + dt;
     this.clampArena(p, PLAYER_RADIUS);
+    // Batch 4 step 5: once the boss door is open (door guard down, nothing awake), a walk into a wall beside an opening
+    // slides along to it (doorwaySlide). Only then, so no fight and no earlier walk changes.
+    if (this.hallsOn && this.phase !== 'fight' && len > 0.01 && !(p.rollT ?? 0) && !this.halls!.done && this.halls!.packs.some((pk) => pk.guard && pk.state === 'cleared')) {
+      const step = Math.min(1, len) * this.moveSpeed * dt;
+      const q = doorwaySlide(this.halls!, p.px, p.py, p.x, p.y, input.x / len, input.y / len, step, PLAYER_RADIUS);
+      if (q) { p.x = q.x; p.y = q.y; this.clampArena(p, PLAYER_RADIUS); }
+    }
     p.hp = Math.min(p.maxHp, p.hp + this.regen * this.panHeal(p) * dt);
     if (p.hurtFlash > 0) p.hurtFlash -= dt;
     if (this.stress) p.hp = p.maxHp;

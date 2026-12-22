@@ -694,7 +694,8 @@ export class HallsView {
 
   /**
    * The edge arrow (Phase 15 Y9's chevrons, in gold): toward the next doorway on the main path, from wherever your
-   * hero is (a side room points back the way it came). Hidden while a fight is on, or when the doorway is in view.
+   * hero is (a side room points back the way it came). Hidden while a fight is on, or once the goal is in view with a
+   * clear straight walk to it.
    */
   private drawArrow(m: HallsMap, f: HallsFrame): void {
     // H2b co-op: shut out of a sealed room (the grates dropped with you outside), the arrow turns grey with a "Sealed"
@@ -739,7 +740,11 @@ export class HallsView {
         return;
       }
     }
-    if (at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
+    // Hidden only once the goal itself is in view with a clear walk to it (the way point IS the goal). Batch 4 step 5
+    // (14 Dec panel, Glarewell): it used to hide whenever the next way point was in view, so in a cross room's side arm
+    // (way point: the room's middle, on screen) neither the arrow nor the open boss door showed; tools/doorshots.cjs.
+    const inView = (p: { x: number; y: number } | null) => !!p && p.x > inset && p.x < W - inset && p.y > inset + 50 && p.y < H - inset && !underBar(p.x, p.y, 0, 0);
+    if (wp.x === goal.x && wp.y === goal.y && inView(at)) { this.arrow.hidden = true; return; }
     const me = f.project(f.px, f.py) ?? { x: W / 2, y: H / 2 };
     // Screen direction from your hero to the way point (a point behind the camera still gives the right side).
     let dx: number, dy: number;

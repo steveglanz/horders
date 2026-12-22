@@ -880,6 +880,39 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
   return { x: p.x, y: p.y };
 }
 
+/**
+ * Batch 4 step 5: where the screen leads a player who wants the open boss door from (x, y): the door itself when the
+ * straight walk to it is clear (it's in plain sight), else the next turn on the walk there (where the gold edge arrow
+ * points). tools/doorcheck.ts walks a player along it.
+ */
+export function doorGuide(m: HallsGeo & { door: { x: number; y: number } }, x: number, y: number): { x: number; y: number } {
+  return hallsWay(m, x, y, m.door.x, m.door.y);
+}
+
+/**
+ * Batch 4 step 5 (14 Dec panel: "hero stuck on a wall below the Glarewell boss door"): a hero pushing into a wall
+ * between fights with an opening close to one side (a doorway's edge, a pillar's corner) slides along the wall to it,
+ * as action games' corner correction does, instead of standing still. `ux, uy` is the stick's way (unit), `step` the
+ * walk this tick; returns where to put the hero, or null when nothing within DOORWAY_SLIDE.reach to either side opens
+ * forward (then the wall just stops it, as before).
+ */
+export const DOORWAY_SLIDE = { reach: 120, look: 60, at: 0.5 };
+export function doorwaySlide(m: HallsGeo, px: number, py: number, x: number, y: number, ux: number, uy: number, step: number, r: number): { x: number; y: number } | null {
+  // Blocked: under half the step went the stick's way.
+  if ((x - px) * ux + (y - py) * uy >= step * DOORWAY_SLIDE.at) return null;
+  const nx = -uy, ny = ux;
+  for (let s = 20; s <= DOORWAY_SLIDE.reach; s += 20) {
+    for (const sg of [1, -1]) {
+      const ox = px + nx * s * sg, oy = py + ny * s * sg;
+      if (!clearWalk(m, px, py, ox, oy, r, 10) || !clearWalk(m, ox, oy, ox + ux * DOORWAY_SLIDE.look, oy + uy * DOORWAY_SLIDE.look, r, 10)) continue;
+      // Slide toward the opening at walking pace (no further than the opening itself).
+      const k = Math.min(step, s);
+      return { x: px + nx * sg * k, y: py + ny * sg * k };
+    }
+  }
+  return null;
+}
+
 /** H2c: the walking-graph path from (x1, y1) to (x2, y2), both ends included (the checker's walking line). */
 export function hallsWalkLine(m: HallsGeo, x1: number, y1: number, x2: number, y2: number): { x: number; y: number }[] {
   const out = [{ x: x1, y: y1 }];

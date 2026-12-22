@@ -58,7 +58,7 @@ export const WORSE_RATIO = 0.1;
 export const WORSE_BOSS = 1.2;
 export const BOSS_SLACK_S = 5;
 /** A group place: the class plays with the rest of a standard party (a tank and a healer if it is neither). */
-const GROUP_FILL: ClassId[] = ['bulwark', 'lumen', 'emberwright', 'duskblade'];
+export const GROUP_FILL: ClassId[] = ['bulwark', 'lumen', 'emberwright', 'duskblade'];
 
 export interface Cell {
   place: DungeonId;
@@ -81,7 +81,7 @@ const median = (xs: number[]): number | null => {
   return Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2);
 };
 
-const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
+export const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
   if (!file) return null;
   const f = new URL(`./heroes/matrix/${cls}/${file}.json`, import.meta.url);
   // The files go through the CP6 Treasure converter, as a player's save does on load (treasures.md "Old saves").

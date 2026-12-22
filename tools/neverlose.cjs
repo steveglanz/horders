@@ -4,6 +4,7 @@
 //   1. tools/bosskillcheck.cjs: every launch boss killed in the 3D build at 390x844, seed 1 in CI (SEEDS/PAR override).
 //   2. tools/cooprejoincheck.cjs --at-boss: the guest drops during the boss fight, comes back, the party kills it.
 //   3. tools/lightcheck.cjs (Kiln job): Graphics: Light's frames at most 70% of Full's, Auto's drop to Light.
+//   5. tools/doorcheck.ts (batch 4 step 5, in each place's job): the walk from "door opens" to the boss room, under 10 s.
 //   4. tools/openingcheck.cjs (batch 3 step 1, in the coop-rejoin job, the shortest): the opening tutorial in the real
 //      build at 320x568, seed 7: the roll / Quench / Combustion freezes, fight 1 won, the Home card, the hub after it,
 //      quitting mid-opening, and the lost-opening retry card and rematch. So the next opening change can't break it unseen.
@@ -42,6 +43,16 @@ const run = (name, args, env = {}) => new Promise((done) => {
   // One after the other, one browser at a time: the CI runner has no GPU, and its first run (12 Dec) with five browsers
   // at once drew frames at 400-800 ms and timed out loads. Seeds 1-3 every boss is the local soak (SEEDS=1,2,3 PAR=3).
   const codes = [];
+  // Batch 4 step 5: the door check (tools/doorcheck.ts, a sim run, ~10 s a place): from "door opens" to the boss room
+  // under 10 s on 5 seeds, following the arrow and walking straight at the door. In each place's job, before the browser.
+  if (part !== 'coop-rejoin') for (const walk of ['guide', 'straight']) {
+    const t0 = Date.now();
+    let code = 0;
+    try { execSync('npx --yes tsx@4.20.6 tools/doorcheck.ts', { stdio: 'inherit', env: { ...process.env, WALK: walk, ...(part ? { PLACES: part } : {}) } }); }
+    catch { code = 1; }
+    console.log(`[door-${walk}] exit ${code} after ${Math.round((Date.now() - t0) / 1000)} s`);
+    codes.push(code);
+  }
   if (part !== 'coop-rejoin') {
     const env = { PAR: process.env.PAR || '1', SEEDS: process.env.SEEDS || '1' };
     if (part) env.PLACES = part;
