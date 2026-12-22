@@ -718,6 +718,53 @@ named median over the 45 s line (baseline 33, main today 41). On 48 seeds it is 
 main and 43.5 s here, wins 15 vs 12 of 48. Its baseline cell and the Ashvents' are refreshed. That 25-31% win rate for an
 average Pressworks t10 party is on main too, and is worth its own look.
 
+## Batch 17 step 1 (22 Dec 2026): the Foundry and the Glarewell for a player's hands
+
+`tools/roomfeel.ts` MODE=solo, client Omens and Heat, week 2972, hero-t2 / hero-t3 files. The casual (reaction 0.5 s,
+forgets 90% of marks) is a model, not a person. Main re-measured first: the plan's 30 and 41 of 80 came back exactly
+(seeds 1-16). A retry with 1 Grit stack (new `GRIT=1`) adds little: 35 and 47.
+
+**Tries**, casual wins of 80, seeds 1-16:
+
+| Change | Foundry t2 | Glarewell t3 |
+|---|---|---|
+| main | 30 | 41 |
+| door guard brings no escort | 34 | |
+| 60% health back after a room | 34 | |
+| 2 entrance Sparks | 37 | (has them) |
+| softer Glass Heir only (`ENTRY_BOSS` hit 0.35 -> 0.25) | | 47 |
+| `HARDER.early` hit 1 | 51 | 60 |
+
+Fewer foes was the answer at the Ashvents (5zzi), not here: the Foundry's escort is a trash pair, and the door guard
+itself (the Twin Jugs and the Warden, 23 of 46 ended there) is what hurts. The extra hits put on these two doors on
+14 Dec were sized on the average bot. They were also the same for every class, on top of melee's x2.2, and with them
+off the Cutwick still won only 3 and 5 of 16.
+
+**Design call (Steve may veto):** `HARDER.early` hit 1.4 -> 1.15 at Foundry t2 and 1.5 -> 1.2 at Glarewell t3, and a new
+class share `cls` there: Cutwick 0.6 in both, Bulwark 0.8 at the Foundry. Foe health, foe counts and every other tier
+are unchanged. Steve's 12 Dec "harder" ask stays for the classes it was about: with everything multiplied the Cutwick
+still takes x1.5 a hit at both doors and the Bulwark x2.0 at the Foundry (x3.1 before; 1 = before that ask).
+
+**After**, casual wins of 32 (seeds 1-16, then 17-32, which no number was picked on for the Foundry; the Glarewell
+Cutwick went 0.7 -> 0.6 after both sets):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| Foundry t2, main | 10 | 4 | 24 | 17 | 16 | 71 of 160 (44%) |
+| Foundry t2, now | 19 | 21 | 27 | 22 | 24 | **113 (71%)** |
+| Glarewell t3, main | 17 | 8 | 23 | 15 | 24 | 87 of 160 (54%) |
+| Glarewell t3, now | 19 | 17 | 27 | 21 | 31 | **115 (72%)** |
+
+- **Average bot:** wins 80 -> 80 and 76 -> 78 of 80 (the 78 with the Cutwick at 0.7; at 0.6 it wins 32 of 32). It is hurt
+  less: its median lowest health by class goes from 52-74% to 65-79% at the Foundry, over the 30-70% band for two of five.
+- **Bosses**, average bot, matrix sweep on seeds 1-12 with #1563 in: 60-77 s in nine of ten cells (main 53-88). The
+  Emberwright's Dowager Bellows is 53 s, as on main. Both places' gates pass on the old baseline.
+
+**Still true:** one tier up is still steep for the casual, unchanged here: Foundry t3 14 of 40 (Cutwick 0 of 8), Glarewell
+t4 17 of 40 (Cutwick and Slagbinder 1 of 8). Seeds 1-8, hero-t3 and hero-t4. Roadmap row 1b.
+
+Logs and probe: project files horders/classes/batch17-step1/.
+
 ## A tester who can fight (batch 17 step 9, 22 Dec 2026)
 
 The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs

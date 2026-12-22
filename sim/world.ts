@@ -235,13 +235,17 @@ export const HARDER = {
    * 2-5 (#1186) while the foes keep their growth anchored at the old door, so the entry tier was the easiest tier of each
    * place and the next two much harder; this flattens that toward one band (average-skill wins 85-95%, the hero's lowest
    * health in a delve 30-70%). Grid and reasons: docs/design/variety.md "Built: hard enough past the Kiln".
+   * 22 Dec 2026 (batch 17 step 1): the two doors a new player opens second and third were sized on the average bot, which
+   * won all 80 Foundry t2 runs while the casual (roomfeel PLAYER=casual) won 30. `hit` 1.4 -> 1.15 there and 1.5 -> 1.2 at
+   * Glarewell t3, and `cls` is one class's own share of the hits on that tier: melee stand in every blow and take
+   * HARDER.hit 2.2, so the Cutwick and the Bulwark fell most. Table: docs/design/fight-danger.md "Batch 17 step 1".
    */
   early: {
-    foundry: { 2: { foes: 1.3, hit: 1.4 }, 3: { foes: 1.2, hit: 1.3 } },
-    glarewell: { 3: { foes: 1.3, hit: 1.5 } },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.3 } },
+    glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
-  } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number }>>>,
+  } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>>,
   /**
    * One class in one solo place: every hit on that hero there is multiplied by this too (after `hit`, `place`, `early`).
    * 14 Dec 2026 (follow-up to #1197): after the strict plant the Emberwright still lost trash rooms one or two tiers into
@@ -3375,11 +3379,11 @@ export class World {
     if (this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
-    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
+    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (this.harderEarly?.cls?.[this.cls] ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
   }
 
   /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */
-  get harderEarly(): { foes: number; hit: number } | undefined {
+  get harderEarly(): { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> } | undefined {
     if (this.firstDelve || this.easeIn || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return undefined;
     return HARDER.early[this.dungeonId]?.[this.tier];
   }
