@@ -2,7 +2,7 @@
  * Batch 16 step 5n (all-8 panel, 20 Dec 2026, the small things): the player-facing lines this step adds, kept here (no
  * DOM) so tests can read them. Words open to Steve's veto (docs/design/first-sight.md "Batch 16 step 5n").
  */
-import { STATS, type Item, type Stat } from './items';
+import { MYTHICS, RING_FX, STATS, TREASURES, WEAPON_FX, ringFxLine, type Item, type Stat } from './items';
 
 /**
  * The banner after taking a capstone Spark (GameScene.deepUnlock). Was "Stronger cards" over 'More "X" cards to pick
@@ -34,4 +34,24 @@ export function statSwap(it: Item, cur: Item): { stat: Stat; diff: number; text:
     out.push({ stat: s, diff: d, text: signedStat(s, d) });
   }
   return out;
+}
+
+/** The named effects a piece carries, by id: a ring's, a weapon's, and a Treasure's or Mythic's rule. */
+function effectsOf(it: Item): Map<string, string> {
+  const out = new Map<string, string>();
+  if (it.ringFx) out.set(it.ringFx, RING_FX[it.ringFx].name);
+  if (it.weaponFx) out.set(it.weaponFx, WEAPON_FX[it.weaponFx].name);
+  if (it.mythic) out.set(it.mythic, it.treasure ? TREASURES[it.treasure].name : MYTHICS[it.mythic].name);
+  else if (it.treasure && !it.weaponFx && !it.set) out.set(it.treasure, TREASURES[it.treasure].name);
+  return out;
+}
+
+/**
+ * Batch 16 step 5zzy (5zzw panel, veteran: Equip best took off the ring that made every crit hit 25% harder and nothing
+ * said so): the effects of `cur` that `it` doesn't have, in words. A ring's effect says what it does; the others are
+ * named, as the card above spells them out.
+ */
+export function effectsLost(it: Item, cur: Item): string[] {
+  const has = effectsOf(it);
+  return [...effectsOf(cur)].filter(([id]) => !has.has(id)).map(([id, name]) => (id === cur.ringFx ? ringFxLine(cur).replace(/\.$/, '') : name));
 }

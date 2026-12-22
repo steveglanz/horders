@@ -1,0 +1,275 @@
+{
+ "version": 1,
+ "level": 20,
+ "xp": 4520,
+ "maxTier": 16,
+ "passives": {
+  "char": 3,
+  "tinder": 2,
+  "fan": 3,
+  "ablaze": 1,
+  "brisk": 3,
+  "spark": 3,
+  "primer": 2,
+  "glint": 1,
+  "warmth": 1
+ },
+ "equipped": {
+  "head": "i291",
+  "ring": "i1431",
+  "chest": "i125",
+  "trinket": "i459",
+  "hands": "i35",
+  "weapon": "i107"
+ },
+ "nextItemId": 1865,
+ "embers": 8,
+ "runs": 372,
+ "keys": {
+  "wrackline": 49,
+  "glarewell": 46,
+  "foundry": 43,
+  "kiln": 44,
+  "coldmarrow": 43
+ },
+ "keyBest": {
+  "wrackline": 49,
+  "glarewell": 45,
+  "kiln": 43,
+  "foundry": 42,
+  "coldmarrow": 42
+ },
+ "cls": "emberwright",
+ "inventory": [
+  {
+   "id": "i35",
+   "slot": "hands",
+   "rarity": "mythic",
+   "ilvl": 86,
+   "name": "The Bargee's Gloves",
+   "stats": [
+    {
+     "stat": "haste",
+     "value": 51
+    },
+    {
+     "stat": "crit",
+     "value": 28.5
+    },
+    {
+     "stat": "power",
+     "value": 63.5
+    },
+    {
+     "stat": "vitality",
+     "value": 200.3
+    },
+    {
+     "stat": "swiftness",
+     "value": 26
+    }
+   ],
+   "set": "wrackrider",
+   "treasure": "bargeesGloves",
+   "rank": 3,
+   "forged": 33
+  },
+  {
+   "id": "i107",
+   "slot": "weapon",
+   "rarity": "mythic",
+   "ilvl": 86,
+   "name": "The Stoker's Last Tongs",
+   "stats": [
+    {
+     "stat": "power",
+     "value": 87.4
+    },
+    {
+     "stat": "swiftness",
+     "value": 26
+    },
+    {
+     "stat": "haste",
+     "value": 36.5
+    },
+    {
+     "stat": "vitality",
+     "value": 191.4
+    },
+    {
+     "stat": "crit",
+     "value": 26.9
+    }
+   ],
+   "weaponFx": "bankedFlame",
+   "treasure": "stokersLastTongs",
+   "rank": 3,
+   "forged": 55
+  },
+  {
+   "id": "i125",
+   "slot": "chest",
+   "rarity": "mythic",
+   "ilvl": 86,
+   "name": "The Dowager's Shawl",
+   "stats": [
+    {
+     "stat": "vitality",
+     "value": 291.2
+    },
+    {
+     "stat": "reach",
+     "value": 70.5
+    },
+    {
+     "stat": "power",
+     "value": 47.8
+    },
+    {
+     "stat": "haste",
+     "value": 36
+    },
+    {
+     "stat": "crit",
+     "value": 33
+    }
+   ],
+   "mythic": "wanderersWake",
+   "treasure": "dowagersShawl",
+   "rank": 3,
+   "forged": 47
+  },
+  {
+   "id": "i291",
+   "slot": "head",
+   "rarity": "legendary",
+   "ilvl": 87,
+   "name": "Watch Cap",
+   "stats": [
+    {
+     "stat": "vitality",
+     "value": 294.4
+    },
+    {
+     "stat": "crit",
+     "value": 28.4
+    },
+    {
+     "stat": "haste",
+     "value": 36.3
+    },
+    {
+     "stat": "reach",
+     "value": 83.8
+    },
+    {
+     "stat": "power",
+     "value": 65.1
+    }
+   ],
+   "forged": 67
+  },
+  {
+   "id": "i459",
+   "slot": "trinket",
+   "rarity": "mythic",
+   "ilvl": 85,
+   "name": "The Floodgate Key",
+   "stats": [
+    {
+     "stat": "power",
+     "value": 86.4
+    },
+    {
+     "stat": "crit",
+     "value": 28.8
+    },
+    {
+     "stat": "reach",
+     "value": 78
+    },
+    {
+     "stat": "vitality",
+     "value": 195
+    },
+    {
+     "stat": "haste",
+     "value": 36.6
+    }
+   ],
+   "amulet": {
+    "slot": 3,
+    "kind": "cd",
+    "pct": 11
+   },
+   "set": "tidewalker",
+   "treasure": "floodgateKey",
+   "rank": 3,
+   "forged": 53
+  },
+  {
+   "id": "i1431",
+   "slot": "ring",
+   "rarity": "mythic",
+   "ilvl": 85,
+   "name": "Brass Grommet",
+   "stats": [
+    {
+     "stat": "crit",
+     "value": 69.1
+    },
+    {
+     "stat": "reach",
+     "value": 123
+    },
+    {
+     "stat": "haste",
+     "value": 48.4
+    },
+    {
+     "stat": "power",
+     "value": 93.4
+    },
+    {
+     "stat": "vitality",
+     "value": 325.2
+    }
+   ],
+   "strong": true,
+   "ringFx": "hotRim",
+   "forged": 64
+  },
+  {
+   "id": "i1516",
+   "slot": "ring",
+   "rarity": "legendary",
+   "ilvl": 58,
+   "name": "Bent Nail Ring",
+   "stats": [
+    {
+     "stat": "crit",
+     "value": 48.4
+    },
+    {
+     "stat": "haste",
+     "value": 34.8
+    },
+    {
+     "stat": "vitality",
+     "value": 236.3
+    },
+    {
+     "stat": "power",
+     "value": 71.5
+    },
+    {
+     "stat": "swiftness",
+     "value": 28.5
+    }
+   ],
+   "strong": true,
+   "ringFx": "firstScore"
+  }
+ ]
+}
