@@ -383,3 +383,16 @@ Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, br
 | 3D: the Ashvents' entrance vents wash out the whole party (5zzf's check) | The jets, fume and stacks dim while your hero is beside them (`VENT_FADE`, client/hd2d/landmarks.ts) and draw before the heroes. Near-white pixels round the party 37% -> 11%, no extra draw |
 
 Crit cards past 100% crit were left for their own step, built the same day (PR #1538): drafts stop offering them there, except a last rank, which adds the Maxed +5% damage.
+
+## Batch 16 step 5zzq (22 Dec 2026): small phone and small things from the 5zzl panel
+
+Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minute; main fails every row below, branch ALL PASS) and tests/smallphone-5zzq.test.ts. Words and layout are open to Steve's veto. Nothing here adds a line to the fight screen.
+
+| Finding (tester) | Change |
+|---|---|
+| 320 px: the tier row is below the fold of the delve chooser and nothing says so (small phone) | On a phone held upright the tiers are one more row of the picker ("Tier", like "Solo" and "Raid"). It stays at the sheet's bottom edge until you scroll to its own place, for every hero and text size. The "Difficulty / Tier 4 · 1 Omen" heading over it goes: the Delve button says the tier and the Omens chip the count |
+| "125" printed over "Ground Pound!" (small phone) | A number that would land on a hit name steps to the nearest clear spot above or below it, never under the foe frame. 2D only: 3D already stacks its numbers |
+| "Wanderer's ..." and "Combustion ..." beside the Map button (small phone; both Key testers at 430) | Between fights a chip may take two lines; if that is still too narrow, "Omens" gives up its word (its icons stay). A chip that still can't show its words whole is left off until the Map button goes |
+| "Cut... Heal!", "Bul..." in the party rows (co-op duo) | A row with "Heal!", "Low", "Pressed" or a Decree on it grows to fit the name and the word; the others stay thin |
+| Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
+| Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |
