@@ -83,8 +83,11 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   ok(seats.length === 2, `linked: host sees ${seats.length} heroes (${seats.join(' | ')})`);
   l = await lobby(A);
   ok(l.free.length === 2, `host with a guest, Kiln: 2 free seats (${l.free.length})`);
+  // The guest hears the roster from the host a moment after the host shows it: give its seats time to catch up (CI on
+  // #1528 read them too early). The check below still fails if they never do.
+  await B.waitForFunction(() => document.querySelectorAll('#coop li').length === 2, null, { timeout: 15000 }).catch(() => {});
   const gl = await lobby(B);
-  ok(gl.line === '' && gl.free.length === 2 && gl.free.every((t) => /friend of the host/.test(t)), `guest: no bot line, 2 free seats (${gl.free[0]})`);
+  ok(gl.line === '' && gl.free.length === 2 && gl.free.every((t) => /friend of the host/.test(t)), `guest: no bot line, 2 free seats (${gl.free.length}: ${gl.free[0]}; line "${gl.line}")`);
   ok(/Waiting for the host/.test(await B.textContent('#startBtn')) && await B.$eval('#startBtn', (x) => x.disabled), 'guest: Delve waits for the host');
   await press(A, '#startBtn');
   const started = await B.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 120000 }).then(() => true, () => false);
