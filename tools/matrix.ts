@@ -85,8 +85,15 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
  * gear, starts at the Kiln tier 1 with nothing): tools/progression.ts SNAP=2,3, the way the t4-t13 files were made.
  */
 export const SWEEP_HEROES = [2, 3, 4, 6, 10, 13];
-export const sweepHero = (tier: number): string | undefined => {
-  const h = [...SWEEP_HEROES].reverse().find((t) => t <= tier);
+/**
+ * 22 Dec 2026: the Hammerdeep's sweep has a hero for each of tiers 7-9. It played hero-t6 there, up to three tiers behind on
+ * gear. The Emberwright's are real saves (tools/firsthour.cjs SAVE_DIR=... SEED=8: go-10, go-11, go-12, unworn items
+ * dropped), the other classes' tools/progression.ts SNAP=7,8,9. The solo places keep SWEEP_HEROES: their boss shares at
+ * tiers 7-9 are fitted to hero-t6, and 35 of 75 cells there fall under 60 s on these files (docs/design/balance.md).
+ */
+export const GROUP_SWEEP_HEROES = [2, 3, 4, 6, 7, 8, 9, 10, 13];
+export const sweepHero = (tier: number, files = SWEEP_HEROES): string | undefined => {
+  const h = [...files].reverse().find((t) => t <= tier);
   return h ? `hero-t${h}` : undefined;
 };
 /**
@@ -109,7 +116,7 @@ export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: Dunge
   for (const p of PLACES) {
     const group = !!p.lead || DUNGEONS[p.place].style === 'group';
     if (only ? !only.includes(p.place) : group) continue;
-    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : sweepHero(t), ...(p.lead ? { bots: true } : {}) });
+    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : sweepHero(t, group ? GROUP_SWEEP_HEROES : SWEEP_HEROES), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
 }
