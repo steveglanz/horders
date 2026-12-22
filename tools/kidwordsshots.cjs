@@ -98,6 +98,8 @@ async function run(browser, vw, vh) {
   }
   // 3. The first win's Home card with a new Spark (the opening's card, drawn with this run's hero).
   await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 2; for (const e of s.world.enemies) if (e.def.rank === 'boss') e.hp = 1; });
+  // Game seconds, not a 120 s wall wait: a 2-core CI runner on SwiftShader can take longer than that to land one hit.
+  await until((s) => s.state === 'ended', 120, 'the boss to fall');
   await page.waitForSelector('#end:not([hidden])', { timeout: 120000 });
   await page.evaluate(() => {
     const s = window.__ember.scene(); const w = s.world;
