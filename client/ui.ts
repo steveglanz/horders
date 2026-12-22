@@ -259,8 +259,10 @@ const FLICK = { from: 0.35, ms: 110, held: 0.6 };
 /** The resource bar's small words (batch 15 step 13e; was "fuels skills"). */
 export const HEAT_BAR_LINE = 'skills spend it';
 /** Batch 16 step 5zk: an 8-letter resource word (Momentum) leaves no room on a phone for HEAT_BAR_LINE: "skill fuel", as
- *  the Spark cards call it. */
+ *  the Spark cards call it. Step 5zzt (casual, 5zzr panel): nor does a 7-letter one (Resolve) once its number reads 100. */
 export const HEAT_BAR_SHORT = 'skill fuel';
+/** The resource bar's small words for a class whose resource is called `resource`. */
+export const heatBarLine = (resource: string): string => (resource.length > 6 ? HEAT_BAR_SHORT : HEAT_BAR_LINE);
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -468,7 +470,7 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzj: in a fight only the most pressing message shows (client/onemsg.ts). Called every tick and as a
-   * banner or pop comes up. Out of a fight nothing is held back.
+   * banner or pop comes up. Out of a fight only a banner behind a big mid-screen order is held back.
    */
   private oneMessage(): void {
     const w = this.world;
@@ -480,7 +482,9 @@ export class Hud {
     const cv = this.coach.voice;
     const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || this.ember, banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
     this.speaking = say;
-    ban.classList.toggle('hush', fight && banUp && say !== 'warn' && say !== 'banner');
+    // Batch 16 step 5zzt (small phone, 5zzr panel: "Two doors: pick one" printed over "Took Conflagration"): between
+    // fights too, a banner waits for a big mid-screen order. One that is already fading goes at once.
+    ban.classList.toggle('hush', order || (fight && banUp && say !== 'warn' && say !== 'banner'));
     // "Quenched!" is a cheer, not an order: it shows with the others, but as the one word.
     if (popUp && !order) pop.classList.toggle('bare', !!say);
     this.coach.mute(fight && !!cv && cv !== say);
@@ -738,7 +742,7 @@ export class Hud {
     // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
     // Batch 15 step 13e (5 of 6 testers still asked what Heat and its number were): "skills spend it" says the number is
     // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
-    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : w.classDef.resource.length > 7 ? HEAT_BAR_SHORT : HEAT_BAR_LINE}</i></span><b>${Math.floor(p.heat)}</b>`);
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -782,6 +786,7 @@ export class Hud {
     this.oneMessage();
     this.stackTop();
     this.placeBanner();
+    this.placePop();
 
     if (this.showPerf) {
       $('perf').textContent = `${fps.avg.toFixed(0)} fps · p95 ${fps.p95ms.toFixed(1)} ms · ${w.aliveEnemies} enemies`;
@@ -902,9 +907,14 @@ export class Hud {
     const line = b.classList.contains('line');
     const bar = $('actionbar');
     const barTop = bar.hidden ? 0 : bar.getBoundingClientRect().top;
-    // Above the bar only while that keeps it clear of your hero, who stands about mid-screen: a short phone (320x568)
-    // has its bar's top near the middle, so there the line goes under the top row instead.
-    if (line && !(this.compact && landscape) && barTop - 8 - b.offsetHeight > window.innerHeight * 0.5 + 45) {
+    // Batch 16 step 5zzt (casual, 5zzr panel: a boss's warning covered the top half of "RESOLVE"): with party frames up,
+    // a portrait phone's warning stands on the action bar's real top edge, resource words and all.
+    // A line goes above the bar only while that keeps it clear of your hero, who stands about mid-screen: a short phone
+    // (320x568) has its bar's top near the middle, so there the line goes under the top row instead.
+    if (warn && !landscape && !$('party').hidden && barTop > 0) {
+      bottom = `${Math.round(window.innerHeight - barTop + 6)}px`;
+      top = 'auto';
+    } else if (line && !(this.compact && landscape) && barTop - 8 - b.offsetHeight > window.innerHeight * 0.5 + 45) {
       bottom = `${Math.max(8, Math.round(window.innerHeight - barTop + 8))}px`;
       top = 'auto';
     } else if (this.compact && (landscape || $('party').hidden || line)) {
@@ -1600,23 +1610,54 @@ export class Hud {
     void b.offsetWidth;
     b.style.animation = '';
     el.hidden = false;
-    // Small phones (320x568): a banner can sit at the pop's height. A 'good' or 'gold' pop says where to stand or what to pick, so it wins and the
-    // banner goes; any other pop moves just under the banner.
-    el.style.top = '';
-    // Batch 16 step 5zzk (heroedge5zzf at 320x568: "Two doors" sat right over the hero): on a short portrait phone a
-    // gold pop goes up under the chip row, clear of the hero at mid-screen.
-    if (tone === 'gold' && innerHeight <= 700 && innerWidth <= 560) el.style.top = `${Math.round($('fxRow').getBoundingClientRect().bottom + 8)}px`;
-    const ban = $('banner');
-    if (ban.classList.contains('show')) {
-      const br = ban.getBoundingClientRect(), pr = el.getBoundingClientRect();
-      if (br.height > 0 && pr.top < br.bottom && pr.bottom > br.top) {
-        if (tone && w.phase === 'fight') { /* 5zzj: oneMessage() keeps the banner for after */ }
-        else if (tone) { ban.classList.remove('show'); this.bannerTimer = 1; } // tick() then starts any banner queued after it
-        else el.style.top = `${Math.round(br.bottom + 6)}px`;
-      }
-    }
     this.popUntil = w.time + secs;
     this.oneMessage();
+    this.placePop();
+  }
+
+  /** Where the mid-screen pop's words are (page px), while one shows: GameScene keeps hit names and call-outs off them. */
+  popBox: { left: number; top: number; right: number; bottom: number } | undefined;
+
+  /**
+   * The pop stands at a third of the screen, clear of other words (batch 16 step 5zzt; small phone, 5zzr panel: "You rise
+   * again!" over the foe's bar): under the foe frame, under a banner that still speaks, and clear of the party frames.
+   * Read every tick while it shows, as a foe frame or cast bar can open under it. A phone on its side has no room to move it.
+   */
+  private placePop(): void {
+    const el = document.getElementById('ipop');
+    if (!el || el.hidden) { this.popBox = undefined; return; }
+    const portrait = innerHeight > innerWidth || !this.compact;
+    const [b, span] = [el.children[0] as HTMLElement, el.children[1] as HTMLElement];
+    const seen = (id: string): DOMRect | undefined => { const q = $(id); const r = q.hidden ? undefined : q.getBoundingClientRect(); return r && r.height > 0 ? r : undefined; };
+    let left = '';
+    let top = Math.round(innerHeight * 0.34);
+    const read = (): { left: number; top: number; right: number; bottom: number } => {
+      // Laid-out sizes: the pop-in animation scales the words, which a bounding box would count.
+      const x0 = left ? parseFloat(left) : 0, mid = (x0 + (left ? innerWidth - 8 : innerWidth)) / 2;
+      const half = Math.max(b.offsetWidth, el.classList.contains('bare') ? 0 : span.offsetWidth) / 2;
+      return { left: mid - half, right: mid + half, top, bottom: top + el.offsetHeight };
+    };
+    const hits = (r: DOMRect | undefined): r is DOMRect => { const p = read(); return !!r && p.left < r.right && p.right > r.left && p.top < r.bottom && p.bottom > r.top; };
+    const place = (beside: boolean): void => {
+      el.classList.toggle('beside', beside);
+      el.style.left = left;
+      el.style.right = left ? '8px' : '';
+    };
+    place(false);
+    // Batch 16 step 5zzk (heroedge5zzf at 320x568: "Two doors" sat right over the hero): on a short portrait phone a
+    // gold pop goes up under the chip row, clear of the hero at mid-screen.
+    if (el.classList.contains('gold') && this.shortPhone()) top = Math.round($('fxRow').getBoundingClientRect().bottom + 8);
+    const party = seen('party'), ban = $('banner');
+    if (portrait) {
+      for (const q of [seen('target'), seen('quests')]) if (hits(q)) top = Math.round(q.bottom + 8);
+      if (party && hits(party)) {
+        // A short phone has no room under the frames (your hero stands there): beside them, in smaller words.
+        if (this.shortPhone()) { left = `${Math.round(party.right + 6)}px`; place(true); } else top = Math.round(party.bottom + 8);
+      }
+    }
+    if (ban.classList.contains('show') && !ban.classList.contains('hush') && hits(ban.getBoundingClientRect())) top = Math.round(ban.getBoundingClientRect().bottom + 6);
+    el.style.top = `${top}px`;
+    this.popBox = read();
   }
 
   /** The Kiln Mother's cool quarter the last time it was announced (-1: none, outside her kiln). */
@@ -1681,6 +1722,7 @@ export class Hud {
     const el = document.getElementById('ipop');
     if (el) el.hidden = true;
     this.popUntil = -1;
+    this.popBox = undefined;
   }
 
   /** The boss (by its spawn time) whose Boil-over countdown banner has shown (boilWarning). */
@@ -1765,7 +1807,18 @@ export class Hud {
     // pieces ("Foe trick: Warded | Save a big hit for the shield."). On a portrait phone a wrapped sub always goes under.
     const portrait = this.narrow.matches && window.innerHeight > window.innerWidth;
     if (stack && portrait && line && sub && !b.classList.contains(two)) { subEl.style.fontSize = ''; b.classList.add(two); }
-    if (b.classList.contains(two) && (portrait || subEl.scrollHeight > subEl.clientHeight + 1)) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
+    if (b.classList.contains(two) && (portrait || subEl.scrollHeight > subEl.clientHeight + 1)) {
+      b.classList.add('stack');
+      // Batch 16 step 5zzt: in a party on a short phone a third line reached up into the party frames; smaller words
+      // keep it to two where they can.
+      if (warn && this.shortPhone() && !$('party').hidden) {
+        const lines = (): number => Math.round(subEl.offsetHeight / (parseFloat(getComputedStyle(subEl).fontSize) * 1.25));
+        for (px = parseFloat(getComputedStyle(subEl).fontSize) || 11; px > 10 && lines() > 1;) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
+        if (lines() > 1) subEl.style.fontSize = '';
+      }
+      this.bannerTop = '';
+      this.placeBanner();
+    }
     // A follow-up shows once this banner times out, unless another banner takes its place first (a boss's waiting
     // line stays queued: "Combustion is lit!" right after a Fire Rings warning used to lose her "Mind the pots.").
     this.bannerNext = next ?? (this.bannerNext?.taunt ? this.bannerNext : undefined);

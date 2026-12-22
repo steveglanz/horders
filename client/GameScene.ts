@@ -309,6 +309,8 @@ function namedLine(affix: keyof typeof AFFIX_TIP): string {
 
 /** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 70-80 px tall at 390x844, SIZE.heroPx). */
 const HERO_BAND = 48;
+/** How far (px, past half its width) a foe's name may slide out from under the party frames; further, it is left off. */
+const NAME_SLIDE = 40;
 /**
  * bossInView: how far away (world units) a tough foe or gold circle still counts as in the fight, and the stretch after
  * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
@@ -1750,8 +1752,9 @@ export class GameScene extends Phaser.Scene {
           else input.cast = this.queued.slot;
         }
         // Combustion has just lit (World.midFireAt) and the freeze on its button comes with the next HUD tick: a skill that
-        // spends Heat in between left too little for it, so the press the freeze asks for did nothing.
-        if (input.cast !== undefined && w.firstDelve && w.midFireAt >= 0 && !this.queued?.held && w.abilityCost(input.cast) > 0 && this.hud.coachOwes('fire')) input.cast = undefined;
+        // spends Heat in between left too little for it, so the press the freeze asks for did nothing. Nor one that starts
+        // the shared wait between skills, which a slow phone's frames could outlast the press with.
+        if (input.cast !== undefined && w.firstDelve && w.midFireAt >= 0 && !this.queued?.held && (w.abilityCost(input.cast) > 0 || !w.abilities[input.cast]?.offGcd) && this.hud.coachOwes('fire')) input.cast = undefined;
         const rolled = !!input.roll && w.rollReady;
         const slot = input.cast;
         const cdBefore = slot !== undefined ? w.player.cds[slot] : 0;
@@ -4301,6 +4304,11 @@ export class GameScene extends Phaser.Scene {
     }
     names.sort((a, c) => a.y - c.y);
     const hudBoxes = this.hudTopBoxes();
+    // Batch 16 step 5zzt (casual, 5zzr panel: "Fire Screen" cut to "creen" by the party frames): a name that would print
+    // under the frames slides out to their right, still by its foe; where it can't, only its bar shows. (The 3D view
+    // draws its names at its own spots: drawLabels3d does the same there.)
+    const frames = this.hd2d ? undefined : this.partyBox();
+    const slid: { t: Phaser.GameObjects.Text; l: number; r: number; top: number; b: number }[] = [];
     const shown: typeof names = [];
     for (const n of names) {
       const base = n.text.replace(/ \u00d7\d+$/, '');
@@ -4312,16 +4320,24 @@ export class GameScene extends Phaser.Scene {
         // Batch 16 step 5zk (small phone, 5zf panel: "st Weaver" cut at the left edge at 320, sp 014-room3.png): a foe
         // near a side of the screen keeps its whole name on it.
         const hw = t.displayWidth / 2, view = this.cameras.main.worldView;
-        const x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
+        let x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
         // Batch 16 step 5zz (small phone, 5zv panel, sp-015-r2b.png: "Frost Jar" / "Hoarfrost Warden" printed over the
         // clock and the pause button at 320 px): a name that would print over the HUD's top row or its chip row is left
         // off (its bar stays; a name dropped under them printed over the chips and the next name).
         const y = n.y - 2, top = y - t.displayHeight;
         if (hudBoxes.some((q) => x + hw > q.l && x - hw < q.r && y > q.t && top < q.b)) { t.setVisible(false); plate--; shown.pop(); continue; }
+        if (frames && x + hw > frames.l && x - hw < frames.r && y > frames.t && top < frames.b) {
+          const to = frames.r + hw + 4;
+          if (to - n.x > hw + NAME_SLIDE || to + hw > view.right) { t.setVisible(false); plate--; shown.pop(); continue; }
+          x = to;
+          slid.push({ t, l: x - hw, r: x + hw, top, b: y });
+        }
         t.setPosition(x, y);
         foeBoxes.push({ l: x - hw, r: x + hw, t: top, b: y });
       }
     }
+    // A slid name gives way to one that stands at its own foe.
+    for (const s of slid) if (this.plates.some((q, i) => i < plate && q !== s.t && q.visible && q.x - q.displayWidth / 2 < s.r && q.x + q.displayWidth / 2 > s.l && q.y > s.top && q.y - q.displayHeight < s.b)) s.t.setVisible(false);
     for (; plate < this.plates.length; plate++) if (this.plates[plate].visible) this.plates[plate].setVisible(false);
     // An ally's name over an enemy's bar or name (the tank's, nearly always, since it stands in melee) hid the enemy's
     // health. The foe's plate matters more mid-fight and the class ring still says who the ally is, so the name fades
@@ -4373,8 +4389,9 @@ export class GameScene extends Phaser.Scene {
       const left = this.canvasBox.rect.left, wx = (px: number) => cam.worldView.x + (px - left) / gzc;
       const fx = this.hudCover.fx;
       const under = Math.max(this.hudCover.px, this.hudCover.row, fx && fx.width < this.canvasBox.rect.width * 0.5 ? 0 : fx?.bottom ?? 0);
-      const bn = this.hudCover.banner;
-      return { b: under > 0 ? wy(under) : -Infinity, banner: bn ? { l: wx(bn.left), r: wx(bn.right), t: wy(bn.top), b: wy(bn.bottom) } : undefined };
+      // (Step 5zzt: and the big mid-screen pop, "You rise again!".)
+      const words = [this.hudCover.banner, this.hud.popBox].filter((q) => !!q).map((q) => ({ l: wx(q!.left), r: wx(q!.right), t: wy(q!.top), b: wy(q!.bottom) }));
+      return { b: under > 0 ? wy(under) : -Infinity, words, frames: this.partyBox() };
     })();
     for (const t of this.floats) {
       if (t.life <= 0) continue;
@@ -4398,8 +4415,8 @@ export class GameScene extends Phaser.Scene {
       if (hudClear) {
         const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom;
         if (t.txt.y - hh < hudClear.b + gap && hudClear.b + gap + 2 * hh < view.bottom) t.txt.y = hudClear.b + gap + hh;
-        const q = hudClear.banner;
-        if (q && t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
+        // (A hit's name keeps out from under the party frames too; a number may pass behind them.)
+        for (const q of t.name && hudClear.frames ? [...hudClear.words, hudClear.frames] : hudClear.words) if (t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
           const below = q.b + gap + hh, above = q.t - gap - hh;
           t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
         }
@@ -6114,21 +6131,23 @@ export class GameScene extends Phaser.Scene {
       if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(x, y - 3 * zb, bw * r.ward, 3 * zb); }
     }
     g.globalAlpha = 1;
-    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean }[] = [
+    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean; name?: boolean }[] = [
       ...this.plates.map((t) => ({ t, head: true })),
-      ...this.floats.filter((f) => f.life > 0).map((f) => ({ t: f.txt, head: false, float: true })),
+      ...this.floats.filter((f) => f.life > 0).map((f) => ({ t: f.txt, head: false, float: true, name: f.name })),
       ...this.gateTexts.map((t) => ({ t, head: false })),
       { t: this.soakText, head: false },
       { t: this.reviveText, head: false },
       { t: this.jarText, head: false },
     ];
     const heads: { l: number; r: number; t: number; b: number; text: string }[] = [];
+    // Batch 16 step 5zzt: names keep out from under the party frames, and hit names off the mid-screen pop, as in 2D.
+    const cr = this.game.canvas.getBoundingClientRect(), pr = this.hudCover.party, pop = this.hud.popBox;
     // Combat numbers already drawn this frame: one hit on a tight pack lands the same number on the same spot (QA
     // playtest: "68" three times over), and the 3D tilt squashes the gap between them, so a number that would sit on
     // another steps up above it.
     const nums: { l: number; r: number; t: number; b: number }[] = [];
     let firstSign3d: SignBox | null = null;
-    for (const { t, head, float } of texts) {
+    for (const { t, head, float, name } of texts) {
       if (!t || !t.visible || !t.text || t.alpha <= 0) continue;
       // A name sits on its foe's bar: project the foe's own floor point (the bar record just below it) and lift.
       let p: { x: number; y: number } | null;
@@ -6155,6 +6174,12 @@ export class GameScene extends Phaser.Scene {
       if (head) {
         const tw = g.measureText(t.text).width;
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size, b: p.y };
+        if (pr && box.l < pr.right - cr.left && box.r > pr.left - cr.left && box.t < pr.bottom - cr.top && box.b > pr.top - cr.top) {
+          const x = pr.right - cr.left + 4 + tw / 2;
+          if (x - p.x > tw / 2 + NAME_SLIDE || x + tw / 2 > W) continue;
+          box.l = x - tw / 2; box.r = x + tw / 2; p = { x, y: p.y };
+          if (heads.some((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
+        }
         if (heads.some((q) => q.text === t.text && q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
         heads.push({ ...box, text: t.text });
       }
@@ -6167,6 +6192,11 @@ export class GameScene extends Phaser.Scene {
           if (!hit) break;
           const dy = box.b - hit.t + 1;
           box.t -= dy; box.b -= dy;
+        }
+        for (const q of [pop, name ? pr : undefined]) {
+          if (!q || box.l >= q.right - cr.left || box.r <= q.left - cr.left || box.t >= q.bottom - cr.top || box.b <= q.top - cr.top) continue;
+          const dy = q.bottom - cr.top + 2 - box.t;
+          box.t += dy; box.b += dy;
         }
         nums.push(box);
         p = { x: p.x, y: (box.t + box.b) / 2 };
@@ -6610,9 +6640,12 @@ export class GameScene extends Phaser.Scene {
   private bossInView(dt: number, px: number, py: number): void {
     const w = this.world;
     const fight = this.hud.compact && w.phase === 'fight';
+    // Batch 16 step 5zzt (small phone, 5zzr panel: the Dimhorn "Get your coal's light on" named stood under the Heat bar):
+    // a Dimhorn mid Dark Call counts too, and comes before the foe in the frame: it is what the warning sends you to.
     const near = (x: number, y: number): number => Math.max(0, Math.min(1, (WATCH.reach + WATCH.fade - Math.hypot(x - px, y - py)) / WATCH.fade));
     const shown = this.hud.targetShown;
     const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
+    const caller = !fight ? -1 : w.enemies.findIndex((e, i) => i !== foe && e.alive && e.castId === 'darkCall' && near(e.x, e.y) > 0);
     let ring: World['telegraphs'][number] | undefined;
     if (fight) {
       let best = Infinity;
@@ -6624,7 +6657,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.watchRing = ring;
-    this.watching = foe >= 0 || !!ring;
+    this.watching = foe >= 0 || caller >= 0 || !!ring;
     let wantY = 0, wantX = 0;
     if (this.watching) {
       this.clearView();
@@ -6650,10 +6683,11 @@ export class GameScene extends Phaser.Scene {
         const l = at(ring.x - ring.r, ring.y), r = at(ring.x + ring.r, ring.y), t = at(ring.x, ring.y - ring.r), b = at(ring.x, ring.y + ring.r);
         if (l && r && t && b) boxes.push({ l: l.x, r: r.x, t: t.y, b: b.y + WATCH.label, near: near(ring.x, ring.y) });
       }
-      if (foe >= 0) {
-        const e = w.enemies[foe], rad = e.def.radius ?? 30;
+      for (const foeI of [foe, caller]) {
+        if (foeI < 0) continue;
+        const e = w.enemies[foeI], rad = e.def.radius ?? 30;
         const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
-        const head = view?.foeHead?.(foe), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
+        const head = view?.foeHead?.(foeI), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
         if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
       }
       const h = at(px, py);
