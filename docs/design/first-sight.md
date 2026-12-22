@@ -440,3 +440,17 @@ Check: `npm run build && node tools/bossclear5zzo.cjs <out>` (2D and 3D, 430x932
 | Take off the line that repeats the cast bar (casual) | On phones, when the cast bar names the attack, the warning says only what to do ("Spread out: ..."). "Fire Rings" says nothing more when the cast bar already says to tap Quench |
 
 Measured, most of a body covered: at 430, 0% in every spot in both views. At 320, at most 3%, except something straight above you, which can still go part under the foe frame (3D: a boss 35% at 220 away, a Crock 0%; 2D: 65%). The written reason: that phone has about 180 px between its bars, a boss a cast away and your hero need more, and your hero comes first. In 25 s of a real Cousin Fork fight in 2D, he was over a third covered in 10 to 21% of frames at 430 (now under 1% in every run), and 28 to 31% at 320 (now 3 to 19%, by how the fight goes). A phone on its side only slides sideways.
+
+## Batch 16 step 5zzt (22 Dec 2026): no words on top of words
+
+Check: `npm run build && node tools/textover5zzt.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `VIEWS=`, `SIZES=` and `KINDS=` split it up, about a minute for one view and size). Main fails every row below at one of the sizes or more, the branch passes all. Words and places are open to Steve's veto. Nothing here adds a line to the fight screen.
+
+| Finding (5zzr panel) | Change |
+|---|---|
+| "Two doors: pick one" over "Took Conflagration" (small phone) | A banner waits while a big mid-screen order is up, between fights as in one, and has its turn after (`Hud.oneMessage`) |
+| "You rise again!" over the foe's bar (small phone) | The mid-screen pop keeps clear of the foe frame, the route line, a banner and the party frames, and is placed again every tick, as a cast bar can open under it (`Hud.placePop`). On a short phone in a party it stands beside the frames in smaller words. Hit names step off it, and out from under the party frames, in 2D and 3D |
+| A boss's warning over "RESOLVE" (casual) | In a party the warning stands on the action bar's real top edge. At 320 with Large text its words shrink to stay on two lines, clear of the party frames |
+| "RESOLVE skills spen..." at 100 (casual) | "RESOLVE skill fuel", the words Momentum already used (`heatBarLine`) |
+| "Fire Screen" cut to "creen" by the party rows (casual) | A foe's name slides out to the right of the frames when that keeps it by its foe; where it can't, or would land on another name, only the bar shows. 2D and 3D |
+| The Dimhorn under the Heat bar at 320 (small phone) | While it makes its Dark Call, the phone camera keeps it clear of the bars, before the foe in the frame (`bossInView`). At 320 the bars covered all of it in 2D and half in 3D; now 0% in the 12 spots measured. Other foes that are neither in the frame nor calling can still pass under the buttons: the camera can't follow everyone |
+| Resume and Quit run cut off on a long pause sheet (min-maxer) | On a phone held upright and on big screens the two buttons stay at the bottom of the screen while the sheet scrolls behind them. A phone on its side already has Resume at the top |
