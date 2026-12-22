@@ -15,7 +15,7 @@ import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
-import { ABILITIES, AbilityDef, Branch, canMax, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -14582,6 +14582,14 @@ export class World {
     return d.ability === undefined || (!this.isAlt(d.ability) && this.unlocked(d.ability));
   }
 
+  /**
+   * A card that only raises crit chance does nothing once every hit crits (World.critChance at 100%), so the draft
+   * leaves it out. Its last rank stays: reaching it adds the MAXED_SPARK damage, like any plain Spark.
+   */
+  private deadCrit(id: TalentId): boolean {
+    return CRIT_ONLY.includes(id) && this.critChance >= 1 - 1e-9 && this.rank(id) + 1 < TALENTS[id].maxRank;
+  }
+
   rollDraft(): DraftOption[] {
     const out: DraftOption[] = [];
     const sp = sparkPool(this.cls, this.player.blueprints);
@@ -14591,7 +14599,7 @@ export class World {
     // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
     // a part, so this only happens once that card's slot is free.
     const fusion = changed ? FUSIONS[this.cls].find((f) => this.rank(f) === 0 && ok(f) && TALENTS[f].fusion!.every((id) => this.rank(id) > 0)) : undefined;
-    const open = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank);
+    const open = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank && !this.deadCrit(id));
     // Every class has one branch with a single plain Spark, so the one-card-per-branch rule showed it in nearly every
     // draft. A plain card passed on last draft rests for this one; rested cards only fill places nothing else can.
     // The first delve (and its rematch) keeps the old draw: its lose-then-rematch beat is tuned on it.
