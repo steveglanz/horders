@@ -1883,7 +1883,9 @@ export class GameScene extends Phaser.Scene {
       const pulse = 0.5 + 0.5 * Math.sin(now / 200 + k * 2.1);
       if (m.carrier >= 0) {
         const q = w.heroData(m.carrier).player;
-        g.lineStyle(3, hexNum(MASTER.signal[1]), m.carrier === w.acting ? 0.55 : 0.3).lineBetween(q.x, q.y, bx, by);
+        // Batch 16 step 5zzs: your own line is the one the HUD says to follow, so it is the brighter.
+        const own = m.carrier === w.acting;
+        g.lineStyle(own ? 5 : 3, hexNum(MASTER.signal[1]), own ? 0.85 : 0.3).lineBetween(q.x, q.y, bx, by);
         // On the floor, so the 3D view shows it too: a warm glow and a bright ring round the carrier's feet.
         g.fillStyle(hexNum(MASTER.fire[2]), 0.2 + 0.12 * pulse).fillCircle(q.x, q.y, 40);
         g.lineStyle(4, hexNum(MASTER.fire[4]), 0.85).strokeCircle(q.x, q.y, 40 + 3 * pulse);
