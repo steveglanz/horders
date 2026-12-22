@@ -2426,7 +2426,8 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Brand' || ev.name === 'Twin Brand') this.hud.warn(ev.name === 'Twin Brand' ? 'Twin Brand!' : 'Branded!', 'Get clear of pillars and enemies before it bursts');
           else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
           // The opening (opening.md rule 5): no words it hasn't taught.
-          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother'));
+          // Batch 16 step 5zzv (CI, #1547): "Combustion is lit!" comes back after it too, when both land on one tick.
+          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother') || t.endsWith(' is lit!'));
           // (Step 5zzo: on a phone the cast bar says "Fire Rings · tap Quench!"; a line saying it again is left off.)
           else if (ev.name === 'Fire Rings' && this.hud.compact && this.hud.onCastBar(ev.name)) { /* said */ }
           else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);

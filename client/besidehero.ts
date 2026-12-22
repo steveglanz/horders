@@ -6,9 +6,9 @@ export interface Box { l: number; r: number; t: number; b: number }
 
 export const BESIDE = {
   /** A foe is drawn at least this share of "just touching" away from your hero, so about half its body or more shows. */
-  apart: 0.8,
+  apart: 0.65,
   /** The most a foe is drawn off its own spot, world units. */
-  most: 34,
+  most: 28,
   /** How far past your hero's middle a foe must be to change the side it steps to. */
   flip: 8,
   /** Seconds the step aside takes to ease in and out (it never jumps when you walk through a foe). */

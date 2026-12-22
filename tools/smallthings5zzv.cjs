@@ -5,6 +5,7 @@
 //   refire  Bags: with crit past 100% the Forge's lines don't sell crit
 //   loss    a lost delve's loot says if a piece beats yours; a lost Key's embers say what they are
 //   twist   a delve with only a twist: the first tip speaks of the twist, not of Omens
+//   lit     the opening: "Combustion is lit!" shows even when Fire Rings starts on the same tick
 // The red marks that outlived a cleared room are checked in tests/smallthings-5zzv.test.ts.
 // Fails on a page error or a check below. Usage: npm run build && node tools/smallthings5zzv.cjs <outDir>
 //   (KINDS=under,nums,...  DIST=<dir> to test another build  VIEWS=2d,3d). About a minute.
@@ -28,7 +29,7 @@ const RUNS = [
   ['under', P430, T4, '3d'], ['nums', P430, T4, '3d'],
   ['under', P430, T4, '2d'], ['under', P320, T4, '2d'], ['nums', P430, T4, '2d'], ['nums', P320, T4, '2d', LARGE],
   ['tile', P430, T4, '2d'], ['tile', P320, T4, '2d', LARGE], ['refire', P430, CRIT, '2d'], ['refire', P320, CRIT, '2d', LARGE],
-  ['loss', P430, T4, '2d'], ['loss', P320, T4, '2d', LARGE], ['twist', P430, T4, '2d'],
+  ['loss', P430, T4, '2d'], ['loss', P320, T4, '2d', LARGE], ['twist', P430, T4, '2d'], ['lit', P430, T4, '2d'], ['lit', P320, T4, '2d', LARGE],
 ];
 const KINDS = process.env.KINDS?.split(','), VIEWS = process.env.VIEWS?.split(',');
 let bad = 0;
@@ -50,7 +51,7 @@ async function one(b, [kind, [W, H], save, view, display]) {
     await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
     await page.waitForTimeout(500);
     const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag.replace(/ /g, '-')}${n}.png`) });
-    if (['under', 'nums', 'loss', 'twist'].includes(kind)) {
+    if (['under', 'nums', 'loss', 'twist', 'lit'].includes(kind)) {
       await page.evaluate((t) => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = t; h.fillBots = false; h.render(); document.getElementById('startBtn').click(); }, kind === 'twist' ? 2 : 3);
       await page.waitForFunction(() => { const w = window.__ember.scene()?.world; if (w?.state === 'draft' && w.choicesOf(0).length) w.choose(0); return w?.state === 'running' && w.tick > 5; }, null, { timeout: 200000, polling: 100 });
     }
@@ -71,7 +72,7 @@ async function one(b, [kind, [W, H], save, view, display]) {
           return { clear: Math.round(100 - (100 * hid) / ((f.r - f.l) * (f.b - f.t))), off: Math.round(Math.hypot(s.enemySprites[i].x - e.x, s.enemySprites[i].y - e.y)) };
         }, foe);
         await shot('-' + foe);
-        if (view === '2d') ok(r.clear >= 50 && r.off <= 35, `(${tag}) ${foe} on your spot: ${JSON.stringify(r)} (clear at least 50%)`);
+        if (view === '2d') ok(r.clear >= 50 && r.off <= 30, `(${tag}) ${foe} on your spot: ${JSON.stringify(r)} (clear at least 50%)`);
       }
     } else if (kind === 'nums') {
       const r = await page.evaluate(async () => {
@@ -134,6 +135,18 @@ async function one(b, [kind, [W, H], save, view, display]) {
       ok(/1 better/.test(r.better.head) && r.better.rows.join() === 'true,false', `(${tag}) the better piece is marked ${JSON.stringify(r.better)}`);
       ok(fit.lines === 1 && fit.wide, `(${tag}) the head fits its line ${JSON.stringify(fit)}`);
       ok(r.worse.keyNote.length === 1 && /Key paid/.test(r.worse.keyNote[0]), `(${tag}) the Key's embers say what they are ${JSON.stringify(r.worse.keyNote)}`);
+    } else if (kind === 'lit') {
+      const r = await page.evaluate(async () => {
+        const s = window.__ember.scene(), w = s.world, h = s.hud; s.warp = 0;
+        w.enemies.forEach((q) => { q.alive = false; }); const i = w.spawn('kilnMother', w.player.x + 90, w.player.y); w.phase = 'fight';
+        Object.defineProperty(w, 'kmOpen', { get: () => true, configurable: true });
+        h.clearBanner(); const seen = [];
+        w.events.length = 0; w.events.push({ type: 'slotLit', slot: 2 }, { type: 'castStart', index: i, id: 'cataclysm', name: 'Fire Rings' });
+        s.handleEvents(w.events); w.events.length = 0;
+        for (let n = 0; n < 50; n++) { const b = document.getElementById('banner'), t = b.classList.contains('show') ? document.getElementById('bannerTitle').textContent : ''; if (t && seen.at(-1) !== t) seen.push(t); await new Promise((res) => setTimeout(res, 100)); }
+        return seen;
+      });
+      ok(r[0] === 'Fire Rings' && r.some((t) => / is lit!$/.test(t)), `(${tag}) both show, one after the other ${JSON.stringify(r)}`);
     } else if (kind === 'twist') {
       const r = await page.evaluate(async () => {
         const s = window.__ember.scene(), w = s.world, c = s.hud.coach; const wait = (n) => new Promise((res) => setTimeout(res, n));
