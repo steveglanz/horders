@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "9036a19 + uncommitted changes",
+  "commit": "bb4b66fa + uncommitted changes",
   "date": "2026-12-22",
-  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=glarewell npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -281,18 +281,18 @@
    "tier": 7,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
     "trash": null,
-    "named": 29,
-    "boss": 79
+    "named": 24,
+    "boss": 85
    },
    "n": {
     "trash": 0,
-    "named": 5,
-    "boss": 5
+    "named": 6,
+    "boss": 6
    },
-   "delve": 207
+   "delve": 154
   },
   {
    "place": "glarewell",
@@ -303,32 +303,32 @@
    "median": {
     "trash": null,
     "named": 24,
-    "boss": 89
+    "boss": 62
    },
    "n": {
     "trash": 0,
     "named": 5,
     "boss": 5
    },
-   "delve": 144
+   "delve": 118
   },
   {
    "place": "glarewell",
    "tier": 7,
    "cls": "bulwark",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
     "trash": null,
-    "named": 17,
-    "boss": 57
+    "named": 18,
+    "boss": 69
    },
    "n": {
     "trash": 0,
     "named": 6,
-    "boss": 5
+    "boss": 6
    },
-   "delve": 103
+   "delve": 112
   },
   {
    "place": "glarewell",
@@ -338,33 +338,33 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 47,
-    "boss": 85
+    "named": 37,
+    "boss": 80
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 173
+   "delve": 153
   },
   {
    "place": "glarewell",
    "tier": 7,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
     "trash": null,
-    "named": 21,
-    "boss": 80
+    "named": 19,
+    "boss": 61
    },
    "n": {
     "trash": 0,
     "named": 6,
-    "boss": 5
+    "boss": 6
    },
-   "delve": 144
+   "delve": 121
   },
   {
    "place": "coldmarrow",
