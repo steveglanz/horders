@@ -486,3 +486,43 @@ Words open to Steve's veto. Checks: tests/key-chase.test.ts, `tools/keychaseshot
 **No number changed, because no foe stands out.** The Crock costs the most health (about 30%), but it lands 3 of 14 driver deaths at +30 and 3 of 9 casual ones, and its share is about the same at every Key, so it is not what turns a win into a loss. The rooms that cost most at +30 are the two-Spout and Spout rooms (median about 100% of max health for the driver, 58-100% for the casual, 2 runs per room kind, so a hint only). What decides it is the Key level: both models win nearly all at +20 and the driver almost none at +30.
 
 **What this does not explain.** The 5zze testers lost at +8 (one, standing outside the green on purpose), +22 and +26, where the driver model wins most. So the model plays better than a tester steering blind through the driver script; the fix for a player in that spot is the lower Key picker. One place (Kiln), one class (Emberwright), one save. Files: project files horders/design/batch16-step5zzh/.
+
+## 23. Step 5zzp (22 Dec 2026): Key loot words, and the bigger prize sized
+
+**Words built (open to Steve's veto).** The 5zzl panel's veteran and min-maxer both read "Loot here: up to iLvl 52" as wrong beside worn iLvl 85, and a lost +40 pick as their own +46 going down.
+
+- **The Key sheet makes one promise, first** (`keyLootLine`, sim/progressline.ts): "Every win: a piece 1 iLvl over one you wear.", on a lower Key "About 65 in 100 wins: ...". The best ordinary drop is named only when it can beat a worn piece or a slot is empty. Below the caps it reads as before.
+- **A lost lower Key** says "Fell at 0:32 · own Key stays +46"; the More screen calls the one that moved the "Picked Key".
+- **A lost Key offers an easier one**: "Try Key +30" beside "Key +39 again" (`easierKey`: three quarters of the Key lost, none at +1). It only moves the pick, so the own Key stays. One level less would lose the same way (section 21: casual 0/8 at +46, 5/8 at +30).
+
+Check: `tools/keywords5zzp.cjs` (430 and 320 px, Large text; main 9 FAIL, branch ALL PASS), tests/key-words-5zzp.test.ts.
+
+**What a Key win is worth today.** On the hour-15.5 save (`h15new.json`, Emberwright, gear 85.8), own-Key wins on won summaries, the Key held still, no Forge spending, 8 seeds x 20 wins. Damage = power x haste x crit, crit capped at 100%:
+
+| Prize | Damage a win | Health a win | After 20 wins |
+|---|---|---|---|
+| Today: +1 iLvl on one piece | +0.3% | +2 | +6% damage, +47 health |
+| +3 iLvl every win | +0.75% | +7 | +16%, +136 |
+| +1, and every 5th win +5 | +0.3%, 5th +1.2% | +2, 5th +11 | +10%, +80 |
+
+So item levels alone stay thin even at three times the size.
+
+**What each prize does to wins** (`tools/roomfeel.ts`, Kiln, own save against the same save after 20 such wins, or with three effects added at their Epic numbers):
+
+| Save | average bot, Key +58 (96 seeds) | casual, Key +30 (48 seeds) |
+|---|---|---|
+| As it is | 64/96 (67%) | 15/48 (31%) |
+| 20 wins, today's prize | 68/96 (71%) | 23/48 (48%) |
+| 20 wins, every 5th +5 | 72/96 (75%) | 21/48 (44%) |
+| Three effects | 79/96 (82%) | 25/48 (52%) |
+
+96 seeds is about +-9 points, 48 about +-14, so only the effects clearly beat the save as it is.
+
+**The options on Steve's card (nothing of this is built).**
+
+1. **Effects to collect (recommended).** 1 own-Key win in 5 adds one of the ring effects (Second Firing, First Score, Thick Glaze; Hot Rim where the ring lacks it) to a worn non-ring piece, at its Epic number; a repeat lifts it to the Legendary, then Mythic number. Effects are kept by name and don't stack (`loadoutFrom`), so it is about 9 finds, 45 wins. Needs: a place on the item for the effect that Forge and copies keep, the card and win-screen words, and Key foes retuned with a 20-hour run on seeds 7 and 8 (L7f band 55-75%).
+2. **A big find every 5th Key win** (+5 iLvl), counted on the win screen. Also adds gear, so the band is re-run.
+3. **Choose which of 3 worn pieces goes up.** +1 iLvl is worth 0.21% (chest) to 0.33% (ring) damage, so it is a choice, not a bigger prize.
+4. **Keep it as it is.**
+
+One place, one class, one save. Files: project files horders/design/batch16-step5zzp/ (`_opt.ts`, `_opt2.ts`: copy into tools/ to run).

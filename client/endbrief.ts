@@ -26,7 +26,7 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
  * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
  * keyLine words, then the time and par (or when you fell). Batch 12 fix 9b: `parTime` is the place's par (keyPar).
  */
-export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par, floorBest?: number): { short: string; full: string } {
+export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par, floorBest?: number, own?: number): { short: string; full: string } {
   const d = to - from;
   const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
   const par = clock(parTime);
@@ -35,8 +35,12 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
   if (!victory && floorBest !== undefined && d === 0) {
     return { short: `Fell at ${clock(time)} · ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}) · fell at ${clock(time)}` };
   }
+  // Batch 16 step 5zzp (5zzl min-maxer: a lost +40 pick said "Key -1 to +39", read as the own +46 lost): a lower picked
+  // Key's loss says the own Key (`own`) stays; the full line calls the Key that moved the picked one.
+  const picked = own !== undefined && own > to;
+  if (!victory && picked) return { short: `Fell at ${clock(time)} · own Key stays +${own}`, full: `${keyLine(from, to, false).full.replace("Delver's Key", 'Picked Key')} · fell at ${clock(time)}` };
   if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
-  const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)');
+  const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)').replace("Delver's Key", picked ? 'Picked Key' : "Delver's Key");
   return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
 }
 
@@ -75,8 +79,9 @@ export interface EndBriefInput {
   /** Batch 7 fix 9b: copies of a Treasure already at its top rank, salvaged for embers (one entry per copy). */
   maxed?: { name: string; embers: number }[];
   deeds?: string[];
+  /** Batch 16 step 5zzp: `own` is the hero's own Key here when a lower picked one was played. */
   /** Batch 12 step 6: with `time` (the delve's time) the line is keyParLine's, the time against par (fix 9b: `par`, the place's). */
-  key?: { from: number; to: number; time?: number; par?: number };
+  key?: { from: number; to: number; time?: number; par?: number; own?: number };
   /** Batch 6 fix step 6c: embers from a place's built-up fire. */
   fire?: number;
   /** Batch 9 fix 2b: past the caps, embers a plain win paid toward the Forge. */
@@ -193,7 +198,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (!r.victory && r.blow) out.push(r.blow);
   // Batch 12 fix 9a (17 Dec panel): a lost Key's line comes right after what felled you. Behind level/best/progress the
   // two-line screen dropped it ("Felled by Hound / Your closest try here yet"), so a loss never said the Key went down.
-  const keyShort = r.key?.time !== undefined ? keyParLine(r.key.time, r.key.from, r.key.to, r.victory, r.key.par).short : undefined;
+  const keyShort = r.key?.time !== undefined ? keyParLine(r.key.time, r.key.from, r.key.to, r.victory, r.key.par, undefined, r.key.own).short : undefined;
   if (!r.victory && keyShort) out.push(keyShort);
   if (r.level) out.push(`Level ${r.level.level}!${levelSkills(r.level.skills ?? [])}`);
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the win that reaches the First Seal says so, second only to a
