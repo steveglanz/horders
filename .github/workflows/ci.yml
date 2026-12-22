@@ -66,7 +66,7 @@ jobs:
   #           the two take ~3 s together, so they share a runner).
   #   flat    tools/flatcheck.cjs CHECK=1: the bot plays a whole Kiln delve in ?flat=1 (FLAT badge, no 3D) and in the
   #           2D look to the end screen, no page error (~1 min).
-  #   perf    tools/perf.cjs CHECK=1: 600 foes at 1x, no page error, game code under 8 ms a frame (fps not judged: the
+  #   perf    tools/perf.cjs CHECK=1: 600 foes at 1x, no page error, game code under 16 ms a frame (fps not judged: the
   #           runner has no GPU) (~45 s).
   # The slower draw-call sweep (96 at 320x568) runs nightly in art-nightly.yml. Times and where each art tool runs:
   # docs/store/README.md, "Art checks: where each runs".

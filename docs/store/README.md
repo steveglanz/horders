@@ -36,7 +36,7 @@ for the build), and where it runs. "PR" = a job in .github/workflows/ci.yml, so 
 | `CHECK=1 node tools/heroframes.cjs` | a 3D pixel hero frame that throws, is the wrong size (frame or glow mask), is blank or a filled box; a missing animation frame (idle, walk0, wind, atk, hit, guard, roll0-3, down) or class | ~1 s (210 frames) | PR, `art (frames)` |
 | `CHECK=1 node tools/foeframes.cjs` | the same for every foe and boss pixel set, as renderer.ts builds them (re-glazed and Pressworks sets and the filled hit/idle frames included); a set with no frame 0 | ~2 s (107 sets, 2,169 frames on main c60eccf) | PR, `art (frames)` |
 | `CHECK=1 node tools/flatcheck.cjs` | the bot's Kiln delve does not reach the end screen in `?flat=1` or the 2D look, a page error, no FLAT badge, or the 3D look loading in either | ~53 s | PR, `art (flat)` |
-| `CHECK=1 node tools/perf.cjs` | 600-foe stress at 1x CPU (phone, phone @2x, desktop): a page error, under 550 foes, or game code over 8 ms a frame (fps printed, never judged: no GPU) | ~43 s | PR, `art (perf)` |
+| `CHECK=1 node tools/perf.cjs` | 600-foe stress at 1x CPU (phone, phone @2x, desktop): a page error, under 550 foes, or game code over 16 ms a frame (one 60 fps frame; CI read 5-10.5 ms, this container 4.3-4.5) (fps printed, never judged: no GPU) | ~43 s (~2 min on CI) | PR, `art (perf)` |
 | `tools/bosskillcheck.cjs` (frames steady 60 s, every launch boss killed in 3D) | see the tool | ~3-4 min a place | PR, `never-lose` (since #1166) |
 | `tools/lightcheck.cjs` (Graphics: Light) | see the tool | ~2 min | PR, `never-lose (kiln)` |
 | `tools/openingcheck.cjs`, `tools/shellcheck.cjs` | see the tools | ~2.5 + ~2 min | PR, `never-lose (coop-rejoin)` |
