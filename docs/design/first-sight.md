@@ -440,3 +440,13 @@ Check: `npm run build && node tools/bossclear5zzo.cjs <out>` (2D and 3D, 430x932
 | Take off the line that repeats the cast bar (casual) | On phones, when the cast bar names the attack, the warning says only what to do ("Spread out: ..."). "Fire Rings" says nothing more when the cast bar already says to tap Quench |
 
 Measured, most of a body covered: at 430, 0% in every spot in both views. At 320, at most 3%, except something straight above you, which can still go part under the foe frame (3D: a boss 35% at 220 away, a Crock 0%; 2D: 65%). The written reason: that phone has about 180 px between its bars, a boss a cast away and your hero need more, and your hero comes first. In 25 s of a real Cousin Fork fight in 2D, he was over a third covered in 10 to 21% of frames at 430 (now under 1% in every run), and 28 to 31% at 320 (now 3 to 19%, by how the fight goes). A phone on its side only slides sideways.
+
+## Batch 16 step 5zzs (22 Dec 2026): say it while you hold an ember
+
+Checks: `npm run build && node tools/embercarry5zzs.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text, Kiln and Coldmarrow; `VIEWS=`, `SIZES=`, `PLACES=` split it up; main fails, branch ALL PASS) and `tests/ember-line-5zzs.test.ts`. Words are open to Steve's veto.
+
+| Finding (5zzr panel, small phone) | Cause | Change |
+|---|---|---|
+| Stood by Rimehounds for about 20 s with an ember in hand, dealing nothing, and never knew why | Only the start banner's second sentence said the attack is off, and phones drop it: at 430 as well as at 320 | For as long as you hold an ember, one chip under your health says "Holding ember: basic attack off. Follow the gold line". It takes the other chips' place, so the fight screen gets no extra line. While something more pressing speaks (a warning, a mid-screen order) it keeps only "Holding ember: basic attack off". A tap says what still works |
+| "I never knew which ring was the gold one" | In the Coldmarrow your own light is a gold ring too | The line from you to the brazier is thicker and brighter, and the chip points at the line, not the ring |
+| Felled by hound swings, told "Red ground lands where it shows" | The loss tip looked at red marks missed all run, not at the last blow | A death to a plain swing says "Rimehound's swings: step back or roll as it winds up." Hazards and Omens keep their own tips; other deaths are unchanged |
