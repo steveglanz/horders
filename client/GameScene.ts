@@ -4468,22 +4468,36 @@ export class GameScene extends Phaser.Scene {
           t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
         }
       }
-      if (t.name && marks.length) {
-        const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom, x = t.txt.x;
+      if (t.name && !this.bridge) {
+        // A name's settled size: the pop-in scale would shove its neighbour about.
+        const boxOf = (o: FloatText) => {
+          const hw = o.txt.displayWidth / 2, h2 = Math.min(o.txt.displayHeight, o.txt.height) / 2;
+          return { l: o.txt.x - hw, r: o.txt.x + hw, t: o.txt.y - h2, b: o.txt.y + h2 };
+        };
+        const hh = Math.min(t.txt.displayHeight, t.txt.height) / 2, gap = 2 / cam.zoom, x = t.txt.x;
         const off = (y: number, q: { l: number; r: number; t: number; b: number }) => !(x - fhw < q.r && x + fhw > q.l && y - hh < q.b && y + hh > q.t);
-        if (!marks.every((q) => off(t.txt.y, q))) {
-          // The nearest spot just above or below a mark (or another hit name still up) that touches none of them and
-          // stays under the top HUD, so two names stay apart as step 5zp stacks them.
-          const names = this.floats.filter((o) => o !== t && o.name && o.life > 0)
-            .map((o) => ({ l: o.txt.x - o.txt.displayWidth / 2, r: o.txt.x + o.txt.displayWidth / 2, t: o.txt.y - o.txt.displayHeight / 2, b: o.txt.y + o.txt.displayHeight / 2 }));
-          const all = [...marks, ...names];
+        const others = this.floats.filter((o) => o !== t && o.name && o.life > 0);
+        // Two hit names pushed to one line under the foe frame or a banner printed on each other (320 wide): the lower one
+        // steps clear, or the newer one when they are level.
+        const met = others.filter((o) => (o.txt.y < t.txt.y || (o.txt.y === t.txt.y && o.age > t.age)) && !off(t.txt.y, boxOf(o)));
+        if (met.length || !marks.every((q) => off(t.txt.y, q))) {
+          // The nearest spot just above or below a mark, a banner or another hit name still up that touches none of them
+          // and stays under the top HUD, so two names stay apart as step 5zp stacks them.
+          const all = [...marks, ...others.map(boxOf), ...(hudClear?.words ?? []), ...(hudClear?.frames ? [hudClear.frames] : [])];
+          const roof = Math.max(hudB, hudClear?.b ?? -Infinity);
           const clear = (y: number) => all.every((q) => off(y, q));
           let best = t.txt.y, bd = Infinity;
           for (const q of all) for (const y of [q.t - hh - gap, q.b + hh + gap]) {
             const d = Math.abs(y - t.txt.y) - (y < t.txt.y ? 0.5 : 0); // a tie goes up
-            if (d < bd && y - hh >= hudB && clear(y)) { bd = d; best = y; }
+            if (d < bd && y - hh >= roof && y + hh <= view.bottom && clear(y)) { bd = d; best = y; }
           }
-          t.txt.y = best;
+          // No line free above your own figure: the newest name has the spot and the older ones go, so none hides you.
+          const fig = met.length ? this.heroBox() : undefined;
+          if (met.length && (bd === Infinity || (fig && !off(best, fig)))) {
+            const newest = [t, ...met].reduce((p, q) => (q.age < p.age ? q : p));
+            for (const o of [t, ...met]) if (o !== newest) { o.life = 0; o.txt.setVisible(false); }
+            if (newest !== t) continue;
+          } else t.txt.y = best;
         }
       }
       t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));

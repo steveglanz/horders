@@ -73,13 +73,13 @@ const TEXT = process.env.TEXT || 'large';
       ok(!!h2 && !!gp && (gp.y + gp.h / 2 <= h2.y - h2.h / 2 + 2 || gp.y - gp.h / 2 >= h2.y + h2.h / 2 - 2), `(${tag}) Ground Pound clear of Hound ×2 ${JSON.stringify({ h2, gp })}`);
     } else if (kind === 'fit') {
       await startRun();
-      const r = await page.evaluate(() => {
+      await page.evaluate(() => {
         const s = window.__ember.scene(); const v = s.cameras.main.worldView; const p = s.world.player;
         s.floatText(v.x + 20, p.y - 60, 'The Banked Queen grows restless!', '#ff6a5a', 18);
-        return { vx: Math.round(v.x), vr: Math.round(v.right) };
       });
       await gameWait(0.3);
-      await page.evaluate(() => window.__ember.scene().scene.pause());
+      // The view as it is on the paused frame: read before the wait, the camera's drift failed this by a pixel, 2 of 6 runs.
+      const r = await page.evaluate(() => { const s = window.__ember.scene(); s.scene.pause(); const v = s.cameras.main.worldView; return { vx: Math.floor(v.x), vr: Math.ceil(v.right) }; });
       const f = (await floats()).find((q) => /restless/.test(q.t));
       await shot();
       ok(!!f && f.x - f.w / 2 >= r.vx && f.x + f.w / 2 <= r.vr, `(${tag}) call-out inside the view ${JSON.stringify({ f, ...r })}`);
