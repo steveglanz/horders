@@ -399,6 +399,18 @@ All 3 party testers: the chest said "The helm you wear is better. Also in your B
 
 Order kept on purpose: a Treasure from the chest leads even when you won't wear it (it is the rarest thing in the game and goes in the Journal); the find for you is then the line under it.
 
+## Batch 16 step 5zzm (22 Dec 2026, N1 and N2): 3D boss rooms, see yourself and see the boss
+
+Check: `npm run build && node tools/bossroomcheck.cjs <out>` (`PLACES=flue,crucible,smeltery` for a part). It walks your hero over 145 spots in each of the 12 boss rooms, finds the ones with scenery in front, and reads off the picture that at least half the figure shows. Before: hidden at 6 spots at the Flue, 8 at the Crucible, 3 at the Smeltery. Now: none in any room.
+
+| Finding (5zzl panel) | Cause | Change |
+|---|---|---|
+| The Flue's chimney hid the hero for 3.6 s (co-op duo) | The boss room's quiet-motion ticks were called without the hero's spot, so `flueStackHides` never ran there; it did on the map | They get it (renderer.ts `life`). The chimney's foot, the Crucible's pot, the Smeltery's legs, the Ashvents' stacks, pillars and standing stones open a dithered window over your hero when they stand in front of it (client/hd2d/seethrough.ts), in map rooms too |
+| Every friend had your green glow at the feet (3 testers) | One colour for every hero's ring | Green is yours alone; a friend's ring is a dim pale steel (`FRIEND_RING`) |
+| The Kiln Mother and Cousin Fork melt into the floor (4 testers) | Free-pack bosses had no edge at all | Design call: every boss has a thin line of warm firelight with a dark line outside it (`BOSS_LINE`). A red line was tried and was lost on the Kiln's brick |
+
+Draws at 320x568 with four heroes at the six group and raid bosses measured: 72 at most (bar 96), at most 1 more than before. New standing scenery a hero can walk behind should go through `seeThrough()`.
+
 ## Batch 16 step 5zzq (22 Dec 2026): small phone and small things from the 5zzl panel
 
 Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minute; main fails every row below, branch ALL PASS) and tests/smallphone-5zzq.test.ts. Words and layout are open to Steve's veto. Nothing here adds a line to the fight screen.

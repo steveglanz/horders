@@ -14,6 +14,7 @@
  * One instanced mesh for the whole map: one draw, whatever the room count.
  */
 import * as THREE from 'three';
+import { seeThrough } from './seethrough';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLOW, PLACE_RAMP, Placed, Shaft, WORLD_RAMP, kilnDressing, nearestTex } from './kilnroom';
 
@@ -801,7 +802,7 @@ export function solidMesh(place: string, at: LandmarkAt[], shadow: boolean): THR
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * 2.0;');
   };
-  const mesh = new THREE.InstancedMesh(sd.geo(), mat, at.length);
+  const mesh = new THREE.InstancedMesh(sd.geo(), seeThrough(mat), at.length);
   at.forEach((p, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.yaw, 0)), new THREE.Vector3(p.size, p.size, p.size))));
   mesh.instanceMatrix.needsUpdate = true; mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false;
   return mesh;
