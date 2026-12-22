@@ -9,6 +9,7 @@
 //   MODE=solo ... OMENS=client WEEK=2972 HEAT=client plays what the game gives that save (step 5w, 20 Dec): the week's
 //   Omens (toolOmens), the delve's Heat from the save's run count (heatForRun, as client/main.ts) and its unlock level.
 //   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
+//   GRIT=1 (solo) brings that many Grit stacks, as a retry after losses does (batch 17 step 1, 22 Dec). Default 0, a first try.
 //   MODE=solo KEY=client|<n> HERO=<save.json> DUNGEON=kiln: a Delver's Key run (batch 16 step 5zzb, 21 Dec).
 //   VERBOSE=1 prints every room. TUNE='{"escortLast":1}' tries a TWO_FIGHT_TUNE row for DUNGEON (step 5zzi, 22 Dec).
 //   Every lost run is booked by the foe that landed the last hit, the blow, and the room (step 5zzh, 22 Dec), and the
@@ -123,6 +124,7 @@ function makeWorld(seed: number): World {
     const tier = Number(process.env.TIER ?? 3);
     return new World({
       seed, dungeon: (process.env.DUNGEON ?? 'coldmarrow') as 'coldmarrow', tier, cls, halls: true, omens: toolOmens(tier, seed), rules: toolRules(tier),
+      grit: Number(process.env.GRIT ?? 0),
       ...(hero ? { gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId } : { heroLevel: Number(process.env.LVL ?? 4) }),
       ...(process.env.HEAT ? { heat: process.env.HEAT === 'client' ? heatForRun(hero?.runs ?? 0, (process.env.DUNGEON ?? 'coldmarrow') as 'coldmarrow') : process.env.HEAT } : {}),
       ...(process.env.HEAT === 'client' && hero ? { unlockLevel: hero.level, runsDone: hero.runs ?? 0 } : {}),
