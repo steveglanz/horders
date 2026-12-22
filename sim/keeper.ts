@@ -68,7 +68,7 @@ const been = (d: DungeonId) => (h: HeroProfile) => journalPlaces(h).includes(d);
 /** In the order they win when several are due at once. */
 export const KEEPER_LINES: readonly KeeperLine[] = [
   // A loss is answered first.
-  { id: 'loss1', text: "You came back. That's the part that counts. The embers help. DELIBERATE BREAK: this line is far too long for the town bubble and must fail keeperfit on a small phone.", when: (h) => justLost(h) && losses(h) >= 1 },
+  { id: 'loss1', text: "You came back. That's the part that counts. The embers help.", when: (h) => justLost(h) && losses(h) >= 1 },
   { id: 'loss3', text: "Three in a row. A tier lower is no shame. Nobody counts.", when: (h) => (h.grit?.stacks ?? 0) >= 3 },
   { id: 'loss2', text: 'Everyone falls down there. The ones I like get up again.', when: (h) => justLost(h) && losses(h) >= 2 },
   // Batch 10 step 3 (free-part.md "What the player sees" 1): the tier 6 win that reaches the First Seal, said once.
