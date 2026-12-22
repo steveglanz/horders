@@ -41,7 +41,7 @@ import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_RANKS, STOP_GAP_MS, HitScale, killSiz
 import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } from './hd2d/api';
 import { dangerAt } from './hd2d/danger';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
-import { makePropArt, PROP_PX, upright } from './propart';
+import { PROP_PX, propTex, upright } from './propart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
@@ -653,7 +653,6 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     finishTextures(this);
-    makePropArt(this);
     const w = this.world;
     this.firstQuenchSaid = false;
     audio.theme(themeFor(w.dungeonId));
@@ -943,6 +942,8 @@ export class GameScene extends Phaser.Scene {
    * piece, drawn 1/sin(pitch) taller under the 3D camera so it reads as standing. `scale` multiplies the art pixel size.
    */
   private prop(key: string, frame: number, x: number, y: number, o: { up?: boolean; scale?: number; alpha?: number; depth?: number; mid?: boolean; rot?: number } = {}): void {
+    // Batch 13 fix 1a: each prop's art is drawn the first time it shows (client/propart.ts), not all in create.
+    propTex(this, key);
     let img = this.propImgs[this.propUsed];
     if (!img) img = this.propImgs[this.propUsed] = this.add.image(0, 0, key, '0');
     this.propUsed++;

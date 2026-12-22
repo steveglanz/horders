@@ -26,6 +26,8 @@ day each step is done: both stores change these pages without notice.
 | Checkpoint 7 numbers | query and script ready, run on a fixture only | `tools/cp7numbers.sql`, `tools/cp7numbers.ts` |
 | Store accounts | none exist | |
 
+**Update 17 Dec 2026 (batch 12 step 9, also batch 11 step 8):** live web build = main 0940d57 (17 Dec 15:39Z, publishing still locked); newest main 3ba1ef5. Phase D: D1-D4 built (D3/D4 on the fake store only), D5 needs Steve's store accounts. Phase E: E3 built (unsigned runs green, run 50118174259); E1/E2 are Steve's keys. Phase F: F4 is one small PR on Steve's go for F1-F3; F7's tools exist (soakcheck, offlinecheck, never-lose in CI). Phase G: G1 needs E1/E2; G6 is written on the day. No "us" row in D-G is unbuilt without a Steve step before it.
+
 ## The whole path at a glance
 
 Days are working days. "Ours" are our estimates, not measured. "Store" times are what the store's own page says, or are
@@ -134,8 +136,8 @@ From [free-part.md](../design/free-part.md) "Checkpoint 7 build, in order", one 
 
 | # | Step | Who | How long (ours) |
 |---|---|---|---|
-| D1 | `sim/content/freepart.ts` (`FREE_PART`, `sealed()`), `hero.sealBroken`, every tier/place/class check through `sealed()`; tests | us | 1 day |
-| D2 | The Seal screens (Wick row, "What's behind the Seal", Settings), keeper line, end-screen line; `tools/firsthour.cjs` marks "reached the Seal" | us | 1 day |
+| D1 | **Built 17 Dec 2026** (batch 10 step 2, #1328). `sim/content/freepart.ts` (`FREE_PART`, `sealed()`), `hero.sealBroken`, every tier/place/class check through `sealed()`; tests | us | 1 day |
+| D2 | **Built 17 Dec 2026** (batch 10 step 3 #1335, wired to the shop in #1338; end line a button in #1340). The Seal screens (Wick row, "What's behind the Seal", Settings), keeper line, end-screen line; `tools/firsthour.cjs` marks "reached the Seal" | us | 1 day |
 | D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days  **Built 17 Dec 2026** (batch 10 step 4, client/seal.ts). Every path runs on the fake store (`?store=fake`) with no account. **Still needs Steve:** the products (C9) before any phone shows the Seal, license testers (C11) and a signed build (E) for D5. **Order matters:** step 5's `seal-verify` must be live (F) before C9's products are, or a real Google purchase is never acknowledged and Google refunds it after three days (the app breaks the Seal on the phone, but only the server's "stored" acknowledges). |
 | D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day  **Built 17 Dec 2026** (batch 10 step 5): `server/seal-verify.ts` + `server/sealcheck.ts` (bundle: `npx tsx tools/sealfn.ts`), migration `0013_seal.sql` (tables `seal_purchases`/`seal_holds`, functions `seal_store`/`seal_status` for the secret key only, `load_save` adds `seal`), checked by `tests/seal-verify.test.ts` and `bash tools/sealsqlcheck.sh` (throwaway Postgres). The app already calls it (client/cloud.ts `sealVerify`); until it is live the call 404s and nothing is acknowledged. The event log's `purchase` event (kind broken/restored/pending/refunded) is sent from this build on. **Not applied, not deployed.** |
 | D5 | Purchase and restore tested in Apple's sandbox and Play's license-test track (needs C2, C9, C10, C11 and a build from E) | us on the emulator; **Steve** on his iPhone for Apple | 0.5 day |

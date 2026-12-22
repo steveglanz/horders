@@ -21,6 +21,8 @@
 // read. PHONE WAIT = phone part minus the reading time the tool spends on the wake screen (3 steps x TAP_MS), so it is
 // the same number at any reading pace and a fast tapper and a slow reader are held to one bar. The bar stays where it
 // was: 8 s with 4.5 s of reading = 3.5 s of waiting (PHONE_WAIT_GATE_MS, default 3500), report only.
+// Batch 13 step 1, design call: PHONE WAIT counts from the title's first frame (the wake screen up on its title step),
+// not from navigation; the title's own load has the whole-time gate. "phone wait from navigation" still prints.
 //   TRACE=<file> also writes each run's trace events (open in chrome://tracing or Perfetto).
 // Fix 3a: each run also prints how long the first two wake taps waited for their line (the page busy, e.g. with the 3D
 // warm-up), the warm-up's pieces, and how many WebGL programs were linked before and after the last tap (LINKBY: per
@@ -199,7 +201,7 @@ function splitTrace(evs, at) {
   const gpuSelf = [...self].filter(([e, us]) => us > 0 && /(^|,)gpu($|,)/.test(e.cat));
   const phases = []; const phaseMs = {};
   const marks = at?.shown != null
-    ? [['title', 0, at.title], ['wake taps', at.title, at.goTap], ['go tap to loading screen down', at.goTap, at.loadDown], ['loading screen down to first game frame', at.loadDown, at.shown], ['first game frame to moving', at.shown, at.play]]
+    ? [['title', 0, at.titleFrame ?? at.title], ['wake taps', at.titleFrame ?? at.title, at.goTap], ['go tap to loading screen down', at.goTap, at.loadDown], ['loading screen down to first game frame', at.loadDown, at.shown], ['first game frame to moving', at.shown, at.play]]
     : [['title', 0, at?.title], ['wake taps', at?.title, at?.go], ['3D file + run set up', at?.go, at?.scene], ['scene to first tick', at?.scene, at?.tick], ['first tick to moving', at?.tick, at?.play]];
   for (const [name, a, z] of marks) {
     if (a == null || z == null) continue;
@@ -211,7 +213,7 @@ function splitTrace(evs, at) {
   }
   const ms = (us) => Math.round(us / 1000);
   const total = ms(endTs - startTs);
-  if (goWin) console.log(`  phase ${PJ}, inclusive JS: ${topOf(incl, 30).join('; ')}`);
+  if (goWin) console.log(`  phase ${PJ}, inclusive JS: ${topOf(incl, Number(process.env.PHASE_N || 30)).join('; ')}`);
   if (goWin) console.log(`  phase ${PJ}, top JS: ${topOf(goFn, 15).join('; ')}`);
   return { total, gpu: ms(b.gpu), phone: total - ms(b.gpu), parse: ms(b.parse), js: ms(b.js), page: ms(b.page), idle: ms(endTs - startTs - busy),
     texWall: ms(texWall - texGpu), texGpu: ms(texGpu), texCount: texIv.filter(([p]) => p < endTs).length, textures: ms(sub.textures), view3d: ms(sub.view3d), game: ms(sub.game), gc: ms(sub.gc), topJs: topOf(byFn, 6), topPage: topOf(byPage, 5), phases, phaseMs };
@@ -267,7 +269,9 @@ function movingPerFrame(at, measuredMs) {
         };
         window.addEventListener('pointerdown', () => { downs.push(performance.now()); }, true);
         window.addEventListener('pointerup', () => { taps.push(performance.now()); if (taps.length === 3) requestAnimationFrame(loop); }, true);
-        new MutationObserver((ms) => { for (const m of ms) {
+        // Batch 13 step 1: the title's first frame (the wake screen up on its title step), stamped by the next frame.
+        const titleUp = () => { const w = document.getElementById('wake'); if (window.__titleFrame == null && !window.__titleAsk && w && !w.hidden && w.dataset.step === 'title') { window.__titleAsk = 1; requestAnimationFrame(() => { window.__titleFrame = performance.now(); }); } };
+        new MutationObserver((ms) => { titleUp(); for (const m of ms) {
           if (m.attributeName === 'data-step') { if (m.target.id === 'wake') seen.push(`step${m.target.dataset.step}@${Math.round(performance.now())}`); }
           else if (m.target.id === 'wake' || m.target.id === 'hd2dLoad') seen.push(`${m.target.id}${m.target.hidden ? '-' : '+'}@${Math.round(performance.now())}`);
         } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-step'] });
@@ -348,6 +352,16 @@ function movingPerFrame(at, measuredMs) {
         at.play = Date.now() - t0;
         await page.evaluate(() => performance.mark('coldstart-play'));
         await page.mouse.up();
+        // Batch 12 step 7: AFTER_MS=<ms> keeps the run going that long after play (game time, the hero idle) and lists the
+        // programs linked then and the frames over 100 ms, to see where the run's late warm-up (renderer warmLater) falls.
+        if (process.env.AFTER_MS) {
+          const playAt = await page.evaluate(() => { const t = performance.now(); window.__after = []; let last = t;
+            const loop = () => { const n = performance.now(); if (n - last > 100) window.__after.push(`${Math.round(last - t)}+${Math.round(n - last)}`); last = n; requestAnimationFrame(loop); };
+            requestAnimationFrame(loop); return t; });
+          await page.waitForTimeout(Number(process.env.AFTER_MS));
+          const a = await page.evaluate((t) => ({ links: (window.__links || []).filter((x) => x > t).map((x) => Math.round(x - t)), long: window.__after, tick: window.__ember.scene()?.world?.tick }), playAt);
+          console.log(`  AFTER ${process.env.AFTER_MS} ms (to tick ${a.tick}): ${a.links.length} programs linked at ${a.links.join(' ')}; frames over 100 ms (start+length) ${a.long.join(' ')}`);
+        }
       } catch (e) { console.log(`  ${way} run ${run}: ${e.message.split('\n')[0]}`); }
       await cdp.send('Tracing.end'); await traced;
       if (process.env.TRACE) fs.writeFileSync(`${process.env.TRACE}-${way}-${run}.json`, JSON.stringify({ traceEvents: evs }));
@@ -356,8 +370,9 @@ function movingPerFrame(at, measuredMs) {
       const pg = await page.evaluate(() => {
         const go = (window.__taps || [])[2], hide = (window.__seen || []).filter((x) => x.startsWith('hd2dLoad-')).map((x) => Number(x.split('@')[1])).pop();
         const shown = hide == null ? undefined : (window.__frames || []).find((t) => t > hide);
-        return { go, hide, shown };
+        return { go, hide, shown, titleFrame: window.__titleFrame };
       }).catch(() => ({}));
+      if (pg.titleFrame != null) at.titleFrame = Math.round(pg.titleFrame);
       // Fix 3d: the last phase (first game frame to moving) counted in frames. Here each frame takes ~250-350 ms, nearly
       // all of it the software GPU, and the hero needs a fixed number of sim ticks after the stick goes down (Phaser hands
       // a slow frame a capped step, so the sim moves ~2 frames a tick whatever the frame costs). So the phase's phone part
@@ -391,7 +406,7 @@ function movingPerFrame(at, measuredMs) {
         return { linksBefore: links.filter((t) => t < goAt).length, linksAfter: links.filter((t) => t >= goAt).length, view3d: !!sc?.hd2d, times: sc?.hd2dTimes ?? null, warm: window.__ember?.warm3d?.() ?? null, firstDelve: !!sc?.world?.firstDelve, dungeon: sc?.world?.dungeonId };
       }).catch(() => ({}));
       if (!at.play) { failed = true; console.log(`${way} run ${run}: NEVER REACHED PLAY ${JSON.stringify(at)}`); await ctx.close(); continue; }
-      if (split) at.phone = split.phone;
+      if (split) { at.phone = split.phone; at.titlePhone = split.phaseMs.title; }
       res[way].push(at);
       const c = topCosts(profile);
       if (process.env.PROFILE) fs.writeFileSync(`${process.env.PROFILE}-${way}-${run}.cpuprofile`, JSON.stringify(profile));
@@ -427,7 +442,11 @@ function movingPerFrame(at, measuredMs) {
     if (ph.length) console.log(`coldstart ${way}: phone wait as measured ${s(med(ph) - read)} median of ${ph.length} (phone part minus ${s(read)} of reading; its last phase scales with the software GPU's frames)`);
     // Fix 3d: the gate's number, with the last phase counted in frames (see movingPerFrame).
     const pw = r.filter((x) => x.phone != null && x.movingPhone != null).map((x) => x.phone - read - x.movingMeasured + x.movingPhone);
-    if (pw.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(pw))} median of ${pw.length} (phone part minus ${s(read)} of reading, last phase per frame)${way === 'app' ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(pw) <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
+    if (pw.length) console.log(`coldstart ${way}: phone wait from navigation ${s(med(pw))} median of ${pw.length} (phone part minus ${s(read)} of reading, last phase per frame; the title's own load inside it)`);
+    // Batch 13 step 1, design call: the wait gate counts from the title's first frame. The title has its own gate (the
+    // whole title-to-play time above), so its load is not counted twice; a tap-through player is held to the same 3.5 s.
+    const pt = r.filter((x) => x.phone != null && x.movingPhone != null && x.titlePhone != null).map((x) => x.phone - read - x.movingMeasured + x.movingPhone - x.titlePhone);
+    if (pt.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(pt))} median of ${pt.length} (from the title's first frame, ${s(med(r.filter((x) => x.titlePhone != null).map((x) => x.titlePhone)))} of title load left out; reading and last phase as above)${way === 'app' ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(pt) <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
   }
   await browser.close(); srv.close();
   process.exitCode = failed ? 1 : 0;

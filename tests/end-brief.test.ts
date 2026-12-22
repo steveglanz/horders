@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { END_BRIEF_LINES, endBrief, keyLine, maxedLines } from '../client/endbrief';
+import { END_BRIEF_LINES, endBrief, keyLine, keyParLine, lootFoldLine, maxedLines } from '../client/endbrief';
+import { KEYS, keyStep } from '../sim/content/keys';
 import { forgeGainLine, forgeNextLine, forgeReady, forgeReadyLine, itemWord, noteProgress, pastCapsLine, PROGRESS_LINE_MAX } from '../sim/progressline';
 import { gearScore, gearText, heroMaxLevel, makeItem, newHero } from '../sim/hero';
 import { forgeCost, maxForgeLevel, upgradeItem } from '../sim/forge';
@@ -17,6 +18,52 @@ describe('end screen key line', () => {
     for (const [a, b, v] of [[1, 1, false], [3, 2, false], [2, 3, true], [4, 4, true]] as const) {
       expect(keyLine(a, b, v).full).not.toContain('→');
     }
+  });
+});
+
+// Batch 12 step 6 (batch 10 panel issue 7): a Key delve says its time against par and the Key's move.
+describe('Key time against par', () => {
+  // The Key's move comes from keys.ts's own rule (keyStep), as applyKey makes it.
+  const line = (time: number, from: number, victory: boolean, best = from + 5) => keyParLine(time, from, Math.max(1, from + keyStep(victory, time, from, best)), victory);
+  it('par is 8:00 and fast is 6:24', () => {
+    expect(KEYS.par).toBe(480);
+    expect(KEYS.fast).toBe(0.8);
+  });
+  it('+2: a fast win climbing back to a Key already won', () => {
+    expect(line(111, 5, true)).toEqual({ short: '1:51 · par 8:00 · Key +2 to +7', full: "Delver's Key up to +7 (fast clear!) · 1:51, par 8:00" });
+  });
+  it('+1: inside par, or a fast win on new ground', () => {
+    expect(line(420, 5, true).short).toBe('7:00 · par 8:00 · Key +1 to +6');
+    expect(line(111, 5, true, 5).short).toBe('1:51 · par 8:00 · Key +1 to +6');
+    expect(line(480, 5, true).full).toBe("Delver's Key up to +6 · 8:00, par 8:00");
+  });
+  it('0: a win slower than par', () => {
+    expect(line(552, 4, true)).toEqual({ short: '9:12 · par 8:00 · Key stays +4', full: "Delver's Key kept at +4 (win inside par to climb) · 9:12, par 8:00" });
+  });
+  it('-1: a loss, and a loss at +1 that cannot drop', () => {
+    expect(line(310, 5, false)).toEqual({ short: 'Fell at 5:10 · Key -1 to +4', full: "Delver's Key down to +4 · fell at 5:10" });
+    expect(line(95, 1, false).short).toBe('Fell at 1:35 · Key stays +1');
+  });
+  it('fits a 320 px line (#endBrief cuts past ~33 characters) up to Key +99', () => {
+    for (const l of [keyParLine(599, 97, 99, true), keyParLine(599, 98, 97, false), keyParLine(1199, 99, 99, true)]) expect(l.short.length).toBeLessThanOrEqual(33);
+  });
+  it('ranks on the short screen right after a level and the past-caps line', () => {
+    const key = { from: 5, to: 7, time: 111 };
+    expect(endBrief({ victory: true, progress: 'Best Key here yet: +5', key, blueprint: { name: 'Cinder Tide', relic: false } })).toEqual(['Best Key here yet: +5', '1:51 · par 8:00 · Key +2 to +7']);
+    expect(endBrief({ victory: true, key, deeds: ['Twice-Burned'], carried: 40 })).toEqual(['1:51 · par 8:00 · Key +2 to +7', 'Deed done: Twice-Burned']);
+    // Without a time (no caller today) the old words stay, in their old place.
+    expect(endBrief({ victory: true, key: { from: 2, to: 3 }, deeds: ['Twice-Burned'] })).toEqual(['Deed done: Twice-Burned', 'Key up to +3']);
+  });
+});
+
+describe('past-caps loot fold line', () => {
+  it('says how many pieces and whether any beats what you wear', () => {
+    expect(lootFoldLine(3, 0)).toBe('3 pieces, none better');
+    expect(lootFoldLine(3, 1)).toBe('3 pieces, 1 better than yours');
+    expect(lootFoldLine(1, 0)).toBe('1 piece, not better than yours');
+    expect(lootFoldLine(1, 1)).toBe('1 piece, better than yours');
+    expect(lootFoldLine(3, 0, 2)).toBe('3 pieces, 2 equipped');
+    expect(lootFoldLine(1, 0, 1)).toBe('1 piece, now equipped');
   });
 });
 

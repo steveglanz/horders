@@ -5,6 +5,8 @@
 
 import { GRIT } from '../sim/content/scaling';
 import { FREE_PART } from '../sim/content/freepart';
+import { KEYS } from '../sim/content/keys';
+import { clock } from '../sim/mastery';
 
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
@@ -14,6 +16,33 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
   // A win that didn't climb, or a loss at the bottom (+1 is as low as it goes).
   const why = victory ? ' (win faster to climb)' : to <= 1 ? ' (it never drops lower)' : '';
   return { short: `Key kept at +${to}`, full: `Delver's Key kept at +${to}${why}` };
+}
+
+/**
+ * Batch 12 step 6 (batch 10 panel issue 7, 17 Dec 2026): a Key delve's time against par and the Key's move, one line at
+ * 320 px. A win: "1:51 · par 8:00 · Key +2 to +7" (or "Key stays +4" for a win slower than par); a loss: "Fell at 5:10 ·
+ * Key -1 to +4". `from`/`to` are the Key before and after (applyKey), so the move shown is the one keys.ts made, with
+ * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
+ * keyLine words, then the time and par (or when you fell).
+ */
+export function keyParLine(time: number, from: number, to: number, victory: boolean): { short: string; full: string } {
+  const d = to - from;
+  const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
+  const par = clock(KEYS.par);
+  if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
+  const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)');
+  return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
+}
+
+/**
+ * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
+ * that beat what is worn (lootUpgrades); `equipped`: pieces now worn (after the Equip upgrade button).
+ */
+export function lootFoldLine(n: number, better: number, equipped = 0): string {
+  const pieces = `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+  if (better > 0) return `${pieces}, ${n === 1 ? 'better than yours' : `${better} better than yours`}`;
+  if (equipped > 0) return `${pieces}, ${n === 1 ? 'now equipped' : `${equipped} equipped`}`;
+  return `${pieces}, ${n === 1 ? 'not better than yours' : 'none better'}`;
 }
 
 export interface EndBriefInput {
@@ -35,7 +64,8 @@ export interface EndBriefInput {
   /** Batch 7 fix 9b: copies of a Treasure already at its top rank, salvaged for embers (one entry per copy). */
   maxed?: { name: string; embers: number }[];
   deeds?: string[];
-  key?: { from: number; to: number };
+  /** Batch 12 step 6: with `time` (the delve's time) the line is keyParLine's, the time against par. */
+  key?: { from: number; to: number; time?: number };
   /** Batch 6 fix step 6c: embers from a place's built-up fire. */
   fire?: number;
   /** Batch 9 fix 2b: past the caps, embers a plain win paid toward the Forge. */
@@ -103,10 +133,13 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.
   // Batch 9 fix 2a: a lost Key's progress line (only a Refire line) comes right after what felled you.
   if (r.progress) out.push(r.progress);
+  // Batch 12 step 6: a Key delve's time against par is that delve's result, so it comes before Sparks, Treasures and
+  // Deeds (it was after them and fell off the two-line screen whenever one came with it).
+  if (r.key?.time !== undefined) out.push(keyParLine(r.key.time, r.key.from, r.key.to, r.victory).short);
   if (r.blueprint) out.push(`New ${r.blueprint.relic ? 'Relic' : 'Spark'}: ${r.blueprint.name}`);
   for (const t of r.treasures ?? []) out.push(t);
   for (const d of r.deeds ?? []) out.push(`Deed done: ${d}`);
-  if (r.key) out.push(keyLine(r.key.from, r.key.to, r.victory).short);
+  if (r.key && r.key.time === undefined) out.push(keyLine(r.key.from, r.key.to, r.victory).short);
   if (r.fire) out.push(`Built-up fire: +${r.fire} embers`);
   if (r.forge) out.push(`Toward the Forge: +${r.forge} embers`);
   // Batch 6 fix step 6b: on a loss the Grit it built comes before the embers, so a short loss (a first-fight death, a

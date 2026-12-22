@@ -635,37 +635,49 @@ function spreadTick(): Pix[] {
   });
 }
 
-/** Makes every texture here once per game (keys start with 'pa'). */
-export function makePropArt(scene: Phaser.Scene): void {
-  // Made once per game: the frames below are painted before add() looks, so skip them all once the last one exists.
-  // Cold start fix 3b: main.ts makes them behind the wake screen, so the first delve's go tap doesn't (~135 ms at 4x CPU).
-  if (scene.textures.exists('paTgTick')) return;
-  add(scene, 'paJar', 26, 30, sealedJar());
-  add(scene, 'paChest', 30, 28, kilnChest());
-  add(scene, 'paBrazier', 28, 24, [brazier()]);
-  add(scene, 'paFlame', 16, 16, flame());
-  add(scene, 'paEmber', 12, 10, ember());
-  add(scene, 'paCoal', 16, 12, bankedCoal());
-  add(scene, 'paShard', 18, 28, mirrorShard());
-  add(scene, 'paFrost', 68, 68, [frostPatch(34)], () => 0.85);
-  add(scene, 'paWard', 40, 40, [wardRune(20)]);
-  const lp = lightPool(28);
-  add(scene, 'paLight', 56, 56, [lp.p], (x, y) => lp.alpha(x, y));
-  add(scene, 'paCrack', 72, 72, crackDecal());
-  add(scene, 'paPot', 16, 18, [lobPot()]);
-  add(scene, 'paDrop', 32, 16, [dropShadow()], () => 0.55);
-  add(scene, 'paAnvil', 30, 20, [anvil()]);
-  add(scene, 'paDie', 22, 22, [stampDie()]);
-  add(scene, 'paGust', 30, 11, gustStreak(), (x) => 0.45 + 0.55 * (x / 30));
-  add(scene, 'paVent', 30, 30, ventGrate());
-  add(scene, 'paGlint', 24, 7, glint());
-  add(scene, 'paSwell', 40, 40, swell(), () => 0.8);
-  add(scene, 'paSkid', 26, 10, [skid()]);
-  add(scene, 'paTgRim', 70, 70, [stackRim(34)]);
-  add(scene, 'paTgChev', 12, 13, stackChevron());
-  add(scene, 'paTgPip', 11, 11, stackPip());
-  add(scene, 'paTgClock', 70, 70, [spreadRim(34)]);
-  add(scene, 'paTgTick', 9, 6, spreadTick());
+/**
+ * Each prop texture's maker (keys start with 'pa'). Batch 13 fix 1a (cold start when tapping at once): each is drawn
+ * when first shown (propTex, from GameScene.prop) or one per quiet moment behind the title (makePropArtLater), not all
+ * at once: the whole set was one ~0.2 s block at 4x CPU, in the wake screen's taps or the go tap's create.
+ */
+const PROPS: Record<string, (sc: Phaser.Scene) => void> = {
+  paJar: (sc) => add(sc, 'paJar', 26, 30, sealedJar()),
+  paChest: (sc) => add(sc, 'paChest', 30, 28, kilnChest()),
+  paBrazier: (sc) => add(sc, 'paBrazier', 28, 24, [brazier()]),
+  paFlame: (sc) => add(sc, 'paFlame', 16, 16, flame()),
+  paEmber: (sc) => add(sc, 'paEmber', 12, 10, ember()),
+  paCoal: (sc) => add(sc, 'paCoal', 16, 12, bankedCoal()),
+  paShard: (sc) => add(sc, 'paShard', 18, 28, mirrorShard()),
+  paFrost: (sc) => add(sc, 'paFrost', 68, 68, [frostPatch(34)], () => 0.85),
+  paWard: (sc) => add(sc, 'paWard', 40, 40, [wardRune(20)]),
+  paLight: (sc) => { const lp = lightPool(28); add(sc, 'paLight', 56, 56, [lp.p], (x, y) => lp.alpha(x, y)); },
+  paCrack: (sc) => add(sc, 'paCrack', 72, 72, crackDecal()),
+  paPot: (sc) => add(sc, 'paPot', 16, 18, [lobPot()]),
+  paDrop: (sc) => add(sc, 'paDrop', 32, 16, [dropShadow()], () => 0.55),
+  paAnvil: (sc) => add(sc, 'paAnvil', 30, 20, [anvil()]),
+  paDie: (sc) => add(sc, 'paDie', 22, 22, [stampDie()]),
+  paGust: (sc) => add(sc, 'paGust', 30, 11, gustStreak(), (x) => 0.45 + 0.55 * (x / 30)),
+  paVent: (sc) => add(sc, 'paVent', 30, 30, ventGrate()),
+  paGlint: (sc) => add(sc, 'paGlint', 24, 7, glint()),
+  paSwell: (sc) => add(sc, 'paSwell', 40, 40, swell(), () => 0.8),
+  paSkid: (sc) => add(sc, 'paSkid', 26, 10, [skid()]),
+  paTgRim: (sc) => add(sc, 'paTgRim', 70, 70, [stackRim(34)]),
+  paTgChev: (sc) => add(sc, 'paTgChev', 12, 13, stackChevron()),
+  paTgPip: (sc) => add(sc, 'paTgPip', 11, 11, stackPip()),
+  paTgClock: (sc) => add(sc, 'paTgClock', 70, 70, [spreadRim(34)]),
+  paTgTick: (sc) => add(sc, 'paTgTick', 9, 6, spreadTick()),
+};
+
+/** Draws prop texture `key` unless it is drawn already. */
+export function propTex(scene: Phaser.Scene, key: string): void {
+  if (!scene.textures.exists(key)) PROPS[key]?.(scene);
+}
+
+/** Makes the textures not drawn yet one at a time, each in a quiet moment `later` gives (main.ts, behind the title). */
+export function makePropArtLater(scene: Phaser.Scene, later: (fn: () => void) => void): void {
+  const keys = Object.keys(PROPS);
+  const step = () => { const k = keys.shift(); if (k === undefined) return; propTex(scene, k); later(step); };
+  later(step);
 }
 
 /** The 3D camera's pitch for a place (renderer.ts CAM_PITCH 55, KILN_PITCH 40 in the Kiln). */

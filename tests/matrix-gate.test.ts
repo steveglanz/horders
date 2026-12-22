@@ -37,6 +37,16 @@ describe('fight-budget gate', () => {
     expect(f).toHaveLength(2);
     expect(f[0]).toMatch(/emberwright boss: median 49 s is more than 20% slower than the baseline's 40 s/);
   });
+  it('fails a boss pushed under the 60 s floor, and lets one already under get at most 10% shorter', () => {
+    const b = [cell('emberwright', 10, 65), cell('lumen', 10, 50)];
+    expect(gate([cell('emberwright', 10, 60), cell('lumen', 10, 46)], b)).toEqual([]);
+    const f = gate([cell('emberwright', 10, 59), cell('lumen', 10, 45)], b);
+    expect(f).toHaveLength(2);
+    expect(f[0]).toMatch(/emberwright boss: median 59 s is under the 60 s budget floor \(was 65 s\)/);
+    expect(f[1]).toMatch(/lumen boss: median 45 s, already under the 60 s floor at 50 s, is more than 10% shorter/);
+    // Trash and named keep their ceilings only.
+    expect(gate([cell('emberwright', 10, 65, 5), b[1]], b)).toEqual([]);
+  });
   it('a bot-party place (one cell) has no floor: its wins may fall by 2 at most', () => {
     const one = (wins: number, boss = 70): Cell => ({ ...cell('lumen', wins, boss), place: 'crucible', tier: 12 });
     expect(gate([one(4)], [one(6)])).toEqual([]);

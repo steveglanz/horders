@@ -2240,7 +2240,9 @@ export class World {
     // Batch 8 fix 6a: a Quick Delve's boss is sized to the 60-90 s boss budget (QUICK_RUN): at least bossHp in all,
     // counting a share EARLY_BOSS_HP / ENTRY_BOSS already gives it at that tier.
     const quick = boss ? this.quickBoss() : 1;
-    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
+    // Batch 12 step 3: a solo hero's class can take its own share of the place's foe health (`cls`, not the boss).
+    const cls = !t || this.stress || boss || this.heroes.length !== 1 ? 1 : t.cls?.[this.cls] ?? 1;
+    return (!t || this.stress ? 1 : boss ? t.boss : t.foes) * cls * early * entry * quick * (h ? (boss ? h.boss : h.foes) : 1) * (e?.foes ?? 1) * (boss && this.rush ? (this.fillBots ? RUSH_RUN.partyBossHp : RUSH_RUN.bossHp) : 1);
   }
 
   /**
@@ -3171,15 +3173,27 @@ export class World {
     // Batch 4 step 2: a longer entry-tier boss fight hits a little softer (ENTRY_BOSS.hit).
     const entry = inBoss ? this.entryBoss?.hit ?? 1 : 1;
     const quick = inBoss && this.quickBoss() > 1 ? QUICK_RUN.bossHit : 1;
-    return this.boilMult * open * entry * quick * (hit !== undefined && inBoss ? hit : 1);
+    // Batch 12 step 1: a class whose remade Kiln Mother fight KILN_SOLO lengthened takes softer hits in it (KILN_SOLO_HIT).
+    const kiln = inBoss && this.kilnSolo && !this.easeIn ? KILN_SOLO_HIT[this.cls] ?? 1 : 1;
+    return this.boilMult * open * entry * quick * kiln * (hit !== undefined && inBoss ? hit : 1);
+  }
+
+  /** A lone hero against the remade Kiln Mother at a KILN_BOSS_HP tier (not the opening): KILN_SOLO and KILN_SOLO_HIT apply. */
+  get kilnSolo(): boolean {
+    return this.dungeonId === 'kiln' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined;
   }
 
   /** ENTRY_BOSS: this place's boss share at this tier (not the opening, Boss Rush or a stress run). */
   get entryBoss(): { hp: number; hit: number } | undefined {
     if (this.firstDelve || this.stress || this.rush) return undefined;
-    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier];
+    // Batch 13 step 2: a solo place's tier with no ENTRY_BOSS row reads its TIER_BOSS curve (and the Kiln past KILN_BOSS_HP).
+    const e = ENTRY_BOSS[this.dungeonId]?.[this.tier] ?? tierBoss(this.dungeonId, this.tier);
     // A solo hero's class can take its own share of her health (`cls`), for the classes that ran far off the rest.
-    return e && { hp: e.hp * (this.heroes.length === 1 ? e.cls?.[this.cls] ?? 1 : 1), hit: e.hit };
+    // Batch 12 step 2: and its own share of her hits (`clsHit`), where a longer fight lost more of its runs than the rest.
+    const solo = this.heroes.length === 1;
+    // Batch 12 step 3a: a party's share for each listed class it holds (`party`).
+    const party = solo || !e?.party ? 1 : this.heroes.reduce((m, h) => m * (e.party![h.cls] ?? 1), 1);
+    return e && { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party), hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) };
   }
 
   /**
@@ -9895,7 +9909,11 @@ export class World {
     let crit = false;
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
     if (e.def.rank === 'boss' && this.heroes.length === 1) dmg *= SOLO_BOSS[this.cls] ?? 1;
-    if (e.kind === 'kilnMother' && this.bossV2 && this.heroes.length === 1 && KILN_BOSS_HP[this.tier] !== undefined) dmg *= KILN_SOLO[this.cls] ?? 1;
+    if (e.kind === 'kilnMother' && this.kilnSolo) {
+      // The ease-in delves (2nd and 3rd) keep the shares from before batch 12 (KILN_EASE_IN), so they stay as gentle as they were.
+      const k = (this.easeIn ? KILN_EASE_IN[this.cls] : KILN_SOLO[this.cls]) ?? 1;
+      dmg *= typeof k === 'number' ? k : k[this.tier - 1] ?? 1;
+    }
     if (e.kind === 'maelra' && this.heroes.length === 1 && FOUNDRY_BOSS_HP[this.tier] !== undefined) dmg *= MAELRA_SOLO[this.cls] ?? 1;
     dmg *= MELEE_DMG[this.cls] ?? 1;
     // LUMEN_SNUFF: the Lumen's light (and the Emberwright's fire, LUMEN_SNUFF.cls) burns a Snuffer (a thief of light) harder.
@@ -14653,8 +14671,25 @@ export const KILN_BOSS_HP: Record<number, number> = { 1: 2.3, 2: 2.0, 3: 1.5 };
  * Cutwick 55/59/56 s). Bulwark 0.6 and Cutwick 0.8 bring them to 60/61/65 s and 64/66/65 s. Cutwick wins unchanged;
  * Bulwark boss kills 20/20, 16/19, 14/15 (were 20/20, 18/19, 15/15), 3-4 of 20 fights past 90 s. Her stage 2 (the
  * bellows) runs ~25-30 s whatever the damage, so the cut lands on stages 1 and 3.
+ *
+ * Batch 12 step 1 (17 Dec 2026, gates.md G1): the strict plant (PLANT.dmg/boss, 13-14 Dec) and SOLO_BOSS.slagbinder
+ * 0.55 -> 0.85 (14 Dec) brought the ranged kills back under 60 s (tools/pt km.ts = matrix.ts playRun, average skill, seeds
+ * 1-24, t1/t2/t3 boss medians: Emberwright 45/49/47, Lumen 48/46/43, Slagbinder 51/51/51; Bulwark 80/55/68 with long
+ * fights lost at t2-3). Now Emberwright 0.36, Lumen 0.58/0.66/0.52 by tier (its t3 fight barely grew with a flat cut),
+ * Slagbinder 0.72, Bulwark 0.6 -> 0.8, with KILN_SOLO_HIT so the longer fights don't cost the wins: 66/68/65, 71/67/67,
+ * 67/65/65, 65/68/62 s; wins 22/20/19, 22/20/17, 23/20/22, 24/23/15 of 24 (main 23/23/22, 23/19/20, 23/23/22,
+ * 21/15/12; Bulwark's t3 losses are rooms). A value is one share, or one per tier 1-3.
  */
-export const KILN_SOLO: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
+export const KILN_SOLO: Partial<Record<ClassId, number | readonly number[]>> = { emberwright: 0.36, lumen: [0.58, 0.66, 0.52], slagbinder: 0.72, bulwark: 0.8, duskblade: 0.8 };
+/**
+ * Batch 12 step 1: every hit on a lone hero in the remade Kiln Mother's fight (her blows, Hot Mark, Last Firing, her
+ * hounds) at the KILN_BOSS_HP tiers, by class. Tuned with KILN_SOLO above: a cut alone that brought the fight to 60-90 s
+ * lost late fights to Hot Mark, Last Firing and Boil-over (Emberwright 0.36 alone: 20/15/15 of 24 wins at t1/t2/t3) and
+ * early ones to the Fury and Restless hounds (Lumen 0.68 alone: t3 15/24).
+ */
+export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.6, slagbinder: 0.8 };
+/** The ease-in delves (World.easeIn, a save's 2nd and 3rd) keep KILN_SOLO as it was before batch 12, and no KILN_SOLO_HIT. */
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -14725,13 +14760,26 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * EARLY_BOSS_HP and FOUNDRY_BOSS_HP; `hit` scales every hit in her fight, so the longer fight costs the hero about the
  * same health and the wins stay in batch 3 step 3's band. Not the opening, Boss Rush (its own bar) or a stress run.
  * Grid and reasons: docs/design/variety.md "Built: boss fights 60-90 s at the entry tiers".
+ * Batch 12 step 2 (17 Dec 2026, gates.md G2): the gate's tiers for the three places whose doors moved (Glarewell 7,
+ * Coldmarrow 10, Wrackline 13, their old doors) had no row, and the bosses died in 11-47 s (tools/matrix.ts, seeds 1-6,
+ * average skill): Glarewell t7 Ember 20 / Cut 47 / Bul 44 / Lumen 23 / Slag 44, Coldmarrow t10 11/40/28/13/24, Wrackline t13
+ * 20/29/16/43/25; the Pressworks t10 bot party 49 s, the Foundry t4 Lumen 59 s. Fight length is far from linear in
+ * health (Ember at the Coldmarrow: x6 took 11 s to 154 s), so each class has its own share. `clsHit` (new) softens the
+ * Emberwright's hits where her longer fight lost runs (Glarewell 2/6 -> 4/6, Wrackline 3/6 -> 4/6). After: every boss
+ * cell 69-79 s in those places, Pressworks 71 s, Foundry Lumen 75 s; tools/matrix.ts now fails a boss under 60 s.
  */
-export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>> = {
-  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8 } } },
-  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 } },
-  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } } },
-  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } } },
-  hammerdeep: { 4: { hp: 2.0, hit: 0.5 }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
+/**
+ * Batch 12 step 3a: `party` is a party's own share of her health for each listed class it holds (2+ heroes). The Iron Uncle
+ * at t4 runs on the Emberwright: in Fill with bots' party for a Slagbinder (Bulwark, Lumen, Duskblade; no Emberwright)
+ * he took 153 s (seeds 1-6), against 85 s with one; per hero the Emberwright dealt ~1300-2000 boss damage a second, the
+ * Slagbinder ~400-500, the rest ~200-400. So his health is sized for a party without one and an Emberwright brings the rest.
+ */
+export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> }>>> = {
+  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
+  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
+  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.8 }, clsHit: { emberwright: 0.65 } } },
+  hammerdeep: { 4: { hp: 1.1, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 1.8, hit: 0.56 }, 6: { hp: 1.75, hit: 0.57 } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
@@ -14740,7 +14788,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // tiers under-geared: a real t15 party may find it easier. Gear moves these more than the rows (Ashvents t12: 1/8 on
   // hero-t10, 8/8 on hero-t13). Logs: /mnt/project-files/horders/classes/group-bosses-1b/.
   ashvents: { 7: { hp: 2, hit: 0.93 }, 8: { hp: 1.75, hit: 0.89 }, 9: { hp: 1.55, hit: 0.85 }, 10: { hp: 1.2, hit: 1.03 }, 11: { hp: 1.25, hit: 1.07 }, 12: { hp: 1.3, hit: 1.11 }, 13: { hp: 1.35, hit: 1.15 }, 14: { hp: 1.35, hit: 1.15 }, 15: { hp: 1.35, hit: 1.15 }, 16: { hp: 1.35, hit: 1.15 } },
-  pressworks: { 10: { hp: 0.7, hit: 1 }, 11: { hp: 0.75, hit: 1 }, 12: { hp: 0.8, hit: 1 }, 13: { hp: 0.85, hit: 1 }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
+  pressworks: { 10: { hp: 1, hit: 0.85 }, 11: { hp: 0.75, hit: 1 }, 12: { hp: 0.8, hit: 1 }, 13: { hp: 0.85, hit: 1 }, 14: { hp: 0.75, hit: 0.92 }, 15: { hp: 0.75, hit: 0.8 }, 16: { hp: 0.75, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
   // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill
@@ -14770,7 +14818,56 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
-export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>> = {
+/**
+ * Batch 13 step 2 (17 Dec 2026): bosses 60-90 s at every tier a solo door offers. The gate (tools/matrix.ts) plays one
+ * tier per place, and ENTRY_BOSS has rows only near each door; at the other tiers (Kiln 4-15, Foundry 5-15, Glarewell 6
+ * and 8-15, Coldmarrow 7-9 and 11-15, Wrackline 8-12 and 14-15) the bosses died in 5-55 s (tools/matrix.ts SWEEP=1, seeds
+ * 1-3, average skill, nearest hero file). `hp` is her health share per tier (a tier between two listed ones reads the
+ * lower one), `cls` a solo hero's class share at every tier of the curve. Her hits scale by TIER_BOSS_HIT / hp^hitK (never
+ * over 1), so the longer fight costs about the same health, as ENTRY_BOSS rows do (hit x hp ~0.9 there). The Kiln
+ * Mother's fight grows far slower than her health (fight time ~ hp^0.5-0.6, against ~hp^1.2-1.5 elsewhere), so her
+ * hits shrink with the square root (hitK 0.5) and she needs 2.6-3.7x. Fitted in three rounds of the sweep (seeds 1-3,
+ * tiers 4-15, log-log per tier, then a light smoothing across neighbouring tiers). Boss cells off the ENTRY_BOSS tiers
+ * inside 60-90 s: 7 of 113 before (odd tiers), 158 of 227 after (every tier); wins on the odd tiers 296 -> 289 of 360.
+ * The misses left are mostly one class at one tier on 3 seeds (noise) and hero-file steps (Foundry Emberwright slow on
+ * hero-t4/t6, fast on hero-t10/t13). A tier with an ENTRY_BOSS row (or the Kiln's KILN_BOSS_HP tiers) keeps that row.
+ * Batch 13 step 2b (17 Dec): `band`, a class's own share by gear band on top of `cls` (keyed by the band's first tier:
+ * 4 = hero-t4 gear, 6 = hero-t6, 10 = hero-t10, 13 = hero-t13; a tier reads the band at or under it). One `cls` per class
+ * could not fit both its under-geared and its geared tiers (Coldmarrow Lumen 17-49 s on hero-t6, Bulwark 89-124 s on
+ * hero-t13). Fitted on seeds 1-6, one round per band (fight ~ hp^1.3, the Kiln Mother ~ hp^0.55), then backed off where
+ * wins fell: boss cells inside 60-90 s 164 -> 188 of 235, wins 1155 -> 1144 of 1410. The Kiln's Emberwright keeps one
+ * share: a longer fight there lost (t6-t11 wins 6 -> 3 of 6 at x1.3-1.45). The misses left are single tiers inside a band.
+ * Table: docs/design/balance.md "Bosses 60-90 s at every solo tier".
+ */
+export const TIER_BOSS: Partial<Record<DungeonId, { hp: Record<number, number>; cls?: Partial<Record<ClassId, number>>; band?: Partial<Record<ClassId, Record<number, number>>>; hitK?: number }>> = {
+  kiln: { hp: { 4: 3.21, 5: 3.47, 6: 3.65, 7: 3.74, 8: 3.41, 9: 2.77, 10: 2.62, 11: 2.82, 12: 3.25, 13: 3.55, 14: 3.28, 15: 3.14 }, cls: { emberwright: 1.9, duskblade: 0.78, slagbinder: 0.75, bulwark: 0.78, lumen: 1.0 }, band: { lumen: { 4: 1.15, 6: 1, 10: 1.12, 13: 1 }, slagbinder: { 4: 1.4, 6: 1, 10: 1.25, 13: 1.5 } }, hitK: 0.5 },
+  foundry: { hp: { 5: 1.6, 6: 1.72, 7: 1.73, 8: 1.59, 9: 1.56, 10: 1.79, 11: 1.98, 12: 2.07, 13: 2.14, 14: 2.02, 15: 1.92 }, cls: { emberwright: 0.9, lumen: 1.03, slagbinder: 0.81, duskblade: 1.04, bulwark: 1.14 }, band: { emberwright: { 4: 0.9, 6: 1, 10: 1.14, 13: 1.1 }, bulwark: { 4: 0.8, 6: 1.29, 10: 0.88, 13: 1.1 }, lumen: { 4: 1, 6: 1, 10: 0.9, 13: 1 }, slagbinder: { 4: 1.17, 6: 1, 10: 1, 13: 1 } } },
+  glarewell: { hp: { 6: 1.72, 8: 1.5, 9: 1.54, 10: 1.77, 11: 1.7, 12: 1.76, 13: 2.07, 14: 2.08, 15: 1.78 }, cls: { emberwright: 1.37, lumen: 1.14, duskblade: 0.93, bulwark: 0.82, slagbinder: 0.86 }, band: { emberwright: { 6: 1, 10: 1, 13: 1.1 }, slagbinder: { 6: 1, 10: 1.13, 13: 1 } } },
+  coldmarrow: { hp: { 7: 1.48, 8: 1.47, 9: 1.42, 11: 1.97, 12: 2.1, 13: 2.41, 14: 2.39, 15: 2.1 }, cls: { emberwright: 1.09, bulwark: 0.99, slagbinder: 1.01, duskblade: 0.79, lumen: 0.78 }, band: { emberwright: { 6: 1, 10: 1, 13: 1.05 }, duskblade: { 6: 1, 10: 1, 13: 1.14 }, bulwark: { 6: 1.23, 10: 1, 13: 0.74 }, lumen: { 6: 1.79, 10: 1.3, 13: 1.27 }, slagbinder: { 6: 1, 10: 1.12, 13: 1.11 } } },
+  wrackline: { hp: { 8: 1.45, 9: 1.42, 10: 1.63, 11: 1.76, 12: 1.54, 14: 2.01, 15: 1.85 }, cls: { emberwright: 1.3, lumen: 0.8, bulwark: 0.96, duskblade: 0.8, slagbinder: 0.85 }, band: { emberwright: { 6: 0.84, 10: 1, 13: 1.27 }, duskblade: { 6: 0.89, 10: 1.11, 13: 1 }, lumen: { 6: 0.8, 10: 1, 13: 1 }, slagbinder: { 6: 1, 10: 1.1, 13: 1 } } },
+};
+export const TIER_BOSS_HIT = 0.9;
+
+/** TIER_BOSS's row for this place and tier, as an ENTRY_BOSS row (undefined off the curve). */
+export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> } | undefined {
+  const t = TIER_BOSS[place];
+  if (!t) return undefined;
+  const at = Object.keys(t.hp).map(Number).filter((k) => k <= tier).sort((a, b) => b - a)[0];
+  if (at === undefined) return undefined;
+  const hp = t.hp[at];
+  // Batch 13 step 2b: a class's own share by gear band (`band`, keyed by the band's first tier) on top of `cls`.
+  let cls = t.cls;
+  if (t.band) {
+    cls = { ...t.cls };
+    for (const [c, b] of Object.entries(t.band) as [ClassId, Record<number, number>][]) {
+      const k = Object.keys(b).map(Number).filter((x) => x <= tier).sort((x, y) => y - x)[0];
+      if (k !== undefined) cls[c] = (cls[c] ?? 1) * b[k];
+    }
+  }
+  return { hp, hit: Math.min(1, TIER_BOSS_HIT / dpow(hp, t.hitK ?? 1)), cls };
+}
+
+export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; cls?: Partial<Record<ClassId, number>> }>> = {
   // 29 Nov (CP5 Glarewell roster, docs/design/glarewell-foes.md): foes 0.6 -> 0.55, boss 0.85 -> 0.8. Its own packs lost the
   // quick borrowed ones (the Wall Crack, Spouts, Kettles): Emberwright trash read 33 s and Lumen's Glass Heir 97 s on the
   // gate seeds 1-6; now 29 s and 78 s.
@@ -14785,14 +14882,23 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number }>
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
   // seldom does, and Aunt Ebb's Bulwark fight, 88 s with no Relic on the gate seeds 1-6, read 93 s.
-  wrackline: { foes: 0.55, boss: 0.92 },
+  // Batch 12 step 3 (17 Dec): the Emberwright's Wrackline 13 trash rooms ran 43 s (seeds 1-20, the 6-seed gate read 36 s;
+  // the other classes 12-24 s), so its foes there carry 0.7 of their health (`cls`, solo only): 27 s, wins 17 -> 18/20.
+  wrackline: { foes: 0.55, boss: 0.92, cls: { emberwright: 0.7 } },
   // Batch 10 step 6 follow-up (17 Dec): Crucible t12 named packs sat on the 45 s ceiling (lumen lead + fill bots, hero-t13,
   // seeds 1-20: named median 45 s on main, 47 s once Conflagration's bot won one more run), so the 6-seed gate flipped
   // 37 -> 52 s. Foes 1 -> 0.9: seeds 1-20 trash 18, named 42, boss 62, wins 18/20 (was 17/20); seeds 1-6 named 32.
   crucible: { foes: 0.9, boss: 0.2 },
-  hoard: { foes: 1, boss: 0.2 },
-  smeltery: { foes: 1, boss: 0.3 },
-  flue: { foes: 1, boss: 0.3 },
+  // Batch 12 step 3 (17 Dec): the bot-party places' named rooms ran 55-64 s (the two-elite room C ran 60-110 s), whatever
+  // the lead's class (seeds 1-6, each of the five as lead: named 52-73 s everywhere), so it is the place, not the Lumen.
+  // Foe health (trash and named, not the boss) cut until named sat under the 45 s ceiling on seeds 1-6 and 1-20
+  // (lumen lead + fill bots, hero-t10 / hero-t13). Named before -> after, seeds 1-20: Pressworks 10 56 -> 42 s,
+  // Strongroom 12 58 -> 38, Smeltery 12 58 -> 40, Flue 12 57 -> 41; trash 28-30 -> 18-23 s; wins 10 -> 11/20, 20/20,
+  // 17 -> 16/20, 19 -> 18/20. Bosses keep ENTRY_BOSS (boss share unchanged).
+  pressworks: { foes: 0.8, boss: 1 },
+  hoard: { foes: 0.6, boss: 0.2 },
+  smeltery: { foes: 0.65, boss: 0.3 },
+  flue: { foes: 0.65, boss: 0.3 },
 };
 
 export const KILN_V2 = {
