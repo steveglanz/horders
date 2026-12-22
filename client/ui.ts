@@ -16,7 +16,7 @@ import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon'
 import { keyPar } from '../sim/content/keys';
 import { hideWinFlow } from './winflow';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
-import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
+import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
@@ -31,11 +31,11 @@ import { Coach, WORD_LINES, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, frontTip, homeSkills, sealEndButton, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -142,7 +142,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · ${RARITY[it.rarity].name}</div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -524,8 +524,9 @@ export class Hud {
     const r = b.getBoundingClientRect();
     const wd = n.offsetWidth;
     n.style.left = `${Math.round(Math.max(4, Math.min(innerWidth - wd - 4, r.left + r.width / 2 - wd / 2)))}px`;
-    // On the tile's own middle: above it the note covered the next tile's name (320 px, 2x2 bar).
-    n.style.top = `${Math.round(r.top + r.height / 2 - n.offsetHeight / 2)}px`;
+    // On the tile's own top half: above it the note covered the next tile's name (320 px, 2x2 bar), and on the middle it
+    // hid this tile's own name ("Ready in 3 s" over Flame Wave, 5zv small phone; batch 16 step 5zz). The name sits low.
+    n.style.top = `${Math.round(r.top + Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight)))}px`;
     b.classList.remove('denied');
     void b.offsetWidth;
     b.classList.add('denied');
@@ -637,10 +638,11 @@ export class Hud {
       next = guardLine(w.halls!);
     } else if (w.hallsOn) next = ''; // In a fight the target frame says it all; the room's grates say why you can't leave.
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
-    else if (w.phase === 'intro') next = `Fight ${w.encounter + 1} of ${w.route.length} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
+    // Step 5zx: count the fights the map holds (fightTally), not the route's slots (a two-fight map said "Fight 5 of 5").
+    else if (w.phase === 'intro') next = `${fightWord(w.fightNow(), w.fightTally().of)} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
     else if (w.boilSteps > 0) next = 'Finish the boss!';
-    else next = `Fight ${w.encounter + 1} of ${w.route.length}`;
+    else next = fightWord(w.fightNow(), w.fightTally().of);
     setText($('next'), next);
     // Batch 16 step 5l (5 testers did not know "Door guard"): the goal line answers a tap with what it means.
     const goal = w.hallsOn && w.phase !== 'fight' && !w.stress && !w.rush ? goalTip(next) : '';
@@ -918,9 +920,13 @@ export class Hud {
       notches.innerHTML = plan ? plan.notches.map((f, k) => `<i${k === 0 ? ' class="next"' : ''} style="left:${(100 * f).toFixed(1)}%"></i>`).join('') : '';
     }
     const next = $('tNext');
-    next.hidden = !showNext;
-    if (showNext && plan?.next) {
-      const html = `Next at ${Math.round(plan.next.at * 100)}%: <b>${plan.next.name}</b>`;
+    // Batch 16 step 5zz part 2 (5zv panel, min-maxer at Kiln t15: her bar sat at 60% for 19 s and "No effect" read as small
+    // print, so she looked like she was tanking it): in the kiln her bar greys over and this line, in the frame's own
+    // bigger gold, says she can't be hurt there. It takes the "Next at" line's place (no Fury step lands in the kiln).
+    $('target').classList.toggle('kilnLock', inKiln);
+    next.hidden = !showNext && !inKiln;
+    if (inKiln || (showNext && plan?.next)) {
+      const html = inKiln ? KILN_LOCK_LINE : `Next at ${Math.round(plan!.next!.at * 100)}%: <b>${plan!.next!.name}</b>`;
       if (next.innerHTML !== html) next.innerHTML = html;
     }
     // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
@@ -1242,7 +1248,8 @@ export class Hud {
     const more = !!run && run.level === w.player.level && pending >= 1 && pending < run.of;
     if (!more) this.draftRun = pending > 1 ? { level: w.player.level, of: pending, took: '' } : null;
     const of = this.draftRun?.of ?? 1;
-    const pickWord = of > 1 ? ` · Pick ${of - pending + 1} of ${of}` : '';
+    // Step 5zx (5zv panel, casual: "PICK 1 OF 2" over three cards read as a card count): it counts Sparks, so it says so.
+    const pickWord = of > 1 ? ` · Spark ${of - pending + 1} of ${of}` : '';
     cards.classList.remove('again');
     if (more) { void cards.offsetWidth; cards.classList.add('again'); }
     // The once-only "Run level N: a Spark" line waits for a single pick (a run of picks counts them instead).
@@ -1262,6 +1269,10 @@ export class Hud {
     // Batch 16 step 5r (small phone panel, 5o, 320 Large text: "three lines of small green caps" over the title): the
     // note is plain words under the caps, one line.
     if (resetLine) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${RUN_LEVEL_RESET}</span>`);
+    // Batch 16 step 5zzd (5zza panel, new player: Blink came at level 2, and delve 2 opened on a Spark draft before the
+    // bar's "New" tag was read): the first draft after a new skill says what it is, once (seen-key abTold).
+    const told = this.newSkillNote(w);
+    if (told) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${esc(told)}</span>`);
     // Batch 4 step 4 (kid panel 14 Dec: never held a card, so never read one): the first draft says it, lit.
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
@@ -1278,6 +1289,23 @@ export class Hud {
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;
+  }
+
+  /**
+   * Batch 16 step 5zzd: "New skill on your bar: Blink. <its first sentence>" for the first new skill (end screen named it,
+   * not pressed yet) this draft hasn't told; marks it told. '' when there is none.
+   */
+  private newSkillNote(w: World): string {
+    if (!this.tipSeen || !this.markTip) return '';
+    const cls = w.cls;
+    for (let i = 0; i < w.abilities.length; i++) {
+      if (i === INTERRUPT_SLOT || !w.unlocked(i)) continue;
+      if (!this.tipSeen(`abNew:${cls}:${i}`) || this.tipSeen(`abSeen:${cls}:${i}`) || this.tipSeen(`abTold:${cls}:${i}`)) continue;
+      this.markTip(`abTold:${cls}:${i}`);
+      const a = w.abilities[i];
+      return newSkillLine(a.name, a.text);
+    }
+    return '';
   }
 
   /** Batch 16 step 5e: the skills an end screen just named as new wear a "New" tag on the next run's bar (buildBar). */
@@ -1854,8 +1882,9 @@ export class Hud {
       const pct = atCap ? 100 : (100 * hero.xp) / need;
       // The run ends on the boss's killing blow, before the clear is counted; the
       // world boss's shadow fight is a bonus, not one of the delve's fights.
-      const fights = w.route.filter((r) => r !== 'worldShadow').length;
-      const notes = [`Fights cleared: ${s.victory ? fights : Math.min(w.encounter, fights)} of ${fights}`];
+      // Step 5zx: the fights the map holds (fightTally), as the goal line counted them.
+      const tally = w.fightTally();
+      const notes = [`Fights cleared: ${s.victory ? tally.of : tally.cleared} of ${tally.of}`];
       if (rewards.levelsGained) {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
@@ -1898,7 +1927,7 @@ export class Hud {
         .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `${where(n)}: better roll, stats +${n.roll}%` : `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
-      for (const l of treasureLines(rewards.treasures ?? [])) notes.push(`<b>${l}</b>`);
+      for (const l of treasureLines(rewards.treasures ?? [], hero)) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
@@ -1929,13 +1958,15 @@ export class Hud {
       if (rewards.forgeEmbers) notes.push(`<b>Toward the Forge: +${rewards.forgeEmbers} embers</b>`);
       bi.forge = rewards.forgeEmbers;
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
-        const d = rewards.keyTo - rewards.keyFrom;
+        // Batch 16 step 5zzd: the Key the next delve here is played at (the floor can hold a lost Key up).
+        const keyTo = rewards.keyNext ?? rewards.keyTo;
+        const d = keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
         // "+1 → +1", which the 15 Dec casual couldn't parse after a loss. Batch 12 step 6: with the time against par.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, rewards.keyTo, s.victory, keyPar(s.dungeon)).full}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest).full}${rewards.keyOwn && rewards.keyOwn > keyTo ? ` · your own Key here stays +${rewards.keyOwn}` : ''}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
-        bi.key = { from: rewards.keyFrom, to: rewards.keyTo, time: s.time, par: keyPar(s.dungeon) };
+        bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon) };
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
       // the notes stay (#endXp.capped hides the empty box on the short phone screen, where the notes wait behind More).
@@ -1964,15 +1995,15 @@ export class Hud {
       const ilvlLine = n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length, 0, raisedWorn)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, gearUpgrades(hero, rewards.items).length, 0, raisedWorn, statUpgrades(hero, rewards.items).length)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
         : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + rows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
     const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
-    // Batch 14 fix 7c: when the fold says none better, it names the chase: the Key here whose loot passes your lowest
-    // worn piece ("Next: Key +22 here drops iLvl 48"). Read from the fold's own words, so it follows whatever counts it.
+    // Batch 14 fix 7c: when the fold says none better, it names the chase: the next Key here and what a win at it
+    // brings (batch 16 step 5zzh: "Win at Key +46 here: better gear"). Read from the fold's own words, so it follows whatever counts it.
     const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
     if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
     if (lootFold && chase && this.tipSeen && this.markTip && !this.tipSeen('keyWord')) {
@@ -2005,7 +2036,7 @@ export class Hud {
         // names who did the damage ("Hurt most by Ashbuck"). The headline says where; the line below says who.
         // Batch 6 fix step 6b: one line on a 320 px phone (the second sentence made a first-fight loss 4 lines; the Grit
         // line below says what the loss kept).
-        : `You fell in fight ${Math.min(w.encounter + 1, w.route.filter((r) => r !== 'worldShadow').length)} of ${w.route.filter((r) => r !== 'worldShadow').length}.`;
+        : `You fell in fight ${w.fightNow()} of ${w.fightTally().of}.`;
     // What took this hero's health in the fight they fell in, so a loss says what to watch for next time.
     // 1.0 CP2 mastery card. applyRun has already stored a new best, so the old one comes from the rewards.
     const bk = hero ? bestKey(s) : '';
@@ -2022,9 +2053,13 @@ export class Hud {
     // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
     bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
-    else if (!s.victory && rewards?.newTry) bi.best = 'Your closest try here yet';
+    // Batch 16 step 5zzd (5zza panel: "Your closest try here yet" on a 0:09 loss in room 1 with no damage dealt): only a
+    // try that got somewhere (cleared a fight or hurt the boss) is news.
+    else if (!s.victory && rewards?.newTry && (rewards.tryNow?.p ?? 0) > 0) bi.best = 'Your closest try here yet';
     // Batch 15 step 13c: a tall phone shows END_BRIEF_TALL lines; the ones past END_BRIEF_LINES carry .tall, and
     // index.html shows them only from 700 px high, so a 320x568 screen stays at two.
+    // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a party run says your share of its damage and healing.
+    bi.share = shareLine(w.partyShare(), w.acting) || undefined;
     const lines = endBrief(bi, END_BRIEF_TALL);
     $('endBrief').innerHTML = lines.map((l, k) => {
       const tall = k >= END_BRIEF_LINES ? ' class="tall"' : '';
@@ -2092,10 +2127,18 @@ export class Hud {
         .map((id) => ({ name: TALENTS[id].name, n: d.talents[id] ?? 0, maxRank: TALENTS[id].maxRank, color: BRANCH_COLOR[TALENTS[id].branch] }));
       return { name: bot ? botName(slot.name) : slot.name, cls: slot.cls, level: d.player.level, gear: slot.gear, stance: d.player.stance, bot, sparks };
     };
-    box.innerHTML = '<span class="ep-h">Party</span>' + others.map((j) => {
+    // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a bar of the party's damage, a part per hero in its class colour, yours
+    // first and outlined, and each hero's share on its button.
+    const sh = w.partyShare();
+    const tot = sh.dmg.reduce((a, x) => a + x, 0);
+    const pc = (j: number) => (tot > 0 ? Math.round((sh.dmg[j] / tot) * 100) : 0);
+    const order = [w.acting, ...others];
+    const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(shareLine(sh, w.acting))}">${order.map((j) =>
+      `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
+    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}% · ` : ''}Party</span>` + others.map((j) => {
       const ic = CLASS_ICON[w.heroes[j].cls];
       const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b></button>`;
+      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
     }).join('');
     box.querySelectorAll<HTMLButtonElement>('.ep').forEach((b) => {
       const j = Number(b.dataset.h);

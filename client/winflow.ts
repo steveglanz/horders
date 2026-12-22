@@ -18,7 +18,8 @@
  */
 import './winflow.css';
 import type { World } from '../sim/world';
-import { gearUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { asWorn } from '../sim/forge';
+import { gearUpgrades, statUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { ITEM_LINES, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 
@@ -268,7 +269,7 @@ function drawFigure(c: Ctx, src: HTMLCanvasElement, cx: number, foot: number, ma
 // ---------------------------------------------------------------- what the chest holds
 
 /** The words for a slot ("Your ring goes up", "a Rare helm"). */
-export const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest piece', hands: 'gloves', ring: 'ring', trinket: 'trinket' };
+export const SLOT_WORD: Record<Slot, string> = { weapon: 'weapon', head: 'helm', chest: 'chest piece', hands: 'gloves', ring: 'ring', trinket: 'amulet' };
 
 export interface ChestPick {
   /** The hand-lettered word over the chest: TREASURE, the rarity, or EMBERS when the chest holds only embers. */
@@ -289,16 +290,24 @@ export interface ChestPick {
   more: number;
   /** Of `more`, the pieces foes dropped during the delve (not from the chest). */
   foes?: number;
+  /**
+   * Batch 16 step 5zzd (5zza panel: chest "8 more from the chest" while the end screen's Loot said "2 items"): Treasure
+   * copies (other than the one shown) that went into a Treasure you hold, so they are not pieces in the Bags.
+   */
+  copies?: number;
 }
 
 /** The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". */
 export function moreLine(p: ChestPick): string {
   const foes = p.foes ?? 0;
   const fromChest = p.more - foes;
+  const copies = p.copies ?? 0;
   const bits: string[] = [];
   if (fromChest > 0) bits.push(`${fromChest} more from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
-  return bits.length ? `Also in your Bags: ${bits.join(', ')}` : '';
+  const copyLine = copies > 0 ? `${copies} ${copies === 1 ? 'copy' : 'copies'} of Treasures you hold` : '';
+  if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
+  return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
 
 /** "is" or "are" for a slot's word (gloves are). */
@@ -311,7 +320,6 @@ const be = (slot: Slot) => (slot === 'hands' ? 'are' : 'is');
 export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | undefined): ChestPick {
   const all = rewards?.items ?? [];
   const notes = rewards?.treasures ?? [];
-  const total = all.length + notes.length;
   // Batch L: the chest shows what came out of the chest. Pieces foes dropped on the way (tiers 1-5) wait in the Bags and
   // are counted apart, so the piece rising out of the chest is never one picked up mid-run.
   const inChest = new Set((rewards?.chest?.items ?? []).map((i) => i.id));
@@ -328,15 +336,20 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const rare = RARITY[it.rarity].name;
     const w = worn(it.slot);
     const upgrade = ups.find((u) => u.item.id === it.id);
+    // Batch 16 step 5zz part 2: one gear verdict (sim/hero.ts statUpgrades). A piece with stronger stats but a lower item
+    // level is not "better" (it would lower gear score) and the worn one is not better either: the line says both.
+    const stronger = !upgrade && w && w.id !== it.id && hero && statUpgrades(hero, [it]).length > 0;
+    const asIlvl = stronger && hero ? asWorn(hero, it).ilvl : it.ilvl;
     const up = w && w.id === it.id ? `You are wearing it: iLvl ${it.ilvl}`
       : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${it.ilvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
-          : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
+          : stronger && w ? `Stronger stats than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
+            : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
     return {
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: t ? `Treasure ${SLOT_WORD[it.slot]}` : `${rare} ${SLOT_WORD[it.slot]}`,
       name: it.name, icon: it.slot, rarity: it.rarity, line: ITEM_LINES[it.name], up,
-      wear: upgrade && !(w && w.id === it.id) ? ups.length : undefined, more: total - 1, foes,
+      wear: upgrade && !(w && w.id === it.id) ? ups.length : undefined, more: all.length - 1, foes, copies: notes.length,
     };
   };
   const fromNote = (n: TreasureNote): ChestPick => {
@@ -344,14 +357,20 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const held = hero?.inventory.find((i) => i.treasure === n.treasure);
     const name = held?.name ?? t?.name ?? 'Treasure';
     const slot = t?.slot ?? 'trinket';
-    const up = n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
+    // Batch 16 step 5zz part 2 (veteran: "Your gloves go up: iLvl 27 to 33" while the Hero tab's worn gloves read 47): a
+    // raised Treasure you hold but don't wear is the spare one, and the line names what you wear.
+    const wornId = hero?.equipped[slot];
+    const spare = !!held && !!wornId && wornId !== held.id ? hero?.inventory.find((i) => i.id === wornId) : undefined;
+    const up = n.ilvl && spare ? `Your spare ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]} (you wear ${spare.ilvl})`
+      : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
+      : n.roll ? `Yours took a better roll: stats +${n.roll}%`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : `A second copy: yours is now rank ${n.rank}`;
-    return { heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: total - 1, foes };
+    return { heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: all.length, foes, copies: notes.length - 1 };
   };
   const newTreasure = items.find((i) => i.treasure);
   if (newTreasure) return fromItem(newTreasure);
-  const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined) ?? notes[0];
+  const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined);
   if (raised) return fromNote(raised);
   // The upgrades come from every piece the run found (Wear it puts them all on), but the one shown is the chest's.
   const up = ups.find((u) => items.some((i) => i.id === u.item.id));
@@ -359,6 +378,9 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
   const best = [...items].sort((a, b) => order.indexOf(b.rarity) - order.indexOf(a.rarity) || b.ilvl - a.ilvl)[0];
   if (best) return fromItem(best);
+  // Batch L step L7g (L7d panel: "the big reveal is the bit that does nothing"): a copy that only broke down for embers
+  // is the headline only when the chest holds nothing else.
+  if (notes[0]) return fromNote(notes[0]);
   const n = rewards?.embersGained ?? 0;
   return { heading: 'EMBERS', kind: 'No gear this time', name: `${n} ${n === 1 ? 'ember' : 'embers'}`, icon: 'flame', up: 'Embers buy upgrades at the Forge in town', more: 0 };
 }
@@ -579,7 +601,10 @@ class WinFlow {
     this.q('.wf-loot').hidden = false;
     this.fill();
     this.fit();
-    this.root.setAttribute('aria-label', 'Your chest');
+    // Batch L step L7c: the kind is drawn over the chest (CHEST_WORD); a screen reader and the play driver hear it too.
+    const kind = CHEST_WORD[this.input?.look ?? 'wooden'].toLowerCase().replace(/^./, (ch) => ch.toUpperCase());
+    this.root.setAttribute('aria-label', `Your ${kind}`);
+    this.q('.wf-chest').setAttribute('aria-label', `Open your ${kind}`);
     // Not focused here: a focus ring round the art on a tap reads as a bug. Enter or Space on the layer opens it.
     this.q<HTMLButtonElement>('.wf-chest').hidden = false;
   }

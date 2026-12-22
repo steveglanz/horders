@@ -8,6 +8,8 @@ import { TREASURE_MAX_RANK } from './items';
 export const BLUEPRINT_WORD = 'Blueprint: a card whose plan you found in a delve. It can come up in every delve now.';
 /** Batch 16 step 5e: the Kiln Mother's frame in her kiln stage names the mark on the bellows (client/kilnhint.ts). */
 export const KILN_FRAME_LINE = 'Break the gold-marked bellows';
+/** Batch 16 step 5zz part 2: the boss frame's own line while the Kiln Mother sits in the kiln (her bar greys over). */
+export const KILN_LOCK_LINE = "<b>Can't be hurt</b> while she is in the kiln";
 /** Batch 16 step 5e: under a Treasure's rank, how the rank grows (a copy ranks it up; at the top a copy pays embers). */
 export function treasureRankHow(rank: number): string {
   return rank < TREASURE_MAX_RANK ? 'Find another copy to rank it up.' : 'Top rank: more copies turn into embers.';

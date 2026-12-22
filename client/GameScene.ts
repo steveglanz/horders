@@ -58,7 +58,8 @@ import { themeFor } from './audio/music';
 import { drawKm2d } from './kilnmother2d';
 import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
-import { BEHIND_BOSS_ALPHA, BEHIND_GHOST_ALPHA, BEHIND_GHOST_TINT, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
+import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
+import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
 export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
@@ -209,7 +210,18 @@ interface FloatText {
   heal?: { amount: number; x: number; y: number };
   /** Batch 16 step 5zt: a hit name over your hero (kept off the door guard's chevron). */
   name?: boolean;
+  /** Batch 16 step 5zy: the number's alpha at most this (another hero's hit in a party, PARTY_NUM.otherAlpha). */
+  dim?: number;
 }
+
+/**
+ * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): damage numbers in a party run (2+ heroes). Yours: an ordinary hit in
+ * MINE (a warm gold, clear of every SIGNAL colour and of the bone-white solo number), every size MINE_UP px larger. A
+ * co-op friend's: crits only, as before, OTHER_DOWN px smaller, ash grey at OTHER_ALPHA. A Fill bot's: none (Steve).
+ */
+export const PARTY_NUM = { mine: '#ffd27a', mineUp: 2, other: '#b9aea4', otherDown: 3, otherAlpha: 0.55 };
+/** Batch 16 step 5zy: the aimed heal's number on the friend: the bolt's green, twice a heal number's 18 px. */
+export const AIM_HEAL_NUM = { color: '#b8ffc8', size: 30 };
 
 /** Characters draw a little larger than their hitboxes so they read on phones. */
 const BASE = 1.15 / SPRITE_RES;
@@ -515,6 +527,10 @@ export class GameScene extends Phaser.Scene {
   private steamAt = 0;
   private facing = 1;
   private hitSparks = 0;
+  /** Batch 16 step 5zy: the hit being drawn is in a party run (PARTY_NUM). */
+  private hitParty = false;
+  /** Batch 16 step 5zy: the hit being drawn is a Fill bot's (no number, Steve 22 Dec). */
+  private hitBot = false;
   private hitStop = 0;
   /** CP2 feel kit (client/feel.ts): your average hit this run, so a heavy hit is heavy for your hero at this tier. */
   private hitScale = new HitScale();
@@ -660,8 +676,9 @@ export class GameScene extends Phaser.Scene {
     this.trails = [];
     this.raftImgs = [];
     this.drainImg = undefined;
-    // The behind-the-boss ghost (5zk) died with the last scene; a stale one crashed the next delve's render.
-    this.heroGhost = undefined;
+    // The line round your hero died with the last scene; a stale image crashed the next delve's render.
+    this.heroEdgeImg = undefined;
+    this.heroEdge = new HeroEdge();
     this.plantK = 0;
     this.gateSprites = [];
     // The gate labels are rebuilt in create(), like the gate sprites: the old ones were destroyed
@@ -1043,6 +1060,49 @@ export class GameScene extends Phaser.Scene {
   }
 
 
+  /** Your own mark (batch 6 step 4): a green rim just outside a mark of radius r that targets you, over the other heroes' marks. */
+  private youRim(x: number, y: number, r: number): void {
+    if (!this.youGfx) this.youGfx = this.add.graphics().setDepth(2.06);
+    this.youGfx.lineStyle(YOU_RIM.width, 0x120d0b, 0.6).strokeCircle(x, y, r + YOU_RIM.gap);
+    this.youGfx.lineStyle(YOU_RIM.width * 0.6, ALLY_GREEN, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
+  }
+
+  /** The line round your hero, at strength k (0 hides it), just under the hero. */
+  private drawHeroEdge(k: number): void {
+    const me = this.player;
+    if (k <= 0) { if (this.heroEdgeImg?.visible) this.heroEdgeImg.setVisible(false); return; }
+    const key = this.heroEdgeTex(me.texture.key);
+    const g = this.heroEdgeImg ??= this.add.image(0, 0, key, me.frame.name).setDepth(5.95);
+    if (g.texture.key !== key || g.frame.name !== me.frame.name) g.setTexture(key, me.frame.name);
+    g.setVisible(me.visible).setAlpha(k * me.alpha).setFlipX(me.flipX).setScale(me.scaleX, me.scaleY).setPosition(me.x, me.y);
+  }
+
+  /** The line's own sheet for a hero sheet, made once: ALLY_GREEN round the solid pixels (not a staff's soft glow), same frames. */
+  private heroEdgeTex(key: string): string {
+    const ek = `edge:${key}`;
+    if (this.textures.exists(ek)) return ek;
+    const src = this.textures.get(key), img = src.getSourceImage() as HTMLCanvasElement;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height), out = g.createImageData(c.width, c.height);
+    const t = Math.max(1, Math.round(HERO_EDGE.px2d / BASE));
+    const frames = src.getFrameNames().map((n) => ({ n, f: src.get(n) }));
+    for (const { f } of frames) {
+      const x1 = f.cutX + f.cutWidth, y1 = f.cutY + f.cutHeight;
+      const solid = (x: number, y: number) => x >= f.cutX && x < x1 && y >= f.cutY && y < y1 && px.data[(y * c.width + x) * 4 + 3] > 127;
+      for (let y = f.cutY; y < y1; y++) for (let x = f.cutX; x < x1; x++) {
+        if (solid(x, y)) continue;
+        let near = false;
+        for (let dy = -t; dy <= t && !near; dy++) for (let dx = -t; dx <= t && !near; dx++) near = dx * dx + dy * dy <= t * t + 0.5 && solid(x + dx, y + dy);
+        if (near) out.data.set([ALLY_GREEN >> 16, (ALLY_GREEN >> 8) & 255, ALLY_GREEN & 255, 255], (y * c.width + x) * 4);
+      }
+    }
+    g.putImageData(out, 0, 0);
+    const tex = this.textures.addCanvas(ek, c)!;
+    for (const { n, f } of frames) tex.add(n, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
+    return ek;
+  }
+
   /**
    * Art for the together-or-apart moves (sim/world.ts TOGETHER, all 12 bosses; client/propart.ts paTg*), on the floor
    * layer like the Fury art so the 3D view needs no new draw. Stack: a gold rim stamped round the ring, gold chevrons
@@ -1051,13 +1111,6 @@ export class GameScene extends Phaser.Scene {
    * an ember rim the size of the burst with twelve clock ticks that go out one by one as the burst nears, white-hot in
    * the last second.
    */
-  /** Your own mark (batch 6 step 4): a green rim just outside a mark of radius r that targets you, over the other heroes' marks. */
-  private youRim(x: number, y: number, r: number): void {
-    if (!this.youGfx) this.youGfx = this.add.graphics().setDepth(2.06);
-    this.youGfx.lineStyle(YOU_RIM.width, 0x120d0b, 0.6).strokeCircle(x, y, r + YOU_RIM.gap);
-    this.youGfx.lineStyle(YOU_RIM.width * 0.6, ALLY_GREEN, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
-  }
-
   private togetherArt(now: number): void {
     const w = this.world, g = this.gfx;
     if (this.bossFell) return;
@@ -1437,8 +1490,9 @@ export class GameScene extends Phaser.Scene {
     return top < r.bottom && top + h > r.top;
   }
 
-  /** Batch 16 step 5zk: a pale copy of the hero drawn over a boss the hero stands behind. */
-  private heroGhost?: Phaser.GameObjects.Image;
+  /** Batch 16 step 5zzf: the green line round your hero while bodies cover it (heroedge.ts). */
+  private heroEdgeImg?: Phaser.GameObjects.Image;
+  private heroEdge = new HeroEdge();
   /** Worn season trails, ours and each ally's: colour, stage, the hero, its own mote pool and spawn clock. */
   private trails: { hero: number; color: number; stage: number; fx: Fx[]; acc: number; style: TrailStyle }[] = [];
   /** Our own worn trail from the start data, made into a pool in create(). */
@@ -2016,6 +2070,9 @@ export class GameScene extends Phaser.Scene {
           // CP2 feel kit (client/feel.ts): flash, push, number, stop, shake and buzz by the size of the hit.
           // ABILITY_IMPACT: your own pressed ability landing on a boss always feels heavy (stop, shake, buzz).
           const mine = ev.hero === undefined || ev.hero === w.acting;
+          // Batch 16 step 5zy: in a party, whose hit it is changes how its number looks (feelHit); a bot's draws none.
+          this.hitParty = w.heroes.length > 1;
+          this.hitBot = ev.hero !== undefined && isBotAlly(w, ev.hero);
           const size = mine ? this.hitScale.size(ev.amount, ev.crit) : ev.crit ? 'crit' : 'tap';
           this.feelHit(w, ev.x, ev.y, mine && ev.press ? 'heavy' : size, mine, Math.round(ev.amount), ev.foe);
           break;
@@ -2148,6 +2205,8 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xb8ffc8, life: 0.3 });
           this.addShape({ kind: 'ring', x: ev.x2, y: ev.y2, x2: 0, y2: 0, r: 34, angle: 0, color: 0xb8ffc8, life: 0.4 });
+          // Batch 16 step 5zy (Steve's pick, 22 Dec 2026; 5zv co-op duo: aimed heals read "+1 / +2"): its number big on the friend.
+          if (ev.amount > 0) this.floatText(ev.x2, ev.y2 - 56, `+${Math.round(ev.amount)}`, AIM_HEAL_NUM.color, AIM_HEAL_NUM.size, true, 1.4);
           break;
         case 'lob':
           this.slagLob(ev.x1, ev.y1, ev.x2, ev.y2);
@@ -2551,6 +2610,9 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'heal':
+          // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a friend's heal under HEAL_SMALL of their health draws no number
+          // (the +1 / +2 Sunmote ticks), and the aimed heal draws big from its aimHeal event.
+          if (ev.small || ev.aim) break;
           this.healText(ev.x, ev.y, ev.amount);
           break;
         case 'phase':
@@ -3203,9 +3265,10 @@ export class GameScene extends Phaser.Scene {
     const eLoop = Math.min(w.enemies.length, Math.max(eEnd, this.shownEnd.enemies));
     this.shownEnd.enemies = eEnd;
     // Batch 16 step 5ze (5z panel, new player and kid: "the hero is drawn exactly on top of the boss" in melee): your
-    // hero stood over every foe (depth 6 vs 4), so at the boss's body it sat on her chest. Against a boss it now sorts by
-    // feet, as 3D does: behind her when your feet are above hers, and then she fades so you still see yourself.
-    let behindBoss = false;
+    // hero stood over every foe (depth 6 vs 4), so at the boss's body it sat on her chest. Behind her (your feet above
+    // hers) she fades. Batch 16 step 5zzf: your hero still draws over her, as in 3D (SELF_LIFT), not under her.
+    const heroBox: BodyBox = { x: px, y: py, w: this.player.displayWidth * HERO_EDGE.bodyW, h: this.player.displayHeight * HERO_EDGE.bodyH };
+    let cover = 0;
     for (let i = 0; i < eLoop; i++) {
       const e = w.enemies[i];
       const s = this.enemySprites[i];
@@ -3258,9 +3321,9 @@ export class GameScene extends Phaser.Scene {
       const arc = leapF >= 0 ? 4 * leapF * (1 - leapF) : 0;
       s.setVisible(true).setPosition(x, y - arc * e.def.radius * 1.6).setFlipX(e.kind === 'colossus' ? Math.cos(w.colFacing) < 0 : !e.def.stationary && x > px).setScale(BASE * k * (1 + hit) * (e.kind === 'worldShadow' ? shadowScale : 1), BASE * k * (1 - hit) * (e.kind === 'worldShadow' ? shadowScale : 1));
       const r = e.def.radius;
+      cover += coverOf(heroBox, { x: s.x, y: s.y, w: s.displayWidth * HERO_EDGE.bodyW, h: s.displayHeight * HERO_EDGE.bodyH });
       if (e.def.rank === 'boss') {
         const behind = heroBehindBoss(px, py, x, y, s.displayWidth, s.displayHeight, r);
-        if (behind) behindBoss = true;
         const al = (e.kind === 'worldShadow' ? 0.85 : 1) * (behind ? BEHIND_BOSS_ALPHA : 1);
         if (s.alpha !== al) s.setAlpha(al);
       }
@@ -3290,17 +3353,8 @@ export class GameScene extends Phaser.Scene {
       else s.clearTint();
     }
 
-    const heroDepth = behindBoss ? 3.95 : 6;
-    if (this.player.depth !== heroDepth) this.player.setDepth(heroDepth);
-    // Batch 16 step 5zk (new player, 5zf panel: standing on the Kiln Mother, only a spark of the hero showed through her
-    // faded body, nmp-030-boss3.png): behind a boss, a pale see-through copy of the hero draws over her too, so you
-    // always find yourself; she still draws in front, as 5ze wants.
-    if (behindBoss) {
-      const g = this.heroGhost ??= this.add.image(0, 0, this.player.texture.key, this.player.frame.name).setDepth(6).setTintMode(Phaser.TintModes.FILL);
-      if (g.texture.key !== this.player.texture.key || g.frame.name !== this.player.frame.name) g.setTexture(this.player.texture.key, this.player.frame.name);
-      g.setVisible(true).setPosition(this.player.x, this.player.y).setFlipX(this.player.flipX).setScale(this.player.scaleX, this.player.scaleY)
-        .setTint(BEHIND_GHOST_TINT).setAlpha(BEHIND_GHOST_ALPHA);
-    } else if (this.heroGhost?.visible) this.heroGhost.setVisible(false);
+    for (const al of this.allies) cover += coverOf(heroBox, { x: al.img.x, y: al.img.y, w: al.img.displayWidth * HERO_EDGE.bodyW, h: al.img.displayHeight * HERO_EDGE.bodyH });
+    this.drawHeroEdge(this.heroEdge.step(p.hp > 0 && !this.hd2d ? cover : 0, dt));
 
     const oEnd = liveEnd(w.orbs);
     const oLoop = Math.min(w.orbs.length, Math.max(oEnd, this.shownEnd.orbs));
@@ -4213,6 +4267,7 @@ export class GameScene extends Phaser.Scene {
       b.fillStyle(hex(col), 1).fillRect(e.x - bw / 2, top, bw * hp, 4);
     }
     names.sort((a, c) => a.y - c.y);
+    const hudBoxes = this.hudTopBoxes();
     const shown: typeof names = [];
     for (const n of names) {
       const base = n.text.replace(/ \u00d7\d+$/, '');
@@ -4225,8 +4280,13 @@ export class GameScene extends Phaser.Scene {
         // near a side of the screen keeps its whole name on it.
         const hw = t.displayWidth / 2, view = this.cameras.main.worldView;
         const x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
-        t.setPosition(x, n.y - 2);
-        foeBoxes.push({ l: x - hw, r: x + hw, t: n.y - 2 - t.displayHeight, b: n.y - 2 });
+        // Batch 16 step 5zz (small phone, 5zv panel, sp-015-r2b.png: "Frost Jar" / "Hoarfrost Warden" printed over the
+        // clock and the pause button at 320 px): a name that would print over the HUD's top row or its chip row is left
+        // off (its bar stays; a name dropped under them printed over the chips and the next name).
+        const y = n.y - 2, top = y - t.displayHeight;
+        if (hudBoxes.some((q) => x + hw > q.l && x - hw < q.r && y > q.t && top < q.b)) { t.setVisible(false); plate--; shown.pop(); continue; }
+        t.setPosition(x, y);
+        foeBoxes.push({ l: x - hw, r: x + hw, t: top, b: y });
       }
     }
     for (; plate < this.plates.length; plate++) if (this.plates[plate].visible) this.plates[plate].setVisible(false);
@@ -4270,6 +4330,19 @@ export class GameScene extends Phaser.Scene {
       const q = e && !e.hidden ? e.getBoundingClientRect() : null;
       if (q && q.height) hudB = Math.max(hudB, cam.worldView.y + (q.bottom - this.canvasBox.rect.top) / gzc);
     }
+    // Batch 16 step 5zzd (5zza panel, 320 Large text: "Snuffer Hunt!" over the boss sat under the boss frame, and under
+    // the "Cinder Mark!" banner, sp-033-b4.png): a call-out that would print under the top HUD (top row, chip row, foe
+    // frame) drops just under it, and one under the fight banner steps below it (or above it, with no room below). 2D;
+    // HUD boxes from clearView's read (every 500 ms).
+    const hudClear = this.bridge || !(gzc > 0) || !this.floats.some((t) => t.life > 0) ? undefined : (() => {
+      this.clearView();
+      const top = this.canvasBox.rect.top, wy = (py: number) => cam.worldView.y + (py - top) / gzc;
+      const left = this.canvasBox.rect.left, wx = (px: number) => cam.worldView.x + (px - left) / gzc;
+      const fx = this.hudCover.fx;
+      const under = Math.max(this.hudCover.px, this.hudCover.row, fx && fx.width < this.canvasBox.rect.width * 0.5 ? 0 : fx?.bottom ?? 0);
+      const bn = this.hudCover.banner;
+      return { b: under > 0 ? wy(under) : -Infinity, banner: bn ? { l: wx(bn.left), r: wx(bn.right), t: wy(bn.top), b: wy(bn.bottom) } : undefined };
+    })();
     for (const t of this.floats) {
       if (t.life <= 0) continue;
       t.life -= fdt;
@@ -4289,6 +4362,15 @@ export class GameScene extends Phaser.Scene {
       const flo = view.x + 4 / cam.zoom + fhw;
       const fhi = view.right - 4 / cam.zoom - fhw;
       if (flo <= fhi) t.txt.x = Math.min(fhi, Math.max(flo, t.txt.x));
+      if (hudClear) {
+        const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom;
+        if (t.txt.y - hh < hudClear.b + gap && hudClear.b + gap + 2 * hh < view.bottom) t.txt.y = hudClear.b + gap + hh;
+        const q = hudClear.banner;
+        if (q && t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
+          const below = q.b + gap + hh, above = q.t - gap - hh;
+          t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
+        }
+      }
       if (t.name && marks.length) {
         const hh = t.txt.displayHeight / 2, gap = 2 / cam.zoom, x = t.txt.x;
         const off = (y: number, q: { l: number; r: number; t: number; b: number }) => !(x - fhw < q.r && x + fhw > q.l && y - hh < q.b && y + hh > q.t);
@@ -4307,7 +4389,7 @@ export class GameScene extends Phaser.Scene {
           t.txt.y = best;
         }
       }
-      t.txt.setAlpha(Math.min(1, t.life * 2.5));
+      t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
     // Ambient embers drift up through the camera view and wrap around it.
@@ -5464,7 +5546,23 @@ export class GameScene extends Phaser.Scene {
   /** CSS px of the screen's top that the HUD covers (the top row, party frames' first row, boss panel, hints), refreshed
    * twice a second: reading the layout every frame would force a reflow. `banner` is the cast banner's box while it
    * shows (CSS px), or undefined. */
-  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
+  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect; fx?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
+
+  /**
+   * Batch 16 step 5zz: the HUD's top row (level, health, clock, pause; full width) and its chip row (Omens, gear chips)
+   * in world units, for the 2D foe names. Read with clearView's HUD read (every 500 ms).
+   */
+  private hudTopBoxes(): { l: number; r: number; t: number; b: number }[] {
+    this.clearView();
+    const c = this.game.canvas.getBoundingClientRect(), v = this.cameras.main.worldView;
+    if (!c.width || !c.height) return [];
+    const wx = (px: number) => v.x + ((px - c.left) / c.width) * v.width, wy = (py: number) => v.y + ((py - c.top) / c.height) * v.height;
+    const out: { l: number; r: number; t: number; b: number }[] = [];
+    if (this.hudCover.row) out.push({ l: -Infinity, r: Infinity, t: -Infinity, b: wy(this.hudCover.row) });
+    const fx = this.hudCover.fx;
+    if (fx) out.push({ l: wx(fx.left), r: wx(fx.right), t: wy(fx.top), b: wy(fx.bottom) });
+    return out;
+  }
 
   /** The party frames' box in world units, if they are showing (refreshed with clearView's HUD read). */
   private partyBox(): { l: number; r: number; t: number; b: number } | undefined {
@@ -6599,6 +6697,9 @@ export class GameScene extends Phaser.Scene {
       const co = document.getElementById('coach');
       const cr = co && !co.hidden && co.childElementCount ? co.getBoundingClientRect() : undefined;
       this.hudCover.coach = cr && cr.width > 0 && cr.height > 0 ? cr : undefined;
+      const fe = document.getElementById('fxRow');
+      const fr = fe && !fe.hidden && fe.getClientRects().length ? fe.getBoundingClientRect() : undefined;
+      this.hudCover.fx = fr && fr.width > 0 && fr.height > 0 ? fr : undefined;
     }
     const ch = this.game.canvas.getBoundingClientRect().height || 1;
     // Never take more than 40% of the view, so a tall panel can't push arrows down into the fight.
@@ -8822,7 +8923,19 @@ export class GameScene extends Phaser.Scene {
     }
     // Batch 16 step 5zd (small phone panel, 20 Dec: "0 0" over a Warded foe): a hit its ward soaked whole shows no number;
     // the ward's ring and the shield on its frame say why.
-    if (f.num && amount > 0 && (mine || size !== 'tap')) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
+    // Batch 16 step 5zy (Steve's pick, 22 Dec 2026; 5zv panel: "the bots killed things whether I played or not"): in a party
+    // your numbers draw in your own colour and larger (PARTY_NUM), a co-op friend's smaller and dimmer. Steve, 22 Dec
+    // 07:05Z: "I don't think we should see bot damage numbers ... keep the ui tight": a bot's hit draws no number (their
+    // heals still do, over HEAL_SMALL).
+    if (f.num && amount > 0 && (mine || size !== 'tap') && !(this.hitParty && this.hitBot && !mine)) {
+      if (!this.hitParty) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
+      else if (mine) this.floatText(x, y - 10, amount.toString(), size === 'tap' ? PARTY_NUM.mine : f.num.color, f.num.size + PARTY_NUM.mineUp);
+      else {
+        const t = this.floatText(x, y - 10, amount.toString(), PARTY_NUM.other, f.num.size - PARTY_NUM.otherDown);
+        t.dim = PARTY_NUM.otherAlpha;
+        t.txt.setAlpha(t.dim);
+      }
+    }
     if (!mine) return;
     if (f.stopMs > 0 && !this.coop && this.time.now - this.lastCritStop > STOP_GAP_MS) {
       this.lastCritStop = this.time.now;
@@ -9018,6 +9131,7 @@ export class GameScene extends Phaser.Scene {
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.heal = undefined;
     t.name = undefined;
+    t.dim = undefined;
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;

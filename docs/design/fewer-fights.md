@@ -277,5 +277,39 @@ Ashvents run opens on the entrance Sparks after a tick, and seed 2268's entrance
 tests/fork-fury.test.ts (seed 4 -> 6; its hero-t6 party is under the door's level and loses some seeds),
 tests/entry-boss-party.test.ts (Ashvents rows x0.85).
 
+Batch 16 step 5zzi (22 Dec 2026): the door guard now brings one foe of route[0]'s pack (`escortLast: 1`), not the whole
+pack, because it ended most runs played by hand (fight-danger.md, "Step 5zzi").
+
 Open: Emberwright t10 boss median 48 s and Duskblade t10 53 s (main 64 / 57), under the 60 s floor; not in the gate (it
 plays t9).
+
+## F8: the raids (batch F, 21 Dec 2026)
+**The call: two fights fit a raid, so all four raids get them.** A raid's map had three fights before the boss (A an
+opener, B the named gate from tier 4, C the named fight guarding the door), and its time to the boss at t12 was 86-123 s,
+longer than any place after F1-F7 (the group dungeons now 54-117 s). The party arrives with four heroes, so a bigger door
+fight is still a team fight; nothing about a raid needs the third room.
+
+Built: the raids join `TWO_FIGHTS`. `genRaid` drops R1 (A): the walk is R0, R3 (B), R5 (C) and the door; S hangs off R0
+(indexes 0 R0, 1 R2, 2 R3, 3 R5, 4 the door alcove; walk 2,765-3,879 on seeds 1-300, in `HALLS_GEN.twoWalk`). The door
+guard (C here, not E) brings route[0]'s whole pack at full health (`escortFull`, the group dungeons' recipe), B stays the
+named gate (`namedB`; raids open at tier 8+, so always). `TWO_FIGHT_TUNE` for each raid `{ sparks: 1, namedB: true,
+escortFull: true }`. One Spark, not the group dungeons' two: three clears made a hero level 4 at the boss on main, and one
+Spark plus two clears does too. Boss shares unchanged.
+
+Measured (each lead with its bot party as `tools/matrix.ts` plays it, average skill, Omens rotated, hero-t13, t12, seeds
+1-6; probe project files horders/design/fewer-fights-21dec/raids/). Wins out of 30 per raid:
+
+| Try | Crucible | Hoard | Smeltery | Flue | Boss fight (median) | To the boss (median) |
+|---|---|---|---|---|---|---|
+| main | 27 | 30 | 21 | 29 | 58-95 s | 86-119 s |
+| 2 Sparks | 29 | 30 | 25 | 29 | 47-86 s (level 5: most under 60) | 56-85 s |
+| **as built** (1 Spark) | **25** | **30** | **18** | **29** | 55-85 s | 63-93 s |
+
+Crucible and Smeltery again on seeds 7-12 (main 29 / 26, as built 30 / 27): on 12 seeds 100/120 vs main 103, so the
+seeds 1-6 dip is noise-sized. No room deaths either way. Whole run ~30-40 s shorter.
+
+Gate: `CHECK=1 PLACES=crucible,hoard,smeltery,flue tools/matrix.ts` passes on the old baseline (Lumen lead 4/6, 6/6,
+4/6, 6/6 vs 5, 6, 3, 5; boss 66-72 s; named 36-44 s with the escort, was 26-34; delve 2:15-2:44, was 2:36-2:59).
+
+Tests moved: tests/twofights.test.ts (raid maps R0, S, R3, R5, door; C the guard with its escort; the walk clears B and C),
+tests/door-assist-5zn.test.ts (Flue seed 959's R3 moved with R1 gone: the push starts from R3's middle, same spot).

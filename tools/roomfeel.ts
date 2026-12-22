@@ -9,7 +9,10 @@
 //   MODE=solo ... OMENS=client WEEK=2972 HEAT=client plays what the game gives that save (step 5w, 20 Dec): the week's
 //   Omens (toolOmens), the delve's Heat from the save's run count (heatForRun, as client/main.ts) and its unlock level.
 //   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
-//   VERBOSE=1 prints every room.
+//   MODE=solo KEY=client|<n> HERO=<save.json> DUNGEON=kiln: a Delver's Key run (batch 16 step 5zzb, 21 Dec).
+//   VERBOSE=1 prints every room. TUNE='{"escortLast":1}' tries a TWO_FIGHT_TUNE row for DUNGEON (step 5zzi, 22 Dec).
+//   Every lost run is booked by the foe that landed the last hit, the blow, and the room (step 5zzh, 22 Dec), and the
+//   health the player's hero lost in room fights by foe over all runs.
 //   Step 5zi (20 Dec): MODE=group now builds the run as client/main.ts does (halls: true, tier rules, each Fill bot its
 //   own botTree and the hero's level as unlockLevel, partySize), as tools/bossfeel.ts after 5zg; before it the group
 //   rows had no Halls map and bots carried the player's passives. LEASH=0 turns FILL_LEASH off (5zb). PLAYER=driver
@@ -25,7 +28,9 @@
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
-import { equippedItems, HeroProfile } from '../sim/hero';
+import { equippedItems, HeroProfile, keyLevelOf } from '../sim/hero';
+import { keyOmens, keyTier } from '../sim/content/keys';
+import type { DungeonId } from '../sim/content/dungeon';
 import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
@@ -33,7 +38,9 @@ import { toolOmens, toolRules } from './omenopt';
 import { FILL_LEASH, TICK } from '../sim/world';
 import { botTree } from '../sim/content/trees';
 import { heatForRun } from '../sim/content/heat';
+import { TWO_FIGHT_TUNE } from '../sim/halls';
 
+if (process.env.TUNE) Object.assign(TWO_FIGHT_TUNE[(process.env.DUNGEON ?? 'ashvents') as 'ashvents'] ??= {}, JSON.parse(process.env.TUNE));
 const mode = process.env.MODE ?? 'group';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number);
 const player = process.env.PLAYER ?? 'avg';
@@ -100,6 +107,18 @@ function makeWorld(seed: number): World {
       partySize: 1 + bots.length, fillBots: bots.length,
     } as never);
   }
+  if (mode === 'solo' && process.env.KEY && hero) {
+    // Batch 16 step 5zzb (21 Dec): a Delver's Key run as client/main.ts starts it: KEY=client is the save's own
+    // keyLevelOf, KEY=<n> a set level; tier keyTier(maxTier), the week's Key Omens, no Heat, no Grit.
+    const d = (process.env.DUNGEON ?? 'kiln') as DungeonId;
+    const level = process.env.KEY === 'client' ? keyLevelOf(hero, d) : Number(process.env.KEY);
+    const tier = keyTier(hero.maxTier);
+    return new World({
+      seed, dungeon: d, tier, cls, halls: true, omens: keyOmens(tier, Number(process.env.WEEK ?? 2972), level), rules: toolRules(tier),
+      keyLevel: level, grit: 0, firstClear: false,
+      gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId, unlockLevel: hero.level, runsDone: hero.runs ?? 0,
+    } as never);
+  }
   if (mode === 'solo') {
     const tier = Number(process.env.TIER ?? 3);
     return new World({
@@ -125,6 +144,7 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
   const n = w.heroes.length;
   const wasUp = new Array(n).fill(true);
   let allDownBeforeBoss = false;
+  let by0: Record<string, number> = {};
   while (w.state !== 'ended' && w.time < 900) {
     if (w.state === 'draft') {
       const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0));
@@ -165,6 +185,10 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       live.push('boss');
     }
     const cur = live.length ? open.get(live[0]) : undefined;
+    // Health lost by cause: Player.hurtBy restarts each fight, so count its growth since the last tick.
+    const by = w.heroPlayer(0).hurtBy ?? {};
+    if (cur && cur.kind !== 'boss') for (const k in by) { const d = by[k] - (by0[k] ?? 0); add(lostBy, k, (d >= 0 ? d : by[k]) / w.heroPlayer(0).maxHp); }
+    by0 = { ...by };
     if (!cur) continue;
     if (w.halls) cur.t1 = w.time;
     for (const ev of w.events) {
@@ -217,11 +241,20 @@ const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor
 const all: Room[] = [];
 let wins = 0, wipes = 0;
 const firstHurt: number[] = [];
+const deaths = new Map<string, number>(), deathRooms = new Map<string, number>(), lostBy = new Map<string, number>();
+const add = (m: Map<string, number>, k: string, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
+const tally = (m: Map<string, number>, show: (n: number) => string) => [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${show(n)}`).join(', ');
 for (const seed of seeds) {
   const w = makeWorld(seed);
   const r = play(w, driver(seed));
   if (r.win) wins++;
   if (r.allDownBeforeBoss) wipes++;
+  const p = w.heroPlayer(0);
+  if (!r.win) {
+    const last = r.rooms[r.rooms.length - 1];
+    add(deaths, p.hp > 0 ? 'out of time' : `${p.lastHurtBy ?? '?'}${p.lastBlow ? ` (${p.lastBlow})` : ''}`);
+    add(deathRooms, last?.kind === 'boss' ? 'boss' : `room ${r.rooms.length}`);
+  }
   all.push(...r.rooms);
   const fh = r.rooms.findIndex((x) => x.kind !== 'boss' && x.lost >= ASK);
   firstHurt.push(fh < 0 ? 99 : fh + 1);
@@ -230,8 +263,10 @@ for (const seed of seeds) {
     for (const x of r.rooms) console.log(`   ${x.kind.padEnd(5)} ${x.id.padEnd(18)} ${(x.t1 - x.t0).toFixed(0).padStart(3)} s  lost ${pct(x.lost).padStart(4)} low ${pct(x.low).padStart(4)} hits ${String(x.hits).padStart(3)} burst ${pct(x.burst).padStart(4)} downs ${x.downs}${x.allDown ? ' ALL' : ''} stall ${x.stall.toFixed(1)} s`);
   }
 }
-console.log(`\n## ${mode} ${mode === 'group' || mode === 'solo' ? `${process.env.DUNGEON ?? (mode === 'solo' ? 'coldmarrow' : 'ashvents')} t${process.env.TIER ?? (mode === 'solo' ? 3 : 9)}` : 'kiln t1'} ${cls} (player ${player}${process.env.LEASH === '0' ? ', no leash' : process.env.LEASH === 'walk' ? ', walk leash only' : ''}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
+console.log(`\n## ${mode} ${mode === 'group' || mode === 'solo' ? `${process.env.DUNGEON ?? (mode === 'solo' ? 'coldmarrow' : 'ashvents')} ${process.env.KEY ? `Key ${process.env.KEY}` : `t${process.env.TIER ?? (mode === 'solo' ? 3 : 9)}`}` : 'kiln t1'} ${cls} (player ${player}${process.env.LEASH === '0' ? ', no leash' : process.env.LEASH === 'walk' ? ', walk leash only' : ''}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
 console.log(`wins ${wins}/${seeds.length} | runs with every bot down at once before the boss ${wipes}/${seeds.length} | first room costing >= ${pct(ASK)} (median room #) ${med(firstHurt)}`);
+if (deaths.size) console.log(`deaths by last hit: ${tally(deaths, String)} | where: ${tally(deathRooms, String)}`);
+console.log(`room-fight health lost by foe (share of all): ${tally(new Map([...lostBy].map(([k, n]) => [k, n / Math.max(1e-9, [...lostBy.values()].reduce((a, b) => a + b, 0))])), pct)}`);
 console.log(`| kind | rooms | length median | longest | lost median | rooms costing >= ASK | rooms with no hit | hero low median | worst ${BURST} s median | worst ${BURST} s max | bot downs / room | longest stall median | longest stall max |`);
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const kind of ['trash', 'named', 'hard', 'boss']) {

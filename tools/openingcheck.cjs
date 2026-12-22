@@ -73,11 +73,15 @@ const playOut = async (page, said, shot, tag) => {
       const s = window.__ember.scene(); const w = s?.world;
       const q = (sel) => { const e = document.querySelector(sel); return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent.trim() : ''; };
       const ban = document.querySelector('#banner');
-      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', hint: q('#draft') && document.querySelector('#draftHint').classList.contains('lit') ? q('#draftHint') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
+      return { state: w?.state, t: Math.round(w?.time ?? 0), coach: q('#coach'), kind: document.querySelector('#coach')?.dataset.kind ?? '', banner: ban?.classList.contains('show') ? `${q('#bannerTitle')} | ${q('#bannerSub')}` : '', draft: q('#draft') ? q('#draftLevel') : '', hint: q('#draft') && document.querySelector('#draftHint').classList.contains('lit') ? q('#draftHint') : '', end: !document.querySelector('#end').hidden, hounds: w ? w.enemies.filter((e) => e.alive && e.kind === 'cinderhound').map((e) => e.def.size) : [], queued: (() => { const n = s?.hud?.pendingBanner?.(); return n ? `${n.title} | ${n.sub}` : ''; })(), km: w?.kmOpen ?? 0, kmCast: w && w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive ? w.enemies[w.bossIndex].castId : '', pop: !!document.querySelector('#ipop') && !document.querySelector('#ipop').hidden };
     });
     for (const [k, v] of [['coach', st.coach], ['banner', st.banner], ['draft', st.draft], ['hint', st.hint]]) {
       if (v && !said.some((x) => x.k === k && x.v === v)) { said.push({ k, v, t: st.t }); console.log(`  t=${st.t}s ${k}: ${v}`); }
     }
+    // 22 Dec: a banner's 3 s are real seconds, but the game runs at warp 3 here. Her line put back behind the "Fire Rings"
+    // warning (Hud.warnFirst) can be replaced by "Beat her in 30 s" 4 game seconds later, 1.3 s real, before its turn (CI,
+    // PR 1533); at the speed players play it has 4 s. So a line of hers waiting its turn is noted as well.
+    if (st.queued && !said.some((x) => x.k === 'queued' && x.v === st.queued)) { said.push({ k: 'queued', v: st.queued, t: st.t }); console.log(`  t=${st.t}s queued: ${st.queued}`); }
     // PR 3: the short Kiln Mother's Swipe (stage 1) and blue cast (stage 2).
     const key = st.pop ? 'interrupted' : st.draft ? 'draft' : st.km && st.kmCast === 'kmSwipe' ? 'boss-swipe' : st.km && st.kmCast === 'cataclysm' ? 'boss-cast' : st.kind === 'roll' || st.kind === 'quench' || st.kind === 'fire' ? st.kind : st.hounds.length ? 'hounds' : '';
     if (key && !shot.has(key)) { shot.add(key); await page.screenshot({ path: `${out}/2-${tag}${key}.png` }); }
@@ -213,7 +217,7 @@ const playOut = async (page, said, shot, tag) => {
     // A short portrait phone (height <= 700) shows one-line banners: her first sentence (small-phone recheck 13 Dec).
     const [vw, vh] = (process.env.VP || '390x844').split('x').map(Number);
     const want = vw <= 560 && vh <= 700 && vh > vw ? line.replace(/^(.*?[.!?])\s.*$/, '$1') : line;
-    if (!said.some((x) => x.k === 'banner' && x.v === `The Kiln Mother | ${want}`)) fail(`her line did not show: ${want}`);
+    if (!said.some((x) => (x.k === 'banner' && x.v === `The Kiln Mother | ${want}`) || (x.k === 'queued' && x.v === `The Kiln Mother | ${line}`))) fail(`her line did not show: ${want}`);
   }
   if (said.some((x) => /Stage 2|Phase 2/.test(x.v))) fail('a stage title showed in the short Kiln Mother');
   const off = await page.evaluate(() => window.__coachOff);

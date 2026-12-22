@@ -358,3 +358,131 @@ Seed 7 hung at delve 424 (minute 1163, a Kiln Key win was the last line; no new 
 **The cost: gear past the caps grows about twice as fast** in the probe (+8 to +17.5 over 150 runs), because a lifted piece is a free item level on top of the Refires (Refires slow a little: a piece further over the cap costs more, so more embers sit unspent). pastcaps wins every run either way, so it can't say what this does to the Key band (55-75%); a steeper Refire (`REFIRE.step` 0.5, 1, 2) took gear back to 87-89 but brought the dry stretches back (11-16), so it is left alone. **Roadmap L7d** re-runs the 20-hour check on seeds 7 and 8 and the two testers on a fresh hour-15 save; if Key wins go over 75%, the next lever is Key foe growth (`KEYS.hpPerLevel`/`dmgPerLevel`) or a lift on every other Key win, not the lift itself.
 
 Runs and probe: project files horders/design/loot-chase-20dec/l7b/.
+
+## 17. Step L7d run (21 Dec 2026): 20 hours with L7b, and the panel again
+
+Build: main 6081bdc (L7a #1508, L7b #1510, batch F fewer fights in the Kiln, Foundry, Glarewell, Coldmarrow, Wrackline and Hammerdeep). `firsthour DELVES=10` smoke first: all pass (wears, tier climb, Forge Upgrades). Runs, the hour-15 save and the README: project files horders/design/loot-chase-20dec/l7d/. Panel: playtesters/reports/2026-12-21-batchL-l7d/.
+
+**Done-when not met on either half.**
+
+| | Seed 7, L7a | Seed 7, L7d | Seed 8, L7a | Seed 8, L7d |
+|---|---|---|---|---|
+| Key wins, hours 14-20 (band 55-75%) | 65% (to h19.4) | **82%** (84/103) | 71% | **86%** (89/103) |
+| Fails / dry stretches | run hung at delve 424 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Top Key at hour 20 | +77 (h19.4) | **+99** (the Key cap) | +52 | **+99** |
+| Gear score at hour 20 | 105 (h19.4) | 125.7 | 84.3 | 135.7 |
+| Delves by hour 19.3 | 421 | 523 | 374 | 506 |
+| Built-up fire, delves 150+ | | 104 takes, 25.9k | 65 takes, 9.6k | 90 takes, 24.4k |
+
+**Why the Key band moved up again.** Not the L7b lift (it fired about once a run, see below). Batch F's shorter runs mean 24-35% more delves an hour, and every delve past the caps pays embers that go into Refires, so gear and Key level both outgrow Key foe growth (built-up fire pays half a best-Key win, and best Keys are higher now). Both seeds reach the top Key (+99, `KEYS.maxLevel`) by hour 20.
+
+**Why both testers still read "none better" (min-maxer 5 of 5 wins, veteran 3 of 3; loot pull 3/10 and 4/10).** On the fresh hour-15 save (seed 7, worn iLvl 99-101), the slot with the lowest worn item level is the ring (a plain Mythic Shell Ring with Hot Rim, iLvl 99). L7b's Key piece goes to the lowest slot, so it is a new plain Mythic ring at iLvl 100 every time, and it loses to the worn ring's roll (the veteran's compare: gear score +0.2 but -70.8% attack speed). Nothing else lifts the ring, so it stays lowest and every Key piece goes there. `tools/keyups.ts` on this save at Key +65: 4 of 500 wins better a worn slot with the lift and without it (1%); the L7 save at +43 had a Treasure as its lowest slot and got 70%. Other reads from the panel:
+- The chest's headline piece was a Treasure already at rank 3 on every win (Cork Ring 4 times for the min-maxer, Kiln Mother's Mitts and Stoker's Last Tongs for the veteran), so it broke down for 20-35 embers.
+- The Deeper Door promised "a Rare or better item" and once paid "No item this time" (veteran, vet-end2-deeper-door.png).
+- No best-in-slot line, and Hero-tab tile taps did nothing: expected, L5 (#1496) is not on main.
+
+**Next (roadmap rows L7e-L7g):** aim the Key piece at a slot it can actually beat (L7e), then bring the Key band back to 55-75% on the faster delves (L7f, judged by a new 20-hour run, since L7e adds gear), and stop the rank-3 headline duplicates and the empty Deeper Door (L7g).
+
+## 18. Step L7g (21 Dec 2026): no empty chest headline, and the Deeper Door pays its item
+
+**Cause (L7d save, hero-h15.json).** Past the caps every Epic+ chest piece from a place with Treasures is one of that place's Treasures, and the hero holds them all at rank 3, so most copies break down for 20-35 embers. Two things made that the headline: the win screen's chest (client/winflow.ts `chestPick`) showed any Treasure note before a real piece, broken-down copies included; and the chest kept rolling those copies. The Deeper Door's one item (an elite-table Rare or better) was such a copy about half the time, so a won room said "No item this time".
+
+**Built (design call, open to Steve's veto).**
+- `liveCopies` (sim/hero.ts): a copy that would only break down (held Treasure at top rank, counting copies ahead of it, and the copy neither rarer, nor higher, nor a better roll) is made over as a plain piece of the same slot, rarity and item level: a ring keeps its strong roll and gets a ring effect, an amulet its skill buff, a weapon its class effect. It rolls on its own stream (from the item's id), so the rest of the chest is the same. Used on every won chest (`rollLoot`) and on the Deeper Door's item (`applyDeeper`, which now takes the place). Copies that rank up, raise or reroll the held Treasure are untouched (keyups on the L7d save: 4/500 before and after).
+- `chestPick`: a broken-down copy is the headline only when the chest holds nothing else; a better-roll copy now says "Yours took a better roll: stats +N%" (it said "A second copy: rank 3").
+
+**Measured** (L7d hero-h15.json, no fights, applyRun on won summaries, probe project files horders/design/loot-chase-20dec/l7g/):
+
+| | Before | After |
+|---|---|---|
+| Key +65 wins, 5 places x 4 seeds: headline a broken-down rank-3 copy | 20/20 | **0/20** |
+| Deeper Door wins (stand-in Rare+ roll, 20): no item | 11/20 | **0/20** |
+| Key +65, 200 wins: embers a win / broken-down copies a win / pieces to Bags a win | 637 / 0.94 / 2.00 | 605 / 0.12 / 2.83 |
+| Plain t15, 200 wins: same | 299 / 0.30 / 0.84 | 292 / 0.01 / 1.15 |
+
+**Left.** The Key headline is now "The ring you wear is better" on all 20 wins: that is L7e (the Key piece aims at the ring it can't beat). About 0.12 copies a Key win still break down (a later copy after an earlier one raised the held Treasure); they are never the headline while the chest has a piece. Ember income past the caps is about 5% lower (Key) and 2% lower (plain t15).
+
+## 19. Step L7e built (21 Dec 2026): the Key piece aims at a slot it can beat
+
+**The rule (design call, open to Steve's veto).** Past the caps a won Key run's first chest piece is still a Mythic made for a worn slot, `KEYS.lootOver` item levels over the piece worn there (L7b). It no longer always goes to the lowest slot. Slots are tried from the lowest worn item level up (the lowest ties in random order as before, the rest in slot order), and the piece goes to the first slot where it would really be an upgrade once the run ends:
+- a copy of the worn Treasure there that the run end raises (`takeCopy`) or rerolls (`betterRoll`),
+- a plain piece that scores more than the worn one as it would be worn (Forge levels carried, `asWorn`), after `convertBag` (a plain piece loses a Mythic power that a held Treasure already carries: on the L7d save most fresh heads lost "Giant's Bane" this way and scored under the worn head),
+- or an empty slot.
+
+Each trial runs the run end's own Treasure steps (`rankUpTreasures`, `convertBag`) on a copy of the bags, with a copy of the random stream, so the piece kept is exactly the one tried. It is judged against the same bags put through the same steps with no new piece. When no slot can be beaten, the piece goes to the lowest slot as in L7b.
+
+**Fix found on the way.** A Treasure copy that is not strong replaced a strong worn Treasure's roll with its own (the L7d save's Dowager's Shawl is strong: a strong ring copy made it so), lowering it; the L7b "keep the better roll" check skipped strong-versus-plain. `takeCopy` now keeps the held strong roll (raised to the copy's level) when it scores more. That happens on any copy, not only Key pieces.
+
+**Measured** (`HERO=... KEY=... LIFTS=1 npx vite-node tools/keyups.ts`, 5 places x 100 seeds):
+
+| Save | Before (main) | After |
+|---|---|---|
+| L7d hour-15 save, Key +65 (project files l7d/hero-h15.json) | 4/500 (1%) | **500/500 (100%)**: a better piece in the chest 95, a worn Treasure raised 406 |
+| L7 hour-15 save, Key +43 (l7/hero-h15.json) | 351/500 (70%) | **500/500 (100%)** (all Treasure raises) |
+
+On the L7d save the piece now goes to the chest (Dowager's Shawl copy, 81%) or the head (a plain Mythic that beats the worn one, 19%), the same in all 5 places; never the ring. Done-when (50%+ and the L7 save 60%+) met.
+
+**Cost, not measured here:** every Key win past the caps now lifts a worn piece by at least one item level, so past-cap gear grows faster than with L7b (already ~2x on pastcaps). L7f retunes the Key band on top of this with a 20-hour run, and the two testers judge whether "a worn piece went up" every win reads as a real upgrade. Probe: project files horders/design/loot-chase-20dec/l7e/ (slot counts per place).
+
+## 20. Step L7f built (21 Dec 2026): the Key band on the faster delves
+
+**The change (design call, open to Steve's veto).** Key foes grow +18.5% health and +9.25% damage a Key level (`KEYS.hpPerLevel` 0.185, `dmgPerLevel` 0.0925; were 0.13 / 0.065). Batch F's shorter runs (24-35% more delves an hour), L7b and L7e (every Key win past the caps lifts a worn piece) grew gear faster than the Key ladder: L7d read 82% / 86% Key wins in hours 14-20 and Key +99 by hour 20.
+
+**Measured.** Full 20-hour runs on main c6c71ce with only the two numbers changed (`SEED=s MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, own git worktree and build per value; smoke `DELVES=10` passed first). Key wins hours 14-20 counted as L7d did (`l7a/kw.py`, from minute 780):
+
+| Health / damage a level | Seed 7: Key wins, top Key at h20, fails | Seed 8: same |
+|---|---|---|
+| 0.13 / 0.065 (main, L7d before L7e) | 82%, +99, 0 | 86%, +99, 0 |
+| 0.17 / 0.085 | 85%, +99, 5 dry stretches once at +99 | 66%, +66, 0 |
+| **0.185 / 0.0925 (built)** | **74%, +89, 0** | **70%, +50, 0** |
+| 0.20 / 0.10 | 63%, +64, 12 dry stretches | 48%, +53, 3 dry stretches |
+| 0.26 / 0.13 | about 40% by hour 16 (stopped) | not run |
+
+Gear at hour 20 with 0.185: 115.8 / 90.3 (L7d 125.7 / 135.7). Done-when (55-75% on both seeds, top Key under +99): met, seed 7 at the top of the band.
+
+**What the misses taught.** Harder Keys cost visible upgrades before they cost wins: a lower Key pays fewer embers (8 a level), so fewer Refires, and `firsthour` counts Forge buys as most past-cap upgrades (L7e's Treasure raises seldom move the shown gear score). At 0.20 delves with a Forge buy from hour 14 fell by more than half (55-60 of 160-168, L7d 120-133 of 175-177) and 3-delve dry stretches came back. At 0.17 seed 7 reached +99 at hour 15.5 and went dry from hour 18 (nothing left to climb). `tools/pastcaps.ts` from the L7d hour-15 save could not pick a value: it won 93-99% at 0.13-0.19 and stalled at 0.35 (its save's Keys were built on 0.13).
+
+**Not done:** the two panel testers (min-maxer, veteran) were not re-run on a fresh hour-15 save. Files: project files horders/design/loot-chase-20dec/l7f/ (reports and logs per value and seed, pastcaps outputs).
+
+## 21. Step 5zzb measured (21 Dec 2026): Key rooms by hand, and no way down after a loss
+
+The 5zza panel's veteran and min-maxer died in room 1 of Key +65 five times of five (9-12 s) on `l7d/hero-h15.json`, while the bot won the same Keys. That save predates L7f, so its Key foes are about 38% tougher than the Keys it climbed. So this step measured both that save and a fresh one played on main after L7f (0de2b8b + #1523's game code: `SEED=8 MINUTES=930 WARP=60 SAVE_DIR=... node tools/firsthour.cjs`, save before delve 388, hour 15.5, level 20, Key best Wrackline +49, Kiln own +44 lifted by the floor to +46).
+
+Probe: `tools/roomfeel.ts` now plays a Key run as client/main.ts starts one (`MODE=solo KEY=client|<n> HERO=<save> DUNGEON=<place>`: keyLevelOf, keyTier, the week's Key Omens, no Heat or Grit). Players: `avg` = firsthour's average bot (the Key band is tuned on it), `casual` = reactBot 0.5 s, forgets 90%, `driver` = casual acting 1 s then standing 1.5 s (the play driver). 8 seeds each, Emberwright.
+
+| Save, place, Key | avg wins | casual wins | driver wins | casual/driver dead in room 1 |
+|---|---|---|---|---|
+| Old h15 (pre-L7f), Kiln +65 (floored) | 7/8 | 0/8 | 0/8 | 4/8, 6/8 |
+| Old h15, Glarewell +65 (floored) | 8/8 | 2/8 | 0/8 | 5/8, 7/8 |
+| Fresh h10 (post-L7f), Wrackline +29 (top) | 5/8 | 1/8 | not run | 4/8 |
+| Fresh h15.5, Kiln +46 (floored) | 7/8 | 0/8 | 0/8 | 2/8, 7/8 |
+| Fresh h15.5, Wrackline +49 (top) | 6/8 | 0/8 | 1/8 | 4/8, 7/8 |
+
+Where the casual wins on the fresh h15.5 save (Kiln): +20 7/8, +30 5/8, +38 3/8, +46 0/8. On the fresh h10 save (Wrackline): +12 7/8, +20 2/8, +29 1/8. Old save (Kiln): +35 5/8, +45 5/8, +55 0/8. Room fights cost the casual 75-91% of max health (median) at its own Key against 13-32% for the average bot; bosses are not the problem (the casual rarely reaches one).
+
+**Finding: real, and not only the old save.** The Key band is tuned so the average bot wins about 70% (L7f), and a hand player a step below it (casual) loses room 1 or 2 almost every time at the Key the game gives it, from about hour 10 on. A casual's own Key on the fresh hour-15 save is about +30, 16 levels under what the game hands it.
+
+**No step down.** `keyLevelOf` (sim/hero.ts) is `max(own, best anywhere - floorGap 3)`. A loss steps `keys[place]` down 1, but in a floored place the floor holds the shown Key where it was (Kiln own +44 -> +43, still +46). Even unfloored, -1 a loss takes ~16 losses to reach a casual's level. The loss line "Key -1 to +64" while the next Key still says +65 is a words fix in 5zzd.
+
+**No game change here:** the fix changes the Key ladder, so it is Steve's pick (card in thread "Check Key rooms on a fresh save"). Files: project files horders/design/batch16-step5zzb/ (probe outputs, both saves).
+
+## 22. Step 5zzh (22 Dec 2026): one true loot line, and Keys by hand measured
+
+**The line.** After a run that brought nothing better, the end screen named the lowest Key whose *ordinary* drops pass the lowest worn piece ("Win at Key +98 here: better gear") and left out the chest piece made 1 iLvl over worn gear (L7b), which every win at the hero's own Key gives. It now names the next Key the player will play here:
+
+- Own Key: "Win at Key +46 here: better gear". True on all three saves tried (`KEY=own LIFTS=1 HERO=<save> npx vite-node tools/keyups.ts`: a worn slot got better in 500 of 500 wins each on h10, h15new and l7d/hero-h15).
+- A lower picked Key (5zzb): "Win Key +20: 43% for better gear". The share is the Key sheet's own number; both read `keyUpgradeOdds` (sim/progressline.ts).
+
+Words open to Steve's veto. Checks: tests/key-chase.test.ts, `tools/keychaseshots.cjs` (`PICK=20` for a lower Key; compares the end line with the sheet at 320 and 430 px).
+
+**Keys by hand.** `MODE=solo KEY=<n> DUNGEON=kiln HERO=h15new.json PLAYER=driver|casual` with seeds 1-16, `tools/roomfeel.ts` (it now books each loss by last hit and room, and room health lost by foe):
+
+| Key | driver wins | casual wins | driver deaths by last hit | Crock's share of room health lost (driver / casual) |
+|---|---|---|---|---|
+| +8 | 16/16 | 16/16 | none | 29% / 31% |
+| +20 | 13/16 | 14/16 | Kindled Dead 2, Crock 1 | 33% / 26% |
+| +30 | 2/16 | 7/16 | Bursting Floor 4, Kindled Dead 3, Crock 3, Spout 2, Urn Warden 1, Hound 1 | 30% / 34% |
+
+**No number changed, because no foe stands out.** The Crock costs the most health (about 30%), but it lands 3 of 14 driver deaths at +30 and 3 of 9 casual ones, and its share is about the same at every Key, so it is not what turns a win into a loss. The rooms that cost most at +30 are the two-Spout and Spout rooms (median about 100% of max health for the driver, 58-100% for the casual, 2 runs per room kind, so a hint only). What decides it is the Key level: both models win nearly all at +20 and the driver almost none at +30.
+
+**What this does not explain.** The 5zze testers lost at +8 (one, standing outside the green on purpose), +22 and +26, where the driver model wins most. So the model plays better than a tester steering blind through the driver script; the fix for a player in that spot is the lower Key picker. One place (Kiln), one class (Emberwright), one save. Files: project files horders/design/batch16-step5zzh/.

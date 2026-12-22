@@ -23,6 +23,9 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
   background: linear-gradient(rgba(30, 10, 10, 0.7), rgba(18, 12, 14, 0.94) 38%, #120c0e 60%);
   color: #efe5d6; font: 400 17px/1.3 'Pixelify Sans', var(--sans, sans-serif); text-align: center;
   outline: none; user-select: none; -webkit-user-select: none;
+  /* Pixelify Sans's own "fi" ligature reads as an A ("firings" -> "Arings", 5zv panel): no ligatures. font-feature-settings
+     inherits and the font shorthand below doesn't reset it, unlike font-variant-ligatures. */
+  font-feature-settings: 'liga' 0, 'clig' 0;
 }
 #winflow[hidden] { display: none; }
 #winflow p { margin: 0; }
@@ -118,6 +121,14 @@ body.text-large #winflow .wf-voice { font-size: 24px; }
 
 /* Short phones (320x568): the art and the plates give up a little height so the ways on fit without a scroll. */
 @media (max-width: 360px) { #winflow .wf-row button { font-size: 15px; padding: 0 2px; } }
+/* Batch 16 step 5zzd (5zza panel, 320 Large text: "Go deeper, or see mor" cut at the right edge): at 320 the two ways
+   may wrap onto two lines each, inside the screen, rather than run past it. */
+@media (max-width: 360px) {
+  #winflow .wf-row { gap: 10px; }
+  #winflow .wf-row button { white-space: normal; min-width: 0; line-height: 1.15; }
+  #winflow .wf-row .wf-more { text-align: right; }
+  body.text-large #winflow .wf-row button { font-size: 16px; }
+}
 @media (orientation: portrait) and (max-height: 700px) {
   #winflow { padding-top: max(6px, env(safe-area-inset-top)); }
   #winflow .wf-stage { margin-top: 0; }
