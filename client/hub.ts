@@ -2,7 +2,7 @@
 import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
-  achievementView, collectionOf, keyLevelOf, keysOpen, topKeyWon, wearCosmetic,
+  achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
@@ -37,7 +37,7 @@ import { clock } from '../sim/mastery';
 import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
 import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
-import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyOmens, keyPar, keyPieceShare, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { statSwap } from '../sim/content/words5n';
@@ -1093,7 +1093,7 @@ export class Hub {
       }));
     root.querySelector<HTMLButtonElement>('[data-bounty]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onBounty(); });
     root.querySelector<HTMLButtonElement>('[data-rush]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onRush(); });
-    root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
+    this.bindKey(root);
     root.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) =>
       b.addEventListener('click', () => {
         const kind = b.dataset.wear as 'title' | 'glow' | 'trail';
@@ -1103,6 +1103,44 @@ export class Hub {
           this.render();
         }
       }));
+  }
+
+  /** The Key sheet: the Key slider and its −/+ (batch 16 step 5zzb), and Use the key, which the slider redraws. */
+  private bindKey(root: HTMLElement): void {
+    const h = this.hero();
+    const use = () => root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
+    const slider = root.querySelector<HTMLInputElement>('[data-key-pick]');
+    const info = root.querySelector<HTMLElement>('[data-key-info]');
+    if (!slider || !info) return use();
+    const steps = root.querySelectorAll<HTMLButtonElement>('[data-key-step]');
+    const show = () => {
+      slider.setAttribute('aria-valuetext', `Key +${slider.value}`);
+      steps.forEach((b) => { b.disabled = b.dataset.keyStep === '1' ? slider.value === slider.max : slider.value === slider.min; });
+    };
+    // The sheet hangs from the bottom of the screen, so a shorter text would move the slider under the finger: hold the
+    // tallest text's height (the own Key's, the one under it, the middle and +1 between them show every line there is).
+    const own = Number(slider.max);
+    const now = info.innerHTML;
+    info.style.minHeight = `${Math.max(...[own, own - 1, Math.ceil(own / 2), 1].map((k) => { info.innerHTML = this.keyInfo(k); return info.offsetHeight; }))}px`;
+    info.innerHTML = now;
+    use();
+    const pick = () => { pickKey(h, this.dungeon, Number(slider.value)); info.innerHTML = this.keyInfo(); use(); show(); };
+    // On a wide screen this box sits in the hub, which render() redraws: put the keyboard back where it was.
+    const keep = () => {
+      const at = document.activeElement as HTMLElement | null;
+      const sel = at === slider ? '[data-key-pick]' : at?.dataset.keyStep ? `[data-key-step="${at.dataset.keyStep}"]` : '';
+      this.save();
+      this.render();
+      if (sel && !at?.isConnected) $('tiers').querySelector<HTMLElement>(sel)?.focus();
+    };
+    show();
+    slider.addEventListener('input', pick);
+    slider.addEventListener('change', keep);
+    steps.forEach((b) => b.addEventListener('click', () => {
+      slider.value = String(Number(slider.value) + Number(b.dataset.keyStep));
+      pick();
+      keep();
+    }));
   }
 
   /** Tab mode: Omens and the bounty fold into one row of chips that open sheets. */
@@ -1134,7 +1172,7 @@ export class Hub {
     }
     if (this.keyOpen()) {
       chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">⚿</span>`
-        + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
+        + `<span>Key <b>+${keyPlayed(h, this.dungeon)}</b></span></button>`);
     } else if (keysOpen(h)) {
       // Batch 16 step 5zzd (5zza panel: on the Pressworks the Key chip was gone with no word, and Delve started a plain
       // delve when the tester meant a Key): a dim chip says why there is no Key here.
@@ -1247,7 +1285,23 @@ export class Hub {
   private keyLine(): string {
     if (!this.keyOpen()) return '';
     const h = this.hero();
-    const level = keyLevelOf(h, this.dungeon);
+    const best = h.keyBest?.[this.dungeon];
+    const own = keyLevelOf(h, this.dungeon);
+    // Batch 16 step 5zzb (Steve's pick, 22 Dec 2026): any lower Key can be picked. The slider stays put while it is
+    // dragged; only [data-key-info] redraws (bindPrep).
+    const pick = own < 2 ? '' : `<div class="key-pick"><button type="button" class="sbtn" data-key-step="-1" aria-label="One Key lower">−</button>`
+      + `<input type="range" min="1" max="${own}" step="1" value="${keyPlayed(h, this.dungeon)}" data-key-pick aria-label="Pick your Key">`
+      + `<button type="button" class="sbtn" data-key-step="1" aria-label="One Key higher">+</button></div>`;
+    return `<div class="box key"><div class="lbl">Delver's Key${best ? `<span class="key-best">Best +${best}</span>` : ''}</div>${pick}`
+      + `<div data-key-info>${this.keyInfo()}</div>${this.keyBoardHtml()}</div>`;
+  }
+
+  /** The Key sheet's part that follows the picked Key: the run it opens, what it adds, pays and does to the Key. */
+  private keyInfo(level = keyPlayed(this.hero(), this.dungeon)): string {
+    const h = this.hero();
+    const own = keyLevelOf(h, this.dungeon);
+    const lower = level < own;
+    const share = Math.max(1, Math.round(100 * keyPieceShare(level, own)));
     const tier = keyTier(h.maxTier);
     // Batch 14 fix 7e: the Omens the Key run carries, the world boss's too (as the run's chips count them), and where they come from.
     const mk = omenMakeup(tier, keyOmens(tier, weekOf(Date.now()), level), this.bossOmen(tier));
@@ -1260,8 +1314,7 @@ export class Hub {
     const par = clock(parT);
     const fast = clock(parT * KEYS.fast);
     // A key badge with its level, the run it opens, what each level adds, and how the key moves.
-    return `<div class="box key"><div class="lbl">Delver's Key${best ? `<span class="key-best">Best +${best}</span>` : ''}</div>`
-      + `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
+    return `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div>${from ? `<div class="key-from">${from}</div>` : ''}</div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
@@ -1269,14 +1322,14 @@ export class Hub {
       // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
       // higher" as higher than what he wore, which was 7+ above every drop).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
-      + (level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
+      + (lower ? `<div class="hint">Easier than your own +${own}, and pays less. Your +${own} stays where it is.</div>` : own > 1 ? '<div class="hint">Too hard? Slide to a lower Key: easier, and it pays less.</div>' : '')
+      + (!lower && level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
       // Batch 16 step 5zzd (5zza panel: "up to iLvl 69" while every win gave a 101 piece): past the caps a win's first
       // chest piece is made KEYS.lootOver over a piece you wear (L7b), so the line says so.
-      + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}${keyUpgradePiece(h) ? `, and each win's first chest piece comes ${KEYS.lootOver} iLvl over a piece you wear` : ''}.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
+      + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}${keyUpgradePiece(h) ? `, and ${lower ? `about ${share}% of wins give a` : "each win's"} first chest piece ${lower ? '' : 'comes '}${KEYS.lootOver} iLvl over a piece you wear` : ''}.` : 'Higher Keys drop better loot.'}${lower && level <= (best ?? 0) ? '' : ' A new best Key here lets the Forge go higher too.'}</div>`
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
-      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
-      + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
-      + `${this.keyBoardHtml()}</div>`;
+      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${!lower && keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
+      + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`;
   }
 
   /** P6: every achievement with its progress, title and embers; shared by every class. */

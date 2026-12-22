@@ -1627,6 +1627,13 @@
   .box.key { margin-top: 12px; border-color: rgba(190,140,255,0.38); background: linear-gradient(160deg, rgba(160,110,255,0.10), transparent 60%), var(--card); }
   .key .lbl { color: #c9a2ff; display: flex; justify-content: space-between; align-items: center; }
   .key-best { font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); background: rgba(190,140,255,0.14); border: 1px solid rgba(190,140,255,0.4); border-radius: 999px; padding: 1px 9px; }
+  .key-pick { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .key-pick input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: #c8a0ff; }
+  .key-pick .sbtn { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+  .key-pick .sbtn:disabled { opacity: 0.4; }
+  [data-key-info] { display: flex; flex-direction: column; }
+  .key [data-key-info] .key-ladder { margin-bottom: 12px; }
+  .key [data-key-info] .row2 { margin-top: auto; }
   .key-head { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
   .key-badge { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; align-content: center; background: radial-gradient(circle at 50% 30%, rgba(200,160,255,0.35), rgba(60,30,90,0.6)); border: 1px solid rgba(200,160,255,0.55); box-shadow: 0 0 16px rgba(170,110,255,0.25), inset 0 1px 0 rgba(255,255,255,0.15); }
   .key-badge .kg { font-size: 20px; line-height: 1; color: #e6d4ff; }

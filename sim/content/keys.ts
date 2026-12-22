@@ -157,6 +157,17 @@ export function keyStep(victory: boolean, time: number, level?: number, best?: n
   return 0;
 }
 
+/**
+ * Batch 16 step 5zzb: how often a won Key's first chest piece is the one made over a worn piece (`lootOver`), when the
+ * player picked a Key under their own (`own`, keyLevelOf). Embers, loot item levels and chest steps already grow with
+ * the Key level, but that piece does not: without this a +1 win gave the same sure upgrade as a +46 win. So it falls in
+ * proportion, as the embers do: +23 of +46 is half the wins. Always at the own Key, so bots are untouched. Design call,
+ * open to Steve's veto.
+ */
+export function keyPieceShare(level: number, own: number): number {
+  return level >= own ? 1 : Math.max(0, level) / own;
+}
+
 export function keyEmbers(level: number, victory: boolean): number {
   const win = KEYS.emberPerLevel * Math.max(1, level);
   return victory ? win : Math.floor(win * KEYS.lossEmberShare);
