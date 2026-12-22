@@ -1333,7 +1333,7 @@
     /* Batch 16 step 5zk (casual, 5zf panel: "RESOLVE skills spend it100", cas-008-stuck.png): a 7-letter resource word
        filled the bar's width, so the number touched the words and ran 7 px past the bar. Tighter caps, a gap kept
        before the number, and the words give way (cut) before the number ever leaves the bar. */
-    #heatText { gap: 5px; letter-spacing: 0.04em; }
+    #heatText { gap: 5px; letter-spacing: 0.03em; }
     #heatText > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     #heatText i { margin-left: 4px; font-size: 0.88em; opacity: 1; }
     #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
@@ -1366,7 +1366,8 @@
     #pause .panel { max-width: min(94vw, 680px) !important; width: 100%; display: flex; flex-direction: column; }
     #pause .panel h2 { margin: 0; order: -2; }
     #pause #resumeBtn { order: -1; margin-top: 8px; }
-    #pause .panel > button { align-self: center; min-width: 240px; }
+    #pause .pausefoot { display: contents; }
+    #pause .pausefoot > button { align-self: center; min-width: 240px; }
     #pause .pomens:not(.prun) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #pause .po-h { grid-column: 1 / -1; }
     #quests { width: 180px; font-size: 11px; }
@@ -1582,6 +1583,11 @@
   #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */
+  /* Batch 16 step 5zzt: beside the party frames on a short phone (Hud.placePop). */
+  #ipop.beside b { font-size: 20px; line-height: 1.1; }
+  @media (max-width: 560px) { #ipop b { animation-name: ipopInPhone; transform-origin: 50% 0; } #ipop.beside b { animation: none; } }
+  @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
+  #ipop.beside span { max-width: 100%; font-size: 12px; }
   body.hallsMapOpen #ipop { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
@@ -2190,6 +2196,9 @@
   #end:not([hidden]) #stats > div:nth-child(2) { animation-delay: 0.06s; }
   #end:not([hidden]) #stats > div:nth-child(3) { animation-delay: 0.12s; }
   #end:not([hidden]) #stats > div:nth-child(4) { animation-delay: 0.18s; }
+  /* Batch 16 step 5zzt (min-maxer, 5zzr panel: Resume and Quit run cut off under a Key's long Omens list): the two
+     buttons stay at the bottom of the screen while the sheet scrolls behind them. */
+  .pausefoot { position: sticky; bottom: -16px; z-index: 2; margin: 10px -16px -16px; padding: 10px 16px 16px; background: var(--ink1); box-shadow: 0 -8px 12px -6px rgba(0,0,0,0.6); }
   @media (prefers-reduced-motion: reduce) { #pause .panel, #end #stats > div { animation: none !important; } }
 </style>
 </head>
@@ -2342,8 +2351,10 @@
     <div id="pauseOmens" class="pomens" hidden></div>
     <div id="pauseLog" class="pomens prun" hidden></div>
     <details class="psettings"><summary>Settings</summary><div id="pauseSettings"><div class="opts" id="pauseOpts"></div><div class="credits" id="pauseCredits"></div></div></details>
-    <button class="primary" id="resumeBtn">Resume</button>
-    <button class="ghost" id="quitBtn">Quit run</button>
+    <div class="pausefoot">
+      <button class="primary" id="resumeBtn">Resume</button>
+      <button class="ghost" id="quitBtn">Quit run</button>
+    </div>
   </div>
 </div>
 

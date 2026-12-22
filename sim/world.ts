@@ -10030,8 +10030,10 @@ export class World {
       if (!this.unlocked(slot)) {
         p.bonusSlots = [...(p.bonusSlots ?? []), slot];
         p.cds[slot] = 0;
-        // Ready to press the moment it lights: at least its cost in Heat (not full: full Heat is an Overheat).
-        p.heat = Math.max(p.heat, this.abilityCost(slot));
+        // Ready to press the moment it lights: at least its cost in Heat (not near full: a moment later full Heat vents to
+        // less than it costs), and no wait left from the skill that brought her to half health.
+        p.heat = Math.min(Math.max(p.heat, this.abilityCost(slot)), FIRST_DELVE.midFire.heatTop);
+        p.gcd = 0;
       }
       this.events.push({ type: 'slotLit', slot });
       // Her lines already waiting hold off until the lit banner has been read (FIRST_DELVE.midFire.quiet).

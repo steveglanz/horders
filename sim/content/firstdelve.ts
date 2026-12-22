@@ -110,8 +110,9 @@ export const FIRST_DELVE = {
   /**
    * `quiet` (batch 15 step 13a1): her lines wait this many s after it lights, so none of them takes the banner from
    * "Combustion is lit!" (a stage line due on the same tick replaced it once the rooms changed how runs reach her).
+   * `heatTop`: the most Heat the hero holds as it lights, so an Overheat can't vent it before the press.
    */
-  midFire: { at: 0.5, quiet: 3 },
+  midFire: { at: 0.5, quiet: 3, heatTop: 90 },
   /** The one lit upgrade on the Forge after fight 1 (or after winning it anyway): this action-bar slot opens early. */
   upgrade: { slot: 2 },
   /** Her lines in the opening (opening.md), in place of the seed's pick from sim/content/kilnmother.ts. */
