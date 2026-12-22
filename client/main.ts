@@ -4,7 +4,7 @@ import './clay.css';
 import { keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
-import { playTop, startTier } from '../sim/content/scaling';
+import { placeFloorTier, playTop, startTier } from '../sim/content/scaling';
 import { atSeal, sealed, setSealStands } from '../sim/content/freepart';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
@@ -297,6 +297,20 @@ let lastPlace: DungeonId | null = null;
 function againPlace(): DungeonId {
   return lastPlace && !lastBounty && placeOpen(hero, lastPlace) ? lastPlace : hub.dungeon;
 }
+/**
+ * Batch 16 step 5zzg (22 Dec panel): the hub's tier for that delve, moved up by a win that opens the next one. The hub's
+ * "New" pick at a run's end also raises hub.tier to the new place's door, so a fresh save that lost Kiln tier 1 got
+ * tier 2 from "Delve again" (the Drowned Foundry's door).
+ */
+let lastDelveTier: number | null = null;
+/** Points the hub back at the last delve (its place, and its tier or the one given), for the end screen's buttons. */
+function backToLast(tier = lastBounty ? null : lastDelveTier): void {
+  const place = againPlace();
+  if (hub.dungeon === place && (tier ?? hub.tier) === hub.tier) return;
+  hub.dungeon = place;
+  hub.tier = tier ?? hub.tier;
+  hub.render();
+}
 /** Pause/resume (client/resume.ts): what the live solo delve is saved with, and the log its scene records into. */
 let runInfo: Omit<SavedRun, 'at' | 'ops' | 'check'> | null = null;
 let runLog: RunLog | null = null;
@@ -348,7 +362,7 @@ function finishRun(w: World, quit = false) {
   const before = playTop({ maxTier: topBefore, sealBroken: hero.sealBroken });
   if (!summary.firstDelve && playTop(hero) > before && hub.tier === before) hub.tier = playTop(hero);
   // The hub opens on this tier next time (startTier), so a reload doesn't put you on the tier you haven't beaten yet.
-  if (!lastBounty) hero.lastTier = hub.tier;
+  if (!lastBounty) hero.lastTier = lastDelveTier = hub.tier;
   // Phase 15 Y4: what this delve met goes in the Seen log; the end screen marks the first meetings.
   rewards.seenNew = recordSeen(hero, metIn(w));
   // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
@@ -505,7 +519,7 @@ function startRun(bounty = false, key = false): void {
   }
   lastBounty = bounty;
   lastKey = key;
-  if (!bounty) { lastPlace = hub.dungeon; hub.played(hub.dungeon); }
+  if (!bounty) { lastPlace = hub.dungeon; lastDelveTier = hub.tier; hub.played(hub.dungeon); }
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;
   // ?botparty=bulwark,lumen,duskblade: bot allies in a local party, for performance checks (tools/partyperf.cjs).
   const botParty = params.get('botparty')?.split(',').filter((c): c is keyof typeof CLASSES => c in CLASSES).slice(0, 3);
@@ -727,7 +741,7 @@ function resumeDelve(r: SavedRun): void {
       return;
     }
     if (!r.bounty && !r.key) { hub.dungeon = r.opts.dungeon ?? hub.dungeon; hub.tier = r.opts.tier ?? hub.tier; }
-    if (!r.bounty) { lastPlace = r.opts.dungeon ?? hub.dungeon; hub.played(lastPlace); }
+    if (!r.bounty) { lastPlace = r.opts.dungeon ?? hub.dungeon; lastDelveTier = hub.tier; hub.played(lastPlace); }
     runSeed = r.runSeed;
     runApplied = false;
     lastBounty = r.bounty;
@@ -750,11 +764,12 @@ function resumeDelve(r: SavedRun): void {
 /**
  * CP2 Kiln panel (27 Nov): after a loss, players either quit or replayed the same tier out of spite. A loss above tier 1
  * now offers the tier below beside "Delve again" (plain delves only: keys and bounties have their own ladders).
+ * Batch 16 step 5zzg: never below the place's door (placeFloorTier): the hub would start the door tier again.
  */
 function offerLowerTier(w: World): void {
   const b = el('lowerBtn') as HTMLButtonElement;
   const t = w.summary().tier ?? hub.tier;
-  b.hidden = w.summary().victory || t <= 1 || lastBounty || lastKey || coop?.role === 'guest';
+  b.hidden = w.summary().victory || t <= placeFloorTier(hero, DUNGEONS[w.dungeonId].unlockTier) || lastBounty || lastKey || coop?.role === 'guest';
   b.textContent = `Try tier ${t - 1}`;
   b.dataset.t = String(t - 1);
 }
@@ -952,14 +967,13 @@ el('againBtn').addEventListener('click', () => {
   else if (el('end').classList.contains('rush')) startRush();
   else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
   else {
-    // The place just played, not the hub's pick of the moment (batch 16 step 4a; againPlace).
-    if (hub.dungeon !== againPlace()) { hub.dungeon = againPlace(); hub.render(); }
+    // The place and tier just played, not the hub's pick of the moment (batch 16 steps 4a and 5zzg).
+    backToLast();
     startRun(lastBounty, lastKey);
   }
 });
 el('lowerBtn').addEventListener('click', (e) => {
-  hub.tier = Math.max(1, Number((e.currentTarget as HTMLElement).dataset.t) || 1);
-  hub.render();
+  backToLast(Math.max(1, Number((e.currentTarget as HTMLElement).dataset.t) || 1));
   startRun();
 });
 // A claimed world boss reward is an Epic: the hub's biggest chime (it respects mute like every sound).
@@ -1029,8 +1043,9 @@ el('quitBtn').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   if (!el('title').hidden && el('bag').hidden) startRun();
-  // Enter on the end screen is "Delve again": the same kind of run (a key or bounty run repeats as one).
-  else if (!el('end').hidden) startRun(lastBounty, lastKey);
+  // Enter on the end screen presses its big button, so it goes where the button does. A focused button takes its own Enter,
+  // and the win's chest layer (client/winflow.ts) the one that opens the chest.
+  else if (!el('end').hidden && !e.defaultPrevented && !(e.target as Element).closest?.('button')) el('againBtn').click();
 });
 
 // Pause automatically when the tab or app goes to the background. Android's WebView never hides the page when the app
