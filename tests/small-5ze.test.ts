@@ -42,7 +42,7 @@ describe('batch 16 step 5ze', () => {
   });
 
   it('the Key chase line reads Win at Key', () => {
-    const l = keyChaseLine({ key: 22, ilvl: 48 });
+    const l = keyChaseLine({ key: 22, odds: 100 });
     expect(l).toBe('Win at Key +22 here: better gear');
     expect(l.length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
   });

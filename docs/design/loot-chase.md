@@ -465,3 +465,24 @@ Where the casual wins on the fresh h15.5 save (Kiln): +20 7/8, +30 5/8, +38 3/8,
 **No step down.** `keyLevelOf` (sim/hero.ts) is `max(own, best anywhere - floorGap 3)`. A loss steps `keys[place]` down 1, but in a floored place the floor holds the shown Key where it was (Kiln own +44 -> +43, still +46). Even unfloored, -1 a loss takes ~16 losses to reach a casual's level. The loss line "Key -1 to +64" while the next Key still says +65 is a words fix in 5zzd.
 
 **No game change here:** the fix changes the Key ladder, so it is Steve's pick (card in thread "Check Key rooms on a fresh save"). Files: project files horders/design/batch16-step5zzb/ (probe outputs, both saves).
+
+## 22. Step 5zzh (22 Dec 2026): one true loot line, and Keys by hand measured
+
+**The line.** After a run that brought nothing better, the end screen named the lowest Key whose *ordinary* drops pass the lowest worn piece ("Win at Key +98 here: better gear") and left out the chest piece made 1 iLvl over worn gear (L7b), which every win at the hero's own Key gives. It now names the next Key the player will play here:
+
+- Own Key: "Win at Key +46 here: better gear". True on all three saves tried (`KEY=own LIFTS=1 HERO=<save> npx vite-node tools/keyups.ts`: a worn slot got better in 500 of 500 wins each on h10, h15new and l7d/hero-h15).
+- A lower picked Key (5zzb): "Win Key +20: 43% for better gear". The share is the Key sheet's own number; both read `keyUpgradeOdds` (sim/progressline.ts).
+
+Words open to Steve's veto. Checks: tests/key-chase.test.ts, `tools/keychaseshots.cjs` (`PICK=20` for a lower Key; compares the end line with the sheet at 320 and 430 px).
+
+**Keys by hand.** `MODE=solo KEY=<n> DUNGEON=kiln HERO=h15new.json PLAYER=driver|casual` with seeds 1-16, `tools/roomfeel.ts` (it now books each loss by last hit and room, and room health lost by foe):
+
+| Key | driver wins | casual wins | driver deaths by last hit | Crock's share of room health lost (driver / casual) |
+|---|---|---|---|---|
+| +8 | 16/16 | 16/16 | none | 29% / 31% |
+| +20 | 13/16 | 14/16 | Kindled Dead 2, Crock 1 | 33% / 26% |
+| +30 | 2/16 | 7/16 | Bursting Floor 4, Kindled Dead 3, Crock 3, Spout 2, Urn Warden 1, Hound 1 | 30% / 34% |
+
+**No number changed, because no foe stands out.** The Crock costs the most health (about 30%), but it lands 3 of 14 driver deaths at +30 and 3 of 9 casual ones, and its share is about the same at every Key, so it is not what turns a win into a loss. The rooms that cost most at +30 are the two-Spout and Spout rooms (median about 100% of max health for the driver, 58-100% for the casual, 2 runs per room kind, so a hint only). What decides it is the Key level: both models win nearly all at +20 and the driver almost none at +30.
+
+**What this does not explain.** The 5zze testers lost at +8 (one, standing outside the green on purpose), +22 and +26, where the driver model wins most. So the model plays better than a tester steering blind through the driver script; the fix for a player in that spot is the lower Key picker. One place (Kiln), one class (Emberwright), one save. Files: project files horders/design/batch16-step5zzh/.

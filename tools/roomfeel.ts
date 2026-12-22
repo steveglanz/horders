@@ -11,6 +11,8 @@
 //   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
 //   MODE=solo KEY=client|<n> HERO=<save.json> DUNGEON=kiln: a Delver's Key run (batch 16 step 5zzb, 21 Dec).
 //   VERBOSE=1 prints every room. TUNE='{"escortLast":1}' tries a TWO_FIGHT_TUNE row for DUNGEON (step 5zzi, 22 Dec).
+//   Every lost run is booked by the foe that landed the last hit, the blow, and the room (step 5zzh, 22 Dec), and the
+//   health the player's hero lost in room fights by foe over all runs.
 //   Step 5zi (20 Dec): MODE=group now builds the run as client/main.ts does (halls: true, tier rules, each Fill bot its
 //   own botTree and the hero's level as unlockLevel, partySize), as tools/bossfeel.ts after 5zg; before it the group
 //   rows had no Halls map and bots carried the player's passives. LEASH=0 turns FILL_LEASH off (5zb). PLAYER=driver
@@ -142,6 +144,7 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
   const n = w.heroes.length;
   const wasUp = new Array(n).fill(true);
   let allDownBeforeBoss = false;
+  let by0: Record<string, number> = {};
   while (w.state !== 'ended' && w.time < 900) {
     if (w.state === 'draft') {
       const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0));
@@ -182,6 +185,10 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       live.push('boss');
     }
     const cur = live.length ? open.get(live[0]) : undefined;
+    // Health lost by cause: Player.hurtBy restarts each fight, so count its growth since the last tick.
+    const by = w.heroPlayer(0).hurtBy ?? {};
+    if (cur && cur.kind !== 'boss') for (const k in by) { const d = by[k] - (by0[k] ?? 0); add(lostBy, k, (d >= 0 ? d : by[k]) / w.heroPlayer(0).maxHp); }
+    by0 = { ...by };
     if (!cur) continue;
     if (w.halls) cur.t1 = w.time;
     for (const ev of w.events) {
@@ -234,11 +241,20 @@ const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor
 const all: Room[] = [];
 let wins = 0, wipes = 0;
 const firstHurt: number[] = [];
+const deaths = new Map<string, number>(), deathRooms = new Map<string, number>(), lostBy = new Map<string, number>();
+const add = (m: Map<string, number>, k: string, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
+const tally = (m: Map<string, number>, show: (n: number) => string) => [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${show(n)}`).join(', ');
 for (const seed of seeds) {
   const w = makeWorld(seed);
   const r = play(w, driver(seed));
   if (r.win) wins++;
   if (r.allDownBeforeBoss) wipes++;
+  const p = w.heroPlayer(0);
+  if (!r.win) {
+    const last = r.rooms[r.rooms.length - 1];
+    add(deaths, p.hp > 0 ? 'out of time' : `${p.lastHurtBy ?? '?'}${p.lastBlow ? ` (${p.lastBlow})` : ''}`);
+    add(deathRooms, last?.kind === 'boss' ? 'boss' : `room ${r.rooms.length}`);
+  }
   all.push(...r.rooms);
   const fh = r.rooms.findIndex((x) => x.kind !== 'boss' && x.lost >= ASK);
   firstHurt.push(fh < 0 ? 99 : fh + 1);
@@ -249,6 +265,8 @@ for (const seed of seeds) {
 }
 console.log(`\n## ${mode} ${mode === 'group' || mode === 'solo' ? `${process.env.DUNGEON ?? (mode === 'solo' ? 'coldmarrow' : 'ashvents')} ${process.env.KEY ? `Key ${process.env.KEY}` : `t${process.env.TIER ?? (mode === 'solo' ? 3 : 9)}`}` : 'kiln t1'} ${cls} (player ${player}${process.env.LEASH === '0' ? ', no leash' : process.env.LEASH === 'walk' ? ', walk leash only' : ''}${process.env.HERO ? `, ${process.env.HERO.split('/').pop()}` : ''}) seeds ${seeds.length}`);
 console.log(`wins ${wins}/${seeds.length} | runs with every bot down at once before the boss ${wipes}/${seeds.length} | first room costing >= ${pct(ASK)} (median room #) ${med(firstHurt)}`);
+if (deaths.size) console.log(`deaths by last hit: ${tally(deaths, String)} | where: ${tally(deathRooms, String)}`);
+console.log(`room-fight health lost by foe (share of all): ${tally(new Map([...lostBy].map(([k, n]) => [k, n / Math.max(1e-9, [...lostBy.values()].reduce((a, b) => a + b, 0))])), pct)}`);
 console.log(`| kind | rooms | length median | longest | lost median | rooms costing >= ASK | rooms with no hit | hero low median | worst ${BURST} s median | worst ${BURST} s max | bot downs / room | longest stall median | longest stall max |`);
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const kind of ['trash', 'named', 'hard', 'boss']) {
