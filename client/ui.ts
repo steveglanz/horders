@@ -22,7 +22,8 @@ import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chipt
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
-import { hideTipFor, setTip, setTipLife, toggleTip } from './tips';
+import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
+import { BANNER_WAIT, speaker, type Voice } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -258,6 +259,7 @@ export class Hud {
    */
   private draftRun: { level: number; of: number; took: string } | null = null;
   private bannerTimer = 0;
+  private tickedAt = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
   private bannerBriefAt = 0;
   private bannerNext: BannerNext | undefined;
@@ -434,6 +436,47 @@ export class Hud {
   /** Batch 16 step 5zp: a skill tap short of the resource (the coach says what fills it, once). */
   resourceDenied(w: World): void { this.coach.resourceDenied(w); }
   coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
+  /** Delves the hero being played has done (main.ts): past a few there are no beginner tips (coach.ts PAST_RUNS). */
+  heroRuns?: () => number;
+
+  /** The run on screen, for oneMessage() between ticks. */
+  private world: World | undefined;
+  private wasFight = false;
+  /** The boss-order chip this tick ('' for none), and the other chips. */
+  private orderHtml = '';
+  private chipsHtml = '';
+  /** How long the banner on screen has waited behind something more pressing, ms. */
+  private hushedMs = 0;
+  /** What is speaking now (tools/onemsg5zzj.cjs). */
+  speaking: Voice | undefined;
+
+  /**
+   * Batch 16 step 5zzj: in a fight only the most pressing message shows (client/onemsg.ts). Called every tick and as a
+   * banner or pop comes up. Out of a fight nothing is held back.
+   */
+  private oneMessage(): void {
+    const w = this.world;
+    if (!w) return;
+    const fight = w.state === 'running' && w.phase === 'fight' && !w.stress;
+    const ban = $('banner'), pop = document.getElementById('ipop');
+    const banUp = ban.classList.contains('show');
+    const popUp = !!pop && !pop.hidden, order = popUp && pop.className !== '' && !pop.classList.contains('cheer');
+    const cv = this.coach.voice;
+    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml, banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
+    this.speaking = say;
+    ban.classList.toggle('hush', fight && banUp && say !== 'warn' && say !== 'banner');
+    // "Quenched!" is a cheer, not an order: it shows with the others, but as the one word.
+    if (popUp && !order) pop.classList.toggle('bare', !!say);
+    this.coach.mute(fight && !!cv && cv !== say);
+    this.drawBuffs((!fight || say === 'order' ? this.orderHtml : '') + this.chipsHtml);
+  }
+
+  /** A boss's taunt: flavour, so it never wipes a live warning or a banner still waiting its turn; it comes right after (if nothing else is queued). */
+  taunt(title: string, sub: string, brief: BannerShort): void {
+    const cl = $('banner').classList;
+    if (cl.contains('show') && (this.lastWarn || cl.contains('hush'))) { this.bannerNext ??= { title, sub, ...brief }; return; }
+    this.banner(title, sub, false, undefined, brief);
+  }
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
   private runLevel = -1;
@@ -682,18 +725,37 @@ export class Hud {
       this.rollButton.classList.toggle('cooling', rc > 0.05);
       this.rollButton.hidden = matchMedia('(pointer: coarse)').matches && display.dodge === 'flick';
     }
+    this.world = w;
+    // Batch 16 step 5zzj (small phone, sp-011: the Run level tip it had opened sat over the foe's banner): a chip's tip
+    // closes as a fight starts.
+    const fight = w.state === 'running' && w.phase === 'fight';
+    // The door choice ("Two doors: pick one") goes too: the door is picked, and it hid the room's own banner.
+    if (fight && !this.wasFight) { hideTip(); if (document.getElementById('ipop')?.classList.contains('gold')) this.hidePop(); }
+    this.wasFight = fight;
+    this.coach.runs = this.heroRuns?.() ?? 0;
+    this.coach.busy = this.speaking !== undefined && this.speaking !== 'coach';
     if (!$('pause').hidden || !$('draft').hidden) this.coach.hide();
     else this.coach.tick(w, this.abButtons, this.rollButton);
 
     this.updateTarget(w);
     this.updateQuests(w);
     this.updateBuffs(w);
+    this.oneMessage();
     this.stackTop();
     this.placeBanner();
 
     if (this.showPerf) {
       $('perf').textContent = `${fps.avg.toFixed(0)} fps · p95 ${fps.p95ms.toFixed(1)} ms · ${w.aliveEnemies} enemies`;
     }
+    // A banner waiting behind something more pressing keeps its time (a warning doesn't: it would be stale).
+    if ($('banner').classList.contains('hush') && !this.lastWarn && this.bannerTimer) {
+      const dt = now - this.tickedAt;
+      // (A paused game doesn't tick: that gap moves its time on too, but isn't waiting.)
+      if (this.speaking !== 'hold') this.hushedMs += Math.min(500, dt);
+      if (this.hushedMs > BANNER_WAIT) this.bannerTimer = now - 1;
+      else { this.bannerTimer += dt; if (this.bannerBriefAt) this.bannerBriefAt += dt; }
+    }
+    this.tickedAt = now;
     if (this.bannerBriefAt && now > this.bannerBriefAt) {
       this.bannerBriefAt = 0;
       $('banner').classList.add('brief');
@@ -980,6 +1042,10 @@ export class Hud {
   private updateBuffs(w: World): void {
     const p = w.player;
     const out: string[] = [];
+    // Batch 16 step 5zzj (casual, cas-027: "Vents open" and "Split Flame" at once): one boss order at a time, the lowest
+    // rank first. Where to be right now, then what is on you, then the gold circles (the floor marks those as well).
+    const orders: { rank: number; html: string }[] = [];
+    const order = (rank: number, html: string) => { orders.push({ rank, html }); };
     // Gold soak circles: the Kiln Mother's Brand, or a group boss's vents (owner -2), which need one hero in each.
     const soak = w.telegraphs.find((t) => t.alive && t.kind === 'soak');
     // The Pressworks' Downstroke (owner -3) wants one hero who isn't Pressed under the plate; a Pressed hero stays out.
@@ -988,18 +1054,18 @@ export class Hud {
     const gulp = w.dungeonId === 'hoard' ? w.heroes.findIndex((h) => (h.player.swallowT ?? 0) > 0) : -1;
     if (gulp >= 0) {
       const left = Math.ceil(w.heroes[gulp].player.swallowT ?? 0);
-      out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? `Swallowed ${left}s: allies break the Craw` : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
+      order(2, `<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? `Swallowed ${left}s: allies break the Craw` : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
     }
     // The Flue (raid 4): your Decree's clock, and how to pass it; once passed, how long you're Spent. Allies' seals
     // show on their party frames.
     if (w.dungeonId === 'flue') {
       const mine = w.regentDecree.find((d) => d.hero === w.acting);
-      if (mine) out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.decree)}>Decree ${Math.ceil(mine.t)}s: touch an ally to pass it</span>`);
+      if (mine) order(3, `<span class="buff debuff"${tipAttr(CHIP_TIPS.decree)}>Decree ${Math.ceil(mine.t)}s: touch an ally to pass it</span>`);
       else if ((p.spentT ?? 0) > 0) out.push(`<span class="buff"${tipAttr(CHIP_TIPS.spent)}>Spent ${Math.ceil(p.spentT ?? 0)}s: you can't take a Decree</span>`);
     }
-    if (soak) out.push(`<span class="buff debuff"${tipAttr(press ? CHIP_TIPS.pressed : CHIP_TIPS.soak)}>${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
+    if (soak) order(5, `<span class="buff debuff"${tipAttr(press ? CHIP_TIPS.pressed : CHIP_TIPS.soak)}>${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
     // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
-    if (w.tgMarkT > 0) out.push(`<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.tgPlanted ? (w.heroes.length > 1 ? 'step off your red mark, away from allies!' : 'step off the red mark!') : w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
+    if (w.tgMarkT > 0) order(4, `<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.tgPlanted ? (w.heroes.length > 1 ? 'step off your red mark, away from allies!' : 'step off the red mark!') : w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
     // Batch 16 step 5l (20 Dec panel, 5 testers): every chip carries a one-line tip (data-tip, sim/content/chiptips.ts);
     // a tap on #buffs shows it (UI constructor), a hold or hover too.
     const abText = (name: string) => w.abilities.find((a) => a.name === name)?.text ?? w.classDef.abilities.find((a) => a.name === name)?.text ?? '';
@@ -1034,14 +1100,15 @@ export class Hud {
     if (w.summonsT > 0 && w.bossIndex >= 0 && p.hp > 0) {
       const e = w.enemies[w.bossIndex];
       const inside = (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= SUMMONS.radius ** 2;
-      out.unshift(inside ? `<span class="buff"${tipAttr(CHIP_TIPS.summons)}>Summons: you are inside the ring</span>` : `<span class="buff debuff"${tipAttr(CHIP_TIPS.summons)}>Summons ${Math.ceil(w.summonsT)}s: get inside his gold ring</span>`);
+      if (inside) out.unshift(`<span class="buff"${tipAttr(CHIP_TIPS.summons)}>Summons: you are inside the ring</span>`);
+      else order(0, `<span class="buff debuff"${tipAttr(CHIP_TIPS.summons)}>Summons ${Math.ceil(w.summonsT)}s: get inside his gold ring</span>`);
     }
     // The Brimming (Grandmother Slag's phase 2): are you safe on an island, and for how long, or burning in the pit?
     if (w.islands.some((s) => s.t > 0) && p.hp > 0) {
       const d2 = (s: { x: number; y: number }) => (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
       const on = w.onIsland(p.x, p.y) ? w.islands.filter((s) => s.t > 0).sort((a, b) => d2(a) - d2(b))[0] : undefined;
-      out.unshift(on
-        ? `<span class="buff${on.t <= BRIM.warn ? ' debuff' : ''}"${tipAttr(CHIP_TIPS.islands)}>Island sinks in ${Math.ceil(on.t)}s</span>`
+      if (on && on.t > BRIM.warn) out.unshift(`<span class="buff"${tipAttr(CHIP_TIPS.islands)}>Island sinks in ${Math.ceil(on.t)}s</span>`);
+      else order(1, on ? `<span class="buff debuff"${tipAttr(CHIP_TIPS.islands)}>Island sinks in ${Math.ceil(on.t)}s</span>`
         : `<span class="buff debuff"${tipAttr(CHIP_TIPS.islands)}>Off the islands: the pit burns</span>`);
     }
     if ((p.spentT ?? 0) > 0 && w.setCount('handover') >= 3) out.push(setChip(`Handover +${Math.round(SET_TUNING.hoDamage * 100)}%`, 'handover', 1));
@@ -1053,7 +1120,12 @@ export class Hud {
       const embers = Array.from({ length: SET_TUNING.hkMax }, (_, k) => `<i${k < n ? ' class="on"' : ''}></i>`).join('');
       out.push(`<span class="buff warmth${n > 0 ? ' lit' : ''}${cut ? ' full' : ''}" style="--bc:#ffab52" data-tip="Warmth ${n} of ${SET_TUNING.hkMax}: +${Math.round(n * SET_TUNING.hkDamage * 100)}% damage${cut ? `, ${Math.round(SET_TUNING.hkCut * 100)}% less damage taken` : ''}">${glyph(SET_ICON.hearthkeeper, 13)}Warmth<span class="em">${embers}</span>${cut ? `<b>-${Math.round(SET_TUNING.hkCut * 100)}%</b>` : ''}</span>`);
     }
-    const html = out.join('');
+    // Down, there is nothing to dodge: the down banner says who is coming.
+    this.orderHtml = p.hp > 0 ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
+    this.chipsHtml = out.join('');
+  }
+
+  private drawBuffs(html: string): void {
     if (html !== this.buffsHtml) {
       this.buffsHtml = html;
       $('buffs').innerHTML = html;
@@ -1422,7 +1494,7 @@ export class Hud {
       el.innerHTML = '<b></b><span></span>';
       document.body.appendChild(el);
     }
-    el.className = tone;
+    el.className = tone || 'cheer';
     el.querySelector('span')!.textContent = sub;
     // Restart the pop-in animation when a second pop lands while the first still shows.
     const b = el.querySelector('b')!;
@@ -1438,11 +1510,13 @@ export class Hud {
     if (ban.classList.contains('show')) {
       const br = ban.getBoundingClientRect(), pr = el.getBoundingClientRect();
       if (br.height > 0 && pr.top < br.bottom && pr.bottom > br.top) {
-        if (tone) { ban.classList.remove('show'); this.bannerTimer = 1; } // tick() then starts any banner queued after it
+        if (tone && w.phase === 'fight') { /* 5zzj: oneMessage() keeps the banner for after */ }
+        else if (tone) { ban.classList.remove('show'); this.bannerTimer = 1; } // tick() then starts any banner queued after it
         else el.style.top = `${Math.round(br.bottom + 6)}px`;
       }
     }
     this.popUntil = w.time + secs;
+    this.oneMessage();
   }
 
   /** The Kiln Mother's cool quarter the last time it was announced (-1: none, outside her kiln). */
@@ -1562,6 +1636,11 @@ export class Hud {
       // Batch 15 step 13f (small phone panel, 19 Dec, 320x568 in 2D: "The Coldmarrow  A room wakes when…" lost its
       // end, while the 3D warning line wrapped and read whole). Nothing fits one line: the shortest whole line (`short`,
       // else the sub's first sentence) wraps to two lines instead of losing its end to "…".
+      // Batch 16 step 5zzj: a taller phone's fight banner is one line too; its shorter name makes the room.
+      if (shown === undefined && shortTitle && !this.shortPhone()) {
+        $('bannerTitle').textContent = shortTitle;
+        shown = [short, short && firstSentence(short), sub, firstSentence(sub)].find((s): s is string => !!s && fits(s));
+      }
       if (shown === undefined) {
         shown = short ? firstSentence(short) : firstSentence(sub);
         subEl.textContent = shown;
@@ -1595,17 +1674,19 @@ export class Hud {
     // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
     this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
     this.placeDing();
+    this.hushedMs = 0;
+    this.oneMessage();
   }
 
   /**
    * Shows this banner now and the one already on screen (with its own follow-ups) right after it: a job room's goal
    * goes up before the pack banner that woke on the same tick.
    */
-  bannerFirst(title: string, sub: string): void {
+  bannerFirst(title: string, sub: string, brief: BannerShort = {}): void {
     const b = $('banner');
     const shown = b.classList.contains('show') && !b.classList.contains('warn');
     const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
-    this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined);
+    this.banner(title, sub, false, cur && cur.title !== title ? cur : undefined, brief);
   }
 
   /** Co-op party frames: one row per ally, with class glyph, name and health. */
@@ -1775,6 +1856,8 @@ export class Hud {
     $('hud').hidden = true;
     $('actionbar').hidden = true;
     $('target').hidden = true;
+    this.world = undefined;
+    $('banner').classList.remove('hush');
     // Playtest 11 Dec: the last fight's banner stayed up behind the hub after Quit run or Main menu.
     $('banner').classList.remove('show');
     this.bannerNext = undefined;

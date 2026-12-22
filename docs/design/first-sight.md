@@ -342,3 +342,20 @@ Words and design calls open to Steve's veto. Checks: `tests/smallthings-5zzd.tes
 | 320 Large text: loot toasts over the skill tiles and through the Spark draft (small phone) | Large text zooms toasts 1.18 past their width cap; nothing hid them for the draft | The cap is divided by the zoom; toasts wait while the draft is up |
 | 320 Large text: "Bags & / Forge" on two lines, half under an open gear sheet (small phone) | A five-figure purse pill took the title's room | The title stays one line, 21 px under 360 wide |
 | Not changed | | Taster deaths on delve 2 (measured in 5zz part 2: 0/20 for avg/casual/novice, drive-style play); kid's driver "Paused" box (tooling); red-tinted hero in a telegraph (not in this row) |
+
+## Batch 16 step 5zzj (panel 5zze, 22 Dec 2026, N2): one message at a time in a fight
+
+Steve, 22 Dec: "We need to keep the ui tight and the focus on the screen if possible, it's hard to not overcrowd it." 7 of 8 testers called the fight crowded. Design calls below are open to Steve's veto. Checks: `tests/onemsg-5zzj.test.ts`, and `npx vite build && node tools/onemsg5zzj.cjs <out>` (430x932 and 320x568; main 25 FAIL, branch ALL PASS). It samples every frame of a fight and counts the banner, a big mid-screen order, the coach line and the boss-order chips.
+
+| Finding (tester) | Change |
+|---|---|
+| Two or three texts at once: tip box, banner, chip, mid-screen line (7 of 8) | In a fight only the most pressing one shows (`client/onemsg.ts`): the opening's freeze, a mid-screen order ("Get to the green!"), a warning, a Roll or Quench line, a boss-order chip, any other banner, any other coach line. A room or stage banner waits up to 6 s for its turn, then goes; a warning doesn't wait, it would be stale. "Quenched!" still pops beside a message, as the one word |
+| The tip box in the corner is what to take off (min-maxer, survivors fan, small phone) | No tip box in a fight. A tip whose moment comes in a fight is said after it, at most 2 between two fights; one cut short by a fight comes back. The opening's own lines stay: that is the tutorial |
+| Beginner tips on a hero with 372 delves (veteran) | From 10 delves with that hero (`PAST_RUNS`) no beginner lines (Heat, Omens, Quench, red, gold, stand still, Parry, Shielded, Overheat) and no "Drag to move" steps. Lines for things that first turn up later (gear powers, Ward, stored damage, set bonuses) still show once |
+| Bot name tags (casual) | In a fight a bot has no name over its head, 2D and 3D; its class ring and the party rows say who it is. Co-op friends keep theirs |
+| "Cracked" twice (new player) | Said once, by the warning line. The Fury step's and Split Flame's names no longer float over the boss as well: the same line names them |
+| The big middle room banner (kid) | One line on every phone, with the short tip a small phone already had. The full text is in the pause menu's Recent messages |
+| Two boss orders at once (casual: "Vents open" and "Split Flame") | One order chip at a time: where to stand now, then what is on you, then the gold circles, which the floor marks as well |
+| "Two doors: pick one" stayed up into the fight and hid the room's banner (seen in the check) | It goes when the fight starts, and so does a chip's tip left open (small phone, sp-011) |
+
+Not counted as messages: marks on the floor ("Stand here 3.1"), names over foes, damage numbers, the foe frame's own line.
