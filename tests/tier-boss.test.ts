@@ -29,7 +29,7 @@ describe('TIER_BOSS: bosses sized at every solo tier', () => {
 
   it('a solo hero takes its class share; a party does not', () => {
     const solo = new World({ seed: 1, dungeon: 'glarewell', tier: 11, cls: 'emberwright' });
-    expect(solo.entryBoss!.hp).toBeCloseTo(TIER_BOSS.glarewell!.hp[11] * TIER_BOSS.glarewell!.cls!.emberwright!);
+    expect(solo.entryBoss!.hp).toBeCloseTo(TIER_BOSS.glarewell!.hp[11] * TIER_BOSS.glarewell!.cls!.emberwright! * (SOLO_TIER_SHARE.glarewell?.emberwright?.[11] ?? 1));
     const party = new World({ seed: 1, dungeon: 'glarewell', tier: 11, cls: 'emberwright', party: [{ cls: 'bulwark', name: 'b' }] });
     expect(party.entryBoss!.hp).toBeCloseTo(TIER_BOSS.glarewell!.hp[11]);
   });

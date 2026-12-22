@@ -676,6 +676,43 @@ lumen lead) passes: 4/6, boss 74 s. The Slagbinder party at t11 sits at the 60 s
 /mnt/project-files/horders/classes/batch13-step3b/.
 
 
+## Solo bosses after two fights before the boss (roadmap batch 13 fix step 4a, solo half, 22 Dec 2026)
+
+**What moved them.** Foundry Emberwright, seeds 1-6, tiers 7 / 9 / 12 / 14, by commit: #1433 (dbe4efb) 88 / 66 / 73 / 62 s;
+the commit before batch F step F1 (4df9c7d) 103 / 76 / 70 / 71 s; F1 (#1505, a99daca) 128 / 143 / 164 / 141 s; main e8a42c2
+the same as F1. F1 made the Foundry two fights before the boss with one Spark at the entrance, so a hero meets the Dowager
+Bellows at level 4, not 5, and re-fitted only tiers 2-6. The Kiln run (#1504) did the same and re-fitted only tiers 1-3:
+Kiln Emberwright wins at t5 / 8 / 10 / 12 went 33 -> 10 of 48 at that commit, and at tiers 4-15 from 117 of 144 (19 Dec) to 45.
+
+**The fix.** 38 cells of `SOLO_TIER_SHARE` (sim/world.ts). A second entrance Spark at the Foundry was tried at t7-15 and
+not taken: 24 of 45 cells inside, tiers 13-14 too short. Fitted on seeds 1-12, only where both halves agree or the 12-seed
+median is past 55 / 97 s. The first fit was then played on fresh seeds 13-24 with tiers 7-9 still in it: 40 of 55 cells
+inside against 19 without it, wins 539 against 466 of 660.
+
+**Tiers 7-9 are not re-fitted.** The sweep plays hero-t6 there, up to three tiers behind on gear. The group bosses thread
+reports that with hero-t7/8/9 files (not on main yet) those fights run much shorter, so a cut fitted on hero-t6 could make
+them too short for a player. **Open:** switch the solo sweep to those files, then re-fit tiers 7-9.
+
+**Result**, tiers 1-6 and 10-15, 250 cells, average skill. "Before" was played on e8a42c2, "after" on 9036a193 plus this
+change; other merges in between also moved some cells this change does not touch.
+
+| | before | after |
+|---|---|---|
+| Inside 60-90 s, seeds 1-6 | 188 | 220 |
+| Inside 60-90 s, seeds 7-12 | 179 | 202 |
+| Inside 60-90 s, 12-seed median | 196 | 228 |
+| Outside 50-100 s, seeds 1-6 | 22 | 1 |
+| Wins, 12 seeds | 2698 / 3000 | 2751 / 3000 |
+| Kiln Emberwright wins, tiers 4-6 and 10-15 | 40 / 108 | 88 / 108 |
+
+The 22 left on the 12-seed median run 51-59 s or 91-97 s. They were left alone because the two halves disagree or the miss
+is a few seconds, inside what the seeds swing. The one cell past 50-100 s on seeds 1-6 is Coldmarrow Emberwright t6 (106 s;
+72 s on seeds 7-12, 75 s on all twelve).
+
+**The nightly plays seeds 1-6, not 1-2.** Cells outside 50-100 s after this change, by seeds played: 2 seeds 39, 3 seeds 24,
+4 seeds 13, 6 seeds 1. Seeds 1-2 run long for the Lumen in every place, so two or three seeds stay red on fights that are fine.
+Tiers 7-9 still miss, so the solo nightly stays red until they are re-fitted.
+
 ## Bosses 60-90 s at every solo tier, tier by tier (roadmap batch 15 step 7, 19 Dec 2026)
 
 **Why.** The polish scorecard (P6) failed on the batch 13 tier sweep: 47 of 235 solo boss cells outside 60-90 s. Since

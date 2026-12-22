@@ -1,7 +1,7 @@
 # Vision v2 Checkpoint 1: the full class-by-place bot matrix at average skill (40 seeds per cell), every night
 # and on demand. Report only: the merge gate is the fast subset in ci.yml. The table lands in the run summary
 # and as the matrix-report artifact. Rules: docs/design/fight-budgets.md.
-# Batch 13 step 4: the tier sweep too (SWEEP=1, every tier each door offers, seeds 1-2, one job per place). Its report job
+# Batch 13 step 4: the tier sweep too (SWEEP=1, every tier each door offers, seeds 1-6, one job per place). Its report job
 # lists any boss outside 60-90 s or class under the floor, and fails on a boss median under 50 s or over 100 s.
 name: Matrix nightly
 on:
@@ -105,7 +105,7 @@ jobs:
         run: npx --yes tsx@4.20.6 tools/matrix.ts
         env:
           SWEEP: '1'
-          SEEDS: 1-2
+          SEEDS: 1-6
           PLACES: ${{ matrix.place }}
           BOSSSLOW: ${{ github.event.inputs.bossslow }}
           OUT: sweep-${{ matrix.place }}.json
