@@ -4,6 +4,7 @@
 // neither runs out of the bar.
 //   npx vite build && node tools/resbar5zk.cjs [outDir]     (DIST=<dir> to test another build)
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/resbar5zk'); fs.mkdirSync(out, { recursive: true });
 const dist = path.resolve(process.env.DIST || 'dist');
@@ -36,7 +37,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
         await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
         await page.waitForTimeout(1000);
         await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'kiln'; hb.tier = 3; hb.render(); document.getElementById('startBtn').click(); });
-        await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 20, null, { timeout: 120000 });
+        await runStarted(page, { timeout: 120000 });
         for (const large of [false, true]) {
           await page.evaluate(([lg, cls]) => { document.body.classList.toggle('text-large', lg); const w = window.__ember.scene().world; w.player.heat = cls === 'emberwright' ? 79 : 100; }, [large, cls]);
           await page.waitForTimeout(400);

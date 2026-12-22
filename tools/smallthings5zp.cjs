@@ -9,6 +9,7 @@
 // Fails on a page error or a check below. Usage: npx vite build && node tools/smallthings5zp.cjs <outDir>
 //   (KINDS=names,fit,...  SIZE=320x568  TEXT=large|normal)
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/smallthings5zp');
 fs.mkdirSync(out, { recursive: true });
@@ -42,7 +43,7 @@ const TEXT = process.env.TEXT || 'large';
     const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag}${n}.png`) });
     const startRun = async () => {
       await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'kiln'; hb.tier = 15; hb.render(); document.getElementById('startBtn').click(); });
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 });
+      await runStarted(page);
       // Events pushed here land on the next step, as the sim's own do.
       await page.evaluate(() => {
         const w = window.__ember.scene().world; const step = w.step.bind(w); window.__inj = [];
