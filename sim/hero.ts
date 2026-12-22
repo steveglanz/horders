@@ -2149,8 +2149,8 @@ export function renameRarities(h: HeroProfile): void {
 
 /**
  * Item score a point of each stat adds. Measured with tools/statworth.ts (batch 16 step 5zzze): a point of move speed
- * wins about as many delves as two did at its old 1.4, and pickup range changes nothing in a delve (foes drop no XP to
- * pick up outside a stress run), so it scores 0. docs/design/loot-chase.md section 27.
+ * wins about as many delves as two did at its old 1.4, and pickup range wins no delves (it only brings loot bags
+ * in from farther off, step 5zzzf), so it scores 0. docs/design/loot-chase.md sections 27 and 28.
  */
 export const STAT_SCORE: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 2.8, reach: 0 };
 

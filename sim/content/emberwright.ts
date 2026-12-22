@@ -266,7 +266,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   // Ashguard: defense and utility
   cinderSkin: { id: 'cinderSkin', cls: 'emberwright', name: 'Cinder Skin', branch: 'ashguard', maxRank: 3, text: '+40 max health.' },
   mend: { id: 'mend', cls: 'emberwright', name: 'Mend in Embers', branch: 'ashguard', maxRank: 3, text: 'Heal 2 health every second.' },
-  magnetism: { id: 'magnetism', cls: 'emberwright', name: 'Ember Pull', branch: 'ashguard', maxRank: 3, text: '+40% pickup range, +6% move speed.' },
+  magnetism: { id: 'magnetism', cls: 'emberwright', name: 'Ember Pull', branch: 'ashguard', maxRank: 3, text: '+40% pickup range, +6% move speed.', tip: 'Loot bags on the floor fly to you from 40% farther, and you walk 6% faster.' },
   flicker: { id: 'flicker', ability: 1, cls: 'emberwright', name: 'Flicker', branch: 'ashguard', maxRank: 3, text: 'Blink recharges 1.5s faster and shields you briefly.' },
   blazingSpeed: { id: 'blazingSpeed', ability: 1, cls: 'emberwright', name: 'Hot Heels', branch: 'ashguard', maxRank: 2, text: 'Run 30% faster for 2s after Blink. Rank 2: Blink holds a second charge.' },
   // Top ten step 2: Fusions (FUSIONS above). Branch = their parts' branch.
@@ -299,7 +299,7 @@ export const TALENTS: Record<TalentId, TalentDef> = {
   // Guard: survival
   thickHide: { id: 'thickHide', cls: 'duskblade', name: 'Thick Hide', branch: 'guard', maxRank: 3, text: '+30 max health.' },
   secondWind: { id: 'secondWind', cls: 'duskblade', name: 'Steady Breath', branch: 'guard', maxRank: 3, text: 'Heal 1 health every second.' },
-  nimble: { id: 'nimble', cls: 'duskblade', name: 'Nimble', branch: 'guard', maxRank: 3, text: '+40% pickup range, +7% move speed.' },
+  nimble: { id: 'nimble', cls: 'duskblade', name: 'Nimble', branch: 'guard', maxRank: 3, text: '+40% pickup range, +7% move speed.', tip: 'Loot bags on the floor fly to you from 40% farther, and you walk 7% faster.' },
   evasion: { id: 'evasion', ability: 1, cls: 'duskblade', name: 'Evasion', branch: 'guard', maxRank: 3, text: 'Sidestep recharges 1.5s faster; your next swing crits.' },
   counterstep: { id: 'counterstep', ability: 1, cls: 'duskblade', name: 'Counterstep', branch: 'guard', maxRank: 2, text: 'Sidestep cuts the nearest foe for 60 as you land.', tip: 'Sidestep cuts the nearest foe for 60 as you land. Rank 2: you dodge for twice as long.' },
   riposte: { id: 'riposte', cls: 'duskblade', name: 'Riposte', branch: 'guard', maxRank: 1, capstone: true, text: 'Every 6s, parry the next hit and strike back hard.', tip: "Parry the next hit of 5 or more: you take nothing and strike the nearest foe within 170 px for 140. Ready again 6s later." },

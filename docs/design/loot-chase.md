@@ -616,3 +616,19 @@ Checks: tests/equip-first-5zzzd.test.ts (every spare in five saves: a raise is r
 **Open, not built: pickup range is a dead stat.** Gear still rolls it, the Hero tab says "How far away dropped XP flies to you", and Ember Pull and Nimble promise +40% of it. Taking it out or giving it a job changes every roll, so it is its own step (roadmap 5zzzf).
 
 Checks: tests/stat-score-5zzze.test.ts; `node tools/equipbest5zzy.cjs <out>`.
+
+## 28. Step 5zzzf (22 Dec 2026): pickup range brings loot bags to you
+
+**Design call (Steve may veto): pickup range got a job instead of being taken out.** It stretches how far off a loot bag on the floor flies to you, by the amount the gear or Spark says. With none, a bag is taken at 46 px, as before (`BAG_REACH`, `World.pickupRange`, `World.updateDrops`). Before this it only moved the XP gems of the stress test.
+
+**Why not remove it.** Taking it out of the stat pool gives every item a different roll, turns about a fifth of the bonus stats into ones that win fights (so the Key foes would need another tune), and needs saved gear rewritten, which can't be undone. This way no item, roll, draft or save changes, and undoing it is one line.
+
+**What it is worth.** Little, and it says so: its item score stays 0, so Equip best still never picks a piece for it. It saves steps, not fights. On 12 bot runs a place on main, the bags not taken the moment they fell lay 46-480 px from the hero: about 2 a run in the Kiln, under 1 in the Foundry, Coldmarrow and the Wrackline. A level 40 roll (about +34%) reaches 62 px; with Ember Pull at rank 3 on top, 136 px.
+
+**Words.** Hero tab: "How far away a loot bag on the floor flies to you." Ember Pull and Nimble keep their line and gain a tip: "Loot bags on the floor fly to you from 40% farther, and you walk 6% faster." (7% for Nimble).
+
+**Left alone:** the Lumen's light motes keep their own reach, because they heal and a wider reach would change fights. If Steve would rather have the stat gone, do it together with a Key foe tune.
+
+**Seeded runs.** Loot and draft rules are the same, but a hero wearing pickup range takes some bags sooner, so that seed plays out differently from there. Heroes with none play exactly as before. The fight-budget gate passes in 11 places; Coldmarrow's Emberwright boss fell to 59 s on its 6 seeds (73 on main), and on 48 seeds it is not shorter: 46 wins, medians 61 and 65 s, against 45 wins, 51 and 64 s on main. So its baseline is refreshed. Two Key saves wearing a lot of it win 59 of 80, main 58 (hour-15 save at Kiln +56, hour-10 save at Coldmarrow +18, seeds 1-40).
+
+Checks: tests/pickup-range-5zzzf.test.ts.

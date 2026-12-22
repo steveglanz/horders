@@ -139,6 +139,8 @@ export const JOB_RUNNER: Partial<Record<DungeonId, EnemyKind>> = { glarewell: 's
 export const jobRunner = (d: DungeonId): EnemyKind => JOB_RUNNER[d] ?? 'cinderhound';
 
 export const SHADOW_TIME = 60;
+/** How near a hero has to be to take a loot bag (px), before pickup range. */
+export const BAG_REACH = 46;
 /** Chance that a normal enemy drops an item. */
 const TRASH_DROP = 1 / 800;
 export const PLAYER_RADIUS = 12;
@@ -2653,8 +2655,12 @@ export class World {
     // Crackle Jar (a Relic): crits half as often (and three times as hard, in damageEnemy).
     return (0.05 + 0.12 * (this.rank('searingFocus') + this.rank('precision')) + 0.08 * this.rank('brightWick') + TREE.whetCrit * this.tree('whet') + TREE.sparkCrit * this.tree('spark') + TREE.dazzleCrit * this.tree('dazzle') + this.loadout.critBonus) * (this.player.relic === 'crackleJar' ? RELIC.jarChance : 1);
   }
+  /** Pickup range: gear's Reach times Ember Pull or Nimble. It stretches how far off a loot bag flies to you (updateDrops). */
+  get pickupRange(): number {
+    return (1 + 0.4 * (this.rank('magnetism') + this.rank('nimble'))) * this.loadout.pickupMult;
+  }
   get pickupRadius(): number {
-    return 80 * (1 + 0.4 * (this.rank('magnetism') + this.rank('nimble'))) * this.loadout.pickupMult;
+    return 80 * this.pickupRange;
   }
   get moveSpeed(): number {
     const boost = this.player.hasteT > 0 ? 1.3 : 1;
@@ -14432,11 +14438,13 @@ export class World {
     this.events.push({ type: 'loot', item, equipped, delta, hero: this.acting });
   }
 
+  /** Batch 16 step 5zzzf: pickup range stretches BAG_REACH (it used to move only the stress test's XP gems). */
   private updateDrops(): void {
     const p = this.player;
+    const r2 = sq(BAG_REACH * this.pickupRange);
     for (const d of this.drops) {
       if (!d.alive || !d.item) continue;
-      if (dist2(p.x, p.y, d.x, d.y) <= 46 * 46) {
+      if (dist2(p.x, p.y, d.x, d.y) <= r2) {
         d.alive = false;
         this.takeBag(d.item);
         d.item = null;
