@@ -91,7 +91,7 @@ const RAID_STONE: Record<string, string> = { ashvents: 'pumiceStone', crucible: 
 const RAID_VENT: Record<string, string> = { ashvents: 'fumaroleVent', crucible: 'slagVent', hoard: 'emberVent', smeltery: 'tuyereVent', flue: 'ashVent' };
 /** The ally signal's green (style.ts MASTER.signal[3]): you and your allies. */
 const ALLY_GREEN = 0x5dff8a;
-/** Your own mark in a party (batch 6 step 4): the green rim drawn just outside a red mark that targets you, and the arrowhead over your head in 2D. */
+/** Your own mark in a party (batch 6 step 4): the rim drawn just outside a mark that targets you (youRim), and the arrowhead over your head in 2D. */
 const YOU_RIM = { width: 10, alpha: 1, gap: 8 };
 let DANGER = 0xff3b6b; // the one colour used for enemy attacks
 let SOAK = 0xffc861; // gold: stand in it
@@ -516,7 +516,7 @@ export class GameScene extends Phaser.Scene {
   private arenaGfx: Phaser.GameObjects.Graphics | null = null;
   /** Phase 14 X6: just above enemy bodies and under heroes (Brood egg sacs at a foe's feet). */
   private footGfx: Phaser.GameObjects.Graphics | null = null;
-  /** Your own mark's green rim round a red mark that targets you (batch 6 step 4): over the marks' pixel-art rims (depth 2.02-2.05), under 2.3 so the floor bridge carries it into 3D. */
+  /** Your own mark's rim round a mark that targets you (batch 6 step 4, youRim): over the marks' pixel-art rims (depth 2.02-2.05), under 2.3 so the floor bridge carries it into 3D. */
   private youGfx: Phaser.GameObjects.Graphics | null = null;
   /** Phase 12 W3 (Plate Shift): the Colossus's plate turn as drawn, easing to World.colPlate, and when it was last eased. */
   private plateShown: number | null = null;
@@ -1085,11 +1085,16 @@ export class GameScene extends Phaser.Scene {
   }
 
 
-  /** Your own mark (batch 6 step 4): a green rim just outside a mark of radius r that targets you, over the other heroes' marks. */
-  private youRim(x: number, y: number, r: number): void {
+  /**
+   * Your own mark (batch 6 step 4): a rim just outside a mark of radius r that targets you, over the other heroes' marks.
+   * Green on the Glarewell's gold Brand, which you carry. On a red mark you must leave it is a solid line in the danger
+   * colour (batch 16 step 5zzza; casual, 5zzw panel, read the green as "safe here"): friends' marks have only the dashed
+   * rim, so the one with the bold line is yours, and green is left for you, friends and safe ground. Open to Steve's veto.
+   */
+  private youRim(x: number, y: number, r: number, col = ALLY_GREEN): void {
     if (!this.youGfx) this.youGfx = this.add.graphics().setDepth(2.06);
     this.youGfx.lineStyle(YOU_RIM.width, 0x120d0b, 0.6).strokeCircle(x, y, r + YOU_RIM.gap);
-    this.youGfx.lineStyle(YOU_RIM.width * 0.6, ALLY_GREEN, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
+    this.youGfx.lineStyle(YOU_RIM.width * 0.6, col, YOU_RIM.alpha).strokeCircle(x, y, r + YOU_RIM.gap);
   }
 
   /** The line round your hero, at strength k (0 hides it), just under the hero. */
@@ -1184,9 +1189,9 @@ export class GameScene extends Phaser.Scene {
           const a = -Math.PI / 2 + (k / 12) * Math.PI * 2, d = R - 4 * PROP_PX;
           this.prop('paTgTick', k < 12 - lit ? 2 : last ? 1 : 0, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { mid: true, rot: a, depth: 2.04 });
         }
-        // Your own mark (batch 6 step 4): in a party, the red mark that is yours wears your green rim just outside it, so
-        // you can tell your burst from three others at a glance. Red stays the danger; the green only says "this one is you".
-        if (p.me && heroes.length > 1) this.youRim(p.x, p.y, R);
+        // Your own mark (batch 6 step 4): in a party, the red mark that is yours wears a solid rim just outside it, so
+        // you can tell your burst from three others at a glance (red, not green: youRim).
+        if (p.me && heroes.length > 1) this.youRim(p.x, p.y, R, DANGER);
       }
     }
   }
@@ -2654,6 +2659,9 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a friend's heal under HEAL_SMALL of their health draws no number
           // (the +1 / +2 Sunmote ticks), and the aimed heal draws big from its aimHeal event.
           if (ev.small || ev.aim) break;
+          // Batch 16 step 5zzza (casual, 5zzw panel: a named foe's bar went from 55% to 70% "with no reason"): the Shared
+          // Pain Omen's heal says its name, once for foes standing together, and stays up longer than a number.
+          if (ev.omen) { this.omenHeal(ev.x, ev.y, `${ev.omen} +${Math.max(1, Math.round((ev.share ?? 0) * 100))}%`); break; }
           this.healText(ev.x, ev.y, ev.amount);
           break;
         case 'phase':
@@ -9287,6 +9295,13 @@ export class GameScene extends Phaser.Scene {
     this.floatText(x, y - 50, `${RARITY[rarity as keyof typeof RARITY].name}!`, RARITY[rarity as keyof typeof RARITY].color, 20);
     this.shakeBy(0.15);
     this.punch = Math.max(this.punch, 0.04);
+  }
+
+  /** Batch 16 step 5zzza: an Omen's heal on a foe, by name, in the heal numbers' own look; one for foes standing together. */
+  private omenHeal(x: number, y: number, s: string): void {
+    const sy = y - 40;
+    if (this.floats.some((f) => f.life > 0 && f.age < 0.8 && f.txt.text === s && Math.abs(f.txt.x - x) < 120 && Math.abs(f.txt.y - sy) < 90)) return;
+    this.floatText(x, sy, s, '#7dffb0', 18, true, 2);
   }
 
   /**

@@ -43,7 +43,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
       const again = await page.evaluate(() => ({ text: document.getElementById('againBtn').innerText, key: window.__ember.hero().keys?.kiln }));
       await page.evaluate(() => document.querySelector('#end').scrollTo(0, 1e4));
       await page.screenshot({ path: path.join(out, `${tag}-end.png`) });
-      const ok = hud.level > 0 && hud.timer.startsWith(`Key +${hud.level} · `) && again.text === `Key +${again.key} again` && !errs.length;
+      const ok = hud.level > 0 && hud.timer.startsWith(`Key +${hud.level} · `) && again.text === `On to Key +${again.key}` && !errs.length;
       if (!ok) bad++;
       console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: HUD "${hud.timer}" over "${hud.next}", health bar ${Math.round(hud.hp)} px (Key +${hud.level}) | end button "${again.text}" (Key now +${again.key})${errs.length ? ` ERR ${errs[0]}` : ''}`);
       await ctx.close();
