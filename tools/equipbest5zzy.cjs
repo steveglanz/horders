@@ -1,0 +1,53 @@
+// Batch 16 step 5zzy: on the veteran's hour-15 save, Equip best leaves Hot Rim on, and the other ring's card names the
+// effect you'd lose and fits the sheet. 430x932 and 320x568 (Large text), touch.
+//   npm run build && node tools/equipbest5zzy.cjs <outDir>      DIST=<other build's dist> to check another build
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const out = process.argv[2] || 'tools/shots', dist = process.env.DIST || 'dist';
+fs.mkdirSync(out, { recursive: true });
+const save = fs.readFileSync(path.join(__dirname, 'heroes/hero-h15-rings.json'), 'utf8');
+const srv = http.createServer((q, r) => {
+  const f = path.join(dist, new URL(q.url, 'http://x').pathname === '/hd2d.js' ? 'hd2d.js' : 'index.html');
+  r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html' });
+  r.end(fs.readFileSync(path.resolve(f)));
+}).listen(0);
+let fails = 0;
+const ok = (c, t) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${t}`); if (!c) fails++; };
+async function view(b, [w, hgt], large) {
+  const tag = `${w}${large ? ' Large' : ''}`;
+  const ctx = await b.newContext({ viewport: { width: w, height: hgt }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(([s, big]) => {
+    localStorage.setItem('horders.hero.v1', s);
+    localStorage.setItem('horders.display.v1', JSON.stringify(big ? { text: 'large' } : {}));
+  }, [save, large]);
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => ok(false, `${tag}: page error ${e.message}`));
+  await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=2&hd2d=0`);
+  await page.waitForFunction(() => !!window.__ember && !document.getElementById('startBtn').disabled, null, { timeout: 60000 });
+  await page.evaluate(() => document.getElementById('bagBtn').click());
+  const ring = await page.evaluate(() => { const h = window.__ember.hero(); return h.inventory.find((i) => i.id === h.equipped.ring)?.ringFx; });
+  ok((await page.evaluate(() => document.body.classList.contains('text-large'))) === large, `${tag}: text size as asked`);
+  ok(ring === 'hotRim', `${tag}: the save is loaded, wearing ${ring}`);
+  await page.waitForTimeout(400);
+  ok(!(await page.$('[data-ebest]')), `${tag}: Equip best doesn't offer to take Hot Rim off`);
+  await page.evaluate(() => document.querySelector('#bagList [data-i="i1516"]').click());
+  await page.waitForTimeout(400);
+  const card = await page.evaluate(() => {
+    const el = document.querySelector('#sheetBody .swap-lost'), body = document.getElementById('sheetBody');
+    el?.scrollIntoView({ block: 'center' });
+    const r = el?.getBoundingClientRect();
+    return { text: el?.textContent ?? '', fits: !!r && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && body.scrollWidth <= body.clientWidth + 1 };
+  });
+  ok(card.text === 'You lose Hot Rim: Your crits hit 25% harder', `${tag}: the card names the effect you'd lose: "${card.text}"`);
+  ok(card.fits, `${tag}: the line fits the sheet`);
+  await page.screenshot({ path: path.join(out, `lose-${w}.png`) });
+  await ctx.close();
+}
+(async () => {
+  const b = await chromium.launch();
+  await Promise.all([view(b, [430, 932], false), view(b, [320, 568], true)]);
+  await b.close(); srv.close();
+  console.log(fails ? `${fails} FAIL` : 'ALL PASS');
+  process.exit(fails ? 1 : 0);
+})();
