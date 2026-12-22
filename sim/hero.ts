@@ -1696,6 +1696,15 @@ export function wornPreview(hero: HeroProfile, items: readonly Item[]): HeroProf
   return { ...hero, inventory: hero.inventory.map((i) => (ids.has(i.id) ? asWorn(hero, i) : i)) };
 }
 
+/**
+ * Batch 16 step 5zzzc: `it` and the hero as equip would leave them (the slot's Forge levels carried over), nothing
+ * changed. What an item card compares: read raw, a new piece showed -21.9% damage where putting it on gave +7.8%.
+ */
+export function equipPreview(hero: HeroProfile, it: Item): { hero: HeroProfile; item: Item } {
+  const after = { ...wornPreview(hero, [it]), equipped: { ...hero.equipped, [it.slot]: it.id } };
+  return { hero: after, item: after.inventory.find((i) => i.id === it.id) ?? it };
+}
+
 export function salvage(hero: HeroProfile, itemId: string): number {
   const idx = hero.inventory.findIndex((i) => i.id === itemId);
   if (idx < 0) return 0;

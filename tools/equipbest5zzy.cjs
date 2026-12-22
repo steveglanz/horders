@@ -42,6 +42,18 @@ async function view(b, [w, hgt], large) {
   ok(card.text === 'You lose Hot Rim: Your crits hit 25% harder', `${tag}: the card names the effect you'd lose: "${card.text}"`);
   ok(card.fits, `${tag}: the line fits the sheet`);
   await page.screenshot({ path: path.join(out, `lose-${w}.png`) });
+  // Step 5zzzc: the card's numbers are what Equip then does (Forge levels carried over), read off the Hero tab's sheet rule.
+  const cmp = await page.evaluate(() => {
+    const h = window.__ember.hero(), q = (s) => document.querySelector(`#sheetBody ${s}`);
+    const stats = () => { const it = h.inventory.find((i) => i.id === h.equipped.ring); return { ilvl: it.ilvl, power: it.stats.filter((s) => s.stat === 'power').reduce((a, s) => a + s.value, 0) }; };
+    const el = q('.swap-forge'), r = el?.getBoundingClientRect();
+    const said = { forge: el?.textContent ?? '', line: q('.swap-stats')?.textContent ?? '', gear: [...document.querySelectorAll('#sheetBody .sec-h')].find((e) => /Wearing now/.test(e.textContent))?.textContent ?? '', fits: !!r && r.left >= 0 && r.right <= innerWidth };
+    const a = stats(); q('[data-e="i1516"]').click(); const b = stats();
+    return { ...said, ilvl: b.ilvl, dIlvl: b.ilvl - a.ilvl, power: Math.round((b.power - a.power) * 10) / 10 };
+  });
+  ok(cmp.forge === `Your Forge levels carry over to it: iLvl 58 to ${cmp.ilvl}` && cmp.fits, `${tag}: "${cmp.forge}", and Equip puts it on at iLvl ${cmp.ilvl}`);
+  ok(cmp.line.includes(`${cmp.power > 0 ? '+' : ''}${cmp.power.toFixed(1)}% damage`), `${tag}: "${cmp.line}", and Equip gives ${cmp.power}% damage`);
+  ok(cmp.dIlvl === 0 && /same/.test(cmp.gear), `${tag}: "${cmp.gear}", and Equip moves the ring's iLvl by ${cmp.dIlvl}`);
   await ctx.close();
 }
 (async () => {

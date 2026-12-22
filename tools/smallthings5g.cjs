@@ -82,10 +82,15 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
       const cur = h.inventory.find((i) => i.id === h.equipped[it.slot]);
       const items = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
       const want = Math.round((items.reduce((a, i) => a + i.ilvl, 0) / items.length) * 10) / 10;
-      const after = Math.round(((items.reduce((a, i) => a + i.ilvl, 0) - cur.ilvl + it.ilvl) / items.length) * 10) / 10;
       hub.openItem(it.id);
       const line = [...document.querySelectorAll('#sheet .sec-h')].find((e) => /Wearing now/.test(e.textContent))?.textContent ?? '';
-      return { line, d: Math.round((after - want) * 10) / 10, it: it.ilvl, cur: cur.ilvl };
+      // Batch 16 step 5zzzc: the truth is the Equip button itself (the slot's Forge levels carry over), then put back.
+      const was = JSON.stringify(it), ilvl = it.ilvl, curIlvl = cur.ilvl;
+      document.querySelector('#sheetBody [data-e]').click();
+      const on = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
+      const after = Math.round((on.reduce((a, i) => a + i.ilvl, 0) / on.length) * 10) / 10;
+      delete it.forged; Object.assign(it, JSON.parse(was)); h.equipped[it.slot] = cur.id;
+      return { line, d: Math.round((after - want) * 10) / 10, it: ilvl, cur: curIlvl };
     });
     if (gs) {
       const shown = Number((gs.line.match(/Gear score\s*([+-]?[\d.]+)/) ?? [])[1]);
