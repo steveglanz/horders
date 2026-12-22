@@ -47,7 +47,7 @@ import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
 import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
-import { BRIEF_BOSSES, SHORT_TIP, SHORT_TITLE } from './shorttips';
+import { SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -2202,7 +2202,7 @@ export class GameScene extends Phaser.Scene {
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xfff2b0, life: 0.12 });
           break;
         case 'aimMiss':
-          if (ev.by === w.acting) this.hud.aimMiss(w, ev.hero, ev.full);
+          if (ev.by === w.acting) this.hud.aimMiss(ev.hero, ev.full);
           break;
         case 'aimHeal':
           // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
@@ -2295,16 +2295,16 @@ export class GameScene extends Phaser.Scene {
         }
         case 'castDone':
           if (ev.id === 'together') {
-            // TOGETHER (top ten 9-10): her together-or-apart move. Its name over her; the HUD line says what to do.
+            // TOGETHER (top ten 9-10): her together-or-apart move. The HUD line names it and says what to do (5zzj: its name
+            // no longer floats over her as well).
             const stack = TOGETHER.moves[w.enemies[w.bossIndex]?.kind]?.kind === 'stack';
             this.ring(ev.x, ev.y, 140, stack ? SOAK : DANGER, 0.5);
-            this.floatText(ev.x, ev.y - 70, ev.name, '#ffe2b0', 20);
             // Panel 12 Dec (co-op): the last banner (Anvilfall's) stayed up while Red Iron was the live threat, and the
             // spread line was only a small chip. Its own warning replaces whatever banner is up.
             const party = w.heroes.length > 1;
             this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : party ? 'Spread out, away from allies and adds' : 'It bursts round you: keep adds out of it');
           } else if (ev.id === 'kmCrack') {
-            // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and a pop over her head.
+            // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and the warning line.
             this.burst(ev.x, ev.y, 22);
             // Clay flies off her as she cracks (the floor splits under her: crackArt; she reels: crackReel).
             const be = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
@@ -2315,14 +2315,14 @@ export class GameScene extends Phaser.Scene {
             this.pulseVignette('crack');
             if (!this.coop) this.stop(FURY_FEEL.crack.stopMs / 1000);
             audio.haptics.buzz(FURY_FEEL.crack.buzz);
-            this.floatText(ev.x, ev.y - 90, `Cracked: hit ${bossHim(be?.kind)} now`, '#ffe2b0', 22);
+            // Batch 16 step 5zzj (new player: "Cracked" twice at once): the warning line says it, not a float as well.
+            if (!events.some((x) => x.type === 'castDone' && x.id === 'kmFury')) this.hud.warn(`Cracked! Hit ${bossHim(be?.kind)} now`, `Double damage for ${BOSS_FURY.crack} s`);
             this.crackedAt = w.time;
           } else if (ev.id === 'kmFury') {
             // ...then gets furious: a red ring, a pulse, and the step's name, in the slim warning line (with the Crack's
             // call to hit her when it came with one).
             this.ring(ev.x, ev.y, 160, 0xff5a3a, 0.6);
             if (this.crackedAt !== w.time) { this.pulseVignette('hurt'); this.shakeBy(FURY_FEEL.fury.shake); audio.haptics.buzz(FURY_FEEL.fury.buzz); }
-            this.floatText(ev.x, ev.y - 60, ev.name, '#ff8a6a', 20);
             // His or hers (the Iron Uncle and Cousin Stamp are men), and the Kiln Mother's plain "Fury" steps aren't named twice.
             const fk = w.enemies[w.bossIndex]?.kind;
             const his = bossHim(fk) === 'him' ? 'his' : 'her';
@@ -2892,7 +2892,7 @@ export class GameScene extends Phaser.Scene {
             const key = `visit:${ev.visit}`;
             const vb = visitorBanner(ev.visit, ev.id, !(this.hud.tipSeen?.(key) ?? false));
             if (vb.tipShown) this.hud.markTip?.(key);
-            visitNext = { title: vb.title, sub: vb.sub, short: vb.short };
+            visitNext = { title: vb.title, sub: vb.sub, short: vb.short, oneLine: true };
           }
           // Puts the visitors' banner at the end of a banner chain.
           const withVisit = (n?: BannerNext): BannerNext | undefined => n ? { ...n, next: withVisit(n.next) } : visitNext;
@@ -2918,7 +2918,8 @@ export class GameScene extends Phaser.Scene {
           // name where the full one leaves no room. The full tip goes to the pause menu's "Recent messages".
           // Batch 4 step 3: a version boss's short title is just "Creeping version" (her frame names her), so the tip still fits.
           // Batch 6 step 3 (15 Dec 2026): a boss's arrival brief is one line on every phone (oneLine), not only a short one.
-          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: BRIEF_BOSSES.has(ev.id) };
+          // Batch 16 step 5zzj (kid: the big middle room banner is what they'd take off): so is every room's, and what follows it.
+          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).
@@ -2935,18 +2936,18 @@ export class GameScene extends Phaser.Scene {
               ? (this.hud.compact ? `Named: ${named.name} (${named.affix}).` : `${named.name}: ${namedLine(named.affix).replace(/^A named/, 'a named')}`) : '']
               .map((l) => l.trim()).filter(Boolean);
             if (met && ground.trim()) lines.unshift(ground.trim());
-            this.hud.banner(title, lines.join(' '), false, withVisit(), met ? { shortTitle: brief.shortTitle } : brief);
+            this.hud.banner(title, lines.join(' '), false, withVisit(), met ? { shortTitle: brief.shortTitle, short: !ground.trim() && named?.type === 'namedSpawn' ? `Named: ${named.affix}.` : undefined, oneLine: true } : brief);
           } else if (this.hud.compact && coach === undefined && (omens || heat)) {
             // Phones: the fight tip and floor line first, then the Omens and Heat on a banner of their own,
             // so neither is cut off (a tip, a floor line, the Heat and four Omens don't fit even 4 lines at 320 wide).
             // Kid playtest 13 Dec ("what's Warded? what's an Omen?"): up to two Omens get a banner each saying what they
             // do, then the Heat its own with its line. Three or more (tier 9+, players who know them) are named only.
             // Small-phone recheck 13 Dec: each also carries a few plain words for a short phone's one-line banner.
-            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, unlisted: true, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
+            const heatNext: BannerNext | undefined = heatDef ? { title: `This delve: ${heatDef.name}`, sub: heatText, shortTitle: `Twist: ${heatDef.name}`, unlisted: true, oneLine: true, short: `${heatDef.short}${HEAT_FLOOR_SHORT[heatDef.id] ? ` ${HEAT_FLOOR_SHORT[heatDef.id]}` : ''}` } : undefined;
             const next: BannerNext | undefined = !omens ? heatNext
               : w.omens.length <= 2
-                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, short: OMENS[o].tip, next: n }), heatNext)
-                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', unlisted: true, short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
+                ? w.omens.reduceRight<BannerNext | undefined>((n, o) => ({ title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, oneLine: true, short: OMENS[o].tip, next: n }), heatNext)
+                : { title: 'Omens (foe tricks)', sub: `${w.omens.map((o) => OMENS[o].name).join(', ')}. Details in pause.`, shortTitle: 'Foe tricks', unlisted: true, oneLine: true, short: `${w.omens.length} this delve. Details in pause.`, next: heatNext };
             // A named foe's line comes first, then the Omens and Heat (they used to be dropped when a named foe stepped out).
             this.hud.banner(title, (PHONE_TIP[tip] ?? tip) + ground, false, withVisit(namedNext ? { ...namedNext, next } : next), brief);
           } else if (this.hud.compact && coach === undefined && (shaped || w.stir)) {
@@ -3010,7 +3011,7 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5c: while you lie down in a party, the down banner (what felled you, who is coming) keeps the
           // line; a taunt is flavour and would hide it (downblowcheck saw "You're cooling, little thief" replace it).
           if (w.player.hp <= 0 && w.heroes.length > 1) break;
-          this.hud.banner(ev.who ?? 'The Kiln Mother', ev.line, false, undefined, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
+          this.hud.taunt(ev.who ?? 'The Kiln Mother', ev.line, { short: /^.*?[.!?](?=\s|$)/.exec(ev.line)?.[0], unlisted: true });
           break;
         case 'deeper':
           // Top ten step 6: the Deeper Door's room, and its heat (sim DEEPER).
@@ -3067,8 +3068,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (jobBanner) {
-      if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1]);
-      else this.hud.banner(jobBanner[0], jobBanner[1]);
+      if (events.some((e) => e.type === 'encounterStart' || e.type === 'hallsWake')) this.hud.bannerFirst(jobBanner[0], jobBanner[1], { oneLine: true });
+      else this.hud.banner(jobBanner[0], jobBanner[1], false, undefined, { oneLine: true });
     }
   }
 
@@ -3244,7 +3245,7 @@ export class GameScene extends Phaser.Scene {
       const lk = pingLook(pr.t, now / 1000);
       const lb = al.label;
       if (al.ping.texture.key !== `ping:${pr.kind}`) al.ping.setTexture(`ping:${pr.kind}`);
-      al.ping.setVisible(lb.visible).setScale(0.5 * lk.scale).setAlpha(lk.alpha).setPosition(lb.x, lb.y - lb.displayHeight - 16);
+      al.ping.setVisible(lb.visible || this.tagOff(al.hero)).setScale(0.5 * lk.scale).setAlpha(lk.alpha).setPosition(lb.x, lb.y - lb.displayHeight - 16);
     }
     this.hideCoveredLabels();
 
@@ -5592,6 +5593,14 @@ export class GameScene extends Phaser.Scene {
    * hidden: the boss panel is see-through, so a name under it shows as a smear across the boss's name, and names
    * over the banner's text make both unreadable on a phone. Their health bars and edge arrows stay.
    */
+  /**
+   * Batch 16 step 5zzj (casual: the bots' name tags are what they'd take off the fight): in a fight a bot has no name
+   * over its head; its class ring and colour, and the party rows, say who it is. Friends (co-op) keep theirs.
+   */
+  private tagOff(hero: number): boolean {
+    return this.world.phase === 'fight' && isBotAlly(this.world, hero);
+  }
+
   private hideCoveredLabels(): void {
     const v = this.clearView();
     const full = this.cameras.main.worldView;
@@ -5607,7 +5616,7 @@ export class GameScene extends Phaser.Scene {
       const top = lb.y - lb.displayHeight * lb.originY;
       const hw = lb.displayWidth / 2;
       const behind = !!bw && lb.x + hw > bw.l && lb.x - hw < bw.r && top + lb.displayHeight > bw.t && top < bw.b;
-      const show = top >= v.y && !behind;
+      const show = top >= v.y && !behind && !this.tagOff(al.hero);
       if (lb.visible !== show) lb.setVisible(show);
       if (al.tag && al.tag.visible !== show) al.tag.setVisible(show);
       if (al.mark && al.mark.visible !== show) al.mark.setVisible(show);
@@ -5935,6 +5944,7 @@ export class GameScene extends Phaser.Scene {
     const GAP = 2;
     const list: { al: { hero: number; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Image; name: string }; x: number; y: number; tw: number; mw: number; size: number; text: string }[] = [];
     for (const al of this.allies) {
+      if (this.tagOff(al.hero)) continue;
       const p = view.heroHead(al.hero);
       if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
       const lb = al.label;
