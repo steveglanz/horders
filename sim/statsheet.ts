@@ -117,7 +117,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: pct(gearHaste), value: r1(gearHaste) },
       { from: 'Talents', text: pct(haste - gearHaste), value: r1(haste - gearHaste) },
     ]),
-    row('crit', 'Crit chance', r1(crit), `${(Math.round(crit * 10) / 10).toFixed(1)}%`, `Chance a hit lands as a crit, for ${critMult(h).toFixed(1).replace(/\.0$/, '')} times the damage.`, [
+    row('crit', 'Crit chance', r1(crit), `${(Math.round(crit * 10) / 10).toFixed(1)}%`, `Chance a hit lands as a crit, for ${critMult(h).toFixed(1).replace(/\.0$/, '')} times the damage.${crit >= 100 ? ' At 100% every hit already crits, so more adds nothing.' : ''}`, [
       { from: 'Base', text: `${BASE_CRIT * 100}%`, value: BASE_CRIT * 100 },
       { from: 'Gear', text: pct(gearCrit), value: r1(gearCrit) },
       { from: 'Talents', text: pct(treeCrit), value: r1(treeCrit) },

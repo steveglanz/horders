@@ -12,7 +12,7 @@ export const FIRST_SIGHT = {
   /** Over the first loot rows a hero sees on an end screen. */
   ilvl: 'iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear.',
   /** Lit under the first item a hero opens in the Bags (its Upgrade and Temper buttons). */
-  forge: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl. Temper rerolls its weakest bonus stat.',
+  forge: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl. Temper swaps its weakest bonus stat for a random other one.',
   /** Batch 15 step 13e: lit under the Bags' Equipped row the first time a hero opens the Bags (phones), until it closes. */
   bags: 'Gear score is the average iLvl of what you wear: the higher, the stronger.',
   /** Added to `bags` when a tile carries a set mark (the small icon in its bottom corner). */

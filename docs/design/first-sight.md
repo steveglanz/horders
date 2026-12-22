@@ -359,3 +359,27 @@ Steve, 22 Dec: "We need to keep the ui tight and the focus on the screen if poss
 | "Two doors: pick one" stayed up into the fight and hid the room's banner (seen in the check) | It goes when the fight starts, and so does a chip's tip left open (small phone, sp-011) |
 
 Not counted as messages: marks on the floor ("Stand here 3.1"), names over foes, damage numbers, the foe frame's own line.
+
+## Batch 16 step 5zzk (22 Dec 2026): the 5zze panel's small things
+
+Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, branch ALL PASS, under a minute) and tests/smallthings-5zzk.test.ts. Words are open to Steve's veto. Nothing here adds a line to the fight screen: each word replaces one or goes where a number already floats.
+
+| Finding (tester) | Change |
+|---|---|
+| Party rows jump ~23 px when a cast bar shows, so a tap aims at the wrong friend (co-op duo) | On portrait phones the rows leave the cast bar's room under a foe frame, and in one fight only ever move down |
+| An aimed heal at a full friend, or one out of reach, says nothing (co-op duo) | The friend's row floats "Full health" or "Too far" where "+84" would; the row stays aimed |
+| "Back to town" cut at 320 with Large text (small phone) | Under 360 px wide, beside "Try tier N", it says "Town" |
+| "Red ground" and "Red hits dodged" with Colour-blind on (small phone) | They say pink (client/cbwords.ts) |
+| "Two doors" over the open Map (new player); over the hero at 320x568 (5zzf's check) | The open Map hides it, and it waits for the map to close; on a short phone it goes up under the chips |
+| A gear chip under the Map button (veteran) | A chip ends in "..." at the row's end; its tap still says the whole line |
+| A cleared side room doesn't count, and nothing says so (casual) | "Bonus cleared!", and the rooms line's tip says a side room is a bonus |
+| "Use the key" starts the delve (both Key testers) | "Start Key +46" |
+| What crit over 100% does (min-maxer) | The Crit tile says "Past 100% adds nothing": every hit already crits (World.critChance) |
+| Phoenix Feather's rise unseen in a party (survivors fan) | "You rise again!" mid-screen with the pick-up's ring, in place of the slim banner |
+| "MOOD" (3 testers) | "Twist", the word its tip uses |
+| "Refire ring: 237 of 855 embers" (both Key testers) | "Ring to iLvl 48: 237 of 855 embers" |
+| "Temper rerolls Power" (kid) | "Temper swaps Power (+x), its weakest bonus stat, for a random other one" |
+| "Crock!" names the foe, not the attack (4 testers) | A plain swing floats "Crock's swing!"; named attacks keep their names |
+| 3D: the Ashvents' entrance vents wash out the whole party (5zzf's check) | The jets, fume and stacks dim while your hero is beside them (`VENT_FADE`, client/hd2d/landmarks.ts) and draw before the heroes. Near-white pixels round the party 37% -> 11%, no extra draw |
+
+Not changed: a crit card is still offered past 100% crit, where it adds nothing (it would change every seeded draft; needs its own step).

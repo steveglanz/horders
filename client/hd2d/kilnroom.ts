@@ -683,7 +683,7 @@ export type Shaft = { top: THREE.Vector3; yaw: number; h: number; w: number; gai
  * one shadow draw), glow sprites (flames, fire, cracks, light pools and shafts; one draw), smoke from the mouths, dust
  * in the shafts and the drifting smoke shadow (one draw each). `tick(t)` runs the flicker and drift.
  */
-export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Vector3[]; shafts: Shaft[]; bounds: { w: number; d: number; cx: number; cz: number; y: number }; saver: boolean; noShadow?: boolean }): { group: THREE.Group; tick: (t: number) => void } {
+export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Vector3[]; shafts: Shaft[]; bounds: { w: number; d: number; cx: number; cz: number; y: number }; saver: boolean; noShadow?: boolean }): { group: THREE.Group; tick: (t: number) => void; setGain: (i: number, k: number) => void } {
   const { dressKit, glowKit } = kits();
   const group = new THREE.Group();
   const uT = { value: 0 };
@@ -698,10 +698,16 @@ export function kilnDressing(o: { lit: Placed[]; glow: Placed[]; puffs: THREE.Ve
   }
   const ticks: ((t: number) => void)[] = [];
   if (o.lit.length) { const lm = kitMesh(dressKit, o.lit, false, uT); lm.castShadow = !o.saver; lm.receiveShadow = true; group.add(lm); }
-  if (glow.length) group.add(kitMesh(glowKit, glow, true, uT));
+  const gm = glow.length ? kitMesh(glowKit, glow, true, uT) : null;
+  if (gm) group.add(gm);
   if (o.puffs.length) { const s = smokePuffs(o.puffs); group.add(s.pts); ticks.push(s.tick); }
   if (shaftAt.length) { const d = shaftDust(shaftAt, o.shafts.every((x) => x.cool)); group.add(d.pts); ticks.push(d.tick); }
   // Batch 6 fixes 7f/7g reuse the glow sprites and shafts in other places, without the Kiln's drifting smoke shadow.
   if (!o.noShadow) { const sh = smokeShadow(o.bounds.w, o.bounds.d, o.bounds.cx, o.bounds.cz, o.bounds.y); group.add(sh.mesh); ticks.push(sh.tick); }
-  return { group, tick: (t) => { uT.value = t; for (const f of ticks) f(t); } };
+  // Glow `i` (in the order given) at `k` of its own strength (batch 16 step 5zzk: the Ashvents' jets near the hero).
+  const setGain = (i: number, k: number) => {
+    const a = gm!.geometry.getAttribute('aFx') as THREE.InstancedBufferAttribute;
+    a.setZ(i, (glow[i].gain ?? 1) * k); a.needsUpdate = true;
+  };
+  return { group, setGain, tick: (t) => { uT.value = t; for (const f of ticks) f(t); } };
 }

@@ -53,7 +53,7 @@ All the numbers are in `KEYS` in `sim/content/keys.ts`. The hero side is `applyK
 - **Per class:** `keys` and `keyBest` (the best level beaten in each dungeon) are stored per class, in `CHARACTER_KEYS`, because they measure that hero's power.
 
 **Hub:**
-- In tab mode, a "Key +N" chip for the picked dungeon opens a sheet. It shows the level, tier, Omen count, extra health, par time and best level, plus a "Use the key" button.
+- In tab mode, a "Key +N" chip for the picked dungeon opens a sheet. It shows the level, tier, Omen count, extra health, par time and best level, plus a "Start Key +N" button.
 - In full mode, the same box sits under the bounty.
 - The end screen says "Delver's Key +a → +b" and lists the embers.
 - "Delve again" repeats a key run.

@@ -380,7 +380,33 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
     });
   }
   if (!glow.length && !shafts.length) return null;
-  return kilnDressing({ lit: [], glow, puffs: [], shafts, saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: floorY } });
+  const d = kilnDressing({ lit: [], glow, puffs: [], shafts, saver, noShadow: true, bounds: { w: 1, d: 1, cx: 0, cz: 0, y: floorY } });
+  const last: number[] = at.map(() => 1), n = glow.length / at.length;
+  return {
+    group: d.group,
+    tick: (t, hx, hz) => {
+      d.tick(t);
+      if (hx === undefined || hz === undefined) return;
+      at.forEach((p, j) => {
+        const k = ventFade(p, hx, hz);
+        if (Math.abs(k - last[j]) < 0.01) return;
+        last[j] = k;
+        for (let i = j * n; i < (j + 1) * n; i++) d.setGain(i, k);
+      });
+    },
+  };
+}
+
+/**
+ * Batch 16 step 5zzk (hero-visibility check, 22 Dec 2026): the Ashvents' party starts beside the entrance vents, and the
+ * jets' and fume's light washed all four heroes out in 3D. The fire and fume die down to `low` while your hero is within
+ * `near` sides of the pair and come back by `far`; the stacks themselves stay, shaded
+ * to `stack`, so the place still reads.
+ */
+export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.3 };
+export function ventFade(p: { x: number; z: number; size: number }, hx: number, hz: number, low = VENT_FADE.low): number {
+  const u = Math.min(1, Math.max(0, (Math.hypot(hx - p.x, hz - p.z) / p.size - VENT_FADE.near) / (VENT_FADE.far - VENT_FADE.near)));
+  return low + (1 - low) * u * u * (3 - 2 * u);
 }
 
 /**

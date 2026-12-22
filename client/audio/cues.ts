@@ -563,6 +563,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'sealJob': return ev.stage === 'broken' ? { id: 'mote' } : ev.stage === 'free' ? { id: 'capstone' } : ev.stage === 'ward' ? { id: 'eliteSpawn' } : { id: 'sealWard', after: 0.5 }; // start: after the room's packWake
     // The Deeper Door (top ten step 6): the room's heat is its clock, heard like a Boil-over.
     case 'deeper': return ev.stage === 'heat' ? { id: 'enrage' } : { id: 'eliteSpawn' };
+    case 'aimMiss': return null; // batch 16 step 5zzk: the friend's row says why; the heal's own cast already sounded
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound
     case 'bossEnrage': return null;
     case 'phase': return { id: (c.boss === 'worldShadow' && c.worldBoss && SHADOW_STING[c.worldBoss]) || phaseSting(c.boss, ev.phase), vol: ev.phase >= 3 ? 1.15 : 1 };
