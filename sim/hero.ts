@@ -9,7 +9,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
  * Everything here is pure functions over plain data so it can run on the
  * server later (loot must be rolled server-side once cloud saves exist).
  */
-import { KEYS, keyEmbers, keyIlvl, keyPar, keyStep, keyTier } from './content/keys';
+import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
@@ -97,6 +97,8 @@ export interface HeroProfile {
   /** P3: Delver's Key level per solo dungeon, and the best key level beaten in each (for leaderboards). */
   keys?: Partial<Record<DungeonId, number>>;
   keyBest?: Partial<Record<DungeonId, number>>;
+  /** Batch 16 step 5zzb: the lower Key picked per solo place (pickKey); none = the hero's own Key there. */
+  keyPick?: Partial<Record<DungeonId, number>>;
   /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
   fireTaken?: Partial<Record<DungeonId, number>>;
   /** Batch 7 fix step 5c: per group place or raid, this character's `runs` count at the last sure Treasure from there (SURE_TREASURE). */
@@ -180,7 +182,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -443,6 +445,8 @@ export interface RunRewards {
    */
   keyNext?: number;
   keyFloorBest?: number;
+  /** Batch 16 step 5zzb: the hero's own Key here, when the run was played on a lower picked one (it does not move). */
+  keyOwn?: number;
   keyEmbers?: number;
   /** Batch 6 fix step 6c: embers this win took from built-up fire (grownPlace), on top of the run's own. */
   fireEmbers?: number;
@@ -936,7 +940,10 @@ export function rollLoot(
       const order = [first, ...[...SLOTS].filter((sl) => sl !== first).sort((a, b) => lv(a) - lv(b))];
       items.push(make(rng, order.find(beats) ?? first));
     };
-    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && refireOpen(hero);
+    // Batch 16 step 5zzb: a lower picked Key gives that piece in only a share of its wins (keyPieceShare). Rolled on its
+    // own stream, so every other roll, and every run at the hero's own Key, is the same as before.
+    const share = s.keyLevel ? keyPieceShare(s.keyLevel, keyLevelOf(hero, s.dungeon ?? 'kiln')) : 0;
+    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && refireOpen(hero) && (share >= 1 || new Rng(seed ^ 0x5b2e6d17).next() < share);
     for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
       if (k === 0) (keyMade ? keyPiece : aimedPiece)();
       else {
@@ -1144,7 +1151,7 @@ export function applyRun(
   hero.embers += bagEmbers;
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
-  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
+  let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyOwn' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
   let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
@@ -1388,6 +1395,25 @@ export function keyLevelOf(hero: HeroProfile, d: DungeonId): number {
   return Math.max(own, Math.min(KEYS.maxLevel, topKeyWon(hero) - KEYS.floorGap));
 }
 
+/**
+ * Batch 16 step 5zzb (Steve's pick, 22 Dec 2026): the Key the next Key run here is played at: the lower one picked on
+ * the Key sheet, else the hero's own (keyLevelOf). The floor keeps a place's own Key within KEYS.floorGap of the best
+ * one, so a hand player who loses there had no way down. Bots and the balance tools never pick, so they play keyLevelOf.
+ */
+export function keyPlayed(hero: HeroProfile, d: DungeonId): number {
+  const own = keyLevelOf(hero, d);
+  const pick = hero.keyPick?.[d];
+  return pick === undefined ? own : Math.max(1, Math.min(own, Math.floor(pick)));
+}
+
+/** Batch 16 step 5zzb: picks the Key for a place, from +1 to the hero's own. Its own Key (or over) clears the pick. */
+export function pickKey(hero: HeroProfile, d: DungeonId, level: number): void {
+  const { [d]: _old, ...rest } = hero.keyPick ?? {};
+  const next = level < keyLevelOf(hero, d) ? { ...rest, [d]: Math.max(1, Math.floor(level)) } : rest;
+  if (Object.keys(next).length) hero.keyPick = next;
+  else delete hero.keyPick;
+}
+
 /** Whether this hero can run Delver's Keys yet. */
 export function keysOpen(hero: HeroProfile): boolean {
   return hero.maxTier >= KEYS.unlockTier && hero.level >= KEYS.openLevel && !sealed(hero, 'keys');
@@ -1521,11 +1547,15 @@ function keyTry(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'tryNow' | '
 }
 
 /** P3: moves the key for a key run's dungeon and pays a win (and, batch 7 fix step 5e, a share on a loss). */
-function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> {
+function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyOwn' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> {
   const d = s.dungeon ?? 'kiln';
   const from = s.keyLevel ?? 1;
   const to = Math.max(1, Math.min(KEYS.maxLevel, from + keyStep(s.victory, s.time, from, hero.keyBest?.[d], keyPar(d))));
-  hero.keys = { ...(hero.keys ?? {}), [d]: to };
+  // Batch 16 step 5zzb: a run on a lower picked Key moves the pick (up on a win, down on a loss), never the own Key, so
+  // stepping down costs no ground.
+  const own = keyLevelOf(hero, d);
+  const lower = from < own;
+  if (!lower) hero.keys = { ...(hero.keys ?? {}), [d]: to };
   // Batch 6 fix steps 6a/6e: each place's best Key won sets the Forge cap's Key lead (keyForgeLead in sim/forge.ts).
   const capBefore = keyForgeLead(hero);
   const newBest = s.victory && from > (hero.keyBest?.[d] ?? 0);
@@ -1533,8 +1563,9 @@ function applyKey(hero: HeroProfile, s: RunSummary): Pick<RunRewards, 'keyFrom' 
   const capUp = keyForgeLead(hero) - capBefore;
   const embers = keyEmbers(from, s.victory);
   hero.embers += embers;
+  if (lower) pickKey(hero, d, to);
   const next = keyLevelOf(hero, d);
-  const floor = next > to ? { keyNext: next, keyFloorBest: topKeyWon(hero) } : {};
+  const floor = lower ? { keyOwn: own } : next > to ? { keyNext: next, keyFloorBest: topKeyWon(hero) } : {};
   return { keyFrom: from, keyTo: to, ...floor, keyEmbers: embers, ...(capUp > 0 ? { keyCapUp: capUp } : {}), ...(newBest ? { keyNewBest: true } : {}) };
 }
 

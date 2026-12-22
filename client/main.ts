@@ -18,7 +18,7 @@ import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyPlayed, keysOpen, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -491,7 +491,7 @@ function startRun(bounty = false, key = false): void {
   // P3: a Delver's Key run, solo only: the key's tier, Omens and level for the picked dungeon.
   key = key && !bounty && !stress && keysOpen(hero) && DUNGEONS[hub.dungeon].style === 'solo' && !(coop && coop.roster.length > 1);
   if (key) {
-    const level = keyLevelOf(hero, hub.dungeon);
+    const level = keyPlayed(hero, hub.dungeon);
     const tier = keyTier(hero.maxTier);
     Object.assign(opts, { tier, omens: keyOmens(tier, weekOf(Date.now()), level), keyLevel: level, grit: 0, firstClear: false });
   }
@@ -1565,8 +1565,8 @@ function coopButton(): void {
   if (el('end').classList.contains('openloss')) return;
   if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
   // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
-  // result just moved it to (startRun asks keyLevelOf the same way).
-  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyLevelOf(hero, againPlace())} again` : 'Delve again';
+  // result just moved it to (startRun asks keyPlayed the same way).
+  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyPlayed(hero, againPlace())} again` : 'Delve again';
   again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);
