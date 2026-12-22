@@ -374,6 +374,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // (#end.flowing), so the driver read no "Equip upgrade" on any win. A player taps through it ("Wear it" presses the
     // same .eqUp); lift the layer as its own close() does (without opening More) and read the end screen as before.
     if (await page.evaluate(() => { const f = document.getElementById('winflow'); if (!f || f.hidden) return false; f.hidden = true; document.getElementById('end')?.classList.remove('flowing'); document.body.classList.remove('wf-on'); return true; })) await page.waitForTimeout(150);
+    // Batch 17 step 4: a loss has its own layer too (#lossflow); lift it the same way.
+    if (await page.evaluate(() => { const f = document.getElementById('lossflow'); if (!f || f.hidden) return false; f.hidden = true; document.getElementById('end')?.classList.remove('flowing'); document.body.classList.remove('lf-on'); return true; })) await page.waitForTimeout(150);
     const e = await endSnap();
     const eNew = endNew(e, before, after);
     clock += TIME.end;

@@ -15,6 +15,7 @@ import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classe
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { hideWinFlow } from './winflow';
+import { hideLossFlow, showLossFlow, type LossArt } from './lossflow';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
@@ -2133,6 +2134,7 @@ export class Hud {
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
     // A fresh end screen belongs to a fresh result: the win screen of the last one (main.ts runEnded) comes off it.
     hideWinFlow();
+    hideLossFlow();
     if (hero) setAmuletSkills(hero);
     // Batch 15 step 13f (small phone panel, 19 Dec): a loss's last banner ("Phoenix Feather  You rise from the ashes")
     // stayed up under the end screen, and on the hub after it, since the HUD stops ticking when the run ends.
@@ -2395,7 +2397,25 @@ export class Hud {
     this.endParty(w);
     this.homeCard(w, rewards, hero);
     $('end').hidden = false;
+    // Batch 17 step 4: a lost delve opens on the hand-made loss screen over this one (client/lossflow.ts), with the lines
+    // chosen above. Not the opening's own card, a Boss Rush or the Deeper Door (they pass no rewards).
+    if (!s.victory && rewards && hero && !$('end').classList.contains('home')) {
+      const better = gearUpgrades(hero, rewards.items).length;
+      const worn = rewards.items.filter((it) => Object.values(hero.equipped).includes(it.id)).length;
+      const raised = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
+      const n = rewards.items.length;
+      showLossFlow({
+        title: $('endTitle').textContent ?? '', sub: $('endSub').textContent ?? '', blow: bi.blow, lines, tip: frontTip(false, card.lesson),
+        embers: rewards.carriedEmbers ?? 0, better,
+        pieces: n ? lootFoldLine(n, better, worn, raised, statUpgrades(hero, rewards.items).length) : '',
+        xp: hero.level >= heroMaxLevel() || !rewards.heroXp ? undefined : { level: hero.level, gained: rewards.heroXp, share: hero.xp / heroXpToNext(hero.level) },
+        cause: w.player.lastHurtBy, ...(this.lossArt?.() ?? {}),
+      });
+    }
   }
+
+  /** The loss screen's figures and stillness, set by main.ts (the HUD doesn't know the scene or the 3D look). */
+  lossArt?: () => LossArt;
 
   /**
    * Top ten step 16, "Look at your party": with company (co-op or bots) the end screen lists the other heroes; a tap

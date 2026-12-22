@@ -59,7 +59,7 @@ const srv = http.createServer((q, r) => {
       const l = document.getElementById('lowerBtn'), q = l.getBoundingClientRect();
       const foot = [...document.querySelectorAll('.end-foot button')].filter((x) => !x.hidden && x.getBoundingClientRect().width);
       return {
-        brief: document.getElementById('endBrief')?.innerText ?? '', cut: [...document.querySelectorAll('#endBrief *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth).length,
+        brief: [...document.querySelectorAll('#endBrief > div')].map((d) => d.textContent).join('\n'), cut: [...document.querySelectorAll('#endBrief *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth).length,
         lower: l.hidden ? '' : l.textContent, again: document.getElementById('againBtn').textContent,
         fits: foot.every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && x.scrollWidth <= x.clientWidth + 1; }), h: Math.round(q.height),
       };
@@ -68,7 +68,7 @@ const srv = http.createServer((q, r) => {
     ok(played === 40 && /own Key stays \+46/.test(e.brief) && !/Key -1/.test(e.brief) && !e.cut, `(${tag}) +${played} lost: "${e.brief.replace(/\n/g, ' / ')}"${e.cut ? ' CUT' : ''}`);
     ok(e.lower === 'Try Key +30' && e.fits && e.h >= 44, `(${tag}) buttons "${e.lower}" / "${e.again}", ${e.h} px${e.fits ? '' : ' DO NOT FIT'}`);
     if (e.lower) {
-      await page.locator('#lowerBtn').tap();
+      await page.locator('#lossflow .lf-lower').tap(); // batch 17 step 4: the loss screen lies over the end screen
       await running();
       const n = await page.evaluate(() => { const w = window.__ember.scene().world, h = window.__ember.hero(); return [w.dungeonId, w.keyLevel, h.keys.kiln, h.keyPick?.kiln]; });
       ok(JSON.stringify(n) === '["kiln",30,46,30]', `(${tag}) the button starts ${JSON.stringify(n)} (place, Key, own, picked)`);
