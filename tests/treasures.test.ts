@@ -15,6 +15,8 @@ const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen', 'sla
 /** A Treasure as makeItem makes it, at `rarity` and item level `ilvl`. */
 function treasureItem(id: TreasureId, itemId: string, rarity: Item['rarity'] = 'epic', ilvl = 10): Item {
   const t = TREASURES[id];
+  // Batch L step L3: a ring Treasure comes only as a chest's ring, so name it outright (same rolls as a found one).
+  if (t.slot === 'ring') return makeItem(new Rng(1), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', t.place, t);
   for (let n = 0; n < 50; n++) {
     const it = makeItem(new Rng(n + 1), itemId, 'ring', rarity, ilvl, t.cls ?? 'emberwright', t.place);
     if (it.treasure === id) return it;
@@ -161,6 +163,26 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
     expect(r.treasures).toEqual([{ treasure: 'wheelKnife', rank: 3, embers: RARITY.epic.salvage }]);
     expect(h.embers - before - (r.carriedEmbers ?? 0)).toBe(RARITY.epic.salvage);
     expect(treasureLine(r.treasures![0])).toBe(`Your Wheel Knife is at its best. ${RARITY.epic.salvage} embers instead.`);
+  });
+
+  // Batch 14 fix 7c: past the caps a Treasure copy over the worn one's item level is the drop that beats worn gear.
+  it('a rank-3 copy with a higher item level raises the held one and says so', () => {
+    const h = hero();
+    const held = { ...treasureItem('wheelKnife', 'i1', 'epic', 47), rank: 3 };
+    h.cls = 'duskblade';
+    h.inventory.push(held);
+    h.nextItemId = 2;
+    const copy = treasureItem('wheelKnife', 'i2', 'epic', 48);
+    const r = applyRun(h, 9, run(), false, [copy], []);
+    expect(held.ilvl).toBe(48);
+    expect(r.treasures).toEqual([{ treasure: 'wheelKnife', rank: 3, embers: RARITY.epic.salvage, ilvl: [47, 48] }]);
+    expect(treasureLines(r.treasures!)).toEqual([`Your Wheel Knife took a better copy: iLvl 47 to 48, +${RARITY.epic.salvage} embers.`]);
+    // A copy at or under the held one's item level stays the plain maxed line.
+    const low = treasureItem('wheelKnife', 'i3', 'epic', 40);
+    h.nextItemId = 3;
+    const r2 = applyRun(h, 10, run(), false, [low], []);
+    expect(r2.treasures![0].ilvl).toBeUndefined();
+    expect(held.ilvl).toBe(48);
   });
 
   it('two copies in one run: the first is kept, the second ranks it up', () => {

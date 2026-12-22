@@ -57,8 +57,15 @@ const part = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: n
   for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
   p.setAttribute('color', new THREE.BufferAttribute(a, 3));
   p.deleteAttribute('uv');
+  // Batch 14 fix 6b (Coldmarrow): 0 = plain vertex colour; stone() parts take the place's wall stone where the props'
+  // material is stoneMasked (kilnroom.ts). Other places' prop material ignores it.
+  p.setAttribute('stone', new THREE.BufferAttribute(new Float32Array(n), 1));
   return p;
 };
+/** Marks a part as dressed stone (see `part`'s `stone` attribute). */
+const stone = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes.stone.array as Float32Array).fill(1); return p; };
+/** Marks a part as timber (2): the Hammerdeep's oak, where its prop material carries a wood texture (stoneMasked). */
+const wood = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes.stone.array as Float32Array).fill(2); return p; };
 
 /**
  * Each theme's prop as one geometry with vertex colours, standing on y = 0 with its back to -z (the wall), in 3D units.
@@ -142,30 +149,46 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     parts.push(part(box, '#8a6a34', -0.24, 0.04, 0.02, 0.08, 0.08, 0.3));
     parts.push(part(box, '#8a6a34', 0.24, 0.04, 0.02, 0.08, 0.08, 0.3));
   } else if (id === 'hearthless') {
-    // A dead hearth: a stone surround with a dark mouth, grey ash and two charred logs on the floor before it (no fire).
-    parts.push(part(box, '#5a6070', 0, 0.45, -0.15, 1.0, 0.9, 0.3));
-    parts.push(part(box, '#1c1e24', 0, 0.32, -0.02, 0.56, 0.5, 0.04));
-    parts.push(part(box, '#6a7080', 0, 0.94, -0.12, 1.1, 0.08, 0.36));
+    // A dead hearth: a dressed frost-stone surround (the Coldmarrow's wall ashlar) with a dark mouth under a stone arch,
+    // a mantel with rime along it and three icicles off its lip, grey ash and two charred logs before it (no fire).
+    // Batch 14 fix 6b (18 Dec 2026): it was a plain grey box with a black square, read as a box (step 6 shots).
+    parts.push(stone(part(box, '#c4ccdc', 0, 0.45, -0.15, 1.0, 0.9, 0.3)));
+    parts.push(stone(part(box, '#8a92a4', 0, 0.035, 0.02, 1.08, 0.07, 0.12)));
+    parts.push(part(box, '#14161c', 0, 0.28, -0.02, 0.5, 0.42, 0.04));
+    const arch = new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, false, -Math.PI / 2, Math.PI); arch.rotateX(-Math.PI / 2);
+    parts.push(part(arch, '#14161c', 0, 0.49, -0.02, 0.5, 0.5, 0.04));
+    for (const xx of [-0.31, 0.31]) parts.push(stone(part(box, '#dce4f0', xx, 0.4, 0.0, 0.12, 0.8, 0.06)));
+    parts.push(stone(part(box, '#a4acbc', 0, 0.94, -0.12, 1.1, 0.08, 0.36)));
+    parts.push(part(box, '#b8c8dc', 0, 0.985, -0.1, 0.8, 0.012, 0.2));
+    for (const [x, h] of [[-0.38, 0.16], [0.1, 0.12], [0.42, 0.2]] as const) {
+      const ic = new THREE.ConeGeometry(0.5, 1, 6); ic.rotateX(Math.PI);
+      parts.push(part(ic, '#c8dcf0', x, 0.9 - h / 2, 0.05, 0.05, h, 0.05));
+    }
     parts.push(part(ball, '#7c7e84', 0, 0.03, 0.2, 0.7, 0.08, 0.36));
     const log = new THREE.CylinderGeometry(0.5, 0.5, 1, 8); log.rotateZ(Math.PI / 2);
     parts.push(part(log, '#2a2624', -0.05, 0.08, 0.18, 0.5, 0.12, 0.12), part(log, '#2e2a28', 0.08, 0.1, 0.26, 0.42, 0.11, 0.11));
   } else if (id === 'rime') {
-    // An ice-crusted stone stump with a frosted cap and three icicles hanging off its lip.
-    parts.push(part(cyl, '#5c6a80', 0, 0.35, 0, 0.5, 0.7, 0.5));
-    parts.push(part(cyl, '#d4e4f4', 0, 0.74, 0, 0.56, 0.1, 0.56));
+    // A frost-stone stump (the wall ashlar, a darker foot) with a rime cap and three icicles hanging off its lip.
+    // Batch 14 fix 6b: it was a smooth grey drum under a white lid, read as a plain white post.
+    parts.push(stone(part(cyl, '#8a92a4', 0, 0.04, 0, 0.58, 0.08, 0.58)));
+    parts.push(stone(part(cyl, '#d4dae6', 0, 0.37, 0, 0.5, 0.62, 0.5)));
+    parts.push(part(cyl, '#a8bcd4', 0, 0.71, 0, 0.55, 0.06, 0.55));
+    parts.push(part(ball, '#b4c6dc', 0, 0.74, 0, 0.44, 0.07, 0.44));
     for (const [x, z, h] of [[-0.18, 0.2, 0.3], [0.05, 0.27, 0.22], [0.22, 0.14, 0.34]] as const) {
       const ic = new THREE.ConeGeometry(0.5, 1, 6); ic.rotateX(Math.PI);
       parts.push(part(ic, '#c8dcf0', x, 0.69 - h / 2, z, 0.06, h, 0.06));
     }
   } else if (id === 'drift') {
-    // Snow heaped against the wall: three soft white mounds.
+    // Snow heaped against the wall: three soft white mounds, a frost-stone block half buried in the biggest.
+    parts.push(stone(part(box, '#b4bccc', -0.12, 0.16, -0.14, 0.4, 0.32, 0.3)));
     parts.push(part(ball, '#e4ecf4', 0, 0.1, -0.05, 1.0, 0.42, 0.6));
     parts.push(part(ball, '#d8e2ee', -0.42, 0.06, 0.08, 0.56, 0.26, 0.44));
     parts.push(part(ball, '#dce6f0', 0.4, 0.05, 0.12, 0.5, 0.22, 0.4));
   } else if (id === 'crypt') {
-    // A stone coffin along the wall: a dark box with a lid stepping in, frost on the lid.
-    parts.push(part(box, '#4a4e5e', 0, 0.22, 0, 1.0, 0.44, 0.46));
-    parts.push(part(box, '#5c6072', 0, 0.48, 0, 0.94, 0.08, 0.42));
+    // A stone coffin along the wall in the frost stone, a darker plinth, a lid stepping in, frost on the lid.
+    parts.push(stone(part(box, '#7a8294', 0, 0.04, 0, 1.06, 0.08, 0.52)));
+    parts.push(stone(part(box, '#a4acbc', 0, 0.25, 0, 1.0, 0.38, 0.46)));
+    parts.push(stone(part(box, '#c4ccdc', 0, 0.48, 0, 0.94, 0.08, 0.42)));
     parts.push(part(box, '#c4d0e0', 0, 0.53, 0, 0.7, 0.02, 0.26));
   } else if (id === 'quay') {
     // A stone bollard with a coil of rope round its foot, and a lantern on a post beside it (its glass pale, not lit red).
@@ -192,59 +215,108 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     const wheel = new THREE.TorusGeometry(0.22, 0.03, 5, 16);
     parts.push(part(wheel, '#6e7a7c', 0, 1.32, -0.06));
   } else if (id === 'anvil') {
-    // A great anvil on an oak block, a hammer leaning against the block.
-    parts.push(part(box, '#5a4030', 0, 0.2, 0, 0.5, 0.4, 0.42));
-    parts.push(part(box, '#3e3c46', 0, 0.48, 0, 0.32, 0.16, 0.26));
-    parts.push(part(box, '#4a4854', 0, 0.62, 0, 0.78, 0.14, 0.3));
-    parts.push(part(cone, '#4a4854', 0.5, 0.62, 0, 0.14, 0.24, 0.14).rotateZ(0));
-    parts.push(part(box, '#6a4a30', 0.38, 0.32, 0.3, 0.05, 0.62, 0.05));
-    parts.push(part(box, '#3a3842', 0.38, 0.64, 0.3, 0.24, 0.1, 0.12));
+    // A great anvil on an oak block bound with two iron hoops, a hammer leaning against the block.
+    // Batch 14 fix 6b (Hammerdeep, 18 Dec 2026): iron parts wear the place's riveted plate iron, the oak the pixel
+    // timber (stoneMasked), the anvil got a waist, a horn that points out (it pointed up) and a heel; it read as two
+    // plain boxes in the step 6 shots.
+    parts.push(wood(part(box, '#b8947a', 0, 0.2, 0, 0.5, 0.4, 0.42)));
+    for (const y of [0.08, 0.32]) parts.push(stone(part(box, '#a09890', 0, y, 0, 0.52, 0.04, 0.44)));
+    parts.push(stone(part(box, '#b0a69e', 0, 0.43, 0, 0.42, 0.06, 0.3)));
+    parts.push(stone(part(box, '#a69c94', 0, 0.5, 0, 0.26, 0.1, 0.2)));
+    parts.push(stone(part(box, '#9c928a', 0, 0.62, 0, 0.66, 0.14, 0.3)));
+    const horn = new THREE.ConeGeometry(0.5, 1, 8); horn.rotateZ(-Math.PI / 2);
+    parts.push(stone(part(horn, '#9c928a', 0.5, 0.64, 0, 0.34, 0.26, 0.2)));
+    parts.push(stone(part(box, '#b0a69e', -0.37, 0.62, 0, 0.1, 0.12, 0.24)));
+    parts.push(wood(part(box, '#c8a080', 0.38, 0.32, 0.3, 0.05, 0.62, 0.05)));
+    parts.push(stone(part(box, '#a69c94', 0.38, 0.64, 0.3, 0.24, 0.1, 0.12)));
   } else if (id === 'chain') {
     // An iron bracket high on the wall with three heavy chains hanging from it, the middle one ending in a hook. It
     // swings from the bracket (CHAIN_TOP), so the bracket barely moves.
-    parts.push(part(box, '#3e3c46', 0, CHAIN_TOP, -0.1, 0.7, 0.1, 0.16));
-    for (const [x, l] of [[-0.24, 0.8], [0, 1.05], [0.24, 0.65]] as const) parts.push(part(box, '#5a5866', x, CHAIN_TOP - l / 2, -0.05, 0.06, l, 0.06));
+    // Batch 14 fix 6b (Hammerdeep): the bracket in the plate iron with a backing plate, the chains as links (they were
+    // flat bars).
+    parts.push(stone(part(box, '#b0a69e', 0, CHAIN_TOP + 0.05, -0.14, 0.5, 0.3, 0.04)));
+    parts.push(stone(part(box, '#a69c94', 0, CHAIN_TOP, -0.1, 0.7, 0.1, 0.16)));
+    const link = new THREE.TorusGeometry(0.035, 0.012, 4, 8);
+    for (const [x, l] of [[-0.24, 0.8], [0, 1.05], [0.24, 0.65]] as const) {
+      for (let k = 0, n = Math.round(l / 0.06); k < n; k++) {
+        const g = link.clone(); if (k % 2) g.rotateY(Math.PI / 2); g.scale(1, 1.4, 1);
+        parts.push(part(g, k % 2 ? '#4e4c5a' : '#5e5c6a', x, CHAIN_TOP - 0.04 - k * 0.06, -0.05));
+      }
+    }
     const hook = new THREE.TorusGeometry(0.08, 0.025, 4, 10, Math.PI * 1.4);
     parts.push(part(hook, '#6a6876', 0, CHAIN_TOP - 1.12, -0.05));
   } else if (id === 'quench') {
     // A long iron trough of dark water on two feet.
-    parts.push(part(box, '#3a3a44', 0, 0.22, 0, 0.94, 0.36, 0.48));
-    parts.push(part(box, '#1e2a3a', 0, 0.405, 0, 0.84, 0.02, 0.38));
+    // Batch 14 fix 6b (Hammerdeep): the trough in the riveted plate iron with a rolled rim and corner straps.
+    parts.push(stone(part(box, '#b4aaa2', 0, 0.22, 0, 0.94, 0.36, 0.48)));
+    parts.push(stone(part(box, '#a09890', 0, 0.41, 0, 0.98, 0.04, 0.52)));
+    for (const x of [-0.44, 0.44]) parts.push(stone(part(box, '#948a82', x, 0.22, 0, 0.05, 0.38, 0.5)));
+    parts.push(part(box, '#1e2a3a', 0, 0.425, 0, 0.84, 0.02, 0.38));
     parts.push(part(box, '#2a2a32', -0.36, 0.03, 0, 0.12, 0.06, 0.52), part(box, '#2a2a32', 0.36, 0.03, 0, 0.12, 0.06, 0.52));
   } else if (id === 'ingot') {
     // Iron ingots stacked on a wooden pallet, two layers crosswise.
-    parts.push(part(box, '#6a5038', 0, 0.04, 0, 0.8, 0.08, 0.6));
-    for (const x of [-0.24, 0, 0.24]) parts.push(part(box, '#5e5c68', x, 0.15, 0, 0.18, 0.14, 0.52));
-    for (const z of [-0.16, 0.08]) parts.push(part(box, '#6a6874', 0, 0.29, z, 0.62, 0.14, 0.18));
+    // Batch 14 fix 6b (Hammerdeep): a slatted oak pallet on three runners and tapered ingots in the plate iron; it read
+    // as a plain pale block.
+    for (const z of [-0.24, 0, 0.24]) parts.push(wood(part(box, '#a08068', 0, 0.03, z, 0.8, 0.06, 0.1)));
+    for (const x of [-0.3, -0.1, 0.1, 0.3]) parts.push(wood(part(box, '#b8947a', x, 0.075, 0, 0.16, 0.03, 0.62)));
+    const bar = new THREE.CylinderGeometry(0.5, Math.SQRT1_2, 1, 4, 1); bar.rotateY(Math.PI / 4);
+    for (const x of [-0.24, 0, 0.24]) parts.push(stone(part(bar, '#a69c94', x, 0.16, 0, 0.18, 0.14, 0.52)));
+    for (const z of [-0.16, 0.08]) parts.push(stone(part(bar, '#bcb2aa', 0, 0.3, z, 0.62, 0.14, 0.18)));
   } else if (id === 'fumarole') {
-    // Batch 6 fix 7g: an iron fire box sunk in the ash with a grate on top (smoke rises off it), a smaller one beside
-    // it. Was a stone vent cone: domes and pots are the Kiln's own sign. No glow: the landmark's grates burn.
-    parts.push(part(box, '#4a4440', 0, 0.16, 0, 0.8, 0.32, 0.6), part(box, '#241c1a', 0, 0.325, 0, 0.66, 0.01, 0.46));
-    for (let k = 0; k < 5; k++) parts.push(part(box, '#5e5650', -0.28 + k * 0.14, 0.34, 0, 0.05, 0.04, 0.5));
-    parts.push(part(box, '#524a44', 0.58, 0.1, 0.2, 0.36, 0.2, 0.32), part(box, '#241c1a', 0.58, 0.205, 0.2, 0.26, 0.01, 0.22));
+    // Batch 6 fix 7g: a fire box sunk in the ash with a grate on top (smoke rises off it), a smaller one beside it. Was a
+    // stone vent cone: domes and pots are the Kiln's own sign. No glow: the landmark's grates burn.
+    // Batch 14 fix 6b (Ashvents, 18 Dec 2026): it was two plain dark boxes with slats, read as wooden crates (step 6
+    // shots). Now a vent pit walled in the Ashvents' own rose ash ashlar (stone(), the wall texture) under a paler
+    // coping, sooted at the mouth, a sulphur-stained ash ring at its foot and an iron grate of crossed bars over a black
+    // pit; the small one beside it is a round stone vent ring with its own grate.
+    parts.push(part(ball, '#8a7c70', 0, 0.02, 0, 1.06, 0.06, 0.8));
+    parts.push(part(ball, '#a89c5c', 0.08, 0.025, 0.18, 0.5, 0.04, 0.3));
+    parts.push(stone(part(box, '#d4bcb0', 0, 0.15, 0, 0.8, 0.3, 0.6)));
+    parts.push(stone(part(box, '#ecdcd0', 0, 0.32, 0, 0.88, 0.06, 0.68)));
+    parts.push(part(box, '#120c0a', 0, 0.353, 0, 0.6, 0.008, 0.42));
+    parts.push(part(box, '#3e3430', 0, 0.3, 0.301, 0.46, 0.04, 0.006));
+    for (let k = 0; k < 4; k++) parts.push(part(box, '#3a3230', -0.21 + k * 0.14, 0.362, 0, 0.04, 0.03, 0.46));
+    for (let k = 0; k < 3; k++) parts.push(part(box, '#2e2826', 0, 0.37, -0.14 + k * 0.14, 0.62, 0.025, 0.035));
+    const ring = new THREE.CylinderGeometry(0.5, 0.56, 1, 12, 1, true);
+    parts.push(stone(part(ring, '#d0b8ac', 0.62, 0.1, 0.24, 0.38, 0.2, 0.38)));
+    parts.push(stone(part(new THREE.TorusGeometry(0.5, 0.11, 5, 12).rotateX(Math.PI / 2), '#e4d2c6', 0.62, 0.2, 0.24, 0.38, 0.38, 0.38)));
+    parts.push(part(cyl, '#120c0a', 0.62, 0.17, 0.24, 0.34, 0.01, 0.34));
+    for (const d of [-0.07, 0.07]) parts.push(part(box, '#3a3230', 0.62 + d, 0.215, 0.24, 0.03, 0.025, 0.36), part(box, '#2e2826', 0.62, 0.22, 0.24 + d, 0.36, 0.02, 0.03));
   } else if (id === 'obsidian') {
     // Three tall black obsidian shards leaning out of a rubble foot.
     for (const [x, z, h, r, c] of [[-0.22, 0, 1.2, 0.12, '#2a2228'], [0.1, 0.06, 0.9, -0.15, '#342a30'], [0.32, -0.04, 0.7, 0.2, '#2e2428']] as const) {
       const sh = new THREE.ConeGeometry(0.5, 1, 4); sh.rotateZ(r);
       parts.push(part(sh, c, x, h / 2, z, 0.2, h, 0.16));
     }
-    parts.push(part(ball, '#7a6864', 0, 0.04, 0.05, 0.9, 0.12, 0.5));
+    // Batch 14 fix 6b (Ashvents): the rubble foot is broken ashlar (stone()), so the shards stand out of the place's stone.
+    parts.push(stone(part(ball, '#b8a49c', 0, 0.04, 0.05, 0.9, 0.12, 0.5)));
   } else if (id === 'cairn') {
     // A cairn of flat stones, each smaller than the one below, and a little one beside it.
-    for (const [y, r] of [[0.06, 0.5], [0.17, 0.42], [0.28, 0.34], [0.38, 0.26], [0.47, 0.18]] as const) parts.push(part(cyl, y % 0.22 < 0.11 ? '#8a7a74' : '#9a8a84', 0.02 * Math.sin(y * 40), y, 0, r, 0.1, r * 0.9));
-    parts.push(part(cyl, '#8e7e78', 0.48, 0.05, 0.22, 0.24, 0.1, 0.22), part(cyl, '#9e8e88', 0.48, 0.14, 0.22, 0.16, 0.08, 0.15));
+    // Batch 14 fix 6b (Ashvents): the stones are slabs of the place's rose ash ashlar (stone()), not smooth grey discs.
+    for (const [y, r] of [[0.06, 0.5], [0.17, 0.42], [0.28, 0.34], [0.38, 0.26], [0.47, 0.18]] as const) parts.push(stone(part(cyl, y % 0.22 < 0.11 ? '#c8b4aa' : '#dcc8be', 0.02 * Math.sin(y * 40), y, 0, r, 0.1, r * 0.9)));
+    parts.push(stone(part(cyl, '#ccb8ae', 0.48, 0.05, 0.22, 0.24, 0.1, 0.22)), stone(part(cyl, '#e0ccc2', 0.48, 0.14, 0.22, 0.16, 0.08, 0.15)));
   } else if (id === 'pumice') {
     // Pale pumice boulders heaped against the wall.
     parts.push(part(ball, '#d0c4bc', 0, 0.26, -0.05, 0.62, 0.52, 0.56));
     parts.push(part(ball, '#c4b6ae', -0.44, 0.17, 0.1, 0.4, 0.34, 0.38));
     parts.push(part(ball, '#dacec6', 0.42, 0.14, 0.14, 0.34, 0.28, 0.32));
   } else if (id === 'press') {
-    // A small stamping press: two posts on a base, a crossbeam, and the ram hanging over the die (the press strokes).
-    parts.push(part(box, '#4a4a36', 0, 0.08, 0, 0.8, 0.16, 0.5));
-    parts.push(part(box, '#6a6a4a', -0.32, 0.6, -0.05, 0.12, 1.0, 0.14), part(box, '#6a6a4a', 0.32, 0.6, -0.05, 0.12, 1.0, 0.14));
-    parts.push(part(box, '#8a8058', 0, 1.12, -0.05, 0.8, 0.14, 0.18));
-    parts.push(part(box, '#5a5a42', 0, 0.78, 0, 0.36, 0.3, 0.3));
-    parts.push(part(box, '#9a9070', 0, 0.2, 0, 0.4, 0.08, 0.32));
+    // A small screw press: a riveted iron base, two posts, a crossbeam with brass bolt heads, the screw spindle and its
+    // handle bar over it, and the ram hanging over a brass die (the press strokes). The iron parts wear the Pressworks'
+    // riveted plate (stone(), see halls3d.ts propTex). Batch 14 fix 6b (18 Dec 2026): it was plain pale olive boxes,
+    // read as pale frames under the room's warm light (step 6 shots).
+    parts.push(stone(part(box, '#8a8878', 0, 0.08, 0, 0.8, 0.16, 0.5)));
+    parts.push(stone(part(box, '#b4b2a0', -0.32, 0.6, -0.05, 0.12, 1.0, 0.14)), stone(part(box, '#b4b2a0', 0.32, 0.6, -0.05, 0.12, 1.0, 0.14)));
+    parts.push(stone(part(box, '#c4c0aa', 0, 1.12, -0.05, 0.8, 0.14, 0.18)));
+    for (const x of [-0.32, 0.32]) parts.push(part(box, '#b89448', x, 1.12, 0.045, 0.07, 0.07, 0.02));
+    parts.push(part(cyl, '#3a3a30', 0, 1.0, 0, 0.06, 0.34, 0.06));
+    parts.push(part(cyl, '#4a4a3c', 0, 1.3, -0.02, 0.07, 0.22, 0.07));
+    const bar = new THREE.CylinderGeometry(0.5, 0.5, 1, 6); bar.rotateZ(Math.PI / 2);
+    parts.push(part(bar, '#5a5a48', 0, 1.4, -0.02, 0.56, 0.04, 0.04));
+    for (const x of [-0.28, 0.28]) parts.push(part(ball, '#b89448', x, 1.4, -0.02, 0.08, 0.08, 0.08));
+    parts.push(stone(part(box, '#d4d0bc', 0, 0.78, 0, 0.36, 0.3, 0.3)));
+    parts.push(part(box, '#2a2a22', 0, 0.62, 0, 0.3, 0.02, 0.26));
+    parts.push(part(box, '#6e5e34', 0, 0.2, 0, 0.4, 0.08, 0.32));
   } else if (id === 'gear') {
     // A great brass gear fixed flat to the wall, its hub at GEAR_AT (it turns about its hub).
     const ring = new THREE.TorusGeometry(0.42, 0.08, 6, 24);
@@ -253,16 +325,29 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI; const sp = new THREE.BoxGeometry(0.84, 0.06, 0.06); sp.rotateZ(a); parts.push(part(sp, '#8a7440', 0, GEAR_AT, -0.08)); }
     parts.push(part(cyl.clone().rotateX(Math.PI / 2), '#5a4a2a', 0, GEAR_AT, -0.04, 0.16, 0.12, 0.16));
   } else if (id === 'plate') {
-    // Two stacks of pressed plates on a pallet.
-    parts.push(part(box, '#6a5038', 0, 0.04, 0, 0.84, 0.08, 0.56));
-    parts.push(part(box, '#9a9a80', -0.2, 0.2, 0, 0.36, 0.24, 0.44), part(box, '#8a8a72', 0.2, 0.16, 0, 0.36, 0.16, 0.44));
-    parts.push(part(box, '#b0ae94', -0.2, 0.33, 0, 0.36, 0.02, 0.44));
+    // Two stacks of pressed plates on a wooden pallet: each plate its own thin sheet of the Pressworks' riveted iron
+    // (stone()), a dark gap between them and a little offset, so it reads as a stack, not one block.
+    // Batch 14 fix 6b (18 Dec 2026): it was two plain pale boxes, read as pale blocks (step 6 shots).
+    parts.push(part(box, '#5a4030', 0, 0.04, 0, 0.84, 0.08, 0.56));
+    for (const x of [-0.3, 0, 0.3]) parts.push(part(box, '#3e2c20', x, 0.04, 0, 0.08, 0.081, 0.57));
+    for (const [cx, n] of [[-0.2, 5], [0.2, 3]] as const) {
+      for (let k = 0; k < n; k++) {
+        const y = 0.09 + k * 0.05, dx = ((k * 7 + n) % 3 - 1) * 0.012, dz = ((k * 5 + n) % 3 - 1) * 0.01;
+        parts.push(part(box, '#2e2c24', cx + dx, y + 0.002, dz, 0.35, 0.004, 0.43));
+        parts.push(stone(part(box, k % 2 ? '#c8c4b0' : '#e8e4d4', cx + dx, y + 0.026, dz, 0.36, 0.044, 0.44)));
+      }
+    }
   } else if (id === 'oil') {
-    // Three oil drums, one lying on its side.
-    parts.push(part(cyl, '#4e5a38', -0.24, 0.26, 0, 0.36, 0.52, 0.36), part(cyl, '#5a5a3a', 0.16, 0.26, -0.06, 0.36, 0.52, 0.36));
-    parts.push(part(cyl, '#2a2a1e', -0.24, 0.525, 0, 0.3, 0.01, 0.3), part(cyl, '#2a2a1e', 0.16, 0.525, -0.06, 0.3, 0.01, 0.3));
+    // Three oil drums in riveted iron under olive paint (stone()), two dark hoops round each, one lying on its side.
+    // Batch 14 fix 6b (18 Dec 2026): they were plain olive cylinders.
+    for (const [x, z] of [[-0.24, 0], [0.16, -0.06]] as const) {
+      parts.push(stone(part(cyl, x < 0 ? '#c4cca0' : '#ccc8a0', x, 0.26, z, 0.36, 0.52, 0.36)));
+      for (const y of [0.14, 0.38]) parts.push(part(cyl, '#2e3024', x, y, z, 0.37, 0.025, 0.37));
+      parts.push(part(cyl, '#2a2a1e', x, 0.525, z, 0.3, 0.01, 0.3));
+    }
     const lying = new THREE.CylinderGeometry(0.5, 0.5, 1, 10); lying.rotateZ(Math.PI / 2);
-    parts.push(part(lying, '#56603c', 0.12, 0.18, 0.32, 0.5, 0.36, 0.36));
+    parts.push(stone(part(lying, '#c0c89c', 0.12, 0.18, 0.32, 0.5, 0.36, 0.36)));
+    for (const x of [-0.02, 0.26]) parts.push(part(lying, '#2e3024', x, 0.18, 0.32, 0.025, 0.37, 0.37));
   } else if (id === 'ladle') {
     // A wall crane's arm with a great copper ladle hanging under it on two rods (it sways from HANG_TOP).
     parts.push(part(box, '#4a3a36', 0, HANG_TOP, -0.12, 0.9, 0.1, 0.14));

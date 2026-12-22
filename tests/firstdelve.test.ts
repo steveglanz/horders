@@ -3,7 +3,7 @@ import { World } from '../sim/world';
 import { FIRST_DELVE, OPENING_LINES, coachLine } from '../sim/content/firstdelve';
 import { genTutorial, hallsCheck, mainRooms, doorRoom } from '../sim/halls';
 import { botChoose, botInput } from '../sim/bot';
-import { BOSS_FURY, KILN_BOSS_HP } from '../sim/world';
+import { BOSS_FURY, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS } from '../sim/world';
 import { harderOff } from './harderoff';
 
 harderOff();
@@ -54,7 +54,7 @@ describe('L1: the first delve', () => {
     // The opening (opening.md): R1 names the first button; R3's red and R5's blue lines come at the moment (client/coach.ts),
     // so those rooms open on an empty line; without F the caster's room says to step out instead.
     for (const id of FIRST_DELVE.route) expect(coachLine(id, 'Quench'), id).toBeDefined();
-    expect(coachLine('pack', 'Quench', 'Flame Wave')).toBe('Your attack fires on its own. Tap Flame Wave when they bunch up.');
+    expect(coachLine('pack', 'Quench', 'Flame Wave')).toBe('Your attack fires on its own. Hounds bite up close: Roll away.');
     expect(coachLine('wardens', 'Quench')).toBe('');
     expect(coachLine('brute', 'Quench')).toBe('');
     expect(coachLine('brute')).toContain('step out');
@@ -68,7 +68,7 @@ describe('L1: the first delve', () => {
       OPENING_LINES.draft, OPENING_LINES.draftHold, OPENING_LINES.draftHover, OPENING_LINES.cast('Heat'), OPENING_LINES.castKeys('Heat', 'Q')];
     for (const l of lines) expect(l.split(/\s+/).length, l).toBeLessThanOrEqual(20);
     expect(OPENING_LINES.draft).toMatch(/^Sparks are /);
-    expect(OPENING_LINES.cast('Heat')).toMatch(/^Heat builds/);
+    expect(OPENING_LINES.cast('Heat')).toMatch(/^Heat is your skill fuel/);
     expect(OPENING_LINES.roll).toMatch(/flick the stick/);
     expect(coachLine('maelra', 'Kick')).toBeUndefined();
   });
@@ -112,9 +112,11 @@ describe('L1: the first delve', () => {
     };
     const t1 = boss({ tier: 1 }), t2 = boss({ tier: 2 });
     expect(t1).toBeCloseTo(3800 * KILN_BOSS_HP[1] * BOSS_FURY.hp.kiln);
-    expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln);
+    // Batch 16 step 3: and the solo class's tier 2 share (SOLO_TIER_SHARE), where it has one.
+    expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln * (SOLO_TIER_SHARE.kiln?.emberwright?.[2] ?? 1));
     // Kiln: full growth to tier 3 (the first rule tier), halved above (tiergrowth.ts).
-    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln);
+    // Batch 13 step 2: from tier 4 her TIER_BOSS curve and the solo class's share on top.
+    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln * TIER_BOSS.kiln!.hp[4] * TIER_BOSS.kiln!.cls!.emberwright!);
     const open = 3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp * BOSS_FURY.hp.kilnOpen;
     expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(open * FIRST_DELVE.lose.hp);
     // Rematches: her rematch share, less FIRST_DELVE.rematch.retry for each one after the first, never under minHp.

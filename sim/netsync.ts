@@ -30,6 +30,9 @@ export const SENT_APART = ['heroes', 'strikeOwner', 'threat', 'events'] as const
 /** Arrays on World that a guest never needs, and why. */
 export const NOT_SENT: Record<string, string> = {
   head: 'spatial hash, rebuilt from enemies every step',
+  burstLog: "host's count toward a burst's name (batch 16 step 5p); the name reaches guests on the playerHurt event",
+  drainSpent: "host's drain lines already named (batch 16 step 5v); the name reaches guests on the playerHurt event",
+  hazardNamed: "host's last hazard name time per hero (batch 16 step 5zc); the name reaches guests on the playerHurt event",
   dares: 'Dares are solo only (a party run has none); the Omens they add go in omens',
   next: 'spatial hash, rebuilt from enemies every step',
   // Per-hero fields of the hero swapped in: sent per hero through Snapshot.heroes (heroData).

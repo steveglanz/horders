@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
+import { TWO_FIGHTS } from '../sim/halls';
 import { PLACE_VISITORS, VISITORS, visitorBanner, visitorLine, type DungeonId, type VisitorId } from '../sim/content/dungeon';
 import { ENEMIES } from '../sim/content/enemies';
 
@@ -8,14 +9,17 @@ const run = (seed: number, dungeon: DungeonId, extra: Record<string, unknown> = 
   new World({ seed, dungeon, tier: dungeon === 'kiln' ? 2 : 13, cls: 'emberwright', halls: true, ...extra });
 
 describe('V5 variety: visitors', () => {
-  it('every solo place sees each of its visitors within 40 seeds, in an A or B trash room', () => {
+  it('every solo place sees each of its visitors within 40 seeds, in an A or B trash room (the Kiln run: the door guard\'s escort)', () => {
     for (const [place, list] of Object.entries(PLACE_VISITORS) as [DungeonId, VisitorId[]][]) {
       const seen = new Set<VisitorId>();
       for (let s = 1; s <= 40; s++) {
         const packs = run(s, place).halls!.packs.filter((p) => p.visit);
         expect(packs.length).toBe(1);
         const p = packs[0];
-        expect(p.trash && p.main && (p.role === 'A' || p.role === 'B')).toBe(true);
+        // Fewer, bigger fights (batch F): a TWO_FIGHTS place's visitors join B's trash room or the door guard's escort.
+        if (place === 'kiln') expect(p.role === 'E' && p.foes.some((f) => f.trash)).toBe(true);
+        else if (TWO_FIGHTS.includes(place)) expect((p.role === 'B' && p.trash) || (p.role === 'E' && p.foes.some((f) => f.trash))).toBe(true);
+        else expect(p.trash && p.main && (p.role === 'A' || p.role === 'B')).toBe(true);
         const v = VISITORS[p.visit!];
         expect(p.foes.filter((f) => f.kind === v.kind).length).toBeGreaterThanOrEqual(v.n);
         seen.add(p.visit!);

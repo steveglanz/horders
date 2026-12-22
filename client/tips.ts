@@ -12,12 +12,27 @@ const HOVER_MS = 260;
 const MOVE_PX = 10;
 
 const rich = new WeakMap<Element, () => string>();
+/** How long a run HUD tip stays up (setTipLife), however it opened. */
+const life = new WeakMap<Element, number>();
+/**
+ * Batch 16 step 5zt (5zr panel, kid: the Run level tip stayed over the Urn Warden's bar for 12 s): a tip over the run's
+ * HUD closes on its own after this long, whether a tap or a long press opened it. Only the tap had a timer: a press
+ * held past HOLD_MS opened the tip by the hold path and swallowed the tap, so nothing ever closed it until the next
+ * touch (a keyboard player, or a phone held still, kept it over the fight).
+ */
+const HUD_TIP_MS = 6000;
+let lifeTimer = 0;
 let box: HTMLDivElement | null = null;
 let holdTimer = 0;
 let hoverTimer = 0;
 let holdFrom: { x: number; y: number; el: Element } | null = null;
 let shownFor: Element | null = null;
 let swallowClickUntil = 0;
+
+/** A run HUD tip that stays up longer than HUD_TIP_MS (the Omen chip's list). */
+export function setTipLife(el: Element, ms: number): void {
+  life.set(el, ms);
+}
 
 /** Rich tooltip HTML for an element (game data only: never put another player's text in here). */
 export function setTip(el: Element, html: () => string): void {
@@ -53,6 +68,8 @@ function show(el: Element): void {
   box.replaceChildren(c);
   box.hidden = false;
   shownFor = el;
+  clearTimeout(lifeTimer);
+  if (life.has(el) || el.closest('#hud')) lifeTimer = window.setTimeout(() => hideTipFor(el), life.get(el) ?? HUD_TIP_MS);
   // Above the element if there's room, else below; clamped to the screen.
   const r = el.getBoundingClientRect();
   const W = window.innerWidth;
@@ -63,7 +80,15 @@ function show(el: Element): void {
   let x = r.left + r.width / 2 - b.width / 2;
   x = Math.max(8, Math.min(W - b.width - 8, x));
   let y = r.top - b.height - 10;
-  if (y < 8) y = Math.min(H - b.height - 8, r.bottom + 10);
+  if (y < 8) {
+    y = r.bottom + 10;
+    // Batch 16 step 5r (veteran, 5o panel: the Door guard line's tip hid the run's chip row, so the Omens strip read as
+    // one icon): a run HUD line's tip that drops below goes under the chip row too, unless that's off the screen.
+    const fx = el.closest('#hud') && !el.closest('#fxRow') ? document.getElementById('fxRow') : null;
+    const fr = fx?.getClientRects().length ? fx.getBoundingClientRect() : null;
+    if (fr && fr.height > 0 && fr.bottom + 8 + b.height < H) y = Math.max(y, fr.bottom + 8);
+    y = Math.min(H - b.height - 8, y);
+  }
   box.style.left = `${Math.round(x)}px`;
   box.style.top = `${Math.round(Math.max(8, y))}px`;
 }

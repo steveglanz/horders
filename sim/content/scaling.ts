@@ -25,6 +25,15 @@ export function playTop(h: { maxTier: number; sealBroken?: boolean }): number {
 }
 
 /**
+ * Batch 16 step 5s (20 Dec 2026): the lowest tier the hub offers in a place, its door (unlockTier). Below its door a place
+ * has none of its door sizing, so its boss fell in 8-12 s and its rooms never hurt (Coldmarrow t3, Glarewell t2). Never
+ * above the hero's top tier (a place shows only once its door is open, so that is a guard, not a rule).
+ */
+export function placeFloorTier(h: { maxTier: number; sealBroken?: boolean }, unlockTier: number): number {
+  return Math.max(1, Math.min(unlockTier, playTop(h)));
+}
+
+/**
  * The tier the hub opens on. CP2 Kiln panel (27 Nov): opening on the top unlocked tier, which is always the one not yet
  * won, sent returning players into their hardest fight and they died in 10-40 s. So the hub opens on the tier last
  * delved (a win on the top tier moves that up to the new top), and a save from before that opens on the highest tier

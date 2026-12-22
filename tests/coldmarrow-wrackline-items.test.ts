@@ -61,8 +61,14 @@ describe('Coldmarrow and Wrackline items and Treasures (CP6 step 3, docs/design/
         const cls = CLASSES[k % 5];
         const rarity = RARITIES[k % RARITIES.length];
         const it = makeItem(rng, `i${k}`, SLOTS[k % SLOTS.length], rarity, 5, cls, p);
-        expect(prefixes.has(it.name.split(' ')[0])).toBe(false);
-        if (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic')) {
+        // (An effect ring's plain name can start like a prefix: Coldmarrow's "Cracked Ice Band".)
+        if (!it.ringFx) expect(prefixes.has(it.name.split(' ')[0])).toBe(false);
+        if (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic') && it.ringFx) {
+          // Batch L step L3: half of the Epic+ rings carry a ring effect and a plain ring name instead of a Treasure.
+          expect(it.slot).toBe('ring');
+          expect(all).toContain(it.name);
+          expect(it.treasure).toBeUndefined();
+        } else if (RARITIES.indexOf(rarity) >= RARITIES.indexOf('epic')) {
           expect(TREASURES[it.treasure!].place).toBe(p);
           expect(it.name).toBe(TREASURES[it.treasure!].name);
         } else {

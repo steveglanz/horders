@@ -1,6 +1,7 @@
 # The Capacitor app shell (roadmap 1.0 M7): builds the game, copies it into the Android and iOS
 # projects with `npx cap sync`, and checks that both native apps compile. Debug builds only.
-# Nothing is signed and nothing is uploaded to a store. The debug APK is kept as a run artifact
+# Nothing is signed and nothing is uploaded to a store (the manual `release` run at the end builds the
+# store files; see its comment). The debug APK is kept as a run artifact
 # for 14 days so it can be installed straight on an Android phone (M8).
 #
 # Separate from CI so the slower native builds run only when the shell or its inputs change.
@@ -26,12 +27,25 @@ on:
         description: Emulator CPU cores for android-play
         required: false
         default: '2'
+      # Store builds (docs/store/closed-test.md E3). Manual only. Without the signing secrets (E1/E2,
+      # Steve's) the release jobs build unsigned files and upload nothing.
+      release:
+        description: Build the store release files (.aab and .xcarchive) instead of the debug checks
+        type: boolean
+        required: false
+        default: false
+      upload:
+        description: With release and the signing secrets, upload (.aab to Play internal test as a draft, iOS to TestFlight)
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   android:
+    if: ${{ !inputs.release }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +136,7 @@ jobs:
           if-no-files-found: ignore
 
   ios:
+    if: ${{ !inputs.release }}
     # Capacitor 8 needs Xcode 26. Public repos get macOS runners free.
     runs-on: macos-26
     steps:
@@ -139,3 +154,186 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath ios/DerivedData CODE_SIGNING_ALLOWED=NO build
+
+  # ---- Store release files (closed-test.md E3). Run by hand: Actions > App shell > Run workflow,
+  # tick "release" (and "upload" only for G1, on Steve's go). Version name comes from package.json,
+  # the build number from this run's number, so it rises on every run as both stores require.
+  #
+  # Secrets (GitHub > Settings > Secrets and variables > Actions), all optional until CP7:
+  #   Android (E1): HORDERS_UPLOAD_KEYSTORE_B64 (base64 of the .jks), HORDERS_UPLOAD_STORE_PASSWORD,
+  #                 HORDERS_UPLOAD_KEY_ALIAS, HORDERS_UPLOAD_KEY_PASSWORD; for upload also
+  #                 PLAY_SERVICE_ACCOUNT_JSON (a Play Console service account with release rights)
+  #   iOS (E2):     APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8 (the .p8 file's text), APPLE_TEAM_ID
+  release-android:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      HAS_KEY: ${{ secrets.HORDERS_UPLOAD_KEYSTORE_B64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      UPLOAD: ${{ inputs.upload }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Version
+        run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - name: Refuse an upload without the keys
+        if: env.UPLOAD == 'true' && (env.HAS_KEY != 'true' || env.HAS_PLAY != 'true')
+        run: |
+          echo "::error::upload was ticked but HORDERS_UPLOAD_KEYSTORE_B64 or PLAY_SERVICE_ACCOUNT_JSON is not set. Nothing uploaded."
+          exit 1
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Upload key from secrets
+        if: env.HAS_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.HORDERS_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "HORDERS_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Release bundle (.aab)
+        working-directory: android
+        env:
+          HORDERS_UPLOAD_STORE_PASSWORD: ${{ secrets.HORDERS_UPLOAD_STORE_PASSWORD }}
+          HORDERS_UPLOAD_KEY_ALIAS: ${{ secrets.HORDERS_UPLOAD_KEY_ALIAS }}
+          HORDERS_UPLOAD_KEY_PASSWORD: ${{ secrets.HORDERS_UPLOAD_KEY_PASSWORD }}
+        run: >
+          ./gradlew bundleRelease --no-daemon
+          -PhordersVersionCode="$BUILD_NUMBER" -PhordersVersionName="$VERSION_NAME"
+      - name: Check the bundle's version
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          curl -sSfL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          CODE=$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" --xpath /manifest/@android:versionCode)
+          NAME=$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" --xpath /manifest/@android:versionName)
+          echo "app-release.aab: versionCode $CODE, versionName $NAME"
+          test "$CODE" = "$BUILD_NUMBER" || { echo "::error::versionCode $CODE is not the run number $BUILD_NUMBER"; exit 1; }
+          test "$NAME" = "$VERSION_NAME" || { echo "::error::versionName $NAME is not package.json's $VERSION_NAME"; exit 1; }
+          if [ "$HAS_KEY" = 'true' ]; then
+            jarsigner -verify "$AAB" | tail -n 1
+          else
+            echo "::notice::Android: unsigned (no HORDERS_UPLOAD_KEYSTORE_B64 secret), nothing uploaded. versionCode $CODE, versionName $NAME."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horders-release-aab-${{ github.run_number }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+      # G1 only. A draft release on the internal test track; Steve rolls it out in the Play Console.
+      - name: Upload to Play (internal test, draft)
+        if: env.UPLOAD == 'true' && env.HAS_KEY == 'true' && env.HAS_PLAY == 'true'
+        uses: r0adkll/upload-google-play@v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.steveglanz.horders
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: draft
+
+  release-ios:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+    runs-on: macos-26
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      HAS_KEY: ${{ secrets.APPSTORE_KEY_P8 != '' }}
+      UPLOAD: ${{ inputs.upload }}
+      ARCHIVE: ${{ github.workspace }}/build/Horders.xcarchive
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: xcodebuild -version
+      - name: Version
+        run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - name: Refuse an upload without the keys
+        if: env.UPLOAD == 'true' && env.HAS_KEY != 'true'
+        run: |
+          echo "::error::upload was ticked but APPSTORE_KEY_P8 is not set. Nothing uploaded."
+          exit 1
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Archive (unsigned)
+        if: env.HAS_KEY != 'true'
+        run: >
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release
+          -destination 'generic/platform=iOS' -archivePath "$ARCHIVE"
+          CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$VERSION_NAME"
+          CODE_SIGNING_ALLOWED=NO
+      # With the App Store Connect API key, Xcode's automatic signing makes the certificate and profile.
+      - name: App Store Connect key from secrets
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+      - name: Archive (signed)
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: >
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release
+          -destination 'generic/platform=iOS' -archivePath "$ARCHIVE"
+          CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$VERSION_NAME"
+          DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic
+          -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
+          -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Check the archive's version
+        run: |
+          PLIST="$ARCHIVE/Products/Applications/App.app/Info.plist"
+          CODE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
+          echo "Horders.xcarchive: CFBundleVersion $CODE, CFBundleShortVersionString $NAME"
+          test "$CODE" = "$BUILD_NUMBER" || { echo "::error::CFBundleVersion $CODE is not the run number $BUILD_NUMBER"; exit 1; }
+          test "$NAME" = "$VERSION_NAME" || { echo "::error::CFBundleShortVersionString $NAME is not package.json's $VERSION_NAME"; exit 1; }
+          if [ "$HAS_KEY" != 'true' ]; then
+            echo "::notice::iOS: unsigned (no APPSTORE_KEY_P8 secret), nothing uploaded. CFBundleVersion $CODE, version $NAME."
+          fi
+      # Export: an .ipa in the run, or (upload ticked) straight to App Store Connect, where it shows in TestFlight.
+      - name: Export (signed)
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          DEST=export; [ "$UPLOAD" = 'true' ] && DEST=upload
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath build/export \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Zip the archive
+        run: ditto -c -k --keepParent "$ARCHIVE" build/Horders.xcarchive.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horders-release-ios-${{ github.run_number }}
+          path: |
+            build/Horders.xcarchive.zip
+            build/export/*.ipa
+          retention-days: 30
+          if-no-files-found: error

@@ -45,7 +45,7 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   wardens: { id: 'wardens', name: 'Urn Wardens', tip: 'Two hulking guards. Get clear of their slams.', spawns: [{ kind: 'husk', n: 2 }] },
   warpack: { id: 'warpack', name: 'Warden and Hounds', tip: 'A warden with its hounds. Thin the hounds first.', spawns: [{ kind: 'husk', n: 1 }, { kind: 'cinderhound', n: 2 }] },
   brute: { id: 'brute', name: 'The Crock', tip: 'A blue bar is a cast: Quench its Ground Pound.', spawns: [{ kind: 'cinderBrute', n: 1 }] },
-  ashmaw: { id: 'ashmaw', name: 'The Taster', tip: 'Quench its Gorge, or it heals.', spawns: [{ kind: 'ashmaw', n: 1 }] },
+  ashmaw: { id: 'ashmaw', name: 'The Taster', tip: 'Keep hitting it. Left alone for a moment, it Gorges and heals.', spawns: [{ kind: 'ashmaw', n: 1 }] },
   acolytes: { id: 'acolytes', name: 'The Crock and its Censers', tip: 'Two Censers mend the Crock. Break the Censers first.', spawns: [{ kind: 'cinderBrute', n: 1 }, { kind: 'acolyte', n: 2 }] },
   // V1 (variety): Kiln fights that move and hit differently: range, a swarm source, and a charge down a lane.
   spitters: { id: 'spitters', name: 'Spouts and Hounds', tip: 'They keep their distance and lob fire where you stand. Keep moving and run them down.', spawns: [{ kind: 'emberSpitter', n: 2 }, { kind: 'cinderhound', n: 2 }] },
@@ -317,6 +317,11 @@ export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { na
  * casual tester didn't read the bare word as one.
  */
 export const versionTitle = (bossName: string, ver: { name: string }): string => `${bossName} · ${ver.name} version`;
+/**
+ * Batch 16 step 5q (small phone, 20 Dec: "Cracking version" was a name she couldn't place; the short banner drops the
+ * boss's name): the short title reads like the Omens' "Foe trick: Warded" beside it, "Trick: Cracking" (no longer than "Cracking version", so it fits at 320).
+ */
+export const bossTrickTitle = (ver: { name: string }): string => `Trick: ${ver.name}`;
 /** This boss's named version, or undefined (the Kiln Mother's only in her remade fight, `kmStage` > 0). */
 export const bossVersion = (kind: string, variant: string, kmStage: number): { name: string; does: string } | undefined =>
   kind === 'kilnMother' && !kmStage ? undefined : BOSS_VERSION[kind]?.v[variant];

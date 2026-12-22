@@ -59,7 +59,7 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
     const pk = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('#tiers .dg-row')].map((r) => ({
         name: r.querySelector('.dg-rowh').textContent,
-        places: [...r.querySelectorAll('[data-d]')].map((x) => `${x.dataset.d}${x.disabled ? `(${x.querySelector('.lock')?.textContent})` : x.dataset.new ? '(New)' : ''}`),
+        places: [...r.querySelectorAll('[data-d]')].map((x) => `${x.dataset.d}${x.classList.contains('locked') ? `(${x.querySelector('.lock')?.textContent})` : x.dataset.new ? '(New)' : ''}`),
       }));
       const vw = window.innerWidth, vh = window.innerHeight;
       const foot = document.querySelector('.hub-foot').getBoundingClientRect().top;

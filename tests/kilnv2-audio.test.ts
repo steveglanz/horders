@@ -18,8 +18,8 @@ function one(w: World): string[] {
   w.step({ x: 0, y: 0 });
   return (w.events as SimEvent[]).map((ev) => cueFor(ev, ctx)?.id ?? '').filter(Boolean);
 }
-function mother(): { w: World; q: Q; b: number } {
-  const w = new World({ seed: 3, dungeon: 'kiln', tier: 2, omens: [], cls: 'emberwright' });
+function mother(cls: 'emberwright' | 'bulwark' = 'emberwright'): { w: World; q: Q; b: number } {
+  const w = new World({ seed: 3, dungeon: 'kiln', tier: 2, omens: [], cls });
   const q = w as unknown as Q;
   for (const e of w.enemies) e.alive = false;
   w.player.x = 200; w.player.y = 0;
@@ -54,13 +54,14 @@ describe('BOSSV2 Kiln Mother sound: reused cues only', () => {
   });
 
   it('the heat: the vent warning ends as three quarters burn, then the lava flare, once per step of the heat', () => {
-    const { w, q, b } = mother();
+    // A Bulwark in the middle (20 Dec: with 2 bellows an Emberwright's orbs end her stay before 3 steps).
+    const { w, q, b } = mother('bulwark');
     intoKiln(w, q, b);
     const st = { warn: false, on: false };
     const got: { id: string; at: number }[] = [];
     // CP3 remake: steps every KILN_V2.heatEvery s; three steps' worth.
     for (let n = 0; n < 30 * (KILN_V2.heatEvery * 2 + KILN_V2.heatWarn + 0.5); n++) {
-      w.player.hp = w.player.maxHp;
+      w.player.hp = w.player.maxHp; w.player.x = 0; w.player.y = 0;
       one(w);
       for (const c of kmHeatCues(st, w.kmHeat)) got.push({ id: c.id, at: w.time + (c.after ?? 0) });
     }
@@ -75,7 +76,7 @@ describe('BOSSV2 Kiln Mother sound: reused cues only', () => {
     expect(kmHeatCues({ warn: false, on: false }, undefined)).toEqual([]);
   });
 
-  it('each bellows broken closes like a Rift; all three and she falls out to the "hit it now" surge', () => {
+  it('each bellows broken closes like a Rift; both (three until 20 Dec) and she falls out to the "hit it now" surge', () => {
     const { w, q, b } = mother();
     intoKiln(w, q, b);
     // CP3 remake: the bellows come one at a time; break each as it appears.
@@ -88,16 +89,16 @@ describe('BOSSV2 Kiln Mother sound: reused cues only', () => {
       broke.push(...(w.events as SimEvent[]).map((ev) => cueFor(ev, ctx)?.id));
       last = one(w);
     }
-    expect(broke.filter((id) => id === 'riftClosed')).toHaveLength(3);
+    expect(broke.filter((id) => id === 'riftClosed')).toHaveLength(KILN_V2.bellowsN);
     expect(last).toContain('surgeReady');
     expect(w.kmStage).toBe(3);
   });
 
-  it('out on her own after 40 s: her phase sting for stage 3, a little louder', () => {
-    const { w, q, b } = mother();
+  it('out on her own after kilnMax s (25, 40 until 20 Dec): her phase sting for stage 3, a little louder', () => {
+    const { w, q, b } = mother('bulwark');
     intoKiln(w, q, b);
     let out: string[] = [];
-    for (let n = 0; n < 30 * 41 && w.kmStage === 2; n++) { w.player.hp = w.player.maxHp; out = one(w); }
+    for (let n = 0; n < 30 * (KILN_V2.kilnMax + 1) && w.kmStage === 2; n++) { w.player.hp = w.player.maxHp; w.player.x = 0; w.player.y = 0; out = one(w); }
     expect(w.kmStage).toBe(3);
     expect(out).toContain('phaseKiln');
     expect(cueFor({ type: 'castDone', x: 0, y: 0, id: 'kmOut', name: '' }, ctx)).toEqual({ id: 'phaseKiln', vol: 1.15 });

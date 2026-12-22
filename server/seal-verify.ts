@@ -8,6 +8,14 @@
  *   token, as the phone's store gave it (client/seal.ts SealProof). The function asks the store itself
  *   (server/sealcheck.ts), then writes the purchase through seal_store (migration 0013), which only the secret key may
  *   call. Answers `{ ok: true, broken }` (broken: whether this hero's Seal is broken now) or `{ ok: false, reason }`.
+ *   Security batch S step 5 (security.md H6): a purchase lands on (or moves to) this player's save only if the phone
+ *   proved it holds it, or it was bought from this save. Proved: on iOS the phone's JWS is signed by Apple
+ *   (server/applejws.ts), which only a phone on the buying Apple ID has, so a transaction id read off a receipt or a
+ *   screenshot is not enough; on Android the purchase token itself, which Google gives only to the buying Play account's
+ *   phones (receipt emails show the order number, not the token). Bought from this save: the store's account token
+ *   (Apple appAccountToken, Google obfuscatedExternalAccountId, set by client/seal.ts from the player id) is the token
+ *   of a place saving to this save (migration 0019 seal_store checks it). Otherwise `{ ok: false, reason: 'not_yours' }`.
+ *   A restore on a fresh install (a new save) still works, because that phone's StoreKit hands it Apple's signed JWS.
  * - `{ "action": "status" }`: asks the stores again about this hero's live purchases (a refund marks them refunded) and
  *   answers `{ ok: true, broken, known }`. known: some place on this hero ever held one, so not broken means re-seal.
  * GET answers which store keys are set (names only), so a deploy can be checked before any purchase.
@@ -23,6 +31,7 @@ import {
   appleJwt, appleTxId, googleGrant, googleToken, judgeApple, judgeGoogle, jwsPayload, sha256Hex,
   type GoogleAccount, type Judged,
 } from './sealcheck';
+import { APPLE_ROOT_G3, verifyAppleJws } from './applejws';
 
 declare const Deno: {
   env: { get(k: string): string | undefined };
@@ -33,6 +42,8 @@ export interface Deps {
   env(k: string): string | undefined;
   fetch: typeof fetch;
   nowSec(): number;
+  /** The trusted Apple root (base64 DER). Tests pass their own; left out, Apple Root CA - G3. */
+  appleRoot?: string;
 }
 
 const MAX_BODY = 16 * 1024;
@@ -40,7 +51,7 @@ const MAX_BODY = 16 * 1024;
 const MAX_RECHECK = 3;
 
 export type Refusal = 'sign_in' | 'bad_input' | 'no_key' | 'store_down' | 'server_down'
-  | 'wrong_app' | 'wrong_product' | 'pending' | 'not_found';
+  | 'wrong_app' | 'wrong_product' | 'pending' | 'not_found' | 'not_yours';
 
 function firstKey(env: Deps['env'], name: string): string {
   try {
@@ -196,18 +207,24 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     let asked: Asked;
     let store: 'apple' | 'google';
     let proof: string;
+    let proven = false;
     if (body.platform === 'ios') {
       const id = appleTxId(body.token);
       if (!id) return reply(req, 200, { ok: false, reason: 'bad_input' });
       store = 'apple';
       proof = id;
       asked = await askApple(d, id);
+      if (asked.ok) {
+        const signed = await verifyAppleJws(body.token, d.appleRoot ?? APPLE_ROOT_G3, d.nowSec() * 1000);
+        proven = !!signed && signed.transactionId === id && signed.bundleId === APP_ID && signed.productId === SEAL_PRODUCT;
+      }
     } else if (body.platform === 'android') {
       const t = googleToken(body.token);
       if (!t) return reply(req, 200, { ok: false, reason: 'bad_input' });
       store = 'google';
       proof = t;
       asked = await askGoogle(d, t);
+      proven = true;
     } else {
       return reply(req, 200, { ok: false, reason: 'bad_input' });
     }
@@ -217,7 +234,13 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       const down = asked.reason === 'no_key' || asked.reason === 'store_down';
       return reply(req, down ? 503 : 200, { ok: false, reason: asked.reason });
     }
-    const r = await rpc(d, 'seal_store', { p_user: user, p_purchase: asked.id, p_store: store, p_proof: proof, p_refunded: asked.refunded });
+    const r = await rpc(d, 'seal_store', {
+      p_user: user, p_purchase: asked.id, p_store: store, p_proof: proof, p_refunded: asked.refunded, p_account: asked.account, p_proven: proven,
+    });
+    if (r && r.ok === false && r.reason === 'not_yours') {
+      console.log(JSON.stringify({ user, store, refused: 'not_yours' }));
+      return reply(req, 200, { ok: false, reason: 'not_yours' });
+    }
     if (!r || r.ok !== true) return reply(req, 503, { ok: false, reason: 'server_down' });
     return reply(req, 200, { ok: true, broken: r.broken === true, refunded: asked.refunded });
   }
@@ -231,7 +254,10 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       const asked = p.store === 'apple' ? await askApple(d, p.proof) : await askGoogle(d, p.proof);
       // Only a store that answers "refunded" changes anything; a store that can't answer leaves the Seal as it is.
       if (asked.ok && asked.refunded && asked.id === p.purchase_id) {
-        await rpc(d, 'seal_store', { p_user: p.user_id, p_purchase: p.purchase_id, p_store: p.store, p_proof: p.proof, p_refunded: true });
+        // The row's own holder, marked refunded: nothing moves, so it counts as proven.
+        await rpc(d, 'seal_store', {
+          p_user: p.user_id, p_purchase: p.purchase_id, p_store: p.store, p_proof: p.proof, p_refunded: true, p_account: null, p_proven: true,
+        });
         changed = true;
       }
     }

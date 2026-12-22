@@ -7,6 +7,7 @@
  */
 import { OMEN_IDS, OmenId, omenCount, omenOrder } from './omens';
 import { MAX_TIER } from './scaling';
+import type { DungeonId } from './dungeon';
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -28,11 +29,31 @@ export const KEYS = {
    * Batch 7 fix step 5e (16 Dec 2026): kept at 0.12/0.06 once a lost Key pays and shows something (`lossEmberShare`,
    * keyTry in sim/hero.ts). Full 20-hour runs, seed 7, Key wins hours 14-20: 0.10/0.05 87-92%, 0.11/0.055 74%,
    * 0.12/0.06 70%, none with a 3-delve dry stretch (pastcaps reads 20-30 points easier than the 20-hour run here).
+   * 18 Dec 2026 (after #1374 took Keys off the TIER_BOSS curve): 0.13/0.065 with `floorGap` 3. Main read 84% (seed 7)
+   * and 88% (seed 8); floorGap 3 alone 70%/75%; 0.13/0.065 + floorGap 3 72%/62%, top Key +41/+31 at hour 20.
+   * Batch L step L7f (21 Dec 2026): 0.185/0.0925. Batch F's shorter runs (24-35% more delves an hour), L7b and L7e (every
+   * past-cap Key win lifts a worn piece) grew gear past 0.13: L7d read 82%/86% Key wins in hours 14-20, top Key +99.
+   * Full 20-hour runs (tools/firsthour.cjs, seeds 7 / 8), Key wins hours 14-20: 0.17 85% (+99, then 5 dry stretches) /
+   * 66%; 0.185 74% / 70%, top Key +89 / +50, 0 fails; 0.20 63% / 48% (12 / 3 dry stretches: lower Keys pay fewer embers
+   * for the Forge); 0.26 about 40% by hour 16. One seed swings ~10 points: judge on both. docs/design/loot-chase.md
+   * section 20.
    */
-  hpPerLevel: 0.12,
-  dmgPerLevel: 0.06,
-  /** Par time for the whole delve, in seconds. Inside `fast` × par the key goes up two. */
+  hpPerLevel: 0.185,
+  dmgPerLevel: 0.0925,
+  /**
+   * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
+   * two (climbing back), inside par one, slower holds.
+   */
   par: 480,
+  /**
+   * Batch 12 fix 9b (17 Dec 2026, design call): par per place, about 1.3 x the average bot's median Key win there,
+   * rounded to 15 s. At one 8:00 par every Key win in the 20-hour runs took 1:15-4:00 (the panel's veteran 2:24-3:18),
+   * so par never decided a step and a slow win was never seen. Medians of Key wins in the three seed-7 20-hour runs on
+   * the shipped Key numbers (key-ladder-5e runD, batch8-fix9b run1 and run3): Kiln 159-182 s, Foundry 124-165,
+   * Glarewell 133-140, Coldmarrow 139-164, Wrackline 171-198. So about one win in eight is over par (Key stays) and
+   * about half of the climb-back wins are fast (+2).
+   */
+  parBy: { kiln: 225, foundry: 180, glarewell: 180, coldmarrow: 195, wrackline: 240 } as Partial<Record<DungeonId, number>>,
   fast: 0.8,
   /** One more Omen every this many key levels, up to all five. */
   levelsPerOmen: 2,
@@ -84,8 +105,17 @@ export const KEYS = {
    * any place (`keyLevelOf` in sim/hero.ts). 0 = off. The 20-hour re-run climbed Keys in the Glarewell (+59 at hour 20)
    * while the Kiln, Foundry and Coldmarrow Keys built up fire at +10 to +26 and were won every time, so Keys there were
    * no test and paid little. 5 keeps every place's Key a real fight without making a new place start at the top.
+   * 18 Dec 2026: 3. On main the floored places won ~95% of their Keys in hours 13-20 on seeds 7 and 8 (top place ~80%).
    */
-  floorGap: 5,
+  floorGap: 3,
+  /**
+   * Batch L step L7b (21 Dec 2026): past the caps (refireOpen) a Refire lifts worn pieces over every drop (hour-15 save:
+   * worn iLvl 76-77, Key +43 drops 54-56), so every Key win read "none better". A won Key run's first chest piece now
+   * arrives this many item levels over the piece worn in the slot it lands in (when its own roll is lower), so it
+   * competes: a Legendary or plain piece can beat a Refired Mythic Treasure, and a Treasure copy raises the held one
+   * (takeCopy). -1 = off (main before L7b). Design call, open to Steve's veto: see docs/design/loot-chase.md section 16.
+   */
+  lootOver: 1,
 };
 
 /** Extra item levels on a key run's loot. */
@@ -110,16 +140,41 @@ export function keyScale(level: number): { hp: number; dmg: number } {
   return { hp: 1 + KEYS.hpPerLevel * k, dmg: 1 + KEYS.dmgPerLevel * k };
 }
 
+/** A place's Key par in seconds (batch 12 fix 9b). */
+export function keyPar(d?: DungeonId): number {
+  return (d && KEYS.parBy[d]) || KEYS.par;
+}
+
 /**
  * How the key moves after a run: +2 fast, +1 inside par, 0 for a slow win, −1 for a loss. Batch 7 fix step 5a: with
  * `best` (the best Key already won in that place) +2 only climbs back to ground already won; a fast win at or above
- * the best goes up one, so new ground is taken a level at a time.
+ * the best goes up one, so new ground is taken a level at a time. `par`: the place's (keyPar).
  */
-export function keyStep(victory: boolean, time: number, level?: number, best?: number): number {
+export function keyStep(victory: boolean, time: number, level?: number, best?: number, par: number = KEYS.par): number {
   if (!victory) return -1;
-  if (time <= KEYS.par * KEYS.fast) return KEYS.newGroundStep && level !== undefined && level >= (best ?? 0) ? 1 : 2;
-  if (time <= KEYS.par) return 1;
+  if (time <= par * KEYS.fast) return KEYS.newGroundStep && level !== undefined && level >= (best ?? 0) ? 1 : 2;
+  if (time <= par) return 1;
   return 0;
+}
+
+/**
+ * Batch 16 step 5zzb: how often a won Key's first chest piece is the one made over a worn piece (`lootOver`), when the
+ * player picked a Key under their own (`own`, keyLevelOf). Embers, loot item levels and chest steps already grow with
+ * the Key level, but that piece does not: without this a +1 win gave the same sure upgrade as a +46 win. So it falls in
+ * proportion, as the embers do: +23 of +46 is half the wins. Always at the own Key, so bots are untouched. Design call,
+ * open to Steve's veto.
+ */
+export function keyPieceShare(level: number, own: number): number {
+  return level >= own ? 1 : Math.max(0, level) / own;
+}
+
+/**
+ * Batch 16 step 5zzp: the lower Key a loss at Key `level` offers beside "Key +N again" (0 = none, at +1). Three quarters
+ * of it: on the hour-15 save a casual player model wins 0 of 8 Kiln Keys at +46, 5 of 8 at +30 and 7 of 8 at +20
+ * (loot-chase.md section 21), so one level less would lose the same way. Design call, open to Steve's veto.
+ */
+export function easierKey(level: number): number {
+  return level > 1 ? Math.max(1, Math.floor(level * 0.75)) : 0;
 }
 
 export function keyEmbers(level: number, victory: boolean): number {

@@ -219,7 +219,7 @@ describe('the opening coach', () => {
     w.player.x += 200;
     w.phase = 'fight';
     // Batch 4 step 4: the first cast line says what Heat is for.
-    expect(c.tick(w, bar, roll)).toMatchObject({ kind: 'cast', text: 'Heat builds as you fight. Tap to spend it.' });
+    expect(c.tick(w, bar, roll)).toMatchObject({ kind: 'cast', text: 'Heat is your skill fuel. It builds as you fight: tap to spend it.' });
     w.player.cds[0] = 3;
     expect(c.tick(w, bar, roll)).toBeNull();
     expect(c.step).toBe('roll');
@@ -288,7 +288,7 @@ describe('the opening ends at home', () => {
     expect(['rare', 'epic', 'legendary', 'mythic']).toContain(r.items[0].rarity);
     expect(r.embersGained).toBe(h.embers - before);
     expect(r.embersGained).toBeGreaterThan(0);
-    expect(HOME_LINES.embers(r.embersGained!)).toBe(`You carried home ${r.embersGained} embers.`);
+    expect(HOME_LINES.embers(r.embersGained!)).toBe(`You carried home ${r.embersGained} embers. The Forge turns them into stronger gear.`);
     // The hub after it is Delve and the Forge only, until the second delve.
     expect(savedRuns(h)).toBe(1);
     expect(homeHub(h)).toBe(true);
@@ -327,7 +327,10 @@ describe('the opening ends at home', () => {
     expect(isHome(w)).toBe(false);
     expect(w.summary().victory).toBe(true);
     const r = applyRun(h, 1, w.summary(), w.eliteKilled, w.runDrops, w.runEquipped);
-    expect(r.items.length).toBe(w.runDrops.length + 1);
+    // Batch L step L1: the end chest is the won delve's chest (2 pieces at tiers 1-5).
+    expect(r.chest).toBeDefined();
+    expect(r.chest!.items.length).toBeGreaterThanOrEqual(2);
+    expect(r.items.length).toBe(w.runDrops.length + r.chest!.items.length);
   });
 });
 

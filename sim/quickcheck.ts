@@ -33,6 +33,15 @@ export const QUICK_CHECK = {
   maxIlvl: 80,
   /** A stat can be up to 1.6 x perLevel x (ilvl + 5) (makeItem, forge.ts); this allows twice that, for old saves. */
   statSlack: 3.2,
+  /**
+   * Security batch S step 8: the biggest claim body the quick-delve function reads, in bytes (it was 4 MB). The longest
+   * claim a real run can send is a full 30 min run whose stick changes every tick: one op per tick, each at most
+   * `[1,-1.23,-1.23,255],` (20 bytes), plus the run's options (a whole hero: gear, Blueprints, looks; well under 64 KB).
+   * Measured 18 Dec 2026 with the bot on 45 Quick Delves (3 days, tiers 1/7/14, every class): at most 244 KB (a 976 s
+   * run), 16 bytes an op, an op every ~2 ticks. Twice that would refuse a phone player whose stick moves every tick for
+   * 16+ min, so the cap is the hard bound instead (~1.1 MB, a quarter of before).
+   */
+  maxBody: (1800 * 30 + 300) * 20 + 64 * 1024,
 };
 
 /** What the client posts. */
@@ -112,17 +121,34 @@ function opsOk(ops: unknown): ops is RunOp[] {
   return true;
 }
 
-/** The server's check: replay the claim and say whether it is the win it says it is. */
-export function checkQuickDelve(claim: QuickClaim, today: number, simHash: string): QuickResult {
-  if (!claim || typeof claim !== 'object') return { ok: false, reason: 'bad_input' };
-  if (claim.sim !== simHash) return { ok: false, reason: 'wrong_build' };
-  if (typeof claim.seconds !== 'number' || !(claim.seconds >= QUICK_CHECK.minSeconds && claim.seconds <= QUICK_CHECK.maxSeconds)) return { ok: false, reason: 'bad_input' };
-  if (!opsOk(claim.ops)) return { ok: false, reason: 'bad_input' };
+/**
+ * Everything the check can say without playing the run (cheap): the build, the time, the log's shape and length, and
+ * that the options are today's Quick Delve. Returns the options to replay with, or why the claim is refused. The
+ * quick-delve function runs this before its one-claim-a-minute gate (security batch S step 8), so junk never costs a
+ * player's minute or a replay.
+ */
+export function quickPrecheck(claim: QuickClaim, today: number, simHash: string): WorldOptions | QuickReason {
+  if (!claim || typeof claim !== 'object') return 'bad_input';
+  if (claim.sim !== simHash) return 'wrong_build';
+  if (typeof claim.seconds !== 'number' || !(claim.seconds >= QUICK_CHECK.minSeconds && claim.seconds <= QUICK_CHECK.maxSeconds)) return 'bad_input';
+  if (!opsOk(claim.ops)) return 'bad_input';
   const opts = quickOpts(claim.opts, today);
-  if (typeof opts === 'string') return { ok: false, reason: opts };
+  if (typeof opts === 'string') return opts;
   let ticks = 0;
   for (const o of claim.ops) if (o[0] > 0) ticks += o[0];
-  if (ticks > QUICK_CHECK.maxTicks) return { ok: false, reason: 'too_long' };
+  if (ticks > QUICK_CHECK.maxTicks) return 'too_long';
+  return opts;
+}
+
+/** The server's check: replay the claim and say whether it is the win it says it is. */
+export function checkQuickDelve(claim: QuickClaim, today: number, simHash: string): QuickResult {
+  const opts = quickPrecheck(claim, today, simHash);
+  if (typeof opts === 'string') return { ok: false, reason: opts };
+  return replayQuickDelve(claim, opts);
+}
+
+/** The expensive half: play the run again with the prechecked options and compare the end with the claim. */
+export function replayQuickDelve(claim: QuickClaim, opts: WorldOptions): QuickResult {
   const w = new World(opts);
   replayRun(w, claim.ops, { op: 0, done: 0 });
   if (w.state !== 'ended' || !w.victory) return { ok: false, reason: 'did_not_win' };

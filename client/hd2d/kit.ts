@@ -22,15 +22,27 @@ export function lazy(build: () => Frame): Frame {
 
 const mkc = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-/** One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow). */
+/**
+ * KIT_CH's index of each char code (-1 none). Batch 13 fix 1a (cold start when tapping at once): the decode looked each
+ * char up with KIT_CH.indexOf, twice a pixel, the go tap's top JS cost (~0.26 s at 4x CPU); same pixels.
+ */
+const KIT_AT = (() => { const t = new Int16Array(128).fill(-1); for (let i = 0; i < KIT_CH.length; i++) t[KIT_CH.charCodeAt(i)] = i; return t; })();
+
+/**
+ * One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow).
+ * `m` is a CPU canvas (willReadFrequently), like art.ts's Pix: framefill.ts reads a set's standing frame back the first
+ * time a foe is hit, and a read from a GPU canvas mid-run froze CI's never-lose steady window for 2 s (18 Dec, #1394).
+ */
 function frameOf(s: KitSet, px: string, k0: number) {
-  const m = mkc(s.w, s.h), e = mkc(s.w, s.h), k = m.getContext('2d')!, d = k.createImageData(s.w, s.h), n = KIT_CH.length;
+  const m = mkc(s.w, s.h), e = mkc(s.w, s.h), k = m.getContext('2d', { willReadFrequently: true })!, d = k.createImageData(s.w, s.h), n = KIT_CH.length;
   const rgb = s.pal.map((c) => [parseInt(c.slice(1, 3), 16) * k0, parseInt(c.slice(3, 5), 16) * k0, parseInt(c.slice(5, 7), 16) * k0]);
+  const at = (j: number) => KIT_AT[px.charCodeAt(j)];
+  const data = d.data;
   let i = 0;
   for (let j = 0; j < px.length; j += 2) {
-    if (px[j] === '~') { i += KIT_CH.indexOf(px[j + 1]) * n + KIT_CH.indexOf(px[j + 2]); j++; continue; }
-    const c = rgb[KIT_CH.indexOf(px[j]) * n + KIT_CH.indexOf(px[j + 1])];
-    d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = 255; i++;
+    if (px.charCodeAt(j) === 126 /* ~ */) { i += at(j + 1) * n + at(j + 2); j++; continue; }
+    const c = rgb[at(j) * n + at(j + 1)], o = i * 4;
+    data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; i++;
   }
   k.putImageData(d, 0, 0);
   const u = s.up || 1;
@@ -38,7 +50,7 @@ function frameOf(s: KitSet, px: string, k0: number) {
     const ke = e.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, s.w, s.h);
     return { m, e, w: s.w, h: s.h, ox: 0, oy: 0, s: 1 };
   }
-  const W = s.w * u, H = s.h * u, m2 = mkc(W, H), e2 = mkc(W, H), k2 = m2.getContext('2d')!;
+  const W = s.w * u, H = s.h * u, m2 = mkc(W, H), e2 = mkc(W, H), k2 = m2.getContext('2d', { willReadFrequently: true })!;
   k2.imageSmoothingEnabled = false; k2.drawImage(m, 0, 0, W, H);
   const ke = e2.getContext('2d')!; ke.fillStyle = '#000'; ke.fillRect(0, 0, W, H);
   return { m: m2, e: e2, w: W, h: H, ox: 0, oy: 0, s: 1 };

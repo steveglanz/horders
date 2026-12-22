@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -864,6 +864,9 @@ export function sealStep(w: World): { dx: number; dy: number } | null {
   let close = 0;
   for (const e of w.enemies) if (e.alive && e.kind !== 'courtSeal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_SEAL.closeR)) close++;
   if (close > BOT_SEAL.crowd && s.castT / (s.castDur || 1) < BOT_SEAL.late) return null;
+  // Fewer, bigger fights (21 Dec 2026): a Wall Crack in the room keeps spilling Ashlings, so close it first unless a Ward
+  // is late (running seal to seal past it, a fresh level-1 Emberwright died in 4 of 6 seal rooms with a crack).
+  if (s.castT / (s.castDur || 1) < BOT_SEAL.late && w.enemies.some((e) => e.alive && like(e.kind) === 'rift' && e.pack === job.pack)) return null;
   const wp = w.halls ? hallsWay(w.halls, p.x, p.y, s.x, s.y, BOT_WALK_STEP, true) : { x: s.x, y: s.y };
   const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
   const st = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };
@@ -1108,6 +1111,12 @@ function botVerbs(w: World, inp: Input, skill: number): Input {
 }
 
 export function botInput(w: World, skill = 1): Input {
+  // FILL_BOT_AIM (batch 16 step 5b): outside a boss fight a Fill bot misses a share of the foes' marks, as a player does.
+  if (FILL_BOT_AIM.forget > 0 && w.fillBotInRoom()) return perceiveLate(w, 0, FILL_BOT_AIM.forget, w.seed, () => botInputSeen(w, skill));
+  return botInputSeen(w, skill);
+}
+
+function botInputSeen(w: World, skill: number): Input {
   const inp = botVerbs(w, botMove(w, skill), skill);
   if (inp.hold === 1) return inp; // a raised shield takes the mark instead of a roll
   if (NOROLL || !w.rollReady || w.player.hp <= 0 || (w.tick % 20) / 20 >= skill) return inp;
@@ -1472,6 +1481,15 @@ function botMove(w: World, skill = 1): Input {
       fy += (dy / d) * 0.08 * skill;
     }
   }
+  // FILL_LEASH (batch 16 step 5zb): in a room fight a Fill bot keeps within reach of the player (the co-op duo's healer
+  // found them 500-1,000 units off, out of heal reach and off screen): past `fight` units, a pull back that grows to
+  // `pull` over `ramp` more.
+  const leash = FILL_LEASH.fight > 0 && w.phase === 'fight' ? w.fillLeashTo() : null;
+  if (leash && leash.d > FILL_LEASH.fight) {
+    const k = FILL_LEASH.pull * Math.min(1, (leash.d - FILL_LEASH.fight) / FILL_LEASH.ramp) * skill;
+    fx += (leash.dx / leash.d) * k;
+    fy += (leash.dy / leash.d) * k;
+  }
   // 1.0 CP2 Spark Haven: a Lumen who caught it steps back into its Sanctuary while the ground lasts and a big foe is near
   // (a gentle pull, BOT_VERBS.havenPull, on top of the rest of the steering).
   if (w.cls === 'lumen' && w.rank('haven') > 0 && p.sanctT > 0.5 && w.enemies.some((e) => e.alive && e.def.rank !== 'normal' && sq(e.x - p.x) + sq(e.y - p.y) < sq(500))) {
@@ -1798,6 +1816,22 @@ function botMove(w: World, skill = 1): Input {
       if (q.hp > 0) away(q.x, q.y, R * 2 + 30);
     }
     for (const e of w.enemies) if (e.alive && e.def.rank !== 'boss') away(e.x, e.y, R + e.def.radius + 30);
+    // Alone the mark is planted where you stood (step 5za): step off it.
+    // You start on its middle, so with no way out yet, go sideways from the boss (or right if none).
+    if (w.tgPlanted) {
+      let dx = p.x - w.tgSpotX, dy = p.y - w.tgSpotY;
+      const d = dhypot(dx, dy);
+      if (d < R + 40) {
+        if (d < 4) {
+          const b = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : undefined;
+          dx = b ? -(b.y - p.y) : 1;
+          dy = b ? b.x - p.x : 0;
+        }
+        const n = dhypot(dx, dy) || 1;
+        fx += (dx / n) * skill * 2;
+        fy += (dy / n) * skill * 2;
+      }
+    }
   }
   // Don't get pinned against the arena wall (on a Halls map: the nearest room or corridor wall).
   const fromCenter = dhypot(p.x, p.y);
@@ -2225,6 +2259,15 @@ function hallsForkEnv(): 'hard' | 'easy' | undefined {
 function hallsWalk(w: World): Input {
   const m = w.halls!;
   const p = w.player;
+  // FILL_LEASH (batch 16 step 5zb): a Fill bot doesn't walk on ahead of the player and wake the next room alone. Past
+  // `walk` units it waits; past `walk` x `back` it walks back to the player along the corridors.
+  const leash = FILL_LEASH.walk > 0 ? w.fillLeashTo() : null;
+  if (leash && leash.d > FILL_LEASH.walk) {
+    if (leash.d <= FILL_LEASH.walk * FILL_LEASH.back) return { x: 0, y: 0 };
+    const wp = hallsWay(m, p.x, p.y, p.x + leash.dx, p.y + leash.dy, BOT_WALK_STEP, true);
+    const dx = wp.x - p.x, dy = wp.y - p.y, l = dhypot(dx, dy) || 1;
+    return { x: dx / l, y: dy / l };
+  }
   let bag: { x: number; y: number } | null = null, bd = Infinity;
   for (const d of w.drops) {
     if (!d.alive) continue;

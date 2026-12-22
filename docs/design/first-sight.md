@@ -1,0 +1,425 @@
+# First-sight lines (batch 14 fix 7f, 18 Dec 2026)
+
+The all-8 panel (playtesters/reports/2026-12-18-batch14, issue 6) met these words with no line the first time they
+showed: Heat's bare number, Temper, iLvl, Spark before the first card, Omens and their HUD icons, the Planted and
+Shielded chips, "Stops cast", Tier. Each now gets **one plain line the first time it shows**. Several already had
+hold-to-read tips; testers didn't hold them, so these lines come unasked, once.
+
+**Words open to Steve's veto.** Change a line in the file named; the check is `tools/firstsightshots.cjs`.
+
+## In a fight (the coach line, once per browser: `client/coach.ts` WORD_LINES)
+
+| Word | When it shows | Line |
+|---|---|---|
+| Heat (the resource bar's number) | First fight outside the opening with 10+ in the bar | "Your skills cost Heat. The number is how much you have, up to 100. From 80, your fire hits twice as hard." (other classes name their own bar and drop the last sentence) |
+| "Stops cast" / "Stuns" (the F tile) | First foe cast it could stop, outside the opening | ""Stops cast": tap Quench while a foe's blue bar fills, and its move never lands." Lumen and Slagbinder: ""Stuns": tap X to stun a foe. A stun also stops its blue cast bar." |
+| Omens (the HUD chip) | First fight with the Omen chip showing (Omens, or only the floor's rule) | "The chip under your health holds this delve's extra rules. Tap it to read them." (batch 15 step 13e; was "The round icons up top are this delve's Omens...", but since step 3 it is one chip and it can hold only the floor's rule: the kid's "clock icon") |
+| Shielded (chip) | First time it shows (after a roll, Blink and some Sparks) | "Shielded: while it shows, most hits can't hurt you." |
+| Planted (chip, Wrackrider set) | First time it shows | "Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends 1 s after you move." |
+
+The opening keeps its own lines (it already says what Heat and Quench are); these come after it. One line at a time,
+after the older tips (red, gold, plant, Parry, no interrupter), 6 s each.
+
+## Off a fight (once per hero, `hero.tipsSeen`; text in `sim/content/help.ts` FIRST_SIGHT)
+
+| Word | Where | Line |
+|---|---|---|
+| Spark (before the first card) | The first draft a hero sees that isn't the opening's (a save from before it, a skipped opening), lit where the hold hint goes | "Sparks are power-ups for this delve. Pick one. Hold a card to read more about it." (the opening's own first draft already says it; it marks the word seen) |
+| iLvl and gear score | Over the first loot rows on an end screen, lit | "iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear." |
+| Temper (and the Forge's numbers) | Under the first item opened in the Bags, lit in place of the grey line; the costs also wear a small ember | "The numbers on the buttons are embers. Upgrade raises the item's iLvl. Temper rerolls its weakest bonus stat." |
+| Tier | The Delve sheet's Difficulty line (always; it is the row's own line) | "Tier is how hard a place is: higher tiers, tougher foes and better loot." then "Win your top tier to open the next." (or, at tier 1, "Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.") |
+
+## Not here
+- The run HUD's level badge: fix 7b, then batch 16 step 5a ("Run Lv" over the number, fills with XP; "Run level" on the
+  draft header, "Run Lv" on the end screen tile; the first draft says "Run level 2: a Spark"; `tools/levelbadgecheck.cjs`).
+- Other words testers named once (Gear score beyond the iLvl line, Salvage, Mythic, Trinket, Refire, Grit, Brood,
+  Warded, Par): not on the 7f list; the step 8 re-check panel says whether any still stops a player.
+
+## Batch 15 step 13e (panel 19 Dec 2026, W2): one pass over the words the six testers named
+
+Each word the panel met with no explanation, and what was done. Words open to Steve's veto. Check:
+`node tools/wordshots.cjs <hero.json> <out>` (frame, heat, Bags, world boss card at 320x568 and 430x932) and
+`tools/coopcheck.cjs` (party count); `tests/words-13e.test.ts`.
+
+| Word (testers) | Done | Now reads |
+|---|---|---|
+| Heat (5) | Word change on the bar: "fuels skills" said what it is for, not what the number is | "HEAT skills spend it 40"; Overheat "fire hits ×2!" (was "double damage!"); the coach's first-sight line unchanged |
+| CHARGER / CASTER / BRUTE on the foe frame (new player, kid) | The job word becomes what the foe does and the answer (`JOB_LINE`, sim/content/help.ts; the sim's `title` stays the job) | Charger "Charges: step aside", Brute "Big hits: keep clear", Caster "Casts: stop its blue bar", Spitter "Hits from afar: keep moving", Mender "Heals foes: break it first", Swarm "Comes in numbers", Bomber "Bursts: lead it away", Shielder "Shield in front: go round". Titles that already say what to do ("Break it first") stay |
+| The clock icon under health (kid) | It is the Omen chip holding only the floor's rule (Stone Floor). The first-sight line now names the chip and fits a chip with no Omen | see the Omens row above |
+| Relic (kid: "Relic: Kiln Wash") | The short line says where a Relic comes from | "New door guard Relic: Kiln Wash" (Home card and short end screen; the long line already said "It can now be offered when a door guard falls") |
+| iLvl, Gear score (new player, kid, min-maxer) | A lit first-sight line under the Bags' Equipped row the first time a hero opens the Bags (phones), until the Bags close (`FIRST_SIGHT.bags`) | "Gear score is the average iLvl of what you wear: the higher, the stronger." |
+| Item tile icons (min-maxer: house, wave, shield) | They are set marks: the same Bags line adds a sentence when a tile carries one; a tile's spoken label names the set | "The small mark in a tile's corner is a set: wear 2 or 3 pieces of one set for its bonus." |
+| Grit ×1 (min-maxer) | The short end screen line says what it adds (the hub and More lines already did) | "Grit ×1: +5% damage and health" (was "+5% on your next try") |
+| Temper (new player, kid) | Reason: the Forge sheet's lit first-sight line already says it ("Temper rerolls its weakest bonus stat"); the new player found it there. No change | |
+| "Walk in" by a foe at a room door (survivors fan) | Word change: the tag on a sealed room's grate while your party (bots or friends) fights inside | "Join your party" |
+| "1 of 4" with 3 bots (co-op duo) | The host's count takes the bots that fill seats in this delve | "4 of 4 (3 bots)"; "1 of 4" in a solo place |
+| "World boss −4,000" in red (small phone) | It is what your delve took off the boss, not a loss: says so, in gold | "You hit 4,000" |
+| A foe named on the loss screen, never seen named (Spout, Kindled Dead) | The blow says what kind of foe it was, or that it was an Omen (only when the line still fits one 320 px line, else the name alone); an Omen's blow teaches its rule as the loss lesson | "Felled by Spout, a ranged foe"; "Felled by Kindled Dead (an Omen)" + lesson "Kindled Dead: Tough foes (gold or blue health bar) leave a fire circle where they die. Step away after a kill." |
+
+Not chosen: making the Heat bar a button that shows the coach's line (the word change is smaller), and renaming iLvl
+or Gear score (they show on every item tile and sheet; one line is smaller than a rename).
+
+## Batch 16 step 5e (all-8 panel 19 Dec 2026, W1/W2): words, one more pass
+
+The words the batch 16 panel still met with no explanation (playtesters/reports/2026-12-19-batch16/SUMMARY.md finding
+5), each a line where it first shows, a plainer word, or a reason. Design calls made without Steve (he asked that nothing
+wait on him); every word is open to his veto. Checks: `node tools/words5eshots.cjs <out>` (Omen chip, draft, New tag,
+Treasure card, Heat line on a saved hero; 320x568 and 430x932), `tools/wordshots.cjs`, `tools/kidwordsshots.cjs`,
+`tools/firstsightshots.cjs`; `tests/words-5e.test.ts`.
+
+| Word (testers) | Done | Now reads |
+|---|---|---|
+| Heat / Resolve / Oil "skills spend it" (5) | Timing. The coach's line ("Your skills cost Heat...") reached the min-maxer's saved hero at 2:06: in a new browser the basic coach's move / cast / kick steps ran first, and the word lines also waited for a room fight. The line now comes right after the move line (before "Tap to cast", which spends it), and between rooms too. Bar words unchanged: the new player read it as a mana bar, which is what it is | Same line, at about 20 s on a saved hero that stands still (was 2:06) |
+| Quench before its tip (new player, kid, co-op duo) | Line: the first-sight line now names the verb the room banners use, and also comes when a banner says Quench. Reason for the opening: Quench is taught with a freeze at the first blue bar (the Crock); a line before it would be a word before its moment (opening.md, one answer per room). "Quench" stays the game's verb in banners | "Quench stops a cast: tap it while a foe's blue bar fills, and its move never lands." Stun classes: "...A stun also stops its blue cast bar (the banners call that a Quench)." |
+| BLUEPRINT tag on Spark cards (veteran, min-maxer) | Line: the first draft that shows the mark says what it is once, lit, where the hold hint goes (both read the tag but never held the card for its tip) | "Blueprint: a card whose plan you found in a delve. It can come up in every delve now." |
+| Omen icons under health (veteran, casual, small phone, min-maxer) | Word on the chip: "OMENS" (or "MOOD" for the Court's Mood alone) before its glyphs. At under 360 px wide with 5 or more glyphs the word steps aside so the buff chips stay clear of Map (those heroes have met the coach's line by then) | "OMENS" + glyphs |
+| "Next: Key +22 here drops iLvl 48" (min-maxer) | Plainer: says what to do and what it brings; the item level stays in the loot rows and the Key sheet | "Win Key +22 here for better gear" |
+| "Treasure · rank 3 of 3" (min-maxer) | Line under the rank on the item card: how a rank grows | Below rank 3: "Find another copy to rank it up." At rank 3: "Top rank: more copies turn into embers." |
+| Spark "Rank 1 of 3" (kid) | Plainer: a first rank says it can be taken again (later ranks keep "adds more") | "Rank 1 of 3 · take again for more" |
+| A new skill (Blink) with no word where it went (new player) | Mark: a skill an end screen named as new wears a lit "NEW" tag on its button in the next run until its first press (hero.tipsSeen `abNew:<class>:<slot>` / `abSeen:...`; saves from before this have none, so no old skill is marked) | "NEW" on the Blink button |
+| "Break the bellows" with no marker (min-maxer) | Plainer: the boss frame names the gold chevron the bellows already wear (batch 8 fix 9a) | "Break the gold-marked bellows" |
+| Grit ×1 (casual) | Plainer short end-screen line: when it helps, not a ×N to look up (the More list and hub chip keep "Grit ×N: +N% damage and health") | "Grit: next try here, 5% stronger" |
+| Combustion (kid) | Reason: a skill's own name; the fight-1 freeze already says "Combustion is lit! Tap it for a big hit." | |
+| Temper (survivors fan) | Reason, as in 13e: the Forge's lit first-sight line says it ("Temper rerolls its weakest bonus stat") | |
+| World boss "You hit 4,000" (min-maxer) | Reason: the panel's backend is faked, so the number didn't match his Damage; on the real backend it is what this delve took off the boss | |
+
+Not chosen: renaming "Quench" (the game's verb in about 50 room lines and the Emberwright's button), and a coach line for
+each new skill (the tag on the button answers "where did it go" without another line to read).
+
+
+## Batch 16 step 5k (panel 20 Dec 2026, N1/N2): a big hit names its attack as it lands
+
+5c named the blow only when you go down and on the end screen. Now a hit that takes 15% of max health or more (`BIG_HIT_SHARE`, sim/mastery.ts) floats its name over your own hero for 1.6 s, in the hurt colour, one name at a time: the attack's own name when it had one ("Ground Pound!", the same `Telegraph.blow` / `lastBlow` 5c keeps), else the foe or hazard ("Smolderhusk!", "Kiln Heat!"). Smaller hits stay quiet; allies' hits don't show on your screen. Design calls open to Steve's veto: the 15% line, the bare name with "!" (not "Hit by ..."), foe name when the attack has none. Check `node tools/bighitcheck.cjs <out>` (320x568 and 430x932).
+
+## Batch 16 step 5p (panel 20 Dec 2026, N1/N2): damage that adds up names itself too
+
+5 of 8 testers at 5o lost 15-70% of health in 1-4 s with no name: 5k names only one hit of 15%+. Measured first with new `npx tsx tools/burstfeel.ts` (every hit on the player's hero by source; bursts of 25%+ in 2 s, or a smaller share/window) on the panel's saves where they lost it. Unnamed bursts before the change: Ashvents t9 kid-ember-l9 standing still 15 of 26 (5 one source ticking: Split Pot, Smoker; 7 packs; 3 single hits just under 15%: Firebox 14.9%); Flue t12 Lumen t13 standing still 8 of 8 (Beadle swings x4, Damper + Twin Flare; 30%+ in 4 s, the co-op duo's 565 -> 219); hour-10 Kiln t15 0 at 25% but 5 at 12% (Lob x2 + Ground Pound, Charge x2, lava ticks; the veteran's 13.6% step). Mirror Ward reflections tick unnamed too ("its Mirror Ward" 7% x7). The survivors fan's Smoker drop is named in the sim ("Smoker!", 17% hits): that float fell between the tester's looks (hit at 39.3-39.9 s, next look 42.5 s).
+
+Design call (open to Steve's veto): when **12% of max health goes inside 2 s** (`BURST_SHARE`, `BURST_WINDOW`, sim/mastery.ts), from one hit or many, what took most of it floats over your hero like a big hit, with its hit count from 2 to 6: "Lob ×3!", "Beadle ×2!"; a ring or pool with more ticks floats its bare name ("Lava!"). Then the count starts again, so the next name needs a fresh 12%. A single hit of 15%+ still names itself at once (5k). "its Mirror Ward" floats as "Mirror Ward!". A name within 0.6 s of another floats a line higher. After: every burst in the four runs above is named; hour-10 Kiln t15 floats about 1 name a run. Play driver `look` now reports `run.lastHitName` (name, game time, seconds ago) and actions.log notes it. Checks: `node tools/bighitcheck.cjs <out>` (adds "Lob ×3!"), `tests/burst-hit.test.ts`.
+
+## Batch 16 step 5v (panel 5t, 20 Dec 2026, N2): the damage name reaches the screen
+
+The 5t panel's `look` had "Kindled Dead ×2!" and "Kettle ×5!" 0.2-0.6 s of game time after the hit, but no name in the screenshot; the veteran's slow drains (338 -> 27 over ~30 s, 974 -> 330 in the boss) and his killing blow were never named.
+
+- **Why the shots had no name (proven):** floats aged on the real clock (`render`'s frame time), while tools/playdriver.cjs freezes the game between commands (warp 0). A tester's next `look` comes seconds of real time later, at the same game time, so the 1.6 s name had faded. On main, `node tools/hitnamecheck.cjs` with `DIST=<main build>`: after 2.5 s of real time at 0.00 s of game time, no name. A real phone frame longer than the sim's 0.25 s cap (and pause, the opening's holds) did the same. **Not the float pool:** a probe of real pack fights at warp 1 (2D, hour-10 Kiln t15 perfect and average bot, Fill Ashvents t9) peaked at 8-12 of the 28 floats live; and with 40 numbers poured over a fresh name, the name (1.6 s, the longest life) outlives the numbers, so it is still drawn 0.5 s later on main too.
+- **Fix:** while a run runs, floats age on the game's clock (`w.time` plus the frame's tick fraction, client/GameScene.ts `floatClock`); outside a run, the real clock as before.
+- **Design call (open to Steve's veto), a slow drain:** as the hero's health falls past **half** and past **a quarter** (`DRAIN_LINES`, sim/mastery.ts), what took most of it in the last **10 s** (`DRAIN_WINDOW`) floats over the hero like a burst ("Warded Crock ×4!"). Each line names once and re-arms when health is back 10% above it (`DRAIN_REARM`), so at most two drain names per heal. Chosen over "25% in 8 s" because the veteran's drains ran at about 1-2% of max health a second, under any window short enough to mean "just now". Measured with tools/burstfeel.ts (4 seeds): hour-10 Kiln t15 casual 5 -> 5 names in 4 runs, still player 1 -> 1 in 3 runs (both never fell past half unnamed); Fill Ashvents t9 casual Bulwark (0/4 wins) 54 -> 65 names in 4 runs.
+- **Design call, the killing blow:** the hit that downs the hero names itself as it lands, whatever its size (the end screen and the down banner already name it), so `look`'s lastHitName and the float carry it.
+
+Checks: `node tools/hitnamecheck.cjs <out>` (320x568, 430x932, 2D: frozen 2.5 s, pack of 40 numbers, drain past half at hit 4, killing blow) ALL PASS (main fails frozen, drain and blow); `tests/hit-name-5v.test.ts`; bighitcheck and openingcheck ALL PASS; vitest 2174 pass.
+
+## Batch 16 step 5l (panel 20 Dec 2026, W1): every HUD chip and tag answers a tap
+
+Five testers tapped a chip in a fight and nothing happened (playtesters/reports/2026-12-20-batch16-5i/SUMMARY.md). Every
+chip now answers a tap (and a hold, and a hover) with one plain line, as the run badge does: 6 s, or the next tap. Words in
+`sim/content/chiptips.ts`, each read from the rule in the sim, not from the chip's name. Design calls made without Steve;
+every line is open to his veto. Check: `node tools/chiptaps.cjs` (Kiln, Coldmarrow, Fill Ashvents at 320x568 and
+430x932: goal line, every buff chip, "+N", Omen chip, foe frame Warded, Blueprint tag); `tests/chiptips.test.ts`.
+
+| Chip | Tap line |
+| --- | --- |
+| Shielded | Shielded: most hits can't touch you for a moment. |
+| Hot Heels | Hot Heels: you run 30% faster for a moment. |
+| Anvil Skin, Sanctuary, Canopy | The ability's own card line ("Anvil Skin: For 6s take 60% less damage...") |
+| Stored dmg +N | Stored damage: healing past full health stores it. Your basic attacks spend it as extra damage. (+ High Noon's sunbeam spends all of it at once, when taken) |
+| Ward N | Ward: a shield that takes the next N damage before your health does. |
+| (ability) ready | (Name) is ready: you have the (Heat/Fury/...) for it and it is off cooldown. |
+| Kilnstopper +10%, Planted, Tidewalker, Glarewarden, Covered, Kinbound, Relayer, Crawsplitter, Handover | "(Set) set: " and the set bonus that chip shows (Planted with 3 pieces: both lines) |
+| Warmth | Its old hover line (Warmth n of 5: +x% damage...) |
+| A gear power (Banked Heart, Giant's Bane...) | (Name) (from your gear): its card line |
+| "+N" (narrow phones) | "More effects on you now:" and each folded chip's line |
+| Gold circle chips (Kiln Brand, vents, Tithe, rings) | Gold circles hit hard when they land without enough heroes inside. Standing in one is safe. |
+| Pressed / Downstroke | Pressed: you took the last Downstroke. Stay out of the next one. |
+| Decree / Spent / Swallowed / spread mark / Summons / islands | One line each on what happens if you don't (chiptips.ts) |
+| OMENS chip | Unchanged: lists each Omen with its line (batch 15 step 3) |
+| Foe frame "Warded" / "Shield up" | Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar. |
+| Foe frame "Mirrored" | Mirrored: part of every hit you land on it comes back at you while this lasts. |
+| "Door guard: N rooms on" / "next room" | The door guard keeps the boss door shut: win its fight to open the door. "Rooms on" counts the rooms still to walk to it. |
+| "Find the door guard" / "The boss door is open" | The same without the count / The door guard is beaten: walk to the boss door and through it to the boss. |
+| BLUEPRINT (or New) tag on a draft card | The 5e Blueprint line / "New: a card you found in a delve. It can come up in every delve now." A tap on the tag picks no card; a tap anywhere else on the card picks it. |
+
+Two layout fixes came with it: the gear chips (Mythic and Treasure powers) now come before the timed set chips, so on a
+narrow phone a set proc folds into "+N" and no longer takes the gear chip's place ("Banked Heart" turning into
+"Planted"); and in the Halls the chips that would run under the Map button fold into "+N" (at 430x932 the Map button
+covered "+7", so it took no tap).
+
+## Batch 16 step 5r (panel 5o, 20 Dec 2026, N3): the panel's small things, one PR
+
+Each one a fix; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5r.cjs <out>` (main 15 FAIL, branch ALL PASS, 31 ok).
+
+| Found | Fix |
+|---|---|
+| Forge line "Refire your chest to iLvl 48197", under 580 bag tiles (min-maxer) | The cost sits 10 px apart with the ember coin ("iLvl 48  ● 197"), and the Forge line moved up, under what you wear and above the bag grid |
+| 320 Large text: banner title and sentence side by side read as two broken pieces (small phone) | On a portrait phone a banner whose sentence wraps puts its title above it (the `stack` look 5m gave warnings); one-line banners stay side by side |
+| 320 Large text: draft header three lines of caps (small phone) | "RUN LEVEL 2: A SPARK" in caps, then "Run level starts over each delve" in plain small words: 2 lines. Card 3 ends 7 px higher; whether it needs a scroll depends on card text (550 of 568 on main in the check, so not proven by it) |
+| 320 Large text: end screen 4 of 5 loot lines (small phone) | Short portrait phones: a loot row is one line, name then "iLvl N" at the right (rarity = the row's colour; slot, flavour line and stats are in the card a hold away), and the loot comes before the Hero XP box. 5 of 5 whole above the buttons, with the Hero XP box and the iLvl line up (main: 1 of 5) |
+| Quick join grey ~10 s with no count (co-op duo) | The wait line counts: "Looking for an open party... 3 s. If none turns up, you host one." then, once the lobby answers, "2 open parties seen." or "None open yet: you host one next." |
+| No healer alert when an ally is low or down (co-op duo as the Lumen) | An ally under 35% health (clears over 45%) has a red pulsing row marked "Heal!" when you're the party's healer, "Low" otherwise; going down flashes the row once (the ally-down sound already played) |
+| 2D Clinker drawn as a white silhouette at 100% (casual) | Cause: hits soaked by a ward (Warded Omen, a Warded named foe, a Court Ward) leave health full, and three bots' autos kept the solid white hit flash on. A warded foe's hit now brightens it a little, cool grey-blue (forced-ward probe: main 4-16 white samples, branch 0). 3D unchanged |
+| Hero under the fight banner or coach tip at room edges in 2D (survivors fan) | The hero band (GameScene.heroBand) also keeps the hero above a banner or coach tip in the lower half across the hero's column. With a corridor lead holding the camera high at 430x932: main hero inside the banner (-33 px), branch 35 px above it |
+| Omen strip one icon while the Door guard tip is up (veteran) | Not the strip: the tip box covered it. A run HUD line's tip that opens below now goes under the chip row (tips.ts); covers 0 of 3 chips (main 3 of 3) |
+
+## Batch 16 step 5zp (panel 5zl, 20 Dec 2026, N2): the panel's small things, one PR
+
+Each a fix or a proven reason; words and layout calls are open to Steve's veto. Check:
+`npx vite build && node tools/smallthings5zp.cjs <out>` (320x568 Large text: main 7 FAIL, branch ALL PASS; TEXT=normal
+and SIZE=390x844 ALL PASS). Also ALL PASS on the branch: hitnamecheck, bighitcheck, largetext5zd; vitest 2192.
+smallthings5r has the same 3 FAIL on main and the branch (its ward sample finds 0 Clinkers, its omen tip text is the old
+"Door guard" words): left for that tool.
+
+| Found | Fix or reason |
+|---|---|
+| "Hound!" drawn over "Hound ×2!" (new player, nmp-011-r1f) | 5p stacked a name 22 px up only within 0.6 s of the last. Now a name from the source still floating ("Hound" in "Hound!" and "Hound ×2!") retells that float in place; any other name floats a full line above the one still up (Large text lines are taller than 22 px) |
+| "...ueen grows restless!" cut at the left edge (small phone, 320 Large text, sp-boss-cinder-mark) | Floats were kept inside the view only when they fit it. A call-out wider than the view now shrinks to fit, then is kept inside. It can still sit under a DOM banner such as "Cinder Mark!" (the banner is on top and reads) |
+| Hit names over banners and foe tags (small phone) | Canvas floats always draw under DOM banners; the overlap seen was the restless call-out above, fixed as said |
+| End footer covers the Deeper Door text (small phone, 037-end2) | Proven reason, no change: the buttons are sticky, so mid-scroll they sit over what is under them; scrolled to the bottom the Deeper Door card ends at the buttons' top on main and on the branch (smallthings5zp `end`, 320 Large text: 492 / 492) |
+| Loot toast "Ear-… to bags" (small phone) | On phones the name was cut with "…" to keep one line. It now wraps between its words, "to bags" or "▲ +N" under it, right-aligned ("Furnace-Kept Greatshield" in 2 lines at 320 Large text) |
+| Flue party rows "Passed" read as down (co-op duo, cd-023-bossmid; second panel the word failed) | Design call (Steve may veto): a Spent ally's row has no word now, only its gear tile dimmed; the name keeps its room (it was cut to "Cut…") |
+| Hub hero chip did nothing before the hero page opens (new player, 036-hero) | Design call: the chip is drawn shut (dimmed, dashed edge) until the Trade Hall wakes; a tap still has the Hearthkeeper say when it opens |
+| Drain 238 -> 67 of 986 in "Hold the hearth", no name (veteran) | Proven with new tools/hearthdrain.ts (hero-h10-keys, Kiln t15, 80 seeds, a hero standing at the brazier): all health lost with no foe within 260 was the Emberwright's own Overheat (4% a scorch). Health was under 25% when it began, so no DRAIN_LINES mark was left to cross. Design call: a third line at a tenth (DRAIN_LINES 0.5, 0.25, 0.1), so it names "Overheat ×N!" once more before the end; the "Overheat!" pop no longer doubles that name on one spot |
+| Max health 1026 -> 872 (veteran), 565 -> 501 (co-op duo), unexplained | Veteran: 1026 × 0.85 = 872, the Spare Wick Relic (its card says "Your health is 15% lower"; `auto` picked it). Co-op duo: Spare Wick is solo only; new tools/maxhpdrop.ts (matrix Lumen t13, Flue t12, Fill bots) traps Player.maxHp: World.pickUp at the boss kill wears the boss's item when it scores better, even with less health on it (max health fell in 6 of 8 seeds, 5 of them at the boss kill, e.g. 645 -> 591). Both now float over the hero: "Max health 1026 → 872: Spare Wick" / "...: wore <item>" |
+| "Needs 30 Heat" with no word on what builds Heat (small phone) | The first tap short of the resource also shows a coach line, once per browser: "Heat fills on its own, and faster each time your attack hits: stand still so it fires, then tap again." (other classes: "<Resource> fills on its own as you go: wait a moment, then tap again.") |
+| Driver `look` listed draft ids (holdTheLine), `tap "<name>"` failed (casual) | tools/playdriver.cjs `look` and the refused `cast` list the cards' names as the draft shows them |
+
+## Batch 16 step 5zk (panel 5zf, 20 Dec 2026, N1/N2): the panel's small things, one PR
+
+Each a fix, a proven reason, or left open (said so); words and layout calls are open to Steve's veto. Checks:
+`npx vite build && node tools/resbar5zk.cjs <out>` (main 6 FAIL, branch ALL PASS), `node tools/labels5zk.cjs <out>`
+(main 2 FAIL, branch ALL PASS), `PLACES=kiln node tools/chiptaps.cjs` (f), `node tools/smallthings5ze.cjs <out> boss`
+(main 1 FAIL on the new line, branch ALL PASS).
+
+| Found | Fix or reason |
+|---|---|
+| Blueprint Spark card "Cinder Skin" ignored 4 of 4 taps (veteran, vet-016-d2b) | Cause: since 5l a tap on the BLUEPRINT tag only toggled its tip (a capture handler on #cards stopped the card's click), and the tag had a 10 px larger tap area; by text or by `xy:215,640` the taps landed on it. A tap on the tag now picks its card like a tap anywhere on it; a hold (or mouse hover) still shows the tag's line, and the first draft with a Blueprint still says it in the hint line (5e). chiptaps (f) checks both |
+| Hero hidden under the Kiln Mother in 2D, only a spark showed (new player, nmp-030-boss3) | 5ze sorts your hero behind a boss when your feet are above hers, and fades her to 0.55; on her bright belly that still hid you. Behind a boss a pale copy of your hero (warm white, 0.6) now draws over her too (BEHIND_GHOST_*, client/overlap5ze.ts). In front, nothing changes |
+| 320 Large text: "Stand here 2.6" over the "Snuff!" warning (small phone, sp-boss-snuff) | The warning sits right under the boss frame by design (UI.placeBanner). While a banner shows where the gold circle's label would go, the label goes over the circle's rim instead (GameScene.soakUnderBanner) |
+| Foe name cut at the left edge, "st Weaver" (small phone, 014-room3) | 2D foe names are kept whole on the screen (clamped 4 px inside the camera's view), the bar stays over the foe |
+| "RESOLVE skills spend it100" (casual, cas-008-stuck) | Measured: on every portrait phone the words ended 0 px before the number and the number ran 7 px past the bar. Tighter caps (0.04em), a 5 px gap, the line words at 0.88em; Momentum (8 letters) says "skill fuel" (the Spark cards' word) instead. Every class's words now end 7-46 px before the number, nothing past the bar |
+| First draft header read "A SPARK SPARKS ARE POWER-UPS..." (new player, nmp-009) | It was two lines, both green caps. The opening's line ("Sparks are power-ups for this delve. Pick one.") is now plain words under the caps, like 5r's reset note |
+| "Win at Key +22 here" with no Key explained (veteran, min-maxer) | The first time a hero sees the Key chase line, one lit line under it: "A Key is a Delver's Key: a harder run of this place, from the Key chip under Difficulty. A win inside its par time raises it." (FIRST_SIGHT.key, seen-key keyWord) |
+| "Taster's Ring copy" (veteran) | One maxed copy reads "+35 embers: extra Stoker's Last Tongs" ("copy" before); two still "x2" |
+| "Your Kiln Mother's Mitts: iLvl 27 to 33" while Bags showed gloves at 47 (min-maxer) | Traced on the panel's save (hero-h10-keys): the Mitts (iLvl 27, Treasure) sat in the bag; the worn gloves were The Bargee's Gloves, iLvl 47. A Treasure that isn't worn now reads "Kiln Mother's Mitts (Bags): iLvl 27 to 33" |
+| Hub hero chip "opened Bags", no place for Blink (new player) | Not reproduced: on the home hub (before the Trade Hall wakes) the chip only shows the Hearthkeeper's line (`KINDS=chip node tools/smallfixshots.cjs kid-ember-l9.json`, 320 and 430: the line shows, the Bags stay shut). Her line now says where new skills are: "New skills sit on your bar. Your hero page opens after your next delve." (14 words) |
+| Loot toast "Tin R... to bags" cut behind a draft (small phone) | Left open: the draft covers the field by design; the toast's name is cut by its 320 px width |
+| Casual lost 27 s finding room 3 (arrow down-left, corridor up-left) | Left open: not re-run on that seed (needs waycheck/arrowfollow on the casual's run) |
+
+## Batch 16 step 5zj (panel 5zf, 20 Dec 2026, N2): the Kindled Dead fire names itself
+
+Three testers (casual, survivors fan, co-op duo) lost a big chunk to "Kindled Dead!" and could not say what it was: the float named the Omen, not the fire circle a tough foe leaves where it dies. Words open to Steve's veto. Check: `npx vite build && node tools/firecirclecheck.cjs <out>` (main d2b65f3 6 FAIL, branch ALL PASS) and `tests/fire-circle-5zj.test.ts`.
+
+| Where | Was | Now |
+|---|---|---|
+| Float over the hero when the fire hits (big hit, burst, drain or killing blow) | "Kindled Dead!" | "Fire Circle!" (the mark's blow, `OMENS.kindledDead.hit`) |
+| Loss screen blow | "Felled by Kindled Dead (an Omen)" | "Felled by Fire Circle (an Omen)" (any Omen mark with its own name says "(an Omen)" when it fits one 320 px line) |
+| Omen chip tip, run banner, hub, loss lesson (the Omen's text) | "...leave a fire circle where they die." | "...leave a Fire Circle where they die.", so the tip ties the hit's name to the Omen |
+
+The hit is still put down to the Omen (`lastHurtBy` "Kindled Dead", "what hurt most" and the loss lesson unchanged). "Fire Circle" is the Omen's own plain words ("leave a fire circle"), not a new coined name.
+
+## Batch 16 step 5ze (panel 5z, 20 Dec 2026, N1/N2): the panel's small things, one PR
+
+Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5ze.cjs <out>` (main 4 FAIL, branch ALL PASS) and `tests/small-5ze.test.ts`.
+
+| Found | Fix or reason |
+|---|---|
+| Two fork signs print over each other: "Easy doorard door" (min-maxer, mm-015-d3-doors) | Cause: each sign slid in from the screen edge it would run off on its own, so with both doors off one side they landed on the same spot. The second sign now stands beside the first (or above it when the screen has no room), 2D and 3D (`client/overlap5ze.ts` placeBeside) |
+| Hero drawn on top of the boss in melee (new player, kid) | Cause: your hero always drew over every foe (depth 6 vs 4), so standing in a boss put you on her chest. Against a boss your hero now sorts by feet, as 3D does: behind her when your feet are above hers, and then she fades to 0.55 so you still see yourself; in front of her you draw over her as before. No sim change (heroes can still stand in a boss) |
+| Bot name tags stack (casual, survivors fan, co-op duo) | The names already stacked apart from each other, but sat on your own green arrow (survivors fan sf-014: "the tags stack on my hero"). 2D names now step up past the arrow too, as 3D's do. Damage numbers still float over a name while they rise (reason: moving names out of every number would make them jitter) |
+| Hub embers 3 -> 95 after a loss that said "Kept 12 embers" (survivors fan) | Traced: the run finished the Kilnstopper set, which pays 80 embers (COLLECTION_TUNING.setEmbers); 3 + 12 + 80 = 95. The short end line said only "Kilnstopper set found". It now reads "+80 embers: Kilnstopper set found", just before the carried line |
+| "Felled by a lone flame" names nothing (survivors fan) | Cousin Fork's flare (a gold vent nobody stood in) is named "Empty Vent Flare", as her tip says "Someone in each gold vent": "Felled by Empty Vent Flare", and the big-hit float "Empty Vent Flare!" |
+| Victory "You carried home 45 embers. Bring more." (new player) | "You carried home 45 embers. The Forge turns them into stronger gear." Keeper's "Bring more." stays |
+| Heat line came after the bar moved 8 -> 29 (new player) | A saved hero's first delve says the resource line first, before the move line, with the bar at 0-1 (it waited for 10 on the bar, after the move line) |
+| "Banked Heart" / "Phoenix Feather" chips (veteran, small phone, casual) | One first-sight line the first time a gear-power chip shows: "Phoenix Feather (from your gear): Once per run, rise again with half health." (its tap tip's words) |
+| "Boss: 3 revive" (casual) | "3 boss revives left" ("Boss revive used" unchanged), and a tap says what a boss revive is |
+| "Win Key +22 here for better gear": what is a Win Key? (min-maxer) | "Win at Key +22 here: better gear" |
+| Driver: `cast` picked a draft card silently (4 of 8 testers) | `tools/playdriver.cjs` `cast` refuses while a Spark draft is open and names the cards (tap one by name); `look` drops a button note older than 5 game seconds |
+
+## Batch 16 step 5y (panel 5t, 20 Dec 2026, N3): the panel's small things, one PR
+
+Each a fix or a reason; words and layout calls are open to Steve's veto. Check: `npx vite build && node tools/smallthings5y.cjs <out>` (main 4 FAIL, branch ALL PASS).
+
+| Found | Fix or reason |
+|---|---|
+| The fork's two doors were "unlabelled brown arches" (min-maxer, mm-010-doors) | Cause: the door signs hid while any room was awake, and with every room a fight the room before the fork always is one, so a hand player fought beside bare arches. The signs now stand through that fight (dimmed to 0.7); the big "Two doors: pick one" line still waits for a quiet room. 3D draws the same sign objects (drawLabels3d keeps their alpha), so it had the same gap and gets the same fix; this container has no 3D to shoot it |
+| At 320 the coach tip box covers the lower-left floor (small phone) | On portrait phones at most 360 x 700 the corner tip is see-through (background 0.6, text shadow) and 12 px (13 px with Large text): 139x144 to 139x121 px at 320x568 |
+| Hub plates 30 px tall (small phone, from `look`) | Reason, no change: `look` measured the visible box. Each plate's tap area (`.town-plate::before`) is 51 px tall at 320x568, measured with elementFromPoint, on main too |
+| "Weekly Cache: pick yours in Wick" has no button (co-op duo) | The line names the place: "Weekly Cache pick: Notice Board" (34-character end line limit); the Notice Board plate in Wick already says "pick N". No button: the end footer stays three actions |
+| "Equip upgrade" gone after Main menu (casual) | Cause: the Forge plate's "+N" (itemScore gain, e.g. +46 beside the end screen's "gear +0.5") lost to a fresh browser's "New", so the Forge said "New". Now the plate says "Equip" with "Better gear to wear", outranking "New" like Upgrade/Refire; a tap opens the bags as before |
+| "Bot Bulwark" reads as a placeholder (co-op duo, survivors fan) | Design call: a bot keeps its class as its name (the party rows have no other class tag), but its Long Hall seat reads like a player's: the class, then "Bot · Tank" (its role) |
+
+## Batch 16 step 5n (panel 20 Dec 2026, N3): the small things
+
+Each of the panel's small things got a fix or a reason; words are open to Steve's veto. Check: `node tools/smallthings5n.cjs <out>` (main fails tip, ding and names) and `tests/small-things-5n.test.ts`.
+
+| Found | Fix or reason |
+|---|---|
+| Run level 2 "Stronger cards" and no Spark (co-op duo, veteran) | Reason, checked: in every place (Kiln, Foundry, Ashvents, Flue, Hoard, Smeltery, Pressworks, Crucible) a run level comes when a room is cleared, and its draft opens that tick (test). "Stronger cards" shows only after you take a capstone Spark, so level 2's Spark was taken. Fix: that banner now says "Took Conflagration" over "Stronger cards: more ... cards to pick from" (`capstoneBanner`) |
+| Run level tip 4 lines (kid) | "Run level: your level for this run only, not your hero's. Each level brings a Spark once the fight ends. Starts at 1 every delve." 3 lines at 320 px (main: 5) |
+| "Back to level 1 next delve" odd (new player) | "Run level starts over each delve" (`RUN_LEVEL_RESET`) |
+| First Quench tap after the pause only closes it (new player) | Reason, reproduced: the test driver keeps the game frozen between commands, so a `tap` queued the press (kept 350 ms) and no game time ran before it lapsed. A player's game isn't frozen. The driver's `tap` now runs 250 ms of game time in a delve (old driver: 0 interrupts, new: 1) |
+| Goal arrow points the straight line (new player) | Reason, checked: `tools/arrowfollow.ts` walks the arrow from every corridor spot on the opening's map to each next room: 3,908 of 3,908 arrive, and the arrow bends off the straight line at 1,504 of them (it follows the path). Pointing back down a corridor means that corridor leads to a side room |
+| "Cleared!" at 0:00 in delve 2 (kid) | Fix: the last delve's ding kept its `.show` class while the HUD was hidden, and the animation played again when the HUD came back (any last ding). `showRun` clears it |
+| Forge's empty lower half (co-op duo) | Fix: a Forge line under the bag on phones: "Upgrade your head to iLvl 7" with its cost (opens the piece), or "Next: ..., 13 embers (you have 11)" |
+| Trade Hall Health 491 vs the delve's 565 (co-op duo) | Reason, checked: the same file starts its Flue delve at 565, and the Hero tab says 565 before; the run equipped new loot (ring, hands), the run's end max was 503 and the Hero tab after said 503. The sheet shows what you wear now |
+| Bags compare: no per-stat difference (min-maxer) | Fix: "If you equip it: +2.5% damage · -12 health ..." under the worn piece (`statSwap`) |
+| Which stat Temper rerolls (min-maxer) | Fix: "Temper rerolls Power (+22.6% damage), its weakest bonus stat." on the card and the button's tip (`temperTarget`, the same pick `temperItem` makes) |
+| Ally name tags over the hero in 2D (casual, survivors fan) | Fix: an ally's name over your own hero fades back (0.3), as it already did over a foe's bar |
+
+## Batch 16 step 5q (panel 20 Dec 2026, N2): the last unread words
+
+Each word the 5o panel still couldn't read got a word change, a line or a reason; words are open to Steve's veto. Check: `node tools/words5qshots.cjs <out>` (goal line, Omens line out of a fight, F tag and pop at 320x568 and 430x932) and `tests/words-5q.test.ts`.
+
+| Found | Fix or reason |
+|---|---|
+| "Door guard: 3 rooms on" read by nobody without its tip (new player, kid, small phone, casual, min-maxer; "what guards what door?") | The line counts to the boss, which everyone knows: "4 rooms to the boss", "1 room to the boss", "Boss after this room" (in the guard's room), then "The boss door is open" (`guardLine`). The door guard keeps its name on the Map, its gold mark and the tap: "Rooms still to walk before the boss. The last one holds the door guard: win its fight and the boss door opens." The guard's room is always the last one before the door, so the count is true |
+| Omen icon row unread (small phone, veteran, min-maxer, survivors fan); the "tap the chip" line came mid-fight | The line now comes out of a fight too, as a delve starts (walking a Halls map): "The icons under your health are Omens: this delve's foe tricks. Tap them to read each one." A word under every icon does not fit 7 icons at 320 px; the chip says "Omens" from 5e |
+| Heat for a first-timer: "is more good or bad?" (new player, kid read it as a meter that hurts when full) | The opening's first cast line: "Heat is your skill fuel. It builds as you fight: tap to spend it." The word line for a saved hero: "Heat is fuel for your skills: more is better. ..." The bar keeps "skills spend it" (13e; "fuels skills" before it did no better) |
+| Quench / Stuns / Interrupted, three words for one thing (co-op duo, kid) | One verb, Quench, the word 54 room banners already use. Every F button's tag says "Quench" (was "Stops cast" or "Stuns"); the Emberwright's button is named Quench, so its tag stays "Stops cast". The pop says "Quenched!" (was "Interrupted!"); the first-cast line says "Hush is your Quench: tap it while a foe's blue bar fills ..."; the coach pulse "Tap to Quench that cast!". "Stunned" on a foe frame stays: it is the foe's state after any stun (Rim Smash, Charge too) |
+| "Cracking version" (small phone) | The short-phone boss banner title reads like the Omens' "Foe trick: Warded" beside it: "Trick: Cracking" (`bossTrickTitle`; no longer than the old one, so `tools/tauntfit.cjs` and `tools/shorttips.cjs` still pass at 320). Taller phones keep "Aunt Ebb · Surging version" with the boss's name |
+| "CASTS: STOP ITS BLUE BAR" when no blue bar was up (kid) | The caster's frame line names the verb, not a bar that may not be showing: "Casts: Quench it mid-cast" |
+
+## Batch 16 step 5x (panel 5t, 20 Dec 2026, N2): silent buttons, mixed tips, last words
+
+Design calls, words open to Steve's veto. Check: `tests/words-5x.test.ts`; `tools/playdriver.cjs look` now reports `run.lastButtonNote` (why the last press couldn't fire).
+
+| Panel finding | Change |
+|---|---|
+| A tap that can't fire says nothing: Combustion at low Heat (veteran), a skill on cooldown (new player, co-op duo) | A press that won't fire inside the 350 ms queue floats a word on its own tile for 1.4 s with a small shake (`client/abnote.ts`, `UI.abNote`): "Needs 70 Heat" (the class's own resource word), "Ready in 5 s". The short global cooldown says nothing (it passes inside the queue) |
+| Quench with nothing to stop just went on cooldown (kid, twice) | Same note: "No cast to stop" (it then threw its small bolt and kept half its cooldown; step 5zu made a miss a 1 s lockout with no bolt). Not said for a Lumen, Bulwark or Slagbinder in a party, whose F is a group tool then |
+| "Your attack fires on its own" vs "Stand still to shoot. You glow." (kid, survivors fan, both Emberwright) | A ranged hero (PLANT: Emberwright, Lumen, Slagbinder) shoots only while standing, so its lines say so: move line "Drag anywhere to move. Stop, and your attack fires on its own."; opening hound line "Stand and your attack fires on its own. Hounds bite up close: Roll away."; plant tip "Stand still to shoot: your attack fires only while you stop. You glow when it does." Melee heroes keep the old lines |
+| Embers on the end screen, "is that money?" (new player, kid) | "+45 embers for the Forge" / "Kept 6 embers for the Forge" (were "+45 embers home" / "Kept your 6 embers"), the Weekly Cache's own words |
+| Resolve (casual); Heat "is more good?" before 80 (new player) | The resource bar answers a tap with the coach's fuel line ("... is fuel for your skills: more is better ...", the Emberwright's adds "From 80, your fire hits twice as hard"). The Emberwright's bar wears a bright notch at 80 where Overheat starts. Bar words unchanged ("skills spend it"; "fuels skills" did no better, 13e) |
+| SPENT on a party row (co-op duo) | "Passed": the Flue's verb ("pass it on"); the row's tap tip unchanged |
+| Stored dmg / Ward (co-op duo), Warded (small phone, veteran): each answers a tap since 5l, nobody tapped | One first-sight line each the first time it shows in a fight (coach WORD_LINES stored / ward / warded): "Stored dmg: healing past full health is saved, and your basic attacks spend it as extra damage." / "Ward: a shield on you. The number is how much damage it takes before your health does." / "Warded: this foe has a shield. Break the shield first, then its health drops." |
+| Banked Heart's "+N" read as part of it (min-maxer, veteran) | The folded-chips chip reads "+N more" |
+
+## Batch 16 step 5zt (panel 5zr, 20 Dec 2026, N2): text that lingered over the fight
+
+Check: `npx vite build && node tools/linger5zt.cjs <outDir>` (320x568, Large text; main 4 FAIL, this step ALL PASS). Layout and timings open to Steve's veto.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Run level tip open 12 s over the Urn Warden's bar (kid) | A press held past 380 ms opens the tip by the long-press path, which swallows the tap; only the tap set the 6 s close, so nothing closed it until the next touch (reproduced with the play driver) | Every run HUD tip closes on its own after 6 s however it opened (client/tips.ts HUD_TIP_MS; the Omen chip keeps its 4-12 s by list length) |
+| "Frozen Locket to bags" toast under the Omens line at 320 (small phone) | On phones the coach's corner line and the loot toasts share the bottom corner by the stick, every size | While a line shows in that corner the toasts stand just above it (body.coachLift), and drop back when it goes |
+| "Visitors" banner fading under the foe bar at 320 (small phone) | Proven no overlap: the banner starts 8 px under the foe frame at 320 Large text, opacity 1 (sp-017 shows it whole); sp-009 caught its 0.35 s fade-out | No change |
+| Hint boxes stay after use, "Shielded" with no shield (min-maxer) | Word lines show 6 s; a roll's guard lasts a fraction of a second | Design call: a word line whose thing is over or used (shield gone, Ward gone, skill cast for the Heat line, Quench pressed for its line, no longer Planted) closes once it has been up 3 s (coach WORD_MIN / WORD_DONE) |
+| "Ground Pound!" faint behind the orange arrow (new player) | The arrow is the door guard's gold chevron, a page element over the canvas, pointing down at the Crock while the hero stood beside it; "faint" was the name's last 0.1 s of fade (look 1.5 s after the 1.6 s name) | A hit name that would touch the guard chevron or the way-on arrow moves to the nearest clear spot just above (or, with no room under the top HUD, below) it, apart from other names still up (2D) |
+
+## Batch 16 step 5zu (panel 5zr, 20 Dec 2026, N2): small things
+
+Design calls and words open to Steve's veto. Checks: `tests/smallthings-5zu.test.ts`; probes in project files horders/design/batch16-step5zu/.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Quench with nothing to stop still takes its ~4.6 s cooldown (survivors fan, kid, veteran) | A miss kept half the cooldown (10 s / 2) and threw a 30-damage bolt no tester noticed | Design call: a miss is a 1 s lockout (`QUENCH_MISS_CD`), so a tap a beat early can go again before the cast lands. The bolt is gone: on a 1 s lockout it would let a ranged hero shoot on the move (STRICT plant, Steve 14 Dec). Bots never press it with nothing to stop, so no balance number moves |
+| "Fire Circle!" for 114 in a cleared room with no circle (co-op duo), 786 -> 621 between rooms (veteran), 256 -> 209 right after a draft (survivors fan) | Kindled Dead: the room's last tough foe leaves its 1.1 s circle, the clear opens the Spark draft at once (the run pauses under the cards), and the circle lands after the pick. Probe (bot, Kiln t3, seeds 1, 2, 5, 6, Kindled Dead on): every circle from a room's last kills landed after a draft with 0 foes alive (13 of 13) | A cleared room is safe: its Omen fire circles go out on the clear (`World.douseOmenFire`, Halls clear and arena clear). Same probe: 0 circles land after a draft; fight hits unchanged |
+| Spare Wick's max-health drop seen only on the end screen when `auto` picked it (veteran 986 -> 872, small phone 259 -> 220) | A hand pick shows the card ("Your health is 15% lower") and, since 5zp, a 2.4 s "Max health a → b: Spare Wick" over the hero. `auto` is the play driver's autopilot (no player has it) at up to 4x, which ran the float past before `look` | The Relic's pick-up line now carries it ("Spare Wick · Max health 986 → 872"), and `look` reports `run.maxHpNote` for 10 game s |
+| Long Night's "brightest light" not findable at 320 colour-blind (small phone, solo) | Solo there is no spot: the only light is your own coal, which walks with you (`World.warmthAt` reads heroes' coals). The hit is 60% of max health x (1 - your coal) wherever you stand | Solo line: "It can't be stopped. The brighter your coal, the less it takes" (the boss tip already says "keep your coal bright for the Long Night"). The party line is unchanged: there, the lights are other heroes' rings, drawn with a solid edge |
+| "Overheat!" over the hero read as trouble, "Heat" meant nothing (kid, new player) | It is trouble: full Heat scorches the Emberwright for 4% of max health. The Heat line said "more is better" and nothing said what full does | The Heat line adds "full, it burns you". The first Overheat scorch says once (coach WORD_LINES overheat): "Overheat: your Heat hit full and burned you. Tap Flame Wave to spend Heat before the bar fills." (the hero's own Q name) |
+| Empty party start room and 5-6 s corridors (casual, kid) | Measured (bot, `walk.ts`): first room wakes 3.9-4.4 s in at Ashvents t9 with bots, 4.2-4.8 s in a solo Kiln t2; walks between rooms 3-9 s. The entrance has no pack by design (Halls, Steve 24 Nov) | Not changed here: moving the start or shortening corridors moves every seeded run (matrix, gates, baselines), so it is not a small thing. New row 5zw |
+| Driver `look` kept last run's `lastButtonNote` with a negative secondsAgo | The scene object outlives a run and its note fields were never reset | Reset with the run's other fields in `GameScene.create`; the driver also skips a note from the future |
+
+## Batch 16 step 5zzd (panel 5zza, 21 Dec 2026, N2): Key words and small things
+
+Words and design calls open to Steve's veto. Checks: `tests/smallthings-5zzd.test.ts`, `tests/cbwords.test.ts`, and `node tools/smallthings5zzd.cjs <out>` after `npx vite build` (main 10 FAIL, branch ALL PASS).
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| "Key -1 to +64" on a loss, then the next Key was +65 again (min-maxer, veteran) | The end screen showed the Key's own move (`keyTo`); the floor (`KEYS.floorGap` 3 under the best Key won anywhere, `keyLevelOf`) lifts it back | The run result carries `keyNext` (the Key the next delve is played at) and `keyFloorBest`. A loss the floor holds reads "Fell at 0:09 · Key stays +65"; More says "(Keys stay within 3 of your best, +68)"; no down sound. The Key sheet's ladder says "▬ stays +65 on a loss (within 3 of your best)" when that is true |
+| Key sheet "Loot here: up to iLvl 69", while every win gave a 101 piece (veteran, min-maxer) | `keyLootTop` is the run drops' top; L7b's first chest piece is made `KEYS.lootOver` over a worn piece | Past the caps: "Loot here: up to iLvl 69, and each win's first chest piece comes 1 iLvl over a piece you wear." |
+| Chest "Your trinket goes up" (veteran) | winflow's slot words said trinket | "amulet", as item cards and the progress line say |
+| End screen "Your Taster's Ring took a better copy: iLvl 44 to 69" about a ring in the Bags (min-maxer) | The More line didn't look at what is worn | "Your spare Taster's Ring took a better copy…" when the raised one isn't worn (the chest has said spare since 5zz part 2) |
+| Chest "8 more from the chest" vs end screen Loot "2 items" (min-maxer) | The chest counted Treasure copies (they go into a held Treasure or break down) as pieces | "Also in your Bags: 1 more from the chest. 6 copies of Treasures you hold" |
+| "Your closest try here yet" on a 0:09 loss with no damage dealt (min-maxer) | A first try at a Key level is always "closest", even at 0 | The line needs a try that got somewhere (cleared a fight or hurt the boss) |
+| Key chip gone on the Pressworks with no word; Delve then started a plain delve (veteran, min-maxer) | Keys are solo places only, played alone | A dim, dashed "No Key here" chip; its sheet names the solo places (or says leave the party) |
+| Bags with ~600 tiles, no way to find the new pieces (min-maxer) | New pieces were marked but sorted by score among the rest | New pieces first in the bag grid, under "New since your last look: N, first below (gold mark)" |
+| "Fight 4 of 4" at the opening's boss after "3 rooms to the boss" read as an extra fight (new player) | Right count (3 rooms + boss), read as a fourth room | The boss's own fight says "Boss fight" (`fightWord`) |
+| Blink came at level 2 and was never explained before delve 2's draft (new player) | The bar's "New" tag shows only in the run; the delve opened on a draft | The first draft after a new skill says once: "New skill on your bar: Blink. Teleport where you are moving, leaving fire behind." |
+| Colour-blind on: lines say "red mark" over pink rings (small phone) | The palette changes, the words didn't | With the colour-blind palette, page text naming a red mark/ring/line/lane/circle (and "Red on the floor", "the red!") says pink (client/cbwords.ts, one pass over the page's text) |
+| Colour-blind: rarity only by colour in the 320 loot list (small phone) | The short-phone loot row keeps only the iLvl | With colour-blind on, the rarity word shows beside the iLvl |
+| 320 Large text: "Go deeper, or see mor" cut at the right edge (small phone) | Large text's 18 px beat the 320 rule; the buttons don't wrap | Under 360 wide the two ways may wrap, 16 px with Large text |
+| "Split Flame 4s: step off your red mark, away f…" cut at the right (survivors fan, 430) | The mark chip never wrapped | The mark's how-to chip wraps inside the chip row |
+| 320 Large text: "Snuffer Hunt!" under the boss frame and the fight banner (small phone) | 2D call-outs float where they are made | A 2D call-out under the top HUD / foe frame drops just under it, and one under the fight banner steps below it (above, with no room) |
+| 320 Large text: loot toasts over the skill tiles and through the Spark draft (small phone) | Large text zooms toasts 1.18 past their width cap; nothing hid them for the draft | The cap is divided by the zoom; toasts wait while the draft is up |
+| 320 Large text: "Bags & / Forge" on two lines, half under an open gear sheet (small phone) | A five-figure purse pill took the title's room | The title stays one line, 21 px under 360 wide |
+| Not changed | | Taster deaths on delve 2 (measured in 5zz part 2: 0/20 for avg/casual/novice, drive-style play); kid's driver "Paused" box (tooling); red-tinted hero in a telegraph (not in this row) |
+
+## Batch 16 step 5zzj (panel 5zze, 22 Dec 2026, N2): one message at a time in a fight
+
+Steve, 22 Dec: "We need to keep the ui tight and the focus on the screen if possible, it's hard to not overcrowd it." 7 of 8 testers called the fight crowded. Design calls below are open to Steve's veto. Checks: `tests/onemsg-5zzj.test.ts`, and `npx vite build && node tools/onemsg5zzj.cjs <out>` (430x932 and 320x568; main 25 FAIL, branch ALL PASS). It samples every frame of a fight and counts the banner, a big mid-screen order, the coach line and the boss-order chips.
+
+| Finding (tester) | Change |
+|---|---|
+| Two or three texts at once: tip box, banner, chip, mid-screen line (7 of 8) | In a fight only the most pressing one shows (`client/onemsg.ts`): the opening's freeze, a mid-screen order ("Get to the green!"), a warning, a Roll or Quench line, a boss-order chip, any other banner, any other coach line. A room or stage banner waits up to 6 s for its turn, then goes; a warning doesn't wait, it would be stale. "Quenched!" still pops beside a message, as the one word |
+| The tip box in the corner is what to take off (min-maxer, survivors fan, small phone) | No tip box in a fight. A tip whose moment comes in a fight is said after it, at most 2 between two fights; one cut short by a fight comes back. The opening's own lines stay: that is the tutorial |
+| Beginner tips on a hero with 372 delves (veteran) | From 10 delves with that hero (`PAST_RUNS`) no beginner lines (Heat, Omens, Quench, red, gold, stand still, Parry, Shielded, Overheat) and no "Drag to move" steps. Lines for things that first turn up later (gear powers, Ward, stored damage, set bonuses) still show once |
+| Bot name tags (casual) | In a fight a bot has no name over its head, 2D and 3D; its class ring and the party rows say who it is. Co-op friends keep theirs |
+| "Cracked" twice (new player) | Said once, by the warning line. The Fury step's and Split Flame's names no longer float over the boss as well: the same line names them |
+| The big middle room banner (kid) | One line on every phone, with the short tip a small phone already had. The full text is in the pause menu's Recent messages |
+| Two boss orders at once (casual: "Vents open" and "Split Flame") | One order chip at a time: where to stand now, then what is on you, then the gold circles, which the floor marks as well |
+| "Two doors: pick one" stayed up into the fight and hid the room's banner (seen in the check) | It goes when the fight starts, and so does a chip's tip left open (small phone, sp-011) |
+
+Not counted as messages: marks on the floor ("Stand here 3.1"), names over foes, damage numbers, the foe frame's own line.
+
+## Batch 16 step 5zzk (22 Dec 2026): the 5zze panel's small things
+
+Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, branch ALL PASS, under a minute) and tests/smallthings-5zzk.test.ts. Words are open to Steve's veto. Nothing here adds a line to the fight screen: each word replaces one or goes where a number already floats.
+
+| Finding (tester) | Change |
+|---|---|
+| Party rows jump ~23 px when a cast bar shows, so a tap aims at the wrong friend (co-op duo) | On portrait phones the rows leave the cast bar's room under a foe frame, and in one fight only ever move down |
+| An aimed heal at a full friend, or one out of reach, says nothing (co-op duo) | The friend's row floats "Full health" or "Too far" where "+84" would; the row stays aimed |
+| "Back to town" cut at 320 with Large text (small phone) | Under 360 px wide, beside "Try tier N", it says "Town" |
+| "Red ground" and "Red hits dodged" with Colour-blind on (small phone) | They say pink (client/cbwords.ts) |
+| "Two doors" over the open Map (new player); over the hero at 320x568 (5zzf's check) | The open Map hides it, and it waits for the map to close; on a short phone it goes up under the chips |
+| A gear chip under the Map button (veteran) | A chip ends in "..." at the row's end; its tap still says the whole line |
+| A cleared side room doesn't count, and nothing says so (casual) | "Bonus cleared!", and the rooms line's tip says a side room is a bonus |
+| "Use the key" starts the delve (both Key testers) | "Start Key +46" |
+| What crit over 100% does (min-maxer) | The Crit tile says "Past 100% adds nothing": every hit already crits (World.critChance) |
+| Phoenix Feather's rise unseen in a party (survivors fan) | "You rise again!" mid-screen with the pick-up's ring, in place of the slim banner |
+| "MOOD" (3 testers) | "Twist", the word its tip uses |
+| "Refire ring: 237 of 855 embers" (both Key testers) | "Ring to iLvl 48: 237 of 855 embers" |
+| "Temper rerolls Power" (kid) | "Temper swaps Power (+x), its weakest bonus stat, for a random other one" |
+| "Crock!" names the foe, not the attack (4 testers) | A plain swing floats "Crock's swing!"; named attacks keep their names |
+| 3D: the Ashvents' entrance vents wash out the whole party (5zzf's check) | The jets, fume and stacks dim while your hero is beside them (`VENT_FADE`, client/hd2d/landmarks.ts) and draw before the heroes. Near-white pixels round the party 37% -> 11%, no extra draw |
+
+Crit cards past 100% crit were left for their own step, built the same day (PR #1538): drafts stop offering them there, except a last rank, which adds the Maxed +5% damage.
+
+## Batch 16 step 5zzn (panel 5zzl, 22 Dec 2026, N1 and N2): the win screen names the best thing you won
+
+All 3 party testers: the chest said "The helm you wear is better. Also in your Bags: 1 found on foes" while the better Epic was that find, already on them (2) or waiting under More (1). Which piece leads, and the words, are design calls open to Steve's veto. No loot rule changed. Checks: `tests/winflow.test.ts`, and `npx vite build && node tools/bestfind5zzn.cjs <out>` (430x932 and 320x568; main fails, branch ALL PASS; `LARGE=1` for Large text).
+
+| Finding | Change |
+|---|---|
+| The chest showed its own piece even when you won't wear it | The chest's own piece still leads when it is a Treasure or one for you. When it is neither, the best find that is for you rises instead: one ready to wear, or one the run already put on. Its kind line says "found on a foe" |
+| A better find went unnamed when another piece led | It is named under it: "Also on you: The Sweep's Ring (Epic ring)" or "Better than yours: Cousin Fork's Hood (Epic helm)", and the Wear button is there too ("Wear the helm" when it isn't the piece shown) |
+| "In your Bags" counted pieces already worn | It counts only new pieces that are neither worn nor named |
+| "You are wearing it: iLvl 45" didn't say it was an upgrade | "You are wearing it: iLvl 30 to 45"; with a lower item level, "stronger stats, iLvl 47 to 45" |
+| Max health fell 565 to 427 from a ring worn mid-run, with no word (co-op duo) | "Max health 565 to 427", the Hero tab's own numbers, when the pieces the run put on lowered it (`RunRewards.wornHp`). Said in the ring's own line when another piece leads |
+| Room for it on small phones | A short phone drops the piece's flavour line when these lines show; landscape, and Large text on a short phone, also leave time/slain/damage to More when there is a Wear button |
+
+Order kept on purpose: a Treasure from the chest leads even when you won't wear it (it is the rarest thing in the game and goes in the Journal); the find for you is then the line under it.
+
+## Batch 16 step 5zzm (22 Dec 2026, N1 and N2): 3D boss rooms, see yourself and see the boss
+
+Check: `npm run build && node tools/bossroomcheck.cjs <out>` (`PLACES=flue,crucible,smeltery` for a part). It walks your hero over 145 spots in each of the 12 boss rooms, finds the ones with scenery in front, and reads off the picture that at least half the figure shows. Before: hidden at 6 spots at the Flue, 8 at the Crucible, 3 at the Smeltery. Now: none in any room.
+
+| Finding (5zzl panel) | Cause | Change |
+|---|---|---|
+| The Flue's chimney hid the hero for 3.6 s (co-op duo) | The boss room's quiet-motion ticks were called without the hero's spot, so `flueStackHides` never ran there; it did on the map | They get it (renderer.ts `life`). The chimney's foot, the Crucible's pot, the Smeltery's legs, the Ashvents' stacks, pillars and standing stones open a dithered window over your hero when they stand in front of it (client/hd2d/seethrough.ts), in map rooms too |
+| Every friend had your green glow at the feet (3 testers) | One colour for every hero's ring | Green is yours alone; a friend's ring is a dim pale steel (`FRIEND_RING`) |
+| The Kiln Mother and Cousin Fork melt into the floor (4 testers) | Free-pack bosses had no edge at all | Design call: every boss has a thin line of warm firelight with a dark line outside it (`BOSS_LINE`). A red line was tried and was lost on the Kiln's brick |
+
+Draws at 320x568 with four heroes at the six group and raid bosses measured: 72 at most (bar 96), at most 1 more than before. New standing scenery a hero can walk behind should go through `seeThrough()`.
+
+## Batch 16 step 5zzq (22 Dec 2026): small phone and small things from the 5zzl panel
+
+Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minute; main fails every row below, branch ALL PASS) and tests/smallphone-5zzq.test.ts. Words and layout are open to Steve's veto. Nothing here adds a line to the fight screen.
+
+| Finding (tester) | Change |
+|---|---|
+| 320 px: the tier row is below the fold of the delve chooser and nothing says so (small phone) | On a phone held upright the tiers are one more row of the picker ("Tier", like "Solo" and "Raid"). It stays at the sheet's bottom edge until you scroll to its own place, for every hero and text size. The "Difficulty / Tier 4 · 1 Omen" heading over it goes: the Delve button says the tier and the Omens chip the count |
+| "125" printed over "Ground Pound!" (small phone) | A number that would land on a hit name steps to the nearest clear spot above or below it, never under the foe frame. 2D only: 3D already stacks its numbers |
+| "Wanderer's ..." and "Combustion ..." beside the Map button (small phone; both Key testers at 430) | Between fights a chip may take two lines; if that is still too narrow, "Omens" gives up its word (its icons stay). A chip that still can't show its words whole is left off until the Map button goes |
+| "Cut... Heal!", "Bul..." in the party rows (co-op duo) | A row with "Heal!", "Low", "Pressed" or a Decree on it grows to fit the name and the word; the others stay thin |
+| Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
+| Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |

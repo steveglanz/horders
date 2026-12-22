@@ -30,9 +30,28 @@ export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 
 /** What the store says about one purchase of the Seal. `id` is the purchase's own id (one row per purchase). */
 export type Judged =
-  | { ok: true; id: string; refunded: false }
-  | { ok: true; id: string; refunded: true }
+  | { ok: true; id: string; refunded: boolean; account: string | null }
   | { ok: false; reason: 'wrong_app' | 'wrong_product' | 'pending' | 'not_found' | 'bad_input' };
+
+/**
+ * Security batch S step 5 (security.md H6): the account token the game puts on a purchase of the Seal, made from the
+ * buying place's player id (Supabase's auth user id). Apple keeps it as the transaction's `appAccountToken` (which must
+ * be a UUID), Google as `obfuscatedExternalAccountId` (which must not be personal data in clear: this is a hash). It is
+ * the first 16 bytes of SHA-256("horders-seal:" + id) written as a version-8 UUID, lower case. Migration
+ * 0019_seal_bound.sql's seal_account() makes the same string in SQL; tools/sealsqlcheck.sh checks they agree.
+ */
+export async function sealAccount(userId: string): Promise<string> {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(`horders-seal:${userId.toLowerCase()}`))).slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x80;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** A store's account token, as the server compares it (lower case UUID-ish), or null when there is none. */
+export function accountOf(v: unknown): string | null {
+  return typeof v === 'string' && /^[0-9A-Fa-f-]{32,64}$/.test(v) ? v.toLowerCase() : null;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Base64url and JWS
@@ -82,8 +101,8 @@ export function judgeApple(p: Record<string, unknown> | null, bundle = APP_ID): 
   // only for the same buyer (family members get their own), so that is the purchase's id.
   const id = p.originalTransactionId ?? p.transactionId;
   if (typeof id !== 'string' || !id) return { ok: false, reason: 'bad_input' };
-  if (p.revocationDate !== undefined && p.revocationDate !== null) return { ok: true, id: `apple:${id}`, refunded: true };
-  return { ok: true, id: `apple:${id}`, refunded: false };
+  const refunded = p.revocationDate !== undefined && p.revocationDate !== null;
+  return { ok: true, id: `apple:${id}`, refunded, account: accountOf(p.appAccountToken) };
 }
 
 /** Google's ProductPurchase for the Seal (asked for by product id, so the product is ours by the URL). */
@@ -95,8 +114,9 @@ export function judgeGoogle(p: Record<string, unknown> | null, tokenId: string):
   const state = typeof p.purchaseState === 'number' ? p.purchaseState : Number(p.purchaseState ?? NaN);
   if (state === 2) return { ok: false, reason: 'pending' };
   if (!order) return { ok: false, reason: 'bad_input' };
-  if (state === 1) return { ok: true, id: `google:${order}`, refunded: true };
-  if (state === 0) return { ok: true, id: `google:${order}`, refunded: false };
+  const account = accountOf(p.obfuscatedExternalAccountId);
+  if (state === 1) return { ok: true, id: `google:${order}`, refunded: true, account };
+  if (state === 0) return { ok: true, id: `google:${order}`, refunded: false, account };
   return { ok: false, reason: 'bad_input' };
 }
 

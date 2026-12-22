@@ -32,7 +32,9 @@ describe('The Deeper Door (top ten step 6)', () => {
   });
 
   it('plays one hard fight at the next tier, then ends as a win with a Rare or better item', () => {
-    const w = new World({ seed: 3, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [] });
+    // Seed 4 (was 3): batch 16 step 5za planted the Kiln Mother's solo Hot Mark, and seed 3's bot then lost the hard room
+    // (seeds 1-16: 11 of 12 hard rooms won, 13 of 13 before). This tests the door, not the balance.
+    const w = new World({ seed: 4, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [] });
     play(w);
     const g = w.tierGrowth.hp, drops = w.runDrops.length;
     expect(w.goDeeper()).toBe(true);

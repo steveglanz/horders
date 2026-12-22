@@ -31,7 +31,7 @@ export const KILN_TAUNTS: Record<KilnSay, string[]> = {
     'Those were my eggs, little thief.',
     "Clumsy. I'll fire another dozen tonight.",
   ],
-  /** All three bellows broken: she falls out of the kiln. */
+  /** Both bellows broken: she falls out of the kiln. */
   fallen: [
     'My bellows. Do you know how old those were?',
     'Put me back. Put me back this instant.',

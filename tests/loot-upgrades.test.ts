@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { equip, equipBest, itemScore, lootUpgrades, makeItem, newHero } from '../sim/hero';
+import { equip, equipBest, gearScore, gearUpgrades, itemScore, lootUpgrades, makeItem, newHero } from '../sim/hero';
+import { gearIfEquipped } from '../sim/progressline';
 import { Rng } from '../sim/rng';
 
 /** A hero wearing a mid ring and head piece; the run's loot is pushed to the bag as applyRun does. */
@@ -74,5 +75,73 @@ describe("Bags' Equip best", () => {
     expect(r.items.map((i) => i.id).sort()).toEqual([ringBest, 'chest'].sort());
     // A second tap has nothing left to do.
     expect(equipBest(h).items).toEqual([]);
+  });
+});
+
+describe("the end screen's Equip upgrade never lowers gear score (batch 14 fix 7a)", () => {
+  /** A hero wearing a full set at item level 30, so gear score is 30.0 until something changes. */
+  function full() {
+    const h = newHero();
+    const rng = new Rng(11);
+    h.inventory = [];
+    h.equipped = {};
+    for (const s of ['weapon', 'head', 'chest', 'hands', 'ring', 'trinket'] as const) {
+      const it = makeItem(rng, `w-${s}`, s, 'common', 30);
+      h.inventory.push(it);
+      h.equipped[s] = it.id;
+    }
+    return { h, rng };
+  }
+
+  it('drops a piece that scores higher but sits at a lower item level (the panel\'s "gear -0.3")', () => {
+    const { h, rng } = full();
+    const low = makeItem(rng, 'low', 'ring', 'legendary', 28);
+    h.inventory.push(low);
+    expect(itemScore(low)).toBeGreaterThan(itemScore(h.inventory.find((i) => i.id === 'w-ring')!));
+    expect(lootUpgrades(h, [low]).map((u) => u.item.id)).toEqual(['low']);
+    expect(gearUpgrades(h, [low])).toEqual([]);
+    expect(gearIfEquipped(h, [low])).toBe(gearScore(h));
+  });
+
+  it('keeps a piece that raises both, and the gear it would give is higher', () => {
+    const { h, rng } = full();
+    const up = makeItem(rng, 'up', 'ring', 'legendary', 40);
+    const low = makeItem(rng, 'low', 'head', 'legendary', 28);
+    h.inventory.push(up, low);
+    expect(gearUpgrades(h, [up, low]).map((u) => u.item.id)).toEqual(['up']);
+    expect(gearIfEquipped(h, [up, low])).toBeGreaterThan(gearScore(h));
+  });
+
+  it('fills an empty slot only when the piece is above the average it joins', () => {
+    const { h, rng } = full();
+    delete h.equipped.trinket;
+    const under = makeItem(rng, 'under', 'trinket', 'rare', 20);
+    const over = makeItem(rng, 'over', 'trinket', 'rare', 35);
+    h.inventory.push(under);
+    expect(gearUpgrades(h, [under])).toEqual([]);
+    h.inventory.push(over);
+    expect(gearUpgrades(h, [under, over]).map((u) => u.item.id)).toEqual(['over']);
+  });
+
+  it('never offers a set whose gear score is not higher, over many random runs', () => {
+    const rng = new Rng(3);
+    const rar = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;
+    const slots = ['weapon', 'head', 'chest', 'hands', 'ring', 'trinket'] as const;
+    for (let n = 0; n < 300; n++) {
+      const h = newHero();
+      h.inventory = [];
+      h.equipped = {};
+      for (const s of slots) {
+        if (rng.next() < 0.2) continue;
+        const it = makeItem(rng, `w${n}-${s}`, s, rar[Math.floor(rng.next() * 5)], 20 + Math.floor(rng.next() * 20));
+        h.inventory.push(it);
+        h.equipped[s] = it.id;
+      }
+      const loot = [0, 1, 2].map((k) => makeItem(rng, `l${n}-${k}`, slots[Math.floor(rng.next() * 6)], rar[Math.floor(rng.next() * 5)], 18 + Math.floor(rng.next() * 24)));
+      h.inventory.push(...loot);
+      const ups = gearUpgrades(h, loot);
+      if (ups.length) expect(gearIfEquipped(h, loot)).toBeGreaterThan(gearScore(h));
+      else expect(gearIfEquipped(h, loot)).toBe(gearScore(h));
+    }
   });
 });

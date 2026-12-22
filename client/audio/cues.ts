@@ -563,6 +563,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'sealJob': return ev.stage === 'broken' ? { id: 'mote' } : ev.stage === 'free' ? { id: 'capstone' } : ev.stage === 'ward' ? { id: 'eliteSpawn' } : { id: 'sealWard', after: 0.5 }; // start: after the room's packWake
     // The Deeper Door (top ten step 6): the room's heat is its clock, heard like a Boil-over.
     case 'deeper': return ev.stage === 'heat' ? { id: 'enrage' } : { id: 'eliteSpawn' };
+    case 'aimMiss': return null; // batch 16 step 5zzk: the friend's row says why; the heal's own cast already sounded
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound
     case 'bossEnrage': return null;
     case 'phase': return { id: (c.boss === 'worldShadow' && c.worldBoss && SHADOW_STING[c.worldBoss]) || phaseSting(c.boss, ev.phase), vol: ev.phase >= 3 ? 1.15 : 1 };
@@ -623,6 +624,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'foeSwing': return { id: ev.boss ? 'bossSwing' : 'foeSwing', jitter: 0.12 };
     case 'parry': return { id: 'parry' };
     case 'mote': return { id: 'mote', jitter: 0.2 };
+    // Batch 16 step 5zs part 2: the Lumen's aimed heal flies as a bolt of light (its landing plays the heal cue).
+    case 'aimHeal': return { id: 'mote', jitter: 0.1 };
     case 'lob': return { id: 'slagLob', jitter: 0.15 };
     // The gunner's Cannon: its own heavy shot. A shot every 1.6 s, so an ordinary cue at vol 0.8, as loud on a phone as the old Slag Lob placeholder at 1.3, and must-hear cues keep their margin (busycheck, 26 Nov).
     case 'cannon': return { id: 'cannonShot', jitter: 0.05, vol: 0.8 };
@@ -657,7 +660,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'slagGrip': return { id: 'slag', vol: 0.55 + 0.1 * ev.stacks, jitter: 0.06 };
     case 'cleanse': return { id: 'cleanse' };
     case 'castDone':
-      // BOSSV2's Kiln Mother (design 25 Nov: reuse only). An egg hatching spits like a Rift; break all three bellows and she
+      // BOSSV2's Kiln Mother (design 25 Nov: reuse only). An egg hatching spits like a Rift; break both bellows and she
       // falls out stunned, the "hit it now" surge; out on her own, her phase sting for stage 3.
       if (ev.id === 'kmEggHatch') return { id: 'riftSpit' };
       if (ev.id === 'kmFallen') return { id: 'surgeReady' };

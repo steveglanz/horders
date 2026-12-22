@@ -7,12 +7,15 @@
 //                                   [--out <dir>] [--port 7811] [--2d|--flat] [--live] [--query "localparty=1&seed=5"]
 //   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
-//   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes)
+//   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes, run.lastHitName,
+//                                                run.lastButtonNote: why the last ability press couldn't fire, for 5 game s;
+//                                                run.maxHpNote: the last "Max health a → b: why" line, e.g. a Relic `auto` took, for 10 game s)
 //   node tools/playdriver.cjs tap "<button text>" | tap css:<selector> | tap xy:<x>,<y>
 //   node tools/playdriver.cjs move <up|down|left|right|up-left|...> <ms>   hold WASD for ms of GAME time (stops early on a draft or the end)
 //   node tools/playdriver.cjs stick <dir> <ms>    drag the on-screen joystick (phones) for ms
 //   node tools/playdriver.cjs cast <1-4> [ms]     press an ability key, then run ms (default 300)
 //                                                   during an opening "Paused:" hold any cast presses the lit button
+//                                                   refused while a Spark draft is open (tap the card by name)
 //                                                   (Roll, Quench or the upgraded fire) and says so; move/wait return
 //                                                   at once while a hold is up, with `hold` in the reply
 //   node tools/playdriver.cjs key <Key> [ms]      press any key (Enter, Escape, p, 1...)
@@ -167,14 +170,20 @@ async function server() {
   const state = () => page.evaluate(() => {
     const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]'); };
     const txt = (el) => (el?.innerText || el?.textContent || '').replace(/\s+/g, ' ').trim();
-    const overlays = [...document.querySelectorAll('.overlay, .sheet, #hud, #actionbar, #tabbar, #banner')].filter(vis).map((e) => e.id || e.className);
+    const overlays = [...document.querySelectorAll('.overlay, .sheet, #hud, #actionbar, #tabbar, #banner')].filter((e) => vis(e) && (e.id !== 'banner' || e.classList.contains('show'))).map((e) => e.id || e.className);
     const buttons = [...document.querySelectorAll('button, summary, [role=button], a[href], input, select, .card, [data-tab]')].filter(vis).map((b) => {
       const r = b.getBoundingClientRect();
       if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight || (r.width > innerWidth * 0.9 && r.height > innerHeight * 0.8)) return '';
       return `${txt(b).slice(0, 40) || b.getAttribute('aria-label') || b.id || b.tagName}${b.id ? ' #' + b.id : ''} @${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)} ${Math.round(r.width)}x${Math.round(r.height)}${b.disabled ? ' (disabled)' : ''}`;
     }).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 60);
-    const banner = vis(document.getElementById('banner')) ? txt(document.getElementById('banner')) : '';
+    // Batch 16 step 5d: a banner that timed out only loses its .show (it fades to opacity 0 and keeps its text), so the
+    // 19 Dec panel read "The Urn Warden" as still up 10 s after its fight. Only a shown banner counts.
+    const banEl = document.getElementById('banner');
+    const banner = vis(banEl) && banEl.classList.contains('show') ? txt(banEl) : '';
     const toasts = [...document.querySelectorAll('#toasts > *')].filter(vis).map(txt).slice(0, 6);
+    // Batch 16 step 5zp (5zl panel, casual: `look` gave ids like holdTheLine, `tap "Planted Heels"` needs the card's name):
+    // the draft's names as its cards show them (the name line, without a Blueprint/New tag).
+    const cardNames = () => { const n = [...document.querySelectorAll('#cards .card .name')].map((e) => (e.firstChild?.textContent ?? e.textContent).trim()); return n.length ? n : null; };
     const s = window.__ember?.scene();
     const active = s && s.sys?.isActive();
     let run = null;
@@ -182,7 +191,7 @@ async function server() {
       const w = s.world; const p = w.player;
       const foes = w.enemies.filter((e) => e.alive).map((e) => ({ name: e.def?.name || e.kind, rank: e.def?.rank, hp: `${Math.round(e.hp)}/${Math.round(e.maxHp)}`, dist: Math.round(Math.hypot(e.x - p.x, e.y - p.y)), dir: (() => { const dx = e.x - p.x, dy = e.y - p.y; const v = Math.abs(dy) > Math.abs(dx) * 0.5 ? (dy < 0 ? 'up' : 'down') : ''; const h = Math.abs(dx) > Math.abs(dy) * 0.5 ? (dx < 0 ? 'left' : 'right') : ''; return [v, h].filter(Boolean).join('-'); })() }))
         .sort((x, y) => x.dist - y.dist);
-      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, draft: w.choices?.length ? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
+      run = { state: w.state, phase: w.phase, pos: [Math.round(p.x), Math.round(p.y)], dungeon: w.dungeonId, tier: w.tier, time: +w.time.toFixed(1), hp: `${Math.round(p.hp)}/${Math.round(p.maxHp)}`, level: p.level, kills: w.kills, cds: (p.cds || []).map((c) => +(+c).toFixed(1)), foesAlive: foes.length, nearest: foes.slice(0, 6), hallsRoom: w.halls ? w.hallsRoom ?? null : null, lastHitName: s.bigHitName ? { name: s.bigHitName, at: +s.bigHitAt.toFixed(1), secondsAgo: +(w.time - s.bigHitAt).toFixed(1) } : null, lastButtonNote: s.abNoteText && w.time >= s.abNoteAt && w.time - s.abNoteAt <= 5 ? { text: s.abNoteText, at: +s.abNoteAt.toFixed(1), secondsAgo: +(w.time - s.abNoteAt).toFixed(1) } : null, maxHpNote: s.maxHpNoteText && w.time >= s.maxHpNoteAt && w.time - s.maxHpNoteAt <= 10 ? { text: s.maxHpNoteText, at: +s.maxHpNoteAt.toFixed(1) } : null, draft: w.choices?.length ? cardNames() ?? w.choices.map((c) => c.name || c.id || JSON.stringify(c).slice(0, 60)) : undefined };
     }
     const heading = [...document.querySelectorAll('h1, h2, .eyebrow')].filter(vis).map(txt).filter(Boolean).slice(0, 6);
     return { overlays, heading, banner, toasts, run, buttons };
@@ -222,11 +231,22 @@ async function server() {
       const file = path.join(out, `${String(++shotN).padStart(3, '0')}-${(name || 'look').replace(/[^a-z0-9-]/gi, '_')}.png`);
       await page.screenshot({ path: file });
       const st = await state();
-      await log(`look -> ${path.basename(file)}`);
+      // Batch 16 step 5p: the last hit name floated over your hero (1.6 s on screen) and when, since looks often fall after it.
+      const hn = st.run?.lastHitName;
+      await log(`look -> ${path.basename(file)}${hn ? ` | last hit name "${hn.name}" at game ${hn.at}s` : ''}`);
       return withHold({ screenshot: file, ...st });
     },
     state: async () => withHold(await state()),
-    tap: async (rest) => { const target = rest.join(' '); const r = await resolveTap(target); await page.waitForTimeout(250); await freeze(!live); await log(r); return { ok: r }; },
+    // Batch 16 step 5n (new player, 20 Dec panel: "the first Quench tap after the pause only closed the pause"): a tap
+    // in a frozen run queued its press (GameScene.cast, kept 350 ms) but no game time ran before it lapsed, so an
+    // ability tap did nothing unless the opening's freeze took it. In a running delve a tap now runs 250 ms of game time.
+    tap: async (rest) => {
+      const target = rest.join(' ');
+      const r = await resolveTap(target);
+      const inRun = await page.evaluate(() => { const s = window.__ember?.scene(); return !!(s?.sys?.isActive() && s.world?.state === 'running'); }).catch(() => false);
+      if (inRun) await run(250); else { await page.waitForTimeout(250); await freeze(!live); }
+      await log(r); return { ok: r };
+    },
     move: async ([dir, ms]) => {
       const ks = DIRS[dir]; if (!ks) return { error: `dir must be one of ${Object.keys(DIRS).join(', ')}` };
       for (const k of ks) await page.keyboard.down(k);
@@ -256,10 +276,33 @@ async function server() {
         await log(`cast ${n} -> pressed ${HOLD_KEYS[h][1]} for the ${h} hold${still === h ? ' (hold still up)' : ''}`);
         return { ok: true, released: still === h ? undefined : h, note: still === h ? holdNote(h) : `cast ${n} pressed ${HOLD_KEYS[h][1]}: the opening's ${h} hold is answered`, run: (await state()).run };
       }
+      // Batch 16 step 5ze (5z panel: 4 of 8 testers lost a Spark pick when a room cleared under a `cast 1`, since the
+      // number keys pick a card while a draft is open): `cast` refuses then and names the cards; tap one by its name.
+      const draft = await page.evaluate(() => { const w = window.__ember.scene()?.world; const dom = [...document.querySelectorAll('#cards .card .name')].map((n) => (n.firstChild?.textContent ?? n.textContent).trim()); return w && w.state === 'draft' && w.choices?.length ? (dom.length ? dom : w.choices.map((c) => c.name || c.id)) : null; });
+      if (draft) { await log(`cast ${n} refused: a Spark draft is open (${draft.join(' | ')})`); return { error: `a Spark draft is open, cast ${n} would pick a card. Cards: ${draft.join(' | ')}. Tap the one you want by its name (tap <name>).`, draft }; }
       await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
     },
     key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return withHold({ ok: true }); },
-    wait: async ([ms]) => { await run(ms || 1000); await log(`wait ${ms || 1000}ms`); return withHold({ ok: true, run: (await state()).run }); },
+    // Batch 16 step 5zz (kid, 5zv panel: `wait 2000` three times at game 98.6 s said ok with the clock stuck): a wait
+    // that moved no game time says why, so a tester doesn't read a frozen game as a quiet one.
+    wait: async ([ms]) => {
+      const t1 = await gameTime();
+      await run(ms || 1000); await log(`wait ${ms || 1000}ms`);
+      const t2 = await gameTime();
+      const res = await withHold({ ok: true, run: (await state()).run });
+      if (!res.note && t1 != null && t2 != null && t2 - t1 < 0.05) {
+        const why = await page.evaluate(() => {
+          const w = window.__ember?.scene()?.world; const shown = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+          if (!w) return 'no fight is running';
+          if (w.state === 'ended') return 'the delve has ended';
+          if (shown('draft') || w.state === 'draft') return 'a Spark draft is open: tap a card';
+          if (shown('pause')) return 'the pause menu is open';
+          return `game state "${w.state}"`;
+        }).catch(() => 'unknown');
+        res.note = `game time did not move (still ${t2.toFixed(1)} s): ${why}`;
+      }
+      return res;
+    },
     auto: async ([sec, warp, until]) => {
       // `auto 60 4 boss`: hand the controls back the moment a boss is up, so a tester plays the boss fight by hand
       // (14 Dec panel: three testers' autos ran straight through the boss room).

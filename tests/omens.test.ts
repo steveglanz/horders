@@ -1,3 +1,4 @@
+import { MIN_WARNING_SEC } from '../client/style';
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
@@ -48,6 +49,18 @@ describe('omens', () => {
     expect(durs(['quickened']) / durs([])).toBeCloseTo(OMEN_TUNING.quickenedCast);
   });
 
+  it('quickened never takes a cast under the 0.8 s warning floor (polish.md F1)', () => {
+    expect(OMEN_TUNING.quickenedFloor).toBe(MIN_WARNING_SEC);
+    const w = new World({ seed: 5, route: ['brute'], omens: ['quickened'] });
+    const start = (dur: number) => {
+      (w as unknown as { startCast(i: number, id: string, name: string, dur: number, s: boolean): boolean }).startCast(0, 'searingLook', 'Searing Look', dur, false);
+      return w.enemies[0].castDur;
+    };
+    expect(start(1)).toBeCloseTo(0.8);
+    expect(start(2)).toBeCloseTo(2 * OMEN_TUNING.quickenedCast);
+    expect(start(0.6)).toBeCloseTo(0.6);
+  });
+
   it('warded grants one shield below half health', () => {
     const w = new World({ seed: 5, route: ['brute', 'brute', 'brute', 'brute', 'kilnMother'], omens: ['warded'] });
     let wards = 0;
@@ -57,7 +70,8 @@ describe('omens', () => {
 
   it('warded never shields a boss (design 11 Dec: bosses stay hittable)', () => {
     // Invulnerable: this checks wards, not survival (her Restless Hounds end a level-1 bot's fight before half health).
-    const w = new World({ seed: 5, route: ['kilnMother'], omens: ['warded'], invulnerable: true });
+    // A Cutwick: a level-1 Emberwright with no rooms before her no longer gets her under half in 300 s (KILN_SOLO, batch 12).
+    const w = new World({ seed: 5, cls: 'duskblade', route: ['kilnMother'], omens: ['warded'], invulnerable: true });
     let bossWards = 0;
     play(w, (x) => { bossWards += x.events.filter((e) => e.type === 'ward' && x.enemies[(e as { index: number }).index]?.def.rank === 'boss').length; return false; }, 300);
     expect(w.enemies.some((e) => e.def.rank === 'boss' && e.hp < e.maxHp * 0.5)).toBe(true);

@@ -14,6 +14,8 @@
 //   delve     back in a running delve pauses it, back on the pause menu keeps it paused, back on a Spark pick keeps
 //             the pick up, back on the end screen goes to the town;
 //   404s      any request to the build that answers 400+ or fails fails the check, and so does a page error.
+//   csp       the build is served with dist/_headers (tools/headers.cjs: the Content-Security-Policy Netlify sends);
+//             any CSP violation the page reports (a new host, an inline script, eval) fails the check.
 // Usage: npx vite build && npx vite build -c vite.hd2d.config.ts && node tools/shellcheck.cjs [outDir]
 //        (HERO=emberwright/hero-t13 SEED=3; NETWORK=0 skips fetching outside links; SEAL=1 plays with ?seal=1)
 const { chromium, request } = require('playwright');
@@ -25,11 +27,19 @@ const HERO = process.env.HERO || 'emberwright/hero-t13';
 const SEED = Number(process.env.SEED || 3);
 const NETWORK = process.env.NETWORK !== '0';
 const dist = path.resolve('dist');
+// The headers Netlify sends for every path (dist/_headers, written by tools/headers.cjs at the end of npm run build).
+const siteHeaders = {};
+if (fs.existsSync(path.join(dist, '_headers'))) {
+  for (const line of fs.readFileSync(path.join(dist, '_headers'), 'utf8').split('\n')) {
+    const h = /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line);
+    if (h) siteHeaders[h[1]] = h[2];
+  }
+}
 const srv = http.createServer((q, r) => {
   const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   const f = p.endsWith(path.sep) || p === dist ? path.join(dist, 'index.html') : p;
   if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
-  r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[path.extname(f)] || 'application/octet-stream' });
+  r.writeHead(200, { ...siteHeaders, 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(r);
 }).listen(0);
 const base = () => `http://127.0.0.1:${srv.address().port}`;
@@ -142,8 +152,12 @@ async function openHero(browser, hero) {
   await ctx.routeWebSocket((u) => u.hostname !== '127.0.0.1', (ws) => ws.close());
   const page = await ctx.newPage();
   page.on('pageerror', (e) => ok(false, `page error: ${e.message}`));
+  page.on('console', (m) => { if (/Content Security Policy|Refused to (load|connect|execute|evaluate|apply|frame|create)/.test(m.text())) ok(false, `csp: ${m.text().slice(0, 300)}`); });
   page.on('response', (r) => { if (r.url().startsWith(base()) && r.status() >= 400) ok(false, `404s: ${r.status()} ${r.url()}`); });
-  page.on('requestfailed', (r) => { if (r.url().startsWith(base())) ok(false, `404s: request failed ${r.url()} (${r.failure()?.errorText})`); });
+  // Changing the song (client/audio/tracks.ts sets a new src) makes the browser drop the old song's download if it is
+  // still loading: that is ERR_ABORTED on /music/, not a dead link. A missing song still fails, on its 404 above.
+  const songSwap = (r) => r.failure()?.errorText === 'net::ERR_ABORTED' && new URL(r.url()).pathname.startsWith('/music/');
+  page.on('requestfailed', (r) => { if (r.url().startsWith(base()) && !songSwap(r)) ok(false, `404s: request failed ${r.url()} (${r.failure()?.errorText})`); });
   await page.goto(`${base()}/?seed=${SEED}${process.env.SEAL === '1' ? '&seal=1' : ''}`);
   await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
   await page.waitForTimeout(800);
@@ -280,7 +294,12 @@ async function leave(page, what) {
 
   // A delve: back pauses, keeps paused, keeps a Spark pick up, and the end screen goes to the town.
   await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 1; h.render(); document.getElementById('startBtn').click(); });
-  await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 30, null, { timeout: 120000 }).catch(async (e) => {
+  // The Kiln run opens on a Spark pick at the entrance (KILN_RUN.startSparks, 21 Dec 2026): take it, as a player would.
+  await page.waitForFunction(() => {
+    const sc = window.__ember.scene(), w = sc?.world;
+    if (w?.state === 'draft' && w.tick < 30 && w.choices.length) sc.pick(0);
+    return w?.state === 'running' && w.tick > 30;
+  }, null, { timeout: 120000, polling: 250 }).catch(async (e) => {
     // Say why: a disabled Delve (a party, a seal) or a run that never got going.
     console.log('     delve did not start:', JSON.stringify(await page.evaluate(() => {
       const b = document.getElementById('startBtn'); const w = window.__ember.scene()?.world;
@@ -328,6 +347,7 @@ async function leave(page, what) {
   await browser.close();
   srv.close();
   if (api) await api.dispose();
+  ok(!!siteHeaders['Content-Security-Policy'], `csp: served with dist/_headers (${Object.keys(siteHeaders).length} headers)`);
   console.log(bad ? `${bad} FAILED` : 'ALL PASS');
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

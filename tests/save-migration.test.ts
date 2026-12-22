@@ -83,7 +83,8 @@ describe('L6 save migration', () => {
     const { nextItemId: _n, maxTier: _m, ...partial } = firstShape;
     store[KEY] = JSON.stringify(partial);
     const h = loadHero();
-    expect(h.nextItemId).toBe(1);
+    // Batch 15 step 13f: the default (1) would hand out "i1" again while the bag holds i1 and i2; it starts past them.
+    expect(h.nextItemId).toBe(3);
     expect(h.maxTier).toBe(1);
     expect(h.level).toBe(7);
   });

@@ -1,10 +1,10 @@
 import { weekOf } from '../sim/content/omens';
 import { applyFeelParams } from './feel';
 import './clay.css';
-import { keyOmens, keyTier } from '../sim/content/keys';
+import { easierKey, keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
-import { playTop, startTier } from '../sim/content/scaling';
+import { placeFloorTier, playTop, startTier } from '../sim/content/scaling';
 import { atSeal, sealed, setSealStands } from '../sim/content/freepart';
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
@@ -17,7 +17,8 @@ import { loadHero, resetHero, saveHero } from './save';
 import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
-import { altsOn, firstClearHere, applyDeeper, applyRun, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keysOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { CHEST_A } from '../sim/content/chests';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -26,14 +27,15 @@ import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
-import { CLASS_ICON, glyph } from './icons';
+import { BOT_GLYPH, CLASS_ICON, glyph } from './icons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
-import { hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
+import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { startTextures } from './textures';
-import { makePropArt } from './propart';
+import { makePropArtLater } from './propart';
 import { prewarm3d } from './prewarm3d';
 import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
+import { setCbWords } from './cbwords';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
 import { DEEPER, World, WorldOptions } from '../sim/world';
@@ -51,6 +53,7 @@ import { deviceRateAsk } from './rateask';
 import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 import { quickPostNote } from './quickpost';
+import { showWinFlow } from './winflow';
 
 const el = (id: string) => document.getElementById(id)!;
 audio.install();
@@ -81,6 +84,7 @@ const save = () => {
   queueCloudSave(() => hero);
 };
 hud.onGearChange = save;
+hud.heroRuns = () => hero.runs ?? 0;
 hud.tipSeen = (id) => !!hero.tipsSeen?.includes(id);
 // 1.0 CP4 step 2: a held Blueprint's draft card is marked until it has been picked once (applyRun records picks).
 hud.bpMark = (id) => blueprintMark(hero, id);
@@ -214,6 +218,9 @@ const applyDisplay = () => {
   document.body.classList.toggle('text-large', display.text === 'large');
   // Batch 9 step 7: Shake and flashes Off also stops the screen-wide flashes (client/index.html body.calm-fx).
   document.body.classList.toggle('calm-fx', display.shake === 'off');
+  // Batch 16 step 5zzd: with the colour-blind palette, lines that say "red mark" say "pink mark" (client/cbwords.ts).
+  setCbWords(display.palette === 'colorblind');
+  document.body.classList.toggle('cb', display.palette === 'colorblind');
   const next = fullDpr();
   if (next !== DPR) {
     DPR = next;
@@ -280,6 +287,31 @@ let runSeed = 0;
 let runApplied = true;
 let lastBounty = false;
 let lastKey = false;
+/**
+ * Batch 16 step 4a (19 Dec panel): the place the last plain or Key delve was in, so "Delve again" goes back there. The
+ * hub's once-only "New" pick of a place (hub.tellNewPlace) hands the Delve button back to the player's own pick as soon
+ * as the run's Seen log shows the new place, which happens at the run's end: without this, a win in a place the town
+ * had just picked (the Ashvents, bot-filled) started the next delve in the Kiln.
+ */
+let lastPlace: DungeonId | null = null;
+/** The place "Delve again" starts: the last delve's, while it is still open (else the hub's pick). */
+function againPlace(): DungeonId {
+  return lastPlace && !lastBounty && placeOpen(hero, lastPlace) ? lastPlace : hub.dungeon;
+}
+/**
+ * Batch 16 step 5zzg (22 Dec panel): the hub's tier for that delve, moved up by a win that opens the next one. The hub's
+ * "New" pick at a run's end also raises hub.tier to the new place's door, so a fresh save that lost Kiln tier 1 got
+ * tier 2 from "Delve again" (the Drowned Foundry's door).
+ */
+let lastDelveTier: number | null = null;
+/** Points the hub back at the last delve (its place, and its tier or the one given), for the end screen's buttons. */
+function backToLast(tier = lastBounty ? null : lastDelveTier): void {
+  const place = againPlace();
+  if (hub.dungeon === place && (tier ?? hub.tier) === hub.tier) return;
+  hub.dungeon = place;
+  hub.tier = tier ?? hub.tier;
+  hub.render();
+}
 /** Pause/resume (client/resume.ts): what the live solo delve is saved with, and the log its scene records into. */
 let runInfo: Omit<SavedRun, 'at' | 'ops' | 'check'> | null = null;
 let runLog: RunLog | null = null;
@@ -331,7 +363,7 @@ function finishRun(w: World, quit = false) {
   const before = playTop({ maxTier: topBefore, sealBroken: hero.sealBroken });
   if (!summary.firstDelve && playTop(hero) > before && hub.tier === before) hub.tier = playTop(hero);
   // The hub opens on this tier next time (startTier), so a reload doesn't put you on the tier you haven't beaten yet.
-  if (!lastBounty) hero.lastTier = hub.tier;
+  if (!lastBounty) hero.lastTier = lastDelveTier = hub.tier;
   // Phase 15 Y4: what this delve met goes in the Seen log; the end screen marks the first meetings.
   rewards.seenNew = recordSeen(hero, metIn(w));
   // Batch 8 fix 9b: the past-the-caps line, remembered on the hero (pastSeen) so "Refire ready" isn't said twice.
@@ -397,18 +429,23 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
   out.innerHTML = '';
   if (damage + shadowDamage <= 0) return;
   const r = await cloud.strike(damage, seconds, shadowDamage, shadowSeconds);
-  const card = (right: string, body: string) => `<div class="top"><b>World boss</b><span>${right}</span></div>${body}`;
+  const card = (right: string, body: string, cls = '') => `<div class="top"><b>World boss</b><span${cls ? ` class="${cls}"` : ''}>${right}</span></div>${body}`;
   if (!r) {
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
       ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
-      : card(`−${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
+      // Batch 15 step 13e (small phone): a red "−4,000" read as something you lost. It is the boss's health your delve
+      // took, so it says so, in gold.
+      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
         + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
-          : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''));
+          : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''), 'hit');
   } else if (r.reason === 'too_soon') {
     out.innerHTML = card('Recovering', 'The world boss is recovering. Your next delve can strike it again.');
+  } else if (r.reason === 'day_cap') {
+    // Security batch S step 7 (migration 0017): one hero's credit is capped per UTC day.
+    out.innerHTML = card('Rested', "You've struck the world boss as hard as one hero can today. Strikes count again tomorrow.");
   }
   await hub.refreshBoss();
 }
@@ -469,7 +506,7 @@ function startRun(bounty = false, key = false): void {
   // P3: a Delver's Key run, solo only: the key's tier, Omens and level for the picked dungeon.
   key = key && !bounty && !stress && keysOpen(hero) && DUNGEONS[hub.dungeon].style === 'solo' && !(coop && coop.roster.length > 1);
   if (key) {
-    const level = keyLevelOf(hero, hub.dungeon);
+    const level = keyPlayed(hero, hub.dungeon);
     const tier = keyTier(hero.maxTier);
     Object.assign(opts, { tier, omens: keyOmens(tier, weekOf(Date.now()), level), keyLevel: level, grit: 0, firstClear: false });
   }
@@ -483,6 +520,7 @@ function startRun(bounty = false, key = false): void {
   }
   lastBounty = bounty;
   lastKey = key;
+  if (!bounty) { lastPlace = hub.dungeon; lastDelveTier = hub.tier; hub.played(hub.dungeon); }
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;
   // ?botparty=bulwark,lumen,duskblade: bot allies in a local party, for performance checks (tools/partyperf.cjs).
   const botParty = params.get('botparty')?.split(',').filter((c): c is keyof typeof CLASSES => c in CLASSES).slice(0, 3);
@@ -516,6 +554,8 @@ function startRun(bounty = false, key = false): void {
       omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve,
     });
   }
+  // Security batch S step 7: the server sees the delve start, so its world boss strike can count (migration 0017).
+  if (!stress) void cloud.startRun();
   runInfo = logged ? { build: BUILD_ID, opts: JSON.parse(JSON.stringify(runOpts)) as WorldOptions, runSeed, bounty, key, hero: heroSig() } : null;
   liveOpts = runOpts;
   game.scene.start('game', {
@@ -526,7 +566,18 @@ function startRun(bounty = false, key = false): void {
     coop: hosting ? coop! : undefined,
     log: runLog ?? undefined,
     onEnd: runEnded,
+    onBoss: bounty || hosting || runOpts.firstDelve ? undefined : doorPeek,
   });
+}
+
+/**
+ * Batch L step L6, Door Peek (Delver's Craft rank 2): as the boss comes up, say which chest a win opens. It is the end
+ * chest's own first roll (peekChest), so a win opens it or better. Solo and Fill runs only: the run's seed is the loot's.
+ */
+function doorPeek(w: World): void {
+  const s = w.summary();
+  const kind = peekChest(runSeed, s, hero);
+  if (kind) hud.ding(`Playing for ${CHEST_A[kind]}`);
 }
 
 function runEnded(w: World): void {
@@ -539,7 +590,24 @@ function runEnded(w: World): void {
   deeperCarried = rewards?.carriedEmbers ?? 0;
   hud.deeperCard(w, stress || coop?.role === 'guest' ? undefined : rewards, sealed(hero, { tier: w.tier + DEEPER.tiers }));
   offerLowerTier(w);
-  audio.rewards(rewards);
+  // Hand-crafted UI step 1 (Steve 20 Dec, "the loot is the prize"): a won delve opens on Victory and a chest that opens
+  // on a tap (client/winflow.ts), over this end screen, which stays underneath for More about this delve. Not the
+  // opening's Home card (its own one-button card), a Boss Rush or ?stress.
+  const flow = !!rewards && w.victory && !stress && !el('end').classList.contains('home');
+  audio.rewards(rewards, !flow);
+  if (flow) {
+    const m = hd2dModule();
+    const key = (game.scene.getScene('game') as GameScene | null)?.bossTex?.() ?? null;
+    showWinFlow({
+      world: w, rewards, hero,
+      boss: key ? m?.standingFrame?.(key) ?? null : null,
+      heroArt: m?.standingFrame?.(`hero:${w.cls}`) ?? null,
+      onOpen: (p) => audio.chestOpened(p.rarity),
+      still: display.shake === 'off',
+      // The loot design's chest (sim/content/chests.ts, PR #1486): wooden, iron, gilded or hoard.
+      look: rewards?.chest?.kind,
+    });
+  }
 }
 
 /**
@@ -629,7 +697,7 @@ function deeperEnded(w: World): void {
   deeperRun = null;
   telemetry.deeperEnd(w, w.deeperWon);
   if (!d) return;
-  const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom));
+  const res = applyDeeper(hero, w.deeperWon, d.carried, d.stake, w.runDrops.slice(w.deeperFrom), w.dungeonId);
   save();
   hub.render();
   hud.showDeeperEnd(w, res, hero);
@@ -674,6 +742,7 @@ function resumeDelve(r: SavedRun): void {
       return;
     }
     if (!r.bounty && !r.key) { hub.dungeon = r.opts.dungeon ?? hub.dungeon; hub.tier = r.opts.tier ?? hub.tier; }
+    if (!r.bounty) { lastPlace = r.opts.dungeon ?? hub.dungeon; lastDelveTier = hub.tier; hub.played(lastPlace); }
     runSeed = r.runSeed;
     runApplied = false;
     lastBounty = r.bounty;
@@ -687,7 +756,7 @@ function resumeDelve(r: SavedRun): void {
       if (!hd2dWanted() || !hd2dMounted()) screen.hidden = true;
     });
     liveOpts = r.opts;
-    game.scene.start('game', { opts: r.opts, world: w, log: runLog, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: runEnded });
+    game.scene.start('game', { opts: r.opts, world: w, log: runLog, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: runEnded, onBoss: r.bounty || r.opts.firstDelve ? undefined : doorPeek });
   };
   if (game.isBooted && game.scene.getScene('game')) void go();
   else game.events.once(Phaser.Core.Events.READY, () => void go());
@@ -696,11 +765,21 @@ function resumeDelve(r: SavedRun): void {
 /**
  * CP2 Kiln panel (27 Nov): after a loss, players either quit or replayed the same tier out of spite. A loss above tier 1
  * now offers the tier below beside "Delve again" (plain delves only: keys and bounties have their own ladders).
+ * Batch 16 step 5zzg: never below the place's door (placeFloorTier): the hub would start the door tier again.
+ * Batch 16 step 5zzp: a lost Key offers a lower one the same way (easierKey); it only picks, so the own Key stays.
  */
 function offerLowerTier(w: World): void {
   const b = el('lowerBtn') as HTMLButtonElement;
+  delete b.dataset.key;
+  if (lastKey && !lastBounty) {
+    const k = easierKey(w.summary().keyLevel ?? 1);
+    b.hidden = w.summary().victory || !k || !keysOpen(hero) || coop?.role === 'guest';
+    b.textContent = `Try Key +${k}`;
+    b.dataset.key = String(k);
+    return;
+  }
   const t = w.summary().tier ?? hub.tier;
-  b.hidden = w.summary().victory || t <= 1 || lastBounty || lastKey || coop?.role === 'guest';
+  b.hidden = w.summary().victory || t <= placeFloorTier(hero, DUNGEONS[w.dungeonId].unlockTier) || lastBounty || lastKey || coop?.role === 'guest';
   b.textContent = `Try tier ${t - 1}`;
   b.dataset.t = String(t - 1);
 }
@@ -722,9 +801,10 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // Batch 8 step 2 / batch 9 step 3 (cold start): queue the code-drawn textures; each draws when first asked for (the
   // 3D warm-up above, then the run), and the rest in idle slices once the first delve is up (client/textures.ts).
   startTextures({ textures: game.textures } as Phaser.Scene);
-  // Cold start fix 3b: the props' pixel art (client/propart.ts) in a quiet moment behind the title, not in the first
-  // delve's GameScene create (the go tap); GameScene still calls it, which then finds it made.
-  if (!stress) idleOnce(() => makePropArt({ textures: game.textures } as Phaser.Scene));
+  // Cold start fix 3b: the props' pixel art (client/propart.ts) in quiet moments behind the title, not in the first
+  // delve's GameScene create (the go tap). Batch 13 fix 1a: one prop a quiet moment (all at once was a ~0.2 s block
+  // in the way of a wake tap); a prop the run shows before then is drawn when it first shows (GameScene.prop).
+  if (!stress) makePropArtLater({ textures: game.textures } as Phaser.Scene, idleOnce);
 });
 
 /**
@@ -782,6 +862,8 @@ hub.uncover();
 function wakeFollowsSave(): void {
   if (wake?.open() && !opensOnWake(hero, stress)) { wake.close(); hub.uncover(); }
 }
+// Batch 14 fix 5d: the stress test is a tool for us, not a player's line: Settings shows it with ?debug=1 only.
+el('stressLink').hidden = !params.has('debug');
 el('stressLink').addEventListener('click', (e) => {
   e.preventDefault();
   stress = true;
@@ -894,11 +976,22 @@ el('againBtn').addEventListener('click', () => {
   if (el('end').classList.contains('openloss')) startRun();
   else if (el('end').classList.contains('rush')) startRush();
   else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
-  else startRun(lastBounty, lastKey);
+  else {
+    // The place and tier just played, not the hub's pick of the moment (batch 16 steps 4a and 5zzg).
+    backToLast();
+    startRun(lastBounty, lastKey);
+  }
 });
 el('lowerBtn').addEventListener('click', (e) => {
-  hub.tier = Math.max(1, Number((e.currentTarget as HTMLElement).dataset.t) || 1);
-  hub.render();
+  const { t, key } = (e.currentTarget as HTMLElement).dataset;
+  if (key) {
+    pickKey(hero, againPlace(), Number(key));
+    save();
+    backToLast();
+    startRun(false, true);
+    return;
+  }
+  backToLast(Math.max(1, Number(t) || 1));
   startRun();
 });
 // A claimed world boss reward is an Epic: the hub's biggest chime (it respects mute like every sound).
@@ -942,6 +1035,8 @@ el('endMore').addEventListener('click', () => {
   const more = el('end').classList.toggle('more');
   el('endMore').setAttribute('aria-expanded', String(more));
   el('endMore').textContent = more ? 'Show less' : 'More about this delve';
+  el('endMore').dataset.short = more ? 'Less' : 'More';
+  el('endMore').setAttribute('aria-label', el('endMore').textContent!);
   // The button sits in the sticky button row, so bring the first row it opened into view.
   if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
@@ -966,8 +1061,9 @@ el('quitBtn').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   if (!el('title').hidden && el('bag').hidden) startRun();
-  // Enter on the end screen is "Delve again": the same kind of run (a key or bounty run repeats as one).
-  else if (!el('end').hidden) startRun(lastBounty, lastKey);
+  // Enter on the end screen presses its big button, so it goes where the button does. A focused button takes its own Enter,
+  // and the win's chest layer (client/winflow.ts) the one that opens the chest.
+  else if (!el('end').hidden && !e.defaultPrevented && !(e.target as Element).closest?.('button')) el('againBtn').click();
 });
 
 // Pause automatically when the tab or app goes to the background. Android's WebView never hides the page when the app
@@ -1059,7 +1155,7 @@ el('bugCopyBtn').addEventListener('click', async () => {
 // checks purchases (settles pending ones, retries acknowledgements, asks the server about refunds).
 // Step 5: the store apps talk to seal-verify (client/cloud.ts sealVerify), which 404s until Steve deploys it.
 const sealPick = pickStore(location.search, (() => { try { return localStorage; } catch { return null; } })(),
-  cloudSealServer((b) => cloud.sealVerify(b)));
+  cloudSealServer((b) => cloud.sealVerify(b)), () => cloud.playerId());
 const sealShop = new SealShop(sealPick.store, sealPick.server, {
   broken: () => !!hero.sealBroken,
   breakSeal: () => { hero.sealBroken = true; save(); hub.tier = startTier(hero); hub.render(); },
@@ -1087,6 +1183,8 @@ document.addEventListener('visibilitychange', () => {
   coop: () => coop,
   /** For tools/apkplay.cjs: whether this page load uses the 3D look and its view is up. */
   look3d: () => hd2dWanted() && hd2dMounted(),
+  /** For tools/soakcheck.cjs (batch 16 step 2): the shared 3D renderer's live geometries/textures/programs, null before 3D. */
+  gpu: () => hd2dModule()?.memory?.() ?? null,
   /** For tools/coldstart.cjs: the title's 3D warm-up (mount and first frame ms), null until it has drawn. */
   warm3d: () => hd2dWarmMs,
   /** For tools/shellcheck.cjs and tools/apkplay.cjs --desktop: one press of Android's back button, and what it did. */
@@ -1095,6 +1193,9 @@ document.addEventListener('visibilitychange', () => {
   exits: () => exits,
   /** For tools/firsthour.cjs (batch 11 step 6): the rating asks that came due, and whether the store sheet was called. */
   rateAsks: () => rateAsk.log,
+  /** For tools/wordshots.cjs (batch 15 step 13e): the end screen's world boss card, with a stubbed cloud.strike. */
+  strikeBoss,
+  cloud,
 };
 
 // ------------------------------------------------------------------ co-op
@@ -1233,18 +1334,39 @@ function joinParty(code: string, note = ''): void {
   renderCoop();
 }
 
+/**
+ * Quick join's wait line (batch 16 step 5r): seconds so far, the open parties heard (-1 = still reaching the lobby), and
+ * what happens next. Words are a design call, open to Steve's veto.
+ */
+function quickWaitLine(sec: number, open: number): string {
+  const t = sec > 0 ? ` ${sec} s` : '';
+  if (open < 0) return `Looking for an open party...${t}. If none turns up, you host one.`;
+  return `Looking for an open party...${t}. ${open ? `${open} open ${open === 1 ? 'party' : 'parties'} seen.` : 'None open yet: you host one next.'}`;
+}
+
 /** Join the best open party with a free spot; if there is none, open one for the next player. */
 async function quickJoin(skip: string[] = []): Promise<void> {
   if (seeking || coop) return;
   seeking = true;
-  coopNote = 'Looking for an open party...';
+  coopNote = quickWaitLine(0, -1);
   renderCoop();
   const l = lobby ?? makeLobby(SUPABASE.url, SUPABASE.key);
   lobby = l;
+  // Batch 16 step 5r (co-op duo, 5o panel: Quick join sat grey ~10 s on "Looking for an open party..." with no count or
+  // hint): the line counts the seconds and the open parties seen, and says what happens if none turns up.
+  const t0 = performance.now();
+  let heard = false;
+  const tick = setInterval(() => {
+    coopNote = quickWaitLine(Math.floor((performance.now() - t0) / 1000), heard ? l.list().length : -1);
+    const n = document.querySelector('#coop .cnote');
+    if (n) n.textContent = coopNote;
+  }, 1000);
   try {
     await l.ready;
+    heard = true;
     await new Promise((r) => setTimeout(r, LISTEN_MS));
   } catch {
+    clearInterval(tick);
     seeking = false;
     l.close();
     lobby = null;
@@ -1252,6 +1374,7 @@ async function quickJoin(skip: string[] = []): Promise<void> {
     renderCoop();
     return;
   }
+  clearInterval(tick);
   seeking = false;
   if (coop) return;
   const pick = pickParty(l.list().filter((a) => !skip.includes(a.code)), undefined, roleOf(CLASSES[myCard().cls].role, myCard().stance));
@@ -1302,6 +1425,7 @@ const coopEvents = {
     runApplied = false;
     lastBounty = false;
     lastKey = false;
+    void cloud.startRun();
     game.scene.start('game', {
       opts,
       hud,
@@ -1359,8 +1483,16 @@ function renderCoop(): void {
       ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
       <div class="row2"><button id="quickBtn" class="quick">${glyph('M13 2 4 14h7l-1 8 9-12h-7Z', 16)}Quick join</button><button id="hostBtn" class="sbtn">Host a party</button></div>
       <div class="row2 joinrow">
-      <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>`;
+      <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>
+      <div class="botline" id="coopBots"></div>`;
     (el('quickBtn') as HTMLButtonElement).disabled = seeking;
+    // Batch 16 step 4b: while Quick join looks (up to its lobby timeout), Host and Join did nothing to a tap; they wait
+    // with it now, and say why (the "Looking for an open party..." line above says it too).
+    for (const id of ['hostBtn', 'joinBtn']) {
+      const b = el(id) as HTMLButtonElement;
+      b.disabled = seeking;
+      if (seeking) b.title = 'Quick join is looking for a party';
+    }
     el('quickBtn').addEventListener('click', () => void quickJoin());
     el('hostBtn').addEventListener('click', () => {
       if (seeking) return;
@@ -1370,11 +1502,14 @@ function renderCoop(): void {
     });
     const join = () => {
       const code = (el('joinCode') as HTMLInputElement).value.trim().toUpperCase();
-      if (code.length !== 5 || seeking) return;
+      if (seeking) return;
+      // Batch 15 step 4: Join with no code (or a short one) did nothing; it says why now.
+      if (code.length !== 5) { coopNote = 'A party code has 5 letters and numbers. Ask the host for theirs.'; renderCoop(); return; }
       coopQuick = false;
       joinParty(code);
     };
     el('joinBtn').addEventListener('click', join);
+    syncCoopBots();
     el('joinCode').addEventListener('keydown', (e) => {
       e.stopPropagation();
       if ((e as KeyboardEvent).key === 'Enter') join();
@@ -1388,13 +1523,13 @@ function renderCoop(): void {
     // Top ten step 16: tap a seat to look at that hero (view-only sheet, client/inspect.ts).
     return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
   };
-  const open = Array.from({ length: Math.max(0, MAX_PARTY - roster.length) }, () => '<div class="seat empty"><span class="gtile">+</span><span>Open seat</span></div>').join('');
-  const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul>${open}</div>`;
+  const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul><div class="open" id="openSeats"></div></div>`;
   const linked = roster.length > 1;
   box.innerHTML = coop.role === 'host'
-    ? `<div class="top"><b class="ttl">Your party</b><span class="muted">${roster.length} of ${MAX_PARTY}</span></div>
+    ? `<div class="top"><b class="ttl">Your party</b><span class="muted" id="partyCount">${roster.length} of ${MAX_PARTY}</span></div>
        <div class="codechip"><span class="muted">Party code</span><b class="code" id="partyCode">${coop.code}</b></div>
        ${seats}<div class="muted">${linked ? 'Press Delve together when everyone is in.' : 'Share the code, or open the party to anyone.'}</div>
+       <div class="botline" id="coopBots"></div>
        <label class="open"><input type="checkbox" id="openBox"${coopOpen ? ' checked' : ''}> Open to anyone (Quick join)</label>
        ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
        <div class="row2"><button id="leaveBtn" class="sbtn danger">Leave party</button></div>`
@@ -1408,6 +1543,7 @@ function renderCoop(): void {
     li.addEventListener('click', look);
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(); } });
   });
+  syncCoopBots();
   el('leaveBtn').addEventListener('click', () => leaveParty());
   el('openBox')?.addEventListener('change', (e) => {
     coopOpen = (e.target as HTMLInputElement).checked;
@@ -1415,6 +1551,40 @@ function renderCoop(): void {
     syncLobby();
   });
   syncLobby();
+}
+/** The host's party count: heroes, plus the bots that fill seats in this delve ("4 of 4 (3 bots)"). */
+function partyCountText(heroes: number, bots: number): string {
+  return bots > 0 ? `${heroes + bots} of ${MAX_PARTY} (${bots} ${bots === 1 ? 'bot' : 'bots'})` : `${heroes} of ${MAX_PARTY}`;
+}
+/**
+ * Batch 14 fix 7d (18 Dec panel): the Group tab says where bots fill seats (one line, Hub.coopBots), and its open
+ * seats say what they are: a bot that would come along in this delve (with its class), or a seat left for a friend.
+ * They aren't buttons. Run on every hub render too, so picking another place updates them. A guest's seats are the
+ * host's to fill, so a guest sees free seats and no bot line.
+ */
+function syncCoopBots(): void {
+  const line = document.getElementById('coopBots');
+  const open = document.getElementById('openSeats');
+  const free = MAX_PARTY - (coop ? coop.roster.length : 1);
+  const { bots, line: text } = coop?.role === 'guest' ? { bots: [], line: '' } : hub.coopBots(free);
+  if (line) {
+    line.innerHTML = text ? `${glyph(BOT_GLYPH, 15)}<span>${text}</span>` : '';
+    line.hidden = !text;
+  }
+  // Batch 15 step 13e (co-op duo): "1 of 4" beside three filled bot seats read as a party of one. The count takes the
+  // bots that will come along in this delve: "4 of 4 (3 bots)".
+  const count = document.getElementById('partyCount');
+  if (count && coop) count.textContent = partyCountText(coop.roster.length, bots.filter(Boolean).length);
+  if (!open) return;
+  open.innerHTML = Array.from({ length: Math.max(0, free) }, (_, k) => {
+    const cls = bots[k];
+    if (!cls) return `<div class="seat empty" aria-label="Free seat, for a friend who joins"><span>Free seat</span><span class="why">${coop?.role === 'guest' ? 'For a friend of the host' : 'For a friend: share the code'}</span></div>`;
+    const ic = CLASS_ICON[cls];
+    // Batch 16 step 5y (5t panel, co-op duo and survivors fan: "Bot Bulwark" read as a placeholder). Design call, Steve
+    // may veto: a bot keeps its class for a name (the party rows have no other class tag), but the seat reads like a
+    // player's: the class, then what it is and does ("Bot · Tank"), as the run's rows show the class beside the bot mark.
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${glyph(BOT_GLYPH, 18)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
+  }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */
 function coopButton(): void {
@@ -1427,7 +1597,10 @@ function coopButton(): void {
   again.disabled = coop?.role === 'guest';
   if (el('end').classList.contains('openloss')) return;
   if (el('end').classList.contains('rush')) { again.textContent = 'Rush again'; return; }
-  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : 'Delve again';
+  // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
+  // result just moved it to (startRun asks keyPlayed the same way).
+  const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? `Key +${keyPlayed(hero, againPlace())} again` : 'Delve again';
+  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);
 hub.render = () => {
@@ -1437,6 +1610,7 @@ hub.render = () => {
   hub.hosting = !!coop && coop.role === 'host' && coop.roster.length > 1;
   hubRender();
   coopButton();
+  syncCoopBots();
   // The hero may have changed (gear, a level): the host starts the next delve with this card.
   coop?.updateMine(myCard());
 };

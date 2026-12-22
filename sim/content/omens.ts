@@ -14,12 +14,18 @@ export interface OmenDef {
   text: string;
   /** What the player should do about it, shown as a tip. */
   tip: string;
+  /**
+   * Batch 16 step 5zj (5zf panel, 3 testers: "Kindled Dead!" over the hero named an Omen, not what hit them): what this
+   * Omen's own mark is called when it hits, over the hero and on the loss screen. Its text says the same words, so the
+   * Omen chip's tip ties the hit to the Omen. Words open to Steve's veto.
+   */
+  hit?: string;
 }
 
 // 13 Dec 2026 clarity pass 7 (kid playtest): no RPG words on screen. Elites and named foes are 'tough foes (gold or blue
 // bar)': client NAME_COLOR elite gold, rare/named blue; the Omens check rank !== 'normal'; Volatile Ground -> Bursting Floor, Close Ranks -> Guarded Pack (ids unchanged).
 export const OMENS: Record<OmenId, OmenDef> = {
-  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Tough foes (gold or blue health bar) leave a fire circle where they die.', tip: 'Step away after a kill.' },
+  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Tough foes (gold or blue health bar) leave a Fire Circle where they die.', tip: 'Step away after a kill.', hit: 'Fire Circle' },
   sharedPain: { id: 'sharedPain', name: 'Shared Pain', text: 'When a tough foe (gold or blue bar) dies, the other tough foes heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
   quickened: { id: 'quickened', name: 'Quickened', text: 'Foe casts are 30% faster.', tip: 'Quench sooner.' },
   warded: { id: 'warded', name: 'Warded', text: 'Foes (not bosses) get a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
@@ -39,6 +45,11 @@ export const OMEN_TUNING = {
   kindledDamage: 35,
   sharedPainHeal: 0.15,
   quickenedCast: 0.7,
+  /**
+   * Batch 15 step 9 (polish.md F1): Quickened never takes a cast under this (client/style.ts MIN_WARNING_SEC, 0.8 s):
+   * a 1 s Searing Look or Chomp, which hits with no red mark of its own, fell to 0.7 s. A cast already shorter keeps its length.
+   */
+  quickenedFloor: 0.8,
   wardShare: 0.2,
   volatileEvery: 15,
   volatileRadius: 70,
@@ -100,4 +111,41 @@ export function omenOrder(week: number): OmenId[] {
 /** Week number used for the rotation (weeks since 1 Jan 1970, a Thursday). */
 export function weekOf(ms: number): number {
   return Math.floor(ms / (7 * 24 * 3600 * 1000));
+}
+
+/**
+ * Batch 14 fix 7e (all-8 panel, 18 Dec 2026: three testers saw "one more Omen, 5 in all" beside a "6 Omens" chip and a
+ * Key sheet's "8 Omens"). Where a delve's Omens come from, so every screen counts the same list and can say what the
+ * extra ones are: the tier's (`omenCount`), the Key's extras (`keyOmens` past the tier's), and the living world boss's,
+ * which the run adds unless the week already has it (World, same rule as the hub's chip).
+ */
+export interface OmenMakeup {
+  /** Every Omen the delve carries, in the order the run's chips show them. */
+  all: OmenId[];
+  fromTier: number;
+  fromKey: number;
+  /** The world boss's Omen when it adds one the list didn't have. */
+  boss?: OmenId;
+}
+
+export function omenMakeup(tier: number, omens: OmenId[], boss?: OmenId): OmenMakeup {
+  const fromTier = Math.min(omenCount(tier), omens.length);
+  const extra = boss && !omens.includes(boss) ? boss : undefined;
+  return { all: extra ? [...omens, extra] : omens, fromTier, fromKey: omens.length - fromTier, boss: extra };
+}
+
+/** The tier row's Omen words for an Omen tier: the count matches the Omens chip (world boss's included). */
+export function tierOmenWords(tier: number, m: OmenMakeup): string {
+  const boss = m.boss ? ` with the world boss's ${OMENS[m.boss].name}` : '';
+  if (tier === OMEN_FROM_TIER) return m.boss ? `its first Omen, ${m.all.length} in all${boss}.` : 'its first Omen.';
+  return `one more Omen, ${m.all.length} in all${boss}.`;
+}
+
+/** The Key sheet's line under its count when the Omens come from more than the tier: "5 from tier 15, 2 for Key +11, Warded from the world boss." */
+export function keyOmenWords(tier: number, keyLevel: number, m: OmenMakeup): string {
+  if (!m.fromKey && !m.boss) return '';
+  const parts = [`${m.fromTier} from tier ${tier}`];
+  if (m.fromKey) parts.push(`${m.fromKey} for Key +${keyLevel}`);
+  if (m.boss) parts.push(`${OMENS[m.boss].name} from the world boss`);
+  return `${parts.join(', ')}.`;
 }

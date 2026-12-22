@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build -c vite.hd2d.config.ts",
+    "build": "tsc --noEmit && vite build && vite build -c vite.hd2d.config.ts && node tools/headers.cjs",
     "postbuild": "node tools/neverlose.cjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

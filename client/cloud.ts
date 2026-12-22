@@ -15,12 +15,15 @@
  */
 import { HeroProfile } from '../sim/hero';
 import type { QuickClaim, QuickReason } from '../sim/quickcheck';
+import { captchaToken } from './captcha';
 
 const URL_BASE = 'https://gadnkjsxpnchmvsjgnum.supabase.co';
 const KEY = 'sb_publishable_dNWKvm5ECZJiG90XkAwveA_J_1tdRKB';
 /** For co-op signalling (client/net/signal.ts): the same public project and publishable key. */
 export const SUPABASE = { url: URL_BASE, key: KEY };
 const SESSION_KEY = 'horders.auth.v1';
+/** Security batch S step 7: the server's ticket for the delve under way (start_run, migration 0017). */
+const TICKET_KEY = 'horders.runTicket.v1';
 const TIMEOUT_MS = 6000;
 /** The Quick Delve check replays a whole run on the server (well under a second warm, more on a cold start). */
 const CHECK_TIMEOUT_MS = 20000;
@@ -124,13 +127,23 @@ async function ensureSession(): Promise<Session | null> {
       // A dead refresh token means a new anonymous player; the local save carries over.
       writeSession(null);
     }
-    const res = await request('/auth/v1/signup', { method: 'POST', body: '{}' }, false);
+    // Security batch S step 3: a Turnstile token on the first sign-up only (client/captcha.ts). No token while
+    // CAPTCHA is on (offline, widget failed): skip the sign-up, the game plays on its local save and tries later.
+    const token = await captchaToken();
+    if (token === null) return null;
+    const body = token ? { gotrue_meta_security: { captcha_token: token } } : {};
+    const res = await request('/auth/v1/signup', { method: 'POST', body: JSON.stringify(body) }, false);
     if (!res.ok) return null;
     writeSession(fromAuth(await res.json()));
     return session;
   } catch {
     return null;
   }
+}
+
+/** The player's token for a private co-op Realtime join (client/net/signal.ts RealtimeJoin), signing in if need be. */
+export async function realtimeToken(): Promise<string | null> {
+  return (await ensureSession())?.access_token ?? null;
 }
 
 async function rpc<T>(fn: string, args: object, needAuth = true): Promise<T | null> {
@@ -169,6 +182,14 @@ export const cloud = {
     } catch {
       return null;
     }
+  },
+
+  /**
+   * This player's id (the anonymous sign-in's user id), signing in first if needed; null offline. Security batch S step
+   * 5: the Seal's purchase carries a token made from it (client/seal.ts accountToken), binding it to this save.
+   */
+  async playerId(): Promise<string | null> {
+    return (await ensureSession())?.user_id ?? null;
   },
 
   /** false when the server is too old for link codes (before migration 0009). */
@@ -245,11 +266,29 @@ export const cloud = {
     return rpc<BossStatus>('world_boss_status', {}, !!session);
   },
 
+  /**
+   * Security batch S step 7 (migration 0017, docs/design/security.md H3): tells the server a delve has begun, so its
+   * world boss strike can name a run the server saw start. The ticket is kept in localStorage so a resumed delve
+   * (client/resume.ts) still has it. Before 0017 (no start_run) or offline, no ticket: strike() then uses the old call.
+   */
+  async startRun(): Promise<void> {
+    try { localStorage.removeItem(TICKET_KEY); } catch { /* private mode */ }
+    const r = await rpc<{ ok: boolean; ticket?: string }>('start_run', {});
+    if (r?.ok && typeof r.ticket === 'string') {
+      try { localStorage.setItem(TICKET_KEY, r.ticket); } catch { /* private mode */ }
+    }
+  },
+
+  /** A finished delve's damage to the world boss: through the run's ticket (0017) when it has one, once. */
   strike(damage: number, seconds: number, shadowDamage = 0, shadowSeconds = 0): Promise<StrikeResult | null> {
-    return rpc<StrikeResult>('strike_world_boss', {
+    const args = {
       p_damage: Math.round(damage), p_seconds: Math.round(seconds),
       p_shadow_damage: Math.round(shadowDamage), p_shadow_seconds: Math.round(shadowSeconds),
-    });
+    };
+    let ticket: string | null = null;
+    try { ticket = localStorage.getItem(TICKET_KEY); localStorage.removeItem(TICKET_KEY); } catch { /* private mode */ }
+    if (ticket) return rpc<StrikeResult>('strike_world_boss_checked', { p_ticket: ticket, ...args });
+    return rpc<StrikeResult>('strike_world_boss', args);
   },
 
   claim(bossId: number): Promise<{ ok: boolean; damage?: number; name?: string } | null> {
@@ -334,7 +373,8 @@ export interface BountyBoard { day: number; tier: number; top: BountyRow[]; me: 
 export interface BountySubmit { ok: boolean; reason?: 'too_soon' | 'bad_input' | 'wrong_day' | 'needs_check' | 'sign_in' | 'board_down' | QuickReason; best?: boolean; seconds?: number; rank?: number; checked?: boolean }
 export interface KeyRow { rank: number; name: string; cls: string; level: number; seconds: number }
 /** `season` (a season id, seasonOf) comes from migration 0005; before it the board is all-time and has none. */
-export interface KeyBoard { dungeon: string; season?: number; top: KeyRow[]; me: KeyRow | null }
+/** `own_only`: migration 0017 shows each player only their own row until Key runs are checked on the server. */
+export interface KeyBoard { dungeon: string; season?: number; own_only?: boolean; top: KeyRow[]; me: KeyRow | null }
 export interface KeySubmit { ok: boolean; reason?: 'too_soon' | 'bad_input'; best?: boolean; level?: number; seconds?: number; clamped?: boolean; rank?: number }
 
 /** Coalesces rapid saves (equip, salvage, talent clicks) into one upload. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { World, MAELRA_HITS, FOE_SWING } from '../sim/world';
+import { World, MAELRA_HITS, FOE_SWING, ONDREL } from '../sim/world';
+import { MIN_WARNING_SEC } from '../client/style';
 import { ENEMIES } from '../sim/content/enemies';
 import { plantOff } from './plantoff';
 
@@ -179,11 +180,31 @@ describe('melee answers: the Iron Uncle (the Hammerdeep)', () => {
     expect(p.hp).toBeGreaterThanOrEqual(hp);
   });
 
+  it('Slag Grip is a warned grab, not a touch: a 0.8 s boss wind-up, then it lands only on a hero still in its wedge (batch 15 step 9b)', () => {
+    for (const stay of [true, false]) {
+      const { w, q, b } = uncle();
+      const e = w.enemies[b];
+      const p = w.heroData(0).player;
+      e.abilityT = 99; e.x = 0; e.y = 0; q.gripT = 0;
+      p.x = e.def.radius + 12 + 6; p.y = 0;
+      const hp = p.hp;
+      q.runAbilities(b, 1 / 30);
+      expect(e.swingT).toBeCloseTo(ONDREL.gripWind);
+      expect(ONDREL.gripWind).toBeGreaterThanOrEqual(MIN_WARNING_SEC);
+      // Nothing lands during the wind-up.
+      for (let t = 0; t < ONDREL.gripWind - 0.1; t += 1 / 30) { q.runAbilities(b, 1 / 30); expect(p.hp).toBe(hp); }
+      if (!stay) p.x = -(e.def.radius + 12 + 6); // step round behind him
+      for (let n = 0; n < 6; n++) q.runAbilities(b, 1 / 30);
+      expect(e.swingT).toBe(0);
+      if (stay) { expect(p.hp).toBeLessThan(hp); expect(p.slag).toBe(1); } else { expect(p.hp).toBe(hp); expect(p.slag ?? 0).toBe(0); }
+    }
+  });
+
   it('his Hammer Sweep is still his when it lands, with or without Quickened (parryable, named on a loss)', () => {
     for (const omens of [[], ['quickened']]) {
       const { w, q, b } = uncle(omens);
       const e = w.enemies[b];
-      e.abilityT = 0; e.x = 0; e.y = 0;
+      e.abilityT = 0; e.x = 0; e.y = 0; q.gripT = 99; // a Slag Grip wind-up holds his Sweep (step 9b)
       q.runAbilities(b, 0.01);
       const t = w.telegraphs.find((x) => x.alive && x.shape === 'cone')!;
       expect(t.owner).toBe(b);

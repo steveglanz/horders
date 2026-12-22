@@ -115,7 +115,7 @@ describe('1.0 CP4 Blueprints (docs/design/blueprints.md)', () => {
 
   it("the first win's Home card says it in one line, the rest behind More (batch 8 step 5)", () => {
     expect(blueprintShort({ blueprint: 'cinderTide' })).toEqual({ head: 'New Spark: Cinder Tide', more: 'Flame Wave bursts out all around you and leaves you standing in fire. It can now show up when you level up.' });
-    expect(blueprintShort({ blueprint: 'kilnWash' })?.head).toBe('New Relic: Kiln Wash');
+    expect(blueprintShort({ blueprint: 'kilnWash' })?.head).toBe('New door guard Relic: Kiln Wash');
     expect(blueprintShort({})).toBeNull();
   });
 });

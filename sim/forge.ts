@@ -7,7 +7,7 @@
 import { Rng } from './rng';
 import { heroMaxLevel, type HeroProfile } from './hero';
 import { MAX_TIER } from './content/scaling';
-import { Item, Rarity, SLOT_MAIN, STATS, Stat } from './content/items';
+import { AMULET, AmuletBuff, Item, RING, Rarity, SLOT_MAIN, STATS, Stat, amuletBuff, amuletTemper } from './content/items';
 import { KEYS, keyIlvl } from './content/keys';
 
 /**
@@ -86,7 +86,7 @@ export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
 
 export function canTemper(h: HeroProfile, it: Item): ForgeCheck {
   const cost = temperCost(it);
-  if (it.stats.length < 2) return { ok: false, cost, reason: 'Common items have no bonus stat to temper' };
+  if (it.stats.length < 2 && !amuletTemper(it)) return { ok: false, cost, reason: 'Common items have no bonus stat to temper' };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };
   return { ok: true, cost };
 }
@@ -100,22 +100,109 @@ function round1(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+/** The item's stats one item level up, as an Upgrade or Refire would set them (the item is not changed). */
+export function raisedStats(it: Item): Item['stats'] {
+  const ratio = base(it.ilvl + 1) / base(it.ilvl);
+  const main = SLOT_MAIN[it.slot];
+  return it.stats.map((s, k) =>
+    k === 0 && s.stat === main
+      ? { stat: s.stat, value: round1(STATS[main].perLevel * base(it.ilvl + 1) * 1.6 * (it.strong ? RING.stats : 1)) }
+      : { stat: s.stat, value: round1(s.value * ratio) });
+}
+
+/**
+ * Batch 16 step 5h (min-maxer: "show +X% damage on the Refire button before I pay"): what the next Upgrade or Refire
+ * adds, stat by stat, in the item card's words ("+0.5% damage, +4 health"). '' when nothing would change.
+ */
+export function upgradeGain(it: Item): string {
+  const next = raisedStats(it);
+  return next.map((s, k) => {
+    const d = round1(s.value - it.stats[k].value);
+    const text = d > 0 ? STATS[s.stat].format(d) : '';
+    return /^\+0(\.0)?%? /.test(text) ? '' : text;
+  }).filter(Boolean).join(', ');
+}
+
 /** Raises the item one level. Returns false (and changes nothing) if not allowed. */
 export function upgradeItem(h: HeroProfile, itemId: string): boolean {
   const it = h.inventory.find((i) => i.id === itemId);
   if (!it) return false;
   const check = canUpgrade(h, it);
   if (!check.ok) return false;
-  const ratio = base(it.ilvl + 1) / base(it.ilvl);
+  it.stats = raisedStats(it);
   it.ilvl++;
-  const main = SLOT_MAIN[it.slot];
-  it.stats = it.stats.map((s, k) =>
-    k === 0 && s.stat === main
-      ? { stat: s.stat, value: round1(STATS[main].perLevel * base(it.ilvl) * 1.6) }
-      : { stat: s.stat, value: round1(s.value * ratio) });
+  it.forged = (it.forged ?? 0) + 1;
   h.embers -= check.cost;
   h.forged = (h.forged ?? 0) + 1;
   return true;
+}
+
+/**
+ * Batch L step L2 (loot-chase.md 2d): Forge levels move to the new piece. A piece put on in a slot keeps the higher of
+ * its own Forge levels and those of the piece it replaces there, so a fresh drop is never a step back from a Forged
+ * piece and the Forge never makes loot pointless. The rise stops at the highest of the piece's own item level, the old
+ * piece's and the Forge cap (maxForgeLevel), so it never lifts a piece past what the old one reached. The old piece
+ * keeps its own levels (only one piece a slot is worn, so nothing doubles). Free, no embers.
+ * Returns the item levels `it` would gain if worn now (0 when it is already worn or the slot's piece has fewer).
+ */
+export function forgeCarry(h: HeroProfile, it: Item): number {
+  const wornId = h.equipped[it.slot];
+  if (!wornId || wornId === it.id) return 0;
+  const old = h.inventory.find((i) => i.id === wornId);
+  if (!old) return 0;
+  const want = (old.forged ?? 0) - (it.forged ?? 0);
+  if (want <= 0) return 0;
+  const top = Math.max(it.ilvl, old.ilvl, maxForgeLevel(h));
+  return Math.max(0, Math.min(want, top - it.ilvl));
+}
+
+function wornForged(h: HeroProfile, it: Item): number {
+  const old = h.inventory.find((i) => i.id === h.equipped[it.slot]);
+  return old && old.id !== it.id ? old.forged ?? 0 : 0;
+}
+
+/** `it` as it would be worn: a copy raised by forgeCarry's levels (`it` itself when there are none). */
+export function asWorn(h: HeroProfile, it: Item): Item {
+  const n = forgeCarry(h, it);
+  if (!n && wornForged(h, it) <= (it.forged ?? 0)) return it;
+  const out: Item = { ...it, stats: it.stats.map((s) => ({ ...s })) };
+  for (let k = 0; k < n; k++) { out.stats = raisedStats(out); out.ilvl++; }
+  // The slot's Forge levels go on with it in full, even when the rise stopped short, so the next piece carries them too.
+  out.forged = Math.max(it.forged ?? 0, wornForged(h, it));
+  return out;
+}
+
+/** Puts forgeCarry's levels on `it` in place (equip calls it just before the piece goes on). */
+export function carryForge(h: HeroProfile, it: Item): number {
+  const raised = asWorn(h, it);
+  if (raised === it) return 0;
+  const n = raised.ilvl - it.ilvl;
+  // (n can be 0: the piece already sat at the old one's level, but it still takes the slot's Forge levels to pass on.)
+  it.stats = raised.stats;
+  it.ilvl = raised.ilvl;
+  it.forged = raised.forged;
+  return n;
+}
+
+/** Which of `it`'s stats a Temper rerolls: the weakest bonus stat relative to what an average roll would give (index). */
+function temperSlot(it: Item): number {
+  let worst = 1;
+  let worstShare = Infinity;
+  for (let k = 1; k < it.stats.length; k++) {
+    const s = it.stats[k];
+    const share = s.value / (STATS[s.stat].perLevel * base(it.ilvl) * 0.95);
+    if (share < worstShare) { worstShare = share; worst = k; }
+  }
+  return worst;
+}
+
+/**
+ * Batch 16 step 5n (min-maxer, 20 Dec panel: "Temper doesn't say which stat it rerolls"): the stat a Temper would
+ * reroll now, or undefined when the item has no bonus stat.
+ */
+export function temperTarget(it: Item): { stat: Stat; value: number } | undefined {
+  // Batch L step L4: an amulet's Temper rerolls its skill buff, not a stat.
+  return it.stats.length > 1 && !amuletTemper(it) ? it.stats[temperSlot(it)] : undefined;
 }
 
 /**
@@ -128,20 +215,16 @@ export function temperItem(h: HeroProfile, itemId: string): { from: Stat; to: St
   const check = canTemper(h, it);
   if (!check.ok) return null;
   const rng = new Rng((hashId(it.id) * 2654435761) ^ ((h.forged ?? 0) + 1) * 40503);
-  // Weakest bonus stat relative to what an average roll would give.
-  let worst = 1;
-  let worstShare = Infinity;
-  for (let k = 1; k < it.stats.length; k++) {
-    const s = it.stats[k];
-    const share = s.value / (STATS[s.stat].perLevel * base(it.ilvl) * 0.95);
-    if (share < worstShare) { worstShare = share; worst = k; }
-  }
+  // Batch L step L4: on an amulet a Temper rerolls the skill buff instead (temperAmulet); its stats stay.
+  if (amuletTemper(it)) return null;
+  const worst = temperSlot(it);
   const have = new Set(it.stats.map((s) => s.stat));
   const pool = (Object.keys(STATS) as Stat[]).filter((s) => !have.has(s));
   if (!pool.length) return null;
   const from = it.stats[worst].stat;
   const to = pool[rng.int(pool.length)];
-  it.stats[worst] = { stat: to, value: round1(STATS[to].perLevel * base(it.ilvl) * rng.range(0.85, 1.2)) };
+  // Batch L step L3: a strong ring's new stat keeps its RING.stats share.
+  it.stats[worst] = { stat: to, value: round1(STATS[to].perLevel * base(it.ilvl) * rng.range(0.85, 1.2) * (it.strong ? RING.stats : 1)) };
   h.embers -= check.cost;
   h.forged = (h.forged ?? 0) + 1;
   return { from, to };
@@ -151,4 +234,27 @@ function hashId(id: string): number {
   let x = 2166136261;
   for (let i = 0; i < id.length; i++) x = Math.imul(x ^ id.charCodeAt(i), 16777619);
   return x >>> 0;
+}
+
+/**
+ * Batch L step L4 (loot-chase.md 2f): Temper on a Rare-or-better amulet rerolls its skill buff: any of the AMULET.buffs
+ * (the same one can come back), at a fresh percent inside the amulet's rarity band. Seeded like a stat Temper, so a
+ * server can re-check it. An amulet found before L4 has no buff yet; its first Temper rolls one. Returns the buff
+ * before (if any) and after, or null when it can't be done.
+ */
+export function temperAmulet(h: HeroProfile, itemId: string): { from?: AmuletBuff; to: AmuletBuff } | null {
+  const it = h.inventory.find((i) => i.id === itemId);
+  if (!it) return null;
+  const from = amuletBuff(it);
+  const band = AMULET.pct[it.rarity];
+  if (!amuletTemper(it) || !band) return null;
+  const check = canTemper(h, it);
+  if (!check.ok) return null;
+  const rng = new Rng((hashId(it.id) * 2654435761) ^ ((h.forged ?? 0) + 1) * 40503);
+  const b = AMULET.buffs[rng.int(AMULET.buffs.length)];
+  const to: AmuletBuff = { slot: b.slot, kind: b.kind, pct: band[0] + rng.int(band[1] - band[0] + 1) };
+  it.amulet = to;
+  h.embers -= check.cost;
+  h.forged = (h.forged ?? 0) + 1;
+  return { from, to };
 }
