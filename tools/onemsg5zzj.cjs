@@ -148,8 +148,10 @@ async function one(b, kind, size) {
     });
     await page.waitForTimeout(400);
     const during = await page.evaluate(() => window.__msgs());
+    // Watched from before the shot: on a busy machine the shot can outlast the banner's whole turn.
+    const turn = until(() => { const m = window.__msgs(); return !m.some((x) => x.startsWith('pop')) && m.some((x) => /Into the kiln/.test(x)); }, null, 60000);
     await freeze('green');
-    const after = await until(() => { const m = window.__msgs(); return !m.some((x) => x.startsWith('pop')) && m.some((x) => /Into the kiln/.test(x)); }, null, 6000);
+    const after = await turn;
     ok(during.length === 1 && /green/.test(during[0]), `the green order speaks alone ${JSON.stringify(during)}`);
     ok(after, 'the stage banner waits, then has its turn');
   }

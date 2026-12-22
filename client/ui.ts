@@ -220,8 +220,9 @@ export function quickTimeLine(t: number, bestBefore?: number): string {
  * only flavour (the Kiln Mother's taunts)).
  */
 /** `oneLine`: one line on every phone, not only a short one (batch 6 step 3: a boss's arrival brief). */
+/** `taunt`: a boss's line (Hud.taunt); while it waits its turn, a banner that comes first doesn't wipe it. */
 /** `stack` (batch 16 step 5zb): on a portrait phone the title always goes over the sub, whatever their length (the down banner). */
-export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean; oneLine?: boolean; stack?: boolean };
+export type BannerShort = { short?: string; shortTitle?: string; unlisted?: boolean; oneLine?: boolean; stack?: boolean; taunt?: boolean };
 export type BannerNext = { title: string; sub: string; next?: BannerNext } & BannerShort;
 
 /** Banner text into the pause menu's HTML. */
@@ -475,11 +476,15 @@ export class Hud {
     this.drawBuffs((!fight || say === 'order' ? this.orderHtml : '') + this.chipsHtml);
   }
 
-  /** A boss's taunt: flavour, so it never wipes a live warning or a banner still waiting its turn; it comes right after (if nothing else is queued). */
+  /** A boss's taunt: flavour, so it never wipes a live warning or a banner still waiting its turn; it comes right after (if nothing else is queued). Her newest line wins. */
   taunt(title: string, sub: string, brief: BannerShort): void {
     const cl = $('banner').classList;
-    if (cl.contains('show') && (this.lastWarn || cl.contains('hush'))) { this.bannerNext ??= { title, sub, ...brief }; return; }
-    this.banner(title, sub, false, undefined, brief);
+    if (cl.contains('show') && (this.lastWarn || cl.contains('hush'))) {
+      if (!this.bannerNext || this.bannerNext.taunt) this.bannerNext = { title, sub, ...brief, taunt: true };
+      return;
+    }
+    if (this.bannerNext?.taunt) this.bannerNext = undefined;
+    this.banner(title, sub, false, undefined, { ...brief, taunt: true });
   }
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
@@ -778,6 +783,7 @@ export class Hud {
     if (this.bannerNextAt && now > this.bannerNextAt && this.bannerNext) {
       const next = this.bannerNext;
       this.bannerNextAt = 0;
+      this.bannerNext = undefined;
       this.banner(next.title, next.sub, false, next.next, next);
     }
   }
@@ -1616,7 +1622,7 @@ export class Hud {
   private boilWarned = -1;
 
   banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
-    const { short, shortTitle, unlisted, oneLine, stack } = brief;
+    const { short, shortTitle, unlisted, oneLine, stack, taunt } = brief;
     const mustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
@@ -1630,7 +1636,7 @@ export class Hud {
     const subEl = $('bannerSub');
     subEl.textContent = sub;
     subEl.style.fontSize = '';
-    this.bannerCur = { title, sub, short, shortTitle, unlisted, oneLine, stack };
+    this.bannerCur = { title, sub, short, shortTitle, unlisted, oneLine, stack, taunt };
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
@@ -1693,8 +1699,9 @@ export class Hud {
     const portrait = this.narrow.matches && window.innerHeight > window.innerWidth;
     if (stack && portrait && line && sub && !b.classList.contains(two)) { subEl.style.fontSize = ''; b.classList.add(two); }
     if (b.classList.contains(two) && (portrait || subEl.scrollHeight > subEl.clientHeight + 1)) { b.classList.add('stack'); this.bannerTop = ''; this.placeBanner(); }
-    // A follow-up shows once this banner times out, unless another banner takes its place first.
-    this.bannerNext = next;
+    // A follow-up shows once this banner times out, unless another banner takes its place first (a boss's waiting
+    // line stays queued: "Combustion is lit!" right after a Fire Rings warning used to lose her "Mind the pots.").
+    this.bannerNext = next ?? (this.bannerNext?.taunt ? this.bannerNext : undefined);
     this.bannerNextAt = 0;
     this.bannerTimer = performance.now() + (full ? 5000 : one ? 3000 : 3200);
     // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
