@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -40,7 +40,7 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
-import { statSwap } from '../sim/content/words5n';
+import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootLine, keyLossHeld } from '../sim/progressline';
@@ -1876,6 +1876,7 @@ export class Hub {
   private forgeNext(it: Item): string {
     const h = this.hero();
     const up = canUpgrade(h, it);
+    if (!up.ok && up.equipFirst) return `<div class="hint forge-next">${up.reason}.</div>`;
     const gain = upgradeGain(it, critFull(h, it));
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
@@ -1902,13 +1903,19 @@ export class Hub {
    */
   private swapStats(it: Item, cur: Item): string {
     // Batch 16 step 5zzv (5zzu's words): crit that is past 100% either way is no gain and no loss, so it isn't listed.
+    // Batch 16 step 5zzzc: compared as it would be worn, with the slot's Forge levels carried over, and the card says so.
     const h = this.hero();
-    const full = critFull(h, it) && critFull(h, cur);
-    const all = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
+    const after = equipPreview(h, it);
+    const full = critFull(after.hero, after.item) && critFull(h, cur);
+    const carried = after.item.ilvl > it.ilvl ? `<div class="hint swap-forge">Your Forge levels carry over to it: iLvl ${it.ilvl} to <b class="up">${after.item.ilvl}</b></div>` : '';
+    const all = statSwap(after.item, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
     const d = full ? all.filter((x) => x.stat !== 'crit') : all;
-    if (!all.length) return '';
-    if (!d.length) return '<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>';
-    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>`;
+    // Batch 16 step 5zzy: an effect that comes off with the worn piece is named, on its own line.
+    const gone = effectsLost(it, cur);
+    const lost = gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '';
+    if (!all.length) return carried + lost;
+    if (!d.length) return `${carried}<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>${lost}`;
+    return `${carried}<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>${lost}`;
   }
 
   /**
@@ -2039,12 +2046,10 @@ export class Hub {
    * Batch 16 step 5g (19 Dec panel, min-maxer B3: "Gear score -3" for a piece 10 item levels lower, where the sheet says
    * gear score is the average item level of what you wear, about -1.7): the line beside "Wearing now" said the stat
    * score gap (itemScore) under the gear score's name. It now says how the gear score would move if you wore this
-   * piece instead, the number the Equipped header shows.
+   * piece instead, the number the Equipped header shows. Step 5zzzc: with the slot's Forge levels carried over.
    */
-  private swapDelta(h: HeroProfile, it: Item, cur: Item): string {
-    const worn = equippedItems(h);
-    const after = worn.length ? Math.round(((worn.reduce((a, i) => a + i.ilvl, 0) - cur.ilvl + it.ilvl) / worn.length) * 10) / 10 : it.ilvl;
-    const d = gearDelta(gearScore(h), after);
+  private swapDelta(h: HeroProfile, it: Item): string {
+    const d = gearDelta(gearScore(h), gearScore(equipPreview(h, it).hero));
     return d ? `<b class="${d.startsWith('-') ? 'down' : 'up'}">${d}</b>` : '<b>same</b>';
   }
 
@@ -2060,7 +2065,7 @@ export class Hub {
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
-      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it, cur)}</span></div>`
+      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
       + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
       + (cur ? this.swapStats(it, cur) : '')

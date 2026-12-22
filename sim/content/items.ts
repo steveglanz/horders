@@ -834,6 +834,13 @@ export const RING = {
   lowAt: 0.35,
   /** At or above this share of its health a foe is "fresh" for First Score. */
   freshAt: 0.8,
+  /**
+   * Batch 16 step 5zzy, for scoring only (sim/hero.ts effectScore), measured with tools/ringfx.ts on the hour-15 save:
+   * the share of all damage that lands on foes above freshAt (0.24-0.28 over five places), and how many kills' worth of
+   * Second Firing really mends in one fight (the rest lands on a full hero).
+   */
+  freshShare: 0.25,
+  mendKills: 5,
 };
 
 export type RingFxId = 'secondFiring' | 'thickGlaze' | 'firstScore' | 'hotRim';

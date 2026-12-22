@@ -73,11 +73,18 @@ export function forgeCost(h: HeroProfile, it: Item): number {
   return Math.ceil(upgradeCost(it) * (1 + REFIRE.step * refireOver(h, it)));
 }
 
-export type ForgeCheck = { ok: true; cost: number; refire?: boolean } | { ok: false; cost: number; reason: string; refire?: boolean };
+/** `equipFirst`: refused because Equip already gives the piece this level for free (forgeCarry). */
+export type ForgeCheck = { ok: true; cost: number; refire?: boolean } | { ok: false; cost: number; reason: string; refire?: boolean; equipFirst?: boolean };
+
+/** Batch 16 step 5zzzd: why a spare piece can't be raised yet (the button's tip, and a line under it). */
+export const EQUIP_FIRST = 'Equip it before you Upgrade it: your Forge levels carry over, so an Upgrade now would be wasted';
 
 export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
   const over = refireOver(h, it);
   const cost = forgeCost(h, it);
+  // Batch 16 step 5zzzd: while a spare piece would take over Forge levels from the worn one, a paid level only takes the
+  // place of a free one: it goes on at the same item level either way. So Equip comes first, and no embers are lost.
+  if (forgeCarry(h, it) > 0) return { ok: false, cost, equipFirst: true, reason: EQUIP_FIRST };
   if (over > 0 && !refireOpen(h)) return { ok: false, cost: upgradeCost(it), reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or beat your best Delver's Key in any place to raise it` };
   if (over > 0) return h.embers < cost ? { ok: false, cost, refire: true, reason: `Refire needs ${cost} embers` } : { ok: true, cost, refire: true };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };

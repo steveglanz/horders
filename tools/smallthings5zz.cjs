@@ -87,17 +87,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const foes = w.enemies.filter((e) => e.alive && e.def.rank !== 'boss' && Math.hypot(e.x - w.player.x, e.y - w.player.y) < 500).slice(0, 3);
         foes.forEach((e) => { e.pack = undefined; });
         // All but the last along the view's top right (under the clock and pause); the last lower down, which keeps its name.
-        const pin = () => { const v = cam.worldView; foes.forEach((e, i) => { const low = i === foes.length - 1; e.x = e.px = low ? v.centerX + 60 : v.right - 30 - i * 60; e.y = e.py = low ? v.y + v.height * 0.6 : v.y + 24 + e.def.radius; }); };
+        const pin = () => { const v = cam.worldView; foes.forEach((e, i) => { e.hp = e.maxHp; const low = i === foes.length - 1; e.x = e.px = low ? v.centerX + 60 : v.right - 30 - i * 60; e.y = e.py = low ? v.y + v.height * 0.6 : v.y + 24 + e.def.radius; }); };
         for (let i = 0; i < 40; i++) { pin(); await new Promise((res) => setTimeout(res, 30)); }
         const c = sc.game.canvas.getBoundingClientRect(), v = cam.worldView;
         const row = document.querySelector('#hud > .row').getBoundingClientRect(), fx = document.getElementById('fxRow').getBoundingClientRect();
         const sx = (wx) => c.left + ((wx - v.x) / v.width) * c.width, sy = (wy) => c.top + ((wy - v.y) / v.height) * c.height;
         const shown = sc.plates.filter((t) => t.visible && t.text).map((t) => ({ text: t.text, l: Math.round(sx(t.x - t.displayWidth / 2)), r: Math.round(sx(t.x + t.displayWidth / 2)), top: Math.round(sy(t.y - t.displayHeight)), b: Math.round(sy(t.y)) }));
         const hits = (p, q) => p.r > q.left && p.l < q.right && p.b > q.top && p.top < q.bottom;
-        return { foes: foes.length, low: foes[foes.length - 1].def.name, rowB: Math.round(row.bottom), fx: [Math.round(fx.left), Math.round(fx.top), Math.round(fx.right), Math.round(fx.bottom)], over: shown.filter((p) => p.top < row.bottom || (fx.height && hits(p, fx))).map((p) => p.text), shown };
+        return { framed: w.enemies.indexOf(foes[foes.length - 1]) === sc.hud.targetShown, foes: foes.length, low: foes[foes.length - 1].def.name, rowB: Math.round(row.bottom), fx: [Math.round(fx.left), Math.round(fx.top), Math.round(fx.right), Math.round(fx.bottom)], over: shown.filter((p) => p.top < row.bottom || (fx.height && hits(p, fx))).map((p) => p.text), shown };
       });
       await shot();
-      ok(r.foes >= 2 && !r.over.length && r.shown.some((p) => p.text.includes(r.low)), `(${tag}) no foe name over the HUD row or chips, the lower foe still named: ${JSON.stringify(r)}`);
+      ok(r.foes >= 2 && !r.over.length && (r.framed || r.shown.some((p) => p.text.includes(r.low))), `(${tag}) no foe name over the HUD row or chips, the lower foe still named (or in the foe frame): ${JSON.stringify(r)}`);
     } else if (kind === 'note') {
       await startRun();
       const r = await page.evaluate(async () => {

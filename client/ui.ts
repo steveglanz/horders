@@ -263,6 +263,15 @@ export const HEAT_BAR_LINE = 'skills spend it';
 export const HEAT_BAR_SHORT = 'skill fuel';
 /** The resource bar's small words for a class whose resource is called `resource`. */
 export const heatBarLine = (resource: string): string => (resource.length > 6 ? HEAT_BAR_SHORT : HEAT_BAR_LINE);
+/**
+ * Batch 16 step 5zzza (5zzw small phone: "Needs 30 Heat" doesn't say what builds Heat; the coach's line on it waits for
+ * the fight to end): for this long (game s) after such a tap the bar's small words say it. Every class's basic attack
+ * feeds its bar (World.addHeat). Words open to Steve's veto.
+ */
+export const HEAT_BAR_HOW = 'hits build it';
+const HEAT_HOW_TIME = 2.5;
+/** Batch 16 step 5zzza: a shielded foe's state word in its frame: what to do, said while the shield is up. */
+export const WARD_WORD = 'Break its shield';
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -450,7 +459,12 @@ export class Hud {
   get coachHold(): CoachHold | null { return this.coach.hold; }
   coachRelease(): void { this.coach.release(); }
   /** Batch 16 step 5zp: a skill tap short of the resource (the coach says what fills it, once). */
-  resourceDenied(w: World): void { this.coach.resourceDenied(w); }
+  resourceDenied(w: World): void {
+    this.heatHowAt = w.time;
+    this.coach.resourceDenied(w);
+  }
+  /** When (game time) a skill last lacked the resource (HEAT_BAR_HOW). */
+  private heatHowAt = -99;
   coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   /** Delves the hero being played has done (main.ts): past a few there are no beginner tips (coach.ts PAST_RUNS). */
   heroRuns?: () => number;
@@ -508,6 +522,20 @@ export class Hud {
     if (this.bannerNext?.taunt) this.bannerNext = undefined;
     this.banner(title, sub, false, undefined, { ...brief, taunt: true });
   }
+
+  /**
+   * Batch 16 step 5zzz: "The Banked Queen grows restless", for the 1.5 s before her move lands ('' as it lands). The
+   * least pressing line there is: it shows only when nothing else speaks and never waits, as it would be stale.
+   */
+  restless(line: string): void {
+    const up = $('banner').classList.contains('show');
+    if (!line) { if (up && this.restlessUp && this.bannerCur?.title === this.restlessUp) this.bannerTimer = 1; this.restlessUp = ''; return; }
+    const pop = document.getElementById('ipop');
+    if (up || this.bannerNext || (pop && !pop.hidden) || (this.speaking && this.speaking !== 'coach')) return;
+    this.restlessUp = line;
+    this.banner(line, '', false, undefined, { unlisted: true });
+  }
+  private restlessUp = '';
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
   private runLevel = -1;
@@ -603,6 +631,9 @@ export class Hud {
     if (!b || !text) return;
     // Fixed on the page, not inside the tile: the tile clips its rounded cooldown sweep (overflow hidden).
     document.querySelector(`.abnote[data-slot="${slot}"]`)?.remove();
+    // Batch 16 step 5zzz ("No cast to stop" printed across the button's own "Stops cast" tag): the note takes the tag's place.
+    const tag = b.querySelector<HTMLElement>('.ftag');
+    if (tag) tag.style.visibility = 'hidden';
     const n = document.createElement('span');
     n.className = 'abnote';
     n.dataset.slot = String(slot);
@@ -614,11 +645,15 @@ export class Hud {
     n.style.left = `${Math.round(Math.max(4, Math.min(innerWidth - wd - 4, r.left + r.width / 2 - wd / 2)))}px`;
     // On the tile's own top half: above it the note covered the next tile's name (320 px, 2x2 bar), and on the middle it
     // hid this tile's own name ("Ready in 3 s" over Flame Wave, 5zv small phone; batch 16 step 5zz). The name sits low.
-    n.style.top = `${Math.round(r.top + Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight)))}px`;
+    n.style.top = `${Math.round(r.top + (tag ? 2 : Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight))))}px`;
     b.classList.remove('denied');
     void b.offsetWidth;
     b.classList.add('denied');
-    setTimeout(() => { n.remove(); b.classList.remove('denied'); }, 1400);
+    setTimeout(() => {
+      // (A newer note on this button still holds the tag's place.)
+      if (tag && n.isConnected) tag.style.visibility = '';
+      n.remove(); b.classList.remove('denied');
+    }, 1400);
   }
 
   bindRun(h: RunHandlers): void {
@@ -748,7 +783,8 @@ export class Hud {
     // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
     // Batch 15 step 13e (5 of 6 testers still asked what Heat and its number were): "skills spend it" says the number is
     // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
-    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
+    const how = w.time >= this.heatHowAt && w.time - this.heatHowAt < HEAT_HOW_TIME;
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${how ? HEAT_BAR_HOW : w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -996,15 +1032,16 @@ export class Hud {
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
     // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
     const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
-    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` 
+    // Step 5zzza: a Warded one with its shield up is "Named", and the state word (WARD_WORD) speaks of the shield.
+    $('tTitle').textContent = e.named >= 0 ? (e.ward > 0 && AFFIXES[e.affix] === 'Warded' ? 'Named' : `Named · ${AFFIXES[e.affix]}`) : kmVer ? `${kmVer.name} · ${kmVer.does}` 
       // Batch 15 step 13e: a job word ("CHARGER") says what the foe does and the answer instead (JOB_LINE).
-      : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
+      // One order at a time (step 5zzza): with its shield up the state word is the order, unless it is casting.
+      : e.ward > 0 && !e.castId ? '' : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     // Batch 16 step 5e (min-maxer: "break the bellows" with no marker found): the line names the gold mark they wear.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
-    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
-    // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
+    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? WARD_WORD : '';
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
     // Full-build playtest 13 Dec: the first second the Boil-over countdown shows, one banner says it's a deadline.
@@ -1021,10 +1058,10 @@ export class Hud {
     const showNext = !!plan?.next && !clock;
     const phaseLine = showNext || phases <= 1 ? '' : `Phase ${w.bossPhase} of ${phases}`;
     const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
-    // Join with a dot ("Enraged · Warded"); Maelra's Temper already brings its own.
+    // Join with a dot ("Stunned · Break its shield"); Maelra's Temper already brings its own.
     $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
-    // Batch 16 step 5l: the frame's live state word answers a tap (Warded, Shield up, Mirrored).
-    const stateTip = extra === 'Warded' || extra === 'Shield up' ? CHIP_TIPS.warded : extra === 'Mirrored' ? CHIP_TIPS.mirrored : '';
+    // Batch 16 step 5l: the frame's live state word answers a tap (Break its shield, Mirrored).
+    const stateTip = extra === WARD_WORD ? CHIP_TIPS.warded : extra === 'Mirrored' ? CHIP_TIPS.mirrored : '';
     if (($('tPhase').getAttribute('data-tip') ?? '') !== stateTip) {
       if (stateTip) $('tPhase').setAttribute('data-tip', stateTip);
       else { $('tPhase').removeAttribute('data-tip'); hideTipFor($('tPhase')); }
