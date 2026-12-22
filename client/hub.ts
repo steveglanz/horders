@@ -40,7 +40,7 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
-import { statSwap } from '../sim/content/words5n';
+import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootLine, keyLossHeld } from '../sim/progressline';
@@ -1906,9 +1906,12 @@ export class Hub {
     const full = critFull(h, it) && critFull(h, cur);
     const all = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
     const d = full ? all.filter((x) => x.stat !== 'crit') : all;
-    if (!all.length) return '';
-    if (!d.length) return '<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>';
-    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>`;
+    // Batch 16 step 5zzy: an effect that comes off with the worn piece is named, on its own line.
+    const gone = effectsLost(it, cur);
+    const lost = gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '';
+    if (!all.length) return lost;
+    if (!d.length) return `<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>${lost}`;
+    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>${lost}`;
   }
 
   /**

@@ -18,10 +18,9 @@
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
-import { applyRun, equip, equippedItems, grownPlace, HeroProfile, itemScore, keyLevelOf, salvage } from '../sim/hero';
+import { applyRun, equipBest, equippedItems, grownPlace, HeroProfile, keyLevelOf, salvage } from '../sim/hero';
 import { SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
-import { SLOTS } from '../sim/content/items';
 import { botTree } from '../sim/content/trees';
 import { noteProgress } from '../sim/progressline';
 import { canUpgrade, forgeCost, maxForgeLevel, REFIRE, upgradeItem } from '../sim/forge';
@@ -103,10 +102,7 @@ for (let r = 1; r <= runs; r++) {
   const pl = noteProgress(h, s.victory, rw);
   if (s.victory && pl) { lined++; const k = pl.replace(/[:\d].*$/, '').trim().replace(/ (helm|chest|gloves|ring|trinket|weapon)$/, ''); kinds[k] = (kinds[k] ?? 0) + 1; }
   fireEmbers += rw.fireEmbers ?? 0;
-  for (const slot of SLOTS) {
-    const best = h.inventory.filter((i) => i.slot === slot).sort((a, b) => itemScore(b) - itemScore(a))[0];
-    if (best) equip(h, best.id);
-  }
+  equipBest(h);
   const worn = new Set(Object.values(h.equipped));
   for (const it of [...h.inventory]) if (!worn.has(it.id)) salvage(h, it.id);
   let spent = 0;
