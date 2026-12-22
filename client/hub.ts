@@ -41,7 +41,7 @@ import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/con
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { statSwap } from '../sim/content/words5n';
-import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
+import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
@@ -772,7 +772,7 @@ export class Hub {
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<div class="slot" data-slot="${slot}" style="--rc:${RARITY[it.rarity].color}"><div class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></div><div class="nm">${it.name}</div></div>`
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span></button>`
         : `<div class="slot empty"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div></div>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
@@ -827,7 +827,11 @@ export class Hub {
     });
     $('heroCard').querySelectorAll<HTMLElement>('.slot[data-slot]').forEach((el) => {
       const it = items.find((i) => i.slot === el.dataset.slot);
-      if (it) setTip(el, () => itemHtml(it, '', worn2));
+      if (!it) return;
+      setTip(el, () => itemHtml(it, '', worn2));
+      // Batch 16 step 5zzv (min-maxer, 5zzr panel: "tapping a gear tile showed nothing"): a tap shows its card, as the
+      // stats and talents beside it do.
+      el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.
     $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 22)}</span>`
@@ -1856,7 +1860,7 @@ export class Hub {
     const up = canUpgrade(h, it);
     const tm = canTemper(h, it);
     // Batch 16 step 5h: the button's tip says what the raise adds before you pay ("+0.5% damage").
-    const gain = upgradeGain(it);
+    const gain = upgradeGain(it, critFull(h, it));
     const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
       // Batch 16 step 5n (min-maxer): the Temper tip names the stat it would reroll.
       + (it.stats.length > 1 || amuletTemper(it) ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? (amuletTemper(it) ? (amuletBuff(it) ? 'Reroll its skill buff' : 'Give it a skill buff') : `Reroll ${this.temperWord(it)} into a stat it lacks`) : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
@@ -1872,7 +1876,7 @@ export class Hub {
   private forgeNext(it: Item): string {
     const h = this.hero();
     const up = canUpgrade(h, it);
-    const gain = upgradeGain(it);
+    const gain = upgradeGain(it, critFull(h, it));
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
       + (up.refire ? `. Refire is an Upgrade past your Forge cap (iLvl ${maxForgeLevel(h)}); each level past costs more.` : '') + '</div>';
@@ -1897,8 +1901,13 @@ export class Hub {
    * swap changes stat by stat, gains first: "+12 health · +0.8% damage · -1.5% crit chance".
    */
   private swapStats(it: Item, cur: Item): string {
-    const d = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
-    if (!d.length) return '';
+    // Batch 16 step 5zzv (5zzu's words): crit that is past 100% either way is no gain and no loss, so it isn't listed.
+    const h = this.hero();
+    const full = critFull(h, it) && critFull(h, cur);
+    const all = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
+    const d = full ? all.filter((x) => x.stat !== 'crit') : all;
+    if (!all.length) return '';
+    if (!d.length) return '<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>';
     return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>`;
   }
 
@@ -1916,7 +1925,7 @@ export class Hub {
     }
     if (!best) return '';
     const verb = best.refire ? 'Refire' : 'Upgrade';
-    const gain = upgradeGain(best.it);
+    const gain = upgradeGain(best.it, critFull(h, best.it));
     // The button names the piece and the level; its card (one tap) lists what the raise adds.
     const what = `${verb} your ${SLOT_LABEL[best.it.slot].toLowerCase()} to iLvl ${best.it.ilvl + 1}`;
     const body = best.ok

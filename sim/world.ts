@@ -3921,7 +3921,7 @@ export class World {
   }
 
   private afterClear(_def: (typeof ENCOUNTERS)[EncounterId]): void {
-    this.douseOmenFire();
+    this.douseMarks();
     // Co-op: heroes who went down get back up between fights.
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
     this.namedFight = false;
@@ -4254,7 +4254,7 @@ export class World {
       if (!m.packs.some((pk) => pk.state === 'awake')) {
         this.phase = 'cleared';
         this.encounter = this.hallsMain;
-        this.douseOmenFire();
+        this.douseMarks();
       }
       this.hallsQuietT = 0;
       return;
@@ -14162,9 +14162,12 @@ export class World {
    * Batch 16 step 5zu (5zr panel: "Fire Circle!" for 114 in a cleared room, 786 -> 621 between rooms, 256 -> 209 after
    * a draft): a room's last kills left Kindled Dead circles that the clear's Spark draft froze and hid, so they landed
    * after the pick with no foe in sight. A cleared room is safe: its Omen fire goes out on the clear.
+   * Batch 16 step 5zzv (5zzr panel, survivors fan: 133 -> 69 in a cleared room): so does every other mark. A cast that
+   * ends lets go of its marks (finishCast), so Twice Fired's second Ground Pound outlived the Crock, and so did a dead
+   * foe's Blooms and a Vengeful burst.
    */
-  private douseOmenFire(): void {
-    for (const t of this.telegraphs) if (t.alive && t.owner < 0 && t.blow === OMENS.kindledDead.hit) t.alive = false;
+  private douseMarks(): void {
+    for (const t of this.telegraphs) t.alive = false;
   }
 
   private omensOnKill(e: Enemy): void {
