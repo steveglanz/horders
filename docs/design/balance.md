@@ -684,7 +684,7 @@ the same as F1. F1 made the Foundry two fights before the boss with one Spark at
 Bellows at level 4, not 5, and re-fitted only tiers 2-6. The Kiln run (#1504) did the same and re-fitted only tiers 1-3:
 Kiln Emberwright wins at t5 / 8 / 10 / 12 went 33 -> 10 of 48 at that commit, and at tiers 4-15 from 117 of 144 (19 Dec) to 45.
 
-**The fix.** 74 cells of `SOLO_TIER_SHARE` (sim/world.ts). A second entrance Spark at the Foundry was tried at t7-15 and
+**The fix.** 75 cells of `SOLO_TIER_SHARE` (sim/world.ts). A second entrance Spark at the Foundry was tried at t7-15 and
 not taken: 24 of 45 cells inside, tiers 13-14 too short. Fitted on seeds 1-12, only where both halves agree or the 12-seed
 median is past 55 / 97 s. The first fit was then played on fresh seeds 13-24 with tiers 7-9 still in it: 40 of 55 cells
 inside against 19 without it, wins 539 against 466 of 660.
@@ -716,8 +716,11 @@ is a few seconds, inside what the seeds swing. The one cell past 50-100 s on see
 
 **The nightly plays seeds 1-6, not 1-2.** Cells outside 50-100 s in those 250 after the re-fit, by seeds played: 2 seeds 39,
 3 seeds 24, 4 seeds 13, 6 seeds 1. Seeds 1-2 run long for the Lumen in every place, so two or three seeds stay red on fights
-that are fine. With everything in, the nightly's own report over the five solo places (325 cells, seeds 1-6) passes: **0
-outside 50-100 s**, 33 listed outside 60-90 s (54-99 s; one 6-seed median swings that much, see above) and 11 classes
+that are fine. A merge that only moves the
+random rolls can still push a cell over: #1561 (loot bag pickup) did it to Glarewell Emberwright t8 and t13 (107 / 114 s on
+seeds 1-6, 82 / 79 s on 24), so both were eased (2.51 -> 2.3, 1.31 -> 1.1: 69 / 65 s on 24, wins 43 -> 46 of 48). With
+everything in, the nightly's own report over the five solo places (325 cells, seeds 1-6) passes: **0
+outside 50-100 s**, 46 listed outside 60-90 s (one 6-seed median swings that much, see above) and 9 classes
 under the 60% win floor at one tier (3 of 6 or 2 of 6 wins). **Open:** those low-win cells, on more seeds.
 
 ## Bosses 60-90 s at every solo tier, tier by tier (roadmap batch 15 step 7, 19 Dec 2026)
@@ -862,4 +865,4 @@ Wins 144 -> 175 of 180. One cell is just under 60 s (Lumen t9, 57 s); a cell swi
 
 **Fill with bots** (bots in stand-in gear, what a lone player gets), seeds 1-12, wins of 180: no row 77, the rows with hits 0.6 82 (but the four leads whose party has an Emberwright fell from 76 to 61 of 144), with hits 0.48 118 (those four 89, the Slagbinder 1 -> 29 of 36). Lead medians 50-101 s: the stand-in party is weaker, so the Slagbinder's (97-101 s) and Bulwark's (99 s) fights run long at t8-9.
 
-**Solo places still play `hero-t6` at tiers 7-9**, because their boss shares are fitted to it. On these files (seeds 1-3, five places, before any solo retune) wins go from 166 to 218 of 225 and class-by-tier boss medians under 60 s from 5 to 35 of 75. So solo bosses at those tiers are shorter for a player with the gear of the tier than the sweep says.
+**Solo places still played `hero-t6` at tiers 7-9 here**, because their boss shares were fitted to it (they moved to these files the same day: "Solo bosses after two fights before the boss"). On these files (seeds 1-3, five places, before any solo retune) wins go from 166 to 218 of 225 and class-by-tier boss medians under 60 s from 5 to 35 of 75. So solo bosses at those tiers are shorter for a player with the gear of the tier than the sweep says.

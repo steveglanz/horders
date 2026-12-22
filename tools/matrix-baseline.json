@@ -375,14 +375,14 @@
    "median": {
     "trash": null,
     "named": 21,
-    "boss": 73
+    "boss": 59
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 136
+   "delve": 122
   },
   {
    "place": "coldmarrow",
@@ -393,14 +393,14 @@
    "median": {
     "trash": null,
     "named": 18,
-    "boss": 77
+    "boss": 87
    },
    "n": {
     "trash": 0,
     "named": 5,
     "boss": 5
    },
-   "delve": 130
+   "delve": 142
   },
   {
    "place": "coldmarrow",
@@ -429,14 +429,14 @@
    "median": {
     "trash": null,
     "named": 27,
-    "boss": 81
+    "boss": 75
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 155
+   "delve": 148
   },
   {
    "place": "coldmarrow",
@@ -447,14 +447,14 @@
    "median": {
     "trash": null,
     "named": 19,
-    "boss": 76
+    "boss": 77
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 136
+   "delve": 138
   },
   {
    "place": "wrackline",
