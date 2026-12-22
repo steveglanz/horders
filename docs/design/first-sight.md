@@ -423,3 +423,20 @@ Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minu
 | "Cut... Heal!", "Bul..." in the party rows (co-op duo) | A row with "Heal!", "Low", "Pressed" or a Decree on it grows to fit the name and the word; the others stay thin |
 | Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
 | Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |
+
+## Batch 16 step 5zzo (22 Dec 2026): nothing important under the bars and buttons
+
+Check: `npm run build && node tools/bossclear5zzo.cjs <out>` (2D and 3D, 430x932 and 320x568; `VIEWS=`, `SIZES=` and `KINDS=` split it up). It stands a boss, a Crock and a "Stand here" circle at 8 bearings round your hero, 110 to 220 away, and measures how much of each the bars cover. Open to Steve's veto.
+
+3D, looked at first: at 430 it was mostly fine (a boss at most 20% off the side). At 320x568 it was as bad as 2D: the boss camera switched itself off there, because it wanted 120 px between the bars and had 109. Your hero's feet stood on the buttons and a boss was up to half covered.
+
+| Finding (tester) | Change |
+|---|---|
+| Cousin Fork under Heat and the buttons (survivors fan) | In a fight the phone's camera slides to keep the boss's whole body, head to feet, between the bars, at every size. What can't clear the buttons going up slides left of them (`bossInView`, client/GameScene.ts) |
+| The Crock behind the health bar (kid) | The same for the tough foe the target frame shows, within 340 of you (`WATCH.reach`) |
+| "Stand here" half under Rim Smash (casual) | The same for the nearest gold circle and its words. Your hero comes first, then the boss, then the circle |
+| "HEAT fire hits x2!" struck out by its own bar (3 testers) | The words stand clear of the bar and its white-hot frame, on a dark strip. On portrait phones the action bar is about 4 px taller for it |
+| Take off the Omens row (3 testers) | No Omens chip in a fight. It shows between fights, and pause lists the Omens at any time |
+| Take off the line that repeats the cast bar (casual) | On phones, when the cast bar names the attack, the warning says only what to do ("Spread out: ..."). "Fire Rings" says nothing more when the cast bar already says to tap Quench |
+
+Measured, most of a body covered: at 430, 0% in every spot in both views. At 320, at most 3%, except something straight above you, which can still go part under the foe frame (3D: a boss 35% at 220 away, a Crock 0%; 2D: 65%). The written reason: that phone has about 180 px between its bars, a boss a cast away and your hero need more, and your hero comes first. In 25 s of a real Cousin Fork fight in 2D, he was over a third covered in 10 to 21% of frames at 430 (now under 1% in every run), and 28 to 31% at 320 (now 3 to 19%, by how the fight goes). A phone on its side only slides sideways.

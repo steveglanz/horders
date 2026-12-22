@@ -39,7 +39,7 @@ const place = async ([kind, d, deg]) => {
   let R = 0;
   const hold = () => {
     // Everyone else stands far off: killed, the room would count as cleared and the fight would be over.
-    w.enemies.forEach((q, k) => { if (k !== i && q.alive) { q.x = q.px = x0 + 3000; q.stunT = 9; } });
+    w.enemies.forEach((q, k) => { if (k !== i && q.alive) { q.x = q.px = x0 + 3000; q.stunT = 9; q.hp = q.maxHp; } });
     me.x = me.px = x0; me.y = me.py = y0; me.vx = me.vy = 0; me.hp = me.maxHp;
     const [ex, ey] = kind === 'circle' ? [x0, y0 - 60] : [x, y];
     e.x = e.px = ex; e.y = e.py = ey; e.stunT = 9; e.hp = e.maxHp; e.castId = ''; e.spawnedAt = Math.min(e.spawnedAt, w.time - 9);
@@ -48,8 +48,9 @@ const place = async ([kind, d, deg]) => {
   clearInterval(window.__hold); window.__hold = setInterval(hold, 8); hold();
   // The slide is eased by scene time and a software GPU draws few 3D frames, so each frame eases by a whole second here.
   if (!s.__quick) { s.__quick = true; for (const m of ['bossInView', 'heroBand']) { const f = s[m]; s[m] = (dt, px, py) => f.call(s, 1, px, py); } }
+  // (The camera's own spot too: a game tick that moves the pinned hero shows for one frame as a camera far off.)
   let last = '', same = 0;
-  for (let n = 0; n < 16 && same < 2; n++) { hold(); s.hudCover.at = -1; await frames(1); const now = [s.focusX, s.focusY, s.bandY].map((v) => v.toFixed(1)).join(); same = now === last ? same + 1 : 0; last = now; }
+  for (let n = 0; n < 24 && same < 2; n++) { hold(); s.hudCover.at = -1; await frames(1); const wv = s.cameras.main.worldView, now = [s.focusX, s.focusY, s.bandY, wv.x / 4, wv.y / 4].map((v) => v.toFixed(1)).join(); same = now === last ? same + 1 : 0; last = now; }
   const c = s.game.canvas.getBoundingClientRect(), v = s.hd2d, cam = s.cameras.main, k = cam.zoom * (c.width / s.game.canvas.width);
   const at = (X, Y) => { const q = v ? v.project(X, Y) : { x: (X - cam.worldView.x) * k, y: (Y - cam.worldView.y) * k }; return { x: q.x + c.left, y: q.y + c.top }; };
   let box;
@@ -86,11 +87,12 @@ async function one(b, view, size) {
     await page.evaluate(([o, k]) => {
       clearInterval(window.__hold); window.__x0 = window.__y0 = undefined;
       const s = window.__ember.scene();
+      window.__old = s.world; // the restart lands a frame later: don't take the last fight for this one
       s.scene.restart({ opts: { seed: 5, invulnerable: true, cls: 'emberwright', dungeon: 'kiln', tier: 9, omens: ['quickened', 'volatileGround', 'twiceFired'], ...(k === 'crock' ? { halls: true } : o) }, hud: s.hud, onEnd: () => {} });
       clearInterval(window.__pick); window.__pick = setInterval(() => { const w = s.world; if (w.state === 'draft' && w.choicesOf(0).length) w.choose(0); }, 100);
       s.autopilot = k === 'crock' || k === 'fight';
     }, [opts, kind]);
-    const up = await page.waitForFunction(() => { const w = window.__ember.scene().world; if (w.phase !== 'fight' || w.time <= 1) return false; window.__ember.scene().autopilot = false; return true; }, null, { timeout: 90000, polling: 'raf' }).then(() => true, () => false);
+    const up = await page.waitForFunction(() => { const w = window.__ember.scene().world; if (w === window.__old || w.phase !== 'fight' || w.time <= 1) return false; window.__ember.scene().autopilot = false; return true; }, null, { timeout: 90000, polling: 'raf' }).then(() => true, () => false);
     if (!up) { ok(false, `${kind}: a fight started`); continue; }
     // (The autopilot walked to the fight; it stops in the frame the fight starts, before it can win it.)
     if (kind === 'hud') await page.waitForFunction(() => { const w = window.__ember.scene().world; return w.enemies[w.bossIndex]?.alive; }, null, { timeout: 60000 });
