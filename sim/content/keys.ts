@@ -116,6 +116,11 @@ export const KEYS = {
    * (takeCopy). -1 = off (main before L7b). Design call, open to Steve's veto: see docs/design/loot-chase.md section 16.
    */
   lootOver: 1,
+  /**
+   * Batch 16 step 5zzp (Steve's pick, 22 Dec 2026): past the caps, the share of won Keys that also add or raise an effect
+   * on a worn piece (sim/keyfx.ts). On a lower picked Key it falls with keyPieceShare, as the piece above does.
+   */
+  fxShare: 0.2,
 };
 
 /** Extra item levels on a key run's loot. */

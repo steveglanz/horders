@@ -43,7 +43,7 @@ import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperT
 import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
-import { forgeReady, keyLootLine, keyLossHeld } from '../sim/progressline';
+import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
@@ -1323,6 +1323,7 @@ export class Hub {
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
       // Batch 16 step 5zzp: the loot promise comes first, against what you wear (keyLootLine).
       + `<div class="hint key-loot"><b>${keyLootLine(h, this.dungeon, level)}</b></div>`
+      + (keyFxSheetLine(h, this.dungeon, level) ? `<div class="hint key-fxline">${keyFxSheetLine(h, this.dungeon, level)}</div>` : '')
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
       // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
       // higher" as higher than what he wore, which was 7+ above every drop).
