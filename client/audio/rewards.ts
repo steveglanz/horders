@@ -25,7 +25,8 @@ const MAX = 3;
 /** Which sound the Delver's Key's move gets, if it moved. */
 function keyCue(r: RunRewards): SoundId | undefined {
   if (r.keyFrom === undefined || r.keyTo === undefined) return undefined;
-  const d = r.keyTo - r.keyFrom;
+  // Batch 16 step 5zzd: a loss the Key floor holds (keyNext) didn't move the Key, so no down sound.
+  const d = (r.keyNext ?? r.keyTo) - r.keyFrom;
   return d > 1 ? 'keyFast' : d > 0 ? 'keyUp' : d < 0 ? 'keyDown' : undefined;
 }
 

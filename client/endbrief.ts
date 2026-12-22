@@ -26,10 +26,15 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
  * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
  * keyLine words, then the time and par (or when you fell). Batch 12 fix 9b: `parTime` is the place's par (keyPar).
  */
-export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par): { short: string; full: string } {
+export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par, floorBest?: number): { short: string; full: string } {
   const d = to - from;
   const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
   const par = clock(parTime);
+  // Batch 16 step 5zzd (5zza panel: "Key -1 to +64" while the next Key was still +65): `to` is the Key the next delve
+  // here is played at (keyNext when the floor held it), and the full line says why it stayed.
+  if (!victory && floorBest !== undefined && d === 0) {
+    return { short: `Fell at ${clock(time)} · ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}) · fell at ${clock(time)}` };
+  }
   if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
   const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)');
   return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
@@ -210,4 +215,18 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   if (r.cache) out.push('Weekly Cache pick: Notice Board');
   if (r.noLoot) out.push('No loot this time');
   return out.slice(0, max);
+}
+
+/**
+ * The boss bar's fight count. Batch 16 step 5zzd (5zza panel, new player: "3 rooms to the boss" on the map, then "Fight 4
+ * of 4" at the boss read as an extra fight): the last fight is the boss, so it says "Boss fight".
+ */
+export function fightWord(now: number, of: number): string {
+  return now >= of ? 'Boss fight' : `Fight ${now} of ${of}`;
+}
+
+/** Batch 16 step 5zzd: the draft's one-time line for a skill new on the bar: its name and its text's first sentence. */
+export function newSkillLine(name: string, text: string): string {
+  const first = (/^.*?[.!?](\s|$)/.exec(text)?.[0] ?? text).trim();
+  return `New skill on your bar: ${name}. ${first}`;
 }

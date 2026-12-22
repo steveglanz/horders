@@ -43,7 +43,7 @@ import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperT
 import { statSwap } from '../sim/content/words5n';
 import { heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
-import { forgeReady, keyLootTop } from '../sim/progressline';
+import { forgeReady, keyLootTop, keyLossHeld, keyUpgradePiece } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
@@ -62,7 +62,12 @@ const CACHE_READ_KEY = 'horders.ui.cache';
 const BOARD_READ_KEY = 'horders.ui.board';
 /** CP6: the Hearthkeeper's lines already said in this browser (sim/keeper.ts), as a JSON list of ids. */
 const KEEPER_KEY = 'horders.ui.keeper';
-type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'dares';
+/** Batch 16 step 5zzd: why a place shows no Key chip (the dim "No Key here" chip's sheet). */
+export const NO_KEY_HERE = (party: boolean): string => party
+  ? "Delver's Keys are played alone. Leave the party, then pick a solo place to use your Key."
+  : `Delver's Keys open only in the solo places (${DUNGEON_IDS.filter((d) => DUNGEONS[d].style === 'solo').map((d) => DUNGEONS[d].name).join(', ')}), not in group places or raids. Pick one of those to use your Key.`;
+
+type PrepKind = 'heat' | 'omens' | 'board' | 'key' | 'dares' | 'nokey';
 function readFlag(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }
 }
@@ -1130,6 +1135,10 @@ export class Hub {
     if (this.keyOpen()) {
       chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">⚿</span>`
         + `<span>Key <b>+${keyLevelOf(h, this.dungeon)}</b></span></button>`);
+    } else if (keysOpen(h)) {
+      // Batch 16 step 5zzd (5zza panel: on the Pressworks the Key chip was gone with no word, and Delve started a plain
+      // delve when the tester meant a Key): a dim chip says why there is no Key here.
+      chips.push(`<button class="prep-chip off" data-prep="nokey" data-sfx="open" aria-label="No Key here"><span class="star" aria-hidden="true">⚿</span><span>No Key here</span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
     // Seasons are off at launch (roadmap "Next batch" step 5): no season chip, sheet or In season badge.
@@ -1142,11 +1151,12 @@ export class Hub {
 
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
-    const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares' };
+    const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares', nokey: "Delver's Key" };
     const body = kind === 'heat' ? this.heatLine().replace(/^<div class="sec-h">.*?<\/div>/, '') + '<div class="hint">A twist on this place for one delve. Each place has its own, and you get a new one every delve.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
-      : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true) : this.keyLine();
+      : kind === 'board' ? this.boardLine(true) : kind === 'dares' ? this.dareLine(omens, true)
+      : kind === 'nokey' ? `<div class="hint">${NO_KEY_HERE(this.partyClasses.length > 1)}</div>` : this.keyLine();
     if (kind === 'board') this.cacheTaken = '';
     openSheet(titles[kind], body);
     if (kind === 'board') {
@@ -1260,9 +1270,11 @@ export class Hub {
       // higher" as higher than what he wore, which was 7+ above every drop).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
       + (level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
-      + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
+      // Batch 16 step 5zzd (5zza panel: "up to iLvl 69" while every win gave a 101 piece): past the caps a win's first
+      // chest piece is made KEYS.lootOver over a piece you wear (L7b), so the line says so.
+      + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}${keyUpgradePiece(h) ? `, and each win's first chest piece comes ${KEYS.lootOver} iLvl over a piece you wear` : ''}.` : 'Higher Keys drop better loot.'} A new best Key here lets the Forge go higher too.</div>`
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
-      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span><span class="dn">▼ −1 on a loss</span></div>`
+      + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`
       + `${this.keyBoardHtml()}</div>`;
   }
@@ -2027,7 +2039,10 @@ export class Hub {
       // Phones: icon tiles, tap one for its card and actions (docs/design/mobile-ux.md §3.4).
       const tile = (it: Item) => this.bagTile(it, worn.has(it.id));
       const wornItems = sorted.filter((i) => worn.has(i.id));
-      const spare = sorted.filter((i) => !worn.has(i.id));
+      // Batch 16 step 5zzd (5zza panel, min-maxer: ~600 tiles, almost all rings, and no way to find the new pieces):
+      // pieces new since the last look come first in the bag, under their own line.
+      const spare = sorted.filter((i) => !worn.has(i.id) && this.freshIds.has(i.id)).concat(sorted.filter((i) => !worn.has(i.id) && !this.freshIds.has(i.id)));
+      const freshN = spare.filter((i) => this.freshIds.has(i.id)).length;
       // Batch 15 step 13e (kid, new player, min-maxer: "Gear score", "iLvl" and the tile icons unexplained): the first
       // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
       if (!h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
@@ -2040,6 +2055,7 @@ export class Hub {
         + this.forgeHere(h)
         + this.craftHtml(h)
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
+        + (freshN && freshN < spare.length ? `<div class="muted small bag-new">New since your last look: ${freshN}, first below (gold mark)</div>` : '')
         + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
       $('bagList').querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
