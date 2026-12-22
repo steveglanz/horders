@@ -82,7 +82,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-inter
           sudo cp tools/ci/prefer-inter.conf /etc/fonts/conf.d/56-prefer-inter.conf
           fc-cache -f >/dev/null
-          fc-match system-ui && fc-match sans-serif
+          fc-match system-ui && fc-match system-ui | grep -q Inter
       - name: Run ${{ matrix.name }}
         env:
           SEAL: ${{ matrix.seal }}
