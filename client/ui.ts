@@ -23,7 +23,7 @@ import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
-import { BANNER_WAIT, speaker, type Voice } from './onemsg';
+import { BANNER_WAIT, speaker, type Voice, hearthLine } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -463,6 +463,8 @@ export class Hud {
   private chipsHtml = '';
   /** Batch 16 step 5zzs: holding an ember (Carry the ember), so its line stands in the chips' place. */
   private ember = false;
+  /** Batch 16 step 5zzx: Hold the hearth is running, so its clock stands in the chips' place. */
+  private hearth: World['hearthJob'] = null;
   /** How long the banner on screen has waited behind something more pressing, ms. */
   private hushedMs = 0;
   /** What is speaking now (tools/onemsg5zzj.cjs). */
@@ -480,7 +482,7 @@ export class Hud {
     const banUp = ban.classList.contains('show');
     const popUp = !!pop && !pop.hidden, order = popUp && pop.className !== '' && !pop.classList.contains('cheer');
     const cv = this.coach.voice;
-    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || this.ember, banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
+    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || this.ember || (!!this.hearth && this.hearth.heat <= 0), banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
     this.speaking = say;
     // Batch 16 step 5zzt (small phone, 5zzr panel: "Two doors: pick one" printed over "Took Conflagration"): between
     // fights too, a banner waits for a big mid-screen order. One that is already fading goes at once.
@@ -489,7 +491,11 @@ export class Hud {
     if (popUp && !order) pop.classList.toggle('bare', !!say);
     this.coach.mute(fight && !!cv && cv !== say);
     const mine = !fight || say === 'order';
-    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(mine && !this.orderHtml) : this.chipsHtml));
+    // The hearth's clock is no message while the fire burns (as an order it would hush the room's own banner); only the
+    // fire going out is.
+    const h = this.hearth;
+    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(mine && !this.orderHtml)
+      : h ? `<span class="buff hearth${h.heat > 0 ? '' : ' out'}"${tipAttr(CHIP_TIPS.hearth)}>${hearthLine(h, mine && !this.orderHtml)}</span>` : this.chipsHtml));
   }
 
   /** A boss's taunt: flavour, so it never wipes a live warning or a banner still waiting its turn; it comes right after (if nothing else is queued). Her newest line wins. */
@@ -1183,6 +1189,7 @@ export class Hud {
     // Down, there is nothing to dodge: the down banner says who is coming.
     this.orderHtml = p.hp > 0 ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
     this.ember = p.hp > 0 && w.carrying(w.acting);
+    this.hearth = p.hp > 0 ? w.hearthJob : null;
     // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
     // (or a warning holds it back), one chip says what felled you until you are up. It takes the other chips' place:
     // nothing they say matters while you are down.

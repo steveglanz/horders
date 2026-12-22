@@ -1865,20 +1865,7 @@ export class GameScene extends Phaser.Scene {
     // the goal is marked like every stand-here spot, a gold ring the size of the set reach with four chevrons pulsing
     // in, brighter while you hold an ember (and the room arrow points at it then, client/hallsview.ts drawArrow).
     const mine = w.carrying(w.acting);
-    const gold = hexNum(MASTER.signal[1]);
-    const R = EMBER_JOB.setR, beat = (now / 900) % 1;
-    g.fillStyle(gold, (mine ? 0.14 : 0.07) + 0.05 * Math.sin(now / 160)).fillCircle(bx, by, R);
-    g.lineStyle(mine ? 6 : 4, gold, mine ? 0.95 : 0.7).strokeCircle(bx, by, R);
-    for (let k = 0; k < 4; k++) {
-      const a = Math.PI / 4 + (k * Math.PI) / 2, d = R + 34 - 22 * beat, s = 13;
-      const cx = bx + Math.cos(a) * d, cy = by + Math.sin(a) * d, px = -Math.sin(a), py = Math.cos(a);
-      g.lineStyle(5, gold, (mine ? 0.95 : 0.7) * (1 - 0.5 * beat));
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * s + px * s, cy + Math.sin(a) * s + py * s);
-      g.lineTo(cx, cy);
-      g.lineTo(cx + Math.cos(a) * s - px * s, cy + Math.sin(a) * s - py * s);
-      g.strokePath();
-    }
+    this.goldSpot(g, now, bx, by, EMBER_JOB.setR, mine);
     // How far along: one notch per ember round the bowl's rim, lit once set.
     for (let k = 0; k < total; k++) {
       const a = Math.PI / 2 + (k - (total - 1) / 2) * 0.45;
@@ -1901,6 +1888,23 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, EMBER_JOB.pickR);
       this.prop('paEmber', pulse > 0.5 ? 1 : 0, m.x, m.y + 8, { up: true });
     });
+  }
+
+  /** A job room's stand-here spot: a gold ring with four chevrons pulsing in, brighter while it is what you should do now. */
+  private goldSpot(g: Phaser.GameObjects.Graphics, now: number, x: number, y: number, R: number, bright: boolean): void {
+    const gold = hexNum(MASTER.signal[1]), beat = (now / 900) % 1;
+    g.fillStyle(gold, (bright ? 0.14 : 0.07) + 0.05 * Math.sin(now / 160)).fillCircle(x, y, R);
+    g.lineStyle(bright ? 6 : 4, gold, bright ? 0.95 : 0.7).strokeCircle(x, y, R);
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2, d = R + 34 - 22 * beat, s = 13;
+      const cx = x + Math.cos(a) * d, cy = y + Math.sin(a) * d, px = -Math.sin(a), py = Math.cos(a);
+      g.lineStyle(5, gold, (bright ? 0.95 : 0.7) * (1 - 0.5 * beat));
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * s + px * s, cy + Math.sin(a) * s + py * s);
+      g.lineTo(cx, cy);
+      g.lineTo(cx + Math.cos(a) * s - px * s, cy + Math.sin(a) * s - py * s);
+      g.strokePath();
+    }
   }
 
   /**
@@ -1939,6 +1943,8 @@ export class GameScene extends Phaser.Scene {
     const up = upright(!!this.bridge, w.dungeonId);
     const R = HEARTH_JOB.relightR;
     if (heat > 0) g.fillStyle(hexNum(MASTER.fire[3]), 0.16 * heat * flick).fillCircle(bx, by, 50 + 50 * heat);
+    // Batch 16 step 5zzx: out, the bowl is where to stand, so it gets the stand-here mark (inside the clock's ring).
+    if (job && heat <= 0) this.goldSpot(g, now, bx, by, R - 8, true);
     if (job) {
       // The hold clock: a ring round the bowl that fills with fire, clockwise from the top.
       const done = Math.min(1, job.held / HEARTH_JOB.hold);
@@ -2990,9 +2996,9 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'hearthJob':
           // Hold the hearth (HEARTH_JOB): one line when the room wakes, a ding when a Douser reaches it, it goes out or is relit.
-          if (ev.stage === 'start') jobBanner = ['Hold the hearth', this.hud.compact ? `Keep the brazier lit for ${ev.left} s. Stop the Dousers.` : `Keep the brazier lit for ${ev.left} seconds. Dousers run for it, not for you: catch them before they smother it. Stand by it to bring it back if it goes out.`];
+          if (ev.stage === 'start') jobBanner = ['Hold the hearth', this.hud.compact ? `Its fire must burn for ${ev.left} s. Stop the foes that run to it.` : `Its fire must burn for ${ev.left} seconds. Dousers run for it, not for you: catch them before they smother it. Stand by it to bring it back if it goes out.`];
           else if (ev.stage === 'douse') this.hud.ding('A Douser is at the fire!');
-          else if (ev.stage === 'out') this.hud.ding('The fire is out! Stand by it');
+          else if (ev.stage === 'out') this.hud.ding('The fire is out!');
           else if (ev.stage === 'relit') this.hud.ding(`Relit · ${ev.left} s to go`);
           else if (ev.stage === 'held') this.hud.ding('The hearth roars!');
           break;

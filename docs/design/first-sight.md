@@ -483,3 +483,15 @@ Checks: `npm run build && node tools/smallthings5zzv.cjs <out>` (`KINDS=under,nu
 | "Combustion is lit!" never showed (opening check, once) | Fire Rings starting on the same tick cleared the banner queue. Replayed on main's real HUD | It now follows the Fire Rings warning (`warnFirst`, client/GameScene.ts) |
 
 Not changed, with the reason: the small phone met the "stand still" tip only after a death, because tips wait for the fight's end on purpose (5zzj).
+
+## Batch 16 step 5zzx (22 Dec 2026): where the hearth is, and how long is left
+
+Checks: `npm run build && node tools/jobroom5zzx.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; `VIEWS=`, `SIZES=`, `JOBS=hearth,ember,seals`, `DIST=` split it up; main fails, branch ALL PASS) and `tests/hearth-line-5zzx.test.ts`. Words are open to Steve's veto, and so are the design calls marked (call).
+
+| Finding (5zzw panel, small phone) | Cause | Change |
+|---|---|---|
+| "No timer anywhere" in Hold the hearth | The banner says 25 s once and goes; the clock is a ring on the floor at the brazier, off screen at 320 | For as long as the job runs one chip under your health says "Hold the hearth: 18 s". It takes the other chips' place, so the screen gets no extra line. (call) It isn't an order while the fire burns: as one it would hush the room's own banner |
+| The clock stops when the fire is out, and nothing says so | Only a word that floats up once | The chip says "Fire out! Stand by it: 18 s", or "Clear the foe at it" while one stands there (the fire can't be lit again until it's gone). Then it is an order. The bowl gets the gold stand-here ring |
+| 0:03 to 0:53 in the wrong place, taking the ring round their own hero for the hearth | Nothing pointed at the brazier | While the hearth is out of sight (off screen, or under the foe frame, the buttons or a banner) the gold room arrow points at it with the tag "Hearth". Foes' edge arrows are small, red and have no word |
+| The banner said "brazier" for what its title calls the hearth, and didn't say that the fire burns without you | Words | "Its fire must burn for 25 s. Stop the foes that run to it." (at 320 with Large text, the first sentence) |
+| The other two job rooms, looked at the same way | At both sizes the next ember or seal could be off screen with nothing pointing to it; seals never move, so the foes' arrows leave them out | The same arrow: "Ember" to the nearest loose one while your hands are empty, "Seal" to the nearest one still up, only while none is in sight. (call) No extra chip: a seal's time is on its cast bar |
