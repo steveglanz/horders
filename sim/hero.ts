@@ -2170,8 +2170,12 @@ export function renameRarities(h: HeroProfile): void {
   for (const bag of bags) for (const it of bag ?? []) it.rarity = fixRarity(it.rarity);
 }
 
-/** Item score a point of each stat adds. */
-const STAT_SCORE: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 1.4, reach: 0.5 };
+/**
+ * Item score a point of each stat adds. Measured with tools/statworth.ts (batch 16 step 5zzze): a point of move speed
+ * wins about as many delves as two did at its old 1.4, and pickup range changes nothing in a delve (foes drop no XP to
+ * pick up outside a stress run), so it scores 0. docs/design/loot-chase.md section 27.
+ */
+export const STAT_SCORE: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 2.8, reach: 0 };
 
 /** Gear score an item's effect adds: a Mythic's, and a Treasure's at rank 1. */
 export const EFFECT_SCORE = 25;
