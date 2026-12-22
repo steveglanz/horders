@@ -1234,6 +1234,8 @@ export type SimEvent =
   | { type: 'parry'; x: number; y: number }
   | { type: 'mote'; x1: number; y1: number; x2: number; y2: number }
   /** Batch 16 step 5zs part 2: the Lumen's aimed heal (HEAL_AIM) flew from her to hero `hero`. */
+  /** Batch 16 step 5zzk: hero `by`'s aimed heal went off without healing the aimed friend: `full` health, else out of reach. */
+  | { type: 'aimMiss'; by: number; hero: number; full: boolean }
   | { type: 'aimHeal'; hero: number; x1: number; y1: number; x2: number; y2: number; amount: number }
   /** The Slagbinder's Slag Lob, from the hero to the foe it hits. */
   | { type: 'lob'; x1: number; y1: number; x2: number; y2: number }
@@ -5750,6 +5752,9 @@ export class World {
     return t.cause || 'red marks on the floor';
   }
 
+  /** Batch 16 step 5zzk: true while a foe's plain swing (runSwing) lands, so its float says "Crock's swing!". */
+  private swinging = false;
+
   /** Batch 16 step 5p: each hero's hits in the last DRAIN_WINDOW seconds (share of max health, big-hit line). */
   private burstLog: { t: number; a: number; k: string }[][] = [];
   /** Batch 16 step 5v: per hero, which DRAIN_LINES have named a drain and wait to re-arm. */
@@ -6005,7 +6010,7 @@ export class World {
     if (p.hp <= 0) this.fightDown = true;
     // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
     // so does damage that adds up (burstName).
-    const line = bigHitLine(hurtCause, hurtBlow);
+    const line = bigHitLine(hurtCause, hurtBlow, this.swinging);
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
@@ -7313,9 +7318,13 @@ export class World {
 
   /** The aimed heal (HEAL_AIM): a bolt of light to the aimed friend in reach that heals `share` of their health; spends the aim. */
   private aimedHeal(): boolean {
-    const k = this.aimedAlly(this.lumenRange);
-    if (k < 0) return false;
     const p = this.player;
+    const k = this.aimedAlly(this.lumenRange);
+    if (k < 0) {
+      // Batch 16 step 5zzk (5zze co-op duo: the burst fired, the row stayed aimed and nothing said why).
+      if (p.healAim !== undefined) this.events.push({ type: 'aimMiss', by: this.acting, hero: p.healAim, full: this.heroPlayer(p.healAim).hp >= this.heroPlayer(p.healAim).maxHp });
+      return false;
+    }
     const a = this.heroPlayer(k);
     this.player.healAim = undefined;
     this.aiming = true;
@@ -8584,7 +8593,9 @@ export class World {
       if (p.hp <= 0 || dx * dx + dy * dy > reach * reach || Math.abs(angleDiff(datan2(dy, dx), e.swingA)) > FOE_SWING.arc / 2) return;
       const boss = e.def.rank === 'boss';
       const mult = boss && this.bossEnraged ? 2.5 : 1;
+      this.swinging = true;
       this.hurtPlayer(e.def.damage * (boss ? FOE_SWING.bossHit : FOE_SWING.hit * this.paceShare(FOE_PACE.swingHit)) * mult * this.tierDamage, i);
+      this.swinging = false;
       if (e.kind === 'snuffer' && p.coal !== undefined) p.coal = Math.max(0, p.coal - COLD.snufferDim);
       return;
     }

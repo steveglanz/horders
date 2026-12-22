@@ -157,8 +157,12 @@ export const AIM_WORDS = {
   mark: 'Aimed',
   on: (ability: string, name: string) => `Next ${ability} heals ${name}`,
   off: 'Heal aim off',
+  far: (name: string) => `${name} is out of reach`,
+  full: (name: string) => `${name} is at full health`,
   hint: (name: string) => ({ title: `Tap ${name}'s row`, sub: 'Your next heal flies to them' }),
 };
+/** Batch 16 step 5zzk: the room a cast bar takes in the phone foe frame (#tCast: 18 px and its 5 px margin). */
+const CAST_BAR_ROOM = 23;
 function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: string): string {
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
@@ -480,8 +484,9 @@ export class Hud {
     const label = [names.length ? `${names.length === 1 ? 'Omen' : 'Omens'}: ${names.join(', ')}` : '', heat ? `This delve: ${heat.name}` : '']
       .filter(Boolean).join('. ');
     // Batch 16 step 5e (4 of 8 testers, 19 Dec: "the small icons under my health bar" unread until a banner named them):
-    // the chip says its word, "Omens" (or "Mood" when it holds only the Court's Mood), before its glyphs.
-    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}"><b class="omen-word" aria-hidden="true">${ids.length ? 'Omens' : 'Mood'}</b>`
+    // the chip says its word, "Omens" (or "Twist" when it holds only the
+    // delve's twist, the Court's Mood: three 5zze testers read "Mood" as nothing), before its glyphs.
+    chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}"><b class="omen-word" aria-hidden="true">${ids.length ? 'Omens' : 'Twist'}</b>`
       + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${glyph(OMEN_ICON[id].d, 16)}</span>`).join('')
       + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${glyph(HEAT_ICON[heat.id].d, 16)}</span>` : '')
       + '</button>';
@@ -688,6 +693,7 @@ export class Hud {
     this.updateTarget(w);
     this.updateQuests(w);
     this.updateBuffs(w);
+    this.inFight = w.phase === 'fight';
     this.stackTop();
     this.placeBanner();
 
@@ -729,6 +735,9 @@ export class Hud {
    * (hiding one resizes it to 0), the window, or the narrow breakpoint.
    */
   private stackDirty = true;
+  /** Batch 16 step 5zzk: whether a fight is on (stackTop keeps the party rows still through it), and their lowest top in it. */
+  private inFight = false;
+  private partyLow = 0;
   private stackWatch?: ResizeObserver;
   private watchStack(): void {
     if (this.stackWatch || typeof ResizeObserver === 'undefined') return;
@@ -760,7 +769,7 @@ export class Hud {
     if (this.narrow.matches) {
       tTop = Math.round($('fxRow').getBoundingClientRect().bottom + 6);
       qTop = Math.max(118, target.hidden ? tTop : Math.round(tTop + target.offsetHeight + 6));
-      key = `${tTop}:${qTop}:${quests.offsetHeight}:${target.hidden}:${party.hidden}`;
+      key = `${tTop}:${qTop}:${quests.offsetHeight}:${target.hidden}:${party.hidden}:${this.inFight}`;
     }
     if (key === this.stacked) return;
     this.stacked = key;
@@ -768,7 +777,14 @@ export class Hud {
     quests.style.top = key ? `${qTop}px` : '';
     // Co-op party frames go under the route line.
     const above = quests.offsetHeight ? quests : target.hidden ? $('fxRow') : target;
-    party.style.top = key ? `${Math.max(150, Math.round(above.getBoundingClientRect().bottom + 6))}px` : '';
+    // Batch 16 step 5zzk (5zze co-op duo: a cast bar pushed the rows down 23 px as a tap came in, and the heal was aimed
+    // at the wrong friend): under a foe frame the rows leave room for its cast bar whether it shows or not, and in one
+    // fight they only ever move down.
+    const cast = target.hidden || !$('tCast').hidden ? 0 : CAST_BAR_ROOM;
+    let pTop = Math.max(150, Math.round(above.getBoundingClientRect().bottom + 6 + cast));
+    if (!this.inFight) this.partyLow = 0;
+    else if (key) pTop = this.partyLow = Math.max(this.partyLow, pTop);
+    party.style.top = key ? `${pTop}px` : '';
   }
 
   private bannerTop = '';
@@ -1118,8 +1134,16 @@ export class Hud {
   /** Batch 16 step 5zs part 2: the line a party-row tap shows (hero `k`, or -1 for the aim taken off). */
   aimNote(w: World, k: number): void {
     if (k < 0) return this.ding(AIM_WORDS.off);
-    const name = isBotAlly(w, k) ? botName(w.heroes[k].name) : w.heroes[k].name;
-    this.ding(AIM_WORDS.on(w.abilities[0].name, name));
+    this.ding(AIM_WORDS.on(w.abilities[0].name, this.friendName(w, k)));
+  }
+
+  /** Batch 16 step 5zzk: the aimed heal went off without healing the friend; say why. The row stays aimed. */
+  aimMiss(w: World, k: number, full: boolean): void {
+    this.ding((full ? AIM_WORDS.full : AIM_WORDS.far)(this.friendName(w, k)));
+  }
+
+  private friendName(w: World, k: number): string {
+    return isBotAlly(w, k) ? botName(w.heroes[k].name) : w.heroes[k].name;
   }
 
   ding(text: string): void {
@@ -1434,6 +1458,9 @@ export class Hud {
     // Small phones (320x568): a banner can sit at the pop's height. A 'good' or 'gold' pop says where to stand or what to pick, so it wins and the
     // banner goes; any other pop moves just under the banner.
     el.style.top = '';
+    // Batch 16 step 5zzk (heroedge5zzf at 320x568: "Two doors" sat right over the hero): on a short portrait phone a
+    // gold pop goes up under the chip row, clear of the hero at mid-screen.
+    if (tone === 'gold' && innerHeight <= 700 && innerWidth <= 560) el.style.top = `${Math.round($('fxRow').getBoundingClientRect().bottom + 8)}px`;
     const ban = $('banner');
     if (ban.classList.contains('show')) {
       const br = ban.getBoundingClientRect(), pr = el.getBoundingClientRect();

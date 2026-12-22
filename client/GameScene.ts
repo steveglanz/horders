@@ -2162,6 +2162,9 @@ export class GameScene extends Phaser.Scene {
         case 'mote':
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xfff2b0, life: 0.12 });
           break;
+        case 'aimMiss':
+          if (ev.by === w.acting) this.hud.aimMiss(w, ev.hero, ev.full);
+          break;
         case 'aimHeal':
           // Batch 16 step 5zs part 2: the aimed heal is a bolt of light from the Lumen to her friend, with a bloom on them.
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xb8ffc8, life: 0.3 });
@@ -2958,7 +2961,8 @@ export class GameScene extends Phaser.Scene {
         case 'encounterClear':
           // Batch 16 step 5d: the won fight's banner goes with it (the opening's rooms are titled by FIRST_DELVE.names).
           if (w.hallsOn) this.hud.endFightBanner([ENCOUNTERS[ev.id].name, ...(w.firstDelve && FIRST_DELVE.names[ev.id] ? [FIRST_DELVE.names[ev.id]!] : [])]);
-          this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : 'Cleared!');
+          // Batch 16 step 5zzk (5zze casual: a side room's fight didn't move "1 room to the boss", and nothing said it was extra).
+          this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : w.halls?.packs.some((p) => !p.main && p.state === 'cleared' && !p.skipped && p.slot === ev.index && p.enc === ev.id) ? 'Bonus cleared!' : 'Cleared!');
           break;
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.
@@ -3001,7 +3005,12 @@ export class GameScene extends Phaser.Scene {
             break;
           }
           if (w.cls === 'lumen' && w.player.haloUsed && w.player.hp <= 1) this.hud.banner("Martyr's Halo", 'The killing blow is turned aside');
-          else this.hud.banner('Phoenix Feather', 'You rise from the ashes');
+          else {
+            // Batch 16 step 5zzk (5zze survivors fan: "it never saved me", though it had): big and mid-screen, with the
+            // pick-up's own ring, in place of the slim banner a party fight buried.
+            this.ring(w.player.x, w.player.y, REVIVE_RADIUS * 2.2, REVIVE, 0.55);
+            this.hud.midPop(w, 'You rise again!', 'Phoenix Feather: once a run', 2, 'gold');
+          }
           break;
         case 'chest':
           this.burst(ev.x, ev.y, 30);
@@ -3770,7 +3779,8 @@ export class GameScene extends Phaser.Scene {
     // Panel 12 Dec (3 testers playing by hand never noticed the fork): the first time the signs come up in a run, a big
     // mid-screen line says it is a choice and what each door gives, once the hero walks up to a sign (the signs stand
     // from the start of the run, far off).
-    if (forkSigns.length === 2 && forkSigns[0].quiet && this.forkSaidFor !== w && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
+    // Batch 16 step 5zzk (5zze new player): not over the open Map; it comes once the map closes.
+    if (forkSigns.length === 2 && forkSigns[0].quiet && this.forkSaidFor !== w && !document.body.classList.contains('hallsMapOpen') && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
       this.forkSaidFor = w;
       const easy = w.halls?.packs.find((p) => p.fork === 'easy');
       this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');

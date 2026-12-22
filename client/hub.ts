@@ -808,7 +808,7 @@ export class Hub {
         <div class="gear">${gear}</div>
         <div class="sec-h"><span>Stats</span><span class="muted">As you start a delve</span></div>
         <div class="hstats">${sheet.map((r) => `<button class="hstat" data-st="${r.id}" data-sfx="click"><span class="sn">${r.name}</span><b>${r.total}</b>`
-          + `<span class="sp">${r.parts.length ? r.parts.map((p) => `${p.from} ${p.text}`).join(' · ') : 'Gear and talents add to it'}</span></button>`).join('')}</div>
+          + `<span class="sp">${r.parts.length ? r.parts.map((p) => `${p.from} ${p.text}`).join(' · ') + (r.id === 'crit' && r.value >= 100 ? '. Past 100% adds nothing' : '') : 'Gear and talents add to it'}</span></button>`).join('')}</div>
         <div class="tal-help stats-foot">${SHEET_FOOT}</div>
         </div><div>
         <div class="sec-h"><span>Talents</span><span class="${pts ? 'gold' : 'muted'}">${pts ? `${pts} unspent` : `${h.wins} wins / ${h.runs} delves`}</span></div>
@@ -1329,7 +1329,7 @@ export class Hub {
       + `<div class="hint">${keyIlvl(level) ? `Loot here: up to iLvl ${keyLootTop(h, level)}${keyUpgradePiece(h) ? `, and ${lower ? `about ${share}% of wins give a` : "each win's"} first chest piece ${lower ? '' : 'comes '}${KEYS.lootOver} iLvl over a piece you wear` : ''}.` : 'Higher Keys drop better loot.'}${lower && level <= (best ?? 0) ? '' : ' A new best Key here lets the Forge go higher too.'}</div>`
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
       + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${!lower && keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
-      + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Use the key</button></div>`;
+      + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Start Key +${level}</button></div>`;
   }
 
   /** P6: every achievement with its progress, title and embers; shared by every class. */
@@ -1890,7 +1890,7 @@ export class Hub {
     // Batch L step L4: an amulet's Temper rerolls its skill buff (any skill, cooldown or cost, inside its rarity's band).
     const band = amuletTemper(it) ? AMULET.pct[it.rarity] : undefined;
     if (band) return `<div class="hint temper-next">Temper ${amuletBuff(it) ? 'rerolls its skill buff' : 'gives it a skill buff'}: any skill, ${band[0]}-${band[1]}% at ${RARITY[it.rarity].name}.</div>`;
-    return temperTarget(it) ? `<div class="hint temper-next">Temper rerolls ${this.temperWord(it)}, its weakest bonus stat.</div>` : '';
+    return temperTarget(it) ? `<div class="hint temper-next">Temper swaps ${this.temperWord(it)}, its weakest bonus stat, for a random other one.</div>` : '';
   }
 
   /**
@@ -2061,7 +2061,7 @@ export class Hub {
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${FIRST_SIGHT.forge}</div>`
-        : '<div class="hint">Upgrade raises item level. Temper rerolls the weakest bonus stat. Salvage breaks spare gear into embers.</div>');
+        : '<div class="hint">Upgrade raises item level. Temper swaps the weakest bonus stat for a random other one. Salvage breaks spare gear into embers.</div>');
     openSheet(SLOT_LABEL[it.slot], body);
     $('sheet').dataset.item = it.id;
     this.bindActs($('sheetBody'), (done, gone) => {

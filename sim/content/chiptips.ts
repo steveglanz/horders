@@ -46,7 +46,7 @@ export const CHIP_TIPS = {
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */
   // Batch 16 step 5q: the line now counts rooms to the boss; the tip names the door guard (the Map and its gold mark do).
-  doorGuard: 'Rooms still to walk before the boss. The last one holds the door guard: win its fight and the boss door opens.',
+  doorGuard: 'Rooms still to walk before the boss. The last one holds the door guard: win its fight and the boss door opens. A side room is a bonus: it doesn\'t count.',
   findGuard: 'This room holds the door guard: win its fight and the boss door opens.',
   bossDoor: 'The door guard is beaten: walk to the boss door and through it to the boss.',
 };

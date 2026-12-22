@@ -125,11 +125,12 @@ export const BIG_HIT_SHARE = 0.15;
  * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
  * Words open to Steve's veto.
  */
-export function bigHitLine(cause: string | undefined, blow?: string): string {
+export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
   // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
   const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
-  return `${name[0].toUpperCase()}${name.slice(1)}!`;
+  // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.
+  return `${name[0].toUpperCase()}${name.slice(1)}${swing && !blow ? "'s swing" : ''}!`;
 }
 
 /**

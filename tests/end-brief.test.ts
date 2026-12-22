@@ -237,8 +237,8 @@ describe('past-the-caps progress line', () => {
     h.embers = 3;
     const cheap = forgeCost(h, helm) <= forgeCost(h, ring) ? helm : ring;
     expect(pastCapsLine(h, true, { items: [] })).toBe(forgeNextLine(h, { item: cheap, cost: forgeCost(h, cheap), refire: true }));
-    expect(forgeNextLine({ embers: 123456 }, { item: ring, cost: 234567, refire: true })).toBe('Refire: 123456 of 234567 embers');
-    expect(forgeNextLine({ embers: 340 }, { item: ring, cost: 520, refire: true })).toBe('Refire ring: 340 of 520 embers');
+    expect(forgeNextLine({ embers: 123456 }, { item: ring, cost: 234567, refire: true })).toBe(`iLvl ${ring.ilvl + 1}: 123456 of 234567 embers`);
+    expect(forgeNextLine({ embers: 340 }, { item: ring, cost: 520, refire: true })).toBe(`Ring to iLvl ${ring.ilvl + 1}: 340 of 520 embers`);
   });
 });
 

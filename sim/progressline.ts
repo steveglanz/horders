@@ -72,7 +72,7 @@ export function forgeGainLine(r: { item: Item; refire: boolean }): string {
   return fit(`${head}${itemWord(r.item)}, ${gain}`, `${head}${SLOT_WORD[r.item.slot]}, ${gain}`, forgeReadyLine(r));
 }
 
-/** The cheapest Forge raise on a worn piece the embers held don't cover yet (batch 9 step 2's "Refire: N of M embers"). */
+/** The cheapest Forge raise on a worn piece the embers held don't cover yet (batch 9 step 2's embers line). */
 export function forgeNext(h: HeroProfile): { item: Item; cost: number; refire: boolean } | undefined {
   let best: { item: Item; cost: number; refire: boolean } | undefined;
   for (const item of equippedItems(h)) {
@@ -82,11 +82,15 @@ export function forgeNext(h: HeroProfile): { item: Item; cost: number; refire: b
   return best;
 }
 
-/** "Refire ring: 340 of 520 embers", or without the slot word when the numbers are long. */
+/**
+ * "Ring to iLvl 48: 340 of 520 embers", or without the slot word when the numbers are long. It names what the embers buy:
+ * "Refire ring" meant nothing outside the Forge (5zze panel, both Key testers; batch 16 step 5zzk).
+ */
 export function forgeNextLine(h: Pick<HeroProfile, 'embers'>, r: { item: Item; cost: number; refire: boolean }): string {
-  const verb = r.refire ? 'Refire' : 'Upgrade';
+  const to = `iLvl ${r.item.ilvl + 1}`;
   const nums = `${Math.floor(h.embers)} of ${r.cost} embers`;
-  return fit(`${verb} ${SLOT_WORD[r.item.slot]}: ${nums}`, `${verb}: ${nums}`);
+  const slot = SLOT_WORD[r.item.slot];
+  return fit(`${slot[0].toUpperCase()}${slot.slice(1)} to ${to}: ${nums}`, `${slot[0].toUpperCase()}${slot.slice(1)} ${to}: ${nums}`, `${to}: ${nums}`, nums);
 }
 
 const forgeKey = (r: { item: Item; cost: number }) => `${r.item.id}:${r.item.ilvl}:${r.cost}`;
@@ -99,7 +103,7 @@ const forgeKey = (r: { item: Item; cost: number }) => `${r.item.id}:${r.item.ilv
  *   2. gear score up since the last past-caps win showed it (a Refire or an Upgrade in between): "Gear score A to B",
  *   3. the run's loot raises gear score once worn: "Equip: gear A to B",
  *   4. a Forge raise the embers now cover, once per item and cost: "Refire ready: Quilt, iLvl 47 to 48",
- *   5. else how close the next raise is: "Refire ring: 340 of 520 embers" (batch 9 step 2).
+ *   5. else how close the next raise is: "Ring to iLvl 48: 340 of 520 embers" (batch 9 step 2).
  */
 export function pastCapsLine(h: HeroProfile, victory: boolean, r: Pick<RunRewards, 'items' | 'keyFrom' | 'keyNewBest'>): string | undefined {
   return progressOf(h, victory, r)?.line;
