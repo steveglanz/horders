@@ -383,3 +383,43 @@ Check: `npm run build && node tools/smallthings5zzk.cjs <out>` (main 18 FAIL, br
 | 3D: the Ashvents' entrance vents wash out the whole party (5zzf's check) | The jets, fume and stacks dim while your hero is beside them (`VENT_FADE`, client/hd2d/landmarks.ts) and draw before the heroes. Near-white pixels round the party 37% -> 11%, no extra draw |
 
 Crit cards past 100% crit were left for their own step, built the same day (PR #1538): drafts stop offering them there, except a last rank, which adds the Maxed +5% damage.
+
+## Batch 16 step 5zzn (panel 5zzl, 22 Dec 2026, N1 and N2): the win screen names the best thing you won
+
+All 3 party testers: the chest said "The helm you wear is better. Also in your Bags: 1 found on foes" while the better Epic was that find, already on them (2) or waiting under More (1). Which piece leads, and the words, are design calls open to Steve's veto. No loot rule changed. Checks: `tests/winflow.test.ts`, and `npx vite build && node tools/bestfind5zzn.cjs <out>` (430x932 and 320x568; main fails, branch ALL PASS; `LARGE=1` for Large text).
+
+| Finding | Change |
+|---|---|
+| The chest showed its own piece even when you won't wear it | The chest's own piece still leads when it is a Treasure or one for you. When it is neither, the best find that is for you rises instead: one ready to wear, or one the run already put on. Its kind line says "found on a foe" |
+| A better find went unnamed when another piece led | It is named under it: "Also on you: The Sweep's Ring (Epic ring)" or "Better than yours: Cousin Fork's Hood (Epic helm)", and the Wear button is there too ("Wear the helm" when it isn't the piece shown) |
+| "In your Bags" counted pieces already worn | It counts only new pieces that are neither worn nor named |
+| "You are wearing it: iLvl 45" didn't say it was an upgrade | "You are wearing it: iLvl 30 to 45"; with a lower item level, "stronger stats, iLvl 47 to 45" |
+| Max health fell 565 to 427 from a ring worn mid-run, with no word (co-op duo) | "Max health 565 to 427", the Hero tab's own numbers, when the pieces the run put on lowered it (`RunRewards.wornHp`). Said in the ring's own line when another piece leads |
+| Room for it on small phones | A short phone drops the piece's flavour line when these lines show; landscape, and Large text on a short phone, also leave time/slain/damage to More when there is a Wear button |
+
+Order kept on purpose: a Treasure from the chest leads even when you won't wear it (it is the rarest thing in the game and goes in the Journal); the find for you is then the line under it.
+
+## Batch 16 step 5zzm (22 Dec 2026, N1 and N2): 3D boss rooms, see yourself and see the boss
+
+Check: `npm run build && node tools/bossroomcheck.cjs <out>` (`PLACES=flue,crucible,smeltery` for a part). It walks your hero over 145 spots in each of the 12 boss rooms, finds the ones with scenery in front, and reads off the picture that at least half the figure shows. Before: hidden at 6 spots at the Flue, 8 at the Crucible, 3 at the Smeltery. Now: none in any room.
+
+| Finding (5zzl panel) | Cause | Change |
+|---|---|---|
+| The Flue's chimney hid the hero for 3.6 s (co-op duo) | The boss room's quiet-motion ticks were called without the hero's spot, so `flueStackHides` never ran there; it did on the map | They get it (renderer.ts `life`). The chimney's foot, the Crucible's pot, the Smeltery's legs, the Ashvents' stacks, pillars and standing stones open a dithered window over your hero when they stand in front of it (client/hd2d/seethrough.ts), in map rooms too |
+| Every friend had your green glow at the feet (3 testers) | One colour for every hero's ring | Green is yours alone; a friend's ring is a dim pale steel (`FRIEND_RING`) |
+| The Kiln Mother and Cousin Fork melt into the floor (4 testers) | Free-pack bosses had no edge at all | Design call: every boss has a thin line of warm firelight with a dark line outside it (`BOSS_LINE`). A red line was tried and was lost on the Kiln's brick |
+
+Draws at 320x568 with four heroes at the six group and raid bosses measured: 72 at most (bar 96), at most 1 more than before. New standing scenery a hero can walk behind should go through `seeThrough()`.
+
+## Batch 16 step 5zzq (22 Dec 2026): small phone and small things from the 5zzl panel
+
+Check: `npx vite build && node tools/smallphone5zzq.cjs <out>` (2D, about a minute; main fails every row below, branch ALL PASS) and tests/smallphone-5zzq.test.ts. Words and layout are open to Steve's veto. Nothing here adds a line to the fight screen.
+
+| Finding (tester) | Change |
+|---|---|
+| 320 px: the tier row is below the fold of the delve chooser and nothing says so (small phone) | On a phone held upright the tiers are one more row of the picker ("Tier", like "Solo" and "Raid"). It stays at the sheet's bottom edge until you scroll to its own place, for every hero and text size. The "Difficulty / Tier 4 · 1 Omen" heading over it goes: the Delve button says the tier and the Omens chip the count |
+| "125" printed over "Ground Pound!" (small phone) | A number that would land on a hit name steps to the nearest clear spot above or below it, never under the foe frame. 2D only: 3D already stacks its numbers |
+| "Wanderer's ..." and "Combustion ..." beside the Map button (small phone; both Key testers at 430) | Between fights a chip may take two lines; if that is still too narrow, "Omens" gives up its word (its icons stay). A chip that still can't show its words whole is left off until the Map button goes |
+| "Cut... Heal!", "Bul..." in the party rows (co-op duo) | A row with "Heal!", "Low", "Pressed" or a Decree on it grows to fit the name and the word; the others stay thin |
+| Cinder Mark: "keep adds out of it", then "step off the red mark!" (kid) | One order, in the warning and in the chip after it: "Step off the red mark" (in a party "Step off your red mark, away from allies"). Same for every boss's spread mark (`spreadLine`, client/downline.ts) |
+| Down, the screen said only "Reviving 53%" (survivors fan) | Once the down banner has gone, or while a warning holds it back, one chip says "Felled by Mirror Ward" until you are up. It takes the place of the other chips |

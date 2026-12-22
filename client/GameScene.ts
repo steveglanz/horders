@@ -47,6 +47,7 @@ import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
 import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
+import { spreadLine } from './downline';
 import { SHORT_TIP, SHORT_TITLE } from './shorttips';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
@@ -1745,6 +1746,9 @@ export class GameScene extends Phaser.Scene {
           else if (this.queued.slot === ROLL_SLOT) input.roll = true;
           else input.cast = this.queued.slot;
         }
+        // Combustion has just lit (World.midFireAt) and the freeze on its button comes with the next HUD tick: a skill that
+        // spends Heat in between left too little for it, so the press the freeze asks for did nothing.
+        if (input.cast !== undefined && w.firstDelve && w.midFireAt >= 0 && !this.queued?.held && w.abilityCost(input.cast) > 0 && this.hud.coachOwes('fire')) input.cast = undefined;
         const rolled = !!input.roll && w.rollReady;
         const slot = input.cast;
         const cdBefore = slot !== undefined ? w.player.cds[slot] : 0;
@@ -2308,7 +2312,7 @@ export class GameScene extends Phaser.Scene {
             // Panel 12 Dec (co-op): the last banner (Anvilfall's) stayed up while Red Iron was the live threat, and the
             // spread line was only a small chip. Its own warning replaces whatever banner is up.
             const party = w.heroes.length > 1;
-            this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : party ? 'Spread out, away from allies and adds' : 'It bursts round you: keep adds out of it');
+            this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : spreadLine(w.tgPlanted, party));
           } else if (ev.id === 'kmCrack') {
             // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and the warning line.
             this.burst(ev.x, ev.y, 22);
@@ -4411,6 +4415,7 @@ export class GameScene extends Phaser.Scene {
       t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
+    if (!this.bridge) this.numbersOffNames(hudClear?.b ?? -Infinity, view.bottom, 2 / cam.zoom);
     // Ambient embers drift up through the camera view and wrap around it.
     for (const m of this.motes) {
       const img = m.img;
@@ -9185,6 +9190,26 @@ export class GameScene extends Phaser.Scene {
   private floatOnce(x: number, y: number, s: string, color: string, size: number): void {
     if (this.floats.some((f) => f.life > 0 && f.age < 0.8 && f.txt.text === s && Math.abs(f.txt.x - x) < 90 && Math.abs(f.txt.y - y) < 90)) return;
     this.floatText(x, y, s, color, size);
+  }
+
+  /**
+   * Batch 16 step 5zzq (5zzl small phone, sp-035: "125" printed over "Ground Pound!"): a number or call-out that would
+   * print on a hit name steps to the nearest clear spot above or below it, between the top HUD (`top`) and the view's
+   * `bottom` (world units). 2D only: the 3D view already stacks its floats (drawLabels3d).
+   */
+  private numbersOffNames(top: number, bottom: number, gap: number): void {
+    const box = (o: FloatText) => ({ l: o.txt.x - o.txt.displayWidth / 2, r: o.txt.x + o.txt.displayWidth / 2, t: o.txt.y - o.txt.displayHeight / 2, b: o.txt.y + o.txt.displayHeight / 2 });
+    const names = this.floats.filter((o) => o.name && o.life > 0).map(box);
+    if (!names.length) return;
+    for (const f of this.floats) {
+      if (f.name || f.life <= 0) continue;
+      const m = box(f), hh = (m.b - m.t) / 2;
+      const near = names.filter((q) => m.l < q.r && m.r > q.l);
+      const clear = (y: number) => near.every((q) => y + hh <= q.t || y - hh >= q.b);
+      if (clear(f.txt.y)) continue;
+      const spots = near.flatMap((q) => [q.t - hh - gap, q.b + hh + gap]).filter((y) => y - hh >= top && y + hh <= bottom && clear(y));
+      if (spots.length) f.txt.y = spots.reduce((a, b) => (Math.abs(b - f.txt.y) < Math.abs(a - f.txt.y) ? b : a));
+    }
   }
 
   private floatText(x: number, y: number, s: string, color: string, size: number, heal = false, life?: number): FloatText {

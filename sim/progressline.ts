@@ -13,7 +13,7 @@
  */
 import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
-import type { Item, Slot } from './content/items';
+import { SLOTS, type Item, type Slot } from './content/items';
 import { keyLevelOf, keyPlayed, topKeyWon } from './hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyIlvl, keyPieceShare, keyTier } from './content/keys';
@@ -159,6 +159,21 @@ export function keyLootTop(h: Pick<HeroProfile, 'level' | 'maxTier'>, keyLevel: 
  */
 export function keyUpgradePiece(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
   return KEYS.lootOver >= 0 && refireOpen(h);
+}
+
+/**
+ * Batch 16 step 5zzp (5zzl panel, both Key testers: "up to iLvl 52" read as wrong beside worn iLvl 85): the Key sheet's
+ * one loot promise. Past the caps it is the piece made over worn gear, and how often it comes; what the other pieces can
+ * roll is said only when that beats something worn (or a slot is empty). Below the caps: the best drop, as before.
+ */
+export function keyLootLine(h: HeroProfile, place: DungeonId, level: number): string {
+  const top = keyLootTop(h, level);
+  const drops = keyIlvl(level) ? `up to iLvl ${top}` : '';
+  if (!keyUpgradePiece(h)) return drops ? `Loot here: ${drops}.` : 'Higher Keys drop better loot.';
+  const odds = keyUpgradeOdds(h, place, level);
+  const worn = equippedItems(h);
+  const useful = worn.length < SLOTS.length || worn.some((i) => i.ilvl < top);
+  return `${odds >= 100 ? 'Every win' : `About ${odds} in 100 wins`}: a piece ${KEYS.lootOver} iLvl over one you wear.${useful && drops ? ` Other loot: ${drops}.` : ''}`;
 }
 
 /**

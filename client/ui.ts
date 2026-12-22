@@ -5,7 +5,7 @@ import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
 import { rescuerOf } from '../sim/bot';
-import { downstrokeLine, downTitle } from './downline';
+import { downstrokeLine, downTitle, lowerFirst, spreadLine } from './downline';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER, PLANT, OVERHEAT } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
@@ -1103,7 +1103,7 @@ export class Hud {
     }
     if (soak) order(5, `<span class="buff debuff"${tipAttr(press ? CHIP_TIPS.pressed : CHIP_TIPS.soak)}>${press || (soak.owner === -2 ? 'Vents open: someone in each gold circle!' : soak.owner === -5 ? `Tithe: ${TITHE.need} heroes in the gold circle!` : soak.owner === TOGETHER.ringOwner ? `${soak.cause}: ${w.heroes.length > 1 ? 'all of you in the gold circle!' : 'stand in the gold circle!'}` : 'Kiln Brand: stand in the gold circle!')}</span>`);
     // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
-    if (w.tgMarkT > 0) order(4, `<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${w.tgPlanted ? (w.heroes.length > 1 ? 'step off your red mark, away from allies!' : 'step off the red mark!') : w.heroes.length > 1 ? 'spread out, away from allies and adds!' : 'step away from the adds!'}</span>`);
+    if (w.tgMarkT > 0) order(4, `<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s: ${lowerFirst(spreadLine(w.tgPlanted, w.heroes.length > 1))}!</span>`);
     // Batch 16 step 5l (20 Dec panel, 5 testers): every chip carries a one-line tip (data-tip, sim/content/chiptips.ts);
     // a tap on #buffs shows it (UI constructor), a hold or hover too.
     const abText = (name: string) => w.abilities.find((a) => a.name === name)?.text ?? w.classDef.abilities.find((a) => a.name === name)?.text ?? '';
@@ -1160,18 +1160,42 @@ export class Hud {
     }
     // Down, there is nothing to dodge: the down banner says who is coming.
     this.orderHtml = p.hp > 0 ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
-    this.chipsHtml = out.join('');
+    // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
+    // (or a warning holds it back), one chip says what felled you until you are up. It takes the other chips' place:
+    // nothing they say matters while you are down.
+    const ban = $('banner').classList;
+    const said = ban.contains('show') && !ban.contains('hush') && this.bannerCur?.title === downTitle(p);
+    this.chipsHtml = p.hp > 0 || w.heroes.length < 2 ? out.join('') : !said && p.lastHurtBy ? `<span class="buff felled">${esc(downTitle(p))}</span>` : '';
   }
 
   private drawBuffs(html: string): void {
-    if (html !== this.buffsHtml) {
-      this.buffsHtml = html;
+    // The Map button coming or going changes the row's room, so the chips are laid out again.
+    const map = document.getElementById('hallsMapBtn');
+    const mapUp = this.narrow.matches && !!map && !map.hidden;
+    const key = `${mapUp ? map!.textContent : ''}|${html}`;
+    if (key !== this.buffsHtml) {
+      this.buffsHtml = key;
       $('buffs').innerHTML = html;
+      this.wholeChips(mapUp);
       this.fitBuffs();
     }
   }
 
   private buffsHtml = '';
+
+  /**
+   * Batch 16 step 5zzq: beside the Map button (between fights) a chip shows its words whole or not at all. A chip still
+   * too wide on two lines first gets the Omen chip's word's room, then is left off until the button goes.
+   */
+  private wholeChips(mapUp: boolean): void {
+    const row = $('fxRow');
+    row.classList.remove('tight');
+    if (!mapUp) return;
+    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => c.scrollWidth > c.clientWidth + 1);
+    if (!cut().length) return;
+    row.classList.add('tight');
+    cut().forEach((c) => c.remove());
+  }
 
   /**
    * Narrow phones: keep the buff chips to one row. A second row (Shielded, Ward, a set's proc,
@@ -2110,10 +2134,10 @@ export class Hud {
         const d = keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
         // "+1 → +1", which the 15 Dec casual couldn't parse after a loss. Batch 12 step 6: with the time against par.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest).full}${rewards.keyOwn && rewards.keyOwn > keyTo ? ` · your own Key here stays +${rewards.keyOwn}` : ''}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest, rewards.keyOwn).full}${rewards.keyOwn && rewards.keyOwn > keyTo ? ` · your own Key here stays +${rewards.keyOwn}` : ''}</span>${rewards.keyEmbers ? ` · +${rewards.keyEmbers} embers` : ''}`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
-        bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon) };
+        bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
       // the notes stay (#endXp.capped hides the empty box on the short phone screen, where the notes wait behind More).
