@@ -16,7 +16,9 @@
  *                                                or TIERS), five classes, the nearest hero file at or under the tier; prints
  *                                                a place x tier x class table of boss medians and wins (no gate, no baseline);
  *                                                PLACES=hammerdeep,ashvents,... adds group places, each class leading its own
- *                                                Fill party (batch 13 step 3)
+ *                                                Fill party (batch 13 step 3); PLACES=all sweeps all 12
+ *   REPORT=dir                                   merges the OUT files in dir (the nightly jobs) into one report; sweep files
+ *                                                (batch 13 step 4) get the sweep table and exit 1 on a boss outside SWEEP_BAND
  *
  * Average skill is reactBot(0.3 s, skill 1, forget 0.2, stepErr 0.5) for every hero (design.md), Halls maps (what
  * players get), Omens as the client rolls them (one week per seed), gear from tools/heroes/matrix (the skills team's
@@ -110,6 +112,38 @@ export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: Dunge
     for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : sweepHero(t), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
+}
+
+/**
+ * Batch 13 step 4: the nightly sweep's fail band. It plays 1-2 seeds a tier, so it fails only a boss median under 50 s or
+ * over 100 s (a margin for few seeds); outside 60-90 s and under the floor are listed, not failed. The per-PR gate keeps
+ * the 60-90 s rule on its own tiers.
+ */
+export const SWEEP_BAND = [50, 100] as const;
+
+/** The sweep's misses: `fails` (boss median outside SWEEP_BAND, the job goes red) and `notes` (outside 60-90 s, under the floor, no win). */
+export function sweepMisses(cells: Cell[]): { fails: string[]; notes: string[] } {
+  const fails: string[] = [], notes: string[] = [];
+  for (const k of new Set(cells.map((c) => `${c.place}:${c.tier}`))) {
+    const here = cells.filter((c) => `${c.place}:${c.tier}` === k);
+    const best = Math.max(...here.map((c) => c.wins / c.seeds));
+    for (const c of here) {
+      const at = `${c.place} t${c.tier} ${c.cls}`, b = c.median.boss;
+      if (b === null) notes.push(`${at}: no win (${c.wins}/${c.seeds})`);
+      else if (b < SWEEP_BAND[0] || b > SWEEP_BAND[1]) fails.push(`${at}: boss ${b} s (fail band ${SWEEP_BAND.join('-')} s)`);
+      else if (b < BUDGET.boss[0] || b > BUDGET.boss[1]) notes.push(`${at}: boss ${b} s (budget ${BUDGET.boss.join('-')} s)`);
+      if (best > 0 && c.wins / c.seeds / best < FLOOR) notes.push(`${at}: wins ${c.wins}/${c.seeds}, ${pct(c.wins / c.seeds / best)} of the best class (floor ${pct(FLOOR)})`);
+    }
+  }
+  return { fails, notes };
+}
+
+/** The sweep's report: the table, then the fails and the notes. */
+export function sweepReport(cells: Cell[], seeds: string): string {
+  const { fails, notes } = sweepMisses(cells);
+  return `## Boss tier sweep (seeds ${seeds}, average skill)\n\nBoss median s (wins). Budget ${BUDGET.boss.join('-')} s: ▽ under, ▲ over; ✗ under the ${pct(FLOOR)} floor at that tier.\n\n${sweepTable(cells)}\n\n`
+    + `### Outside the ${SWEEP_BAND.join('-')} s fail band: ${fails.length}\n\n${fails.map((f) => `- ${f}`).join('\n')}\n\n`
+    + `### Outside ${BUDGET.boss.join('-')} s, under the floor or no win (listed, not failed): ${notes.length}\n\n${notes.map((f) => `- ${f}`).join('\n')}\n`;
 }
 
 /** The sweep's table: one row per place and tier, each class's boss median (s) and wins, a mark outside 60-90 s or under the floor. */
@@ -349,7 +383,20 @@ function main(): void {
   const env = process.env;
   // REPORT=dir: merge the OUT files in dir (the nightly jobs, one per cell) into one table, floor and budget list.
   if (env.REPORT) {
-    const cells = readdirSync(env.REPORT).filter((f) => f.endsWith('.json')).flatMap((f) => (JSON.parse(readFileSync(`${env.REPORT}/${f}`, 'utf8')) as { cells: Cell[] }).cells);
+    const files = readdirSync(env.REPORT).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(`${env.REPORT}/${f}`, 'utf8')) as { mode?: string; seeds?: number[]; cells: Cell[] });
+    // Batch 13 step 4: sweep files (the nightly tier sweep) get the sweep report, and a boss outside SWEEP_BAND fails it.
+    const sweep = files.filter((f) => f.mode === 'sweep');
+    if (sweep.length) {
+      const order = (c: Cell) => PLACES.findIndex((p) => p.place === c.place) * 100 + c.tier;
+      const sc = sweep.flatMap((f) => f.cells).sort((a, b) => order(a) - order(b) || CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls));
+      const s = sweep[0].seeds ?? [];
+      const out = sweepReport(sc, s.length > 1 ? `${s[0]}-${s[s.length - 1]}` : `${s[0] ?? '-'}`);
+      console.log(out);
+      if (env.SUMMARY) writeFileSync(env.SUMMARY, out, { flag: 'a' });
+      if (sweepMisses(sc).fails.length) process.exitCode = 1;
+      if (sweep.length === files.length) return;
+    }
+    const cells = files.filter((f) => f.mode !== 'sweep').flatMap((f) => f.cells);
     const order = (c: Cell) => PLACES.findIndex((p) => p.place === c.place) * 10 + CLASSES.indexOf(c.cls);
     cells.sort((a, b) => order(a) - order(b));
     const ratios = floorRatios(cells);
@@ -363,17 +410,20 @@ function main(): void {
     if (env.SUMMARY) writeFileSync(env.SUMMARY, out, { flag: 'a' });
     return;
   }
+  if (env.SLOW) for (const e of Object.values(ENEMIES)) e.hp *= Number(env.SLOW);
+  if (env.BOSSSLOW) for (const id of Object.keys(DUNGEONS) as DungeonId[]) PLACE_HP[id] = { ...PLACE_HP[id], foes: PLACE_HP[id]?.foes ?? 1, boss: (PLACE_HP[id]?.boss ?? 1) * Number(env.BOSSSLOW) };
   if (env.SWEEP === '1') {
     const seeds = range(env.SEEDS ?? '1-3');
     const classes = env.CLASSES ? (env.CLASSES.split(',') as ClassId[]) : CLASSES;
     const cells: Cell[] = [];
     const t0 = Date.now();
-    for (const p of sweepCells(env.TIERS ? range(env.TIERS) : undefined, env.PLACES ? (env.PLACES.split(',') as DungeonId[]) : undefined)) for (const cls of classes) {
+    const only = env.PLACES === 'all' ? PLACES.map((p) => p.place) : env.PLACES ? (env.PLACES.split(',') as DungeonId[]) : undefined;
+    for (const p of sweepCells(env.TIERS ? range(env.TIERS) : undefined, only)) for (const cls of classes) {
       const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.bots);
       cells.push(c);
       console.error(`${p.place} t${p.tier} ${cls} (${p.hero ?? 'no gear'}): ${c.wins}/${c.seeds} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     }
-    const out = `## Boss tier sweep (seeds ${env.SEEDS ?? '1-3'}, average skill)\n\nBoss median s (wins). Budget ${BUDGET.boss.join('-')} s: ▽ under, ▲ over; ✗ under the ${pct(FLOOR)} floor at that tier.\n\n${sweepTable(cells)}\n`;
+    const out = sweepReport(cells, env.SEEDS ?? '1-3');
     console.log(out);
     if (env.OUT) writeFileSync(env.OUT, JSON.stringify({ mode: 'sweep', seeds, cells }, null, 1) + '\n');
     if (env.SUMMARY) writeFileSync(env.SUMMARY, out, { flag: 'a' });
@@ -383,8 +433,6 @@ function main(): void {
   const seeds = range(env.SEEDS ?? SEEDS[mode]);
   const places = env.PLACES ? PLACES.filter((p) => env.PLACES!.split(',').includes(p.place)) : PLACES;
   const classes = env.CLASSES ? (env.CLASSES.split(',') as ClassId[]) : CLASSES;
-  if (env.SLOW) for (const e of Object.values(ENEMIES)) e.hp *= Number(env.SLOW);
-  if (env.BOSSSLOW) for (const id of Object.keys(DUNGEONS) as DungeonId[]) PLACE_HP[id] = { foes: PLACE_HP[id]?.foes ?? 1, boss: (PLACE_HP[id]?.boss ?? 1) * Number(env.BOSSSLOW) };
   const cells: Cell[] = [];
   const t0 = Date.now();
   for (const p of places) for (const cls of classes) {

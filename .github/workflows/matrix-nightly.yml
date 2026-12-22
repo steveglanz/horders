@@ -1,11 +1,22 @@
 # Vision v2 Checkpoint 1: the full class-by-place bot matrix at average skill (40 seeds per cell), every night
 # and on demand. Report only: the merge gate is the fast subset in ci.yml. The table lands in the run summary
 # and as the matrix-report artifact. Rules: docs/design/fight-budgets.md.
+# Batch 13 step 4: the tier sweep too (SWEEP=1, every tier each door offers, seeds 1-2, one job per place). Its report job
+# lists any boss outside 60-90 s or class under the floor, and fails on a boss median under 50 s or over 100 s.
 name: Matrix nightly
 on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      bossslow:
+        description: 'Test only: every boss in the sweep has this much health (e.g. 1.3); empty = off'
+        required: false
+        default: ''
+      sweep_places:
+        description: 'Test only: sweep just these places (comma list); empty = all 12'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -69,3 +80,66 @@ jobs:
           path: |
             matrix-report.md
             cells/
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline, ashvents, pressworks, crucible, hoard, smeltery, flue]
+    steps:
+      - id: on
+        run: |
+          want="${{ github.event.inputs.sweep_places }}"
+          if [ -z "$want" ] || [[ ",$want," == *",${{ matrix.place }},"* ]]; then echo "run=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.on.outputs.run == '1'
+        uses: actions/checkout@v4
+      - if: steps.on.outputs.run == '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.on.outputs.run == '1'
+        run: npm ci
+      - if: steps.on.outputs.run == '1'
+        run: npx --yes tsx@4.20.6 tools/matrix.ts
+        env:
+          SWEEP: '1'
+          SEEDS: 1-2
+          PLACES: ${{ matrix.place }}
+          BOSSSLOW: ${{ github.event.inputs.bossslow }}
+          OUT: sweep-${{ matrix.place }}.json
+      - if: steps.on.outputs.run == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweep-${{ matrix.place }}
+          path: sweep-${{ matrix.place }}.json
+  sweep-report:
+    needs: sweep
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sweep-*
+          path: sweeps
+          merge-multiple: true
+      - run: npx --yes tsx@4.20.6 tools/matrix.ts | tee sweep-report.md
+        env:
+          REPORT: sweeps
+          SUMMARY: ${{ runner.temp }}/summary.md
+      - if: always()
+        run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweep-report
+          path: |
+            sweep-report.md
+            sweeps/
