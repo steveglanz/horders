@@ -16,8 +16,8 @@ import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './for
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
 import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
-import { ALT_OPTIONS, AltId, cleanAlts } from './content/classes';
-import { TREE, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
+import { ALT_OPTIONS, AltId, CLASSES, cleanAlts } from './content/classes';
+import { TREE, TREE_NODES, TreeNodeId, canTakeNode, isTreeNode } from './content/trees';
 import type { SetId } from './content/sets';
 import { RunSummary } from './world';
 import { BlueprintId, RELIC, RELICS, RELIC_BLUEPRINTS, isRelicBlueprint } from './content/relics';
@@ -941,8 +941,11 @@ export function rollLoot(
         if (!wornIn(slot)) return true;
         const it = make(new Rng(rng.state), slot);
         const trial = bags([it]);
-        const after = Math.max(wornScore(trial, slot), trial.inventory.includes(it) ? itemScore(asWorn(trial, it)) : 0);
-        return after > wornScore((base ??= bags([])), slot);
+        const loose = trial.inventory.includes(it);
+        const was = wornScore((base ??= bags([])), slot);
+        if (wornScore(trial, slot) > was) return true;
+        // Batch 16 step 5zzy: a new ring has to beat the worn one's effect as well, or Equip best would leave it in the bags.
+        return loose && itemScore(asWorn(trial, it)) > was && !losesEffect(trial, asWorn(trial, it));
       };
       const order = [first, ...[...SLOTS].filter((sl) => sl !== first).sort((a, b) => lv(a) - lv(b))];
       items.push(make(rng, order.find(beats) ?? first));
@@ -1693,6 +1696,15 @@ export function wornPreview(hero: HeroProfile, items: readonly Item[]): HeroProf
   return { ...hero, inventory: hero.inventory.map((i) => (ids.has(i.id) ? asWorn(hero, i) : i)) };
 }
 
+/**
+ * Batch 16 step 5zzzc: `it` and the hero as equip would leave them (the slot's Forge levels carried over), nothing
+ * changed. What an item card compares: read raw, a new piece showed -21.9% damage where putting it on gave +7.8%.
+ */
+export function equipPreview(hero: HeroProfile, it: Item): { hero: HeroProfile; item: Item } {
+  const after = { ...wornPreview(hero, [it]), equipped: { ...hero.equipped, [it.slot]: it.id } };
+  return { hero: after, item: after.inventory.find((i) => i.id === it.id) ?? it };
+}
+
 export function salvage(hero: HeroProfile, itemId: string): number {
   const idx = hero.inventory.findIndex((i) => i.id === itemId);
   if (idx < 0) return 0;
@@ -1729,7 +1741,8 @@ export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: numb
 /**
  * The end screen's "Equip upgrade" (design, 23 Nov: players who never open Bags left the run's chest item unworn and
  * lost more delves at tiers 3 and 4). Of `items` (a run's loot), the best one per slot that beats what you wear there
- * by the same gear score Bags shows (itemScore), or fills a slot you have empty. Items already worn are skipped.
+ * by the same gear score Bags shows (itemScore), or fills a slot you have empty. Items already worn are skipped, and so
+ * is a piece that would cost you a ring effect worth more to this hero (losesEffect).
  */
 export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
   const worn = new Set(Object.values(hero.equipped));
@@ -1739,8 +1752,9 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
     const curId = hero.equipped[it.slot];
     const cur = curId ? hero.inventory.find((i) => i.id === curId) : undefined;
     // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
-    const gain = itemScore(asWorn(hero, it)) - (cur ? itemScore(cur) : 0);
-    if (gain <= 0) continue;
+    const as = asWorn(hero, it);
+    const gain = itemScore(as) - (cur ? itemScore(cur) : 0);
+    if (gain <= 0 || losesEffect(hero, as)) continue;
     const had = best.get(it.slot);
     if (!had || gain > had.gain) best.set(it.slot, { item: it, gain });
   }
@@ -2133,6 +2147,13 @@ export function renameRarities(h: HeroProfile): void {
   for (const bag of bags) for (const it of bag ?? []) it.rarity = fixRarity(it.rarity);
 }
 
+/**
+ * Item score a point of each stat adds. Measured with tools/statworth.ts (batch 16 step 5zzze): a point of move speed
+ * wins about as many delves as two did at its old 1.4, and pickup range changes nothing in a delve (foes drop no XP to
+ * pick up outside a stress run), so it scores 0. docs/design/loot-chase.md section 27.
+ */
+export const STAT_SCORE: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 2.8, reach: 0 };
+
 /** Gear score an item's effect adds: a Mythic's, and a Treasure's at rank 1. */
 export const EFFECT_SCORE = 25;
 
@@ -2142,12 +2163,80 @@ export const EFFECT_SCORE = 25;
  * ranks raise that like they raise the main number (x1.25, x1.5). A Mythic Treasure at rank 1 scores what it did.
  */
 export function itemScore(it: Item): number {
-  const w: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 1.4, reach: 0.5 };
-  // Batch L step L3: a ring's named effect scores like a Mythic's (a Mythic ring carries both).
+  const w = STAT_SCORE;
+  // Batch L step L3: a ring's named effect scores like a Mythic's (a Mythic ring carries both). What it is
+  // worth to one hero is effectScore (batch 16 step 5zzy).
   const effect = (it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
   // Batch L step L4: an amulet's skill buff scores by its percent, so a better buff (a Temper reroll) reads as an upgrade.
   const buff = (amuletBuff(it)?.pct ?? 0) * AMULET.scorePerPct;
   return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect + buff;
+}
+
+/** Crit chance every hero starts with (sim/world.ts critChance). */
+export const BASE_CRIT = 0.05;
+/** A crit's multiplier with no keystone (sim/world.ts damageEnemy). */
+const CRIT_MULT = 2;
+/** Crit chance per point, by node (sim/world.ts critChance). */
+const CRIT_NODES: { id: TreeNodeId; step: number }[] = [
+  { id: 'whet', step: TREE.whetCrit },
+  { id: 'spark', step: TREE.sparkCrit },
+  { id: 'dazzle', step: TREE.dazzleCrit },
+];
+/** Keystones that raise a crit's multiplier (sim/world.ts damageEnemy). */
+const CRIT_KEYS: { id: TreeNodeId; step: number }[] = [
+  { id: 'glint', step: TREE.glintCrit },
+  { id: 'noonday', step: TREE.noondayCrit },
+];
+
+/** Crit chance a class's tree points give (a share, 0.1 = 10%). */
+export function treeCritOf(cls: ClassId, passives: HeroProfile['passives']): number {
+  return CRIT_NODES.reduce((a, n) => a + (TREE_NODES[n.id]?.cls === cls ? n.step * (passives[n.id] ?? 0) : 0), 0);
+}
+
+/** The crit multiplier this hero's tree gives (2, or 2.2 with Glint or Noonday). */
+export function critMult(h: Pick<HeroProfile, 'passives'>): number {
+  return CRIT_MULT + CRIT_KEYS.reduce((a, k) => a + k.step * (h.passives[k.id] ?? 0), 0);
+}
+
+/**
+ * Batch 16 step 5zzy (5zzw panel: Equip best took Hot Rim off a hero who always crits, for a ring whose effect does
+ * far less): what a ring's effect is worth to this hero, in item score. Damage effects score as the Power that
+ * would add the same damage, the two that keep you alive as the Vitality that would add the same health, so a Hot Rim
+ * is worth little to a hero who seldom crits and a lot to one who always does. Counts `it` as worn. Backstab's sure
+ * crits and burns that can't crit are left out.
+ */
+export function effectScore(hero: HeroProfile, it: Item): number {
+  if (!it.ringFx) return 0;
+  const cls: ClassId = hero.cls ?? 'emberwright';
+  const lo = loadoutFrom(hero.passives, [...equippedItems(hero).filter((i) => i.slot !== it.slot), it]);
+  const v = ringFxValue(it.ringFx, it.rarity);
+  const hp = CLASSES[cls].baseHp + lo.maxHpBonus;
+  const damage = (share: number) => share * lo.dmgMult * 100 * STAT_SCORE.power;
+  switch (it.ringFx) {
+    case 'hotRim': {
+      const crit = Math.min(1, BASE_CRIT + lo.critBonus + treeCritOf(cls, hero.passives));
+      return damage((crit * v) / (1 + crit * (critMult(hero) - 1)));
+    }
+    case 'firstScore': return damage(RING.freshShare * v);
+    case 'thickGlaze': return RING.lowAt * hp * (1 / (1 - v) - 1) * STAT_SCORE.vitality;
+    case 'secondFiring': return RING.mendKills * v * hp * STAT_SCORE.vitality;
+  }
+}
+
+/**
+ * Whether wearing `it` would cost this hero a ring effect worth more than what it brings: it only scores higher
+ * (itemScore) because every effect counts as the same EFFECT_SCORE there, and with each counted by what it does for this
+ * hero (effectScore) the worn ring is ahead. Such a piece is never an upgrade: not for Equip best, the end screen, the
+ * chest's verdict or a Key's aimed piece. The player can still put it on by hand; the compare line names the loss.
+ *
+ * It only holds a ring back, it never ranks rings by effectScore: tried first, that put on Hot Rim rings with no move
+ * speed, which itemScore counts for too little, and the average bot won fewer Keys (docs/design/loot-chase.md section 24).
+ */
+export function losesEffect(hero: HeroProfile, it: Item): boolean {
+  const cur = equippedItems(hero).find((i) => i.slot === it.slot);
+  if (!cur?.ringFx || cur.id === it.id) return false;
+  const byUse = (x: Item) => itemScore(x) + (x.ringFx ? effectScore(hero, x) - EFFECT_SCORE : 0);
+  return byUse(it) <= byUse(cur);
 }
 
 function round1(v: number): number {

@@ -11,8 +11,11 @@
 import { CLASSES, SLAG_GUNNER } from './content/classes';
 import type { ClassId } from './content/emberwright';
 import { TREE, TREE_NODES, type TreeNodeId } from './content/trees';
-import { HeroProfile, loadoutFrom, equippedItems } from './hero';
+import type { Item } from './content/items';
+import { BASE_CRIT, HeroProfile, critMult, loadoutFrom, equippedItems, treeCritOf } from './hero';
 import { SLAG_KIT } from './world';
+
+export { BASE_CRIT, critMult };
 
 export type SheetStat = 'health' | 'damage' | 'haste' | 'crit' | 'speed' | 'reach';
 
@@ -35,10 +38,6 @@ export interface SheetRow {
   does: string;
 }
 
-/** Crit chance every hero starts with (sim/world.ts critChance). */
-export const BASE_CRIT = 0.05;
-/** A crit's multiplier with no keystone (sim/world.ts damageEnemy). */
-export const CRIT_MULT = 2;
 /** Damage growth per Run level inside a delve (sim/world.ts dmgMult: 1 + 0.03 x (run level - 1)). */
 export const RUN_LEVEL_DMG = 0.03;
 
@@ -49,25 +48,8 @@ const HASTE_NODE: Partial<Record<ClassId, { id: TreeNodeId; step: number }>> = {
   lumen: { id: 'lilt', step: TREE.liltHaste },
   slagbinder: { id: 'reload', step: TREE.reloadHaste },
 };
-/** Crit chance per point, by node (sim/world.ts critChance). */
-const CRIT_NODES: { id: TreeNodeId; step: number }[] = [
-  { id: 'whet', step: TREE.whetCrit },
-  { id: 'spark', step: TREE.sparkCrit },
-  { id: 'dazzle', step: TREE.dazzleCrit },
-];
-/** Keystones that raise a crit's multiplier (sim/world.ts damageEnemy). */
-const CRIT_KEYS: { id: TreeNodeId; step: number }[] = [
-  { id: 'glint', step: TREE.glintCrit },
-  { id: 'noonday', step: TREE.noondayCrit },
-];
-
 const pct = (x: number) => `${x >= 0 ? '+' : ''}${(Math.round(x * 10) / 10).toFixed(1)}%`;
 const r1 = (x: number) => Math.round(x * 10) / 10;
-
-/** The crit multiplier this hero's tree gives (2, or 2.2 with Glint or Noonday). */
-export function critMult(h: Pick<HeroProfile, 'passives'>): number {
-  return CRIT_MULT + CRIT_KEYS.reduce((a, k) => a + k.step * (h.passives[k.id] ?? 0), 0);
-}
 
 /**
  * A class's own health, before gear and the tree. The Slagbinder plays as the gunner (SLAG_GUNNER), who carries less
@@ -101,7 +83,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
   const haste = (lo.hasteMult * (1 + treeHaste) - 1) * 100;
   const gearHaste = (gearOnly.hasteMult - 1) * 100;
   // Crit: 5% for everyone, gear Precision, and the tree's crit nodes; a crit hits for 2x (2.2x with a keystone).
-  const treeCrit = CRIT_NODES.reduce((a, n) => a + n.step * pts(n.id), 0) * 100;
+  const treeCrit = treeCritOf(cls, h.passives) * 100;
   const gearCrit = lo.critBonus * 100;
   const crit = BASE_CRIT * 100 + gearCrit + treeCrit;
   // Move speed and pickup range: gear Swiftness and Reach, and the Bulwark's Stride.
@@ -136,6 +118,12 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: pct(reach), value: r1(reach) },
     ]),
   ];
+}
+
+/** True when every hit of this hero already crits (100% or more) with `it` worn in its slot, so more crit adds nothing. */
+export function critFull(h: HeroProfile, it: Item): boolean {
+  const worn = { ...h, equipped: { ...h.equipped, [it.slot]: it.id } };
+  return (heroSheet(worn).find((r) => r.id === 'crit')?.value ?? 0) >= 100;
 }
 
 /** The sheet's foot line: what grows inside a delve and isn't counted above. */

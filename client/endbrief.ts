@@ -45,6 +45,16 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
 }
 
 /**
+ * The end screen's main button after a Key played at `played`, when the next one here is `next` (hero.ts keyPlayed).
+ * Batch 16 step 5zzza (5zzw veteran: a lost +41 offered "Key +40 again"): "again" only for the same Key; one that moved
+ * says which way. Words open to Steve's veto.
+ */
+export function keyButton(played: number, next: number): string {
+  if (next === played) return `Key +${next} again`;
+  return next > played ? `On to Key +${next}` : `Down to Key +${next}`;
+}
+
+/**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
  * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
  * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).
@@ -58,6 +68,16 @@ export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0
   // Batch 16 step 5zz part 2: stronger stats at a lower item level (statUpgrades) is neither better nor worse.
   if (stronger > 0) return `${pieces}, ${n === 1 ? 'stronger stats, lower iLvl' : `${stronger} stronger stats, lower iLvl`}`;
   return `${pieces}, ${n === 1 ? 'not better than yours' : 'none better'}`;
+}
+
+/**
+ * Batch 16 step 5zzv: the unfolded loot list's head, after "3 items": " · 1 better", " · 1 equipped", " · none better",
+ * or nothing when a piece has stronger stats at a lower item level (neither better nor worse, as above).
+ */
+export function lootVerdict(n: number, better: number, equipped: number, stronger: number): string {
+  const said = [better ? `${better} better` : '', equipped ? `${equipped} equipped` : ''].filter(Boolean);
+  if (said.length) return ` · ${said.join(' · ')}`;
+  return stronger > 0 || n === 0 ? '' : n === 1 ? ' · not better' : ' · none better';
 }
 
 export interface EndBriefInput {

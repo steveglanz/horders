@@ -922,6 +922,8 @@ export interface Player {
    * screen name it (sim/mastery.ts blowLine). Cleared with hurtBy.
    */
   lastBlow?: string;
+  /** Batch 16 step 5zzs: the last blow was a foe's plain swing (runSwing), so the loss tip is about swings, not red ground. */
+  lastSwing?: boolean;
   /** Hammerdeep: Slag Grip stacks (an ally's heal clears them) and Sundered time left. */
   slag?: number;
   /** P1 weekly quests: casts this hero interrupted this run. */
@@ -1268,7 +1270,7 @@ export type SimEvent =
   | { type: 'chargedShot'; x1: number; y1: number; x2: number; y2: number; c: number; hero: number }
   | { type: 'shatter'; x: number; y: number; hero: number }
   | { type: 'castDone'; x: number; y: number; id: string; name: string }
-  | { type: 'heal'; x: number; y: number; amount: number; /** Batch 16 step 5zy: a heal on another hero: who (healAllies). */ to?: number; /** ...under HEAL_SMALL of their max health: the client draws no number (the 5zv co-op duo read the Sunmote ticks' "+1 / +2" as the heal). */ small?: true; /** ...the aimed heal (HEAL_AIM): the client draws it big from the aimHeal event instead. */ aim?: true }
+  | { type: 'heal'; x: number; y: number; amount: number; /** Batch 16 step 5zy: a heal on another hero: who (healAllies). */ to?: number; /** ...under HEAL_SMALL of their max health: the client draws no number (the 5zv co-op duo read the Sunmote ticks' "+1 / +2" as the heal). */ small?: true; /** ...the aimed heal (HEAL_AIM): the client draws it big from the aimHeal event instead. */ aim?: true; /** Batch 16 step 5zzza: the Omen that healed a foe, and the share of its max health: the client names it ("Shared Pain +15%"). */ omen?: string; share?: number }
   | { type: 'ward'; index: number; amount: number }
   | { type: 'fork'; gates: Gate[] }
   /** Carry the ember (EMBER_JOB): the job starts, an ember is picked up, set in the brazier, dropped, or the last one lights it. */
@@ -3476,7 +3478,7 @@ export class World {
   private fightSetup(def: EncounterDef): void {
     this.phase = 'fight';
     this.fightStartedAt = this.time;
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; }
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; }
     if (this.dungeonId === 'coldmarrow') {
       // Every fight starts with a full Hearthcoal and no Chill.
       for (let k = 0; k < this.heroes.length; k++) {
@@ -3921,7 +3923,7 @@ export class World {
   }
 
   private afterClear(_def: (typeof ENCOUNTERS)[EncounterId]): void {
-    this.douseOmenFire();
+    this.douseMarks();
     // Co-op: heroes who went down get back up between fights.
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
     this.namedFight = false;
@@ -4254,7 +4256,7 @@ export class World {
       if (!m.packs.some((pk) => pk.state === 'awake')) {
         this.phase = 'cleared';
         this.encounter = this.hallsMain;
-        this.douseOmenFire();
+        this.douseMarks();
       }
       this.hallsQuietT = 0;
       return;
@@ -5760,6 +5762,7 @@ export class World {
     by[cause] = (by[cause] ?? 0) + amount;
     p.lastHurtBy = cause;
     p.lastBlow = blow;
+    p.lastSwing = this.swinging && !blow;
   }
 
   /**
@@ -10027,8 +10030,10 @@ export class World {
       if (!this.unlocked(slot)) {
         p.bonusSlots = [...(p.bonusSlots ?? []), slot];
         p.cds[slot] = 0;
-        // Ready to press the moment it lights: at least its cost in Heat (not full: full Heat is an Overheat).
-        p.heat = Math.max(p.heat, this.abilityCost(slot));
+        // Ready to press the moment it lights: at least its cost in Heat (not near full: a moment later full Heat vents to
+        // less than it costs), and no wait left from the skill that brought her to half health.
+        p.heat = Math.min(Math.max(p.heat, this.abilityCost(slot)), FIRST_DELVE.midFire.heatTop);
+        p.gcd = 0;
       }
       this.events.push({ type: 'slotLit', slot });
       // Her lines already waiting hold off until the lit banner has been read (FIRST_DELVE.midFire.quiet).
@@ -14162,9 +14167,12 @@ export class World {
    * Batch 16 step 5zu (5zr panel: "Fire Circle!" for 114 in a cleared room, 786 -> 621 between rooms, 256 -> 209 after
    * a draft): a room's last kills left Kindled Dead circles that the clear's Spark draft froze and hid, so they landed
    * after the pick with no foe in sight. A cleared room is safe: its Omen fire goes out on the clear.
+   * Batch 16 step 5zzv (5zzr panel, survivors fan: 133 -> 69 in a cleared room): so does every other mark. A cast that
+   * ends lets go of its marks (finishCast), so Twice Fired's second Ground Pound outlived the Crock, and so did a dead
+   * foe's Blooms and a Vengeful burst.
    */
-  private douseOmenFire(): void {
-    for (const t of this.telegraphs) if (t.alive && t.owner < 0 && t.blow === OMENS.kindledDead.hit) t.alive = false;
+  private douseMarks(): void {
+    for (const t of this.telegraphs) t.alive = false;
   }
 
   private omensOnKill(e: Enemy): void {
@@ -14181,7 +14189,7 @@ export class World {
         const amount = Math.min(o.maxHp - o.hp, o.maxHp * OMEN_TUNING.sharedPainHeal * this.healTakenMult(o));
         if (amount <= 0) continue;
         o.hp += amount;
-        this.events.push({ type: 'heal', x: o.x, y: o.y, amount });
+        this.events.push({ type: 'heal', x: o.x, y: o.y, amount, omen: OMENS.sharedPain.name, share: amount / o.maxHp });
       }
     }
   }
@@ -15440,7 +15448,17 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
   // Batch F step F5 (21 Dec 2026, two fights before the boss): t4-6 hp x0.77 (1.1/1.0/0.96 before); with fewer rooms
   // the party met him ~20 s slower to kill (84-106 s); now 66-90 s (seeds 1-6, each lead's party).
-  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } } },
+  // Group bosses 60-90 s (22 Dec 2026, thread "Fix group bosses dying too fast"): with no row at t10-15 the Iron Uncle died
+  // in 30-58 s (tools/matrix.ts SWEEP=1 PLACES=hammerdeep, seeds 1-12, parties with an Emberwright). Rows there carry the
+  // Emberwright share and much softer hits (0.6: at full hits the longer fight lost about half the runs): 55-93 s, wins
+  // 288 -> 332 of 360.
+  // Fair test heroes at t7-9 (22 Dec 2026): the sweep played hero-t6 there; with a hero a player has at each tier
+  // (tools/heroes/matrix hero-t7/t8/t9) he died in 29-44 s to a party with an Emberwright, and the Slagbinder's party lost
+  // 24 of 36. The t10 rows' shape, seeds 1-12: lead medians 57-81 s, wins 144 -> 175 of
+  // 180. Hits 0.48, not t10's 0.6: with Fill with bots 0.6 cost the parties with an Emberwright runs (76 -> 61 of 144; 0.48: 89).
+  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } },
+    7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.98 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
+    10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.75 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.8 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.8 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
@@ -15455,9 +15473,11 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Measured t7, t9, t11, t13 (seeds 1-3 per lead); t8, t10, t12 and t14-16 sit between or repeat t13.
   // Batch F step F7 (21 Dec 2026, two fights before the boss): every row x0.85 (the `0.85 *`); with the map alone the
   // parties lost 9 of 90 runs in her fight (t7/10/13, seeds 1-6), now 3 (main 1).
+  // Group bosses 60-90 s (22 Dec 2026): t10 x1.1 health, hits 0.92 -> 0.8 (Emberwright/Duskblade/Lumen leads ran 42-61 s;
+  // seeds 1-12 now 56-74 s, wins 35 -> 39 of 60).
   ashvents: {
     7: { hp: 0.85 * 2 / 1.56, hit: 0.93, party: { emberwright: 1.56 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 0.89, party: { emberwright: 1.5 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 0.85, party: { emberwright: 1.46 } },
-    10: { hp: 0.85 * 1.2 / 1.4, hit: 0.92, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.39 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
+    10: { hp: 1.1 * 0.85 * 1.2 / 1.4, hit: 0.8, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.39 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
     13: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
   },
   // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
@@ -15469,7 +15489,9 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Batch F step F6 (21 Dec 2026, fewer-fights.md "F6"): two fights before Oskel (TWO_FIGHT_TUNE.pressworks), so every
   // tier's health share x0.8 (was 1, 0.75, 0.72, 0.85 /1.3 at t10-13 and 0.75 at t14-16): at the old share the party won
   // 63/90 (main 74) on seeds 1-6 at t10/13/16; x0.9 at t13-16 39/60 there (x0.8 50/60); x0.8 everywhere 76/90.
-  pressworks: { 10: { hp: 0.8 / 1.3, hit: 0.72, party: { emberwright: 1.3 } }, 11: { hp: 0.6 / 1.3, hit: 0.75, party: { emberwright: 1.3 } }, 12: { hp: 0.576 / 1.3, hit: 0.68, party: { emberwright: 1.3 } }, 13: { hp: 0.68 / 1.3, hit: 1, party: { emberwright: 1.3 } }, 14: { hp: 0.6, hit: 0.92 }, 15: { hp: 0.6, hit: 0.8 }, 16: { hp: 0.6, hit: 0.8 } },
+  // Group bosses 60-90 s (22 Dec 2026): t13 x1.12 health, hits 1 -> 0.7 (Oskel ran 40-57 s; seeds 1-12 now 52-69 s, wins
+  // 36 -> 44 of 60).
+  pressworks: { 10: { hp: 0.8 / 1.3, hit: 0.72, party: { emberwright: 1.3 } }, 11: { hp: 0.6 / 1.3, hit: 0.75, party: { emberwright: 1.3 } }, 12: { hp: 0.576 / 1.3, hit: 0.68, party: { emberwright: 1.3 } }, 13: { hp: 1.12 * 0.68 / 1.3, hit: 0.7, party: { emberwright: 1.3 } }, 14: { hp: 0.6, hit: 0.92 }, 15: { hp: 0.6, hit: 0.8 }, 16: { hp: 0.6, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
   // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill

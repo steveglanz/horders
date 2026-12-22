@@ -267,6 +267,7 @@
      right edge, sf-011-boss2.png): the mark's how-to chip wraps inside the row instead of running past it. */
   #buffs > .buff.debuff { white-space: normal; max-width: 100%; border-radius: 10px; }
   #buffs > .buff.felled { --bc: #ff9a8a; white-space: normal; border-radius: 10px; }
+  #buffs > .buff.ember { --bc: var(--gold); white-space: normal; border-radius: 10px; }
   /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/ui.ts tapTip). The chips are 18 px tall; the
      invisible ::before gives each a taller target without moving anything (the Omen chip's trick). */
   #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
@@ -491,7 +492,9 @@
   .gear { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .slot { min-height: 58px; padding: 7px 9px; border-radius: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.05); border-left: 3px solid var(--rc, rgba(255,255,255,0.08)); font-size: 12px; line-height: 1.3; }
   .slot .sl { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
-  .slot .nm { color: var(--rc); font-weight: 600; }
+  .slot .nm { display: block; color: var(--rc); font-weight: 600; }
+  /* Batch 16 step 5zzv: a worn piece answers a tap (its card, hub.ts). */
+  button.slot { display: block; width: 100%; min-width: 0; margin: 0; font-family: inherit; text-align: left; color: var(--ink); cursor: pointer; }
   .slot.empty .nm { color: var(--muted); font-weight: 400; }
   /* Batch 16 step 5h: the stat sheet under the gear (sim/statsheet.ts): the total big, where it comes from small. */
   .hstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -822,8 +825,9 @@
   .item .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .item .acts button { min-height: 36px; }
   .item .acts .cost { color: var(--ember); font-weight: 700; margin-left: 4px; }
-  .item .acts button:disabled { opacity: 0.45; cursor: default; }
+  :is(.item .acts button, .sheet-acts .sbtn):disabled { opacity: 0.45; cursor: default; }
   .item .acts .eq { background: var(--btn); color: #2a0f05; border: 0; }
+  .tagE.tagB { color: var(--gold); border-color: var(--gold); }
   .tagE { font-size: 11px; color: #7fd67a; border: 1px solid #7fd67a; border-radius: 999px; padding: 1px 7px; margin-left: 6px; font-family: var(--sans); font-weight: 600; vertical-align: 2px; }
 
   /* End of run. */
@@ -1261,7 +1265,10 @@
        fight while it runs (design, 25 Nov). UI.banner shrinks the sub to fit, down to 10px. */
     #banner.warn { display: flex; align-items: baseline; gap: 8px; max-width: calc(100vw - 16px); padding: 3px 12px 4px; border-radius: 10px; background: rgba(14,8,7,0.82); white-space: nowrap; }
     #banner.warn #bannerTitle { flex: none; font-size: 16px; }
+    /* Batch 16 step 5zzo: the cast bar already names the attack; the line says only what to do. */
+    #banner.warn.said #bannerTitle { display: none; }
     #banner.warn #bannerSub { display: block; min-width: 0; margin-top: 0; font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #banner.warn.said #bannerSub { font-size: 14px; }
     #banner.warn.warn2 { align-items: center; white-space: normal; }
     #banner.warn.warn2 #bannerSub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 11px; line-height: 1.25; text-align: left; white-space: normal; }
     /* Batch 16 step 5m (small phone panel, Large text at 320: "Stay off open water. She's stuck and takes..."): a warning
@@ -1320,14 +1327,18 @@
     html { --ab: clamp(72px, 21vw, 92px); --abgap: clamp(6px, 2vw, 10px); }
     #actionbar { gap: 8px; }
     #heat { width: calc(var(--ab) * 2 + var(--abgap)); height: 12px; }
-    #heatText { font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
+    /* Batch 16 step 5zzo (5zzl panel, 3 testers: "HEAT fire hits x2!" read as struck out): the bar grew to 12 px under
+       words placed for a 6 px one, so its frame ran through them. They stand on the bar now, clear of Overheat's 3 px
+       ring, on a dark strip (orange words on the Kiln's orange floor were hard to read), and the margin holds them, so they count as part of the action bar. */
+    #heat { margin-top: calc(var(--ab) * 0.16 + 9px); }
+    #heatText { bottom: calc(100% + 4px); line-height: 1; padding: 2px 4px; background: rgba(12,9,11,0.72); font-size: calc(var(--ab) * 0.15); letter-spacing: 0.08em; white-space: nowrap; }
     #heatText b { font-size: calc(var(--ab) * 0.16); }
     /* Batch 16 step 5zk (casual, 5zf panel: "RESOLVE skills spend it100", cas-008-stuck.png): a 7-letter resource word
        filled the bar's width, so the number touched the words and ran 7 px past the bar. Tighter caps, a gap kept
        before the number, and the words give way (cut) before the number ever leaves the bar. */
-    #heatText { gap: 5px; letter-spacing: 0.04em; }
+    #heatText { gap: 5px; letter-spacing: 0.03em; }
     #heatText > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    #heatText i { margin-left: 4px; font-size: 0.88em; }
+    #heatText i { margin-left: 4px; font-size: 0.88em; opacity: 1; }
     #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
     .ab { width: var(--ab); height: var(--ab); }
     .ab svg { top: calc(var(--ab) * 0.1); width: calc(var(--ab) * 0.36); height: calc(var(--ab) * 0.36); }
@@ -1358,7 +1369,8 @@
     #pause .panel { max-width: min(94vw, 680px) !important; width: 100%; display: flex; flex-direction: column; }
     #pause .panel h2 { margin: 0; order: -2; }
     #pause #resumeBtn { order: -1; margin-top: 8px; }
-    #pause .panel > button { align-self: center; min-width: 240px; }
+    #pause .pausefoot { display: contents; }
+    #pause .pausefoot > button { align-self: center; min-width: 240px; }
     #pause .pomens:not(.prun) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #pause .po-h { grid-column: 1 / -1; }
     #quests { width: 180px; font-size: 11px; }
@@ -1574,6 +1586,11 @@
   #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */
+  /* Batch 16 step 5zzt: beside the party frames on a short phone (Hud.placePop). */
+  #ipop.beside b { font-size: 20px; line-height: 1.1; }
+  @media (max-width: 560px) { #ipop b { animation-name: ipopInPhone; transform-origin: 50% 0; } #ipop.beside b { animation: none; } }
+  @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
+  #ipop.beside span { max-width: 100%; font-size: 12px; }
   body.hallsMapOpen #ipop { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
@@ -2182,6 +2199,9 @@
   #end:not([hidden]) #stats > div:nth-child(2) { animation-delay: 0.06s; }
   #end:not([hidden]) #stats > div:nth-child(3) { animation-delay: 0.12s; }
   #end:not([hidden]) #stats > div:nth-child(4) { animation-delay: 0.18s; }
+  /* Batch 16 step 5zzt (min-maxer, 5zzr panel: Resume and Quit run cut off under a Key's long Omens list): the two
+     buttons stay at the bottom of the screen while the sheet scrolls behind them. */
+  .pausefoot { position: sticky; bottom: -16px; z-index: 2; margin: 10px -16px -16px; padding: 10px 16px 16px; background: var(--ink1); box-shadow: 0 -8px 12px -6px rgba(0,0,0,0.6); }
   @media (prefers-reduced-motion: reduce) { #pause .panel, #end #stats > div { animation: none !important; } }
 </style>
 </head>
@@ -2334,8 +2354,10 @@
     <div id="pauseOmens" class="pomens" hidden></div>
     <div id="pauseLog" class="pomens prun" hidden></div>
     <details class="psettings"><summary>Settings</summary><div id="pauseSettings"><div class="opts" id="pauseOpts"></div><div class="credits" id="pauseCredits"></div></div></details>
-    <button class="primary" id="resumeBtn">Resume</button>
-    <button class="ghost" id="quitBtn">Quit run</button>
+    <div class="pausefoot">
+      <button class="primary" id="resumeBtn">Resume</button>
+      <button class="ghost" id="quitBtn">Quit run</button>
+    </div>
   </div>
 </div>
 

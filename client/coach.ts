@@ -15,6 +15,7 @@
 import { OVERHEAT, PLANT, PLAYER_RADIUS, type World } from '../sim/world';
 import { MAX_HEAT } from '../sim/content/emberwright';
 import { SET_TUNING } from '../sim/content/sets';
+import { HEATS } from '../sim/content/heat';
 import { MYTHICS } from '../sim/content/items';
 import { CHIP_TIPS } from '../sim/content/chiptips';
 import { INTERRUPT_SLOT } from './icons';
@@ -30,8 +31,9 @@ const TIPS: Record<string, string> = {
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
   nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
-  // Batch 16 step 5x: the same words as the move line ("Stop, and your attack fires on its own"); the glow is the shot's.
-  plant: 'Stand still to shoot: your attack fires only while you stop. You glow when it does.',
+  // Batch 16 step 5zzv (kid, 5zzr panel: "Stand still" and "Roll away" read as two orders): it says when to do which,
+  // as the opening's first room does (coachLine).
+  plant: 'Stand still to shoot: your attack fires only while you stop. Roll out of trouble, then stand again.',
   // Batch 14 step 3 (CP2 panel, 27 Nov: a veteran tapped E three times and got Charge): the Bulwark's Parry is a hold on
   // the Charge button, and only the pause help said so. Said once per browser, the first time a red mark lands on a
   // Bulwark after the red-circle line. `{b}` is the button's name ("Charge"), `{k}` its key.
@@ -86,9 +88,8 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // per-tick drift); the Emberwright's orb hits add 4 Heat each. Words open to Steve's veto.
   heatHow: (w) => {
     const r = w.classDef.resource;
-    return w.cls === 'emberwright'
-      ? 'Heat fills on its own, and faster each time your attack hits: stand still so it fires, then tap again.'
-      : `${r} fills on its own as you go: wait a moment, then tap again.`;
+    // Batch 16 step 5zzza: every class's basic attack feeds its bar, not only the Emberwright's.
+    return `${r} fills on its own, and faster each time your attack hits: ${PLANT.classes.includes(w.cls) ? 'stand still so it fires' : 'keep hitting foes'}, then tap again.`;
   },
   // Batch 16 step 5zu (5zr panel, kid: read "Overheat!" over his hero as trouble, and nothing said what to do). The first
   // time full Heat scorches the Emberwright (World: OVERHEAT.scorch of max health, hurtBy 'Overheat'), say why and the
@@ -109,13 +110,15 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // Foundry), so the line names the chip, not "round icons" and not only Omens.
   // Batch 16 step 5q (veteran, min-maxer, small phone, survivors fan: the icons stayed unread; the line came mid-fight).
   omens: () => 'The icons under your health are Omens: this delve\'s foe tricks. Tap them to read each one.',
+  // Batch 16 step 5zzv (small phone, 5zzr panel: the Omens line on a delve whose chip said "Twist", a bonus).
+  twist: (w) => `The icon under your health is this delve's twist${w.heat && HEATS[w.heat] ? `, ${HEATS[w.heat].name}` : ''}. Tap it to read what it does.`,
   // The buff chips players named (Shielded after every roll; the Wrackrider set's Planted).
   shielded: () => 'Shielded: while it shows, most hits can\'t hurt you.',
-  // Batch 16 step 5x (5t panel: co-op duo "Stored dmg" / "Ward", small phone and veteran "Warded"; each chip answers a
-  // tap since 5l, but nobody tapped): one line the first time each shows in a fight.
+  // Batch 16 step 5x (5t panel: co-op duo "Stored dmg" / "Ward", each chip answers a tap since 5l, but nobody
+  // tapped): one line the first time each shows in a fight. ("Warded" had one too, but lines wait for the fight to end,
+  // so it spoke of a shield in an empty corridor: since step 5zzza the foe's own frame says what to do, Hud.updateTarget.)
   stored: () => 'Stored dmg: healing past full health is saved, and your basic attacks spend it as extra damage.',
   ward: () => 'Ward: a shield on you. The number is how much damage it takes before your health does.',
-  warded: () => 'Warded: this foe has a shield. Break the shield first, then its health drops.',
   // Batch 16 step 5ze (5z panel: "Phoenix Feather" chip for the small phone and the casual, "Banked Heart" for the
   // veteran, never tapped): the first gear-power chip says it is a power on your gear and what it does, once.
   gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text) : ''; },
@@ -150,7 +153,7 @@ function loadTips(): Set<string> {
  * can first turn up later, so they still show once.
  */
 export const PAST_RUNS = 10;
-export const BEGINNER: ReadonlySet<string> = new Set(['red', 'gold', 'parry', ...PLANT_KEYS, 'heat', 'heatHow', 'overheat', 'stopsCast', 'omens', 'shielded']);
+export const BEGINNER: ReadonlySet<string> = new Set(['red', 'gold', 'parry', ...PLANT_KEYS, 'heat', 'heatHow', 'overheat', 'stopsCast', 'omens', 'twist', 'shielded']);
 /** At most this many tips in one quiet stretch between fights. */
 export const TIPS_PER_GAP = 2;
 const askedFor = (k: string) => new URLSearchParams(location.search).get(k) === '1';
@@ -442,7 +445,8 @@ export class Coach {
     // Batch 16 step 5e: the Heat line also between rooms (a Halls delve walks with phase 'cleared').
     if (not('heat') && this.heatShown(w)) return 'heat';
     // Batch 16 step 5q: the Omens line also out of a fight (walking a Halls map, an intro), so it isn't read mid-fight.
-    if (not('omens') && w.state === 'running') { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return 'omens'; }
+    const id = w.omens.length ? 'omens' : 'twist';
+    if (not(id) && w.state === 'running') { const c = document.getElementById('omenChips'); if (c && !c.hidden && c.childElementCount) return id; }
     if (w.state !== 'running' || w.phase !== 'fight') return '';
     const p = w.player;
     if (not('stopsCast') && w.unlocked(INTERRUPT_SLOT) && (w.enemies.some((e) => e.alive && e.castId && e.interruptible) || quenchBanner())) return 'stopsCast';
@@ -452,7 +456,6 @@ export class Coach {
     if (not('planted') && p.planted && w.setCount('wrackrider') >= 2) return 'planted';
     if (not('stored') && p.brilliance >= 1) return 'stored';
     if (not('ward') && p.ward > 0.5) return 'ward';
-    if (not('warded') && w.enemies.some((e) => e.alive && e.ward > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 420)) return 'warded';
     return '';
   }
 

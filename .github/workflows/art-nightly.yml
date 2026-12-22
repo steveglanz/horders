@@ -1,0 +1,40 @@
+# Batch 12 step 4 (roadmap G4): the art checks too slow for every pull request, every night and on demand.
+# Draw calls (cost bar 96 at 320x568): docs/art/rim-draws/sweep.cjs CHECK=1 stands the camera at every room's centre,
+# 8 points inside its wall, each corridor and the boss arena (4 heroes in group places and raids); one job per place,
+# ~1.5-4 min each locally plus the build. Fails on any point over 96, a missing Halls map, a boss fight that never
+# starts, or a page error. Per-point draws are kept as the draws-<place> artifact.
+# Times and where each art tool runs: docs/store/README.md, "Art checks: where each runs".
+name: Art nightly
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  draws:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [kiln, foundry, hammerdeep, glarewell, coldmarrow, wrackline, ashvents, pressworks, crucible, hoard, smeltery, flue]
+    name: draws (${{ matrix.place }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # GITHUB_WORKFLOW is not "CI" here, so npm's postbuild never-lose checks skip themselves.
+      - run: npm run build
+      - run: node docs/art/rim-draws/sweep.cjs dist draws ${{ matrix.place }}
+        env:
+          CHECK: '1'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: draws-${{ matrix.place }}
+          path: draws/

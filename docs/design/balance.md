@@ -795,3 +795,27 @@ The sweep (`tools/matrix.ts SWEEP=1`) played every cell under tier 4 with a gear
 | Kiln t3 Lumen | none | 1.19 | 63 / 59 | 77 / 71 |
 
 After: 24 of the 25 cells are 60-90 s on both seed halves; every cell is over the floor on both (lowest 4/6 against a best of 6/6). **Reason for the one left:** Foundry t2 Lumen reads 101 s on seeds 1-6 and 50 s on 7-12 (geometric mean 71 s, inside); the fight is bimodal by draft, as step 7 found for Foundry Lumen t7, so a 6-seed half can't be fitted. The gate (`CHECK=1` Kiln, Foundry, Glarewell) passes: gate tiers 1, 4 and 7 are untouched. Tables: project files horders/classes/batch16-step3/.
+
+## A hero a player has at tiers 7-9 in the Hammerdeep (22 Dec 2026)
+The sweep played `hero-t6` (gear score 7-9, level 4-5) in the Hammerdeep at tiers 7-9, so its parties lost and the fights they won were short. PR #1557 left those tiers for a fairer hero.
+
+**The files.** `tools/heroes/matrix/<class>/hero-t7.json`, `hero-t8.json`, `hero-t9.json`.
+- Emberwright: real saves of the built game, `SAVE_DIR=/tmp/go8 DELVES=22 MINUTES=75 WARP=60 SEED=8 node tools/firsthour.cjs /tmp/fh8`, go-10 / go-11 / go-12 (each the first delve with that tier open), items not worn dropped. Seeds 7, 8 and 9 gave gear scores 9.8 / 10 / 11 at tier 7, 11.5 / 12.2 / 12.7 at tier 8 and 11.7 / 13 / 13.3 at tier 9, level 5, 6 and 6; seed 8 is the middle one.
+- The other four: `tools/progression.ts SNAP=7,8,9 CLS=<class>`, as for tiers 2-3. They came out at 9-11, 10.8-11.5 and 11.5-12.5, level 5-6, 6-7 and 7-8.
+
+**The Iron Uncle.** `ENTRY_BOSS` rows at t7-9: health in the shape of the t10 row, hits 0.48. `tools/matrix.ts SWEEP=1 PLACES=hammerdeep TIERS=7-9`, seeds 1-12, boss median s (wins of 12), new files without and with the rows:
+
+| Tier | | Emberwright | Duskblade | Bulwark | Lumen | Slagbinder |
+|---|---|---|---|---|---|---|
+| 7 | no row | 36 (11) | 33 (11) | 37 (12) | 38 (11) | 51 (5) |
+| 7 | row | 70 (12) | 72 (12) | 71 (12) | 69 (11) | 81 (12) |
+| 8 | no row | 33 (11) | 31 (12) | 31 (10) | 31 (10) | 55 (3) |
+| 8 | row | 68 (12) | 64 (12) | 66 (12) | 61 (11) | 81 (11) |
+| 9 | no row | 33 (11) | 36 (11) | 34 (12) | 30 (10) | 59 (4) |
+| 9 | row | 68 (11) | 68 (11) | 76 (12) | 57 (12) | 81 (12) |
+
+Wins 144 -> 175 of 180. One cell is just under 60 s (Lumen t9, 57 s); a cell swings about 20% between seed halves, so it was not chased.
+
+**Fill with bots** (bots in stand-in gear, what a lone player gets), seeds 1-12, wins of 180: no row 77, the rows with hits 0.6 82 (but the four leads whose party has an Emberwright fell from 76 to 61 of 144), with hits 0.48 118 (those four 89, the Slagbinder 1 -> 29 of 36). Lead medians 50-101 s: the stand-in party is weaker, so the Slagbinder's (97-101 s) and Bulwark's (99 s) fights run long at t8-9.
+
+**Solo places still play `hero-t6` at tiers 7-9**, because their boss shares are fitted to it. On these files (seeds 1-3, five places, before any solo retune) wins go from 166 to 218 of 225 and class-by-tier boss medians under 60 s from 5 to 35 of 75. So solo bosses at those tiers are shorter for a player with the gear of the tier than the sweep says.
