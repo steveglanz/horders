@@ -9,6 +9,7 @@
 //      quitting mid-opening, and the lost-opening retry card and rematch. So the next opening change can't break it unseen.
 //   5. tools/shellcheck.cjs (batch 9 step 8, coop-rejoin job): no dead ends or dead links in the app shell, Android's back.
 //   6. tools/coopcheck.cjs (batch 14 fix 7d, coop-rejoin job): host and guest delve together; the Group tab's bot line.
+//   7. tools/losstiercheck.cjs (batch 16 step 5zzg, coop-rejoin job): the end screen's buttons start the tier they say.
 // Top ten step 15 ("Steady on every phone") rides on 1: each place first plays 60 s at real speed, frames judged; and
 // tools/buildsize.cjs prints the build's download size at the top of the log.
 // They run one after the other; either failing fails the build step (and so CI, and automerge waits).
@@ -76,5 +77,7 @@ const run = (name, args, env = {}) => new Promise((done) => {
     const shots = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'shell-'));
     codes.push(await run('shell', ['tools/shellcheck.cjs', shots]));
   }
+  // Batch 16 step 5zzg: "Delve again" and "Try tier N" start the place and tier they say (tools/losstiercheck.cjs, 2D).
+  if (!part || part === 'coop-rejoin') codes.push(await run('loss-tier', ['tools/losstiercheck.cjs']));
   process.exit(codes.some((c) => c !== 0) ? 1 : 0);
 })();
