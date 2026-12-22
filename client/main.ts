@@ -1094,7 +1094,7 @@ let away = false;
 function goneAway(hidden: boolean): void {
   if (hidden) {
     const scene = game.scene.getScene('game') as GameScene | null;
-    if (scene && game.scene.isActive('game')) scene.togglePause(true);
+    if (scene && game.scene.isActive('game')) { scene.togglePause(true); scene.wentAway(); }
     saveDelve();
   }
   if (hidden === away) return;

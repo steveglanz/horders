@@ -7,6 +7,7 @@
 // CHECK=1 (art-nightly.yml, batch 12 step 4): exit 1 if any point is over 96 draws, a place has no Halls map, its
 // boss fight never starts, or the page throws.
 const { chromium } = require('playwright');
+const { runStarted } = require('../../../tools/runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const dist = process.argv[2]; const out = process.argv[3]; fs.mkdirSync(out, { recursive: true });
 const ALL = 'kiln,foundry,glarewell,coldmarrow,wrackline,hammerdeep,ashvents,pressworks,crucible,hoard,smeltery,flue';
@@ -39,7 +40,7 @@ const srv = http.createServer((q, r) => { const p = new URL(q.url, 'http://x').p
       if (group) Object.assign(opts, { party: [{ cls: 'bulwark' }, { cls: 'lumen' }, { cls: 'duskblade' }], partySize: 4, fillBots: 3 });
       s.scene.restart({ opts, hud: s.hud, onEnd: () => {} }); }, [dungeon, group]);
     await page.waitForTimeout(1500);
-    await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 5, null, { timeout: 300000 });
+    await runStarted(page, { ticks: 5, timeout: 300000 });
     const pts = await page.evaluate(() => { const w = window.__ember.scene().world, m = w.halls; if (!m) return null; const o = [];
       m.rooms.forEach((r, i) => { o.push([`r${i}-centre`, r.x, r.y]);
         const loop = r.edge?.[0];

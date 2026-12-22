@@ -111,7 +111,7 @@ function applyPalette(): void {
 applyPalette();
 onDisplayChange(applyPalette);
 /** ?slowframe=<ms> (debug): every 3D frame is made this much slower, to see Graphics: Auto drop to Light (GameScene.watchFrames). */
-const SLOW_FRAME_MS = Math.min(200, Number(new URLSearchParams(location.search).get('slowframe')) || 0);
+const SLOW_FRAME_MS = Math.min(2000, Number(new URLSearchParams(location.search).get('slowframe')) || 0);
 const NAME_COLOR: Record<string, string> = { boss: '#ff8aa5', rare: '#9fd0ff', elite: '#ffc861', normal: '#d6a8ff' };
 const hex = (css: string) => Number.parseInt(css.slice(1), 16);
 /**
@@ -1429,6 +1429,9 @@ export class GameScene extends Phaser.Scene {
     if (display.graphics !== 'auto' || this.warp !== 1) { this.slowWatch.reset(now); return; }
     if (this.slowWatch.frame(now)) { dropToLight(); this.goLight(); }
   }
+
+  /** The app went to the background (main.ts goneAway): the long frame on the way back isn't a slow one. */
+  wentAway(): void { this.slowWatch.away(); }
 
   /** Switches this run's 3D view to Light (and the game canvas to 1x, main.ts). */
   private goLight(): void {

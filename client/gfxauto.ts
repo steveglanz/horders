@@ -9,8 +9,12 @@
 
 /** The drop rule: a median frame over `ms` across the last `secs` seconds. `settle` seconds after a run is drawn aren't watched (the load). */
 export const SLOW = { ms: 25, secs: 5, settle: 2 };
-/** Frames longer than this are a paused or hidden tab, not a slow phone: they start the window again. */
+/** After the app went to the background, a frame longer than this is the time away, not a slow phone: it starts the window again. */
 const GAP_MS = 1000;
+/** A frame longer than this starts the window again even if nothing said the app was away (the device slept). */
+const ASLEEP_MS = 5000;
+/** The median is over at least this many frames, however long they took, so one or two freezes can't trip it. */
+const MIN_FRAMES = 5;
 
 /** Watches frame times (ms) and says once when the median over the last SLOW.secs has stayed over SLOW.ms. */
 export class SlowWatch {
@@ -18,12 +22,20 @@ export class SlowWatch {
   private ts: number[] = [];
   private from = -1;
   private last = -1;
+  private left = false;
+
+  /**
+   * The app or tab went to the background: the next long frame is the time away. Only this tells the two apart. Every
+   * frame over a second used to count as time away, so a device drawing Full at ~1.2 s a frame never dropped to Light.
+   */
+  away(): void { this.left = true; }
 
   /** Starts over (a new run is drawn, or the tab came back). `now`: ms. */
   reset(now: number): void {
     this.ds.length = 0; this.ts.length = 0;
     this.from = now + SLOW.settle * 1000;
     this.last = -1;
+    this.left = false;
   }
 
   /** One drawn frame at time `now` (ms). True when the watch trips. */
@@ -31,14 +43,15 @@ export class SlowWatch {
     if (this.from < 0) this.reset(now);
     const prev = this.last;
     this.last = now;
-    if (now < this.from || prev < 0) return false;
+    if (prev < 0) return false;
     const d = now - prev;
-    if (d > GAP_MS) { this.reset(now); return false; }
+    if (d > ASLEEP_MS || (this.left && d > GAP_MS)) { this.reset(now); return false; }
+    if (now < this.from) return false;
     this.ds.push(d); this.ts.push(now);
     const span = SLOW.secs * 1000;
-    while (this.ts.length && now - this.ts[0] > span) { this.ts.shift(); this.ds.shift(); }
+    while (this.ts.length > MIN_FRAMES && now - this.ts[0] > span) { this.ts.shift(); this.ds.shift(); }
     // A full window only: from the first watched frame to now spans the whole SLOW.secs.
-    if (now - this.from < span) return false;
+    if (now - this.from < span || this.ds.length < MIN_FRAMES) return false;
     const sorted = [...this.ds].sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)] > SLOW.ms;
   }

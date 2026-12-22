@@ -20,6 +20,21 @@
 //                                                   at once while a hold is up, with `hold` in the reply
 //   node tools/playdriver.cjs key <Key> [ms]      press any key (Enter, Escape, p, 1...)
 //   node tools/playdriver.cjs wait <ms>           run the game with no input
+//   node tools/playdriver.cjs fight <seconds> [orders]   standing orders in a fight (batch 17 step 9): a pair of hands with a
+//                                                   person's delay and mistakes follows them and gives the controls back at
+//                                                   each new danger, a low bar, a Spark pick or the end of the fight, with a
+//                                                   log of what it did. NOT the game's bot: it does only what you order.
+//        stay:<nearest|biggest|boss|job|here|a foe's name|x,y>   who or where to fight (job = the ember, hearth or seal, once at most one foe is near)
+//        range:<px>  how far from that foe        back:<px>  step away when a foe is this close (0 = never)
+//        skills:3,1  press these when lit, first one first    low:2  press this one only under 40% health   (none = no skill)
+//        dodge:<yes|no|walk|block>  step off red marks (walk = never Roll; block = a Bulwark's shield)
+//        gold:<yes|no>  stand in gold rings and the green quarter       kick:<yes|no>  stop blue casts with skill 4
+//        hp:35  stop when your health falls under 35% (and again at half that)
+//        hands:<casual|average>  casual = 0.5 s late, misses 9 of 10 marks and casts; average = 0.3 s, misses 1 in 5
+//        stops:<all|low>  low = don't stop at new dangers
+//        e.g. fight 15 stay:Crock range:220 skills:3,1 dodge:yes hp:50     (orders left out use the defaults in the reply)
+//        The one mark or cast it stopped at counts as seen: go on, and the hands dodge or stop that one if ordered to.
+//        Later ones of the same kind they see or miss as `hands` says, so step off by `move` when you see one coming.
 //   node tools/playdriver.cjs auto <seconds> [warp] [boss]  the game's own bot plays (to skip ahead); say so in reports;
 //                                                   `boss` stops it the moment a boss is up
 //   node tools/playdriver.cjs state               JSON state only (no screenshot)
@@ -30,7 +45,6 @@
 //
 // Every command is appended to <out>/actions.log with game time, so a report can quote exact repro steps.
 // The backend (Supabase) is faked: nothing is written to the live game. Phones use isMobile + touch.
-const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const { spawn } = require('child_process');
 
@@ -54,6 +68,207 @@ function args(argv) {
   }
   return o;
 }
+
+// ------------------------------------------------------------------ standing orders (`fight`, batch 17 step 9)
+
+/** The hands: how late they see a red mark or a cast, how often they never do, how far a step goes wrong (rad). As tools/roomfeel.ts PLAYER=casual|avg. */
+const HANDS = { casual: { react: 0.5, miss: 0.9, stepErr: 0.5 }, average: { react: 0.3, miss: 0.2, stepErr: 0.5 } };
+const MELEE = ['duskblade', 'bulwark'];
+const YES = { yes: true, no: false };
+
+/** "stay:Crock range:220 skills:3,1" -> an orders object, or { error }. */
+function parseOrders(words, cls) {
+  // What wins about as often as roomfeel's casual with that class (tools/fightorders.ts, 22 Dec 2026).
+  const mine = MELEE.includes(cls) ? { range: 60, back: 30, skills: [3, 1, 2], low: 0 } : cls === 'slagbinder' ? { range: 180, back: 60, skills: [1, 3], low: 0 } : { range: 220, back: 60, skills: [3, 1], low: 2 };
+  const o = { stay: 'nearest', ...mine, dodge: 'yes', gold: true, kick: true, hp: 35, hands: 'casual', stops: 'all' };
+  // A foe's name may have spaces ("stay:Urn Warden"): a word with no colon goes on with the order before it.
+  const list = [];
+  for (const x of words.join(' ').split(/\s+/).filter(Boolean)) { if (/^[a-z]+:/i.test(x) || !list.length) list.push(x); else list[list.length - 1] += ' ' + x; }
+  for (const x of list) {
+    const i = x.indexOf(':'); const k = i < 0 ? x : x.slice(0, i).toLowerCase(); const v = i < 0 ? '' : x.slice(i + 1).trim(); const lv = v.toLowerCase();
+    const bad = (say) => ({ error: `order "${x}": ${say}` });
+    if (k === 'stay') { if (!v) return bad('stay:<nearest|biggest|boss|job|here|a foe\'s name|x,y>'); o.stay = v; }
+    else if (k === 'range' || k === 'back' || k === 'hp') { const n = Number(v); if (!v || !(n >= 0) || (k === 'hp' && n > 95)) return bad(`${k}:<a number>`); o[k] = n; }
+    else if (k === 'skills' || k === 'low') { if (lv !== 'none' && !/^[1-4](,[1-4])*$/.test(v)) return bad(`${k}:<1-4> or none`); const ns = lv === 'none' ? [] : v.split(',').map(Number); if (k === 'low') o.low = ns[0] ?? 0; else o.skills = ns; }
+    else if (k === 'dodge') { if (!['yes', 'no', 'walk', 'block'].includes(lv)) return bad('dodge:<yes|no|walk|block>'); o.dodge = lv; }
+    else if (k === 'gold' || k === 'kick') { if (!(lv in YES)) return bad(`${k}:<yes|no>`); o[k] = YES[lv]; }
+    else if (k === 'hands') { if (!HANDS[lv]) return bad('hands:<casual|average>'); o.hands = lv; }
+    else if (k === 'stops') { if (!['all', 'low'].includes(lv)) return bad('stops:<all|low>'); o.stops = lv; }
+    else return bad('no such order; orders: stay, range, back, skills, low, dodge, gold, kick, hp, hands, stops');
+  }
+  return { ...o, ...HANDS[o.hands] };
+}
+
+/**
+ * One tick of the hands: what to press now, from the world as a player sees it and the orders `o`. `st` is their memory,
+ * kept for the whole run ({} at the start). `st.stop` set = give the controls back, and why. Runs inside the page (its
+ * source is sent there), so it must not use anything outside itself. It never asks sim/bot.ts: a tester's result has
+ * to come from the tester's orders.
+ */
+function fightHands(w, o, st) {
+  const p = w.player, now = w.time;
+  const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
+  st.seen ??= {}; st.known ??= {}; st.lit ??= []; st.log ??= []; st.did ??= { skills: {}, rolls: 0, kicks: 0, dodges: 0, lost: {} };
+  const say = (line) => { if (st.log.length < 60) st.log.push(`${now.toFixed(1)}s ${line}`); };
+  const dist = (a) => Math.hypot(a.x - p.x, a.y - p.y);
+  const out = { x: 0, y: 0 };
+  // Their own dice, never the run's: the same mark is missed or seen for good.
+  const dice = (a, b, c) => { let h = (Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263) ^ Math.imul(c + 13, 2246822519) ^ (w.seed | 0)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 16), 2246822519); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+  const tickAt = (age) => Math.round((now - age) * 30);
+  const sees = (kind, i, age) => age >= o.react && (st.known[`${kind}:${i}:${tickAt(age)}`] === true || dice(kind, i, tickAt(age)) >= o.miss);
+  const showed = (kind, i, age) => { st.known[`${kind}:${i}:${tickAt(age)}`] = true; };
+
+  // Health lost since the last tick, by foe (Player.hurtBy starts again each fight).
+  const by = p.hurtBy ?? {};
+  for (const k in by) { const d = by[k] - (st.by0?.[k] ?? 0); if (d !== 0) st.did.lost[k] = (st.did.lost[k] ?? 0) + (d > 0 ? d : by[k]); }
+  st.by0 = { ...by };
+  if (p.hp <= 0) { if (!st.down) { st.down = true; st.stop = 'you are down: an ally has to pick you up'; } return out; }
+  st.down = false;
+
+  const foes = w.enemies.filter((e) => e.alive && now - e.spawnedAt >= o.react);
+  const nameOf = (e) => e.def?.name ?? e.kind;
+  const markName = (t) => t.blow || t.cause || (t.owner >= 0 && w.enemies[t.owner] ? `${nameOf(w.enemies[t.owner])}'s mark` : 'a red mark');
+  const inside = (t, x, y, m) => {
+    const dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy);
+    if (t.shape === 'circle') return d <= t.r + 6 + m;
+    if (d > t.r + m) return false;
+    let a = Math.atan2(dy, dx) - t.angle; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
+    return Math.abs(a) <= t.arc / 2 || (Math.abs(a) < t.arc / 2 + Math.PI / 2 && d * Math.sin(Math.abs(a) - t.arc / 2) < m);
+  };
+  const marks = w.telegraphs.map((t, i) => ({ t, i })).filter(({ t }) => t.alive);
+  const red = marks.filter(({ t }) => t.kind !== 'soak');
+
+  // ---- stops: a danger met for the first time this run, a low bar, the fight's end. Only what is near enough to be on screen.
+  const ON = 480;
+  const fresh = [];
+  const meet = (key, line) => { if (!st.seen[key]) { st.seen[key] = true; fresh.push(line); } };
+  for (const { t, i } of red) if (t.t >= o.react && dist(t) < ON + t.r) { const n = markName(t); if (o.stops === 'all' && !st.seen[`m:${n}`]) showed(1, i, t.t); meet(`m:${n}`, `red mark "${n}"${inside(t, p.x, p.y, 0) ? ', you stand in it' : ''}${w.enemies[t.owner]?.castId && w.enemies[t.owner].interruptible ? ' (skill 4 can stop its caster)' : ''}, lands in ${(t.dur - t.t).toFixed(1)} s`); }
+  for (const { t, i } of marks) if (t.kind === 'soak' && t.t >= o.react) { if (o.stops === 'all' && !st.seen.gold) showed(3, i, t.t); meet('gold', `gold ring ${Math.round(dist(t))} away, ${(t.dur - t.t).toFixed(1)} s left: stand in it`); }
+  for (const e of foes) if (dist(e) < ON) {
+    if (e.castId && e.interruptible && e.castT >= o.react) { const n = e.castName || e.castId; if (o.stops === 'all' && !st.seen[`m:${n}`]) showed(2, w.enemies.indexOf(e), e.castT); meet(`m:${n}`, `${nameOf(e)} casts "${n}" (skill 4 can stop it), ${(e.castDur - e.castT).toFixed(1)} s left`); }
+    if (e.def.rank !== 'normal') meet(`f:${nameOf(e)}`, `${e.def.rank === 'boss' ? 'boss' : 'big foe'} "${nameOf(e)}" ${Math.round(dist(e))} away`);
+  }
+  if (w.kmInKiln && (w.kmHeat.warn > 0 || w.kmHeat.on)) meet('green', 'the floor burns: only the green quarter is safe (gold:yes walks there)');
+  if (w.emberJob) meet('job', 'a job: carry the embers to the brazier (stay:job)');
+  if (w.hearthJob) meet('job', 'a job: hold the hearth (stay:job)');
+  if (w.sealJob) meet('job', 'a job: break the seals (stay:job)');
+  if (fresh.length) { say(`new: ${fresh.join('; ')}`); if (o.stops === 'all') st.stop = `new danger: ${fresh.join('; ')}`; }
+  const hp = (p.hp / p.maxHp) * 100;
+  if (st.hpLine === undefined || st.hpSet !== o.hp || hp > o.hp + 10) { st.hpLine = o.hp; st.hpSet = o.hp; }
+  if (hp < st.hpLine) { st.stop = `low health: ${Math.round(p.hp)}/${Math.round(p.maxHp)}`; while (hp < st.hpLine) st.hpLine = st.hpLine > 5 ? st.hpLine / 2 : 0; }
+  if (foes.length) st.fought = true;
+  if (st.fought && w.phase !== 'fight' && !w.enemies.some((e) => e.alive)) { st.fought = false; st.stop = 'the room is clear'; }
+  if (st.stop) return out;
+
+  // ---- feet
+  const walk = (dx, dy) => { const l = Math.hypot(dx, dy) || 1; out.x = dx / l; out.y = dy / l; };
+  const seenRed = red.filter(({ t, i }) => sees(1, i, t.t));
+  const inRed = seenRed.filter(({ t }) => inside(t, p.x, p.y, 0));
+  let busy = false;
+  if (inRed.length && o.dodge !== 'no') {
+    const left = Math.min(...inRed.map(({ t }) => t.dur - t.t));
+    if (o.dodge === 'block' && w.cls === 'bulwark' && w.holdVerbSlot === 1) {
+      if (left < 0.25) { out.hold = 1; busy = true; if (!st.up) { st.up = true; say(`shield up for "${markName(inRed[0].t)}"`); } }
+    } else {
+      // The nearest spot out of every mark they see, straight there.
+      let best = null;
+      for (let r = 15; r <= 420 && !best; r += 15) for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * 2 * Math.PI, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+        if (seenRed.some(({ t }) => inside(t, x, y, 8))) continue;
+        const crowd = foes.reduce((s, e) => s + (Math.hypot(e.x - x, e.y - y) < e.def.radius + 45 ? 1 : 0), 0);
+        if (!best || crowd < best.crowd) best = { a, r, crowd };
+      }
+      if (best) {
+        walk(Math.cos(best.a), Math.sin(best.a)); busy = true;
+        if (!st.off) { st.off = true; st.did.dodges++; say(`steps off "${markName(inRed[0].t)}"`); }
+        if (o.dodge === 'yes' && w.rollReady && left < 0.35 && best.r > w.moveSpeed * left) { out.roll = true; st.did.rolls++; say(`rolls off "${markName(inRed[0].t)}"`); }
+      }
+    }
+  } else { st.off = false; st.up = false; }
+  let goal = null;
+  // Standing in lava: out to the nearer side (walking through it to somewhere else is fine).
+  if (!busy && o.dodge !== 'no' && w.inLava()) {
+    for (const c of w.lava) {
+      const vx = c.x2 - c.x1, vy = c.y2 - c.y1, l = Math.hypot(vx, vy) || 1, side = ((p.x - c.x1) * -vy + (p.y - c.y1) * vx) / l;
+      if (Math.abs(side) > c.w / 2 + 12) continue;
+      const sg = st.lavaSide ??= Math.sign(side) || 1;
+      walk((-vy / l) * sg, (vx / l) * sg); busy = true; break;
+    }
+  } else if (!w.inLava()) st.lavaSide = undefined;
+  if (!busy && o.gold) {
+    const g = marks.filter(({ t, i }) => t.kind === 'soak' && sees(3, i, t.t) && !w.heroes.some((h, k) => k !== w.acting && h.player.hp > 0 && inside(t, h.player.x, h.player.y, 0))).sort((a, b) => dist(a.t) - dist(b.t))[0];
+    // The Kiln Mother's burning floor: the quarter drawn green, seen as late as anything else.
+    if (w.kmInKiln && w.kmHeat.safe !== st.green) { st.green = w.kmHeat.safe; st.greenAt = now; }
+    if (w.kmInKiln && now - st.greenAt >= o.react && w.kmQuarter(p.x, p.y) !== st.green) goal = { x: Math.cos((st.green * Math.PI) / 2) * 130, y: Math.sin((st.green * Math.PI) / 2) * 130, near: 0, why: 'the green quarter' };
+    if (g && dist(g.t) < w.moveSpeed * (g.t.dur - g.t.t) + g.t.r) goal = { x: g.t.x, y: g.t.y, near: g.t.r * 0.5, why: 'the gold ring' };
+  }
+  const biggest = { boss: 0, rare: 1, elite: 2, normal: 3 };
+  const want = o.stay.toLowerCase();
+  const near = [...foes].sort((a, b) => dist(a) - a.def.radius - (dist(b) - b.def.radius));
+  if (!busy && !goal) {
+    const xy = /^(-?\d+),(-?\d+)$/.exec(o.stay);
+    if (xy) goal = { x: +xy[1], y: +xy[2], near: 20, why: o.stay };
+    else if (want === 'job' && (w.carrying(w.acting) || near.filter((e) => e.kind !== 'courtSeal' && dist(e) < 320).length <= 1)) {
+      const ups = (w.sealJob?.seals ?? []).map((i) => w.enemies[i]).filter((e) => e?.alive);
+      if (w.hearthJob) goal = { x: w.hearthJob.bx, y: w.hearthJob.by, near: 60, why: 'the hearth' };
+      else if (w.emberJob && w.carrying(w.acting)) goal = { x: w.emberJob.bx, y: w.emberJob.by, near: 0, why: 'the brazier' };
+      else if (w.emberJob) { const m = w.emberJob.embers.filter((e) => !e.set && e.carrier < 0).sort((a, b) => dist(a) - dist(b))[0]; if (m) goal = { x: m.x, y: m.y, near: 0, why: 'an ember' }; }
+      else if (ups.length) { const s = ups.sort((a, b) => dist(a) - dist(b))[0]; goal = { x: s.x, y: s.y, near: s.def.radius + (melee ? 30 : 170), why: 'a seal' }; }
+    }
+    if (!goal && want !== 'here' && near.length) {
+      let e = near[0];
+      if (want === 'biggest') e = [...near].sort((a, b) => biggest[a.def.rank] - biggest[b.def.rank])[0];
+      else if (want === 'boss') e = near.find((x) => x.def.rank === 'boss') ?? e;
+      else if (want !== 'nearest' && want !== 'job') { const n = near.find((x) => nameOf(x).toLowerCase().includes(want)); if (n) e = n; else if (st.noFoe !== want) { st.noFoe = want; say(`no "${o.stay}" up: fights the nearest foe`); } }
+      goal = { x: e.x, y: e.y, near: e.def.radius + o.range, why: nameOf(e) };
+    }
+    // Step away from a foe right on you, then stand again: a ranged hero only shoots standing.
+    if (o.back > 0 && near.length && want !== 'here') {
+      const close = near.filter((e) => dist(e) - e.def.radius < o.back);
+      if (st.backTill > now) goal = null;
+      else if (close.length && now >= (st.standTill ?? 0)) { st.backTill = now + 0.6; st.standTill = now + 1.8; goal = null; }
+      if (st.backTill > now) {
+        let fx = 0, fy = 0;
+        for (const e of near) { const d = dist(e) || 1; if (d < 260) { fx += (p.x - e.x) / (d * d); fy += (p.y - e.y) / (d * d); } }
+        if (fx || fy) { walk(fx, fy); busy = true; }
+      }
+    }
+    if (goal && !busy) {
+      const d = dist(goal);
+      // Stand once there; set off again only when it has moved off a good way.
+      if (d <= goal.near) st.there = true; else if (d > goal.near * 1.25 + 20) st.there = false;
+      if (st.there) goal = null;
+    }
+  }
+  if (goal && !busy) walk(goal.x - p.x, goal.y - p.y);
+  if (out.x || out.y) {
+    // A step a little off, the same way for 0.4 s at a time.
+    const a = o.stepErr * (2 * dice(7, 0, Math.floor(now / 0.4)) - 1), c = Math.cos(a), s = Math.sin(a);
+    [out.x, out.y] = [out.x * c - out.y * s, out.x * s + out.y * c];
+    // Against a wall or a stone: go along it a moment.
+    st.path = (st.path ?? 0) + Math.hypot(p.x - (st.lx ?? p.x), p.y - (st.ly ?? p.y)); st.push = (st.push ?? 0) + 1 / 30;
+    if (st.push >= 0.4) { if (st.path < w.moveSpeed * st.push * 0.35) { st.side = -(st.side ?? 1); st.slide = now + 0.5; } st.push = 0; st.path = 0; }
+    if (st.slide > now) [out.x, out.y] = [-out.y * st.side, out.x * st.side];
+    // Not into a red mark they see from outside it.
+    if (!inRed.length && o.dodge !== 'no' && seenRed.some(({ t }) => inside(t, p.x + out.x * 30, p.y + out.y * 30, 0))) { out.x = 0; out.y = 0; }
+  } else { st.push = 0; st.path = 0; }
+  st.lx = p.x; st.ly = p.y;
+
+  // ---- fingers: a button is pressed `react` s after it lights
+  for (let k = 0; k < 4; k++) { if (!w.canCast(k)) st.lit[k] = undefined; else st.lit[k] ??= now; }
+  const ready = (k) => st.lit[k] !== undefined && now - st.lit[k] >= o.react;
+  const press = (k, why) => { out.cast = k; st.did.skills[k + 1] = (st.did.skills[k + 1] ?? 0) + 1; say(`presses ${k + 1} (${w.abilities[k]?.name ?? '?'})${why ? ` ${why}` : ''}`); };
+  const caster = o.kick && ready(3) ? w.interruptTarget() : -1;
+  const c = caster >= 0 ? w.enemies[caster] : null;
+  if (c && sees(2, caster, c.castT)) { st.did.kicks++; press(3, `on ${nameOf(c)}'s "${c.castName || c.castId}"`); }
+  else if (o.low && hp < 40 && ready(o.low - 1) && near.length && dist(near[0]) < 260) press(o.low - 1, `at ${Math.round(hp)}% health`);
+  else {
+    const reach = near.some((e) => dist(e) - e.def.radius < (e.def.rank === 'normal' ? 180 : 260));
+    for (const n of o.skills) if (reach && n !== o.low && ready(n - 1)) { press(n - 1); break; }
+  }
+  return out;
+}
+
 
 // ------------------------------------------------------------------ client side
 
@@ -111,6 +326,7 @@ async function server() {
     fs.createReadStream(f).pipe(r);
   }).listen(0);
 
+  const { chromium } = require('playwright');
   const browser = await chromium.launch({ args: a['2d'] ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, isMobile: view.mobile, hasTouch: view.mobile });
   if (a.hero && a.hero !== true) {
@@ -303,6 +519,56 @@ async function server() {
       }
       return res;
     },
+    // Batch 17 step 9: standing orders. The hands (fightHands) sit where the stick and the buttons are read, once per game
+    // tick, so they act the same at any frame rate; skills and Roll go through GameScene.cast, as a tap does.
+    fight: async ([sec, ...words]) => {
+      const secs = Number(sec);
+      if (!(secs > 0)) return { error: 'fight <seconds> [orders], e.g. fight 15 stay:nearest skills:3,1 dodge:yes hp:50 (see help)' };
+      const at = await page.evaluate(() => { const s = window.__ember?.scene(); const w = s?.world; return s?.sys?.isActive() && w ? { cls: w.cls, state: w.state, fight: w.phase === 'fight' || w.enemies.some((e) => e.alive) } : null; });
+      if (!at || at.state === 'ended') return { error: 'no delve is running' };
+      if (at.state === 'draft') return { error: 'a Spark draft is open: tap a card first' };
+      const h = await coachHold(); if (h) return withHold({ error: 'the opening is paused' });
+      if (!at.fight) return { error: 'no fight here: walk into a room first (move)', run: (await state()).run };
+      const o = parseOrders(words, at.cls);
+      if (o.error) return o;
+      const cap = Math.min(secs, 30);
+      await page.evaluate(([src, o, cap]) => {
+        const sc = window.__ember.scene(), w = sc.world, hands = (0, eval)(`(${src})`);
+        if (sc.__fight?.w !== w) sc.__fight = { w, st: {} };
+        const f = sc.__fight, st = f.st;
+        st.stop = ''; st.log = []; st.did = undefined; st.push = 0; st.path = 0; st.by0 = { ...w.player.hurtBy }; f.done = ''; f.t0 = w.time; f.hp0 = w.player.hp;
+        f.k0 = w.kills;
+        sc.readInput = () => {
+          const halt = (why) => { f.done = why; sc.warp = 0; sc.acc = 0; delete sc.readInput; return { x: 0, y: 0, steer: true }; };
+          if (f.done) return { x: 0, y: 0, steer: true };
+          if (w.time - f.t0 >= cap) return halt('time is up');
+          const inp = hands(w, o, st);
+          if (st.stop) return halt(st.stop);
+          if (inp.cast !== undefined) sc.cast(inp.cast);
+          else if (inp.roll) sc.cast(4); // ROLL_SLOT, sim/world.ts
+          return { x: inp.x, y: inp.y, steer: true, ...(inp.hold !== undefined ? { hold: inp.hold } : {}) };
+        };
+      }, [fightHands.toString(), o, cap]);
+      // Three times as fast to watch, the same fight: the hands and the sim both go by ticks, not frames.
+      await page.evaluate((k) => { const s = window.__ember.scene(); if (!s.__fight.done) s.warp = k; }, live ? 1 : 3);
+      let why = '';
+      const until = Date.now() + Math.max(cap * 20000, 5000);
+      while (!why && Date.now() < until) {
+        await page.waitForTimeout(40);
+        why = await page.evaluate(() => { const s = window.__ember.scene(), f = s.__fight, w = f.w; return f.done || (w.state === 'ended' ? 'the delve has ended' : w.state === 'draft' ? 'a Spark pick: tap a card' : ''); }).catch(() => 'the page went away');
+        if (!why && await coachHold()) why = 'the opening paused the game';
+      }
+      await freeze(!live);
+      const r = await page.evaluate(() => {
+        const s = window.__ember.scene(), f = s.__fight, w = f.w, d = f.st.did; delete s.readInput;
+        const lost = Object.entries(d?.lost ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`);
+        return { seconds: +(w.time - f.t0).toFixed(1), health: `${Math.round(f.hp0)} -> ${Math.round(w.player.hp)} of ${Math.round(w.player.maxHp)}`, lostTo: lost, kills: w.kills - f.k0, presses: d?.skills ?? {}, castsStopped: d?.kicks ?? 0, dodges: d?.dodges ?? 0, rolls: d?.rolls ?? 0, did: f.st.log };
+      });
+      const { react, miss, stepErr, ...given } = o;
+      const orders = Object.entries(given).map(([k, v]) => `${k}:${v === true ? 'yes' : v === false ? 'no' : Array.isArray(v) ? v.join(',') || 'none' : k === 'low' && !v ? 'none' : v}`).join(' ');
+      await log(`fight ${cap}s [${orders}] -> ${r.seconds}s, stopped: ${why || 'timed out'}; health ${r.health}; lost to ${r.lostTo.join(', ') || 'nobody'}; kills ${r.kills}; presses ${JSON.stringify(r.presses)}; dodges ${r.dodges}, rolls ${r.rolls}, casts stopped ${r.castsStopped}`);
+      return withHold({ ok: true, stopped: why || 'timed out', orders, ...r, run: (await state()).run });
+    },
     auto: async ([sec, warp, until]) => {
       // `auto 60 4 boss`: hand the controls back the moment a boss is up, so a tester plays the boss fight by hand
       // (14 Dec panel: three testers' autos ran straight through the boss room).
@@ -341,5 +607,6 @@ async function server() {
   fs.appendFileSync(actions, `# playdriver view=${a.view || 'phone'} ${a.fresh ? 'fresh player' : a.hero ? 'hero ' + a.hero : 'saved/default hero'} ${a.flat ? 'flat' : a['2d'] ? '2D' : '3D'} commit=${(() => { try { return require('child_process').execSync('git rev-parse --short HEAD').toString().trim(); } catch { return '?'; } })()}\n`);
 }
 
-if (process.argv[2] === '__serve') server().catch((e) => { console.error(e); process.exit(1); });
+if (require.main !== module) module.exports = { fightHands, parseOrders }; // tools/fightorders.ts plays the same hands in the sim
+else if (process.argv[2] === '__serve') server().catch((e) => { console.error(e); process.exit(1); });
 else client();
