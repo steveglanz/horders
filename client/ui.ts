@@ -502,6 +502,20 @@ export class Hud {
     if (this.bannerNext?.taunt) this.bannerNext = undefined;
     this.banner(title, sub, false, undefined, { ...brief, taunt: true });
   }
+
+  /**
+   * Batch 16 step 5zzz: "The Banked Queen grows restless", for the 1.5 s before her move lands ('' as it lands). The
+   * least pressing line there is: it shows only when nothing else speaks and never waits, as it would be stale.
+   */
+  restless(line: string): void {
+    const up = $('banner').classList.contains('show');
+    if (!line) { if (up && this.restlessUp && this.bannerCur?.title === this.restlessUp) this.bannerTimer = 1; this.restlessUp = ''; return; }
+    const pop = document.getElementById('ipop');
+    if (up || this.bannerNext || (pop && !pop.hidden) || (this.speaking && this.speaking !== 'coach')) return;
+    this.restlessUp = line;
+    this.banner(line, '', false, undefined, { unlisted: true });
+  }
+  private restlessUp = '';
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
   private runLevel = -1;
@@ -597,6 +611,9 @@ export class Hud {
     if (!b || !text) return;
     // Fixed on the page, not inside the tile: the tile clips its rounded cooldown sweep (overflow hidden).
     document.querySelector(`.abnote[data-slot="${slot}"]`)?.remove();
+    // Batch 16 step 5zzz ("No cast to stop" printed across the button's own "Stops cast" tag): the note takes the tag's place.
+    const tag = b.querySelector<HTMLElement>('.ftag');
+    if (tag) tag.style.visibility = 'hidden';
     const n = document.createElement('span');
     n.className = 'abnote';
     n.dataset.slot = String(slot);
@@ -608,11 +625,15 @@ export class Hud {
     n.style.left = `${Math.round(Math.max(4, Math.min(innerWidth - wd - 4, r.left + r.width / 2 - wd / 2)))}px`;
     // On the tile's own top half: above it the note covered the next tile's name (320 px, 2x2 bar), and on the middle it
     // hid this tile's own name ("Ready in 3 s" over Flame Wave, 5zv small phone; batch 16 step 5zz). The name sits low.
-    n.style.top = `${Math.round(r.top + Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight)))}px`;
+    n.style.top = `${Math.round(r.top + (tag ? 2 : Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight))))}px`;
     b.classList.remove('denied');
     void b.offsetWidth;
     b.classList.add('denied');
-    setTimeout(() => { n.remove(); b.classList.remove('denied'); }, 1400);
+    setTimeout(() => {
+      // (A newer note on this button still holds the tag's place.)
+      if (tag && n.isConnected) tag.style.visibility = '';
+      n.remove(); b.classList.remove('denied');
+    }, 1400);
   }
 
   bindRun(h: RunHandlers): void {
