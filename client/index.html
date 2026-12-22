@@ -927,6 +927,10 @@
   @media (max-width: 359px) and (orientation: portrait) {
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn { font-size: 0; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn::after { content: attr(data-short); font-size: 14px; }
+    /* Batch 16 step 5zzp: "Try Key +30" and "Key +39 again" side by side: Town takes only its word. */
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #menuBtn { flex: 0 0 auto; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) :is(#lowerBtn, #againBtn) { flex: 1 1 auto; padding: 0 4px; }
+    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #againBtn { font-size: 15px; }
   }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
@@ -1650,6 +1654,7 @@
   [data-key-info] { display: flex; flex-direction: column; }
   .key [data-key-info] .key-ladder { margin-bottom: 12px; }
   .key [data-key-info] .row2 { margin-top: auto; }
+  .key .key-loot b { color: var(--ink); }
   .key-head { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
   .key-badge { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; align-content: center; background: radial-gradient(circle at 50% 30%, rgba(200,160,255,0.35), rgba(60,30,90,0.6)); border: 1px solid rgba(200,160,255,0.55); box-shadow: 0 0 16px rgba(170,110,255,0.25), inset 0 1px 0 rgba(255,255,255,0.15); }
   .key-badge .kg { font-size: 20px; line-height: 1; color: #e6d4ff; }
