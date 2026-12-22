@@ -156,6 +156,9 @@ export const CAPSTONE_RANKS = 3;
  */
 export const MAXED_SPARK = { dmg: 0.05 };
 
+/** Plain Sparks whose ranks add crit chance and nothing else (World.rollDraft skips them at 100% crit). */
+export const CRIT_ONLY: TalentId[] = ['searingFocus', 'precision'];
+
 /** Whether this card counts toward MAXED_SPARK when held at its last rank. */
 export function canMax(def: TalentDef): boolean {
   return def.maxRank > 1 && def.maxRank < 99 && !def.capstone;
