@@ -339,7 +339,8 @@ export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'w
  * size (default KILN_ESCORT.size), and `visitB` (the visitors join B's trash room, never the door guard's escort).
  * `heal` is the share of max health each room clear gives back (default 0.3, clearEncounterFor); `escortSkip` foe kinds
  * never join the escort. `namedB` keeps the tier 4+ named gate on the path in B (the S side room keeps the steady fight);
- * `escortFull` gives a place with no trash packs (trashFor false) the escort too, as route[0]'s whole pack at full health.
+ * `escortFull` gives a place with no trash packs (trashFor false) the escort too, as route[0]'s whole pack at full health;
+ * `escortLast` keeps only that many of it, from the end of the pack's list (its plain foe, not its caster).
  * F2 the Glarewell (21 Dec 2026, probe in project files horders/design/fewer-fights-21dec/glarewell/, geared heroes,
  * average skill, Omens rotated, 5 classes at t3/7/12): with 1 Spark a hero met the Lens Mother at level 4 (main 5) and
  * her fight ran 99-129 s for the Emberwright and Slagbinder, so 2 Sparks (level 5 at her, as on main). The door guard
@@ -347,7 +348,7 @@ export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'w
  * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
  * and the guard a melee hero walked in at ~50% health (heal 0.6).
  */
-export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean }>> = {
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number }>> = {
   glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
   // F3 the Coldmarrow (21 Dec 2026, probe as F2, t4/10/13): with 1 Spark a hero met the Banked Queen at level 4 and 13 of 180
   // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
@@ -369,7 +370,9 @@ export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort
   // F7 the Ashvents (group, 21 Dec 2026; probe as F5, t7/10/13, seeds 1-6): no trash packs either, so the Hammerdeep's tune
   // as it is, and Cousin Fork's ENTRY_BOSS rows x0.85 (with the map alone wins were 81/90, every loss in her fight). Wins
   // 87/90 (main 89), time to the boss 54-82 s (main 110-164), boss 48-80 s.
-  ashvents: { sparks: 2, namedB: true, escortFull: true },
+  // Batch 16 step 5zzi (22 Dec 2026): the whole pack made the door guard's room 5-7 elites after a first room of 2-3, and
+  // 24 of 32 runs played by hand (roomfeel casual + driver, t9) ended there. One foe of it: 6 of 32 (fight-danger.md).
+  ashvents: { sparks: 2, namedB: true, escortFull: true, escortLast: 1 },
   // F8 the raids (21 Dec 2026; probe as F7, each lead's bot party, hero-t13, t12, seeds 1-6, Crucible and Smeltery 1-12):
   // a raid had three fights (A, B named, C the named door guard), so dropping A leaves two; the door guard brings
   // route[0]'s whole pack. One entrance Spark, not two: three clears made a hero level 4 at the boss and so do one Spark
@@ -485,7 +488,9 @@ export function buildHalls(seed: number, route: EncounterId[], dungeon: DungeonI
     const esc = !tutorial && KILN_ESCORT.size > 0 && (trashFor(dungeon) || full) ? (run ? KILN_ESCORT.of[s.role] : two && (s.role === 'E' || s.guard) ? 0 : undefined) : undefined;
     if (esc !== undefined && DUNGEONS[dungeon].openers.includes(route[esc])) {
       const n = (run ? KILN_ESCORT.size : TWO_FIGHT_TUNE[dungeon]?.escort ?? KILN_ESCORT.size) * (trashFoes === KILNTRASH.foes ? 1 : trashFoes / KILNTRASH.foes);
-      const ring = packFoes(seed, k + 50, route[esc], x, y, !full, undefined, n);
+      let ring = packFoes(seed, k + 50, route[esc], x, y, !full, undefined, n);
+      const last = run ? undefined : TWO_FIGHT_TUNE[dungeon]?.escortLast;
+      if (full && last !== undefined) ring = ring.slice(-last);
       const skip = run ? undefined : TWO_FIGHT_TUNE[dungeon]?.escortSkip;
       for (const f of ring) if (!skip?.includes(f.kind)) foes.push({ kind: f.kind, x: x + (f.x - x) * KILN_ESCORT.out, y: y + (f.y - y) * KILN_ESCORT.out, ...(full ? {} : { trash: true }) });
     }

@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "277ac94 + uncommitted changes",
-  "date": "2026-12-21",
-  "command": "UPDATE=1 PLACES=wrackline npx tsx tools/matrix.ts"
+  "commit": "6e854e56 + uncommitted changes",
+  "date": "2026-12-22",
+  "command": "UPDATE=1 PLACES=pressworks,ashvents npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -551,36 +551,36 @@
    "tier": 9,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 3,
+   "wins": 4,
    "median": {
-    "trash": 24,
-    "named": 25,
-    "boss": 66
+    "trash": 15,
+    "named": 24,
+    "boss": 64
    },
    "n": {
-    "trash": 8,
-    "named": 16,
-    "boss": 3
+    "trash": 2,
+    "named": 10,
+    "boss": 4
    },
-   "delve": 204
+   "delve": 136
   },
   {
    "place": "pressworks",
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 2,
+   "wins": 1,
    "median": {
-    "trash": 21,
-    "named": 33,
-    "boss": 85
+    "trash": 20,
+    "named": 46,
+    "boss": 61
    },
    "n": {
-    "trash": 6,
-    "named": 11,
-    "boss": 2
+    "trash": 2,
+    "named": 10,
+    "boss": 1
    },
-   "delve": 244
+   "delve": 146
   },
   {
    "place": "crucible",

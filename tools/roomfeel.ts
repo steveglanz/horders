@@ -10,7 +10,7 @@
 //   Omens (toolOmens), the delve's Heat from the save's run count (heatForRun, as client/main.ts) and its unlock level.
 //   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
 //   MODE=solo KEY=client|<n> HERO=<save.json> DUNGEON=kiln: a Delver's Key run (batch 16 step 5zzb, 21 Dec).
-//   VERBOSE=1 prints every room.
+//   VERBOSE=1 prints every room. TUNE='{"escortLast":1}' tries a TWO_FIGHT_TUNE row for DUNGEON (step 5zzi, 22 Dec).
 //   Every lost run is booked by the foe that landed the last hit, the blow, and the room (step 5zzh, 22 Dec), and the
 //   health the player's hero lost in room fights by foe over all runs.
 //   Step 5zi (20 Dec): MODE=group now builds the run as client/main.ts does (halls: true, tier rules, each Fill bot its
@@ -38,7 +38,9 @@ import { toolOmens, toolRules } from './omenopt';
 import { FILL_LEASH, TICK } from '../sim/world';
 import { botTree } from '../sim/content/trees';
 import { heatForRun } from '../sim/content/heat';
+import { TWO_FIGHT_TUNE } from '../sim/halls';
 
+if (process.env.TUNE) Object.assign(TWO_FIGHT_TUNE[(process.env.DUNGEON ?? 'ashvents') as 'ashvents'] ??= {}, JSON.parse(process.env.TUNE));
 const mode = process.env.MODE ?? 'group';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number);
 const player = process.env.PLAYER ?? 'avg';

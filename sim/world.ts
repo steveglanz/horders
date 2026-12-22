@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -4060,7 +4060,9 @@ export class World {
       }
       const was = rm.lock;
       rm.lock += dt;
-      if (was >= HALLS.lockDelay || rm.lock < HALLS.lockDelay) return;
+      // A Fill bot who gets back up outside after the drop is brought in too.
+      if (was >= HALLS.lockDelay) { this.bringBotsIn(i); return; }
+      if (rm.lock < HALLS.lockDelay) return;
       // The grates drop. A hero standing in a doorway (within reach of the room's rim) is pushed inside.
       let inside = 0;
       for (let h = 0; h < this.heroes.length; h++) {
@@ -4094,8 +4096,40 @@ export class World {
         e.x = e.px = to.x;
         e.y = e.py = to.y;
       }
+      this.bringBotsIn(i);
       this.events.push({ type: 'hallsGrateDrop', room: i });
     });
+  }
+
+  /**
+   * Batch 16 step 5zzi: no living Fill bot stays shut outside sealed room `i` (the panel's casual saw two bots stand at
+   * the grates for 18 s). Each one outside comes in through the doorway nearest to it. A bot in another sealed room stays
+   * in its own fight. Real heroes are never moved: they walk in through the grates (clampGrates letIn).
+   */
+  private bringBotsIn(i: number): void {
+    if (!this.fillBots) return;
+    const m = this.halls!, rm = m.rooms[i];
+    for (let h = this.heroes.length - this.fillBots; h < this.heroes.length; h++) {
+      const q = this.heroPlayer(h);
+      if (q.hp <= 0 || (q.swallowT ?? 0) > 0 || roomGap(rm, q.x, q.y) >= 0) continue;
+      if (m.rooms.some((r) => r !== rm && r.lock !== undefined && r.lock >= HALLS.lockDelay && roomGap(r, q.x, q.y) >= 0)) continue;
+      let dx = q.x, dy = q.y, bd = Infinity;
+      for (const c of m.corridors) {
+        if (c.a !== i && c.b !== i) continue;
+        // The doorway: where the corridor's line, walked from its other end, first stands on this room's floor.
+        const e = corridorEnds(m, c), near = c.a === i;
+        const ox = near ? e.x2 : e.x1, oy = near ? e.y2 : e.y1, ex = near ? e.x1 : e.x2, ey = near ? e.y1 : e.y2;
+        const n = Math.max(1, Math.ceil(dhypot(ex - ox, ey - oy) / 10));
+        let k = 0;
+        while (k < n && roomGap(rm, ox + ((ex - ox) * k) / n, oy + ((ey - oy) * k) / n) < 0) k++;
+        const x = ox + ((ex - ox) * k) / n, y = oy + ((ey - oy) * k) / n;
+        const d = dist2(x, y, q.x, q.y);
+        if (d < bd) { bd = d; dx = x; dy = y; }
+      }
+      const to = roomClamp(rm, dx, dy, 20);
+      q.x = q.px = to.x;
+      q.y = q.py = to.y;
+    }
   }
 
   /** The sealed room (grates down) a Halls pack's foe belongs to, or null. */
