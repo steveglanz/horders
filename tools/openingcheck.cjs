@@ -91,6 +91,9 @@ const playOut = async (page, said, shot, tag) => {
       if (ban && !said.some((x) => x.k === 'banner' && x.v === ban)) { said.push({ k: 'banner', v: ban, t: st.t }); console.log(`  t=${st.t}s banner (on the freeze): ${ban}`); }
       await checkHold(page, hold, tag, holds);
     }
+    // Her fight runs at true speed: banners stay up for real seconds, so at warp 3 each one lasts 10 game seconds, and a
+    // line of hers that waits its turn behind a warning (batch 16 step 5zzj) can miss it, as it can't for a player.
+    if (st.km && tag !== 're-') await page.evaluate(() => { window.__ember.scene().warp = 1; });
     if (st.state === 'draft' && tag !== 're-') await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); });
     if (st.end || st.state === 'ended') break;
     await page.waitForTimeout(150);
