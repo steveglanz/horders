@@ -113,15 +113,21 @@ export function raisedStats(it: Item): Item['stats'] {
 /**
  * Batch 16 step 5h (min-maxer: "show +X% damage on the Refire button before I pay"): what the next Upgrade or Refire
  * adds, stat by stat, in the item card's words ("+0.5% damage, +4 health"). '' when nothing would change.
+ * Batch 16 step 5zzv (5zzu's words; both Key testers: crit at 228.7%, "past 100% adds nothing", yet Refire led with
+ * "+0.8% crit chance"): with `critFull` (statsheet.ts critFull) crit is left out, and a raise of nothing else says so.
  */
-export function upgradeGain(it: Item): string {
+export function upgradeGain(it: Item, critFull = false): string {
   const next = raisedStats(it);
-  return next.map((s, k) => {
+  const text = next.map((s, k) => {
+    if (critFull && s.stat === 'crit') return '';
     const d = round1(s.value - it.stats[k].value);
     const text = d > 0 ? STATS[s.stat].format(d) : '';
     return /^\+0(\.0)?%? /.test(text) ? '' : text;
   }).filter(Boolean).join(', ');
+  return text || !critFull || !it.stats.some((s) => s.stat === 'crit') ? text : CRIT_FULL_GAIN;
 }
+/** What a raise that only adds crit says once every hit already crits. */
+export const CRIT_FULL_GAIN = 'nothing more, every hit already crits';
 
 /** Raises the item one level. Returns false (and changes nothing) if not allowed. */
 export function upgradeItem(h: HeroProfile, itemId: string): boolean {

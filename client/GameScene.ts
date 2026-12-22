@@ -61,6 +61,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
+import { BESIDE, besideHero, sideOf, stepAside, type Box } from './besidehero';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
 export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
@@ -213,6 +214,8 @@ interface FloatText {
   name?: boolean;
   /** Batch 16 step 5zy: the number's alpha at most this (another hero's hit in a party, PARTY_NUM.otherAlpha). */
   dim?: number;
+  /** Batch 16 step 5zzv: a hit's damage number, kept off your own hero (numbersOffHero). */
+  num?: boolean;
 }
 
 /**
@@ -2426,7 +2429,8 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Brand' || ev.name === 'Twin Brand') this.hud.warn(ev.name === 'Twin Brand' ? 'Twin Brand!' : 'Branded!', 'Get clear of pillars and enemies before it bursts');
           else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
           // The opening (opening.md rule 5): no words it hasn't taught.
-          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother'));
+          // Batch 16 step 5zzv (CI, #1547): "Combustion is lit!" comes back after it too, when both land on one tick.
+          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother') || t.endsWith(' is lit!'));
           // (Step 5zzo: on a phone the cast bar says "Fire Rings · tap Quench!"; a line saying it again is left off.)
           else if (ev.name === 'Fire Rings' && this.hud.compact && this.hud.onCastBar(ev.name)) { /* said */ }
           else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
@@ -3338,6 +3342,7 @@ export class GameScene extends Phaser.Scene {
       }
       const hit = e.flash > 0 ? 0.12 : 0;
       // CP2 feel kit: a normal foe is pushed back a little from the hit (drawn only), then settles.
+      this.standAside(i, e, s, x - px, y - py, dt);
       const kfx = this.hitFx(i);
       if (kfx) { x += kfx.x; y += kfx.y; }
       // Every shadow shows at the size Grandmother Slag's 128-unit sheet always did, whatever its sheet's size.
@@ -4220,8 +4225,9 @@ export class GameScene extends Phaser.Scene {
       if (!onScreen(e.x, e.y)) continue;
       // Warded: a bubble on the body (the shield segment goes on the bar below).
       if (e.ward > 0) {
-        g.lineStyle(2, 0xcfe6ff, 0.55 + 0.2 * Math.sin(now / 120)).strokeCircle(e.x, e.y, e.def.radius + 8);
-        g.fillStyle(0xcfe6ff, 0.08).fillCircle(e.x, e.y, e.def.radius + 8);
+        const bx = e.x + this.asideOf(e);
+        g.lineStyle(2, 0xcfe6ff, 0.55 + 0.2 * Math.sin(now / 120)).strokeCircle(bx, e.y, e.def.radius + 8);
+        g.fillStyle(0xcfe6ff, 0.08).fillCircle(bx, e.y, e.def.radius + 8);
       }
       // Kiln trash (design, 25 Nov): an opener-pack foe gets a small bar right on it, only once it has been hit, and
       // trash bars never stack or lift. Doubled packs stacked 6-8 full bars into a column ~100 px above the clump.
@@ -4270,13 +4276,14 @@ export class GameScene extends Phaser.Scene {
     for (const pk of packs) {
       if (pk.length < PACK_MIN) {
         for (const e of pk) {
+          const ex = e.x + this.asideOf(e);
           const top = e.y - e.def.radius - 14;
-          drawBar(e, e.hp, e.maxHp, e.ward, e.castId ? e : undefined, e.x, top);
+          drawBar(e, e.hp, e.maxHp, e.ward, e.castId ? e : undefined, ex, top);
           if (e.named >= 0) this.namedMark(g, b, e, top, now);
           // Phones (keep it simple): the foe in the target frame doesn't repeat its name over its head; its bar stays.
           if (this.hud.compact && w.enemies.indexOf(e) === this.hud.targetShown) continue;
           // C2: a named elite shows its title in the rare colour.
-          names.push({ x: e.x, y: top, text: e.named >= 0 ? w.namedName(w.enemies.indexOf(e)) : e.def.name, color: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank] });
+          names.push({ x: ex, y: top, text: e.named >= 0 ? w.namedName(w.enemies.indexOf(e)) : e.def.name, color: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank] });
         }
         continue;
       }
@@ -4289,10 +4296,11 @@ export class GameScene extends Phaser.Scene {
       names.push({ x, y: top, text: `${e.def.name} \u00d7${pk.length}`, color: NAME_COLOR[e.def.rank] });
     }
     for (const e of trash) {
+      const ex = e.x + this.asideOf(e);
       const bw = 30, top = e.y - e.def.radius - 7, hp = Math.max(0, e.hp) / e.maxHp, col = NAME_COLOR[e.def.rank];
       if (this.hd2d) this.barRecs.push({ i: w.enemies.indexOf(e), pack: false, trash: true, sx: 0, sy: 0, x: e.x, y: e.y, top, bw, hp, col, cast: -1, castCol: '', ward: 0 });
-      b.fillStyle(0x000000, 0.6).fillRect(e.x - bw / 2, top, bw, 4);
-      b.fillStyle(hex(col), 1).fillRect(e.x - bw / 2, top, bw * hp, 4);
+      b.fillStyle(0x000000, 0.6).fillRect(ex - bw / 2, top, bw, 4);
+      b.fillStyle(hex(col), 1).fillRect(ex - bw / 2, top, bw * hp, 4);
     }
     names.sort((a, c) => a.y - c.y);
     const hudBoxes = this.hudTopBoxes();
@@ -4434,6 +4442,7 @@ export class GameScene extends Phaser.Scene {
       t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
+    if (!this.bridge) this.numbersOffHero(2 / cam.zoom);
     if (!this.bridge) this.numbersOffNames(hudClear?.b ?? -Infinity, view.bottom, 2 / cam.zoom);
     // Ambient embers drift up through the camera view and wrap around it.
     for (const m of this.motes) {
@@ -6067,6 +6076,11 @@ export class GameScene extends Phaser.Scene {
     // small to read a cast on (QA playtest, 23 Nov: the first delve's coach line points at the Brute's cast bar).
     const zb = Math.max(z, 1);
     const placed: { l: number; r: number; t: number; b: number }[] = [];
+    // Batch 16 step 5zzv: your own figure on screen, so a damage number stands beside it, as in 2D (numbersOffHero).
+    const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
+    const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
+    const me: Box | null = hh && tall ? { l: hh.x - tall * 0.3, r: hh.x + tall * 0.3, t: hh.y, b: hh.y + tall } : null;
+    const dmgTexts = new Set(this.floats.filter((f) => f.life > 0 && f.num).map((f) => f.txt));
     for (const r of this.barRecs) {
       r.sx = r.sy = NaN;
       const p = view.project(r.x, r.y);
@@ -6171,6 +6185,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (float) {
         const tw = g.measureText(t.text).width;
+        if (me && dmgTexts.has(t as Phaser.GameObjects.Text)) p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, me, 2), y: p.y };
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size / 2, b: p.y + size / 2 };
         for (let k = 0; k < 6; k++) {
           const hit = nums.find((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b);
@@ -9030,11 +9045,12 @@ export class GameScene extends Phaser.Scene {
     // 07:05Z: "I don't think we should see bot damage numbers ... keep the ui tight": a bot's hit draws no number (their
     // heals still do, over HEAL_SMALL).
     if (f.num && amount > 0 && (mine || size !== 'tap') && !(this.hitParty && this.hitBot && !mine)) {
-      if (!this.hitParty) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size);
-      else if (mine) this.floatText(x, y - 10, amount.toString(), size === 'tap' ? PARTY_NUM.mine : f.num.color, f.num.size + PARTY_NUM.mineUp);
+      if (!this.hitParty) this.floatText(x, y - 10, amount.toString(), f.num.color, f.num.size).num = true;
+      else if (mine) this.floatText(x, y - 10, amount.toString(), size === 'tap' ? PARTY_NUM.mine : f.num.color, f.num.size + PARTY_NUM.mineUp).num = true;
       else {
         const t = this.floatText(x, y - 10, amount.toString(), PARTY_NUM.other, f.num.size - PARTY_NUM.otherDown);
         t.dim = PARTY_NUM.otherAlpha;
+        t.num = true;
         t.txt.setAlpha(t.dim);
       }
     }
@@ -9047,6 +9063,24 @@ export class GameScene extends Phaser.Scene {
     audio.haptics.buzz(f.buzz);
   }
 
+  /** Batch 16 step 5zzv: how far foe slot i is drawn off its spot so your hero doesn't hide it (besidehero.ts), eased. */
+  private asides: { x: number; side: number; born: number }[] = [];
+  private standAside(i: number, e: World['enemies'][number], s: Phaser.GameObjects.Image, dx: number, dy: number, dt: number): void {
+    let a = this.asides[i];
+    if (!a || a.born !== e.spawnedAt) a = this.asides[i] = { x: 0, side: 0, born: e.spawnedAt };
+    // A boss keeps its spot (your hero fades behind her, heroBehindBoss), and so does what is built into the floor.
+    const still = e.def.rank === 'boss' || e.def.stationary || this.world.player.hp <= 0;
+    const rx = ((this.player.displayWidth + s.displayWidth) * HERO_EDGE.bodyW) / 2, ry = ((this.player.displayHeight + s.displayHeight) * HERO_EDGE.bodyH) / 2;
+    a.side = sideOf(dx, a.side);
+    const to = still || rx <= 0 || ry <= 0 ? 0 : stepAside(dx, dy, rx, ry, a.side);
+    a.x += (to - a.x) * Math.min(1, dt / BESIDE.ease);
+  }
+  /** The same for its bar and name in 2D (3D hangs them on the drawn head). */
+  private asideOf(e: World['enemies'][number]): number {
+    const a = this.hd2d ? undefined : this.asides[this.world.enemies.indexOf(e)];
+    return a && a.born === e.spawnedAt ? a.x : 0;
+  }
+
   /** Foe slot i's feel this frame: its push (world units) and white flash (0 to 1), or null when it has none. */
   hitFx(i: number): { x: number; y: number; flash: number } | null {
     const k = this.knocks[i], e = this.world.enemies[i];
@@ -9055,11 +9089,14 @@ export class GameScene extends Phaser.Scene {
       const reel = this.crackReel(e);
       if (reel) return reel;
     }
-    if (!k || !e || !e.alive || k.born !== e.spawnedAt) return null;
+    const a = this.asides[i];
+    const off = e?.alive && a && a.born === e.spawnedAt && Math.abs(a.x) > 0.1 ? a.x : 0;
+    const rest = off ? { x: off, y: 0, flash: 0 } : null;
+    if (!k || !e || !e.alive || k.born !== e.spawnedAt) return rest;
     const age = this.time.now - k.at;
-    if (age >= Math.max(k.ms, k.flashMs)) { this.knocks[i] = undefined; return null; }
+    if (age >= Math.max(k.ms, k.flashMs)) { this.knocks[i] = undefined; return rest; }
     const c = k.ms > 0 ? knockCurve(age / k.ms) * k.amp : 0;
-    return { x: k.ux * c, y: k.uy * c, flash: age < k.flashMs ? k.mix : 0 };
+    return { x: k.ux * c + off, y: k.uy * c, flash: age < k.flashMs ? k.mix : 0 };
   }
 
   /** A kill breaks into clay shards that fly out and stay on the floor (the 3D view, or the 2D look's own). */
@@ -9248,12 +9285,26 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Batch 16 step 5zzv (3 testers: the numbers hide my hero): a damage number that would land on your figure stands beside it. */
+  private numbersOffHero(gap: number): void {
+    const p = this.player;
+    if (!p.visible) return;
+    const w = (p.displayWidth * HERO_EDGE.bodyW) / 2, h = (p.displayHeight * HERO_EDGE.bodyH) / 2;
+    const hero = { l: p.x - w, r: p.x + w, t: p.y - h, b: p.y + h };
+    for (const f of this.floats) {
+      if (!f.num || f.life <= 0) continue;
+      const hh = f.txt.displayHeight / 2;
+      f.txt.x = besideHero(f.txt.x, f.txt.displayWidth / 2, f.txt.y - hh, f.txt.y + hh, hero, gap);
+    }
+  }
+
   private floatText(x: number, y: number, s: string, color: string, size: number, heal = false, life?: number): FloatText {
     let t = this.floats.find((q) => q.life <= 0);
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.heal = undefined;
     t.name = undefined;
     t.dim = undefined;
+    t.num = undefined;
     t.txt.setText(s).setPosition(x, y).setVisible(true).setAlpha(1).setColor(color).setFontSize(Math.round(size * this.textK)).setScale(1.7);
     t.txt.setFontStyle(heal ? 'bold italic' : 'bold');
     t.age = 0;

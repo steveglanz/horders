@@ -11,6 +11,7 @@
 import { CLASSES, SLAG_GUNNER } from './content/classes';
 import type { ClassId } from './content/emberwright';
 import { TREE, TREE_NODES, type TreeNodeId } from './content/trees';
+import type { Item } from './content/items';
 import { HeroProfile, loadoutFrom, equippedItems } from './hero';
 import { SLAG_KIT } from './world';
 
@@ -136,6 +137,12 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: pct(reach), value: r1(reach) },
     ]),
   ];
+}
+
+/** True when every hit of this hero already crits (100% or more) with `it` worn in its slot, so more crit adds nothing. */
+export function critFull(h: HeroProfile, it: Item): boolean {
+  const worn = { ...h, equipped: { ...h.equipped, [it.slot]: it.id } };
+  return (heroSheet(worn).find((r) => r.id === 'crit')?.value ?? 0) >= 100;
 }
 
 /** The sheet's foot line: what grows inside a delve and isn't counted above. */

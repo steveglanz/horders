@@ -60,6 +60,16 @@ export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0
   return `${pieces}, ${n === 1 ? 'not better than yours' : 'none better'}`;
 }
 
+/**
+ * Batch 16 step 5zzv: the unfolded loot list's head, after "3 items": " · 1 better", " · 1 equipped", " · none better",
+ * or nothing when a piece has stronger stats at a lower item level (neither better nor worse, as above).
+ */
+export function lootVerdict(n: number, better: number, equipped: number, stronger: number): string {
+  const said = [better ? `${better} better` : '', equipped ? `${equipped} equipped` : ''].filter(Boolean);
+  if (said.length) return ` · ${said.join(' · ')}`;
+  return stronger > 0 || n === 0 ? '' : n === 1 ? ' · not better' : ' · none better';
+}
+
 export interface EndBriefInput {
   victory: boolean;
   /** "Felled by the Kiln Mother" (sim/mastery.ts blow), a loss only. */
