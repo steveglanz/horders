@@ -14,8 +14,8 @@ describe('batch 16 step 5e: words, one more pass', () => {
   });
   it('the short end-screen lines fit one line at 320 px', () => {
     for (let n = 1; n <= GRIT.maxStacks; n++) expect(gritShort(n).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
-    expect(keyChaseLine({ key: KEYS.maxLevel, ilvl: 199 })).toBe(`Win at Key +${KEYS.maxLevel} here: better gear`);
-    expect(keyChaseLine({ key: KEYS.maxLevel, ilvl: 199 }).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
+    expect(keyChaseLine({ key: KEYS.maxLevel, odds: 100 })).toBe(`Win at Key +${KEYS.maxLevel} here: better gear`);
+    expect(keyChaseLine({ key: KEYS.maxLevel, odds: 99 }).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
   });
   it('the Blueprint and bellows lines name what the player sees', () => {
     expect(BLUEPRINT_WORD.startsWith('Blueprint:')).toBe(true);
