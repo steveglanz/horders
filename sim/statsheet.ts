@@ -69,10 +69,17 @@ export function critMult(h: Pick<HeroProfile, 'passives'>): number {
   return CRIT_MULT + CRIT_KEYS.reduce((a, k) => a + k.step * (h.passives[k.id] ?? 0), 0);
 }
 
+/**
+ * A class's own health, before gear and the tree. The Slagbinder plays as the gunner (SLAG_GUNNER), who carries less
+ * (sim/world.ts SLAG_KIT.gunnerHp).
+ */
+export function classHp(cls: ClassId): number {
+  return CLASSES[cls].baseHp - (cls === 'slagbinder' && SLAG_GUNNER ? SLAG_KIT.gunnerHp : 0);
+}
+
 /** The hero's stat sheet, in the order the Hero tab lists it. */
 export function heroSheet(h: HeroProfile): SheetRow[] {
   const cls: ClassId = h.cls ?? 'emberwright';
-  const def = CLASSES[cls];
   const items = equippedItems(h);
   const lo = loadoutFrom(h.passives, items);
   const gearOnly = loadoutFrom({}, items);
@@ -81,8 +88,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
     ({ id, name, value, total, does, parts: parts.filter((p) => p.from === 'Class' || p.from === 'Base' || p.value !== 0) });
 
   // Health: the class's base plus every health point gear and the tree give (the run starts at full).
-  // The Slagbinder plays as the gunner (SLAG_GUNNER), who carries less health (sim/world.ts SLAG_KIT.gunnerHp).
-  const base = def.baseHp - (cls === 'slagbinder' && SLAG_GUNNER ? SLAG_KIT.gunnerHp : 0);
+  const base = classHp(cls);
   const talentHp = loadoutFrom(h.passives, []).maxHpBonus;
   const gearHp = lo.maxHpBonus - talentHp;
   const hp = base + lo.maxHpBonus;
