@@ -1,4 +1,4 @@
-// Batch 16 step 5zzp (docs/design/loot-chase.md section 27): 1 won Key in 5 past the caps adds or raises a ring's named
+// Batch 16 step 5zzp (docs/design/loot-chase.md section 28): 1 won Key in 5 past the caps adds or raises a ring's named
 // effect on a worn piece; it stays with the slot, doesn't stack with the ring's, and changes no other roll.
 import { afterEach, describe, expect, it } from 'vitest';
 import { KEYS } from '../sim/content/keys';
