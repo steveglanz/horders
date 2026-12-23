@@ -113,7 +113,7 @@ Rulings made while building it:
 - Jobs are fights with a twist, so they keep the "every room is a fight" rule. Bots learn each job before it ships (a job a bot can't do fails the gate).
 
 **Built (step 4, 11 Dec 2026): Carry the ember.** Rulings made while building it (numbers in `EMBER_JOB`, sim/world.ts, and `EMBER_SPOTS`, sim/halls.ts):
-- **Four embers, not one.** One ember took 10-15 s, under the 25-45 s budget; four (one by the near door, the rest out to the sides) put the room at 21-31 s on average.
+- **Four embers, not one.** One ember took 10-15 s, under the 25-45 s budget; four (one by the near door, off the way in since batch 16 step 5zzzi, the rest out to the sides) put the room at 21-31 s on average.
 - **The Hounds keep coming** while an ember is out: one from the rim every 8 s, none while 4 of the room's foes stand. Without them a player clears the pack with full damage and then walks the embers unopposed.
 - **The room clears on the last ember, not on kills.** The brazier flares and every foe left in the room burns away.
 - Walking over an ember picks it up; there is no drop button. A carrier who falls drops it where they stood. In co-op each hero carries one at a time and the room's foes go for the nearest carrier.

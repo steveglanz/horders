@@ -24,7 +24,7 @@ const watch = () => {
     if (on !== was) { was = on; since = now; }
     const b = document.getElementById('banner'), up = b.classList.contains('show') && !b.classList.contains('hush');
     if (up) L.banners[tidy(document.getElementById('bannerTitle')) + ' | ' + tidy(document.getElementById('bannerSub'))] = 1;
-    const chip = [...document.querySelectorAll('#buffs > *')].find((e) => /attack off/.test(e.textContent) && e.getClientRects().length);
+    const chip = [...document.querySelectorAll('#buffs > *')].find((e) => /attack off|Skills and Roll only/.test(e.textContent) && e.getClientRects().length);
     // The HUD ticks ten times a second: a hand-over gets 400 ms (a software GPU draws few 3D frames).
     if (now - since > 400 && !window.__off) {
       if (on) {

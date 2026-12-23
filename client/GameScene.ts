@@ -3110,7 +3110,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'emberJob':
           // Carry the ember (EMBER_JOB): one line when the room wakes, a count as each ember goes in, the flare at the end.
-          if (ev.stage === 'start') jobBanner = ['Carry the ember', this.hud.compact ? `Take ${ev.left} embers to the gold ring. Holding one: no auto-attack, but skills and Roll work.` : `Carry the ${ev.left} embers to the brazier in the gold ring. While you hold one you walk slower and can't auto-attack, but your skills and Roll still work. The room's foes come for you.`];
+          if (ev.stage === 'start') jobBanner = ['Carry the ember', this.hud.compact ? `Fight first, then take ${ev.left} embers to the gold ring. Holding one: no auto-attack, but skills and Roll work.` : `Fight first, then carry the ${ev.left} embers to the brazier in the gold ring. While you hold one you walk slower and can't auto-attack, but your skills and Roll still work. The room's foes come for you.`];
           else if (ev.stage === 'set') this.hud.ding(`Ember set · ${ev.left} left`);
           else if (ev.stage === 'lit') this.hud.ding('The brazier roars!');
           else if (ev.stage === 'drop') this.hud.ding('Ember dropped');
