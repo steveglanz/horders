@@ -6,6 +6,7 @@
  */
 import { TIER_RULE_TUNING } from '../sim/content/tierrules';
 import { TICK, type World } from '../sim/world';
+import { INTERRUPT_SLOT } from './icons';
 
 /** How long a queued press waits for its button (GameScene.cast keeps it 350 ms): a wait shorter than this fires. */
 export const AB_NOTE_WAIT = 0.35;
@@ -55,4 +56,15 @@ export function missNote(w: World): string {
     && w.canStop({ interruptible: e.interruptible, def: e.def, castT: Infinity })
     && Math.hypot(e.x - p.x, e.y - p.y) <= w.classDef.interruptRange + e.def.radius);
   return early ? AB_NOTES.tooSoon : AB_NOTES.noCast;
+}
+
+/**
+ * Batch 16 step 5zzzs (5zzzm casual: "tap Shield Toss!" with 10 s left on it): the foe frame's cast line for a cast your
+ * Quench can stop. It asks for the button only when a press would fire; else it says what the button waits on.
+ */
+export function castLine(w: World, castName: string, touch: boolean): string {
+  const a = w.abilities[INTERRUPT_SLOT], cd = w.player.cds[INTERRUPT_SLOT] ?? 0, cost = w.abilityCost(INTERRUPT_SLOT);
+  if (cd > AB_NOTE_WAIT) return `${castName} · ${a.name} in ${Math.ceil(cd)} s`;
+  if (w.player.heat < cost) return `${castName} · ${a.name} needs ${cost} ${w.classDef.resource}`;
+  return `${castName} · ${touch ? `tap ${a.name}!` : `press F to ${a.name}!`}`;
 }

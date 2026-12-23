@@ -1044,6 +1044,9 @@
   #rewards .item { background: rgba(0,0,0,0.22); }
   #rewards .item + .item { margin-top: 6px; }
   /* "Equip upgrade": one small button under the loot when a piece beats what you wear (ui.ts upgradeButton). */
+  /* Batch 16 step 5zzzs: a gear score line on a worn piece's sheet, and the quiet tag of a piece with only its iLvl higher. */
+  .gs-row { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 2px 0; font-size: 14px; }
+  .tagE.tagLow { color: var(--muted); background: none; border-color: transparent; padding-left: 0; }
   #rewards .eqUp { display: block; min-height: 44px; margin: 8px 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px system-ui, sans-serif; cursor: pointer; }
   #rewards .eqUp:active { background: rgba(255,200,97,0.24); }
   /* Batch 12 step 6: past the caps the loot folds to one line (client/ui.ts showEnd); a tap opens the rows. */
@@ -1623,6 +1626,8 @@
   @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   #ipop.beside span { max-width: 100%; font-size: 12px; }
   body.hallsMapOpen #ipop { visibility: hidden; }
+  /* Batch 16 step 5zzzs (320 px: "Took Conflagration" over the open Map): nor does a banner speak over it. */
+  body.hallsMapOpen #banner { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }
@@ -2444,7 +2449,7 @@
       <p class="small muted" id="bugMsg" aria-live="polite">Paste it to whoever sent you the game.</p>
       <textarea id="bugText" readonly hidden aria-label="Bug report" rows="8"></textarea>
     </div>
-    <details class="how"><summary>How to play</summary>Each delve is a short dungeon: four tough fights, then its boss. Move with WASD or drag on a touch screen; your basic attack fires on its own. Spend your class's Heat, Momentum, Resolve, Oil or Slag on your action bar (Q, E, R, F or the thumb buttons), dodge the red, and interrupt with F when an enemy cast bar turns blue. Every fight cleared is a level, a talent and a loot bag, and your hero keeps the gear.</details>
+    <details class="how"><summary>How to play</summary>Each delve is a short dungeon: two big fights, then its boss. Move with WASD or drag on a touch screen; your basic attack fires on its own. Your skills (Q, E, R or the thumb buttons) spend your class's Heat, Momentum, Resolve, Oil or Slag. Red on the floor is a hit coming: step or roll out. A blue cast bar can be stopped: press F, or the blue button. Between fights you catch Sparks, power-ups that last for this delve. The gear you find is yours to keep, win or lose: wear it and upgrade it at the Forge.</details>
     <details class="how credits-box"><summary>Credits</summary><div class="credits" id="hubCredits"></div></details>
 <div class="sec-h"><span>Start over</span></div>
     <div id="startOver" class="start-over"></div>
