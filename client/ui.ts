@@ -1086,7 +1086,8 @@ export class Hud {
       const b = $('banner'), d = $('ding');
       const banner = b.classList.contains('show') && !b.classList.contains('hush') && b.classList.contains('head');
       const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
-      const el = banner ? b : ding ? d : undefined;
+      const p = document.getElementById('ipop'), pop = !!p && !p.hidden && p.classList.contains('head');
+      const el = pop ? p : banner ? b : ding ? d : undefined;
       said = !!el || this.headOrder;
       if (el === d) d.style.minHeight = `${slot.row}px`;
       if (el) down = el.offsetHeight - slot.soft;
@@ -1981,6 +1982,20 @@ export class Hud {
   private placePop(): void {
     const el = document.getElementById('ipop');
     if (!el || el.hidden) { this.popBox = undefined; return; }
+    // Batch 16 step 5zzzzh ("Stand in the green!" lay across the Kiln Mother's bellows at 320, step 5zzzzi): on a small phone
+    // an order in a fight speaks from the top HUD, over the foe's name, as the banners do.
+    const slot = el.classList.contains('good') && this.shortPhone() ? this.headSlot() : undefined;
+    const was = el.classList.contains('head');
+    el.classList.toggle('head', !!slot);
+    if (slot) {
+      el.classList.remove('beside');
+      Object.assign(el.style, { top: `${slot.top}px`, left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, minHeight: `${slot.row}px` });
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      this.popBox = { left, top, right, bottom };
+      this.sayHead();
+      return;
+    }
+    if (was) el.style.width = el.style.minHeight = '';
     const portrait = innerHeight > innerWidth || !this.compact;
     const [b, span] = [el.children[0] as HTMLElement, el.children[1] as HTMLElement];
     const seen = (id: string): DOMRect | undefined => { const q = $(id); const r = q.hidden ? undefined : q.getBoundingClientRect(); return r && r.height > 0 ? r : undefined; };

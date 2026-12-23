@@ -1637,6 +1637,10 @@
   @media (max-width: 560px) { #ipop b { animation-name: ipopInPhone; transform-origin: 50% 0; } #ipop.beside b { animation: none; } }
   @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   #ipop.beside span { max-width: 100%; font-size: 12px; }
+  /* Batch 16 step 5zzzzh: on a small phone a fight's order ("Stand in the green!") speaks from the top HUD (Hud.placePop). */
+  #ipop.head { box-sizing: border-box; justify-content: center; gap: 0; padding: 1px 6px 2px; border-radius: 8px; background: rgb(20,12,10); border: 1px solid #7dffa0; }
+  #ipop.head b { font-size: 21px; line-height: 1.1; animation: none; }
+  #ipop.head span { max-width: 100%; padding: 0; background: none; font-size: 13px; line-height: 1.2; }
   body.hallsMapOpen #ipop { visibility: hidden; }
   /* Batch 16 step 5zzzs (320 px: "Took Conflagration" over the open Map): nor does a banner speak over it. */
   /* Batch 16 step 5zzzzh: nor a coach line (it covered "You"); its time waits too (coach.ts). */

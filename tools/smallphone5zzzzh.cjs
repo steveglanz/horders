@@ -4,6 +4,8 @@
 //   hunt   "Snuffer Hunt!" lands beside the Banked Queen under the "Snuffer Tide!" call: never on her; with no call up it shows
 //   map    no coach tip over the open Map; it comes back, with its time, when the Map shuts
 //   cast   "Tap to cast" on an empty walk: not said; with a foe near in a fight: said
+//   green  "Stand in the green!" on a small phone speaks from the top HUD: clear of the middle of the screen, where the Kiln
+//          Mother's bellows stand, her health bar in sight under it, and the frame back in its place after (320 only)
 //   jar    the Sealed Jar's sign, you walking away below it: never cut by the top edge or behind the top HUD
 // Usage: npm run build && node tools/smallphone5zzzzh.cjs <outDir>   (KINDS=  VIEWS=2d,3d  SIZES=320,430  DIST=<dir>). About a minute.
 const { chromium } = require('playwright');
@@ -20,7 +22,7 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
 }).listen(0);
 
-const KINDS = (process.env.KINDS || 'cast,map,line,hunt,jar').split(','), VIEWS = (process.env.VIEWS || '2d,3d').split(','), SIZES = (process.env.SIZES || '320,430').split(',');
+const KINDS = (process.env.KINDS || 'cast,map,line,hunt,green,jar').split(','), VIEWS = (process.env.VIEWS || '2d,3d').split(','), SIZES = (process.env.SIZES || '320,430').split(',');
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
 
@@ -82,6 +84,8 @@ const QUEEN = () => {
   const step = w.step.bind(w); w.step = (...a) => { const r = step(...a); pin(); return r; };
   pin(); s.hud.clearBanner();
 };
+
+const innerWide = (tag) => parseInt(tag, 10);
 
 const CHECKS = {
   async cast({ page, tag, shot }) {
@@ -198,6 +202,27 @@ const CHECKS = {
     ok(!r.bad && r.quiet === 3, `(${tag}) hunt: ${r.rows.join('; ')}; shown with no call up ${r.quiet} of 3`);
   },
 
+  async green({ page, tag }) {
+    if (innerWide(tag) > 360) return;
+    const r = await page.evaluate(async () => {
+      const s = window.__ember.scene(), wait = (n) => new Promise((f) => setTimeout(f, n)), $ = (i) => document.getElementById(i);
+      s.hud.clearBanner(); await wait(1200);
+      const end = () => Math.round($('target').getBoundingClientRect().bottom), rest = end(), wrong = [];
+      let low = 0;
+      for (const [t, sub] of [['Stand in the green!', 'Only the green quarter is safe from the heat'], ['Get to the green!', 'Low health: the heat burns outside the green quarter']]) {
+        s.hud.midPop(s.world, t, sub, 1.2, 'good'); await wait(350);
+        const p = $('ipop'), q = p.getBoundingClientRect(), bar = $('tFill').parentElement.getBoundingClientRect();
+        if (p.hidden) wrong.push('not shown');
+        for (const e of p.children) { const z = e.getBoundingClientRect(); low = Math.max(low, Math.round(z.bottom)); if (z.left < q.left - 1 || z.right > q.right + 1 || z.bottom > q.bottom + 1) wrong.push(`"${e.textContent}" runs out of its box`); }
+        if (bar.top < low) wrong.push(`health bar at ${Math.round(bar.top)} under the words`);
+        await window.__snap(t[0] === 'S' ? 'green' : 'green-low'); await wait(1600);
+      }
+      await wait(500); if (!$('ipop').hidden) wrong.push('still up'); if (end() !== rest) wrong.push(`frame at ${end()}, was ${rest}`);
+      return { low, rest, wrong };
+    });
+    ok(r.low < 568 * 0.25 && !r.wrong.length, `(${tag}) green: words end at ${r.low} of 568 px ${r.wrong.join('; ')}`);
+  },
+
   async jar({ page, tag, view }) {
     const r = await page.evaluate(async (v3) => {
       const s = window.__ember.scene(), w = s.world, wait = (n) => new Promise((f) => setTimeout(f, n)); s.autopilot = false;
@@ -218,7 +243,7 @@ const CHECKS = {
 
 async function run(b, W, view) {
   const size = [W, W === 320 ? 568 : 932], tag = `${size.join('x')} ${view}${W === 320 ? ' Large' : ''}`;
-  for (const [place, tier, kinds, save] of [['coldmarrow', 4, ['cast', 'map', 'line', 'hunt'], T4], ['kiln', 5, ['jar'], T8]]) {
+  for (const [place, tier, kinds, save] of [['coldmarrow', 4, ['cast', 'map', 'line', 'hunt', 'green'], T4], ['kiln', 5, ['jar'], T8]]) {
     if (!kinds.some((k) => KINDS.includes(k))) continue;
     const { ctx, page, errs } = await open(b, size, view, save);
     await page.exposeFunction('__snap', (n) => page.screenshot({ path: path.join(out, `${n}-${W}-${view}.png`) }).then(() => true));
@@ -228,7 +253,7 @@ async function run(b, W, view) {
       if (view === '3d') await page.waitForFunction(() => window.__ember.look3d(), null, { timeout: 90000 });
       await runStarted(page, { ticks: 3, timeout: 90000 });
       for (const k of kinds) if (KINDS.includes(k)) {
-        if (k === 'line' || (k === 'hunt' && !KINDS.includes('line'))) await page.evaluate(QUEEN);
+        if (k === 'line' || (k === 'hunt' && !KINDS.includes('line')) || (k === 'green' && !KINDS.includes('line') && !KINDS.includes('hunt'))) await page.evaluate(QUEEN);
         await CHECKS[k]({ page, tag, view });
       }
     } catch (e) { ok(false, `(${tag} ${place}) ${e.message.split('\n').slice(0, 2).join(' ')}`); }

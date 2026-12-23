@@ -911,3 +911,19 @@ Checks: `npm run build && node tools/smallthings5zzzzf.cjs <out>` (`KINDS=quench
 | The X in Settings off-centre at 320 | 10 px of padding pushed it left | Centred, as in the Bags |
 | A tank's end screen says nothing of what it soaked | Only damage and healing were counted | (call) A tank's share in a party says what part of the damage aimed at the party was aimed at them: "You 20%, 61% soaked · Party" |
 | Two lettering styles | Hand-made pixel screens beside older plain ones | No change here, on purpose: #1613 (tutorial win card) and #1616 (Trade Hall, Long Hall, Settings) already carry the new look and wait on Steve. Restyling more before the choice could be work thrown away |
+
+## Batch 16 step 5zzzzh (23 Dec 2026): words over the fight on a small phone
+
+Checks: `npm run build && node tools/smallphone5zzzzh.cjs <out>` (`KINDS=cast,map,line,hunt,green,jar`, `VIEWS=2d,3d`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind, the branch passes) and `tests/smallphone-5zzzzh.test.ts`. Words and drawing only: the sim is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzg panel) | Cause | Change |
+|---|---|---|
+| A one-line call sits in a box nearly 90 px tall, mostly empty (both small phones) | The box was stretched over the chips and the foe's name so neither showed round it | The box is as tall as its words. The chips wait while it speaks and the foe's frame is drawn up under it, so the top boxes end at 134 px for one line and 147 px for two at 320 Large (were 163), 131 px at 430 (was 157). The camera doesn't move with it |
+| "Snuffer Hunt!" across the Queen under a banner saying "Snuffer Tide!" (both) | A hit's name kept off your hero and the banner, but not off the boss | (call) While the top speaks, a hit's name keeps off the boss too, beside you or under her; with no room for it, it is left off. The damage number still shows |
+| A tip covers "You" on the open Map | Coach tips drew over it | None shows over the open Map. A tip that was up keeps its time and comes back when the Map shuts |
+| "Tap to cast" with no foe near | It showed as soon as the skill was ready | It waits for a fight with a foe within 340 units (about what a phone shows) |
+| The Overheat tip at 11 Heat | Tips wait for the fight to end, but this one spoke of now | "In that fight your Heat hit full and burned you: an Overheat. Next time, tap Flame Wave before the bar fills." |
+| A line cut by the top edge (sp1-029) | The Sealed Jar's sign, as you walk away below the jar | It comes down to just under the top boxes, or is left off when that is over 110 px from its place |
+| "Stand in the green!" across the Kiln Mother's bellows at 320 (5zzzzi) | A big line at a third of the screen's height | (call) On a small phone (up to 700 px tall) it speaks from the top, in a green box over her name. Bigger phones keep it mid-screen |
+
+**Left, on purpose.** With no call up, "Snuffer Hunt!" can still print across a boss who stands close above you at 320: the name says what hit you, and there is no other room. The Omens list opened by your own tap still covers part of the open Map: you asked for it, and the next tap shuts it.
