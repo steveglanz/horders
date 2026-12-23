@@ -19,7 +19,9 @@ const hero = fs.readFileSync(process.argv[2] || 'tools/heroes/matrix/emberwright
 const dist = path.resolve('dist');
 const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.url, 'http://x').pathname); const f = fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 (async () => {
-  const b = await chromium.launch();
+  // Unhinted letters, as an iPhone draws them: CI's runner hints Jersey 10 to whole pixels, which made the longest line 14 px
+  // wider there than on a phone (23 Dec 2026).
+  const b = await chromium.launch({ args: ['--font-render-hinting=none'] });
   const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
