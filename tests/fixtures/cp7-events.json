@@ -305,7 +305,9 @@
    "secs": 420,
    "fights": 6,
    "level": 5,
-   "embers": 12
+   "embers": 12,
+   "chest": "hoard",
+   "better": true
   },
   "at": "2026-12-10T10:15:00.000Z"
  },
@@ -1171,7 +1173,9 @@
    "secs": 420,
    "fights": 6,
    "level": 5,
-   "embers": 12
+   "embers": 12,
+   "chest": "wooden",
+   "better": true
   },
   "at": "2026-12-15T08:15:00.000Z"
  },
@@ -1313,6 +1317,47 @@
   "at": "2026-12-15T08:45:00.000Z"
  },
  {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k7",
+   "dungeon": "wrackline",
+   "tier": 15,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "keys",
+   "omens": [],
+   "key": 10,
+   "craft": 1,
+   "refires": 1
+  },
+  "at": "2026-12-15T08:50:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000007",
+  "session": "10000000-0000-4000-8000-000000000017",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k7",
+   "secs": 200,
+   "fights": 3,
+   "level": 5,
+   "embers": 40,
+   "won": true,
+   "chest": "gilded",
+   "better": false
+  },
+  "at": "2026-12-15T08:55:00.000Z"
+ },
+ {
   "user_id": "00000000-0000-4000-8000-000000000008",
   "session": "10000000-0000-4000-8000-000000000019",
   "event": "app_open",
@@ -1373,7 +1418,9 @@
    "secs": 420,
    "fights": 6,
    "level": 5,
-   "embers": 12
+   "embers": 12,
+   "chest": "hoard",
+   "better": true
   },
   "at": "2026-12-15T09:15:00.000Z"
  },
@@ -1755,6 +1802,85 @@
   "at": "2026-12-16T07:55:00.000Z"
  },
  {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k5a",
+   "dungeon": "coldmarrow",
+   "tier": 15,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "keys",
+   "omens": [],
+   "key": 12,
+   "craft": 2,
+   "refires": 3
+  },
+  "at": "2026-12-16T09:00:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k5a",
+   "secs": 200,
+   "fights": 3,
+   "level": 5,
+   "embers": 40,
+   "won": true,
+   "chest": "gilded",
+   "better": true
+  },
+  "at": "2026-12-16T09:05:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k5b",
+   "dungeon": "coldmarrow",
+   "tier": 15,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "keys",
+   "omens": [],
+   "key": 14,
+   "craft": 3
+  },
+  "at": "2026-12-16T09:10:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000005",
+  "session": "10000000-0000-4000-8000-000000000014",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k5b",
+   "secs": 200,
+   "fights": 3,
+   "level": 5,
+   "embers": 40,
+   "won": false
+  },
+  "at": "2026-12-16T09:15:00.000Z"
+ },
+ {
   "user_id": "00000000-0000-4000-8000-000000000007",
   "session": "10000000-0000-4000-8000-000000000018",
   "event": "app_open",
@@ -2019,7 +2145,9 @@
    "secs": 420,
    "fights": 6,
    "level": 5,
-   "embers": 12
+   "embers": 12,
+   "chest": "wooden",
+   "better": false
   },
   "at": "2026-12-19T10:15:00.000Z"
  },
@@ -2116,6 +2244,86 @@
    "kind": "broken"
   },
   "at": "2026-12-19T10:22:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k9",
+   "dungeon": "kiln",
+   "tier": 15,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "keys",
+   "omens": [],
+   "key": 6,
+   "keyLower": true,
+   "craft": 0
+  },
+  "at": "2026-12-19T10:30:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k9",
+   "secs": 200,
+   "fights": 3,
+   "level": 5,
+   "embers": 40,
+   "won": true,
+   "chest": "iron",
+   "better": false
+  },
+  "at": "2026-12-19T10:35:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_start",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k9b",
+   "dungeon": "kiln",
+   "tier": 15,
+   "cls": "emberwright",
+   "party": {
+    "heroes": 1,
+    "bots": 0
+   },
+   "mode": "keys",
+   "omens": [],
+   "key": 9,
+   "keyLower": true,
+   "craft": 0
+  },
+  "at": "2026-12-19T10:40:00.000Z"
+ },
+ {
+  "user_id": "00000000-0000-4000-8000-000000000009",
+  "session": "10000000-0000-4000-8000-000000000020",
+  "event": "run_end",
+  "build": "b2",
+  "platform": "web",
+  "data": {
+   "run": "k9b",
+   "secs": 200,
+   "fights": 3,
+   "level": 5,
+   "embers": 40,
+   "won": false
+  },
+  "at": "2026-12-19T10:45:00.000Z"
  },
  {
   "user_id": "00000000-0000-4000-8000-000000000010",

@@ -19,7 +19,8 @@ import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { craftRank } from '../sim/content/craft';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -28,7 +29,8 @@ import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
-import { BOT_GLYPH, CLASS_ICON, glyph } from './icons';
+import { BOT_ICON, CLASS_ICON } from './icons';
+import { pix } from './pixicons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
@@ -46,7 +48,7 @@ import type { DungeonId } from '../sim/content/dungeon';
 import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
 import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
-import { platformOf, telemetry, watchErrors } from './telemetry';
+import { beatWorn, platformOf, telemetry, watchErrors, wornScores } from './telemetry';
 import { BUG_WORDS, bugReport, buildInfo, buildLine, copyText } from './bugreport';
 import { audio } from './audio';
 import { cloudSealServer, nativePlatform, pickStore, SealShop } from './seal';
@@ -353,10 +355,13 @@ function finishRun(w: World, quit = false) {
   }
   const topBefore = hero.maxTier;
   const felledBefore = bossesFelled(hero).length;
+  const wornBefore = wornScores(hero);
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
   telemetry.endRun(w, {
     won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
     embers: rewards.embersGained ?? 0, opening: !!summary.firstDelve, quit: quit && !summary.victory, blueprint: rewards.blueprint,
+    // Batch 17 step 8: the loot chase, the chest's kind and whether anything won beat what was worn.
+    chest: rewards.chest?.kind, better: rewards.items.length || rewards.treasures?.length ? beatWorn(wornBefore, hero, rewards.items) : undefined,
     // Batch step 3: run_end waits for the Deeper Door's card (deeperCard below shows it on the same test).
     deeper: w.deeperOpen && coop?.role !== 'guest',
   });
@@ -555,7 +560,8 @@ function startRun(bounty = false, key = false): void {
     telemetry.startRun({
       dungeon: runOpts.dungeon ?? 'kiln', tier: runOpts.tier ?? 1, cls: runOpts.cls ?? 'emberwright',
       heroes: Math.max(1, (runOpts.partySize ?? 1) - bots), bots, mode: bounty ? 'daily' : key ? 'keys' : 'delve',
-      omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve,
+      omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve, craft: craftRank(hero),
+      key: runOpts.keyLevel, keyLower: !!runOpts.keyLevel && runOpts.keyLevel < keyLevelOf(hero, hub.dungeon),
     });
   }
   // Security batch S step 7: the server sees the delve start, so its world boss strike can count (migration 0017).
@@ -645,7 +651,7 @@ function rushLeg(): void {
     heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
     stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
   }, r.places, r.leg, r.carry, (c) => ({ passives: botTree(c, hero.level - 1), unlockLevel: hero.level }));
-  if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false });
+  if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false, craft: craftRank(hero) });
   liveOpts = opts;
   game.scene.start('game', { opts, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: rushLegEnded });
 }
@@ -1486,7 +1492,7 @@ function renderCoop(): void {
     box.innerHTML = `<div class="top"><b class="ttl">Play together</b><span class="muted">Up to ${MAX_PARTY} heroes</span></div>
       <div class="muted">One delve, shared fights. Each of you keeps your own loot.</div>
       ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
-      <div class="row2"><button id="quickBtn" class="quick">${glyph('M13 2 4 14h7l-1 8 9-12h-7Z', 16)}Quick join</button><button id="hostBtn" class="sbtn">Host a party</button></div>
+      <div class="row2"><button id="quickBtn" class="quick">${pix('bolt', 16)}Quick join</button><button id="hostBtn" class="sbtn">Host a party</button></div>
       <div class="row2 joinrow">
       <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>
       <div class="botline" id="coopBots"></div>`;
@@ -1526,7 +1532,7 @@ function renderCoop(): void {
   const seat = (r: (typeof roster)[number]): string => {
     const ic = CLASS_ICON[r.hero.cls] ?? CLASS_ICON.emberwright;
     // Top ten step 16: tap a seat to look at that hero (view-only sheet, client/inspect.ts).
-    return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
+    return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${pix(ic.px, 24)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
   };
   const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul><div class="open" id="openSeats"></div></div>`;
   const linked = roster.length > 1;
@@ -1573,7 +1579,7 @@ function syncCoopBots(): void {
   const free = MAX_PARTY - (coop ? coop.roster.length : 1);
   const { bots, line: text } = coop?.role === 'guest' ? { bots: [], line: '' } : hub.coopBots(free);
   if (line) {
-    line.innerHTML = text ? `${glyph(BOT_GLYPH, 15)}<span>${text}</span>` : '';
+    line.innerHTML = text ? `${pix(BOT_ICON, 16)}<span>${text}</span>` : '';
     line.hidden = !text;
   }
   // Batch 15 step 13e (co-op duo): "1 of 4" beside three filled bot seats read as a party of one. The count takes the
@@ -1588,7 +1594,7 @@ function syncCoopBots(): void {
     // Batch 16 step 5y (5t panel, co-op duo and survivors fan: "Bot Bulwark" read as a placeholder). Design call, Steve
     // may veto: a bot keeps its class for a name (the party rows have no other class tag), but the seat reads like a
     // player's: the class, then what it is and does ("Bot · Tank"), as the run's rows show the class beside the bot mark.
-    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${glyph(BOT_GLYPH, 18)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${pix(BOT_ICON, 24)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
   }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */

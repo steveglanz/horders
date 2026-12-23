@@ -33,7 +33,7 @@ const T = (s) => Date.parse(s);
 // u1: finished, won Glarewell t6 (the free end outside the Kiln), back on day 1 (30 h) and day 7 (170 h).
 let t = T('2026-12-10T10:00:00Z');
 const t1 = t;
-const s1 = open(1, t, { first: true, body: (s, m) => { tutorial(1, s, m); run(1, s, m, 'r1', 'glarewell', 6, 'delve', true); } });
+const s1 = open(1, t, { first: true, body: (s, m) => { tutorial(1, s, m); run(1, s, m, 'r1', 'glarewell', 6, 'delve', true, true, { chest: 'hoard', better: true }); } });
 open(1, t + 30 * H); open(1, t + 170 * H);
 // u2: won Kiln t6, back at 25 h and 191 h; its day-1 session had a script error.
 t = T('2026-12-10T12:00:00Z');
@@ -60,16 +60,16 @@ open(6, t + 96 * H, { body: (s, m) => row(6, s6, 'session_end', { late: true, go
 // u7: won Wrackline t5 only (one short); storage blocked, so its day-1 open (30 h) says first: true again (start stays the earliest).
 t = T('2026-12-15T08:00:00Z');
 const t7 = t;
-const s7 = open(7, t, { first: true, body: (s, m) => { tutorial(7, s, m); run(7, s, m, 'r7', 'wrackline', 5, 'delve', true); } });
+const s7 = open(7, t, { first: true, body: (s, m) => { tutorial(7, s, m); run(7, s, m, 'r7', 'wrackline', 5, 'delve', true, true, { chest: 'wooden', better: true }); } });
 open(7, t + 30 * H, { first: true });
 // u8: a won run_end whose run_start never arrived (can't be placed); lost WebGL once.
 t = T('2026-12-15T09:00:00Z');
 const t8 = t;
-const s8 = open(8, t, { first: true, body: (s, m) => { tutorial(8, s, m); run(8, s, m, 'r8', 'kiln', 6, 'delve', true, false); }, errors: { glLost: 1 } });
+const s8 = open(8, t, { first: true, body: (s, m) => { tutorial(8, s, m); run(8, s, m, 'r8', 'kiln', 6, 'delve', true, false, { chest: 'hoard', better: true }); }, errors: { glLost: 1 } });
 // u9: new on the 19th (too new for day 1), won Wrackline t6; one stall (not a crash).
 t = T('2026-12-19T10:00:00Z');
 const t9 = t;
-const s9 = open(9, t, { first: true, body: (s, m) => { tutorial(9, s, m); run(9, s, m, 'r9', 'wrackline', 6, 'delve', true); }, errors: { stall: 1 } });
+const s9 = open(9, t, { first: true, body: (s, m) => { tutorial(9, s, m); run(9, s, m, 'r9', 'wrackline', 6, 'delve', true, true, { chest: 'wooden', better: false }); }, errors: { stall: 1 } });
 // u10: new on the 19th, left in the opening.
 t = T('2026-12-19T11:00:00Z');
 const t10 = t;
@@ -131,6 +131,19 @@ seal(7, s7, t7 + 40 * M, 'broken'); seal(7, s7, t7 + 45 * M, 'refunded');
 seal(9, s9, t9 + 22 * M, 'broken');
 seal(6, s6, t6 + 30 * M, 'restored'); // not a buy
 seal(10, s10, t10 + 10 * M, 'broken'); // bought without finishing the opening: not in the finishers' count
+
+// Batch 17 step 8: the loot chase (weekly report sections 8 and 9). Chests in the week: r7 and r9 above (wooden), and three
+// won Keys here; r1's hoard is before the week and r8's has no run_start, so neither counts. k5b was left (no cause, not a
+// death). Craft: u5's highest is 3, u7 1, u9 0. Refires: 3 + 1, on 2 of the 5 delves that say their craft.
+const key = (u, s, ms, id, dungeon, start, end) => {
+  row(u, s, 'run_start', { run: id, dungeon, tier: 15, cls: 'emberwright', party: { heroes: 1, bots: 0 }, mode: 'keys', omens: [], ...start }, ms);
+  row(u, s, 'run_end', { run: id, secs: 200, fights: 3, level: 5, embers: 40, ...end }, ms + 5 * M);
+};
+key(5, s5b, t5 + 27 * H, 'k5a', 'coldmarrow', { key: 12, craft: 2, refires: 3 }, { won: true, chest: 'gilded', better: true });
+key(5, s5b, t5 + 27 * H + 10 * M, 'k5b', 'coldmarrow', { key: 14, craft: 3 }, { won: false });
+key(7, s7, t7 + 50 * M, 'k7', 'wrackline', { key: 10, craft: 1, refires: 1 }, { won: true, chest: 'gilded', better: false });
+key(9, s9, t9 + 30 * M, 'k9', 'kiln', { key: 6, keyLower: true, craft: 0 }, { won: true, chest: 'iron', better: false });
+key(9, s9, t9 + 40 * M, 'k9b', 'kiln', { key: 9, keyLower: true, craft: 0 }, { won: false });
 
 rows.sort((a, b) => a.at.localeCompare(b.at));
 writeFileSync(new URL('../tests/fixtures/cp7-events.json', import.meta.url), JSON.stringify(rows, null, 1) + '\n');
