@@ -974,24 +974,24 @@ The 5zzzt veteran took 77 s over Crock's room at Kiln Key +19 and 36 s over the 
 2. **Her hits are softer** (`KEYS.bossHit` 0.65, on top of the curve's own), so a longer fight costs about the same runs.
 3. **A share by class** (`KEYS.bossBy`) for the Emberwright, the Lumen and the Slagbinder.
 4. **Par is 60 s longer everywhere**, the time the fight takes. Without it wins ran over par and Keys stood still.
-5. **Foes grow 20.5% health and 10.25% damage a Key level** (were 21.5% and 10.75%), as the boss now carries part of the climb.
+5. **Foes grow 22% health and 11% damage a Key level** (were 21.5% and 10.75%), set together with the Mirror Ward cap (section 37), which made Keys easier.
 
 **Boss seconds at a hero's own Key, before and after** (median of won runs; average player, seeds 1-8):
 
 | Hero | Keys | Kiln | Foundry | Glarewell | Coldmarrow | Wrackline | Wins of 40 |
 |---|---|---|---|---|---|---|---|
-| Emberwright, 178 delves | +19 to +23 | 22 → 61 | 12 → 55 | 10 → 49 | 10 → 64 | 15 → 78 | 37 → 35 |
-| Emberwright, hour 10 | +25 to +29 | 26 → 53 | 11 → 57 | 11 → 55 | 10 → 80 | 21 → 82 | 34 → 29 |
-| Emberwright, hour 15 | +46 to +49 | 23 → 55 | 13 → 59 | 9 → 72 | 11 → 79 | 17 → 81 | 30 → 30 |
-| Emberwright, hour 20 | +73 to +77 | 30 → 67 | 12 → 48 | 13 → 65 | 10 → 47 | 17 → 46 | 34 → 29 |
-| Bulwark | +21 to +24 | 44 → 75 | 37 → 51 | 39 → 53 | 24 → 63 | 38 → 60 | 39 → 39 |
-| Cutwick | +29 to +33 | 35 → 72 | 26 → 67 | 30 → 77 | 35 → 54 | 38 → 59 | 25 → 29 |
-| Lumen | +33 to +37 | 36 → 63 | 17 → 60 | 14 → 72 | 11 → 64 | 20 → 91 | 28 → 28 |
-| Slagbinder | +15 to +19 | 40 → 72 | 53 → 63 | 59 → 66 | 52 → 62 | 49 → 66 | 34 → 36 |
+| Emberwright, 178 delves | +19 to +23 | 22 → 70 | 12 → 50 | 10 → 68 | 10 → 68 | 15 → 66 | 37 → 38 |
+| Emberwright, hour 10 | +25 to +29 | 26 → 51 | 11 → 81 | 11 → 78 | 10 → 78 | 21 → 98 | 34 → 29 |
+| Emberwright, hour 15 | +46 to +49 | 23 → 76 | 13 → 88 | 9 → 71 | 11 → 77 | 17 → 83 | 30 → 24 |
+| Emberwright, hour 20 | +73 to +77 | 30 → 64 | 12 → 49 | 13 → 58 | 10 → 60 | 17 → 75 | 34 → 30 |
+| Bulwark | +21 to +24 | 44 → 71 | 37 → 65 | 39 → 62 | 24 → 62 | 38 → 73 | 39 → 39 |
+| Cutwick | +29 to +33 | 35 → 68 | 26 → 73 | 30 → 87 | 35 → 64 | 38 → 71 | 25 → 22 |
+| Lumen | +33 to +37 | 36 → 71 | 17 → 70 | 14 → 75 | 11 → 78 | 20 → 91 | 28 → 29 |
+| Slagbinder | +15 to +19 | 40 → 68 | 53 → 67 | 59 → 63 | 52 → 76 | 49 → 66 | 34 → 37 |
 
-Wins over those cells: 255 of 320 now, 261 before (Emberwright 135 → 123 of 160, the other classes 126 → 132). The Emberwright now loses 14 of 160 to a boss, 2 before. All 40 medians sit between 46 and 91 s, 36 of them at 50 s or more; rooms last 18 to 42 s. The four other classes' heroes are made by `tools/pastcaps.ts` (60 delves past the caps from a level 19 hero), not taken from played runs.
+Wins over those cells: 248 of 320 now, 261 before (Emberwright 135 → 121 of 160, the other classes 126 → 127). The Emberwright now loses 20 of 160 to a boss, 2 before. The medians sit between 49 and 98 s, 34 of 40 inside 60-90 s; rooms last 17 to 44 s. The four other classes' heroes are made by `tools/pastcaps.ts` (60 delves past the caps from a level 19 hero), not taken from played runs.
 
-**A slower player** (`WHO=casual`, two saves at Keys +10 and +20, 160 runs): 121 wins before, 122 after. A Key well under your own is still quick: on the hour-15 save the boss at +10 lasts 6 to 22 s.
+**A slower player** (`WHO=casual`, two saves at Keys +10 and +20, 160 runs): 121 wins before, 124 after. A Key well under your own is still quick: on the hour-15 save the boss at +10 lasts 7 to 22 s.
 
 @@H20@@
 

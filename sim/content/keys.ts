@@ -42,8 +42,8 @@ export const KEYS = {
    * score (#1558). Same runs, Key wins hours 14-20: 0.185 78% / 78%; 0.205 76% (one seed); 0.215 73% / 71% / 74% (seeds
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
-   * Batch 16 step 5zzzz (23 Dec 2026): 0.205/0.1025, because the boss is a real fight again (bossFull below) and carries
-   * part of what a level adds. Runs: docs/design/loot-chase.md section 38.
+   * Batch 16 step 5zzzz (23 Dec 2026): 0.22/0.11, set together with longer Key bosses (bossFull below), par +60 s and the
+   * Mirror Ward cap (#1633), which made Keys easier. Runs: docs/design/loot-chase.md section 38.
    */
   hpPerLevel: 0.22,
   dmgPerLevel: 0.11,
