@@ -232,7 +232,7 @@ describe('co-op party', () => {
     w.choose(0, 2);
     expect(w.hero(2).talents[pick]).toBe(1);
     expect(w.hero(0).talents[pick]).toBeUndefined();
-    expect(w.choicesOf(2)).toHaveLength(3); // second level: new cards
+    expect(w.choicesOf(2).length).toBeGreaterThanOrEqual(2); // second Spark: from the cards left (batch 16 step 5zzzk)
     w.choose(0, 0);
     expect(w.state).toBe('draft');
     w.choose(0, 2);

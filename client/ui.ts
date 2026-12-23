@@ -123,7 +123,7 @@ const SLOT_WORD: Partial<Record<Item['slot'], string>> = { trinket: 'Amulet' };
 export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, number>>, onYou = it.ilvl): string {
   const c = RARITY[it.rarity].color;
   // Each stat in its own span so the Forge can light the one it changed.
-  const stats = it.stats.map((s) => `<span class="sv">${STATS[s.stat].format(s.value)}</span>`).join(' · ');
+  const stats = it.stats.map((s) => `<span class="sv">${STATS[s.stat].format(s.value)}</span>`).join('<span class="sep"> · </span>');
   // A later place's rule (court: true) is named by its Treasure, so only its text shows.
   const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].court ? '' : `${MYTHICS[it.mythic].name}: `}${MYTHICS[it.mythic].text}</div>` : '';
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
@@ -153,7 +153,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div>${up ? `<div class="st">Your Forge levels carry over to it: iLvl ${it.ilvl} to ${onYou}</div>` : ''}<div class="st">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div>${up ? `<div class="st">Your Forge levels carry over to it: iLvl ${it.ilvl} to ${onYou}</div>` : ''}<div class="st stats">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -304,7 +304,9 @@ export class Hud {
    * the same screen, and a tap meant for the first landed on the second unseen. The run of drafts at one run level:
    * its size, and the Spark the last card taken was, so the next draft says "Pick 2 of 2" and what was just taken.
    */
-  private draftRun: { level: number; of: number; took: string } | null = null;
+  /** Batch 16 step 5zzzk: the cards of the deal on screen; the ones no longer offered were taken from it and stay up, spent. */
+  private dealt: { id: string; card: HTMLElement }[] = [];
+  private draftRun: { level: number; of: number; took: string; left: number } | null = null;
   private bannerTimer = 0;
   private tickedAt = 0;
   /** Short portrait phones: when the banner on screen drops its sub line and keeps just its title (0: never). */
@@ -712,6 +714,7 @@ export class Hud {
     $('heatMark').style.left = `${(100 * OVERHEAT.from) / MAX_HEAT}%`;
     this.draftShownFor = -1;
     this.draftRun = null;
+    this.dealt = [];
     this.questKey = '';
     this.tick(w, { avg: 0, p95ms: 0 }, true);
   }
@@ -1481,6 +1484,13 @@ export class Hud {
     if (!$('draft').hidden && this.draftShownFor === key) return;
     this.draftShownFor = key;
     const cards = $('cards');
+    // Batch 16 step 5zzzk: the second Spark of a deal comes from the cards on screen, so they all keep their places. The one
+    // taken says so; with a rank left it can be taken again.
+    const took = w.player.dealTook;
+    const same = !!took && w.choices.length > 0 && this.dealt.some((d) => d.id === took) && w.choices.every((c) => this.dealt.some((d) => d.id === c.id));
+    const shownAt = performance.now();
+    const spent = same ? this.dealt : [];
+    if (!same) this.dealt = [];
     cards.innerHTML = '';
     const touch = matchMedia('(pointer: coarse)').matches;
     $('draftHint').textContent = touch ? 'Tap a card to pick it. Hold it for details.' : 'Tap a card, or press 1, 2 or 3';
@@ -1535,14 +1545,27 @@ export class Hud {
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
       // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
-      const rank = def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
+      const rank = same && c.id === took ? `Taken · again for ${def.maxRank < 99 ? `rank ${c.nextRank}` : 'more'}` : def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
       btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
-      btn.addEventListener('click', () => { if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
+      if (same && c.id === took) btn.classList.add('taken');
+      // A double tap on a card takes it once: the same card listens again after a moment.
+      btn.addEventListener('click', () => { if (same && c.id === took && performance.now() - shownAt < 400) return; if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
       const tip = (def as { tip?: string }).tip ?? def.text;
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
       const found = mark ? 'Unlocked by a Blueprint you found.' : '';
+      if (!same) this.dealt.push({ id: c.id, card: btn });
       setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);
+    });
+    spent.forEach((d, i) => {
+      if (w.choices.some((c) => c.id === d.id)) return;
+      const gone = d.card.cloneNode(true) as HTMLButtonElement;
+      gone.disabled = true;
+      gone.classList.add('taken', 'gone');
+      gone.querySelector('.key')?.remove();
+      gone.querySelector('.fuse')?.remove();
+      gone.querySelector('.rank')!.textContent = 'Taken';
+      cards.insertBefore(gone, cards.children[i] ?? null);
     });
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
@@ -1556,19 +1579,22 @@ export class Hud {
     // and the second names the Spark just taken; its cards slide in fresh, so a new draft doesn't read as the same one.
     const pending = w.player.pendingLevels;
     const run = this.draftRun;
-    const more = !!run && run.level === w.player.level && pending >= 1 && pending < run.of;
-    if (!more) this.draftRun = pending > 1 ? { level: w.player.level, of: pending, took: '' } : null;
+    const more = !!run && run.level === w.player.level && pending >= 1 && pending < run.left;
+    if (!more) this.draftRun = pending > 1 ? { level: w.player.level, of: pending, took: '', left: pending } : null;
+    // The Sealed Jar's Spark comes at the same level as the last pair: a run that showed its last pick is over.
+    if (this.draftRun) this.draftRun.left = pending;
     const of = this.draftRun?.of ?? 1;
     // Step 5zx (5zv panel, casual: "PICK 1 OF 2" over three cards read as a card count): it counts Sparks, so it says so.
     const pickWord = of > 1 ? ` · Spark ${of - pending + 1} of ${of}` : '';
     cards.classList.remove('again');
-    if (more) { void cards.offsetWidth; cards.classList.add('again'); }
+    if (more && !same) { void cards.offsetWidth; cards.classList.add('again'); }
+    cards.classList.toggle('same', same);
     // The once-only "Run level N: a Spark" line waits for a single pick (a run of picks counts them instead).
     const resetLine = !firstPick && of === 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
     if (resetLine) this.markTip!('runLevel');
     $('draftLevel').textContent = firstPick || resetLine ? `Run level ${w.player.level}: a Spark`
       : `Run level ${w.player.level}${pickWord}`;
-    if (more && run!.took && !firstPick && !resetLine) {
+    if (more && !same && run!.took && !firstPick && !resetLine) {
       $('draftLevel').insertAdjacentHTML('beforeend', `<br>Took ${run!.took}. ${pending > 1 ? `${pending} more Sparks.` : 'One more Spark.'}`);
     }
     // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
@@ -1596,7 +1622,7 @@ export class Hud {
     }
     if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
     else this.blueprintWord(w.choices.map((c) => c.id));
-    $('draftTitle').textContent = 'Catch a Spark';
+    $('draftTitle').textContent = same ? 'Now one more' : (w.player.dealTakes ?? 1) > 1 ? 'Catch two Sparks' : 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;

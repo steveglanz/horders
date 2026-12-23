@@ -399,7 +399,7 @@ async function server() {
     const toasts = [...document.querySelectorAll('#toasts > *')].filter(vis).map(txt).slice(0, 6);
     // Batch 16 step 5zp (5zl panel, casual: `look` gave ids like holdTheLine, `tap "Planted Heels"` needs the card's name):
     // the draft's names as its cards show them (the name line, without a Blueprint/New tag).
-    const cardNames = () => { const n = [...document.querySelectorAll('#cards .card .name')].map((e) => (e.firstChild?.textContent ?? e.textContent).trim()); return n.length ? n : null; };
+    const cardNames = () => { const n = [...document.querySelectorAll('#cards .card:not(.gone) .name')].map((e) => (e.firstChild?.textContent ?? e.textContent).trim()); return n.length ? n : null; };
     const s = window.__ember?.scene();
     const active = s && s.sys?.isActive();
     let run = null;
@@ -494,7 +494,7 @@ async function server() {
       }
       // Batch 16 step 5ze (5z panel: 4 of 8 testers lost a Spark pick when a room cleared under a `cast 1`, since the
       // number keys pick a card while a draft is open): `cast` refuses then and names the cards; tap one by its name.
-      const draft = await page.evaluate(() => { const w = window.__ember.scene()?.world; const dom = [...document.querySelectorAll('#cards .card .name')].map((n) => (n.firstChild?.textContent ?? n.textContent).trim()); return w && w.state === 'draft' && w.choices?.length ? (dom.length ? dom : w.choices.map((c) => c.name || c.id)) : null; });
+      const draft = await page.evaluate(() => { const w = window.__ember.scene()?.world; const dom = [...document.querySelectorAll('#cards .card:not(.gone) .name')].map((n) => (n.firstChild?.textContent ?? n.textContent).trim()); return w && w.state === 'draft' && w.choices?.length ? (dom.length ? dom : w.choices.map((c) => c.name || c.id)) : null; });
       if (draft) { await log(`cast ${n} refused: a Spark draft is open (${draft.join(' | ')})`); return { error: `a Spark draft is open, cast ${n} would pick a card. Cards: ${draft.join(' | ')}. Tap the one you want by its name (tap <name>).`, draft }; }
       await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
     },

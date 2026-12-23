@@ -80,6 +80,15 @@ export const TOWN_PIX: Record<string, string[]> = {
   star: ['.....kk.....', '....kYGk....', '....kYGk....', 'kkkkYGGgkkkk', 'kYYYGGGGGGgk', '.kYGGGGGGgk.', '..kGGGGGgk..', '..kYGGGGgk..', '.kYGGkkGGgk.', '.kGkk..kkgk.', '.kk......kk.'],
   key: ['..kkkk......', '.kYGGgk.....', 'kYGkkGgk....', 'kGk..kGkkkkk', 'kGk..kGGGGGk', 'kGgkkGgkgkgk', '.kGGggkkgkgk', '..kkkk.kkkkk'],
   dare: ['kkk......kkk', 'kWRk....kRrk', '.kRRk..kRrk.', '..kRRkkRrk..', '...kRRRrk...', '...kRRRrk...', '..kRRkkRrk..', '.kRRk..kRrk.', 'kRrk....krrk', 'kkk......kkk'],
+  // Shut a sheet.
+  close: ['.kk....kk.', 'kWWk..kWWk', 'kWWWkkWWSk', '.kWWWWWSk.', '..kWWWSk..', '..kWWWSk..', '.kWWWWWSk.', 'kWWSkkWWSk', 'kWSk..kWSk', '.kk....kk.'],
+  // The Forge's anvil on its block, a bar on it still hot.
+  anvil: [
+    '....RooyyyooR.......', 'kkkkkkkkkkkkkkkkkk..', 'kMMMMMMMMMMMMMMNkkk.', 'kNNNNNNNNNNNNNNNNNNk', '.kkNNNNNNNNNNNNNNkk.',
+    '...kkknNNNNNnkkk....', '......knNNNnk.......', '......knNNNnk.......', '.....kknNNNnkk......', '...kkNNNNNNNNNkk....',
+    '...kNNNNNNNNNnnk....', '..kkkkkkkkkkkkkkk...', '..kwwwwwwwwwwwwuk...', '..kwuwwwwuwwwwuuk...', '..kkkkkkkkkkkkkkk...'],
+  // A reward still to earn.
+  gem: ['...kk...', '..kGGk..', '.kYGGgk.', 'kYGGGggk', '.kGGggk.', '..kggk..', '...kk...'],
   tick: ['.......kk', '......kTk', 'kk...kTtk', 'kTk.kTtk.', 'kTTkTtk..', '.kTTtk...', '..kTk....', '...k.....'],
   party: ['..kkk...kkk.', '.kWWSk.kDDCk', '.kWSSk.kDCCk', '..kkk...kkk.', '.kBBbk.kTTtk', 'kBBbbbkTTttk', 'kBbbbbkTtttk', 'kkkkkkkkkkkk'],
   // The win screen's ember flame.

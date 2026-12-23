@@ -590,6 +590,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'tgBurst': return { id: 'brand' };
     case 'pillarCrack': return { id: 'crack' };
     case 'chest': return { id: 'chest' };
+    case 'sparkUp': return null; // batch 16 step 5zzzk: the chest that gave it already rang
     case 'hallsChest': return { id: 'chest' };
     case 'revive': return mine(ev.hero) ? { id: 'revive' } : { id: 'revive', vol: 0.5 };
     // Top ten step 5: the Sealed Jar shows (a chest's ding), then breaks (a pot's shatter, a crack if it came out bad).
