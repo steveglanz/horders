@@ -929,7 +929,7 @@ export class Hud {
     const dirty = () => { this.stackDirty = true; };
     // Restack right away: the observer runs after layout and before paint, so the reads are
     // cheap and the frames never overlap for a frame (waiting for the next tick lagged 100 ms).
-    this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); });
+    this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); this.sayHead(); });
     const fx = $('fxRow');
     for (const el of [fx.previousElementSibling, fx, $('target'), $('quests'), $('party')]) if (el) this.stackWatch.observe(el);
     addEventListener('resize', dirty);
