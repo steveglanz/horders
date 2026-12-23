@@ -458,7 +458,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     await screen('end', eNew, i);
     if (!earned.length) fail(`delve ${i} (${run.dungeon} t${run.tier}, ${run.victory ? 'won' : 'lost'}) sent you home with nothing earned`);
     // The opening lost: its card's button goes back to her door (the rematch), not home.
-    if (e.openloss) { row.next = 'rematch'; report.delves.push(row); await page.click('#againBtn'); continue; }
+    if (e.openloss) { row.next = 'rematch'; report.delves.push(row); await page.evaluate(() => document.getElementById('againBtn').click()); continue; }
     // Home: the opening's card has one button ("Home to the Forge"); later delves go home with Main menu.
     if (e.home) await page.click('#againBtn'); else await page.evaluate(() => document.getElementById('menuBtn').click());
     await page.waitForFunction(() => !!window.__ember.hub() && !document.querySelector('#title').hidden, null, { timeout: 30000 });

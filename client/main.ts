@@ -592,19 +592,20 @@ function doorPeek(w: World): void {
   if (kind) hud.ding(`Playing for ${CHEST_A[kind]}`);
 }
 
-/** The loss screen's picture (client/lossflow.ts): the 3D look's own figures, else the 2D sheets'. */
-hud.lossArt = () => {
+/** The loss screen's picture, and the small end screens' (client/lossflow.ts): the 3D look's own figures, else the 2D sheets'. */
+hud.lossArt = (who = 'felled') => {
   const m = hd2dModule();
   const scene = game.scene.getScene('game') as GameScene | null;
   const w = scene?.world;
   if (!scene || !w) return {};
-  const key = scene.fellerTex();
+  const won = who === 'broken' || who === 'alone';
+  const key = who === 'alone' ? null : who === 'felled' ? scene.fellerTex() : scene.bossTex();
   const foe3d = key ? m?.standingFrame?.(key) ?? null : null;
-  const down = m?.standingFrame?.(`down:${w.cls}`) ?? null;
+  const down = won ? null : m?.standingFrame?.(`down:${w.cls}`) ?? null;
   return {
     // Every figure's art faces right, toward the hero.
     foe: foe3d ?? (key ? scene.flatFrame(key) : null),
-    heroArt: down ?? m?.standingFrame?.(`hero:${w.cls}`) ?? scene.flatFrame('hero'), lay: !down,
+    heroArt: down ?? m?.standingFrame?.(`hero:${w.cls}`) ?? scene.flatFrame('hero'), lay: !won && !down,
     still: display.shake === 'off',
   };
 };

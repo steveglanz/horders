@@ -97,7 +97,7 @@ export const LETTERS: Record<string, string[]> = {
 };
 
 /** The gold ramp a wordmark is filled with, one colour a row, light at the top. */
-const GOLD = [C.gold4, C.gold3, C.gold3, C.gold2, C.gold2, C.gold2, C.gold1, C.gold1, C.gold0];
+export const GOLD = [C.gold4, C.gold3, C.gold3, C.gold2, C.gold2, C.gold2, C.gold1, C.gold1, C.gold0];
 
 /** A small seeded random, so the sparks and the rays' grain repeat from frame to frame. */
 export function rng(s: number): () => number {
