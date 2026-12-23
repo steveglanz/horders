@@ -15807,9 +15807,11 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; c
   // Emberwright starts each fight from the doorway with the grates at its back. Its trash fights on the gate seeds 1-6
   // read 35 s Foundry (was 31), 32 s Glarewell (28), 32 s Coldmarrow (29); the other classes moved under 2 s. Foe health
   // pays for it here (foundry 1 -> 0.88, glarewell 0.55 -> 0.48, coldmarrow 0.75 -> 0.7); bosses unchanged.
-  foundry: { foes: 0.88, boss: 1 },
+  // Batch 16 step 5zzzr (23 Dec 2026): two deals of Sparks before the boss, not three, so a hero sees three cards fewer and
+  // these two bosses ran 9-12% longer (seeds 1-32, five classes); boss 1 -> 0.9 here and 0.92 at the Coldmarrow.
+  foundry: { foes: 0.88, boss: 0.9 },
   glarewell: { foes: 0.48, boss: 0.8 },
-  coldmarrow: { foes: 0.7, boss: 1 },
+  coldmarrow: { foes: 0.7, boss: 0.92 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it
