@@ -889,3 +889,36 @@ The whole drop, 63% to 50%, is more than chance. No single step in the table is:
 **The driver needed a fix first.** Since #1615 a worn piece's sheet prints the bare gear score, and `tools/firsthour.cjs` looked for "Gear score 16.8", so no Forge raise counted as an upgrade. That would have shown as stretches that aren't there. It reads both now.
 
 Files: project files horders/design/batch17-step12/ (logs, reports, the hour-20 heroes, `sum.py`; `replay.ts` for the hour-2 table, copy to tools/pt/).
+
+## 36. The hour-two climb (batch 17 step 12b, 23 Dec 2026)
+
+**The call (design, Steve may veto).** A level 7-11 hero should not stand at one tier for most of an hour. On the climb the average bot should win about 60-85% at its own top tier, and a fight that is lost should be lost in a couple of minutes, not after five. Being sent up is fine: the hub keeps opening the next tier, and "Try tier N" stays the answer to two losses. What was wrong was the fight.
+
+**The cause.** Aunt Ebb's health at tiers 11-14 was fitted to test heroes nobody is at that point. The Emberwright's hero-t13 file is level 19 with gear score 28; the saves of three played runs at tier 13 are level 9-11 with gear score 17 to 18. So she lasted 100-190 s against the 60-90 s she should, and Spring Tide takes a share of health every 21 s (10% in the ring, 30% out of it), so a fight twice as long costs twice as much. Spring Tide was the biggest source of damage in 43 of the 59 losses to her. The same fault was fixed for tiers 7-9 on 22 Dec (balance.md).
+
+**The saves.** Section 35's 31 saves were not kept and the runs do not repeat exactly, so these are new ones: the same build (072a5d9), seeds 7, 8 and 10, 145 minutes. They gave 27 Wrackline saves at tiers 11-14. On main they win 120 of 216 (56%), against 124 of 248 (50%) in section 35.
+
+**The change.** Her health for a lone hero at Wrackline tiers 11-14 (`SOLO_TIER_SHARE`, and tier 13's class shares in `ENTRY_BOSS`). The four other classes lost in the rooms, not to her (68 of 71 losses), so they also take 15-25% softer hits there (`HARDER.early`). Parties, Keys (tier 15) and tiers 5-10 are unchanged.
+
+Emberwright, 27 played saves, 8 dungeons each, average bot (`tools/firsthour.cjs`'s player). FRESH = other dungeons:
+
+| Tier | Main | Now | Main, FRESH | Now, FRESH | Her fight in wins, main | now |
+|---|---|---|---|---|---|---|
+| 11 | 36 of 48 | 40 | 30 of 48 | 37 | 99 / 119 s | 77 / 84 s |
+| 12 | 30 of 48 | 35 | 37 of 48 | 40 | 140 / 129 s | 77 / 75 s |
+| 13 | 28 of 56 | 44 | 22 of 56 | 42 | 190 / 188 s | 98 / 128 s |
+| 14 | 26 of 64 | 38 | 19 of 64 | 43 | 166 / 144 s | 84 / 102 s |
+| All | **120 of 216, 56%** | **157, 73%** | **108 of 216, 50%** | **162, 75%** | | |
+
+Tier 14 alone is 81 of 128 (63%, was 45, 35%). Tier 13 still runs longer than 90 s on these saves. It is 63 s in the fight check, which plays without the hub's Heat and Grit; a lower share put the check under its 60 s floor and won no more runs.
+
+The other classes, a second character of level 8-10 (`tools/progression.ts`), 12 dungeons a cell: 121 -> 147 of 192 (63% -> 77%), no class under 7 of 12 at any tier. Her fight ran 65-271 s and now runs 61-102 s.
+
+**The fight checks.** The gate's Wrackline row and the tier sweep's Wrackline tiers 11-14 now play `climb-t11` to `climb-t14` (tools/heroes/matrix), a hero a player has there. The five Wrackline cells of `matrix-baseline.json` are re-made with them. Lumen's named fight reads 64 s there (54 with the old file); on main the new file reads 73, so that is the hero, not the change.
+
+**Not fixed.**
+- One named pack, "Bollards in the Shoals", still ends some of these runs early: 20 of the 37 room losses on main, and the Emberwright's rooms did not change.
+- The other four solo places are fitted to the same over-levelled heroes at tiers 11-14. With fair ones, all classes, 4 dungeons a cell, they win 223 of 320 (70%), but the Kiln at tiers 13-14 wins 17 of 40 and many bosses run 100-150 s. That is new row 12d.
+- Not measured: a casual player, and a fresh two-hour run with the change in.
+
+Files: project files horders/design/batch17-step12b/ (`saves/`, `hour2.ts`, `run.sh`, results).

@@ -1,6 +1,7 @@
 // Batch 13 step 4: the nightly tier sweep's fail band (tools/matrix.ts sweepMisses), on made-up cells.
 import { describe, expect, it } from 'vitest';
-import { Cell, SWEEP_BAND, sweepMisses, sweepReport } from '../tools/matrix';
+import { existsSync, readFileSync } from 'fs';
+import { CLASSES, Cell, PLACES, SWEEP_BAND, sweepCells, sweepMisses, sweepReport } from '../tools/matrix';
 
 const cell = (cls: Cell['cls'], tier: number, wins: number, boss: number | null): Cell => ({
   place: 'foundry', tier, cls, seeds: 2, wins,
@@ -28,5 +29,19 @@ describe('nightly tier sweep', () => {
     expect(r).toMatch(/seeds 1-2/);
     expect(r).toMatch(/\| foundry \| 6 \| \*\*120\*\* ▲ \(2\/2\)/);
     expect(r).toMatch(/fail band: 1\n\n- foundry t6 emberwright: boss 120 s/);
+  });
+  // Batch 17 step 12b: hero-t13 is level 13-19; a hero climbing the Wrackline in hour two is level 7-10 there.
+  it('plays Wrackline tiers 11-14, and its gate row, with a hero a player has there', () => {
+    const cells = sweepCells([10, 11, 12, 13, 14, 15], ['wrackline']);
+    expect(cells.map((c) => c.hero)).toEqual(['hero-t10', 'climb-t11', 'climb-t12', 'climb-t13', 'climb-t14', 'hero-t13']);
+    expect(PLACES.find((p) => p.place === 'wrackline')!.hero).toBe('climb-t13');
+    expect(sweepCells([13], ['coldmarrow'])[0].hero).toBe('hero-t13');
+    for (const cls of CLASSES) for (const t of [11, 12, 13, 14]) {
+      const f = `tools/heroes/matrix/${cls}/climb-t${t}.json`;
+      expect(existsSync(f)).toBe(true);
+      const h = JSON.parse(readFileSync(f, 'utf8'));
+      expect(h.maxTier).toBe(t);
+      expect(h.level).toBeLessThanOrEqual(10);
+    }
   });
 });
