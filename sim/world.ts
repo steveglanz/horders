@@ -12926,8 +12926,10 @@ export class World {
       this.raidVentT -= dt;
       this.marksT -= dt;
     }
-    const ventsOpen = this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === -2);
-    if (phase === 3 && this.raidVentT <= 0 && !ventsOpen) {
+    // Batch 17 step 3: her vents and Cinder Marks wait for any gold circle, the Full Ladle's ring (TOGETHER) too. Marks used
+    // to start with the ring up, asking the party to gather and to spread at once, and felled whoever had gathered.
+    const goldUp = this.telegraphs.some((t) => t.alive && t.kind === 'soak');
+    if (phase === 3 && this.raidVentT <= 0 && !goldUp) {
       this.raidVentT = SLAG.ventEvery;
       const tgt = this.heroPlayer(this.targetOf(i, 0));
       const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
@@ -12969,7 +12971,7 @@ export class World {
         const ang = base + (k * Math.PI * 2) / SLAG.pourLanes;
         this.addTelegraph('cone', e.x, e.y, SLAG.pourRange, ang, (SLAG.pourArc * Math.PI) / 180, SLAG.pourCast, SLAG.pourDamage, 'hit', i);
       }
-    } else if (phase === 3 && this.marksT <= 0 && !ventsOpen && this.raidVentT > YSMERET.scatterCast + 0.5) {
+    } else if (phase === 3 && this.marksT <= 0 && !goldUp && this.raidVentT > YSMERET.scatterCast + 0.5) {
       this.marksT = SLAG.marksEvery;
       // Cinder Marks work as Ysmeret's Scatter Embers (finishCast 'scatter'): spread out.
       this.startCast(i, 'scatter', 'Cinder Marks', YSMERET.scatterCast, false);

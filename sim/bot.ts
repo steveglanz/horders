@@ -605,6 +605,8 @@ function nearestAlly(w: World): { dx: number; dy: number; d: number } | null {
  * Co-op soaks: which gold circle the acting hero should stand in. Each circle in
  * turn gets the nearest living hero not yet given one; anyone left goes to their
  * nearest. Solo (or NOSPLIT=1, to measure what splitting is worth): null, the old rule.
+ * Batch 17 step 3: a person who tanks is left out while enough Fill bots stand to take every circle. They hold the boss,
+ * so they are often the nearest, and a circle left to a tank who didn't go blasted the whole party.
  */
 export function soakFor(w: World): World['telegraphs'][number] | null {
   if (w.heroes.length < 2 || process.env.NOSPLIT === '1') return null;
@@ -612,11 +614,14 @@ export function soakFor(w: World): World['telegraphs'][number] | null {
   if (soaks.length < 2) return null;
   const pos = w.heroes.map((_, k) => w.heroData(k).player);
   const given = new Map<number, number>();
+  const people = w.heroes.length - w.fillBots; // Fill bots sit after the real heroes
+  const botsUp = pos.filter((q, k) => k >= people && q.hp > 0).length;
+  const spare = (k: number) => k < people && botsUp >= soaks.length && w.isTank(k);
   for (let s = 0; s < soaks.length; s++) {
     let bk = -1;
     let bd = Infinity;
     for (let k = 0; k < pos.length; k++) {
-      if (pos[k].hp <= 0 || given.has(k)) continue;
+      if (pos[k].hp <= 0 || given.has(k) || spare(k)) continue;
       const d = dhypot(pos[k].x - soaks[s].x, pos[k].y - soaks[s].y);
       if (d < bd) { bd = d; bk = k; }
     }
