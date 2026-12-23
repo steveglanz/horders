@@ -94,10 +94,10 @@ describe('1.0 CP2: the Kiln run with one fork (fewer, bigger fights since 21 Dec
     for (const p of e.halls!.packs.filter((q) => q.trash)) expect(p.foes.length).toBeLessThanOrEqual(ENCOUNTERS[p.enc].spawns.reduce((n, sp) => n + sp.n, 0));
   });
 
-  it('a Spark at the entrance (KILN_RUN.startSparks): not on the opening', () => {
+  it('two Sparks at the entrance (KILN_RUN.startSparks, and the door guard\'s: batch 16 step 5zzzr): not on the opening', () => {
     const w = kiln(4);
-    expect(w.player.level).toBe(1 + KILN_RUN.startSparks);
-    expect(w.player.pendingLevels).toBe(KILN_RUN.startSparks);
+    expect(w.player.level).toBe(2 + KILN_RUN.startSparks);
+    expect(w.player.pendingLevels).toBe(1 + KILN_RUN.startSparks);
     const first = new World({ seed: 4, tier: 1, halls: true, firstDelve: true });
     expect(first.player.level).toBe(1);
   });
@@ -194,7 +194,7 @@ describe('1.0 CP2: Relics replace potions and in-run quests', () => {
     for (const id of RELIC_IDS) expect(RELICS[id].text.length).toBeGreaterThan(20);
   });
 
-  it('the door guard\'s clear offers 2 of them, after its Spark; never on the first delve', () => {
+  it('the door guard\'s clear offers 2 of them, alone; never on the first delve', () => {
     const w = kiln(5, { invulnerable: true });
     run(w, () => w.state === 'draft' && !!w.choices[0]?.relic, 400);
     expect(w.choices).toHaveLength(2);
