@@ -27,7 +27,8 @@ import { standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
-import { BOT_GLYPH, CLASS_ICON, glyph } from './icons';
+import { BOT_ICON, CLASS_ICON } from './icons';
+import { pix } from './pixicons';
 import { showFlatBadge } from './flatart';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
@@ -1485,7 +1486,7 @@ function renderCoop(): void {
     box.innerHTML = `<div class="top"><b class="ttl">Play together</b><span class="muted">Up to ${MAX_PARTY} heroes</span></div>
       <div class="muted">One delve, shared fights. Each of you keeps your own loot.</div>
       ${coopNote ? `<div class="cnote">${coopNote}</div>` : ''}
-      <div class="row2"><button id="quickBtn" class="quick">${glyph('M13 2 4 14h7l-1 8 9-12h-7Z', 16)}Quick join</button><button id="hostBtn" class="sbtn">Host a party</button></div>
+      <div class="row2"><button id="quickBtn" class="quick">${pix('bolt', 16)}Quick join</button><button id="hostBtn" class="sbtn">Host a party</button></div>
       <div class="row2 joinrow">
       <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Party code"><button id="joinBtn" class="sbtn">Join</button></div>
       <div class="botline" id="coopBots"></div>`;
@@ -1525,7 +1526,7 @@ function renderCoop(): void {
   const seat = (r: (typeof roster)[number]): string => {
     const ic = CLASS_ICON[r.hero.cls] ?? CLASS_ICON.emberwright;
     // Top ten step 16: tap a seat to look at that hero (view-only sheet, client/inspect.ts).
-    return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 20)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
+    return `<li class="seat" role="button" tabindex="0" title="Look at this hero" style="--gc:${ic.color}"><span class="gtile">${pix(ic.px, 24)}</span><b>${esc(r.hero.name)}</b>${r.you ? '<span class="you">(you)</span>' : ''}</li>`;
   };
   const seats = `<div class="seats"><ul>${roster.map(seat).join('')}</ul><div class="open" id="openSeats"></div></div>`;
   const linked = roster.length > 1;
@@ -1572,7 +1573,7 @@ function syncCoopBots(): void {
   const free = MAX_PARTY - (coop ? coop.roster.length : 1);
   const { bots, line: text } = coop?.role === 'guest' ? { bots: [], line: '' } : hub.coopBots(free);
   if (line) {
-    line.innerHTML = text ? `${glyph(BOT_GLYPH, 15)}<span>${text}</span>` : '';
+    line.innerHTML = text ? `${pix(BOT_ICON, 16)}<span>${text}</span>` : '';
     line.hidden = !text;
   }
   // Batch 15 step 13e (co-op duo): "1 of 4" beside three filled bot seats read as a party of one. The count takes the
@@ -1587,7 +1588,7 @@ function syncCoopBots(): void {
     // Batch 16 step 5y (5t panel, co-op duo and survivors fan: "Bot Bulwark" read as a placeholder). Design call, Steve
     // may veto: a bot keeps its class for a name (the party rows have no other class tag), but the seat reads like a
     // player's: the class, then what it is and does ("Bot · Tank"), as the run's rows show the class beside the bot mark.
-    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${glyph(BOT_GLYPH, 18)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${pix(BOT_ICON, 24)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
   }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */

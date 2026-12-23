@@ -8,19 +8,20 @@
  * textures made by pingTexture (client/textures.ts), the 3D look draws it on its overlay canvas (GameScene drawLabels3d).
  */
 import { isBotAlly } from './icons';
+import { paintPix, type PixId } from './pixicons';
 
 export type PingKind = 'taunt' | 'heal' | 'kick' | 'low';
 
-/** Each ping's colour and glyph (24 x 24, stroked like icons.ts glyphs). */
-export const PING_ICON: Record<PingKind, { color: string; d: string }> = {
+/** Each ping's colour and hand-pixeled icon (client/pixicons.ts). */
+export const PING_ICON: Record<PingKind, { color: string; px: PixId }> = {
   // A shield with a shout on it: the boss (or pack) is on me now.
-  taunt: { color: '#ffb35c', d: 'M12 3 5 6v5.5c0 4 3 7 7 9 4-2 7-5 7-9V6Z M12 8.5v4.5 M12 16.5v.01' },
-  // A plus with two rays: mending someone.
-  heal: { color: '#7dffa0', d: 'M12 6v12 M6 12h12 M5 5l1.6 1.6 M19 5l-1.6 1.6' },
+  taunt: { color: '#ffb35c', px: 'shieldShout' },
+  // A plus: mending someone.
+  heal: { color: '#7dffa0', px: 'plus' },
   // The Spellsnuffer mark (icons.ts 'interrupts:2'): a rune ring split by a strike.
-  kick: { color: '#8fd8ff', d: 'M17.7 5.8A8 8 0 1 0 19.8 14.5 M14 2.5 10.5 11h4l-3.5 9' },
+  kick: { color: '#8fd8ff', px: 'runeSplit' },
   // A cracked heart: I'm about to go down.
-  low: { color: '#ff5a4a', d: 'M12 20s-7.5-4.6-7.5-10A4 4 0 0 1 12 7.6 4 4 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z M12 7.6 10.6 11l2.4 2-1.6 3.4' },
+  low: { color: '#ff5a4a', px: 'heartCracked' },
 };
 
 export const BOT_PING = {
@@ -110,7 +111,7 @@ export function pingLook(t: number, now: number): { scale: number; alpha: number
 }
 
 /**
- * Draws a ping badge centred on (0, 0), `size` px across: a dark disc, a ring and the glyph in the ping's colour.
+ * Draws a ping badge centred on (0, 0), `size` px across: a dark disc, a ring and the icon in the ping's colour.
  * Used for the 2D textures and straight onto the 3D overlay.
  */
 export function drawPing(ctx: CanvasRenderingContext2D, kind: PingKind, size: number): void {
@@ -124,13 +125,6 @@ export function drawPing(ctx: CanvasRenderingContext2D, kind: PingKind, size: nu
   ctx.lineWidth = size * 0.07;
   ctx.strokeStyle = ic.color;
   ctx.stroke();
-  const g = (size * 0.62) / 24;
-  ctx.translate(-12 * g, -12 * g);
-  ctx.scale(g, g);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = ic.color;
-  ctx.lineWidth = 2.6;
-  ctx.stroke(new Path2D(ic.d));
+  paintPix(ctx, ic.px, size / 28, ic.color);
   ctx.restore();
 }

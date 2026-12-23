@@ -64,7 +64,7 @@ export const ICONS: Record<string, string[]> = {
   hands: ['....kk.kk.kk....', '...kBkkBkkBkk...', '...kBkkBkkBkbk..', '...kBkkBkkBkbk..', 'kk.kBbbbbbbbbk..', 'kBkkBbbbbbbbbk..', 'kBbkBbbbbbbbdk..', '.kBbbbbbbbbbdk..', '..kBbbbbbbbdk...', '...kggggggggk...', '...kgddddddgk...', '...kkkkkkkkkk...'],
   trinket: ['...kk......kk...', '...kgk....kgk...', '....kgk..kgk....', '.....kgkkgk.....', '......kggk......', '.....kkkkkk.....', '....kcCCCcck....', '...kcCCcccccdk..', '...kcCccccccdk..', '...kccccccccdk..', '....kccccccdk...', '.....kkkkkk.....'],
 };
-const IPAL: Record<string, string> = {
+export const IPAL: Record<string, string> = {
   k: C.ink, W: C.clay4, w: C.clay2, G: C.glaze2, g: C.gold2, s: C.gold3, B: C.bone, b: C.ash3, o: C.ember, r: C.red,
   y: C.ember2, Y: C.gold4, c: C.glaze, C: C.glaze2, d: C.gold1, i: C.ash2,
 };
