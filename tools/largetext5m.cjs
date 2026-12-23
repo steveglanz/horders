@@ -40,7 +40,7 @@ const TEXT = process.env.TEXT || 'large';
     // The panel's delve: Coldmarrow tier 3 (Halls, so the Map button is up), the hero-t4 file's Phoenix Feather chip.
     const startRun = async () => {
       await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'coldmarrow'; hb.tier = 3; hb.render(); document.getElementById('startBtn').click(); });
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 });
+      await page.waitForFunction(() => { const w = window.__ember.scene()?.world; if (w?.state === 'draft' && w.choicesOf(0).length) w.choose(0); return w?.tick > 20; }, null, { timeout: 30000 });
     };
     if (kind === 'top') {
       await startRun();

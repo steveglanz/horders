@@ -3,7 +3,7 @@
 // text, 2D and 3D, the same moment played again:
 //   names  three named hits within a second and three heals under the Long Night warning: never two hit names at once,
 //          never two heals of yours, neither on your figure, on each other or on the banner; the worst hit is named first
-//   pain   one death heals three tough foes round you: one "Shared Pain +15%", clear of your figure
+//   (pain: since step 5zzzp the foe's frame says it, tools/herowords5zzzp.cjs)
 //   coal   the Long Night line says what your coal is and what widens it now (embers, Snuffers), whole, in 2 lines
 // Usage: npm run build && node tools/bosswords5zzzh.cjs [outDir]   (DIST=<dir> VIEWS=2d,3d SIZES=430x932,320x568 KINDS=...)
 const { chromium } = require('playwright');
@@ -11,7 +11,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/bosswords5zzzh'); fs.mkdirSync(out, { recursive: true });
 const dist = path.resolve(process.env.DIST || 'dist');
 const VIEWS = (process.env.VIEWS || '2d,3d').split(','), SIZES = (process.env.SIZES || '430x932,320x568').split(',');
-const KINDS = (process.env.KINDS || 'names,pain,coal').split(',');
+const KINDS = (process.env.KINDS || 'names,coal').split(',');
 const SAVE = fs.readFileSync(path.join(__dirname, 'heroes/hero-t8.json'), 'utf8');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html' };
 const srv = http.createServer((q, r) => {
@@ -108,24 +108,6 @@ async function one(b, view, size) {
           return { frames, settled, mostNames, mostHeals, said, bad };
         }, v3);
         ok(r.settled > 10 && r.mostNames === 1 && r.mostHeals === 1 && !Object.keys(r.bad).length && r.said.join() === 'Cinder Mark!,Long Night!,Being Frozen!,Feather Cut!', `names: one hit name and one heal at a time, off the hero ${JSON.stringify(r)}`);
-      }
-      if (kind === 'pain') {
-        const r = await page.evaluate(async (v3) => {
-          const T = window.__t, s = window.__ember.scene(), w = s.world;
-          if (!w.omens.includes('sharedPain')) w.omens.push('sharedPain');
-          const a = window.__put('frostWarden', 60, 60), foes = [window.__put('frostWarden', 10, -14), window.__put('frostWarden', 150, 40), window.__put('frostWarden', -120, 130)];
-          await T.wait(300);
-          w.events.length = 0; w.omensOnKill(w.enemies[a]); const ev = w.events.filter((e) => e.omen); w.events.length = 0; s.handleEvents(ev);
-          let most = 0, on = 0, frames = 0; const t0 = w.time;
-          for (let n = 0; n < 200 && w.time - t0 < 1.5; n++) {
-            const all = (await T.words(v3)).filter((q) => /^Shared Pain/.test(q.s)), me = T.hero(v3); frames++;
-            most = Math.max(most, all.length); if (all.some((q) => T.over(q, me))) on++;
-            if (n === 4) await window.__snap('pain');
-          }
-          w.omens.splice(w.omens.indexOf('sharedPain'), 1);
-          return { healed: ev.length, tough: foes.map((k) => w.enemies[k].def.rank), frames, most, on };
-        }, v3);
-        ok(r.healed === 3 && r.most === 1 && r.on === 0, `pain: one death, three foes healed, said once, off the hero ${JSON.stringify(r)}`);
       }
       if (kind === 'coal') {
         const r = await page.evaluate(async () => {

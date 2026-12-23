@@ -671,6 +671,21 @@ Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pai
 
 Not changed: "Being Frozen!" still doesn't say what to do about it.
 
+## Batch 16 step 5zzzp (23 Dec 2026): fewer words round the hero in a fight
+
+Checks: `npm run build && node tools/herowords5zzzp.cjs <out>` (`KINDS=words,banner,pain`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 40 s; main fails words and pain everywhere and banner at 320, branch ALL PASS), `tests/heroline-5zzzh.test.ts` and `tools/partybanner17s11b.cjs` (237 banners). Drawing and words only: the sim is untouched. The design calls, marked (call), are open to Steve's veto.
+
+**What may speak where, in a fight on a portrait phone (call).** Near your hero: one line of words at a time, the name of the hit you took or a call-out of your own ("Parry!"), besides numbers. Everything else speaks from the space the top HUD already takes.
+
+| Finding (5zzzm panel) | Cause, replayed on main | Change |
+|---|---|---|
+| "The Long Night!" covers the boss and the hero at 320 (small phone; the same in 3D) | A short phone has no room above the buttons, so banners stood under the foe frame, on the fight. All five of the banners tried landed on the boss | (call) While a foe's frame is up, a banner or warning takes the frame's own place, over the chips and the foe's name. Her health bar and cast bar stay in sight |
+| "Tinderback falls!" and "Ember set · 2 left" over a hit's name on the hero | The big word stands mid-screen, where your hero is, and knew nothing of the hit's name | (call) In a fight the big word takes the same place at the top. It waits up to 3 s behind a banner or an order. Between fights ("Cleared!") it stays mid-screen |
+| Call-outs join the pile ("Parry!" with a hit's name) | 5zzzh's one-name rule covered hit names only | (call) The newest word near you replaces the last; a hit's name keeps its place for 0.8 s |
+| "Shared Pain +15%": none of three knew what it means | The Omen's name says neither who was healed nor that it was a heal | (call) It no longer floats. Healed foes flash a green ring, and the frame of a healed foe says "Healed 15%" beside the bar that jumped. The Omen's icon still explains it between fights |
+
+Seen, not changed: at some sizes a long banner (2 to 46 of the 684 shown, in a party) also covers the foe's health bar while it shows, never its cast bar. At 430 with Large text 42 of 684 don't fit in the frame and stand under it, as on main.
+
 ## Batch 16 step 5zzzk (23 Dec 2026): fewer card stops
 
 Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and class), `npm run build && node tools/carddeal5zzzk.cjs <out>` (320x568 with Large text and 430x932) `node tools/coopdeal5zzzk.cjs <out>` (host and guest over a real party link) and `tests/card-deal-5zzzk.test.ts`. The calls and words are open to Steve's veto.

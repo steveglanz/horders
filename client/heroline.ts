@@ -14,11 +14,18 @@ export function takesName(up: NamedHit | undefined, hit: NamedHit, fells: boolea
   return !up || fells || hit.amount >= up.amount || hit.at - up.at >= NAME_HOLD;
 }
 
-/** Of the foes one death heals (Shared Pain), the one that says so: the nearest to you. */
-export function nearestTo<T extends { x: number; y: number }>(list: readonly T[], x: number, y: number): T | undefined {
-  let best: T | undefined, far = Infinity;
-  for (const q of list) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < far) { far = d; best = q; } }
-  return best;
+/** World units from your hero within which a floating word counts as one of yours to read. */
+export const NEAR_HERO = 110;
+
+export interface NearWord { /** A hit's name, not a call-out. */ name?: boolean; age: number }
+
+/**
+ * Batch 16 step 5zzzp: of the words floating near your hero (a hit's name, "Parry!", "Brittle +15%"), the one that stays: the
+ * newest, but a hit's name keeps its place for NAME_HOLD.
+ */
+export function oneWord<T extends NearWord>(words: readonly T[]): T | undefined {
+  const by = (list: readonly T[]) => list.reduce<T | undefined>((a, b) => (a && a.age <= b.age ? a : b), undefined);
+  return by(words.filter((q) => q.name && q.age < NAME_HOLD)) ?? by(words);
 }
 
 /** At this much coal or more there is nothing to widen. */
