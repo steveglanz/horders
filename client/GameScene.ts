@@ -1613,7 +1613,10 @@ export class GameScene extends Phaser.Scene {
     if (this.coop?.role === 'guest') {
       // The host applies it; hide the cards until the next snapshot shows what's left.
       if (!this.world.choices[i]) return;
-      this.sentPick = this.world.player.level * 100 + this.world.player.pendingLevels;
+      // One pick a deal state: a second tap before the host's answer would be the next Spark, unseen (batch 16 step 5zzzk).
+      const key = this.world.player.level * 100 + this.world.player.pendingLevels;
+      if (this.sentPick === key) return;
+      this.sentPick = key;
       this.coop.sendPick(i);
       this.hud.hideDraft();
       return;
@@ -1885,7 +1888,11 @@ export class GameScene extends Phaser.Scene {
       const key = w.player.level * 100 + w.player.pendingLevels;
       if (this.autopilot && this.autoPick && w.choices.length) this.pick(botChoose(w));
       else if (this.sentPick !== key) this.hud.showDraft(w);
-    } else if (w.state !== 'draft') this.hud.hideDraft();
+    } else if (w.state !== 'draft') {
+      this.hud.hideDraft();
+      // The next draft may come at the same level with as many picks (a chest's Spark): it isn't the one already answered.
+      this.sentPick = -1;
+    }
     const alpha = this.coop?.role === 'guest'
       ? Math.min(1, this.snapAge / SNAP_SECONDS)
       : w.state === 'running' && (!this.paused || this.coop) ? this.acc / TICK : 1;

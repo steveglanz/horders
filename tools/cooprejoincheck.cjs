@@ -120,6 +120,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   }
   // The rejoined guest steers hero 1 again.
   await A.evaluate(() => { window.__ember.scene().warp = 1; });
+  // The rejoin can land on an open card screen, where nobody walks: the guest answers it first, as a player would.
+  const running = () => A.evaluate(() => window.__ember.scene().world.state === 'running');
+  for (let k = 0; k < 40 && !(await running()); k++) {
+    if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
+    await B.waitForTimeout(300);
+  }
+  ok(await running(), 'no card screen is left stuck after the rejoin');
   const x0 = await A.evaluate(() => window.__ember.scene().world.hero(1).player.x);
   await B.bringToFront(); await B.keyboard.down('d'); await B.waitForTimeout(1500); await B.keyboard.up('d');
   const x1 = await A.evaluate(() => window.__ember.scene().world.hero(1).player.x);

@@ -655,7 +655,7 @@ Not changed: "Being Frozen!" still doesn't say what to do about it.
 
 ## Batch 16 step 5zzzk (23 Dec 2026): fewer card stops
 
-Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and class), `npm run build && node tools/carddeal5zzzk.cjs <out>` (320x568 with Large text and 430x932) and `tests/card-deal-5zzzk.test.ts`. The calls and words are open to Steve's veto.
+Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and class), `npm run build && node tools/carddeal5zzzk.cjs <out>` (320x568 with Large text and 430x932) `node tools/coopdeal5zzzk.cjs <out>` (host and guest over a real party link) and `tests/card-deal-5zzzk.test.ts`. The calls and words are open to Steve's veto.
 
 **What the count said** (the gate's cells, average bot, main path, 8 seeds each). The number of picks isn't what bunches: every card was its own screen, and up to four came one after another. Class makes no difference on the runs that reach the boss; the place does.
 
@@ -676,6 +676,8 @@ Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and clas
 - **A fight's second chest gives its Spark with no card.** It raises a plain Spark you hold ("Chest: Heavy Lob, rank 2"), or gives a new plain one if none can go up. The first chest still adds a pick. So a fight leaves at most one screen of Sparks and the Relic.
 - **Kept: one card before the first swing.** The casual asked for none. The entrance Spark is what makes the first room play like this run's build, and paying it later puts one more pick in the row after the first fight. Only holding the second one back was tried (Coldmarrow and Wrackline, 160 runs: 138 -> 136 wins). If the next panel still minds the one screen, that is the thing to try next.
 - **Boss Rush is unchanged** (its picks at a door are the mode's own beat), and so is a deal of one.
+
+**In a party.** Each hero has their own three cards and takes two; whoever is done first waits for the rest, whose cards don't move. The two-browser check found one bug: a guest's quick double tap reached the host as two picks, so the second Spark was chosen unseen. A guest now sends one pick, then waits for the host's answer.
 
 **Tried and dropped**
 
